@@ -25,9 +25,10 @@ import { DEFAULT_TAG_ORDER, LANG_ORDER, SEASON_EPISODE_FORMATS } from "./naming"
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
 
-const RENAMING_KEY        = "rencodeX:renaming";
 const ACTIVE_PRESET_KEY   = "rencodeX:activePresetId";
 const AUDIO_PRESETS_KEY   = "rencodeX:audioPresets";
+/** @deprecated Supprimé — les prefs de nommage sont désormais gérées exclusivement par Tauri. */
+const _LEGACY_RENAMING_KEY = "rencodeX:renaming";
 
 // ─── Règles audio réutilisables ───────────────────────────────────────────────
 
@@ -297,89 +298,12 @@ function createPrefsStore() {
     _persistTimer = setTimeout(() => flush(), 300);
   }
 
-  // ─── localStorage (renommage, synchrone) ─────────────────────────────────
-
-  function saveRenamingPrefs(): void {
-    try {
-      localStorage.setItem(RENAMING_KEY, JSON.stringify({
-        tag_order:           tagOrder,
-        disabled_tags:       [...disabledTags],
-        resolution_case:     resolutionCase,
-        title_case:          titleCase,
-        codec_format:        codecFormat,
-        source_case:         sourceCase,
-        year_format:         yearFormat,
-        web_source_format:   webSourceFormat,
-        tag_separator:       tagSeparator,
-        provider_case:       providerCase,
-        team,
-        keepJapaneseVer,
-        lang_order:          langOrder,
-        default_audio_langs: defaultAudioLangs,
-        default_sub_langs:   defaultSubLangs,
-      }));
-    } catch { /* storage indisponible */ }
-  }
-
-  function loadRenamingPrefs(): void {
-    try {
-      const raw = localStorage.getItem(RENAMING_KEY);
-      if (!raw) return;
-      const p = JSON.parse(raw) as Record<string, unknown>;
-
-      if (Array.isArray(p.tag_order)) {
-        const saved = (p.tag_order as string[]).filter((id) =>
-          DEFAULT_TAG_ORDER.includes(id as TagId),
-        ) as TagId[];
-        const missing = DEFAULT_TAG_ORDER.filter((id) => !saved.includes(id));
-        tagOrder = [...saved, ...missing];
-      }
-
-      if (Array.isArray(p.disabled_tags))
-        disabledTags = new Set(
-          (p.disabled_tags as string[]).filter((id) =>
-            DEFAULT_TAG_ORDER.includes(id as TagId),
-          ) as TagId[],
-        );
-
-      if (p.resolution_case === "upper" || p.resolution_case === "lower")
-        resolutionCase = p.resolution_case;
-      if (["original", "upper", "lower", "title"].includes(p.title_case as string))
-        titleCase = p.title_case as TitleCaseMode;
-      if (["H265", "H.265", "HEVC"].includes(p.codec_format as string))
-        codecFormat = p.codec_format as CodecFormat;
-      if (["original", "upper", "lower"].includes(p.source_case as string))
-        sourceCase = p.source_case as SourceCase;
-      if (p.year_format === "parentheses" || p.year_format === "plain")
-        yearFormat = p.year_format;
-      else if (typeof p.year_parentheses === "boolean")
-        yearFormat = p.year_parentheses ? "parentheses" : "plain";
-      if (["WEB-DL", "WEBDL", "Web-DL"].includes(p.web_source_format as string))
-        webSourceFormat = p.web_source_format as WebSourceFormat;
-      if ([" ", ".", "_"].includes(p.tag_separator as string))
-        tagSeparator = p.tag_separator as TagSeparator;
-      if (["upper", "lower", "hidden"].includes(p.provider_case as string))
-        providerCase = p.provider_case as ProviderCase;
-      if (typeof p.team === "string") team = p.team;
-      if (typeof p.keepJapaneseVer === "boolean") keepJapaneseVer = p.keepJapaneseVer;
-      if (
-        Array.isArray(p.lang_order) &&
-        (p.lang_order as string[]).every((c) => typeof c === "string" && c.length > 0)
-      )
-        langOrder = p.lang_order as string[];
-      if (
-        Array.isArray(p.default_audio_langs) &&
-        (p.default_audio_langs as string[]).length > 0
-      )
-        defaultAudioLangs = p.default_audio_langs as string[];
-      if (Array.isArray(p.default_sub_langs))
-        defaultSubLangs = p.default_sub_langs as string[];
-    } catch { /* JSON invalide */ }
-  }
-
   // ─── Chargement depuis Tauri ──────────────────────────────────────────────
 
   async function load() {
+    // Migration : purger l'ancienne clé localStorage — source de vérité désormais exclusive : Tauri.
+    try { localStorage.removeItem(_LEGACY_RENAMING_KEY); } catch { /* storage indisponible */ }
+
     try {
       const p = await invoke<{
         crf: number;
@@ -608,7 +532,7 @@ function createPrefsStore() {
   function setSubExtractCustomPath(v: string)          { subExtractCustomPath = v; schedule(); }
   function setShowExtractButton(v: boolean)            { showExtractButton = v;    schedule(); }
 
-  function _namingChanged() { saveRenamingPrefs(); schedule(); }
+  function _namingChanged() { schedule(); }
 
   function setSeasonEpisodeFormat(v: SeasonEpisodeFormat) {
     seasonEpisodeFormat = v; _namingChanged();
@@ -728,9 +652,7 @@ function createPrefsStore() {
     get customAudioPresets()   { return customAudioPresets; },
 
     load,
-    loadRenamingPrefs,
     flush,
-    saveRenamingPrefs,
     applyPreset,
     allAudioPresets,
     applyAudioPreset,

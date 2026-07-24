@@ -33,7 +33,6 @@ function createEncoder() {
     outputDir = await invoke<string>("get_default_output_dir");
     await loadDirConfig();
     await prefs.load();
-    prefs.loadRenamingPrefs();
     encodingStore.log(`Dossier de sortie : ${outputDir}`, "info");
     await encodingStore.listenEvents();
     stats.init();
@@ -62,7 +61,6 @@ function createEncoder() {
 
     window.addEventListener("beforeunload", () => {
       prefs.flush();
-      prefs.saveRenamingPrefs();
     });
   }
 
