@@ -197,7 +197,7 @@ pub fn clean_filename(
         .unwrap_or_default();
 
     let edition = regex::EDITION.captures(&base_raw)
-        .map(|c| c[1].to_string())
+        .map(|c| c[1].replace(['.', '_'], " "))
         .unwrap_or_default();
 
     let resolution_early = regex::RESOLUTION

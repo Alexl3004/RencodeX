@@ -27,6 +27,7 @@ export const DEFAULT_TAG_ORDER: TagId[] = [
   "title",
   "year",
   "se",
+  "edition",
   "audio",
   "resolution",
   "provider",
@@ -43,6 +44,7 @@ export const TAG_LABELS: Record<TagId, string> = {
   title:      "Titre",
   year:       "Année",
   se:         "Saison/Épisode",
+  edition:    "Édition (Director's Cut, IMAX…)",
   audio:      "Tag audio (VOSTFR, VF…)",
   resolution: "Résolution",
   provider:   "Provider",
@@ -360,6 +362,7 @@ export function buildOutputName(
     title:      titleBase,
     year:       yearValue,
     se:         formatSeasonEpisode(cleaned.season_episode, seFormat),
+    edition:    cleaned.edition ?? "",
     audio:      tag,
     resolution: applyResCase(cleaned.resolution),
     provider:   providerCase === "hidden" ? "" :

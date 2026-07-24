@@ -110,6 +110,7 @@ export interface CleanedName {
   title: string;
   year: string;
   season_episode: string;
+  edition: string;
   resolution: string;
   source: string;
   hdr?: string;
@@ -166,6 +167,7 @@ export type TagId =
   | "title"
   | "year"
   | "se"
+  | "edition"
   | "audio"
   | "resolution"
   | "provider"
