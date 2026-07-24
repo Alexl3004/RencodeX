@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { prefs } from "./prefs.store.svelte";
 import { filesStore } from "./files.store.svelte";
 import { encodingStore } from "./encoding.store.svelte";
@@ -59,8 +60,16 @@ function createEncoder() {
       encodingStore.log(`Impossible de vérifier FFmpeg : ${e}`, "warn");
     }
 
-    window.addEventListener("beforeunload", () => {
-      prefs.flush();
+    const appWindow = getCurrentWindow();
+    await appWindow.onCloseRequested(async (event) => {
+      event.preventDefault();
+      try {
+        await prefs.flush();
+      } catch (e) {
+        console.error("Erreur flush préférences à la fermeture :", e);
+      } finally {
+        await appWindow.destroy();
+      }
     });
   }
 
