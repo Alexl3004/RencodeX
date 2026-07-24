@@ -100,11 +100,15 @@ pub async fn start_encoding(
 
 #[tauri::command]
 pub async fn cancel_encoding(app: AppHandle) {
+    // kill_ffmpeg_process() intègre le resume atomique si FFmpeg est en pause :
+    // il appelle resume_process(pid) avant TerminateProcess/SIGKILL pour que le
+    // process relâche son handle sur le fichier de sortie avant d'être tué.
     let out_opt = crate::state::kill_ffmpeg_process();
 
     if let Some(out_path) = out_opt {
         let app2 = app.clone();
         tokio::spawn(async move {
+            // Laisse le temps à l'OS de libérer le handle après le kill
             tokio::time::sleep(Duration::from_millis(500)).await;
             let deleted = delete_partial_output(&out_path);
             let out_name = filename_of(&out_path);
@@ -113,6 +117,14 @@ pub async fn cancel_encoding(app: AppHandle) {
                     "path": out_path,
                     "name": out_name,
                 }));
+            } else {
+                // La suppression a échoué (handle encore tenu, droits insuffisants…)
+                // On émet un événement distinct plutôt que de rater silencieusement.
+                let _ = app2.emit("partial-file-delete-failed", serde_json::json!({
+                    "path": out_path,
+                    "name": out_name,
+                }));
+                eprintln!("[cancel_encoding] Echec suppression fichier partiel : {out_path}");
             }
         });
     }

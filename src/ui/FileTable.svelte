@@ -31,7 +31,7 @@
 
   let filterText = $state("");
   let filterStatus = $state<
-    "all" | "ready" | "queued" | "encoding" | "done" | "skipped" | "error"
+    "all" | "ready" | "queued" | "encoding" | "done" | "skipped" | "cancelled" | "error"
   >("all");
 
   // ── Drag & drop natif Tauri ────────────────────────────────────────────────
@@ -165,7 +165,7 @@
   }
 
   const STATUS_ORDER: Record<string, number> = {
-    encoding: 0, analysing: 1, queued: 2, ready: 3, done: 4, skipped: 5, error: 6,
+    encoding: 0, analysing: 1, queued: 2, ready: 3, done: 4, skipped: 5, cancelled: 6, error: 7,
   };
 
   function openInfoModal(f: AppFile) { 
@@ -204,16 +204,18 @@
       encoding: 0,
       done: 0,
       skipped: 0,
+      cancelled: 0,
       error: 0,
     };
     for (const f of encoder.files) {
       if (f.status === "queued" || (f.status === "ready" && pendingPaths.has(f.path)))
         counts.queued++;
       else if (f.status === "encoding" && !pendingPaths.has(f.path)) counts.encoding++;
-      else if (f.status === "ready") counts.ready++;
-      else if (f.status === "done") counts.done++;
-      else if (f.status === "skipped") counts.skipped++;
-      else if (f.status === "error") counts.error++;
+      else if (f.status === "ready")     counts.ready++;
+      else if (f.status === "done")      counts.done++;
+      else if (f.status === "skipped")   counts.skipped++;
+      else if (f.status === "cancelled") counts.cancelled++;
+      else if (f.status === "error")     counts.error++;
     }
     return counts;
   });
@@ -263,17 +265,14 @@
   });
 
   function getStatusLabel(file: AppFile): string {
-    if (file.status === "analysing") return "Analyse";
-    if (file.status === "encoding") return encoder.paused ? "En pause" : "En cours";
-    if (file.status === "queued") return encoder.paused ? "En pause" : "En file";
-    if (file.status === "ready") return pendingPaths.has(file.path) ? "En file" : "Prêt";
-    if (file.status === "done") return "Terminé";
-    if (file.status === "skipped") return "Ignoré";
-    if (file.status === "error") {
-      // Distinguer annulé vs erreur réelle
-      if ((file.result as any)?.status === "cancelled") return "Annulé";
-      return "Erreur";
-    }
+    if (file.status === "analysing")  return "Analyse";
+    if (file.status === "encoding")   return encoder.paused ? "En pause" : "En cours";
+    if (file.status === "queued")     return encoder.paused ? "En pause" : "En file";
+    if (file.status === "ready")      return pendingPaths.has(file.path) ? "En file" : "Prêt";
+    if (file.status === "done")       return "Terminé";
+    if (file.status === "skipped")    return "Ignoré";
+    if (file.status === "cancelled")  return "Annulé";
+    if (file.status === "error")      return "Erreur";
     return "—";
   }
 
@@ -291,10 +290,9 @@
   };
 
   function getStatusColor(file: AppFile): string {
-    if (file.status === "queued") return encoder.paused ? STATUS_COLOR.paused : STATUS_COLOR.queued;
+    if (file.status === "queued")   return encoder.paused ? STATUS_COLOR.paused : STATUS_COLOR.queued;
     if (file.status === "encoding") return encoder.paused ? STATUS_COLOR.paused : STATUS_COLOR.encoding;
     if (file.status === "ready" && pendingPaths.has(file.path)) return STATUS_COLOR.pending;
-    if (file.status === "error" && (file.result as any)?.status === "cancelled") return STATUS_COLOR.cancelled;
     return STATUS_COLOR[file.status] ?? "";
   }
 
@@ -634,7 +632,7 @@
         >
       </button>
 
-      {#each [{ key: "queued", label: "En file", count: statusCounts.queued }, { key: "encoding", label: "En cours", count: statusCounts.encoding }, { key: "done", label: "Terminé", count: statusCounts.done }, { key: "skipped", label: "Ignoré", count: statusCounts.skipped }, { key: "error", label: "Erreur", count: statusCounts.error }] as btn}
+      {#each [{ key: "queued", label: "En file", count: statusCounts.queued }, { key: "encoding", label: "En cours", count: statusCounts.encoding }, { key: "done", label: "Terminé", count: statusCounts.done }, { key: "skipped", label: "Ignoré", count: statusCounts.skipped }, { key: "cancelled", label: "Annulé", count: statusCounts.cancelled }, { key: "error", label: "Erreur", count: statusCounts.error }] as btn}
         {#if btn.count > 0}
           <button
             onclick={() => (filterStatus = btn.key as typeof filterStatus)}

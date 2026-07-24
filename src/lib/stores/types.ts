@@ -135,7 +135,8 @@ export interface AppFile {
     | "encoding"
     | "done"
     | "skipped"
-    | "error";
+    | "error"
+    | "cancelled";
   output_name: string;
   output_ext: string;
   result?: FileResult;

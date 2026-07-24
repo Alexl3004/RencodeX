@@ -76,6 +76,11 @@ function createEncodingStore() {
     const u2 = await listen<any>("encode-file-done", (e) => {
       const p = e.payload;
 
+      // Si l'annulation vient de l'UI, cancelEncoding() a déjà mis tous les
+      // fichiers en "cancelled" — on ignore les events Rust qui arrivent après
+      // pour éviter qu'ils écrasent ce statut avec "error".
+      if (manuallyCancelled) return;
+
       // ── Corrélation exclusivement par job_id ─────────────────────────────
       // On retrouve le chemin exact depuis la map construite au moment du lancement.
       // Aucun risque de mismatch même si deux fichiers ont le même nom.
@@ -88,9 +93,10 @@ function createEncodingStore() {
       filesStore.files = filesStore.files.map((f) => {
         if (f.path !== targetPath) return f;
         const newStatus =
-          p.status === "ok"      ? "done" :
-          p.status === "skipped" ? "skipped" :
-                                   "error";
+          p.status === "ok"        ? "done" :
+          p.status === "skipped"   ? "skipped" :
+          p.status === "cancelled" ? "cancelled" :
+                                     "error";
         const updated = { ...f, status: newStatus } as typeof f;
         if (p.status === "ok") updated.result = p;
         return updated;
@@ -134,6 +140,13 @@ function createEncodingStore() {
         encoding = false;
         paused   = false;
         progress = null;
+        // Remettre les fichiers bloqués en "ready" pour qu'un nouveau batch
+        // puisse être lancé — ce chemin était absent du handler Discord.
+        filesStore.files = filesStore.files.map((f) =>
+          f.status === "queued" || f.status === "encoding"
+            ? { ...f, status: "ready" as const }
+            : f,
+        );
         log("Encodage annulé depuis Discord", "warn");
         toasts.warn("Encodage annulé via Discord");
     });
@@ -292,17 +305,17 @@ function createEncodingStore() {
   }
 
   async function cancelEncoding() {
-    if (paused) {
-      await invoke("resume_encoding");
-      paused = false;
-    }
     manuallyCancelled = true;
+    // On envoie cancel_encoding directement : le backend gère lui-même le resume
+    // si le process est en pause, ce qui ferme la fenêtre de race entre resume ①
+    // et kill ② pendant laquelle FFmpeg pouvait encore tenir le handle du fichier.
     await invoke("cancel_encoding");
+    paused   = false;
     encoding = false;
-    // Marquer les fichiers encore en attente / en cours comme annulés
+    // Marquer les fichiers encore en attente / en cours comme "cancelled" (pas "error")
     filesStore.files = filesStore.files.map((f) =>
       f.status === "queued" || f.status === "encoding"
-        ? { ...f, status: "error" as const, result: { ...f.result, status: "cancelled" } as any }
+        ? { ...f, status: "cancelled" as const }
         : f,
     );
     log("Encodage annulé par l'utilisateur", "warn");

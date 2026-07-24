@@ -344,6 +344,11 @@ pub fn resume_ffmpeg_process() -> bool {
 /// Annule l'encodage en cours : marque `CANCEL`, tue le process FFmpeg,
 /// et retourne le chemin du fichier de sortie partiel à supprimer.
 ///
+/// Si FFmpeg était en pause (`PAUSE` = true), il est d'abord repris via
+/// `NtResumeProcess`/`SIGCONT` pour qu'il relâche son handle sur le fichier
+/// de sortie avant le `TerminateProcess`/`SIGKILL`. Sans ce resume, la
+/// suppression du fichier partiel peut échouer sur OS lents ou gros fichiers.
+///
 /// Peut être appelé depuis `on-close-requested` ou la commande `cancel_encoding`.
 /// Idempotent : un double appel n'a aucun effet négatif.
 pub fn kill_ffmpeg_process() -> Option<String> {
@@ -351,8 +356,23 @@ pub fn kill_ffmpeg_process() -> Option<String> {
         return None;
     }
 
+    // Resume atomique avant le kill : si FFmpeg est suspendu, il faut le
+    // réveiller pour qu'il relâche son handle sur le fichier de sortie.
+    // On appelle resume_process() directement sur le PID plutôt que via
+    // resume_ffmpeg_process() dont le guard !PAUSE bloquerait si PAUSE
+    // vient juste d'être remis à false par une race concurrente.
+    if PAUSE.load(Ordering::Acquire) {
+        let pid = CHILD_PID.load(Ordering::Acquire);
+        if pid != NO_PID {
+            resume_process(pid); // no-op si le process est déjà mort
+        }
+        PAUSE.store(false, Ordering::Release);
+    }
+
     CANCEL.store(true, Ordering::Release);
 
+    // swap atomique : garantit qu'un double-appel concurrent ne tue pas
+    // deux fois (le second verra NO_PID et ne fera rien).
     let pid = CHILD_PID.swap(NO_PID, Ordering::AcqRel);
 
     if pid != NO_PID {
