@@ -113,7 +113,7 @@ export interface CleanedName {
   edition: string;
   resolution: string;
   source: string;
-  hdr?: string;
+  hdr: string;
   provider: string;
   audio_tags: string;
   suggested: string;
@@ -185,7 +185,7 @@ export type CodecFormat     = "H265" | "H.265" | "HEVC";
 export type SourceCase      = "original" | "upper" | "lower";
 export type WebSourceFormat = "WEB-DL" | "WEBDL" | "Web-DL";
 export type TagSeparator    = " " | "." | "_";
-export type ProviderCase    = "upper" | "lower" | "hidden";
+export type ProviderCase = "original" | "upper" | "lower" | "hidden";
 export type YearFormat      = "parentheses" | "plain";
 
 export interface NamingOptions {

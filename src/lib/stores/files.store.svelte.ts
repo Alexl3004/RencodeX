@@ -191,7 +191,7 @@ function createFilesStore() {
 
           // Si cleaned.hdr est vide (nom de fichier sans tag HDR) mais analysis.hdr_format
           // est rempli (vraies métadonnées ffprobe), on utilise la valeur ffprobe.
-          const hdrTag = analysis.hdr_format || (cleaned as any).hdr || "";
+          const hdrTag = analysis.hdr_format || cleaned.hdr || "";
           const cleanedWithHdr = { ...cleaned, hdr: hdrTag };
 
           const tag      = computeTag(analysis.audio_langs, analysis.sub_langs, getSelAudio(), getSelSubs());

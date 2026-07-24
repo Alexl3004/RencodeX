@@ -208,7 +208,7 @@ function createPrefsStore() {
   let yearFormat          = $state<YearFormat>("parentheses");
   let webSourceFormat     = $state<WebSourceFormat>("WEB-DL");
   let tagSeparator        = $state<TagSeparator>(" ");
-  let providerCase        = $state<ProviderCase>("upper");
+  let providerCase        = $state<ProviderCase>("original");
   let team                = $state("");
   let keepJapaneseVer     = $state<boolean>(false);
   let preserveDv          = $state<boolean>(false);
@@ -375,7 +375,7 @@ function createPrefsStore() {
         webSourceFormat = p.web_source_format as WebSourceFormat;
       if ([" ", ".", "_"].includes(p.tag_separator ?? ""))
         tagSeparator = p.tag_separator as TagSeparator;
-      if (["upper", "lower", "hidden"].includes(p.provider_case ?? ""))
+      if (["original", "upper", "lower", "hidden"].includes(p.provider_case ?? ""))
         providerCase = p.provider_case as ProviderCase;
       if (typeof p.team === "string") team = p.team;
       if (typeof p.keep_japanese_ver === "boolean") keepJapaneseVer = p.keep_japanese_ver;
@@ -568,7 +568,7 @@ function createPrefsStore() {
     yearFormat          = "parentheses";
     webSourceFormat     = "WEB-DL";
     tagSeparator        = " ";
-    providerCase        = "upper";
+    providerCase        = "original";
     seasonEpisodeFormat = "S01E01";
     _namingChanged();
   }
@@ -604,7 +604,7 @@ function createPrefsStore() {
     yearFormat           = "parentheses";
     webSourceFormat      = "WEB-DL";
     tagSeparator         = " ";
-    providerCase         = "upper";
+    providerCase         = "original";
     activePresetId       = "balanced";
     langOrder            = [...LANG_ORDER];
     defaultAudioLangs    = ["fre", "eng", "jpn"];

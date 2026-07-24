@@ -248,7 +248,7 @@ fn default_se_format() -> String { "S01E01".to_string() }
 fn default_tag_order() -> Vec<String> {
     vec![
         "title", "year", "se", "audio", "resolution", "provider", "source",
-        "codec", "bitdepth", "audioCodec", "team", "japver",
+        "hdr", "codec", "bitdepth", "audioCodec", "team", "japver",
     ].into_iter().map(String::from).collect()
 }
 fn default_video_mode() -> String { "encode".to_string() }
