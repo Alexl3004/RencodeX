@@ -118,6 +118,37 @@ fn compute_audio_tag(
     }
 }
 
+// ── Helper TRAIL_GROUP ────────────────────────────────────────────────────
+
+/// Tente de supprimer un groupe de release en fin de `base` (ex: " - SubsPlease").
+///
+/// Ne supprime pas si le token capturé ressemble à un marqueur saison/épisode
+/// (S01E01, E02…) ou à un mot commun court commençant par une majuscule
+/// (évite de couper "Dragon Ball - Super" sur "Super").
+///
+/// Appelée deux fois dans le pipeline :
+/// - Phase 2c : avant la suppression des tags techniques.
+/// - Phase 7   : après, pour attraper les résidus collés à un codec.
+///
+/// # MORT-03 / BUG-04 — correction
+/// Ce bloc était dupliqué à l'identique dans le fichier original.
+/// Il est maintenant extrait en fonction pour éviter la divergence silencieuse.
+fn try_strip_trail_group(base: &mut String) {
+    if let Some(cap) = regex::TRAIL_GROUP.captures(base) {
+        let matched = &cap[1];
+        let is_se = regex::S_E.is_match(matched)
+            || regex::S_E_MULTI.is_match(matched)
+            || regex::E_LONG.is_match(matched);
+        let is_common_word =
+            matched.len() <= 8
+                && matched.chars().next().map_or(false, |c| c.is_uppercase())
+                && matched.chars().skip(1).all(|c| c.is_lowercase());
+        if !is_se && !is_common_word {
+            *base = regex::TRAIL_GROUP.replace(base, "").to_string();
+        }
+    }
+}
+
 // ── Fonction principale ───────────────────────────────────────────────────
 
 /// Analyse un nom de fichier vidéo brut et retourne ses composantes structurées
@@ -200,23 +231,10 @@ pub fn clean_filename(
         if new == base { break; }
         base = new;
     }
-    
 
-    if let Some(cap) = regex::TRAIL_GROUP.captures(&base) {
-        let matched = &cap[1];
-        let is_se = regex::S_E.is_match(matched)
-            || regex::S_E_MULTI.is_match(matched)
-            || regex::E_LONG.is_match(matched);
-        let is_common_word = {
-            let m = matched;
-            m.len() <= 8
-                && m.chars().next().map_or(false, |c| c.is_uppercase())
-                && m.chars().skip(1).all(|c| c.is_lowercase())
-        };
-        if !is_se && !is_common_word {
-            base = regex::TRAIL_GROUP.replace(&base, "").to_string();
-        }
-    }
+    // 2c. Groupe de release en fin de nom — premier passage, avant suppression
+    //     des tags techniques (attrape les formes " - GroupName" encore visibles).
+    try_strip_trail_group(&mut base);
 
     // 2d. Groupes connus — premier passage sur le nom brut nettoyé
     // (attrape les formes " - GroupName" avant suppression des tech tags)
@@ -389,24 +407,11 @@ pub fn clean_filename(
     for re in regex::KNOWN_GROUPS.iter() {
         base = re.replace_all(&base, " ").to_string();
     }
-    // TRAIL_GROUP second passage : cas résiduels après nettoyage technique
-// TRAIL_GROUP second passage : cas résiduels après nettoyage technique
-    if let Some(cap) = regex::TRAIL_GROUP.captures(&base) {
-        let matched = &cap[1];
-        let is_se = regex::S_E.is_match(matched)
-            || regex::S_E_MULTI.is_match(matched)
-            || regex::E_LONG.is_match(matched);
-        let is_common_word = {
-            let m = matched;
-            m.len() <= 8
-                && m.chars().next().map_or(false, |c| c.is_uppercase())
-                && m.chars().skip(1).all(|c| c.is_lowercase())
-        };
-        if !is_se && !is_common_word {
-            base = regex::TRAIL_GROUP.replace(&base, "").to_string();
-        }
-    }
-    // TRAIL_GROUP_STUCK : groupe collé après un tag (ex: résidu "x264-Tsundere-Raws")
+
+    // Second passage TRAIL_GROUP : cas résiduels après nettoyage technique.
+    try_strip_trail_group(&mut base);
+
+    // TRAIL_GROUP_STUCK : groupe collé après un tag codec (ex: résidu "x264-Tsundere-Raws").
     base = regex::TRAIL_GROUP_STUCK.replace(&base, "").to_string();
 
     // ── Phase 8 : Nettoyage final du titre ───────────────────────────────
@@ -421,21 +426,27 @@ pub fn clean_filename(
 
     // ── Phase 10 : Construction du nom suggéré ───────────────────────────
 
-    // Un fichier est considéré comme un film si :
-    // - pas de saison/épisode détecté
-    // - l'année est entre parenthèses dans le nom original (ex: "Show (2026)")
-    //   OU l'année apparaît seule juste après le titre (pas entourée de tags techniques)
-    // Heuristique : on vérifie que l'année est dans YEAR_PAREN ou
-    // que le nom original contient "Titre Année " (pas "Titre Année SUBFRENCH").
+    // Un fichier est considéré comme un film si toutes ces conditions sont vraies :
+    //   - aucun marqueur saison/épisode détecté,
+    //   - une année a été trouvée dans le nom,
+    //   - ET soit l'année était entre parenthèses (signal fort : "Titre (2022)"),
+    //     soit l'année n'est PAS suivie de tags techniques.
+    //
+    // Contre-exemple : "Heroines.2026.VOSTFR.1080p.WEB-DL.mkv"
+    //   → looks_technical = true → is_movie = false → l'année n'est pas ajoutée
+    //     (c'est un millésime de série, pas un film).
+    //
+    // BUG-01 — correction : l'original retournait `looks_technical` au lieu de
+    // `!looks_technical`, ce qui inversait complètement la détection film/série.
     let is_movie = season_episode.is_empty() && !year.is_empty() && {
         if year_in_paren {
+            // Année entre parenthèses → film, sans ambiguïté.
             true
         } else {
-            // L'année est suivie de tags techniques → c'est une série/anime avec millésime
+            // Année sans parenthèses : film seulement si rien de technique ne suit.
             let after_year = regex::YEAR.find(&base_raw)
                 .map(|m| base_raw[m.end()..].trim())
                 .unwrap_or("");
-            // Si ce qui suit l'année ressemble à des tags (résolution, source, codec…)
             let looks_technical = regex::RESOLUTION.is_match(after_year)
                 || regex::SRC_WEBDL.is_match(after_year)
                 || regex::SRC_WEBRIP.is_match(after_year)
@@ -445,7 +456,7 @@ pub fn clean_filename(
                 || after_year.to_uppercase().contains("VOSTFR")
                 || after_year.to_uppercase().contains("FRENCH")
                 || after_year.to_uppercase().contains("MULTI");
-            looks_technical
+            !looks_technical  // ← BUG-01 : était `looks_technical` (inversé)
         }
     };
 
