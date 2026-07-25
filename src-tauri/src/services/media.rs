@@ -28,11 +28,16 @@ use crate::commands::settings::load_config;
 
 pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, String> {
     let ffprobe = ffprobe_path();
-    let output = tokio::process::Command::new(&ffprobe)
+    // BUG-04 : CREATE_NO_WINDOW (0x08000000) est un flag Win32 ; on l'applique
+    // uniquement sur Windows pour que le code compile sur les autres cibles.
+    let mut ffprobe_cmd = tokio::process::Command::new(&ffprobe);
+    ffprobe_cmd
         .args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams", &path])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .creation_flags(0x08000000)
+        .stderr(Stdio::null());
+    #[cfg(target_os = "windows")]
+    ffprobe_cmd.creation_flags(0x08000000);
+    let output = ffprobe_cmd
         .output()
         .await
         .map_err(|e| format!("ffprobe error: {e}"))?;
@@ -118,9 +123,24 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
         hdr_from_name
     } else {
         match color_transfer.as_str() {
-            "smpte2084"    => "HDR10".to_string(),  // PQ — HDR10 et HDR10+
-            "arib-std-b67" => "HLG".to_string(),    // HLG broadcast
-            _              => String::new(),         // SDR ou inconnu
+            "smpte2084" => {
+                // PQ — courbe de transfer commune à HDR10 **et** HDR10+.
+                // HDR10+ se distingue par la présence de métadonnées dynamiques
+                // (type "HDR10+ Dynamic Metadata") dans side_data_list du stream vidéo.
+                // Sans ce check, un fichier HDR10+ serait annoté "HDR10" dans le
+                // nom de sortie et dans les notifications Discord.
+                let has_hdr10plus = video_stream
+                    .and_then(|v| v["side_data_list"].as_array())
+                    .map(|list| {
+                        list.iter().any(|sd| {
+                            sd["side_data_type"].as_str() == Some("HDR10+ Dynamic Metadata")
+                        })
+                    })
+                    .unwrap_or(false);
+                if has_hdr10plus { "HDR10+".to_string() } else { "HDR10".to_string() }
+            }
+            "arib-std-b67" => "HLG".to_string(), // HLG broadcast
+            _              => String::new(),       // SDR ou inconnu
         }
     };
 
@@ -290,7 +310,25 @@ pub async fn start_encoding(
             }
         }
         if audio_index == 0 {
-            // Fallback : aucune piste ne correspond aux langues — on mappe tout et on applique la règle __default__
+            // Fallback : aucune piste ne correspond aux langues — on mappe tout et on applique la règle __default__.
+            // BUG-05 : on avertit explicitement l'UI et les logs Rust pour que l'utilisateur sache
+            // que des pistes non désirées (commentaires, audiodescription…) peuvent être incluses.
+            let langs_str = job.audio_langs.join(", ");
+            eprintln!(
+                "[WARN][audio-fallback] Aucune piste audio ne correspond aux langues [{}] \
+                 pour « {} » — fallback sur 0:a (toutes les pistes incluses).",
+                langs_str,
+                job.input_path,
+            );
+            let _ = app.emit("encode-warning", serde_json::json!({
+                "job_id":  job.job_id,
+                "file":    job.input_path,
+                "message": format!(
+                    "Aucune piste audio ne correspond aux langues demandées [{}]. \
+                     Toutes les pistes audio sont incluses en fallback.",
+                    langs_str,
+                ),
+            }));
             cmd_args.extend(["-map".into(), "0:a".into()]);
             let default_rule = crate::models::StreamAudioRule {
                 action: "reencode".to_string(),
@@ -422,13 +460,16 @@ pub async fn start_encoding(
         ]);
 
         // Spawn ffmpeg
-        let mut child = match Command::new(&ffmpeg)
+        // BUG-04 : CREATE_NO_WINDOW uniquement sur Windows.
+        let mut ffmpeg_cmd = Command::new(&ffmpeg);
+        ffmpeg_cmd
             .args(&cmd_args)
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .creation_flags(0x08000000)
-            .spawn()
-        {
+            .stderr(Stdio::piped());
+        #[cfg(target_os = "windows")]
+        ffmpeg_cmd.creation_flags(0x08000000);
+
+        let mut child = match ffmpeg_cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
                 results.push(FileResult {
@@ -443,6 +484,37 @@ pub async fn start_encoding(
                 continue;
             }
         };
+
+        // BUG-03 : stocker le PID **immédiatement** après le spawn, avant toute
+        // autre opération. Si l'on attend (comme avant) d'avoir configuré stdout/
+        // stderr, il existe une fenêtre race où skip_ffmpeg_process() lit NO_PID,
+        // ne tue rien, mais renvoie false sans jamais setter SKIP — le fichier
+        // continue alors de s'encoder silencieusement.
+        //
+        // En stockant ici avec Release, tout thread qui lit CHILD_PID avec
+        // Acquire après ce point verra le vrai PID.
+        if let Some(pid) = child.id() {
+            CHILD_PID.store(pid, Ordering::Release);
+        }
+        // Check de rattrapage : SKIP a peut-être été positionné dans la très
+        // courte fenêtre entre le reset de CHILD_PID en tête d'itération et le
+        // store ci-dessus. Dans ce cas, skip_ffmpeg_process() a lu NO_PID et n'a
+        // pas pu tuer le process. On le fait maintenant via child.kill() (handle
+        // encore disponible) et on passe au fichier suivant.
+        if SKIP.load(Ordering::Acquire) {
+            let _ = child.kill().await;
+            CHILD_PID.store(u32::MAX, Ordering::Release);
+            results.push(FileResult {
+                job_id: job.job_id.clone(),
+                path: job.input_path.clone(),
+                name: filename_of(&job.input_path),
+                status: "skipped".to_string(),
+                original_mb, encoded_mb: 0.0,
+                duration_secs: 0.0,
+                error_msg: None,
+            });
+            continue;
+        }
 
         // Lecture progression
         let stdout = child.stdout.take().unwrap();
@@ -504,12 +576,10 @@ pub async fn start_encoding(
         let file_name = filename_of(&job.input_path);
 
         {
-            // PID : Release pour que pause/kill voient le handle après le spawn.
-            if let Some(pid) = child.id() {
-                CHILD_PID.store(pid, Ordering::Release);
-            }
+            // Le PID est déjà stocké plus haut (BUG-03). On met à jour les
+            // métadonnées stables ici (une fois par fichier, jamais depuis la
+            // boucle chaude).
             FILE_INDEX.store(idx, Ordering::Relaxed);
-            // Métadonnées stables — lock bref, jamais depuis la boucle chaude.
             lock_meta().current_file = file_name.clone();
         }
 

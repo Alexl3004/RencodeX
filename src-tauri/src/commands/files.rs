@@ -67,15 +67,19 @@ pub async fn list_subtitle_tracks(path: String) -> Result<Vec<SubtitleTrack>, St
     let ffprobe = std::path::Path::new(&cfg.ffmpeg_path)
         .with_file_name(if cfg!(windows) { "ffprobe.exe" } else { "ffprobe" });
 
-    let output = tokio::process::Command::new(&ffprobe)
-        .args([
-            "-v", "quiet",
-            "-print_format", "json",
-            "-show_streams",
-            "-select_streams", "s",
-            &path,
-        ])
-        .creation_flags(0x08000000)
+    // BUG-04 : CREATE_NO_WINDOW (0x08000000) est un flag Win32 ; conditionnel
+    // pour que le code compile sur les cibles non-Windows.
+    let mut ffprobe_cmd = tokio::process::Command::new(&ffprobe);
+    ffprobe_cmd.args([
+        "-v", "quiet",
+        "-print_format", "json",
+        "-show_streams",
+        "-select_streams", "s",
+        &path,
+    ]);
+    #[cfg(target_os = "windows")]
+    ffprobe_cmd.creation_flags(0x08000000);
+    let output = ffprobe_cmd
         .output()
         .await
         .map_err(|e| format!("ffprobe introuvable : {}", e))?;
@@ -116,14 +120,17 @@ pub async fn extract_subtitles(
 
     let cfg = resolve_config(load_config());
 
-    let mut child = tokio::process::Command::new(&cfg.ffmpeg_path)
-        .args([
-            "-y",
-            "-i", &source_path,
-            "-map", &format!("0:s:{}", track_index),
-            &output_path,
-        ])
-        .creation_flags(0x08000000)
+    // BUG-04 : conditionnel sur Windows uniquement.
+    let mut ffmpeg_cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
+    ffmpeg_cmd.args([
+        "-y",
+        "-i", &source_path,
+        "-map", &format!("0:s:{}", track_index),
+        &output_path,
+    ]);
+    #[cfg(target_os = "windows")]
+    ffmpeg_cmd.creation_flags(0x08000000);
+    let mut child = ffmpeg_cmd
         .spawn()
         .map_err(|e| format!("Erreur lancement ffmpeg : {}", e))?;
 
