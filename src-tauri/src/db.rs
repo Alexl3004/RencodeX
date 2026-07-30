@@ -13,7 +13,7 @@ use sea_orm::{
 };
 
 use crate::entities::{
-    encode_sessions, encoded_files, extract_sessions, file_records, stats,
+    encode_sessions, extract_sessions, file_records, stats,
 };
 use crate::models::{EncodeSession, ExtractSession, FileRecord, Stats};
 
@@ -353,35 +353,6 @@ pub async fn save_stats_to_db(s: &Stats) -> Result<(), sea_orm::DbErr> {
     Ok(())
 }
 
-/// Enregistre un fichier encodé dans `encoded_files` et renvoie son `id`.
-///
-/// `session_id` peut être `None` si l'encodage n'est pas rattaché à une session.
-pub async fn save_encoded_file(
-    session_id: Option<i32>,
-    name: &str,
-    original_mb: f64,
-    encoded_mb: f64,
-    ratio_pct: f64,
-    duration_s: f64,
-    encode_secs: f64,
-    encoded_at: &str,
-) -> Result<i32, sea_orm::DbErr> {
-    let row = encoded_files::ActiveModel {
-        session_id:  Set(session_id),
-        name:        Set(name.to_string()),
-        original_mb: Set(original_mb),
-        encoded_mb:  Set(encoded_mb),
-        ratio_pct:   Set(ratio_pct),
-        duration_s:  Set(duration_s),
-        encode_secs: Set(encode_secs),
-        encoded_at:  Set(encoded_at.to_string()),
-        ..Default::default()
-    }
-    .insert(conn())
-    .await?;
-
-    Ok(row.id)
-}
 
 // ── Helpers privés ────────────────────────────────────────────────────────────
 

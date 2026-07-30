@@ -260,6 +260,7 @@ fn main() {
                 let is_encoding = crate::state::ENCODING.load(std::sync::atomic::Ordering::Acquire);
 
                 if !is_encoding {
+                    window.destroy().ok();
                     return;
                 }
 
