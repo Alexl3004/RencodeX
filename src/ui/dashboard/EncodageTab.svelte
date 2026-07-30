@@ -20,6 +20,7 @@
     totalSecs,
     avgSecs,
     totalFiles,
+    totalLaunched,
   }: {
     loaded: boolean;
     hasData: boolean;
@@ -32,7 +33,12 @@
     totalSecs: number;
     avgSecs: number;
     totalFiles: number;
+    totalLaunched: number;
   } = $props();
+
+  let successRate = $derived(
+    totalLaunched > 0 ? Math.round((totalFiles / totalLaunched) * 100) : 100
+  );
 
   function formatDuration(secs: number): string {
     if (secs <= 0) return "--";
@@ -101,7 +107,7 @@
       </div>
     </div>
 
-    <!-- Stats grid 4 colonnes -->
+    <!-- Stats grid 6 colonnes -->
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-icon-row">
@@ -122,7 +128,19 @@
           <FileCheck2 class="w-4 h-4 stat-icon" />
           <span class="stat-label">Fichiers encodés</span>
         </div>
-        <div class="stat-value">{totalFiles}</div>
+        <div class="stat-value">
+          {totalFiles}
+          {#if totalLaunched > totalFiles}
+            <span class="stat-value-sub">/ {totalLaunched}</span>
+          {/if}
+        </div>
+      </div>
+      <div class="stat-card {successRate < 80 ? 'stat-card--warn' : successRate === 100 ? 'stat-card--ok' : ''}">
+        <div class="stat-icon-row">
+          <FileCheck2 class="w-4 h-4 stat-icon" />
+          <span class="stat-label">Taux de succès</span>
+        </div>
+        <div class="stat-value {successRate < 80 ? 'stat-value--warn' : 'stat-value--ok'}">{successRate}%</div>
       </div>
       <div class="stat-card">
         <div class="stat-icon-row">
@@ -130,6 +148,13 @@
           <span class="stat-label">Taille moy. entrée</span>
         </div>
         <div class="stat-value">{formatSize(avgInputMb)}</div>
+      </div>
+      <div class="stat-card stat-card--accent">
+        <div class="stat-icon-row">
+          <TrendingDown class="w-4 h-4" style="color:var(--color-accent);" />
+          <span class="stat-label">Taille moy. sortie</span>
+        </div>
+        <div class="stat-value" style="color:var(--color-accent);">{formatSize(avgOutputMb)}</div>
       </div>
     </div>
 
@@ -177,8 +202,10 @@
 
 <style>
   .content-section {
-    padding: 32px 40px;
+    padding: 20px 16px;
     width: 100%;
+    box-sizing: border-box;
+    container-type: inline-size;
   }
   .section-header {
     margin-bottom: 28px;
@@ -261,7 +288,7 @@
   }
   .hero-value {
     font-family: "Geist Mono", monospace;
-    font-size: 36px;
+    font-size: clamp(22px, 5cqi, 36px);
     font-weight: 700;
     line-height: 1;
     color: var(--color-success);
@@ -282,9 +309,15 @@
   /* Stats grid */
   .stats-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
     margin-bottom: 14px;
+  }
+  @container (min-width: 340px) {
+    .stats-grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
   }
   .stat-card {
     padding: 6px 10px;
@@ -294,6 +327,26 @@
     border-radius: var(--radius-sm);
     background: var(--color-panel);
     border: 1px solid var(--color-border);
+  }
+  .stat-card--accent {
+    border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 5%, var(--color-panel));
+  }
+  .stat-card--ok {
+    border-color: color-mix(in srgb, var(--color-success) 30%, var(--color-border));
+    background: color-mix(in srgb, var(--color-success) 5%, var(--color-panel));
+  }
+  .stat-card--warn {
+    border-color: color-mix(in srgb, var(--color-warning) 30%, var(--color-border));
+    background: color-mix(in srgb, var(--color-warning) 5%, var(--color-panel));
+  }
+  .stat-value--ok  { color: var(--color-success); }
+  .stat-value--warn { color: var(--color-warning); }
+  .stat-value-sub {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--color-subtext2);
+    margin-left: 3px;
   }
   .stat-icon-row {
     display: flex;
@@ -326,7 +379,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    padding: 24px 28px 20px;
+    padding: 16px 16px 14px;
   }
   .bar-chart-custom {
     display: flex;
@@ -357,7 +410,8 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    flex: 0 0 80px;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .bar-val {
     font-family: "Geist Mono", monospace;

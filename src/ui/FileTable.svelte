@@ -834,7 +834,8 @@
                 {isSelected ? 'row-selected' : ''}
                 {inSelMode && isEligible ? 'row-sel-mode' : ''}
                 {!inSelMode ? 'row-clickable' : ''}
-                {inSelMode && !isEligible ? 'row-sel-disabled' : ''}"
+                {inSelMode && !isEligible ? 'row-sel-disabled' : ''}
+                {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}"
               oncontextmenu={(e) => openCtx(e, file)}
               onclick={(e) => {
                 if ((e.target as HTMLElement).closest("button")) return;
@@ -970,6 +971,11 @@
                         100
                       ).toFixed(1)}%
                     </span>
+                    {#if file.result.encode_secs > 0}
+                      <span class="font-mono text-[9px]" style="color: var(--color-subtext); opacity: 0.65;" title="Temps d'encodage">
+                        ⏱ {formatDuration(file.result.encode_secs)}
+                      </span>
+                    {/if}
                   </div>
                 {:else}
                   <span class="font-mono text-[10px] {getStatusColor(file)}"
@@ -1284,6 +1290,11 @@
     animation: row-in 0.16s ease-out both;
     height: 44px;
     max-height: 44px;
+  }
+  /* Les lignes "done" affichent 3 infos dans la colonne Statut (label + ratio + temps d'encodage). */
+  tbody tr.row-done {
+    height: 58px;
+    max-height: 58px;
   }
   tbody td {
     overflow: hidden;

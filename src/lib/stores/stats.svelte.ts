@@ -11,10 +11,11 @@ interface FileRecord {
 
 // ── Session d'encodage ─────────────────────────────────────────────────────
 interface EncodeSession {
-  date:      string;
-  files:     number;
-  ratio_pct: number;
-  saved_mb:  number;
+  date:        string;
+  files:       number;
+  ratio_pct:   number;
+  saved_mb:    number;
+  encode_secs: number;
 }
 
 // ── Session d'extraction ───────────────────────────────────────────────────
@@ -170,10 +171,11 @@ function createStats() {
         ? ((sessionOriginalMb - sessionEncodedMb) / sessionOriginalMb) * 100
         : 0;
       const newSession: EncodeSession = {
-        date:      new Date().toISOString(),
-        files:     okFiles.length,
-        ratio_pct: sessionRatio,
-        saved_mb:  Math.max(0, sessionOriginalMb - sessionEncodedMb),
+        date:        new Date().toISOString(),
+        files:       okFiles.length,
+        ratio_pct:   sessionRatio,
+        saved_mb:    Math.max(0, sessionOriginalMb - sessionEncodedMb),
+        encode_secs: summary.total_secs,
       };
       encodeSessions = [newSession, ...encodeSessions].slice(0, MAX_SESSIONS);
     }

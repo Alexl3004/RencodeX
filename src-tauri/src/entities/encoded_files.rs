@@ -11,6 +11,7 @@ pub struct Model {
     pub encoded_mb: f64,
     pub ratio_pct: f64,
     pub duration_s: f64,
+    pub encode_secs: f64,
     pub encoded_at: String,
 }
 

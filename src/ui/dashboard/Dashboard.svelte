@@ -17,6 +17,7 @@
 
   // ── Stats dérivées ──────────────────────────────────────────────────────
   let totalFiles = $derived(stats.totalFiles);
+  let totalLaunched = $derived(stats.totalLaunched);
   let totalSavedMb = $derived(stats.totalSavedMb);
   let totalOriginalMb = $derived(stats.totalOriginalMb);
   let totalEncodedMb = $derived(stats.totalEncodedMb);
@@ -117,6 +118,7 @@
         {totalSecs}
         {avgSecs}
         {totalFiles}
+        {totalLaunched}
       />
     {:else if activeSection === "historique"}
       <HistoryTab
@@ -180,11 +182,12 @@
     height: 100%;
     overflow: hidden;
     background: var(--color-surface);
+    container-type: inline-size;
   }
 
   /* ── Sidebar ── */
   .sidebar {
-    width: 200px;
+    width: 160px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -193,7 +196,7 @@
     overflow: hidden;
   }
   .sidebar-header {
-    padding: 20px 16px 14px;
+    padding: 14px 12px 10px;
     border-bottom: 1px solid var(--color-border);
     flex-shrink: 0;
   }
@@ -224,9 +227,9 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 14px;
-    min-height: 48px;
+    gap: 8px;
+    padding: 7px 10px;
+    min-height: 40px;
     width: 100%;
     background: transparent;
     border: none;
@@ -332,6 +335,70 @@
   :global(.reset-btn:hover) {
     border-color: var(--color-danger);
     color: var(--color-danger);
+  }
+
+  /* ── Layout narrow (petite fenêtre) ── */
+  @container (max-width: 380px) {
+    .page-root:not(.page-root--horizontal) {
+      flex-direction: column-reverse;
+    }
+    .page-root:not(.page-root--horizontal) .sidebar {
+      width: 100%;
+      height: auto;
+      flex-direction: row;
+      align-items: center;
+      border-right: none;
+      border-top: 1px solid var(--color-border);
+      padding: 0 8px;
+      flex-shrink: 0;
+      overflow-x: auto;
+    }
+    .page-root:not(.page-root--horizontal) .sidebar-header,
+    .page-root:not(.page-root--horizontal) .sidebar-footer {
+      display: none;
+    }
+    .page-root:not(.page-root--horizontal) .sidebar-nav {
+      flex-direction: row;
+      padding: 0;
+      gap: 2px;
+      overflow: visible;
+      flex: 1;
+      justify-content: space-around;
+    }
+    .page-root:not(.page-root--horizontal) .nav-item {
+      flex-direction: column;
+      min-height: 44px;
+      width: auto;
+      flex: 1;
+      padding: 6px 4px;
+      gap: 3px;
+      border-left: none;
+      border-top: 2px solid transparent;
+      border-radius: 0;
+      justify-content: center;
+      align-items: center;
+    }
+    .page-root:not(.page-root--horizontal) .nav-item--active {
+      border-left-color: transparent;
+      border-top-color: var(--color-accent);
+    }
+    .page-root:not(.page-root--horizontal) .nav-item-indicator {
+      display: none;
+    }
+    .page-root:not(.page-root--horizontal) .nav-item-text {
+      align-items: center;
+    }
+    .page-root:not(.page-root--horizontal) .nav-item-desc {
+      display: none;
+    }
+    .page-root:not(.page-root--horizontal) .nav-item-label {
+      font-size: 9px;
+    }
+    .page-root:not(.page-root--horizontal) .content-panel {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
+    }
   }
 
   /* ── Layout horizontal ── */

@@ -98,6 +98,8 @@ pub struct FileResult {
     pub original_mb: f64,
     pub encoded_mb: f64,
     pub duration_secs: f64,
+    /// Durée réelle de l'encodage FFmpeg (secondes horloge).
+    pub encode_secs: f64,
     pub error_msg: Option<String>,
 }
 
@@ -340,6 +342,7 @@ pub struct EncodeSession {
     #[serde(default)] pub files:     u32,
     #[serde(default)] pub ratio_pct: f64,
     #[serde(default)] pub saved_mb:  f64,
+    #[serde(default)] pub encode_secs: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

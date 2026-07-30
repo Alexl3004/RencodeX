@@ -64,8 +64,18 @@
     [...encodeSessions].reverse().map((s, i) => ({ x: i, y: s.ratio_pct })),
   );
 
+  function formatDuration(secs: number): string {
+    if (!secs || secs <= 0) return "--";
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = Math.floor(secs % 60);
+    if (h > 0) return `${h}h ${m.toString().padStart(2, "0")}m`;
+    if (m > 0) return `${m}m ${s.toString().padStart(2, "0")}s`;
+    return `${s}s`;
+  }
+
   // Sorting
-  type SortCol = "date" | "files" | "saved_mb" | "ratio_pct";
+  type SortCol = "date" | "files" | "saved_mb" | "ratio_pct" | "encode_secs";
   type SortDir = "asc" | "desc";
 
   let sortCol = $state<SortCol>("date");
@@ -140,6 +150,13 @@
               <span class="ls-stat-label">Compression</span>
               <span class="ls-stat-value ls-stat-value--accent"
                 >−{lastSession.ratio_pct.toFixed(1)}%</span
+              >
+            </div>
+            <div class="ls-divider"></div>
+            <div class="ls-stat">
+              <span class="ls-stat-label">Durée</span>
+              <span class="ls-stat-value ls-stat-value--muted"
+                >{formatDuration(lastSession.encode_secs)}</span
               >
             </div>
           </div>
@@ -254,10 +271,11 @@
         <div class="table-wrap">
           <table class="sess-table">
             <colgroup>
-              <col style="width: 34%;" />
-              <col style="width: 22%;" />
-              <col style="width: 22%;" />
-              <col style="width: 22%;" />
+              <col style="width: 28%;" />
+              <col style="width: 17%;" />
+              <col style="width: 19%;" />
+              <col style="width: 19%;" />
+              <col style="width: 17%;" />
             </colgroup>
             <thead>
               <tr>
@@ -321,6 +339,21 @@
                     >
                   </button>
                 </th>
+                <th class="th-right">
+                  <button
+                    class="th-sort-btn th-sort-right"
+                    onclick={() => toggleSort("encode_secs")}
+                  >
+                    Durée
+                    <span class="sort-icon"
+                      >{sortCol === "encode_secs"
+                        ? sortDir === "asc"
+                          ? "↑"
+                          : "↓"
+                        : "↕"}</span
+                    >
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -336,6 +369,7 @@
                   >
                   <td class="td-right td-saved">{formatSize(s.saved_mb)}</td>
                   <td class="td-right td-ratio">−{s.ratio_pct.toFixed(1)}%</td>
+                  <td class="td-right td-duration">{formatDuration(s.encode_secs)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -348,10 +382,11 @@
 
 <style>
   .content-section {
-    padding: 32px 40px;
+    padding: 20px 16px;
     width: 100%;
     box-sizing: border-box;
     min-width: 0;
+    container-type: inline-size;
   }
   .section-header {
     margin-bottom: 24px;
@@ -408,19 +443,25 @@
   /* ── Rangée 1 : Dernière session + Total ── */
   .row-top {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 16px;
+    grid-template-columns: 1fr;
+    gap: 12px;
     margin-bottom: 20px;
     min-width: 0;
+  }
+  @container (min-width: 380px) {
+    .row-top {
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+    }
   }
   .top-card {
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    padding: 18px 22px;
+    padding: 14px 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
   }
   .top-card--last {
@@ -428,8 +469,13 @@
     min-width: 0;
   }
   .top-card--total {
-    width: 200px;
+    min-width: 0;
     flex-shrink: 0;
+  }
+  @container (min-width: 380px) {
+    .top-card--total {
+      width: 180px;
+    }
   }
 
   /* Dernière session */
@@ -465,7 +511,7 @@
   }
   .ls-stat-value {
     font-family: "Geist Mono", monospace;
-    font-size: 20px;
+    font-size: clamp(14px, 3.5cqi, 20px);
     font-weight: 700;
     color: var(--color-text);
     line-height: 1;
@@ -476,11 +522,14 @@
   .ls-stat-value--accent {
     color: var(--color-accent);
   }
+  .ls-stat-value--muted {
+    color: var(--color-subtext);
+  }
 
   /* Total sessions */
   .total-number {
     font-family: "Geist Mono", monospace;
-    font-size: 36px;
+    font-size: clamp(24px, 5cqi, 36px);
     font-weight: 700;
     color: var(--color-text);
     line-height: 1;
@@ -512,8 +561,14 @@
   }
   .records-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  @container (min-width: 320px) {
+    .records-row {
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
   }
   .record-card {
     padding: 16px 18px;
@@ -591,6 +646,7 @@
     border-radius: var(--radius-sm);
     max-height: 300px;
     overflow-y: overlay;
+    overflow-x: auto;
     position: relative;
   }
   .table-wrap::-webkit-scrollbar {
@@ -610,6 +666,7 @@
   .sess-table {
     table-layout: fixed;
     width: 100%;
+    min-width: 380px;
     text-align: left;
     font-size: 11px;
     border-collapse: collapse;
@@ -706,5 +763,8 @@
   .td-ratio {
     font-weight: 700;
     color: var(--color-accent);
+  }
+  .td-duration {
+    color: var(--color-subtext2);
   }
 </style>

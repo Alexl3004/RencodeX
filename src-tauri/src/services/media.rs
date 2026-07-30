@@ -243,7 +243,7 @@ pub async fn start_encoding(
                 path: job.input_path.clone(),
                 name: filename_of(&job.input_path),
                 status: "cancelled".to_string(),
-                original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, error_msg: None,
+                original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0, error_msg: None,
             });
             continue;
         }
@@ -478,7 +478,7 @@ pub async fn start_encoding(
                     name: filename_of(&job.input_path),
                     status: "error".to_string(),
                     original_mb, encoded_mb: 0.0,
-                    duration_secs: 0.0,
+                    duration_secs: 0.0, encode_secs: 0.0,
                     error_msg: Some(e.to_string()),
                 });
                 continue;
@@ -510,7 +510,7 @@ pub async fn start_encoding(
                 name: filename_of(&job.input_path),
                 status: "skipped".to_string(),
                 original_mb, encoded_mb: 0.0,
-                duration_secs: 0.0,
+                duration_secs: 0.0, encode_secs: 0.0,
                 error_msg: None,
             });
             continue;
@@ -833,7 +833,7 @@ pub async fn start_encoding(
                     else if skipped { "skipped".to_string() }
                     else if ok      { "ok".to_string() }
                     else            { "error".to_string() },
-            original_mb, encoded_mb, duration_secs: elapsed,
+            original_mb, encoded_mb, duration_secs: file_duration, encode_secs: elapsed,
             error_msg: if ok || cancelled || skipped { None } else { ffmpeg_stderr.clone() },
         });
 
@@ -847,6 +847,7 @@ pub async fn start_encoding(
                            else       { "error" },
             "original_mb": original_mb,
             "encoded_mb":  encoded_mb,
+            "encode_secs": elapsed,
             "error_msg":   if ok || cancelled || skipped { serde_json::Value::Null }
                            else { serde_json::Value::String(
                                ffmpeg_stderr.clone().unwrap_or_default()

@@ -96,6 +96,8 @@ export interface FileResult {
   original_mb: number;
   encoded_mb: number;
   duration_secs: number;
+  /** Durée réelle de l'encodage FFmpeg en secondes horloge. */
+  encode_secs: number;
   error_msg?: string;
 }
 

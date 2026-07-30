@@ -17,9 +17,10 @@ CREATE TABLE IF NOT EXISTS stats (
 CREATE TABLE IF NOT EXISTS encode_sessions (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     date      TEXT    NOT NULL,
-    files     INTEGER NOT NULL DEFAULT 0,
-    ratio_pct REAL    NOT NULL DEFAULT 0,
-    saved_mb  REAL    NOT NULL DEFAULT 0
+    files      INTEGER NOT NULL DEFAULT 0,
+    ratio_pct  REAL    NOT NULL DEFAULT 0,
+    saved_mb   REAL    NOT NULL DEFAULT 0,
+    encode_secs REAL   NOT NULL DEFAULT 0
 );
 
 -- Sessions d'extraction de sous-titres
@@ -49,8 +50,15 @@ CREATE TABLE IF NOT EXISTS encoded_files (
     encoded_mb  REAL NOT NULL DEFAULT 0,
     ratio_pct   REAL NOT NULL DEFAULT 0,
     duration_s  REAL NOT NULL DEFAULT 0,
+    encode_secs REAL NOT NULL DEFAULT 0,
     encoded_at  TEXT NOT NULL
 );
 
 -- Ligne stats par défaut
 INSERT OR IGNORE INTO stats (id) VALUES (1);
+-- Ajout du temps d'encodage réel (secondes horloge) sur les bases existantes.
+-- ALTER TABLE ignore l'erreur si la colonne existe déjà (SQLite ne supporte pas IF NOT EXISTS ici).
+ALTER TABLE encoded_files ADD COLUMN encode_secs REAL NOT NULL DEFAULT 0;
+
+-- Ajout du temps d'encodage total de la session sur les bases existantes.
+ALTER TABLE encode_sessions ADD COLUMN encode_secs REAL NOT NULL DEFAULT 0;

@@ -9,6 +9,7 @@ pub struct Model {
     pub files: i32,
     pub ratio_pct: f64,
     pub saved_mb: f64,
+    pub encode_secs: f64,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

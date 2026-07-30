@@ -13,7 +13,7 @@ use sea_orm::{
 };
 
 use crate::entities::{
-    encode_sessions, extract_sessions, file_records, stats,
+    encode_sessions, encoded_files, extract_sessions, file_records, stats,
 };
 use crate::models::{EncodeSession, ExtractSession, FileRecord, Stats};
 
@@ -68,11 +68,21 @@ pub async fn init() {
         .expect("Impossible d'ouvrir la base de données SQLite");
 
     // Migrations DDL via fichier SQL embarqué.
+    // Le ALTER TABLE pour encode_secs est isolé et géré séparément (idempotent).
     let sql = include_str!("migrations/m20240101_000001_init.sql");
     for statement in sql.split(';').map(str::trim).filter(|s: &&str| !s.is_empty()) {
-        sea_orm::ConnectionTrait::execute_unprepared(&db, statement)
-            .await
-            .expect("Erreur lors de la migration DDL");
+        let is_alter_col = (statement.contains("encoded_files") || statement.contains("encode_sessions"))
+            && statement.contains("encode_secs");
+        let result = sea_orm::ConnectionTrait::execute_unprepared(&db, statement).await;
+        if let Err(e) = result {
+            // ALTER TABLE échoue si la colonne existe déjà (base déjà migrée) :
+            // on ignore cette erreur précise, on panique sur tout le reste.
+            if is_alter_col && e.to_string().contains("duplicate column") {
+                // Colonne déjà présente → rien à faire.
+            } else {
+                panic!("Erreur lors de la migration DDL : {}", e);
+            }
+        }
     }
 
     DB.set(db).expect("DB déjà initialisé");
@@ -152,6 +162,7 @@ async fn migrate_from_json() {
             files: Set(session.files as i32),
             ratio_pct: Set(session.ratio_pct),
             saved_mb: Set(session.saved_mb),
+            encode_secs: Set(session.encode_secs),
             ..Default::default()
         }
         .insert(conn())
@@ -243,10 +254,11 @@ pub async fn load_stats_from_db() -> Result<Stats, sea_orm::DbErr> {
         encode_sessions: encode_rows
             .into_iter()
             .map(|s| EncodeSession {
-                date:      s.date,
-                files:     s.files as u32,
-                ratio_pct: s.ratio_pct,
-                saved_mb:  s.saved_mb,
+                date:       s.date,
+                files:      s.files as u32,
+                ratio_pct:  s.ratio_pct,
+                saved_mb:   s.saved_mb,
+                encode_secs: s.encode_secs,
             })
             .collect(),
         extract_sessions: extract_rows
@@ -301,6 +313,7 @@ pub async fn save_stats_to_db(s: &Stats) -> Result<(), sea_orm::DbErr> {
                 files: Set(session.files as i32),
                 ratio_pct: Set(session.ratio_pct),
                 saved_mb: Set(session.saved_mb),
+                encode_secs: Set(session.encode_secs),
                 ..Default::default()
             }
             .insert(conn())
@@ -338,6 +351,36 @@ pub async fn save_stats_to_db(s: &Stats) -> Result<(), sea_orm::DbErr> {
     }
 
     Ok(())
+}
+
+/// Enregistre un fichier encodé dans `encoded_files` et renvoie son `id`.
+///
+/// `session_id` peut être `None` si l'encodage n'est pas rattaché à une session.
+pub async fn save_encoded_file(
+    session_id: Option<i32>,
+    name: &str,
+    original_mb: f64,
+    encoded_mb: f64,
+    ratio_pct: f64,
+    duration_s: f64,
+    encode_secs: f64,
+    encoded_at: &str,
+) -> Result<i32, sea_orm::DbErr> {
+    let row = encoded_files::ActiveModel {
+        session_id:  Set(session_id),
+        name:        Set(name.to_string()),
+        original_mb: Set(original_mb),
+        encoded_mb:  Set(encoded_mb),
+        ratio_pct:   Set(ratio_pct),
+        duration_s:  Set(duration_s),
+        encode_secs: Set(encode_secs),
+        encoded_at:  Set(encoded_at.to_string()),
+        ..Default::default()
+    }
+    .insert(conn())
+    .await?;
+
+    Ok(row.id)
 }
 
 // ── Helpers privés ────────────────────────────────────────────────────────────
