@@ -12,7 +12,7 @@ import type {
 import { formatDuration, formatMb } from "./naming";
 import { prefs } from "./prefs.store.svelte";
 import { filesStore } from "./files.store.svelte";
-import type { AudioCodec } from "./types";
+import type { AudioCodec, SubtitleTargetCodec } from "./types";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
 
@@ -195,6 +195,17 @@ function createEncodingStore() {
           streamAudioRules[s.index.toString()] = rule;
         });
 
+      // Résoudre la règle sous-titre pour chaque stream selon son codec source
+      const subRules = prefs.subtitleCodecRules;
+      const streamSubtitleRules: Record<string, { action: "copy" | "convert"; targetCodec: SubtitleTargetCodec }> = {};
+      f.streams
+        .filter((s) => s.codec_type === "subtitle")
+        .forEach((s) => {
+          const srcCodec = s.codec_name.toLowerCase();
+          const rule = subRules[srcCodec] ?? subRules["__default__"] ?? { action: "copy", targetCodec: "srt" as SubtitleTargetCodec };
+          streamSubtitleRules[s.index.toString()] = rule;
+        });
+
       return {
         job_id:             id,
         input_path:         f.path,
@@ -204,7 +215,8 @@ function createEncodingStore() {
         audio_overrides:    filesStore.audioOverrides[f.path] ?? {},
         sub_overrides:      filesStore.subOverrides[f.path]   ?? {},
         streams:            f.streams,
-        stream_audio_rules: streamAudioRules,
+        stream_audio_rules:    streamAudioRules,
+        stream_subtitle_rules: streamSubtitleRules,
         duration_secs:      f.duration_secs,
         fps:                     f.fps ?? 25,
         crf:                     prefs.crf,

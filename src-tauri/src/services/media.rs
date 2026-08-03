@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 use crate::naming::regex::{FFMPEG_FRAME, FFMPEG_SPEED, FFMPEG_OUT_TIME, normalize_hdr_tags};
 
-use crate::models::{StreamInfo, EncodeJob, ProgressEvent, FileResult, EncodeSummary};
+use crate::models::{StreamInfo, EncodeJob, ProgressEvent, FileResult, EncodeSummary, StreamSubtitleRule};
 use std::sync::atomic::Ordering;
 use crate::state::{
     CANCEL, SKIP, PAUSE, ENCODING, CHILD_PID,
@@ -351,6 +351,15 @@ pub async fn start_encoding(
         let mut sub_mapped = false;
         let mut sub_index = 0usize;
         let mut sub_meta: Vec<String> = Vec::new();
+        // Codec args par piste (index → args), pour gérer les conversions mixtes
+        let mut sub_codec_args: Vec<String> = Vec::new();
+
+        // Règle par défaut : copier, ou convertir selon le container si non spécifié
+        let default_sub_rule = StreamSubtitleRule {
+            action: "copy".to_string(),
+            target_codec: if job.container == "mp4" { "mov_text".to_string() } else { "srt".to_string() },
+        };
+
         for stream in &sub_streams {
             let raw_lang = normalize_lang(&stream.language);
             let eff_lang = job.sub_overrides.get(&stream.index.to_string())
@@ -361,6 +370,33 @@ pub async fn start_encoding(
                 sub_meta.extend([
                     format!("-metadata:s:s:{}", sub_index), format!("language={}", eff_lang),
                 ]);
+
+                // Résoudre la règle pour ce stream (par codec source, puis __default__)
+                let src_codec = stream.codec_name.to_lowercase();
+                let rule = job.stream_subtitle_rules
+                    .get(&stream.index.to_string())
+                    .unwrap_or_else(|| {
+                        job.stream_subtitle_rules
+                            .get(&src_codec)
+                            .unwrap_or(&default_sub_rule)
+                    });
+
+                if rule.action == "copy" {
+                    sub_codec_args.extend([
+                        format!("-c:s:{}", sub_index), "copy".into(),
+                    ]);
+                } else {
+                    // Conversion : choisir l'encodeur ffmpeg selon le codec cible
+                    let ffmpeg_codec = match rule.target_codec.as_str() {
+                        "ass"      => "ass",
+                        "mov_text" => "mov_text",
+                        _          => "subrip",  // "srt" → encodeur subrip
+                    };
+                    sub_codec_args.extend([
+                        format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
+                    ]);
+                }
+
                 sub_index += 1;
                 sub_mapped = true;
             }
@@ -438,12 +474,8 @@ pub async fn start_encoding(
         cmd_args.extend(audio_codec_args);
         if !sub_meta.is_empty() {
             cmd_args.extend(sub_meta);
-            if job.container == "mp4" {
-                // Le MP4 ne supporte pas la copie directe des sous-titres ASS/SRT
-                cmd_args.extend(["-c:s".into(), "mov_text".into()]);
-            } else {
-                cmd_args.extend(["-c:s".into(), "copy".into()]);
-            }
+            // Les codecs sont spécifiés par piste via sub_codec_args (ex: -c:s:0 subrip -c:s:1 copy)
+            cmd_args.extend(sub_codec_args);
         }
 
         // Conteneur de sortie : MKV (matroska) ou MP4

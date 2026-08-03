@@ -9,6 +9,13 @@ pub struct StreamAudioRule {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct StreamSubtitleRule {
+    pub action:       String,  // "copy" | "convert"
+    #[serde(rename = "targetCodec")]
+    pub target_codec: String,  // "srt" | "ass" | "mov_text"
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct StreamInfo {
     pub index: u32,
     pub codec_type: String,
@@ -59,6 +66,7 @@ pub struct EncodeJob {
     pub video_mode:      String,   // "encode" | "copy"
     /// Map stream_index → { action: "copy"|"reencode", target_codec: "aac"|"ac3"|"opus" }
     pub stream_audio_rules: HashMap<String, StreamAudioRule>,
+    pub stream_subtitle_rules: HashMap<String, StreamSubtitleRule>,
     pub audio_bitrate:   u32,
     pub spatial_aq:      bool,
     pub temporal_aq:     bool,
@@ -189,6 +197,9 @@ pub struct EncodingPrefs {
     /// Map codec source → { action, targetCodec } — sérialisé depuis le frontend
     #[serde(default)]
     pub audio_codec_rules: std::collections::HashMap<String, StreamAudioRule>,
+    /// Map codec source sous-titre → { action, targetCodec } — sérialisé depuis le frontend
+    #[serde(default)]
+    pub subtitle_codec_rules: std::collections::HashMap<String, StreamSubtitleRule>,
     #[serde(default = "default_audio_bitrate")]
     pub audio_bitrate: u32,
     #[serde(default)]
@@ -285,6 +296,7 @@ impl Default for EncodingPrefs {
             video_mode: default_video_mode(),
             audio_mode: default_audio_mode(),
             audio_codec_rules: std::collections::HashMap::new(),
+            subtitle_codec_rules: std::collections::HashMap::new(),
             audio_bitrate: default_audio_bitrate(),
             spatial_aq: false,
             temporal_aq: false,

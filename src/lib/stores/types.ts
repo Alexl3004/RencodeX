@@ -28,6 +28,24 @@ export type AudioCodec = "aac" | "ac3" | "opus";
 export type AudioMode = "reencode" | "copy";
 export type VideoMode = "encode" | "copy";
 
+// ─── Règles sous-titres par codec source ─────────────────────────────────────
+
+/** Codec cible lors de la conversion de sous-titres */
+export type SubtitleTargetCodec = "srt" | "ass" | "mov_text";
+
+/** Action appliquée à une piste sous-titre selon son codec source */
+export interface SubtitleCodecRule {
+  action: "copy" | "convert";
+  targetCodec: SubtitleTargetCodec; // ignoré si action === "copy"
+}
+
+/**
+ * Map codec source (ffprobe codec_name, lowercase) → règle.
+ * Ex : { subrip: { action:"copy" }, mov_text: { action:"convert", targetCodec:"srt" } }
+ * La clé "__default__" sert de fallback pour tout codec non listé.
+ */
+export type SubtitleCodecRules = Record<string, SubtitleCodecRule>;
+
 // ─── Règles audio par codec source ───────────────────────────────────────────
 
 /** Action appliquée à une piste audio selon son codec source */
@@ -63,6 +81,11 @@ export interface EncodeJob {
    * Résolu dans encoding.store avant envoi au backend.
    */
   stream_audio_rules: Record<string, { action: "copy" | "reencode"; targetCodec: AudioCodec }>;
+  /**
+   * Map stream_index (string) → { action, targetCodec }
+   * Résolu dans encoding.store avant envoi au backend.
+   */
+  stream_subtitle_rules: Record<string, { action: "copy" | "convert"; targetCodec: SubtitleTargetCodec }>;
   duration_secs: number;
   fps: number;
   crf: number;

@@ -4,118 +4,270 @@
     SubExtractFormat,
     SubExtractNaming,
     SubExtractPathMode,
+    SubtitleTargetCodec,
   } from "$lib/stores/types";
   import { FolderOpen } from "@lucide/svelte";
+  import { SegmentedControl } from "@skeletonlabs/skeleton-svelte";
+
+  let subtitleCodecRules = $derived(encoder.subtitleCodecRules);
+  let container          = $derived(encoder.container);
+
+  // Codecs source connus, avec labels lisibles
+  const KNOWN_SUB_CODECS: { id: string; label: string }[] = [
+    { id: "subrip",            label: "SRT"        },
+    { id: "ass",               label: "ASS"        },
+    { id: "ssa",               label: "SSA"        },
+    { id: "webvtt",            label: "WebVTT"     },
+    { id: "mov_text",          label: "MOV_TEXT"   },
+    { id: "hdmv_pgs_subtitle", label: "PGS"        },
+    { id: "dvd_subtitle",      label: "DVD Sub"    },
+    { id: "__default__",       label: "Autre"      },
+  ];
+
+  // Codecs cibles disponibles selon le container
+  const TARGET_CODECS: { id: SubtitleTargetCodec; label: string; mkvOnly: boolean; mp4Only: boolean }[] = [
+    { id: "srt",      label: "SRT",      mkvOnly: false, mp4Only: false },
+    { id: "ass",      label: "ASS",      mkvOnly: true,  mp4Only: false },
+    { id: "mov_text", label: "MOV_TEXT", mkvOnly: false, mp4Only: true  },
+  ];
+
+  // Codecs image-based qu'on ne peut pas convertir en texte
+  const IMAGE_BASED = new Set(["hdmv_pgs_subtitle", "dvd_subtitle"]);
+
+  let presentSrcCodecs = $derived(
+    new Set(
+      encoder.files
+        .flatMap((f: { streams: { codec_type: string; codec_name: string }[] }) => f.streams)
+        .filter((s: { codec_type: string }) => s.codec_type === "subtitle")
+        .map((s: { codec_name: string }) => s.codec_name.toLowerCase()),
+    ),
+  );
+
+  let displayedCodecs = $derived([
+    ...KNOWN_SUB_CODECS.filter(c => c.id !== "__default__" && presentSrcCodecs.has(c.id)),
+    ...KNOWN_SUB_CODECS.filter(c => c.id !== "__default__" && !presentSrcCodecs.has(c.id)),
+    KNOWN_SUB_CODECS.find(c => c.id === "__default__")!,
+  ]);
+
+  function getRule(srcId: string) {
+    return (
+      subtitleCodecRules[srcId] ??
+      subtitleCodecRules["__default__"] ??
+      { action: "copy" as const, targetCodec: "srt" as SubtitleTargetCodec }
+    );
+  }
+
+  function setAction(srcId: string, action: "copy" | "convert") {
+    encoder.setSubtitleCodecRule(srcId, { ...getRule(srcId), action });
+  }
+
+  function setTarget(srcId: string, targetCodec: SubtitleTargetCodec) {
+    encoder.setSubtitleCodecRule(srcId, { ...getRule(srcId), action: "convert", targetCodec });
+  }
 </script>
 
 <section class="tab">
   <header class="tab-header">
     <h2 class="tab-title">Sous-titres</h2>
     <p class="tab-desc">
-      Configure l'extraction des pistes de sous-titres intégrées dans les fichiers source.
+      Action par codec source — copie ou conversion. Configure aussi l'extraction des pistes intégrées.
     </p>
   </header>
 
-  <!-- Bouton d'extraction -->
-  <div class="field">
-    <span class="field-label">Bouton dans la barre de contrôle</span>
-    <button
-      type="button"
-      class="toggle-row {encoder.showExtractButton ? 'toggle-row--on' : ''}"
-      onclick={() => encoder.setShowExtractButton(!encoder.showExtractButton)}
-    >
-      <span class="toggle-dot"></span>
-      <span class="toggle-row-label">
-        {encoder.showExtractButton ? 'Bouton « Extraire » visible' : 'Bouton « Extraire » masqué'}
-      </span>
-    </button>
-  </div>
+  <!-- ── Table règles de codec ──────────────────────────────────────────────── -->
+  <div class="section">
+    <span class="section-label">Règles par codec source</span>
 
-  <!-- Format + Nommage côte à côte -->
-  <div class="field-2col">
-    <div class="field">
-      <span class="field-label">Format</span>
-      <div class="seg-group">
-        {#each [["srt", "SRT"], ["ass", "ASS"]] as [val, lbl]}
-          <button
-            type="button"
-            class="seg-btn {encoder.subExtractFormat === val ? 'seg-btn--active' : ''}"
-            onclick={() => encoder.setSubExtractFormat(val as SubExtractFormat)}
-          >{lbl}</button>
-        {/each}
-      </div>
+    <div class="table-head">
+      <span class="th th--src">Source</span>
+      <span class="th th--action">Action</span>
+      <span class="th th--target">Cible</span>
     </div>
 
-    <div class="field">
-      <span class="field-label">Nommage</span>
-      <div class="seg-group">
-        {#each [["source", "Source"], ["cleaned", "Nettoyé"]] as [val, lbl]}
-          <button
-            type="button"
-            class="seg-btn {encoder.subExtractNaming === val ? 'seg-btn--active' : ''}"
-            onclick={() => encoder.setSubExtractNaming(val as SubExtractNaming)}
-          >{lbl}</button>
-        {/each}
-      </div>
-    </div>
-  </div>
+    <div class="table-body">
+      {#each displayedCodecs as src}
+        {@const rule    = getRule(src.id)}
+        {@const present = src.id !== "__default__" && presentSrcCodecs.has(src.id)}
+        {@const isCopy  = rule.action === "copy"}
+        {@const isImage = IMAGE_BASED.has(src.id)}
+        <div class="rule-row" class:rule-row--present={present}>
 
-  <!-- Dossier de destination -->
-  <div class="field">
-    <span class="field-label">Dossier de destination</span>
-    <div class="dest-group">
-      {#each [
-        { val: "source",    label: "Dossier source"  },
-        { val: "downloads", label: "Téléchargements" },
-        { val: "custom",    label: "Personnalisé…"   },
-      ] as opt}
-        <button
-          type="button"
-          class="dest-btn {encoder.subExtractPathMode === opt.val ? 'dest-btn--active' : ''}"
-          onclick={() => encoder.setSubExtractPathMode(opt.val as SubExtractPathMode)}
-        >{opt.label}</button>
+          <!-- Source -->
+          <div class="td td--src">
+            <span class="src-badge" class:src-badge--present={present}>{src.label}</span>
+            {#if present}<span class="presence-dot" title="Présent dans les fichiers"></span>{/if}
+            {#if isImage}<span class="image-tag" title="Codec image — conversion texte impossible">image</span>{/if}
+          </div>
+
+          <!-- Action -->
+          <div class="td td--action">
+            {#if isImage}
+              <span class="forced-label">— copie forcée</span>
+            {:else}
+              <SegmentedControl
+                value={rule.action}
+                onValueChange={(d) => setAction(src.id, d.value as "copy" | "convert")}
+                class="action-segment"
+              >
+                <SegmentedControl.Control>
+                  <SegmentedControl.Indicator />
+                  <SegmentedControl.Item value="copy">
+                    <SegmentedControl.ItemText>Copier</SegmentedControl.ItemText>
+                    <SegmentedControl.ItemHiddenInput />
+                  </SegmentedControl.Item>
+                  <SegmentedControl.Item value="convert">
+                    <SegmentedControl.ItemText>Convertir</SegmentedControl.ItemText>
+                    <SegmentedControl.ItemHiddenInput />
+                  </SegmentedControl.Item>
+                </SegmentedControl.Control>
+              </SegmentedControl>
+            {/if}
+          </div>
+
+          <!-- Cible -->
+          <div class="td td--target">
+            {#if isCopy || isImage}
+              <span class="copy-label">— piste source</span>
+            {:else}
+              <SegmentedControl
+                value={rule.targetCodec}
+                onValueChange={(d) => setTarget(src.id, d.value as SubtitleTargetCodec)}
+                class="target-segment"
+              >
+                <SegmentedControl.Control>
+                  <SegmentedControl.Indicator />
+                  {#each TARGET_CODECS as t}
+                    {@const disabled = (t.mkvOnly && container === "mp4") || (t.mp4Only && container === "mkv")}
+                    <SegmentedControl.Item
+                      value={t.id}
+                      disabled={disabled}
+                      title={t.mkvOnly ? "MKV uniquement" : t.mp4Only ? "MP4 uniquement" : t.label}
+                    >
+                      <SegmentedControl.ItemText>{t.label}</SegmentedControl.ItemText>
+                      <SegmentedControl.ItemHiddenInput />
+                    </SegmentedControl.Item>
+                  {/each}
+                </SegmentedControl.Control>
+              </SegmentedControl>
+            {/if}
+          </div>
+
+        </div>
       {/each}
     </div>
+  </div>
 
-    {#if encoder.subExtractPathMode === "custom"}
-      <div class="path-row">
-        <input
-          type="text"
-          value={encoder.subExtractCustomPath}
-          oninput={(e) => encoder.setSubExtractCustomPath((e.target as HTMLInputElement).value)}
-          placeholder="Chemin complet du dossier…"
-          class="path-input"
-        />
-        <button
-          type="button"
-          class="browse-btn"
-          aria-label="Parcourir"
-          onclick={async () => {
-            try {
-              const dialog = await import("@tauri-apps/plugin-dialog");
-              const selected = await dialog.open({ directory: true });
-              if (selected && typeof selected === "string")
-                encoder.setSubExtractCustomPath(selected);
-            } catch (e) {
-              console.error("Plugin dialog non disponible", e);
-            }
-          }}
-        >
-          <FolderOpen class="w-3.5 h-3.5" />
-        </button>
+  <!-- ── Séparateur ─────────────────────────────────────────────────────────── -->
+  <div class="divider"></div>
+
+  <!-- ── Extraction ────────────────────────────────────────────────────────── -->
+  <div class="section">
+    <span class="section-label">Extraction</span>
+
+    <!-- Bouton d'extraction -->
+    <div class="field">
+      <span class="field-label">Bouton dans la barre de contrôle</span>
+      <button
+        type="button"
+        class="toggle-row {encoder.showExtractButton ? 'toggle-row--on' : ''}"
+        onclick={() => encoder.setShowExtractButton(!encoder.showExtractButton)}
+      >
+        <span class="toggle-dot"></span>
+        <span class="toggle-row-label">
+          {encoder.showExtractButton ? 'Bouton « Extraire » visible' : 'Bouton « Extraire » masqué'}
+        </span>
+      </button>
+    </div>
+
+    <!-- Format + Nommage côte à côte -->
+    <div class="field-2col">
+      <div class="field">
+        <span class="field-label">Format de sortie</span>
+        <div class="seg-group">
+          {#each [["srt", "SRT"], ["ass", "ASS"]] as [val, lbl]}
+            <button
+              type="button"
+              class="seg-btn {encoder.subExtractFormat === val ? 'seg-btn--active' : ''}"
+              onclick={() => encoder.setSubExtractFormat(val as SubExtractFormat)}
+            >{lbl}</button>
+          {/each}
+        </div>
       </div>
-    {/if}
+
+      <div class="field">
+        <span class="field-label">Nommage</span>
+        <div class="seg-group">
+          {#each [["source", "Source"], ["cleaned", "Nettoyé"]] as [val, lbl]}
+            <button
+              type="button"
+              class="seg-btn {encoder.subExtractNaming === val ? 'seg-btn--active' : ''}"
+              onclick={() => encoder.setSubExtractNaming(val as SubExtractNaming)}
+            >{lbl}</button>
+          {/each}
+        </div>
+      </div>
+    </div>
+
+    <!-- Dossier de destination -->
+    <div class="field">
+      <span class="field-label">Dossier de destination</span>
+      <div class="dest-group">
+        {#each [
+          { val: "source",    label: "Dossier source"  },
+          { val: "downloads", label: "Téléchargements" },
+          { val: "custom",    label: "Personnalisé…"   },
+        ] as opt}
+          <button
+            type="button"
+            class="dest-btn {encoder.subExtractPathMode === opt.val ? 'dest-btn--active' : ''}"
+            onclick={() => encoder.setSubExtractPathMode(opt.val as SubExtractPathMode)}
+          >{opt.label}</button>
+        {/each}
+      </div>
+
+      {#if encoder.subExtractPathMode === "custom"}
+        <div class="path-row">
+          <input
+            type="text"
+            value={encoder.subExtractCustomPath}
+            oninput={(e) => encoder.setSubExtractCustomPath((e.target as HTMLInputElement).value)}
+            placeholder="Chemin complet du dossier…"
+            class="path-input"
+          />
+          <button
+            type="button"
+            class="browse-btn"
+            aria-label="Parcourir"
+            onclick={async () => {
+              try {
+                const dialog = await import("@tauri-apps/plugin-dialog");
+                const selected = await dialog.open({ directory: true });
+                if (selected && typeof selected === "string")
+                  encoder.setSubExtractCustomPath(selected);
+              } catch (e) {
+                console.error("Plugin dialog non disponible", e);
+              }
+            }}
+          >
+            <FolderOpen class="w-3.5 h-3.5" />
+          </button>
+        </div>
+      {/if}
+    </div>
   </div>
 </section>
 
 <style>
   .tab {
     padding: 24px 28px;
-    max-width: 560px;
+    max-width: 600px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
   }
 
+  /* ── Header ────────────────────────────────────────────────────────────────── */
   .tab-header {
-    margin-bottom: 20px;
     padding-bottom: 16px;
     border-bottom: 1px solid var(--color-border);
   }
@@ -132,14 +284,161 @@
     margin: 0;
   }
 
-  .field {
-    margin-bottom: 18px;
+  /* ── Section ────────────────────────────────────────────────────────────────── */
+  .section {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  .field:last-child { margin-bottom: 0; }
+  .section-label {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-subtext2);
+    margin-bottom: 2px;
+  }
 
+  .divider {
+    border-top: 1px solid var(--color-border);
+    margin: 0;
+  }
+
+  /* ── Table ────────────────────────────────────────────────────────────────── */
+  .table-head {
+    display: grid;
+    grid-template-columns: 90px 160px 1fr;
+    gap: 8px;
+    padding: 0 10px 5px;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 2px;
+  }
+  .th {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-subtext2);
+  }
+
+  .table-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rule-row {
+    display: grid;
+    grid-template-columns: 90px 160px 1fr;
+    gap: 8px;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .rule-row--present {
+    background: color-mix(in srgb, var(--color-accent) 4%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  }
+  .rule-row--present:hover {
+    background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+  }
+
+  .td { display: flex; align-items: center; }
+  .td--src { gap: 6px; flex-wrap: wrap; }
+
+  .src-badge {
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--color-subtext);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    white-space: nowrap;
+  }
+  .src-badge--present {
+    color: var(--color-accent);
+    border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface));
+  }
+  .presence-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+  .image-tag {
+    font-family: "Geist Mono", monospace;
+    font-size: 8px;
+    font-weight: 600;
+    color: var(--color-subtext2);
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--color-surface);
+    border: 1px dashed var(--color-border);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .copy-label,
+  .forced-label {
+    font-size: 10px;
+    color: var(--color-subtext2);
+    font-style: italic;
+  }
+
+  /* ── Segment controls (mirror AudioTab) ──────────────────────────────────── */
+  :global(.action-segment),
+  :global(.target-segment) {
+    width: fit-content;
+  }
+  :global(.action-segment [data-part="control"]),
+  :global(.target-segment [data-part="control"]) {
+    font-size: 10px;
+    padding: 2px;
+    gap: 2px;
+  }
+  :global(.action-segment [data-part="item"]),
+  :global(.target-segment [data-part="item"]) {
+    padding: 0;
+  }
+  :global(.action-segment [data-part="item-text"]),
+  :global(.target-segment [data-part="item-text"]) {
+    font-size: 10px;
+    padding: 2px 8px;
+    white-space: nowrap;
+    opacity: 0.7;
+  }
+  :global(.target-segment [data-part="item-text"]) {
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+  }
+  :global(.action-segment [data-part="indicator"]),
+  :global(.target-segment [data-part="indicator"]) {
+    background: transparent !important;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+  }
+  :global(.action-segment [data-part="item"][data-state="checked"] [data-part="item-text"]),
+  :global(.target-segment [data-part="item"][data-state="checked"] [data-part="item-text"]) {
+    color: var(--color-text);
+    opacity: 0.7;
+  }
+
+  /* ── Extraction section (preserves original SubtitlesTab styles) ─────────── */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
   .field-label {
     font-family: "Geist Mono", monospace;
     font-size: 10px;
@@ -147,14 +446,11 @@
     text-transform: uppercase;
     color: var(--color-subtext);
   }
-
   .field-2col {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
-    margin-bottom: 18px;
   }
-  .field-2col .field { margin-bottom: 0; }
 
   /* Toggle on/off */
   .toggle-row {

@@ -20,6 +20,8 @@ import type {
   SubExtractPathMode,
   EncodePreset,
   AudioPreset,
+  SubtitleCodecRules,
+  SubtitleTargetCodec,
 } from "./types";
 import { DEFAULT_TAG_ORDER, LANG_ORDER, SEASON_EPISODE_FORMATS } from "./naming";
 
@@ -219,6 +221,21 @@ function createPrefsStore() {
   // Audio / vidéo
   let videoMode       = $state<VideoMode>("encode");
   let audioCodecRules = $state<AudioCodecRules>({ ...AUDIO_RULES_SMART });
+
+  // ─── Règles sous-titres : copie pour les codecs texte natifs, conversion sinon ──
+  // mov_text (MP4) → subrip/SRT car non supporté dans MKV
+  // hdmv_pgs_subtitle / dvd_subtitle → image-based, ne peuvent pas être convertis
+  const SUB_RULES_DEFAULT: SubtitleCodecRules = {
+    subrip:              { action: "copy",    targetCodec: "srt"      },
+    ass:                 { action: "copy",    targetCodec: "ass"      },
+    ssa:                 { action: "copy",    targetCodec: "ass"      },
+    webvtt:              { action: "copy",    targetCodec: "srt"      },
+    mov_text:            { action: "convert", targetCodec: "srt"      },
+    hdmv_pgs_subtitle:   { action: "copy",    targetCodec: "srt"      },
+    dvd_subtitle:        { action: "copy",    targetCodec: "srt"      },
+    __default__:         { action: "copy",    targetCodec: "srt"      },
+  };
+  let subtitleCodecRules = $state<SubtitleCodecRules>({ ...SUB_RULES_DEFAULT });
   let audioBitrate    = $state(192);
   let spatialAq       = $state(false);
   let temporalAq      = $state(false);
@@ -267,6 +284,7 @@ function createPrefsStore() {
       default_sub_langs:       defaultSubLangs,
       video_mode:              videoMode,
       audio_codec_rules:       audioCodecRules,
+      subtitle_codec_rules:    subtitleCodecRules,
       audio_bitrate:           audioBitrate,
       spatial_aq:              spatialAq,
       temporal_aq:             temporalAq,
@@ -313,6 +331,7 @@ function createPrefsStore() {
         team: string;
         video_mode?: string;
         audio_codec_rules?: Record<string, { action: string; targetCodec: string }>;
+        subtitle_codec_rules?: Record<string, { action: string; targetCodec: string }>;
         audio_bitrate: number;
         spatial_aq: boolean;
         temporal_aq: boolean;
@@ -405,6 +424,21 @@ function createPrefsStore() {
           }
         }
         if (Object.keys(sanitized).length > 0) audioCodecRules = sanitized;
+      }
+
+      if (p.subtitle_codec_rules && typeof p.subtitle_codec_rules === "object") {
+        const validActions = new Set(["copy", "convert"]);
+        const validCodecs  = new Set(["srt", "ass", "mov_text"]);
+        const sanitized: SubtitleCodecRules = {};
+        for (const [k, v] of Object.entries(p.subtitle_codec_rules as Record<string, { action: string; targetCodec: string }>)) {
+          if (validActions.has(v.action) && validCodecs.has(v.targetCodec)) {
+            sanitized[k] = {
+              action:      v.action as "copy" | "convert",
+              targetCodec: v.targetCodec as SubtitleTargetCodec,
+            };
+          }
+        }
+        if (Object.keys(sanitized).length > 0) subtitleCodecRules = sanitized;
       }
 
       if (typeof p.audio_bitrate === "number") audioBitrate = p.audio_bitrate;
@@ -519,6 +553,11 @@ function createPrefsStore() {
     audioCodecRules = { ...audioCodecRules, [sourceCodec]: rule };
     _markCustom(); schedule();
   }
+
+  function setSubtitleCodecRule(sourceCodec: string, rule: SubtitleCodecRules[string]) {
+    subtitleCodecRules = { ...subtitleCodecRules, [sourceCodec]: rule };
+    _markCustom(); schedule();
+  }
   function setAudioBitrate(v: number)       { audioBitrate = v;     _markCustom(); schedule(); }
   function setSpatialAq(v: boolean)         { spatialAq = v;        _markCustom(); schedule(); }
   function setTemporalAq(v: boolean)        { temporalAq = v;       _markCustom(); schedule(); }
@@ -577,8 +616,9 @@ function createPrefsStore() {
     // Applique le préréglage "Équilibré" comme point de départ
     crf             = 28;
     preset          = "p5";
-    audioCodecRules = { ...AUDIO_RULES_SMART };
-    audioBitrate    = 192;
+    audioCodecRules    = { ...AUDIO_RULES_SMART };
+    subtitleCodecRules = { ...SUB_RULES_DEFAULT };
+    audioBitrate       = 192;
     spatialAq       = false;
     temporalAq      = false;
     aqStrength      = 8;
@@ -638,6 +678,7 @@ function createPrefsStore() {
     get defaultSubLangs()      { return defaultSubLangs; },
     get videoMode()            { return videoMode; },
     get audioCodecRules()      { return audioCodecRules; },
+    get subtitleCodecRules()   { return subtitleCodecRules; },
     get audioBitrate()         { return audioBitrate; },
     get spatialAq()            { return spatialAq; },
     get temporalAq()           { return temporalAq; },
@@ -681,6 +722,7 @@ function createPrefsStore() {
     setDefaultSubLangs,
     setVideoMode,
     setAudioCodecRule,
+    setSubtitleCodecRule,
     setAudioBitrate,
     setSpatialAq,
     setTemporalAq,
