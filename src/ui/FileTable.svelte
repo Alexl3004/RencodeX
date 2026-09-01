@@ -113,6 +113,10 @@
   // Context menu clic droit
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
   let ctxSubmenu = $state<"lang" | "und" | null>(null);
+  let ctxMenuEl = $state<HTMLDivElement | null>(null);
+  // Position brute du clic — gardée pour recalculer après rendu
+  let ctxRawX = 0;
+  let ctxRawY = 0;
 
   // Sélection rapide de langue dans le context menu (sans modal)
   let ctxAudio = $state<Set<string>>(new Set());
@@ -158,9 +162,11 @@
 
   function openCtx(e: MouseEvent, file: AppFile) {
     e.preventDefault();
-    const x = Math.min(e.clientX, window.innerWidth  - 240);
-    const y = Math.min(e.clientY, window.innerHeight - 380);
-    ctxMenu    = { x, y, file };
+    ctxRawX = e.clientX;
+    ctxRawY = e.clientY;
+    // Position initiale : on place à la position du clic, le $effect ajustera
+    // après que le DOM du menu soit mesuré.
+    ctxMenu    = { x: ctxRawX, y: ctxRawY, file };
     ctxSubmenu = null;
     // Pré-remplir avec la sélection actuelle du fichier
     ctxAudio = encoder.fileSelAudio.has(file.path)
@@ -181,6 +187,35 @@
   }
 
   function closeCtx() { ctxMenu = null; ctxSubmenu = null; }
+
+  // Ajuste la position du menu après rendu pour qu'il reste dans la fenêtre.
+  // S'exécute à chaque fois que ctxMenu ou ctxSubmenu change (le menu grandit
+  // quand un sous-menu s'ouvre).
+  $effect(() => {
+    if (!ctxMenu || !ctxMenuEl) return;
+    // On lit ctxSubmenu pour re-déclencher l'effet à chaque ouverture de sous-menu.
+    void ctxSubmenu;
+    // rAF pour laisser le navigateur calculer la taille réelle du menu.
+    requestAnimationFrame(() => {
+      if (!ctxMenuEl || !ctxMenu) return;
+      const rect   = ctxMenuEl.getBoundingClientRect();
+      const margin = 6; // px de marge par rapport aux bords
+      let x = ctxRawX;
+      let y = ctxRawY;
+      // Débordement à droite
+      if (x + rect.width + margin > window.innerWidth) {
+        x = window.innerWidth - rect.width - margin;
+      }
+      // Débordement en bas
+      if (y + rect.height + margin > window.innerHeight) {
+        y = window.innerHeight - rect.height - margin;
+      }
+      // Ne jamais sortir à gauche ou en haut
+      x = Math.max(margin, x);
+      y = Math.max(margin, y);
+      ctxMenu = { ...ctxMenu, x, y };
+    });
+  });
 
   function ctxApplyLang() {
     if (!ctxMenu) return;
@@ -417,6 +452,7 @@
 
   <!-- Context menu -->
   <div
+    bind:this={ctxMenuEl}
     class="ctx-menu fixed z-[9961] flex flex-col overflow-hidden"
     style="left:{ctxMenu.x}px; top:{ctxMenu.y}px;"
     role="menu"
