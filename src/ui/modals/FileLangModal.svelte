@@ -1,7 +1,7 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { LANG_ORDER, langName } from "$lib/stores/naming";
-  import type { AppFile } from "$lib/stores/types";
+  import { LANG_ORDER, LANG_NAMES, langName } from "$lib/stores/naming";
+  import type { AppFile, StreamInfo } from "$lib/stores/types";
   import { untrack } from "svelte";
   import {
     X,
@@ -9,6 +9,7 @@
     MessageSquare,
     RotateCcw,
     CircleCheck,
+    Languages,
   } from "@lucide/svelte";
 
   let { file, onclose }: { file: AppFile; onclose: () => void } = $props();
@@ -34,8 +35,76 @@
     ),
   );
 
+  // ─── Pistes à langue indéfinie ──────────────────────────────────────────────
+  // On récupère les streams audio/sous-titres dont la langue est "und",
+  // et on permet à l'utilisateur de leur assigner une vraie langue (override).
+  let undAudioStreams = $derived(
+    file.streams.filter(
+      (s: StreamInfo) => s.codec_type === "audio" && s.language === "und",
+    ),
+  );
+  let undSubStreams = $derived(
+    file.streams.filter(
+      (s: StreamInfo) => s.codec_type === "subtitle" && s.language === "und",
+    ),
+  );
+
+  // Map locale stream_index → langue assignée manuellement
+  // On initialise depuis les overrides déjà enregistrés dans le store.
+  let audioLangOverrides = $state<Record<number, string>>(
+    untrack(() => {
+      const existing = encoder.audioOverrides[file.path] ?? {};
+      const init: Record<number, string> = {};
+      for (const s of file.streams.filter(
+        (s: StreamInfo) => s.codec_type === "audio" && s.language === "und",
+      )) {
+        if (existing[s.index]) init[s.index] = existing[s.index];
+      }
+      return init;
+    }),
+  );
+  let subLangOverrides = $state<Record<number, string>>(
+    untrack(() => {
+      const existing = encoder.subOverrides[file.path] ?? {};
+      const init: Record<number, string> = {};
+      for (const s of file.streams.filter(
+        (s: StreamInfo) => s.codec_type === "subtitle" && s.language === "und",
+      )) {
+        if (existing[s.index]) init[s.index] = existing[s.index];
+      }
+      return init;
+    }),
+  );
+
+  // Toutes les langues connues pour le sélecteur (sans "und")
+  const ASSIGNABLE_LANGS = Object.entries(LANG_NAMES)
+    .filter(([code]) => code !== "und")
+    .sort(([a], [b]) => {
+      const ai = LANG_ORDER.indexOf(a);
+      const bi = LANG_ORDER.indexOf(b);
+      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+    });
+
+  function setAudioStreamLang(streamIndex: number, lang: string) {
+    audioLangOverrides = { ...audioLangOverrides, [streamIndex]: lang };
+    // Activer automatiquement la langue sélectionnée dans selAudio
+    if (lang && lang !== "und") {
+      selAudio = new Set([...selAudio, lang]);
+    }
+  }
+
+  function setSubStreamLang(streamIndex: number, lang: string) {
+    subLangOverrides = { ...subLangOverrides, [streamIndex]: lang };
+    if (lang && lang !== "und") {
+      selSubs = new Set([...selSubs, lang]);
+    }
+  }
+
   let hasOverride = $derived(
-    encoder.fileSelAudio.has(file.path) || encoder.fileSelSubs.has(file.path),
+    encoder.fileSelAudio.has(file.path) ||
+      encoder.fileSelSubs.has(file.path) ||
+      Object.keys(audioLangOverrides).length > 0 ||
+      Object.keys(subLangOverrides).length > 0,
   );
 
   let sortedAudio = $derived(
@@ -65,18 +134,34 @@
   }
 
   function apply() {
+    // Appliquer les overrides de langue par stream dans le store global
+    for (const [idx, lang] of Object.entries(audioLangOverrides)) {
+      encoder.setAudioOverride(file.path, Number(idx), lang);
+    }
+    for (const [idx, lang] of Object.entries(subLangOverrides)) {
+      encoder.setSubOverride(file.path, Number(idx), lang);
+    }
     encoder.setFileLangSel(file.path, selAudio, selSubs);
     onclose();
   }
 
   function reset() {
     encoder.clearFileLangSel(file.path);
+    audioLangOverrides = {};
+    subLangOverrides = {};
     selAudio = new Set(
       [...encoder.selAudio].filter((l) => file.audio_langs.includes(l)),
     );
     selSubs = new Set(
       [...encoder.selSubs].filter((l) => file.sub_langs.includes(l)),
     );
+  }
+
+  // Libellé affiché pour une piste und : titre original si dispo, sinon "Piste N — CODEC"
+  function undTrackLabel(stream: StreamInfo, allUnd: StreamInfo[]): string {
+    if (stream.title) return stream.title;
+    const pos = allUnd.findIndex((s) => s.index === stream.index) + 1;
+    return `Piste ${pos} — ${stream.codec_name.toUpperCase()}`;
   }
 </script>
 
@@ -220,6 +305,82 @@
     </section>
   </div>
 
+  <!-- Pistes à langue indéfinie -->
+  {#if undAudioStreams.length > 0 || undSubStreams.length > 0}
+    <div
+      class="h-px"
+      style="background: var(--color-border); opacity: .5;"
+    ></div>
+
+    <section class="flex flex-col gap-3">
+      <span class="flex items-center gap-1.5 section-label">
+        <Languages class="w-3.5 h-3.5 opacity-70" />
+        Pistes sans langue définie
+      </span>
+      <p class="und-hint">
+        Ces pistes n'ont pas de langue dans les métadonnées. Assignez-leur une langue pour les inclure à l'encodage.
+      </p>
+
+      {#if undAudioStreams.length > 0}
+        <div class="und-group">
+          <span class="und-group-label">
+            <Headphones class="w-3 h-3 opacity-60" /> Audio
+          </span>
+          {#each undAudioStreams as stream}
+            {@const assigned = audioLangOverrides[stream.index]}
+            <div class="und-row">
+              <span class="und-track-name">
+                {undTrackLabel(stream, undAudioStreams)}
+              </span>
+              <select
+                class="und-select {assigned ? 'und-select--assigned' : ''}"
+                value={assigned ?? ""}
+                onchange={(e) => setAudioStreamLang(stream.index, (e.target as HTMLSelectElement).value)}
+              >
+                <option value="">— non assignée</option>
+                {#each ASSIGNABLE_LANGS as [code, name]}
+                  <option value={code}>{name} ({code.toUpperCase()})</option>
+                {/each}
+              </select>
+              {#if assigned}
+                <span class="und-assigned-badge">{assigned.toUpperCase()}</span>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      {#if undSubStreams.length > 0}
+        <div class="und-group">
+          <span class="und-group-label">
+            <MessageSquare class="w-3 h-3 opacity-60" /> Sous-titres
+          </span>
+          {#each undSubStreams as stream}
+            {@const assigned = subLangOverrides[stream.index]}
+            <div class="und-row">
+              <span class="und-track-name">
+                {undTrackLabel(stream, undSubStreams)}
+              </span>
+              <select
+                class="und-select {assigned ? 'und-select--assigned' : ''}"
+                value={assigned ?? ""}
+                onchange={(e) => setSubStreamLang(stream.index, (e.target as HTMLSelectElement).value)}
+              >
+                <option value="">— non assignée</option>
+                {#each ASSIGNABLE_LANGS as [code, name]}
+                  <option value={code}>{name} ({code.toUpperCase()})</option>
+                {/each}
+              </select>
+              {#if assigned}
+                <span class="und-assigned-badge">{assigned.toUpperCase()}</span>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </section>
+  {/if}
+
   <!-- Pied -->
   <div
     class="flex items-center justify-end gap-2 px-4 py-2.5 shrink-0"
@@ -298,5 +459,101 @@
       var(--color-border)
     );
     color: var(--color-accent);
+  }
+
+  /* ── Pistes und ─────────────────────────────────────────────────────────── */
+  .und-hint {
+    font-size: 11px;
+    color: var(--color-subtext2);
+    margin: 0;
+    line-height: 1.5;
+    font-style: italic;
+  }
+
+  .und-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .und-group-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-subtext2);
+  }
+
+  .und-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-panel2);
+  }
+
+  .und-track-name {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--color-subtext);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 80px;
+  }
+
+  .und-codec {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-subtext2);
+  }
+
+  .und-select {
+    flex: 1;
+    font-family: "DM Sans", sans-serif;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext);
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.12s, color 0.12s;
+    appearance: auto;
+  }
+
+  .und-select:focus,
+  .und-select:hover {
+    border-color: var(--color-subtext2);
+    color: var(--color-text);
+  }
+
+  .und-select--assigned {
+    border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface));
+  }
+
+  .und-assigned-badge {
+    flex-shrink: 0;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    color: var(--color-accent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
 </style>

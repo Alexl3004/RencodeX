@@ -7,6 +7,7 @@ export interface StreamInfo {
   language: string;
   width?: number;
   height?: number;
+  title?: string;
 }
 
 export interface FileAnalysis {

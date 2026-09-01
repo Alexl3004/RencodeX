@@ -23,6 +23,9 @@ pub struct StreamInfo {
     pub language: String,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    /// Titre de la piste tel que stocké dans les métadonnées (ex: "Français", "Commentary", …)
+    #[serde(default)]
+    pub title: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

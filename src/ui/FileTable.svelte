@@ -23,7 +23,10 @@
     RotateCcw,
     FileDown,
     Upload,
+    Languages,
   } from "@lucide/svelte";
+  import { LANG_NAMES, LANG_ORDER } from "$lib/stores/naming";
+  import type { StreamInfo } from "$lib/stores/types";
   import { ring2, dotPulse, lineSpinner } from "ldrs";
   ring2.register();
   dotPulse.register();
@@ -109,16 +112,35 @@
 
   // Context menu clic droit
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
-  let ctxSubmenu = $state<"lang" | null>(null);
+  let ctxSubmenu = $state<"lang" | "und" | null>(null);
 
   // Sélection rapide de langue dans le context menu (sans modal)
   let ctxAudio = $state<Set<string>>(new Set());
   let ctxSubs  = $state<Set<string>>(new Set());
 
+  // Overrides de langue pour pistes und depuis le context menu
+  let ctxUndAudioOverrides = $state<Record<number, string>>({});
+  let ctxUndSubOverrides   = $state<Record<number, string>>({});
+
+  // Toutes les langues assignables (sans "und"), triées
+  const ASSIGNABLE_LANGS = Object.entries(LANG_NAMES)
+    .filter(([code]) => code !== "und")
+    .sort(([a], [b]) => {
+      const ai = LANG_ORDER.indexOf(a), bi = LANG_ORDER.indexOf(b);
+      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+    });
+
+  // Libellé affiché pour une piste und (titre original ou fallback)
+  function undTrackLabel(stream: StreamInfo, allUnd: StreamInfo[]): string {
+    if (stream.title) return stream.title;
+    const pos = allUnd.findIndex(s => s.index === stream.index) + 1;
+    return `Piste ${pos} — ${stream.codec_name.toUpperCase()}`;
+  }
+
   function openCtx(e: MouseEvent, file: AppFile) {
     e.preventDefault();
-    const x = Math.min(e.clientX, window.innerWidth  - 220);
-    const y = Math.min(e.clientY, window.innerHeight - 320);
+    const x = Math.min(e.clientX, window.innerWidth  - 240);
+    const y = Math.min(e.clientY, window.innerHeight - 380);
     ctxMenu    = { x, y, file };
     ctxSubmenu = null;
     // Pré-remplir avec la sélection actuelle du fichier
@@ -128,13 +150,33 @@
     ctxSubs = encoder.fileSelSubs.has(file.path)
       ? new Set(encoder.fileSelSubs.get(file.path))
       : new Set([...encoder.selSubs].filter(l => file.sub_langs.includes(l)));
+    // Pré-remplir les overrides und déjà enregistrés
+    const exAudio = encoder.audioOverrides[file.path] ?? {};
+    const exSub   = encoder.subOverrides[file.path] ?? {};
+    ctxUndAudioOverrides = {};
+    ctxUndSubOverrides   = {};
+    for (const s of file.streams) {
+      if (s.codec_type === "audio"    && s.language === "und" && exAudio[s.index]) ctxUndAudioOverrides[s.index] = exAudio[s.index];
+      if (s.codec_type === "subtitle" && s.language === "und" && exSub[s.index])   ctxUndSubOverrides[s.index]   = exSub[s.index];
+    }
   }
 
   function closeCtx() { ctxMenu = null; ctxSubmenu = null; }
 
   function ctxApplyLang() {
     if (!ctxMenu) return;
-    encoder.setFileLangSel(ctxMenu.file.path, ctxAudio, ctxSubs);
+    // Sauvegarder les overrides und, et activer leurs langues dans la sélection
+    const newAudio = new Set(ctxAudio);
+    const newSubs  = new Set(ctxSubs);
+    for (const [idx, lang] of Object.entries(ctxUndAudioOverrides)) {
+      encoder.setAudioOverride(ctxMenu.file.path, Number(idx), lang);
+      if (lang) newAudio.add(lang);
+    }
+    for (const [idx, lang] of Object.entries(ctxUndSubOverrides)) {
+      encoder.setSubOverride(ctxMenu.file.path, Number(idx), lang);
+      if (lang) newSubs.add(lang);
+    }
+    encoder.setFileLangSel(ctxMenu.file.path, newAudio, newSubs);
     closeCtx();
   }
 
@@ -416,6 +458,88 @@
       Changer les pistes
       <ChevronRight class="w-3 h-3 shrink-0 ml-auto transition-transform {ctxSubmenu === 'lang' ? 'rotate-90' : ''}" />
     </button>
+
+    <!-- Assigner une langue aux pistes UND — visible seulement si pistes und présentes -->
+    {#if ctxMenu.file.streams.some(s => (s.codec_type === "audio" || s.codec_type === "subtitle") && s.language === "und")}
+      <button
+        type="button"
+        class="ctx-item ctx-item--section"
+        role="menuitem"
+        aria-expanded={ctxSubmenu === "und"}
+        onclick={() => (ctxSubmenu = ctxSubmenu === "und" ? null : "und")}
+      >
+        <Languages class="w-3.5 h-3.5 shrink-0" />
+        Assigner une langue
+        {#if Object.keys(ctxUndAudioOverrides).length + Object.keys(ctxUndSubOverrides).length > 0}
+          <span class="ctx-und-count">{Object.keys(ctxUndAudioOverrides).length + Object.keys(ctxUndSubOverrides).length}</span>
+        {/if}
+        <ChevronRight class="w-3 h-3 shrink-0 ml-auto transition-transform {ctxSubmenu === 'und' ? 'rotate-90' : ''}" />
+      </button>
+
+      <!-- Sous-menu assignation pistes und -->
+      {#if ctxSubmenu === "und"}
+        {@const undAudio = ctxMenu.file.streams.filter((s: StreamInfo) => s.codec_type === "audio" && s.language === "und")}
+        {@const undSubs  = ctxMenu.file.streams.filter((s: StreamInfo) => s.codec_type === "subtitle" && s.language === "und")}
+        <div class="ctx-lang-panel ctx-lang-panel--scroll">
+
+          {#if undAudio.length > 0}
+            <div class="ctx-lang-group">
+              <span class="ctx-lang-label"><Headphones class="w-3 h-3 opacity-60" /> Audio</span>
+              {#each undAudio as stream}
+                {@const assigned = ctxUndAudioOverrides[stream.index]}
+                <div class="ctx-und-row">
+                  <span class="ctx-und-name" title={stream.title || ""}>
+                    {undTrackLabel(stream, undAudio)}
+                  </span>
+                  <select
+                    class="ctx-und-select {assigned ? 'ctx-und-select--on' : ''}"
+                    value={assigned ?? ""}
+                    onchange={(e) => { ctxUndAudioOverrides = { ...ctxUndAudioOverrides, [stream.index]: (e.target as HTMLSelectElement).value }; }}
+                  >
+                    <option value="">— non assignée</option>
+                    {#each ASSIGNABLE_LANGS as [code, name]}
+                      <option value={code}>{name} ({code.toUpperCase()})</option>
+                    {/each}
+                  </select>
+                </div>
+              {/each}
+            </div>
+          {/if}
+
+          {#if undSubs.length > 0}
+            <div class="ctx-lang-group">
+              <span class="ctx-lang-label"><MessageSquare class="w-3 h-3 opacity-60" /> Sous-titres</span>
+              {#each undSubs as stream}
+                {@const assigned = ctxUndSubOverrides[stream.index]}
+                <div class="ctx-und-row">
+                  <span class="ctx-und-name" title={stream.title || ""}>
+                    {undTrackLabel(stream, undSubs)}
+                  </span>
+                  <select
+                    class="ctx-und-select {assigned ? 'ctx-und-select--on' : ''}"
+                    value={assigned ?? ""}
+                    onchange={(e) => { ctxUndSubOverrides = { ...ctxUndSubOverrides, [stream.index]: (e.target as HTMLSelectElement).value }; }}
+                  >
+                    <option value="">— non assignée</option>
+                    {#each ASSIGNABLE_LANGS as [code, name]}
+                      <option value={code}>{name} ({code.toUpperCase()})</option>
+                    {/each}
+                  </select>
+                </div>
+              {/each}
+            </div>
+          {/if}
+
+          <div class="ctx-lang-actions">
+            <button type="button" class="ctx-action-btn ctx-action-btn--apply ml-auto"
+              onclick={ctxApplyLang}>
+              <CircleCheck class="w-3 h-3" />
+              Appliquer
+            </button>
+          </div>
+        </div>
+      {/if}
+    {/if}
 
     <!-- Sous-menu langues inline -->
     {#if ctxSubmenu === "lang"}
@@ -1550,6 +1674,70 @@
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-success) 25%, transparent);
     color: var(--color-success);
+  }
+
+  /* ── Sous-menu und scrollable ─────────────────────────────────────── */
+  .ctx-lang-panel--scroll {
+    max-height: 220px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  /* ── Context menu — pistes und ─────────────────────────────────────── */
+  .ctx-und-count {
+    font-family: "Geist Mono", monospace;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    color: var(--color-accent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+  }
+
+  .ctx-und-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 5px 0 3px;
+  }
+
+  .ctx-und-name {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    color: var(--color-subtext);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 196px;
+  }
+
+  .ctx-und-select {
+    width: 100%;
+    font-family: "DM Sans", sans-serif;
+    font-size: 11px;
+    padding: 4px 7px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext);
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.1s, color 0.1s;
+    appearance: auto;
+  }
+
+  .ctx-und-select:focus,
+  .ctx-und-select:hover {
+    border-color: var(--color-subtext2);
+    color: var(--color-text);
+  }
+
+  .ctx-und-select--on {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
   }
 
   /* ── Empty state ──────────────────────────────────────────────────────── */
