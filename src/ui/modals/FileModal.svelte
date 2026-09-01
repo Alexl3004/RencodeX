@@ -24,8 +24,33 @@
   let { file, position, onclose }: Props = $props();
 
   let initFilename = $derived(file.path.split(/[\\/]/).pop() ?? file.filename);
-  let audio_langs = $derived(file.audio_langs);
-  let sub_langs = $derived(file.sub_langs);
+
+  // Langues effectives (streams + overrides "und"), pour rester cohérent avec
+  // le tableau principal : jamais de doublon, et à jour dès qu'une piste est
+  // réassignée.
+  function effectiveLangs(codecType: "audio" | "subtitle"): string[] {
+    const overrides =
+      codecType === "audio"
+        ? (encoder.audioOverrides[file.path] ?? {})
+        : (encoder.subOverrides[file.path] ?? {});
+    const set = new Set<string>();
+    for (const s of file.streams) {
+      if (s.codec_type !== codecType) continue;
+      set.add(overrides[s.index] || s.language);
+    }
+    return [...set];
+  }
+  function streamLang(s: { codec_type: string; index: number; language: string }): string {
+    const overrides =
+      s.codec_type === "audio"
+        ? encoder.audioOverrides[file.path]
+        : s.codec_type === "subtitle"
+          ? encoder.subOverrides[file.path]
+          : undefined;
+    return overrides?.[s.index] || s.language;
+  }
+  let audio_langs = $derived(effectiveLangs("audio"));
+  let sub_langs = $derived(effectiveLangs("subtitle"));
 
   const STATUS_MAP: Record<string, { label: string; color: string }> = {
     analysing: { label: "Analyse…", color: "var(--color-accent)" },
@@ -228,7 +253,7 @@
                 <span class="stream-dim">{s.width}×{s.height}</span>
               {/if}
               <span class="stream-lang"
-                >{s.language?.toUpperCase() || "UND"}</span
+                >{streamLang(s)?.toUpperCase() || "UND"}</span
               >
             </div>
           {/each}

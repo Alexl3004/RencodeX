@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName } from "./types";
+import type { AppFile, FileAnalysis, CleanedName, StreamInfo } from "./types";
 import {
   computeTag,
   computeAudioTag,
@@ -70,6 +70,24 @@ function createFilesStore() {
     };
   }
 
+  // Langues réellement en vigueur pour un jeu de streams, en tenant compte
+  // des overrides "und" (context menu / FileLangModal). Sans ça, le tag audio
+  // du nom de sortie (VF/VOSTFR/MULTI…) reste calculé sur les langues brutes
+  // ffprobe et ignore les réassignations manuelles. Set → pas de doublon.
+  function effectiveLangs(
+    streams: StreamInfo[],
+    overridesForFile: Record<string, string> | undefined,
+    codecType: "audio" | "subtitle",
+  ): string[] {
+    const overrides = overridesForFile ?? {};
+    const set = new Set<string>();
+    for (const s of streams) {
+      if (s.codec_type !== codecType) continue;
+      set.add(overrides[s.index] || s.language);
+    }
+    return sortedLangs([...set], prefs.langOrder);
+  }
+
   function rebuildLangs() {
     const a = new Set<string>(), s = new Set<string>();
     files.forEach((f) => {
@@ -108,7 +126,9 @@ function createFilesStore() {
       if (!f.cleaned || f.status === "encoding" || f.status === "done") return f;
       const effAudio = _fileSelAudio.get(f.path) ?? _selAudio;
       const effSubs  = _fileSelSubs.get(f.path)  ?? _selSubs;
-      const tag      = computeTag(f.audio_langs, f.sub_langs, effAudio, effSubs);
+      const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio");
+      const effSubLangs   = effectiveLangs(f.streams, subOverrides[f.path],   "subtitle");
+      const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs);
       const audioTag = computeAudioTag(f.streams, effAudio, _audioCodecRules);
       const codecTag = computeVideoCodecTag(f.streams, _videoMode, _codecFmt);
       const name     = buildOutputName(
@@ -194,7 +214,9 @@ function createFilesStore() {
           const hdrTag = analysis.hdr_format || cleaned.hdr || "";
           const cleanedWithHdr = { ...cleaned, hdr: hdrTag };
 
-          const tag      = computeTag(analysis.audio_langs, analysis.sub_langs, getSelAudio(), getSelSubs());
+          const effAudioLangs = effectiveLangs(analysis.streams, audioOverrides[path], "audio");
+          const effSubLangs   = effectiveLangs(analysis.streams, subOverrides[path],   "subtitle");
+          const tag      = computeTag(effAudioLangs, effSubLangs, getSelAudio(), getSelSubs());
           const audioTag = computeAudioTag(analysis.streams, getSelAudio(), prefs.audioCodecRules);
           const codecTag = computeVideoCodecTag(analysis.streams, prefs.videoMode, prefs.codecFormat);
           const outName  = buildOutputName(
@@ -316,6 +338,7 @@ function createFilesStore() {
     };
     const name = files.find((f) => f.path === filePath)?.filename ?? filePath;
     _log(`Override audio stream ${streamIndex} → ${newLang.toUpperCase()} sur ${name}`, "info");
+    refreshOutputNames();
   }
 
   function setSubOverride(filePath: string, streamIndex: number, newLang: string) {
@@ -325,6 +348,7 @@ function createFilesStore() {
     };
     const name = files.find((f) => f.path === filePath)?.filename ?? filePath;
     _log(`Override sous-titre stream ${streamIndex} → ${newLang.toUpperCase()} sur ${name}`, "info");
+    refreshOutputNames();
   }
 
   function setGlobalCodecOverride(sourceCodec: string, targetCodec: string) {
