@@ -508,16 +508,6 @@
     min-width: 80px;
   }
 
-  .und-codec {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    padding: 1px 5px;
-    border-radius: 3px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-subtext2);
-  }
-
   .und-select {
     flex: 1;
     font-family: "DM Sans", sans-serif;

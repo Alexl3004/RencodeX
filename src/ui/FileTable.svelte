@@ -25,7 +25,7 @@
     Upload,
     Languages,
   } from "@lucide/svelte";
-  import { LANG_NAMES, LANG_ORDER } from "$lib/stores/naming";
+  import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
   import type { StreamInfo } from "$lib/stores/types";
   import { ring2, dotPulse, lineSpinner } from "ldrs";
   ring2.register();
@@ -135,6 +135,25 @@
     if (stream.title) return stream.title;
     const pos = allUnd.findIndex(s => s.index === stream.index) + 1;
     return `Piste ${pos} — ${stream.codec_name.toUpperCase()}`;
+  }
+
+  // Langues effectivement affichées dans les colonnes Audio / Sous-titres du
+  // tableau : calculées à partir des streams réels + des overrides "und" en
+  // vigueur (context menu ou modal de langues), donc toujours à jour en
+  // direct après une réassignation. Le Set garantit qu'une langue (dont
+  // "und") n'apparaît jamais plus d'une fois, même si plusieurs pistes
+  // partagent encore ce code.
+  function effectiveLangs(file: AppFile, codecType: "audio" | "subtitle"): string[] {
+    const overrides =
+      codecType === "audio"
+        ? (encoder.audioOverrides[file.path] ?? {})
+        : (encoder.subOverrides[file.path] ?? {});
+    const set = new Set<string>();
+    for (const s of file.streams) {
+      if (s.codec_type !== codecType) continue;
+      set.add(overrides[s.index] || s.language);
+    }
+    return sortedLangs([...set]);
   }
 
   function openCtx(e: MouseEvent, file: AppFile) {
@@ -1011,11 +1030,12 @@
                 {:else}
                   {@const fileAudioSel = encoder.fileSelAudio.get(file.path) ?? encoder.selAudio}
                   {@const hasAudioOverride = encoder.fileSelAudio.has(file.path)}
+                  {@const audioLangsEff = effectiveLangs(file, "audio")}
                   <span class="cell-lang-grid" title={hasAudioOverride ? "Pistes personnalisées" : ""}>
-                    {#each file.audio_langs as lang}
+                    {#each audioLangsEff as lang}
                       <span class="cell-lang-tag {fileAudioSel.has(lang) ? 'cell-lang-tag--on' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
                     {/each}
-                    {#if file.audio_langs.length === 0}<span>—</span>{/if}
+                    {#if audioLangsEff.length === 0}<span>—</span>{/if}
                     {#if hasAudioOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
                   </span>
                 {/if}
@@ -1026,11 +1046,12 @@
                 {#if true}
                   {@const fileSubSel = encoder.fileSelSubs.get(file.path) ?? encoder.selSubs}
                   {@const hasSubOverride = encoder.fileSelSubs.has(file.path)}
+                  {@const subLangsEff = effectiveLangs(file, "subtitle")}
                   <span class="cell-lang-grid" title={hasSubOverride ? "Pistes personnalisées" : ""}>
-                    {#each file.sub_langs as lang}
+                    {#each subLangsEff as lang}
                       <span class="cell-lang-tag {fileSubSel.has(lang) ? 'cell-lang-tag--sub' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
                     {/each}
-                    {#if file.sub_langs.length === 0}<span>—</span>{/if}
+                    {#if subLangsEff.length === 0}<span>—</span>{/if}
                     {#if hasSubOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
                   </span>
                 {/if}
