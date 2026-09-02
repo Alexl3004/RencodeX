@@ -64,6 +64,15 @@ export type AudioCodecRules = Record<string, AudioCodecRule>;
 export type MultipassMode = "disabled" | "qres" | "fullres";
 export type ContainerFormat = "mkv" | "mp4";
 
+// ─── Piste de sous-titres externe ────────────────────────────────────────────
+
+export interface ExternalSubtitleTrack {
+  path: string;       // chemin absolu vers le .srt / .ass
+  language: string;   // code ISO-639-2 (ex: "fre", "eng")
+  title?: string;     // label affiché dans le MKV
+  codec: "subrip" | "ass"; // détecté depuis l'extension
+}
+
 export type SubExtractFormat = "srt" | "ass";
 export type SubExtractNaming = "source" | "cleaned";
 export type SubExtractPathMode = "source" | "downloads" | "custom";
@@ -100,6 +109,8 @@ export interface EncodeJob {
   container: ContainerFormat;
   /** Préserve les métadonnées Dolby Vision via -dolbyvision_profile / -strict experimental */
   preserve_dv: boolean;
+  /** Pistes de sous-titres externes (.srt/.ass) à intégrer dans la sortie FFmpeg */
+  external_subs: ExternalSubtitleTrack[];
 }
 
 export interface ProgressEvent {
@@ -174,6 +185,8 @@ export interface AppFile {
   color_primaries?: string;
   color_transfer?: string;
   color_space?: string;
+  /** Pistes de sous-titres externes associées à ce fichier avant encodage */
+  external_subs: ExternalSubtitleTrack[];
 }
 
 export interface SubExtractProgress {

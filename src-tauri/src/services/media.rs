@@ -260,11 +260,18 @@ pub async fn start_encoding(
         { lock_meta().current_out = Some(job.output_path.clone()); }
 
         // Build FFmpeg args
+        // ⚠️ Ordre critique : tous les -i doivent précéder les -map.
+        // Input 0 = fichier principal, inputs 1..N = sous-titres externes.
         let mut cmd_args: Vec<String> = vec![
             "-i".into(), job.input_path.clone(),
-            
-            "-map".into(), "0:v:0".into(),
         ];
+
+        // Inputs externes sous-titres (index 1, 2, … dans la liste FFmpeg)
+        for ext in &job.external_subs {
+            cmd_args.extend(["-i".into(), ext.path.clone()]);
+        }
+
+        cmd_args.extend(["-map".into(), "0:v:0".into()]);
 
         let audio_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "audio").collect();
         let mut audio_codec_args: Vec<String> = Vec::new();
@@ -402,6 +409,34 @@ pub async fn start_encoding(
                 sub_mapped = true;
             }
         }
+        // ── Sous-titres externes (.srt / .ass) ───────────────────────────
+        // Les inputs externes sont à l'index 1 + i dans la liste FFmpeg.
+        // On mappe le premier (et unique) stream sous-titre de chaque input externe.
+        for (i, ext) in job.external_subs.iter().enumerate() {
+            let input_index = i + 1; // 0 = fichier principal
+            cmd_args.push("-map".into());
+            cmd_args.push(format!("{}:s:0", input_index));
+
+            sub_meta.extend([
+                format!("-metadata:s:s:{}", sub_index),
+                format!("language={}", ext.language),
+            ]);
+            if !ext.title.is_empty() {
+                sub_meta.extend([
+                    format!("-metadata:s:s:{}", sub_index),
+                    format!("title={}", ext.title),
+                ]);
+            }
+
+            let ffmpeg_codec = if ext.codec == "ass" { "ass" } else { "subrip" };
+            sub_codec_args.extend([
+                format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
+            ]);
+
+            sub_index += 1;
+            sub_mapped = true;
+        }
+
         if !sub_mapped { cmd_args.push("-sn".into()); }
 
         // ── Codec vidéo : copie ou réencodage NVENC ───────────────────────

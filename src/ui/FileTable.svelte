@@ -24,6 +24,7 @@
     FileDown,
     Upload,
     Languages,
+    FilePlus2,
   } from "@lucide/svelte";
   import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
   import type { StreamInfo } from "$lib/stores/types";
@@ -157,6 +158,12 @@
       if (s.codec_type !== codecType) continue;
       set.add(overrides[s.index] || s.language);
     }
+    // Inclure les langues des sous-titres externes ajoutés via la modal
+    if (codecType === "subtitle" && file.external_subs) {
+      for (const ext of file.external_subs) {
+        if (ext.language) set.add(ext.language);
+      }
+    }
     return sortedLangs([...set]);
   }
 
@@ -169,12 +176,14 @@
     ctxMenu    = { x: ctxRawX, y: ctxRawY, file };
     ctxSubmenu = null;
     // Pré-remplir avec la sélection actuelle du fichier
+    const effAudio = effectiveLangs(file, "audio");
+    const effSubs  = effectiveLangs(file, "subtitle");
     ctxAudio = encoder.fileSelAudio.has(file.path)
       ? new Set(encoder.fileSelAudio.get(file.path))
-      : new Set([...encoder.selAudio].filter(l => file.audio_langs.includes(l)));
+      : new Set([...encoder.selAudio].filter(l => effAudio.includes(l)));
     ctxSubs = encoder.fileSelSubs.has(file.path)
       ? new Set(encoder.fileSelSubs.get(file.path))
-      : new Set([...encoder.selSubs].filter(l => file.sub_langs.includes(l)));
+      : new Set([...encoder.selSubs].filter(l => effSubs.includes(l)));
     // Pré-remplir les overrides und déjà enregistrés
     const exAudio = encoder.audioOverrides[file.path] ?? {};
     const exSub   = encoder.subOverrides[file.path] ?? {};
@@ -418,6 +427,26 @@
     encoder.setExtractSelection([file.path]);
     encoder.startSubtitleExtraction();
   }
+
+  // Ajout de sous-titres externes depuis le context menu
+  async function ctxAddSub(file: AppFile) {
+    closeCtx();
+    const dialog = await import("@tauri-apps/plugin-dialog");
+    const selected = await dialog.open({
+      filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }],
+      multiple: false,
+    });
+    if (selected && typeof selected === "string") {
+      const { filesStore } = await import("$lib/stores/files.store.svelte");
+      const codec = selected.toLowerCase().endsWith(".ass") ? "ass" : "subrip";
+      filesStore.addExternalSub(file.path, {
+        path: selected,
+        language: "fre",
+        title: "",
+        codec,
+      });
+    }
+  }
 </script>
 
 {#if infoFile && infoPosition}
@@ -598,17 +627,19 @@
 
     <!-- Sous-menu langues inline -->
     {#if ctxSubmenu === "lang"}
-      <div class="ctx-lang-panel">
+      {@const effAudio = effectiveLangs(ctxMenu.file, "audio")}
+      {@const effSubs  = effectiveLangs(ctxMenu.file, "subtitle")}
+      <div class="ctx-lang-panel ctx-lang-panel--scroll">
 
         <!-- Audio -->
-        {#if ctxMenu.file.audio_langs.length > 0}
+        {#if effAudio.length > 0}
           <div class="ctx-lang-group">
             <span class="ctx-lang-label">
               <Headphones class="w-3 h-3 opacity-60" />
               Audio
             </span>
             <div class="ctx-lang-chips">
-              {#each ctxMenu.file.audio_langs as lang}
+              {#each effAudio as lang}
                 {@const on = ctxAudio.has(lang)}
                 <button
                   type="button"
@@ -625,15 +656,15 @@
           </div>
         {/if}
 
-        <!-- Sous-titres -->
-        {#if ctxMenu.file.sub_langs.length > 0}
+        <!-- Sous-titres internes -->
+        {#if effSubs.length > 0}
           <div class="ctx-lang-group">
             <span class="ctx-lang-label">
               <MessageSquare class="w-3 h-3 opacity-60" />
               Sous-titres
             </span>
             <div class="ctx-lang-chips">
-              {#each ctxMenu.file.sub_langs as lang}
+              {#each effSubs as lang}
                 {@const on = ctxSubs.has(lang)}
                 <button
                   type="button"
@@ -650,8 +681,66 @@
           </div>
         {/if}
 
-        {#if ctxMenu.file.audio_langs.length === 0 && ctxMenu.file.sub_langs.length === 0}
+        {#if effAudio.length === 0 && effSubs.length === 0}
           <p class="ctx-lang-empty">Aucune piste détectée</p>
+        {/if}
+
+        <!-- Pistes externes ajoutées -->
+        {#if ctxMenu.file.external_subs?.length > 0}
+          <div class="ctx-lang-group">
+            <span class="ctx-lang-label">
+              <FilePlus2 class="w-3 h-3 opacity-60" />
+              Pistes ajoutées ({ctxMenu.file.external_subs.length})
+            </span>
+            <div class="ctx-ext-tracks">
+              {#each ctxMenu.file.external_subs as ext}
+                <div class="ctx-ext-track-row">
+                  <!-- Codec badge -->
+                  <span class="ctx-ext-track-codec">{ext.codec === "ass" ? "ASS" : "SRT"}</span>
+                  <!-- Nom du fichier -->
+                  <span class="ctx-ext-track-name" title={ext.path}>
+                    {ext.path.split(/[\\/]/).pop()}
+                  </span>
+                  <!-- Langue -->
+                  <select
+                    class="ctx-ext-track-lang"
+                    value={ext.language}
+                    onchange={async (e) => {
+                      const { filesStore } = await import("$lib/stores/files.store.svelte");
+                      filesStore.updateExternalSubLang(ctxMenu!.file.path, ext.path, (e.target as HTMLSelectElement).value);
+                    }}
+                  >
+                    {#each ASSIGNABLE_LANGS as [code, name]}
+                      <option value={code}>{code.toUpperCase()}</option>
+                    {/each}
+                  </select>
+                  <!-- Titre -->
+                  <input
+                    type="text"
+                    class="ctx-ext-track-title"
+                    placeholder="Titre…"
+                    value={ext.title ?? ""}
+                    oninput={async (e) => {
+                      const { filesStore } = await import("$lib/stores/files.store.svelte");
+                      filesStore.updateExternalSubTitle(ctxMenu!.file.path, ext.path, (e.target as HTMLInputElement).value);
+                    }}
+                  />
+                  <!-- Supprimer -->
+                  <button
+                    type="button"
+                    class="ctx-ext-track-remove"
+                    title="Supprimer cette piste"
+                    onclick={async () => {
+                      const { filesStore } = await import("$lib/stores/files.store.svelte");
+                      filesStore.removeExternalSub(ctxMenu!.file.path, ext.path);
+                    }}
+                  >
+                    <Trash2 class="w-3 h-3" />
+                  </button>
+                </div>
+              {/each}
+            </div>
+          </div>
         {/if}
 
         <!-- Actions -->
@@ -689,6 +778,25 @@
         {/if}
         Extraire les sous-titres
         <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
+      </button>
+    {/if}
+
+    <!-- Ajouter des sous-titres externes -->
+    {#if !encoder.encoding}
+      {#if ctxMenu.file.sub_langs.length === 0}
+        <div class="ctx-sep"></div>
+      {/if}
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        onclick={() => ctxAddSub(ctxMenu!.file)}
+      >
+        <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
+        Ajouter des sous-titres
+        {#if ctxMenu.file.external_subs?.length > 0}
+          <span class="ctx-ext-sub-count">{ctxMenu.file.external_subs.length}</span>
+        {/if}
       </button>
     {/if}
 
@@ -1731,6 +1839,119 @@
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-success) 25%, transparent);
     color: var(--color-success);
+  }
+
+  .ctx-ext-sub-count {
+    margin-left: auto;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+    color: var(--color-accent);
+  }
+
+  /* ── Pistes externes dans le sous-menu lang ───────────────────────── */
+  .ctx-ext-tracks {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ctx-ext-track-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 0;
+  }
+
+  .ctx-ext-track-codec {
+    font-family: "Geist Mono", monospace;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
+    color: var(--color-success);
+    flex-shrink: 0;
+  }
+
+  .ctx-ext-track-name {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    color: var(--color-subtext);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ctx-ext-track-lang {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 3px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext2);
+    cursor: pointer;
+    flex-shrink: 0;
+    outline: none;
+    appearance: auto;
+    transition: border-color 0.1s, color 0.1s;
+    max-width: 52px;
+  }
+  .ctx-ext-track-lang:hover,
+  .ctx-ext-track-lang:focus {
+    border-color: var(--color-accent);
+    color: var(--color-text);
+  }
+
+  .ctx-ext-track-title {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    outline: none;
+    flex-shrink: 0;
+    width: 72px;
+    transition: border-color 0.1s;
+  }
+  .ctx-ext-track-title::placeholder {
+    color: var(--color-subtext2);
+    opacity: 0.5;
+  }
+  .ctx-ext-track-title:hover,
+  .ctx-ext-track-title:focus {
+    border-color: var(--color-accent);
+  }
+
+  .ctx-ext-track-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-xs);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-subtext);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.1s, color 0.1s, border-color 0.1s;
+  }
+  .ctx-ext-track-remove:hover {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+    color: var(--color-danger);
   }
 
   /* ── Sous-menu und scrollable ─────────────────────────────────────── */

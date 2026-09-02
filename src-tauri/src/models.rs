@@ -53,6 +53,15 @@ pub struct FileAnalysis {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ExternalSubtitleTrack {
+    pub path: String,
+    pub language: String,
+    #[serde(default)]
+    pub title: String,
+    pub codec: String,  // "subrip" | "ass"
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct EncodeJob {
     pub job_id: String,
     pub input_path: String,
@@ -87,6 +96,9 @@ pub struct EncodeJob {
     /// Préserver les métadonnées Dolby Vision lors du ré-encodage
     #[serde(default)]
     pub preserve_dv: bool,
+    /// Pistes de sous-titres externes (.srt/.ass) à intégrer dans le fichier de sortie
+    #[serde(default)]
+    pub external_subs: Vec<ExternalSubtitleTrack>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

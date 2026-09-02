@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, StreamInfo } from "./types";
+import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack } from "./types";
 import {
   computeTag,
   computeAudioTag,
@@ -188,6 +188,7 @@ function createFilesStore() {
         output_name: path.split(/[\\\/]/).pop()?.replace(/\.[^.]+$/, "") ?? "",
         output_ext: ".mkv",
         sub_extract_status: "none",
+        external_subs: [],
       };
       files = [...files, placeholder];
     }
@@ -241,6 +242,9 @@ function createFilesStore() {
             color_primaries: analysis.color_primaries,
             color_transfer:  analysis.color_transfer,
             color_space:     analysis.color_space,
+            // Préserver les external_subs déjà associées (si l'utilisateur les
+            // a ajoutées pendant l'analyse, ce qui est rare mais possible)
+            external_subs: files[idx].external_subs ?? [],
           };
           files = files.map((f, i) => (i === idx ? updated : f));
 
@@ -392,6 +396,59 @@ function createFilesStore() {
   function setEncodeSelection(paths: string[])   { selectedForEncoding = new Set(paths); }
   function clearEncodeSelection()                { selectedForEncoding = new Set(); }
 
+  // ─── Sous-titres externes ─────────────────────────────────────────────────
+
+  function addExternalSub(filePath: string, track: ExternalSubtitleTrack) {
+    const file = files.find((f) => f.path === filePath);
+    if (!file) return;
+    // Éviter les doublons (même chemin de fichier)
+    if (file.external_subs.some((s) => s.path === track.path)) return;
+    files = files.map((f) =>
+      f.path === filePath
+        ? { ...f, external_subs: [...f.external_subs, track] }
+        : f,
+    );
+    const name = track.path.split(/[\\\/]/).pop() ?? track.path;
+    _log(`Sous-titre externe ajouté : ${name} (${track.language.toUpperCase()}) sur ${file.filename}`, "info");
+  }
+
+  function updateExternalSubLang(filePath: string, trackPath: string, lang: string) {
+    files = files.map((f) =>
+      f.path === filePath
+        ? {
+            ...f,
+            external_subs: f.external_subs.map((s) =>
+              s.path === trackPath ? { ...s, language: lang } : s,
+            ),
+          }
+        : f,
+    );
+  }
+
+  function updateExternalSubTitle(filePath: string, trackPath: string, title: string) {
+    files = files.map((f) =>
+      f.path === filePath
+        ? {
+            ...f,
+            external_subs: f.external_subs.map((s) =>
+              s.path === trackPath ? { ...s, title } : s,
+            ),
+          }
+        : f,
+    );
+  }
+
+  function removeExternalSub(filePath: string, trackPath: string) {
+    files = files.map((f) =>
+      f.path === filePath
+        ? { ...f, external_subs: f.external_subs.filter((s) => s.path !== trackPath) }
+        : f,
+    );
+    const name = trackPath.split(/[\\\/]/).pop() ?? trackPath;
+    const file = files.find((f) => f.path === filePath);
+    _log(`Sous-titre externe retiré : ${name}${file ? ` de ${file.filename}` : ""}`, "info");
+  }
+
   // ─── Reset ────────────────────────────────────────────────────────────────
 
   function clearAll() {
@@ -466,6 +523,10 @@ function createFilesStore() {
     toggleEncodeSelection,
     setEncodeSelection,
     clearEncodeSelection,
+    addExternalSub,
+    updateExternalSubLang,
+    updateExternalSubTitle,
+    removeExternalSub,
   };
 }
 

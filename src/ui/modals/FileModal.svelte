@@ -1,8 +1,9 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { filesStore } from "$lib/stores/files.store.svelte";
   import { formatDuration } from "$lib/stores/naming";
-  import type { AppFile } from "$lib/stores/types";
-  
+  import type { AppFile, ExternalSubtitleTrack } from "$lib/stores/types";
+
   import { formatSize } from "$lib/utils";
   import {
     X,
@@ -13,6 +14,8 @@
     HardDrive,
     Gauge,
     Activity,
+    Plus,
+    Trash2,
   } from "@lucide/svelte";
 
   type Props = {
@@ -37,6 +40,12 @@
     for (const s of file.streams) {
       if (s.codec_type !== codecType) continue;
       set.add(overrides[s.index] || s.language);
+    }
+    // Inclure les langues des sous-titres externes ajoutés via la modal
+    if (codecType === "subtitle" && file.external_subs) {
+      for (const ext of file.external_subs) {
+        if (ext.language) set.add(ext.language);
+      }
     }
     return [...set];
   }
@@ -66,6 +75,21 @@
     audio: Volume2,
     subtitle: Subtitles,
   };
+
+  const LANG_OPTIONS = [
+    { value: "fre", label: "FRE" },
+    { value: "eng", label: "ENG" },
+    { value: "ger", label: "GER" },
+    { value: "spa", label: "SPA" },
+    { value: "ita", label: "ITA" },
+    { value: "por", label: "POR" },
+    { value: "jpn", label: "JPN" },
+    { value: "zho", label: "ZHO" },
+    { value: "kor", label: "KOR" },
+    { value: "ara", label: "ARA" },
+    { value: "rus", label: "RUS" },
+    { value: "und", label: "UND" },
+  ];
 
   let result = $derived(file.result);
   let gainPct = $derived(
@@ -98,6 +122,37 @@
 
     return { left, top };
   });
+
+  // ── Sous-titres externes ──
+  async function pickAndAddSub() {
+    const dialog = await import("@tauri-apps/plugin-dialog");
+    const selected = await dialog.open({
+      filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }],
+      multiple: false,
+    });
+    if (selected && typeof selected === "string") {
+      const codec = selected.toLowerCase().endsWith(".ass") ? "ass" : "subrip";
+      const track: ExternalSubtitleTrack = {
+        path: selected,
+        language: "fre",
+        title: "",
+        codec,
+      };
+      filesStore.addExternalSub(file.path, track);
+    }
+  }
+
+  function removeExternalSub(trackPath: string) {
+    filesStore.removeExternalSub(file.path, trackPath);
+  }
+
+  function updateExternalSubLang(trackPath: string, lang: string) {
+    filesStore.updateExternalSubLang(file.path, trackPath, lang);
+  }
+
+  function updateExternalSubTitle(trackPath: string, title: string) {
+    filesStore.updateExternalSubTitle(file.path, trackPath, title);
+  }
 </script>
 
 <svelte:window
@@ -260,6 +315,58 @@
         </div>
       </div>
     {/if}
+
+    <!-- ── Sous-titres externes ── -->
+    <div class="section">
+      <div class="ext-sub-header">
+        <span class="section-title">Sous-titres externes</span>
+        <button class="add-sub-btn" onclick={pickAndAddSub} title="Ajouter un fichier .srt/.ass">
+          <Plus class="w-3 h-3" />
+          <span>Ajouter</span>
+        </button>
+      </div>
+
+      {#if file.external_subs?.length > 0}
+        <div class="ext-sub-list">
+          {#each file.external_subs as ext}
+            <div class="ext-sub-row">
+              <span class="ext-sub-codec">{ext.codec === "ass" ? "ASS" : "SRT"}</span>
+              <span class="ext-sub-name" title={ext.path}>
+                {ext.path.split(/[\\/]/).pop()}
+              </span>
+              <input
+                type="text"
+                class="ext-sub-title-input"
+                placeholder="Titre…"
+                value={ext.title ?? ""}
+                oninput={(e) => updateExternalSubTitle(ext.path, (e.target as HTMLInputElement).value)}
+              />
+              <select
+                class="ext-sub-lang-select"
+                value={ext.language}
+                onchange={(e) => updateExternalSubLang(ext.path, (e.target as HTMLSelectElement).value)}
+              >
+                {#each LANG_OPTIONS as opt}
+                  <option value={opt.value}>{opt.label}</option>
+                {/each}
+              </select>
+              <button
+                class="ext-sub-remove"
+                onclick={() => removeExternalSub(ext.path)}
+                title="Supprimer cette piste"
+                aria-label="Supprimer {ext.path.split(/[\\/]/).pop()}"
+              >
+                <Trash2 class="w-3 h-3" />
+              </button>
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <div class="ext-sub-empty">
+          <span class="empty-label">Aucun fichier externe associé</span>
+        </div>
+      {/if}
+    </div>
 
     <!-- Résultat encodage -->
     {#if result}
@@ -582,6 +689,149 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-subtext2);
+  }
+
+  /* External subtitles */
+  .ext-sub-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .add-sub-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+    border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
+    background: color-mix(in srgb, var(--color-success) 8%, transparent);
+    color: var(--color-success);
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 0.1s,
+      border-color 0.1s;
+  }
+  .add-sub-btn:hover {
+    background: color-mix(in srgb, var(--color-success) 16%, transparent);
+    border-color: color-mix(in srgb, var(--color-success) 50%, transparent);
+  }
+  .ext-sub-list {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    overflow: hidden;
+  }
+  .ext-sub-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--color-border) 40%, transparent);
+  }
+  .ext-sub-row:last-child {
+    border-bottom: none;
+  }
+  .ext-sub-row:nth-child(even) {
+    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
+  }
+  .ext-sub-codec {
+    font-size: 8px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
+    color: var(--color-success);
+    flex-shrink: 0;
+  }
+  .ext-sub-name {
+    flex: 1;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .ext-sub-title-input {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    outline: none;
+    flex: 1;
+    min-width: 0;
+    transition: border-color 0.1s;
+  }
+  .ext-sub-title-input::placeholder {
+    color: var(--color-subtext2);
+    opacity: 0.5;
+  }
+  .ext-sub-title-input:hover,
+  .ext-sub-title-input:focus {
+    border-color: var(--color-accent);
+  }
+
+  .ext-sub-lang-select {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 4px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext2);
+    cursor: pointer;
+    flex-shrink: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.1s;
+  }
+  .ext-sub-lang-select:hover,
+  .ext-sub-lang-select:focus {
+    border-color: var(--color-accent);
+    color: var(--color-text);
+  }
+  .ext-sub-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-xs);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-subtext);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      background 0.1s,
+      color 0.1s,
+      border-color 0.1s;
+  }
+  .ext-sub-remove:hover {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+    color: var(--color-danger);
+  }
+  .ext-sub-empty {
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--color-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   /* Result */
