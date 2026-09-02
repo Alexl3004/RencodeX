@@ -1,7 +1,7 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
   import { filesStore } from "$lib/stores/files.store.svelte";
-  import { formatDuration } from "$lib/stores/naming";
+  import { formatDuration, LANG_NAMES } from "$lib/stores/naming";
   import type { AppFile, ExternalSubtitleTrack } from "$lib/stores/types";
 
   import { formatSize } from "$lib/utils";
@@ -133,10 +133,11 @@
     });
     if (selected && typeof selected === "string") {
       const codec = selected.toLowerCase().endsWith(".ass") ? "ass" : "subrip";
+      const defaultLang = "fre";
       const track: ExternalSubtitleTrack = {
         path: selected,
-        language: "fre",
-        title: "",
+        language: defaultLang,
+        title: LANG_NAMES[defaultLang] ?? "",
         codec,
       };
       filesStore.addExternalSub(file.path, track);
@@ -380,7 +381,13 @@
               <select
                 class="ext-sub-lang-select"
                 value={ext.language}
-                onchange={(e) => updateExternalSubLang(ext.path, (e.target as HTMLSelectElement).value)}
+                onchange={(e) => {
+                  const lang = (e.target as HTMLSelectElement).value;
+                  updateExternalSubLang(ext.path, lang);
+                  if (!ext.title || LANG_NAMES[ext.language] === ext.title) {
+                    updateExternalSubTitle(ext.path, LANG_NAMES[lang] ?? "");
+                  }
+                }}
               >
                 {#each LANG_OPTIONS as opt}
                   <option value={opt.value}>{opt.label}</option>

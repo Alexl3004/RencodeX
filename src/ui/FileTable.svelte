@@ -460,10 +460,11 @@
     if (selected && typeof selected === "string") {
       const { filesStore } = await import("$lib/stores/files.store.svelte");
       const codec = selected.toLowerCase().endsWith(".ass") ? "ass" : "subrip";
+      const defaultLang = "fre";
       filesStore.addExternalSub(file.path, {
         path: selected,
-        language: "fre",
-        title: "",
+        language: defaultLang,
+        title: LANG_NAMES[defaultLang] ?? "",
         codec,
       });
     }
@@ -723,7 +724,13 @@
                     value={ext.language}
                     onchange={async (e) => {
                       const { filesStore } = await import("$lib/stores/files.store.svelte");
-                      filesStore.updateExternalSubLang(ctxMenu!.file.path, ext.path, (e.target as HTMLSelectElement).value);
+                      const lang = (e.target as HTMLSelectElement).value;
+                      filesStore.updateExternalSubLang(ctxMenu!.file.path, ext.path, lang);
+                      if (!ext.title || LANG_NAMES[ext.language] === ext.title) {
+                        if (typeof filesStore.updateExternalSubTitle === "function") {
+                          filesStore.updateExternalSubTitle(ctxMenu!.file.path, ext.path, LANG_NAMES[lang] ?? "");
+                        }
+                      }
                     }}
                   >
                     {#each ASSIGNABLE_LANGS as [code, name]}
