@@ -91,6 +91,7 @@
     { value: "und", label: "UND" },
   ];
 
+  let modalSE = $derived(extractSE(file.path));
   let result = $derived(file.result);
   let gainPct = $derived(
     result && result.original_mb > 0
@@ -151,7 +152,29 @@
   }
 
   function updateExternalSubTitle(trackPath: string, title: string) {
-    filesStore.updateExternalSubTitle(file.path, trackPath, title);
+    if (typeof filesStore.updateExternalSubTitle === "function") {
+      filesStore.updateExternalSubTitle(file.path, trackPath, title);
+    }
+  }
+
+  /** Extrait le numéro de saison/épisode depuis un chemin de fichier.
+   * Supporte : S01E02, S01E02-E03, 1x02, "- 02", "E01" (sous-titres). */
+  function extractSE(path: string): string {
+    const filename = path.split(/[\\/]/).pop() ?? path;
+    // Format standard : S01E02 ou S01E02-E03
+    const mStd = filename.match(/S(\d{1,2})E(\d{2,})(?:-E(\d{2,}))?/i);
+    if (mStd) {
+      const s = mStd[1].padStart(2, "0");
+      const e1 = mStd[2];
+      return mStd[3] ? `S${s}E${e1}-E${mStd[3]}` : `S${s}E${e1}`;
+    }
+    // Format "- 02" : tiret suivi d'un numéro d'épisode (animes SubsPlease, etc.)
+    const mDash = filename.match(/[\s-]+(\d{2,3})[\s([]/);
+    if (mDash) return `E${mDash[1]}`;
+    // Format "E01" standalone (fichiers de sous-titres)
+    const mE = filename.match(/\bE(\d+)\b/i);
+    if (mE) return `E${mE[1].padStart(2, "0")}`;
+    return "";
   }
 </script>
 
@@ -188,7 +211,12 @@
         <Film class="w-4 h-4" style="color: var(--color-accent);" />
       </div>
       <div class="header-title">
-        <span class="header-name" title={initFilename}>{initFilename}</span>
+        <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+          <span class="header-name" title={initFilename}>{initFilename}</span>
+          {#if modalSE}
+            <span class="se-badge" style="flex-shrink: 0;">{modalSE}</span>
+          {/if}
+        </div>
         {#if STATUS_MAP[file.status]}
           <span
             class="status-pill"
@@ -329,10 +357,18 @@
       {#if file.external_subs?.length > 0}
         <div class="ext-sub-list">
           {#each file.external_subs as ext}
+            {@const extSE = extractSE(ext.path)}
+            {@const fileSE = file.cleaned?.season_episode ?? ""}
+            {@const seMismatch = !!extSE && !!fileSE && extSE.toUpperCase() !== fileSE.toUpperCase()}
             <div class="ext-sub-row">
               <span class="ext-sub-codec">{ext.codec === "ass" ? "ASS" : "SRT"}</span>
               <span class="ext-sub-name" title={ext.path}>
                 {ext.path.split(/[\\/]/).pop()}
+                {#if extSE}
+                  <span class="se-badge" class:se-badge--mismatch={seMismatch} title={seMismatch ? `Épisode vidéo : ${fileSE}` : ""}>
+                    {extSE}
+                  </span>
+                {/if}
               </span>
               <input
                 type="text"
@@ -467,6 +503,25 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.1em;
+  }
+  .se-badge {
+    display: inline-block;
+    margin-left: 4px;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-subtext) 10%, transparent);
+    color: var(--color-subtext);
+    border: 1px solid color-mix(in srgb, var(--color-subtext) 20%, var(--color-border));
+    vertical-align: middle;
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+  }
+  .se-badge--mismatch {
+    background: color-mix(in srgb, #f59e0b 12%, transparent);
+    color: #f59e0b;
+    border-color: color-mix(in srgb, #f59e0b 30%, var(--color-border));
   }
   .close-btn {
     width: 26px;

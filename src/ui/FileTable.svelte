@@ -113,6 +113,7 @@
 
   // Context menu clic droit
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
+  let ctxSE = $derived(ctxMenu ? extractSE(ctxMenu.file.path) : "");
   let ctxSubmenu = $state<"lang" | "und" | null>(null);
   let ctxMenuEl = $state<HTMLDivElement | null>(null);
   // Position brute du clic — gardée pour recalculer après rendu
@@ -140,6 +141,26 @@
     if (stream.title) return stream.title;
     const pos = allUnd.findIndex(s => s.index === stream.index) + 1;
     return `Piste ${pos} — ${stream.codec_name.toUpperCase()}`;
+  }
+
+  /** Extrait le numéro de saison/épisode depuis un chemin de fichier.
+   * Supporte : S01E02, S01E02-E03, 1x02, "- 02", "E01" (sous-titres). */
+  function extractSE(path: string): string {
+    const filename = path.split(/[\\/]/).pop() ?? path;
+    // Format standard : S01E02 ou S01E02-E03
+    const mStd = filename.match(/S(\d{1,2})E(\d{2,})(?:-E(\d{2,}))?/i);
+    if (mStd) {
+      const s = mStd[1].padStart(2, "0");
+      const e1 = mStd[2];
+      return mStd[3] ? `S${s}E${e1}-E${mStd[3]}` : `S${s}E${e1}`;
+    }
+    // Format "- 02" : tiret suivi d'un numéro d'épisode (animes SubsPlease, etc.)
+    const mDash = filename.match(/[\s-]+(\d{2,3})[\s([]/);
+    if (mDash) return `E${mDash[1]}`;
+    // Format "E01" standalone (fichiers de sous-titres)
+    const mE = filename.match(/\bE(\d+)\b/i);
+    if (mE) return `E${mE[1].padStart(2, "0")}`;
+    return "";
   }
 
   // Langues effectivement affichées dans les colonnes Audio / Sous-titres du
@@ -489,6 +510,9 @@
     <!-- Nom du fichier -->
     <div class="ctx-filename">
       <span class="truncate">{ctxMenu.file.filename}</span>
+      {#if ctxSE}
+        <span class="se-badge" style="margin-left: 4px; flex-shrink: 0;">{ctxSE}</span>
+      {/if}
       {#if encoder.fileSelAudio.has(ctxMenu.file.path) || encoder.fileSelSubs.has(ctxMenu.file.path)}
         <span class="ctx-badge">override</span>
       {/if}
@@ -510,23 +534,6 @@
       <Tag class="w-3.5 h-3.5 shrink-0" />
       Infos
     </button>
-
-    <!-- Renommer -->
-    {#if !encoder.encoding && ctxMenu.file.status !== "analysing"}
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      onclick={() => {
-        renamePath = ctxMenu!.file.path;
-        renamePosition = { x: ctxMenu!.x, y: ctxMenu!.y + 8 };
-        closeCtx();
-      }}
-    >
-      <Pencil class="w-3.5 h-3.5 shrink-0" />
-      Renommer
-    </button>
-    {/if}
 
     <div class="ctx-sep"></div>
 
@@ -694,9 +701,18 @@
             </span>
             <div class="ctx-ext-tracks">
               {#each ctxMenu.file.external_subs as ext}
+                {@const extSE = extractSE(ext.path)}
                 <div class="ctx-ext-track-row">
                   <!-- Codec badge -->
                   <span class="ctx-ext-track-codec">{ext.codec === "ass" ? "ASS" : "SRT"}</span>
+                  <!-- Badge épisode -->
+                  {#if extSE}
+                    {@const fileSE = ctxMenu.file.cleaned?.season_episode ?? ""}
+                    {@const match = !fileSE || extSE.toUpperCase() === fileSE.toUpperCase()}
+                    <span class="se-badge" class:se-badge--mismatch={!match} title={match ? "" : `Épisode vidéo : ${fileSE}`}>
+                      {extSE}
+                    </span>
+                  {/if}
                   <!-- Nom du fichier -->
                   <span class="ctx-ext-track-name" title={ext.path}>
                     {ext.path.split(/[\\/]/).pop()}
@@ -714,17 +730,6 @@
                       <option value={code}>{code.toUpperCase()}</option>
                     {/each}
                   </select>
-                  <!-- Titre -->
-                  <input
-                    type="text"
-                    class="ctx-ext-track-title"
-                    placeholder="Titre…"
-                    value={ext.title ?? ""}
-                    oninput={async (e) => {
-                      const { filesStore } = await import("$lib/stores/files.store.svelte");
-                      filesStore.updateExternalSubTitle(ctxMenu!.file.path, ext.path, (e.target as HTMLInputElement).value);
-                    }}
-                  />
                   <!-- Supprimer -->
                   <button
                     type="button"
@@ -1498,6 +1503,26 @@
     vertical-align: middle;
     flex-shrink: 0;
     opacity: 0.85;
+  }
+
+  .se-badge {
+    display: inline-block;
+    margin-left: 5px;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-subtext) 10%, transparent);
+    color: var(--color-subtext);
+    border: 1px solid color-mix(in srgb, var(--color-subtext) 20%, var(--color-border));
+    vertical-align: middle;
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+  }
+  .se-badge--mismatch {
+    background: color-mix(in srgb, #f59e0b 12%, transparent);
+    color: #f59e0b;
+    border-color: color-mix(in srgb, #f59e0b 30%, var(--color-border));
   }
 
   .clear-all-btn {
