@@ -1,0 +1,886 @@
+<script lang="ts">
+  import { encoder } from "$lib/stores/encoder.svelte";
+  import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
+  import type { AppFile, StreamInfo } from "$lib/stores/types";
+  import {
+    Tag,
+    Captions,
+    Languages,
+    Headphones,
+    MessageSquare,
+    ChevronRight,
+    CircleCheck,
+    RotateCcw,
+    FileDown,
+    FilePlus2,
+    Trash2,
+  } from "@lucide/svelte";
+  import { ring2 } from "ldrs";
+  ring2.register();
+
+  // ── Props ─────────────────────────────────────────────────────────────────
+
+  type Props = {
+    /** Fichier cible + coordonnées du clic — null = fermé */
+    menu: { x: number; y: number; file: AppFile } | null;
+    /** Appelé pour fermer le menu */
+    onclose: () => void;
+    /** Appelé pour ouvrir la FileModal */
+    oninfo: (file: AppFile, x: number, y: number) => void;
+    /** Appelé pour ouvrir la FileRenameModal */
+    onrename: (file: AppFile, x: number, y: number) => void;
+  };
+
+  let { menu, onclose, oninfo, onrename }: Props = $props();
+
+  // ── État interne ──────────────────────────────────────────────────────────
+
+  let submenu = $state<"lang" | "und" | null>(null);
+  let ctxAudio = $state<Set<string>>(new Set());
+  let ctxSubs  = $state<Set<string>>(new Set());
+  let ctxUndAudioOverrides = $state<Record<number, string>>({});
+  let ctxUndSubOverrides   = $state<Record<number, string>>({});
+
+  // Ref sur l'élément DOM du menu (pour le repositionnement)
+  let menuEl = $state<HTMLDivElement | null>(null);
+
+  // Position brute du clic, sauvegardée pour le recalcul après rendu
+  let rawX = 0;
+  let rawY = 0;
+
+  // Langues assignables (sans "und"), triées selon LANG_ORDER
+  const ASSIGNABLE_LANGS = Object.entries(LANG_NAMES)
+    .filter(([code]) => code !== "und")
+    .sort(([a], [b]) => {
+      const ai = LANG_ORDER.indexOf(a), bi = LANG_ORDER.indexOf(b);
+      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+    });
+
+  // ── Réinitialisation à chaque ouverture ──────────────────────────────────
+  // Quand `menu` change (nouveau fichier cliqué), on pré-remplit l'état
+  // avec les sélections courantes du fichier.
+
+  $effect(() => {
+    if (!menu) {
+      submenu = null;
+      return;
+    }
+    submenu = null;
+    rawX = menu.x;
+    rawY = menu.y;
+
+    const file = menu.file;
+    const effAudio = effectiveLangs(file, "audio");
+    const effSubs  = effectiveLangs(file, "subtitle");
+
+    ctxAudio = encoder.fileSelAudio.has(file.path)
+      ? new Set(encoder.fileSelAudio.get(file.path))
+      : new Set([...encoder.selAudio].filter(l => effAudio.includes(l)));
+
+    ctxSubs = encoder.fileSelSubs.has(file.path)
+      ? new Set(encoder.fileSelSubs.get(file.path))
+      : new Set([...encoder.selSubs].filter(l => effSubs.includes(l)));
+
+    const exAudio = encoder.audioOverrides[file.path] ?? {};
+    const exSub   = encoder.subOverrides[file.path]   ?? {};
+    ctxUndAudioOverrides = {};
+    ctxUndSubOverrides   = {};
+    for (const s of file.streams) {
+      if (s.codec_type === "audio"    && s.language === "und" && exAudio[s.index])
+        ctxUndAudioOverrides[s.index] = exAudio[s.index];
+      if (s.codec_type === "subtitle" && s.language === "und" && exSub[s.index])
+        ctxUndSubOverrides[s.index]   = exSub[s.index];
+    }
+  });
+
+  // ── Repositionnement après rendu ─────────────────────────────────────────
+  // S'exécute dès que le menu est monté ou que le sous-menu change de taille.
+
+  $effect(() => {
+    if (!menu || !menuEl) return;
+    void submenu; // dépendance : recalculer à chaque ouverture de sous-menu
+    requestAnimationFrame(() => {
+      if (!menuEl || !menu) return;
+      const rect   = menuEl.getBoundingClientRect();
+      const margin = 6;
+      let x = rawX;
+      let y = rawY;
+      if (x + rect.width  + margin > window.innerWidth)  x = window.innerWidth  - rect.width  - margin;
+      if (y + rect.height + margin > window.innerHeight) y = window.innerHeight - rect.height - margin;
+      x = Math.max(margin, x);
+      y = Math.max(margin, y);
+      // On met à jour la position via le style directement pour éviter
+      // un re-render complet du composant parent.
+      menuEl.style.left = `${x}px`;
+      menuEl.style.top  = `${y}px`;
+    });
+  });
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
+  function effectiveLangs(file: AppFile, codecType: "audio" | "subtitle"): string[] {
+    const overrides =
+      codecType === "audio"
+        ? (encoder.audioOverrides[file.path] ?? {})
+        : (encoder.subOverrides[file.path]   ?? {});
+    const set = new Set<string>();
+    for (const s of file.streams) {
+      if (s.codec_type !== codecType) continue;
+      set.add(overrides[s.index] || s.language);
+    }
+    if (codecType === "subtitle" && file.external_subs) {
+      for (const ext of file.external_subs) {
+        if (ext.language) set.add(ext.language);
+      }
+    }
+    return sortedLangs([...set]);
+  }
+
+  function undTrackLabel(stream: StreamInfo, allUnd: StreamInfo[]): string {
+    if (stream.title) return stream.title;
+    const pos = allUnd.findIndex(s => s.index === stream.index) + 1;
+    return `Piste ${pos} — ${stream.codec_name.toUpperCase()}`;
+  }
+
+  function extractSE(path: string): string {
+    const filename = path.split(/[\\/]/).pop() ?? path;
+    const mStd = filename.match(/S(\d{1,2})E(\d{2,})(?:-E(\d{2,}))?/i);
+    if (mStd) {
+      const s = mStd[1].padStart(2, "0");
+      return mStd[3] ? `S${s}E${mStd[2]}-E${mStd[3]}` : `S${s}E${mStd[2]}`;
+    }
+    const mDash = filename.match(/[\s-]+(\d{2,3})[\s([]/);
+    if (mDash) return `E${mDash[1]}`;
+    const mE = filename.match(/\bE(\d+)\b/i);
+    if (mE) return `E${mE[1].padStart(2, "0")}`;
+    return "";
+  }
+
+  // ── Actions ───────────────────────────────────────────────────────────────
+
+  function toggleAudio(lang: string) {
+    const s = new Set(ctxAudio);
+    s.has(lang) ? s.delete(lang) : s.add(lang);
+    ctxAudio = s;
+  }
+
+  function toggleSub(lang: string) {
+    const s = new Set(ctxSubs);
+    s.has(lang) ? s.delete(lang) : s.add(lang);
+    ctxSubs = s;
+  }
+
+  function applyLang() {
+    if (!menu) return;
+    const newAudio = new Set(ctxAudio);
+    const newSubs  = new Set(ctxSubs);
+    for (const [idx, lang] of Object.entries(ctxUndAudioOverrides)) {
+      encoder.setAudioOverride(menu.file.path, Number(idx), lang);
+      if (lang) newAudio.add(lang);
+    }
+    for (const [idx, lang] of Object.entries(ctxUndSubOverrides)) {
+      encoder.setSubOverride(menu.file.path, Number(idx), lang);
+      if (lang) newSubs.add(lang);
+    }
+    encoder.setFileLangSel(menu.file.path, newAudio, newSubs);
+    onclose();
+  }
+
+  async function addSub(file: AppFile) {
+    onclose();
+    const dialog = await import("@tauri-apps/plugin-dialog");
+    const selected = await dialog.open({
+      filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }],
+      multiple: false,
+    });
+    if (selected && typeof selected === "string") {
+      const { filesStore } = await import("$lib/stores/files.store.svelte");
+      const codec = selected.toLowerCase().endsWith(".ass") ? "ass" : "subrip";
+      const defaultLang = "fre";
+      filesStore.addExternalSub(file.path, {
+        path: selected,
+        language: defaultLang,
+        title: LANG_NAMES[defaultLang] ?? "",
+        codec,
+      });
+    }
+  }
+
+  function extractSubs(file: AppFile) {
+    if (!file.sub_langs.length || encoder.extractingSubs) return;
+    onclose();
+    encoder.setExtractSelection([file.path]);
+    encoder.startSubtitleExtraction();
+  }
+
+  // ── Dérivées ──────────────────────────────────────────────────────────────
+
+  let fileSE = $derived(menu ? extractSE(menu.file.path) : "");
+  let hasUnd = $derived(
+    menu
+      ? menu.file.streams.some(
+          s => (s.codec_type === "audio" || s.codec_type === "subtitle") && s.language === "und"
+        )
+      : false
+  );
+  let undOverrideCount = $derived(
+    Object.keys(ctxUndAudioOverrides).length + Object.keys(ctxUndSubOverrides).length
+  );
+  let hasOverride = $derived(
+    menu
+      ? encoder.fileSelAudio.has(menu.file.path) || encoder.fileSelSubs.has(menu.file.path)
+      : false
+  );
+</script>
+
+{#if menu}
+  <!-- Backdrop invisible -->
+  <div
+    class="fixed inset-0 z-[9960]"
+    role="presentation"
+    onclick={onclose}
+    oncontextmenu={(e) => { e.preventDefault(); onclose(); }}
+  ></div>
+
+  <!-- Menu -->
+  <div
+    bind:this={menuEl}
+    class="ctx-menu fixed z-[9961] flex flex-col overflow-hidden"
+    style="left:{menu.x}px; top:{menu.y}px;"
+    role="menu"
+  >
+    <!-- En-tête : nom du fichier + badges -->
+    <div class="ctx-filename">
+      <span class="truncate">{menu.file.filename}</span>
+      {#if fileSE}
+        <span class="se-badge" style="margin-left:4px;flex-shrink:0;">{fileSE}</span>
+      {/if}
+      {#if hasOverride}
+        <span class="ctx-badge">override</span>
+      {/if}
+    </div>
+
+    <div class="ctx-sep"></div>
+
+    <!-- Infos -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      onclick={() => { oninfo(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
+    >
+      <Tag class="w-3.5 h-3.5 shrink-0" />
+      Infos
+    </button>
+
+    <!-- Renommer -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
+    >
+      <Tag class="w-3.5 h-3.5 shrink-0" />
+      Renommer
+    </button>
+
+    <div class="ctx-sep"></div>
+
+    <!-- ── Changer les pistes ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--section"
+      role="menuitem"
+      aria-expanded={submenu === "lang"}
+      onclick={() => (submenu = submenu === "lang" ? null : "lang")}
+    >
+      <Captions class="w-3.5 h-3.5 shrink-0" />
+      Changer les pistes
+      <ChevronRight class="w-3 h-3 shrink-0 ml-auto transition-transform {submenu === 'lang' ? 'rotate-90' : ''}" />
+    </button>
+
+    {#if submenu === "lang"}
+      {@const effAudio = effectiveLangs(menu.file, "audio")}
+      {@const effSubs  = effectiveLangs(menu.file, "subtitle")}
+      <div class="ctx-lang-panel ctx-lang-panel--scroll">
+
+        {#if effAudio.length > 0}
+          <div class="ctx-lang-group">
+            <span class="ctx-lang-label">
+              <Headphones class="w-3 h-3 opacity-60" /> Audio
+            </span>
+            <div class="ctx-lang-chips">
+              {#each effAudio as lang}
+                {@const on = ctxAudio.has(lang)}
+                <button
+                  type="button"
+                  class="ctx-chip {on ? 'ctx-chip--audio-on' : ''}"
+                  onclick={() => toggleAudio(lang)}
+                  aria-pressed={on}
+                  title={lang}
+                >
+                  {#if on}<CircleCheck class="w-2.5 h-2.5 shrink-0" />{/if}
+                  {lang.toUpperCase()}
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
+        {#if effSubs.length > 0}
+          <div class="ctx-lang-group">
+            <span class="ctx-lang-label">
+              <MessageSquare class="w-3 h-3 opacity-60" /> Sous-titres
+            </span>
+            <div class="ctx-lang-chips">
+              {#each effSubs as lang}
+                {@const on = ctxSubs.has(lang)}
+                <button
+                  type="button"
+                  class="ctx-chip {on ? 'ctx-chip--sub-on' : ''}"
+                  onclick={() => toggleSub(lang)}
+                  aria-pressed={on}
+                  title={lang}
+                >
+                  {#if on}<CircleCheck class="w-2.5 h-2.5 shrink-0" />{/if}
+                  {lang.toUpperCase()}
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
+        {#if effAudio.length === 0 && effSubs.length === 0}
+          <p class="ctx-lang-empty">Aucune piste détectée</p>
+        {/if}
+
+        <!-- Pistes externes -->
+        {#if menu.file.external_subs?.length > 0}
+          <div class="ctx-lang-group">
+            <span class="ctx-lang-label">
+              <FilePlus2 class="w-3 h-3 opacity-60" />
+              Pistes ajoutées ({menu.file.external_subs.length})
+            </span>
+            <div class="ctx-ext-tracks">
+              {#each menu.file.external_subs as ext}
+                {@const extSE  = extractSE(ext.path)}
+                {@const fileSEclean = menu.file.cleaned?.season_episode ?? ""}
+                {@const seMatch = !fileSEclean || extSE.toUpperCase() === fileSEclean.toUpperCase()}
+                <div class="ctx-ext-track-row">
+                  <span class="ctx-ext-track-codec">{ext.codec === "ass" ? "ASS" : "SRT"}</span>
+                  {#if extSE}
+                    <span class="se-badge" class:se-badge--mismatch={!seMatch} title={seMatch ? "" : `Épisode vidéo : ${fileSEclean}`}>
+                      {extSE}
+                    </span>
+                  {/if}
+                  <span class="ctx-ext-track-name" title={ext.path}>
+                    {ext.path.split(/[\\/]/).pop()}
+                  </span>
+                  <select
+                    class="ctx-ext-track-lang"
+                    value={ext.language}
+                    onchange={async (e) => {
+                      const { filesStore } = await import("$lib/stores/files.store.svelte");
+                      const lang = (e.target as HTMLSelectElement).value;
+                      filesStore.updateExternalSubLang(menu!.file.path, ext.path, lang);
+                      if (!ext.title || LANG_NAMES[ext.language] === ext.title) {
+                        if (typeof filesStore.updateExternalSubTitle === "function") {
+                          filesStore.updateExternalSubTitle(menu!.file.path, ext.path, LANG_NAMES[lang] ?? "");
+                        }
+                      }
+                    }}
+                  >
+                    {#each ASSIGNABLE_LANGS as [code]}
+                      <option value={code}>{code.toUpperCase()}</option>
+                    {/each}
+                  </select>
+                  <button
+                    type="button"
+                    class="ctx-ext-track-remove"
+                    title="Supprimer cette piste"
+                    onclick={async () => {
+                      const { filesStore } = await import("$lib/stores/files.store.svelte");
+                      filesStore.removeExternalSub(menu!.file.path, ext.path);
+                    }}
+                  >
+                    <Trash2 class="w-3 h-3" />
+                  </button>
+                </div>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
+        <!-- Actions -->
+        <div class="ctx-lang-actions">
+          {#if hasOverride}
+            <button
+              type="button"
+              class="ctx-action-btn ctx-action-btn--reset"
+              onclick={() => { encoder.clearFileLangSel(menu!.file.path); onclose(); }}
+            >
+              <RotateCcw class="w-3 h-3" /> Reset
+            </button>
+          {/if}
+          <button
+            type="button"
+            class="ctx-action-btn ctx-action-btn--apply ml-auto"
+            onclick={applyLang}
+          >
+            <CircleCheck class="w-3 h-3" /> Appliquer
+          </button>
+        </div>
+      </div>
+    {/if}
+
+    <!-- ── Assigner une langue aux pistes UND ── -->
+    {#if hasUnd}
+      <button
+        type="button"
+        class="ctx-item ctx-item--section"
+        role="menuitem"
+        aria-expanded={submenu === "und"}
+        onclick={() => (submenu = submenu === "und" ? null : "und")}
+      >
+        <Languages class="w-3.5 h-3.5 shrink-0" />
+        Assigner une langue
+        {#if undOverrideCount > 0}
+          <span class="ctx-und-count">{undOverrideCount}</span>
+        {/if}
+        <ChevronRight class="w-3 h-3 shrink-0 ml-auto transition-transform {submenu === 'und' ? 'rotate-90' : ''}" />
+      </button>
+
+      {#if submenu === "und"}
+        {@const undAudio = menu.file.streams.filter((s: StreamInfo) => s.codec_type === "audio"    && s.language === "und")}
+        {@const undSubs  = menu.file.streams.filter((s: StreamInfo) => s.codec_type === "subtitle" && s.language === "und")}
+        <div class="ctx-lang-panel ctx-lang-panel--scroll">
+
+          {#if undAudio.length > 0}
+            <div class="ctx-lang-group">
+              <span class="ctx-lang-label"><Headphones class="w-3 h-3 opacity-60" /> Audio</span>
+              {#each undAudio as stream}
+                {@const assigned = ctxUndAudioOverrides[stream.index]}
+                <div class="ctx-und-row">
+                  <span class="ctx-und-name" title={stream.title || ""}>{undTrackLabel(stream, undAudio)}</span>
+                  <select
+                    class="ctx-und-select {assigned ? 'ctx-und-select--on' : ''}"
+                    value={assigned ?? ""}
+                    onchange={(e) => {
+                      ctxUndAudioOverrides = { ...ctxUndAudioOverrides, [stream.index]: (e.target as HTMLSelectElement).value };
+                    }}
+                  >
+                    <option value="">— non assignée</option>
+                    {#each ASSIGNABLE_LANGS as [code, name]}
+                      <option value={code}>{name} ({code.toUpperCase()})</option>
+                    {/each}
+                  </select>
+                </div>
+              {/each}
+            </div>
+          {/if}
+
+          {#if undSubs.length > 0}
+            <div class="ctx-lang-group">
+              <span class="ctx-lang-label"><MessageSquare class="w-3 h-3 opacity-60" /> Sous-titres</span>
+              {#each undSubs as stream}
+                {@const assigned = ctxUndSubOverrides[stream.index]}
+                <div class="ctx-und-row">
+                  <span class="ctx-und-name" title={stream.title || ""}>{undTrackLabel(stream, undSubs)}</span>
+                  <select
+                    class="ctx-und-select {assigned ? 'ctx-und-select--on' : ''}"
+                    value={assigned ?? ""}
+                    onchange={(e) => {
+                      ctxUndSubOverrides = { ...ctxUndSubOverrides, [stream.index]: (e.target as HTMLSelectElement).value };
+                    }}
+                  >
+                    <option value="">— non assignée</option>
+                    {#each ASSIGNABLE_LANGS as [code, name]}
+                      <option value={code}>{name} ({code.toUpperCase()})</option>
+                    {/each}
+                  </select>
+                </div>
+              {/each}
+            </div>
+          {/if}
+
+          <div class="ctx-lang-actions">
+            <button type="button" class="ctx-action-btn ctx-action-btn--apply ml-auto" onclick={applyLang}>
+              <CircleCheck class="w-3 h-3" /> Appliquer
+            </button>
+          </div>
+        </div>
+      {/if}
+    {/if}
+
+    <!-- ── Extraire les sous-titres ── -->
+    {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
+      <div class="ctx-sep"></div>
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        disabled={encoder.extractingSubs}
+        onclick={() => extractSubs(menu!.file)}
+      >
+        {#if encoder.extractingSubs}
+          <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
+        {:else}
+          <FileDown class="w-3.5 h-3.5 shrink-0" />
+        {/if}
+        Extraire les sous-titres
+        <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
+      </button>
+    {/if}
+
+    <!-- ── Ajouter des sous-titres externes ── -->
+    {#if !encoder.encoding}
+      {#if menu.file.sub_langs.length === 0}
+        <div class="ctx-sep"></div>
+      {/if}
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        onclick={() => addSub(menu!.file)}
+      >
+        <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
+        Ajouter des sous-titres
+        {#if menu.file.external_subs?.length > 0}
+          <span class="ctx-ext-sub-count">{menu.file.external_subs.length}</span>
+        {/if}
+      </button>
+    {/if}
+
+    <div class="ctx-sep"></div>
+
+    <!-- ── Supprimer ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--danger"
+      role="menuitem"
+      disabled={encoder.encoding || encoder.extractingSubs}
+      onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}
+    >
+      <Trash2 class="w-3.5 h-3.5 shrink-0" />
+      Supprimer
+    </button>
+  </div>
+{/if}
+
+<style>
+  /* ── Menu principal ───────────────────────────────────────────────── */
+  .ctx-menu {
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    min-width: 200px;
+    max-width: 260px;
+    overflow: hidden;
+    animation: ctx-in 0.12s cubic-bezier(0.2, 0, 0, 1.3) both;
+    transform-origin: top left;
+  }
+  @keyframes ctx-in {
+    from { opacity: 0; transform: scale(0.93) translateY(-4px); }
+    to   { opacity: 1; transform: scale(1)    translateY(0); }
+  }
+
+  .ctx-filename {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px 6px;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    color: var(--color-subtext);
+    overflow: hidden;
+  }
+  .ctx-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    font-family: "DM Sans", sans-serif;
+    font-size: 12px;
+    background: transparent;
+    border: none;
+    color: var(--color-text);
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    transition: background 0.08s, color 0.08s;
+  }
+  .ctx-item:hover { background: var(--color-panel2); color: var(--color-accent); }
+  .ctx-item--section { font-weight: 500; }
+  .ctx-item--danger  { color: var(--color-danger); }
+  .ctx-item--danger:hover {
+    background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel2));
+    color: var(--color-danger);
+  }
+  .ctx-item--danger:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .ctx-sep {
+    height: 1px;
+    background: var(--color-border);
+    margin: 2px 0;
+    opacity: 0.6;
+  }
+  .ctx-badge {
+    margin-left: auto;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    color: var(--color-accent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
+    flex-shrink: 0;
+  }
+
+  /* ── Sous-menu langues ───────────────────────────────────────────── */
+  .ctx-lang-panel {
+    padding: 8px 10px;
+    border-top: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-surface) 60%, var(--color-panel));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    animation: lang-panel-in 0.15s ease-out both;
+    overflow: hidden;
+  }
+  @keyframes lang-panel-in {
+    from { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; }
+    to   { opacity: 1; max-height: 300px; padding-top: 8px; padding-bottom: 8px; }
+  }
+  .ctx-lang-panel--scroll {
+    max-height: 220px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+  .ctx-lang-group { display: flex; flex-direction: column; gap: 5px; }
+  .ctx-lang-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-subtext);
+  }
+  .ctx-lang-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ctx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-panel);
+    color: var(--color-subtext);
+    cursor: pointer;
+    transition: all 0.1s;
+    white-space: nowrap;
+  }
+  .ctx-chip:hover { border-color: var(--color-subtext); color: var(--color-text); }
+  .ctx-chip--audio-on {
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+    color: var(--color-accent);
+  }
+  .ctx-chip--sub-on {
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-success) 40%, transparent);
+    color: var(--color-success);
+  }
+  .ctx-lang-empty {
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    color: var(--color-subtext);
+    opacity: 0.5;
+    text-align: center;
+    padding: 4px 0;
+  }
+  .ctx-lang-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  }
+  .ctx-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-subtext);
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+  .ctx-action-btn--reset:hover {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  }
+  .ctx-action-btn--apply { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+  .ctx-action-btn--apply:hover { opacity: 0.85; }
+
+  /* ── Pistes und ──────────────────────────────────────────────────── */
+  .ctx-und-count {
+    font-family: "Geist Mono", monospace;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    color: var(--color-accent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+  }
+  .ctx-und-row { display: flex; flex-direction: column; gap: 4px; padding: 5px 0 3px; }
+  .ctx-und-name {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    color: var(--color-subtext);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 196px;
+  }
+  .ctx-und-select {
+    width: 100%;
+    font-family: "DM Sans", sans-serif;
+    font-size: 11px;
+    padding: 4px 7px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext);
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.1s, color 0.1s;
+    appearance: auto;
+  }
+  .ctx-und-select:focus, .ctx-und-select:hover { border-color: var(--color-subtext2); color: var(--color-text); }
+  .ctx-und-select--on {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
+  }
+
+  /* ── Pistes externes ─────────────────────────────────────────────── */
+  .ctx-ext-tracks { display: flex; flex-direction: column; gap: 4px; }
+  .ctx-ext-track-row { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
+  .ctx-ext-track-codec {
+    font-family: "Geist Mono", monospace;
+    font-size: 8px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
+    color: var(--color-success);
+    flex-shrink: 0;
+  }
+  .ctx-ext-track-name {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    color: var(--color-subtext);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+  }
+  .ctx-ext-track-lang {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 3px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext2);
+    cursor: pointer;
+    flex-shrink: 0;
+    outline: none;
+    appearance: auto;
+    transition: border-color 0.1s, color 0.1s;
+    max-width: 52px;
+  }
+  .ctx-ext-track-lang:hover, .ctx-ext-track-lang:focus { border-color: var(--color-accent); color: var(--color-text); }
+  .ctx-ext-track-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-xs);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-subtext);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.1s, color 0.1s, border-color 0.1s;
+  }
+  .ctx-ext-track-remove:hover {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+    color: var(--color-danger);
+  }
+
+  /* ── Badges SE ───────────────────────────────────────────────────── */
+  .se-badge {
+    display: inline-block;
+    margin-left: 5px;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-subtext) 10%, transparent);
+    color: var(--color-subtext);
+    border: 1px solid color-mix(in srgb, var(--color-subtext) 20%, var(--color-border));
+    vertical-align: middle;
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+  }
+  .se-badge--mismatch {
+    background: color-mix(in srgb, #f59e0b 12%, transparent);
+    color: #f59e0b;
+    border-color: color-mix(in srgb, #f59e0b 30%, var(--color-border));
+  }
+
+  /* ── Badges extraction / sous-titres externes ────────────────────── */
+  .ctx-extract-fmt {
+    margin-left: auto;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-success) 25%, transparent);
+    color: var(--color-success);
+  }
+  .ctx-ext-sub-count {
+    margin-left: auto;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+    color: var(--color-accent);
+  }
+</style>
