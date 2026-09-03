@@ -17,16 +17,12 @@ use tokio_util::sync::CancellationToken;
 
 // ── Singleton de supervision du bot Discord ───────────────────────────────────
 
-/// Token d'annulation de la tâche de supervision en cours.
-/// `cancel()` déclenche un shutdown gracieux ; `None` si aucune tâche active.
 static BOT_TOKEN: OnceLock<Mutex<Option<CancellationToken>>> = OnceLock::new();
 
 fn bot_token_slot() -> &'static Mutex<Option<CancellationToken>> {
     BOT_TOKEN.get_or_init(|| Mutex::new(None))
 }
 
-/// Annule la tâche de supervision précédente (shutdown gracieux) puis en lance
-/// une nouvelle avec un token frais.
 fn spawn_bot_supervisor(token: String, channel_id: u64, app: tauri::AppHandle) {
     let cancel = CancellationToken::new();
     let mut guard = bot_token_slot().lock().unwrap();
@@ -41,14 +37,6 @@ fn spawn_bot_supervisor(token: String, channel_id: u64, app: tauri::AppHandle) {
 
 // ── Supervision du bot Discord ────────────────────────────────────────────────
 
-/// Lance le bot Discord avec redémarrage automatique sur erreur.
-///
-/// Avec twilight, `start()` gère lui-même l'annulation via `session_cancel` :
-/// dès que `cancel` est déclenché, `session_cancel` l'est aussi (via le watcher
-/// ci-dessous), ce qui provoque la fermeture propre du shard dans `start()`.
-/// On attend simplement que `start()` revienne, puis on sort sans redémarrer.
-///
-/// Backoff exponentiel plafonné à 5 min entre chaque tentative ratée.
 async fn supervise_discord_bot(
     token: String,
     channel_id: u64,
@@ -61,9 +49,6 @@ async fn supervise_discord_bot(
     let mut current_channel = channel_id;
     let mut consecutive_auth_failures: u32 = 0;
 
-    // Délai initial court : laisse le réseau s'initialiser.
-    // Twilight établit la connexion TLS + WebSocket lui-même ; 3s suffisent
-    // dans la grande majorité des cas (vs 10s nécessaires avec Serenity).
     tokio::select! {
         _ = cancel.cancelled() => return,
         _ = tokio::time::sleep(tokio::time::Duration::from_secs(3)) => {}
@@ -72,9 +57,6 @@ async fn supervise_discord_bot(
     loop {
         eprintln!("[Discord bot] Démarrage…");
 
-        // session_cancel est un token indépendant propagé à start().
-        // Un watcher le déclenche dès que le parent (cancel) est annulé,
-        // ce qui provoque la fermeture propre du shard dans start().
         let session_cancel = CancellationToken::new();
         {
             let parent = cancel.clone();
@@ -85,8 +67,6 @@ async fn supervise_discord_bot(
             });
         }
 
-        // Appel unique à start() — pas de select! double.
-        // start() revient dès que le shard se déconnecte (proprement ou sur erreur).
         let result = services::discord_bot::start(
             current_token.clone(),
             current_channel,
@@ -94,7 +74,6 @@ async fn supervise_discord_bot(
             session_cancel,
         ).await;
 
-        // Si cancel a été déclenché pendant start(), on sort sans redémarrer.
         if cancel.is_cancelled() {
             eprintln!("[Discord bot] Supervision arrêtée (arrêt gracieux).");
             return;
@@ -106,7 +85,6 @@ async fn supervise_discord_bot(
                 "[Discord bot] Échec connexion ({}) : {}",
                 consecutive_auth_failures, fatal_msg
             );
-            // Fatale après 5 échecs consécutifs (token invalide, config erronée…)
             if consecutive_auth_failures >= 5 {
                 eprintln!(
                     "[Discord bot] Supervision arrêtée après {} échecs consécutifs.",
@@ -115,7 +93,6 @@ async fn supervise_discord_bot(
                 return;
             }
         } else {
-            // Connexion réussie puis perdue → réinitialiser le compteur
             consecutive_auth_failures = 0;
         }
 
@@ -129,7 +106,6 @@ async fn supervise_discord_bot(
         }
         backoff_secs = (backoff_secs * 2).min(MAX_BACKOFF_SECS);
 
-        // Relire la config à chaque redémarrage — prend en compte les mises à jour.
         let cfg = resolve_config(load_config());
         if !cfg.discord_bot_token.is_empty() {
             current_token = cfg.discord_bot_token;
@@ -143,9 +119,6 @@ async fn supervise_discord_bot(
 // ── Point d'entrée ────────────────────────────────────────────────────────────
 
 fn main() {
-    // Installer le crypto provider rustls (ring) avant toute connexion TLS.
-    // Sans ça, rustls panic avec "No default crypto provider installed".
-    // Doit être fait une seule fois, avant db::init() et avant le runtime Tauri.
     rustls::crypto::ring::default_provider()
         .install_default()
         .expect("Impossible d'installer le crypto provider rustls");
@@ -153,10 +126,6 @@ fn main() {
     tauri::async_runtime::block_on(db::init());
     let cfg = resolve_config(load_config());
 
-
-
-    // Plus de set_var pour RENCODEX_DISCORD_TOKEN : le fichier config est
-    // désormais prioritaire sur l'env var (voir resolve_config dans utils.rs).
     if !std::path::Path::new(&cfg.ffmpeg_path).exists() {
         eprintln!(
             "[startup] AVERTISSEMENT : ffmpeg introuvable à « {} ».\n\
@@ -184,6 +153,7 @@ fn main() {
             commands::settings::start_bot,
             commands::settings::load_stats,
             commands::settings::save_stats,
+            commands::settings::export_sessions,  // ← ajout
             // encoding
             commands::encoding::check_ffmpeg,
             commands::encoding::analyze_file,
@@ -210,7 +180,6 @@ fn main() {
             commands::discord::send_discord_progress_notification,
         ])
         .setup(move |app| {
-            // Ne démarrer le bot que si l'utilisateur ne l'a pas arrêté manuellement.
             if !cfg.discord_bot_stopped
                 && !cfg.discord_bot_token.is_empty()
                 && !cfg.discord_cmd_channel_id.is_empty()
@@ -222,15 +191,12 @@ fn main() {
                 }
             }
 
-            // Redémarrer (ou arrêter) le bot quand la config est sauvegardée.
-            // Respecte discord_bot_stopped : si true, stopper sans relancer.
             let app_handle = app.handle().clone();
             app.listen("config-saved", move |_| {
                 let app2 = app_handle.clone();
                 tauri::async_runtime::spawn(async move {
                     let cfg = resolve_config(load_config());
                     if cfg.discord_bot_stopped {
-                        // L'utilisateur a demandé un arrêt : stopper la supervision.
                         let mut guard = bot_token_slot().lock().unwrap();
                         if let Some(old) = guard.take() {
                             eprintln!("[Discord bot] Arrêt demandé (discord_bot_stopped), supervision stoppée.");

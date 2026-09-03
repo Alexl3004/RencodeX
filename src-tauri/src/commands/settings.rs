@@ -27,8 +27,6 @@ pub fn save_config(config: AppConfig, app: tauri::AppHandle) -> Result<(), Strin
     let json = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
     std::fs::write(path, json).map_err(|e| e.to_string())?;
 
-    // Synchronise la variable d'environnement avec le token sauvegardé,
-    // pour que resolve_config() relise toujours la valeur la plus récente.
     if !config.discord_bot_token.is_empty() {
         std::env::set_var("RENCODEX_DISCORD_TOKEN", &config.discord_bot_token);
     } else {
@@ -98,9 +96,6 @@ pub fn get_discord_field_catalog() -> serde_json::Value {
     serde_json::to_value(crate::services::discord_fields::full_catalog()).unwrap_or_default()
 }
 
-/// Retourne l'état courant du bot Discord : connecté ou non, et son nom.
-/// Utilisé par le frontend au montage pour éviter le statut « Connexion… »
-/// bloqué quand l'événement `discord-bot-connected` a déjà été émis.
 #[tauri::command]
 pub fn get_bot_status() -> serde_json::Value {
     let connected = crate::state::BOT_CONNECTED.load(std::sync::atomic::Ordering::Acquire);
@@ -119,11 +114,39 @@ pub fn stop_bot() {
         old.cancel();
     }
 }
- 
+
 #[tauri::command]
 pub fn start_bot(
     config: crate::models::AppConfig,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     save_config(config, app)
+}
+
+/// Exporte les sessions d'encodage au format JSON ou CSV.
+/// Le contenu est retourné sous forme de String ; c'est le frontend
+/// qui ouvre le dialogue de sauvegarde natif et écrit le fichier.
+#[tauri::command]
+pub async fn export_sessions(format: String) -> Result<String, String> {
+    let stats = crate::db::load_stats_from_db()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    match format.as_str() {
+        "json" => serde_json::to_string_pretty(&stats.encode_sessions)
+            .map_err(|e| e.to_string()),
+
+        "csv" => {
+            let mut out = String::from("date,files,ratio_pct,saved_mb,encode_secs\n");
+            for s in &stats.encode_sessions {
+                out.push_str(&format!(
+                    "{},{},{:.2},{:.2},{:.1}\n",
+                    s.date, s.files, s.ratio_pct, s.saved_mb, s.encode_secs
+                ));
+            }
+            Ok(out)
+        }
+
+        _ => Err(format!("Format inconnu : {format}")),
+    }
 }

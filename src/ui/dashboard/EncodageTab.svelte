@@ -5,8 +5,12 @@
     Clock,
     FileCheck2,
     Timer,
+    Download,
   } from "@lucide/svelte";
   import { formatSize } from "$lib/utils";
+  import { invoke } from "@tauri-apps/api/core";
+  import { save } from "@tauri-apps/plugin-dialog";
+  import { writeTextFile } from "@tauri-apps/plugin-fs";
 
   let {
     loaded,
@@ -40,6 +44,9 @@
     totalLaunched > 0 ? Math.round((totalFiles / totalLaunched) * 100) : 100
   );
 
+  let exportError = $state<string | null>(null);
+  let exportSuccess = $state<string | null>(null);
+
   function formatDuration(secs: number): string {
     if (secs <= 0) return "--";
     const h = Math.floor(secs / 3600);
@@ -53,6 +60,27 @@
   let barMaxVal = $derived(Math.max(avgInputMb, 0.001));
   let barInH = $derived(Math.round((avgInputMb / barMaxVal) * 120));
   let barOutH = $derived(Math.round((avgOutputMb / barMaxVal) * 120));
+
+  async function exportData(format: "csv" | "json") {
+    exportError = null;
+    exportSuccess = null;
+    try {
+      const content = await invoke<string>("export_sessions", { format });
+      const today = new Date().toISOString().slice(0, 10);
+      const path = await save({
+        defaultPath: `rencodeX_sessions_${today}.${format}`,
+        filters: [{ name: format.toUpperCase(), extensions: [format] }],
+      });
+      if (path) {
+        await writeTextFile(path, content);
+        exportSuccess = `Export ${format.toUpperCase()} enregistré.`;
+        setTimeout(() => (exportSuccess = null), 3000);
+      }
+    } catch (e: unknown) {
+      exportError = e instanceof Error ? e.message : String(e);
+      setTimeout(() => (exportError = null), 5000);
+    }
+  }
 </script>
 
 <section class="content-section">
@@ -64,7 +92,27 @@
         ou annulés sont exclus des métriques de taille.
       </p>
     </div>
+
+    {#if hasData}
+      <div class="export-toolbar">
+        <button class="export-btn" onclick={() => exportData("csv")}>
+          <Download class="w-3.5 h-3.5" />
+          CSV
+        </button>
+        <button class="export-btn" onclick={() => exportData("json")}>
+          <Download class="w-3.5 h-3.5" />
+          JSON
+        </button>
+      </div>
+    {/if}
   </header>
+
+  {#if exportSuccess}
+    <div class="toast toast--success">{exportSuccess}</div>
+  {/if}
+  {#if exportError}
+    <div class="toast toast--error">Erreur export : {exportError}</div>
+  {/if}
 
   {#if !loaded}
     <div class="empty-state">
@@ -208,6 +256,10 @@
     container-type: inline-size;
   }
   .section-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
     margin-bottom: 28px;
     padding-bottom: 14px;
     border-bottom: 1px solid var(--color-border);
@@ -224,6 +276,52 @@
     color: var(--color-subtext);
     line-height: 1.6;
     margin: 0;
+  }
+
+  /* Export toolbar */
+  .export-toolbar {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+    align-self: center;
+  }
+  .export-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-family: "Geist Mono", monospace;
+    font-weight: 500;
+    color: var(--color-subtext);
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .export-btn:hover {
+    color: var(--color-text);
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
+  }
+
+  /* Toast */
+  .toast {
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+  .toast--success {
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
+    color: var(--color-success);
+  }
+  .toast--error {
+    background: color-mix(in srgb, var(--color-error) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-error) 30%, transparent);
+    color: var(--color-error);
   }
 
   /* Empty */
