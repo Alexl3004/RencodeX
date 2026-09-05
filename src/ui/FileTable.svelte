@@ -6,6 +6,7 @@
   import FileModal from "$components/modals/FileModal.svelte";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
   import FileLangModal from "$components/modals/FileLangModal.svelte";
+  import ThumbnailModal from "$components/modals/ThumbnailModal.svelte";
   import LangPopover from "$components/popovers/LangPopover.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -88,6 +89,12 @@
   let infoPosition = $state<{ x: number; y: number } | null>(null);
   let infoFile = $derived(
     infoPath ? (encoder.files.find((f) => f.path === infoPath) ?? null) : null,
+  );
+
+  let thumbPath     = $state<string | null>(null);
+  let thumbPosition = $state<{ x: number; y: number } | null>(null);
+  let thumbFile     = $derived(
+    thumbPath ? (encoder.files.find((f) => f.path === thumbPath) ?? null) : null,
   );
 
   // Modal renommage
@@ -303,6 +310,14 @@
   />
 {/if}
 
+{#if thumbFile && thumbPosition}
+  <ThumbnailModal
+    file={thumbFile}
+    position={thumbPosition}
+    onclose={() => { thumbPath = null; thumbPosition = null; }}
+  />
+{/if}
+
 {#if renameFile && renamePosition}
   <FileRenameModal
     file={renameFile}
@@ -321,6 +336,7 @@
   onclose={() => (ctxMenu = null)}
   oninfo={(file, x, y) => { infoPath = file.path; infoPosition = { x, y }; }}
   onrename={(file, x, y) => { renamePath = file.path; renamePosition = { x, y }; }}
+  onthumbnail={(file, x, y) => { thumbPath = file.path; thumbPosition = { x, y }; }}
 />
 
 <div

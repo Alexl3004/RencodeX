@@ -5,6 +5,7 @@
   import type { AppFile, ExternalSubtitleTrack } from "$lib/stores/types";
 
   import { formatSize } from "$lib/utils";
+  import { invoke } from "@tauri-apps/api/core";
   import {
     X,
     Film,
@@ -16,6 +17,7 @@
     Activity,
     Plus,
     Trash2,
+    Image,
   } from "@lucide/svelte";
 
   type Props = {
@@ -90,6 +92,33 @@
     { value: "rus", label: "RUS" },
     { value: "und", label: "UND" },
   ];
+
+  // ── Thumbnail ──
+  let thumbB64 = $state<string | null>(null);
+  let thumbLoading = $state(false);
+  let thumbError = $state(false);
+
+  /** Calcule le timestamp de seek : 20 % de la durée, plafonné à 30 s */
+  function thumbTimestamp(durSecs: number): string {
+    const t = Math.max(1, Math.min(30, Math.floor(durSecs * 0.20)));
+    const h = Math.floor(t / 3600).toString().padStart(2, "0");
+    const m = Math.floor((t % 3600) / 60).toString().padStart(2, "0");
+    const s = (t % 60).toString().padStart(2, "0");
+    return `${h}:${m}:${s}`;
+  }
+
+  $effect(() => {
+    // Déclenché à chaque ouverture (file change)
+    thumbB64 = null;
+    thumbError = false;
+    thumbLoading = true;
+
+    const ts = thumbTimestamp(file.duration_secs ?? 60);
+    invoke<string>("generate_thumbnail", { path: file.path, timestamp: ts })
+      .then((b64) => { thumbB64 = b64; })
+      .catch(() => { thumbError = true; })
+      .finally(() => { thumbLoading = false; });
+  });
 
   let modalSE = $derived(extractSE(file.path));
   let result = $derived(file.result);
@@ -235,6 +264,28 @@
 
   <!-- ── Body ── -->
   <div class="popover-body">
+    <!-- ── Thumbnail ── -->
+    <div class="thumb-wrap">
+      {#if thumbLoading}
+        <div class="thumb-placeholder thumb-placeholder--loading">
+          <Image class="w-5 h-5" style="color: var(--color-subtext2); opacity:0.4;" />
+          <span class="thumb-hint">Génération de l'aperçu…</span>
+        </div>
+      {:else if thumbB64}
+        <img
+          class="thumb-img"
+          src="data:image/jpeg;base64,{thumbB64}"
+          alt="Aperçu {initFilename}"
+          draggable="false"
+        />
+      {:else if thumbError}
+        <div class="thumb-placeholder thumb-placeholder--error">
+          <Image class="w-5 h-5" style="color: var(--color-subtext2); opacity:0.3;" />
+          <span class="thumb-hint">Aperçu indisponible</span>
+        </div>
+      {/if}
+    </div>
+
     <!-- Métriques -->
     <div class="metrics-row">
       <div class="metric">
@@ -437,6 +488,52 @@
 </div>
 
 <style>
+  /* ── Thumbnail ── */
+  .thumb-wrap {
+    width: 100%;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    flex-shrink: 0;
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .thumb-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 200px;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+  }
+  .thumb-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 20px;
+    width: 100%;
+  }
+  .thumb-hint {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    color: var(--color-subtext2);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    opacity: 0.6;
+  }
+  .thumb-placeholder--loading .thumb-hint {
+    animation: thumb-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes thumb-pulse {
+    0%, 100% { opacity: 0.4; }
+    50%       { opacity: 0.9; }
+  }
+
   .backdrop {
     position: fixed;
     inset: 0;

@@ -171,6 +171,7 @@ fn main() {
             commands::files::scan_folder,
             commands::files::cancel_subtitle_extraction,
             commands::files::reset_subtitle_extraction,
+            commands::files::generate_thumbnail, 
             // discord
             commands::discord::send_discord_notification,
             commands::discord::send_discord_start_notification,

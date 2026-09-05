@@ -175,3 +175,60 @@ pub fn cancel_subtitle_extraction() {
 pub fn reset_subtitle_extraction() {
     crate::state::reset_extraction_state();
 }
+
+/// Génère un thumbnail JPEG depuis un fichier vidéo via ffmpeg.
+/// Retourne le contenu de l'image encodé en base64.
+/// `timestamp` : position dans la vidéo au format "HH:MM:SS" (défaut : "00:00:30").
+#[tauri::command]
+pub async fn generate_thumbnail(path: String, timestamp: Option<String>) -> Result<String, String> {
+    let ts = timestamp.unwrap_or_else(|| "00:00:30".to_string());
+    let cfg = resolve_config(load_config());
+
+    // Fichier temporaire unique basé sur le hash du chemin + timestamp
+    let hash = {
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        path.hash(&mut h);
+        ts.hash(&mut h);
+        h.finish()
+    };
+    let tmp_path = std::env::temp_dir().join(format!("renc_thumb_{:x}.jpg", hash));
+
+    // -ss AVANT -i pour un seek rapide (keyframe), scale 480px de large
+    let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
+    cmd.args([
+        "-ss", &ts,
+        "-i", &path,
+        "-frames:v", "1",
+        "-vf", "scale=480:-1",
+        "-q:v", "3",
+        "-y",
+        tmp_path.to_str().ok_or("Chemin temporaire invalide")?,
+    ]);
+    // Windows : pas de fenêtre console
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+
+    let output = cmd
+        .output()
+        .await
+        .map_err(|e| format!("ffmpeg introuvable : {}", e))?;
+
+    if !output.status.success() {
+        // Nettoyage fichier partiel
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(format!(
+            "ffmpeg a échoué (code {}) : {}",
+            output.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&output.stderr).chars().take(300).collect::<String>()
+        ));
+    }
+
+    let bytes = std::fs::read(&tmp_path)
+        .map_err(|e| format!("Lecture thumbnail : {}", e))?;
+    let _ = std::fs::remove_file(&tmp_path);
+
+    use base64::Engine as _;
+    Ok(base64::engine::general_purpose::STANDARD.encode(&bytes))
+}

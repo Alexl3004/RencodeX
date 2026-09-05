@@ -14,6 +14,7 @@
     FileDown,
     FilePlus2,
     Trash2,
+    ScanEye,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -29,9 +30,11 @@
     oninfo: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileRenameModal */
     onrename: (file: AppFile, x: number, y: number) => void;
+    /** Appelé pour ouvrir la ThumbnailModal */
+    onthumbnail: (file: AppFile, x: number, y: number) => void;
   };
 
-  let { menu, onclose, oninfo, onrename }: Props = $props();
+  let { menu, onclose, oninfo, onrename, onthumbnail }: Props = $props();
 
   // ── État interne ──────────────────────────────────────────────────────────
 
@@ -271,6 +274,17 @@
     >
       <Tag class="w-3.5 h-3.5 shrink-0" />
       Infos
+    </button>
+
+    <!-- Aperçu thumbnail -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      onclick={() => { onthumbnail(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
+    >
+      <ScanEye class="w-3.5 h-3.5 shrink-0" />
+      Aperçu
     </button>
 
     <!-- Renommer -->
