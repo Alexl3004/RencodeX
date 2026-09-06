@@ -42,7 +42,9 @@ interface RawStats {
   extract_sessions:        ExtractSession[];
 }
 
-const MAX_SESSIONS = 10;
+// Le Rust remonte toutes les sessions sans filtre temporel.
+// L'HistoryTab affiche les 10 premières via encodeSessions.slice(0, 10).
+const MAX_SESSIONS = 200;
 
 function emptyStats(): RawStats {
   return {

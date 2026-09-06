@@ -9,7 +9,7 @@ use std::time::Duration;
 use once_cell::sync::OnceCell;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectOptions, Database, DatabaseConnection,
-    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
+    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
 };
 
 use crate::entities::{
@@ -222,17 +222,15 @@ pub async fn load_stats_from_db() -> Result<Stats, sea_orm::DbErr> {
         }
     };
 
-    // 10 dernières sessions d'encodage.
+    // Toutes les sessions d'encodage (pas de filtre temporel).
     let encode_rows: Vec<encode_sessions::Model> = encode_sessions::Entity::find()
         .order_by_desc(encode_sessions::Column::Id)
-        .limit(10)
         .all(conn())
         .await?;
 
-    // 10 dernières sessions d'extraction.
+    // Toutes les sessions d'extraction.
     let extract_rows: Vec<extract_sessions::Model> = extract_sessions::Entity::find()
         .order_by_desc(extract_sessions::Column::Id)
-        .limit(10)
         .all(conn())
         .await?;
 
