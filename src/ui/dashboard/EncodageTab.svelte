@@ -11,6 +11,17 @@
   import { invoke } from "@tauri-apps/api/core";
   import { save } from "@tauri-apps/plugin-dialog";
   import { writeTextFile } from "@tauri-apps/plugin-fs";
+  // ── AJOUT ────────────────────────────────────────────────────────────────────
+  import CompressionChart from "./CompressionChart.svelte";
+
+  // ── AJOUT : type local aligné sur EncodeSession de models.rs ─────────────────
+  type EncodeSession = {
+    date: string;
+    files: number;
+    ratio_pct: number;
+    saved_mb: number;
+    encode_secs: number;
+  };
 
   let {
     loaded,
@@ -25,6 +36,8 @@
     avgSecs,
     totalFiles,
     totalLaunched,
+    // ── AJOUT ─────────────────────────────────────────────────────────────────
+    encodeSessions,
   }: {
     loaded: boolean;
     hasData: boolean;
@@ -38,6 +51,8 @@
     avgSecs: number;
     totalFiles: number;
     totalLaunched: number;
+    // ── AJOUT ─────────────────────────────────────────────────────────────────
+    encodeSessions: EncodeSession[];
   } = $props();
 
   let successRate = $derived(
@@ -206,7 +221,12 @@
       </div>
     </div>
 
-    <!-- Bar chart large -->
+    <!-- ── AJOUT : graphique compression 30 jours ─────────────────────────── -->
+    <div class="chart-section">
+      <CompressionChart sessions={encodeSessions} />
+    </div>
+
+    <!-- Bar chart large (entrée vs sortie) -->
     <div class="chart-section">
       <div class="chart-label">
         Taille moyenne par fichier — Entrée vs Sortie
@@ -460,11 +480,12 @@
     color: var(--color-text);
   }
 
-  /* Bar chart */
+  /* Chart sections */
   .chart-section {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    margin-bottom: 14px; /* ← espace entre les deux chart-section */
   }
   .chart-label {
     font-family: "Geist Mono", monospace;
@@ -473,6 +494,8 @@
     letter-spacing: 0.07em;
     color: var(--color-subtext2);
   }
+
+  /* Bar chart */
   .bar-card {
     background: var(--color-panel);
     border: 1px solid var(--color-border);

@@ -119,6 +119,7 @@
         {avgSecs}
         {totalFiles}
         {totalLaunched}
+        {encodeSessions}
       />
     {:else if activeSection === "historique"}
       <HistoryTab

@@ -1,6 +1,26 @@
 # RenCodeX — Tauri 2 · Svelte 5 · Rust
 
-Encodeur vidéo desktop **H265/HEVC NVENC** pour Windows, avec nettoyage intelligent de noms de fichiers entièrement personnalisable, notifications Discord riches, commandes bot à distance et scan de dossiers récursif.
+Encodeur vidéo desktop **H265/HEVC NVENC** pour Windows, avec nettoyage intelligent de noms de fichiers entièrement personnalisable, notifications Discord riches, bot de contrôle à distance et scan de dossiers récursif.
+
+---
+
+## Table des matières
+
+- [Prérequis](#prérequis)
+- [Installation](#installation)
+- [Développement & build](#développement--build)
+- [Architecture](#architecture)
+- [Fonctionnalités](#fonctionnalités)
+- [Personnalisation du nom de sortie](#personnalisation-du-nom-de-sortie)
+- [Encodage vidéo](#encodage-vidéo)
+- [Règles audio](#règles-audio)
+- [Extraction de sous-titres](#extraction-de-sous-titres)
+- [Miniatures vidéo](#miniatures-vidéo)
+- [Configuration Discord](#configuration-discord)
+- [Presets d'encodage](#presets-dencodage)
+- [Stockage des données](#stockage-des-données)
+- [Import / Export de configuration](#import--export-de-configuration)
+- [Notes techniques](#notes-techniques)
 
 ---
 
@@ -53,22 +73,20 @@ $env:RENCODEX_FFMPEG_PATH = "C:\chemin\vers\ffmpeg.exe"
 
 **Option B — Via l'interface :** modifier le chemin dans Paramètres → onglet _FFmpeg_. La valeur est sauvegardée dans `%APPDATA%\RenCodeX\config.json`.
 
-> Les variables d'environnement ont la priorité absolue sur la config UI pour le chemin FFmpeg. Pour Discord, c'est l'inverse : la config UI est prioritaire, les variables d'env ne servent que de fallback si le champ est vide.
+> **Priorités :** pour le chemin FFmpeg, la variable d'environnement est prioritaire sur la config UI. Pour les identifiants Discord, c'est l'inverse : la config UI est prioritaire, et les variables d'environnement ne servent que de fallback si les champs sont vides.
 
 ---
 
-## Développement
+## Développement & build
 
 ```powershell
+# Lancer en mode développement (hot-reload)
 npm run tauri dev
-```
 
-## Build production
-
-```powershell
+# Build production (génère .msi et .exe NSIS)
 npm run tauri build
 # Installateur généré dans :
-# src-tauri/target/release/bundle/   (.msi et .exe NSIS)
+# src-tauri/target/release/bundle/
 ```
 
 ---
@@ -82,23 +100,23 @@ RenCodeX/
 │   │   ├── main.rs                         # Point d'entrée Tauri + supervision bot Discord (backoff exponentiel)
 │   │   ├── lib.rs                          # Exports publics pour les tests d'intégration
 │   │   ├── models.rs                       # Structs partagées (AppConfig, EncodingPrefs, EncodeJob…)
-│   │   ├── state.rs                        # État global atomique de l'encodeur (flags cancel/pause/skip)
+│   │   ├── state.rs                        # État global atomique : flags cancel/pause/skip, métriques de progression
 │   │   ├── db.rs                           # Couche SQLite via SeaORM (init, migrations, CRUD)
 │   │   ├── utils.rs                        # Utilitaires : chemins FFmpeg, langues, title case, resolve_config
 │   │   ├── commands/                       # Commandes Tauri exposées au frontend
 │   │   │   ├── encoding.rs                 # check_ffmpeg, analyze_file, clean_filename, start/cancel/pause/resume/skip
-│   │   │   ├── files.rs                    # get_default_output_dir, list_subtitle_tracks, extract_subtitles, scan_folder
-│   │   │   ├── settings.rs                 # load/save config & prefs, stats, champs Discord, statut bot
+│   │   │   ├── files.rs                    # get_default_output_dir, list_subtitle_tracks, extract_subtitles, scan_folder, generate_thumbnail
+│   │   │   ├── settings.rs                 # load/save config & prefs, stats, export/import config, champs Discord, statut bot
 │   │   │   └── discord.rs                  # send_discord_* (start, file_done, error, progress, stats)
 │   │   ├── services/
 │   │   │   ├── media.rs                    # Analyse ffprobe + encodage FFmpeg async + progression temps réel
-│   │   │   ├── notify.rs                   # Notifications Discord (embeds)
-│   │   │   ├── discord_bot.rs              # Bot Twilight (gateway WebSocket) — commandes à distance
+│   │   │   ├── notify.rs                   # Notifications Discord (embeds colorés avec miniature)
+│   │   │   ├── discord_bot.rs              # Bot Twilight (gateway WebSocket) — commandes et panneau interactif
 │   │   │   └── discord_fields.rs           # Catalogue et valeurs par défaut des champs d'embed Discord
 │   │   ├── naming/
-│   │   │   ├── filename.rs                 # Logique de nettoyage et parsing des noms de fichiers
+│   │   │   ├── filename.rs                 # Pipeline de nettoyage et parsing des noms de fichiers vidéo
 │   │   │   └── regex.rs                    # Regex pré-compilées (once_cell) + normalize_hdr_tags
-│   │   ├── entities/                       # Entités SeaORM (stats, encode_sessions, extract_sessions, file_records)
+│   │   ├── entities/                       # Entités SeaORM (stats, encode_sessions, extract_sessions, file_records, encoded_files)
 │   │   └── migrations/
 │   │       └── m20240101_000001_init.sql   # DDL SQLite initial
 │   ├── tests/
@@ -114,20 +132,18 @@ RenCodeX/
 │   │   ├── +layout.svelte
 │   │   ├── +layout.ts                      # SSR désactivé (adapter-static)
 │   │   └── +page.svelte                    # Shell principal + navigation (vertical/horizontal)
-│   ├── ui/                                 # Composants (alias $components)
+│   ├── ui/                                 # Composants UI
 │   │   ├── TopBar.svelte                   # Barre du haut : logo, statut encodeur, navigation
-│   │   ├── FileToolbar.svelte              # Boutons ajout de fichiers / scan dossier + presets de dossier
-│   │   ├── FileTable.svelte                # Table des fichiers en file d'attente + drag & drop natif Tauri
+│   │   ├── ControlBar.svelte               # Boutons Encoder / Pause / Reprendre / Annuler / Skip
+│   │   ├── FileTable.svelte                # Table des fichiers en file + drag & drop natif Tauri
 │   │   ├── ProgressPanel.svelte            # Barre de progression + vitesse moyennée + ETA fichier & total
-│   │   ├── ControlBar.svelte               # Boutons Encoder / Pause / Reprendre / Annuler
 │   │   ├── OutputDirPicker.svelte          # Sélecteur de dossier de sortie
 │   │   ├── ToastNotif.svelte               # Notifications toast
-│   │   ├── Log/
-│   │   │   └── LogConsole.svelte           # Console de logs en temps réel
 │   │   ├── modals/
 │   │   │   ├── FileLangModal.svelte        # Sélection des pistes audio/sous-titres par fichier
-│   │   │   ├── FileModal.svelte            # Détail d'un fichier (streams, infos, métadonnées HDR)
-│   │   │   └── FileRenameModal.svelte      # Renommage assisté avec aperçu du nom généré
+│   │   │   ├── FileModal.svelte            # Détail d'un fichier (streams, métadonnées HDR)
+│   │   │   ├── FileRenameModal.svelte      # Renommage assisté avec aperçu du nom généré
+│   │   │   └── ThumbnailModal.svelte       # Visionneuse de miniature vidéo avec sélecteur de timestamp
 │   │   ├── popovers/
 │   │   │   ├── LangPopover.svelte          # Popover de langue inline dans la table
 │   │   │   └── LangSelector.svelte         # Sélecteur de langues global
@@ -135,7 +151,7 @@ RenCodeX/
 │   │   │   ├── EncodingSettings.svelte     # Panneau principal (onglets vidéo / audio / sous-titres / conteneur / presets)
 │   │   │   ├── VideoTab.svelte             # CRF, preset NVENC, AQ, multipass, mode vidéo, HDR/DV
 │   │   │   ├── AudioTab.svelte             # Règles audio par codec source (copie / réencodage)
-│   │   │   ├── SubtitlesTab.svelte         # Sélection et comportement des pistes de sous-titres
+│   │   │   ├── SubtitlesTab.svelte         # Sélection, comportement et intégration des sous-titres externes
 │   │   │   ├── ContainerTab.svelte         # Choix du conteneur (MKV / MP4)
 │   │   │   ├── LanguagesTab.svelte         # Ordre des langues détectées
 │   │   │   └── PresetsTab.svelte           # Presets d'encodage intégrés & personnalisés
@@ -158,7 +174,8 @@ RenCodeX/
 │   │       ├── NotifRow.svelte             # Ligne de configuration d'un type de notification
 │   │       ├── InterfaceTab.svelte         # Thème, layout, palette de couleurs
 │   │       ├── EnvTab.svelte               # Variables d'environnement détectées
-│   │       └── PresetsTab.svelte           # Gestion des presets de dossiers de sortie
+│   │       ├── PresetsTab.svelte           # Gestion des presets de dossiers de sortie
+│   │       └── ConfigTransfer.svelte       # Export / Import de configuration (JSON)
 │   └── lib/
 │       ├── stores/
 │       │   ├── encoder.svelte.ts           # Store principal : fichiers en file, état encodage, navigation
@@ -178,51 +195,57 @@ RenCodeX/
 
 ## Fonctionnalités
 
-| Fonctionnalité                                                       | Statut |
-| -------------------------------------------------------------------- | ------ |
-| Drag & drop fichiers (natif Tauri)                                   | ✅     |
-| Ajout de fichiers par sélection multiple                             | ✅     |
-| Scan de dossier récursif                                             | ✅     |
-| Presets de dossiers de sortie                                        | ✅     |
-| Analyse ffprobe async (streams, langues, durée, FPS, HDR)            | ✅     |
-| Détection et sélection des pistes audio & sous-titres                | ✅     |
-| Override de langue par piste (par fichier)                           | ✅     |
-| Encodage H265 NVENC (CRF configurable, main10, p010le)               | ✅     |
-| Mode vidéo copie (passe-through sans réencodage)                     | ✅     |
-| Préservation des métadonnées HDR (color_primaries, color_transfer)   | ✅     |
-| Support Dolby Vision (preserve_dv — MKV recommandé)                  | ✅     |
-| AQ spatiale / temporelle + force de l'AQ configurable                | ✅     |
-| Multipass NVENC (disabled / qres / fullres)                          | ✅     |
-| Conteneur MKV ou MP4                                                 | ✅     |
-| Règles audio par codec source (copie / réencodage par codec)         | ✅     |
-| Modes audio prédéfinis : Tout copier / Intelligent / Tout réencoder  | ✅     |
-| Presets d'encodage intégrés (Rapide / Équilibré / Qualité / Archive) | ✅     |
-| Presets d'encodage personnalisés (sauvegarde / chargement)           | ✅     |
-| Progression temps réel (vitesse moyennée, ETA fichier + total)       | ✅     |
-| Annulation propre (suppression du fichier partiel)                   | ✅     |
-| Pause / Reprise (effective au prochain fichier)                      | ✅     |
-| Skip du fichier en cours                                             | ✅     |
-| Protection à la fermeture si encodage actif                          | ✅     |
-| Nettoyage intelligent de noms de fichiers (regex pré-compilées)      | ✅     |
-| Ordre des tags du nom de sortie 100 % personnalisable                | ✅     |
-| Tags désactivables individuellement                                  | ✅     |
-| Casse configurable (titre, résolution, codec, source, provider)      | ✅     |
-| Tag `team` insérable à n'importe quelle position                     | ✅     |
-| Séparateur de tags configurable                                      | ✅     |
-| Renommage assisté par fichier avec aperçu en temps réel              | ✅     |
-| Extraction de sous-titres (SRT / ASS)                                | ✅     |
-| Thème dark / light + palettes de couleurs                            | ✅     |
-| Layout de navigation configurable (vertical / horizontal)            | ✅     |
-| Préférences d'encodage persistantes (JSON)                           | ✅     |
-| Config générale persistante (JSON)                                   | ✅     |
-| Base de données SQLite (SeaORM) pour l'historique                    | ✅     |
-| Dashboard de statistiques cumulées (encodage + extraction)           | ✅     |
-| Historique détaillé des sessions et des fichiers encodés             | ✅     |
-| Notifications Discord riches (embeds configurables)                  | ✅     |
-| Champs Discord activables/désactivables par type de notification     | ✅     |
-| Notes personnalisées dans les embeds Discord                         | ✅     |
-| Bot Discord avec commandes à distance (Twilight gateway)             | ✅     |
-| Reconnexion automatique du bot (backoff exponentiel, max 5 min)      | ✅     |
+| Fonctionnalité                                                              | Statut |
+| --------------------------------------------------------------------------- | ------ |
+| Drag & drop fichiers (natif Tauri)                                          | ✅     |
+| Ajout de fichiers par sélection multiple                                    | ✅     |
+| Scan de dossier récursif (profondeur max 32)                                | ✅     |
+| Presets de dossiers de sortie                                               | ✅     |
+| Analyse ffprobe async (streams, langues, durée, FPS, HDR)                   | ✅     |
+| Détection et sélection des pistes audio & sous-titres                       | ✅     |
+| Override de langue par piste (par fichier)                                  | ✅     |
+| Encodage H265 NVENC (CRF configurable, main10, p010le)                      | ✅     |
+| Mode vidéo copie (passe-through sans réencodage)                            | ✅     |
+| Préservation des métadonnées HDR (color_primaries, color_transfer)          | ✅     |
+| Support Dolby Vision (preserve_dv — MKV recommandé)                         | ✅     |
+| AQ spatiale / temporelle + force de l'AQ configurable                       | ✅     |
+| Multipass NVENC (disabled / qres / fullres)                                 | ✅     |
+| Conteneur MKV ou MP4                                                        | ✅     |
+| Intégration de sous-titres externes (.srt / .ass) dans le fichier de sortie | ✅     |
+| Règles audio par codec source (copie / réencodage par codec)                | ✅     |
+| Modes audio prédéfinis : Tout copier / Intelligent / Tout réencoder         | ✅     |
+| Presets d'encodage intégrés (Rapide / Équilibré / Qualité / Archive)        | ✅     |
+| Presets d'encodage personnalisés (sauvegarde / chargement)                  | ✅     |
+| Progression temps réel (vitesse moyennée, ETA fichier + total)              | ✅     |
+| Annulation propre (suppression du fichier partiel)                          | ✅     |
+| Pause / Reprise (suspension OS native via NtSuspendProcess/NtResumeProcess) | ✅     |
+| Skip du fichier en cours                                                    | ✅     |
+| Protection à la fermeture si encodage actif                                 | ✅     |
+| Génération de miniature vidéo avec sélecteur de timestamp                   | ✅     |
+| Nettoyage intelligent de noms de fichiers (regex pré-compilées)             | ✅     |
+| Ordre des tags du nom de sortie 100 % personnalisable                       | ✅     |
+| Tags désactivables individuellement                                         | ✅     |
+| Casse configurable (titre, résolution, codec, source, provider)             | ✅     |
+| Tag `team` insérable à n'importe quelle position                            | ✅     |
+| Séparateur de tags configurable                                             | ✅     |
+| Renommage assisté par fichier avec aperçu en temps réel                     | ✅     |
+| Extraction de sous-titres (SRT / ASS)                                       | ✅     |
+| Thème dark / light + palettes de couleurs                                   | ✅     |
+| Layout de navigation configurable (vertical / horizontal)                   | ✅     |
+| Préférences d'encodage persistantes (JSON)                                  | ✅     |
+| Config générale persistante (JSON)                                          | ✅     |
+| Export / Import de configuration (JSON)                                     | ✅     |
+| Export des sessions d'encodage (JSON / CSV)                                 | ✅     |
+| Base de données SQLite (SeaORM) pour l'historique                           | ✅     |
+| Dashboard de statistiques cumulées (encodage + extraction)                  | ✅     |
+| Historique détaillé des sessions et des fichiers encodés                    | ✅     |
+| Notifications Discord riches (embeds colorés + miniature)                   | ✅     |
+| Champs Discord activables/désactivables par type de notification            | ✅     |
+| Notes personnalisées avec variables dynamiques dans les embeds Discord      | ✅     |
+| Bot Discord avec commandes à distance (Twilight gateway)                    | ✅     |
+| Panneau de contrôle interactif Discord (boutons inline)                     | ✅     |
+| Rate limiting du bot (2 commandes / 10 s par utilisateur)                   | ✅     |
+| Reconnexion automatique du bot (backoff exponentiel, max 5 min)             | ✅     |
 
 ---
 
@@ -257,11 +280,75 @@ Jujutsu Kaisen S03E01 VOSTFR 1080P BluRay H265 10bit AAC MaTeam
 
 ---
 
+## Encodage vidéo
+
+### Codec et GPU
+
+RenCodeX encode en **H265/HEVC** via le codec matériel `hevc_nvenc` de NVIDIA. Un GPU NVIDIA Kepler+ est requis. Pour encoder en CPU (sans GPU NVIDIA), remplacer `hevc_nvenc` par `libx265` dans `src-tauri/src/services/media.rs`.
+
+### Options disponibles
+
+| Option            | Description                                                                |
+| ----------------- | -------------------------------------------------------------------------- |
+| **CRF**           | Qualité cible (0–51, plus bas = meilleure qualité). Défaut : 28            |
+| **Preset NVENC**  | Vitesse d'encodage (p1 = rapide, p7 = lent). Défaut : p4                   |
+| **AQ spatiale**   | Adaptive Quantization spatiale pour améliorer les zones complexes          |
+| **AQ temporelle** | AQ temporelle pour réduire le scintillement entre frames                   |
+| **Force AQ**      | Intensité de l'AQ (1–15)                                                   |
+| **Multipass**     | Passe multi-résolution : `disabled`, `qres` (rapide) ou `fullres`          |
+| **Mode vidéo**    | `encode` (réencodage NVENC) ou `copy` (passe-through sans réencodage)      |
+| **HDR**           | Préservation automatique des métadonnées HDR10 / HLG détectées par ffprobe |
+| **Dolby Vision**  | `preserve_dv` : tente de conserver le RPU DV (MKV recommandé)              |
+
+### Pause / Reprise
+
+La pause suspend le processus FFmpeg au niveau OS via `NtSuspendProcess` (Windows) — l'encodage s'arrête immédiatement, y compris en milieu de fichier. La reprise via `NtResumeProcess` redémarre exactement là où FFmpeg s'était arrêté.
+
+---
+
+## Règles audio
+
+Le mode audio **Intelligent** (par défaut) copie les codecs natifs déjà compatibles et réencode les formats lourds ou incompatibles :
+
+| Codec source                        | Action           |
+| ----------------------------------- | ---------------- |
+| AAC, AC3, E-AC3, OPUS               | Copie directe    |
+| DTS, TrueHD, FLAC, MP3, Vorbis, PCM | Réencodage → AAC |
+
+Le mode **Tout copier** passe-through tous les streams sans réencodage. Le mode **Tout réencoder** normalise tous les streams en AAC.
+
+Les règles peuvent également être configurées **par codec source** depuis l'onglet Audio : pour chaque codec détecté (ex: DTS), vous pouvez choisir `copy` ou `reencode` avec un codec cible (`aac`, `ac3`, `opus`).
+
+---
+
+## Extraction de sous-titres
+
+L'onglet **Extraction** permet d'extraire les pistes de sous-titres d'un ou plusieurs fichiers vers des fichiers `.srt` ou `.ass`. Options disponibles :
+
+- **Format** : SRT ou ASS
+- **Nommage** : nom source du fichier ou nom nettoyé
+- **Dossier de sortie** : même dossier que la source, Téléchargements, ou chemin personnalisé
+
+Il est également possible d'**intégrer des sous-titres externes** (.srt / .ass) directement dans le fichier de sortie lors de l'encodage, via l'onglet Sous-titres du panneau d'encodage.
+
+---
+
+## Miniatures vidéo
+
+Depuis la table des fichiers, un clic sur la miniature d'un fichier ouvre la **ThumbnailModal** qui permet de :
+
+- Prévisualiser une frame extraite par FFmpeg à un timestamp donné
+- Ajuster le timestamp de la miniature manuellement
+
+La miniature est générée en JPEG (largeur 480px, seek rapide sur keyframe) dans un fichier temporaire unique basé sur le chemin + timestamp (`%TEMP%\renc_thumb_<hash>.jpg`).
+
+---
+
 ## Configuration Discord
 
 RenCodeX peut envoyer des notifications Discord via un bot et écouter des commandes à distance.
 
-> **Bibliothèque** : le bot utilise **Twilight** (gateway WebSocket) avec rustls-native-roots — aucune dépendance à OpenSSL ni à vcpkg, fonctionnel out-of-the-box sur Windows MSVC.
+> **Bibliothèque** : le bot utilise **Twilight** (gateway WebSocket) avec `rustls-native-roots` — aucune dépendance à OpenSSL ni à vcpkg, fonctionnel out-of-the-box sur Windows MSVC.
 
 ### Connexion
 
@@ -281,7 +368,7 @@ $env:RENCODEX_DISCORD_LOG_CHANNEL = "ID_salon_logs"
 $env:RENCODEX_DISCORD_CMD_CHANNEL = "ID_salon_commandes"
 ```
 
-Le bot se reconnecte automatiquement en cas de déconnexion, avec un backoff exponentiel plafonné à 5 minutes. Il s'arrête après 5 échecs d'authentification consécutifs. La config est relue à chaque redémarrage du bot.
+Le bot se reconnecte automatiquement en cas de déconnexion, avec un **backoff exponentiel** plafonné à 5 minutes. Il s'arrête après 5 échecs d'authentification consécutifs. La configuration est relue à chaque redémarrage du bot. Un **rate limiting** par utilisateur est actif : 2 commandes maximum sur une fenêtre glissante de 10 secondes.
 
 ### Notifications disponibles
 
@@ -299,25 +386,16 @@ Chaque type de notification peut être activé/désactivé indépendamment. Les 
 
 Le bot écoute le salon de commandes configuré et répond aux commandes suivantes :
 
-| Commande  | Action                                                |
-| --------- | ----------------------------------------------------- |
-| `!status` | Affiche la progression en cours (barre, vitesse, ETA) |
-| `!queue`  | Liste les fichiers en attente avec leur statut        |
-| `!skip`   | Passe au fichier suivant (annule le fichier en cours) |
-| `!pause`  | Demande une pause (effective au prochain fichier)     |
-| `!resume` | Reprend après une pause                               |
-| `!cancel` | Annule l'encodage et supprime le fichier partiel      |
-| `!help`   | Affiche la liste des commandes                        |
-
----
-
-## Extraction de sous-titres
-
-L'onglet **Extraction** permet d'extraire les pistes de sous-titres d'un ou plusieurs fichiers vers des fichiers `.srt` ou `.ass`. Options disponibles :
-
-- **Format** : SRT ou ASS
-- **Nommage** : nom source du fichier ou nom nettoyé
-- **Dossier de sortie** : même dossier que la source, Téléchargements, ou chemin personnalisé
+| Commande  | Action                                                       |
+| --------- | ------------------------------------------------------------ |
+| `!status` | Affiche la progression en cours (barre ASCII, vitesse, ETA)  |
+| `!queue`  | Liste les fichiers en attente avec leur statut               |
+| `!panel`  | Ouvre un panneau de contrôle interactif avec boutons Discord |
+| `!skip`   | Passe au fichier suivant (annule le fichier en cours)        |
+| `!pause`  | Suspend immédiatement FFmpeg via NtSuspendProcess            |
+| `!resume` | Reprend FFmpeg après une pause via NtResumeProcess           |
+| `!cancel` | Annule l'encodage et supprime le fichier partiel             |
+| `!help`   | Affiche la liste des commandes                               |
 
 ---
 
@@ -336,31 +414,20 @@ Des presets personnalisés peuvent être créés, nommés et sauvegardés depuis
 
 ---
 
-## Règles audio
-
-Le mode audio **Intelligent** (par défaut) copie les codecs natifs déjà compatibles et réencode les formats lourds ou incompatibles :
-
-| Codec source                        | Action           |
-| ----------------------------------- | ---------------- |
-| AAC, AC3, E-AC3, OPUS               | Copie directe    |
-| DTS, TrueHD, FLAC, MP3, Vorbis, PCM | Réencodage → AAC |
-
-Le mode **Tout copier** passe-through tous les streams sans réencodage. Le mode **Tout réencoder** normalise tous les streams en AAC.
-
----
-
 ## Stockage des données
 
 ### Fichiers de configuration — `%APPDATA%\RenCodeX\`
 
 | Fichier               | Contenu                                                                                                 |
 | --------------------- | ------------------------------------------------------------------------------------------------------- |
-| `config.json`         | Chemin FFmpeg, thème, layout, Discord, champs Discord, notes Discord, presets de dossier         |
+| `config.json`         | Chemin FFmpeg, thème, layout, Discord, champs Discord, notes Discord, presets de dossier                |
 | `encoding_prefs.json` | CRF, preset NVENC, format S/E, ordre des tags, team, règles audio, AQ, multipass, conteneur, extraction |
+
+Les deux fichiers sont intentionnellement séparés : sauvegarder les paramètres généraux n'écrase jamais les préférences d'encodage.
 
 ### Base de données SQLite — `%APPDATA%\RenCodeX\data.db`
 
-La base est gérée par **SeaORM** et initialisée automatiquement au premier lancement. Elle remplace l'ancien `stats.json`.
+Gérée par **SeaORM**, initialisée automatiquement au premier lancement via migration SQL.
 
 | Table              | Contenu                                                            |
 | ------------------ | ------------------------------------------------------------------ |
@@ -370,15 +437,26 @@ La base est gérée par **SeaORM** et initialisée automatiquement au premier la
 | `encoded_files`    | Détail de chaque fichier encodé (taille avant/après, ratio, durée) |
 | `file_records`     | Records : fichier le plus lourd, meilleur ratio de compression     |
 
-Les fichiers de config `config.json` et `encoding_prefs.json` sont volontairement séparés : sauvegarder les paramètres généraux n'écrase jamais les préférences d'encodage.
+---
+
+## Import / Export de configuration
+
+Depuis **Paramètres → onglet Config** (`ConfigTransfer.svelte`) :
+
+- **Exporter** la configuration complète (`config.json` + `encoding_prefs.json`) en un fichier JSON téléchargeable
+- **Importer** une configuration depuis un fichier JSON — les préférences sont mergées et l'événement `config-saved` est émis pour recharger le bot Discord si nécessaire
+- **Exporter les sessions** d'encodage depuis la base SQLite (format JSON ou CSV)
 
 ---
 
 ## Notes techniques
 
-- **NVENC uniquement par défaut** : le codec utilisé est `hevc_nvenc`. Un GPU NVIDIA Kepler+ est requis. Pour encoder en CPU, remplacer `hevc_nvenc` par `libx265` dans `src-tauri/src/services/media.rs`.
+- **NVENC uniquement par défaut** : le codec utilisé est `hevc_nvenc`. Pour encoder en CPU, remplacer `hevc_nvenc` par `libx265` dans `src-tauri/src/services/media.rs`.
 - **Dolby Vision** : l'option `preserve_dv` tente de préserver le RPU DV. Le conteneur MKV est recommandé — MP4 ne supporte pas le DV RPU natif. Si la source ne contient pas de flux DV valide, le flag est inoffensif.
-- **Pause/Reprise** : la pause prend effet au prochain fichier (pas en cours d'encodage). Une vraie suspension de processus via `CREATE_SUSPENDED` est envisageable mais non implémentée.
-- **TLS** : toutes les connexions réseau (Discord, SMTP) utilisent **rustls** avec le provider **ring** — aucune dépendance à OpenSSL ou vcpkg.
-- **Credentials** : aucun token Discord ni mot de passe SMTP n'est stocké dans les fichiers de config si les champs sont laissés vides. Les variables d'environnement peuvent être utilisées comme alternative.
+- **Pause / Reprise** : la suspension est immédiate et opère au niveau du processus OS via `NtSuspendProcess` / `NtResumeProcess` (Windows). En cas d'annulation d'un processus en pause, FFmpeg est d'abord repris avant d'être tué, ce qui lui permet de relâcher son handle sur le fichier de sortie avant `TerminateProcess`.
+- **Concurrence d'état** : l'état de l'encodeur est découpé en deux couches — des atomiques lock-free (`CANCEL`, `PAUSE`, `SKIP`, `ENCODING`, métriques de progression) pour la boucle chaude, et un Mutex léger pour les métadonnées stables (nom de fichier courant, chemin de sortie partiel).
+- **TLS** : toutes les connexions réseau (Discord gateway, API Discord) utilisent **rustls** avec le provider **ring** — aucune dépendance à OpenSSL ou vcpkg. Les certificats sont issus du magasin natif Windows (SChannel) via `rustls-native-roots`.
+- **Fenêtre console** : le flag `CREATE_NO_WINDOW` (0x08000000) est appliqué à tous les appels FFmpeg/ffprobe sur Windows pour éviter les fenêtres console parasites. Il est conditionnel à la compilation Windows uniquement.
+- **Credentials** : aucun token Discord n'est stocké dans les fichiers de config si le champ est laissé vide. Les variables d'environnement peuvent être utilisées comme alternative.
 - **Fermeture protégée** : si un encodage est en cours, RenCodeX affiche une boîte de dialogue de confirmation avant de se fermer et supprime proprement le fichier partiel.
+- **Scan de dossiers** : la récursion est limitée à une profondeur maximale de 32 niveaux pour éviter les boucles infinies sur les liens symboliques.
