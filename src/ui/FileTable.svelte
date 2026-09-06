@@ -91,9 +91,10 @@
     infoPath ? (encoder.files.find((f) => f.path === infoPath) ?? null) : null,
   );
 
-  let thumbPath     = $state<string | null>(null);
-  let thumbPosition = $state<{ x: number; y: number } | null>(null);
-  let thumbFile     = $derived(
+  let thumbPath       = $state<string | null>(null);
+  let thumbOutputPath = $state<string | null>(null);
+  let thumbPosition   = $state<{ x: number; y: number } | null>(null);
+  let thumbFile       = $derived(
     thumbPath ? (encoder.files.find((f) => f.path === thumbPath) ?? null) : null,
   );
 
@@ -314,7 +315,8 @@
   <ThumbnailModal
     file={thumbFile}
     position={thumbPosition}
-    onclose={() => { thumbPath = null; thumbPosition = null; }}
+    outputPath={thumbOutputPath ?? undefined}
+    onclose={() => { thumbPath = null; thumbOutputPath = null; thumbPosition = null; }}
   />
 {/if}
 
@@ -336,7 +338,11 @@
   onclose={() => (ctxMenu = null)}
   oninfo={(file, x, y) => { infoPath = file.path; infoPosition = { x, y }; }}
   onrename={(file, x, y) => { renamePath = file.path; renamePosition = { x, y }; }}
-  onthumbnail={(file, x, y) => { thumbPath = file.path; thumbPosition = { x, y }; }}
+  onthumbnail={(file, x, y) => {
+    thumbPath       = file.path;
+    thumbOutputPath = file.status === "done" ? (file.result?.path ?? null) : null;
+    thumbPosition   = { x, y };
+  }}
 />
 
 <div
