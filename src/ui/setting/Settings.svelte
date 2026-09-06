@@ -11,6 +11,7 @@
     MessageSquare,
     Terminal,
     Bot,
+    ArrowLeftRight,
   } from "@lucide/svelte";
 
   import InterfaceTab from "./InterfaceTab.svelte";
@@ -19,10 +20,11 @@
   import DiscordTab from "./DiscordTab.svelte";
   import EnvTab from "./EnvTab.svelte";
   import BotTab from "./BotTab.svelte";
+  import ConfigTransfer from "./ConfigTransfer.svelte";
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "bot" | "env";
+  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "bot" | "env" | "transfer";
 
   type FieldDef = { id: string; label: string };
 
@@ -93,6 +95,7 @@
     },
     { id: "env", label: "Env", icon: Terminal, desc: "Variables système" },
     { id: "bot", label: "Bot", icon: Bot, desc: "Statut · commandes" },
+    { id: "transfer", label: "Sync", icon: ArrowLeftRight, desc: "Export · Import" },
   ];
 
   const NOTIF_ROWS: Array<{
@@ -532,6 +535,16 @@
         />
       {:else if activeTab === "env"}
         <EnvTab {effective} {form} />
+      {:else if activeTab === "transfer"}
+        <div class="transfer-wrapper">
+          <header class="transfer-page-header">
+            <h2 class="transfer-page-title">Synchronisation</h2>
+            <p class="transfer-page-desc">
+              Exportez ou importez la configuration complète pour synchroniser RencodeX entre plusieurs machines.
+            </p>
+          </header>
+          <ConfigTransfer onImported={loadSettings} />
+        </div>
       {:else if activeTab === "bot"}
         <BotTab
           discordEnabled={form.discord_enabled}
@@ -753,6 +766,34 @@
     to {
       transform: rotate(360deg);
     }
+  }
+
+  /* ── Transfer tab wrapper ────────────────────────────────────────────────── */
+
+  .transfer-wrapper {
+    padding: 28px 32px;
+  }
+
+  .transfer-page-header {
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: 4px;
+  }
+
+  .transfer-page-title {
+    font-family: "Geist Mono", monospace;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0 0 4px;
+  }
+
+  .transfer-page-desc {
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    color: var(--color-subtext);
+    margin: 0;
+    line-height: 1.6;
   }
 
   /* ── Layout horizontal ──────────────────────────────────────────────────── */

@@ -153,7 +153,9 @@ fn main() {
             commands::settings::start_bot,
             commands::settings::load_stats,
             commands::settings::save_stats,
-            commands::settings::export_sessions,  // ← ajout
+            commands::settings::export_sessions,
+            commands::settings::export_config,
+            commands::settings::import_config,
             // encoding
             commands::encoding::check_ffmpeg,
             commands::encoding::analyze_file,

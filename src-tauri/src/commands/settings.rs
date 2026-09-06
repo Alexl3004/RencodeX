@@ -150,3 +150,95 @@ pub async fn export_sessions(format: String) -> Result<String, String> {
         _ => Err(format!("Format inconnu : {format}")),
     }
 }
+// ─── Export / Import de configuration ─────────────────────────────────────────
+
+/// Structure d'export complète — tout ce qui est transportable entre machines.
+/// Le token Discord est présent en clair pour permettre la synchronisation,
+/// mais le frontend l'affichera masqué dans l'UI d'aperçu.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ConfigExport {
+    /// Version du schéma — permet les migrations futures.
+    pub schema_version: u32,
+    /// Horodatage ISO-8601 de la création de l'export.
+    pub exported_at: String,
+    /// Config principale (chemins, Discord, layout…).
+    pub app_config: crate::models::AppConfig,
+    /// Préférences d'encodage (presets audio, ordre des tags…).
+    pub encoding_prefs: crate::models::EncodingPrefs,
+}
+
+/// Exporte la configuration complète sous forme de JSON transportable.
+/// Retourne la chaîne JSON ; c'est le frontend qui déclenche le dialogue
+/// de sauvegarde natif et écrit le fichier.
+#[tauri::command]
+pub fn export_config() -> Result<String, String> {
+    let app_config     = load_config();
+    let encoding_prefs = load_encoding_prefs();
+
+    // Horodatage simple sans dépendance externe
+    let exported_at = {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        // Format ISO-8601 minimaliste (UTC)
+        let s = secs;
+        let (y, mo, d, h, mi, sec) = epoch_to_parts(s);
+        format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, mo, d, h, mi, sec)
+    };
+
+    let export = ConfigExport {
+        schema_version: 1,
+        exported_at,
+        app_config,
+        encoding_prefs,
+    };
+
+    serde_json::to_string_pretty(&export).map_err(|e| e.to_string())
+}
+
+/// Importe une configuration depuis un JSON exporté.
+/// Sauvegarde immédiatement les deux fichiers de config.
+/// Le token Discord du payload est conservé tel quel.
+#[tauri::command]
+pub fn import_config(json: String, app: tauri::AppHandle) -> Result<(), String> {
+    let export: ConfigExport = serde_json::from_str(&json)
+        .map_err(|e| format!("JSON invalide : {e}"))?;
+
+    if export.schema_version != 1 {
+        return Err(format!(
+            "Version de schéma non supportée : {} (attendu : 1)",
+            export.schema_version
+        ));
+    }
+
+    save_config(export.app_config, app).map_err(|e| format!("Erreur sauvegarde config : {e}"))?;
+    save_encoding_prefs(export.encoding_prefs)
+        .map_err(|e| format!("Erreur sauvegarde préférences : {e}"))?;
+
+    Ok(())
+}
+
+// ── Utilitaire : conversion timestamp Unix → (année, mois, jour, h, min, sec) ─
+
+fn epoch_to_parts(secs: u64) -> (u32, u32, u32, u32, u32, u32) {
+    let sec   = (secs % 60) as u32;
+    let min   = ((secs / 60) % 60) as u32;
+    let hour  = ((secs / 3600) % 24) as u32;
+    let days  = secs / 86400;
+
+    // Algorithme de Gregorian calendar (source : POSIX)
+    let z = days + 719468;
+    let era = z / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y   = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp  = (5 * doy + 2) / 153;
+    let d   = doy - (153 * mp + 2) / 5 + 1;
+    let m   = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y   = if m <= 2 { y + 1 } else { y };
+
+    (y as u32, m as u32, d as u32, hour, min, sec)
+}
