@@ -10,6 +10,7 @@
   import LangPopover from "$components/popovers/LangPopover.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+  import { onMount, onDestroy } from "svelte";
   import {
     X,
     Search,
@@ -27,6 +28,124 @@
   let filterStatus = $state<
     "all" | "ready" | "queued" | "encoding" | "done" | "skipped" | "cancelled" | "error"
   >("all");
+
+  // ── Sélection clavier ─────────────────────────────────────────────────────
+  // focusedPath : l'entrée courante du "curseur" clavier (indépendant de la
+  // sélection d'encodage déjà gérée par encoder.selectedForEncoding).
+  let focusedPath = $state<string | null>(null);
+  let tableBody = $state<HTMLTableSectionElement | null>(null);
+
+  // ── Gestion des raccourcis clavier (select-all / deselect-all / arrows / delete) ──
+  function handleSelectAll() {
+    // Activer le mode sélection si nécessaire
+    if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+    encoder.setEncodeSelection(
+      filteredFiles.filter((f) => f.status === "ready").map((f) => f.path)
+    );
+    // Focaliser le premier fichier
+    if (filteredFiles.length > 0) focusedPath = filteredFiles[0].path;
+  }
+
+  function handleDeselectAll() {
+    encoder.clearEncodeSelection();
+    focusedPath = null;
+  }
+
+  function handleKeyboardNav(e: KeyboardEvent) {
+    // Ignorer si focus dans un champ de saisie
+    const target = e.target as HTMLElement;
+    if (
+      target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.isContentEditable
+    ) return;
+
+    const files = filteredFiles;
+    if (files.length === 0) return;
+
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const dir = e.key === "ArrowDown" ? 1 : -1;
+
+      let nextIndex: number;
+      if (focusedIndex < 0) {
+        nextIndex = dir === 1 ? 0 : files.length - 1;
+      } else {
+        nextIndex = Math.max(0, Math.min(files.length - 1, focusedIndex + dir));
+      }
+
+      const nextFile = files[nextIndex];
+      focusedPath = nextFile.path;
+
+      // Shift+Arrow → étendre la sélection
+      if (e.shiftKey && nextFile.status === "ready") {
+        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+        encoder.toggleEncodeSelection(nextFile.path);
+      }
+
+      // Scroll vers la ligne focalisée
+      scrollToFocused(nextIndex);
+    }
+
+    // Espace → sélectionner/désélectionner le fichier focalisé
+    if (e.key === " " && focusedPath) {
+      // On ne gère l'espace ici QUE si l'encodage n'est pas en cours
+      // (ShortcutManager gère pause/resume sinon)
+      if (!encoder.encoding) {
+        e.preventDefault();
+        const file = files[focusedIndex];
+        if (file && file.status === "ready") {
+          if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+          encoder.toggleEncodeSelection(file.path);
+        }
+      }
+    }
+
+    // Delete / Backspace → supprimer les fichiers sélectionnés (ou le focalisé)
+    if ((e.key === "Delete" || e.key === "Backspace") && !encoder.encoding) {
+      e.preventDefault();
+      const toDelete =
+        encoder.selectedForEncoding.size > 0
+          ? [...encoder.selectedForEncoding]
+          : focusedPath
+          ? [focusedPath]
+          : [];
+
+      for (const path of toDelete) encoder.removeFile(path);
+      encoder.clearEncodeSelection();
+      focusedPath = null;
+    }
+  }
+
+  function scrollToFocused(index: number) {
+    if (!tableBody) return;
+    const rows = tableBody.querySelectorAll("tr");
+    const row = rows[index] as HTMLElement | undefined;
+    row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  // ── Écoute des events custom dispatched par ShortcutManager ──────────────
+  let unlistenSelectAll: (() => void) | null = null;
+  let unlistenDeselectAll: (() => void) | null = null;
+
+  onMount(() => {
+    const onSelectAll = () => handleSelectAll();
+    const onDeselectAll = () => handleDeselectAll();
+    const onKeyNav = (e: KeyboardEvent) => handleKeyboardNav(e);
+
+    window.addEventListener("shortcut:select-all", onSelectAll as EventListener);
+    window.addEventListener("shortcut:deselect-all", onDeselectAll as EventListener);
+    window.addEventListener("keydown", onKeyNav);
+
+    unlistenSelectAll = () => window.removeEventListener("shortcut:select-all", onSelectAll as EventListener);
+    unlistenDeselectAll = () => window.removeEventListener("shortcut:deselect-all", onDeselectAll as EventListener);
+
+    return () => {
+      unlistenSelectAll?.();
+      unlistenDeselectAll?.();
+      window.removeEventListener("keydown", onKeyNav);
+    };
+  });
 
   // ── Drag & drop natif Tauri ────────────────────────────────────────────────
   // Point d'entrée UNIQUE pour le drag & drop fichiers — +page.svelte n'écoute pas
@@ -249,6 +368,10 @@
     }
     return result;
   });
+
+  let focusedIndex = $derived(
+  focusedPath ? filteredFiles.findIndex((f) => f.path === focusedPath) : -1
+);
 
   function getStatusLabel(file: AppFile): string {
     if (file.status === "analysing")  return "Analyse";
@@ -599,7 +722,7 @@
           </th>
         </tr>
       </thead>
-      <tbody>
+      <tbody bind:this={tableBody}>
         {#if encoder.files.length === 0}
           <tr>
             <td colspan="7" class="py-10 text-center">
@@ -651,10 +774,13 @@
                 {inSelMode && isEligible ? 'row-sel-mode' : ''}
                 {!inSelMode ? 'row-clickable' : ''}
                 {inSelMode && !isEligible ? 'row-sel-disabled' : ''}
-                {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}"
+                {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
+                {focusedPath === file.path ? 'row-focused' : ''}"
+              tabindex="0"
               oncontextmenu={(e) => openCtx(e, file)}
               onclick={(e) => {
                 if ((e.target as HTMLElement).closest("button")) return;
+                focusedPath = file.path;
                 if (inSelMode && isEncodeEligible) {
                   encoder.toggleEncodeSelection(file.path);
                   if (inExtractMode && isExtractEligible) {
@@ -1172,6 +1298,18 @@
   }
 
   /* ctx-ext-*, ctx-und-* CSS déplacés dans FileContextMenu.svelte */
+
+  /* ── Ligne focalisée (curseur clavier) ───────────────────────────────── */
+  .row-focused td {
+    outline: none;
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  }
+  .row-focused td:first-child {
+    box-shadow: inset 2px 0 0 var(--color-accent);
+  }
+  tbody tr:focus {
+    outline: none;
+  }
 
   /* ── Empty state ──────────────────────────────────────────────────────── */
   .empty-state {

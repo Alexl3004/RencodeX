@@ -2,6 +2,9 @@
   import { onMount } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
 
+  // ── Étape 2 : import ShortcutManager ─────────────────────────────────────
+  import ShortcutManager from "$components/ShortcutManager.svelte";
+
   import ToastNotif from "$components/ToastNotif.svelte";
   import TopBar from "$components/TopBar.svelte";
   import FileToolbar from "$components/FileToolbar.svelte";
@@ -31,6 +34,14 @@
 <div class="app-shell">
   <!-- TopBar : ligne unique logo + status + utils -->
   <TopBar bind:this={topbar} />
+
+  <!--
+    ── Étape 2 : ShortcutManager ──────────────────────────────────────────
+    Composant invisible. Reçoit la référence topbar pour changer d'onglet.
+    Doit être placé APRÈS <TopBar bind:this={topbar} /> pour que topbar
+    soit défini dès le premier render.
+  -->
+  <ShortcutManager {topbar} />
 
   <!-- Navbar horizontale (conditionnelle) -->
   {#if encoder.navLayout === "horizontal"}
