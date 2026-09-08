@@ -5,9 +5,11 @@
   import LangSelector from "$components/popovers/LangPopover.svelte";
   import {
     Sun, Moon, SlidersHorizontal, Tags,
-    Terminal , RefreshCw, Cpu, ChartColumnDecreasing, Home, Settings,
+    Terminal , RefreshCw, Cpu, ChartColumnDecreasing, Home, Settings, Keyboard,
   } from "@lucide/svelte";
 
+  let showShortcuts = $state(false);
+  export { activeTab, TABS, showShortcuts };
   // ── Onglets ───────────────────────────────────────────────────────────────
   type TabId = "home" | "encoding" | "renaming" | "stats" | "logs" | "settings";
 
@@ -97,6 +99,16 @@
       >
         <RefreshCw class="w-[14px] h-[14px]" aria-hidden="true" />
       </button>
+      <button
+        type="button"
+        onclick={() => window.dispatchEvent(new CustomEvent("shortcut:toggle-modal"))}
+        class="util-btn"
+        title="Raccourcis clavier (Ctrl+:)"
+        aria-label="Raccourcis clavier"
+      >
+        <Keyboard class="w-[14px] h-[14px]" aria-hidden="true" />
+      </button>
+      <div class="v-sep" aria-hidden="true"></div>
       <div class="v-sep" aria-hidden="true"></div>
       <button
         type="button"

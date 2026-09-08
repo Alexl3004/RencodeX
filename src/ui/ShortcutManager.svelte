@@ -2,7 +2,7 @@
   ShortcutManager.svelte
   Composant invisible — gère tous les raccourcis clavier globaux de RencodeX.
   Monter dans +page.svelte juste après <TopBar bind:this={topbar} />.
-  Étapes 1, 2 et 4 du fil conducteur.
+  Étapes 1, 2, 4 et 6 du fil conducteur.
 -->
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
@@ -10,9 +10,15 @@
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
 
+  // ─── Étape 6 : modale raccourcis ─────────────────────────────────────────
+  import ShortcutsModal from "$components/modals/ShortcutsModal.svelte";
+
   // ─── Props ────────────────────────────────────────────────────────────────
   // Référence au composant TopBar, bindée depuis +page.svelte.
   let { topbar }: { topbar: { activeTab: string; TABS: { id: string }[] } | null } = $props();
+
+  // ─── État : modale raccourcis ─────────────────────────────────────────────
+  let showShortcuts = $state(false);
 
   // ─── Étape 4 — Pickers déplacés ici (Option A) ───────────────────────────
   // pickFiles et pickFolder vivaient dans FileToolbar.svelte.
@@ -69,6 +75,16 @@
     const ctrl  = e.ctrlKey || e.metaKey;
     const shift = e.shiftKey;
     const key   = e.key;
+
+    // ── Ctrl+/ — Afficher / masquer la liste des raccourcis ────────────────
+    if (ctrl && !shift && key === ":") {
+      e.preventDefault();
+      showShortcuts = !showShortcuts;
+      return;
+    }
+
+    // Si la modale est ouverte, seul Escape la ferme (géré dans la modale)
+    if (showShortcuts) return;
 
     // ── Ctrl+O — Ajouter des fichiers ──────────────────────────────────────
     if (ctrl && !shift && key === "o") {
@@ -158,17 +174,20 @@
     }
   }
 
-  // ─── Montage / Démontage ──────────────────────────────────────────────────
-  onMount(() => {
+    onMount(() => {
     window.addEventListener("keydown", handleKeydown);
-  });
+    window.addEventListener("shortcut:toggle-modal", () => (showShortcuts = !showShortcuts)); 
+    });
 
-  onDestroy(() => {
+    onDestroy(() => {
     window.removeEventListener("keydown", handleKeydown);
-  });
+    window.removeEventListener("shortcut:toggle-modal", () => (showShortcuts = !showShortcuts)); 
+    });
 </script>
 
 <!--
-  Ce composant ne rend rien visuellement.
-  Il se contente d'écouter les événements clavier.
+  Ce composant ne rend rien visuellement hormis la modale raccourcis.
 -->
+{#if showShortcuts}
+  <ShortcutsModal onclose={() => (showShortcuts = false)} />
+{/if}
