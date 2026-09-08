@@ -39,6 +39,13 @@
       shortcuts: [
         { keys: ["↑ / ↓"],          description: "Déplacer le curseur" },
         { keys: ["⇧", "↑ / ↓"],    description: "Étendre la sélection" },
+        { keys: ["I"],              description: "Ouvrir les infos du fichier" },
+        { keys: ["A"],              description: "Ouvrir l'aperçu (thumbnail)" },
+        { keys: ["R"],              description: "Renommer le fichier" },
+        { keys: ["M"],              description: "Ouvrir le menu contextuel" },
+        { keys: ["↑ / ↓"],          description: "Naviguer dans le menu contextuel" },
+        { keys: ["↵"],              description: "Confirmer l'action du menu" },
+        { keys: ["Échap"],          description: "Fermer le menu contextuel" },
       ],
     },
     {

@@ -115,6 +115,59 @@
       encoder.clearEncodeSelection();
       focusedPath = null;
     }
+
+    // ── Raccourcis sur la ligne focalisée ──────────────────────────────────
+    if (!focusedPath) return;
+    const focusedFile = files[focusedIndex];
+    if (!focusedFile) return;
+
+    // i → Infos
+    if (e.key === "i" && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
+      const rect = row?.getBoundingClientRect();
+      const x = rect ? rect.right - 200 : window.innerWidth / 2;
+      const y = rect ? rect.bottom + 4 : window.innerHeight / 2;
+      infoPath = focusedFile.path;
+      infoPosition = { x, y };
+      return;
+    }
+
+    // a → Aperçu thumbnail
+    if (e.key === "a" && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
+      const rect = row?.getBoundingClientRect();
+      const x = rect ? rect.right - 200 : window.innerWidth / 2;
+      const y = rect ? rect.bottom + 4 : window.innerHeight / 2;
+      thumbPath = focusedFile.path;
+      thumbOutputPath = focusedFile.status === "done" ? (focusedFile.result?.path ?? null) : null;
+      thumbPosition = { x, y };
+      return;
+    }
+
+    // r → Renommer
+    if (e.key === "r" && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
+      const rect = row?.getBoundingClientRect();
+      const x = rect ? rect.left + 8 : window.innerWidth / 2;
+      const y = rect ? rect.bottom + 4 : window.innerHeight / 2;
+      renamePath = focusedFile.path;
+      renamePosition = { x, y };
+      return;
+    }
+
+    // m → Ouvrir le menu contextuel
+    if (e.key === "m" && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
+      const rect = row?.getBoundingClientRect();
+      const x = rect ? rect.left + 32 : window.innerWidth / 2;
+      const y = rect ? rect.bottom + 2 : window.innerHeight / 2;
+      ctxMenu = { x, y, file: focusedFile };
+      return;
+    }
   }
 
   function scrollToFocused(index: number) {

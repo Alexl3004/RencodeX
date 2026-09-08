@@ -51,6 +51,56 @@
   let rawX = 0;
   let rawY = 0;
 
+  // ── Navigation clavier ────────────────────────────────────────────────────
+  let kbFocusIndex = $state(-1);
+
+  function getMenuItems(): HTMLElement[] {
+    if (!menuEl) return [];
+    return Array.from(menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])'));
+  }
+
+  function focusItem(index: number) {
+    const items = getMenuItems();
+    if (items.length === 0) return;
+    kbFocusIndex = Math.max(0, Math.min(items.length - 1, index));
+    items[kbFocusIndex]?.focus();
+  }
+
+  function handleMenuKeydown(e: KeyboardEvent) {
+    if (!menu) return;
+    const items = getMenuItems();
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = kbFocusIndex < items.length - 1 ? kbFocusIndex + 1 : 0;
+      focusItem(next);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      e.stopPropagation();
+      const prev = kbFocusIndex > 0 ? kbFocusIndex - 1 : items.length - 1;
+      focusItem(prev);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onclose();
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      items[kbFocusIndex]?.click();
+    }
+  }
+
+  // Quand le menu s'ouvre, réinitialiser le focus et focaliser le 1er item
+  $effect(() => {
+    if (!menu) { kbFocusIndex = -1; return; }
+    // Délai pour laisser le DOM se rendre
+    requestAnimationFrame(() => {
+      const items = getMenuItems();
+      if (items.length > 0) { kbFocusIndex = 0; items[0].focus(); }
+    });
+  });
+
   // Langues assignables (sans "und"), triées selon LANG_ORDER
   const ASSIGNABLE_LANGS = Object.entries(LANG_NAMES)
     .filter(([code]) => code !== "und")
@@ -251,6 +301,9 @@
     class="ctx-menu fixed z-[9961] flex flex-col overflow-hidden"
     style="left:{menu.x}px; top:{menu.y}px;"
     role="menu"
+    aria-label="Menu contextuel"
+    tabindex="-1"    
+    onkeydown={handleMenuKeydown}
   >
     <!-- En-tête : nom du fichier + badges -->
     <div class="ctx-filename">
@@ -270,6 +323,7 @@
       type="button"
       class="ctx-item"
       role="menuitem"
+      tabindex="-1"
       onclick={() => { oninfo(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
     >
       <Tag class="w-3.5 h-3.5 shrink-0" />
@@ -281,6 +335,7 @@
       type="button"
       class="ctx-item"
       role="menuitem"
+      tabindex="-1"
       onclick={() => { onthumbnail(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
     >
       <ScanEye class="w-3.5 h-3.5 shrink-0" />
@@ -292,6 +347,7 @@
       type="button"
       class="ctx-item"
       role="menuitem"
+      tabindex="-1"
       onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
     >
       <Tag class="w-3.5 h-3.5 shrink-0" />
@@ -305,6 +361,7 @@
       type="button"
       class="ctx-item ctx-item--section"
       role="menuitem"
+      tabindex="-1"
       aria-expanded={submenu === "lang"}
       onclick={() => (submenu = submenu === "lang" ? null : "lang")}
     >
@@ -453,6 +510,7 @@
         type="button"
         class="ctx-item ctx-item--section"
         role="menuitem"
+        tabindex="-1"
         aria-expanded={submenu === "und"}
         onclick={() => (submenu = submenu === "und" ? null : "und")}
       >
@@ -533,6 +591,7 @@
         type="button"
         class="ctx-item"
         role="menuitem"
+        tabindex="-1"
         disabled={encoder.extractingSubs}
         onclick={() => extractSubs(menu!.file)}
       >
@@ -555,6 +614,7 @@
         type="button"
         class="ctx-item"
         role="menuitem"
+        tabindex="-1"
         onclick={() => addSub(menu!.file)}
       >
         <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
@@ -572,6 +632,7 @@
       type="button"
       class="ctx-item ctx-item--danger"
       role="menuitem"
+      tabindex="-1"
       disabled={encoder.encoding || encoder.extractingSubs}
       onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}
     >
@@ -624,7 +685,8 @@
     width: 100%;
     transition: background 0.08s, color 0.08s;
   }
-  .ctx-item:hover { background: var(--color-panel2); color: var(--color-accent); }
+  .ctx-item:hover,
+  .ctx-item:focus { background: var(--color-panel2); color: var(--color-accent); outline: none; }
   .ctx-item--section { font-weight: 500; }
   .ctx-item--danger  { color: var(--color-danger); }
   .ctx-item--danger:hover {
