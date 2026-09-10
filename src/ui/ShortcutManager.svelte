@@ -119,13 +119,6 @@
       return;
     }
 
-    // ── Escape — Annuler l'encodage ────────────────────────────────────────
-    if (!ctrl && key === "Escape") {
-      e.preventDefault();
-      encoder.clearSession();
-      return;
-    }
-
     // ── Ctrl+, — Aller aux Paramètres ─────────────────────────────────────
     if (ctrl && key === ",") {
       e.preventDefault();

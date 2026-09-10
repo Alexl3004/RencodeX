@@ -325,6 +325,28 @@ function createFilesStore() {
     refreshOutputNames();
   }
 
+  function setBatchFileLangSel(
+    paths: string[],
+    audio: Set<string> | null,
+    subs: Set<string> | null,
+  ) {
+    if (audio !== null) {
+      const m = new Map(fileSelAudio);
+      for (const path of paths) {
+        if (audio.size === 0) m.delete(path); else m.set(path, audio);
+      }
+      fileSelAudio = m;
+    }
+    if (subs !== null) {
+      const m = new Map(fileSelSubs);
+      for (const path of paths) {
+        if (subs.size === 0) m.delete(path); else m.set(path, subs);
+      }
+      fileSelSubs = m;
+    }
+    refreshOutputNames();
+  }
+
   function clearFileLangSel(path: string) {
     const ma = new Map(fileSelAudio); ma.delete(path);
     const ms = new Map(fileSelSubs);  ms.delete(path);
@@ -510,6 +532,7 @@ function createFilesStore() {
     toggleAudioLang,
     toggleSubLang,
     setFileLangSel,
+    setBatchFileLangSel,
     clearFileLangSel,
     setAudioOverride,
     setSubOverride,

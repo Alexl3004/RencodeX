@@ -245,6 +245,7 @@ function createEncoder() {
     toggleAudioLang:           (l: string)      => filesStore.toggleAudioLang(l),
     toggleSubLang:             (l: string)      => filesStore.toggleSubLang(l),
     setFileLangSel:            filesStore.setFileLangSel,
+    setBatchFileLangSel:       filesStore.setBatchFileLangSel,
     clearFileLangSel:          filesStore.clearFileLangSel,
     setAudioOverride:          filesStore.setAudioOverride,
     setSubOverride:            filesStore.setSubOverride,

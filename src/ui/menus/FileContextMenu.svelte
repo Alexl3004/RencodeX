@@ -235,7 +235,18 @@
       encoder.setSubOverride(menu.file.path, Number(idx), lang);
       if (lang) newSubs.add(lang);
     }
-    encoder.setFileLangSel(menu.file.path, newAudio, newSubs);
+
+    const isBatch =
+      encoder.selectedForEncoding.size > 1 &&
+      encoder.selectedForEncoding.has(menu.file.path);
+
+    if (isBatch) {
+      const targets = [...encoder.selectedForEncoding];
+      encoder.setBatchFileLangSel(targets, newAudio, newSubs);
+      encoder.log(`Pistes appliquées à ${targets.length} fichiers`, "info");
+    } else {
+      encoder.setFileLangSel(menu.file.path, newAudio, newSubs);
+    }
     onclose();
   }
 
@@ -282,6 +293,14 @@
   let hasOverride = $derived(
     menu
       ? encoder.fileSelAudio.has(menu.file.path) || encoder.fileSelSubs.has(menu.file.path)
+      : false
+  );
+
+  // Vrai quand le fichier courant fait partie d'une sélection multi-fichiers
+  let isBatchMode = $derived(
+    menu
+      ? encoder.selectedForEncoding.size > 1 &&
+        encoder.selectedForEncoding.has(menu.file.path)
       : false
   );
 </script>
@@ -374,6 +393,12 @@
       {@const effAudio = effectiveLangs(menu.file, "audio")}
       {@const effSubs  = effectiveLangs(menu.file, "subtitle")}
       <div class="ctx-lang-panel ctx-lang-panel--scroll">
+
+        {#if isBatchMode}
+          <div class="ctx-batch-notice">
+            <span>⚠ S'appliquera aux {encoder.selectedForEncoding.size} fichiers sélectionnés</span>
+          </div>
+        {/if}
 
         {#if effAudio.length > 0}
           <div class="ctx-lang-group">
@@ -484,13 +509,24 @@
 
         <!-- Actions -->
         <div class="ctx-lang-actions">
-          {#if hasOverride}
+          {#if hasOverride || isBatchMode}
             <button
               type="button"
               class="ctx-action-btn ctx-action-btn--reset"
-              onclick={() => { encoder.clearFileLangSel(menu!.file.path); onclose(); }}
+              title={isBatchMode ? `Reset les ${encoder.selectedForEncoding.size} fichiers sélectionnés` : "Reset ce fichier"}
+              onclick={() => {
+                if (isBatchMode) {
+                  for (const path of encoder.selectedForEncoding) {
+                    encoder.clearFileLangSel(path);
+                  }
+                  encoder.log(`Pistes réinitialisées sur ${encoder.selectedForEncoding.size} fichiers`, "info");
+                } else {
+                  encoder.clearFileLangSel(menu!.file.path);
+                }
+                onclose();
+              }}
             >
-              <RotateCcw class="w-3 h-3" /> Reset
+              <RotateCcw class="w-3 h-3" /> Reset{isBatchMode ? ` (${encoder.selectedForEncoding.size})` : ""}
             </button>
           {/if}
           <button
@@ -498,7 +534,7 @@
             class="ctx-action-btn ctx-action-btn--apply ml-auto"
             onclick={applyLang}
           >
-            <CircleCheck class="w-3 h-3" /> Appliquer
+            <CircleCheck class="w-3 h-3" /> {isBatchMode ? `Appliquer (${encoder.selectedForEncoding.size})` : "Appliquer"}
           </button>
         </div>
       </div>
@@ -958,5 +994,21 @@
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
     color: var(--color-accent);
+  }
+
+  /* ── Bandeau sélection batch ─────────────────────────────────────── */
+  .ctx-batch-notice {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, #f59e0b 10%, transparent);
+    border: 1px solid color-mix(in srgb, #f59e0b 30%, transparent);
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    color: #f59e0b;
+    line-height: 1.3;
   }
 </style>

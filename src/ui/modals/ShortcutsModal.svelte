@@ -45,7 +45,6 @@
         { keys: ["M"],              description: "Ouvrir le menu contextuel" },
         { keys: ["↑ / ↓"],          description: "Naviguer dans le menu contextuel" },
         { keys: ["↵"],              description: "Confirmer l'action du menu" },
-        { keys: ["Échap"],          description: "Fermer le menu contextuel" },
       ],
     },
     {
