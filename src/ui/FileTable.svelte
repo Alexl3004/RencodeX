@@ -874,6 +874,7 @@
           {#each filteredFiles as file (file.path)}
             {@const isCurrentEncoding = isCurrentlyEncoding(file)}
             {@const subStatus = getSubExtractStatus(file)}
+            {@const durSecs = file.result?.duration_secs ?? file.duration_secs ?? 0}
 
             {@const isEncodeEligible = file.status === "ready"}
             {@const isEncodeSelected = encoder.selectedForEncoding.has(
@@ -1024,14 +1025,8 @@
                 class="text-right font-mono"
                 style="color: var(--color-subtext);"
               >
-                {#if file.status === "done" && file.result?.duration_secs}
-                  {Math.floor(file.result.duration_secs / 60)}m{Math.floor(
-                    file.result.duration_secs % 60,
-                  )}s
-                {:else if (file.status === "encoding" || file.status === "ready") && file.duration_secs > 0}
-                  {Math.floor(file.duration_secs / 60)}m{Math.floor(
-                    file.duration_secs % 60,
-                  )}s
+                {#if durSecs > 0}
+                  {Math.floor(durSecs / 60)}m{Math.floor(durSecs % 60)}s
                 {:else}—{/if}
               </td>
 
