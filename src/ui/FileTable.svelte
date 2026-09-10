@@ -581,7 +581,6 @@
         disabled={encoder.selectedForEncoding.size === 0 || encoder.encoding || encoder.extractingSubs}
       >
         <Trash2 class="w-3 h-3" />
-        <span class="delete-sel-count">{encoder.selectedForEncoding.size > 0 ? encoder.selectedForEncoding.size : ""}</span>
       </button>
 
       <!-- Recherche -->
@@ -834,6 +833,17 @@
               onclick={(e) => {
                 if ((e.target as HTMLElement).closest("button")) return;
                 focusedPath = file.path;
+
+                // Ctrl+Clic (ou Cmd+Clic sur Mac) → activer le mode sélection et toggler
+                if ((e.ctrlKey || e.metaKey) && isEncodeEligible) {
+                  if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+                  encoder.toggleEncodeSelection(file.path);
+                  if (encoder.extractSelectionMode && isExtractEligible) {
+                    encoder.toggleExtractSelection(file.path);
+                  }
+                  return;
+                }
+
                 if (inSelMode && isEncodeEligible) {
                   encoder.toggleEncodeSelection(file.path);
                   if (inExtractMode && isExtractEligible) {
@@ -847,7 +857,9 @@
                     ? "Désélectionner"
                     : "Sélectionner"
                   : "Fichier non prêt"
-                : ""}
+                : isEncodeEligible
+                  ? "Ctrl+Clic pour sélectionner"
+                  : ""}
             >
               <!-- Indicateur de sélection et couleur de fond selon le mode -->
               <td class="td-name">
@@ -1071,12 +1083,6 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
-  .delete-sel-count {
-    display: inline-block;
-    min-width: 12px;
-    text-align: left;
-  }
-
   .file-table {
     table-layout: fixed;
     width: 100%;
