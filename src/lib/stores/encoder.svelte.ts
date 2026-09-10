@@ -186,6 +186,22 @@ function createEncoder() {
     filesStore.refreshOutputNames();
   }
 
+  // ─── Suppression batch avec annulation ────────────────────────────────────
+
+  let _deletedSnapshot: AppFile[] = [];
+
+  function removeFiles(paths: string[]) {
+    _deletedSnapshot = filesStore.files.filter((f) => paths.includes(f.path));
+    for (const p of paths) filesStore.removeFile(p);
+  }
+
+  function undoLastDelete() {
+    for (const f of _deletedSnapshot) {
+      filesStore.files = [...filesStore.files, f];
+    }
+    _deletedSnapshot = [];
+  }
+
   // ─── Reset global ─────────────────────────────────────────────────────────
 
   function forceUpdate() { forceUpdateCounter++; }
@@ -241,6 +257,8 @@ function createEncoder() {
     get selectedForEncoding()   { return filesStore.selectedForEncoding; },
     addFiles:                  (paths: string[]) => filesStore.addFiles(paths),
     removeFile:                (path: string)    => filesStore.removeFile(path),
+    removeFiles,
+    undoLastDelete,
     clearAll:                  ()               => filesStore.clearAll(),
     toggleAudioLang:           (l: string)      => filesStore.toggleAudioLang(l),
     toggleSubLang:             (l: string)      => filesStore.toggleSubLang(l),

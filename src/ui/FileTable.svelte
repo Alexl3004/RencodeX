@@ -1,5 +1,6 @@
 <script lang="ts">
   import { encoder} from "$lib/stores/encoder.svelte";
+  import { toasts } from "$lib/stores/toasts.svelte";
   import { type AppFile } from "$lib/stores/types";
   import { formatDuration } from "$lib/stores/naming";
   import { formatSize } from "$lib/utils";
@@ -33,7 +34,33 @@
   // focusedPath : l'entrée courante du "curseur" clavier (indépendant de la
   // sélection d'encodage déjà gérée par encoder.selectedForEncoding).
   let focusedPath = $state<string | null>(null);
+
+  // ── Shift+Clic : mémoriser le dernier élément ancré ───────────────────────
+  let lastSelectedPath = $state<string | null>(null);
+
+  // ── Colonne redimensionnable ──────────────────────────────────────────────
+  let colNameWidth = $state(42); // % initial
+  let isResizing   = $state(false);
+  let resizeStartX = 0;
+  let resizeStartW = 0;
   let tableBody = $state<HTMLTableSectionElement | null>(null);
+
+  // ── Suppression batch avec toast + annulation ─────────────────────────────
+  function deleteFiles(paths: string[]) {
+    encoder.removeFiles(paths);
+    encoder.clearEncodeSelection();
+    const n = paths.length;
+    toasts.info(
+      `${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`,
+      {
+        duration: 5000,
+        action: {
+          label: "Annuler",
+          onClick: () => encoder.undoLastDelete(),
+        },
+      }
+    );
+  }
 
   // ── Gestion des raccourcis clavier (select-all / deselect-all / arrows / delete) ──
   function handleSelectAll() {
@@ -111,8 +138,7 @@
           ? [focusedPath]
           : [];
 
-      for (const path of toDelete) encoder.removeFile(path);
-      encoder.clearEncodeSelection();
+      if (toDelete.length > 0) deleteFiles(toDelete);
       focusedPath = null;
     }
 
@@ -521,6 +547,15 @@
   }}
 />
 
+<!--
+  Zone de dépôt : le conteneur porte les handlers drag & drop souris.
+  `role="region"` est un rôle non-interactif → Svelte avertit sur les listeners
+  souris et sur un éventuel tabindex. Or la zone de drop est par nature
+  souris-only (le drag & drop clavier passe par le ShortcutManager global),
+  donc on silence explicitement le warning sans ajouter un rôle interactif
+  inapproprié (role="application" changerait le comportement lecteur d'écran).
+-->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   bind:this={tableContainer}
   role="region"
@@ -559,7 +594,23 @@
     >
       <!-- Vider le tableau -->
       <button
-        onclick={() => encoder.clearAll()}
+        onclick={() => {
+          const paths = encoder.files.map((f) => f.path);
+          if (paths.length === 0) return;
+          const n = paths.length;
+          encoder.removeFiles(paths);
+          encoder.clearEncodeSelection();
+          toasts.info(
+            `Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`,
+            {
+              duration: 5000,
+              action: {
+                label: "Annuler",
+                onClick: () => encoder.undoLastDelete(),
+              },
+            }
+          );
+        }}
         title="Vider la liste"
         aria-label="Vider la liste des fichiers"
         class="clear-all-btn"
@@ -570,10 +621,9 @@
       <!-- Supprimer la sélection -->
       <button
         onclick={() => {
-          for (const path of encoder.selectedForEncoding) {
-            encoder.removeFile(path);
+          if (encoder.selectedForEncoding.size > 0) {
+            deleteFiles([...encoder.selectedForEncoding]);
           }
-          encoder.clearEncodeSelection();
         }}
         title={encoder.selectedForEncoding.size > 0 ? `Supprimer les ${encoder.selectedForEncoding.size} fichiers sélectionnés` : "Aucun fichier sélectionné"}
         aria-label="Supprimer les fichiers sélectionnés"
@@ -726,7 +776,7 @@
   <div class="flex-1 overflow-auto">
     <table class="w-full text-[11px] file-table">
       <colgroup>
-        <col style="width: 42%;" />   <!-- Fichier de sortie -->
+        <col style="width: {colNameWidth}%;" />   <!-- Fichier de sortie (redimensionnable) -->
         <col style="width: 10%;" />   <!-- Taille -->
         <col style="width: 12%;" />   <!-- Audio -->
         <col style="width: 12%;" />   <!-- Sous-titres -->
@@ -738,13 +788,37 @@
         style="background: var(--color-surface);"
       >
         <tr>
-          <th class="text-left">
+          <th class="text-left th-resizable">
             <button class="th-sort-btn" onclick={() => toggleSort("name")} aria-label="Trier par nom">
               Fichier de sortie
               <span class="sort-icon" aria-hidden="true">
                 {#if sortKey === "name"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
               </span>
             </button>
+            <!-- Poignée de redimensionnement -->
+            <div
+              class="col-resize-handle"
+              role="separator"
+              aria-label="Redimensionner la colonne"
+              onmousedown={(e) => {
+                e.preventDefault();
+                isResizing = true;
+                resizeStartX = e.clientX;
+                resizeStartW = colNameWidth;
+                const onMove = (ev: MouseEvent) => {
+                  const tableW = tableContainer?.offsetWidth ?? 800;
+                  const delta = ((ev.clientX - resizeStartX) / tableW) * 100;
+                  colNameWidth = Math.max(20, Math.min(70, resizeStartW + delta));
+                };
+                const onUp = () => {
+                  isResizing = false;
+                  window.removeEventListener("mousemove", onMove);
+                  window.removeEventListener("mouseup", onUp);
+                };
+                window.addEventListener("mousemove", onMove);
+                window.addEventListener("mouseup", onUp);
+              }}
+            ></div>
           </th>
           <th class="text-right">
             <button class="th-sort-btn th-sort-right" onclick={() => toggleSort("size")} aria-label="Trier par taille">
@@ -834,6 +908,22 @@
                 if ((e.target as HTMLElement).closest("button")) return;
                 focusedPath = file.path;
 
+                // Shift+Clic → sélectionner la plage entre lastSelectedPath et ici
+                if (e.shiftKey && lastSelectedPath && isEncodeEligible) {
+                  if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+                  const idxA = filteredFiles.findIndex((f) => f.path === lastSelectedPath);
+                  const idxB = filteredFiles.findIndex((f) => f.path === file.path);
+                  const [from, to] = idxA < idxB ? [idxA, idxB] : [idxB, idxA];
+                  const range = filteredFiles
+                    .slice(from, to + 1)
+                    .filter((f) => f.status === "ready")
+                    .map((f) => f.path);
+                  encoder.setEncodeSelection(
+                    [...new Set([...encoder.selectedForEncoding, ...range])]
+                  );
+                  return;
+                }
+
                 // Ctrl+Clic (ou Cmd+Clic sur Mac) → activer le mode sélection et toggler
                 if ((e.ctrlKey || e.metaKey) && isEncodeEligible) {
                   if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
@@ -841,8 +931,11 @@
                   if (encoder.extractSelectionMode && isExtractEligible) {
                     encoder.toggleExtractSelection(file.path);
                   }
+                  lastSelectedPath = file.path;
                   return;
                 }
+
+                lastSelectedPath = file.path;
 
                 if (inSelMode && isEncodeEligible) {
                   encoder.toggleEncodeSelection(file.path);
@@ -850,6 +943,12 @@
                     encoder.toggleExtractSelection(file.path);
                   }
                 }
+              }}
+              ondblclick={(e) => {
+                if ((e.target as HTMLElement).closest("button")) return;
+                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                infoPath = file.path;
+                infoPosition = { x: rect.right - 200, y: rect.bottom + 4 };
               }}
               title={inSelMode
                 ? isEncodeEligible
@@ -1254,6 +1353,27 @@
     cursor: not-allowed;
   }
 
+  /* ── Colonne redimensionnable ────────────────────────────────────────── */
+  .th-resizable {
+    position: relative;
+  }
+  .col-resize-handle {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    background: transparent;
+    transition: background 0.1s;
+    z-index: 1;
+  }
+  .col-resize-handle:hover,
+  .col-resize-handle:active {
+    background: var(--color-accent);
+    opacity: 0.5;
+  }
+
   /* Sortable column headers */
   .th-sort-btn {
     display: inline-flex;
@@ -1357,6 +1477,11 @@
   }
 
   /* ctx-ext-*, ctx-und-* CSS déplacés dans FileContextMenu.svelte */
+
+  /* ── Empêcher la sélection de texte au Shift+clic / double-clic ─────── */
+  tbody tr {
+    user-select: none;
+  }
 
   /* ── Ligne focalisée (curseur clavier) ───────────────────────────────── */
   .row-focused td {
