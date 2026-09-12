@@ -773,8 +773,15 @@
     </div>
 
   <!-- Table -->
-  <div class="flex-1 overflow-auto">
-    <table class="w-full text-[11px] file-table">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div class="flex-1 overflow-auto" onclick={() => {
+      encoder.setDetailFile(null);
+      focusedPath = null;
+    }}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <table class="w-full text-[11px] file-table" onclick={(e) => e.stopPropagation()}>
       <colgroup>
         <col style="width: {colNameWidth}%;" />   <!-- Fichier de sortie (redimensionnable) -->
         <col style="width: 10%;" />   <!-- Taille -->
@@ -943,6 +950,10 @@
                   if (inExtractMode && isExtractEligible) {
                     encoder.toggleExtractSelection(file.path);
                   }
+                }
+
+                if (!inSelMode && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+                  encoder.setDetailFile(file.path);
                 }
               }}
               ondblclick={(e) => {

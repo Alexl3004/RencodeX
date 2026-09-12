@@ -24,6 +24,7 @@ function createEncoder() {
   let innerNavLayout   = $state<"vertical" | "horizontal">("vertical");
   let outputDirPresets = $state<string[]>([]);
   let forceUpdateCounter = $state(0);
+  let selectedDetailPath = $state<string | null>(null);
 
   // Câble le logger des fichiers sur le log de l'encodage
   filesStore.setLogger((msg, level) => encodingStore.log(msg, level));
@@ -236,6 +237,8 @@ function createEncoder() {
     get navLayout()        { return navLayout; },
     set navLayout(v: "vertical" | "horizontal") { navLayout = v; },
     get innerNavLayout()   { return innerNavLayout; },
+    get selectedDetailPath() { return selectedDetailPath; },
+    setDetailFile(path: string | null) { selectedDetailPath = path === selectedDetailPath ? null : path; },
     set innerNavLayout(v: "vertical" | "horizontal") { innerNavLayout = v; },
     get forceUpdateCounter() { return forceUpdateCounter; },
     loadDirConfig,
@@ -286,7 +289,7 @@ function createEncoder() {
     get logs()               { return encodingStore.logs; },
     get extractingSubs()     { return encodingStore.extractingSubs; },
     get subExtractProgress() { return encodingStore.subExtractProgress; },
-    startEncoding:            () => encodingStore.startEncoding(outputDir),
+    startEncoding:            () => { selectedDetailPath = null; return encodingStore.startEncoding(outputDir); },
     cancelEncoding:           () => encodingStore.cancelEncoding(),
     pauseEncoding:            () => encodingStore.pauseEncoding(),
     resumeEncoding:           () => encodingStore.resumeEncoding(),

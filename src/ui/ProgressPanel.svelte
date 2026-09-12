@@ -16,12 +16,18 @@
     Video,
     Volume2,
     Box,
+    FileVideo,
   } from "@lucide/svelte";
 
   let p = $derived(encoder.progress);
   let s = $derived(encoder.summary);
   let sp = $derived(encoder.subExtractProgress);
   let extractingSubs = $derived(encoder.extractingSubs);
+  let detailFile = $derived(
+    encoder.selectedDetailPath
+      ? (encoder.files.find((f) => f.path === encoder.selectedDetailPath) ?? null)
+      : null
+  );
   let paused = $derived(encoder.paused);
   let wasCancelled = $derived(
     s ? s.files.some((f) => f.status === "cancelled") && s.files.filter((f) => f.status === "ok").length === 0 : false
@@ -144,8 +150,81 @@
 </script>
 
 <div class="panel">
+  <!-- ── DÉTAIL FICHIER ── -->
+  {#if detailFile}
+    {@const df = detailFile}
+    {@const videoStream  = df.streams.find((s) => s.codec_type === "video")}
+    {@const audioStreams = df.streams.filter((s) => s.codec_type === "audio")}
+    {@const subStreams   = df.streams.filter((s) => s.codec_type === "subtitle")}
+
+    <div class="grid-panel detail-row">
+
+      <!-- Ligne 1 : nom du fichier -->
+      <div class="grid-row row-1">
+        <FileVideo class="w-3.5 h-3.5 shrink-0" style="color: var(--color-accent);" />
+        <span class="filename">{df.output_name}{df.output_ext}</span>
+      </div>
+
+      <!-- Ligne 2 : taille · durée · résolution · FPS · gain si terminé -->
+      <div class="grid-row row-2">
+        <span class="meta-item">
+          <span class="meta-val">{formatSize(df.size_mb)}</span>
+        </span>
+        <div class="vsep"></div>
+        <span class="meta-item">
+          <Clock class="w-3 h-3 shrink-0" style="color: var(--color-subtext2);" />
+          <span class="meta-val">{formatTime(df.duration_secs)}</span>
+        </span>
+        {#if videoStream?.width}
+          <div class="vsep"></div>
+          <span class="meta-item">
+            <span class="meta-val">{videoStream.width}×{videoStream.height}</span>
+          </span>
+        {/if}
+        <div class="vsep"></div>
+        <span class="meta-item">
+          <span class="meta-val">{df.fps.toFixed(3)}fps</span>
+        </span>
+        {#if df.result}
+          <div class="spacer"></div>
+          <span class="gain-chip">{gainPct(df.result.original_mb, df.result.encoded_mb)}</span>
+        {/if}
+      </div>
+
+      <!-- Ligne 3 : chips flux vidéo / audio / sous-titres -->
+      <div class="grid-row row-3">
+        {#if videoStream}
+          <span class="stream-chip stream-v">
+            <Video class="w-3 h-3 shrink-0" />
+            {videoStream.codec_name.toUpperCase()}
+          </span>
+        {/if}
+        {#each audioStreams as a}
+          <span class="stream-chip stream-a">
+            <Volume2 class="w-3 h-3 shrink-0" />
+            {a.codec_name.toUpperCase()}{#if a.language} · {a.language}{/if}
+          </span>
+        {/each}
+        {#each subStreams as sub}
+          <span class="stream-chip stream-s">
+            <Subtitles class="w-3 h-3 shrink-0" />
+            {#if sub.language}{sub.language.toUpperCase()} · {/if}{sub.codec_name.toUpperCase()}
+          </span>
+        {/each}
+        {#if df.external_subs && df.external_subs.length > 0}
+          {#each df.external_subs as _ext}
+            <span class="stream-chip stream-s">
+              <Subtitles class="w-3 h-3 shrink-0" />
+              EXT
+            </span>
+          {/each}
+        {/if}
+      </div>
+
+    </div>
+
   <!-- ── IDLE vide ── -->
-  {#if !encoder.encoding && !extractingSubs && !s}
+  {:else if !encoder.encoding && !extractingSubs && !s}
     {#if encoder.files.length === 0}
       <div class="idle-empty">
         <div class="idle-empty-top">
@@ -805,6 +884,34 @@
     flex-shrink: 0;
     margin: 0 8px;
     opacity: 0.7;
+  }
+
+  /* ── Chips de flux ─────────────────────────────────────────── */
+  .stream-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 1px 7px 1px 5px;
+    flex-shrink: 0;
+  }
+  .stream-v {
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
+    color: var(--color-accent);
+  }
+  .stream-a {
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
+    color: var(--color-success);
+  }
+  .stream-s {
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 20%, transparent);
+    color: var(--color-warning);
   }
 
   /* ── Pills échec ────────────────────────────────────────────── */
