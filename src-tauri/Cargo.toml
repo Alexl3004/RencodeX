@@ -1,6 +1,6 @@
 [package]
 name = "rencodex"
-version = "0.1.0"
+version = "1.0.0"
 description = "RenCodeX – Video Encoder (H265/HEVC NVENC)"
 authors = ["you"]
 edition = "2021"
@@ -50,6 +50,8 @@ tokio-websockets          = { version = "0.11", default-features = false, featur
 # Crypto provider pour rustls — doit être installé avant toute connexion TLS.
 # ring est léger et ne nécessite pas de dépendance système (pas d'OpenSSL, pas d'aws-lc-rs).
 rustls                    = { version = "0.23", features = ["ring"] }
+tauri-plugin-updater = "2.11.0"
+tauri-plugin-process = "2.3.1"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

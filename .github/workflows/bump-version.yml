@@ -1,0 +1,45 @@
+name: Bump version & tag
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "package.json"
+
+jobs:
+  bump:
+    if: github.actor != 'github-actions[bot]'   # évite la boucle infinie
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lire et incrémenter la version (patch)
+        id: bump
+        run: |
+          CONF="src-tauri/tauri.conf.json"
+          CURRENT=$(jq -r '.version' "$CONF")
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+          NEW="$MAJOR.$MINOR.$((PATCH + 1))"
+
+          jq --arg v "$NEW" '.version = $v' "$CONF" > tmp.json && mv tmp.json "$CONF"
+          sed -i "0,/^version = \".*\"/s//version = \"$NEW\"/" src-tauri/Cargo.toml
+          jq --arg v "$NEW" '.version = $v' package.json > tmp2.json && mv tmp2.json package.json
+
+          echo "new_version=$NEW" >> "$GITHUB_OUTPUT"
+
+      - name: Commit et tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src-tauri/tauri.conf.json src-tauri/Cargo.toml package.json
+          git commit -m "chore: bump version to ${{ steps.bump.outputs.new_version }}"
+          git tag "v${{ steps.bump.outputs.new_version }}"
+          git push origin main
+          git push origin "v${{ steps.bump.outputs.new_version }}"

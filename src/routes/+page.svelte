@@ -17,12 +17,16 @@
   import LogConsole from "$components/Log/LogConsole.svelte";
   import Settings from "$components/setting/Settings.svelte";
   import { stats } from "$lib/stores/stats.svelte";
+  import { checkForUpdate } from "$lib/stores/updater.svelte";
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
   let activeTab = $derived(topbar?.activeTab ?? "home");
   let TABS      = $derived(topbar?.TABS ?? []);
 
-  onMount(async () => { await encoder.init(); });
+  onMount(async () => {
+  await encoder.init();
+  checkForUpdate(true);
+});
 
   onMount(() => { stats.init(); });
   // Le listener drag & drop tauri://file-drop est géré exclusivement dans

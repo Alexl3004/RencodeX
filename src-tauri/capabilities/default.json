@@ -11,6 +11,8 @@
     "fs:default",
     "fs:allow-read-text-file",
     "fs:allow-write-text-file",
-    "notification:default"
+    "notification:default",
+    "updater:default", 
+    "process:allow-restart" 
   ]
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "RenCodeX",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "com.rencodex.app",
   "build": {
     "frontendDist": "../build",
@@ -30,6 +30,7 @@
   "bundle": {
     "active": true,
     "targets": ["msi", "nsis"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -44,6 +45,12 @@
     "notification": null,
     "fs": {
       "requireLiteralLeadingDot": false
-    }
+    },
+    "updater": {
+    "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ0NjM3QzI0REZGMzQ5QUIKUldTclNmUGZKSHhqMU9zOEhwcHdRTyt6eVhQVmw3a2FiU2pCbGFFZGcvcW8xQXBRVy9CNk00cGMK",
+    "endpoints": [
+      "https://github.com/TON_USER/rencodex/releases/latest/download/latest.json"
+    ]
+  }
   }
 }
