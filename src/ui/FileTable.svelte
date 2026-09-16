@@ -65,8 +65,49 @@
   // ── Réordonnancement par glisser-déposer des lignes ───────────────────────
   // Actif uniquement sans tri de colonne (sortKey === null) et hors mode
   // sélection multiple, pour ne pas entrer en conflit avec ces interactions.
+  //
+  // ⚠️ Implémenté en pointer events (pointerdown/move/up) et NON en drag&drop
+  // HTML5 natif (draggable + ondragstart/ondragover/ondrop) : dans une
+  // webview Tauri, "dragDropEnabled" (activé par défaut) intercepte le drag
+  // natif du système pour son propre mécanisme de dépôt de fichiers, ce qui
+  // empêche le drag&drop DOM classique de fonctionner (le curseur système
+  // reste bloqué en "interdit" tant que le survol n'est jamais validé côté
+  // JS). Passer en pointer events contourne complètement ce conflit tout en
+  // laissant le drop de fichiers OS (zone de dépôt du tableau) intact.
   let draggedPath  = $state<string | null>(null);
   let dragOverPath = $state<string | null>(null);
+  let pointerDragActive = $state(false);
+
+  function startRowPointerDrag(e: PointerEvent, path: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    draggedPath = path;
+    dragOverPath = path;
+    pointerDragActive = true;
+    window.addEventListener("pointermove", onRowPointerMove);
+    window.addEventListener("pointerup", endRowPointerDrag);
+    window.addEventListener("pointercancel", endRowPointerDrag);
+  }
+
+  function onRowPointerMove(e: PointerEvent) {
+    if (!draggedPath) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    const row = el?.closest<HTMLElement>("tr[data-file-path]");
+    const path = row?.dataset.filePath;
+    if (path && path !== dragOverPath) dragOverPath = path;
+  }
+
+  function endRowPointerDrag() {
+    window.removeEventListener("pointermove", onRowPointerMove);
+    window.removeEventListener("pointerup", endRowPointerDrag);
+    window.removeEventListener("pointercancel", endRowPointerDrag);
+    if (draggedPath && dragOverPath && draggedPath !== dragOverPath) {
+      encoder.reorderFiles(draggedPath, dragOverPath);
+    }
+    draggedPath = null;
+    dragOverPath = null;
+    pointerDragActive = false;
+  }
 
   // ── Colonne redimensionnable ──────────────────────────────────────────────
   let colNameWidth = $state(42); // % initial
@@ -960,39 +1001,14 @@
                 {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
                 {focusedPath === file.path ? 'row-focused' : ''}
                 {canDrag ? 'row-draggable' : ''}
-                {dragOverPath === file.path ? 'row-drag-over' : ''}"
+                {dragOverPath === file.path && draggedPath !== file.path ? 'row-drag-over' : ''}
+                {pointerDragActive && draggedPath === file.path ? 'row-being-dragged' : ''}"
               tabindex="0"
-              draggable={canDrag}
-              ondragstart={(e) => {
-                if (!canDrag) return;
-                draggedPath = file.path;
-                e.dataTransfer?.setData("text/plain", file.path); // requis par Firefox
-                if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-              }}
-              ondragover={(e) => {
-                if (draggedPath && draggedPath !== file.path && canDrag) {
-                  e.preventDefault();
-                  dragOverPath = file.path;
-                }
-              }}
-              ondragleave={() => {
-                if (dragOverPath === file.path) dragOverPath = null;
-              }}
-              ondrop={(e) => {
-                e.preventDefault();
-                if (draggedPath && draggedPath !== file.path) {
-                  encoder.reorderFiles(draggedPath, file.path);
-                }
-                draggedPath = null;
-                dragOverPath = null;
-              }}
-              ondragend={() => {
-                draggedPath = null;
-                dragOverPath = null;
-              }}
+              data-file-path={file.path}
               oncontextmenu={(e) => openCtx(e, file)}
               onclick={(e) => {
                 if ((e.target as HTMLElement).closest("button")) return;
+                if ((e.target as HTMLElement).closest(".drag-handle")) return;
                 focusedPath = file.path;
 
                 // Shift+Clic → sélectionner la plage entre lastSelectedPath et ici
@@ -1064,7 +1080,12 @@
               >
                 <div class="td-name-inner">
                 {#if canDrag}
-                  <span class="drag-handle" aria-hidden="true" title="Glisser pour réordonner">
+                  <span
+                    class="drag-handle"
+                    aria-hidden="true"
+                    title="Glisser pour réordonner"
+                    onpointerdown={(e) => startRowPointerDrag(e, file.path)}
+                  >
                     <GripVertical size={12} />
                   </span>
                 {/if}
@@ -1333,6 +1354,7 @@
     color: var(--color-subtext);
     opacity: 0;
     cursor: grab;
+    touch-action: none; /* évite le scroll tactile pendant le pointerdown/move */
     transition: opacity 0.15s ease;
   }
   .group:hover .drag-handle {
@@ -1341,17 +1363,20 @@
   .drag-handle:hover {
     opacity: 1 !important;
   }
-
-  /* ── Réordonnancement des lignes ───────────────────────────────────────── */
-  tr.row-draggable {
-    cursor: grab;
-  }
-  tr.row-draggable:active {
+  .drag-handle:active {
     cursor: grabbing;
   }
+
+  /* ── Réordonnancement des lignes (pointer events, pas de drag&drop natif) ─
+     Voir le commentaire dans <script> : dragDropEnabled de Tauri intercepte
+     le drag&drop HTML5, d'où l'implémentation via pointerdown/move/up et la
+     poignée .drag-handle comme seule zone de saisie du drag. */
   tr.row-drag-over {
     outline: 2px dashed var(--color-accent);
     outline-offset: -2px;
+  }
+  tr.row-being-dragged {
+    opacity: 0.5;
   }
 
   /* ── Renommage inline ──────────────────────────────────────────────────── */
