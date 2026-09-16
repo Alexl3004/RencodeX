@@ -272,6 +272,7 @@ function createEncoder() {
     setSubOverride:            filesStore.setSubOverride,
     setGlobalCodecOverride:    filesStore.setGlobalCodecOverride,
     renameFile:                filesStore.renameFile,
+    reorderFiles:              filesStore.reorderFiles,
     setExtractSelectionMode:   filesStore.setExtractSelectionMode,
     toggleExtractSelection:    filesStore.toggleExtractSelection,
     setExtractSelection:       filesStore.setExtractSelection,
