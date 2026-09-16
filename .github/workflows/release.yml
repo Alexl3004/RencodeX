@@ -2,11 +2,13 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths:
+      - "src-tauri/tauri.conf.json"
 
 jobs:
   release:
+    if: contains(github.event.head_commit.message, 'chore: bump version to')
     runs-on: windows-latest
     permissions:
       contents: write
@@ -20,13 +22,19 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
       - run: npm install
+
+      - name: Lire la version
+        id: version
+        shell: bash
+        run: echo "tag=v$(jq -r '.version' src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "RenCodeX ${{ github.ref_name }}"
+          tagName: ${{ steps.version.outputs.tag }}
+          releaseName: "RenCodeX ${{ steps.version.outputs.tag }}"
           releaseDraft: false
           prerelease: false
