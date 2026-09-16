@@ -14,6 +14,7 @@
         { keys: ["Ctrl", "O"],       description: "Ajouter des fichiers" },
         { keys: ["Ctrl", "⇧", "O"],  description: "Scanner un dossier" },
         { keys: ["Del"],             description: "Supprimer le(s) fichier(s) sélectionné(s)" },
+        { keys: ["F2"],              description: "Renommer le fichier focalisé (inline)" },
         { keys: ["Ctrl", "A"],       description: "Tout sélectionner (onglet Accueil)" },
         { keys: ["Ctrl", "⇧", "A"], description: "Tout désélectionner" },
       ],

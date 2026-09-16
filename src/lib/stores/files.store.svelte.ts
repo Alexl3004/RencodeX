@@ -390,6 +390,18 @@ function createFilesStore() {
     files = files.map((f) => (f.path === path ? { ...f, output_name: newName } : f));
   }
 
+  // ─── Réordonnancement manuel (drag & drop des lignes) ──────────────────────
+
+  function reorderFiles(fromPath: string, toPath: string) {
+    const arr = [...files];
+    const fromIdx = arr.findIndex((f) => f.path === fromPath);
+    const toIdx = arr.findIndex((f) => f.path === toPath);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+    const [moved] = arr.splice(fromIdx, 1);
+    arr.splice(toIdx, 0, moved);
+    files = arr;
+  }
+
   // ─── Sélections extraction ────────────────────────────────────────────────
 
   function setExtractSelectionMode(value: boolean) {
@@ -538,6 +550,7 @@ function createFilesStore() {
     setSubOverride,
     setGlobalCodecOverride,
     renameFile,
+    reorderFiles,
     setExtractSelectionMode,
     toggleExtractSelection,
     setExtractSelection,

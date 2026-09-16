@@ -19,6 +19,7 @@
     AlertTriangle,
     Trash2,
     Upload,
+    GripVertical,
   } from "@lucide/svelte";
   import { sortedLangs } from "$lib/stores/naming";
   import { dotPulse, lineSpinner } from "ldrs";
@@ -37,6 +38,35 @@
 
   // ── Shift+Clic : mémoriser le dernier élément ancré ───────────────────────
   let lastSelectedPath = $state<string | null>(null);
+
+  // ── Renommage inline (F2 / double-clic sur le nom) ────────────────────────
+  let editingPath  = $state<string | null>(null);
+  let editingValue = $state("");
+  let inlineInput  = $state<HTMLInputElement | null>(null);
+
+  function startInlineRename(file: AppFile) {
+    editingPath  = file.path;
+    editingValue = file.output_name;
+    // Focus au prochain tick, une fois l'input monté par le {#if}
+    requestAnimationFrame(() => inlineInput?.select());
+  }
+
+  function commitInlineRename() {
+    if (editingPath && editingValue.trim()) {
+      encoder.renameFile(editingPath, editingValue.trim());
+    }
+    editingPath = null;
+  }
+
+  function cancelInlineRename() {
+    editingPath = null;
+  }
+
+  // ── Réordonnancement par glisser-déposer des lignes ───────────────────────
+  // Actif uniquement sans tri de colonne (sortKey === null) et hors mode
+  // sélection multiple, pour ne pas entrer en conflit avec ces interactions.
+  let draggedPath  = $state<string | null>(null);
+  let dragOverPath = $state<string | null>(null);
 
   // ── Colonne redimensionnable ──────────────────────────────────────────────
   let colNameWidth = $state(42); // % initial
@@ -89,6 +119,16 @@
 
     const files = filteredFiles;
     if (files.length === 0) return;
+
+    // F2 → renommage inline du fichier actuellement focalisé
+    if (e.key === "F2" && focusedPath) {
+      const f = files.find((f) => f.path === focusedPath);
+      if (f) {
+        e.preventDefault();
+        startInlineRename(f);
+      }
+      return;
+    }
 
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -901,6 +941,15 @@
             {@const isSelected = isEncodeSelected || isExtractSelected}
             {@const isEligible = isEncodeEligible}
 
+            <!-- Réordonnancement manuel : uniquement sans tri de colonne actif,
+                 hors mode sélection, et seulement sur les fichiers pas encore
+                 traités (ready/queued) — réordonner un fichier "done"/"error"
+                 n'a pas de sens. -->
+            {@const canDrag =
+              sortKey === null &&
+              !inSelMode &&
+              (file.status === "ready" || file.status === "queued")}
+
             <tr
               class="group transition-colors
                 {isCurrentEncoding ? 'row-encoding' : ''}
@@ -909,8 +958,38 @@
                 {!inSelMode ? 'row-clickable' : ''}
                 {inSelMode && !isEligible ? 'row-sel-disabled' : ''}
                 {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
-                {focusedPath === file.path ? 'row-focused' : ''}"
+                {focusedPath === file.path ? 'row-focused' : ''}
+                {canDrag ? 'row-draggable' : ''}
+                {dragOverPath === file.path ? 'row-drag-over' : ''}"
               tabindex="0"
+              draggable={canDrag}
+              ondragstart={(e) => {
+                if (!canDrag) return;
+                draggedPath = file.path;
+                e.dataTransfer?.setData("text/plain", file.path); // requis par Firefox
+                if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+              }}
+              ondragover={(e) => {
+                if (draggedPath && draggedPath !== file.path && canDrag) {
+                  e.preventDefault();
+                  dragOverPath = file.path;
+                }
+              }}
+              ondragleave={() => {
+                if (dragOverPath === file.path) dragOverPath = null;
+              }}
+              ondrop={(e) => {
+                e.preventDefault();
+                if (draggedPath && draggedPath !== file.path) {
+                  encoder.reorderFiles(draggedPath, file.path);
+                }
+                draggedPath = null;
+                dragOverPath = null;
+              }}
+              ondragend={() => {
+                draggedPath = null;
+                dragOverPath = null;
+              }}
               oncontextmenu={(e) => openCtx(e, file)}
               onclick={(e) => {
                 if ((e.target as HTMLElement).closest("button")) return;
@@ -973,22 +1052,55 @@
                   : ""}
             >
               <!-- Indicateur de sélection et couleur de fond selon le mode -->
-              <td class="td-name">
-                <span
-                  class="truncate font-mono block"
-                  style="color: var(--color-text);"
-                  title={file.output_name + file.output_ext}
-                >
-                  {#if inSelMode && isEncodeSelected}
-                    <span class="sel-dot encode-dot" aria-hidden="true"></span>
-                  {:else if inSelMode && isExtractSelected}
-                    <span class="sel-dot extract-dot" aria-hidden="true"></span>
-                  {/if}
-                  {file.output_name}{file.output_ext}
-                {#if encoder.fileSelAudio.has(file.path) || encoder.fileSelSubs.has(file.path)}
-                  <span class="override-dot" title="Pistes personnalisées"></span>
+              <td
+                class="td-name"
+                ondblclick={(e) => {
+                  // Isolé du dblclick de la ligne (qui ouvre le panneau d'info) :
+                  // double-clic sur le nom = renommage inline, pas l'aperçu.
+                  e.stopPropagation();
+                  if ((e.target as HTMLElement).closest("button")) return;
+                  startInlineRename(file);
+                }}
+              >
+                <div class="td-name-inner">
+                {#if canDrag}
+                  <span class="drag-handle" aria-hidden="true" title="Glisser pour réordonner">
+                    <GripVertical size={12} />
+                  </span>
                 {/if}
-                </span>
+                {#if editingPath === file.path}
+                  <input
+                    bind:this={inlineInput}
+                    class="inline-rename-input font-mono"
+                    bind:value={editingValue}
+                    onclick={(e) => e.stopPropagation()}
+                    onblur={commitInlineRename}
+                    onkeydown={(e) => {
+                      // Empêche handleKeyboardNav (flèches, espace, F2...) de
+                      // réagir pendant la saisie du nom.
+                      e.stopPropagation();
+                      if (e.key === "Enter") commitInlineRename();
+                      if (e.key === "Escape") cancelInlineRename();
+                    }}
+                  />
+                {:else}
+                  <span
+                    class="truncate font-mono block"
+                    style="color: var(--color-text);"
+                    title={file.output_name + file.output_ext}
+                  >
+                    {#if inSelMode && isEncodeSelected}
+                      <span class="sel-dot encode-dot" aria-hidden="true"></span>
+                    {:else if inSelMode && isExtractSelected}
+                      <span class="sel-dot extract-dot" aria-hidden="true"></span>
+                    {/if}
+                    {file.output_name}{file.output_ext}
+                  {#if encoder.fileSelAudio.has(file.path) || encoder.fileSelSubs.has(file.path)}
+                    <span class="override-dot" title="Pistes personnalisées"></span>
+                  {/if}
+                  </span>
+                {/if}
+                </div>
               </td>
 
               <td
@@ -1200,6 +1312,59 @@
     max-width: 0;
     overflow: hidden;
     position: relative;
+  }
+  .td-name-inner {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0; /* indispensable pour que le span "truncate" enfant puisse rétrécir dans le flex */
+  }
+  .td-name-inner > span.truncate {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* ── Poignée de drag ───────────────────────────────────────────────────── */
+  .drag-handle {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    color: var(--color-subtext);
+    opacity: 0;
+    cursor: grab;
+    transition: opacity 0.15s ease;
+  }
+  .group:hover .drag-handle {
+    opacity: 0.6;
+  }
+  .drag-handle:hover {
+    opacity: 1 !important;
+  }
+
+  /* ── Réordonnancement des lignes ───────────────────────────────────────── */
+  tr.row-draggable {
+    cursor: grab;
+  }
+  tr.row-draggable:active {
+    cursor: grabbing;
+  }
+  tr.row-drag-over {
+    outline: 2px dashed var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  /* ── Renommage inline ──────────────────────────────────────────────────── */
+  .inline-rename-input {
+    width: 100%;
+    min-width: 0;
+    background: var(--color-bg, transparent);
+    border: 1px solid var(--color-accent);
+    border-radius: 4px;
+    padding: 1px 4px;
+    font-size: inherit;
+    color: var(--color-text);
+    outline: none;
   }
 
   /* ── Entrée des lignes ─────────────────────────────────────────────────── */
