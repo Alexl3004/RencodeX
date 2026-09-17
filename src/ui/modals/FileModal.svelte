@@ -19,6 +19,7 @@
     Trash2,
     Image,
   } from "@lucide/svelte";
+  import { draggable } from "$lib/actions/draggable";
 
   type Props = {
     file: AppFile;
@@ -233,6 +234,7 @@
   role="dialog"
   aria-modal="true"
   aria-label="Détails du fichier"
+  use:draggable={{ handle: ".popover-header", ignoreFrom: "button" }}
 >
   <!-- ── Header ── -->
   <div class="popover-header">

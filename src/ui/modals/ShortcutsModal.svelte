@@ -1,6 +1,7 @@
 <!-- ShortcutsModal.svelte corrigé -->
 <script lang="ts">
   import { X, Keyboard } from "@lucide/svelte";
+  import { draggable } from "$lib/actions/draggable";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -81,6 +82,7 @@
     role="document"
     onclick={(e) => e.stopPropagation()}
     onkeydown={(e) => e.stopPropagation()}
+    use:draggable={{ handle: ".modal-header", ignoreFrom: "button" }}
   >
     <!-- En-tête -->
     <header class="modal-header">

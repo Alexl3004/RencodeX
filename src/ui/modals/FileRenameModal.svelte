@@ -5,6 +5,7 @@
   import { buildOutputName, computeTag, computeVideoCodecTag } from "$lib/stores/naming";
   import type { AppFile, CleanedName } from "$lib/stores/types";
   import { Loader2, RefreshCw, CircleCheck, X, Pencil } from "@lucide/svelte";
+  import { draggable } from "$lib/actions/draggable";
 
   type Props = {
     file: AppFile;
@@ -146,6 +147,7 @@
   role="dialog"
   aria-modal="true"
   aria-label="Renommer le fichier"
+  use:draggable={{ handle: ".popover-header", ignoreFrom: "button" }}
 >
   <!-- ── Header ── -->
   <div class="popover-header">
