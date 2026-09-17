@@ -11,6 +11,7 @@
     CircleCheck,
     Languages,
   } from "@lucide/svelte";
+  import { draggable } from "$lib/actions/draggable";
 
   let { file, onclose }: { file: AppFile; onclose: () => void } = $props();
 
@@ -182,10 +183,15 @@
   role="dialog"
   aria-modal="true"
   aria-label="Sélection des pistes — {file.filename}"
+  use:draggable={{
+    handle: ".modal-drag-handle",
+    ignoreFrom: "button",
+    resizable: { minWidth: 340, minHeight: 280 },
+  }}
 >
   <!-- En-tête -->
   <div
-    class="flex items-center justify-between px-4 py-2.5 shrink-0"
+    class="modal-drag-handle flex items-center justify-between px-4 py-2.5 shrink-0"
     style="border-bottom: 1px solid var(--color-border);"
   >
     <div class="flex items-center gap-2 min-w-0">
@@ -227,7 +233,8 @@
     </div>
   </div>
 
-  <!-- Corps -->
+  <!-- Corps (scrollable pour supporter le redimensionnement vertical) -->
+  <div class="flex-1 overflow-y-auto min-h-0 flex flex-col">
   <div class="px-4 py-3 flex flex-col gap-4">
     <!-- Pistes audio -->
     <section class="flex flex-col gap-2">
@@ -380,6 +387,7 @@
       {/if}
     </section>
   {/if}
+  </div>
 
   <!-- Pied -->
   <div

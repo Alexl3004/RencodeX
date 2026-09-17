@@ -82,7 +82,11 @@
     role="document"
     onclick={(e) => e.stopPropagation()}
     onkeydown={(e) => e.stopPropagation()}
-    use:draggable={{ handle: ".modal-header", ignoreFrom: "button" }}
+    use:draggable={{
+      handle: ".modal-header",
+      ignoreFrom: "button",
+      resizable: { minWidth: 380, minHeight: 320 },
+    }}
   >
     <!-- En-tête -->
     <header class="modal-header">

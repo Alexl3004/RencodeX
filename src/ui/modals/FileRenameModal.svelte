@@ -147,7 +147,11 @@
   role="dialog"
   aria-modal="true"
   aria-label="Renommer le fichier"
-  use:draggable={{ handle: ".popover-header", ignoreFrom: "button" }}
+  use:draggable={{
+    handle: ".popover-header",
+    ignoreFrom: "button",
+    resizable: { minWidth: 380, minHeight: 220 },
+  }}
 >
   <!-- ── Header ── -->
   <div class="popover-header">

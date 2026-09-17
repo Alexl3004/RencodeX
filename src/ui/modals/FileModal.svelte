@@ -234,7 +234,11 @@
   role="dialog"
   aria-modal="true"
   aria-label="Détails du fichier"
-  use:draggable={{ handle: ".popover-header", ignoreFrom: "button" }}
+  use:draggable={{
+    handle: ".popover-header",
+    ignoreFrom: "button",
+    resizable: { minWidth: 380, minHeight: 320 },
+  }}
 >
   <!-- ── Header ── -->
   <div class="popover-header">
