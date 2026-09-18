@@ -25,9 +25,16 @@ struct ScanProgress {
     done: bool,
 }
 
-/// Nombre de fichiers correspondants trouvés entre deux émissions de progression.
-/// Évite de spammer l'UI d'un événement par fichier sur les très gros dossiers.
-const PROGRESS_EMIT_EVERY: usize = 50;
+/// Intervalle minimum entre deux émissions de progression. C'est un throttle
+/// TEMPOREL (pas seulement un compte de fichiers) : sur un dossier avec
+/// beaucoup de correspondances (SSD rapide, NAS avec des milliers de petits
+/// fichiers), un seuil basé uniquement sur le nombre de fichiers peut être
+/// franchi des dizaines de fois par seconde. Chaque événement réveille le
+/// thread JS du webview (désérialisation + réactivité Svelte), ce qui entre
+/// en concurrence avec le rendu et cause un lag perceptible sur le scroll de
+/// l'UI pendant le scan. Borner par le temps garantit un débit d'événements
+/// constant, indépendant de la vitesse du disque.
+const PROGRESS_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(120);
 
 /// Scan bloquant (marche sur un thread dédié via `spawn_blocking`).
 /// Utilise `jwalk` pour parcourir l'arborescence en parallèle (pool interne
@@ -39,9 +46,10 @@ fn scan_dir_blocking(
     exts: &[String],
 ) -> Vec<String> {
     use jwalk::WalkDir;
+    use std::time::Instant;
 
     let mut results = Vec::new();
-    let mut since_last_emit = 0usize;
+    let mut last_emit = Instant::now();
 
     for entry in WalkDir::new(dir)
         .max_depth(MAX_SCAN_DEPTH)
@@ -62,9 +70,13 @@ fn scan_dir_blocking(
         if exts.contains(&ext) {
             if let Some(p) = path.to_str() {
                 results.push(p.to_string());
-                since_last_emit += 1;
-                if since_last_emit >= PROGRESS_EMIT_EVERY {
-                    since_last_emit = 0;
+                // Throttle temporel : au plus un événement toutes les
+                // PROGRESS_MIN_INTERVAL, quel que soit le nombre de fichiers
+                // trouvés entre-temps. Évite de saturer le thread JS du
+                // webview (et donc de faire laguer le scroll de l'UI) sur un
+                // dossier avec énormément de correspondances.
+                if last_emit.elapsed() >= PROGRESS_MIN_INTERVAL {
+                    last_emit = Instant::now();
                     let _ = app.emit(
                         "scan-progress",
                         ScanProgress {

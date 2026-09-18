@@ -156,6 +156,39 @@ function createFilesStore() {
     });
   }
 
+  // ─── Pool de concurrence ────────────────────────────────────────────────
+  // Limite le nombre d'analyses ffprobe lancées en parallèle. Sans ça,
+  // ajouter 200 fichiers d'un coup spawn 200 process ffprobe quasi
+  // simultanément → pic CPU/E-S disque, en particulier sur disque mécanique
+  // ou dossier réseau. Bornes : au moins 2, au plus 8, sinon le nombre de
+  // cœurs logiques dispo.
+  const MAX_CONCURRENT_ANALYSIS = Math.max(
+    2,
+    Math.min(navigator.hardwareConcurrency ?? 4, 8),
+  );
+
+  /** Exécute `worker` sur chaque item de `items`, avec au plus `limit` en vol
+   * simultanément. `worker` ne doit jamais rejeter (catcher ses propres
+   * erreurs) sous peine d'interrompre son "runner". */
+  async function runWithConcurrency<T>(
+    items: T[],
+    limit: number,
+    worker: (item: T) => Promise<void>,
+  ): Promise<void> {
+    let cursor = 0;
+    async function runNext(): Promise<void> {
+      const i = cursor++;
+      if (i >= items.length) return;
+      await worker(items[i]);
+      return runNext();
+    }
+    const runners = Array.from(
+      { length: Math.min(limit, items.length) },
+      () => runNext(),
+    );
+    await Promise.allSettled(runners);
+  }
+
   // ─── Ajout de fichiers ────────────────────────────────────────────────────
 
   async function addFiles(paths: string[]) {
@@ -193,9 +226,9 @@ function createFilesStore() {
       files = [...files, placeholder];
     }
 
-    // Analyser tous les fichiers en parallèle
-    await Promise.allSettled(
-      valid.map(async (path) => {
+    // Analyser tous les fichiers, avec au plus MAX_CONCURRENT_ANALYSIS
+    // analyses ffprobe en vol simultanément (voir runWithConcurrency).
+    await runWithConcurrency(valid, MAX_CONCURRENT_ANALYSIS, async (path) => {
         const name = path.split(/[\\\/]/).pop() ?? path;
         try {
           const analysis = await invoke<FileAnalysis>("analyze_file", { path });
@@ -273,8 +306,7 @@ function createFilesStore() {
             files = files.map((f, i) => (i === idx ? { ...f, status: "error" } : f));
           _log(`Erreur analyse : ${name} — ${e}`, "error");
         }
-      })
-    );
+    });
   }
 
   // ─── Suppression ─────────────────────────────────────────────────────────
