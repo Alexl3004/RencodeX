@@ -2,6 +2,7 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
+  import { listen } from "@tauri-apps/api/event";
   import {
     File,
     FolderOpen,
@@ -14,6 +15,7 @@
 
   let dragging = $state(false);
   let scanning = $state(false);
+  let scanFound = $state(0);
 
   // Les presets et l'historique sont lus directement depuis le store (réactifs).
   // loadDirConfig() est appelé par Settings après sauvegarde via l'event ci-dessous.
@@ -43,10 +45,20 @@
     const folder = await open({ directory: true });
     if (!folder || typeof folder !== "string") return;
     scanning = true;
+    scanFound = 0;
+    const scanId = crypto.randomUUID();
+    const unlisten = await listen<{ scan_id: string; found: number; done: boolean }>(
+      "scan-progress",
+      (event) => {
+        if (event.payload.scan_id !== scanId) return;
+        scanFound = event.payload.found;
+      },
+    );
     try {
       const paths = await invoke<string[]>("scan_folder", {
         folder,
         extensions: ["mp4", "mkv", "avi", "mov", "flv"],
+        scanId,
       });
       if (paths.length === 0) {
         encoder.log(`Aucun fichier vidéo : ${folder}`, "warn");
@@ -56,6 +68,7 @@
     } catch (e) {
       encoder.log(`Erreur scan : ${e}`, "error");
     } finally {
+      unlisten();
       scanning = false;
     }
   }
@@ -99,7 +112,7 @@
     >
       {#if scanning}
         <Loader2 class="btn-icon animate-spin" />
-        <span>Scan…</span>
+        <span>Scan… {scanFound > 0 ? `(${scanFound})` : ""}</span>
       {:else}
         <FolderOpen class="btn-icon" />
         <span>Dossier</span>

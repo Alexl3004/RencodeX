@@ -2,6 +2,7 @@
 
 use crate::utils::resolve_config;
 use super::settings::load_config;
+use tauri::Emitter;
 
 #[tauri::command]
 pub fn get_default_output_dir() -> String {
@@ -14,42 +15,103 @@ pub fn get_default_output_dir() -> String {
 
 const MAX_SCAN_DEPTH: usize = 32;
 
-fn scan_dir_recursive(dir: &str, exts: &[String], results: &mut Vec<String>, depth: usize) {
-    if depth > MAX_SCAN_DEPTH {
-        return;
-    }
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for entry in entries.flatten() {
+/// Événement de progression émis vers le front pendant un scan de dossier.
+/// `done` reste `false` tout du long, puis un dernier événement avec
+/// `done: true` et le compte final est émis quand le scan est terminé.
+#[derive(Clone, serde::Serialize)]
+struct ScanProgress {
+    scan_id: String,
+    found: usize,
+    done: bool,
+}
+
+/// Nombre de fichiers correspondants trouvés entre deux émissions de progression.
+/// Évite de spammer l'UI d'un événement par fichier sur les très gros dossiers.
+const PROGRESS_EMIT_EVERY: usize = 50;
+
+/// Scan bloquant (marche sur un thread dédié via `spawn_blocking`).
+/// Utilise `jwalk` pour parcourir l'arborescence en parallèle (pool interne
+/// basé sur rayon) au lieu d'une récursion synchrone mono-thread.
+fn scan_dir_blocking(
+    app: &tauri::AppHandle,
+    scan_id: &str,
+    dir: &str,
+    exts: &[String],
+) -> Vec<String> {
+    use jwalk::WalkDir;
+
+    let mut results = Vec::new();
+    let mut since_last_emit = 0usize;
+
+    for entry in WalkDir::new(dir)
+        .max_depth(MAX_SCAN_DEPTH)
+        .skip_hidden(false)
+        .into_iter()
+        .flatten()
+    {
         let path = entry.path();
-        let meta = match entry.metadata() {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
-        if meta.is_dir() {
+        let is_file = entry.file_type().is_file();
+        if !is_file {
+            continue;
+        }
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_lowercase())
+            .unwrap_or_default();
+        if exts.contains(&ext) {
             if let Some(p) = path.to_str() {
-                scan_dir_recursive(p, exts, results, depth + 1);
-            }
-        } else if meta.is_file() {
-            let ext = path.extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.to_lowercase())
-                .unwrap_or_default();
-            if exts.contains(&ext) {
-                if let Some(p) = path.to_str() {
-                    results.push(p.to_string());
+                results.push(p.to_string());
+                since_last_emit += 1;
+                if since_last_emit >= PROGRESS_EMIT_EVERY {
+                    since_last_emit = 0;
+                    let _ = app.emit(
+                        "scan-progress",
+                        ScanProgress {
+                            scan_id: scan_id.to_string(),
+                            found: results.len(),
+                            done: false,
+                        },
+                    );
                 }
             }
         }
     }
+
+    results.sort();
+    let _ = app.emit(
+        "scan-progress",
+        ScanProgress {
+            scan_id: scan_id.to_string(),
+            found: results.len(),
+            done: true,
+        },
+    );
+    results
 }
 
+/// Scanne un dossier (récursivement) à la recherche de fichiers dont
+/// l'extension figure dans `extensions`.
+///
+/// Rendu `async` + exécuté via `spawn_blocking` : sur un dossier réseau (NAS)
+/// ou une arborescence très profonde/large, le parcours ne bloque plus un
+/// thread du pool de commandes Tauri. `scan_id` (généré côté front, ex. un
+/// UUID ou un timestamp) permet au front de filtrer les événements
+/// `scan-progress` correspondant à CE scan si plusieurs scans se
+/// chevauchent.
 #[tauri::command]
-pub fn scan_folder(folder: String, extensions: Vec<String>) -> Vec<String> {
+pub async fn scan_folder(
+    app: tauri::AppHandle,
+    folder: String,
+    extensions: Vec<String>,
+    scan_id: String,
+) -> Result<Vec<String>, String> {
     let exts: Vec<String> = extensions.iter().map(|e| e.to_lowercase()).collect();
-    let mut results = Vec::new();
-    scan_dir_recursive(&folder, &exts, &mut results, 0);
-    results.sort();
-    results
+    tauri::async_runtime::spawn_blocking(move || {
+        scan_dir_blocking(&app, &scan_id, &folder, &exts)
+    })
+    .await
+    .map_err(|e| format!("Erreur interne du scan : {}", e))
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]

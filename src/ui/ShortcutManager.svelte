@@ -42,6 +42,7 @@
       const paths = await invoke<string[]>("scan_folder", {
         folder,
         extensions: ["mp4", "mkv", "avi", "mov", "flv"],
+        scanId: crypto.randomUUID(),
       });
       if (paths.length === 0) {
         encoder.log(`Aucun fichier vidéo dans : ${folder}`, "warn");
