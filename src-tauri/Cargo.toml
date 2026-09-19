@@ -1,6 +1,6 @@
 [package]
 name = "rencodex"
-version = "1.0.2"
+version = "1.0.3"
 description = "RenCodeX – Video Encoder (H265/HEVC NVENC)"
 authors = ["you"]
 edition = "2021"
