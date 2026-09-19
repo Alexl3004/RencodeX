@@ -13,13 +13,26 @@
 
   type SectionId = "presets" | "video" | "audio" | "container" | "subtitles" | "languages";
 
-  const SECTIONS: { id: SectionId; label: string; icon: any; desc: string }[] = [
-    { id: "presets",   label: "Préréglages", icon: Zap,       desc: "Qualité & vitesse"   },
-    { id: "video",     label: "Vidéo",       icon: Video,     desc: "Encodage / copie"    },
-    { id: "audio",     label: "Audio",       icon: Volume2,   desc: "Codec & débit"       },
-    { id: "container", label: "Conteneur",   icon: Box,       desc: "MKV / MP4"           },
-    { id: "subtitles", label: "Sous-titres", icon: Subtitles, desc: "Extraction"          },
-    { id: "languages", label: "Pistes",      icon: Languages, desc: "Ordre de priorité"   },
+  type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
+  type GroupDef   = { label: string; tabs: SectionDef[] };
+
+  const GROUPS: GroupDef[] = [
+    {
+      label: "Profil",
+      tabs: [
+        { id: "presets",   label: "Préréglages", icon: Zap,       desc: "Qualité & vitesse"  },
+        { id: "video",     label: "Vidéo",       icon: Video,     desc: "Encodage / copie"   },
+        { id: "audio",     label: "Audio",       icon: Volume2,   desc: "Codec & débit"      },
+        { id: "container", label: "Conteneur",   icon: Box,       desc: "MKV / MP4"          },
+      ],
+    },
+    {
+      label: "Pistes",
+      tabs: [
+        { id: "subtitles", label: "Sous-titres", icon: Subtitles, desc: "Extraction"         },
+        { id: "languages", label: "Langues",     icon: Languages, desc: "Ordre de priorité"  },
+      ],
+    },
   ];
 
   let activeSection = $state<SectionId>("presets");
@@ -39,24 +52,30 @@
     </div>
 
     <nav class="sidebar-nav" aria-label="Sections">
-      {#each SECTIONS as sec}
-        <button
-          type="button"
-          class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
-          onclick={() => (activeSection = sec.id)}
-          aria-current={activeSection === sec.id ? "page" : undefined}
-        >
-          <div class="nav-item-icon">
-            <sec.icon class="w-3.5 h-3.5" />
-          </div>
-          <div class="nav-item-text">
-            <span class="nav-item-label">{sec.label}</span>
-            <span class="nav-item-desc">{sec.desc}</span>
-          </div>
-          {#if activeSection === sec.id}
-            <div class="nav-item-indicator" aria-hidden="true"></div>
-          {/if}
-        </button>
+      {#each GROUPS as group, gi}
+        {#if gi > 0}
+          <div class="nav-sep" aria-hidden="true"></div>
+        {/if}
+        <div class="nav-group-label">{group.label}</div>
+        {#each group.tabs as sec}
+          <button
+            type="button"
+            class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
+            onclick={() => (activeSection = sec.id)}
+            aria-current={activeSection === sec.id ? "page" : undefined}
+          >
+            <div class="nav-item-icon">
+              <sec.icon class="w-3.5 h-3.5" />
+            </div>
+            <div class="nav-item-text">
+              <span class="nav-item-label">{sec.label}</span>
+              <span class="nav-item-desc">{sec.desc}</span>
+            </div>
+            {#if activeSection === sec.id}
+              <div class="nav-item-indicator" aria-hidden="true"></div>
+            {/if}
+          </button>
+        {/each}
       {/each}
     </nav>
   </aside>
@@ -197,6 +216,22 @@
     height: 16px;
     border-radius: 2px 0 0 2px;
     background: var(--color-accent);
+  }
+
+  .nav-sep {
+    height: 1px;
+    background: var(--color-border);
+    margin: 6px 14px;
+    opacity: 0.6;
+  }
+  .nav-group-label {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-subtext2);
+    padding: 8px 14px 3px;
   }
 
   /* ── Contenu ────────────────────────────────────────────────────────────── */

@@ -13,23 +13,25 @@
 
   type SectionId = "tags" | "format" | "team" | "preview";
 
-  const SECTIONS: { id: SectionId; label: string; icon: any; desc: string }[] =
-    [
-      {
-        id: "tags",
-        label: "Ordre des tags",
-        icon: Tag,
-        desc: "Glisser · activer",
-      },
-      {
-        id: "format",
-        label: "Format",
-        icon: AlignLeft,
-        desc: "Casse · séparateurs",
-      },
-      { id: "team", label: "Team", icon: Users, desc: "non définie" },
-      { id: "preview", label: "Aperçu", icon: Eye, desc: "Nom généré" },
-    ];
+  type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
+  type GroupDef   = { label: string; tabs: SectionDef[] };
+
+  const GROUPS: GroupDef[] = [
+    {
+      label: "Règles",
+      tabs: [
+        { id: "tags",    label: "Tags",   icon: Tag,      desc: "Glisser · activer"  },
+        { id: "format",  label: "Format", icon: AlignLeft, desc: "Casse · séparateurs" },
+        { id: "team",    label: "Groupe", icon: Users,    desc: "non définie"         },
+      ],
+    },
+    {
+      label: "Résultat",
+      tabs: [
+        { id: "preview", label: "Aperçu", icon: Eye,      desc: "Nom généré"          },
+      ],
+    },
+  ];
 
   let activeSection = $state<SectionId>("tags");
 
@@ -65,6 +67,8 @@
           provider: "AMZN",
           audio_tags: "VOSTFR",
           suggested: "",
+          edition: "",
+          hdr: "",
         },
         output_name: "VOSTFR AAC",
         path: "",
@@ -78,6 +82,7 @@
         status: "ready",
         output_ext: ".mkv",
         sub_extract_status: "none",
+        external_subs: [],
       });
     }
     return encoder.getDisplayName({
@@ -90,6 +95,8 @@
         provider: "NF",
         audio_tags: "VOSTFR",
         suggested: "",
+        edition: "",
+        hdr: "",
       },
       output_name: "VOSTFR AAC",
       path: "",
@@ -103,6 +110,7 @@
       status: "ready",
       output_ext: ".mkv",
       sub_extract_status: "none",
+      external_subs: [],
     });
   }
 
@@ -122,24 +130,30 @@
     </div>
 
     <nav class="sidebar-nav" aria-label="Sections">
-      {#each SECTIONS as sec}
-        <button
-          type="button"
-          class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
-          onclick={() => (activeSection = sec.id)}
-          aria-current={activeSection === sec.id ? "page" : undefined}
-        >
-          <div class="nav-item-icon">
-            <sec.icon class="w-3.5 h-3.5" />
-          </div>
-          <div class="nav-item-text">
-            <span class="nav-item-label">{sec.label}</span>
-            <span class="nav-item-desc">{sec.id === "team" ? team || "non définie" : sec.desc}</span>
-          </div>
-          {#if activeSection === sec.id}
-            <div class="nav-item-indicator" aria-hidden="true"></div>
-          {/if}
-        </button>
+      {#each GROUPS as group, gi}
+        {#if gi > 0}
+          <div class="nav-sep" aria-hidden="true"></div>
+        {/if}
+        <div class="nav-group-label">{group.label}</div>
+        {#each group.tabs as sec}
+          <button
+            type="button"
+            class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
+            onclick={() => (activeSection = sec.id)}
+            aria-current={activeSection === sec.id ? "page" : undefined}
+          >
+            <div class="nav-item-icon">
+              <sec.icon class="w-3.5 h-3.5" />
+            </div>
+            <div class="nav-item-text">
+              <span class="nav-item-label">{sec.label}</span>
+              <span class="nav-item-desc">{sec.id === "team" ? team || "non définie" : sec.desc}</span>
+            </div>
+            {#if activeSection === sec.id}
+              <div class="nav-item-indicator" aria-hidden="true"></div>
+            {/if}
+          </button>
+        {/each}
       {/each}
     </nav>
 
@@ -347,6 +361,22 @@
     font-family: "Geist Mono", monospace;
     font-size: 8px;
     color: var(--color-subtext2);
+  }
+
+  .nav-sep {
+    height: 1px;
+    background: var(--color-border);
+    margin: 6px 14px;
+    opacity: 0.6;
+  }
+  .nav-group-label {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-subtext2);
+    padding: 8px 14px 3px;
   }
 
   /* ── Content panel ───────────────────────────────────────────────────────── */

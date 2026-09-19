@@ -12,6 +12,8 @@
     Terminal,
     Bot,
     ArrowLeftRight,
+    Wifi,
+    Bell,
   } from "@lucide/svelte";
 
   import InterfaceTab from "./InterfaceTab.svelte";
@@ -24,7 +26,8 @@
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "bot" | "env" | "transfer";
+  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "env" | "transfer";
+  type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string };
 
@@ -73,29 +76,40 @@
 
   // ── Constantes UI ──────────────────────────────────────────────────────────
 
-  const TABS: { id: TabId; label: string; icon: any; desc: string }[] = [
+  type TabDef = { id: TabId; label: string; icon: any; desc: string };
+  type GroupDef = { label: string; tabs: TabDef[] };
+
+  const GROUPS: GroupDef[] = [
     {
-      id: "interface",
-      label: "Interface",
-      icon: Monitor,
-      desc: "Thème · couleurs",
-    },
-    { id: "ffmpeg", label: "FFmpeg", icon: Cpu, desc: "Chemin binaire" },
-    {
-      id: "presets",
-      label: "Chemins",
-      icon: FolderOpen,
-      desc: "Dossiers de sortie",
+      label: "Application",
+      tabs: [
+        { id: "interface", label: "Interface", icon: Monitor,      desc: "Thème · apparence"   },
+        { id: "ffmpeg",    label: "FFmpeg",    icon: Cpu,          desc: "Binaire · version"   },
+        { id: "presets",   label: "Chemins",   icon: FolderOpen,   desc: "Dossiers de sortie"  },
+      ],
     },
     {
-      id: "discord",
-      label: "Discord",
-      icon: MessageSquare,
-      desc: "Bot · notifications",
+      label: "Intégrations",
+      tabs: [
+        { id: "discord",   label: "Discord",   icon: MessageSquare, desc: "Bot · notifications" },
+      ],
     },
-    { id: "env", label: "Env", icon: Terminal, desc: "Variables système" },
-    { id: "bot", label: "Bot", icon: Bot, desc: "Statut · commandes" },
-    { id: "transfer", label: "Sync", icon: ArrowLeftRight, desc: "Export · Import" },
+    {
+      label: "Système",
+      tabs: [
+        { id: "env",       label: "Environnement", icon: Terminal,      desc: "Variables système" },
+        { id: "transfer",  label: "Transfert",     icon: ArrowLeftRight, desc: "Export · Import"   },
+      ],
+    },
+  ];
+
+  // Flat list for convenience (used in content rendering)
+  const TABS = GROUPS.flatMap((g) => g.tabs);
+
+  // Discord sub-navigation
+  const DISCORD_SUBTABS: { id: DiscordSubTab; label: string; icon: any }[] = [
+    { id: "bot",   label: "Connexion",     icon: Wifi },
+    { id: "notifs", label: "Notifications", icon: Bell },
   ];
 
   const NOTIF_ROWS: Array<{
@@ -151,6 +165,7 @@
   // ── État ───────────────────────────────────────────────────────────────────
 
   let activeTab = $state<TabId>("interface");
+  let discordSubTab = $state<DiscordSubTab>("bot");
   let saving = $state(false);
   let testing = $state(false);
   let testResult = $state<"ok" | "error" | null>(null);
@@ -452,24 +467,30 @@
     </div>
 
     <nav class="sidebar-nav" aria-label="Navigation paramètres">
-      {#each TABS as tab}
-        <button
-          type="button"
-          onclick={() => (activeTab = tab.id)}
-          class="nav-item {activeTab === tab.id ? 'nav-item--active' : ''}"
-          aria-current={activeTab === tab.id ? "page" : undefined}
-        >
-          <div class="nav-item-icon">
-            <tab.icon class="w-3.5 h-3.5" />
-          </div>
-          <div class="nav-item-text">
-            <span class="nav-item-label">{tab.label}</span>
-            <span class="nav-item-desc">{tab.desc}</span>
-          </div>
-          {#if activeTab === tab.id}
-            <div class="nav-item-indicator" aria-hidden="true"></div>
-          {/if}
-        </button>
+      {#each GROUPS as group, gi}
+        {#if gi > 0}
+          <div class="nav-sep" aria-hidden="true"></div>
+        {/if}
+        <div class="nav-group-label">{group.label}</div>
+        {#each group.tabs as tab}
+          <button
+            type="button"
+            onclick={() => (activeTab = tab.id)}
+            class="nav-item {activeTab === tab.id ? 'nav-item--active' : ''}"
+            aria-current={activeTab === tab.id ? "page" : undefined}
+          >
+            <div class="nav-item-icon">
+              <tab.icon class="w-3.5 h-3.5" />
+            </div>
+            <div class="nav-item-text">
+              <span class="nav-item-label">{tab.label}</span>
+              <span class="nav-item-desc">{tab.desc}</span>
+            </div>
+            {#if activeTab === tab.id}
+              <div class="nav-item-indicator" aria-hidden="true"></div>
+            {/if}
+          </button>
+        {/each}
       {/each}
     </nav>
 
@@ -495,73 +516,94 @@
 
   <!-- ── Content panel ────────────────────────────────────────────────────── -->
   <div class="content-panel">
-    <div class="content-inner">
-      {#if activeTab === "interface"}
-        <InterfaceTab
-          {form}
-          {confirmReset}
-          onReset={handleReset}
-          onSave={save}
-        />
-      {:else if activeTab === "ffmpeg"}
-        <FfmpegTab
-          bind:ffmpegPath={form.ffmpeg_path}
-          {ffmpegCheck}
-          {ffmpegChecking}
-          onInput={(path) => scheduleFfmpegCheck(path)}
-          onBrowse={(path) => {
-            form.ffmpeg_path = path;
-            runFfmpegCheck(path);
-          }}
-        />
-      {:else if activeTab === "presets"}
-        <PresetsTab
-          presets={form.output_dir_presets}
-          onAdd={addPreset}
-          onRemove={removePreset}
-        />
-      {:else if activeTab === "discord"}
-        <DiscordTab
-          bind:form
-          {effective}
-          {catalog}
-          {testing}
-          {testResult}
-          onTestDiscord={testDiscord}
-          onToggleField={toggleField}
-          onToggleAllFields={toggleAllFields}
-          onInsertVariable={insertVariable}
-          bind:textareaRefs
-        />
-      {:else if activeTab === "env"}
-        <EnvTab {effective} {form} />
-      {:else if activeTab === "transfer"}
-        <div class="transfer-wrapper">
-          <header class="transfer-page-header">
-            <h2 class="transfer-page-title">Synchronisation</h2>
-            <p class="transfer-page-desc">
-              Exportez ou importez la configuration complète pour synchroniser RencodeX entre plusieurs machines.
-            </p>
-          </header>
-          <ConfigTransfer onImported={loadSettings} />
+    {#if activeTab === "discord"}
+      <!-- Discord hors de content-inner pour pouvoir remplir la hauteur -->
+      <div class="discord-shell">
+        <nav class="discord-subnav" aria-label="Sections Discord">
+          {#each DISCORD_SUBTABS as sub}
+            <button
+              type="button"
+              class="discord-subtab {discordSubTab === sub.id ? 'discord-subtab--active' : ''}"
+              onclick={() => (discordSubTab = sub.id)}
+            >
+              <sub.icon class="w-3 h-3" />
+              {sub.label}
+            </button>
+          {/each}
+        </nav>
+        <div class="discord-content">
+          {#if discordSubTab === "bot"}
+            <BotTab
+              discordEnabled={form.discord_enabled}
+              discordBotToken={form.discord_bot_token}
+              discordCmdChannelId={form.discord_cmd_channel_id}
+              discordLogChannelId={form.discord_log_channel_id}
+              discordBotStopped={form.discord_bot_stopped}
+              onConfigChange={(token, cmdChannelId, logChannelId, enabled, botStopped) => {
+                form.discord_bot_token = token;
+                form.discord_cmd_channel_id = cmdChannelId;
+                form.discord_log_channel_id = logChannelId;
+                form.discord_enabled = enabled;
+                form.discord_bot_stopped = botStopped;
+              }}
+            />
+          {:else}
+            <DiscordTab
+              bind:form
+              {effective}
+              {catalog}
+              {testing}
+              {testResult}
+              onTestDiscord={testDiscord}
+              onToggleField={toggleField}
+              onToggleAllFields={toggleAllFields}
+              onInsertVariable={insertVariable}
+              bind:textareaRefs
+            />
+          {/if}
         </div>
-      {:else if activeTab === "bot"}
-        <BotTab
-          discordEnabled={form.discord_enabled}
-          discordBotToken={form.discord_bot_token}
-          discordCmdChannelId={form.discord_cmd_channel_id}
-          discordLogChannelId={form.discord_log_channel_id}
-          discordBotStopped={form.discord_bot_stopped}
-          onConfigChange={(token, cmdChannelId, logChannelId, enabled, botStopped) => {
-            form.discord_bot_token = token;
-            form.discord_cmd_channel_id = cmdChannelId;
-            form.discord_log_channel_id = logChannelId;
-            form.discord_enabled = enabled;
-            form.discord_bot_stopped = botStopped;
-          }}
-        />
-      {/if}
-    </div>
+      </div>
+    {:else}
+      <div class="content-inner">
+        {#if activeTab === "interface"}
+          <InterfaceTab
+            {form}
+            {confirmReset}
+            onReset={handleReset}
+            onSave={save}
+          />
+        {:else if activeTab === "ffmpeg"}
+          <FfmpegTab
+            bind:ffmpegPath={form.ffmpeg_path}
+            {ffmpegCheck}
+            {ffmpegChecking}
+            onInput={(path) => scheduleFfmpegCheck(path)}
+            onBrowse={(path) => {
+              form.ffmpeg_path = path;
+              runFfmpegCheck(path);
+            }}
+          />
+        {:else if activeTab === "presets"}
+          <PresetsTab
+            presets={form.output_dir_presets}
+            onAdd={addPreset}
+            onRemove={removePreset}
+          />
+        {:else if activeTab === "env"}
+          <EnvTab {effective} {form} />
+        {:else if activeTab === "transfer"}
+          <div class="transfer-wrapper">
+            <header class="transfer-page-header">
+              <h2 class="transfer-page-title">Transfert de configuration</h2>
+              <p class="transfer-page-desc">
+                Exportez ou importez la configuration complète pour synchroniser RencodeX entre plusieurs machines.
+              </p>
+            </header>
+            <ConfigTransfer onImported={loadSettings} />
+          </div>
+        {/if}
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -736,15 +778,91 @@
     cursor: not-allowed;
   }
 
-  /* ── Content panel ───────────────────────────────────────────────────────── */
+  /* ── Nav groups ──────────────────────────────────────────────────────────── */
+
+  .nav-sep {
+    height: 1px;
+    background: var(--color-border);
+    margin: 6px 14px;
+    opacity: 0.6;
+  }
+
+  .nav-group-label {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-subtext2);
+    padding: 8px 14px 3px;
+  }
+
+  /* ── Discord shell ────────────────────────────────────────────────────────── */
+
+  .discord-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .discord-subnav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 32px 0;
+    border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+
+  .discord-subtab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 14px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--color-subtext);
+    font-family: "Geist Mono", monospace;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-bottom: -1px;
+    transition: color 0.12s, border-color 0.12s;
+  }
+
+  .discord-subtab:hover {
+    color: var(--color-text);
+  }
+
+  .discord-subtab--active {
+    color: var(--color-accent);
+    border-bottom-color: var(--color-accent);
+  }
+
+  .discord-content {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* ── Content panel ────────────────────────────────────────────────────────────────────── */
 
   .content-panel {
     flex: 1 1 0;
     min-width: 0;
-    overflow-y: auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
 
+  /* Onglets normaux : scroll + centrage */
   .content-inner {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
     max-width: 760px;
     margin: 0 auto;
     width: 100%;

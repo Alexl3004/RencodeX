@@ -44,27 +44,24 @@
   type SectionId = "encodage" | "historique" | "extraction";
   let activeSection = $state<SectionId>("encodage");
 
-  const SECTIONS: { id: SectionId; label: string; icon: any; desc: string }[] =
-    [
-      {
-        id: "encodage",
-        label: "Encodage",
-        icon: BarChart3,
-        desc: "Compression · succès",
-      },
-      {
-        id: "historique",
-        label: "Historique",
-        icon: History,
-        desc: "Sessions · records",
-      },
-      {
-        id: "extraction",
-        label: "Extraction",
-        icon: Subtitles,
-        desc: "Sous-titres extraits",
-      },
-    ];
+  type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
+  type GroupDef   = { label: string; tabs: SectionDef[] };
+
+  const GROUPS: GroupDef[] = [
+    {
+      label: "Statistiques",
+      tabs: [
+        { id: "encodage",   label: "Encodage",   icon: BarChart3, desc: "Compression · succès"   },
+        { id: "extraction", label: "Extraction", icon: Subtitles, desc: "Sous-titres extraits"   },
+      ],
+    },
+    {
+      label: "Sessions",
+      tabs: [
+        { id: "historique", label: "Historique", icon: History,   desc: "Sessions · records"     },
+      ],
+    },
+  ];
 </script>
 
 <div
@@ -79,24 +76,30 @@
     </div>
 
     <nav class="sidebar-nav" aria-label="Sections">
-      {#each SECTIONS as sec}
-        <button
-          type="button"
-          class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
-          onclick={() => (activeSection = sec.id)}
-          aria-current={activeSection === sec.id ? "page" : undefined}
-        >
-          <div class="nav-item-icon">
-            <sec.icon class="w-3.5 h-3.5" />
-          </div>
-          <div class="nav-item-text">
-            <span class="nav-item-label">{sec.label}</span>
-            <span class="nav-item-desc">{sec.desc}</span>
-          </div>
-          {#if activeSection === sec.id}
-            <div class="nav-item-indicator" aria-hidden="true"></div>
-          {/if}
-        </button>
+      {#each GROUPS as group, gi}
+        {#if gi > 0}
+          <div class="nav-sep" aria-hidden="true"></div>
+        {/if}
+        <div class="nav-group-label">{group.label}</div>
+        {#each group.tabs as sec}
+          <button
+            type="button"
+            class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
+            onclick={() => (activeSection = sec.id)}
+            aria-current={activeSection === sec.id ? "page" : undefined}
+          >
+            <div class="nav-item-icon">
+              <sec.icon class="w-3.5 h-3.5" />
+            </div>
+            <div class="nav-item-text">
+              <span class="nav-item-label">{sec.label}</span>
+              <span class="nav-item-desc">{sec.desc}</span>
+            </div>
+            {#if activeSection === sec.id}
+              <div class="nav-item-indicator" aria-hidden="true"></div>
+            {/if}
+          </button>
+        {/each}
       {/each}
     </nav>
 
@@ -188,7 +191,7 @@
 
   /* ── Sidebar ── */
   .sidebar {
-    width: 160px;
+    width: 200px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -197,7 +200,7 @@
     overflow: hidden;
   }
   .sidebar-header {
-    padding: 14px 12px 10px;
+    padding: 20px 16px 14px;
     border-bottom: 1px solid var(--color-border);
     flex-shrink: 0;
   }
@@ -228,9 +231,9 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
-    min-height: 40px;
+    gap: 10px;
+    padding: 8px 14px;
+    min-height: 48px;
     width: 100%;
     background: transparent;
     border: none;
@@ -293,6 +296,22 @@
     border-radius: 2px 0 0 2px;
     background: var(--color-accent);
   }
+  .nav-sep {
+    height: 1px;
+    background: var(--color-border);
+    margin: 6px 14px;
+    opacity: 0.6;
+  }
+  .nav-group-label {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-subtext2);
+    padding: 8px 14px 3px;
+  }
+
   .sidebar-footer {
     padding: 12px 16px;
     border-top: 1px solid var(--color-border);
