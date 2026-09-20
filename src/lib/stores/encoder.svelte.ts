@@ -102,6 +102,7 @@ function createEncoder() {
       tagSeparator:    prefs.tagSeparator,
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
+      videoMode:       prefs.videoMode,
     } satisfies NamingOptions);
   }
 

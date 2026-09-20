@@ -62,6 +62,7 @@
         tagSeparator:    encoder.tagSeparator,
         providerCase:    encoder.providerCase,
         keepJapaneseVer: encoder.keepJapaneseVer,
+        videoMode:       encoder.videoMode,
       },
     );
   });

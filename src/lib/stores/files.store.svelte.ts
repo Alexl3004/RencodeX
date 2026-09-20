@@ -67,6 +67,7 @@ function createFilesStore() {
       tagSeparator:    prefs.tagSeparator,
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
+      videoMode:       prefs.videoMode,
     };
   }
 
@@ -149,6 +150,7 @@ function createFilesStore() {
           tagSeparator:    _tagSep,
           providerCase:    _provCase,
           keepJapaneseVer: _keepJapVer,
+          videoMode:       _videoMode,
         },
         f.hdr_format,
       );
