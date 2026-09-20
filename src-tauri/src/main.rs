@@ -124,6 +124,7 @@ fn main() {
         .expect("Impossible d'installer le crypto provider rustls");
 
     tauri::async_runtime::block_on(db::init());
+    commands::groups::load_custom_groups_from_disk();
     let cfg = resolve_config(load_config());
 
     if !std::path::Path::new(&cfg.ffmpeg_path).exists() {
@@ -178,6 +179,10 @@ fn main() {
             commands::files::cancel_subtitle_extraction,
             commands::files::reset_subtitle_extraction,
             commands::files::generate_thumbnail, 
+            // groupes de release
+            commands::groups::get_known_groups,
+            commands::groups::add_custom_group,
+            commands::groups::remove_custom_group,
             // discord
             commands::discord::send_discord_notification,
             commands::discord::send_discord_start_notification,

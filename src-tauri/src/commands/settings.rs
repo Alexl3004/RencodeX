@@ -174,6 +174,9 @@ pub struct ConfigExport {
     pub app_config: crate::models::AppConfig,
     /// Préférences d'encodage (presets audio, ordre des tags…).
     pub encoding_prefs: crate::models::EncodingPrefs,
+    /// Groupes de release personnalisés (absent des anciens exports).
+    #[serde(default)]
+    pub custom_groups: Vec<String>,
 }
 
 /// Exporte la configuration complète sous forme de JSON transportable.
@@ -202,6 +205,7 @@ pub fn export_config() -> Result<String, String> {
         exported_at,
         app_config,
         encoding_prefs,
+        custom_groups: crate::naming::regex::custom_group_names(),
     };
 
     serde_json::to_string_pretty(&export).map_err(|e| e.to_string())
@@ -225,6 +229,10 @@ pub fn import_config(json: String, app: tauri::AppHandle) -> Result<(), String> 
     save_config(export.app_config, app).map_err(|e| format!("Erreur sauvegarde config : {e}"))?;
     save_encoding_prefs(export.encoding_prefs)
         .map_err(|e| format!("Erreur sauvegarde préférences : {e}"))?;
+    // Fusion (et non remplacement) : un ancien export sans ce champ ne doit
+    // pas effacer les groupes déjà saisis.
+    crate::commands::groups::merge_custom_groups(&export.custom_groups)
+        .map_err(|e| format!("Erreur sauvegarde groupes : {e}"))?;
 
     Ok(())
 }

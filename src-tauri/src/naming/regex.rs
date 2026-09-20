@@ -2,6 +2,7 @@
 
 pub use regex::Regex;
 use once_cell::sync::Lazy;
+use std::sync::RwLock;
 use regex::Regex as InnerRegex;
 
 // ── Patterns saison/épisode ───────────────────────────────────────────────
@@ -336,63 +337,191 @@ pub static TECH_TAGS: Lazy<Vec<InnerRegex>> = Lazy::new(|| {
 });
 
 // ── Groupes de release connus ─────────────────────────────────────────────
+//
+// Deux sources de groupes, appliquées dans cet ordre par `strip_known_groups` :
+//   1. `BUILTIN_GROUP_NAMES` : liste intégrée, figée à la compilation
+//      (exposée telle quelle à l'UI pour affichage en lecture seule).
+//   2. `CUSTOM_GROUPS`       : groupes ajoutés par l'utilisateur depuis le
+//      front, modifiables à chaud (aucun redémarrage nécessaire).
 
+/// Liste intégrée des groupes de release (lecture seule).
+pub const BUILTIN_GROUP_NAMES: &[&str] = &[
+    // Groupes fansub anime
+    "Tsundere-Raws", "TsundereRaws", "SubsPlease", "HorribleSubs",
+    "Erai-raws", "EraiRaws", "Judas", "GundamGuy", "LostYears",
+    "Aoi-Project", "DameDesuYo", "Asenshi", "Commie", "FFF",
+    "Punisher694", "YuiSubs", "Anime-Koi", "DeadFish", "GJM",
+    "Reaktor", "Hakata-Ramen", "Nep-Blanc", "Cleo", "Doki",
+    "Underwater", "Vivid", "UTW", "Chihiro", "Coalgirls",
+    "Beatrice-Raws", "SCY", "Reinforce", "Setsugen", "Nyanpasu",
+    "Kaleido-Subs", "Aesenshi", "FLan", "ANE", "Licca",
+    "PAS", "Pog42", "GST", "Drag", "Crow",
+    // Groupes P2P généralistes
+    "YIFY", "YTS", "RARBG", "FGT", "EVO", "SPARKS", "GECKOS",
+    "ROVERS", "FLEET", "DRONES", "PSYCHD", "DEFLATE", "CMRG",
+    "iFT", "TEPES", "TOMMY", "NTb", "playWEB", "APEX",
+    "SMURF", "SUGAR", "KiNGS", "TBS", "FLUX", "GOSSIP",
+    "MZABI", "WATCHER", "JETIX", "HONE", "WELP", "GNOME",
+    "BONSAI", "HORIZON", "CAKES", "NAISU", "LAZY",
+    "TURG", "KOGi", "BLUDV", "YELLO", "VARYG", "KOGI",
+    "EDPH", "MIXED", "BLUEFOX", "XZVCD", "BUYMORE", "PLZPROPER",
+    "Slay3R", "Slay3r", "EXTREME", "PREM", "ACOOL", "SYNAPSE",
+    "BLURAY-GROUP", "FRENSHiCK", "PiMPAND",
+    "QCF", "WARPZONE", "STVFRENCH", "TFSERIES", "FRENCH-RELEASE",
+    "HARIBO", "STVFR", "FREEFR", "MiXED", "VF2HD",
+    "NOTEAM", "TEAM-W4F", "W4F", "ZT", "SH",
+    "HDForever", "HDFever", "K7", "PHD", "ATeam", "ATB",
+    "THREESOME", "NEMO", "NOTAG",
+    "AMIABLE", "BATV", "BiPOLAR", "BRMP",
+    "CADAVER", "CHD", "CRiMSON", "CTRLweb", "D-Z0N3",
+    "DON", "EbP", "ESiR", "FiHTV", "FLAME",
+    "FoV", "FTW-HD", "GHOULS", "GiMCHi", "GROUP",
+    "HiDt", "HiSD", "HDS", "INFLATE", "iNK",
+    "JYK", "KASHMiR", "KiMCHI", "LCHD", "LEGi0N",
+    "LiBRARiANS", "LPCM", "MA", "MaNiAcs", "MBLURAYFR",
+    "MCR", "MkvCage", "MLRips", "MTeam", "NTG",
+    "NTR", "OMFUG", "ORENJI", "OZL", "PENN",
+    "PSA", "QOQ", "RCDiVX", "REGRET", "RENCODE",
+    "RightSizeMe", "SADPANDA", "SHITBOX", "SiMPLE",
+    "SiNNERS", "SKiDROW", "SLOMO", "SNOW",
+    "SPEC", "STRIFE", "STUTTERSHIT", "SUNSCREEN", "SURCODE",
+    "SWTYBLZ", "TERMINAL", "THORA", "THRONE",
+    "TM", "TRiToN", "TRUSTNO1", "URANiME", "USAViD",
+    "VETO", "VietHD", "ViSUM", "VORE", "W4NK3R",
+    "WAF", "WiKi", "WMD", "WOMO",
+    "ZQ", "dAV1nci", "lvl99",
+];
+
+/// Compile les deux motifs (fin de nom / collé après un codec) d'un groupe
+/// intégré. Comportement historique, inchangé.
+fn builtin_group_patterns(name: &str) -> Vec<InnerRegex> {
+    let escaped = regex::escape(name);
+    // Pattern 1 : séparateur optionnel + groupe + séparateur optionnel en fin
+    let p1 = InnerRegex::new(&format!(r"(?i)\s*[-–_]?\s*{}\s*[-–]?\s*$", escaped)).unwrap();
+    // Pattern 2 : collé après un token alphanumérique (ex: "x264-Tsundere-Raws")
+    // Sans lookbehind : on matche [alnum]-groupe en fin de chaîne
+    let p2 = InnerRegex::new(&format!(r"(?i)\b(?:x264|x265|H264|H265|HEVC|AVC|AV1|XviD|DivX|VP9|VC-1)-{}\s*$", escaped)).unwrap();
+    vec![p1, p2]
+}
+
+/// Groupes intégrés compilés (patterns historiques).
 pub static KNOWN_GROUPS: Lazy<Vec<InnerRegex>> = Lazy::new(|| {
-    const GROUPS: &[&str] = &[
-        // Groupes fansub anime
-        "Tsundere-Raws", "TsundereRaws", "SubsPlease", "HorribleSubs",
-        "Erai-raws", "EraiRaws", "Judas", "GundamGuy", "LostYears",
-        "Aoi-Project", "DameDesuYo", "Asenshi", "Commie", "FFF",
-        "Punisher694", "YuiSubs", "Anime-Koi", "DeadFish", "GJM",
-        "Reaktor", "Hakata-Ramen", "Nep-Blanc", "Cleo", "Doki",
-        "Underwater", "Vivid", "UTW", "Chihiro", "Coalgirls",
-        "Beatrice-Raws", "SCY", "Reinforce", "Setsugen", "Nyanpasu",
-        "Kaleido-Subs", "Aesenshi", "FLan", "ANE", "Licca",
-        "PAS", "Pog42", "GST", "Drag", "Crow",
-        // Groupes P2P généralistes
-        "YIFY", "YTS", "RARBG", "FGT", "EVO", "SPARKS", "GECKOS",
-        "ROVERS", "FLEET", "DRONES", "PSYCHD", "DEFLATE", "CMRG",
-        "iFT", "TEPES", "TOMMY", "NTb", "playWEB", "APEX",
-        "SMURF", "SUGAR", "KiNGS", "TBS", "FLUX", "GOSSIP",
-        "MZABI", "WATCHER", "JETIX", "HONE", "WELP", "GNOME",
-        "BONSAI", "HORIZON", "CAKES", "NAISU", "LAZY",
-        "TURG", "KOGi", "BLUDV", "YELLO", "VARYG", "KOGI",
-        "EDPH", "MIXED", "BLUEFOX", "XZVCD", "BUYMORE", "PLZPROPER",
-        "Slay3R", "Slay3r", "EXTREME", "PREM", "ACOOL", "SYNAPSE",
-        "BLURAY-GROUP", "FRENSHiCK", "PiMPAND",
-        "QCF", "WARPZONE", "STVFRENCH", "TFSERIES", "FRENCH-RELEASE",
-        "HARIBO", "STVFR", "FREEFR", "MiXED", "VF2HD",
-        "NOTEAM", "TEAM-W4F", "W4F", "ZT", "SH",
-        "HDForever", "HDFever", "K7", "PHD", "ATeam", "ATB",
-        "THREESOME", "NEMO", "NOTAG",
-        "AMIABLE", "BATV", "BiPOLAR", "BRMP",
-        "CADAVER", "CHD", "CRiMSON", "CTRLweb", "D-Z0N3",
-        "DON", "EbP", "ESiR", "FiHTV", "FLAME",
-        "FoV", "FTW-HD", "GHOULS", "GiMCHi", "GROUP",
-        "HiDt", "HiSD", "HDS", "INFLATE", "iNK",
-        "JYK", "KASHMiR", "KiMCHI", "LCHD", "LEGi0N",
-        "LiBRARiANS", "LPCM", "MA", "MaNiAcs", "MBLURAYFR",
-        "MCR", "MkvCage", "MLRips", "MTeam", "NTG",
-        "NTR", "OMFUG", "ORENJI", "OZL", "PENN",
-        "PSA", "QOQ", "RCDiVX", "REGRET", "RENCODE",
-        "RightSizeMe", "SADPANDA", "SHITBOX", "SiMPLE",
-        "SiNNERS", "SKiDROW", "SLOMO", "SNOW",
-        "SPEC", "STRIFE", "STUTTERSHIT", "SUNSCREEN", "SURCODE",
-        "SWTYBLZ", "TERMINAL", "THORA", "THRONE",
-        "TM", "TRiToN", "TRUSTNO1", "URANiME", "USAViD",
-        "VETO", "VietHD", "ViSUM", "VORE", "W4NK3R",
-        "WAF", "WiKi", "WMD", "WOMO",
-        "ZQ", "dAV1nci", "lvl99",
-    ];
-    GROUPS.iter()
-        .flat_map(|g| {
-            let escaped = regex::escape(g);
-            // Pattern 1 : séparateur optionnel + groupe + séparateur optionnel en fin
-            let p1 = InnerRegex::new(&format!(r"(?i)\s*[-–_]?\s*{}\s*[-–]?\s*$", escaped)).unwrap();
-            // Pattern 2 : collé après un token alphanumérique (ex: "x264-Tsundere-Raws")
-            // Sans lookbehind : on matche [alnum]-groupe en fin de chaîne
-            let p2 = InnerRegex::new(&format!(r"(?i)\b(?:x264|x265|H264|H265|HEVC|AVC|AV1|XviD|DivX|VP9|VC-1)-{}\s*$", escaped)).unwrap();
-            vec![p1, p2]
-        })
+    BUILTIN_GROUP_NAMES
+        .iter()
+        .flat_map(|g| builtin_group_patterns(g))
         .collect()
 });
+
+// ── Groupes personnalisés (ajoutés depuis l'UI) ───────────────────────────
+
+/// Longueur maximale (en caractères) d'un nom de groupe personnalisé.
+pub const MAX_CUSTOM_GROUP_LEN: usize = 40;
+
+struct CustomGroup {
+    name: String,
+    patterns: Vec<InnerRegex>,
+}
+
+static CUSTOM_GROUPS: Lazy<RwLock<Vec<CustomGroup>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Nettoie et valide un nom de groupe saisi par l'utilisateur.
+///
+/// - espaces de bord retirés, espaces internes réduits à un seul ;
+/// - `[Group]` / `(Group)` accepté : les délimiteurs englobants sont retirés ;
+/// - refuse : vide, trop long, caractères de contrôle, `/` `\` (chemins) ;
+/// - refuse un nom ne contenant aucun caractère alphanumérique.
+///
+/// Ne vérifie PAS les doublons (voir [`is_group_known`]).
+pub fn normalize_group_name(raw: &str) -> Result<String, String> {
+    let mut name = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    for (open, close) in [('[', ']'), ('(', ')'), ('{', '}')] {
+        if name.starts_with(open) && name.ends_with(close) && name.chars().count() >= 2 {
+            name = name[open.len_utf8()..name.len() - close.len_utf8()].trim().to_string();
+        }
+    }
+    if name.is_empty() {
+        return Err("Le nom du groupe est vide.".into());
+    }
+    if name.chars().count() > MAX_CUSTOM_GROUP_LEN {
+        return Err(format!("Nom trop long ({MAX_CUSTOM_GROUP_LEN} caractères maximum)."));
+    }
+    if name.chars().any(|c| c.is_control() || c == '/' || c == '\\') {
+        return Err("Caractères non autorisés (contrôle, / ou \\).".into());
+    }
+    if !name.chars().any(|c| c.is_alphanumeric()) {
+        return Err("Le nom doit contenir au moins une lettre ou un chiffre.".into());
+    }
+    Ok(name)
+}
+
+/// `true` si `name` existe déjà (insensible à la casse) dans la liste
+/// intégrée ou parmi les groupes personnalisés.
+pub fn is_group_known(name: &str) -> bool {
+    BUILTIN_GROUP_NAMES.iter().any(|g| g.eq_ignore_ascii_case(name))
+        || custom_group_names().iter().any(|g| g.to_lowercase() == name.to_lowercase())
+}
+
+/// Compile les motifs d'un groupe personnalisé.
+///
+/// Différences avec [`builtin_group_patterns`] :
+/// - le nom est ancré sur une frontière (début de chaîne ou séparateur) pour
+///   qu'un groupe court comme « SH » ne mange pas la fin de « Finish » ;
+/// - `.`, `_` et espace sont interchangeables (le nom de fichier a déjà vu
+///   ses `.` et `_` remplacés par des espaces au moment du nettoyage).
+fn custom_group_patterns(name: &str) -> Vec<InnerRegex> {
+    let body = name
+        .split(|c: char| c == ' ' || c == '.' || c == '_')
+        .filter(|part| !part.is_empty())
+        .map(regex::escape)
+        .collect::<Vec<_>>()
+        .join(r"[\s._]+");
+    // Début : (début de chaîne | un séparateur) puis tous les séparateurs
+    // adjacents, pour ne laisser ni « - » ni espace orphelin devant.
+    let p1 = InnerRegex::new(&format!(r"(?i)(?:^|[\s\-–_])[\s\-–_]*{}\s*[-–]?\s*$", body)).unwrap();
+    let p2 = InnerRegex::new(&format!(r"(?i)\b(?:x264|x265|H264|H265|HEVC|AVC|AV1|XviD|DivX|VP9|VC-1)-{}\s*$", body)).unwrap();
+    vec![p1, p2]
+}
+
+/// Noms des groupes personnalisés, dans l'ordre d'ajout.
+pub fn custom_group_names() -> Vec<String> {
+    CUSTOM_GROUPS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|g| g.name.clone())
+        .collect()
+}
+
+/// Remplace l'ensemble des groupes personnalisés (utilisé au démarrage et
+/// après chaque modification). Les entrées invalides ou en doublon (y compris
+/// avec la liste intégrée) sont ignorées silencieusement.
+pub fn set_custom_groups(names: &[String]) {
+    let mut out: Vec<CustomGroup> = Vec::new();
+    for raw in names {
+        let Ok(name) = normalize_group_name(raw) else { continue };
+        let lower = name.to_lowercase();
+        let dup = BUILTIN_GROUP_NAMES.iter().any(|g| g.to_lowercase() == lower)
+            || out.iter().any(|g| g.name.to_lowercase() == lower);
+        if dup { continue; }
+        let patterns = custom_group_patterns(&name);
+        out.push(CustomGroup { name, patterns });
+    }
+    *CUSTOM_GROUPS.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
+
+/// Supprime des groupes de release de `base` : d'abord la liste intégrée,
+/// puis les groupes personnalisés. C'est le point d'entrée unique utilisé
+/// par le pipeline de `clean_filename`.
+pub fn strip_known_groups(base: &str) -> String {
+    let mut out = base.to_string();
+    for re in KNOWN_GROUPS.iter() {
+        out = re.replace_all(&out, " ").to_string();
+    }
+    let custom = CUSTOM_GROUPS.read().unwrap_or_else(|e| e.into_inner());
+    for g in custom.iter() {
+        for re in &g.patterns {
+            out = re.replace_all(&out, " ").to_string();
+        }
+    }
+    out
+}

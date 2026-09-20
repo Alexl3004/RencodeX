@@ -238,9 +238,7 @@ pub fn clean_filename(
 
     // 2d. Groupes connus — premier passage sur le nom brut nettoyé
     // (attrape les formes " - GroupName" avant suppression des tech tags)
-    for re in regex::KNOWN_GROUPS.iter() {
-        base = re.replace_all(&base, " ").to_string();
-    }
+    base = regex::strip_known_groups(&base);
 
     // ── Phase 3 : Résolution ────────────────────────────────────────────
 
@@ -404,9 +402,7 @@ pub fn clean_filename(
 
     // Second passage KNOWN_GROUPS : après suppression des tech tags,
     // les formes collées type "x264-Tsundere-Raws" sont maintenant accessibles.
-    for re in regex::KNOWN_GROUPS.iter() {
-        base = re.replace_all(&base, " ").to_string();
-    }
+    base = regex::strip_known_groups(&base);
 
     // Second passage TRAIL_GROUP : cas résiduels après nettoyage technique.
     try_strip_trail_group(&mut base);
