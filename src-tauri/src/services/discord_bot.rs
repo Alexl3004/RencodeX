@@ -6,8 +6,9 @@ use std::time::Instant;
 use tokio_util::sync::CancellationToken;
 use crate::state::{
     ENCODING, snapshot,
-    pause_ffmpeg_process, resume_ffmpeg_process, kill_ffmpeg_process, skip_ffmpeg_process,
+    pause_ffmpeg_process, resume_ffmpeg_process, skip_ffmpeg_process,
 };
+use crate::commands::encoding::cancel_encoding_and_cleanup;
 
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
@@ -302,7 +303,9 @@ pub async fn start(
                     }
                     "!cancel" => {
                         if ENCODING.load(Ordering::Acquire) {
-                            kill_ffmpeg_process();
+                            // BUG-02 : passe par le nettoyage partagé pour que le
+                            // fichier partiel soit bien supprimé, comme depuis l'UI.
+                            cancel_encoding_and_cleanup(app.clone()).await;
                             let _ = app.emit("encode-cancelled", ());
                             "⏹ Encodage annulé depuis Discord.".to_string()
                         } else {
@@ -391,7 +394,8 @@ pub async fn start(
                     }
                     "cancel" => {
                         if ENCODING.load(Ordering::Acquire) {
-                            kill_ffmpeg_process();
+                            // BUG-02 : idem, nettoyage partagé pour supprimer le fichier partiel.
+                            cancel_encoding_and_cleanup(app.clone()).await;
                             let _ = app.emit("encode-cancelled", ());
                             "⏹ Encodage annulé depuis Discord.".to_string()
                         } else {

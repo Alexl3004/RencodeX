@@ -134,7 +134,7 @@
     <div class="pp-row">
       <span class="pp-key">Provider</span>
       <span class="pp-val"
-        >{{ upper: "AMZN", lower: "amzn", hidden: "Masqué" }[provCase]}</span
+        >{{ original: "AMZN", upper: "AMZN", lower: "amzn", hidden: "Masqué" }[provCase]}</span
       >
     </div>
     <div class="pp-row">

@@ -304,6 +304,7 @@ export function buildOutputName(
     tagSeparator    = " ",
     providerCase    = "upper",
     keepJapaneseVer = false,
+    videoMode       = "encode",
   } = options;
 
   const applyTitleCase = (t: string): string => {
@@ -367,11 +368,12 @@ export function buildOutputName(
     resolution: applyResCase(cleaned.resolution),
     provider:   providerCase === "hidden" ? "" :
                 providerCase === "lower"  ? cleaned.provider.toLowerCase() :
-                cleaned.provider.toUpperCase(),
+                providerCase === "upper"  ? cleaned.provider.toUpperCase() :
+                cleaned.provider, // "original" : inchangé
     source:     applySourceCase(cleaned.source),
     hdr: hdrOverride ?? cleaned.hdr ?? "",
     codec:      codecFormat,
-    bitdepth:   "10bit",
+    bitdepth:   videoMode === "copy" ? "" : "10bit",
     audioCodec: audioTag,
     team:       team.trim(),
     japver:     keepJapaneseVer ? "(Japanese ver.)" : "",

@@ -31,6 +31,8 @@
     discord_token_masked: string;
   }>(null);
   let pendingImportJson = $state<string | null>(null);
+  // Presets audio custom lus dans le fichier (absents des anciens exports → undefined)
+  let pendingAudioPresets: unknown = undefined;
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -67,7 +69,11 @@
   async function handleExport() {
     exportStatus = "loading";
     try {
-      const json = await invoke<string>("export_config");
+      // Le backend ne connaît pas les presets audio custom (stockés en localStorage) :
+      // on les injecte dans le JSON exporté.
+      const exported = JSON.parse(await invoke<string>("export_config"));
+      exported.audio_presets = prefs.exportCustomAudioPresets();
+      const json = JSON.stringify(exported, null, 2);
 
       // Dialogue de sauvegarde natif
       const filePath = await save({
@@ -127,6 +133,7 @@
         discord_token_masked: maskToken(token),
       };
       pendingImportJson = json;
+      pendingAudioPresets = parsed.audio_presets;
       importStatus = "idle";
     } catch (e) {
       flashStatus("import", "error", `Erreur lecture fichier : ${e}`);
@@ -140,10 +147,15 @@
     importStatus = "loading";
     try {
       await invoke("import_config", { json: pendingImportJson });
+      // Restaurer les presets audio custom (localStorage) seulement si l'export les contient
+      if (pendingAudioPresets !== undefined) {
+        prefs.importCustomAudioPresets(pendingAudioPresets);
+      }
       // Recharger les prefs dans le store frontend
       await prefs.load();
       importPreview = null;
       pendingImportJson = null;
+      pendingAudioPresets = undefined;
       flashStatus("import", "ok", "Configuration importée et appliquée !");
       encoder.log("Config importée avec succès.", "success");
       onImported?.();
@@ -156,6 +168,7 @@
   function cancelImport() {
     importPreview = null;
     pendingImportJson = null;
+    pendingAudioPresets = undefined;
     importStatus = "idle";
   }
 </script>

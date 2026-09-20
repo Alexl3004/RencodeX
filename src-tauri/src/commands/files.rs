@@ -126,6 +126,39 @@ pub async fn scan_folder(
     .map_err(|e| format!("Erreur interne du scan : {}", e))
 }
 
+/// Développe une liste de chemins déposés dans la fenêtre : les dossiers sont
+/// scannés récursivement (comme `scan_folder`), les autres chemins sont
+/// conservés tels quels (le filtrage par extension reste fait côté front, qui
+/// journalise les formats non supportés). Les doublons sont supprimés en
+/// conservant l'ordre.
+#[tauri::command]
+pub async fn expand_dropped_paths(
+    app: tauri::AppHandle,
+    paths: Vec<String>,
+    extensions: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let exts: Vec<String> = extensions.iter().map(|e| e.to_lowercase()).collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut seen = std::collections::HashSet::new();
+        let mut out = Vec::new();
+        for p in paths {
+            let expanded = if std::path::Path::new(&p).is_dir() {
+                scan_dir_blocking(&app, "drop", &p, &exts)
+            } else {
+                vec![p]
+            };
+            for e in expanded {
+                if seen.insert(e.clone()) {
+                    out.push(e);
+                }
+            }
+        }
+        out
+    })
+    .await
+    .map_err(|e| format!("Erreur interne du scan : {}", e))
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
 pub struct SubtitleTrack {
     pub index: u32,

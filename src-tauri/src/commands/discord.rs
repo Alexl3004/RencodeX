@@ -21,7 +21,7 @@ fn resolve_discord_creds(
     Ok((token, chan))
 }
 
-fn fields_for(cfg: &AppConfig, notif_type: &str) -> Vec<String> {
+pub fn fields_for(cfg: &AppConfig, notif_type: &str) -> Vec<String> {
     cfg.discord_fields
         .get(notif_type)
         .cloned()

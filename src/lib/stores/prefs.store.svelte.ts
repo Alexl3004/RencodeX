@@ -163,19 +163,23 @@ export const BUILTIN_AUDIO_PRESETS: AudioPreset[] = [
 
 // ─── Helpers de persistance préréglages audio ─────────────────────────────────
 
+/** Ne garde que les entrées qui ressemblent à un AudioPreset custom valide. */
+function sanitizeAudioPresets(parsed: unknown): AudioPreset[] {
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (p): p is AudioPreset =>
+      p &&
+      typeof p.id === "string" &&
+      typeof p.label === "string" &&
+      typeof p.rules === "object",
+  );
+}
+
 function loadCustomAudioPresets(): AudioPreset[] {
   try {
     const raw = localStorage.getItem(AUDIO_PRESETS_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (p): p is AudioPreset =>
-        p &&
-        typeof p.id === "string" &&
-        typeof p.label === "string" &&
-        typeof p.rules === "object",
-    );
+    return sanitizeAudioPresets(JSON.parse(raw));
   } catch { return []; }
 }
 
@@ -544,6 +548,17 @@ function createPrefsStore() {
     saveCustomAudioPresets(customAudioPresets);
   }
 
+  /** Préréglages audio custom tels que stockés en localStorage (pour l'export de config). */
+  function exportCustomAudioPresets(): AudioPreset[] {
+    return loadCustomAudioPresets();
+  }
+
+  /** Remplace les préréglages audio custom (import de config). */
+  function importCustomAudioPresets(raw: unknown) {
+    customAudioPresets = sanitizeAudioPresets(raw);
+    saveCustomAudioPresets(customAudioPresets);
+  }
+
   // ─── Setters ──────────────────────────────────────────────────────────────
 
   function setCrf(value: number)            { crf = value;          _markCustom(); schedule(); }
@@ -700,6 +715,8 @@ function createPrefsStore() {
     saveAudioPreset,
     renameAudioPreset,
     deleteAudioPreset,
+    exportCustomAudioPresets,
+    importCustomAudioPresets,
 
     setCrf,
     setPreset,

@@ -275,7 +275,7 @@ fn default_preset() -> String { "p5".to_string() }
 fn default_se_format() -> String { "S01E01".to_string() }
 fn default_tag_order() -> Vec<String> {
     vec![
-        "title", "year", "se", "audio", "resolution", "provider", "source",
+        "title", "year", "se", "edition", "audio", "resolution", "provider", "source",
         "hdr", "codec", "bitdepth", "audioCodec", "team", "japver",
     ].into_iter().map(String::from).collect()
 }

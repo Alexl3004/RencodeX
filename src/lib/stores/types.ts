@@ -238,6 +238,8 @@ export interface NamingOptions {
   tagSeparator?:    TagSeparator;
   providerCase?:    ProviderCase;
   keepJapaneseVer?: boolean;
+  /** "copy" → pas de tag bitdepth (la profondeur réelle du flux source est inconnue). */
+  videoMode?:       VideoMode;
 }
 
 // ─── Préréglage d'encodage ────────────────────────────────────────────────────

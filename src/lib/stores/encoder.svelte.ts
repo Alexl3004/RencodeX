@@ -68,7 +68,11 @@ function createEncoder() {
         await prefs.flush();
       } catch (e) {
         console.error("Erreur flush préférences à la fermeture :", e);
-      } finally {
+      }
+      // Encodage actif : c'est le backend Rust qui affiche la confirmation, tue
+      // FFmpeg, supprime le fichier partiel puis détruit la fenêtre. Appeler
+      // destroy() ici contournerait cette confirmation et laisserait FFmpeg orphelin.
+      if (!encodingStore.encoding) {
         await appWindow.destroy();
       }
     });
@@ -102,6 +106,7 @@ function createEncoder() {
       tagSeparator:    prefs.tagSeparator,
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
+      videoMode:       prefs.videoMode,
     } satisfies NamingOptions);
   }
 

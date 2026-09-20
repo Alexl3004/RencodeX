@@ -352,6 +352,50 @@ pub async fn save_stats_to_db(s: &Stats) -> Result<(), sea_orm::DbErr> {
 }
 
 
+/// Réinitialise complètement les statistiques.
+///
+/// BUG-03 : `save_stats_to_db` ne fait qu'insérer/mettre à jour la ligne de
+/// compteurs (`stats`, id=1) — les sessions d'encodage/extraction et les
+/// records restaient donc dans SQLite même après un "reset" côté UI (qui se
+/// contentait d'appeler `save_stats` avec des tableaux vides), et
+/// réapparaissaient au prochain `load_stats_from_db` puisque celui-ci charge
+/// systématiquement *toutes* les lignes des tables `encode_sessions`,
+/// `extract_sessions` et `file_records`, sans tenir compte des compteurs.
+///
+/// Cette fonction vide réellement ces trois tables et remet la ligne de
+/// compteurs à zéro, dans une transaction pour rester atomique.
+pub async fn reset_stats_in_db() -> Result<(), sea_orm::DbErr> {
+    use sea_orm::TransactionTrait;
+
+    let txn = conn().begin().await?;
+
+    encode_sessions::Entity::delete_many().exec(&txn).await?;
+    extract_sessions::Entity::delete_many().exec(&txn).await?;
+    file_records::Entity::delete_many().exec(&txn).await?;
+
+    let exists = stats::Entity::find_by_id(1).one(&txn).await?.is_some();
+    let active = stats::ActiveModel {
+        id: Set(1_i32),
+        total_files: Set(0),
+        total_launched: Set(0),
+        total_original_mb: Set(0.0),
+        total_encoded_mb: Set(0.0),
+        sum_ratio_pct: Set(0.0),
+        total_secs: Set(0.0),
+        total_extracted_files: Set(0),
+        total_extract_launched: Set(0),
+        total_tracks_extracted: Set(0),
+        last_updated: Set(None),
+    };
+    if exists {
+        active.update(&txn).await?;
+    } else {
+        active.insert(&txn).await?;
+    }
+
+    txn.commit().await
+}
+
 // ── Helpers privés ────────────────────────────────────────────────────────────
 
 async fn load_record(kind: &str) -> Result<Option<FileRecord>, sea_orm::DbErr> {

@@ -151,7 +151,47 @@ function createEncodingStore() {
         toasts.warn("Encodage annulé via Discord");
     });
 
-    _unlisten = [u1, u2, u3, u4];
+    // BUG-06 : ces événements étaient émis côté Rust (services/media.rs) mais
+    // n'avaient jamais de listener côté front, donc l'utilisateur n'était
+    // jamais informé d'un repli audio ou d'une suppression de fichier partiel.
+    const u5 = await listen<{ job_id: string; file: string; message: string }>(
+      "encode-warning",
+      (e) => {
+        log(`⚠ ${e.payload.message}`, "warn");
+        toasts.warn(e.payload.message);
+      },
+    );
+
+    const u6 = await listen<{ path: string; name: string }>(
+      "partial-file-deleted",
+      (e) => {
+        log(`🗑 Fichier partiel supprimé : ${e.payload.name}`, "info");
+      },
+    );
+
+    const u7 = await listen<{ path: string; name: string }>(
+      "partial-file-delete-failed",
+      (e) => {
+        log(`⚠ Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
+        toasts.error(`Impossible de supprimer le fichier partiel : ${e.payload.name}`);
+      },
+    );
+
+    const u8 = await listen<{ job_id: string; path: string; name: string; duplicate: boolean; already_exists: boolean; message: string }>(
+      "output-collision",
+      (e) => {
+        log(`⛔ ${e.payload.name} — ${e.payload.message}`, "error");
+        toasts.error(`${e.payload.name} : ${e.payload.message}`);
+        const targetPath = jobIdToPath.get(e.payload.job_id);
+        if (targetPath) {
+          filesStore.files = filesStore.files.map((f) =>
+            f.path === targetPath ? { ...f, status: "error" as const } : f,
+          );
+        }
+      },
+    );
+
+    _unlisten = [u1, u2, u3, u4, u5, u6, u7, u8];
   }
 
   // ─── Encodage ─────────────────────────────────────────────────────────────
@@ -409,6 +449,10 @@ function createEncodingStore() {
 
     try {
       const total = targetFiles.length;
+      // Chemins de sortie déjà attribués pendant ce lot (insensible à la casse :
+      // le système de fichiers Windows l'est). Évite que deux pistes de même
+      // langue — ou deux fichiers au nom nettoyé identique — s'écrasent.
+      const usedOutputs = new Set<string>();
       for (let i = 0; i < total; i++) {
         if (cancelExtraction) {
           // Remettre tous les fichiers non encore traités à "none".
@@ -475,7 +519,12 @@ function createEncodingStore() {
               break;
             }
             if (!activeSubs.has(track.language)) continue;
-            const outputPath = `${dir}\\${baseName}.${track.language}.${prefs.subExtractFormat}`;
+            // Première piste : `nom.fre.srt` ; suivantes de même langue : `nom.fre.2.srt`, `nom.fre.3.srt`…
+            let outputPath = `${dir}\\${baseName}.${track.language}.${prefs.subExtractFormat}`;
+            for (let n = 2; usedOutputs.has(outputPath.toLowerCase()); n++) {
+              outputPath = `${dir}\\${baseName}.${track.language}.${n}.${prefs.subExtractFormat}`;
+            }
+            usedOutputs.add(outputPath.toLowerCase());
             try {
               await invoke("extract_subtitles", {
                 sourcePath: file.path,

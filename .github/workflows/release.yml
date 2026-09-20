@@ -14,13 +14,27 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - uses: dtolnay/rust-toolchain@stable
+
+      # Cache Rust basé uniquement sur Cargo.lock (dépendances réelles) +
+      # toolchain + OS. Cargo.toml du crate root est exclu car sa version
+      # change à chaque bump sans modifier aucune dépendance, ce qui
+      # invaliderait le cache à chaque release sans raison.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
+          # Clé stable : ne change que si les dépendances changent vraiment.
+          shared-key: "release-${{ runner.os }}"
+          # Cargo.lock est déjà inclus automatiquement par Swatinem via
+          # le hash interne ; shared-key court-circuite la clé auto qui
+          # inclurait Cargo.toml.
+          cache-on-failure: true
+
       - run: npm install
 
       - name: Lire la version
