@@ -151,7 +151,47 @@ function createEncodingStore() {
         toasts.warn("Encodage annulé via Discord");
     });
 
-    _unlisten = [u1, u2, u3, u4];
+    // BUG-06 : ces événements étaient émis côté Rust (services/media.rs) mais
+    // n'avaient jamais de listener côté front, donc l'utilisateur n'était
+    // jamais informé d'un repli audio ou d'une suppression de fichier partiel.
+    const u5 = await listen<{ job_id: string; file: string; message: string }>(
+      "encode-warning",
+      (e) => {
+        log(`⚠ ${e.payload.message}`, "warn");
+        toasts.warn(e.payload.message);
+      },
+    );
+
+    const u6 = await listen<{ path: string; name: string }>(
+      "partial-file-deleted",
+      (e) => {
+        log(`🗑 Fichier partiel supprimé : ${e.payload.name}`, "info");
+      },
+    );
+
+    const u7 = await listen<{ path: string; name: string }>(
+      "partial-file-delete-failed",
+      (e) => {
+        log(`⚠ Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
+        toasts.error(`Impossible de supprimer le fichier partiel : ${e.payload.name}`);
+      },
+    );
+
+    const u8 = await listen<{ job_id: string; path: string; name: string; duplicate: boolean; already_exists: boolean; message: string }>(
+      "output-collision",
+      (e) => {
+        log(`⛔ ${e.payload.name} — ${e.payload.message}`, "error");
+        toasts.error(`${e.payload.name} : ${e.payload.message}`);
+        const targetPath = jobIdToPath.get(e.payload.job_id);
+        if (targetPath) {
+          filesStore.files = filesStore.files.map((f) =>
+            f.path === targetPath ? { ...f, status: "error" as const } : f,
+          );
+        }
+      },
+    );
+
+    _unlisten = [u1, u2, u3, u4, u5, u6, u7, u8];
   }
 
   // ─── Encodage ─────────────────────────────────────────────────────────────

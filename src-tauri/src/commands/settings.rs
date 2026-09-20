@@ -72,6 +72,15 @@ pub async fn save_stats(stats: Stats) -> Result<(), String> {
     crate::db::save_stats_to_db(&stats).await.map_err(|e| e.to_string())
 }
 
+/// BUG-03 : réinitialisation réelle des statistiques (compteurs + sessions +
+/// records), au lieu de se contenter d'écraser les compteurs avec des
+/// tableaux vides via `save_stats` (ce qui laissait les anciennes lignes en
+/// base et les faisait réapparaître au redémarrage).
+#[tauri::command]
+pub async fn reset_stats() -> Result<(), String> {
+    crate::db::reset_stats_in_db().await.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn get_effective_config() -> serde_json::Value {
     let cfg = resolve_config(load_config());

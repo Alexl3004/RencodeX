@@ -228,6 +228,12 @@ function createStats() {
   // ── Reset ────────────────────────────────────────────────────────────────
 
   async function reset() {
+    // BUG-03 : on appelle désormais la commande dédiée `reset_stats`, qui vide
+    // réellement les tables `encode_sessions` / `extract_sessions` /
+    // `file_records` côté SQLite. Un simple `persist()` avec des tableaux
+    // vides ne faisait qu'UPSERT la ligne de compteurs — les anciennes
+    // sessions et records restaient en base et réapparaissaient au
+    // redémarrage puisque `load_stats` recharge toutes les lignes existantes.
     const e = emptyStats();
     totalFiles           = e.total_files;
     totalLaunched        = e.total_launched;
@@ -243,7 +249,12 @@ function createStats() {
     recordBestRatio      = e.record_best_ratio;
     encodeSessions       = e.encode_sessions;
     extractSessions      = e.extract_sessions;
-    await persist();
+
+    try {
+      await invoke("reset_stats");
+    } catch (err) {
+      console.error("Impossible de réinitialiser les statistiques :", err);
+    }
   }
 
   // ── API publique ─────────────────────────────────────────────────────────

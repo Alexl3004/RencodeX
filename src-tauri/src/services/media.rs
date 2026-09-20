@@ -203,7 +203,7 @@ pub async fn start_encoding(
         let token = cfg.discord_bot_token.clone();
         let channel = cfg.discord_log_channel_id.clone();
         
-        let fields_start = crate::services::discord_fields::default_fields("start");
+        let fields_start = crate::commands::discord::fields_for(&cfg, "start");
         let note_start = cfg.discord_custom_notes.get("start").cloned().unwrap_or_default();
         // Construire le label audio depuis la règle __default__ du premier job.
         // notify.rs ne connaît pas les prefs — c'est ici qu'on résout la valeur réelle.
@@ -237,6 +237,27 @@ pub async fn start_encoding(
         });
     }
 
+    // BUG-07 : FFmpeg est invoqué avec `-y`, qui écrase silencieusement tout
+    // fichier de sortie existant sans avertissement. Deux cas de collision
+    // sont détectés ici, avant de lancer quoi que ce soit :
+    //   1. Deux jobs de la même file visent le même output_path (ex. deux
+    //      fichiers source homonymes dans des dossiers différents, dont le
+    //      nom nettoyé produit la même sortie) — seul le premier serait
+    //      conservé, le second écraserait silencieusement le premier.
+    //   2. Le fichier de sortie existe déjà sur le disque (run précédent,
+    //      fichier déposé manuellement, etc.) et serait écrasé sans prévenir.
+    // Dans les deux cas, on refuse d'encoder ce job plutôt que de laisser
+    // `-y` écraser une donnée existante : le job est marqué en erreur et
+    // un événement `output-collision` est émis pour que l'UI puisse alerter
+    // l'utilisateur (et lui proposer de renommer / choisir un autre dossier).
+    let mut seen_outputs: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut duplicate_job_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for job in &jobs {
+        if !seen_outputs.insert(job.output_path.clone()) {
+            duplicate_job_ids.insert(job.job_id.clone());
+        }
+    }
+
     for (idx, job) in jobs.iter().enumerate() {
         if CANCEL.load(Ordering::Relaxed) {
             results.push(FileResult {
@@ -245,6 +266,37 @@ pub async fn start_encoding(
                 name: filename_of(&job.input_path),
                 status: "cancelled".to_string(),
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0, error_msg: None,
+            });
+            continue;
+        }
+
+        // BUG-07 : collision de nom de sortie détectée — on n'invoque pas
+        // FFmpeg pour ce job (qui écraserait silencieusement un autre fichier
+        // via `-y`), on le marque en erreur et on prévient l'UI.
+        let is_duplicate_in_batch = duplicate_job_ids.contains(&job.job_id);
+        let output_already_exists = std::path::Path::new(&job.output_path).exists();
+        if is_duplicate_in_batch || output_already_exists {
+            let reason = if is_duplicate_in_batch {
+                "Plusieurs fichiers de la file produisent le même nom de sortie."
+            } else {
+                "Le fichier de sortie existe déjà et ne sera pas écrasé."
+            };
+            let _ = app.emit("output-collision", serde_json::json!({
+                "job_id":      job.job_id,
+                "path":        job.output_path,
+                "name":        filename_of(&job.output_path),
+                "duplicate":   is_duplicate_in_batch,
+                "already_exists": output_already_exists,
+                "message":     reason,
+            }));
+            eprintln!("[WARN][output-collision] {} — « {} »", reason, job.output_path);
+            results.push(FileResult {
+                job_id: job.job_id.clone(),
+                path: job.input_path.clone(),
+                name: filename_of(&job.input_path),
+                status: "error".to_string(),
+                original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0,
+                error_msg: Some(reason.to_string()),
             });
             continue;
         }
@@ -260,6 +312,7 @@ pub async fn start_encoding(
         { lock_meta().current_out = Some(job.output_path.clone()); }
 
         // Build FFmpeg args
+
         // ⚠️ Ordre critique : tous les -i doivent précéder les -map.
         // Input 0 = fichier principal, inputs 1..N = sous-titres externes.
         let mut cmd_args: Vec<String> = vec![
@@ -523,6 +576,10 @@ pub async fn start_encoding(
             "-progress".into(), "pipe:1".into(),
             "-nostats".into(),
             "-stats_period".into(), "1".into(),
+            // BUG-07 : `-y` reste nécessaire pour éviter que FFmpeg ne bloque sur un
+            // prompt interactif, mais toute collision de nom de sortie a déjà été
+            // détectée et écartée plus haut (avant le spawn) — cet écrasement ne
+            // concerne donc plus que le fichier de sortie de cette exécution même.
             "-y".into(),
             job.output_path.clone(),
         ]);
@@ -763,7 +820,7 @@ pub async fn start_encoding(
                     let pct = percent;
                     let spd = avg_speed;
                     let rem = remaining_total;
-                    let fields_progress = crate::services::discord_fields::default_fields("progress");
+                    let fields_progress = crate::commands::discord::fields_for(&cfg, "progress");
                     let note_progress = cfg.discord_custom_notes.get("progress").cloned().unwrap_or_default();
                     tokio::spawn(async move {
                         discord_notify_progress(
@@ -792,11 +849,23 @@ pub async fn start_encoding(
         let skipped   = SKIP.load(Ordering::Relaxed);
         let ok = status.map(|s| s.success()).unwrap_or(false) && !cancelled && !skipped;
 
-        if !ok && !cancelled && !skipped {
+        // BUG-02 : un fichier "skipped" (via !skip Discord ou le bouton UI)
+        // laissait son fichier de sortie partiel sur le disque — seule
+        // l'annulation (cancelled) le supprimait auparavant. On l'inclut
+        // désormais dans le même nettoyage que les échecs d'encodage.
+        // Le cas "cancelled" reste géré séparément par le nettoyage différé
+        // de `cancel_encoding_and_cleanup` (délai de 500 ms pour laisser
+        // l'OS relâcher le handle après le kill), donc on ne le duplique pas ici.
+        if !ok && !cancelled {
             let deleted = delete_partial_output(&job.output_path);
             let out_name = filename_of(&job.output_path);
             if deleted {
                 let _ = app.emit("partial-file-deleted", serde_json::json!({
+                    "path": job.output_path,
+                    "name": out_name,
+                }));
+            } else if skipped {
+                let _ = app.emit("partial-file-delete-failed", serde_json::json!({
                     "path": job.output_path,
                     "name": out_name,
                 }));
@@ -817,7 +886,7 @@ pub async fn start_encoding(
             if ok && cfg.discord_notify_file_done {
                 let crf_val = job.crf;
                 let preset_val = job.preset.clone();
-                let fields_file_done = crate::services::discord_fields::default_fields("file_done");
+                let fields_file_done = crate::commands::discord::fields_for(&cfg, "file_done");
                 let note_file_done = cfg.discord_custom_notes.get("file_done").cloned().unwrap_or_default();
                 tokio::spawn(async move {
                     discord_notify_file_done(
@@ -834,7 +903,7 @@ pub async fn start_encoding(
                     ).await;
                 });
             } else if !ok && !cancelled && !skipped && cfg.discord_notify_error {
-                let fields_error = crate::services::discord_fields::default_fields("error");
+                let fields_error = crate::commands::discord::fields_for(&cfg, "error");
                 let note_error = cfg.discord_custom_notes.get("error").cloned().unwrap_or_default();
                 // Extraire les dernières lignes utiles du stderr FFmpeg (max 800 chars
                 // pour rester dans les limites d'un embed Discord).
@@ -965,12 +1034,21 @@ pub async fn start_encoding(
         ENCODING.store(false, Ordering::Release);
     }
 
+    // BUG-06 : "encode-done" est écouté côté front (BotTab.svelte, pour
+    // réinitialiser l'affichage de progression du panneau Discord) mais
+    // n'était jamais émis par le backend. On l'émet ici, une fois la file
+    // terminée (que ce soit un succès complet, partiel, ou une annulation).
+    let _ = app.emit("encode-done", serde_json::json!({
+        "success_count": success_count,
+        "total": total,
+    }));
+
     if cfg.discord_enabled
         && cfg.discord_notify_summary
         && !cfg.discord_bot_token.is_empty()
         && !cfg.discord_log_channel_id.is_empty()
     {
-        let fields_summary = crate::services::discord_fields::default_fields("summary");
+        let fields_summary = crate::commands::discord::fields_for(&cfg, "summary");
         let note_summary = cfg.discord_custom_notes.get("summary").map(|s| s.as_str()).unwrap_or("");
         discord_notify(&cfg.discord_bot_token, &cfg.discord_log_channel_id, &summary, &fields_summary, note_summary).await;
     }

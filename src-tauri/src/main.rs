@@ -155,6 +155,7 @@ fn main() {
             commands::settings::start_bot,
             commands::settings::load_stats,
             commands::settings::save_stats,
+            commands::settings::reset_stats,
             commands::settings::export_sessions,
             commands::settings::export_config,
             commands::settings::import_config,

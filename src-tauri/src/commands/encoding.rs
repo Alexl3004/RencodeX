@@ -98,8 +98,15 @@ pub async fn start_encoding(
     start_encoding_impl(app, jobs).await
 }
 
-#[tauri::command]
-pub async fn cancel_encoding(app: AppHandle) {
+/// Annule l'encodage en cours et supprime le fichier partiel associé.
+///
+/// Logique commune à la commande Tauri `cancel_encoding` (déclenchée depuis
+/// l'interface) et à `!cancel` / au bouton "cancel" du bot Discord.
+/// BUG-02 : avant ce refactor, le bot Discord appelait `kill_ffmpeg_process()`
+/// directement et ignorait le chemin de sortie renvoyé, donc le fichier
+/// partiel n'était jamais supprimé. En centralisant le nettoyage ici, les
+/// deux points d'entrée bénéficient de la même suppression.
+pub async fn cancel_encoding_and_cleanup(app: AppHandle) {
     // kill_ffmpeg_process() intègre le resume atomique si FFmpeg est en pause :
     // il appelle resume_process(pid) avant TerminateProcess/SIGKILL pour que le
     // process relâche son handle sur le fichier de sortie avant d'être tué.
@@ -134,6 +141,11 @@ pub async fn cancel_encoding(app: AppHandle) {
         .title("⏹ Encodage annulé")
         .body("La file d'attente a été interrompue · fichiers partiels supprimés")
         .show();
+}
+
+#[tauri::command]
+pub async fn cancel_encoding(app: AppHandle) {
+    cancel_encoding_and_cleanup(app).await;
 }
 
 #[tauri::command]

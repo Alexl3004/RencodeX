@@ -54,7 +54,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ0NjM3QzI0REZGMzQ5QUIKUldTclNmUGZKSHhqMU9zOEhwcHdRTyt6eVhQVmw3a2FiU2pCbGFFZGcvcW8xQXBRVy9CNk00cGMK",
       "endpoints": [
-        "https://github.com/TON_USER/rencodex/releases/latest/download/latest.json"
+        "https://github.com/Alexl3004/RencodeX/releases/latest/download/latest.json"
       ]
     }
   }
