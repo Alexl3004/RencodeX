@@ -449,6 +449,10 @@ function createEncodingStore() {
 
     try {
       const total = targetFiles.length;
+      // Chemins de sortie déjà attribués pendant ce lot (insensible à la casse :
+      // le système de fichiers Windows l'est). Évite que deux pistes de même
+      // langue — ou deux fichiers au nom nettoyé identique — s'écrasent.
+      const usedOutputs = new Set<string>();
       for (let i = 0; i < total; i++) {
         if (cancelExtraction) {
           // Remettre tous les fichiers non encore traités à "none".
@@ -515,7 +519,12 @@ function createEncodingStore() {
               break;
             }
             if (!activeSubs.has(track.language)) continue;
-            const outputPath = `${dir}\\${baseName}.${track.language}.${prefs.subExtractFormat}`;
+            // Première piste : `nom.fre.srt` ; suivantes de même langue : `nom.fre.2.srt`, `nom.fre.3.srt`…
+            let outputPath = `${dir}\\${baseName}.${track.language}.${prefs.subExtractFormat}`;
+            for (let n = 2; usedOutputs.has(outputPath.toLowerCase()); n++) {
+              outputPath = `${dir}\\${baseName}.${track.language}.${n}.${prefs.subExtractFormat}`;
+            }
+            usedOutputs.add(outputPath.toLowerCase());
             try {
               await invoke("extract_subtitles", {
                 sourcePath: file.path,

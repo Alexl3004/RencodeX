@@ -11,6 +11,7 @@
   import LangPopover from "$components/popovers/LangPopover.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+  import { invoke } from "@tauri-apps/api/core";
   import { onMount, onDestroy } from "svelte";
   import {
     X,
@@ -341,7 +342,20 @@
               // isDragOver est déjà false ici (ondragleave DOM fire avant Tauri)
               // → on check uniquement encoding et paths
               if (!encoder.encoding && paths.length > 0) {
-                encoder.addFiles(paths);
+                // Les dossiers déposés sont scannés récursivement côté Rust ;
+                // en cas d'échec de la commande, on retombe sur les chemins bruts.
+                invoke<string[]>("expand_dropped_paths", {
+                  paths,
+                  extensions: ["mp4", "mkv", "avi", "mov", "flv"],
+                })
+                  .then((expanded) => {
+                    if (expanded.length === 0) {
+                      encoder.log("Aucun fichier vidéo dans les éléments déposés", "warn");
+                      return;
+                    }
+                    return encoder.addFiles(expanded);
+                  })
+                  .catch(() => encoder.addFiles(paths));
               }
 
               isDragOver = false;
@@ -663,7 +677,7 @@
     <div class="drop-overlay" aria-hidden="true">
       <div class="drop-overlay-inner">
         <Upload class="drop-icon" />
-        <span class="drop-label">Déposer les fichiers vidéo</span>
+        <span class="drop-label">Déposer des fichiers ou dossiers vidéo</span>
         <span class="drop-hint">mp4 · mkv · avi · mov · flv</span>
       </div>
     </div>

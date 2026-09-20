@@ -174,6 +174,7 @@ fn main() {
             commands::files::list_subtitle_tracks,
             commands::files::extract_subtitles,
             commands::files::scan_folder,
+            commands::files::expand_dropped_paths,
             commands::files::cancel_subtitle_extraction,
             commands::files::reset_subtitle_extraction,
             commands::files::generate_thumbnail, 

@@ -205,7 +205,7 @@ RenCodeX/
 
 | Fonctionnalité                                                                                | Statut |
 | --------------------------------------------------------------------------------------------- | ------ |
-| Drag & drop de fichiers (natif Tauri) — les **dossiers** déposés ne sont pas scannés          | ✅     |
+| Drag & drop de fichiers **et de dossiers** (natif Tauri) — les dossiers déposés sont scannés  | ✅     |
 | Ajout de fichiers par sélection multiple (`mp4`, `mkv`, `avi`, `mov`, `flv`)                  | ✅     |
 | Scan de dossier récursif (profondeur max 32) avec compteur en direct                          | ✅     |
 | Presets de dossiers de sortie + historique de dossiers                                        | ✅     |
@@ -584,33 +584,9 @@ Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le fr
 - **TLS** : toutes les connexions réseau (Discord) utilisent **rustls** avec le provider **ring** — aucune dépendance à OpenSSL ou vcpkg.
 - **Fenêtre console** : le flag `CREATE_NO_WINDOW` (0x08000000) est appliqué aux appels FFmpeg/ffprobe sur Windows.
 - **Credentials** : si les champs Discord sont laissés vides dans l'UI, aucun token n'est écrit dans `config.json` et les variables d'environnement servent de fallback. Un token saisi dans l'UI est, lui, stocké en clair et exporté avec la configuration.
-- **Fermeture protégée** : le backend Rust affiche une confirmation si un encodage est actif, puis tue FFmpeg et supprime le fichier partiel (⚠️ voir Limitations, le handler JS de fermeture reste à vérifier).
+- **Fermeture protégée** : le backend Rust affiche une confirmation si un encodage est actif, puis tue FFmpeg et supprime le fichier partiel (le handler JS de fermeture ne détruit plus la fenêtre pendant un encodage, pour ne pas contourner cette confirmation).
 - **Scan de dossiers** : parcours parallèle (`jwalk`) sur un thread dédié, profondeur limitée à 32 niveaux, événements de progression limités à un toutes les 120 ms.
 - **Windows uniquement** : les chemins de sortie sont assemblés avec `\`, la crate `windows` est une dépendance non conditionnelle, et `check_ffmpeg` applique `creation_flags` sans garde de plateforme. Le code contient des branches Unix (`SIGSTOP`/`SIGCONT`) mais `libc` n'est pas déclaré dans `Cargo.toml` : elles ne compilent pas.
 - **Fenêtre** : 800 × 850 px (minimum 800 × 700). La CSP Tauri est désactivée (`csp: null`).
 
 ---
-
-## Limitations connues
-
-Constatées lors de la relecture du code de la version 1.0.3. Les points 1, 2, 3, 4, 6 et 7 ont été corrigés en 1.0.4 et sont listés en bas de section pour référence ; les points restants sont toujours ouverts.
-
-### Toujours ouvertes
-
-1. **Fermeture pendant un encodage** : le handler JS `onCloseRequested` appelle `destroy()` après avoir sauvegardé les préférences, ce qui contourne probablement la confirmation Rust (et laisse FFmpeg orphelin). À tester manuellement.
-2. **Tag `bitdepth`** : toujours `10bit`, même en mode copie vidéo.
-3. **Ordre des tags par défaut** : celui du backend Rust ne contient pas `edition` ; il est alors ajouté en fin de nom côté front.
-4. **Provider « original »** : rendu en majuscules, comme « majuscules ».
-5. **Extraction** : deux pistes de même langue produisent le même nom de fichier (la seconde écrase la première).
-6. **Export de configuration** : les presets audio personnalisés (`localStorage`) ne sont pas exportés, alors que l'interface le suggère.
-7. **Dépôt de dossier** dans la fenêtre : les dossiers sont rejetés (« format non supporté ») ; utiliser le bouton _Dossier_ pour scanner.
-8. **Feature `tray-icon`** activée dans `Cargo.toml` mais aucune icône de zone de notification n'est implémentée.
-
-### Corrigées en 1.0.4
-
-- ~~Champs Discord ignorés pendant l'encodage~~ : `media.rs` utilise maintenant `cfg.discord_fields` (via `commands::discord::fields_for`) pour toutes les notifications, plus seulement pour le test.
-- ~~Fichier partiel conservé après `!cancel` et un skip~~ : `!cancel` et `!skip` (Discord et UI) suppriment désormais le fichier partiel via un nettoyage commun (`cancel_encoding_and_cleanup`), et le cas `skipped` déclenche aussi la suppression dans la boucle d'encodage.
-- ~~Réinitialisation des statistiques incomplète~~ : `reset_stats` vide réellement `encode_sessions`, `extract_sessions` et `file_records` en plus de remettre les compteurs à zéro (transaction SeaORM dédiée).
-- ~~Endpoint de l'updater factice~~ : remplacé par `https://github.com/Alexl3004/RencodeX/releases/latest/download/latest.json`.
-- ~~Événements non consommés~~ : des listeners front ont été ajoutés pour `encode-warning`, `partial-file-deleted` et `partial-file-delete-failed` ; `encode-done` est désormais émis à la fin de `start_encoding`.
-- ~~Écrasement silencieux~~ : une collision de nom de sortie (fichier déjà existant ou doublon dans la file) est détectée avant le lancement de FFmpeg et bloque le job concerné (événement `output-collision`), au lieu de laisser `-y` écraser silencieusement.
