@@ -206,11 +206,192 @@ pub static YEAR_CTX: Lazy<InnerRegex> = Lazy::new(||
 // ── Fournisseurs de streaming ─────────────────────────────────────────────
 
 /// Identifiants connus des plateformes de streaming (sigles)
+#[allow(dead_code)]
 pub static PROVIDER: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(
         r"(?i)\b(ADN|WKN|AMZN|NF|CR|DSNP|DNSP|HMAX|PCOK|ATVP|SHO|STAN|BCORE|HULU|PMTP|TVNZ|CRAV|TVING|WOWOW|ABEMA|HIDIVE|DRTV|RTBF|ARTE)\b"
     ).unwrap()
 );
+
+// ── Providers personnalisés (ajoutés / désactivés depuis l'UI) ────────────
+//
+// `PROVIDER` (ci-dessus) reste la regex historique, figée, utilisée telle
+// quelle par les tests et par tout code externe qui l'importerait encore.
+// Le pipeline de nettoyage (`filename.rs`) passe désormais par
+// `detect_provider` / `strip_providers`, qui combinent :
+//   1. `BUILTIN_PROVIDER_NAMES` : les mêmes sigles que `PROVIDER`, mais un
+//      par un (pour permettre la désactivation individuelle) ;
+//   2. `CUSTOM_PROVIDERS`       : sigles ajoutés par l'utilisateur.
+// Comportement par défaut (aucun fichier `providers.json`) : strictement
+// identique à l'ancien comportement, tous les sigles intégrés actifs.
+
+/// Sigles intégrés, dans le même ordre que l'alternance de `PROVIDER`.
+pub const BUILTIN_PROVIDER_NAMES: &[&str] = &[
+    "ADN", "WKN", "AMZN", "NF", "CR", "DSNP", "DNSP", "HMAX", "PCOK", "ATVP",
+    "SHO", "STAN", "BCORE", "HULU", "PMTP", "TVNZ", "CRAV", "TVING", "WOWOW",
+    "ABEMA", "HIDIVE", "DRTV", "RTBF", "ARTE",
+];
+
+/// Regex individuelles des sigles intégrés, un par un (index aligné avec
+/// `BUILTIN_PROVIDER_NAMES`), pour pouvoir désactiver un sigle à la fois.
+pub static PROVIDER_TAGS: Lazy<Vec<InnerRegex>> = Lazy::new(|| {
+    BUILTIN_PROVIDER_NAMES
+        .iter()
+        .map(|tag| InnerRegex::new(&format!(r"(?i)\b{}\b", regex::escape(tag))).unwrap())
+        .collect()
+});
+
+/// Longueur maximale (en caractères) d'un sigle de provider personnalisé.
+pub const MAX_CUSTOM_PROVIDER_LEN: usize = 15;
+
+struct CustomProvider {
+    name: String,
+    pattern: InnerRegex,
+}
+
+static CUSTOM_PROVIDERS: Lazy<RwLock<Vec<CustomProvider>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Sigles intégrés désactivés par l'utilisateur (clés en minuscules).
+static DISABLED_PROVIDERS: Lazy<RwLock<HashSet<String>>> = Lazy::new(|| RwLock::new(HashSet::new()));
+
+/// Nettoie et valide un sigle de provider saisi par l'utilisateur.
+///
+/// - espaces de bord retirés ;
+/// - refuse : vide, trop long, espaces internes, caractères non
+///   alphanumériques (hors `-` et `+`, utiles pour des sigles type
+///   `MAX+` ou `DISNEY-STAR`).
+pub fn normalize_provider(raw: &str) -> Result<String, String> {
+    let name = raw.trim().to_string();
+    if name.is_empty() {
+        return Err("Le provider est vide.".into());
+    }
+    if name.chars().count() > MAX_CUSTOM_PROVIDER_LEN {
+        return Err(format!("Provider trop long ({MAX_CUSTOM_PROVIDER_LEN} caractères maximum)."));
+    }
+    if name.chars().any(char::is_whitespace) {
+        return Err("Le sigle ne doit pas contenir d'espace.".into());
+    }
+    if !name.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '+') {
+        return Err("Caractères autorisés : lettres, chiffres, « - » et « + ».".into());
+    }
+    if !name.chars().any(|c| c.is_alphanumeric()) {
+        return Err("Le provider doit contenir au moins une lettre ou un chiffre.".into());
+    }
+    Ok(name)
+}
+
+/// `true` si `name` existe déjà (insensible à la casse) dans la liste
+/// intégrée ou parmi les providers personnalisés.
+pub fn is_provider_known(name: &str) -> bool {
+    is_builtin_provider(name)
+        || custom_provider_names().iter().any(|t| t.to_lowercase() == name.to_lowercase())
+}
+
+/// `true` si `name` fait partie de la liste intégrée (insensible à la casse).
+pub fn is_builtin_provider(name: &str) -> bool {
+    BUILTIN_PROVIDER_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name))
+}
+
+fn custom_provider_pattern(name: &str) -> Option<InnerRegex> {
+    if name.is_empty() {
+        return None;
+    }
+    InnerRegex::new(&format!(r"(?i)\b{}\b", regex::escape(name))).ok()
+}
+
+/// Noms des providers personnalisés, dans l'ordre d'ajout.
+pub fn custom_provider_names() -> Vec<String> {
+    CUSTOM_PROVIDERS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|t| t.name.clone())
+        .collect()
+}
+
+/// Remplace l'ensemble des providers personnalisés. Les entrées invalides ou
+/// en doublon (y compris avec la liste intégrée) sont ignorées silencieusement.
+pub fn set_custom_providers(names: &[String]) {
+    let mut out: Vec<CustomProvider> = Vec::new();
+    for raw in names {
+        let Ok(name) = normalize_provider(raw) else { continue };
+        let lower = name.to_lowercase();
+        let dup = is_builtin_provider(&name)
+            || out.iter().any(|t| t.name.to_lowercase() == lower);
+        if dup { continue; }
+        let Some(pattern) = custom_provider_pattern(&name) else { continue };
+        out.push(CustomProvider { name, pattern });
+    }
+    *CUSTOM_PROVIDERS.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
+
+/// Clés (minuscules) des sigles intégrés désactivés, triées.
+pub fn disabled_provider_names() -> Vec<String> {
+    let mut v: Vec<String> = DISABLED_PROVIDERS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .cloned()
+        .collect();
+    v.sort();
+    v
+}
+
+/// Remplace l'ensemble des sigles intégrés désactivés. Les noms absents de
+/// la liste intégrée sont ignorés.
+pub fn set_disabled_providers(names: &[String]) {
+    let set: HashSet<String> = names
+        .iter()
+        .map(|n| n.trim().to_lowercase())
+        .filter(|n| BUILTIN_PROVIDER_NAMES.iter().any(|t| t.to_lowercase() == *n))
+        .collect();
+    *DISABLED_PROVIDERS.write().unwrap_or_else(|e| e.into_inner()) = set;
+}
+
+/// Détecte le premier provider reconnu dans `text` (sigles intégrés actifs
+/// d'abord, dans l'ordre historique, puis providers personnalisés).
+/// Retourne le sigle en majuscules, ou une chaîne vide si aucun ne matche.
+pub fn detect_provider(text: &str) -> String {
+    {
+        let disabled = DISABLED_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+        for (name, re) in BUILTIN_PROVIDER_NAMES.iter().zip(PROVIDER_TAGS.iter()) {
+            if !disabled.is_empty() && disabled.contains(&name.to_lowercase()) {
+                continue;
+            }
+            if re.is_match(text) {
+                return name.to_uppercase();
+            }
+        }
+    }
+    let custom = CUSTOM_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+    for p in custom.iter() {
+        if p.pattern.is_match(text) {
+            return p.name.to_uppercase();
+        }
+    }
+    String::new()
+}
+
+/// Supprime les providers de `text` : d'abord les sigles intégrés encore
+/// actifs, puis les providers personnalisés. Point d'entrée unique utilisé
+/// par le pipeline de `clean_filename`.
+pub fn strip_providers(text: &str) -> String {
+    let mut out = text.to_string();
+    {
+        let disabled = DISABLED_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+        for (name, re) in BUILTIN_PROVIDER_NAMES.iter().zip(PROVIDER_TAGS.iter()) {
+            if !disabled.is_empty() && disabled.contains(&name.to_lowercase()) {
+                continue;
+            }
+            out = re.replace_all(&out, " ").to_string();
+        }
+    }
+    let custom = CUSTOM_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+    for p in custom.iter() {
+        out = p.pattern.replace_all(&out, " ").to_string();
+    }
+    out
+}
 
 // ── Codecs audio ─────────────────────────────────────────────────────────
 

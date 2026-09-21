@@ -180,9 +180,7 @@ pub fn clean_filename(
     // On détecte avant tout remplacement pour ne pas rater des patterns
     // qui disparaîtraient lors du nettoyage.
 
-    let provider = regex::PROVIDER.captures(&base_raw)
-        .map(|c| c[1].to_uppercase())
-        .unwrap_or_default();
+    let provider = regex::detect_provider(&base_raw);
 
     // L'année est dans le groupe 1 du nouveau pattern (le contexte avant n'est pas capturé)
     let year = regex::YEAR.captures(&base_raw)
@@ -397,7 +395,7 @@ pub fn clean_filename(
     base = regex::H264_SPACE.replace_all(&base, " ").to_string();
     base = regex::H265_SPACE.replace_all(&base, " ").to_string();
 
-    base = regex::PROVIDER.replace_all(&base, " ").to_string();
+    base = regex::strip_providers(&base);
 
     // Second passage KNOWN_GROUPS : après suppression des tech tags,
     // les formes collées type "x264-Tsundere-Raws" sont maintenant accessibles.

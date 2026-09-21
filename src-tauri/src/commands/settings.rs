@@ -183,6 +183,12 @@ pub struct ConfigExport {
     /// Tags techniques intégrés désactivés (absent des anciens exports).
     #[serde(default)]
     pub disabled_tech_tags: Vec<String>,
+    /// Providers personnalisés (absent des anciens exports).
+    #[serde(default)]
+    pub custom_providers: Vec<String>,
+    /// Providers intégrés désactivés (absent des anciens exports).
+    #[serde(default)]
+    pub disabled_providers: Vec<String>,
 }
 
 /// Exporte la configuration complète sous forme de JSON transportable.
@@ -214,6 +220,8 @@ pub fn export_config() -> Result<String, String> {
         custom_groups: crate::naming::regex::custom_group_names(),
         custom_tech_tags: crate::naming::regex::custom_tech_tag_names(),
         disabled_tech_tags: crate::naming::regex::disabled_tech_tag_names(),
+        custom_providers: crate::naming::regex::custom_provider_names(),
+        disabled_providers: crate::naming::regex::disabled_provider_names(),
     };
 
     serde_json::to_string_pretty(&export).map_err(|e| e.to_string())
@@ -243,6 +251,8 @@ pub fn import_config(json: String, app: tauri::AppHandle) -> Result<(), String> 
         .map_err(|e| format!("Erreur sauvegarde groupes : {e}"))?;
     crate::commands::tech_tags::merge_tech_tags(&export.custom_tech_tags, &export.disabled_tech_tags)
         .map_err(|e| format!("Erreur sauvegarde tags techniques : {e}"))?;
+    crate::commands::providers::merge_providers(&export.custom_providers, &export.disabled_providers)
+        .map_err(|e| format!("Erreur sauvegarde providers : {e}"))?;
 
     Ok(())
 }

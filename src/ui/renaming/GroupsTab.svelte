@@ -8,7 +8,8 @@
 
   type KnownGroups = { builtin: string[]; custom: string[] };
   type TechTags = { builtin: string[]; custom: string[]; disabled: string[] };
-  type Mode = "groups" | "tags";
+  type Providers = { builtin: string[]; custom: string[]; disabled: string[] };
+  type Mode = "groups" | "tags" | "providers";
 
   let mode = $state<Mode>("groups");
 
@@ -57,6 +58,38 @@
     uniqueTechBuiltinCount - tDisabledSet.size,
   );
 
+  // ── État : providers ─────────────────────────────────────────────────────
+
+  const MAX_PROVIDER_LEN = 15; // miroir de MAX_CUSTOM_PROVIDER_LEN côté Rust
+
+  let pBuiltin = $state<string[]>([]);
+  let pCustom = $state<string[]>([]);
+  let pDisabled = $state<string[]>([]); // clés en minuscules
+  let pInput = $state("");
+  let pError = $state("");
+  let pBusy = $state(false);
+  let pFilter = $state("");
+
+  let pDisabledSet = $derived(new Set(pDisabled));
+
+  let displayProviderBuiltin = $derived.by(() => {
+    const q = pFilter.trim().toLowerCase();
+    const seen = new Set<string>();
+    return pBuiltin.filter((t) => {
+      const k = t.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return !q || k.includes(q);
+    });
+  });
+
+  let uniqueProviderBuiltinCount = $derived(
+    new Set(pBuiltin.map((t) => t.toLowerCase())).size,
+  );
+  let activeProviderBuiltinCount = $derived(
+    uniqueProviderBuiltinCount - pDisabledSet.size,
+  );
+
   // Filtre appliqué à la liste intégrée (insensible à la casse).
   let filteredBuiltin = $derived.by(() => {
     const q = filter.trim().toLowerCase();
@@ -87,15 +120,19 @@
     loading = true;
     loadError = "";
     try {
-      const [groups, tags] = await Promise.all([
+      const [groups, tags, providers] = await Promise.all([
         invoke<KnownGroups>("get_known_groups"),
         invoke<TechTags>("get_tech_tags"),
+        invoke<Providers>("get_providers"),
       ]);
       builtin = groups.builtin;
       custom = groups.custom;
       tBuiltin = tags.builtin;
       tCustom = tags.custom;
       tDisabled = tags.disabled;
+      pBuiltin = providers.builtin;
+      pCustom = providers.custom;
+      pDisabled = providers.disabled;
     } catch (e) {
       loadError = String(e);
     } finally {
@@ -203,6 +240,63 @@
       addTechTag();
     }
   }
+
+  // ── Actions : providers ──────────────────────────────────────────────────
+
+  async function addProvider() {
+    if (pBusy) return;
+    const name = pInput.trim();
+    if (!name) {
+      pError = "Saisissez un sigle de provider.";
+      return;
+    }
+    pBusy = true;
+    pError = "";
+    try {
+      pCustom = await invoke<string[]>("add_custom_provider", { name });
+      pInput = "";
+      toasts.success(`Provider « ${name} » ajouté`);
+    } catch (e) {
+      pError = String(e);
+    } finally {
+      pBusy = false;
+    }
+  }
+
+  async function removeProvider(name: string) {
+    if (pBusy) return;
+    pBusy = true;
+    try {
+      pCustom = await invoke<string[]>("remove_custom_provider", { name });
+    } catch (e) {
+      toasts.error(String(e));
+    } finally {
+      pBusy = false;
+    }
+  }
+
+  async function toggleProviderBuiltin(name: string) {
+    if (pBusy) return;
+    pBusy = true;
+    try {
+      const enabled = pDisabledSet.has(name.toLowerCase());
+      pDisabled = await invoke<string[]>("set_provider_enabled", {
+        name,
+        enabled,
+      });
+    } catch (e) {
+      toasts.error(String(e));
+    } finally {
+      pBusy = false;
+    }
+  }
+
+  function onProviderKeydown(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addProvider();
+    }
+  }
 </script>
 
 <section class="content-section">
@@ -215,13 +309,21 @@
           retirés du titre lors de l'analyse d'un fichier. Ajoutez ici ceux qui
           ne sont pas reconnus automatiquement.
         </p>
-      {:else}
+      {:else if mode === "tags"}
         <h2 class="section-title">Tags techniques exclus</h2>
         <p class="section-desc">
           Ces tags (ex : <code>MULTI</code>, <code>VOSTFR</code>,
           <code>x264</code>, <code>REMUX</code>) sont retirés du titre lors de
           l'analyse d'un fichier. Ajoutez ceux qui manquent, ou désactivez
           ceux que vous voulez conserver.
+        </p>
+      {:else}
+        <h2 class="section-title">Providers exclus</h2>
+        <p class="section-desc">
+          Ces sigles de plateformes (ex : <code>AMZN</code>, <code>NF</code>,
+          <code>ATVP</code>, <code>HMAX</code>) sont retirés du titre lors de
+          l'analyse d'un fichier. Ajoutez ceux qui ne sont pas reconnus
+          automatiquement, ou désactivez ceux que vous voulez conserver.
         </p>
       {/if}
     </div>
@@ -247,6 +349,16 @@
       onclick={() => (mode = "tags")}
     >
       Tags techniques
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="segmented-btn"
+      class:segmented-btn--active={mode === "providers"}
+      aria-selected={mode === "providers"}
+      onclick={() => (mode = "providers")}
+    >
+      Providers
     </button>
   </div>
 
@@ -364,7 +476,7 @@
         </p>
       {/if}
     </div>
-  {:else}
+  {:else if mode === "tags"}
     <!-- ══ Tags techniques ═════════════════════════════════════════════════ -->
 
     <!-- ── Ajout ─────────────────────────────────────────────────────────── -->
@@ -485,6 +597,132 @@
         <p class="field-hint">
           {tDisabled.length} tag{tDisabled.length > 1 ? "s" : ""} intégré{tDisabled.length > 1 ? "s" : ""}
           désactivé{tDisabled.length > 1 ? "s" : ""} (barré{tDisabled.length > 1 ? "s" : ""}).
+        </p>
+      {/if}
+    </div>
+  {:else}
+    <!-- ══ Providers ═══════════════════════════════════════════════════════ -->
+
+    <!-- ── Ajout ─────────────────────────────────────────────────────────── -->
+    <div class="field-block">
+      <div class="field-label">Ajouter un provider</div>
+      <div class="add-row">
+        <input
+          type="text"
+          class="text-input"
+          class:text-input--error={!!pError}
+          bind:value={pInput}
+          oninput={() => (pError = "")}
+          onkeydown={onProviderKeydown}
+          maxlength={MAX_PROVIDER_LEN + 2}
+          placeholder="ex : ATVP, HMAX, CR…"
+          aria-label="Sigle de provider à ajouter"
+          aria-invalid={!!pError}
+          disabled={pBusy}
+        />
+        <button
+          type="button"
+          class="add-btn"
+          onclick={addProvider}
+          disabled={pBusy || !pInput.trim()}
+        >
+          <Plus class="w-3.5 h-3.5" />
+          Ajouter
+        </button>
+      </div>
+      {#if pError}
+        <p class="field-error" role="alert">{pError}</p>
+      {:else}
+        <p class="field-hint">
+          Insensible à la casse. Le sigle est retiré comme <strong>mot entier</strong>
+          n'importe où dans le nom (ex : <code>ATVP</code> retire
+          <code>Show.S01E01.ATVP.WEB-DL</code> mais pas <code>ATVPX</code>).
+          S'applique aux fichiers ajoutés ensuite.
+        </p>
+      {/if}
+    </div>
+
+    <!-- ── Providers perso ───────────────────────────────────────────────── -->
+    <div class="field-block">
+      <div class="field-label">
+        Vos providers <span class="count">{pCustom.length}</span>
+      </div>
+      {#if pCustom.length === 0}
+        <div class="info-callout">
+          Aucun provider personnalisé pour le moment.
+        </div>
+      {:else}
+        <ul class="chip-list">
+          {#each pCustom as p (p)}
+            <li class="chip chip--custom">
+              <span class="chip-text">{p}</span>
+              <button
+                type="button"
+                class="chip-remove"
+                onclick={() => removeProvider(p)}
+                disabled={pBusy}
+                aria-label={`Supprimer le provider ${p}`}
+                title="Supprimer"
+              >
+                <X class="w-3 h-3" />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+
+    <!-- ── Providers intégrés (activables / désactivables) ─────────────────── -->
+    <div class="field-block">
+      <div class="field-label field-label--row">
+        <span>
+          Providers intégrés
+          <span class="count">{activeProviderBuiltinCount}/{uniqueProviderBuiltinCount}</span>
+        </span>
+        <span class="field-note">cliquer pour activer / désactiver</span>
+      </div>
+
+      <div class="search-wrap">
+        <Search class="w-3 h-3 search-icon" />
+        <input
+          type="text"
+          class="text-input text-input--search"
+          bind:value={pFilter}
+          placeholder="Filtrer la liste…"
+          aria-label="Filtrer les providers intégrés"
+        />
+      </div>
+
+      <div class="builtin-box">
+        {#if displayProviderBuiltin.length === 0}
+          <div class="empty">Aucun résultat pour « {pFilter} ».</div>
+        {:else}
+          <ul class="chip-list">
+            {#each displayProviderBuiltin as p (p.toLowerCase())}
+              {@const off = pDisabledSet.has(p.toLowerCase())}
+              <li>
+                <button
+                  type="button"
+                  class="chip chip--toggle"
+                  class:chip--off={off}
+                  onclick={() => toggleProviderBuiltin(p)}
+                  disabled={pBusy}
+                  aria-pressed={!off}
+                  title={off
+                    ? "Désactivé — sera conservé dans le titre"
+                    : "Actif — sera retiré du titre"}
+                >
+                  {p}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+      {#if pDisabled.length > 0}
+        <p class="field-hint">
+          {pDisabled.length} provider{pDisabled.length > 1 ? "s" : ""} intégré{pDisabled.length > 1 ? "s" : ""}
+          désactivé{pDisabled.length > 1 ? "s" : ""} (barré{pDisabled.length > 1 ? "s" : ""}).
         </p>
       {/if}
     </div>
