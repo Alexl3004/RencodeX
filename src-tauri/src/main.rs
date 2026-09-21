@@ -125,6 +125,7 @@ fn main() {
 
     tauri::async_runtime::block_on(db::init());
     commands::groups::load_custom_groups_from_disk();
+    commands::tech_tags::load_tech_tags_from_disk();
     let cfg = resolve_config(load_config());
 
     if !std::path::Path::new(&cfg.ffmpeg_path).exists() {
@@ -183,6 +184,11 @@ fn main() {
             commands::groups::get_known_groups,
             commands::groups::add_custom_group,
             commands::groups::remove_custom_group,
+            // tags techniques
+            commands::tech_tags::get_tech_tags,
+            commands::tech_tags::add_custom_tech_tag,
+            commands::tech_tags::remove_custom_tech_tag,
+            commands::tech_tags::set_tech_tag_enabled,
             // discord
             commands::discord::send_discord_notification,
             commands::discord::send_discord_start_notification,

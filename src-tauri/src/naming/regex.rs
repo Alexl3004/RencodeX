@@ -2,6 +2,7 @@
 
 pub use regex::Regex;
 use once_cell::sync::Lazy;
+use std::collections::HashSet;
 use std::sync::RwLock;
 use regex::Regex as InnerRegex;
 
@@ -303,38 +304,191 @@ pub static FFMPEG_OUT_TIME: Lazy<InnerRegex> = Lazy::new(||
 // FIX : les doublons (sources, providers) ont été retirés — ils sont déjà
 // gérés par leurs propres regex. Cela évite des suppressions prématurées.
 
+/// Liste intégrée des tags techniques à supprimer du titre.
+///
+/// Comportement historique inchangé : tous ces tags sont actifs par défaut.
+/// Depuis l'UI, l'utilisateur peut en désactiver certains (`set_disabled_tech_tags`)
+/// et en ajouter d'autres (`set_custom_tech_tags`).
+pub const BUILTIN_TECH_TAG_NAMES: &[&str] = &[
+    // Langue / multi
+    "MULTI", "MULTi", "MULTi4", "MULTi9", "Multi4", "Multi9",
+    "VOSTFR", "VOSTKR", "VOSTCH", "VFF", "FRENCH", "TRUEFRENCH",
+    "SUBFRENCH", "SUBFR", "VO", "VF", "VF2", "VFi",
+    // Codecs vidéo
+    "x264", "x265", "H265", "H264", "H.264", "H.265",
+    "HEVC", "AVC", "AV1", "VP9", "VC-1", "XviD", "DivX",
+    "H 264", "H 265",
+    // Profondeur colorimétrique
+    "10BIT", "10bit", "10bits", "8bit",
+    // Codecs audio
+    "E-AC-3", "EAC3", "TrueHD", "Atmos", "Dolby Atmos", "Dolby",
+    "FLAC", "OPUS", "MP3", "MP2", "AC3", "AAC",
+    // Canaux audio (isolés après suppression des codecs)
+    "5 1", "7 1", "2 0",
+    // Méta release
+    "REPACK", "PROPER", "RERIP", "REMUX", "INTERNAL",
+    "FANSUB",
+    // NOTE : "END" et "Special" intentionnellement absents —
+    // ce sont des mots communs présents dans des titres légitimes
+    // ("The End", "Special Ops", etc.). "Special" est géré par
+    // OVA_SPECIAL (avec numéro) et OVA_CONTEXT. "END" était un
+    // artefact d'une ancienne liste de groupes release.
+    // SDR (HDR géré séparément)
+    "SDR",
+];
+
+/// Tags intégrés compilés, dans le même ordre que `BUILTIN_TECH_TAG_NAMES`
+/// (l'index `i` de l'un correspond à l'index `i` de l'autre).
 pub static TECH_TAGS: Lazy<Vec<InnerRegex>> = Lazy::new(|| {
-    const TAGS: &[&str] = &[
-        // Langue / multi
-        "MULTI", "MULTi", "MULTi4", "MULTi9", "Multi4", "Multi9",
-        "VOSTFR", "VOSTKR", "VOSTCH", "VFF", "FRENCH", "TRUEFRENCH",
-        "SUBFRENCH", "SUBFR", "VO", "VF", "VF2", "VFi",
-        // Codecs vidéo
-        "x264", "x265", "H265", "H264", "H.264", "H.265",
-        "HEVC", "AVC", "AV1", "VP9", "VC-1", "XviD", "DivX",
-        "H 264", "H 265",
-        // Profondeur colorimétrique
-        "10BIT", "10bit", "10bits", "8bit",
-        // Codecs audio
-        "E-AC-3", "EAC3", "TrueHD", "Atmos", "Dolby Atmos", "Dolby",
-        "FLAC", "OPUS", "MP3", "MP2", "AC3", "AAC",
-        // Canaux audio (isolés après suppression des codecs)
-        "5 1", "7 1", "2 0",
-        // Méta release
-        "REPACK", "PROPER", "RERIP", "REMUX", "INTERNAL",
-        "FANSUB",
-        // NOTE : "END" et "Special" intentionnellement absents —
-        // ce sont des mots communs présents dans des titres légitimes
-        // ("The End", "Special Ops", etc.). "Special" est géré par
-        // OVA_SPECIAL (avec numéro) et OVA_CONTEXT. "END" était un
-        // artefact d'une ancienne liste de groupes release.
-        // SDR (HDR géré séparément)
-        "SDR",
-    ];
-    TAGS.iter()
+    BUILTIN_TECH_TAG_NAMES
+        .iter()
         .map(|tag| InnerRegex::new(&format!(r"(?i)\b{}\b", regex::escape(tag))).unwrap())
         .collect()
 });
+
+// ── Tags techniques personnalisés (ajoutés / désactivés depuis l'UI) ──────
+
+/// Longueur maximale (en caractères) d'un tag technique personnalisé.
+pub const MAX_CUSTOM_TECH_TAG_LEN: usize = 40;
+
+struct CustomTechTag {
+    name: String,
+    pattern: InnerRegex,
+}
+
+static CUSTOM_TECH_TAGS: Lazy<RwLock<Vec<CustomTechTag>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Tags intégrés désactivés par l'utilisateur (clés en minuscules).
+static DISABLED_TECH_TAGS: Lazy<RwLock<HashSet<String>>> = Lazy::new(|| RwLock::new(HashSet::new()));
+
+/// Nettoie et valide un tag technique saisi par l'utilisateur.
+///
+/// - espaces de bord retirés, espaces internes réduits à un seul ;
+/// - refuse : vide, trop long, caractères de contrôle, `/` `\` ;
+/// - refuse une saisie sans aucun caractère alphanumérique.
+///
+/// Ne vérifie PAS les doublons (voir [`is_tech_tag_known`]).
+pub fn normalize_tech_tag(raw: &str) -> Result<String, String> {
+    let name = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() {
+        return Err("Le tag est vide.".into());
+    }
+    if name.chars().count() > MAX_CUSTOM_TECH_TAG_LEN {
+        return Err(format!("Tag trop long ({MAX_CUSTOM_TECH_TAG_LEN} caractères maximum)."));
+    }
+    if name.chars().any(|c| c.is_control() || c == '/' || c == '\\') {
+        return Err("Caractères non autorisés (contrôle, / ou \\).".into());
+    }
+    if !name.chars().any(|c| c.is_alphanumeric()) {
+        return Err("Le tag doit contenir au moins une lettre ou un chiffre.".into());
+    }
+    Ok(name)
+}
+
+/// `true` si `name` existe déjà (insensible à la casse) dans la liste
+/// intégrée ou parmi les tags personnalisés.
+pub fn is_tech_tag_known(name: &str) -> bool {
+    is_builtin_tech_tag(name)
+        || custom_tech_tag_names().iter().any(|t| t.to_lowercase() == name.to_lowercase())
+}
+
+/// `true` si `name` fait partie de la liste intégrée (insensible à la casse).
+pub fn is_builtin_tech_tag(name: &str) -> bool {
+    BUILTIN_TECH_TAG_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name))
+}
+
+/// Compile le motif d'un tag personnalisé.
+///
+/// - `\b` n'est posé que du côté où le tag commence / finit par un caractère
+///   de mot (sinon un tag comme `+HDR` ou `[HD]` ne matcherait jamais) ;
+/// - `.`, `_` et espace internes sont interchangeables : le nom de fichier a
+///   déjà vu ses `.` et `_` remplacés par des espaces au moment du nettoyage.
+fn custom_tech_tag_pattern(name: &str) -> Option<InnerRegex> {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let body = name
+        .split(|c: char| c == ' ' || c == '.' || c == '_')
+        .filter(|part| !part.is_empty())
+        .map(regex::escape)
+        .collect::<Vec<_>>()
+        .join(r"[\s._]+");
+    if body.is_empty() {
+        return None;
+    }
+    let left  = if name.chars().next().map_or(false, is_word)      { r"\b" } else { "" };
+    let right = if name.chars().next_back().map_or(false, is_word) { r"\b" } else { "" };
+    InnerRegex::new(&format!(r"(?i){left}{body}{right}")).ok()
+}
+
+/// Noms des tags personnalisés, dans l'ordre d'ajout.
+pub fn custom_tech_tag_names() -> Vec<String> {
+    CUSTOM_TECH_TAGS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|t| t.name.clone())
+        .collect()
+}
+
+/// Remplace l'ensemble des tags personnalisés. Les entrées invalides ou en
+/// doublon (y compris avec la liste intégrée) sont ignorées silencieusement.
+pub fn set_custom_tech_tags(names: &[String]) {
+    let mut out: Vec<CustomTechTag> = Vec::new();
+    for raw in names {
+        let Ok(name) = normalize_tech_tag(raw) else { continue };
+        let lower = name.to_lowercase();
+        let dup = is_builtin_tech_tag(&name)
+            || out.iter().any(|t| t.name.to_lowercase() == lower);
+        if dup { continue; }
+        let Some(pattern) = custom_tech_tag_pattern(&name) else { continue };
+        out.push(CustomTechTag { name, pattern });
+    }
+    *CUSTOM_TECH_TAGS.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
+
+/// Clés (minuscules) des tags intégrés désactivés, triées.
+pub fn disabled_tech_tag_names() -> Vec<String> {
+    let mut v: Vec<String> = DISABLED_TECH_TAGS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .cloned()
+        .collect();
+    v.sort();
+    v
+}
+
+/// Remplace l'ensemble des tags intégrés désactivés. Insensible à la casse :
+/// une clé `multi` désactive à la fois `MULTI` et `MULTi` (même regex).
+/// Les noms absents de la liste intégrée sont ignorés.
+pub fn set_disabled_tech_tags(names: &[String]) {
+    let set: HashSet<String> = names
+        .iter()
+        .map(|n| n.trim().to_lowercase())
+        .filter(|n| BUILTIN_TECH_TAG_NAMES.iter().any(|t| t.to_lowercase() == *n))
+        .collect();
+    *DISABLED_TECH_TAGS.write().unwrap_or_else(|e| e.into_inner()) = set;
+}
+
+/// Supprime les tags techniques de `base` : d'abord les tags intégrés encore
+/// actifs (ordre historique), puis les tags personnalisés. Point d'entrée
+/// unique utilisé par le pipeline de `clean_filename`.
+pub fn strip_tech_tags(base: &str) -> String {
+    let mut out = base.to_string();
+    {
+        let disabled = DISABLED_TECH_TAGS.read().unwrap_or_else(|e| e.into_inner());
+        for (name, re) in BUILTIN_TECH_TAG_NAMES.iter().zip(TECH_TAGS.iter()) {
+            if !disabled.is_empty() && disabled.contains(&name.to_lowercase()) {
+                continue;
+            }
+            out = re.replace_all(&out, " ").to_string();
+        }
+    }
+    let custom = CUSTOM_TECH_TAGS.read().unwrap_or_else(|e| e.into_inner());
+    for t in custom.iter() {
+        out = t.pattern.replace_all(&out, " ").to_string();
+    }
+    out
+}
 
 // ── Groupes de release connus ─────────────────────────────────────────────
 //

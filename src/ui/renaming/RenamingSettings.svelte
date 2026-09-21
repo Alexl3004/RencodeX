@@ -24,7 +24,7 @@
         { id: "tags",    label: "Tags",   icon: Tag,      desc: "Glisser · activer"  },
         { id: "format",  label: "Format", icon: AlignLeft, desc: "Casse · séparateurs" },
         { id: "team",    label: "Groupe", icon: Users,    desc: "non définie"         },
-        { id: "groups", label: "Exclusions", icon: ListFilter, desc: "Groupes à retirer" },
+        { id: "groups", label: "Exclusions", icon: ListFilter, desc: "Groupes · tags"  },
       ],
     },
     {

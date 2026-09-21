@@ -387,9 +387,8 @@ pub fn clean_filename(
     base = regex::HDR.replace_all(&base, " ").to_string();
     base = regex::EDITION.replace_all(&base, " ").to_string();
 
-    for r in regex::TECH_TAGS.iter() {
-        base = r.replace_all(&base, " ").to_string();
-    }
+    // Tags intégrés (sauf ceux désactivés dans l'UI) puis tags personnalisés.
+    base = regex::strip_tech_tags(&base);
 
     base = regex::AUDIO_CODEC_NUM.replace_all(&base, " ").to_string();
     base = regex::AUDIO_DD.replace_all(&base, " ").to_string();

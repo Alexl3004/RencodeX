@@ -7,6 +7,10 @@
   // ── État ────────────────────────────────────────────────────────────────────
 
   type KnownGroups = { builtin: string[]; custom: string[] };
+  type TechTags = { builtin: string[]; custom: string[]; disabled: string[] };
+  type Mode = "groups" | "tags";
+
+  let mode = $state<Mode>("groups");
 
   let builtin = $state<string[]>([]);
   let custom = $state<string[]>([]);
@@ -18,7 +22,40 @@
   let busy = $state(false);
   let filter = $state("");
 
-  const MAX_LEN = 40; // miroir de MAX_CUSTOM_GROUP_LEN côté Rust
+  const MAX_LEN = 40; // miroir de MAX_CUSTOM_GROUP_LEN / MAX_CUSTOM_TECH_TAG_LEN côté Rust
+
+  // ── État : tags techniques ──────────────────────────────────────────────────
+
+  let tBuiltin = $state<string[]>([]);
+  let tCustom = $state<string[]>([]);
+  let tDisabled = $state<string[]>([]); // clés en minuscules
+  let tInput = $state("");
+  let tError = $state("");
+  let tBusy = $state(false);
+  let tFilter = $state("");
+
+  let tDisabledSet = $derived(new Set(tDisabled));
+
+  // Même logique de dédoublonnage que pour les groupes : la liste intégrée
+  // contient des variantes de casse (« MULTI » / « MULTi »…). Elles partagent
+  // la même clé (minuscules) côté Rust et s'activent / se désactivent ensemble.
+  let displayTechBuiltin = $derived.by(() => {
+    const q = tFilter.trim().toLowerCase();
+    const seen = new Set<string>();
+    return tBuiltin.filter((t) => {
+      const k = t.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return !q || k.includes(q);
+    });
+  });
+
+  let uniqueTechBuiltinCount = $derived(
+    new Set(tBuiltin.map((t) => t.toLowerCase())).size,
+  );
+  let activeTechBuiltinCount = $derived(
+    uniqueTechBuiltinCount - tDisabledSet.size,
+  );
 
   // Filtre appliqué à la liste intégrée (insensible à la casse).
   let filteredBuiltin = $derived.by(() => {
@@ -50,9 +87,15 @@
     loading = true;
     loadError = "";
     try {
-      const res = await invoke<KnownGroups>("get_known_groups");
-      builtin = res.builtin;
-      custom = res.custom;
+      const [groups, tags] = await Promise.all([
+        invoke<KnownGroups>("get_known_groups"),
+        invoke<TechTags>("get_tech_tags"),
+      ]);
+      builtin = groups.builtin;
+      custom = groups.custom;
+      tBuiltin = tags.builtin;
+      tCustom = tags.custom;
+      tDisabled = tags.disabled;
     } catch (e) {
       loadError = String(e);
     } finally {
@@ -103,19 +146,109 @@
       addGroup();
     }
   }
+
+  // ── Actions : tags techniques ───────────────────────────────────────────────
+
+  async function addTechTag() {
+    if (tBusy) return;
+    const name = tInput.trim();
+    if (!name) {
+      tError = "Saisissez un tag.";
+      return;
+    }
+    tBusy = true;
+    tError = "";
+    try {
+      tCustom = await invoke<string[]>("add_custom_tech_tag", { name });
+      tInput = "";
+      toasts.success(`Tag « ${name} » ajouté`);
+    } catch (e) {
+      tError = String(e);
+    } finally {
+      tBusy = false;
+    }
+  }
+
+  async function removeTechTag(name: string) {
+    if (tBusy) return;
+    tBusy = true;
+    try {
+      tCustom = await invoke<string[]>("remove_custom_tech_tag", { name });
+    } catch (e) {
+      toasts.error(String(e));
+    } finally {
+      tBusy = false;
+    }
+  }
+
+  async function toggleTechBuiltin(name: string) {
+    if (tBusy) return;
+    tBusy = true;
+    try {
+      const enabled = tDisabledSet.has(name.toLowerCase());
+      tDisabled = await invoke<string[]>("set_tech_tag_enabled", {
+        name,
+        enabled,
+      });
+    } catch (e) {
+      toasts.error(String(e));
+    } finally {
+      tBusy = false;
+    }
+  }
+
+  function onTechKeydown(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addTechTag();
+    }
+  }
 </script>
 
 <section class="content-section">
   <header class="section-header">
     <div>
-      <h2 class="section-title">Groupes de release exclus</h2>
-      <p class="section-desc">
-        Ces groupes (ex : <code>SubsPlease</code>, <code>YIFY</code>) sont
-        retirés du titre lors de l'analyse d'un fichier. Ajoutez ici ceux qui
-        ne sont pas reconnus automatiquement.
-      </p>
+      {#if mode === "groups"}
+        <h2 class="section-title">Groupes de release exclus</h2>
+        <p class="section-desc">
+          Ces groupes (ex : <code>SubsPlease</code>, <code>YIFY</code>) sont
+          retirés du titre lors de l'analyse d'un fichier. Ajoutez ici ceux qui
+          ne sont pas reconnus automatiquement.
+        </p>
+      {:else}
+        <h2 class="section-title">Tags techniques exclus</h2>
+        <p class="section-desc">
+          Ces tags (ex : <code>MULTI</code>, <code>VOSTFR</code>,
+          <code>x264</code>, <code>REMUX</code>) sont retirés du titre lors de
+          l'analyse d'un fichier. Ajoutez ceux qui manquent, ou désactivez
+          ceux que vous voulez conserver.
+        </p>
+      {/if}
     </div>
   </header>
+
+  <div class="segmented" role="tablist" aria-label="Type d'exclusion">
+    <button
+      type="button"
+      role="tab"
+      class="segmented-btn"
+      class:segmented-btn--active={mode === "groups"}
+      aria-selected={mode === "groups"}
+      onclick={() => (mode = "groups")}
+    >
+      Groupes de release
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="segmented-btn"
+      class:segmented-btn--active={mode === "tags"}
+      aria-selected={mode === "tags"}
+      onclick={() => (mode = "tags")}
+    >
+      Tags techniques
+    </button>
+  </div>
 
   {#if loading}
     <div class="info-callout">Chargement…</div>
@@ -124,7 +257,7 @@
       Impossible de charger la liste : {loadError}
       <button type="button" class="link-btn" onclick={load}>Réessayer</button>
     </div>
-  {:else}
+  {:else if mode === "groups"}
     <!-- ── Ajout ─────────────────────────────────────────────────────────── -->
     <div class="field-block">
       <div class="field-label">Ajouter un groupe</div>
@@ -228,6 +361,130 @@
       {#if filter.trim()}
         <p class="field-hint">
           {displayBuiltin.length} résultat{displayBuiltin.length > 1 ? "s" : ""}
+        </p>
+      {/if}
+    </div>
+  {:else}
+    <!-- ══ Tags techniques ═════════════════════════════════════════════════ -->
+
+    <!-- ── Ajout ─────────────────────────────────────────────────────────── -->
+    <div class="field-block">
+      <div class="field-label">Ajouter un tag</div>
+      <div class="add-row">
+        <input
+          type="text"
+          class="text-input"
+          class:text-input--error={!!tError}
+          bind:value={tInput}
+          oninput={() => (tError = "")}
+          onkeydown={onTechKeydown}
+          maxlength={MAX_LEN + 2}
+          placeholder="ex : DUAL, SUBBED, WEBRiP…"
+          aria-label="Tag technique à ajouter"
+          aria-invalid={!!tError}
+          disabled={tBusy}
+        />
+        <button
+          type="button"
+          class="add-btn"
+          onclick={addTechTag}
+          disabled={tBusy || !tInput.trim()}
+        >
+          <Plus class="w-3.5 h-3.5" />
+          Ajouter
+        </button>
+      </div>
+      {#if tError}
+        <p class="field-error" role="alert">{tError}</p>
+      {:else}
+        <p class="field-hint">
+          Insensible à la casse. Le tag est retiré comme <strong>mot entier</strong>
+          n'importe où dans le nom (ex : <code>DUAL</code> retire
+          <code>Film.DUAL.1080p</code> mais pas <code>DUALITY</code>).
+          S'applique aux fichiers ajoutés ensuite.
+        </p>
+      {/if}
+    </div>
+
+    <!-- ── Tags perso ────────────────────────────────────────────────────── -->
+    <div class="field-block">
+      <div class="field-label">
+        Vos tags <span class="count">{tCustom.length}</span>
+      </div>
+      {#if tCustom.length === 0}
+        <div class="info-callout">Aucun tag personnalisé pour le moment.</div>
+      {:else}
+        <ul class="chip-list">
+          {#each tCustom as t (t)}
+            <li class="chip chip--custom">
+              <span class="chip-text">{t}</span>
+              <button
+                type="button"
+                class="chip-remove"
+                onclick={() => removeTechTag(t)}
+                disabled={tBusy}
+                aria-label={`Supprimer le tag ${t}`}
+                title="Supprimer"
+              >
+                <X class="w-3 h-3" />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+
+    <!-- ── Tags intégrés (activables / désactivables) ────────────────────── -->
+    <div class="field-block">
+      <div class="field-label field-label--row">
+        <span>
+          Tags intégrés
+          <span class="count">{activeTechBuiltinCount}/{uniqueTechBuiltinCount}</span>
+        </span>
+        <span class="field-note">cliquer pour activer / désactiver</span>
+      </div>
+
+      <div class="search-wrap">
+        <Search class="w-3 h-3 search-icon" />
+        <input
+          type="text"
+          class="text-input text-input--search"
+          bind:value={tFilter}
+          placeholder="Filtrer la liste…"
+          aria-label="Filtrer les tags intégrés"
+        />
+      </div>
+
+      <div class="builtin-box">
+        {#if displayTechBuiltin.length === 0}
+          <div class="empty">Aucun résultat pour « {tFilter} ».</div>
+        {:else}
+          <ul class="chip-list">
+            {#each displayTechBuiltin as t (t.toLowerCase())}
+              {@const off = tDisabledSet.has(t.toLowerCase())}
+              <li>
+                <button
+                  type="button"
+                  class="chip chip--toggle"
+                  class:chip--off={off}
+                  onclick={() => toggleTechBuiltin(t)}
+                  disabled={tBusy}
+                  aria-pressed={!off}
+                  title={off
+                    ? "Désactivé — sera conservé dans le titre"
+                    : "Actif — sera retiré du titre"}
+                >
+                  {t}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+      {#if tDisabled.length > 0}
+        <p class="field-hint">
+          {tDisabled.length} tag{tDisabled.length > 1 ? "s" : ""} intégré{tDisabled.length > 1 ? "s" : ""}
+          désactivé{tDisabled.length > 1 ? "s" : ""} (barré{tDisabled.length > 1 ? "s" : ""}).
         </p>
       {/if}
     </div>
@@ -421,6 +678,51 @@
   .chip-remove:disabled {
     opacity: 0.4;
     cursor: default;
+  }
+
+  .segmented {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    margin-bottom: 24px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-panel);
+  }
+  .segmented-btn {
+    padding: 5px 12px;
+    border-radius: calc(var(--radius-sm) - 2px);
+    border: none;
+    background: transparent;
+    color: var(--color-subtext);
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+  }
+  .segmented-btn:hover {
+    color: var(--color-text);
+  }
+  .segmented-btn--active {
+    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-panel));
+    color: var(--color-text);
+  }
+
+  .chip--toggle {
+    cursor: pointer;
+    transition: background 0.1s, border-color 0.1s, color 0.1s, opacity 0.1s;
+  }
+  .chip--toggle:hover:not(:disabled) {
+    border-color: var(--color-subtext);
+    color: var(--color-text);
+  }
+  .chip--toggle:disabled {
+    cursor: default;
+  }
+  .chip--off {
+    opacity: 0.5;
+    text-decoration: line-through;
+    border-style: dashed;
   }
 
   .search-wrap {
