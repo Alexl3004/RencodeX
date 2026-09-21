@@ -172,6 +172,7 @@ fn main() {
             commands::encoding::resume_encoding,
             commands::encoding::get_paused,
             commands::encoding::skip_encoding,
+            commands::encoding::reorder_queue,
             // files
             commands::files::get_default_output_dir,
             commands::files::list_subtitle_tracks,

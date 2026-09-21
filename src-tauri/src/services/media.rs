@@ -187,7 +187,6 @@ pub async fn start_encoding(
     let total = jobs.len();
     let start_all = Instant::now();
     let mut results: Vec<FileResult> = Vec::new();
-    let durations: Vec<f64> = jobs.iter().map(|j| j.duration_secs).collect();
 
     // Charger la configuration avec resolve_config pour prendre en compte les variables d'environnement
     let cfg = resolve_config(load_config());
@@ -258,7 +257,16 @@ pub async fn start_encoding(
         }
     }
 
-    for (idx, job) in jobs.iter().enumerate() {
+    // File d'attente mutable : permet à l'UI de réordonner les fichiers
+    // "queued" pendant que le fichier courant encode (drag & drop en cours
+    // d'encodage). On dépile en tête plutôt que d'itérer `jobs` directement,
+    // pour que les réordonnancements demandés via la commande `reorder_queue`
+    // pendant le traitement d'un fichier soient bien pris en compte pour les
+    // suivants.
+    crate::state::set_pending_queue(jobs.clone());
+    let mut idx = 0usize;
+    while let Some(job) = crate::state::pop_next_job() {
+        let job = &job;
         if CANCEL.load(Ordering::Relaxed) {
             results.push(FileResult {
                 job_id: job.job_id.clone(),
@@ -267,6 +275,7 @@ pub async fn start_encoding(
                 status: "cancelled".to_string(),
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0, error_msg: None,
             });
+            idx += 1;
             continue;
         }
 
@@ -298,6 +307,7 @@ pub async fn start_encoding(
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0,
                 error_msg: Some(reason.to_string()),
             });
+            idx += 1;
             continue;
         }
 
@@ -767,7 +777,11 @@ pub async fn start_encoding(
                     0.0
                 };
 
-                let remaining_next: f64 = durations[idx + 1..].iter().sum();
+                // Somme des durées des jobs encore en attente. Recalculée en
+                // direct depuis la file partagée (plutôt qu'un tableau figé
+                // au démarrage) car elle peut avoir été réordonnée — sa
+                // longueur, elle, ne change pas, donc la somme reste exacte.
+                let remaining_next: f64 = crate::state::pending_durations_sum();
 
                 let (remaining_file, remaining_total) = if let Some(avg_speed) = speed_val.filter(|&s| s > 0.01) {
                     // Estimation précise : basée sur la vitesse mesurée
@@ -992,6 +1006,7 @@ pub async fn start_encoding(
         }));
 
         { lock_meta().current_out = None; }
+        idx += 1;
     }
 
     // Résumé global

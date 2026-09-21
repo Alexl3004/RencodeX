@@ -103,7 +103,17 @@
     window.removeEventListener("pointerup", endRowPointerDrag);
     window.removeEventListener("pointercancel", endRowPointerDrag);
     if (draggedPath && dragOverPath && draggedPath !== dragOverPath) {
-      encoder.reorderFiles(draggedPath, dragOverPath);
+      // Pendant l'encodage, les fichiers "queued" affichés peuvent être
+      // réordonnés, mais l'ordre réel de traitement est décidé côté Rust
+      // (le batch a déjà été envoyé au backend) — il faut donc aussi
+      // répercuter le déplacement dans sa file d'attente, pas seulement
+      // dans le tableau local. Hors encodage, seul le réordonnancement
+      // local a un sens (rien n'a encore été envoyé au backend).
+      if (encoder.encoding) {
+        encoder.reorderQueue(draggedPath, dragOverPath);
+      } else {
+        encoder.reorderFiles(draggedPath, dragOverPath);
+      }
     }
     draggedPath = null;
     dragOverPath = null;
@@ -999,7 +1009,11 @@
             <!-- Réordonnancement manuel : uniquement sans tri de colonne actif,
                  hors mode sélection, et seulement sur les fichiers pas encore
                  traités (ready/queued) — réordonner un fichier "done"/"error"
-                 n'a pas de sens. -->
+                 n'a pas de sens. Volontairement autorisé aussi pendant que
+                 l'encodage tourne : "queued" reste draggable, et
+                 endRowPointerDrag() répercute alors le déplacement dans la
+                 file d'attente backend (voir encoder.reorderQueue). Le
+                 fichier "encoding" (en cours) n'est jamais draggable. -->
             {@const canDrag =
               sortKey === null &&
               !inSelMode &&

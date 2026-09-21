@@ -43,6 +43,11 @@ function createEncodingStore() {
 
   // Map job_id → path — source de vérité pour la corrélation des events
   let jobIdToPath = new Map<string, string>();
+  // Sens inverse de jobIdToPath — nécessaire pour traduire un drag & drop de
+  // ligne (qui manipule des `path`) en job_id attendu par la commande Rust
+  // `reorder_queue` (qui, elle, raisonne en job_id pour ne pas dépendre de
+  // l'unicité des chemins entre deux batches successifs).
+  let pathToJobId = new Map<string, string>();
 
   let _unlisten: UnlistenFn[] = [];
 
@@ -216,10 +221,12 @@ function createEncodingStore() {
 
     // ── Construire les jobs avec un job_id unique par fichier ─────────────
     jobIdToPath = new Map();
+    pathToJobId = new Map();
 
     const jobs: EncodeJob[] = targetFiles.map((f) => {
       const id = uuid();
       jobIdToPath.set(id, f.path);          // enregistrement dans la map
+      pathToJobId.set(f.path, id);
 
       const outExt = prefs.container === "mp4" ? ".mp4" : ".mkv";
       const dir    = outputDir.replace(/[\\\/]+$/, "");
@@ -352,8 +359,41 @@ function createEncodingStore() {
       progress              = null;
       encodingFilePaths     = [];
       jobIdToPath           = new Map();   // nettoyage de la map
+      pathToJobId           = new Map();
       filesStore.selectedForEncoding = new Set();
       filesStore.encodeSelectionMode = false;
+    }
+  }
+
+  // ─── Réordonnancement de la file en cours d'encodage ───────────────────────
+  //
+  // Traduit le drag & drop d'une ligne "queued" (raisonnant en `path`, côté
+  // UI) vers la commande Rust `reorder_queue` (qui raisonne en `job_id`, seul
+  // identifiant stable côté backend — deux jobs de batches différents peuvent
+  // partager un même `path` s'il a été ré-encodé). Ne touche jamais au
+  // fichier en cours d'encodage : seuls les jobs encore dans `PENDING_QUEUE`
+  // côté Rust peuvent être déplacés, ce que `reorder_pending_queue` garantit.
+  async function reorderQueue(fromPath: string, toPath: string) {
+    if (!encoding) return;
+    const fromJobId = pathToJobId.get(fromPath);
+    const toJobId   = pathToJobId.get(toPath);
+    if (!fromJobId || !toJobId || fromJobId === toJobId) return;
+
+    try {
+      const moved = await invoke<boolean>("reorder_queue", {
+        fromJobId,
+        toJobId,
+      });
+      if (moved) {
+        // Le backend a bien déplacé le job dans sa file d'attente : on
+        // répercute le même déplacement côté UI pour rester synchronisé.
+        filesStore.reorderFiles(fromPath, toPath);
+      }
+      // `moved === false` : l'un des deux jobs a déjà démarré/terminé entre
+      // le drag et le drop (race bénigne) — on laisse l'affichage tel quel,
+      // il se resynchronisera au prochain événement `encode-file-done`.
+    } catch (e) {
+      log(`Erreur réordonnancement de la file : ${e}`, "error");
     }
   }
 
@@ -606,6 +646,7 @@ function createEncodingStore() {
     listenEvents,
     startEncoding,
     cancelEncoding,
+    reorderQueue,
     pauseEncoding,
     resumeEncoding,
     skipEncoding,

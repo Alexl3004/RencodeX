@@ -215,6 +215,71 @@ pub fn lock_meta() -> std::sync::MutexGuard<'static, EncoderMeta> {
     META.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// ─── File d'attente mutable (réordonnancement en cours d'encodage) ───────────
+//
+// Ne contient QUE les jobs pas encore démarrés. `start_encoding` la peuple une
+// fois au tout début du batch puis dépile en tête (`pop_next_job`) à chaque
+// nouveau fichier — le job en cours d'encodage n'y figure donc plus. L'UI
+// peut réordonner les entrées restantes via `reorder_pending_queue` pendant
+// que le fichier courant encode, sans jamais toucher à celui-ci.
+pub static PENDING_QUEUE: Lazy<Mutex<Vec<crate::models::EncodeJob>>> =
+    Lazy::new(|| Mutex::new(Vec::new()));
+
+/// Remplace le contenu de la file d'attente. Appelé une seule fois, juste
+/// avant de dépiler le premier job d'un nouveau batch.
+pub fn set_pending_queue(jobs: Vec<crate::models::EncodeJob>) {
+    *PENDING_QUEUE.lock().unwrap_or_else(|e| e.into_inner()) = jobs;
+}
+
+/// Dépile le prochain job à encoder (FIFO, tête de file).
+pub fn pop_next_job() -> Option<crate::models::EncodeJob> {
+    let mut q = PENDING_QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+    if q.is_empty() { None } else { Some(q.remove(0)) }
+}
+
+/// Somme des durées (secondes) des jobs encore en attente — utilisée pour
+/// estimer le temps restant total pendant l'encodage du fichier courant.
+/// Recalculée à chaque appel plutôt que mise en cache : la file peut avoir
+/// été réordonnée (mais pas raccourcie/allongée) entre deux appels.
+pub fn pending_durations_sum() -> f64 {
+    PENDING_QUEUE.lock().unwrap_or_else(|e| e.into_inner())
+        .iter().map(|j| j.duration_secs).sum()
+}
+
+/// Déplace le job `from_job_id` à la position qu'occupe `to_job_id` dans la
+/// file d'attente (drag & drop de lignes "queued" pendant l'encodage).
+///
+/// Renvoie `false` sans effet si l'un des deux jobs n'est plus dans la file
+/// (déjà démarré/terminé entre-temps — race bénigne avec `pop_next_job`) :
+/// l'UI interprète `false` comme « le drop n'a pas eu d'effet, resynchronise
+/// ton affichage ».
+pub fn reorder_pending_queue(from_job_id: &str, to_job_id: &str) -> bool {
+    let mut q = PENDING_QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+    let from_idx = q.iter().position(|j| j.job_id == from_job_id);
+    let to_idx   = q.iter().position(|j| j.job_id == to_job_id);
+    let (fi, ti) = match (from_idx, to_idx) {
+        (Some(fi), Some(ti)) if fi != ti => (fi, ti),
+        _ => return false,
+    };
+    let job = q.remove(fi);
+    q.insert(ti, job);
+
+    // Garde `queue_names` (utilisé par l'affichage `!queue` du bot Discord)
+    // synchronisé : on conserve les entrées déjà affichées comme "faites"/
+    // "en cours" (tout ce qui précède la file d'attente actuelle) et on
+    // remplace la suite par le nouvel ordre.
+    let names: Vec<String> = q.iter().map(|j| crate::utils::filename_of(&j.input_path)).collect();
+    let mut meta = lock_meta();
+    // Les `q.len()` dernières entrées de `queue_names` correspondent à la
+    // file d'attente ; tout ce qui précède (déjà fait / en cours) est
+    // conservé tel quel.
+    let head_count = meta.queue_names.len().saturating_sub(q.len());
+    meta.queue_names.truncate(head_count);
+    meta.queue_names.extend(names);
+
+    true
+}
+
 // ─── Snapshot (lecture cohérente pour les commandes Tauri) ───────────────────
 
 /// Vue instantanée de tout l'état encodeur, utilisable en réponse à une
