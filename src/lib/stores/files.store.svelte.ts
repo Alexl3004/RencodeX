@@ -158,6 +158,83 @@ function createFilesStore() {
     });
   }
 
+  // ─── Recalcul ciblé des noms (re-nettoyage) ───────────────────────────────
+
+  /** Calcule le nom de sortie d'un fichier à partir de son `cleaned` et des
+   * réglages courants (langues par fichier et overrides inclus). */
+  function _nameFor(f: AppFile): string {
+    const effAudio = fileSelAudio.get(f.path) ?? getSelAudio();
+    const effSubs  = fileSelSubs.get(f.path)  ?? getSelSubs();
+    const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio");
+    const effSubLangs   = effectiveLangs(f.streams, subOverrides[f.path],   "subtitle");
+    const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs);
+    const audioTag = computeAudioTag(f.streams, effAudio, prefs.audioCodecRules);
+    const codecTag = computeVideoCodecTag(f.streams, prefs.videoMode, prefs.codecFormat);
+    return buildOutputName(
+      f.cleaned!,
+      tag,
+      prefs.seasonEpisodeFormat,
+      audioTag,
+      prefs.tagOrder,
+      prefs.team,
+      { ..._buildOptions(), codecFormat: codecTag as import("./types").CodecFormat },
+      f.hdr_format,
+    );
+  }
+
+  /**
+   * Relance `clean_filename` (backend) sur le nom d'origine des fichiers
+   * indiqués, puis reconstruit leur nom de sortie. Sert à appliquer un
+   * nouveau groupe de release aux fichiers déjà présents dans la file.
+   *
+   * Ignore les fichiers non analysés ou en cours / déjà encodés.
+   * Écrase un éventuel renommage manuel des fichiers ciblés.
+   */
+  async function recomputeNames(
+    paths: string[],
+  ): Promise<{ total: number; changed: number }> {
+    const wanted = new Set(paths);
+    const targets = files.filter(
+      (f) =>
+        wanted.has(f.path) &&
+        f.cleaned &&
+        f.status !== "encoding" &&
+        f.status !== "done",
+    );
+    if (targets.length === 0) return { total: 0, changed: 0 };
+
+    const results = new Map<string, CleanedName>();
+    await Promise.all(
+      targets.map(async (f) => {
+        try {
+          const cleaned = await invoke<CleanedName>("clean_filename", {
+            raw: f.filename,
+            audioLangs: f.audio_langs,
+            subLangs: f.sub_langs,
+          });
+          // Même règle qu'à l'ajout : métadonnées ffprobe prioritaires pour le HDR
+          results.set(f.path, { ...cleaned, hdr: f.hdr_format || cleaned.hdr || "" });
+        } catch (e) {
+          _log(`Erreur recalcul : ${f.filename} — ${e}`, "error");
+        }
+      }),
+    );
+
+    let changed = 0;
+    files = files.map((f) => {
+      const cleaned = results.get(f.path);
+      if (!cleaned) return f;
+      // Le fichier a pu passer en "encoding"/"done" pendant l'attente
+      if (f.status === "encoding" || f.status === "done") return f;
+      const next = { ...f, cleaned };
+      const name = _nameFor(next);
+      if (name !== f.output_name) changed++;
+      return { ...next, output_name: name };
+    });
+
+    return { total: results.size, changed };
+  }
+
   // ─── Pool de concurrence ────────────────────────────────────────────────
   // Limite le nombre d'analyses ffprobe lancées en parallèle. Sans ça,
   // ajouter 200 fichiers d'un coup spawn 200 process ffprobe quasi
@@ -575,6 +652,7 @@ function createFilesStore() {
     clearAll,
     clearSession,
     refreshOutputNames,
+    recomputeNames,
     toggleAudioLang,
     toggleSubLang,
     setFileLangSel,
