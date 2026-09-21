@@ -124,6 +124,9 @@ fn main() {
         .expect("Impossible d'installer le crypto provider rustls");
 
     tauri::async_runtime::block_on(db::init());
+    commands::groups::load_custom_groups_from_disk();
+    commands::tech_tags::load_tech_tags_from_disk();
+    commands::providers::load_providers_from_disk();
     let cfg = resolve_config(load_config());
 
     if !std::path::Path::new(&cfg.ffmpeg_path).exists() {
@@ -169,6 +172,7 @@ fn main() {
             commands::encoding::resume_encoding,
             commands::encoding::get_paused,
             commands::encoding::skip_encoding,
+            commands::encoding::reorder_queue,
             // files
             commands::files::get_default_output_dir,
             commands::files::list_subtitle_tracks,
@@ -178,6 +182,20 @@ fn main() {
             commands::files::cancel_subtitle_extraction,
             commands::files::reset_subtitle_extraction,
             commands::files::generate_thumbnail, 
+            // groupes de release
+            commands::groups::get_known_groups,
+            commands::groups::add_custom_group,
+            commands::groups::remove_custom_group,
+            // tags techniques
+            commands::tech_tags::get_tech_tags,
+            commands::tech_tags::add_custom_tech_tag,
+            commands::tech_tags::remove_custom_tech_tag,
+            commands::tech_tags::set_tech_tag_enabled,
+            // providers de streaming
+            commands::providers::get_providers,
+            commands::providers::add_custom_provider,
+            commands::providers::remove_custom_provider,
+            commands::providers::set_provider_enabled,
             // discord
             commands::discord::send_discord_notification,
             commands::discord::send_discord_start_notification,

@@ -2,6 +2,8 @@
 
 pub use regex::Regex;
 use once_cell::sync::Lazy;
+use std::collections::HashSet;
+use std::sync::RwLock;
 use regex::Regex as InnerRegex;
 
 // ── Patterns saison/épisode ───────────────────────────────────────────────
@@ -204,11 +206,192 @@ pub static YEAR_CTX: Lazy<InnerRegex> = Lazy::new(||
 // ── Fournisseurs de streaming ─────────────────────────────────────────────
 
 /// Identifiants connus des plateformes de streaming (sigles)
+#[allow(dead_code)]
 pub static PROVIDER: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(
         r"(?i)\b(ADN|WKN|AMZN|NF|CR|DSNP|DNSP|HMAX|PCOK|ATVP|SHO|STAN|BCORE|HULU|PMTP|TVNZ|CRAV|TVING|WOWOW|ABEMA|HIDIVE|DRTV|RTBF|ARTE)\b"
     ).unwrap()
 );
+
+// ── Providers personnalisés (ajoutés / désactivés depuis l'UI) ────────────
+//
+// `PROVIDER` (ci-dessus) reste la regex historique, figée, utilisée telle
+// quelle par les tests et par tout code externe qui l'importerait encore.
+// Le pipeline de nettoyage (`filename.rs`) passe désormais par
+// `detect_provider` / `strip_providers`, qui combinent :
+//   1. `BUILTIN_PROVIDER_NAMES` : les mêmes sigles que `PROVIDER`, mais un
+//      par un (pour permettre la désactivation individuelle) ;
+//   2. `CUSTOM_PROVIDERS`       : sigles ajoutés par l'utilisateur.
+// Comportement par défaut (aucun fichier `providers.json`) : strictement
+// identique à l'ancien comportement, tous les sigles intégrés actifs.
+
+/// Sigles intégrés, dans le même ordre que l'alternance de `PROVIDER`.
+pub const BUILTIN_PROVIDER_NAMES: &[&str] = &[
+    "ADN", "WKN", "AMZN", "NF", "CR", "DSNP", "DNSP", "HMAX", "PCOK", "ATVP",
+    "SHO", "STAN", "BCORE", "HULU", "PMTP", "TVNZ", "CRAV", "TVING", "WOWOW",
+    "ABEMA", "HIDIVE", "DRTV", "RTBF", "ARTE",
+];
+
+/// Regex individuelles des sigles intégrés, un par un (index aligné avec
+/// `BUILTIN_PROVIDER_NAMES`), pour pouvoir désactiver un sigle à la fois.
+pub static PROVIDER_TAGS: Lazy<Vec<InnerRegex>> = Lazy::new(|| {
+    BUILTIN_PROVIDER_NAMES
+        .iter()
+        .map(|tag| InnerRegex::new(&format!(r"(?i)\b{}\b", regex::escape(tag))).unwrap())
+        .collect()
+});
+
+/// Longueur maximale (en caractères) d'un sigle de provider personnalisé.
+pub const MAX_CUSTOM_PROVIDER_LEN: usize = 15;
+
+struct CustomProvider {
+    name: String,
+    pattern: InnerRegex,
+}
+
+static CUSTOM_PROVIDERS: Lazy<RwLock<Vec<CustomProvider>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Sigles intégrés désactivés par l'utilisateur (clés en minuscules).
+static DISABLED_PROVIDERS: Lazy<RwLock<HashSet<String>>> = Lazy::new(|| RwLock::new(HashSet::new()));
+
+/// Nettoie et valide un sigle de provider saisi par l'utilisateur.
+///
+/// - espaces de bord retirés ;
+/// - refuse : vide, trop long, espaces internes, caractères non
+///   alphanumériques (hors `-` et `+`, utiles pour des sigles type
+///   `MAX+` ou `DISNEY-STAR`).
+pub fn normalize_provider(raw: &str) -> Result<String, String> {
+    let name = raw.trim().to_string();
+    if name.is_empty() {
+        return Err("Le provider est vide.".into());
+    }
+    if name.chars().count() > MAX_CUSTOM_PROVIDER_LEN {
+        return Err(format!("Provider trop long ({MAX_CUSTOM_PROVIDER_LEN} caractères maximum)."));
+    }
+    if name.chars().any(char::is_whitespace) {
+        return Err("Le sigle ne doit pas contenir d'espace.".into());
+    }
+    if !name.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '+') {
+        return Err("Caractères autorisés : lettres, chiffres, « - » et « + ».".into());
+    }
+    if !name.chars().any(|c| c.is_alphanumeric()) {
+        return Err("Le provider doit contenir au moins une lettre ou un chiffre.".into());
+    }
+    Ok(name)
+}
+
+/// `true` si `name` existe déjà (insensible à la casse) dans la liste
+/// intégrée ou parmi les providers personnalisés.
+pub fn is_provider_known(name: &str) -> bool {
+    is_builtin_provider(name)
+        || custom_provider_names().iter().any(|t| t.to_lowercase() == name.to_lowercase())
+}
+
+/// `true` si `name` fait partie de la liste intégrée (insensible à la casse).
+pub fn is_builtin_provider(name: &str) -> bool {
+    BUILTIN_PROVIDER_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name))
+}
+
+fn custom_provider_pattern(name: &str) -> Option<InnerRegex> {
+    if name.is_empty() {
+        return None;
+    }
+    InnerRegex::new(&format!(r"(?i)\b{}\b", regex::escape(name))).ok()
+}
+
+/// Noms des providers personnalisés, dans l'ordre d'ajout.
+pub fn custom_provider_names() -> Vec<String> {
+    CUSTOM_PROVIDERS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|t| t.name.clone())
+        .collect()
+}
+
+/// Remplace l'ensemble des providers personnalisés. Les entrées invalides ou
+/// en doublon (y compris avec la liste intégrée) sont ignorées silencieusement.
+pub fn set_custom_providers(names: &[String]) {
+    let mut out: Vec<CustomProvider> = Vec::new();
+    for raw in names {
+        let Ok(name) = normalize_provider(raw) else { continue };
+        let lower = name.to_lowercase();
+        let dup = is_builtin_provider(&name)
+            || out.iter().any(|t| t.name.to_lowercase() == lower);
+        if dup { continue; }
+        let Some(pattern) = custom_provider_pattern(&name) else { continue };
+        out.push(CustomProvider { name, pattern });
+    }
+    *CUSTOM_PROVIDERS.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
+
+/// Clés (minuscules) des sigles intégrés désactivés, triées.
+pub fn disabled_provider_names() -> Vec<String> {
+    let mut v: Vec<String> = DISABLED_PROVIDERS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .cloned()
+        .collect();
+    v.sort();
+    v
+}
+
+/// Remplace l'ensemble des sigles intégrés désactivés. Les noms absents de
+/// la liste intégrée sont ignorés.
+pub fn set_disabled_providers(names: &[String]) {
+    let set: HashSet<String> = names
+        .iter()
+        .map(|n| n.trim().to_lowercase())
+        .filter(|n| BUILTIN_PROVIDER_NAMES.iter().any(|t| t.to_lowercase() == *n))
+        .collect();
+    *DISABLED_PROVIDERS.write().unwrap_or_else(|e| e.into_inner()) = set;
+}
+
+/// Détecte le premier provider reconnu dans `text` (sigles intégrés actifs
+/// d'abord, dans l'ordre historique, puis providers personnalisés).
+/// Retourne le sigle en majuscules, ou une chaîne vide si aucun ne matche.
+pub fn detect_provider(text: &str) -> String {
+    {
+        let disabled = DISABLED_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+        for (name, re) in BUILTIN_PROVIDER_NAMES.iter().zip(PROVIDER_TAGS.iter()) {
+            if !disabled.is_empty() && disabled.contains(&name.to_lowercase()) {
+                continue;
+            }
+            if re.is_match(text) {
+                return name.to_uppercase();
+            }
+        }
+    }
+    let custom = CUSTOM_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+    for p in custom.iter() {
+        if p.pattern.is_match(text) {
+            return p.name.to_uppercase();
+        }
+    }
+    String::new()
+}
+
+/// Supprime les providers de `text` : d'abord les sigles intégrés encore
+/// actifs, puis les providers personnalisés. Point d'entrée unique utilisé
+/// par le pipeline de `clean_filename`.
+pub fn strip_providers(text: &str) -> String {
+    let mut out = text.to_string();
+    {
+        let disabled = DISABLED_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+        for (name, re) in BUILTIN_PROVIDER_NAMES.iter().zip(PROVIDER_TAGS.iter()) {
+            if !disabled.is_empty() && disabled.contains(&name.to_lowercase()) {
+                continue;
+            }
+            out = re.replace_all(&out, " ").to_string();
+        }
+    }
+    let custom = CUSTOM_PROVIDERS.read().unwrap_or_else(|e| e.into_inner());
+    for p in custom.iter() {
+        out = p.pattern.replace_all(&out, " ").to_string();
+    }
+    out
+}
 
 // ── Codecs audio ─────────────────────────────────────────────────────────
 
@@ -302,97 +485,378 @@ pub static FFMPEG_OUT_TIME: Lazy<InnerRegex> = Lazy::new(||
 // FIX : les doublons (sources, providers) ont été retirés — ils sont déjà
 // gérés par leurs propres regex. Cela évite des suppressions prématurées.
 
+/// Liste intégrée des tags techniques à supprimer du titre.
+///
+/// Comportement historique inchangé : tous ces tags sont actifs par défaut.
+/// Depuis l'UI, l'utilisateur peut en désactiver certains (`set_disabled_tech_tags`)
+/// et en ajouter d'autres (`set_custom_tech_tags`).
+pub const BUILTIN_TECH_TAG_NAMES: &[&str] = &[
+    // Langue / multi
+    "MULTI", "MULTi", "MULTi4", "MULTi9", "Multi4", "Multi9",
+    "VOSTFR", "VOSTKR", "VOSTCH", "VFF", "FRENCH", "TRUEFRENCH",
+    "SUBFRENCH", "SUBFR", "VO", "VF", "VF2", "VFi",
+    // Codecs vidéo
+    "x264", "x265", "H265", "H264", "H.264", "H.265",
+    "HEVC", "AVC", "AV1", "VP9", "VC-1", "XviD", "DivX",
+    "H 264", "H 265",
+    // Profondeur colorimétrique
+    "10BIT", "10bit", "10bits", "8bit",
+    // Codecs audio
+    "E-AC-3", "EAC3", "TrueHD", "Atmos", "Dolby Atmos", "Dolby",
+    "FLAC", "OPUS", "MP3", "MP2", "AC3", "AAC",
+    // Canaux audio (isolés après suppression des codecs)
+    "5 1", "7 1", "2 0",
+    // Méta release
+    "REPACK", "PROPER", "RERIP", "REMUX", "INTERNAL",
+    "FANSUB",
+    // NOTE : "END" et "Special" intentionnellement absents —
+    // ce sont des mots communs présents dans des titres légitimes
+    // ("The End", "Special Ops", etc.). "Special" est géré par
+    // OVA_SPECIAL (avec numéro) et OVA_CONTEXT. "END" était un
+    // artefact d'une ancienne liste de groupes release.
+    // SDR (HDR géré séparément)
+    "SDR",
+];
+
+/// Tags intégrés compilés, dans le même ordre que `BUILTIN_TECH_TAG_NAMES`
+/// (l'index `i` de l'un correspond à l'index `i` de l'autre).
 pub static TECH_TAGS: Lazy<Vec<InnerRegex>> = Lazy::new(|| {
-    const TAGS: &[&str] = &[
-        // Langue / multi
-        "MULTI", "MULTi", "MULTi4", "MULTi9", "Multi4", "Multi9",
-        "VOSTFR", "VOSTKR", "VOSTCH", "VFF", "FRENCH", "TRUEFRENCH",
-        "SUBFRENCH", "SUBFR", "VO", "VF", "VF2", "VFi",
-        // Codecs vidéo
-        "x264", "x265", "H265", "H264", "H.264", "H.265",
-        "HEVC", "AVC", "AV1", "VP9", "VC-1", "XviD", "DivX",
-        "H 264", "H 265",
-        // Profondeur colorimétrique
-        "10BIT", "10bit", "10bits", "8bit",
-        // Codecs audio
-        "E-AC-3", "EAC3", "TrueHD", "Atmos", "Dolby Atmos", "Dolby",
-        "FLAC", "OPUS", "MP3", "MP2", "AC3", "AAC",
-        // Canaux audio (isolés après suppression des codecs)
-        "5 1", "7 1", "2 0",
-        // Méta release
-        "REPACK", "PROPER", "RERIP", "REMUX", "INTERNAL",
-        "FANSUB",
-        // NOTE : "END" et "Special" intentionnellement absents —
-        // ce sont des mots communs présents dans des titres légitimes
-        // ("The End", "Special Ops", etc.). "Special" est géré par
-        // OVA_SPECIAL (avec numéro) et OVA_CONTEXT. "END" était un
-        // artefact d'une ancienne liste de groupes release.
-        // SDR (HDR géré séparément)
-        "SDR",
-    ];
-    TAGS.iter()
+    BUILTIN_TECH_TAG_NAMES
+        .iter()
         .map(|tag| InnerRegex::new(&format!(r"(?i)\b{}\b", regex::escape(tag))).unwrap())
         .collect()
 });
 
-// ── Groupes de release connus ─────────────────────────────────────────────
+// ── Tags techniques personnalisés (ajoutés / désactivés depuis l'UI) ──────
 
+/// Longueur maximale (en caractères) d'un tag technique personnalisé.
+pub const MAX_CUSTOM_TECH_TAG_LEN: usize = 40;
+
+struct CustomTechTag {
+    name: String,
+    pattern: InnerRegex,
+}
+
+static CUSTOM_TECH_TAGS: Lazy<RwLock<Vec<CustomTechTag>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Tags intégrés désactivés par l'utilisateur (clés en minuscules).
+static DISABLED_TECH_TAGS: Lazy<RwLock<HashSet<String>>> = Lazy::new(|| RwLock::new(HashSet::new()));
+
+/// Nettoie et valide un tag technique saisi par l'utilisateur.
+///
+/// - espaces de bord retirés, espaces internes réduits à un seul ;
+/// - refuse : vide, trop long, caractères de contrôle, `/` `\` ;
+/// - refuse une saisie sans aucun caractère alphanumérique.
+///
+/// Ne vérifie PAS les doublons (voir [`is_tech_tag_known`]).
+pub fn normalize_tech_tag(raw: &str) -> Result<String, String> {
+    let name = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() {
+        return Err("Le tag est vide.".into());
+    }
+    if name.chars().count() > MAX_CUSTOM_TECH_TAG_LEN {
+        return Err(format!("Tag trop long ({MAX_CUSTOM_TECH_TAG_LEN} caractères maximum)."));
+    }
+    if name.chars().any(|c| c.is_control() || c == '/' || c == '\\') {
+        return Err("Caractères non autorisés (contrôle, / ou \\).".into());
+    }
+    if !name.chars().any(|c| c.is_alphanumeric()) {
+        return Err("Le tag doit contenir au moins une lettre ou un chiffre.".into());
+    }
+    Ok(name)
+}
+
+/// `true` si `name` existe déjà (insensible à la casse) dans la liste
+/// intégrée ou parmi les tags personnalisés.
+pub fn is_tech_tag_known(name: &str) -> bool {
+    is_builtin_tech_tag(name)
+        || custom_tech_tag_names().iter().any(|t| t.to_lowercase() == name.to_lowercase())
+}
+
+/// `true` si `name` fait partie de la liste intégrée (insensible à la casse).
+pub fn is_builtin_tech_tag(name: &str) -> bool {
+    BUILTIN_TECH_TAG_NAMES.iter().any(|t| t.eq_ignore_ascii_case(name))
+}
+
+/// Compile le motif d'un tag personnalisé.
+///
+/// - `\b` n'est posé que du côté où le tag commence / finit par un caractère
+///   de mot (sinon un tag comme `+HDR` ou `[HD]` ne matcherait jamais) ;
+/// - `.`, `_` et espace internes sont interchangeables : le nom de fichier a
+///   déjà vu ses `.` et `_` remplacés par des espaces au moment du nettoyage.
+fn custom_tech_tag_pattern(name: &str) -> Option<InnerRegex> {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let body = name
+        .split(|c: char| c == ' ' || c == '.' || c == '_')
+        .filter(|part| !part.is_empty())
+        .map(regex::escape)
+        .collect::<Vec<_>>()
+        .join(r"[\s._]+");
+    if body.is_empty() {
+        return None;
+    }
+    let left  = if name.chars().next().map_or(false, is_word)      { r"\b" } else { "" };
+    let right = if name.chars().next_back().map_or(false, is_word) { r"\b" } else { "" };
+    InnerRegex::new(&format!(r"(?i){left}{body}{right}")).ok()
+}
+
+/// Noms des tags personnalisés, dans l'ordre d'ajout.
+pub fn custom_tech_tag_names() -> Vec<String> {
+    CUSTOM_TECH_TAGS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|t| t.name.clone())
+        .collect()
+}
+
+/// Remplace l'ensemble des tags personnalisés. Les entrées invalides ou en
+/// doublon (y compris avec la liste intégrée) sont ignorées silencieusement.
+pub fn set_custom_tech_tags(names: &[String]) {
+    let mut out: Vec<CustomTechTag> = Vec::new();
+    for raw in names {
+        let Ok(name) = normalize_tech_tag(raw) else { continue };
+        let lower = name.to_lowercase();
+        let dup = is_builtin_tech_tag(&name)
+            || out.iter().any(|t| t.name.to_lowercase() == lower);
+        if dup { continue; }
+        let Some(pattern) = custom_tech_tag_pattern(&name) else { continue };
+        out.push(CustomTechTag { name, pattern });
+    }
+    *CUSTOM_TECH_TAGS.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
+
+/// Clés (minuscules) des tags intégrés désactivés, triées.
+pub fn disabled_tech_tag_names() -> Vec<String> {
+    let mut v: Vec<String> = DISABLED_TECH_TAGS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .cloned()
+        .collect();
+    v.sort();
+    v
+}
+
+/// Remplace l'ensemble des tags intégrés désactivés. Insensible à la casse :
+/// une clé `multi` désactive à la fois `MULTI` et `MULTi` (même regex).
+/// Les noms absents de la liste intégrée sont ignorés.
+pub fn set_disabled_tech_tags(names: &[String]) {
+    let set: HashSet<String> = names
+        .iter()
+        .map(|n| n.trim().to_lowercase())
+        .filter(|n| BUILTIN_TECH_TAG_NAMES.iter().any(|t| t.to_lowercase() == *n))
+        .collect();
+    *DISABLED_TECH_TAGS.write().unwrap_or_else(|e| e.into_inner()) = set;
+}
+
+/// Supprime les tags techniques de `base` : d'abord les tags intégrés encore
+/// actifs (ordre historique), puis les tags personnalisés. Point d'entrée
+/// unique utilisé par le pipeline de `clean_filename`.
+pub fn strip_tech_tags(base: &str) -> String {
+    let mut out = base.to_string();
+    {
+        let disabled = DISABLED_TECH_TAGS.read().unwrap_or_else(|e| e.into_inner());
+        for (name, re) in BUILTIN_TECH_TAG_NAMES.iter().zip(TECH_TAGS.iter()) {
+            if !disabled.is_empty() && disabled.contains(&name.to_lowercase()) {
+                continue;
+            }
+            out = re.replace_all(&out, " ").to_string();
+        }
+    }
+    let custom = CUSTOM_TECH_TAGS.read().unwrap_or_else(|e| e.into_inner());
+    for t in custom.iter() {
+        out = t.pattern.replace_all(&out, " ").to_string();
+    }
+    out
+}
+
+// ── Groupes de release connus ─────────────────────────────────────────────
+//
+// Deux sources de groupes, appliquées dans cet ordre par `strip_known_groups` :
+//   1. `BUILTIN_GROUP_NAMES` : liste intégrée, figée à la compilation
+//      (exposée telle quelle à l'UI pour affichage en lecture seule).
+//   2. `CUSTOM_GROUPS`       : groupes ajoutés par l'utilisateur depuis le
+//      front, modifiables à chaud (aucun redémarrage nécessaire).
+
+/// Liste intégrée des groupes de release (lecture seule).
+pub const BUILTIN_GROUP_NAMES: &[&str] = &[
+    // Groupes fansub anime
+    "Tsundere-Raws", "TsundereRaws", "SubsPlease", "HorribleSubs",
+    "Erai-raws", "EraiRaws", "Judas", "GundamGuy", "LostYears",
+    "Aoi-Project", "DameDesuYo", "Asenshi", "Commie", "FFF",
+    "Punisher694", "YuiSubs", "Anime-Koi", "DeadFish", "GJM",
+    "Reaktor", "Hakata-Ramen", "Nep-Blanc", "Cleo", "Doki",
+    "Underwater", "Vivid", "UTW", "Chihiro", "Coalgirls",
+    "Beatrice-Raws", "SCY", "Reinforce", "Setsugen", "Nyanpasu",
+    "Kaleido-Subs", "Aesenshi", "FLan", "ANE", "Licca",
+    "PAS", "Pog42", "GST", "Drag", "Crow",
+    // Groupes P2P généralistes
+    "YIFY", "YTS", "RARBG", "FGT", "EVO", "SPARKS", "GECKOS",
+    "ROVERS", "FLEET", "DRONES", "PSYCHD", "DEFLATE", "CMRG",
+    "iFT", "TEPES", "TOMMY", "NTb", "playWEB", "APEX",
+    "SMURF", "SUGAR", "KiNGS", "TBS", "FLUX", "GOSSIP",
+    "MZABI", "WATCHER", "JETIX", "HONE", "WELP", "GNOME",
+    "BONSAI", "HORIZON", "CAKES", "NAISU", "LAZY",
+    "TURG", "KOGi", "BLUDV", "YELLO", "VARYG", "KOGI",
+    "EDPH", "MIXED", "BLUEFOX", "XZVCD", "BUYMORE", "PLZPROPER",
+    "Slay3R", "Slay3r", "EXTREME", "PREM", "ACOOL", "SYNAPSE",
+    "BLURAY-GROUP", "FRENSHiCK", "PiMPAND",
+    "QCF", "WARPZONE", "STVFRENCH", "TFSERIES", "FRENCH-RELEASE",
+    "HARIBO", "STVFR", "FREEFR", "MiXED", "VF2HD",
+    "NOTEAM", "TEAM-W4F", "W4F", "ZT", "SH",
+    "HDForever", "HDFever", "K7", "PHD", "ATeam", "ATB",
+    "THREESOME", "NEMO", "NOTAG",
+    "AMIABLE", "BATV", "BiPOLAR", "BRMP",
+    "CADAVER", "CHD", "CRiMSON", "CTRLweb", "D-Z0N3",
+    "DON", "EbP", "ESiR", "FiHTV", "FLAME",
+    "FoV", "FTW-HD", "GHOULS", "GiMCHi", "GROUP",
+    "HiDt", "HiSD", "HDS", "INFLATE", "iNK",
+    "JYK", "KASHMiR", "KiMCHI", "LCHD", "LEGi0N",
+    "LiBRARiANS", "LPCM", "MA", "MaNiAcs", "MBLURAYFR",
+    "MCR", "MkvCage", "MLRips", "MTeam", "NTG",
+    "NTR", "OMFUG", "ORENJI", "OZL", "PENN",
+    "PSA", "QOQ", "RCDiVX", "REGRET", "RENCODE",
+    "RightSizeMe", "SADPANDA", "SHITBOX", "SiMPLE",
+    "SiNNERS", "SKiDROW", "SLOMO", "SNOW",
+    "SPEC", "STRIFE", "STUTTERSHIT", "SUNSCREEN", "SURCODE",
+    "SWTYBLZ", "TERMINAL", "THORA", "THRONE",
+    "TM", "TRiToN", "TRUSTNO1", "URANiME", "USAViD",
+    "VETO", "VietHD", "ViSUM", "VORE", "W4NK3R",
+    "WAF", "WiKi", "WMD", "WOMO",
+    "ZQ", "dAV1nci", "lvl99",
+];
+
+/// Compile les deux motifs (fin de nom / collé après un codec) d'un groupe
+/// intégré. Comportement historique, inchangé.
+fn builtin_group_patterns(name: &str) -> Vec<InnerRegex> {
+    let escaped = regex::escape(name);
+    // Pattern 1 : séparateur optionnel + groupe + séparateur optionnel en fin
+    let p1 = InnerRegex::new(&format!(r"(?i)\s*[-–_]?\s*{}\s*[-–]?\s*$", escaped)).unwrap();
+    // Pattern 2 : collé après un token alphanumérique (ex: "x264-Tsundere-Raws")
+    // Sans lookbehind : on matche [alnum]-groupe en fin de chaîne
+    let p2 = InnerRegex::new(&format!(r"(?i)\b(?:x264|x265|H264|H265|HEVC|AVC|AV1|XviD|DivX|VP9|VC-1)-{}\s*$", escaped)).unwrap();
+    vec![p1, p2]
+}
+
+/// Groupes intégrés compilés (patterns historiques).
 pub static KNOWN_GROUPS: Lazy<Vec<InnerRegex>> = Lazy::new(|| {
-    const GROUPS: &[&str] = &[
-        // Groupes fansub anime
-        "Tsundere-Raws", "TsundereRaws", "SubsPlease", "HorribleSubs",
-        "Erai-raws", "EraiRaws", "Judas", "GundamGuy", "LostYears",
-        "Aoi-Project", "DameDesuYo", "Asenshi", "Commie", "FFF",
-        "Punisher694", "YuiSubs", "Anime-Koi", "DeadFish", "GJM",
-        "Reaktor", "Hakata-Ramen", "Nep-Blanc", "Cleo", "Doki",
-        "Underwater", "Vivid", "UTW", "Chihiro", "Coalgirls",
-        "Beatrice-Raws", "SCY", "Reinforce", "Setsugen", "Nyanpasu",
-        "Kaleido-Subs", "Aesenshi", "FLan", "ANE", "Licca",
-        "PAS", "Pog42", "GST", "Drag", "Crow",
-        // Groupes P2P généralistes
-        "YIFY", "YTS", "RARBG", "FGT", "EVO", "SPARKS", "GECKOS",
-        "ROVERS", "FLEET", "DRONES", "PSYCHD", "DEFLATE", "CMRG",
-        "iFT", "TEPES", "TOMMY", "NTb", "playWEB", "APEX",
-        "SMURF", "SUGAR", "KiNGS", "TBS", "FLUX", "GOSSIP",
-        "MZABI", "WATCHER", "JETIX", "HONE", "WELP", "GNOME",
-        "BONSAI", "HORIZON", "CAKES", "NAISU", "LAZY",
-        "TURG", "KOGi", "BLUDV", "YELLO", "VARYG", "KOGI",
-        "EDPH", "MIXED", "BLUEFOX", "XZVCD", "BUYMORE", "PLZPROPER",
-        "Slay3R", "Slay3r", "EXTREME", "PREM", "ACOOL", "SYNAPSE",
-        "BLURAY-GROUP", "FRENSHiCK", "PiMPAND",
-        "QCF", "WARPZONE", "STVFRENCH", "TFSERIES", "FRENCH-RELEASE",
-        "HARIBO", "STVFR", "FREEFR", "MiXED", "VF2HD",
-        "NOTEAM", "TEAM-W4F", "W4F", "ZT", "SH",
-        "HDForever", "HDFever", "K7", "PHD", "ATeam", "ATB",
-        "THREESOME", "NEMO", "NOTAG",
-        "AMIABLE", "BATV", "BiPOLAR", "BRMP",
-        "CADAVER", "CHD", "CRiMSON", "CTRLweb", "D-Z0N3",
-        "DON", "EbP", "ESiR", "FiHTV", "FLAME",
-        "FoV", "FTW-HD", "GHOULS", "GiMCHi", "GROUP",
-        "HiDt", "HiSD", "HDS", "INFLATE", "iNK",
-        "JYK", "KASHMiR", "KiMCHI", "LCHD", "LEGi0N",
-        "LiBRARiANS", "LPCM", "MA", "MaNiAcs", "MBLURAYFR",
-        "MCR", "MkvCage", "MLRips", "MTeam", "NTG",
-        "NTR", "OMFUG", "ORENJI", "OZL", "PENN",
-        "PSA", "QOQ", "RCDiVX", "REGRET", "RENCODE",
-        "RightSizeMe", "SADPANDA", "SHITBOX", "SiMPLE",
-        "SiNNERS", "SKiDROW", "SLOMO", "SNOW",
-        "SPEC", "STRIFE", "STUTTERSHIT", "SUNSCREEN", "SURCODE",
-        "SWTYBLZ", "TERMINAL", "THORA", "THRONE",
-        "TM", "TRiToN", "TRUSTNO1", "URANiME", "USAViD",
-        "VETO", "VietHD", "ViSUM", "VORE", "W4NK3R",
-        "WAF", "WiKi", "WMD", "WOMO",
-        "ZQ", "dAV1nci", "lvl99",
-    ];
-    GROUPS.iter()
-        .flat_map(|g| {
-            let escaped = regex::escape(g);
-            // Pattern 1 : séparateur optionnel + groupe + séparateur optionnel en fin
-            let p1 = InnerRegex::new(&format!(r"(?i)\s*[-–_]?\s*{}\s*[-–]?\s*$", escaped)).unwrap();
-            // Pattern 2 : collé après un token alphanumérique (ex: "x264-Tsundere-Raws")
-            // Sans lookbehind : on matche [alnum]-groupe en fin de chaîne
-            let p2 = InnerRegex::new(&format!(r"(?i)\b(?:x264|x265|H264|H265|HEVC|AVC|AV1|XviD|DivX|VP9|VC-1)-{}\s*$", escaped)).unwrap();
-            vec![p1, p2]
-        })
+    BUILTIN_GROUP_NAMES
+        .iter()
+        .flat_map(|g| builtin_group_patterns(g))
         .collect()
 });
+
+// ── Groupes personnalisés (ajoutés depuis l'UI) ───────────────────────────
+
+/// Longueur maximale (en caractères) d'un nom de groupe personnalisé.
+pub const MAX_CUSTOM_GROUP_LEN: usize = 40;
+
+struct CustomGroup {
+    name: String,
+    patterns: Vec<InnerRegex>,
+}
+
+static CUSTOM_GROUPS: Lazy<RwLock<Vec<CustomGroup>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Nettoie et valide un nom de groupe saisi par l'utilisateur.
+///
+/// - espaces de bord retirés, espaces internes réduits à un seul ;
+/// - `[Group]` / `(Group)` accepté : les délimiteurs englobants sont retirés ;
+/// - refuse : vide, trop long, caractères de contrôle, `/` `\` (chemins) ;
+/// - refuse un nom ne contenant aucun caractère alphanumérique.
+///
+/// Ne vérifie PAS les doublons (voir [`is_group_known`]).
+pub fn normalize_group_name(raw: &str) -> Result<String, String> {
+    let mut name = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    for (open, close) in [('[', ']'), ('(', ')'), ('{', '}')] {
+        if name.starts_with(open) && name.ends_with(close) && name.chars().count() >= 2 {
+            name = name[open.len_utf8()..name.len() - close.len_utf8()].trim().to_string();
+        }
+    }
+    if name.is_empty() {
+        return Err("Le nom du groupe est vide.".into());
+    }
+    if name.chars().count() > MAX_CUSTOM_GROUP_LEN {
+        return Err(format!("Nom trop long ({MAX_CUSTOM_GROUP_LEN} caractères maximum)."));
+    }
+    if name.chars().any(|c| c.is_control() || c == '/' || c == '\\') {
+        return Err("Caractères non autorisés (contrôle, / ou \\).".into());
+    }
+    if !name.chars().any(|c| c.is_alphanumeric()) {
+        return Err("Le nom doit contenir au moins une lettre ou un chiffre.".into());
+    }
+    Ok(name)
+}
+
+/// `true` si `name` existe déjà (insensible à la casse) dans la liste
+/// intégrée ou parmi les groupes personnalisés.
+pub fn is_group_known(name: &str) -> bool {
+    BUILTIN_GROUP_NAMES.iter().any(|g| g.eq_ignore_ascii_case(name))
+        || custom_group_names().iter().any(|g| g.to_lowercase() == name.to_lowercase())
+}
+
+/// Compile les motifs d'un groupe personnalisé.
+///
+/// Différences avec [`builtin_group_patterns`] :
+/// - le nom est ancré sur une frontière (début de chaîne ou séparateur) pour
+///   qu'un groupe court comme « SH » ne mange pas la fin de « Finish » ;
+/// - `.`, `_` et espace sont interchangeables (le nom de fichier a déjà vu
+///   ses `.` et `_` remplacés par des espaces au moment du nettoyage).
+fn custom_group_patterns(name: &str) -> Vec<InnerRegex> {
+    let body = name
+        .split(|c: char| c == ' ' || c == '.' || c == '_')
+        .filter(|part| !part.is_empty())
+        .map(regex::escape)
+        .collect::<Vec<_>>()
+        .join(r"[\s._]+");
+    // Début : (début de chaîne | un séparateur) puis tous les séparateurs
+    // adjacents, pour ne laisser ni « - » ni espace orphelin devant.
+    let p1 = InnerRegex::new(&format!(r"(?i)(?:^|[\s\-–_])[\s\-–_]*{}\s*[-–]?\s*$", body)).unwrap();
+    let p2 = InnerRegex::new(&format!(r"(?i)\b(?:x264|x265|H264|H265|HEVC|AVC|AV1|XviD|DivX|VP9|VC-1)-{}\s*$", body)).unwrap();
+    vec![p1, p2]
+}
+
+/// Noms des groupes personnalisés, dans l'ordre d'ajout.
+pub fn custom_group_names() -> Vec<String> {
+    CUSTOM_GROUPS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|g| g.name.clone())
+        .collect()
+}
+
+/// Remplace l'ensemble des groupes personnalisés (utilisé au démarrage et
+/// après chaque modification). Les entrées invalides ou en doublon (y compris
+/// avec la liste intégrée) sont ignorées silencieusement.
+pub fn set_custom_groups(names: &[String]) {
+    let mut out: Vec<CustomGroup> = Vec::new();
+    for raw in names {
+        let Ok(name) = normalize_group_name(raw) else { continue };
+        let lower = name.to_lowercase();
+        let dup = BUILTIN_GROUP_NAMES.iter().any(|g| g.to_lowercase() == lower)
+            || out.iter().any(|g| g.name.to_lowercase() == lower);
+        if dup { continue; }
+        let patterns = custom_group_patterns(&name);
+        out.push(CustomGroup { name, patterns });
+    }
+    *CUSTOM_GROUPS.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
+
+/// Supprime des groupes de release de `base` : d'abord la liste intégrée,
+/// puis les groupes personnalisés. C'est le point d'entrée unique utilisé
+/// par le pipeline de `clean_filename`.
+pub fn strip_known_groups(base: &str) -> String {
+    let mut out = base.to_string();
+    for re in KNOWN_GROUPS.iter() {
+        out = re.replace_all(&out, " ").to_string();
+    }
+    let custom = CUSTOM_GROUPS.read().unwrap_or_else(|e| e.into_inner());
+    for g in custom.iter() {
+        for re in &g.patterns {
+            out = re.replace_all(&out, " ").to_string();
+        }
+    }
+    out
+}

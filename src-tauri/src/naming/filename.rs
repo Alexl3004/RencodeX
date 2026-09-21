@@ -180,9 +180,7 @@ pub fn clean_filename(
     // On détecte avant tout remplacement pour ne pas rater des patterns
     // qui disparaîtraient lors du nettoyage.
 
-    let provider = regex::PROVIDER.captures(&base_raw)
-        .map(|c| c[1].to_uppercase())
-        .unwrap_or_default();
+    let provider = regex::detect_provider(&base_raw);
 
     // L'année est dans le groupe 1 du nouveau pattern (le contexte avant n'est pas capturé)
     let year = regex::YEAR.captures(&base_raw)
@@ -238,9 +236,7 @@ pub fn clean_filename(
 
     // 2d. Groupes connus — premier passage sur le nom brut nettoyé
     // (attrape les formes " - GroupName" avant suppression des tech tags)
-    for re in regex::KNOWN_GROUPS.iter() {
-        base = re.replace_all(&base, " ").to_string();
-    }
+    base = regex::strip_known_groups(&base);
 
     // ── Phase 3 : Résolution ────────────────────────────────────────────
 
@@ -389,9 +385,8 @@ pub fn clean_filename(
     base = regex::HDR.replace_all(&base, " ").to_string();
     base = regex::EDITION.replace_all(&base, " ").to_string();
 
-    for r in regex::TECH_TAGS.iter() {
-        base = r.replace_all(&base, " ").to_string();
-    }
+    // Tags intégrés (sauf ceux désactivés dans l'UI) puis tags personnalisés.
+    base = regex::strip_tech_tags(&base);
 
     base = regex::AUDIO_CODEC_NUM.replace_all(&base, " ").to_string();
     base = regex::AUDIO_DD.replace_all(&base, " ").to_string();
@@ -400,13 +395,11 @@ pub fn clean_filename(
     base = regex::H264_SPACE.replace_all(&base, " ").to_string();
     base = regex::H265_SPACE.replace_all(&base, " ").to_string();
 
-    base = regex::PROVIDER.replace_all(&base, " ").to_string();
+    base = regex::strip_providers(&base);
 
     // Second passage KNOWN_GROUPS : après suppression des tech tags,
     // les formes collées type "x264-Tsundere-Raws" sont maintenant accessibles.
-    for re in regex::KNOWN_GROUPS.iter() {
-        base = re.replace_all(&base, " ").to_string();
-    }
+    base = regex::strip_known_groups(&base);
 
     // Second passage TRAIL_GROUP : cas résiduels après nettoyage technique.
     try_strip_trail_group(&mut base);

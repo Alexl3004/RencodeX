@@ -1,17 +1,18 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { Tag, AlignLeft, Users, Eye } from "@lucide/svelte";
+  import { Tag, AlignLeft, Users, Eye, ListFilter } from "@lucide/svelte";
 
   import TagsTab from "./TagsTab.svelte";
   import FormatTab from "./FormatTab.svelte";
   import TeamTab from "./TeamTab.svelte";
+  import GroupsTab from "./GroupsTab.svelte";
   import PreviewTab from "./PreviewTab.svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
   // ── Navigation ─────────────────────────────────────────────────────────────
 
-  type SectionId = "tags" | "format" | "team" | "preview";
+  type SectionId = "tags" | "format" | "team" | "groups" | "preview";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -23,6 +24,7 @@
         { id: "tags",    label: "Tags",   icon: Tag,      desc: "Glisser · activer"  },
         { id: "format",  label: "Format", icon: AlignLeft, desc: "Casse · séparateurs" },
         { id: "team",    label: "Groupe", icon: Users,    desc: "non définie"         },
+        { id: "groups", label: "Exclusions", icon: ListFilter, desc: "Groupes · tags · providers"  },
       ],
     },
     {
@@ -191,6 +193,8 @@
       />
     {:else if activeSection === "team"}
       <TeamTab {team} {previewSeries} />
+    {:else if activeSection === "groups"}
+      <GroupsTab />
     {:else if activeSection === "preview"}
       <PreviewTab
         {previewSeries}

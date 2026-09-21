@@ -277,7 +277,13 @@ function createEncoder() {
     setSubOverride:            filesStore.setSubOverride,
     setGlobalCodecOverride:    filesStore.setGlobalCodecOverride,
     renameFile:                filesStore.renameFile,
+    recomputeNames:            filesStore.recomputeNames,
     reorderFiles:              filesStore.reorderFiles,
+    // Réordonnancement pendant l'encodage : distinct de `reorderFiles` (qui
+    // ne fait que réordonner le tableau local) — celui-ci répercute aussi le
+    // déplacement dans la file d'attente côté backend Rust, seul endroit qui
+    // détermine l'ordre réel d'encodage une fois le batch démarré.
+    reorderQueue:              (fromPath: string, toPath: string) => encodingStore.reorderQueue(fromPath, toPath),
     setExtractSelectionMode:   filesStore.setExtractSelectionMode,
     toggleExtractSelection:    filesStore.toggleExtractSelection,
     setExtractSelection:       filesStore.setExtractSelection,

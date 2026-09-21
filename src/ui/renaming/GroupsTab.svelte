@@ -1,0 +1,372 @@
+<script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
+  import { Users, Tag, Tv } from "@lucide/svelte";
+  import { onMount } from "svelte";
+  import ExclusionList, {
+    type ExclusionConfig,
+  } from "./ExclusionList.svelte";
+
+  // ── Types & état ────────────────────────────────────────────────────────────
+
+  type KnownGroups = { builtin: string[]; custom: string[] };
+  type Toggleable = { builtin: string[]; custom: string[]; disabled: string[] };
+  type Mode = "groups" | "tags" | "providers";
+
+  let mode = $state<Mode>("groups");
+  let loading = $state(true);
+  let loadError = $state("");
+
+  let gBuiltin = $state<string[]>([]);
+  let gCustom = $state<string[]>([]);
+
+  let tBuiltin = $state<string[]>([]);
+  let tCustom = $state<string[]>([]);
+  let tDisabled = $state<string[]>([]);
+
+  let pBuiltin = $state<string[]>([]);
+  let pCustom = $state<string[]>([]);
+  let pDisabled = $state<string[]>([]);
+
+  // ── Configuration des trois onglets ─────────────────────────────────────────
+  // Une seule source de vérité pour les libellés : le composant de liste est
+  // identique pour les trois types, seuls le texte et les commandes changent.
+
+  const MODES: {
+    id: Mode;
+    label: string;
+    icon: typeof Users;
+    sample: string;
+    config: ExclusionConfig;
+  }[] = [
+    {
+      id: "groups",
+      label: "Groupes de release",
+      icon: Users,
+      sample: "SubsPlease, YIFY…",
+      config: {
+        singular: "groupe",
+        plural: "groupes",
+        placeholder: "ex : MonGroupe, Kizuna…",
+        maxLen: 40, // miroir de MAX_CUSTOM_GROUP_LEN côté Rust
+        rule: "Le nom du groupe est retiré quand il termine le nom du fichier.",
+        note: "Reconnu après un tiret ou un codec (BluRay-MonGroupe, x264-MonGroupe).",
+        example: {
+          before: [
+            { text: "Show.S01E01.1080p.BluRay" },
+            { text: "-MonGroupe", removed: true },
+          ],
+          after: "Show S01E01 1080p BluRay",
+        },
+        addCmd: "add_custom_group",
+        removeCmd: "remove_custom_group",
+        stripBrackets: true,
+      },
+    },
+    {
+      id: "tags",
+      label: "Tags techniques",
+      icon: Tag,
+      sample: "x264, MULTI, REMUX…",
+      config: {
+        singular: "tag",
+        plural: "tags",
+        placeholder: "ex : DUAL, SUBBED…",
+        maxLen: 40, // miroir de MAX_CUSTOM_TECH_TAG_LEN côté Rust
+        rule: "Le tag est retiré partout dans le nom, à condition de former un mot entier.",
+        note: "DUAL est retiré de Film.DUAL.1080p, mais DUALITY n'est pas touché.",
+        example: {
+          before: [
+            { text: "Film.2010." },
+            { text: "DUAL", removed: true },
+            { text: ".1080p.BluRay" },
+          ],
+          after: "Film 2010 1080p BluRay",
+        },
+        addCmd: "add_custom_tech_tag",
+        removeCmd: "remove_custom_tech_tag",
+        toggleCmd: "set_tech_tag_enabled",
+      },
+    },
+    {
+      id: "providers",
+      label: "Providers",
+      icon: Tv,
+      sample: "AMZN, NF, ATVP…",
+      config: {
+        singular: "provider",
+        plural: "providers",
+        placeholder: "ex : MAX, PARA, VIKI…",
+        maxLen: 15, // miroir de MAX_CUSTOM_PROVIDER_LEN côté Rust
+        rule: "Le sigle de la plateforme est retiré partout dans le nom, à condition de former un mot entier.",
+        note: "MAX est retiré de Show.S01E01.MAX.WEB-DL, mais MAXIME n'est pas touché.",
+        example: {
+          before: [
+            { text: "Show.S01E01.1080p." },
+            { text: "MAX", removed: true },
+            { text: ".WEB-DL" },
+          ],
+          after: "Show S01E01 1080p WEB-DL",
+        },
+        addCmd: "add_custom_provider",
+        removeCmd: "remove_custom_provider",
+        toggleCmd: "set_provider_enabled",
+      },
+    },
+  ];
+
+  let counts = $derived({
+    groups: gCustom.length,
+    tags: tCustom.length,
+    providers: pCustom.length,
+  });
+
+  // ── Chargement ──────────────────────────────────────────────────────────────
+
+  async function load() {
+    loading = true;
+    loadError = "";
+    try {
+      const [groups, tags, providers] = await Promise.all([
+        invoke<KnownGroups>("get_known_groups"),
+        invoke<Toggleable>("get_tech_tags"),
+        invoke<Toggleable>("get_providers"),
+      ]);
+      gBuiltin = groups.builtin;
+      gCustom = groups.custom;
+      tBuiltin = tags.builtin;
+      tCustom = tags.custom;
+      tDisabled = tags.disabled;
+      pBuiltin = providers.builtin;
+      pCustom = providers.custom;
+      pDisabled = providers.disabled;
+    } catch (e) {
+      loadError = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  onMount(load);
+
+  // ── Navigation clavier (flèches gauche / droite sur la barre d'onglets) ─────
+
+  function onTabKeydown(e: KeyboardEvent) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const i = MODES.findIndex((m) => m.id === mode);
+    const next = (i + (e.key === "ArrowRight" ? 1 : -1) + MODES.length) % MODES.length;
+    mode = MODES[next].id;
+    document.getElementById(`excl-tab-${mode}`)?.focus();
+  }
+
+  let active = $derived(MODES.find((m) => m.id === mode)!);
+</script>
+
+<section class="content-section">
+  <header class="section-header">
+    <div>
+      <h2 class="section-title">Exclusions</h2>
+      <p class="section-desc">
+        Éléments retirés du titre quand un fichier est analysé. Choisissez le
+        type d'élément à gérer, puis ajoutez ceux qui manquent.
+      </p>
+    </div>
+  </header>
+
+  <div
+    class="mode-tabs"
+    role="tablist"
+    aria-label="Type d'exclusion"
+    tabindex="-1"
+    onkeydown={onTabKeydown}
+  >
+    {#each MODES as m (m.id)}
+      {@const selected = mode === m.id}
+      <button
+        type="button"
+        role="tab"
+        id={`excl-tab-${m.id}`}
+        aria-selected={selected}
+        aria-controls="excl-panel"
+        tabindex={selected ? 0 : -1}
+        class="mode-tab"
+        class:mode-tab--active={selected}
+        onclick={() => (mode = m.id)}
+      >
+        <span class="mode-tab-icon"><m.icon class="w-4 h-4" /></span>
+        <span class="mode-tab-text">
+          <span class="mode-tab-label">
+            {m.label}
+            {#if !loading && counts[m.id] > 0}
+              <span class="mode-tab-badge" title="Ajouts personnalisés">+{counts[m.id]}</span>
+            {/if}
+          </span>
+          <span class="mode-tab-sample">{m.sample}</span>
+        </span>
+      </button>
+    {/each}
+  </div>
+
+  <div id="excl-panel" role="tabpanel" aria-labelledby={`excl-tab-${mode}`}>
+    {#if loading}
+      <div class="info-callout">Chargement…</div>
+    {:else if loadError}
+      <div class="info-callout info-callout--error">
+        Impossible de charger la liste : {loadError}
+        <button type="button" class="link-btn" onclick={load}>Réessayer</button>
+      </div>
+    {:else}
+      {#key mode}
+        {#if mode === "groups"}
+          <ExclusionList config={active.config} builtin={gBuiltin} bind:custom={gCustom} />
+        {:else if mode === "tags"}
+          <ExclusionList
+            config={active.config}
+            builtin={tBuiltin}
+            bind:custom={tCustom}
+            bind:disabled={tDisabled}
+          />
+        {:else}
+          <ExclusionList
+            config={active.config}
+            builtin={pBuiltin}
+            bind:custom={pCustom}
+            bind:disabled={pDisabled}
+          />
+        {/if}
+      {/key}
+    {/if}
+  </div>
+</section>
+
+<style>
+  .content-section {
+    padding: 28px 24px;
+  }
+  .section-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .section-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text);
+    letter-spacing: -0.02em;
+    margin: 0 0 6px;
+  }
+  .section-desc {
+    font-size: 12px;
+    color: var(--color-subtext);
+    line-height: 1.6;
+    max-width: 460px;
+    margin: 0;
+  }
+
+  /* ── Barre d'onglets ── */
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  .mode-tab {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    padding: 11px 12px;
+    text-align: left;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-panel);
+    color: var(--color-subtext);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .mode-tab:hover {
+    border-color: var(--color-subtext2);
+    color: var(--color-text);
+  }
+  .mode-tab:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+  .mode-tab--active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel));
+    color: var(--color-text);
+  }
+  .mode-tab-icon {
+    display: inline-flex;
+    margin-top: 1px;
+    color: var(--color-subtext);
+  }
+  .mode-tab--active .mode-tab-icon {
+    color: var(--color-accent);
+  }
+  .mode-tab-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .mode-tab-label {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .mode-tab-badge {
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: var(--radius-full);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 400;
+    line-height: 14px;
+    color: var(--color-text);
+  }
+  .mode-tab-sample {
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    color: var(--color-subtext2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 720px) {
+    .mode-tabs {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ── États chargement / erreur ── */
+  .info-callout {
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    font-size: 12px;
+    color: var(--color-subtext);
+    line-height: 1.5;
+  }
+  .info-callout--error {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+  }
+  .link-btn {
+    margin-left: 8px;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--color-text);
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: inherit;
+  }
+</style>

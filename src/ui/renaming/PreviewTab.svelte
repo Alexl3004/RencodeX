@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
+  import { encoder } from "$lib/stores/encoder.svelte";
   import { formatSeasonEpisode } from "$lib/stores/naming";
   import type {
+    CleanedName,
     TagId,
     TitleCaseMode,
     ResolutionCase,
@@ -50,6 +53,88 @@
     provCase: ProviderCase;
     yearFormat: YearFormat;
   } = $props();
+
+  // ── Test de nom en direct ──────────────────────────────────────────────────
+  // Passe le nom brut collé dans `clean_filename` (backend Rust, donc avec la
+  // liste actuelle des groupes de release) puis applique les réglages de
+  // nommage courants. Aucun fichier n'a besoin d'être importé.
+
+  let testInput = $state("");
+  let testCleaned = $state<CleanedName | null>(null);
+  let testError = $state("");
+  let testLoading = $state(false);
+  let testSeq = 0; // ignore les réponses obsolètes si l'utilisateur tape vite
+
+  $effect(() => {
+    const raw = testInput.trim();
+    if (!raw) {
+      testCleaned = null;
+      testError = "";
+      testLoading = false;
+      return;
+    }
+    testLoading = true;
+    const seq = ++testSeq;
+    const timer = setTimeout(() => {
+      invoke<CleanedName>("clean_filename", {
+        raw,
+        audioLangs: [],
+        subLangs: [],
+      })
+        .then((r) => {
+          if (seq !== testSeq) return;
+          testCleaned = r;
+          testError = "";
+        })
+        .catch((e) => {
+          if (seq !== testSeq) return;
+          testCleaned = null;
+          testError = String(e);
+        })
+        .finally(() => {
+          if (seq === testSeq) testLoading = false;
+        });
+    }, 200);
+    return () => clearTimeout(timer);
+  });
+
+  // Nom final avec les réglages actuels (sans pistes : tag audio vide).
+  // Dépend de `encoder.*` via getDisplayName, donc se met à jour si les
+  // réglages changent pendant que l'onglet est ouvert.
+  let testFinalName = $derived.by(() => {
+    if (!testCleaned) return "";
+    return encoder.getDisplayName({
+      cleaned: testCleaned,
+      output_name: "",
+      path: "",
+      filename: "",
+      size_mb: 0,
+      duration_secs: 0,
+      fps: 0,
+      audio_langs: [],
+      sub_langs: [],
+      streams: [],
+      status: "ready",
+      output_ext: ".mkv",
+      sub_extract_status: "none",
+      external_subs: [],
+    });
+  });
+
+  let testFields = $derived(
+    testCleaned
+      ? [
+          { key: "Titre", val: testCleaned.title },
+          { key: "Année", val: testCleaned.year },
+          { key: "Saison/Épisode", val: testCleaned.season_episode },
+          { key: "Édition", val: testCleaned.edition },
+          { key: "Résolution", val: testCleaned.resolution },
+          { key: "Source", val: testCleaned.source },
+          { key: "HDR", val: testCleaned.hdr },
+          { key: "Provider", val: testCleaned.provider },
+        ]
+      : [],
+  );
 </script>
 
 <section class="content-section">
@@ -61,6 +146,50 @@
       </p>
     </div>
   </header>
+
+  <!-- Test de nom en direct -->
+  <div class="test-box">
+    <div class="pnb-label">TEST DE NOM · COLLER UN NOM DE FICHIER BRUT</div>
+    <input
+      type="text"
+      bind:value={testInput}
+      placeholder="ex : [SubsPlease] Show Name - 05 (1080p) [ABCD1234].mkv"
+      class="text-input"
+      spellcheck="false"
+      autocomplete="off"
+    />
+
+    {#if testError}
+      <div class="test-error">{testError}</div>
+    {:else if testCleaned}
+      <div class="test-result" class:test-result--loading={testLoading}>
+        <div class="pnb-label" style="margin-top:14px;">
+          RÉSULTAT DE clean_filename
+        </div>
+        <div class="test-fields">
+          {#each testFields as f}
+            <div class="pp-row">
+              <span class="pp-key">{f.key}</span>
+              <span class="pp-val" class:pp-val--empty={!f.val}>{f.val || "—"}</span>
+            </div>
+          {/each}
+        </div>
+
+        <div class="pnb-label" style="margin-top:14px;">NOM SUGGÉRÉ (BACKEND)</div>
+        <div class="pnb-name">{testCleaned.suggested || "—"}</div>
+
+        <div class="pnb-label" style="margin-top:14px;">
+          NOM FINAL · RÉGLAGES ACTUELS (SANS PISTES)
+        </div>
+        <div class="pnb-name">{testFinalName || "—"}</div>
+      </div>
+    {:else if testInput.trim() === ""}
+      <p class="test-hint">
+        Le résultat utilise la liste de groupes de release actuelle du
+        backend : un groupe encore présent dans « Titre » n'est pas reconnu.
+      </p>
+    {/if}
+  </div>
 
   <!-- Noms générés -->
   <div class="preview-name-box">
@@ -176,6 +305,61 @@
     line-height: 1.6;
     max-width: 380px;
     margin: 0;
+  }
+
+  .test-box {
+    padding: 18px 20px;
+    border-radius: var(--radius-sm);
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    margin-bottom: 20px;
+  }
+  .text-input {
+    width: 100%;
+    font-family: "Geist Mono", monospace;
+    font-size: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    outline: none;
+    transition: border-color 0.15s;
+    box-sizing: border-box;
+  }
+  .text-input:focus {
+    border-color: var(--color-accent);
+  }
+  .text-input::placeholder {
+    color: var(--color-subtext2);
+  }
+  .test-result {
+    transition: opacity 0.12s;
+  }
+  .test-result--loading {
+    opacity: 0.6;
+  }
+  .test-fields {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .test-hint {
+    font-size: 11px;
+    color: var(--color-subtext);
+    line-height: 1.5;
+    margin: 10px 0 0;
+  }
+  .test-error {
+    margin-top: 12px;
+    font-family: "Geist Mono", monospace;
+    font-size: 11px;
+    color: var(--color-danger);
+    word-break: break-all;
+  }
+  .pp-val--empty {
+    color: var(--color-subtext2);
+    font-weight: 400;
   }
 
   .preview-name-box {

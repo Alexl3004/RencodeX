@@ -163,6 +163,19 @@ pub fn skip_encoding() {
     crate::state::skip_ffmpeg_process();
 }
 
+/// Réordonne deux fichiers pas encore démarrés dans la file d'attente,
+/// pendant que l'encodage est en cours (drag & drop d'une ligne "queued").
+/// N'a aucun effet sur le fichier en cours d'encodage — seuls les jobs
+/// encore en attente peuvent être déplacés.
+///
+/// Renvoie `false` si l'un des deux jobs n'est plus dans la file (déjà
+/// démarré/terminé entre le drag et le drop) : l'UI doit alors ignorer le
+/// déplacement local et laisser l'ordre affiché inchangé.
+#[tauri::command]
+pub fn reorder_queue(from_job_id: String, to_job_id: String) -> bool {
+    crate::state::reorder_pending_queue(&from_job_id, &to_job_id)
+}
+
 #[tauri::command]
 pub fn get_paused() -> bool {
     PAUSE.load(Ordering::Relaxed)

@@ -15,6 +15,7 @@
     FilePlus2,
     Trash2,
     ScanEye,
+    RefreshCw,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -250,6 +251,24 @@
     onclose();
   }
 
+  async function recomputeNames() {
+    if (!menu) return;
+    // Multi-sélection : même logique que « Changer les pistes »
+    const targets = isBatchMode
+      ? [...encoder.selectedForEncoding]
+      : [menu.file.path];
+    onclose();
+    const { total, changed } = await encoder.recomputeNames(targets);
+    if (total === 0) {
+      encoder.log("Recalcul des noms : aucun fichier éligible", "warn");
+    } else {
+      encoder.log(
+        `Noms recalculés : ${changed} modifié${changed > 1 ? "s" : ""} sur ${total} fichier${total > 1 ? "s" : ""}`,
+        changed > 0 ? "success" : "info",
+      );
+    }
+  }
+
   async function addSub(file: AppFile) {
     onclose();
     const dialog = await import("@tauri-apps/plugin-dialog");
@@ -371,6 +390,20 @@
     >
       <Tag class="w-3.5 h-3.5 shrink-0" />
       Renommer
+    </button>
+
+    <!-- Recalculer le nom (re-nettoyage avec les groupes actuels) -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={!isBatchMode && !menu.file.cleaned}
+      title="Relance le nettoyage du nom d'origine avec les groupes de release actuels"
+      onclick={recomputeNames}
+    >
+      <RefreshCw class="w-3.5 h-3.5 shrink-0" />
+      Recalculer {isBatchMode ? `les noms (${encoder.selectedForEncoding.size})` : "le nom"}
     </button>
 
     <div class="ctx-sep"></div>
