@@ -126,7 +126,7 @@
     const labels: Record<string, string> = {
       fast: "Rapide", balanced: "Équilibré", quality: "Qualité", archive: "Archive",
     };
-    return labels[id] ?? null;
+    return labels[id] ?? encoder.customPresets.find((p) => p.id === id)?.label ?? null;
   });
   let videoSummary = $derived(
     encoder.videoMode === "copy" ? "Copie" : `H.265 · CRF ${encoder.crf} · ${(encoder.preset ?? "p5").toUpperCase()}`

@@ -36,6 +36,7 @@ import {
 
 const ACTIVE_PRESET_KEY   = "rencodeX:activePresetId";
 const AUDIO_PRESETS_KEY   = "rencodeX:audioPresets";
+const ENCODE_PRESETS_KEY  = "rencodeX:encodePresets";
 /** @deprecated Supprimé — les prefs de nommage sont désormais gérées exclusivement par Tauri. */
 const _LEGACY_RENAMING_KEY = "rencodeX:renaming";
 
@@ -198,17 +199,81 @@ function saveCustomAudioPresets(presets: AudioPreset[]): void {
 
 // ─── Store préférences ────────────────────────────────────────────────────────
 
+// ─── Helpers de persistance préréglages d'encodage custom ────────────────────
+
+const VALID_MULTIPASS = new Set(["disabled", "qres", "fullres"]);
+
+/** Ne garde que les entrées qui ressemblent à un EncodePreset valide (et les normalise). */
+function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
+  if (!Array.isArray(parsed)) return [];
+  const out: EncodePreset[] = [];
+  const seen = new Set<string>(BUILTIN_PRESETS.map((b) => b.id));
+  for (const p of parsed) {
+    if (
+      !p ||
+      typeof p.id !== "string" || !p.id || p.id === "custom" || seen.has(p.id) ||
+      typeof p.label !== "string" || !p.label.trim() ||
+      typeof p.crf !== "number" ||
+      typeof p.preset !== "string"
+    ) continue;
+    seen.add(p.id);
+    out.push({
+      id:              p.id,
+      label:           p.label.trim().slice(0, 40),
+      crf:             Math.min(51, Math.max(0, Math.round(p.crf))),
+      preset:          p.preset,
+      videoMode:       p.videoMode === "copy" ? "copy" : "encode",
+      audioCodecRules: p.audioCodecRules && typeof p.audioCodecRules === "object"
+                         ? { ...p.audioCodecRules }
+                         : { ...AUDIO_RULES_SMART },
+      audioBitrate:    typeof p.audioBitrate === "number" ? p.audioBitrate : 192,
+      spatialAq:       !!p.spatialAq,
+      temporalAq:      !!p.temporalAq,
+      aqStrength:      typeof p.aqStrength === "number" ? p.aqStrength : 8,
+      multipass:       VALID_MULTIPASS.has(p.multipass) ? p.multipass : "disabled",
+    });
+  }
+  return out;
+}
+
+function loadCustomEncodePresets(): EncodePreset[] {
+  try {
+    const raw = localStorage.getItem(ENCODE_PRESETS_KEY);
+    if (!raw) return [];
+    return sanitizeEncodePresets(JSON.parse(raw));
+  } catch { return []; }
+}
+
+function saveCustomEncodePresets(presets: EncodePreset[]): void {
+  try {
+    localStorage.setItem(ENCODE_PRESETS_KEY, JSON.stringify(presets));
+  } catch { /* storage indisponible */ }
+}
+
+function _readActivePreset(): string | null {
+  if (typeof localStorage === "undefined") return "balanced";
+  try {
+    const v = localStorage.getItem(ACTIVE_PRESET_KEY);
+    if (v === null) return "balanced";
+    if (v === "custom") return null;
+    const known =
+      BUILTIN_PRESETS.some((p) => p.id === v) ||
+      loadCustomEncodePresets().some((p) => p.id === v);
+    return known ? v : null;
+  } catch {
+    return "balanced";
+  }
+}
+
 function createPrefsStore() {
   // Encodage
   let crf    = $state(28);
   let preset = $state("p5");
 
   // Préréglage actif (null = paramètres personnalisés)
-  let activePresetId = $state<string | null>(
-    typeof localStorage !== "undefined"
-      ? localStorage.getItem(ACTIVE_PRESET_KEY)
-      : null,
-  );
+  // Valeur stockée : absente = jamais choisi ("balanced" par défaut),
+  // "custom" = paramètres avancés, sinon id d'un préréglage intégré.
+  let activePresetId = $state<string | null>(_readActivePreset());
 
   // Nommage
   let seasonEpisodeFormat = $state<SeasonEpisodeFormat>("S01E01");
@@ -257,6 +322,11 @@ function createPrefsStore() {
   let aqStrength      = $state(8);
   let multipass       = $state<MultipassMode>("disabled");
   let container       = $state<ContainerFormat>("mkv");
+
+  // Préréglages d'encodage créés par l'utilisateur (localStorage)
+  let customPresets = $state<EncodePreset[]>(
+    typeof localStorage !== "undefined" ? loadCustomEncodePresets() : [],
+  );
 
   // Préréglages audio custom (chargés depuis localStorage)
   let customAudioPresets = $state<AudioPreset[]>(
@@ -503,15 +573,87 @@ function createPrefsStore() {
 
   function _markCustom() {
     activePresetId = null;
-    try { localStorage.removeItem(ACTIVE_PRESET_KEY); } catch { /* */ }
+    try { localStorage.setItem(ACTIVE_PRESET_KEY, "custom"); } catch { /* */ }
+  }
+
+  /** Tous les préréglages d'encodage (intégrés + créés par l'utilisateur). */
+  function allEncodePresets(): EncodePreset[] {
+    return [...BUILTIN_PRESETS, ...customPresets];
+  }
+
+  /** Crée un préréglage à partir des réglages actuels et l'active. */
+  function saveEncodePreset(label: string): EncodePreset | null {
+    const name = label.trim().slice(0, 40);
+    if (!name) return null;
+    const newPreset: EncodePreset = {
+      id:              `enc_custom_${Date.now()}`,
+      label:           name,
+      crf,
+      preset,
+      videoMode,
+      audioCodecRules: { ...audioCodecRules },
+      audioBitrate,
+      spatialAq,
+      temporalAq,
+      aqStrength,
+      multipass,
+    };
+    customPresets = [...customPresets, newPreset];
+    saveCustomEncodePresets(customPresets);
+    activePresetId = newPreset.id;
+    try { localStorage.setItem(ACTIVE_PRESET_KEY, newPreset.id); } catch { /* */ }
+    return newPreset;
+  }
+
+  /** Écrase un préréglage créé par l'utilisateur avec les réglages actuels. */
+  function overwriteEncodePreset(id: string) {
+    if (!customPresets.some((p) => p.id === id)) return;
+    customPresets = customPresets.map((p) =>
+      p.id === id
+        ? {
+            ...p,
+            crf, preset, videoMode,
+            audioCodecRules: { ...audioCodecRules },
+            audioBitrate, spatialAq, temporalAq, aqStrength, multipass,
+          }
+        : p,
+    );
+    saveCustomEncodePresets(customPresets);
+    activePresetId = id;
+    try { localStorage.setItem(ACTIVE_PRESET_KEY, id); } catch { /* */ }
+  }
+
+  function renameEncodePreset(id: string, newLabel: string) {
+    const name = newLabel.trim().slice(0, 40);
+    if (!name) return;
+    customPresets = customPresets.map((p) => (p.id === id ? { ...p, label: name } : p));
+    saveCustomEncodePresets(customPresets);
+  }
+
+  /** Supprime un préréglage custom. S'il était actif, on garde les valeurs en mode avancé. */
+  function deleteEncodePreset(id: string) {
+    customPresets = customPresets.filter((p) => p.id !== id);
+    saveCustomEncodePresets(customPresets);
+    if (activePresetId === id) _markCustom();
+  }
+
+  function exportCustomEncodePresets(): EncodePreset[] {
+    return loadCustomEncodePresets();
+  }
+
+  function importCustomEncodePresets(raw: unknown) {
+    customPresets = sanitizeEncodePresets(raw);
+    saveCustomEncodePresets(customPresets);
+    if (activePresetId && !allEncodePresets().some((p) => p.id === activePresetId)) _markCustom();
   }
 
   function applyPreset(id: string) {
-    const p = BUILTIN_PRESETS.find((p) => p.id === id);
+    const p = allEncodePresets().find((p) => p.id === id);
     if (!p) return;
 
     crf             = p.crf;
     preset          = p.preset;
+    videoMode       = p.videoMode;
     // Appliquer les règles audio du préréglage (copie profonde)
     audioCodecRules = { ...p.audioCodecRules };
     audioBitrate    = p.audioBitrate;
@@ -743,10 +885,19 @@ function createPrefsStore() {
     get subExtractCustomPath() { return subExtractCustomPath; },
     get showExtractButton()    { return showExtractButton; },
     get customAudioPresets()   { return customAudioPresets; },
+    get customPresets()        { return customPresets; },
 
     load,
     flush,
     applyPreset,
+    markCustom: _markCustom,
+    allEncodePresets,
+    saveEncodePreset,
+    overwriteEncodePreset,
+    renameEncodePreset,
+    deleteEncodePreset,
+    exportCustomEncodePresets,
+    importCustomEncodePresets,
     allAudioPresets,
     applyAudioPreset,
     saveAudioPreset,

@@ -361,10 +361,17 @@ function createEncoder() {
     get subExtractCustomPath() { return prefs.subExtractCustomPath; },
     get showExtractButton()    { return prefs.showExtractButton; },
     get activePresetId()       { return prefs.activePresetId; },
+    get customPresets()        { return prefs.customPresets; },
     get customAudioPresets()   { return prefs.customAudioPresets; },
 
     // Prefs — écriture
     applyPreset:             (id: string) => { prefs.applyPreset(id); filesStore.refreshOutputNames(); },
+    markCustom:              () => prefs.markCustom(),
+    allEncodePresets:        () => prefs.allEncodePresets(),
+    saveEncodePreset:        (label: string) => prefs.saveEncodePreset(label),
+    overwriteEncodePreset:   (id: string) => prefs.overwriteEncodePreset(id),
+    renameEncodePreset:      (id: string, label: string) => prefs.renameEncodePreset(id, label),
+    deleteEncodePreset:      (id: string) => prefs.deleteEncodePreset(id),
     allAudioPresets:         () => prefs.allAudioPresets(),
     applyAudioPreset:        prefs.applyAudioPreset,
     saveAudioPreset:         prefs.saveAudioPreset,

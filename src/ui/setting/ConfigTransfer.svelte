@@ -33,6 +33,8 @@
   let pendingImportJson = $state<string | null>(null);
   // Presets audio custom lus dans le fichier (absents des anciens exports → undefined)
   let pendingAudioPresets: unknown = undefined;
+  // Presets d'encodage custom lus dans le fichier
+  let pendingEncodePresets: unknown = undefined;
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -73,6 +75,7 @@
       // on les injecte dans le JSON exporté.
       const exported = JSON.parse(await invoke<string>("export_config"));
       exported.audio_presets = prefs.exportCustomAudioPresets();
+      exported.encode_presets = prefs.exportCustomEncodePresets();
       const json = JSON.stringify(exported, null, 2);
 
       // Dialogue de sauvegarde natif
@@ -134,6 +137,7 @@
       };
       pendingImportJson = json;
       pendingAudioPresets = parsed.audio_presets;
+      pendingEncodePresets = parsed.encode_presets;
       importStatus = "idle";
     } catch (e) {
       flashStatus("import", "error", `Erreur lecture fichier : ${e}`);
@@ -151,11 +155,15 @@
       if (pendingAudioPresets !== undefined) {
         prefs.importCustomAudioPresets(pendingAudioPresets);
       }
+      if (pendingEncodePresets !== undefined) {
+        prefs.importCustomEncodePresets(pendingEncodePresets);
+      }
       // Recharger les prefs dans le store frontend
       await prefs.load();
       importPreview = null;
       pendingImportJson = null;
       pendingAudioPresets = undefined;
+      pendingEncodePresets = undefined;
       flashStatus("import", "ok", "Configuration importée et appliquée !");
       encoder.log("Config importée avec succès.", "success");
       onImported?.();
@@ -169,6 +177,7 @@
     importPreview = null;
     pendingImportJson = null;
     pendingAudioPresets = undefined;
+    pendingEncodePresets = undefined;
     importStatus = "idle";
   }
 </script>
