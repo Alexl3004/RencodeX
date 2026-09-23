@@ -4,7 +4,7 @@ import { prefs } from "./prefs.store.svelte";
 import { filesStore } from "./files.store.svelte";
 import { encodingStore } from "./encoding.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
-import type { AppFile, NamingOptions } from "./types";
+import type { AppFile, NamingOptions, MediaKind } from "./types";
 import { stats } from "./stats.svelte";
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
@@ -107,7 +107,10 @@ function createEncoder() {
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
       videoMode:       prefs.videoMode,
-    } satisfies NamingOptions);
+    } satisfies NamingOptions, {
+      enabled:   prefs.useTemplate,
+      templates: prefs.namingTemplates,
+    });
   }
 
   // ─── Tag order helpers ────────────────────────────────────────────────────
@@ -185,6 +188,18 @@ function createEncoder() {
   }
   function setKeepJapaneseVer(v: boolean) {
     prefs.setKeepJapaneseVer(v);
+    filesStore.refreshOutputNames();
+  }
+  function setNamingTemplate(kind: MediaKind, tpl: string) {
+    prefs.setNamingTemplate(kind, tpl);
+    filesStore.refreshOutputNames();
+  }
+  function resetNamingTemplate(kind: MediaKind) {
+    prefs.resetNamingTemplate(kind);
+    filesStore.refreshOutputNames();
+  }
+  function setUseTemplate(v: boolean) {
+    prefs.setUseTemplate(v);
     filesStore.refreshOutputNames();
   }
   function resetFormatOptions() {
@@ -328,6 +343,8 @@ function createEncoder() {
     get providerCase()         { return prefs.providerCase; },
     get team()                 { return prefs.team; },
     get keepJapaneseVer()      { return prefs.keepJapaneseVer; },
+    get namingTemplates()      { return prefs.namingTemplates; },
+    get useTemplate()          { return prefs.useTemplate; },
     get preserveDv()           { return prefs.preserveDv; },
     get videoMode()            { return prefs.videoMode; },
     get audioCodecRules()      { return prefs.audioCodecRules; },
@@ -370,6 +387,9 @@ function createEncoder() {
     setProviderCase,
     setTeam,
     setKeepJapaneseVer,
+    setNamingTemplate,
+    resetNamingTemplate,
+    setUseTemplate,
     setPreserveDv:           prefs.setPreserveDv,
     setVideoMode:            prefs.setVideoMode,
     setAudioCodecRule:       prefs.setAudioCodecRule,

@@ -22,8 +22,15 @@ import type {
   AudioPreset,
   SubtitleCodecRules,
   SubtitleTargetCodec,
+  MediaKind,
+  NamingTemplate,
 } from "./types";
-import { DEFAULT_TAG_ORDER, LANG_ORDER, SEASON_EPISODE_FORMATS } from "./naming";
+import {
+  DEFAULT_TAG_ORDER,
+  DEFAULT_TEMPLATES,
+  LANG_ORDER,
+  SEASON_EPISODE_FORMATS,
+} from "./naming";
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
 
@@ -222,6 +229,10 @@ function createPrefsStore() {
   let defaultAudioLangs   = $state<string[]>(["fre", "eng", "jpn"]);
   let defaultSubLangs     = $state<string[]>(["fre"]);
 
+  // Template de nommage libre (remplace tagOrder/disabledTags quand activé)
+  let namingTemplates     = $state<NamingTemplate>({ ...DEFAULT_TEMPLATES });
+  let useTemplate         = $state<boolean>(false);
+
   // Audio / vidéo
   let videoMode       = $state<VideoMode>("encode");
   let audioCodecRules = $state<AudioCodecRules>({ ...AUDIO_RULES_SMART });
@@ -286,6 +297,8 @@ function createPrefsStore() {
       lang_order:              langOrder,
       default_audio_langs:     defaultAudioLangs,
       default_sub_langs:       defaultSubLangs,
+      naming_templates:        namingTemplates,
+      use_template:            useTemplate,
       video_mode:              videoMode,
       audio_codec_rules:       audioCodecRules,
       subtitle_codec_rules:    subtitleCodecRules,
@@ -362,6 +375,8 @@ function createPrefsStore() {
         lang_order?: string[];
         default_audio_langs?: string[];
         default_sub_langs?: string[];
+        naming_templates?: Record<string, unknown>;
+        use_template?: boolean;
       }>("load_encoding_prefs");
 
       if (typeof p.crf === "number") crf = p.crf;
@@ -412,6 +427,15 @@ function createPrefsStore() {
         defaultAudioLangs = p.default_audio_langs as string[];
       if (Array.isArray(p.default_sub_langs))
         defaultSubLangs = p.default_sub_langs as string[];
+      if (p.naming_templates && typeof p.naming_templates === "object") {
+        const next: NamingTemplate = { ...DEFAULT_TEMPLATES };
+        for (const kind of ["movie", "series", "anime"] as MediaKind[]) {
+          const v = p.naming_templates[kind];
+          if (typeof v === "string" && v.trim().length > 0) next[kind] = v;
+        }
+        namingTemplates = next;
+      }
+      if (typeof p.use_template === "boolean") useTemplate = p.use_template;
       if (p.video_mode === "encode" || p.video_mode === "copy")
         videoMode = p.video_mode;
 
@@ -603,6 +627,15 @@ function createPrefsStore() {
   function setProviderCase(v: ProviderCase)      { providerCase = v;     _namingChanged(); }
   function setTeam(v: string)                    { team = v;             _namingChanged(); }
   function setKeepJapaneseVer(v: boolean)        { keepJapaneseVer = v;  _namingChanged(); }
+  function setNamingTemplate(kind: MediaKind, tpl: string) {
+    namingTemplates = { ...namingTemplates, [kind]: tpl };
+    _namingChanged();
+  }
+  function resetNamingTemplate(kind: MediaKind) {
+    namingTemplates = { ...namingTemplates, [kind]: DEFAULT_TEMPLATES[kind] };
+    _namingChanged();
+  }
+  function setUseTemplate(v: boolean) { useTemplate = v; _namingChanged(); }
   function setPreserveDv(v: boolean)             { preserveDv = v;       schedule(); }
   function setDefaultAudioLangs(v: string[])     { defaultAudioLangs = v; _namingChanged(); }
   function setDefaultSubLangs(v: string[])       { defaultSubLangs = v;   _namingChanged(); }
@@ -664,6 +697,8 @@ function createPrefsStore() {
     langOrder            = [...LANG_ORDER];
     defaultAudioLangs    = ["fre", "eng", "jpn"];
     defaultSubLangs      = ["fre"];
+    namingTemplates      = { ...DEFAULT_TEMPLATES };
+    useTemplate          = false;
     try { localStorage.setItem(ACTIVE_PRESET_KEY, "balanced"); } catch { /* */ }
     flush();
   }
@@ -691,6 +726,8 @@ function createPrefsStore() {
     get langOrder()            { return langOrder; },
     get defaultAudioLangs()    { return defaultAudioLangs; },
     get defaultSubLangs()      { return defaultSubLangs; },
+    get namingTemplates()      { return namingTemplates; },
+    get useTemplate()          { return useTemplate; },
     get videoMode()            { return videoMode; },
     get audioCodecRules()      { return audioCodecRules; },
     get subtitleCodecRules()   { return subtitleCodecRules; },
@@ -737,6 +774,9 @@ function createPrefsStore() {
     setLangOrder,
     setDefaultAudioLangs,
     setDefaultSubLangs,
+    setNamingTemplate,
+    resetNamingTemplate,
+    setUseTemplate,
     setVideoMode,
     setAudioCodecRule,
     setSubtitleCodecRule,

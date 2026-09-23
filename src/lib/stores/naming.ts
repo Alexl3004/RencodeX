@@ -8,6 +8,8 @@ import type {
   VideoMode,
   TagId,
   AudioCodecRules,
+  MediaKind,
+  NamingTemplate,
 } from "./types";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -39,6 +41,23 @@ export const DEFAULT_TAG_ORDER: TagId[] = [
   "team",
   "japver",
 ];
+
+/**
+ * Templates par défaut : reproduisent l'ordre de DEFAULT_TAG_ORDER.
+ * `{year}` applique déjà le réglage « Année » (parenthèses ou non) : ne pas
+ * écrire "({year})" à la main, sauf pour forcer des parenthèses.
+ */
+export const DEFAULT_TEMPLATES: NamingTemplate = {
+  movie:  "{title} {year} {edition} {audio} {resolution} {provider} {source} {hdr} {codec} {bitdepth} {audioCodec} {team} {japver}",
+  series: "{title} {year} {se} {edition} {audio} {resolution} {provider} {source} {hdr} {codec} {bitdepth} {audioCodec} {team} {japver}",
+  anime:  "{title} {se} {audio} {resolution} {provider} {source} {hdr} {codec} {bitdepth} {audioCodec} {team} {japver}",
+};
+
+export const MEDIA_KIND_LABELS: Record<MediaKind, string> = {
+  movie:  "Film",
+  series: "Série",
+  anime:  "Anime",
+};
 
 export const TAG_LABELS: Record<TagId, string> = {
   title:      "Titre",
@@ -283,25 +302,27 @@ export function computeVideoCodecTag(
 
 // ─── Construction du nom de sortie ───────────────────────────────────────────
 
-export function buildOutputName(
+/**
+ * Résout la valeur de chaque tag (casse, formats, etc. déjà appliqués).
+ * Partagée par `buildOutputName` (ordre de tags) et
+ * `buildOutputNameFromTemplate` (template libre).
+ */
+export function buildTagValues(
   cleaned: CleanedName,
   tag: string,
   seFormat: SeasonEpisodeFormat = "S01E01",
   audioTag: string = "AAC",
-  tagOrder: TagId[] = DEFAULT_TAG_ORDER,
   team: string = "",
   options: NamingOptions = {},
   hdrOverride?: string,
-): string {
+): Record<TagId, string> {
   const {
-    disabledTags    = new Set<TagId>(),
     resolutionCase  = "upper",
     titleCase       = "original",
     codecFormat     = "H265",
     sourceCase      = "original",
     yearFormat      = "parentheses",
     webSourceFormat = "WEB-DL",
-    tagSeparator    = " ",
     providerCase    = "upper",
     keepJapaneseVer = false,
     videoMode       = "encode",
@@ -379,6 +400,26 @@ export function buildOutputName(
     japver:     keepJapaneseVer ? "(Japanese ver.)" : "",
   };
 
+  return values;
+}
+
+export function buildOutputName(
+  cleaned: CleanedName,
+  tag: string,
+  seFormat: SeasonEpisodeFormat = "S01E01",
+  audioTag: string = "AAC",
+  tagOrder: TagId[] = DEFAULT_TAG_ORDER,
+  team: string = "",
+  options: NamingOptions = {},
+  hdrOverride?: string,
+): string {
+  const {
+    disabledTags = new Set<TagId>(),
+    tagSeparator = " ",
+  } = options;
+
+  const values = buildTagValues(cleaned, tag, seFormat, audioTag, team, options, hdrOverride);
+
   const sep = tagSeparator;
   const escapedSep = sep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return tagOrder
@@ -391,12 +432,106 @@ export function buildOutputName(
     .trim();
 }
 
+// ─── Template libre ───────────────────────────────────────────────────────────
+
+const VAR_RE = /\{(\w+)\}/g;
+const KNOWN_VARS = new Set<string>(DEFAULT_TAG_ORDER);
+
+/** Liste des variables disponibles dans un template (`{title}`, `{year}`…). */
+export const TEMPLATE_VARIABLES: { id: TagId; token: string; label: string }[] =
+  DEFAULT_TAG_ORDER.map((id) => ({ id, token: `{${id}}`, label: TAG_LABELS[id] }));
+
+/** Variables utilisées dans le template qui n'existent pas (fautes de frappe). */
+export function findUnknownVariables(template: string): string[] {
+  const unknown = new Set<string>();
+  for (const m of template.matchAll(VAR_RE)) {
+    if (!KNOWN_VARS.has(m[1])) unknown.add(m[1]);
+  }
+  return [...unknown];
+}
+
+/** Heuristique : première piste audio japonaise → anime. */
+export function isAnimeFile(file: Pick<AppFile, "audio_langs">): boolean {
+  return file.audio_langs[0] === "jpn";
+}
+
+/**
+ * Choisit le template à appliquer.
+ * - pas de S/E → film (même pour un film d'animation : le template anime
+ *   n'a pas de champ année)
+ * - S/E + audio japonais → anime, sinon série.
+ */
+export function detectMediaKind(
+  cleaned: CleanedName | undefined,
+  isAnime: boolean,
+): MediaKind {
+  if (!cleaned) return isAnime ? "anime" : "series";
+  if (!cleaned.season_episode) return "movie";
+  return isAnime ? "anime" : "series";
+}
+
+/**
+ * Construit le nom depuis un template libre : "{title} {year} {team}".
+ *
+ * - variable vide → remplacée par "" ; espaces doublons et délimiteurs vides
+ *   (`()`, `[]`) nettoyés, séparateurs orphelins de fin retirés ;
+ * - `({year})` écrit à la main force des parenthèses autour de l'année brute ;
+ * - variable inconnue (`{titel}`) laissée telle quelle pour que l'erreur soit visible ;
+ * - caractères interdits dans un nom de fichier retirés du texte du template ;
+ * - `tagSeparator` s'applique aux espaces du template et des valeurs.
+ */
+export function buildOutputNameFromTemplate(
+  template: string,
+  cleaned: CleanedName,
+  tag: string,
+  seFormat: SeasonEpisodeFormat = "S01E01",
+  audioTag: string = "AAC",
+  team: string = "",
+  options: NamingOptions = {},
+  hdrOverride?: string,
+): string {
+  const sep = options.tagSeparator ?? " ";
+  const values: Record<string, string> = {
+    ...buildTagValues(cleaned, tag, seFormat, audioTag, team, options, hdrOverride),
+    __yearParen: cleaned.year ? `(${cleaned.year})` : "",
+  };
+
+  const tpl = template
+    .replace(/[<>:"/\\|?*]/g, "")
+    .replace(/\(\s*\{year\}\s*\)/g, "{__yearParen}");
+
+  const fillValue = (v: string) => (sep === " " ? v : v.replace(/\s+/g, sep));
+
+  let out = tpl
+    .replace(/\{(\w+)\}/g, (whole, key: string) =>
+      key in values ? fillValue(values[key]) : whole,
+    )
+    .replace(/\(\s*\)|\[\s*\]/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s._-]+|[\s._-]+$/g, "");
+
+  if (sep !== " ") {
+    const escapedSep = sep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out
+      .replace(/ /g, sep)
+      .replace(new RegExp(`${escapedSep}{2,}`, "g"), sep);
+  }
+  return out.trim();
+}
+
+/** Configuration template transmise à `applySeFormat`. */
+export interface TemplateConfig {
+  enabled: boolean;
+  templates: NamingTemplate;
+}
+
 export function applySeFormat(
   file: AppFile,
   seFormat: SeasonEpisodeFormat,
   tagOrder: TagId[] = DEFAULT_TAG_ORDER,
   team: string = "",
   options: NamingOptions = {},
+  templateConfig?: TemplateConfig,
 ): string {
   if (file.cleaned) {
     const tag =
@@ -408,6 +543,19 @@ export function applySeFormat(
       AUDIO_CODECS.find((c) =>
         new RegExp(`\\b${c}\\b`, "i").test(file.output_name),
       ) ?? "AAC";
+    if (templateConfig?.enabled) {
+      const kind = detectMediaKind(file.cleaned, isAnimeFile(file));
+      return buildOutputNameFromTemplate(
+        templateConfig.templates[kind],
+        file.cleaned,
+        tag,
+        seFormat,
+        audioTag,
+        team,
+        options,
+        file.hdr_format,
+      );
+    }
     return buildOutputName(
       file.cleaned,
       tag,

@@ -1,18 +1,19 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { Tag, AlignLeft, Users, Eye, ListFilter } from "@lucide/svelte";
+  import { Tag, AlignLeft, Users, Eye, ListFilter, Braces } from "@lucide/svelte";
 
   import TagsTab from "./TagsTab.svelte";
   import FormatTab from "./FormatTab.svelte";
   import TeamTab from "./TeamTab.svelte";
   import GroupsTab from "./GroupsTab.svelte";
   import PreviewTab from "./PreviewTab.svelte";
+  import TemplateEditor from "./TemplateEditor.svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
   // ── Navigation ─────────────────────────────────────────────────────────────
 
-  type SectionId = "tags" | "format" | "team" | "groups" | "preview";
+  type SectionId = "tags" | "template" | "format" | "team" | "groups" | "preview";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -22,6 +23,7 @@
       label: "Règles",
       tabs: [
         { id: "tags",    label: "Tags",   icon: Tag,      desc: "Glisser · activer"  },
+        { id: "template", label: "Template", icon: Braces,  desc: "Nom libre · variables" },
         { id: "format",  label: "Format", icon: AlignLeft, desc: "Casse · séparateurs" },
         { id: "team",    label: "Groupe", icon: Users,    desc: "non définie"         },
         { id: "groups", label: "Exclusions", icon: ListFilter, desc: "Groupes · tags · providers"  },
@@ -52,6 +54,7 @@
   let seFormat = $derived(encoder.seasonEpisodeFormat);
   let team = $derived(encoder.team);
   let japVer = $derived(encoder.keepJapaneseVer);
+  let useTemplate = $derived(encoder.useTemplate);
 
   let activeTagCount = $derived(tagOrder.length - disabledTags.size);
 
@@ -149,7 +152,7 @@
             </div>
             <div class="nav-item-text">
               <span class="nav-item-label">{sec.label}</span>
-              <span class="nav-item-desc">{sec.id === "team" ? team || "non définie" : sec.desc}</span>
+              <span class="nav-item-desc">{sec.id === "team" ? team || "non définie" : sec.id === "tags" && useTemplate ? "Ignoré (mode template)" : sec.id === "template" ? (useTemplate ? "Actif" : "Désactivé") : sec.desc}</span>
             </div>
             {#if activeSection === sec.id}
               <div class="nav-item-indicator" aria-hidden="true"></div>
@@ -164,10 +167,14 @@
       <div class="sp-label">APERÇU</div>
       <div class="sp-name">{previewSeries}</div>
       <div class="sp-meta">
-        {activeTagCount} tag{activeTagCount > 1 ? "s" : ""} actif{activeTagCount >
-        1
-          ? "s"
-          : ""}
+        {#if useTemplate}
+          Mode template
+        {:else}
+          {activeTagCount} tag{activeTagCount > 1 ? "s" : ""} actif{activeTagCount >
+          1
+            ? "s"
+            : ""}
+        {/if}
       </div>
     </div>
   </aside>
@@ -176,6 +183,8 @@
   <div class="content-panel">
     {#if activeSection === "tags"}
       <TagsTab {tagOrder} {disabledTags} {yearFormat} />
+    {:else if activeSection === "template"}
+      <TemplateEditor />
     {:else if activeSection === "format"}
       <FormatTab
         {previewSeries}

@@ -218,6 +218,13 @@ export type TagId =
   | "team"
   | "japver";
 
+// ─── Template de nommage libre ───────────────────────────────────────────────
+
+export type MediaKind = "movie" | "series" | "anime";
+
+/** Un template textuel par type de média. Ex : "{title} {year} {resolution} {codec} {team}" */
+export type NamingTemplate = Record<MediaKind, string>;
+
 export type ResolutionCase  = "upper" | "lower";
 export type TitleCaseMode   = "original" | "upper" | "lower" | "title";
 export type CodecFormat     = "H265" | "H.265" | "HEVC";
