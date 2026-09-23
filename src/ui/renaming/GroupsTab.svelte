@@ -1,16 +1,17 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Users, Tag, Tv } from "@lucide/svelte";
+  import { Users, Tag, Tv, Disc3 } from "@lucide/svelte";
   import { onMount } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,
   } from "./ExclusionList.svelte";
+  import SourceList, { type Sources } from "./SourceList.svelte";
 
   // ── Types & état ────────────────────────────────────────────────────────────
 
   type KnownGroups = { builtin: string[]; custom: string[] };
   type Toggleable = { builtin: string[]; custom: string[]; disabled: string[] };
-  type Mode = "groups" | "tags" | "providers";
+  type Mode = "groups" | "tags" | "providers" | "sources";
 
   let mode = $state<Mode>("groups");
   let loading = $state(true);
@@ -27,6 +28,10 @@
   let pCustom = $state<string[]>([]);
   let pDisabled = $state<string[]>([]);
 
+  // Les sources ont un modèle différent (libellé + alias) : SourceList a son
+  // propre composant et partage cet état pour le badge de l'onglet.
+  let sData = $state<Sources>({ builtin: [], custom: [], disabled: [], aliases: {} });
+
   // ── Configuration des trois onglets ─────────────────────────────────────────
   // Une seule source de vérité pour les libellés : le composant de liste est
   // identique pour les trois types, seuls le texte et les commandes changent.
@@ -36,7 +41,8 @@
     label: string;
     icon: typeof Users;
     sample: string;
-    config: ExclusionConfig;
+    /** Absent pour « sources » (rendu par SourceList). */
+    config?: ExclusionConfig;
   }[] = [
     {
       id: "groups",
@@ -112,12 +118,19 @@
         toggleCmd: "set_provider_enabled",
       },
     },
+    {
+      id: "sources",
+      label: "Sources",
+      icon: Disc3,
+      sample: "WEB-DL, BluRay, Remux…",
+    },
   ];
 
   let counts = $derived({
     groups: gCustom.length,
     tags: tCustom.length,
     providers: pCustom.length,
+    sources: sData.custom.length,
   });
 
   // ── Chargement ──────────────────────────────────────────────────────────────
@@ -126,10 +139,11 @@
     loading = true;
     loadError = "";
     try {
-      const [groups, tags, providers] = await Promise.all([
+      const [groups, tags, providers, sources] = await Promise.all([
         invoke<KnownGroups>("get_known_groups"),
         invoke<Toggleable>("get_tech_tags"),
         invoke<Toggleable>("get_providers"),
+        invoke<Sources>("get_sources"),
       ]);
       gBuiltin = groups.builtin;
       gCustom = groups.custom;
@@ -139,6 +153,7 @@
       pBuiltin = providers.builtin;
       pCustom = providers.custom;
       pDisabled = providers.disabled;
+      sData = sources;
     } catch (e) {
       loadError = String(e);
     } finally {
@@ -218,21 +233,23 @@
     {:else}
       {#key mode}
         {#if mode === "groups"}
-          <ExclusionList config={active.config} builtin={gBuiltin} bind:custom={gCustom} />
+          <ExclusionList config={active.config!} builtin={gBuiltin} bind:custom={gCustom} />
         {:else if mode === "tags"}
           <ExclusionList
-            config={active.config}
+            config={active.config!}
             builtin={tBuiltin}
             bind:custom={tCustom}
             bind:disabled={tDisabled}
           />
-        {:else}
+        {:else if mode === "providers"}
           <ExclusionList
-            config={active.config}
+            config={active.config!}
             builtin={pBuiltin}
             bind:custom={pCustom}
             bind:disabled={pDisabled}
           />
+        {:else}
+          <SourceList bind:data={sData} />
         {/if}
       {/key}
     {/if}
@@ -270,7 +287,7 @@
   /* ── Barre d'onglets ── */
   .mode-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     margin-bottom: 22px;
   }

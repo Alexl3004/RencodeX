@@ -2,7 +2,8 @@
 
 pub use regex::Regex;
 use once_cell::sync::Lazy;
-use std::collections::HashSet;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashSet};
 use std::sync::RwLock;
 use regex::Regex as InnerRegex;
 
@@ -89,6 +90,412 @@ pub static SRC_HDRIP: Lazy<InnerRegex> = Lazy::new(||
 pub static SRC_WEB: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)(?:^|\s)WEB(?:\s|$)").unwrap()
 );
+
+/// Remux : score 11 pour l'emporter sur BluRay (`Film.BluRay.REMUX` → « Remux »).
+/// Pour obtenir « BluRay Remux », il suffit de changer `label` dans `BUILTIN_SOURCES`.
+pub static SRC_REMUX: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bRemux\b").unwrap()
+);
+
+// ── Sources : table intégrée + sources personnalisées ─────────────────────
+//
+// Les regex `SRC_*` ci-dessus restent inchangées. `detect_source` /
+// `strip_sources` / `has_source_hint` les combinent avec :
+//   1. `BUILTIN_SOURCES` : table figée (libellé de sortie, priorité, alias
+//      affichés en lecture seule, indice « année suivie de tags techniques ») ;
+//   2. les alias ajoutés par l'utilisateur à une source intégrée ;
+//   3. les sources personnalisées (libellé normalisé + alias).
+// Sans `sources.json`, le comportement est celui d'origine (hors Remux).
+
+/// Une source vidéo intégrée.
+pub struct BuiltinSource {
+    /// Forme normalisée en sortie.
+    pub label: &'static str,
+    /// Priorité : le score le plus haut gagne (à égalité, la première de la table).
+    pub score: i32,
+    /// Graphies reconnues, pour affichage dans l'UI (lecture seule).
+    pub aliases: &'static [&'static str],
+    /// `true` si la source, placée après l'année, signale un millésime de série
+    /// (remplace les tests en dur de `looks_technical`).
+    pub year_hint: bool,
+    re: &'static Lazy<InnerRegex>,
+}
+
+/// Score des sources génériques (`WEB`, `BD`) : retirées en dernier.
+const GENERIC_SOURCE_SCORE: i32 = 4;
+
+/// Score des sources personnalisées : au-dessus des génériques (WEB/BD = 4),
+/// sous WEB-DL/BluRay.
+pub const CUSTOM_SOURCE_SCORE: i32 = 7;
+
+/// Table intégrée, dans l'ordre historique de `strip_sources`.
+pub static BUILTIN_SOURCES: &[BuiltinSource] = &[
+    BuiltinSource { label: "Remux",  score: 11, aliases: &["REMUX"],                       year_hint: false, re: &SRC_REMUX },
+    BuiltinSource { label: "WEB-DL", score: 10, aliases: &["WEB-DL", "WEBDL", "WEB DL"],   year_hint: true,  re: &SRC_WEBDL },
+    BuiltinSource { label: "WEBRip", score: 9,  aliases: &["WEBRip", "WEB-Rip"],           year_hint: true,  re: &SRC_WEBRIP },
+    BuiltinSource { label: "BluRay", score: 10, aliases: &["BluRay", "Blu-Ray", "Blu Ray"], year_hint: true,  re: &SRC_BLURAY },
+    BuiltinSource { label: "BDRip",  score: 8,  aliases: &["BDRip", "BD-Rip"],             year_hint: false, re: &SRC_BDRIP },
+    BuiltinSource { label: "BRRip",  score: 7,  aliases: &["BRRip", "BR-Rip"],             year_hint: false, re: &SRC_BRRIP },
+    BuiltinSource { label: "HDTV",   score: 6,  aliases: &["HDTV"],                        year_hint: false, re: &SRC_HDTV },
+    BuiltinSource { label: "DVDRip", score: 5,  aliases: &["DVDRip", "DVD-Rip"],           year_hint: false, re: &SRC_DVDRIP },
+    BuiltinSource { label: "HDRip",  score: 5,  aliases: &["HDRip", "HD-Rip"],             year_hint: false, re: &SRC_HDRIP },
+    // Génériques : toujours en dernier.
+    BuiltinSource { label: "BluRay", score: 4,  aliases: &["BD"],                          year_hint: false, re: &SRC_BD },
+    BuiltinSource { label: "WEB",    score: 4,  aliases: &["WEB"],                         year_hint: true,  re: &SRC_WEB },
+];
+
+/// Contenu éditable d'une source personnalisée (format de `sources.json`).
+/// Le libellé est toujours reconnu ; `aliases` liste les graphies en plus.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SourceDef {
+    pub label: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+}
+
+struct CompiledSource {
+    def: SourceDef,
+    /// Libellé + alias compilés.
+    patterns: Vec<InnerRegex>,
+}
+
+struct ExtraAlias {
+    name: String,
+    pattern: InnerRegex,
+}
+
+static CUSTOM_SOURCES: Lazy<RwLock<Vec<CompiledSource>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Sources intégrées désactivées (clés = libellé en minuscules).
+static DISABLED_SOURCES: Lazy<RwLock<HashSet<String>>> = Lazy::new(|| RwLock::new(HashSet::new()));
+
+/// Alias ajoutés à des sources intégrées (clé = libellé en minuscules).
+static EXTRA_ALIASES: Lazy<RwLock<BTreeMap<String, Vec<ExtraAlias>>>> =
+    Lazy::new(|| RwLock::new(BTreeMap::new()));
+
+pub const MAX_SOURCE_LABEL_LEN: usize = 20;
+pub const MAX_SOURCE_ALIAS_LEN: usize = 30;
+
+/// Nettoie et valide un libellé de source : lettres, chiffres, `-`, `+`, `.`
+/// et espace, 20 caractères max. Ne vérifie pas les doublons.
+pub fn normalize_source_label(raw: &str) -> Result<String, String> {
+    let name = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() {
+        return Err("Le libellé est vide.".into());
+    }
+    if name.chars().count() > MAX_SOURCE_LABEL_LEN {
+        return Err(format!("Libellé trop long ({MAX_SOURCE_LABEL_LEN} caractères maximum)."));
+    }
+    if !name.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '+' | '.' | ' ')) {
+        return Err("Caractères autorisés : lettres, chiffres, « - », « + », « . » et espace.".into());
+    }
+    if !name.chars().any(|c| c.is_alphanumeric()) {
+        return Err("Le libellé doit contenir au moins une lettre ou un chiffre.".into());
+    }
+    Ok(name)
+}
+
+/// Nettoie et valide un alias de source (mêmes règles que `normalize_tech_tag`).
+pub fn normalize_source_alias(raw: &str) -> Result<String, String> {
+    let name = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() {
+        return Err("L'alias est vide.".into());
+    }
+    if name.chars().count() > MAX_SOURCE_ALIAS_LEN {
+        return Err(format!("Alias trop long ({MAX_SOURCE_ALIAS_LEN} caractères maximum)."));
+    }
+    if name.chars().any(|c| c.is_control() || c == '/' || c == '\\') {
+        return Err("Caractères non autorisés (contrôle, / ou \\).".into());
+    }
+    if !name.chars().any(|c| c.is_alphanumeric()) {
+        return Err("L'alias doit contenir au moins une lettre ou un chiffre.".into());
+    }
+    Ok(name)
+}
+
+/// Clé de comparaison : minuscules, sans séparateurs (`WEB-HR` = `web hr` = `WEBHR`).
+fn source_key(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric() || *c == '+')
+        .flat_map(|c| c.to_lowercase())
+        .collect()
+}
+
+/// Motif d'un libellé/alias : découpé sur `.` `_` `-` et espace, morceaux
+/// rejoints par `[\s._-]*`. `WEB-HR` matche donc `WEB.HR`, `WEB HR` et `WEBHR` :
+/// plusieurs graphies en entrée, un seul libellé en sortie. `\b` n'est posé que
+/// là où l'alias commence / finit par un caractère de mot.
+pub fn source_alias_pattern(alias: &str) -> Option<InnerRegex> {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let parts: Vec<&str> = alias
+        .split(|c: char| c == '.' || c == '_' || c == '-' || c.is_whitespace())
+        .filter(|p| !p.is_empty())
+        .collect();
+    if parts.is_empty() {
+        return None;
+    }
+    let left  = if parts.first().and_then(|p| p.chars().next()).map_or(false, is_word)     { r"\b" } else { "" };
+    let right = if parts.last().and_then(|p| p.chars().next_back()).map_or(false, is_word) { r"\b" } else { "" };
+    let body = parts.iter().map(|p| regex::escape(p)).collect::<Vec<_>>().join(r"[\s._-]*");
+    InnerRegex::new(&format!(r"(?i){left}{body}{right}")).ok()
+}
+
+fn key_in_builtin(key: &str) -> Option<String> {
+    BUILTIN_SOURCES
+        .iter()
+        .find(|s| source_key(s.label) == key || s.aliases.iter().any(|a| source_key(a) == key))
+        .map(|s| s.label.to_string())
+}
+
+fn key_in_defs(key: &str, defs: &[CompiledSource]) -> Option<String> {
+    defs.iter()
+        .find(|c| {
+            source_key(&c.def.label) == key || c.def.aliases.iter().any(|a| source_key(a) == key)
+        })
+        .map(|c| c.def.label.clone())
+}
+
+/// Libellé de la source qui utilise déjà ce libellé/alias (comparaison sans
+/// casse ni séparateurs), en ignorant `except` (la source en cours d'édition).
+pub fn source_owner(name: &str, except: Option<&str>) -> Option<String> {
+    let key = source_key(name);
+    if key.is_empty() {
+        return None;
+    }
+    let except = except.map(|e| e.trim().to_lowercase());
+    let is_except = |label: &str| except.as_deref() == Some(label.to_lowercase().as_str());
+
+    if let Some(l) = BUILTIN_SOURCES.iter().find(|s| {
+        !is_except(s.label)
+            && (source_key(s.label) == key || s.aliases.iter().any(|a| source_key(a) == key))
+    }) {
+        return Some(l.label.to_string());
+    }
+    {
+        let custom = CUSTOM_SOURCES.read().unwrap_or_else(|e| e.into_inner());
+        let others: Vec<&CompiledSource> =
+            custom.iter().filter(|c| !is_except(&c.def.label)).collect();
+        if let Some(c) = others.iter().find(|c| {
+            source_key(&c.def.label) == key || c.def.aliases.iter().any(|a| source_key(a) == key)
+        }) {
+            return Some(c.def.label.clone());
+        }
+    }
+    let extra = EXTRA_ALIASES.read().unwrap_or_else(|e| e.into_inner());
+    for (label, list) in extra.iter() {
+        if is_except(label) {
+            continue;
+        }
+        if list.iter().any(|a| source_key(&a.name) == key) {
+            return Some(
+                BUILTIN_SOURCES
+                    .iter()
+                    .find(|s| s.label.to_lowercase() == *label)
+                    .map(|s| s.label.to_string())
+                    .unwrap_or_else(|| label.clone()),
+            );
+        }
+    }
+    None
+}
+
+/// `true` si `label` est un libellé de source intégrée (insensible à la casse).
+pub fn is_builtin_source(label: &str) -> bool {
+    BUILTIN_SOURCES.iter().any(|s| s.label.eq_ignore_ascii_case(label.trim()))
+}
+
+/// Sources personnalisées, dans l'ordre d'ajout.
+pub fn custom_source_defs() -> Vec<SourceDef> {
+    CUSTOM_SOURCES
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|c| c.def.clone())
+        .collect()
+}
+
+/// Remplace l'ensemble des sources personnalisées. Libellés/alias invalides,
+/// en doublon entre eux ou avec la table intégrée : ignorés silencieusement.
+pub fn set_custom_sources(defs: &[SourceDef]) {
+    let mut out: Vec<CompiledSource> = Vec::new();
+    for d in defs {
+        let Ok(label) = normalize_source_label(&d.label) else { continue };
+        let key = source_key(&label);
+        if key_in_builtin(&key).is_some() || key_in_defs(&key, &out).is_some() {
+            continue;
+        }
+        let mut seen = vec![key];
+        let mut aliases: Vec<String> = Vec::new();
+        for a in &d.aliases {
+            let Ok(alias) = normalize_source_alias(a) else { continue };
+            let k = source_key(&alias);
+            if seen.contains(&k) || key_in_builtin(&k).is_some() || key_in_defs(&k, &out).is_some() {
+                continue;
+            }
+            seen.push(k);
+            aliases.push(alias);
+        }
+        let patterns: Vec<InnerRegex> = std::iter::once(&label)
+            .chain(aliases.iter())
+            .filter_map(|s| source_alias_pattern(s))
+            .collect();
+        if patterns.is_empty() {
+            continue;
+        }
+        out.push(CompiledSource { def: SourceDef { label, aliases }, patterns });
+    }
+    *CUSTOM_SOURCES.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
+
+/// Clés (libellés en minuscules) des sources intégrées désactivées, triées.
+pub fn disabled_source_names() -> Vec<String> {
+    let mut v: Vec<String> = DISABLED_SOURCES
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .cloned()
+        .collect();
+    v.sort();
+    v
+}
+
+/// Remplace l'ensemble des sources intégrées désactivées. Les noms absents de
+/// la table intégrée sont ignorés.
+pub fn set_disabled_sources(names: &[String]) {
+    let set: HashSet<String> = names
+        .iter()
+        .map(|n| n.trim().to_lowercase())
+        .filter(|n| BUILTIN_SOURCES.iter().any(|s| s.label.to_lowercase() == *n))
+        .collect();
+    *DISABLED_SOURCES.write().unwrap_or_else(|e| e.into_inner()) = set;
+}
+
+/// Alias ajoutés aux sources intégrées (clé = libellé en minuscules).
+pub fn extra_alias_map() -> BTreeMap<String, Vec<String>> {
+    EXTRA_ALIASES
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|(k, v)| (k.clone(), v.iter().map(|a| a.name.clone()).collect()))
+        .collect()
+}
+
+/// Remplace l'ensemble des alias ajoutés aux sources intégrées. À appeler
+/// APRÈS `set_custom_sources` : un alias déjà pris (intégré, personnalisé ou
+/// doublon) est ignoré silencieusement, comme un libellé inconnu.
+pub fn set_extra_aliases(map: &BTreeMap<String, Vec<String>>) {
+    let mut out: BTreeMap<String, Vec<ExtraAlias>> = BTreeMap::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    {
+        let custom = CUSTOM_SOURCES.read().unwrap_or_else(|e| e.into_inner());
+        for (label, list) in map {
+            let lower = label.trim().to_lowercase();
+            if !BUILTIN_SOURCES.iter().any(|s| s.label.to_lowercase() == lower) {
+                continue;
+            }
+            for a in list {
+                let Ok(name) = normalize_source_alias(a) else { continue };
+                let k = source_key(&name);
+                if seen.contains(&k) || key_in_builtin(&k).is_some() || key_in_defs(&k, &custom).is_some() {
+                    continue;
+                }
+                let Some(pattern) = source_alias_pattern(&name) else { continue };
+                seen.insert(k);
+                out.entry(lower.clone()).or_default().push(ExtraAlias { name, pattern });
+            }
+        }
+    }
+    *EXTRA_ALIASES.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
+
+fn builtin_hit(s: &BuiltinSource, text: &str, extra: &BTreeMap<String, Vec<ExtraAlias>>) -> bool {
+    s.re.is_match(text)
+        || extra
+            .get(&s.label.to_lowercase())
+            .map_or(false, |v| v.iter().any(|a| a.pattern.is_match(text)))
+}
+
+/// Détecte la meilleure source de `text` (score le plus haut ; à égalité, la
+/// première de la table). Retourne le libellé normalisé, ou une chaîne vide.
+pub fn detect_source(text: &str) -> String {
+    let disabled = DISABLED_SOURCES.read().unwrap_or_else(|e| e.into_inner());
+    let extra = EXTRA_ALIASES.read().unwrap_or_else(|e| e.into_inner());
+    let mut best: (String, i32) = (String::new(), 0);
+    for s in BUILTIN_SOURCES {
+        if s.score <= best.1 || disabled.contains(&s.label.to_lowercase()) {
+            continue;
+        }
+        if builtin_hit(s, text, &extra) {
+            best = (s.label.to_string(), s.score);
+        }
+    }
+    for c in CUSTOM_SOURCES.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        if CUSTOM_SOURCE_SCORE > best.1 && c.patterns.iter().any(|r| r.is_match(text)) {
+            best = (c.def.label.clone(), CUSTOM_SOURCE_SCORE);
+        }
+    }
+    best.0
+}
+
+fn strip_builtin(
+    out: &mut String,
+    s: &BuiltinSource,
+    disabled: &HashSet<String>,
+    extra: &BTreeMap<String, Vec<ExtraAlias>>,
+) {
+    let key = s.label.to_lowercase();
+    if disabled.contains(&key) {
+        return;
+    }
+    let next = s.re.replace_all(&*out, " ").into_owned();
+    *out = next;
+    if let Some(v) = extra.get(&key) {
+        for a in v {
+            let next = a.pattern.replace_all(&*out, " ").into_owned();
+            *out = next;
+        }
+    }
+}
+
+/// Supprime les sources de `text`, en trois passes : intégrées non génériques
+/// (score > 4), personnalisées, puis génériques (BD, WEB). L'ordre compte :
+/// `WEB` ne doit jamais être retiré avant `WEB DL`.
+pub fn strip_sources(text: &str) -> String {
+    let disabled = DISABLED_SOURCES.read().unwrap_or_else(|e| e.into_inner());
+    let extra = EXTRA_ALIASES.read().unwrap_or_else(|e| e.into_inner());
+    let mut out = text.to_string();
+    for s in BUILTIN_SOURCES.iter().filter(|s| s.score > GENERIC_SOURCE_SCORE) {
+        strip_builtin(&mut out, s, &disabled, &extra);
+    }
+    for c in CUSTOM_SOURCES.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for re in &c.patterns {
+            let next = re.replace_all(&out, " ").into_owned();
+            out = next;
+        }
+    }
+    for s in BUILTIN_SOURCES.iter().filter(|s| s.score <= GENERIC_SOURCE_SCORE) {
+        strip_builtin(&mut out, s, &disabled, &extra);
+    }
+    out
+}
+
+/// `true` si une source active avec `year_hint` matche `text` (sources
+/// personnalisées incluses). Remplace les tests en dur de `looks_technical`.
+pub fn has_source_hint(text: &str) -> bool {
+    let disabled = DISABLED_SOURCES.read().unwrap_or_else(|e| e.into_inner());
+    let extra = EXTRA_ALIASES.read().unwrap_or_else(|e| e.into_inner());
+    if BUILTIN_SOURCES
+        .iter()
+        .any(|s| s.year_hint && !disabled.contains(&s.label.to_lowercase()) && builtin_hit(s, text, &extra))
+    {
+        return true;
+    }
+    CUSTOM_SOURCES
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|c| c.patterns.iter().any(|r| r.is_match(text)))
+}
 
 // ── HDR ───────────────────────────────────────────────────────────────────
 

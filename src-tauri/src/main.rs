@@ -127,6 +127,7 @@ fn main() {
     commands::groups::load_custom_groups_from_disk();
     commands::tech_tags::load_tech_tags_from_disk();
     commands::providers::load_providers_from_disk();
+    commands::sources::load_sources_from_disk();
     let cfg = resolve_config(load_config());
 
     if !std::path::Path::new(&cfg.ffmpeg_path).exists() {
@@ -196,6 +197,13 @@ fn main() {
             commands::providers::add_custom_provider,
             commands::providers::remove_custom_provider,
             commands::providers::set_provider_enabled,
+            // sources
+            commands::sources::get_sources,
+            commands::sources::add_custom_source,
+            commands::sources::remove_custom_source,
+            commands::sources::set_source_enabled,
+            commands::sources::set_source_aliases,
+
             // discord
             commands::discord::send_discord_notification,
             commands::discord::send_discord_start_notification,

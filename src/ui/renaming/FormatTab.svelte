@@ -176,7 +176,11 @@
     <div class="format-card">
       <div class="format-card-header">
         <Disc class="format-card-icon w-[14px] h-[14px]" aria-hidden="true" />
-        <span class="format-card-label">Source BluRay</span>
+        <span
+          class="format-card-label"
+          title="Casse appliquée à toutes les sources hors WEB : BluRay, Remux, HDTV… et sources personnalisées"
+          >Autres sources</span
+        >
       </div>
       <div class="format-card-options">
         {#each [["original", "BluRay"], ["upper", "BLURAY"], ["lower", "bluray"]] as [val, preview]}
@@ -194,7 +198,11 @@
     <div class="format-card">
       <div class="format-card-header">
         <Globe class="format-card-icon w-[14px] h-[14px]" aria-hidden="true" />
-        <span class="format-card-label">Source WEB</span>
+        <span
+          class="format-card-label"
+          title="Format des sources WEB-DL, WEBRip et WEB. Les sources personnalisées (ex : WEB-HR) ne sont pas concernées."
+          >Source WEB</span
+        >
       </div>
       <div class="format-card-options">
         {#each [["WEB-DL", "WEB-DL"], ["WEBDL", "WEBDL"], ["Web-DL", "Web-DL"]] as const as [val, preview]}

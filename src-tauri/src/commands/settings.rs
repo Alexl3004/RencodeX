@@ -189,6 +189,16 @@ pub struct ConfigExport {
     /// Providers intégrés désactivés (absent des anciens exports).
     #[serde(default)]
     pub disabled_providers: Vec<String>,
+    /// Sources vidéo personnalisées (absent des anciens exports).
+    #[serde(default)]
+    pub custom_sources: Vec<crate::naming::regex::SourceDef>,
+    /// Sources vidéo intégrées désactivées (absent des anciens exports).
+    #[serde(default)]
+    pub disabled_sources: Vec<String>,
+    /// Alias ajoutés aux sources intégrées, clés = libellé en minuscules
+    /// (absent des anciens exports).
+    #[serde(default)]
+    pub source_aliases: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 /// Exporte la configuration complète sous forme de JSON transportable.
@@ -222,6 +232,9 @@ pub fn export_config() -> Result<String, String> {
         disabled_tech_tags: crate::naming::regex::disabled_tech_tag_names(),
         custom_providers: crate::naming::regex::custom_provider_names(),
         disabled_providers: crate::naming::regex::disabled_provider_names(),
+        custom_sources: crate::naming::regex::custom_source_defs(),
+        disabled_sources: crate::naming::regex::disabled_source_names(),
+        source_aliases: crate::naming::regex::extra_alias_map(),
     };
 
     serde_json::to_string_pretty(&export).map_err(|e| e.to_string())
@@ -253,6 +266,12 @@ pub fn import_config(json: String, app: tauri::AppHandle) -> Result<(), String> 
         .map_err(|e| format!("Erreur sauvegarde tags techniques : {e}"))?;
     crate::commands::providers::merge_providers(&export.custom_providers, &export.disabled_providers)
         .map_err(|e| format!("Erreur sauvegarde providers : {e}"))?;
+    crate::commands::sources::merge_sources(
+        &export.custom_sources,
+        &export.disabled_sources,
+        &export.source_aliases,
+    )
+    .map_err(|e| format!("Erreur sauvegarde sources : {e}"))?;
 
     Ok(())
 }

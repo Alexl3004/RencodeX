@@ -12,49 +12,6 @@ use crate::models::CleanedName;
 use crate::naming::regex;
 use crate::utils::{normalize_lang, normalize_resolution, format_title_case, sanitize_filename};
 
-// ── Détection de source ───────────────────────────────────────────────────
-
-/// Détecte la meilleure source vidéo dans `s` par ordre de priorité décroissant.
-/// Le score évite qu'une source générique (WEB) écrase une source précise (WEB-DL).
-fn detect_source(s: &str) -> String {
-    const SOURCE_MAP: &[(&once_cell::sync::Lazy<regex::Regex>, &str, i32)] = &[
-        (&regex::SRC_WEBDL,  "WEB-DL",  10),
-        (&regex::SRC_WEBRIP, "WEBRip",   9),
-        (&regex::SRC_BLURAY, "BluRay",  10),
-        (&regex::SRC_BDRIP,  "BDRip",    8),
-        (&regex::SRC_BRRIP,  "BRRip",    7),
-        (&regex::SRC_HDTV,   "HDTV",     6),
-        (&regex::SRC_DVDRIP, "DVDRip",   5),
-        (&regex::SRC_HDRIP,  "HDRip",    5),
-        (&regex::SRC_BD,     "BluRay",   4),  // "BD" seul = alias BluRay
-        (&regex::SRC_WEB,    "WEB",      4),  // Toujours en dernier
-    ];
-    let mut best = String::new();
-    let mut best_score = 0i32;
-    for (re, label, score) in SOURCE_MAP {
-        if re.is_match(s) && *score > best_score {
-            best = label.to_string();
-            best_score = *score;
-        }
-    }
-    best
-}
-
-/// Supprime toutes les occurrences de source de `base`.
-/// L'ordre est important : les patterns spécifiques d'abord,
-/// SRC_WEB en dernier pour éviter de consommer "WEB" dans des titres.
-fn strip_sources(base: &mut String) {
-    for re in &[
-        &regex::SRC_WEBDL, &regex::SRC_WEBRIP,
-        &regex::SRC_BLURAY, &regex::SRC_BDRIP, &regex::SRC_BRRIP,
-        &regex::SRC_HDTV, &regex::SRC_DVDRIP, &regex::SRC_HDRIP,
-        &regex::SRC_BD,    // alias BluRay, avant SRC_WEB
-        &regex::SRC_WEB,   // En dernier
-    ] {
-        *base = re.replace_all(base, " ").to_string();
-    }
-}
-
 // ── Détection du tag audio/langue ────────────────────────────────────────
 
 /// Calcule le tag audio (VF, VO, MULTI, VOSTFR…) à partir :
@@ -215,7 +172,7 @@ pub fn clean_filename(
         })
         .unwrap_or_default();
 
-    let source_early = detect_source(&base_raw);
+    let source_early = regex::detect_source(&base_raw);
 
     // ── Phase 2 : Nettoyage du titre ────────────────────────────────────
 
@@ -269,10 +226,7 @@ pub fn clean_filename(
             .map(|m| base_raw[m.end()..].trim())
             .unwrap_or("");
         let looks_technical = regex::RESOLUTION.is_match(after_year_raw)
-            || regex::SRC_WEBDL.is_match(after_year_raw)
-            || regex::SRC_WEBRIP.is_match(after_year_raw)
-            || regex::SRC_BLURAY.is_match(after_year_raw)
-            || regex::SRC_WEB.is_match(after_year_raw)
+            || regex::has_source_hint(after_year_raw)
             || {
                 let up = after_year_raw.to_uppercase();
                 up.contains("SUBFRENCH") || up.contains("VOSTFR")
@@ -375,10 +329,10 @@ pub fn clean_filename(
     // ── Phase 6 : Source ────────────────────────────────────────────────
     // Re-détecter sur la base nettoyée ; sinon garder la détection précoce.
     let source = {
-        let s = detect_source(&base);
+        let s = regex::detect_source(&base);
         if s.is_empty() { source_early } else { s }
     };
-    strip_sources(&mut base);
+    base = regex::strip_sources(&base);
 
     // ── Phase 7 : Suppression des tags techniques résiduels ──────────────
 
@@ -441,10 +395,7 @@ pub fn clean_filename(
                 .map(|m| base_raw[m.end()..].trim())
                 .unwrap_or("");
             let looks_technical = regex::RESOLUTION.is_match(after_year)
-                || regex::SRC_WEBDL.is_match(after_year)
-                || regex::SRC_WEBRIP.is_match(after_year)
-                || regex::SRC_BLURAY.is_match(after_year)
-                || regex::SRC_WEB.is_match(after_year)
+                || regex::has_source_hint(after_year)
                 || after_year.to_uppercase().contains("SUBFRENCH")
                 || after_year.to_uppercase().contains("VOSTFR")
                 || after_year.to_uppercase().contains("FRENCH")

@@ -358,7 +358,7 @@ export function buildTagValues(
   };
 
   const applySourceCase = (s: string): string => {
-    if (/^WEB/i.test(s)) return applyWebFormat(s);
+    if (/^WEB(?:-?DL|-?Rip)?$/i.test(s)) return applyWebFormat(s); // pas /^WEB/i : « WEB-HR » perso ne doit pas être déformé
     switch (sourceCase) {
       case "upper": return s.toUpperCase();
       case "lower": return s.toLowerCase();
