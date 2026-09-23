@@ -11,20 +11,20 @@
 
 /* ── Dark theme (default) ─────────────────────────────────────────── */
 :root {
-  --color-surface: #1d1d1d;
-  --color-panel: #222222;
-  --color-panel2: #1c1c1c;
-  --color-border: #2a2a2a;
-  --color-border2: #333333;
-  --color-accent: #d33636;
-  --color-accent2: #b52e2e;
+  --color-surface: #14151b;
+  --color-panel: #1a1b22;
+  --color-panel2: #17181f;
+  --color-border: #262832;
+  --color-border2: #303240;
+  --color-accent: #7c6af7;
+  --color-accent2: #6d5ee0;
   --color-danger: #e05252;
   --color-success: #4dbb6a;
   --color-warning: #d4a043;
-  --color-muted: #3a3a3a;
-  --color-text: #e8e8e8;
-  --color-subtext: #6b6b6b;
-  --color-subtext2: #4a4a4a;
+  --color-muted: #363948;
+  --color-text: #e6e8ef;
+  --color-subtext: #8b90a0;
+  --color-subtext2: #5c6070;
 
   --radius-xs: 4px;
   --radius-sm: 8px;
@@ -35,20 +35,20 @@
 
 /* ── Light theme ──────────────────────────────────────────────────── */
 .light {
-  --color-surface: #f5f4f2;
+  --color-surface: #f4f5f9;
   --color-panel: #ffffff;
-  --color-panel2: #f0eeeb;
-  --color-border: #ddd9d3;
-  --color-border2: #ccc8c2;
-  --color-accent: #d33636;
-  --color-accent2: #b52e2e;
+  --color-panel2: #eceef4;
+  --color-border: #dcdfe8;
+  --color-border2: #c9cdda;
+  --color-accent: #5b4bd6;
+  --color-accent2: #4f41bd;
   --color-danger: #c0392b;
   --color-success: #27834a;
   --color-warning: #b07d20;
-  --color-muted: #c5c1bb;
-  --color-text: #1a1a1a;
-  --color-subtext: #7a7670;
-  --color-subtext2: #aaa69e;
+  --color-muted: #c3c7d4;
+  --color-text: #1a1b22;
+  --color-subtext: #6f7280;
+  --color-subtext2: #a3a6b3;
 }
 
 /* ── Base ─────────────────────────────────────────────────────────── */

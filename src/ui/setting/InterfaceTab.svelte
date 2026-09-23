@@ -443,7 +443,7 @@
           theme.setBackground(
             (e.currentTarget as HTMLInputElement).value.trim(),
           )}
-        placeholder="#1d1d1d"
+        placeholder="#14151b"
         maxlength="7"
         class="field-input px-2 py-1.5 w-24 text-center"
         aria-label="Code hexadécimal du fond"

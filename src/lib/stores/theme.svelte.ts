@@ -1,9 +1,9 @@
 // Svelte 5 runes-based theme store
 
-const DEFAULT_ACCENT_DARK  = "#d33636";
-const DEFAULT_BG_DARK      = "#1d1d1d";
-const DEFAULT_ACCENT_LIGHT = "#d33636";
-const DEFAULT_BG_LIGHT     = "#f5f4f2";
+const DEFAULT_ACCENT_DARK  = "#7c6af7";
+const DEFAULT_BG_DARK      = "#14151b";
+const DEFAULT_ACCENT_LIGHT = "#5b4bd6";
+const DEFAULT_BG_LIGHT     = "#f4f5f9";
 
 const ACCENT_STORAGE_KEY = "accentColor";
 const BG_STORAGE_KEY     = "bgColor";
@@ -18,7 +18,8 @@ export type ThemeCombo = {
 };
 
 export const DARK_COMBOS: ThemeCombo[] = [
-  { id: "default",  label: "Default",  bg: "#1d1d1d", accent: "#d33636", dark: true },
+  { id: "default",  label: "Default",  bg: "#14151b", accent: "#7c6af7", dark: true },
+  { id: "classic",  label: "Classic",  bg: "#1d1d1d", accent: "#d33636", dark: true },
   { id: "midnight", label: "Midnight", bg: "#0d1117", accent: "#58a6ff", dark: true },
   { id: "forest",   label: "Forest",   bg: "#0f1a12", accent: "#4dbb6a", dark: true },
   { id: "crimson",  label: "Crimson",  bg: "#1a0d0d", accent: "#e05252", dark: true },
@@ -27,6 +28,7 @@ export const DARK_COMBOS: ThemeCombo[] = [
 ];
 
 export const LIGHT_COMBOS: ThemeCombo[] = [
+  { id: "default-light", label: "Default", bg: "#f4f5f9", accent: "#5b4bd6", dark: false },
   { id: "paper",   label: "Paper",   bg: "#f5f4f2", accent: "#d33636", dark: false },
   { id: "stone",   label: "Stone",   bg: "#f0ede8", accent: "#27834a", dark: false },
   { id: "sky",     label: "Sky",     bg: "#eef4fb", accent: "#2f7ab8", dark: false },
@@ -99,13 +101,13 @@ function createTheme() {
 
     // Text colors
     if (light) {
-      document.documentElement.style.setProperty("--color-text",     "#1a1a1a");
-      document.documentElement.style.setProperty("--color-subtext",  "#7a7670");
-      document.documentElement.style.setProperty("--color-subtext2", "#aaa69e");
+      document.documentElement.style.setProperty("--color-text",     "#1a1b22");
+      document.documentElement.style.setProperty("--color-subtext",  "#6f7280");
+      document.documentElement.style.setProperty("--color-subtext2", "#a3a6b3");
     } else {
-      document.documentElement.style.setProperty("--color-text",     "#e8e8e8");
-      document.documentElement.style.setProperty("--color-subtext",  "#6b6b6b");
-      document.documentElement.style.setProperty("--color-subtext2", "#4a4a4a");
+      document.documentElement.style.setProperty("--color-text",     "#e6e8ef");
+      document.documentElement.style.setProperty("--color-subtext",  "#8b90a0");
+      document.documentElement.style.setProperty("--color-subtext2", "#5c6070");
     }
   }
 
