@@ -1,61 +1,74 @@
-<!-- ShortcutsModal.svelte corrigé -->
+<!-- ShortcutsModal.svelte — les raccourcis configurables sont lus depuis shortcuts.store -->
 <script lang="ts">
   import { X, Keyboard } from "@lucide/svelte";
   import { draggable } from "$lib/actions/draggable";
+  import { shortcutsStore, bindingLabel } from "$lib/stores/shortcuts.store.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
-  const GROUPS: {
-    label: string;
-    shortcuts: { keys: string[]; description: string }[];
-  }[] = [
-    {
-      label: "Fichiers",
-      shortcuts: [
-        { keys: ["Ctrl", "O"],       description: "Ajouter des fichiers" },
-        { keys: ["Ctrl", "⇧", "O"],  description: "Scanner un dossier" },
-        { keys: ["Del"],             description: "Supprimer le(s) fichier(s) sélectionné(s)" },
-        { keys: ["F2"],              description: "Renommer le fichier focalisé (inline)" },
-        { keys: ["Ctrl", "A"],       description: "Tout sélectionner (onglet Accueil)" },
-        { keys: ["Ctrl", "⇧", "A"], description: "Tout désélectionner" },
-      ],
-    },
-    {
-      label: "Encodage",
-      shortcuts: [
-        { keys: ["Ctrl", "↵"],   description: "Lancer l'encodage" },
-        { keys: ["Espace"],      description: "Pause / Reprendre" },
-        { keys: ["Échap"],       description: "Annuler / Réinitialiser" },
-      ],
-    },
-    {
-      label: "Navigation",
-      shortcuts: [
-        { keys: ["Ctrl", "1–6"], description: "Changer d'onglet" },
-        { keys: ["Ctrl", ","],   description: "Aller aux Paramètres" },
-        { keys: ["Ctrl", "L"],   description: "Aller aux Logs" },
-      ],
-    },
+  type Item = { keys: string[]; description: string };
+  type Group = { label: string; shortcuts: Item[] };
+
+  // Raccourcis NON configurables (gérés ailleurs ou par motif) — restent statiques.
+  // Ils s'ajoutent après les raccourcis du store dans le groupe du même nom.
+  const STATIC_EXTRAS: Record<string, Item[]> = {
+    Fichiers: [
+      { keys: ["F2"], description: "Renommer le fichier focalisé (inline)" },
+    ],
+    Encodage: [
+      { keys: ["Échap"], description: "Annuler / Réinitialiser" },
+    ],
+    Navigation: [
+      { keys: ["Ctrl", "1–6"], description: "Changer d'onglet" },
+    ],
+  };
+
+  // Groupes 100 % statiques, affichés avant « Interface ».
+  const STATIC_GROUPS: Group[] = [
     {
       label: "Sélection clavier (liste de fichiers)",
       shortcuts: [
-        { keys: ["↑ / ↓"],          description: "Déplacer le curseur" },
-        { keys: ["⇧", "↑ / ↓"],    description: "Étendre la sélection" },
-        { keys: ["I"],              description: "Ouvrir les infos du fichier" },
-        { keys: ["A"],              description: "Ouvrir l'aperçu (thumbnail)" },
-        { keys: ["R"],              description: "Renommer le fichier" },
-        { keys: ["M"],              description: "Ouvrir le menu contextuel" },
-        { keys: ["↑ / ↓"],          description: "Naviguer dans le menu contextuel" },
-        { keys: ["↵"],              description: "Confirmer l'action du menu" },
-      ],
-    },
-    {
-      label: "Interface",
-      shortcuts: [
-        { keys: ["Ctrl", ":"], description: "Afficher / masquer cette liste" },
+        { keys: ["↑ / ↓"],       description: "Déplacer le curseur" },
+        { keys: ["⇧", "↑ / ↓"], description: "Étendre la sélection" },
+        { keys: ["I"],           description: "Ouvrir les infos du fichier" },
+        { keys: ["A"],           description: "Ouvrir l'aperçu (thumbnail)" },
+        { keys: ["R"],           description: "Renommer le fichier" },
+        { keys: ["M"],           description: "Ouvrir le menu contextuel" },
+        { keys: ["↑ / ↓"],       description: "Naviguer dans le menu contextuel" },
+        { keys: ["↵"],           description: "Confirmer l'action du menu" },
       ],
     },
   ];
+
+  // Ordre d'affichage. Les libellés « store » viennent de shortcuts.store (champ group).
+  const ORDER = ["Fichiers", "Encodage", "Navigation", "Sélection clavier (liste de fichiers)", "Interface"];
+
+  // Réactif : se met à jour dès qu'un raccourci est modifié dans les Paramètres.
+  const GROUPS = $derived.by<Group[]>(() => {
+    const byLabel = new Map<string, Group>();
+    for (const s of shortcutsStore.shortcuts) {
+      const g = byLabel.get(s.group) ?? { label: s.group, shortcuts: [] };
+      g.shortcuts.push({ keys: bindingLabel(s.binding), description: s.description });
+      byLabel.set(s.group, g);
+    }
+    for (const [label, extras] of Object.entries(STATIC_EXTRAS)) {
+      const g = byLabel.get(label) ?? { label, shortcuts: [] };
+      g.shortcuts.push(...extras);
+      byLabel.set(label, g);
+    }
+    for (const g of STATIC_GROUPS) byLabel.set(g.label, g);
+
+    const known = ORDER.filter((l) => byLabel.has(l)).map((l) => byLabel.get(l)!);
+    // Groupes ajoutés plus tard dans le store : conservés en fin de liste.
+    const extra = [...byLabel.values()].filter((g) => !ORDER.includes(g.label));
+    return [...known, ...extra];
+  });
+
+  const toggleKeys = $derived(
+    bindingLabel(
+      shortcutsStore.shortcuts.find((s) => s.id === "toggle-modal")!.binding,
+    ).join("+"),
+  );
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === "Escape") {
@@ -123,7 +136,7 @@
 
     <!-- Pied -->
     <footer class="modal-footer">
-      <span class="footer-hint">Appuyez sur <kbd class="key key--sm">Échap</kbd> ou <kbd class="key key--sm">Ctrl+:</kbd> pour fermer</span>
+      <span class="footer-hint">Appuyez sur <kbd class="key key--sm">Échap</kbd> ou <kbd class="key key--sm">{toggleKeys}</kbd> pour fermer</span>
     </footer>
   </div>
 </div>

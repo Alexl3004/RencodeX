@@ -66,13 +66,14 @@
 
   // ── État ───────────────────────────────────────────────────────────────────
 
-  let activeKind = $state<MediaKind>("series");
-  let draft      = $state("");
-  let tokens     = $state<Tok[]>([]);
-  let dragIdx    = $state<number | null>(null);
-  let newBlock   = $state("");
+  let activeKind   = $state<MediaKind>("series");
+  let draft        = $state("");
+  let tokens       = $state<Tok[]>([]);
+  let dragIdx      = $state<number | null>(null);
+  let newBlock     = $state("");
+  let addingBlock  = $state(false); // affiche le petit champ « texte libre » dans le pool
   let seqEl: HTMLDivElement | undefined = $state();
-  let inputEl: HTMLInputElement | undefined = $state();
+  let newBlockEl: HTMLInputElement | undefined = $state();
 
   let stored       = $derived(encoder.namingTemplates[activeKind]);
   let unknownVars  = $derived(findUnknownVariables(draft));
@@ -152,7 +153,14 @@
     const added = parse(newBlock);
     if (added.length === 0) return;
     newBlock = "";
+    addingBlock = false;
     setTokens([...tokens, ...added], true);
+  }
+
+  async function openAddBlock() {
+    addingBlock = true;
+    await tick();
+    newBlockEl?.focus();
   }
 
   // ── Réordonner : glisser-déposer (événements pointeur) ─────────────────────
@@ -248,8 +256,8 @@
     <div>
       <h2 class="te-title">Template de nommage</h2>
       <p class="te-sub">
-        Glissez les blocs pour changer l'ordre, désactivez ceux dont vous ne voulez pas.
-        Le format, la casse et le séparateur de l'onglet Format continuent de s'appliquer.
+        Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un.
+        La casse et le séparateur de l'onglet Format s'appliquent toujours.
       </p>
     </div>
 
@@ -266,9 +274,9 @@
 
   <p class="te-note">
     {#if encoder.useTemplate}
-      L'ordre et l'activation des tags (onglet Tags) sont ignorés tant que le template est actif.
+      Template actif : ce réglage remplace l'ordre et l'activation des tags de l'onglet Tags.
     {:else}
-      Le template est désactivé : les noms suivent l'onglet Tags. Activez-le pour l'appliquer aux fichiers.
+      Template désactivé : les noms suivent l'onglet Tags. Activez le switch ci-dessus pour l'appliquer.
     {/if}
   </p>
 
@@ -349,91 +357,99 @@
     </div>
   </div>
 
-  <!-- Tags inactifs -->
-  {#if inactiveVars.length > 0}
-    <div class="te-field">
-      <div class="te-label" id="te-pool-label">Tags inactifs · cliquer pour activer</div>
-      <div class="te-pool" role="group" aria-labelledby="te-pool-label">
-        {#each inactiveVars as v (v.id)}
-          <button
-            type="button"
-            class="te-tok te-tok--off"
-            title={v.label}
-            onclick={() => activateVar(v.id)}
-          >
-            <span class="te-dot te-dot--off"></span>
-            <span class="te-tok-text">{v.token}</span>
+  <!-- Tags disponibles + texte libre : une seule zone d'ajout -->
+  <div class="te-field">
+    <div class="te-label" id="te-pool-label">Ajouter · cliquer sur un tag, ou un texte libre à droite</div>
+    <div class="te-pool" role="group" aria-labelledby="te-pool-label">
+      {#each inactiveVars as v (v.id)}
+        <button
+          type="button"
+          class="te-tok te-tok--off"
+          title={v.label}
+          onclick={() => activateVar(v.id)}
+        >
+          <span class="te-dot te-dot--off"></span>
+          <span class="te-tok-text">{v.token}</span>
+        </button>
+      {/each}
+
+      {#if addingBlock}
+        <span class="te-add-inline">
+          <input
+            class="te-add-input"
+            type="text"
+            placeholder="ex : - ou [team]"
+            spellcheck="false"
+            autocomplete="off"
+            bind:this={newBlockEl}
+            bind:value={newBlock}
+            onkeydown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); addBlocks(); }
+              if (e.key === "Escape") { e.preventDefault(); addingBlock = false; newBlock = ""; }
+            }}
+            onblur={() => { if (!newBlock.trim()) addingBlock = false; }}
+          />
+          <button type="button" class="te-tok" onclick={addBlocks} disabled={!newBlock.trim()} aria-label="Ajouter ce bloc">
+            <Plus class="w-3 h-3" />
           </button>
-        {/each}
-      </div>
-    </div>
-  {/if}
-
-  <!-- Bloc libre -->
-  <div class="te-field">
-    <label class="te-label" for="te-block">
-      Ajouter un bloc libre · ex : <code>-</code>, <code>[{"{team}"}]</code>, <code>({"{year}"})</code>
-    </label>
-    <div class="te-row">
-      <input
-        id="te-block"
-        class="te-input"
-        type="text"
-        spellcheck="false"
-        autocomplete="off"
-        bind:value={newBlock}
-        onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); addBlocks(); } }}
-      />
-      <button type="button" class="te-btn" onclick={addBlocks} disabled={!newBlock.trim()}>
-        <Plus class="w-3.5 h-3.5" />
-        Ajouter
-      </button>
+        </span>
+      {:else}
+        <button type="button" class="te-tok te-tok--add" onclick={openAddBlock}>
+          <Plus class="w-3 h-3" />
+          <span class="te-tok-text">Texte libre</span>
+        </button>
+      {/if}
     </div>
   </div>
 
-  <!-- Mode avancé -->
-  <div class="te-field">
-    <label class="te-label" for="te-input">Template · {MEDIA_KIND_LABELS[activeKind].toLowerCase()} (édition directe)</label>
-    <div class="te-row">
-      <input
-        id="te-input"
-        class="te-input"
-        type="text"
-        spellcheck="false"
-        autocomplete="off"
-        bind:this={inputEl}
-        value={draft}
-        oninput={onRawInput}
-      />
-      <button
-        type="button"
-        class="te-btn"
-        onclick={resetKind}
-        disabled={isDefault}
-        title="Rétablir le template par défaut"
-      >
-        <RotateCcw class="w-3.5 h-3.5" />
-        Réinitialiser
-      </button>
-    </div>
-
-    {#if unknownVars.length > 0}
-      <p class="te-warn" role="alert">
-        Variable{unknownVars.length > 1 ? "s" : ""} inconnue{unknownVars.length > 1 ? "s" : ""} :
-        {#each unknownVars as v, i}
-          <code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}
-        {/each}
-        : le texte sera conservé tel quel dans le nom.
-      </p>
-    {/if}
-  </div>
-
+  <!-- Aide rapide : essentiel seulement, l'édition texte est repliée ci-dessous -->
   <ul class="te-help">
-    <li>Une variable vide disparaît, avec les espaces et les <code>()</code> ou <code>[]</code> qui l'entourent.</li>
-    <li><code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.</li>
-    <li>« Film » s'applique aux fichiers sans saison/épisode ; « Anime » aux épisodes dont la première piste audio est japonaise.</li>
-    <li>Les caractères <code>{'< > : " / \\ | ? *'}</code> sont retirés du texte du template.</li>
+    <li>Une variable vide disparaît avec les <code>()</code> / <code>[]</code> qui l'entourent.</li>
+    <li>« Film » = pas de saison/épisode ; « Anime » = 1ʳᵉ piste audio japonaise.</li>
   </ul>
+
+  <!-- Mode avancé : repliable, pour l'édition texte directe (rarement nécessaire) -->
+  <details class="te-advanced">
+    <summary class="te-label">Éditer en texte brut (avancé)</summary>
+    <div class="te-field te-advanced-body">
+      <div class="te-row">
+        <input
+          id="te-input"
+          class="te-input"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          value={draft}
+          oninput={onRawInput}
+        />
+        <button
+          type="button"
+          class="te-btn"
+          onclick={resetKind}
+          disabled={isDefault}
+          title="Rétablir le template par défaut"
+        >
+          <RotateCcw class="w-3.5 h-3.5" />
+          Réinitialiser
+        </button>
+      </div>
+
+      {#if unknownVars.length > 0}
+        <p class="te-warn" role="alert">
+          Variable{unknownVars.length > 1 ? "s" : ""} inconnue{unknownVars.length > 1 ? "s" : ""} :
+          {#each unknownVars as v, i}
+            <code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}
+          {/each}
+          : le texte sera conservé tel quel dans le nom.
+        </p>
+      {/if}
+
+      <p class="te-sub" style="margin-top: 8px;">
+        <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
+        Les caractères <code>{'< > : " / \\ | ? *'}</code> sont retirés automatiquement.
+      </p>
+    </div>
+  </details>
 </section>
 
 <style>
@@ -557,11 +573,6 @@
     color: var(--color-subtext2);
     text-transform: uppercase;
     margin-bottom: 8px;
-  }
-  .te-label code {
-    font-family: inherit;
-    text-transform: none;
-    color: var(--color-subtext);
   }
   .te-field {
     display: flex;
@@ -693,6 +704,52 @@
   }
   .te-tok--off:hover {
     opacity: 1;
+  }
+
+  /* Chip "Texte libre" + champ inline */
+  .te-tok--add {
+    color: var(--color-subtext);
+    border-style: dashed;
+    background: transparent;
+  }
+  .te-tok--add:hover {
+    color: var(--color-text);
+    border-color: var(--color-accent);
+  }
+  .te-add-inline {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .te-add-input {
+    width: 110px;
+    font-family: "Geist Mono", monospace;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    border: 1px solid var(--color-accent);
+    color: var(--color-text);
+  }
+  .te-add-inline .te-tok {
+    padding: 0 8px;
+    cursor: pointer;
+  }
+
+  /* Mode avancé (repliable) */
+  .te-advanced {
+    border-top: 1px solid var(--color-border);
+    padding-top: 12px;
+  }
+  .te-advanced summary {
+    cursor: pointer;
+    user-select: none;
+  }
+  .te-advanced summary:hover {
+    color: var(--color-text);
+  }
+  .te-advanced-body {
+    margin-top: 12px;
   }
 
   .te-empty {

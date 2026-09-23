@@ -9,6 +9,7 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
+  import { shortcutsStore, bindingEquals, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
 
   // ─── Étape 6 : modale raccourcis ─────────────────────────────────────────
   import ShortcutsModal from "$components/modals/ShortcutsModal.svelte";
@@ -68,115 +69,85 @@
     return false;
   }
 
+  // ─── Actions ──────────────────────────────────────────────────────────────
+  // Une action retourne `false` quand sa garde métier échoue : la touche n'est
+  // alors ni consommée ni preventDefault-ée (comportement identique à avant).
+  const ACTIONS: Record<ShortcutId, () => boolean | void> = {
+    "toggle-modal":   () => { showShortcuts = !showShortcuts; },
+    "add-files":      () => { pickFiles(); },
+    "scan-folder":    () => { pickFolder(); },
+    "start-encoding": () => { encoder.startEncoding(); },
+    "pause-resume":   () => {
+      if (!encoder.encoding) return false; // évite les conflits de scroll
+      if (encoder.paused) encoder.resumeEncoding();
+      else encoder.pauseEncoding();
+    },
+    "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
+    "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },
+    "select-all": () => {
+      if (!topbar || topbar.activeTab !== "home") return false;
+      window.dispatchEvent(new CustomEvent("shortcut:select-all"));
+    },
+    "deselect-all": () => {
+      window.dispatchEvent(new CustomEvent("shortcut:deselect-all"));
+    },
+    "delete-selected": () => {
+      if (!topbar || topbar.activeTab !== "home") return false;
+      window.dispatchEvent(new CustomEvent("shortcut:delete-selected"));
+    },
+  };
+
   // ─── Handler principal ────────────────────────────────────────────────────
   function handleKeydown(e: KeyboardEvent) {
+    // Un <KeyCapture> écoute : ne rien déclencher
+    if (shortcutsStore.capturing) return;
     // Toujours ignorer si un champ de saisie a le focus
     if (isInputFocused()) return;
 
     const ctrl  = e.ctrlKey || e.metaKey;
     const shift = e.shiftKey;
-    const key   = e.key;
+    const pressed = { ctrl, shift, alt: e.altKey, key: e.key };
 
-    // ── Ctrl+/ — Afficher / masquer la liste des raccourcis ────────────────
-    if (ctrl && !shift && key === ":") {
+    for (const s of shortcutsStore.shortcuts) {
+      if (!bindingEquals(s.binding, pressed)) continue;
+      // Modale ouverte : seul le toggle reste actif (Échap géré dans la modale)
+      if (showShortcuts && s.id !== "toggle-modal") return;
+      if (ACTIONS[s.id]() === false) return;
       e.preventDefault();
-      showShortcuts = !showShortcuts;
       return;
     }
 
-    // Si la modale est ouverte, seul Escape la ferme (géré dans la modale)
     if (showShortcuts) return;
 
-    // ── Ctrl+O — Ajouter des fichiers ──────────────────────────────────────
-    if (ctrl && !shift && key === "o") {
-      e.preventDefault();
-      pickFiles();
-      return;
-    }
-
-    // ── Ctrl+Shift+O — Scanner un dossier ─────────────────────────────────
-    if (ctrl && shift && key === "O") {
-      e.preventDefault();
-      pickFolder();
-      return;
-    }
-
-    // ── Ctrl+Enter — Lancer l'encodage ────────────────────────────────────
-    if (ctrl && key === "Enter") {
-      e.preventDefault();
-      encoder.startEncoding();
-      return;
-    }
-
-    // ── Space — Pause / Reprendre (seulement si encodage en cours) ─────────
-    if (!ctrl && !shift && key === " ") {
-      if (!encoder.encoding) return; // garde : évite conflits scroll
-      e.preventDefault();
-      if (encoder.paused) {
-        encoder.resumeEncoding();
-      } else {
-        encoder.pauseEncoding();
-      }
-      return;
-    }
-
-    // ── Ctrl+, — Aller aux Paramètres ─────────────────────────────────────
-    if (ctrl && key === ",") {
-      e.preventDefault();
-      if (topbar) topbar.activeTab = "settings";
-      return;
-    }
-
-    // ── Ctrl+L — Aller aux Logs ────────────────────────────────────────────
-    if (ctrl && !shift && key === "l") {
-      e.preventDefault();
-      if (topbar) topbar.activeTab = "logs";
-      return;
-    }
-
-    // ── Ctrl+A — Tout sélectionner (seulement sur l'onglet home) ──────────
-    if (ctrl && !shift && key === "a") {
-      if (!topbar || topbar.activeTab !== "home") return;
-      e.preventDefault();
-      window.dispatchEvent(new CustomEvent("shortcut:select-all"));
-      return;
-    }
-
-    // ── Ctrl+Shift+A — Tout désélectionner ────────────────────────────────
-    if (ctrl && shift && key === "A") {
-      e.preventDefault();
-      window.dispatchEvent(new CustomEvent("shortcut:deselect-all"));
-      return;
-    }
-
-    // ── Delete / Backspace — Supprimer fichier(s) sélectionné(s) ──────────
-    if (!ctrl && (key === "Delete" || key === "Backspace")) {
+    // ── Non configurables ──────────────────────────────────────────────────
+    // Backspace : alias fixe de « supprimer »
+    if (!ctrl && !shift && e.key === "Backspace") {
       if (!topbar || topbar.activeTab !== "home") return;
       e.preventDefault();
       window.dispatchEvent(new CustomEvent("shortcut:delete-selected"));
       return;
     }
 
-    // ── Ctrl+1…6 — Changer d'onglet ───────────────────────────────────────
-    if (ctrl && !shift && /^[1-6]$/.test(key)) {
+    // Ctrl+1…6 — Changer d'onglet (pattern, non rebindable)
+    if (ctrl && !shift && /^[1-6]$/.test(e.key)) {
       e.preventDefault();
-      if (!topbar) return;
-      const idx = parseInt(key, 10) - 1;
-      const tab = topbar.TABS?.[idx];
-      if (tab) topbar.activeTab = tab.id;
-      return;
+      const tab = topbar?.TABS?.[parseInt(e.key, 10) - 1];
+      if (tab && topbar) topbar.activeTab = tab.id;
     }
   }
 
-    onMount(() => {
-    window.addEventListener("keydown", handleKeydown);
-    window.addEventListener("shortcut:toggle-modal", () => (showShortcuts = !showShortcuts)); 
-    });
+  function toggleModal() { showShortcuts = !showShortcuts; }
 
-    onDestroy(() => {
+  onMount(() => {
+    window.addEventListener("keydown", handleKeydown);
+    window.addEventListener("shortcut:toggle-modal", toggleModal);
+  });
+
+  // Même référence de fonction qu'à l'ajout → le retrait fonctionne réellement
+  onDestroy(() => {
     window.removeEventListener("keydown", handleKeydown);
-    window.removeEventListener("shortcut:toggle-modal", () => (showShortcuts = !showShortcuts)); 
-    });
+    window.removeEventListener("shortcut:toggle-modal", toggleModal);
+  });
 </script>
 
 <!--

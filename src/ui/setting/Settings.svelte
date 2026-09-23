@@ -14,6 +14,7 @@
     ArrowLeftRight,
     Wifi,
     Bell,
+    Keyboard,
   } from "@lucide/svelte";
 
   import InterfaceTab from "./InterfaceTab.svelte";
@@ -23,10 +24,11 @@
   import EnvTab from "./EnvTab.svelte";
   import BotTab from "./BotTab.svelte";
   import ConfigTransfer from "./ConfigTransfer.svelte";
+  import ShortcutsTab from "./ShortcutsTab.svelte";
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "env" | "transfer";
+  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts";
   type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string };
@@ -86,6 +88,7 @@
         { id: "interface", label: "Interface", icon: Monitor,      desc: "Thème · apparence"   },
         { id: "ffmpeg",    label: "FFmpeg",    icon: Cpu,          desc: "Binaire · version"   },
         { id: "presets",   label: "Chemins",   icon: FolderOpen,   desc: "Dossiers de sortie"  },
+        { id: "shortcuts", label: "Raccourcis", icon: Keyboard,    desc: "Touches · bindings"  },
       ],
     },
     {
@@ -589,6 +592,8 @@
             onAdd={addPreset}
             onRemove={removePreset}
           />
+        {:else if activeTab === "shortcuts"}
+          <ShortcutsTab />
         {:else if activeTab === "env"}
           <EnvTab {effective} {form} />
         {:else if activeTab === "transfer"}
