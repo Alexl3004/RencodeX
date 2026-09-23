@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use crate::naming::lang_tags::LangTagMapping;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct StreamAudioRule {
@@ -26,6 +27,10 @@ pub struct StreamInfo {
     /// Titre de la piste tel que stocké dans les métadonnées (ex: "Français", "Commentary", …)
     #[serde(default)]
     pub title: String,
+    /// Région de la piste ("FR", "CA"…), détectée depuis le tag langue brut ou le titre.
+    /// Sert uniquement au nom de fichier : `language` reste un code ISO à 3 lettres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -266,6 +271,9 @@ pub struct EncodingPrefs {
     pub default_audio_langs: Vec<String>,
     #[serde(default = "default_sub_langs")]
     pub default_sub_langs: Vec<String>,
+    /// Mapping éditable des tags de langue (VF, VFQ, VOSTFR…). Absent des anciennes configs → défaut.
+    #[serde(default)]
+    pub lang_tag_mapping: LangTagMapping,
 }
 
 fn default_nav_layout() -> String { "vertical".to_string() }
@@ -337,6 +345,7 @@ impl Default for EncodingPrefs {
             lang_order: Vec::new(),
             default_audio_langs: default_audio_langs(),
             default_sub_langs: default_sub_langs(),
+            lang_tag_mapping: LangTagMapping::default(),
         }
     }
 }

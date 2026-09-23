@@ -1,5 +1,6 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { filesStore } from "$lib/stores/files.store.svelte";
   import LangSelector from "$components/popovers/LangSelector.svelte";
   import {
     X,
@@ -20,11 +21,17 @@
   let totalActive = $derived(audioActive + subActive);
   let totalLangs = $derived(encoder.audioLangs.size + encoder.subLangs.size);
 
+  // Vrai s'il existe une sélection de langues propre à un fichier OU une
+  // région forcée par piste (FR / CA / aucune) : dans les deux cas, le bouton
+  // « Reset overrides » doit rester disponible.
   let hasOverrides = $derived(
     encoder.files.some(
       (f) =>
         encoder.fileSelAudio.has(f.path) || encoder.fileSelSubs.has(f.path),
-    ),
+    ) ||
+      Object.values(filesStore.regionOverrides).some(
+        (o) => Object.keys(o).length > 0,
+      ),
   );
 
   function applyToAll() {
@@ -41,6 +48,8 @@
     for (const f of encoder.files) {
       encoder.clearFileLangSel(f.path);
     }
+    // Régions forcées par piste (nom de fichier uniquement) — tous les fichiers.
+    filesStore.clearRegionOverrides();
   }
 
   // ── Positionnement automatique ──
@@ -180,7 +189,7 @@
                 type="button"
                 class="footer-btn footer-btn--reset"
                 onclick={resetAll}
-                title="Réinitialiser les overrides par fichier"
+                title="Réinitialiser les overrides par fichier (sélections de langues et régions)"
               >
                 Reset overrides
               </button>

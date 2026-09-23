@@ -24,7 +24,12 @@ import type {
   SubtitleTargetCodec,
   MediaKind,
   NamingTemplate,
+  LangTagMapping,
 } from "./types";
+import {
+  defaultLangTagMapping,
+  sanitizeLangTagMapping,
+} from "./langTags";
 import {
   DEFAULT_TAG_ORDER,
   DEFAULT_TEMPLATES,
@@ -293,6 +298,8 @@ function createPrefsStore() {
   let langOrder           = $state<string[]>([...LANG_ORDER]);
   let defaultAudioLangs   = $state<string[]>(["fre", "eng", "jpn"]);
   let defaultSubLangs     = $state<string[]>(["fre"]);
+  // Tags de langue personnalisables (VF/VFQ/VOSTFR/MULTI…) : règles + alias de région
+  let langTagMapping      = $state<LangTagMapping>(defaultLangTagMapping());
 
   // Template de nommage libre (remplace tagOrder/disabledTags quand activé)
   let namingTemplates     = $state<NamingTemplate>({ ...DEFAULT_TEMPLATES });
@@ -367,6 +374,7 @@ function createPrefsStore() {
       lang_order:              langOrder,
       default_audio_langs:     defaultAudioLangs,
       default_sub_langs:       defaultSubLangs,
+      lang_tag_mapping:        langTagMapping,
       naming_templates:        namingTemplates,
       use_template:            useTemplate,
       video_mode:              videoMode,
@@ -445,6 +453,7 @@ function createPrefsStore() {
         lang_order?: string[];
         default_audio_langs?: string[];
         default_sub_langs?: string[];
+        lang_tag_mapping?: unknown;
         naming_templates?: Record<string, unknown>;
         use_template?: boolean;
       }>("load_encoding_prefs");
@@ -497,6 +506,10 @@ function createPrefsStore() {
         defaultAudioLangs = p.default_audio_langs as string[];
       if (Array.isArray(p.default_sub_langs))
         defaultSubLangs = p.default_sub_langs as string[];
+      // Ancienne config sans mapping (ou mapping corrompu) → mapping par défaut,
+      // ce qui reproduit exactement l'ancien comportement des tags.
+      langTagMapping = sanitizeLangTagMapping(p.lang_tag_mapping);
+      _pushLangTagMapping();
       if (p.naming_templates && typeof p.naming_templates === "object") {
         const next: NamingTemplate = { ...DEFAULT_TEMPLATES };
         for (const kind of ["movie", "series", "anime"] as MediaKind[]) {
@@ -754,6 +767,12 @@ function createPrefsStore() {
 
   function _namingChanged() { schedule(); }
 
+  /** Transmet le mapping au backend (tag suggéré, détection de région, nettoyage des titres). */
+  function _pushLangTagMapping() {
+    invoke("set_lang_tag_mapping", { mapping: langTagMapping })
+      .catch((e) => console.error(`Erreur set_lang_tag_mapping : ${e}`));
+  }
+
   function setSeasonEpisodeFormat(v: SeasonEpisodeFormat) {
     seasonEpisodeFormat = v; _namingChanged();
   }
@@ -788,6 +807,14 @@ function createPrefsStore() {
     langOrder = cleaned.length > 0 ? cleaned : [...LANG_ORDER];
     _namingChanged();
   }
+
+  /** Remplace le mapping (assaini : caractères interdits, ids dupliqués, règles vides…). */
+  function setLangTagMapping(v: LangTagMapping) {
+    langTagMapping = sanitizeLangTagMapping(v);
+    _pushLangTagMapping();
+    _namingChanged();
+  }
+  function resetLangTagMapping() { setLangTagMapping(defaultLangTagMapping()); }
 
   function resetFormatOptions() {
     resolutionCase      = "upper";
@@ -839,6 +866,8 @@ function createPrefsStore() {
     langOrder            = [...LANG_ORDER];
     defaultAudioLangs    = ["fre", "eng", "jpn"];
     defaultSubLangs      = ["fre"];
+    langTagMapping       = defaultLangTagMapping();
+    _pushLangTagMapping();
     namingTemplates      = { ...DEFAULT_TEMPLATES };
     useTemplate          = false;
     try { localStorage.setItem(ACTIVE_PRESET_KEY, "balanced"); } catch { /* */ }
@@ -868,6 +897,7 @@ function createPrefsStore() {
     get langOrder()            { return langOrder; },
     get defaultAudioLangs()    { return defaultAudioLangs; },
     get defaultSubLangs()      { return defaultSubLangs; },
+    get langTagMapping()       { return langTagMapping; },
     get namingTemplates()      { return namingTemplates; },
     get useTemplate()          { return useTemplate; },
     get videoMode()            { return videoMode; },
@@ -925,6 +955,8 @@ function createPrefsStore() {
     setLangOrder,
     setDefaultAudioLangs,
     setDefaultSubLangs,
+    setLangTagMapping,
+    resetLangTagMapping,
     setNamingTemplate,
     resetNamingTemplate,
     setUseTemplate,

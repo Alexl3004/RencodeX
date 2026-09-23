@@ -5,6 +5,7 @@
 
 pub mod regex;
 pub mod filename;
+pub mod lang_tags;
 
 // Re-export de l'entrée publique principale
 pub use filename::clean_filename;

@@ -7,6 +7,7 @@ mod services;
 mod commands;
 mod db;
 mod entities;
+mod commands_lang_tags;
 
 use crate::utils::resolve_config;
 use crate::commands::settings::load_config;
@@ -211,6 +212,8 @@ fn main() {
             commands::discord::send_discord_error_notification,
             commands::discord::send_discord_stats_notification,
             commands::discord::send_discord_progress_notification,
+            // naming
+            commands_lang_tags::set_lang_tag_mapping,
         ])
         .setup(move |app| {
             if !cfg.discord_bot_stopped

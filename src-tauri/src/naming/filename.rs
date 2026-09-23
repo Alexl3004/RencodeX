@@ -9,70 +9,29 @@
 //!   4. Construction du nom suggéré.
 
 use crate::models::CleanedName;
+use crate::naming::lang_tags::compute_tag_from_langs_hint;
 use crate::naming::regex;
 use crate::utils::{normalize_lang, normalize_resolution, format_title_case, sanitize_filename};
 
 // ── Détection du tag audio/langue ────────────────────────────────────────
 
-/// Calcule le tag audio (VF, VO, MULTI, VOSTFR…) à partir :
+/// Calcule le tag audio (VF, VFQ, VO, MULTI, VOSTFR…) à partir :
 /// - des langues audio normalisées,
 /// - des langues de sous-titres normalisées,
 /// - de la présence du tag MULTI dans le nom original.
 ///
-/// Règle VOSTFR : audio japonais + sous-titres français → VOSTFR
-/// (et non pas uniquement d'après la piste audio).
+/// La logique (règles, textes des tags) vit dans `naming::lang_tags` et est
+/// pilotée par le mapping éditable de l'utilisateur (onglet Renommage →
+/// Langues). Ici, seules les langues sont connues (pas la région des pistes) :
+/// le frontend recalcule le tag définitif avec la région.
+///
+/// `has_multi_tag` force le tag « plusieurs audios » même avec une seule piste.
 fn compute_audio_tag(
     audio_langs: &[String],
     sub_langs: &[String],
     has_multi_tag: bool,
 ) -> String {
-    let only_und = audio_langs.is_empty() || audio_langs.iter().all(|l| l == "und");
-    if only_und {
-        return String::new();
-    }
-
-    let has_multi_audio = has_multi_tag || audio_langs.len() > 1;
-    let has_french_subs = sub_langs.iter().any(|l| l == "fre");
-    let has_multi_subs  = sub_langs.len() > 1;
-
-    // Plusieurs pistes audio → MULTI (avec ou sans subs)
-    if has_multi_audio {
-        return "MULTI".to_string();
-    }
-
-    // Une seule piste audio + plusieurs subs → MULTI-Sub
-    if has_multi_subs {
-        return "MULTI-Sub".to_string();
-    }
-
-    // Piste audio unique + au plus un sub → tag précis
-    match audio_langs.first().map(|s| s.as_str()) {
-        Some("fre") => "VF".to_string(),
-        Some("eng") => "VO".to_string(),
-
-        // VOSTFR : audio JP + sous-titres FR
-        Some("jpn") if has_french_subs => "VOSTFR".to_string(),
-        // VOSTA (sous-titres anglais) : audio JP + sous-titres EN
-        Some("jpn") if sub_langs.iter().any(|l| l == "eng") => "VOSTA".to_string(),
-        // Audio JP sans sous-titres reconnus → tag neutre
-        Some("jpn") => "VOSTFR".to_string(),
-
-        Some("kor") if has_french_subs => "VOSTKR".to_string(),
-        Some("kor") => "VO-KR".to_string(),
-
-        Some("chi") if has_french_subs => "VOSTCH".to_string(),
-        Some("chi") => "VO-ZH".to_string(),
-
-        Some("ger") => "GER".to_string(),
-        Some("spa") => "SPA".to_string(),
-        Some("ita") => "ITA".to_string(),
-        Some("por") => "POR".to_string(),
-        Some("rus") => "RUS".to_string(),
-        Some("ara") => "ARA".to_string(),
-        Some("dut") => "NL".to_string(),
-        Some("pol") => "POL".to_string(),
-        _ => String::new(),
-    }
+    compute_tag_from_langs_hint(audio_langs, sub_langs, has_multi_tag)
 }
 
 // ── Helper TRAIL_GROUP ────────────────────────────────────────────────────
@@ -339,7 +298,8 @@ pub fn clean_filename(
     base = regex::HDR.replace_all(&base, " ").to_string();
     base = regex::EDITION.replace_all(&base, " ").to_string();
 
-    // Tags intégrés (sauf ceux désactivés dans l'UI) puis tags personnalisés.
+    // Tags intégrés (sauf ceux désactivés dans l'UI) puis tags personnalisés
+    // (y compris les tags de langue personnalisés du mapping).
     base = regex::strip_tech_tags(&base);
 
     base = regex::AUDIO_CODEC_NUM.replace_all(&base, " ").to_string();

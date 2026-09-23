@@ -81,13 +81,22 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
         let width = s["width"].as_u64().map(|v| v as u32);
         let height = s["height"].as_u64().map(|v| v as u32);
         let title = s["tags"]["title"].as_str().unwrap_or("").to_string();
+        // Région : lue sur le tag langue BRUT (fr-CA) puis sur le titre (VFQ, Québec…).
+        // `language` reste le code ISO normalisé ; la région ne sert qu'au nom de fichier.
+        let region = if codec_type == "audio" {
+            crate::naming::lang_tags::detect_region_global(
+                &language,
+                s["tags"]["language"].as_str().unwrap_or(""),
+                &title,
+            )
+        } else { None };
 
         match codec_type.as_str() {
             "audio" => { if !audio_langs.contains(&language) { audio_langs.push(language.clone()); } }
             "subtitle" => { if !sub_langs.contains(&language) { sub_langs.push(language.clone()); } }
             _ => {}
         }
-        streams.push(crate::models::StreamInfo { index, codec_type, codec_name, language, width, height, title });
+        streams.push(crate::models::StreamInfo { index, codec_type, codec_name, language, width, height, title, region });
     }
 
     let order = ["fre", "eng", "jpn", "kor", "ger", "spa", "ita", "por", "rus", "chi", "und"];

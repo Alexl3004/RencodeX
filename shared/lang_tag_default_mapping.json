@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "aliases": {
+    "canadian": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "canadien": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "fr canada": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "fr france": {
+      "lang": "fre",
+      "region": "FR"
+    },
+    "fr-ca": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "fr-fr": {
+      "lang": "fre",
+      "region": "FR"
+    },
+    "fra-ca": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "fra-fr": {
+      "lang": "fre",
+      "region": "FR"
+    },
+    "français canadien": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "français de france": {
+      "lang": "fre",
+      "region": "FR"
+    },
+    "fre-ca": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "fre-fr": {
+      "lang": "fre",
+      "region": "FR"
+    },
+    "quebec": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "québec": {
+      "lang": "fre",
+      "region": "CA"
+    },
+    "truefrench": {
+      "lang": "fre",
+      "region": "FR"
+    },
+    "vff": {
+      "lang": "fre",
+      "region": "FR"
+    },
+    "vfq": {
+      "lang": "fre",
+      "region": "CA"
+    }
+  },
+  "rules": [
+    {
+      "id": "multi",
+      "enabled": true,
+      "when": {
+        "audioCount": "many"
+      },
+      "tag": "MULTI"
+    },
+    {
+      "id": "multi-sub",
+      "enabled": true,
+      "when": {
+        "audioCount": "one",
+        "subsCount": "many"
+      },
+      "tag": "MULTI-Sub"
+    },
+    {
+      "id": "vfq",
+      "enabled": true,
+      "when": {
+        "audioLang": "fre",
+        "audioRegion": "CA"
+      },
+      "tag": "VFQ"
+    },
+    {
+      "id": "vff",
+      "enabled": true,
+      "when": {
+        "audioLang": "fre",
+        "audioRegion": "FR"
+      },
+      "tag": "VFF"
+    },
+    {
+      "id": "vf",
+      "enabled": true,
+      "when": {
+        "audioLang": "fre"
+      },
+      "tag": "VF"
+    },
+    {
+      "id": "vo",
+      "enabled": true,
+      "when": {
+        "audioLang": "eng"
+      },
+      "tag": "VO"
+    },
+    {
+      "id": "vostfr-jpn-fr",
+      "enabled": true,
+      "when": {
+        "audioLang": "jpn",
+        "subsInclude": [
+          "fre"
+        ]
+      },
+      "tag": "VOSTFR"
+    },
+    {
+      "id": "vosta-jpn-en",
+      "enabled": true,
+      "when": {
+        "audioLang": "jpn",
+        "subsInclude": [
+          "eng"
+        ]
+      },
+      "tag": "VOSTA"
+    },
+    {
+      "id": "vostfr-jpn",
+      "enabled": true,
+      "when": {
+        "audioLang": "jpn"
+      },
+      "tag": "VOSTFR"
+    },
+    {
+      "id": "vostkr",
+      "enabled": true,
+      "when": {
+        "audioLang": "kor",
+        "subsInclude": [
+          "fre"
+        ]
+      },
+      "tag": "VOSTKR"
+    },
+    {
+      "id": "vo-kr",
+      "enabled": true,
+      "when": {
+        "audioLang": "kor"
+      },
+      "tag": "VO-KR"
+    },
+    {
+      "id": "vostch",
+      "enabled": true,
+      "when": {
+        "audioLang": "chi",
+        "subsInclude": [
+          "fre"
+        ]
+      },
+      "tag": "VOSTCH"
+    },
+    {
+      "id": "vo-zh",
+      "enabled": true,
+      "when": {
+        "audioLang": "chi"
+      },
+      "tag": "VO-ZH"
+    },
+    {
+      "id": "ger",
+      "enabled": true,
+      "when": {
+        "audioLang": "ger"
+      },
+      "tag": "GER"
+    },
+    {
+      "id": "spa",
+      "enabled": true,
+      "when": {
+        "audioLang": "spa"
+      },
+      "tag": "SPA"
+    },
+    {
+      "id": "ita",
+      "enabled": true,
+      "when": {
+        "audioLang": "ita"
+      },
+      "tag": "ITA"
+    },
+    {
+      "id": "por",
+      "enabled": true,
+      "when": {
+        "audioLang": "por"
+      },
+      "tag": "POR"
+    },
+    {
+      "id": "rus",
+      "enabled": true,
+      "when": {
+        "audioLang": "rus"
+      },
+      "tag": "RUS"
+    }
+  ]
+}

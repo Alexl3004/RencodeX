@@ -10,7 +10,10 @@ import type {
   AudioCodecRules,
   MediaKind,
   NamingTemplate,
+  LangEntry,
+  LangTagMapping,
 } from "./types";
+import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./langTags";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -64,7 +67,7 @@ export const TAG_LABELS: Record<TagId, string> = {
   year:       "Année",
   se:         "Saison/Épisode",
   edition:    "Édition (Director's Cut, IMAX…)",
-  audio:      "Tag audio (VOSTFR, VF…)",
+  audio:      "Tag audio (VF, VFQ, VOSTFR…)",
   resolution: "Résolution",
   provider:   "Provider",
   source:     "Source (BluRay, WEB-DL…)",
@@ -184,38 +187,28 @@ export function formatSeasonEpisode(
 
 // ─── Tag audio ────────────────────────────────────────────────────────────────
 
+/**
+ * Tag de langue du nom de sortie (VF, VFQ, VOSTFR, MULTI…).
+ *
+ * Délègue au moteur de règles `computeLangTag` : la sémantique est portée par
+ * le `mapping` (éditable dans Renommage → Tags de langue). Sans mapping, le
+ * mapping par défaut reproduit exactement l'ancien comportement codé en dur.
+ *
+ * Les listes de langues acceptent des chaînes ("fre") ou des `LangEntry`
+ * ({ lang: "fre", region: "CA" }). La sélection (`selAudio`/`selSubs`) porte
+ * sur le code langue ; la région ne sert qu'à choisir le tag.
+ */
 export function computeTag(
-  fileAudioLangs: string[],
-  fileSubLangs: string[],
+  fileAudioLangs: (string | LangEntry)[],
+  fileSubLangs: (string | LangEntry)[],
   selAudio: Set<string>,
   selSubs: Set<string>,
+  mapping: LangTagMapping = DEFAULT_LANG_TAG_MAPPING,
 ): string {
-  const audio = fileAudioLangs.filter((l) => selAudio.has(l));
-  const subs  = fileSubLangs.filter((l) => selSubs.has(l));
-  if (audio.length === 0 || audio.every((l) => l === "und")) return "";
-
-  // Plusieurs pistes audio → MULTI (les subs n'ajoutent rien)
-  if (audio.length > 1) return "MULTI";
-
-  // Une seule piste audio + plusieurs subs → MULTI-Sub
-  if (subs.length > 1) return "MULTI-Sub";
-
-  // Piste audio unique + au plus un sub → tag précis
-  const hasFrSub = subs.includes("fre");
-  const hasEnSub = subs.includes("eng");
-  switch (audio[0]) {
-    case "fre": return "VF";
-    case "eng": return "VO";
-    case "jpn": return hasFrSub ? "VOSTFR" : hasEnSub ? "VOSTA" : "VOSTFR";
-    case "kor": return hasFrSub ? "VOSTKR" : "VO-KR";
-    case "chi": return hasFrSub ? "VOSTCH" : "VO-ZH";
-    case "ger": return "GER";
-    case "spa": return "SPA";
-    case "ita": return "ITA";
-    case "por": return "POR";
-    case "rus": return "RUS";
-    default:    return audio[0].toUpperCase();
-  }
+  const toEntry = (l: string | LangEntry): LangEntry => (typeof l === "string" ? { lang: l } : l);
+  const audio = fileAudioLangs.map(toEntry).filter((e) => selAudio.has(e.lang));
+  const subs  = fileSubLangs.map(toEntry).filter((e) => selSubs.has(e.lang));
+  return computeLangTag({ audio, subs }, mapping);
 }
 
 export function computeAudioTag(
@@ -534,10 +527,12 @@ export function applySeFormat(
   templateConfig?: TemplateConfig,
 ): string {
   if (file.cleaned) {
-    const tag =
-      file.output_name.match(
-        /\b(VF|VO|VOSTFR|VOSTA|VOSTKR|VOSTCH|MULTI-Sub|MULTI|GER|SPA|ITA|POR|RUS)\b/,
-      )?.[1] ?? "";
+    // Tags issus du mapping (personnalisables) + tags historiques : un tag
+    // renommé (MULTi, VF-QC…) est donc bien retrouvé dans le nom existant.
+    const tag = extractLangTag(
+      file.output_name,
+      options.langTagMapping ?? DEFAULT_LANG_TAG_MAPPING,
+    );
     const AUDIO_CODECS = ["AAC", "AC3", "EAC3", "DTS", "FLAC", "OPUS", "MP3", "TrueHD"];
     const audioTag =
       AUDIO_CODECS.find((c) =>

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack } from "./types";
+import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry } from "./types";
+import { collapseByLang } from "./langTags";
 import {
   computeTag,
   computeAudioTag,
@@ -34,6 +35,11 @@ function createFilesStore() {
   // Overrides de langues et codecs sur les streams
   let audioOverrides      = $state<Record<string, Record<string, string>>>({});
   let subOverrides        = $state<Record<string, Record<string, string>>>({});
+  // Région forcée par piste audio (chemin → index de stream → "FR" | "CA" | "").
+  // "" = « aucune région » forcée. Map SÉPARÉE de audioOverrides : audioOverrides
+  // est réécrit tel quel dans -metadata language=… (code ISO attendu par ffmpeg),
+  // alors que la région n'influence jamais que le NOM de fichier.
+  let regionOverrides     = $state<Record<string, Record<string, string>>>({});
   let globalCodecOverride = $state<Record<string, string>>({});
 
   // Sélection extraction
@@ -68,25 +74,34 @@ function createFilesStore() {
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
       videoMode:       prefs.videoMode,
+      langTagMapping:  prefs.langTagMapping,
     };
   }
 
-  // Langues réellement en vigueur pour un jeu de streams, en tenant compte
-  // des overrides "und" (context menu / FileLangModal). Sans ça, le tag audio
-  // du nom de sortie (VF/VOSTFR/MULTI…) reste calculé sur les langues brutes
-  // ffprobe et ignore les réassignations manuelles. Set → pas de doublon.
+  // Langues (et régions) réellement en vigueur pour un jeu de streams, en tenant
+  // compte des overrides de langue (context menu / FileLangModal) et de région.
+  // Sans ça, le tag audio du nom de sortie (VF/VFQ/VOSTFR/MULTI…) reste calculé
+  // sur les valeurs brutes ffprobe et ignore les réassignations manuelles.
+  // Une entrée par langue (pas de doublon) ; la région n'est conservée que si
+  // toutes les pistes de la langue qui en déclarent une sont d'accord.
   function effectiveLangs(
     streams: StreamInfo[],
     overridesForFile: Record<string, string> | undefined,
     codecType: "audio" | "subtitle",
-  ): string[] {
+    regionOverridesForFile?: Record<string, string>,
+  ): LangEntry[] {
     const overrides = overridesForFile ?? {};
-    const set = new Set<string>();
+    const regions   = regionOverridesForFile ?? {};
+    const items: LangEntry[] = [];
     for (const s of streams) {
       if (s.codec_type !== codecType) continue;
-      set.add(overrides[s.index] || s.language);
+      const lang   = overrides[s.index] || s.language;
+      const region = (s.index in regions ? regions[s.index] : s.region) || undefined;
+      items.push({ lang, region });
     }
-    return sortedLangs([...set], prefs.langOrder);
+    const collapsed = collapseByLang(items);
+    return sortedLangs(collapsed.map((c) => c.lang), prefs.langOrder)
+      .map((l) => collapsed.find((c) => c.lang === l)!);
   }
 
   function rebuildLangs() {
@@ -122,14 +137,15 @@ function createFilesStore() {
     const _keepJapVer   = prefs.keepJapaneseVer;
     const _audioCodecRules = prefs.audioCodecRules;
     const _videoMode    = prefs.videoMode;
+    const _langMapping  = prefs.langTagMapping;
 
     files = files.map((f) => {
       if (!f.cleaned || f.status === "encoding" || f.status === "done") return f;
       const effAudio = _fileSelAudio.get(f.path) ?? _selAudio;
       const effSubs  = _fileSelSubs.get(f.path)  ?? _selSubs;
-      const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio");
+      const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio", regionOverrides[f.path]);
       const effSubLangs   = effectiveLangs(f.streams, subOverrides[f.path],   "subtitle");
-      const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs);
+      const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs, _langMapping);
       const audioTag = computeAudioTag(f.streams, effAudio, _audioCodecRules);
       const codecTag = computeVideoCodecTag(f.streams, _videoMode, _codecFmt);
       const name     = buildOutputName(
@@ -165,9 +181,9 @@ function createFilesStore() {
   function _nameFor(f: AppFile): string {
     const effAudio = fileSelAudio.get(f.path) ?? getSelAudio();
     const effSubs  = fileSelSubs.get(f.path)  ?? getSelSubs();
-    const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio");
+    const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio", regionOverrides[f.path]);
     const effSubLangs   = effectiveLangs(f.streams, subOverrides[f.path],   "subtitle");
-    const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs);
+    const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs, prefs.langTagMapping);
     const audioTag = computeAudioTag(f.streams, effAudio, prefs.audioCodecRules);
     const codecTag = computeVideoCodecTag(f.streams, prefs.videoMode, prefs.codecFormat);
     return buildOutputName(
@@ -327,9 +343,9 @@ function createFilesStore() {
           const hdrTag = analysis.hdr_format || cleaned.hdr || "";
           const cleanedWithHdr = { ...cleaned, hdr: hdrTag };
 
-          const effAudioLangs = effectiveLangs(analysis.streams, audioOverrides[path], "audio");
+          const effAudioLangs = effectiveLangs(analysis.streams, audioOverrides[path], "audio", regionOverrides[path]);
           const effSubLangs   = effectiveLangs(analysis.streams, subOverrides[path],   "subtitle");
-          const tag      = computeTag(effAudioLangs, effSubLangs, getSelAudio(), getSelSubs());
+          const tag      = computeTag(effAudioLangs, effSubLangs, getSelAudio(), getSelSubs(), prefs.langTagMapping);
           const audioTag = computeAudioTag(analysis.streams, getSelAudio(), prefs.audioCodecRules);
           const codecTag = computeVideoCodecTag(analysis.streams, prefs.videoMode, prefs.codecFormat);
           const outName  = buildOutputName(
@@ -478,6 +494,41 @@ function createFilesStore() {
     refreshOutputNames();
   }
 
+  /**
+   * Force la région d'une piste audio ("FR", "CA", ou "" = aucune région).
+   * N'affecte QUE le nom de sortie : `audioOverrides` (donc les métadonnées
+   * ffmpeg) n'est jamais touché, et la région n'est pas envoyée à l'encodage.
+   */
+  function setRegionOverride(filePath: string, streamIndex: number, region: string) {
+    regionOverrides = {
+      ...regionOverrides,
+      [filePath]: { ...(regionOverrides[filePath] ?? {}), [streamIndex]: region.toUpperCase() },
+    };
+    const name = files.find((f) => f.path === filePath)?.filename ?? filePath;
+    _log(`Région audio stream ${streamIndex} → ${region ? region.toUpperCase() : "aucune"} sur ${name}`, "info");
+    refreshOutputNames();
+  }
+
+  /** Retire la région forcée d'UNE piste (retour à la détection automatique). */
+  function clearRegionOverride(filePath: string, streamIndex: number) {
+    const cur = regionOverrides[filePath];
+    if (!cur || !(streamIndex in cur)) return;
+    const { [streamIndex]: _removed, ...rest } = cur;
+    regionOverrides = { ...regionOverrides, [filePath]: rest };
+    refreshOutputNames();
+  }
+
+  /** Supprime les régions forcées d'un fichier (ou de tous si `filePath` est omis). */
+  function clearRegionOverrides(filePath?: string) {
+    if (filePath === undefined) {
+      regionOverrides = {};
+    } else {
+      const { [filePath]: _removed, ...rest } = regionOverrides;
+      regionOverrides = rest;
+    }
+    refreshOutputNames();
+  }
+
   function setSubOverride(filePath: string, streamIndex: number, newLang: string) {
     subOverrides = {
       ...subOverrides,
@@ -604,6 +655,7 @@ function createFilesStore() {
     selSubsOverride       = null;
     audioOverrides        = {};
     subOverrides          = {};
+    regionOverrides       = {};
     globalCodecOverride   = {};
     selectedForExtraction = new Set();
     selectedForEncoding   = new Set();
@@ -617,6 +669,7 @@ function createFilesStore() {
     selSubsOverride       = null;
     audioOverrides        = {};
     subOverrides          = {};
+    regionOverrides       = {};
     globalCodecOverride   = {};
     selectedForExtraction = new Set();
     extractSelectionMode  = false;
@@ -637,6 +690,7 @@ function createFilesStore() {
     get fileSelSubs()    { return fileSelSubs; },
     get audioOverrides() { return audioOverrides; },
     get subOverrides()   { return subOverrides; },
+    get regionOverrides() { return regionOverrides; },
     get globalCodecOverride() { return globalCodecOverride; },
 
     get selectedForExtraction() { return selectedForExtraction; },
@@ -660,6 +714,9 @@ function createFilesStore() {
     clearFileLangSel,
     setAudioOverride,
     setSubOverride,
+    setRegionOverride,
+    clearRegionOverride,
+    clearRegionOverrides,
     setGlobalCodecOverride,
     renameFile,
     reorderFiles,

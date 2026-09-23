@@ -900,7 +900,7 @@ pub static FFMPEG_OUT_TIME: Lazy<InnerRegex> = Lazy::new(||
 pub const BUILTIN_TECH_TAG_NAMES: &[&str] = &[
     // Langue / multi
     "MULTI", "MULTi", "MULTi4", "MULTi9", "Multi4", "Multi9",
-    "VOSTFR", "VOSTKR", "VOSTCH", "VFF", "FRENCH", "TRUEFRENCH",
+    "VOSTFR", "VOSTKR", "VOSTCH", "VFF", "VFQ", "FRENCH", "TRUEFRENCH",
     "SUBFRENCH", "SUBFR", "VO", "VF", "VF2", "VFi",
     // Codecs vidéo
     "x264", "x265", "H265", "H264", "H.264", "H.265",
@@ -945,6 +945,21 @@ struct CustomTechTag {
 }
 
 static CUSTOM_TECH_TAGS: Lazy<RwLock<Vec<CustomTechTag>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Tags de langue personnalisés (mapping éditable, cf. `naming::lang_tags`) à
+/// retirer aussi du titre. Alimenté par `set_lang_tag_strip` ; ne contient que
+/// les tags qui diffèrent du mapping par défaut (les tags par défaut comme
+/// SPA ou ITA ne sont volontairement pas retirés : ce sont aussi des mots).
+static LANG_TAG_STRIP: Lazy<RwLock<Vec<InnerRegex>>> = Lazy::new(|| RwLock::new(Vec::new()));
+
+/// Remplace la liste des tags de langue personnalisés à retirer du titre.
+pub fn set_lang_tag_strip(tags: &[String]) {
+    let out: Vec<InnerRegex> = tags
+        .iter()
+        .filter_map(|t| custom_tech_tag_pattern(t))
+        .collect();
+    *LANG_TAG_STRIP.write().unwrap_or_else(|e| e.into_inner()) = out;
+}
 
 /// Tags intégrés désactivés par l'utilisateur (clés en minuscules).
 static DISABLED_TECH_TAGS: Lazy<RwLock<HashSet<String>>> = Lazy::new(|| RwLock::new(HashSet::new()));
@@ -1074,6 +1089,10 @@ pub fn strip_tech_tags(base: &str) -> String {
     let custom = CUSTOM_TECH_TAGS.read().unwrap_or_else(|e| e.into_inner());
     for t in custom.iter() {
         out = t.pattern.replace_all(&out, " ").to_string();
+    }
+    let lang_tags = LANG_TAG_STRIP.read().unwrap_or_else(|e| e.into_inner());
+    for re in lang_tags.iter() {
+        out = re.replace_all(&out, " ").to_string();
     }
     out
 }

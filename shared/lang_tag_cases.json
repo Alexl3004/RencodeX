@@ -1,0 +1,1786 @@
+{
+ "_doc": "Cas partagés TS/Rust. Entrées post-filtrage (langues sélectionnées, une entrée par langue). tagOverrides : id de règle → texte.",
+ "cases": [
+  {
+   "name": "fre + région CA → VFQ",
+   "audio": [
+    {
+     "lang": "fre",
+     "region": "CA"
+    }
+   ],
+   "subs": [],
+   "expected": "VFQ"
+  },
+  {
+   "name": "fre + région FR → VFF",
+   "audio": [
+    {
+     "lang": "fre",
+     "region": "FR"
+    }
+   ],
+   "subs": [],
+   "expected": "VFF"
+  },
+  {
+   "name": "fre sans région → VF",
+   "audio": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [],
+   "expected": "VF"
+  },
+  {
+   "name": "fre région inconnue (BE) → VF",
+   "audio": [
+    {
+     "lang": "fre",
+     "region": "BE"
+    }
+   ],
+   "subs": [],
+   "expected": "VF"
+  },
+  {
+   "name": "région insensible à la casse",
+   "audio": [
+    {
+     "lang": "fre",
+     "region": "ca"
+    }
+   ],
+   "subs": [],
+   "expected": "VFQ"
+  },
+  {
+   "name": "jpn + sous-titres FR → VOSTFR",
+   "audio": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "VOSTFR"
+  },
+  {
+   "name": "jpn + sous-titres EN → VOSTA",
+   "audio": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "VOSTA"
+  },
+  {
+   "name": "plusieurs audios → MULTI (région ignorée)",
+   "audio": [
+    {
+     "lang": "fre",
+     "region": "CA"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "un audio + plusieurs sous-titres → MULTI-Sub",
+   "audio": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "fre CA + plusieurs sous-titres → MULTI-Sub (prioritaire)",
+   "audio": [
+    {
+     "lang": "fre",
+     "region": "CA"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "tag personnalisé : MULTI → MULTi",
+   "audio": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [],
+   "expected": "MULTi",
+   "tagOverrides": {
+    "multi": "MULTi"
+   }
+  },
+  {
+   "name": "tag personnalisé : VFQ → VF-QC",
+   "audio": [
+    {
+     "lang": "fre",
+     "region": "CA"
+    }
+   ],
+   "subs": [],
+   "expected": "VF-QC",
+   "tagOverrides": {
+    "vfq": "VF-QC"
+   }
+  },
+  {
+   "name": "tag vide = pas de tag",
+   "audio": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [],
+   "expected": "",
+   "tagOverrides": {
+    "vf": ""
+   }
+  },
+  {
+   "name": "langue inconnue → code en majuscules",
+   "audio": [
+    {
+     "lang": "swe"
+    }
+   ],
+   "subs": [],
+   "expected": "SWE"
+  },
+  {
+   "name": "und seul → aucun tag",
+   "audio": [
+    {
+     "lang": "und"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[] s=[]",
+   "audio": [],
+   "subs": [],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[] s=[fre]",
+   "audio": [],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[] s=[eng]",
+   "audio": [],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[] s=[jpn]",
+   "audio": [],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[] s=[fre,eng]",
+   "audio": [],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[] s=[eng,fre,jpn]",
+   "audio": [],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[fre] s=[]",
+   "audio": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [],
+   "expected": "VF"
+  },
+  {
+   "name": "regression a=[fre] s=[fre]",
+   "audio": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "VF"
+  },
+  {
+   "name": "regression a=[fre] s=[eng]",
+   "audio": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "VF"
+  },
+  {
+   "name": "regression a=[fre] s=[jpn]",
+   "audio": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "VF"
+  },
+  {
+   "name": "regression a=[fre] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[fre] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[eng] s=[]",
+   "audio": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [],
+   "expected": "VO"
+  },
+  {
+   "name": "regression a=[eng] s=[fre]",
+   "audio": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "VO"
+  },
+  {
+   "name": "regression a=[eng] s=[eng]",
+   "audio": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "VO"
+  },
+  {
+   "name": "regression a=[eng] s=[jpn]",
+   "audio": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "VO"
+  },
+  {
+   "name": "regression a=[eng] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[eng] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[jpn] s=[]",
+   "audio": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "subs": [],
+   "expected": "VOSTFR"
+  },
+  {
+   "name": "regression a=[jpn] s=[fre]",
+   "audio": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "VOSTFR"
+  },
+  {
+   "name": "regression a=[jpn] s=[eng]",
+   "audio": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "VOSTA"
+  },
+  {
+   "name": "regression a=[jpn] s=[jpn]",
+   "audio": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "VOSTFR"
+  },
+  {
+   "name": "regression a=[jpn] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[jpn] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[kor] s=[]",
+   "audio": [
+    {
+     "lang": "kor"
+    }
+   ],
+   "subs": [],
+   "expected": "VO-KR"
+  },
+  {
+   "name": "regression a=[kor] s=[fre]",
+   "audio": [
+    {
+     "lang": "kor"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "VOSTKR"
+  },
+  {
+   "name": "regression a=[kor] s=[eng]",
+   "audio": [
+    {
+     "lang": "kor"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "VO-KR"
+  },
+  {
+   "name": "regression a=[kor] s=[jpn]",
+   "audio": [
+    {
+     "lang": "kor"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "VO-KR"
+  },
+  {
+   "name": "regression a=[kor] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "kor"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[kor] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "kor"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[chi] s=[]",
+   "audio": [
+    {
+     "lang": "chi"
+    }
+   ],
+   "subs": [],
+   "expected": "VO-ZH"
+  },
+  {
+   "name": "regression a=[chi] s=[fre]",
+   "audio": [
+    {
+     "lang": "chi"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "VOSTCH"
+  },
+  {
+   "name": "regression a=[chi] s=[eng]",
+   "audio": [
+    {
+     "lang": "chi"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "VO-ZH"
+  },
+  {
+   "name": "regression a=[chi] s=[jpn]",
+   "audio": [
+    {
+     "lang": "chi"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "VO-ZH"
+  },
+  {
+   "name": "regression a=[chi] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "chi"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[chi] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "chi"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[ger] s=[]",
+   "audio": [
+    {
+     "lang": "ger"
+    }
+   ],
+   "subs": [],
+   "expected": "GER"
+  },
+  {
+   "name": "regression a=[ger] s=[fre]",
+   "audio": [
+    {
+     "lang": "ger"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "GER"
+  },
+  {
+   "name": "regression a=[ger] s=[eng]",
+   "audio": [
+    {
+     "lang": "ger"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "GER"
+  },
+  {
+   "name": "regression a=[ger] s=[jpn]",
+   "audio": [
+    {
+     "lang": "ger"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "GER"
+  },
+  {
+   "name": "regression a=[ger] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "ger"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[ger] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "ger"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[spa] s=[]",
+   "audio": [
+    {
+     "lang": "spa"
+    }
+   ],
+   "subs": [],
+   "expected": "SPA"
+  },
+  {
+   "name": "regression a=[spa] s=[fre]",
+   "audio": [
+    {
+     "lang": "spa"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "SPA"
+  },
+  {
+   "name": "regression a=[spa] s=[eng]",
+   "audio": [
+    {
+     "lang": "spa"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "SPA"
+  },
+  {
+   "name": "regression a=[spa] s=[jpn]",
+   "audio": [
+    {
+     "lang": "spa"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "SPA"
+  },
+  {
+   "name": "regression a=[spa] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "spa"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[spa] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "spa"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[ita] s=[]",
+   "audio": [
+    {
+     "lang": "ita"
+    }
+   ],
+   "subs": [],
+   "expected": "ITA"
+  },
+  {
+   "name": "regression a=[ita] s=[fre]",
+   "audio": [
+    {
+     "lang": "ita"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "ITA"
+  },
+  {
+   "name": "regression a=[ita] s=[eng]",
+   "audio": [
+    {
+     "lang": "ita"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "ITA"
+  },
+  {
+   "name": "regression a=[ita] s=[jpn]",
+   "audio": [
+    {
+     "lang": "ita"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "ITA"
+  },
+  {
+   "name": "regression a=[ita] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "ita"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[ita] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "ita"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[por] s=[]",
+   "audio": [
+    {
+     "lang": "por"
+    }
+   ],
+   "subs": [],
+   "expected": "POR"
+  },
+  {
+   "name": "regression a=[por] s=[fre]",
+   "audio": [
+    {
+     "lang": "por"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "POR"
+  },
+  {
+   "name": "regression a=[por] s=[eng]",
+   "audio": [
+    {
+     "lang": "por"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "POR"
+  },
+  {
+   "name": "regression a=[por] s=[jpn]",
+   "audio": [
+    {
+     "lang": "por"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "POR"
+  },
+  {
+   "name": "regression a=[por] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "por"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[por] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "por"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[rus] s=[]",
+   "audio": [
+    {
+     "lang": "rus"
+    }
+   ],
+   "subs": [],
+   "expected": "RUS"
+  },
+  {
+   "name": "regression a=[rus] s=[fre]",
+   "audio": [
+    {
+     "lang": "rus"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "RUS"
+  },
+  {
+   "name": "regression a=[rus] s=[eng]",
+   "audio": [
+    {
+     "lang": "rus"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "RUS"
+  },
+  {
+   "name": "regression a=[rus] s=[jpn]",
+   "audio": [
+    {
+     "lang": "rus"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "RUS"
+  },
+  {
+   "name": "regression a=[rus] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "rus"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[rus] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "rus"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[und] s=[]",
+   "audio": [
+    {
+     "lang": "und"
+    }
+   ],
+   "subs": [],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[und] s=[fre]",
+   "audio": [
+    {
+     "lang": "und"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[und] s=[eng]",
+   "audio": [
+    {
+     "lang": "und"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[und] s=[jpn]",
+   "audio": [
+    {
+     "lang": "und"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[und] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "und"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[und] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "und"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": ""
+  },
+  {
+   "name": "regression a=[swe] s=[]",
+   "audio": [
+    {
+     "lang": "swe"
+    }
+   ],
+   "subs": [],
+   "expected": "SWE"
+  },
+  {
+   "name": "regression a=[swe] s=[fre]",
+   "audio": [
+    {
+     "lang": "swe"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "SWE"
+  },
+  {
+   "name": "regression a=[swe] s=[eng]",
+   "audio": [
+    {
+     "lang": "swe"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "SWE"
+  },
+  {
+   "name": "regression a=[swe] s=[jpn]",
+   "audio": [
+    {
+     "lang": "swe"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "SWE"
+  },
+  {
+   "name": "regression a=[swe] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "swe"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[swe] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "swe"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI-Sub"
+  },
+  {
+   "name": "regression a=[fre,eng] s=[]",
+   "audio": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[fre,eng] s=[fre]",
+   "audio": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[fre,eng] s=[eng]",
+   "audio": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[fre,eng] s=[jpn]",
+   "audio": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[fre,eng] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[fre,eng] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[jpn,fre] s=[]",
+   "audio": [
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[jpn,fre] s=[fre]",
+   "audio": [
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[jpn,fre] s=[eng]",
+   "audio": [
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[jpn,fre] s=[jpn]",
+   "audio": [
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[jpn,fre] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[jpn,fre] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[und,fre] s=[]",
+   "audio": [
+    {
+     "lang": "und"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[und,fre] s=[fre]",
+   "audio": [
+    {
+     "lang": "und"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[und,fre] s=[eng]",
+   "audio": [
+    {
+     "lang": "und"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[und,fre] s=[jpn]",
+   "audio": [
+    {
+     "lang": "und"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[und,fre] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "und"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[und,fre] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "und"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[eng,jpn,fre] s=[]",
+   "audio": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[eng,jpn,fre] s=[fre]",
+   "audio": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[eng,jpn,fre] s=[eng]",
+   "audio": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[eng,jpn,fre] s=[jpn]",
+   "audio": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[eng,jpn,fre] s=[fre,eng]",
+   "audio": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "eng"
+    }
+   ],
+   "expected": "MULTI"
+  },
+  {
+   "name": "regression a=[eng,jpn,fre] s=[eng,fre,jpn]",
+   "audio": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "jpn"
+    },
+    {
+     "lang": "fre"
+    }
+   ],
+   "subs": [
+    {
+     "lang": "eng"
+    },
+    {
+     "lang": "fre"
+    },
+    {
+     "lang": "jpn"
+    }
+   ],
+   "expected": "MULTI"
+  }
+ ]
+}

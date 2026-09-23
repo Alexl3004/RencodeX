@@ -8,6 +8,8 @@ export interface StreamInfo {
   width?: number;
   height?: number;
   title?: string;
+  /** Région de la piste ("FR", "CA"…), détectée par le backend. N'affecte jamais `language`. */
+  region?: string;
 }
 
 export interface FileAnalysis {
@@ -247,6 +249,8 @@ export interface NamingOptions {
   keepJapaneseVer?: boolean;
   /** "copy" → pas de tag bitdepth (la profondeur réelle du flux source est inconnue). */
   videoMode?:       VideoMode;
+  /** Mapping des tags de langue (VF/VFQ/VOSTFR…). Défaut : mapping intégré. */
+  langTagMapping?:  LangTagMapping;
 }
 
 // ─── Préréglage d'encodage ────────────────────────────────────────────────────
@@ -274,4 +278,45 @@ export interface AudioPreset {
   /** true = preset intégré (non supprimable), false/absent = custom */
   builtin?: boolean;
   rules: AudioCodecRules;
+}
+
+// ─── Tags de langue personnalisables ─────────────────────────────────────────
+
+/** Une langue (ISO-639-2) avec une région optionnelle (ISO-3166 alpha-2). */
+export interface LangEntry {
+  lang: string;
+  region?: string;
+}
+
+export interface LangTagWhen {
+  /** "one" = une seule langue audio sélectionnée, "many" = plusieurs. */
+  audioCount?: "one" | "many";
+  /** Langue de la piste principale ("fre", "jpn"…). */
+  audioLang?: string;
+  /** Région de la piste principale ("FR", "CA"). */
+  audioRegion?: string;
+  /** Au moins un de ces sous-titres est présent. */
+  subsInclude?: string[];
+  subsCount?: "none" | "one" | "many";
+}
+
+export interface LangTagRule {
+  id: string;
+  enabled: boolean;
+  when: LangTagWhen;
+  /** Texte du tag ("VFQ", "MULTi-VFF"…). Vide = aucun tag. */
+  tag: string;
+}
+
+export interface LangAlias {
+  lang: string;
+  region?: string;
+}
+
+export interface LangTagMapping {
+  version: 1;
+  /** clé normalisée ("fr-ca", "vfq", "québec") → langue + région. */
+  aliases: Record<string, LangAlias>;
+  /** Ordonnées : la première règle activée qui correspond gagne. */
+  rules: LangTagRule[];
 }

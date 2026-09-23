@@ -1,6 +1,6 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { Tag, AlignLeft, Users, Eye, ListFilter, Braces } from "@lucide/svelte";
+  import { Tag, AlignLeft, Users, Eye, ListFilter, Braces, Languages } from "@lucide/svelte";
 
   import TagsTab from "./TagsTab.svelte";
   import FormatTab from "./FormatTab.svelte";
@@ -8,12 +8,13 @@
   import GroupsTab from "./GroupsTab.svelte";
   import PreviewTab from "./PreviewTab.svelte";
   import TemplateEditor from "./TemplateEditor.svelte";
+  import LangTagsTab from "./LangTagsTab.svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
   // ── Navigation ─────────────────────────────────────────────────────────────
 
-  type SectionId = "tags" | "template" | "format" | "team" | "groups" | "preview";
+  type SectionId = "tags" | "langtags" | "template" | "format" | "team" | "groups" | "preview";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -23,6 +24,7 @@
       label: "Règles",
       tabs: [
         { id: "tags",    label: "Tags",   icon: Tag,      desc: "Glisser · activer"  },
+        { id: "langtags", label: "Langues", icon: Languages, desc: "VF · VFQ · VOSTFR…" },
         { id: "template", label: "Template", icon: Braces,  desc: "Nom libre · variables" },
         { id: "format",  label: "Format", icon: AlignLeft, desc: "Casse · séparateurs" },
         { id: "team",    label: "Groupe", icon: Users,    desc: "non définie"         },
@@ -183,6 +185,8 @@
   <div class="content-panel">
     {#if activeSection === "tags"}
       <TagsTab {tagOrder} {disabledTags} {yearFormat} />
+    {:else if activeSection === "langtags"}
+      <LangTagsTab />
     {:else if activeSection === "template"}
       <TemplateEditor />
     {:else if activeSection === "format"}

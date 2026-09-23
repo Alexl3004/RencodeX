@@ -1109,3 +1109,158 @@ mod tests_media_logic {
         assert!(pct <= 99.9);
     }
 }
+
+// ══════════════════════════════════════════════════════════════════════════
+// TAGS DE LANGUE (naming/lang_tags.rs) — cas partagés avec le moteur TS
+// ══════════════════════════════════════════════════════════════════════════
+
+#[cfg(test)]
+mod tests_lang_tags {
+    use rencodex::naming::lang_tags::*;
+    use serde_json::Value;
+    use std::collections::BTreeMap;
+
+    const CASES_JSON: &str = include_str!("../../shared/lang_tag_cases.json");
+
+    fn entries(v: &Value) -> Vec<LangEntry> {
+        v.as_array().unwrap().iter().map(|e| LangEntry {
+            lang: e["lang"].as_str().unwrap().to_string(),
+            region: e["region"].as_str().map(|s| s.to_string()),
+        }).collect()
+    }
+
+    /// Même jeu de cas que `langTags.test.ts` : évite toute divergence TS/Rust.
+    #[test]
+    fn shared_cases_match_ts_engine() {
+        let doc: Value = serde_json::from_str(CASES_JSON).unwrap();
+        let cases = doc["cases"].as_array().unwrap();
+        assert!(cases.len() > 100);
+        for c in cases {
+            let mut m = LangTagMapping::default();
+            if let Some(ov) = c["tagOverrides"].as_object() {
+                for r in m.rules.iter_mut() {
+                    if let Some(t) = ov.get(&r.id) { r.tag = t.as_str().unwrap().to_string(); }
+                }
+            }
+            let got = compute_lang_tag(&entries(&c["audio"]), &entries(&c["subs"]), &m);
+            assert_eq!(got, c["expected"].as_str().unwrap(), "cas : {}", c["name"]);
+        }
+    }
+
+    #[test]
+    fn default_mapping_roundtrips_through_serde() {
+        let m = LangTagMapping::default();
+        let json = serde_json::to_string(&m).unwrap();
+        let back: LangTagMapping = serde_json::from_str(&json).unwrap();
+        assert_eq!(m, back);
+    }
+
+    #[test]
+    fn old_config_without_mapping_deserializes() {
+        // Un mapping vide/partiel ne doit jamais faire échouer le chargement.
+        let m: LangTagMapping = serde_json::from_str("{}").unwrap();
+        assert!(m.rules.is_empty());
+        let clean = sanitize_mapping(m);
+        assert_eq!(clean, LangTagMapping::default());
+    }
+
+    #[test]
+    fn sanitize_strips_forbidden_chars_and_regenerates_ids() {
+        assert_eq!(sanitize_tag_text("V/F:Q\"C?"), "VFQC");
+        assert_eq!(sanitize_tag_text("MULTI Sub"), "MULTI-Sub");
+        let mut m = LangTagMapping::default();
+        m.rules = vec![
+            LangTagRule { id: "a".into(), enabled: true, when: Default::default(), tag: "X".into() },
+            LangTagRule { id: "a".into(), enabled: true, when: Default::default(), tag: "Y".into() },
+        ];
+        let c = sanitize_mapping(m);
+        assert_ne!(c.rules[0].id, c.rules[1].id);
+    }
+
+    #[test]
+    fn collapse_ambiguous_regions() {
+        let r = collapse_by_lang(&[LangEntry::new("fre", Some("CA")), LangEntry::new("fre", Some("FR"))]);
+        assert_eq!(r, vec![LangEntry::new("fre", None)]);
+        let r = collapse_by_lang(&[LangEntry::new("fre", Some("CA")), LangEntry::new("fre", None)]);
+        assert_eq!(r, vec![LangEntry::new("fre", Some("CA"))]);
+    }
+
+    // ── Détection de région ──────────────────────────────────────────────
+
+    fn aliases() -> BTreeMap<String, LangAlias> { LangTagMapping::default().aliases }
+
+    #[test]
+    fn region_from_raw_language_tag() {
+        let a = aliases();
+        assert_eq!(detect_region("fre", "fr-CA", "", &a).as_deref(), Some("CA"));
+        assert_eq!(detect_region("fre", "fra-CA", "", &a).as_deref(), Some("CA"));
+        assert_eq!(detect_region("fre", "fr_FR", "", &a).as_deref(), Some("FR"));
+        // suffixe générique hors alias
+        assert_eq!(detect_region("fre", "fr-BE", "", &a).as_deref(), Some("BE"));
+        assert_eq!(detect_region("fre", "fre", "", &a), None);
+        assert_eq!(detect_region("und", "und", "", &a), None);
+    }
+
+    #[test]
+    fn region_from_track_title() {
+        let a = aliases();
+        assert_eq!(detect_region("fre", "fre", "VFQ 5.1", &a).as_deref(), Some("CA"));
+        assert_eq!(detect_region("fre", "fre", "Français (Québec)", &a).as_deref(), Some("CA"));
+        assert_eq!(detect_region("fre", "fre", "VFF - AC3", &a).as_deref(), Some("FR"));
+        assert_eq!(detect_region("fre", "fre", "Français", &a), None);
+        // ambigu → aucune région
+        assert_eq!(detect_region("fre", "fre", "VFF / VFQ", &a), None);
+        // la langue de l'alias doit correspondre à la piste
+        assert_eq!(detect_region("eng", "eng", "VFQ", &a), None);
+        // mot entier uniquement
+        assert_eq!(detect_region("fre", "fre", "VFQUALITY", &a), None);
+    }
+
+    #[test]
+    fn tag_texts_are_unique_and_non_empty() {
+        let t = all_tag_texts(&LangTagMapping::default());
+        assert!(t.contains(&"VFQ".to_string()));
+        assert_eq!(t.iter().filter(|x| *x == "VOSTFR").count(), 1);
+        assert!(t.iter().all(|x| !x.is_empty()));
+    }
+
+    // ── Compatibilité des anciennes configs / analyses ───────────────────
+
+    #[test]
+    fn encoding_prefs_without_mapping_loads_with_default() {
+        let p: rencodex::models::EncodingPrefs = serde_json::from_str("{}").unwrap();
+        assert_eq!(p.lang_tag_mapping, LangTagMapping::default());
+    }
+
+    #[test]
+    fn encoding_prefs_keeps_custom_mapping_camel_case() {
+        let json = r#"{"lang_tag_mapping":{"version":1,"aliases":{},"rules":[
+            {"id":"multi","enabled":true,"when":{"audioCount":"many"},"tag":"MULTi"}]}}"#;
+        let p: rencodex::models::EncodingPrefs = serde_json::from_str(json).unwrap();
+        assert_eq!(p.lang_tag_mapping.rules[0].tag, "MULTi");
+        assert_eq!(p.lang_tag_mapping.rules[0].when.audio_count.as_deref(), Some("many"));
+    }
+
+    #[test]
+    fn stream_info_region_is_optional_and_not_serialized_when_absent() {
+        let old = r#"{"index":1,"codec_type":"audio","codec_name":"aac","language":"fre"}"#;
+        let s: rencodex::models::StreamInfo = serde_json::from_str(old).unwrap();
+        assert!(s.region.is_none());
+        assert!(!serde_json::to_string(&s).unwrap().contains("region"));
+    }
+
+    /// La région ne doit jamais toucher `language` : `fr-CA` reste `fre` côté
+    /// métadonnées ; seule la région (nom de fichier) est déduite.
+    #[test]
+    fn region_never_alters_language_code() {
+        let a = aliases();
+        assert_eq!(detect_region("fre", "fr-CA", "", &a).as_deref(), Some("CA"));
+        let s = rencodex::models::StreamInfo {
+            index: 1, codec_type: "audio".into(), codec_name: "aac".into(),
+            language: "fre".into(), width: None, height: None, title: String::new(),
+            region: Some("CA".into()),
+        };
+        assert_eq!(s.language, "fre");
+    }
+}
+
