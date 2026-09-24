@@ -12,6 +12,13 @@ export type ShortcutId =
   | "pause-resume"
   | "goto-settings"
   | "goto-logs"
+  | "goto-tab-1"
+  | "goto-tab-2"
+  | "goto-tab-3"
+  | "goto-tab-4"
+  | "goto-tab-5"
+  | "goto-tab-6"
+  | "rename-file"
   | "select-all"
   | "deselect-all"
   | "delete-selected";
@@ -30,18 +37,38 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "add-files",       group: "Fichiers",   description: "Ajouter des fichiers",                       binding: { ctrl: true, key: "o" } },
   { id: "scan-folder",     group: "Fichiers",   description: "Scanner un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
   { id: "delete-selected", group: "Fichiers",   description: "Supprimer le(s) fichier(s) sélectionné(s)", binding: { key: "Delete" } },
+  { id: "rename-file",     group: "Fichiers",   description: "Renommer le fichier focalisé (inline)",      binding: { key: "F2" } },
   { id: "select-all",      group: "Fichiers",   description: "Tout sélectionner (onglet Accueil)",         binding: { ctrl: true, key: "a" } },
   { id: "deselect-all",    group: "Fichiers",   description: "Tout désélectionner",                        binding: { ctrl: true, shift: true, key: "a" } },
   { id: "start-encoding",  group: "Encodage",   description: "Lancer l'encodage",                          binding: { ctrl: true, key: "Enter" } },
   { id: "pause-resume",    group: "Encodage",   description: "Pause / Reprendre",                          binding: { key: " " } },
   { id: "goto-settings",   group: "Navigation", description: "Aller aux Paramètres",                       binding: { ctrl: true, key: "," } },
   { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
+  { id: "goto-tab-1",      group: "Navigation", description: "Aller à l'onglet Accueil",                   binding: { ctrl: true, key: "1" } },
+  { id: "goto-tab-2",      group: "Navigation", description: "Aller à l'onglet Encodage",                  binding: { ctrl: true, key: "2" } },
+  { id: "goto-tab-3",      group: "Navigation", description: "Aller à l'onglet Nommage",                   binding: { ctrl: true, key: "3" } },
+  { id: "goto-tab-4",      group: "Navigation", description: "Aller à l'onglet Statistiques",              binding: { ctrl: true, key: "4" } },
+  { id: "goto-tab-5",      group: "Navigation", description: "Aller à l'onglet Logs",                      binding: { ctrl: true, key: "5" } },
+  { id: "goto-tab-6",      group: "Navigation", description: "Aller à l'onglet Paramètres",                binding: { ctrl: true, key: "6" } },
   { id: "toggle-modal",    group: "Interface",  description: "Afficher / masquer la liste des raccourcis", binding: { ctrl: true, key: ":" } },
 ];
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 const normKey = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
+
+/**
+ * Touche « logique » d'un évènement clavier, indépendante de la disposition.
+ * Pour la rangée des chiffres (et le pavé num.), on lit la touche physique :
+ * en AZERTY, `e.key` vaut "&", "é"… sans Maj, jamais "1". Utilisée à la fois
+ * pour la capture (KeyCapture) et la détection (ShortcutManager) afin que les
+ * deux restent cohérents.
+ */
+export function eventKey(e: KeyboardEvent): string {
+  const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+  if (m) return m[1];
+  return normKey(e.key);
+}
 
 export function bindingEquals(a: Binding, b: Binding): boolean {
   return (

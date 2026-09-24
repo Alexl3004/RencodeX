@@ -1,6 +1,6 @@
 <!-- KeyCapture.svelte — affiche une combinaison et capture la prochaine frappe au clic. -->
 <script lang="ts">
-  import { shortcutsStore, bindingLabel, type Binding } from "$lib/stores/shortcuts.store.svelte";
+  import { shortcutsStore, bindingLabel, eventKey, type Binding } from "$lib/stores/shortcuts.store.svelte";
 
   let { value = $bindable<Binding | null>(null) }: { value?: Binding | null } = $props();
 
@@ -22,7 +22,7 @@
       ctrl: e.ctrlKey || e.metaKey || undefined,
       shift: e.shiftKey || undefined,
       alt: e.altKey || undefined,
-      key: e.key.length === 1 ? e.key.toLowerCase() : e.key,
+      key: eventKey(e),
     };
     setCapturing(false);
   }

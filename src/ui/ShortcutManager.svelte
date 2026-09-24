@@ -9,7 +9,7 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
-  import { shortcutsStore, bindingEquals, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
+  import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
 
   // ─── Étape 6 : modale raccourcis ─────────────────────────────────────────
   import ShortcutsModal from "$components/modals/ShortcutsModal.svelte";
@@ -72,6 +72,12 @@
   // ─── Actions ──────────────────────────────────────────────────────────────
   // Une action retourne `false` quand sa garde métier échoue : la touche n'est
   // alors ni consommée ni preventDefault-ée (comportement identique à avant).
+  function gotoTab(n: number): boolean | void {
+    const tab = topbar?.TABS?.[n - 1];
+    if (!tab || !topbar) return false;
+    topbar.activeTab = tab.id;
+  }
+
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
     "toggle-modal":   () => { showShortcuts = !showShortcuts; },
     "add-files":      () => { pickFiles(); },
@@ -84,6 +90,16 @@
     },
     "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
     "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },
+    "goto-tab-1":     () => gotoTab(1),
+    "goto-tab-2":     () => gotoTab(2),
+    "goto-tab-3":     () => gotoTab(3),
+    "goto-tab-4":     () => gotoTab(4),
+    "goto-tab-5":     () => gotoTab(5),
+    "goto-tab-6":     () => gotoTab(6),
+    "rename-file": () => {
+      if (!topbar || topbar.activeTab !== "home") return false;
+      window.dispatchEvent(new CustomEvent("shortcut:rename-file"));
+    },
     "select-all": () => {
       if (!topbar || topbar.activeTab !== "home") return false;
       window.dispatchEvent(new CustomEvent("shortcut:select-all"));
@@ -106,7 +122,7 @@
 
     const ctrl  = e.ctrlKey || e.metaKey;
     const shift = e.shiftKey;
-    const pressed = { ctrl, shift, alt: e.altKey, key: e.key };
+    const pressed = { ctrl, shift, alt: e.altKey, key: eventKey(e) };
 
     for (const s of shortcutsStore.shortcuts) {
       if (!bindingEquals(s.binding, pressed)) continue;
@@ -126,13 +142,6 @@
       e.preventDefault();
       window.dispatchEvent(new CustomEvent("shortcut:delete-selected"));
       return;
-    }
-
-    // Ctrl+1…6 — Changer d'onglet (pattern, non rebindable)
-    if (ctrl && !shift && /^[1-6]$/.test(e.key)) {
-      e.preventDefault();
-      const tab = topbar?.TABS?.[parseInt(e.key, 10) - 1];
-      if (tab && topbar) topbar.activeTab = tab.id;
     }
   }
 

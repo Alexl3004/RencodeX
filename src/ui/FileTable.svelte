@@ -155,6 +155,26 @@
     if (filteredFiles.length > 0) focusedPath = filteredFiles[0].path;
   }
 
+  // Suppr (configurable) et Retour arrière (alias fixe) → ShortcutManager
+  function handleDeleteSelected() {
+    if (encoder.encoding) return;
+    const toDelete =
+      encoder.selectedForEncoding.size > 0
+        ? [...encoder.selectedForEncoding]
+        : focusedPath
+        ? [focusedPath]
+        : [];
+    if (toDelete.length > 0) deleteFiles(toDelete);
+    focusedPath = null;
+  }
+
+  // F2 (configurable) → renommage inline du fichier focalisé
+  function handleRenameFocused() {
+    if (!focusedPath) return;
+    const f = filteredFiles.find((f) => f.path === focusedPath);
+    if (f) startInlineRename(f);
+  }
+
   function handleDeselectAll() {
     encoder.clearEncodeSelection();
     focusedPath = null;
@@ -171,16 +191,6 @@
 
     const files = filteredFiles;
     if (files.length === 0) return;
-
-    // F2 → renommage inline du fichier actuellement focalisé
-    if (e.key === "F2" && focusedPath) {
-      const f = files.find((f) => f.path === focusedPath);
-      if (f) {
-        e.preventDefault();
-        startInlineRename(f);
-      }
-      return;
-    }
 
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -220,19 +230,8 @@
       }
     }
 
-    // Delete / Backspace → supprimer les fichiers sélectionnés (ou le focalisé)
-    if ((e.key === "Delete" || e.key === "Backspace") && !encoder.encoding) {
-      e.preventDefault();
-      const toDelete =
-        encoder.selectedForEncoding.size > 0
-          ? [...encoder.selectedForEncoding]
-          : focusedPath
-          ? [focusedPath]
-          : [];
-
-      if (toDelete.length > 0) deleteFiles(toDelete);
-      focusedPath = null;
-    }
+    // Suppr / Retour / F2 : gérés via ShortcutManager (raccourcis configurables),
+    // voir handleDeleteSelected / handleRenameFocused ci-dessous.
 
     // ── Raccourcis sur la ligne focalisée ──────────────────────────────────
     if (!focusedPath) return;
@@ -303,9 +302,13 @@
     const onSelectAll = () => handleSelectAll();
     const onDeselectAll = () => handleDeselectAll();
     const onKeyNav = (e: KeyboardEvent) => handleKeyboardNav(e);
+    const onDelete = () => handleDeleteSelected();
+    const onRename = () => handleRenameFocused();
 
     window.addEventListener("shortcut:select-all", onSelectAll as EventListener);
     window.addEventListener("shortcut:deselect-all", onDeselectAll as EventListener);
+    window.addEventListener("shortcut:delete-selected", onDelete);
+    window.addEventListener("shortcut:rename-file", onRename);
     window.addEventListener("keydown", onKeyNav);
 
     unlistenSelectAll = () => window.removeEventListener("shortcut:select-all", onSelectAll as EventListener);
@@ -314,6 +317,8 @@
     return () => {
       unlistenSelectAll?.();
       unlistenDeselectAll?.();
+      window.removeEventListener("shortcut:delete-selected", onDelete);
+      window.removeEventListener("shortcut:rename-file", onRename);
       window.removeEventListener("keydown", onKeyNav);
     };
   });

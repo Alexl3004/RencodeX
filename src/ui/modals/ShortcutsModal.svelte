@@ -12,14 +12,8 @@
   // Raccourcis NON configurables (gérés ailleurs ou par motif) — restent statiques.
   // Ils s'ajoutent après les raccourcis du store dans le groupe du même nom.
   const STATIC_EXTRAS: Record<string, Item[]> = {
-    Fichiers: [
-      { keys: ["F2"], description: "Renommer le fichier focalisé (inline)" },
-    ],
     Encodage: [
       { keys: ["Échap"], description: "Annuler / Réinitialiser" },
-    ],
-    Navigation: [
-      { keys: ["Ctrl", "1–6"], description: "Changer d'onglet" },
     ],
   };
 
