@@ -1,8 +1,8 @@
 # RenCodeX — Tauri 2 · Svelte 5 · Rust
 
-Encodeur vidéo desktop **H265/HEVC NVENC** pour Windows, avec renommage intelligent des fichiers entièrement personnalisable (groupes de release, tags techniques, providers, sources, tags de langue et templates par type de média), notifications Discord riches, bot de contrôle à distance, scan de dossiers récursif, extraction de sous-titres et mises à jour automatiques.
+Encodeur vidéo desktop **H265/HEVC NVENC** pour Windows, avec nettoyage intelligent de noms de fichiers entièrement personnalisable, notifications Discord riches, bot de contrôle à distance, scan de dossiers récursif, extraction de sous-titres et mises à jour automatiques.
 
-> Version documentée : **1.0.6** (`tauri.conf.json` / `package.json`). ⚠️ `src-tauri/Cargo.toml` affiche encore `1.0.3` : le pipeline `bump-version.yml` ne touche pas ce fichier (voir [Limitations connues](#limitations-connues)).
+> Version documentée : **1.0.4** (`tauri.conf.json` est la source de vérité de la version).
 > Les points marqués ⚠️ renvoient à la section [Limitations connues](#limitations-connues).
 
 ---
@@ -17,8 +17,6 @@ Encodeur vidéo desktop **H265/HEVC NVENC** pour Windows, avec renommage intelli
 - [Fonctionnalités](#fonctionnalités)
 - [Raccourcis clavier](#raccourcis-clavier)
 - [Personnalisation du nom de sortie](#personnalisation-du-nom-de-sortie)
-- [Tags de langue](#tags-de-langue)
-- [Listes personnalisables (groupes, tags techniques, providers, sources)](#listes-personnalisables-groupes-tags-techniques-providers-sources)
 - [Encodage vidéo](#encodage-vidéo)
 - [Règles audio](#règles-audio)
 - [Sous-titres](#sous-titres)
@@ -90,13 +88,9 @@ Au démarrage, l'application vérifie FFmpeg et écrit le résultat (version ou 
 # Lancer en mode développement (hot-reload)
 npm run tauri dev
 
-# Tests Rust (nommage, langues, groupes, sources, casse, regex : ~195 tests)
+# Tests Rust (nommage, langues, casse, regex : ~150 tests)
 cd src-tauri
 cargo test
-
-# Tests frontend (moteur de tags de langue TypeScript, via Vitest)
-# Aucun script npm dédié n'est déclaré dans package.json : lancer directement
-npx vitest run
 
 # Build production (génère .msi et .exe NSIS)
 npm run tauri build
@@ -104,9 +98,7 @@ npm run tauri build
 # src-tauri/target/release/bundle/
 ```
 
-Les tests d'intégration Rust (`src-tauri/tests/`) n'exercent que les modules exposés par `lib.rs` : `models`, `naming` et `utils`. Ils sont répartis sur 4 fichiers (`tests.rs`, `tests_extended.rs`, `tests_custom_groups.rs`, `tests_sources.rs`). L'encodage, le bot Discord et la base de données ne sont pas couverts par des tests automatisés.
-
-Le moteur de tags de langue est testé **des deux côtés** (Rust et TypeScript) contre un même jeu de cas de référence, `shared/lang_tag_cases.json`, afin de garantir que le frontend (aperçu en temps réel) et le backend (calcul appliqué) produisent le même résultat.
+Les tests d'intégration (`src-tauri/tests/`) n'exercent que les modules exposés par `lib.rs` : `models`, `naming` et `utils`. L'encodage, le bot Discord et la base de données ne sont pas couverts.
 
 ---
 
@@ -130,8 +122,6 @@ Pour que cela fonctionne, il faut renseigner dans `src-tauri/tauri.conf.json` :
 
 Secrets requis : `RELEASE_PAT`, `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
-> Le décalage entre `Cargo.toml` (1.0.3) et `tauri.conf.json`/`package.json` (1.0.6) vient de ce que `bump-version.yml` ne met à jour ni ne lit `Cargo.toml` : la version affichée par Tauri/npm avance, celle du crate Rust reste figée.
-
 ---
 
 ## Architecture
@@ -142,10 +132,6 @@ RenCodeX/
 │   ├── bump-version.yml                    # Bump de version + tag
 │   └── release.yml                         # Build & publication (tauri-action)
 │
-├── shared/                                 # Sources de vérité partagées Rust ↔ TypeScript
-│   ├── lang_tag_default_mapping.json       # Mapping par défaut du moteur de tags de langue (alias + règles)
-│   └── lang_tag_cases.json                 # Jeu de cas de test partagé (validé par cargo test ET vitest)
-│
 ├── src-tauri/                              # Backend Rust
 │   ├── src/
 │   │   ├── main.rs                         # Point d'entrée Tauri, plugins, supervision du bot Discord (backoff), fermeture protégée
@@ -154,16 +140,11 @@ RenCodeX/
 │   │   ├── state.rs                        # État global : atomiques cancel/pause/skip, métriques, PID FFmpeg, état du bot
 │   │   ├── db.rs                           # SQLite via SeaORM (init, migration DDL, migration stats.json, CRUD, reset complet)
 │   │   ├── utils.rs                        # Chemins FFmpeg/config, langues, Title Case, sanitize, resolve_config
-│   │   ├── commands_lang_tags.rs           # Commande set_lang_tag_mapping : pousse le mapping édité en UI vers le moteur Rust
 │   │   ├── commands/                       # Commandes Tauri exposées au frontend
-│   │   │   ├── encoding.rs                 # check_ffmpeg, analyze_file, clean_filename, start/cancel/pause/resume/skip, reorder_queue
-│   │   │   ├── files.rs                    # get_default_output_dir, scan_folder, expand_dropped_paths, list_subtitle_tracks, extract_subtitles (+cancel/reset), generate_thumbnail
+│   │   │   ├── encoding.rs                 # check_ffmpeg, analyze_file, clean_filename, start/cancel/pause/resume/skip, get_paused, cancel_encoding_and_cleanup (partagée avec le bot Discord)
+│   │   │   ├── files.rs                    # get_default_output_dir, scan_folder, list_subtitle_tracks, extract_subtitles (+cancel/reset), generate_thumbnail
 │   │   │   ├── settings.rs                 # load/save config & prefs, stats, reset_stats, export/import config, export sessions, catalogue Discord, start/stop/statut du bot
-│   │   │   ├── discord.rs                  # send_discord_* (notifications de test / envoi manuel)
-│   │   │   ├── groups.rs                   # Groupes de release intégrés + personnalisés (persistés dans custom_groups.json)
-│   │   │   ├── tech_tags.rs                # Tags techniques intégrés + personnalisés + désactivation (tech_tags.json)
-│   │   │   ├── providers.rs                # Providers de streaming intégrés + personnalisés + désactivation (providers.json)
-│   │   │   └── sources.rs                  # Sources vidéo intégrées + personnalisées + alias + désactivation (sources.json)
+│   │   │   └── discord.rs                  # send_discord_* (notifications de test / envoi manuel), fields_for (résolution des champs configurés, partagée avec media.rs)
 │   │   ├── services/
 │   │   │   ├── media.rs                    # Analyse ffprobe + construction de la commande FFmpeg + boucle de progression + détection de collision de sortie
 │   │   │   ├── notify.rs                   # Embeds Discord (avec miniature)
@@ -171,11 +152,10 @@ RenCodeX/
 │   │   │   └── discord_fields.rs           # Catalogue et valeurs par défaut des champs d'embed
 │   │   ├── naming/
 │   │   │   ├── filename.rs                 # Pipeline de nettoyage / parsing des noms de fichiers
-│   │   │   ├── regex.rs                    # Regex pré-compilées (once_cell) + gestion des listes groupes/tags/providers/sources personnalisables
-│   │   │   └── lang_tags.rs                # Moteur de tags de langue piloté par règles (VF, VOSTFR, MULTI…), mapping éditable en mémoire (RwLock)
+│   │   │   └── regex.rs                    # Regex pré-compilées (once_cell) + normalize_hdr_tags
 │   │   ├── entities/                       # Entités SeaORM (stats, encode_sessions, extract_sessions, file_records, encoded_files)
 │   │   └── migrations/m20240101_000001_init.sql
-│   ├── tests/                              # tests.rs, tests_extended.rs, tests_custom_groups.rs, tests_sources.rs (~195 tests)
+│   ├── tests/                              # tests.rs + tests_extended.rs
 │   ├── capabilities/default.json           # Permissions Tauri (dialog, fs, shell:open, notification, updater, process:restart)
 │   ├── build.rs · Cargo.toml · tauri.conf.json · icons/
 │
@@ -190,37 +170,34 @@ RenCodeX/
 │   │   ├── FileToolbar.svelte              # Ajout de fichiers, scan de dossier, dossier de sortie
 │   │   ├── FileTable.svelte                # Liste des fichiers, sélection clavier, drag & drop natif Tauri
 │   │   ├── ProgressPanel.svelte            # Progression, vitesse moyennée, ETA fichier et total
-│   │   ├── KeyCapture.svelte                # Capture d'une combinaison clavier (utilisé par l'onglet Raccourcis)
 │   │   ├── OutputDirPicker.svelte · ToastNotif.svelte
-│   │   ├── ShortcutManager.svelte          # Applique les raccourcis clavier (désormais configurables) globalement
+│   │   ├── ShortcutManager.svelte          # Raccourcis clavier globaux
 │   │   ├── Log/LogConsole.svelte           # Console de logs (info / warn / error / success)
 │   │   ├── menus/FileContextMenu.svelte    # Menu clic droit par fichier
 │   │   ├── modals/                         # FileModal (détail), FileLangModal (pistes), FileRenameModal, ThumbnailModal, ShortcutsModal
 │   │   ├── popovers/                       # LangPopover, LangSelector
 │   │   ├── encoding/                       # EncodingSettings + PresetsTab, VideoTab, AudioTab, ContainerTab, SubtitlesTab, LanguagesTab
-│   │   ├── renaming/                       # RenamingSettings + FormatTab, TagsTab, TeamTab, LangTagsTab, GroupsTab, PreviewTab, TemplateEditor, SourceList, RegionSelect, ExclusionList
+│   │   ├── renaming/                       # RenamingSettings + FormatTab, TagsTab, TeamTab, PreviewTab
 │   │   ├── dashboard/                      # Dashboard + EncodageTab, ExtractionTab, HistoryTab, CompressionChart
-│   │   └── setting/                        # Settings + InterfaceTab, FfmpegTab, PresetsTab (chemins), DiscordTab, BotTab, NotifRow, EnvTab, ConfigTransfer, ShortcutsTab
+│   │   └── setting/                        # Settings + InterfaceTab, FfmpegTab, PresetsTab (chemins), DiscordTab, BotTab, NotifRow, EnvTab, ConfigTransfer
 │   └── lib/
 │       ├── actions/draggable.ts            # Action Svelte pour déplacer les fenêtres/modales
 │       ├── stores/
 │       │   ├── encoder.svelte.ts           # Façade : réunit les stores, dossier de sortie, navigation, reset
 │       │   ├── encoding.store.svelte.ts    # Construction des jobs, événements Tauri (progression, avertissements, fichiers partiels, collisions de sortie), pause/annulation, extraction de sous-titres
 │       │   ├── files.store.svelte.ts       # Fichiers, analyse ffprobe (concurrente), sélections, overrides de langue, sous-titres externes
-│       │   ├── prefs.store.svelte.ts       # Préférences d'encodage/nommage (dont le mapping de tags de langue), presets intégrés, presets audio/encodage personnalisés
-│       │   ├── naming.ts                   # Tag order legacy + moteur de templates par type de média (buildOutputNameFromTemplate), détection movie/series/anime
-│       │   ├── langTags.ts                 # Portage TypeScript du moteur de tags de langue (miroir de naming/lang_tags.rs), testé par langTags.test.ts
-│       │   ├── shortcuts.store.svelte.ts   # Raccourcis clavier configurables (persistés en localStorage), lus par ShortcutManager, écrits par ShortcutsTab
+│       │   ├── prefs.store.svelte.ts       # Préférences d'encodage/nommage, presets intégrés, presets audio personnalisés
+│       │   ├── naming.ts                   # Constantes et construction du nom de sortie côté front
 │       │   ├── stats.svelte.ts             # Statistiques et sessions (lecture/écriture/réinitialisation SQLite via Tauri)
 │       │   ├── theme.svelte.ts             # Thème sombre/clair, palettes, couleurs personnalisées
-│       │   └── toasts.svelte.ts · updater.svelte.ts · types.ts
+│       │   ├── toasts.svelte.ts · updater.svelte.ts · types.ts
 │       └── utils.ts                        # Formatage durée / taille
 │
 ├── static/favicon.ico
 └── svelte.config.js · vite.config.ts · tsconfig.json · package.json
 ```
 
-**Stack :** Tauri 2 (plugins shell, dialog, fs, notification, opener, updater, process), SvelteKit + Svelte 5, Tailwind CSS 4, Skeleton UI, layerchart, lucide, ldrs ; côté Rust : tokio, SeaORM/SQLite, jwalk, reqwest (rustls), Twilight (Discord), crate `windows` ; tests frontend via Vitest.
+**Stack :** Tauri 2 (plugins shell, dialog, fs, notification, opener, updater, process), SvelteKit + Svelte 5, Tailwind CSS 4, Skeleton UI, layerchart, lucide, ldrs ; côté Rust : tokio, SeaORM/SQLite, jwalk, reqwest (rustls), Twilight (Discord), crate `windows`.
 
 ---
 
@@ -247,7 +224,8 @@ RenCodeX/
 | Presets audio intégrés (Tout copier / Intelligent / Tout réencoder) et **presets audio personnalisés** | ✅     |
 | Règles de sous-titres par codec source (copie / conversion SRT, ASS, mov_text)                | ✅     |
 | Intégration de sous-titres externes `.srt` / `.ass` (ajout manuel par fichier)                | ✅     |
-| Presets d'encodage intégrés (Rapide / Équilibré / Haute qualité / Archive) + **presets d'encodage personnalisés** | ✅     |
+| 4 presets d'encodage intégrés (Rapide / Équilibré / Haute qualité / Archive)                  | ✅     |
+| Presets d'encodage **personnalisés** (vidéo)                                                  | ❌ non implémenté (seuls les presets audio sont personnalisables) |
 | Sélection d'une partie de la file pour encoder / extraire                                     | ✅     |
 | Réordonnancement de la file, suppression avec annulation                                      | ✅     |
 | Progression temps réel (vitesse moyennée, ETA fichier + total)                                | ✅     |
@@ -260,16 +238,13 @@ RenCodeX/
 | Notifications Windows natives (fichier terminé, échec, annulé, ignoré, file terminée)         | ✅     |
 | Génération de miniature avec sélecteur de timestamp                                           | ✅     |
 | Nettoyage intelligent de noms de fichiers (regex pré-compilées)                               | ✅     |
-| Renommage par **templates éditables par type de média** (film / série / anime), variables librement positionnables | ✅ |
-| Mode legacy : ordre des tags du nom de sortie personnalisable, tags désactivables             | ✅     |
+| Ordre des 14 tags du nom de sortie personnalisable, tags désactivables                        | ✅     |
 | Casse, séparateur, format S/E, année, source WEB, provider configurables                      | ✅     |
 | Tag `team` insérable à n'importe quelle position                                              | ✅     |
-| Moteur de **tags de langue basé sur des règles** (VF, VO, VOSTFR, MULTI…), éditable dans l'UI et partagé Rust/TypeScript | ✅ |
-| **Groupes de release, tags techniques, providers et sources** personnalisables (ajout, désactivation, alias) | ✅ |
 | Renommage assisté par fichier avec aperçu en temps réel                                       | ✅     |
 | Extraction de sous-titres (SRT / ASS), annulable                                              | ✅     |
 | Menu contextuel par fichier (infos, aperçu, renommer, langues, sous-titres externes)          | ✅     |
-| **Raccourcis clavier entièrement reconfigurables** (Paramètres → Raccourcis) + modale d'aide (`Ctrl+:`) | ✅ |
+| Raccourcis clavier globaux + modale d'aide (`Ctrl+:`)                                         | ✅     |
 | Console de logs avec compteur d'erreurs/avertissements (500 lignes max)                       | ✅     |
 | Thème sombre / clair, 12 palettes, couleurs d'accent et de fond personnalisées                | ✅     |
 | Layout de navigation configurable (vertical / horizontal, global et interne)                  | ✅     |
@@ -291,30 +266,28 @@ RenCodeX/
 
 ## Raccourcis clavier
 
-Les raccourcis clavier sont **entièrement personnalisables** depuis Paramètres → _Raccourcis_ (`ShortcutsTab.svelte`) : chaque action peut se voir attribuer une combinaison capturée en direct (`KeyCapture.svelte`). Les valeurs par défaut ci-dessous sont celles définies dans `shortcuts.store.svelte.ts` et sont persistées en `localStorage` (`rencodex.shortcuts.v1`). Les raccourcis sont ignorés lorsqu'un champ de saisie a le focus. La liste complète (avec les combinaisons réellement configurées) s'affiche avec **`Ctrl+:`** (ou le bouton clavier de la barre du haut).
+Les raccourcis sont ignorés lorsqu'un champ de saisie a le focus. La liste complète s'affiche avec **`Ctrl+:`** (ou le bouton clavier de la barre du haut).
 
-| Groupe     | Action par défaut                                   | Raccourci par défaut    |
-| ---------- | ----------------------------------------------------- | ------------------------ |
-| Fichiers   | Ajouter des fichiers                                 | `Ctrl+O`                |
-|            | Scanner un dossier                                   | `Ctrl+Maj+O`            |
-|            | Supprimer les fichiers sélectionnés (onglet Accueil) | `Suppr` / `Retour`      |
-|            | Tout sélectionner / tout désélectionner (Accueil)   | `Ctrl+A` / `Ctrl+Maj+A` |
-| Encodage   | Lancer l'encodage                                   | `Ctrl+Entrée`           |
-|            | Pause / Reprise (pendant un encodage)               | `Espace`                |
-| Navigation | Paramètres                                          | `Ctrl+,`                |
-|            | Logs                                                 | `Ctrl+L`                |
-| Aide       | Ouvrir/fermer la modale des raccourcis               | `Ctrl+:`                |
-
-> Comme ces combinaisons sont éditables, considérez ce tableau comme les valeurs d'usine et vérifiez l'onglet _Raccourcis_ pour la configuration réellement active.
+| Groupe     | Raccourci               | Action                                              |
+| ---------- | ----------------------- | --------------------------------------------------- |
+| Fichiers   | `Ctrl+O`                | Ajouter des fichiers                                |
+|            | `Ctrl+Maj+O`            | Scanner un dossier                                  |
+|            | `Suppr` / `Retour`      | Supprimer les fichiers sélectionnés (onglet Accueil) |
+|            | `F2`                    | Renommer le fichier focalisé (configurable)         |
+|            | `Ctrl+A` / `Ctrl+Maj+A` | Tout sélectionner / tout désélectionner (Accueil)   |
+| Encodage   | `Ctrl+Entrée`           | Lancer l'encodage                                   |
+|            | `Espace`                | Pause / Reprise (pendant un encodage)               |
+| Navigation | `Ctrl+1` … `Ctrl+6`     | Changer d'onglet (configurable, compatible AZERTY)  |
+|            | `Ctrl+,`                | Paramètres                                          |
+|            | `Ctrl+L`                | Logs                                                |
+| Liste      | `↑` / `↓`, `Maj+↑/↓`    | Déplacer le curseur / étendre la sélection          |
+|            | `I` / `A` / `R` / `M`   | Infos / Aperçu / Renommer / Menu contextuel         |
 
 ---
 
 ## Personnalisation du nom de sortie
 
-Le panneau **Nommage** (onglets Format, Tags, Tags de langue, Team, Groupes, Aperçu) permet d'adapter entièrement le nom généré pour chaque fichier, sans toucher au code. Le nom est calculé côté Rust (`clean_filename`) pour l'analyse, puis assemblé côté front (`naming.ts`) selon vos réglages. Deux modes de composition coexistent :
-
-- **Mode legacy (ordre de tags)** : une liste ordonnée et activable/désactivable de tags fixes (onglet _Tags_), comme dans les versions précédentes.
-- **Mode template (`TemplateEditor.svelte`)** : un gabarit texte librement éditable **par type de média** (film / série / anime), dans lequel les variables (`{title}`, `{year}`, `{se}`…) peuvent être positionnées n'importe où, dupliquées ou omises. Le type de média du fichier est détecté automatiquement (`detectMediaKind`) pour choisir le bon gabarit.
+Les panneaux **Nommage** (onglets Format, Tags, Team, Aperçu) permettent d'adapter entièrement le nom généré pour chaque fichier, sans toucher au code. Le nom est calculé côté Rust (`clean_filename`) pour l'analyse, puis assemblé côté front (`naming.ts`) selon vos réglages.
 
 ### Tags disponibles
 
@@ -324,7 +297,7 @@ Le panneau **Nommage** (onglets Format, Tags, Tags de langue, Team, Groupes, Ape
 | `year`       | Année (films)                                                      | `(2021)`                    |
 | `se`         | Saison/Épisode                                                     | `S03E01`                    |
 | `edition`    | Édition spéciale                                                   | `Director's Cut`, `IMAX`…   |
-| `audio`      | Tag audio/langue calculé par le moteur de tags de langue           | `VOSTFR`, `VF`, `MULTI`…    |
+| `audio`      | Tag audio/langue calculé depuis les pistes sélectionnées           | `VOSTFR`, `VF`, `MULTI`…    |
 | `resolution` | Résolution vidéo                                                   | `1080P`                     |
 | `provider`   | Plateforme de streaming détectée dans le nom source                | `AMZN`, `NF`…               |
 | `source`     | Source vidéo                                                       | `BluRay`, `WEB-DL`…         |
@@ -335,9 +308,9 @@ Le panneau **Nommage** (onglets Format, Tags, Tags de langue, Team, Groupes, Ape
 | `team`       | Tag libre, ignoré si vide                                          | `MaTeam`                    |
 | `japver`     | Ajoute `(Japanese ver.)` si l'option est activée                   | `(Japanese ver.)`           |
 
-Ordre par défaut (mode legacy, et gabarit par défaut du mode template) : `title · year · se · edition · audio · resolution · provider · source · hdr · codec · bitdepth · audioCodec · team · japver`.
+Ordre par défaut : `title · year · se · edition · audio · resolution · provider · source · hdr · codec · bitdepth · audioCodec · team · japver`.
 
-### Réordonner / désactiver (mode legacy)
+### Réordonner / désactiver
 
 Chaque tag dispose de boutons ↑ / ↓ et peut être désactivé individuellement. Le tag `team` est ignoré tant qu'aucun texte n'est saisi.
 
@@ -350,7 +323,7 @@ Jujutsu Kaisen S03E01 VOSTFR 1080P BluRay H265 10bit AAC MaTeam
 ### Options de format
 
 | Option               | Valeurs                                                                        | Défaut          |
-| --------------------- | ------------------------------------------------------------------------------ | --------------- |
+| -------------------- | ------------------------------------------------------------------------------ | --------------- |
 | Format saison/épisode | `S01E01`, `S1E01`, `S1 E01`, `1x01` (multi-épisodes `S01E01-E02` gérés)        | `S01E01`        |
 | Casse du titre       | original, MAJUSCULES, minuscules, Title Case                                   | original        |
 | Casse de la résolution | majuscules, minuscules                                                       | majuscules      |
@@ -364,37 +337,22 @@ Jujutsu Kaisen S03E01 VOSTFR 1080P BluRay H265 10bit AAC MaTeam
 
 ### Tag audio (`audio`)
 
-Voir la section [Tags de langue](#tags-de-langue) : ce n'est plus une table fixe, mais le résultat du moteur de règles.
+Calculé à partir des pistes audio et sous-titres **sélectionnées** :
+
+| Situation                                       | Tag                                            |
+| ------------------------------------------------ | ----------------------------------------------- |
+| Plusieurs pistes audio                          | `MULTI`                                        |
+| Une piste audio + plusieurs sous-titres         | `MULTI-Sub`                                    |
+| Audio français                                  | `VF`                                           |
+| Audio anglais                                   | `VO`                                           |
+| Audio japonais + sous-titres FR / EN / autre    | `VOSTFR` / `VOSTA` / `VOSTFR`                  |
+| Audio coréen / chinois                          | `VOSTKR` / `VOSTCH` (avec sous-titres FR), sinon `VO-KR` / `VO-ZH` |
+| Allemand, espagnol, italien, portugais, russe   | `GER`, `SPA`, `ITA`, `POR`, `RUS`              |
+| Uniquement des pistes `und`                     | aucun tag                                      |
 
 ### Nettoyage du nom source
 
-Le pipeline détecte (avant tout remplacement) année, résolution, source, HDR, édition et provider, puis nettoie le titre : points/tirets bas, crochets, groupes de release connus (fansub anime et P2P généralistes), sigles techniques, saison/épisode (`S01E01`, `1x01`, `Saison 1 Episode 2`, `S3 - 01`, `OVA/OAD/ONA`, numéro final…). Les tags HDR sont normalisés (`DV` toujours en premier : `DV HDR10`, `DV HDR10+`…). Les noms réservés Windows et les caractères interdits sont neutralisés, et les noms sont tronqués à 200 caractères. Les listes de groupes, tags techniques, providers et sources reconnues sont désormais **personnalisables** (voir section suivante) plutôt que figées dans le code.
-
----
-
-## Tags de langue
-
-Le tag `audio` (VF, VO, VOSTFR, MULTI…) n'est plus calculé par une table de correspondance fixe : il repose sur un **moteur de règles éditable**, partagé entre le backend (`src-tauri/src/naming/lang_tags.rs`) et le frontend (`src/lib/stores/langTags.ts`), tous deux initialisés depuis `shared/lang_tag_default_mapping.json` et validés contre le même jeu de cas de test `shared/lang_tag_cases.json`.
-
-- Chaque **règle** associe un tag de sortie à des conditions (`when`) portant sur le nombre de pistes audio, la langue et la région de la piste audio principale, et le nombre/l'inclusion des sous-titres (ex. « audio japonais + sous-titre français → `VOSTFR` »).
-- Des **alias** font correspondre un code de langue (et éventuellement une région) à une entrée du moteur.
-- L'onglet _Tags de langue_ (`LangTagsTab.svelte`) permet d'éditer ce mapping depuis l'interface ; il est sauvegardé dans `encoding_prefs.json` (champ `lang_tag_mapping`) et poussé au backend Rust via la commande `set_lang_tag_mapping` à chaque chargement des préférences et à chaque modification.
-- Le mapping n'est **pas** persisté séparément côté Rust : il vit en mémoire (verrou `RwLock`) et doit être repoussé par le frontend à chaque démarrage de l'application.
-
----
-
-## Listes personnalisables (groupes, tags techniques, providers, sources)
-
-Quatre familles d'éléments retirés du titre lors du nettoyage du nom de fichier sont désormais gérables depuis l'interface (onglet _Groupes_ du panneau Nommage, plus les composants `SourceList.svelte`, `RegionSelect.svelte`, `ExclusionList.svelte`) et persistées dans des fichiers JSON à côté de `config.json` :
-
-| Famille           | Commandes Tauri                                                                 | Fichier persistant    | Particularité                                  |
-| ------------------ | ---------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------ |
-| Groupes de release | `get_known_groups`, `add_custom_group`, `remove_custom_group`                     | `custom_groups.json`   | Liste intégrée en lecture seule + ajouts utilisateur |
-| Tags techniques    | `get_tech_tags`, `add_custom_tech_tag`, `remove_custom_tech_tag`, `set_tech_tag_enabled` | `tech_tags.json`       | Tags intégrés désactivables individuellement    |
-| Providers de streaming | `get_providers`, `add_custom_provider`, `remove_custom_provider`, `set_provider_enabled` | `providers.json`       | Sigles intégrés désactivables individuellement  |
-| Sources vidéo      | `get_sources`, `add_custom_source`, `remove_custom_source`, `set_source_enabled`, `set_source_aliases` | `sources.json`         | Sources personnalisées **et** alias sur les sources intégrées |
-
-Chaque modification est appliquée **immédiatement** au pipeline de nettoyage (`naming::regex`) sans redémarrage, et un verrou interne (`WRITE_LOCK`) sérialise les cycles lecture → écriture disque → application en mémoire pour éviter qu'un ajout et une désactivation concurrents ne s'écrasent. En l'absence de ces fichiers JSON, le comportement reste strictement celui d'origine (listes intégrées uniquement).
+Le pipeline détecte (avant tout remplacement) année, résolution, source, HDR, édition et provider, puis nettoie le titre : points/tirets bas, crochets, groupes de release connus (fansub anime et P2P généralistes), sigles techniques, saison/épisode (`S01E01`, `1x01`, `Saison 1 Episode 2`, `S3 - 01`, `OVA/OAD/ONA`, numéro final…). Les sources reconnues sont WEB-DL, WEBRip, BluRay, BDRip, BRRip, HDTV, DVDRip, HDRip et WEB. Les tags HDR sont normalisés (`DV` toujours en premier : `DV HDR10`, `DV HDR10+`…). Les noms réservés Windows et les caractères interdits sont neutralisés, et les noms sont tronqués à 200 caractères.
 
 ---
 
@@ -421,7 +379,7 @@ Pour encoder en CPU, il ne suffit **pas** de remplacer `hevc_nvenc` par `libx265
 | **Dolby Vision**  | `preserve_dv` ajoute `-strict experimental` pour tenter de conserver le RPU (MKV recommandé) |
 | **Conteneur**     | MKV (Matroska, défaut) ou MP4                                                       |
 
-Détails de la commande FFmpeg générée : seul le premier flux vidéo est conservé (`-map 0:v:0`), les métadonnées et **chapitres** sont copiés (`-map_metadata 0 -map_chapters 0`), la progression est lue via `-progress pipe:1`, et le fichier de sortie est écrit avec `-y`. Avant tout lancement de FFmpeg, une collision de nom de sortie est détectée — fichier de sortie déjà existant sur le disque, ou deux fichiers de la même file produisant le même nom de sortie — auquel cas le job concerné est rejeté (statut « erreur », événement `output-collision`) plutôt que d'écraser silencieusement une donnée existante.
+Détails de la commande FFmpeg générée : seul le premier flux vidéo est conservé (`-map 0:v:0`), les métadonnées et **chapitres** sont copiés (`-map_metadata 0 -map_chapters 0`), la progression est lue via `-progress pipe:1`, et le fichier de sortie est écrit avec `-y`. Avant tout lancement de FFmpeg, une collision de nom de sortie est désormais détectée — fichier de sortie déjà existant sur le disque, ou deux fichiers de la même file produisant le même nom de sortie — auquel cas le job concerné est rejeté (statut « erreur », événement `output-collision`) plutôt que d'écraser silencieusement une donnée existante.
 
 ### Pause / Reprise
 
@@ -446,7 +404,7 @@ Le mode **Intelligent** (règles par défaut) copie les codecs déjà compatible
 
 Trois **presets audio** intégrés — _Tout copier_, _Intelligent_, _Tout réencoder_ (AAC) — sont disponibles, et vous pouvez enregistrer, renommer et supprimer vos propres presets audio. Ceux-ci sont stockés dans le `localStorage` de l'application (donc **non inclus** dans l'export de configuration).
 
-**Sélection des pistes :** seules les pistes dont la langue (après override éventuel) est sélectionnée sont conservées, globalement ou par fichier. Si aucune piste ne correspond, **toutes** les pistes audio sont incluses en fallback ; un avertissement (`encode-warning`) est remonté dans les logs et via une notification lors de l'encodage lui-même, en plus de l'écriture dans les logs Rust au moment de l'analyse. Les pistes copiées conservent uniquement la métadonnée de langue.
+**Sélection des pistes :** seules les pistes dont la langue (après override éventuel) est sélectionnée sont conservées, globalement ou par fichier. Si aucune piste ne correspond, **toutes** les pistes audio sont incluses en fallback ; un avertissement (`encode-warning`) est désormais remonté dans les logs et via une notification lors de l'encodage lui-même, en plus de l'écriture dans les logs Rust au moment de l'analyse. Les pistes copiées conservent uniquement la métadonnée de langue.
 
 ---
 
@@ -482,7 +440,7 @@ L'extraction peut être annulée à tout moment (le processus FFmpeg est tué im
 
 ## Miniatures vidéo
 
-Un clic sur la miniature d'un fichier (ou son raccourci clavier configuré) ouvre la **ThumbnailModal** qui permet de :
+Un clic sur la miniature d'un fichier (ou la touche `A`) ouvre la **ThumbnailModal** qui permet de :
 
 - prévisualiser une frame extraite par FFmpeg à un timestamp donné (défaut `00:00:30`) ;
 - ajuster le timestamp manuellement.
@@ -528,7 +486,7 @@ Le sous-onglet _Connexion_ permet de démarrer/arrêter le bot et affiche son st
 
 ### Notifications disponibles
 
-Chaque type peut être activé/désactivé indépendamment (sous-onglet _Notifications_) et une note personnalisée (avec variables dynamiques) peut être ajoutée en bas de chaque embed. L'intervalle des notifications de progression est configurable (défaut 30 s, minimum 10 s). La sélection de champs faite dans l'interface s'applique aux notifications de **test comme à celles envoyées pendant un encodage réel**.
+Chaque type peut être activé/désactivé indépendamment (sous-onglet _Notifications_) et une note personnalisée (avec variables dynamiques) peut être ajoutée en bas de chaque embed. L'intervalle des notifications de progression est configurable (défaut 30 s, minimum 10 s). La sélection de champs faite dans l'interface s'applique désormais aux notifications de **test comme à celles envoyées pendant un encodage réel**.
 
 | Type        | Déclencheur                              | Champs par défaut                                    |
 | ------------ | ------------------------------------------ | -------------------------------------------------------- |
@@ -561,7 +519,7 @@ Les réponses aux boutons du panneau sont éphémères (visibles uniquement par 
 
 ## Presets d'encodage
 
-Quatre presets intégrés (non supprimables, non modifiables) couvrent les cas d'usage courants. Appliquer un preset règle CRF, preset NVENC, règles audio, débit audio, AQ et multipass — pas le mode vidéo ni le conteneur. Vous pouvez en outre créer, renommer et supprimer vos propres **presets d'encodage personnalisés**, stockés comme les presets audio dans le `localStorage` de l'application.
+Quatre presets intégrés (non supprimables, non modifiables) couvrent les cas d'usage courants. Appliquer un preset règle CRF, preset NVENC, règles audio, débit audio, AQ et multipass — pas le mode vidéo ni le conteneur.
 
 | Preset            | CRF | Preset NVENC | Audio       | Débit audio | AQ (spatiale + temporelle) | Multipass |
 | ------------------- | ---- | -------------- | ------------- | ------------- | ----------------------------- | ----------- |
@@ -570,7 +528,7 @@ Quatre presets intégrés (non supprimables, non modifiables) couvrent les cas d
 | **Haute qualité** | 24  | p7           | Intelligent | 320         | Activée                    | qres      |
 | **Archive**       | 20  | p7           | Tout copier | 192         | Activée                    | fullres   |
 
-Toute modification manuelle (« Paramètres avancés ») fait passer en mode « personnalisé ». Le preset actif est mémorisé dans le `localStorage`.
+Toute modification manuelle (« Paramètres avancés ») fait passer en mode « personnalisé ». Le preset actif est mémorisé dans le `localStorage`. Il n'existe pas de presets vidéo personnalisés ; seuls les presets **audio** peuvent être créés.
 
 ---
 
@@ -581,13 +539,9 @@ Toute modification manuelle (« Paramètres avancés ») fait passer en mode « 
 | Fichier               | Contenu                                                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `config.json`         | Chemin FFmpeg, thème sombre/clair, layouts, Discord (token, salons, notifications, champs, notes), presets et historique de dossiers |
-| `encoding_prefs.json` | CRF, preset NVENC, mode vidéo, règles audio et sous-titres, débit, AQ, multipass, conteneur, options d'extraction, format S/E, ordre et activation des tags, options de casse/format, team, langues par défaut et ordre, **mapping de tags de langue** (`lang_tag_mapping`) |
-| `custom_groups.json`  | Groupes de release personnalisés ajoutés par l'utilisateur                                                          |
-| `tech_tags.json`      | Tags techniques personnalisés + tags intégrés désactivés                                                            |
-| `providers.json`      | Providers de streaming personnalisés + sigles intégrés désactivés                                                   |
-| `sources.json`        | Sources vidéo personnalisées, alias et sources intégrées désactivées                                                |
+| `encoding_prefs.json` | CRF, preset NVENC, mode vidéo, règles audio et sous-titres, débit, AQ, multipass, conteneur, options d'extraction, format S/E, ordre et activation des tags, options de casse/format, team, langues par défaut et ordre |
 
-Ces fichiers sont intentionnellement séparés : sauvegarder les paramètres généraux n'écrase jamais les préférences d'encodage, et éditer une liste (groupes, tags…) n'affecte pas les autres.
+Les deux fichiers sont intentionnellement séparés : sauvegarder les paramètres généraux n'écrase jamais les préférences d'encodage.
 
 ### Stockage du navigateur intégré (`localStorage`)
 
@@ -596,8 +550,6 @@ Ces fichiers sont intentionnellement séparés : sauvegarder les paramètres gé
 | `theme`, `accentColor`, `bgColor` | Thème et couleurs personnalisées        |
 | `rencodeX:activePresetId`  | Preset d'encodage actif                        |
 | `rencodeX:audioPresets`    | Presets audio personnalisés                    |
-| Presets d'encodage personnalisés | Clé dédiée dans `prefs.store.svelte.ts`  |
-| `rencodex.shortcuts.v1`    | Raccourcis clavier personnalisés               |
 
 ### Base de données SQLite — `%APPDATA%\RenCodeX\data.db`
 
@@ -611,14 +563,14 @@ Gérée par **SeaORM**, initialisée au premier lancement via `migrations/m20240
 | `file_records`     | Records : fichier le plus lourd, meilleur ratio de compression     | ✅       |
 | `encoded_files`    | Détail par fichier encodé (prévu)                                  | ❌ jamais lue ni écrite |
 
-Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le front conserve les 200 plus récentes. La réinitialisation des statistiques (Paramètres/Statistiques → « Réinitialiser ») vide `encode_sessions`, `extract_sessions` et `file_records` en plus des compteurs de `stats`, dans une transaction unique.
+Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le front conserve les 200 plus récentes. La réinitialisation des statistiques (Paramètres/Statistiques → « Réinitialiser ») vide désormais réellement `encode_sessions`, `extract_sessions` et `file_records` en plus des compteurs de `stats`, dans une transaction unique.
 
 ---
 
 ## Import / Export
 
 - **Configuration** — Paramètres → onglet _Transfert_ (`ConfigTransfer.svelte`) :
-  - **Exporter** `config.json` + `encoding_prefs.json` dans un seul fichier JSON (`schema_version` 1). Le **token Discord y figure en clair**. Les presets audio/encodage personnalisés et les raccourcis (`localStorage`) n'en font pas partie, pas plus que les listes de groupes/tags techniques/providers/sources (fichiers JSON séparés).
+  - **Exporter** `config.json` + `encoding_prefs.json` dans un seul fichier JSON (`schema_version` 1). Le **token Discord y figure en clair**. Les presets audio personnalisés (`localStorage`) n'en font pas partie.
   - **Importer** : le fichier est validé, un aperçu (token masqué) est affiché, puis après confirmation les deux fichiers de configuration sont **remplacés** (pas de fusion) et l'événement `config-saved` recharge le bot Discord si nécessaire.
 - **Sessions d'encodage** — Statistiques → onglet _Encodage_ : export CSV (`date,files,ratio_pct,saved_mb,encode_secs`) ou JSON depuis la base SQLite.
 
@@ -628,7 +580,7 @@ Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le fr
 
 - **NVENC uniquement par défaut** : voir [Encodage vidéo](#codec-et-gpu) pour l'adaptation à `libx265`.
 - **Dolby Vision** : `preserve_dv` ajoute `-strict experimental`. Il faut une build FFmpeg qui transmet les side-data DV et une source DV valide (profil 5, 7 ou 8). Le conteneur MKV est recommandé — MP4 ne supporte pas le RPU DV natif.
-- **Concurrence d'état** : deux couches — des atomiques lock-free (`CANCEL`, `PAUSE`, `SKIP`, `ENCODING`, métriques de progression, PID FFmpeg) pour la boucle chaude, et un Mutex léger pour les métadonnées stables (fichier courant, chemin de sortie partiel, noms de la file). Le stderr de FFmpeg est conservé dans un tampon circulaire (500 lignes max). Les listes personnalisables (groupes, tags, providers, sources) utilisent chacune leur propre `Mutex` d'écriture pour sérialiser lecture/écriture disque et application mémoire ; le mapping des tags de langue utilise un `RwLock` dédié.
+- **Concurrence d'état** : deux couches — des atomiques lock-free (`CANCEL`, `PAUSE`, `SKIP`, `ENCODING`, métriques de progression, PID FFmpeg) pour la boucle chaude, et un Mutex léger pour les métadonnées stables (fichier courant, chemin de sortie partiel, noms de la file). Le stderr de FFmpeg est conservé dans un tampon circulaire (500 lignes max).
 - **TLS** : toutes les connexions réseau (Discord) utilisent **rustls** avec le provider **ring** — aucune dépendance à OpenSSL ou vcpkg.
 - **Fenêtre console** : le flag `CREATE_NO_WINDOW` (0x08000000) est appliqué aux appels FFmpeg/ffprobe sur Windows.
 - **Credentials** : si les champs Discord sont laissés vides dans l'UI, aucun token n'est écrit dans `config.json` et les variables d'environnement servent de fallback. Un token saisi dans l'UI est, lui, stocké en clair et exporté avec la configuration.
@@ -636,6 +588,5 @@ Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le fr
 - **Scan de dossiers** : parcours parallèle (`jwalk`) sur un thread dédié, profondeur limitée à 32 niveaux, événements de progression limités à un toutes les 120 ms.
 - **Windows uniquement** : les chemins de sortie sont assemblés avec `\`, la crate `windows` est une dépendance non conditionnelle, et `check_ffmpeg` applique `creation_flags` sans garde de plateforme. Le code contient des branches Unix (`SIGSTOP`/`SIGCONT`) mais `libc` n'est pas déclaré dans `Cargo.toml` : elles ne compilent pas.
 - **Fenêtre** : 800 × 850 px (minimum 800 × 700). La CSP Tauri est désactivée (`csp: null`).
-- **Double moteur de tags de langue** : Rust (`naming/lang_tags.rs`) et TypeScript (`stores/langTags.ts`) implémentent la même logique à partir du même mapping JSON, mais restent deux implémentations distinctes : toute évolution des règles doit être portée des deux côtés puis validée contre `shared/lang_tag_cases.json`.
 
 ---
