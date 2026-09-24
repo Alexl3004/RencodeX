@@ -3,6 +3,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { downloadDir } from "@tauri-apps/api/path";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { navMemory } from "$lib/stores/nav.svelte";
   import { Check } from "@lucide/svelte";
   import {
     Monitor,
@@ -167,8 +168,10 @@
 
   // ── État ───────────────────────────────────────────────────────────────────
 
-  let activeTab = $state<TabId>("interface");
-  let discordSubTab = $state<DiscordSubTab>("bot");
+  let activeTab = $state<TabId>(navMemory.settings as TabId);
+  $effect(() => { navMemory.settings = activeTab; });
+  let discordSubTab = $state<DiscordSubTab>(navMemory.settingsDiscord as DiscordSubTab);
+  $effect(() => { navMemory.settingsDiscord = discordSubTab; });
   let saving = $state(false);
   let testing = $state(false);
   let testResult = $state<"ok" | "error" | null>(null);

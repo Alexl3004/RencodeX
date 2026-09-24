@@ -1,5 +1,6 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { navMemory } from "$lib/stores/nav.svelte";
   import { Zap, Video, Volume2, Box, Subtitles, Languages } from "@lucide/svelte";
 
   import PresetsTab   from "./PresetsTab.svelte";
@@ -35,7 +36,8 @@
     },
   ];
 
-  let activeSection = $state<SectionId>("presets");
+  let activeSection = $state<SectionId>(navMemory.encoding as SectionId);
+  $effect(() => { navMemory.encoding = activeSection; });
 </script>
 
 <div

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { navMemory } from "$lib/stores/nav.svelte";
   import { Tag, AlignLeft, Users, Eye, ListFilter, Braces, Languages } from "@lucide/svelte";
 
   import TagsTab from "./TagsTab.svelte";
@@ -39,7 +40,8 @@
     },
   ];
 
-  let activeSection = $state<SectionId>("tags");
+  let activeSection = $state<SectionId>(navMemory.renaming as SectionId);
+  $effect(() => { navMemory.renaming = activeSection; });
 
   // ── État dérivé du store ───────────────────────────────────────────────────
 
