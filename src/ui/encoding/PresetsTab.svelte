@@ -29,6 +29,10 @@
       desc: "Compression maximale pour le stockage longue durée.",
       tags: ["CRF 20", "P7", "Multipass"],
     },
+    remux: {
+      desc: "Vidéo et audio copiés sans réencodage — pour changer de conteneur, retirer des pistes ou renommer en masse rapidement.",
+      tags: ["Vidéo copy", "Audio copy"],
+    },
   };
 
   const crfBands = [
@@ -90,6 +94,11 @@
     customPresets.find((p) => p.id === editTargetId) ?? null,
   );
 
+  // ── Options additionnelles embarquées dans le préréglage ─────────────────
+  let includeContainer = $state(false);
+  let includeLangs = $state(false);
+  let includeNaming = $state(false);
+
   let trimmedName = $derived(nameInput.trim());
   let nameTaken = $derived(
     trimmedName.length > 0 &&
@@ -114,6 +123,15 @@
     const tags = [`CRF ${p.crf}`, p.preset.toUpperCase()];
     if (p.spatialAq || p.temporalAq) tags.push("AQ");
     if (p.multipass !== "disabled") tags.push("Multipass");
+    return tags;
+  }
+
+  /** Badges des options additionnelles embarquées (préréglages custom uniquement). */
+  function extraTags(p: EncodePreset): string[] {
+    const tags: string[] = [];
+    if (p.container !== undefined) tags.push(`→ ${p.container.toUpperCase()}`);
+    if (p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined) tags.push("Langues");
+    if (p.useTemplate !== undefined || p.namingTemplates !== undefined) tags.push("Nommage");
     return tags;
   }
 
@@ -142,6 +160,9 @@
     editTargetId = null;
     nameInput = "";
     confirmDelete = null;
+    includeContainer = false;
+    includeLangs = false;
+    includeNaming = false;
     editorOpen = true;
   }
 
@@ -151,6 +172,9 @@
     editTargetId = p.id;
     nameInput = p.label;
     confirmDelete = null;
+    includeContainer = p.container !== undefined;
+    includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined;
+    includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
     editorOpen = true;
   }
 
@@ -162,9 +186,13 @@
     nameInput = "";
   }
 
+  function currentExtraOpts() {
+    return { includeContainer, includeLangs, includeNaming };
+  }
+
   function saveAsNew() {
     if (!canSave) return;
-    encoder.saveEncodePreset(trimmedName);
+    encoder.saveEncodePreset(trimmedName, currentExtraOpts());
     editorOpen = false;
     editTargetId = null;
     nameInput = "";
@@ -173,7 +201,7 @@
   function saveChanges() {
     if (!canSave || !editTargetId) return;
     encoder.renameEncodePreset(editTargetId, trimmedName);
-    encoder.overwriteEncodePreset(editTargetId);
+    encoder.overwriteEncodePreset(editTargetId, currentExtraOpts());
     editorOpen = false;
     editTargetId = null;
     nameInput = "";
@@ -286,6 +314,7 @@
             </div>
             <div class="chips">
               {#each summaryTags(p) as tag}<span class="tag">{tag}</span>{/each}
+              {#each extraTags(p) as tag}<span class="tag tag--extra">{tag}</span>{/each}
             </div>
           </button>
 
@@ -502,6 +531,53 @@
         </div>
       </div>
 
+      <!-- 5. Options avancées : ce que le préréglage embarque en plus -->
+      <div class="group">
+        <span class="group-title">Options avancées</span>
+        <button
+          type="button"
+          class="toggle-card {includeContainer ? 'toggle-card--active' : ''}"
+          aria-pressed={includeContainer}
+          onclick={() => (includeContainer = !includeContainer)}
+        >
+          <span class="toggle-card-name">Conteneur de sortie</span>
+          <span class="toggle-card-hint"
+            >Mémorise {encoder.container.toUpperCase()} avec ce préréglage</span
+          >
+        </button>
+        <button
+          type="button"
+          class="toggle-card {includeLangs ? 'toggle-card--active' : ''}"
+          aria-pressed={includeLangs}
+          onclick={() => (includeLangs = !includeLangs)}
+        >
+          <span class="toggle-card-name">Langues à conserver</span>
+          <span class="toggle-card-hint"
+            >Audio : {encoder.defaultAudioLangs.join(", ") || "—"} · Sous-titres :
+            {encoder.defaultSubLangs.join(", ") || "—"}</span
+          >
+        </button>
+        <button
+          type="button"
+          class="toggle-card {includeNaming ? 'toggle-card--active' : ''}"
+          aria-pressed={includeNaming}
+          onclick={() => (includeNaming = !includeNaming)}
+        >
+          <span class="toggle-card-name">Renommage en masse</span>
+          <span class="toggle-card-hint"
+            >{encoder.useTemplate
+              ? "Modèle de nommage libre actif"
+              : "Tags de nommage standards"}</span
+          >
+        </button>
+        <p class="editor-sub">
+          Coché : appliquer ce réglage à chaque activation du préréglage
+          (utile pour un préréglage « copie » qui doit aussi retirer des
+          pistes et renommer en masse). Décoché : le préréglage n'y touche
+          pas.
+        </p>
+      </div>
+
       <p class="editor-note">
         Le préréglage enregistre aussi le mode vidéo, les règles audio et le
         bitrate audio en cours (onglets Vidéo et Audio).
@@ -583,6 +659,11 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     color: var(--color-subtext2);
+  }
+  .tag--extra {
+    color: var(--color-accent);
+    border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
   }
 
   .badge {

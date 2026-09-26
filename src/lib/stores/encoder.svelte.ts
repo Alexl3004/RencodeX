@@ -355,6 +355,8 @@ function createEncoder() {
     get aqStrength()           { return prefs.aqStrength; },
     get multipass()            { return prefs.multipass; },
     get container()            { return prefs.container; },
+    get defaultAudioLangs()    { return prefs.defaultAudioLangs; },
+    get defaultSubLangs()      { return prefs.defaultSubLangs; },
     get subExtractFormat()     { return prefs.subExtractFormat; },
     get subExtractNaming()     { return prefs.subExtractNaming; },
     get subExtractPathMode()   { return prefs.subExtractPathMode; },
@@ -368,8 +370,10 @@ function createEncoder() {
     applyPreset:             (id: string) => { prefs.applyPreset(id); filesStore.refreshOutputNames(); },
     markCustom:              () => prefs.markCustom(),
     allEncodePresets:        () => prefs.allEncodePresets(),
-    saveEncodePreset:        (label: string) => prefs.saveEncodePreset(label),
-    overwriteEncodePreset:   (id: string) => prefs.overwriteEncodePreset(id),
+    saveEncodePreset:        (label: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) =>
+                               prefs.saveEncodePreset(label, opts),
+    overwriteEncodePreset:   (id: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) =>
+                               prefs.overwriteEncodePreset(id, opts),
     renameEncodePreset:      (id: string, label: string) => prefs.renameEncodePreset(id, label),
     deleteEncodePreset:      (id: string) => prefs.deleteEncodePreset(id),
     allAudioPresets:         () => prefs.allAudioPresets(),

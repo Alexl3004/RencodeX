@@ -149,6 +149,20 @@ export const BUILTIN_PRESETS: EncodePreset[] = [
     aqStrength:      8,
     multipass:       "fullres",
   },
+  {
+    id:              "remux",
+    label:           "Copie / Remux",
+    crf:             28,             // ignoré : videoMode = "copy"
+    preset:          "p5",           // ignoré : videoMode = "copy"
+    videoMode:       "copy",         // vidéo copiée telle quelle, sans réencodage
+    audioCodecRules: AUDIO_RULES_COPY_ALL, // audio copié telle quelle
+    audioBitrate:    192,
+    spatialAq:       false,
+    temporalAq:      false,
+    aqStrength:      8,
+    multipass:       "disabled",
+    description:     "Ni la vidéo ni l'audio ne sont réencodés : n'est utile que pour changer de conteneur, retirer des pistes ou renommer en masse.",
+  },
 ];
 
 // ─── Préréglages audio intégrés (AudioPreset) ─────────────────────────────────
@@ -236,6 +250,18 @@ function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
       temporalAq:      !!p.temporalAq,
       aqStrength:      typeof p.aqStrength === "number" ? p.aqStrength : 8,
       multipass:       VALID_MULTIPASS.has(p.multipass) ? p.multipass : "disabled",
+      container:       p.container === "mp4" || p.container === "mkv" ? p.container : undefined,
+      defaultAudioLangs: Array.isArray(p.defaultAudioLangs)
+        ? p.defaultAudioLangs.filter((l: unknown) => typeof l === "string")
+        : undefined,
+      defaultSubLangs: Array.isArray(p.defaultSubLangs)
+        ? p.defaultSubLangs.filter((l: unknown) => typeof l === "string")
+        : undefined,
+      useTemplate:     typeof p.useTemplate === "boolean" ? p.useTemplate : undefined,
+      namingTemplates: p.namingTemplates && typeof p.namingTemplates === "object"
+        ? { ...p.namingTemplates }
+        : undefined,
+      description:     typeof p.description === "string" ? p.description.slice(0, 160) : undefined,
     });
   }
   return out;
@@ -594,8 +620,25 @@ function createPrefsStore() {
     return [...BUILTIN_PRESETS, ...customPresets];
   }
 
+  /** Options additionnelles embarquées dans un préréglage lors de sa création/mise à jour. */
+  interface PresetExtraOptions {
+    includeContainer?: boolean;
+    includeLangs?:     boolean;
+    includeNaming?:    boolean;
+  }
+
+  function _extraFields(opts?: PresetExtraOptions) {
+    return {
+      container:         opts?.includeContainer ? container : undefined,
+      defaultAudioLangs: opts?.includeLangs ? [...defaultAudioLangs] : undefined,
+      defaultSubLangs:   opts?.includeLangs ? [...defaultSubLangs] : undefined,
+      useTemplate:       opts?.includeNaming ? useTemplate : undefined,
+      namingTemplates:   opts?.includeNaming ? { ...namingTemplates } : undefined,
+    };
+  }
+
   /** Crée un préréglage à partir des réglages actuels et l'active. */
-  function saveEncodePreset(label: string): EncodePreset | null {
+  function saveEncodePreset(label: string, opts?: PresetExtraOptions): EncodePreset | null {
     const name = label.trim().slice(0, 40);
     if (!name) return null;
     const newPreset: EncodePreset = {
@@ -610,6 +653,7 @@ function createPrefsStore() {
       temporalAq,
       aqStrength,
       multipass,
+      ..._extraFields(opts),
     };
     customPresets = [...customPresets, newPreset];
     saveCustomEncodePresets(customPresets);
@@ -619,7 +663,7 @@ function createPrefsStore() {
   }
 
   /** Écrase un préréglage créé par l'utilisateur avec les réglages actuels. */
-  function overwriteEncodePreset(id: string) {
+  function overwriteEncodePreset(id: string, opts?: PresetExtraOptions) {
     if (!customPresets.some((p) => p.id === id)) return;
     customPresets = customPresets.map((p) =>
       p.id === id
@@ -628,6 +672,11 @@ function createPrefsStore() {
             crf, preset, videoMode,
             audioCodecRules: { ...audioCodecRules },
             audioBitrate, spatialAq, temporalAq, aqStrength, multipass,
+            ..._extraFields(opts ?? {
+              includeContainer: p.container !== undefined,
+              includeLangs: p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined,
+              includeNaming: p.useTemplate !== undefined || p.namingTemplates !== undefined,
+            }),
           }
         : p,
     );
@@ -674,6 +723,13 @@ function createPrefsStore() {
     temporalAq      = p.temporalAq;
     aqStrength      = p.aqStrength;
     multipass       = p.multipass;
+
+    // ── Champs optionnels : n'appliqués que si le préréglage les embarque ────
+    if (p.container !== undefined) container = p.container;
+    if (p.defaultAudioLangs !== undefined) defaultAudioLangs = [...p.defaultAudioLangs];
+    if (p.defaultSubLangs   !== undefined) defaultSubLangs   = [...p.defaultSubLangs];
+    if (p.useTemplate       !== undefined) useTemplate       = p.useTemplate;
+    if (p.namingTemplates   !== undefined) namingTemplates   = { ...p.namingTemplates };
 
     activePresetId = id;
     try { localStorage.setItem(ACTIVE_PRESET_KEY, id); } catch { /* */ }

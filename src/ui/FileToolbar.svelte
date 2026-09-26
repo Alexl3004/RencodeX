@@ -10,12 +10,29 @@
     ChevronDown,
     Loader2,
     Check,
+    Zap,
   } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
 
   let dragging = $state(false);
   let scanning = $state(false);
   let scanFound = $state(0);
+
+  // ── Préréglages d'encodage : accès rapide ──────────────────────────────────
+  let allPresets = $derived(encoder.allEncodePresets());
+  let activePresetLabel = $derived.by(() => {
+    const id = encoder.activePresetId;
+    if (!id) return "Personnalisé";
+    return allPresets.find((p) => p.id === id)?.label ?? "Personnalisé";
+  });
+
+  function quickPresetSummary(p: { videoMode: string; crf: number; preset: string }): string {
+    return p.videoMode === "copy" ? "copie sans réencodage" : `CRF ${p.crf} · ${p.preset.toUpperCase()}`;
+  }
+
+  function applyQuickPreset(id: string) {
+    encoder.applyPreset(id);
+  }
 
   // Les presets et l'historique sont lus directement depuis le store (réactifs).
   // loadDirConfig() est appelé par Settings après sauvegarde via l'event ci-dessous.
@@ -120,6 +137,47 @@
     </button>
   </div>
 
+  <div class="toolbar-divider"></div>
+
+  <!-- Préréglage label -->
+  <span class="section-label">Préréglage</span>
+
+  <div class="preset-wrap">
+    <Popover positioning={{ placement: "bottom-start" }}>
+      <Popover.Trigger
+        disabled={encoder.encoding}
+        class="preset-trigger"
+        title="Changer de préréglage d'encodage"
+      >
+        
+        <span class="preset-trigger-label">{activePresetLabel}</span>
+        <ChevronDown class="chevron-icon" />
+      </Popover.Trigger>
+      <Portal>
+        <Popover.Positioner>
+          <Popover.Content class="history-popover preset-popover">
+            <p class="history-header">Préréglages d'encodage</p>
+            {#each allPresets as p (p.id)}
+              <Popover.CloseTrigger
+                onclick={() => applyQuickPreset(p.id)}
+                class="history-item preset-item {p.id === encoder.activePresetId ? 'history-item--active' : ''}"
+                title={p.label}
+              >
+                <span class="preset-item-text">
+                  <span class="preset-item-label">{p.label}</span>
+                  <span class="preset-item-hint">{quickPresetSummary(p)}</span>
+                </span>
+                {#if p.id === encoder.activePresetId}
+                  <Check class="history-check" />
+                {/if}
+              </Popover.CloseTrigger>
+            {/each}
+          </Popover.Content>
+        </Popover.Positioner>
+      </Portal>
+    </Popover>
+  </div>
+
   <!-- Spacer -->
   <div class="flex-1"></div>
 
@@ -188,6 +246,7 @@
 <style>
   .toolbar {
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 0;
     height: 36px;
@@ -260,6 +319,71 @@
   .action-btn:disabled {
     opacity: 0.35;
     cursor: not-allowed;
+  }
+
+  /* ── Préréglage ───────────────────────────────── */
+  .preset-wrap {
+    flex: 0 1 150px;
+    min-width: 40px;
+    overflow: hidden;
+  }
+  :global(.preset-trigger) {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: transparent;
+    color: var(--color-text);
+    font-family: "Geist Mono", monospace;
+    font-size: 10px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: background 0.12s;
+  }
+  :global(.preset-trigger:hover:not(:disabled)) {
+    background: var(--color-panel);
+  }
+  :global(.preset-trigger:disabled) {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .preset-trigger-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.preset-popover) {
+    min-width: 260px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  :global(.preset-item) {
+    align-items: center;
+  }
+  .preset-item-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .preset-item-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .preset-item-hint {
+    font-size: 9px;
+    opacity: 0.6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* ── Output path ─────────────────────────────── */

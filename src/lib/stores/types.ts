@@ -268,6 +268,23 @@ export interface EncodePreset {
   temporalAq:      boolean;
   aqStrength:      number;
   multipass:       MultipassMode;
+  /** Conteneur de sortie. Optionnel pour compat. ascendante (défaut : conservé tel quel). */
+  container?:      ContainerFormat;
+  /**
+   * Langues audio/sous-titres à conserver par défaut quand ce préréglage est
+   * appliqué — permet un préréglage du type "copie mais on retire telle piste".
+   * Absent = ne touche pas à la sélection de langues en cours.
+   */
+  defaultAudioLangs?: string[];
+  defaultSubLangs?:   string[];
+  /**
+   * Options de renommage en masse embarquées dans le préréglage (template actif,
+   * texte des templates par type de média). Absent = ne touche pas au nommage.
+   */
+  useTemplate?:      boolean;
+  namingTemplates?:  NamingTemplate;
+  /** Courte description libre affichée dans le sélecteur rapide. */
+  description?:    string;
 }
 
 // ─── Préréglage audio custom (persisté en localStorage) ──────────────────────
