@@ -478,134 +478,167 @@
         {/if}
       </div>
 
-      <!-- 2. Vidéo -->
+      <!-- 2. Mode vidéo -->
       <div class="group">
-        <span class="group-title">Vidéo</span>
+        <span class="group-title">Mode vidéo</span>
+        <div class="row-2">
+          <button
+            type="button"
+            class="toggle-card {encoder.videoMode === 'encode' ? 'toggle-card--active' : ''}"
+            aria-pressed={encoder.videoMode === "encode"}
+            onclick={() => encoder.setVideoMode("encode")}
+          >
+            <span class="toggle-card-name">Encoder</span>
+            <span class="toggle-card-hint">Ré-encode en H.265 (CRF, vitesse, AQ)</span>
+          </button>
+          <button
+            type="button"
+            class="toggle-card {encoder.videoMode === 'copy' ? 'toggle-card--active' : ''}"
+            aria-pressed={encoder.videoMode === "copy"}
+            onclick={() => encoder.setVideoMode("copy")}
+          >
+            <span class="toggle-card-name">Copier (Remux)</span>
+            <span class="toggle-card-hint">Vidéo copiée telle quelle, sans ré-encodage</span>
+          </button>
+        </div>
+        {#if encoder.videoMode === "copy"}
+          <p class="editor-sub">
+            Mode copie actif : CRF, vitesse, AQ et multipass sont ignorés — la vidéo
+            est copiée telle quelle. L'audio et les sous-titres restent traités normalement.
+          </p>
+        {/if}
+      </div>
 
-        <div class="field">
-          <div class="field-header">
-            <span class="field-label">Qualité (CRF)</span>
-            <span class="field-badge" style="--c: {currentBand.color}">
-              {encoder.crf} · {currentBand.label}
-            </span>
+      {#if encoder.videoMode !== "copy"}
+        <!-- 3. Qualité vidéo -->
+        <div class="group">
+          <span class="group-title">Qualité vidéo</span>
+
+          <div class="field">
+            <div class="field-header">
+              <span class="field-label">Qualité (CRF)</span>
+              <span class="field-badge" style="--c: {currentBand.color}">
+                {encoder.crf} · {currentBand.label}
+              </span>
+            </div>
+            <input
+              type="range"
+              value={encoder.crf}
+              oninput={(e: Event) =>
+                encoder.setCrf(parseInt((e.target as HTMLInputElement).value))}
+              min="18"
+              max="35"
+              step="1"
+              class="slider"
+              aria-label="Valeur CRF"
+            />
+            <div class="slider-hints">
+              <span>18 · Meilleure qualité</span>
+              <span>35 · Fichier plus petit</span>
+            </div>
           </div>
-          <input
-            type="range"
-            value={encoder.crf}
-            oninput={(e: Event) =>
-              encoder.setCrf(parseInt((e.target as HTMLInputElement).value))}
-            min="18"
-            max="35"
-            step="1"
-            class="slider"
-            aria-label="Valeur CRF"
-          />
-          <div class="slider-hints">
-            <span>18 · Meilleure qualité</span>
-            <span>35 · Fichier plus petit</span>
+
+          <div class="field">
+            <span class="field-label">Vitesse d'encodage</span>
+            <div class="speed-row">
+              {#each ["p1", "p2", "p3", "p4", "p5", "p6", "p7"] as p}
+                {@const m = speedMeta[p]}
+                {@const on = encoder.preset === p}
+                <button
+                  type="button"
+                  class="speed-btn {on ? 'speed-btn--active' : ''}"
+                  aria-pressed={on}
+                  onclick={() => encoder.setPreset(p)}
+                  title={m.label}
+                >
+                  <span class="speed-id">{p.toUpperCase()}</span>
+                  <span class="speed-name">{m.label}</span>
+                  <div class="speed-dots">
+                    {#each Array(7) as _, i}
+                      <div
+                        class="speed-dot {i < m.speed ? 'speed-dot--on' : ''}"
+                      ></div>
+                    {/each}
+                  </div>
+                </button>
+              {/each}
+            </div>
           </div>
         </div>
 
-        <div class="field">
-          <span class="field-label">Vitesse d'encodage</span>
-          <div class="speed-row">
-            {#each ["p1", "p2", "p3", "p4", "p5", "p6", "p7"] as p}
-              {@const m = speedMeta[p]}
-              {@const on = encoder.preset === p}
+        <!-- 4. Qualité adaptative -->
+        <div class="group">
+          <span class="group-title">Quantification adaptative (AQ)</span>
+          <div class="row-2">
+            <button
+              type="button"
+              class="toggle-card {encoder.spatialAq ? 'toggle-card--active' : ''}"
+              aria-pressed={encoder.spatialAq}
+              onclick={() => encoder.setSpatialAq(!encoder.spatialAq)}
+            >
+              <span class="toggle-card-name">AQ spatiale</span>
+              <span class="toggle-card-hint">zones complexes</span>
+            </button>
+            <button
+              type="button"
+              class="toggle-card {encoder.temporalAq
+                ? 'toggle-card--active'
+                : ''}"
+              aria-pressed={encoder.temporalAq}
+              onclick={() => encoder.setTemporalAq(!encoder.temporalAq)}
+            >
+              <span class="toggle-card-name">AQ temporelle</span>
+              <span class="toggle-card-hint">cohérence entre frames</span>
+            </button>
+          </div>
+          {#if encoder.spatialAq || encoder.temporalAq}
+            <div class="field">
+              <div class="field-header">
+                <span class="field-label">Force AQ</span>
+                <span class="field-value">{encoder.aqStrength}</span>
+              </div>
+              <input
+                type="range"
+                value={encoder.aqStrength}
+                oninput={(e: Event) =>
+                  encoder.setAqStrength(
+                    parseInt((e.target as HTMLInputElement).value),
+                  )}
+                min="1"
+                max="15"
+                step="1"
+                class="slider"
+                aria-label="Force AQ"
+              />
+              <div class="slider-hints">
+                <span>Doux</span><span>Agressif</span>
+              </div>
+            </div>
+          {/if}
+        </div>
+
+        <!-- 5. Multipass -->
+        <div class="group">
+          <span class="group-title">Multipass</span>
+          <div class="row-3">
+            {#each MULTIPASS_OPTIONS as opt}
               <button
                 type="button"
-                class="speed-btn {on ? 'speed-btn--active' : ''}"
-                aria-pressed={on}
-                onclick={() => encoder.setPreset(p)}
-                title={m.label}
+                class="toggle-card {encoder.multipass === opt.val
+                  ? 'toggle-card--active'
+                  : ''}"
+                aria-pressed={encoder.multipass === opt.val}
+                onclick={() => encoder.setMultipass(opt.val)}
               >
-                <span class="speed-id">{p.toUpperCase()}</span>
-                <span class="speed-name">{m.label}</span>
-                <div class="speed-dots">
-                  {#each Array(7) as _, i}
-                    <div
-                      class="speed-dot {i < m.speed ? 'speed-dot--on' : ''}"
-                    ></div>
-                  {/each}
-                </div>
+                <span class="toggle-card-name">{opt.label}</span>
+                <span class="toggle-card-hint">{opt.hint}</span>
               </button>
             {/each}
           </div>
         </div>
-      </div>
+      {/if}
 
-      <!-- 3. Qualité adaptative -->
-      <div class="group">
-        <span class="group-title">Quantification adaptative (AQ)</span>
-        <div class="row-2">
-          <button
-            type="button"
-            class="toggle-card {encoder.spatialAq ? 'toggle-card--active' : ''}"
-            aria-pressed={encoder.spatialAq}
-            onclick={() => encoder.setSpatialAq(!encoder.spatialAq)}
-          >
-            <span class="toggle-card-name">AQ spatiale</span>
-            <span class="toggle-card-hint">zones complexes</span>
-          </button>
-          <button
-            type="button"
-            class="toggle-card {encoder.temporalAq
-              ? 'toggle-card--active'
-              : ''}"
-            aria-pressed={encoder.temporalAq}
-            onclick={() => encoder.setTemporalAq(!encoder.temporalAq)}
-          >
-            <span class="toggle-card-name">AQ temporelle</span>
-            <span class="toggle-card-hint">cohérence entre frames</span>
-          </button>
-        </div>
-        {#if encoder.spatialAq || encoder.temporalAq}
-          <div class="field">
-            <div class="field-header">
-              <span class="field-label">Force AQ</span>
-              <span class="field-value">{encoder.aqStrength}</span>
-            </div>
-            <input
-              type="range"
-              value={encoder.aqStrength}
-              oninput={(e: Event) =>
-                encoder.setAqStrength(
-                  parseInt((e.target as HTMLInputElement).value),
-                )}
-              min="1"
-              max="15"
-              step="1"
-              class="slider"
-              aria-label="Force AQ"
-            />
-            <div class="slider-hints">
-              <span>Doux</span><span>Agressif</span>
-            </div>
-          </div>
-        {/if}
-      </div>
-
-      <!-- 4. Multipass -->
-      <div class="group">
-        <span class="group-title">Multipass</span>
-        <div class="row-3">
-          {#each MULTIPASS_OPTIONS as opt}
-            <button
-              type="button"
-              class="toggle-card {encoder.multipass === opt.val
-                ? 'toggle-card--active'
-                : ''}"
-              aria-pressed={encoder.multipass === opt.val}
-              onclick={() => encoder.setMultipass(opt.val)}
-            >
-              <span class="toggle-card-name">{opt.label}</span>
-              <span class="toggle-card-hint">{opt.hint}</span>
-            </button>
-          {/each}
-        </div>
-      </div>
-
-      <!-- 5. Options avancées : ce que le préréglage embarque en plus -->
+      <!-- 6. Options avancées : ce que le préréglage embarque en plus -->
       <div class="group">
         <span class="group-title">Options avancées</span>
         <button
@@ -653,8 +686,8 @@
       </div>
 
       <p class="editor-note">
-        Le préréglage enregistre aussi le mode vidéo, les règles audio et le
-        bitrate audio en cours (onglets Vidéo et Audio).
+        Le préréglage enregistre le mode vidéo choisi ci-dessus, ainsi que les
+        règles audio et le bitrate audio en cours (onglet Audio).
       </p>
 
       <!-- Actions -->
