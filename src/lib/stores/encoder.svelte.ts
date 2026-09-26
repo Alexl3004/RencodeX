@@ -363,6 +363,8 @@ function createEncoder() {
     get subExtractCustomPath() { return prefs.subExtractCustomPath; },
     get showExtractButton()    { return prefs.showExtractButton; },
     get activePresetId()       { return prefs.activePresetId; },
+    get defaultPresetId()      { return prefs.defaultPresetId; },
+    get builtinsCustomized()   { return prefs.builtinsCustomized; },
     get customPresets()        { return prefs.customPresets; },
     get customAudioPresets()   { return prefs.customAudioPresets; },
 
@@ -370,12 +372,17 @@ function createEncoder() {
     applyPreset:             (id: string) => { prefs.applyPreset(id); filesStore.refreshOutputNames(); },
     markCustom:              () => prefs.markCustom(),
     allEncodePresets:        () => prefs.allEncodePresets(),
+    effectiveBuiltinPresets: () => prefs.effectiveBuiltinPresets(),
     saveEncodePreset:        (label: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) =>
                                prefs.saveEncodePreset(label, opts),
     overwriteEncodePreset:   (id: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) =>
                                prefs.overwriteEncodePreset(id, opts),
     renameEncodePreset:      (id: string, label: string) => prefs.renameEncodePreset(id, label),
     deleteEncodePreset:      (id: string) => prefs.deleteEncodePreset(id),
+    duplicateEncodePreset:   (id: string) => prefs.duplicateEncodePreset(id),
+    restoreBuiltinPresets:   () => prefs.restoreBuiltinPresets(),
+    setDefaultPreset:        (id: string) => prefs.setDefaultPreset(id),
+    resetDefaultPreset:      () => prefs.resetDefaultPreset(),
     allAudioPresets:         () => prefs.allAudioPresets(),
     applyAudioPreset:        prefs.applyAudioPreset,
     saveAudioPreset:         prefs.saveAudioPreset,

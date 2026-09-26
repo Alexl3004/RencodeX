@@ -1,6 +1,5 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { BUILTIN_PRESETS } from "$lib/stores/prefs.store.svelte";
   import type { MultipassMode, EncodePreset } from "$lib/stores/types";
   import {
     Pencil,
@@ -9,6 +8,9 @@
     X,
     Plus,
     SlidersHorizontal,
+    Star,
+    RotateCcw,
+    Copy,
   } from "@lucide/svelte";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
@@ -67,6 +69,19 @@
   // null = réglages personnalisés, sinon id du préréglage actif
   let activeId = $derived(encoder.activePresetId);
   let customPresets = $derived(encoder.customPresets);
+  // Préréglages intégrés effectifs : masqués retirés, modifications appliquées.
+  // Ils partagent désormais les mêmes actions que les préréglages créés
+  // (modifier, dupliquer, supprimer, définir par défaut).
+  let builtinPresets = $derived(encoder.effectiveBuiltinPresets());
+  let builtinsCustomized = $derived(encoder.builtinsCustomized);
+  let allPresetsFlat = $derived(encoder.allEncodePresets());
+
+  // Préréglage utilisé comme point de départ (nouvelle session / bouton « Réinitialiser »)
+  let defaultId = $derived(encoder.defaultPresetId);
+  let defaultLabel = $derived(
+    allPresetsFlat.find((p) => p.id === defaultId)?.label ?? "Équilibré",
+  );
+  let defaultIsFactory = $derived(defaultId === "balanced");
 
   let currentBand = $derived(
     crfBands.find(
@@ -76,11 +91,7 @@
 
   let activeLabel = $derived.by(() => {
     if (!activeId) return "Personnalisé";
-    return (
-      BUILTIN_PRESETS.find((p) => p.id === activeId)?.label ??
-      customPresets.find((p) => p.id === activeId)?.label ??
-      "Personnalisé"
-    );
+    return allPresetsFlat.find((p) => p.id === activeId)?.label ?? "Personnalisé";
   });
 
   // ── État local de l'éditeur ──────────────────────────────────────────────
@@ -91,7 +102,7 @@
   let confirmDelete = $state<string | null>(null);
 
   let editTarget = $derived(
-    customPresets.find((p) => p.id === editTargetId) ?? null,
+    allPresetsFlat.find((p) => p.id === editTargetId) ?? null,
   );
 
   // ── Options additionnelles embarquées dans le préréglage ─────────────────
@@ -102,7 +113,7 @@
   let trimmedName = $derived(nameInput.trim());
   let nameTaken = $derived(
     trimmedName.length > 0 &&
-      [...BUILTIN_PRESETS, ...customPresets].some(
+      allPresetsFlat.some(
         (p) =>
           p.id !== editTargetId &&
           p.label.trim().toLowerCase() === trimmedName.toLowerCase(),
@@ -126,13 +137,18 @@
     return tags;
   }
 
-  /** Badges des options additionnelles embarquées (préréglages custom uniquement). */
+  /** Badges des options additionnelles embarquées dans le préréglage. */
   function extraTags(p: EncodePreset): string[] {
     const tags: string[] = [];
     if (p.container !== undefined) tags.push(`→ ${p.container.toUpperCase()}`);
     if (p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined) tags.push("Langues");
     if (p.useTemplate !== undefined || p.namingTemplates !== undefined) tags.push("Nommage");
     return tags;
+  }
+
+  /** Description affichée : celle du préréglage, sinon celle du préréglage intégré d'origine. */
+  function cardDesc(p: EncodePreset): string {
+    return p.description ?? PRESET_META[p.id]?.desc ?? "";
   }
 
   let currentTags = $derived(
@@ -166,7 +182,7 @@
     editorOpen = true;
   }
 
-  /** Charge un préréglage perso dans l'éditeur pour le modifier. */
+  /** Charge un préréglage dans l'éditeur pour le modifier (intégré ou créé). */
   function startEdit(p: EncodePreset) {
     encoder.applyPreset(p.id);
     editTargetId = p.id;
@@ -215,6 +231,30 @@
       nameInput = "";
     }
   }
+
+  /** Duplique un préréglage (intégré ou créé) puis ouvre l'éditeur sur la copie pour la renommer. */
+  function duplicatePreset(p: EncodePreset, e?: Event) {
+    e?.stopPropagation();
+    confirmDelete = null;
+    const dup = encoder.duplicateEncodePreset(p.id);
+    if (dup) startEdit(dup);
+  }
+
+  /** Définit/retire le préréglage par défaut (point de départ des nouvelles sessions et de la réinitialisation). */
+  function toggleDefault(id: string, e?: Event) {
+    e?.stopPropagation();
+    if (defaultId === id) encoder.resetDefaultPreset();
+    else encoder.setDefaultPreset(id);
+  }
+
+  function resetDefault() {
+    encoder.resetDefaultPreset();
+  }
+
+  function restoreBuiltins() {
+    confirmDelete = null;
+    encoder.restoreBuiltinPresets();
+  }
 </script>
 
 <section class="tab">
@@ -222,6 +262,16 @@
     <h2 class="tab-title">Préréglages</h2>
     <p class="tab-desc">
       Choisissez un profil, ou créez le vôtre à partir des réglages actuels.
+    </p>
+    <p class="tab-default-line">
+      <Star size={11} />
+      Préréglage par défaut : <strong>{defaultLabel}</strong>
+      <span class="default-hint">— utilisé pour « Réinitialiser les paramètres »</span>
+      {#if !defaultIsFactory}
+        <button type="button" class="link-btn link-btn--reset" onclick={resetDefault}>
+          <RotateCcw size={11} /> Réinitialiser
+        </button>
+      {/if}
     </p>
   </header>
 
@@ -246,31 +296,112 @@
     {/if}
   </div>
 
-  <!-- ── Préréglages intégrés ─────────────────────────────────────────────── -->
-  <div class="section-head">
-    <h3 class="section-title">Préréglages intégrés</h3>
-  </div>
-  <div class="preset-grid">
-    {#each BUILTIN_PRESETS as p}
-      {@const meta = PRESET_META[p.id]}
-      {@const active = activeId === p.id}
+  <!-- ── Carte de préréglage réutilisable (intégrés et créés partagent les mêmes actions) ── -->
+  {#snippet presetCard(p: EncodePreset)}
+    {@const active = activeId === p.id}
+    {@const editing = editorOpen && editTargetId === p.id}
+    {@const isDefault = defaultId === p.id}
+    <div
+      class="preset-card preset-card--user {active
+        ? 'preset-card--active'
+        : ''} {editing ? 'preset-card--editing' : ''}"
+    >
       <button
         type="button"
-        class="preset-card {active ? 'preset-card--active' : ''}"
+        class="card-main"
         aria-pressed={active}
         onclick={() => applyPreset(p.id)}
       >
         <div class="preset-top">
           <span class="preset-name">{p.label}</span>
-          {#if p.id === "balanced"}<span class="badge badge--ok">REC</span>{/if}
+          <span class="preset-top-badges">
+            {#if p.id === "balanced"}<span class="badge badge--ok">REC</span>{/if}
+            {#if isDefault}<span class="badge badge--default"><Star size={9} /> Défaut</span>{/if}
+          </span>
         </div>
-        <p class="preset-desc">{meta?.desc ?? ""}</p>
+        <p class="preset-desc">{cardDesc(p)}</p>
         <div class="chips">
-          {#each meta?.tags ?? [] as tag}<span class="tag">{tag}</span>{/each}
+          {#each summaryTags(p) as tag}<span class="tag">{tag}</span>{/each}
+          {#each extraTags(p) as tag}<span class="tag tag--extra">{tag}</span>{/each}
         </div>
       </button>
-    {/each}
+
+      <div class="card-foot">
+        {#if confirmDelete === p.id}
+          <span class="confirm-text">Supprimer ce préréglage ?</span>
+          <button
+            type="button"
+            class="link-btn link-btn--danger"
+            onclick={() => removePreset(p.id)}
+          >
+            <Check size={12} /> Oui
+          </button>
+          <button
+            type="button"
+            class="link-btn"
+            onclick={() => (confirmDelete = null)}
+          >
+            <X size={12} /> Non
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="link-btn {isDefault ? 'link-btn--star-active' : ''}"
+            title={isDefault ? "Retirer le préréglage par défaut" : "Définir comme préréglage par défaut"}
+            onclick={(e) => toggleDefault(p.id, e)}
+          >
+            <Star size={12} />
+          </button>
+          <button
+            type="button"
+            class="link-btn"
+            title="Dupliquer ce préréglage"
+            onclick={(e) => duplicatePreset(p, e)}
+          >
+            <Copy size={12} /> Dupliquer
+          </button>
+          <button
+            type="button"
+            class="link-btn"
+            onclick={() => startEdit(p)}
+          >
+            <Pencil size={12} /> Modifier
+          </button>
+          <button
+            type="button"
+            class="link-btn"
+            onclick={() => (confirmDelete = p.id)}
+            aria-label="Supprimer {p.label}"
+          >
+            <Trash2 size={12} />
+          </button>
+        {/if}
+      </div>
+    </div>
+  {/snippet}
+
+  <!-- ── Préréglages intégrés ─────────────────────────────────────────────── -->
+  <div class="section-head">
+    <h3 class="section-title">Préréglages intégrés</h3>
+    {#if builtinsCustomized}
+      <button type="button" class="link-btn" onclick={restoreBuiltins}>
+        <RotateCcw size={12} /> Restaurer les préréglages intégrés
+      </button>
+    {/if}
   </div>
+  {#if builtinPresets.length === 0}
+    <button type="button" class="empty" onclick={restoreBuiltins}>
+      <RotateCcw size={16} />
+      <span class="empty-title">Tous les préréglages intégrés ont été supprimés</span>
+      <span class="empty-hint">Cliquez ici pour les restaurer.</span>
+    </button>
+  {:else}
+    <div class="preset-grid">
+      {#each builtinPresets as p (p.id)}
+        {@render presetCard(p)}
+      {/each}
+    </div>
+  {/if}
 
   <!-- ── Mes préréglages ──────────────────────────────────────────────────── -->
   <div class="section-head">
@@ -296,64 +427,7 @@
   {:else}
     <div class="preset-grid">
       {#each customPresets as p (p.id)}
-        {@const active = activeId === p.id}
-        {@const editing = editorOpen && editTargetId === p.id}
-        <div
-          class="preset-card preset-card--user {active
-            ? 'preset-card--active'
-            : ''} {editing ? 'preset-card--editing' : ''}"
-        >
-          <button
-            type="button"
-            class="card-main"
-            aria-pressed={active}
-            onclick={() => applyPreset(p.id)}
-          >
-            <div class="preset-top">
-              <span class="preset-name">{p.label}</span>
-            </div>
-            <div class="chips">
-              {#each summaryTags(p) as tag}<span class="tag">{tag}</span>{/each}
-              {#each extraTags(p) as tag}<span class="tag tag--extra">{tag}</span>{/each}
-            </div>
-          </button>
-
-          <div class="card-foot">
-            {#if confirmDelete === p.id}
-              <span class="confirm-text">Supprimer ce préréglage ?</span>
-              <button
-                type="button"
-                class="link-btn link-btn--danger"
-                onclick={() => removePreset(p.id)}
-              >
-                <Check size={12} /> Oui
-              </button>
-              <button
-                type="button"
-                class="link-btn"
-                onclick={() => (confirmDelete = null)}
-              >
-                <X size={12} /> Non
-              </button>
-            {:else}
-              <button
-                type="button"
-                class="link-btn"
-                onclick={() => startEdit(p)}
-              >
-                <Pencil size={12} /> Modifier
-              </button>
-              <button
-                type="button"
-                class="link-btn"
-                onclick={() => (confirmDelete = p.id)}
-                aria-label="Supprimer {p.label}"
-              >
-                <Trash2 size={12} />
-              </button>
-            {/if}
-          </div>
-        </div>
+        {@render presetCard(p)}
       {/each}
     </div>
   {/if}
@@ -645,6 +719,25 @@
     color: var(--color-subtext);
     margin: 0;
   }
+  .tab-default-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0 0;
+    font-size: 11px;
+    color: var(--color-subtext2);
+  }
+  .tab-default-line strong {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+  .default-hint {
+    color: var(--color-subtext2);
+  }
+  .link-btn--reset {
+    margin-left: auto;
+  }
 
   .chips {
     display: flex;
@@ -683,6 +776,19 @@
     color: var(--color-warning);
     border-color: color-mix(in srgb, var(--color-warning) 30%, transparent);
     background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  }
+  .badge--default {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--color-accent);
+    border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  }
+  .preset-top-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
 
   /* ── Réglages actuels ───────────────────────────────────────────────────── */
@@ -866,6 +972,12 @@
   }
   .link-btn--danger:hover {
     color: var(--color-danger);
+  }
+  .link-btn--star-active {
+    color: var(--color-accent);
+  }
+  .link-btn--star-active:hover {
+    color: var(--color-accent);
   }
 
   /* État vide */
