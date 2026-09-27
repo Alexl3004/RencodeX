@@ -338,21 +338,25 @@ pub fn clean_filename(
     // Un fichier est considéré comme un film si toutes ces conditions sont vraies :
     //   - aucun marqueur saison/épisode détecté,
     //   - une année a été trouvée dans le nom,
-    //   - ET soit l'année était entre parenthèses (signal fort : "Titre (2022)"),
-    //     soit l'année n'est PAS suivie de tags techniques.
+    //   - ET l'année a été retirée du titre en Phase 4 (même condition :
+    //     `year_in_paren || looks_technical`).
     //
-    // Contre-exemple : "Heroines.2026.VOSTFR.1080p.WEB-DL.mkv"
-    //   → looks_technical = true → is_movie = false → l'année n'est pas ajoutée
-    //     (c'est un millésime de série, pas un film).
-    //
-    // BUG-01 — correction : l'original retournait `looks_technical` au lieu de
-    // `!looks_technical`, ce qui inversait complètement la détection film/série.
+    // BUG-01 (v2) — correction : la version précédente utilisait
+    // `!looks_technical` ici (« BUG-01 » d'origine), en s'appuyant sur le
+    // contre-exemple "Heroines.2026.VOSTFR.1080p.WEB-DL.mkv" censé être un
+    // millésime de série plutôt qu'une année de film. Mais `looks_technical`
+    // est vrai pour quasiment TOUS les films standards (résolution/source
+    // juste après l'année, ex: "Movie.Title.2022.1080p.BluRay.x264"), donc
+    // cette négation cassait le cas normal : la Phase 4 retirait l'année du
+    // titre (via `looks_technical` SANS négation) mais la Phase 10 refusait
+    // de la rajouter en suffixe « (année) », la faisant disparaître du nom
+    // suggéré. Les deux phases doivent utiliser exactement la même
+    // condition pour rester cohérentes entre elles.
     let is_movie = season_episode.is_empty() && !year.is_empty() && {
         if year_in_paren {
             // Année entre parenthèses → film, sans ambiguïté.
             true
         } else {
-            // Année sans parenthèses : film seulement si rien de technique ne suit.
             let after_year = regex::YEAR.find(&base_raw)
                 .map(|m| base_raw[m.end()..].trim())
                 .unwrap_or("");
@@ -362,7 +366,7 @@ pub fn clean_filename(
                 || after_year.to_uppercase().contains("VOSTFR")
                 || after_year.to_uppercase().contains("FRENCH")
                 || after_year.to_uppercase().contains("MULTI");
-            !looks_technical  // ← BUG-01 : était `looks_technical` (inversé)
+            looks_technical
         }
     };
 
