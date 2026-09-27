@@ -75,3 +75,7 @@ path = "tests/tests_p1_db_reset.rs"
 name = "p1_merge"
 path = "tests/tests_p1_merge.rs"
 harness = true
+
+[[test]]
+name = "p2_lang_tags_region"
+path = "tests/tests_p2_lang_tags_region.rs"

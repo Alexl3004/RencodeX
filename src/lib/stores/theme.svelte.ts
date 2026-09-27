@@ -38,7 +38,7 @@ export const LIGHT_COMBOS: ThemeCombo[] = [
 ];
 
 /** Assombrit une couleur hex de `amount` (0-1). */
-function darkenHex(hex: string, amount = 0.12): string {
+export function darkenHex(hex: string, amount = 0.12): string {
   const m = hex.replace("#", "");
   const full = m.length === 3 ? m.split("").map((c) => c + c).join("") : m;
   const num = parseInt(full, 16);
@@ -50,7 +50,7 @@ function darkenHex(hex: string, amount = 0.12): string {
 }
 
 /** Éclaircit ou assombrit selon la direction donnée. */
-function shiftHex(hex: string, amount: number): string {
+export function shiftHex(hex: string, amount: number): string {
   const m = hex.replace("#", "");
   const full = m.length === 3 ? m.split("").map((c) => c + c).join("") : m;
   const num = parseInt(full, 16);
@@ -63,12 +63,12 @@ function shiftHex(hex: string, amount: number): string {
   return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function isValidHex(hex: string): boolean {
+export function isValidHex(hex: string): boolean {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex);
 }
 
 /** Estime si une couleur hex est claire (luminosité > 0.5). */
-function isLight(hex: string): boolean {
+export function isLight(hex: string): boolean {
   const m = hex.replace("#", "");
   const full = m.length === 3 ? m.split("").map((c) => c + c).join("") : m;
   const num = parseInt(full, 16);
