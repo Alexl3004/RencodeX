@@ -2,8 +2,9 @@
 
 Encodeur vidéo desktop **H265/HEVC NVENC** pour Windows, avec nettoyage intelligent de noms de fichiers entièrement personnalisable, notifications Discord riches, bot de contrôle à distance, scan de dossiers récursif, extraction de sous-titres et mises à jour automatiques.
 
-> Version documentée : **1.0.4** (`tauri.conf.json` est la source de vérité de la version).
+> Version documentée : **1.0.7** (`tauri.conf.json` est la source de vérité de la version).
 > Les points marqués ⚠️ renvoient à la section [Limitations connues](#limitations-connues).
+> **Depuis cette version :** le token Discord est chiffré au repos (DPAPI) dans `config.json`, et la CSP Tauri est activée — voir [Notes techniques](#notes-techniques).
 
 ---
 
@@ -482,7 +483,7 @@ $env:RENCODEX_DISCORD_CMD_CHANNEL = "ID_salon_commandes"
 
 Le sous-onglet _Connexion_ permet de démarrer/arrêter le bot et affiche son statut ; l'arrêt manuel est mémorisé (`discord_bot_stopped`) pour le prochain lancement. Le bot se reconnecte automatiquement en cas de déconnexion, avec un **backoff exponentiel** (5 s, doublé à chaque échec, plafonné à 5 min). Il abandonne après 5 échecs d'authentification consécutifs. La configuration est relue à chaque redémarrage du bot.
 
-> **Sécurité :** le token saisi dans l'UI est enregistré **en clair** dans `config.json` (et dans les exports). Le bot ne vérifie **aucune autorisation** : toute personne pouvant écrire dans le salon de commandes peut piloter l'encodage. Restreignez donc l'accès à ce salon. Un **rate limiting** par utilisateur est actif : 2 commandes maximum sur une fenêtre glissante de 10 secondes.
+> **Sécurité :** le token est chiffré au repos avec **DPAPI Windows** (`CryptProtectData`, lié à l'utilisateur + à la machine — voir [Notes techniques](#notes-techniques)) avant d'être écrit dans `config.json`, mais reste en clair dans un export de configuration (voir [Import / Export](#import--export)). Le bot ne vérifie **aucune autorisation** : toute personne pouvant écrire dans le salon de commandes peut piloter l'encodage. Restreignez donc l'accès à ce salon. Un **rate limiting** par utilisateur est actif : 2 commandes maximum sur une fenêtre glissante de 10 secondes.
 
 ### Notifications disponibles
 
@@ -538,7 +539,7 @@ Toute modification manuelle (« Paramètres avancés ») fait passer en mode « 
 
 | Fichier               | Contenu                                                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `config.json`         | Chemin FFmpeg, thème sombre/clair, layouts, Discord (token, salons, notifications, champs, notes), presets et historique de dossiers |
+| `config.json`         | Chemin FFmpeg, thème sombre/clair, layouts, Discord (token **chiffré DPAPI**, salons, notifications, champs, notes), presets et historique de dossiers |
 | `encoding_prefs.json` | CRF, preset NVENC, mode vidéo, règles audio et sous-titres, débit, AQ, multipass, conteneur, options d'extraction, format S/E, ordre et activation des tags, options de casse/format, team, langues par défaut et ordre |
 
 Les deux fichiers sont intentionnellement séparés : sauvegarder les paramètres généraux n'écrase jamais les préférences d'encodage.
@@ -570,8 +571,8 @@ Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le fr
 ## Import / Export
 
 - **Configuration** — Paramètres → onglet _Transfert_ (`ConfigTransfer.svelte`) :
-  - **Exporter** `config.json` + `encoding_prefs.json` dans un seul fichier JSON (`schema_version` 1). Le **token Discord y figure en clair**. Les presets audio personnalisés (`localStorage`) n'en font pas partie.
-  - **Importer** : le fichier est validé, un aperçu (token masqué) est affiché, puis après confirmation les deux fichiers de configuration sont **remplacés** (pas de fusion) et l'événement `config-saved` recharge le bot Discord si nécessaire.
+  - **Exporter** `config.json` + `encoding_prefs.json` dans un seul fichier JSON (`schema_version` 1). Contrairement à `config.json` (chiffré DPAPI sur disque, voir [Notes techniques](#notes-techniques)), **le token Discord figure en clair dans le fichier exporté**, pour rester portable d'une machine à l'autre — traitez ce fichier comme un secret. Les presets audio personnalisés (`localStorage`) n'en font pas partie.
+  - **Importer** : le fichier est validé, un aperçu (token masqué) est affiché, puis après confirmation les deux fichiers de configuration sont **remplacés** (pas de fusion) et l'événement `config-saved` recharge le bot Discord si nécessaire. Le token importé est re-chiffré (DPAPI) au moment de l'écriture de `config.json`.
 - **Sessions d'encodage** — Statistiques → onglet _Encodage_ : export CSV (`date,files,ratio_pct,saved_mb,encode_secs`) ou JSON depuis la base SQLite.
 
 ---
@@ -583,10 +584,10 @@ Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le fr
 - **Concurrence d'état** : deux couches — des atomiques lock-free (`CANCEL`, `PAUSE`, `SKIP`, `ENCODING`, métriques de progression, PID FFmpeg) pour la boucle chaude, et un Mutex léger pour les métadonnées stables (fichier courant, chemin de sortie partiel, noms de la file). Le stderr de FFmpeg est conservé dans un tampon circulaire (500 lignes max).
 - **TLS** : toutes les connexions réseau (Discord) utilisent **rustls** avec le provider **ring** — aucune dépendance à OpenSSL ou vcpkg.
 - **Fenêtre console** : le flag `CREATE_NO_WINDOW` (0x08000000) est appliqué aux appels FFmpeg/ffprobe sur Windows.
-- **Credentials** : si les champs Discord sont laissés vides dans l'UI, aucun token n'est écrit dans `config.json` et les variables d'environnement servent de fallback. Un token saisi dans l'UI est, lui, stocké en clair et exporté avec la configuration.
+- **Credentials** : si les champs Discord sont laissés vides dans l'UI, aucun token n'est écrit dans `config.json` et les variables d'environnement servent de fallback. Un token saisi dans l'UI est chiffré avec **DPAPI** (`CryptProtectData`/`CryptUnprotectData`, module `crypto.rs`) avant d'être écrit sur disque — la clé est dérivée du compte Windows courant, donc le fichier n'est déchiffrable que sur la même machine, par le même utilisateur. Un ancien `config.json` avec un token en clair (versions antérieures à ce correctif) est lu normalement puis migré automatiquement (chiffré) à la prochaine sauvegarde. Le token n'est en revanche **pas** chiffré dans un export de configuration (voir [Import / Export](#import--export)), ni dans le process (il n'est plus recopié dans une variable d'environnement au démarrage, contrairement aux versions antérieures).
 - **Fermeture protégée** : le backend Rust affiche une confirmation si un encodage est actif, puis tue FFmpeg et supprime le fichier partiel (le handler JS de fermeture ne détruit plus la fenêtre pendant un encodage, pour ne pas contourner cette confirmation).
 - **Scan de dossiers** : parcours parallèle (`jwalk`) sur un thread dédié, profondeur limitée à 32 niveaux, événements de progression limités à un toutes les 120 ms.
-- **Windows uniquement** : les chemins de sortie sont assemblés avec `\`, la crate `windows` est une dépendance non conditionnelle, et `check_ffmpeg` applique `creation_flags` sans garde de plateforme. Le code contient des branches Unix (`SIGSTOP`/`SIGCONT`) mais `libc` n'est pas déclaré dans `Cargo.toml` : elles ne compilent pas.
-- **Fenêtre** : 800 × 850 px (minimum 800 × 700). La CSP Tauri est désactivée (`csp: null`).
+- **Windows uniquement** : les chemins de sortie sont assemblés avec `\`, la crate `windows` est une dépendance non conditionnelle (elle fournit aussi désormais le chiffrement DPAPI du token Discord), et `check_ffmpeg` applique `creation_flags` sans garde de plateforme. Le code contient des branches Unix (`SIGSTOP`/`SIGCONT`) mais `libc` n'est pas déclaré dans `Cargo.toml` : elles ne compilent pas.
+- **Fenêtre** : 800 × 850 px (minimum 800 × 700). La CSP Tauri est activée avec une politique stricte (`default-src 'self'; script-src 'self'; connect-src` limité à l'API Discord et à `github.com`/`api.github.com` pour l'updater ; `style-src` autorise `'unsafe-inline'`, requis par Svelte).
 
 ---
