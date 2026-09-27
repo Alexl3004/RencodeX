@@ -7,6 +7,7 @@ import {
   langName,
   codecDefault,
   formatSeasonEpisode,
+  formatEpisodeOnly,
   computeAudioTag,
   computeVideoCodecTag,
   buildTagValues,
@@ -190,6 +191,48 @@ describe("formatSeasonEpisode", () => {
 
   it("gère les saisons à 2 chiffres", () => {
     expect(formatSeasonEpisode("S12E345", "1x01")).toBe("12x345");
+  });
+
+  it("ne touche pas aux épisodes sans saison ('E1180') quel que soit le format S/E", () => {
+    // "One Piece EP1180 …" → backend produit "E1180" (pas de "S…"), donc
+    // SE_RANGE_RE ne matche jamais : le format S/E classique reste sans effet,
+    // c'est `episodeFormat` (par défaut "EP1180") qui s'applique.
+    expect(formatSeasonEpisode("E1180", "S01E01")).toBe("EP1180");
+    expect(formatSeasonEpisode("E1180", "S1E01")).toBe("EP1180");
+    expect(formatSeasonEpisode("E1180", "S1 E01")).toBe("EP1180");
+    expect(formatSeasonEpisode("E1180", "1x01")).toBe("EP1180");
+  });
+
+  it("applique le format d'épisode choisi (episodeFormat) sur 'E1180'", () => {
+    expect(formatSeasonEpisode("E1180", "S01E01", "EP1180")).toBe("EP1180");
+    expect(formatSeasonEpisode("E1180", "S01E01", "EP 1180")).toBe("EP 1180");
+    expect(formatSeasonEpisode("E1180", "S01E01", "EP.1180")).toBe("EP.1180");
+    expect(formatSeasonEpisode("E1180", "S01E01", "EP-1180")).toBe("EP-1180");
+  });
+
+  it("laisse les fichiers avec saison détectée inchangés par episodeFormat", () => {
+    expect(formatSeasonEpisode("S01E01", "S01E01", "EP-1180")).toBe("S01E01");
+    expect(formatSeasonEpisode("S01E01", "S1E01", "EP-1180")).toBe("S1E01");
+  });
+});
+
+// ─── formatEpisodeOnly ─────────────────────────────────────────────────────────
+
+describe("formatEpisodeOnly", () => {
+  it("retourne la chaîne inchangée si elle ne matche pas 'E<chiffres>'", () => {
+    expect(formatEpisodeOnly("", "EP1180")).toBe("");
+    expect(formatEpisodeOnly("S01E01", "EP1180")).toBe("S01E01");
+  });
+
+  it("formate selon le séparateur choisi", () => {
+    expect(formatEpisodeOnly("E1180", "EP1180")).toBe("EP1180");
+    expect(formatEpisodeOnly("E1180", "EP 1180")).toBe("EP 1180");
+    expect(formatEpisodeOnly("E1180", "EP.1180")).toBe("EP.1180");
+    expect(formatEpisodeOnly("E1180", "EP-1180")).toBe("EP-1180");
+  });
+
+  it("conserve le nombre de chiffres extrait par le backend", () => {
+    expect(formatEpisodeOnly("E07", "EP-1180")).toBe("EP-07");
   });
 });
 

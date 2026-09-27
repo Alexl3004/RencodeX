@@ -199,11 +199,6 @@
     color: var(--color-text);
   }
 
-  .star-on {
-    color: var(--color-accent);
-    fill: var(--color-accent);
-  }
-
   .preset-row--default {
     background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface)) !important;
   }

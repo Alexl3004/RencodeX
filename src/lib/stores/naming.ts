@@ -2,6 +2,7 @@ import type {
   CleanedName,
   NamingOptions,
   SeasonEpisodeFormat,
+  EpisodeOnlyFormat,
   StreamInfo,
   AppFile,
   AudioMode,
@@ -26,6 +27,22 @@ export const SEASON_EPISODE_FORMATS: {
   { value: "S1E01",  label: "S1E01",  example: "S1E01"  },
   { value: "S1 E01", label: "S1 E01", example: "S1 E01" },
   { value: "1x01",   label: "1x01",   example: "1x01"   },
+];
+
+/**
+ * Formats disponibles pour les épisodes SANS saison détectée
+ * (ex : "One Piece EP1180 …"). Indépendant de `SEASON_EPISODE_FORMATS` :
+ * n'affecte jamais un fichier dont une saison a été reconnue.
+ */
+export const EPISODE_ONLY_FORMATS: {
+  value: EpisodeOnlyFormat;
+  label: string;
+  example: string;
+}[] = [
+  { value: "EP1180",  label: "EP1180",  example: "EP1180"  },
+  { value: "EP 1180", label: "EP 1180", example: "EP 1180" },
+  { value: "EP.1180", label: "EP.1180", example: "EP.1180" },
+  { value: "EP-1180", label: "EP-1180", example: "EP-1180" },
 ];
 
 export const DEFAULT_TAG_ORDER: TagId[] = [
@@ -156,11 +173,21 @@ export function codecDefault(codecName: string): string {
 
 // ─── Formatage saison/épisode ─────────────────────────────────────────────────
 
+/** "E1180" (épisode absolu, sans saison — voir `formatEpisodeOnly`). */
+const E_ONLY_RE = /^E(\d{2,4})$/;
+
 export function formatSeasonEpisode(
   raw: string,
   format: SeasonEpisodeFormat,
+  episodeFormat: EpisodeOnlyFormat = "EP1180",
 ): string {
   if (!raw) return raw;
+
+  // Aucune saison détectée à la source (ex: "One Piece EP1180" → "E1180") :
+  // ce cas ne matche jamais SE_RANGE_RE (qui exige un "S"), on le traite
+  // donc à part, sans jamais toucher au format S/E classique ci-dessous.
+  if (E_ONLY_RE.test(raw)) return formatEpisodeOnly(raw, episodeFormat);
+
   const m = raw.match(SE_RANGE_RE);
   if (!m) return raw;
   const season = parseInt(m[1], 10);
@@ -182,6 +209,29 @@ export function formatSeasonEpisode(
     case "S01E01":
     default:
       return raw;
+  }
+}
+
+/**
+ * Formate un épisode SANS saison détectée (ex : "E1180" → "EP1180",
+ * "EP 1180", "EP.1180" ou "EP-1180" selon `format`). N'a aucun effet sur
+ * les fichiers dont une saison a été reconnue (ceux-ci passent par
+ * `formatSeasonEpisode` / le format S/E classique).
+ */
+export function formatEpisodeOnly(
+  raw: string,
+  format: EpisodeOnlyFormat,
+): string {
+  if (!raw) return raw;
+  const m = raw.match(E_ONLY_RE);
+  if (!m) return raw;
+  const ep = m[1]; // pas de re-padding : on garde le nombre de chiffres extrait par le backend
+  switch (format) {
+    case "EP 1180": return `EP ${ep}`;
+    case "EP.1180": return `EP.${ep}`;
+    case "EP-1180": return `EP-${ep}`;
+    case "EP1180":
+    default:        return `EP${ep}`;
   }
 }
 
@@ -319,6 +369,7 @@ export function buildTagValues(
     providerCase    = "upper",
     keepJapaneseVer = false,
     videoMode       = "encode",
+    episodeFormat   = "EP1180",
   } = options;
 
   const applyTitleCase = (t: string): string => {
@@ -376,7 +427,7 @@ export function buildTagValues(
   const values: Record<TagId, string> = {
     title:      titleBase,
     year:       yearValue,
-    se:         formatSeasonEpisode(cleaned.season_episode, seFormat),
+    se:         formatSeasonEpisode(cleaned.season_episode, seFormat, episodeFormat),
     edition:    cleaned.edition ?? "",
     audio:      tag,
     resolution: applyResCase(cleaned.resolution),

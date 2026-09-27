@@ -160,6 +160,7 @@ function createEncoder() {
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
       videoMode:       prefs.videoMode,
+      episodeFormat:   prefs.episodeFormat,
     } satisfies NamingOptions, {
       enabled:   prefs.useTemplate,
       templates: prefs.namingTemplates,
@@ -197,6 +198,10 @@ function createEncoder() {
 
   function setSeasonEpisodeFormat(v: import("./types").SeasonEpisodeFormat) {
     prefs.setSeasonEpisodeFormat(v);
+    filesStore.refreshOutputNames();
+  }
+  function setEpisodeFormat(v: import("./types").EpisodeOnlyFormat) {
+    prefs.setEpisodeFormat(v);
     filesStore.refreshOutputNames();
   }
   function setTagOrder(v: import("./types").TagId[]) {
@@ -387,6 +392,7 @@ function createEncoder() {
     get crf()                  { return prefs.crf; },
     get preset()               { return prefs.preset; },
     get seasonEpisodeFormat()  { return prefs.seasonEpisodeFormat; },
+    get episodeFormat()        { return prefs.episodeFormat; },
     get tagOrder()             { return prefs.tagOrder; },
     get disabledTags()         { return prefs.disabledTags; },
     get resolutionCase()       { return prefs.resolutionCase; },
@@ -447,6 +453,7 @@ function createEncoder() {
     setCrf:                  prefs.setCrf,
     setPreset:               prefs.setPreset,
     setSeasonEpisodeFormat,
+    setEpisodeFormat,
     setTagOrder,
     moveTag,
     toggleTag,

@@ -9,6 +9,7 @@
     ResolutionCase,
     ProviderCase,
     SeasonEpisodeFormat,
+    EpisodeOnlyFormat,
     YearFormat,
   } from "$lib/stores/types";
   import { TAG_LABELS } from "$lib/stores/naming";
@@ -29,6 +30,7 @@
     resCase,
     titleCase,
     seFormat,
+    epFormat,
     japVer,
     codecFmt,
     sourceCase,
@@ -45,6 +47,7 @@
     resCase: ResolutionCase;
     titleCase: TitleCaseMode;
     seFormat: SeasonEpisodeFormat;
+    epFormat: EpisodeOnlyFormat;
     japVer: boolean;
     codecFmt: string;
     sourceCase: string;
@@ -229,6 +232,10 @@
     <div class="pp-row">
       <span class="pp-key">S/E format</span>
       <span class="pp-val">{formatSeasonEpisode("S03E01", seFormat)}</span>
+    </div>
+    <div class="pp-row">
+      <span class="pp-key">Épisode sans saison</span>
+      <span class="pp-val">{formatSeasonEpisode("E1180", seFormat, epFormat)}</span>
     </div>
     <div class="pp-row">
       <span class="pp-key">(Japanese ver.)</span>

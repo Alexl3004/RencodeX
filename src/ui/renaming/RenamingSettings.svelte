@@ -56,6 +56,7 @@
   let tagSep = $derived(encoder.tagSeparator);
   let provCase = $derived(encoder.providerCase);
   let seFormat = $derived(encoder.seasonEpisodeFormat);
+  let epFormat = $derived(encoder.episodeFormat);
   let team = $derived(encoder.team);
   let japVer = $derived(encoder.keepJapaneseVer);
   let useTemplate = $derived(encoder.useTemplate);
@@ -204,6 +205,7 @@
         {tagSep}
         {provCase}
         {seFormat}
+        {epFormat}
         {japVer}
       />
     {:else if activeSection === "team"}
@@ -220,6 +222,7 @@
         {resCase}
         {titleCase}
         {seFormat}
+        {epFormat}
         {japVer}
         {codecFmt}
         {sourceCase}

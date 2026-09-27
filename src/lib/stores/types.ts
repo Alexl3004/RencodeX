@@ -202,6 +202,15 @@ export interface SubExtractProgress {
 
 export type SeasonEpisodeFormat = "S01E01" | "S1E01" | "S1 E01" | "1x01";
 
+/**
+ * Format appliqué quand AUCUNE saison n'est détectée dans le nom source
+ * (ex : "One Piece EP1180 …" → épisode absolu, sans saison). Indépendant
+ * du format S/E classique ci-dessus : ne concerne que les fichiers où
+ * l'extraction n'a produit qu'un numéro d'épisode ("E1180"), jamais les
+ * fichiers avec une saison détectée.
+ */
+export type EpisodeOnlyFormat = "EP1180" | "EP 1180" | "EP.1180" | "EP-1180";
+
 // ─── Tag IDs & Options de nommage ────────────────────────────────────────────
 
 export type TagId =
@@ -251,6 +260,8 @@ export interface NamingOptions {
   videoMode?:       VideoMode;
   /** Mapping des tags de langue (VF/VFQ/VOSTFR…). Défaut : mapping intégré. */
   langTagMapping?:  LangTagMapping;
+  /** Format des épisodes sans saison détectée (ex: "EP1180"). Voir `EpisodeOnlyFormat`. */
+  episodeFormat?:   EpisodeOnlyFormat;
 }
 
 // ─── Préréglage d'encodage ────────────────────────────────────────────────────

@@ -212,6 +212,8 @@ pub struct EncodingPrefs {
     pub preset: String,
     #[serde(default = "default_se_format")]
     pub se_format: String,
+    #[serde(default = "default_ep_format")]
+    pub ep_format: String,
     #[serde(default = "default_tag_order")]
     pub tag_order: Vec<String>,
     #[serde(default)]
@@ -287,6 +289,7 @@ fn default_inner_nav_layout() -> String { "vertical".to_string() }
 fn default_crf() -> u32 { 28 }
 fn default_preset() -> String { "p5".to_string() }
 fn default_se_format() -> String { "S01E01".to_string() }
+fn default_ep_format() -> String { "EP1180".to_string() }
 fn default_tag_order() -> Vec<String> {
     vec![
         "title", "year", "se", "edition", "audio", "resolution", "provider", "source",
@@ -320,6 +323,7 @@ impl Default for EncodingPrefs {
             crf: default_crf(),
             preset: default_preset(),
             se_format: default_se_format(),
+            ep_format: default_ep_format(),
             tag_order: default_tag_order(),
             team: String::new(),
             video_mode: default_video_mode(),

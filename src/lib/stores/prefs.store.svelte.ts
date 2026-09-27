@@ -3,6 +3,7 @@ import type { VideoMode } from "./types";
 import type {
   YearFormat,
   SeasonEpisodeFormat,
+  EpisodeOnlyFormat,
   TagId,
   ResolutionCase,
   TitleCaseMode,
@@ -35,6 +36,7 @@ import {
   DEFAULT_TEMPLATES,
   LANG_ORDER,
   SEASON_EPISODE_FORMATS,
+  EPISODE_ONLY_FORMATS,
 } from "./naming";
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
@@ -417,6 +419,9 @@ function createPrefsStore() {
 
   // Nommage
   let seasonEpisodeFormat = $state<SeasonEpisodeFormat>("S01E01");
+  // Format des épisodes SANS saison détectée (ex: "One Piece EP1180").
+  // Indépendant de seasonEpisodeFormat ci-dessus.
+  let episodeFormat       = $state<EpisodeOnlyFormat>("EP1180");
   let tagOrder            = $state<TagId[]>([...DEFAULT_TAG_ORDER]);
   let disabledTags        = $state<Set<TagId>>(new Set());
   let resolutionCase      = $state<ResolutionCase>("upper");
@@ -493,6 +498,7 @@ function createPrefsStore() {
       crf,
       preset,
       se_format:               seasonEpisodeFormat,
+      ep_format:               episodeFormat,
       tag_order:               tagOrder,
       disabled_tags:           [...disabledTags],
       resolution_case:         resolutionCase,
@@ -557,6 +563,7 @@ function createPrefsStore() {
         crf: number;
         preset: string;
         se_format: string;
+        ep_format?: string;
         tag_order: string[];
         team: string;
         video_mode?: string;
@@ -597,6 +604,8 @@ function createPrefsStore() {
       if (p.preset) preset = p.preset;
       if (p.se_format && SEASON_EPISODE_FORMATS.some((f) => f.value === p.se_format))
         seasonEpisodeFormat = p.se_format as SeasonEpisodeFormat;
+      if (p.ep_format && EPISODE_ONLY_FORMATS.some((f) => f.value === p.ep_format))
+        episodeFormat = p.ep_format as EpisodeOnlyFormat;
 
       if (Array.isArray(p.tag_order)) {
         const saved = (p.tag_order as string[]).filter((id) =>
@@ -1038,6 +1047,9 @@ function createPrefsStore() {
   function setSeasonEpisodeFormat(v: SeasonEpisodeFormat) {
     seasonEpisodeFormat = v; _namingChanged();
   }
+  function setEpisodeFormat(v: EpisodeOnlyFormat) {
+    episodeFormat = v; _namingChanged();
+  }
   function setTagOrder(v: TagId[])               { tagOrder = v;         _namingChanged(); }
   function setDisabledTags(v: Set<TagId>)        { disabledTags = v;     _namingChanged(); }
   function setResolutionCase(v: ResolutionCase)  { resolutionCase = v;   _namingChanged(); }
@@ -1088,6 +1100,7 @@ function createPrefsStore() {
     tagSeparator        = " ";
     providerCase        = "original";
     seasonEpisodeFormat = "S01E01";
+    episodeFormat       = "EP1180";
     _namingChanged();
   }
 
@@ -1111,6 +1124,7 @@ function createPrefsStore() {
     container          = base.container ?? "mkv";
 
     seasonEpisodeFormat  = "S01E01";
+    episodeFormat        = "EP1180";
     tagOrder             = [...DEFAULT_TAG_ORDER];
     disabledTags         = new Set<TagId>(["japver"]);
     team                 = "";
@@ -1149,6 +1163,7 @@ function createPrefsStore() {
     get activePresetId()       { return activePresetId; },
     get defaultPresetId()      { return defaultPresetId; },
     get seasonEpisodeFormat()  { return seasonEpisodeFormat; },
+    get episodeFormat()        { return episodeFormat; },
     get tagOrder()             { return tagOrder; },
     get disabledTags()         { return disabledTags; },
     get resolutionCase()       { return resolutionCase; },
@@ -1213,6 +1228,7 @@ function createPrefsStore() {
     setCrf,
     setPreset,
     setSeasonEpisodeFormat,
+    setEpisodeFormat,
     setTagOrder,
     setDisabledTags,
     setResolutionCase,

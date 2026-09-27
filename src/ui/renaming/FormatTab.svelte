@@ -1,6 +1,6 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { SEASON_EPISODE_FORMATS } from "$lib/stores/naming";
+  import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "$lib/stores/naming";
   import type {
     TitleCaseMode,
     ResolutionCase,
@@ -37,6 +37,7 @@
     tagSep,
     provCase,
     seFormat,
+    epFormat,
     japVer,
   }: {
     previewSeries: string;
@@ -50,6 +51,7 @@
     tagSep: TagSeparator;
     provCase: ProviderCase;
     seFormat: string;
+    epFormat: string;
     japVer: boolean;
   } = $props();
 
@@ -148,6 +150,31 @@
             type="button"
             class="opt-pill {seFormat === f.value ? 'opt-pill--active' : ''}"
             onclick={() => encoder.setSeasonEpisodeFormat(f.value)}
+            >{f.label}</button
+          >
+        {/each}
+      </div>
+    </div>
+
+    <!-- Épisode sans saison (ex: One Piece EP1180) -->
+    <div class="format-card">
+      <div class="format-card-header">
+        <Calendar
+          class="format-card-icon w-[14px] h-[14px]"
+          aria-hidden="true"
+        />
+        <span
+          class="format-card-label"
+          title="Format utilisé quand aucune saison n'est détectée dans le nom source (ex : « One Piece EP1180 »). N'affecte jamais les fichiers où une saison a été reconnue (format S/E ci-dessus)."
+          >Épisode sans saison</span
+        >
+      </div>
+      <div class="format-card-options">
+        {#each EPISODE_ONLY_FORMATS as f}
+          <button
+            type="button"
+            class="opt-pill {epFormat === f.value ? 'opt-pill--active' : ''}"
+            onclick={() => encoder.setEpisodeFormat(f.value)}
             >{f.label}</button
           >
         {/each}
