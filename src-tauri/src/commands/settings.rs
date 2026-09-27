@@ -14,7 +14,14 @@ fn encoding_prefs_path() -> std::path::PathBuf {
 #[tauri::command]
 pub fn load_config() -> AppConfig {
     if let Ok(data) = std::fs::read_to_string(config_path()) {
-        serde_json::from_str(&data).unwrap_or_default()
+        let mut cfg: AppConfig = serde_json::from_str(&data).unwrap_or_default();
+        // S1 : le champ persiste chiffré (DPAPI) sur disque, préfixé
+        // "dpapi:". On le déchiffre ici pour que le reste de l'appli
+        // continue de manipuler le token en clair uniquement en mémoire.
+        // Rétro-compatible : une ancienne valeur en clair (sans préfixe)
+        // est renvoyée telle quelle par decrypt_secret.
+        cfg.discord_bot_token = crate::crypto::decrypt_secret(&cfg.discord_bot_token);
+        cfg
     } else {
         AppConfig::default()
     }
@@ -24,14 +31,22 @@ pub fn load_config() -> AppConfig {
 pub fn save_config(config: AppConfig, app: tauri::AppHandle) -> Result<(), String> {
     let path = config_path();
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-    let json = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+
+    // S1 : on ne sérialise jamais le token en clair. On chiffre une copie
+    // juste avant écriture ; `config` (en mémoire, utilisée par le reste
+    // de la commande / retournée à l'appelant) garde le token en clair.
+    let mut on_disk = config.clone();
+    on_disk.discord_bot_token = crate::crypto::encrypt_secret(&config.discord_bot_token);
+
+    let json = serde_json::to_string_pretty(&on_disk).map_err(|e| e.to_string())?;
     std::fs::write(path, json).map_err(|e| e.to_string())?;
 
-    if !config.discord_bot_token.is_empty() {
-        std::env::set_var("RENCODEX_DISCORD_TOKEN", &config.discord_bot_token);
-    } else {
-        std::env::remove_var("RENCODEX_DISCORD_TOKEN");
-    }
+    // S1 : on ne recopie plus le secret dans une variable d'environnement
+    // du process — ce n'est pas nécessaire (le token est déjà disponible
+    // en mémoire via AppConfig) et ça élargit inutilement la surface
+    // d'exposition (dump mémoire, listing de process, etc.). L'env var
+    // RENCODEX_DISCORD_TOKEN reste supportée en lecture (cf. resolve_config)
+    // pour un usage CI/CD explicite défini par l'utilisateur.
 
     let _ = app.emit("config-saved", ());
     Ok(())

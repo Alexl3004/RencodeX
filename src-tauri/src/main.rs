@@ -2,6 +2,7 @@
 mod models;
 mod state;
 mod utils;
+mod crypto;
 mod naming;
 mod services;
 mod commands;
