@@ -4,11 +4,9 @@
   import { type AppFile } from "$lib/stores/types";
   import { formatDuration } from "$lib/stores/naming";
   import { formatSize } from "$lib/utils";
-  import FileModal from "$components/modals/FileModal.svelte";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
   import FileLangModal from "$components/modals/FileLangModal.svelte";
   import ThumbnailModal from "$components/modals/ThumbnailModal.svelte";
-  import LangPopover from "$components/popovers/LangPopover.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import { invoke } from "@tauri-apps/api/core";
@@ -615,13 +613,6 @@
 
 </script>
 
-{#if infoFile && infoPosition}
-  <FileModal
-    file={infoFile}
-    position={infoPosition}
-    onclose={() => { infoPath = null; infoPosition = null; }}
-  />
-{/if}
 
 {#if thumbFile && thumbPosition}
   <ThumbnailModal
@@ -876,9 +867,6 @@
             class="micro-btn">Tout</button
           >
         </div>
-
-        <!-- Sélection globale des pistes -->
-        <LangPopover />
       {/if}
     </div>
 
@@ -1464,6 +1452,10 @@
   }
   .row-encoding td {
     background: transparent !important;
+  }
+  
+  .row-encoding.row-selected td {
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent) !important;
   }
 
   /* Sélectionné encodage → teinte verte/primaire */
