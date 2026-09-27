@@ -54,7 +54,8 @@ fn try_strip_trail_group(base: &mut String) {
         let matched = &cap[1];
         let is_se = regex::S_E.is_match(matched)
             || regex::S_E_MULTI.is_match(matched)
-            || regex::E_LONG.is_match(matched);
+            || regex::E_LONG.is_match(matched)
+            || regex::EP_LONG.is_match(matched);
         let is_common_word =
             matched.len() <= 8
                 && matched.chars().next().map_or(false, |c| c.is_uppercase())
@@ -220,6 +221,7 @@ pub fn clean_filename(
             (&regex::S_E,      true),
             (&regex::NUM_X,    true),
             (&regex::SAISON_EP, true),
+            (&regex::EP_LONG,  false), // "EP1180" — avant E_LONG (plus spécifique)
             (&regex::E_LONG,   false),
         ];
         for (r, two_groups) in season_pats {

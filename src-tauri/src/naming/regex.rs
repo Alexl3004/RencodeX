@@ -25,6 +25,11 @@ pub static SAISON_EP: Lazy<InnerRegex> = Lazy::new(||
 pub static E_LONG: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\bE(\d{2,})\b").unwrap()
 );
+/// "EP1180", "EP 1180", "EP.1180", "EP-1180" — format anime/scan courant,
+/// distinct de E_LONG car le "E" n'est pas immédiatement suivi d'un chiffre.
+pub static EP_LONG: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bEP[\s._-]?(\d{2,4})\b").unwrap()
+);
 /// Format "S3 - 01" ou "S3 – 01" (saison sans padding + tiret + épisode)
 /// Typique des releases anime fansub : "[Group] Show S3 - 01 [...]"
 pub static S_DASH_EP: Lazy<InnerRegex> = Lazy::new(||

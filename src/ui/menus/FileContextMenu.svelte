@@ -205,6 +205,10 @@
     }
     const mDash = filename.match(/[\s-]+(\d{2,3})[\s([]/);
     if (mDash) return `E${mDash[1]}`;
+    // "EP1180", "EP 1180", "EP.1180", "EP-1180" — avant E(\d+) qui ne matche
+    // pas ce cas (le E n'est pas immédiatement suivi d'un chiffre).
+    const mEp = filename.match(/\bEP[\s._-]?(\d{2,4})\b/i);
+    if (mEp) return `E${mEp[1].padStart(2, "0")}`;
     const mE = filename.match(/\bE(\d+)\b/i);
     if (mE) return `E${mE[1].padStart(2, "0")}`;
     return "";
