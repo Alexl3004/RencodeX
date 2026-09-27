@@ -23,12 +23,32 @@ mod settings_roundtrip {
     // ── Helpers ────────────────────────────────────────────────────────────
 
     /// Écrit `config` dans un fichier temporaire et le relit.
+    ///
+    /// Reproduit fidèlement le comportement de `commands::settings::save_config`
+    /// / `load_config` : on chiffre le token avant écriture sur disque
+    /// (`encrypt_secret`) et on le déchiffre à la relecture (`decrypt_secret`).
+    /// Sans cet appel à `encrypt_secret`, ce helper n'exerçait jamais le
+    /// chemin de chiffrement réel et le test de non-régression S1 était donc
+    /// un faux négatif garanti — il testait `serde_json`, pas l'appli.
     fn write_then_read_config(dir: &TempDir, config: &AppConfig) -> AppConfig {
         let path = dir.path().join("config.json");
-        let json = serde_json::to_string_pretty(config).expect("sérialisation config");
+
+        // Même logique que save_config() : on chiffre une copie juste avant
+        // écriture, sans toucher au `config` original en mémoire.
+        let mut on_disk = config.clone();
+        on_disk.discord_bot_token = rencodex::crypto::encrypt_secret(&config.discord_bot_token);
+
+        let json = serde_json::to_string_pretty(&on_disk).expect("sérialisation config");
         fs::write(&path, &json).expect("écriture config");
+
         let raw = fs::read_to_string(&path).expect("lecture config");
-        serde_json::from_str(&raw).expect("désérialisation config")
+        let mut reloaded: AppConfig = serde_json::from_str(&raw).expect("désérialisation config");
+
+        // Même logique que load_config() : on déchiffre à la relecture pour
+        // que l'appelant continue de manipuler le token en clair en mémoire.
+        reloaded.discord_bot_token = rencodex::crypto::decrypt_secret(&reloaded.discord_bot_token);
+
+        reloaded
     }
 
     /// Lit le JSON brut depuis le fichier de config.
