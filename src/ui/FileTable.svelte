@@ -5,6 +5,7 @@
   import { formatDuration } from "$lib/stores/naming";
   import { formatSize } from "$lib/utils";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
+  import FileInfoModal from "$components/modals/FileInfoModal.svelte";
   import FileLangModal from "$components/modals/FileLangModal.svelte";
   import ThumbnailModal from "$components/modals/ThumbnailModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
@@ -613,6 +614,14 @@
 
 </script>
 
+
+{#if infoFile && infoPosition}
+  <FileInfoModal
+    file={infoFile}
+    position={infoPosition}
+    onclose={() => { infoPath = null; infoPosition = null; }}
+  />
+{/if}
 
 {#if thumbFile && thumbPosition}
   <ThumbnailModal
