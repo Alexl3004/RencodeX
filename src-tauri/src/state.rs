@@ -551,3 +551,15 @@ pub fn skip_ffmpeg_process() -> bool {
 
     true
 }
+
+// ── Singleton de supervision du bot Discord ───────────────────────────────────
+// Déplacé depuis main.rs pour être accessible depuis la crate library.
+
+use tokio_util::sync::CancellationToken;
+use std::sync::OnceLock;
+
+static BOT_TOKEN: OnceLock<Mutex<Option<CancellationToken>>> = OnceLock::new();
+
+pub fn bot_token_slot() -> &'static Mutex<Option<CancellationToken>> {
+    BOT_TOKEN.get_or_init(|| Mutex::new(None))
+}

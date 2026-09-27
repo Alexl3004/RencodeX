@@ -130,14 +130,14 @@ pub fn get_bot_status() -> serde_json::Value {
     serde_json::json!({ "connected": connected, "name": name })
 }
 
-#[tauri::command]
-pub fn stop_bot() {
-    eprintln!("[Discord bot] Arrêt manuel demandé depuis l'UI.");
-    let mut guard = crate::bot_token_slot().lock().unwrap();
-    if let Some(old) = guard.take() {
-        old.cancel();
-    }
-}
+ #[tauri::command]
+ pub fn stop_bot() {
+     eprintln!("[Discord bot] Arrêt manuel demandé depuis l'UI.");
+     let mut guard = crate::state::bot_token_slot().lock().unwrap();
+     if let Some(old) = guard.take() {
+         old.cancel();
+     }
+ }
 
 #[tauri::command]
 pub fn start_bot(

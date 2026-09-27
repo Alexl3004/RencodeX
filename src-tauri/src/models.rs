@@ -140,6 +140,7 @@ pub struct EncodeSummary {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
 pub struct AppConfig {
     pub ffmpeg_path: String,
     pub dark_mode: bool,

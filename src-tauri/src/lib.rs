@@ -4,4 +4,10 @@
 pub mod models;
 pub mod naming;
 pub mod utils;
+pub mod crypto;
+pub mod commands;
+pub mod entities;
+pub mod db;
+pub mod state;
+pub mod services;
 // Ajoutez d'autres modules si nécessaire (ex: pub mod media;)
