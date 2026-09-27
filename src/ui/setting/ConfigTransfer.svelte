@@ -26,6 +26,7 @@
     schema_version: number;
     ffmpeg_path: string;
     output_dir_presets: string[];
+    default_output_dir: string;
     tag_order: string[];
     discord_token_set: boolean;
     discord_token_masked: string;
@@ -131,6 +132,7 @@
         schema_version:       parsed.schema_version,
         ffmpeg_path:          parsed.app_config?.ffmpeg_path ?? "—",
         output_dir_presets:   parsed.app_config?.output_dir_presets ?? [],
+        default_output_dir:   parsed.app_config?.default_output_dir ?? "",
         tag_order:            parsed.encoding_prefs?.tag_order ?? [],
         discord_token_set:    token.length > 0,
         discord_token_masked: maskToken(token),
@@ -282,6 +284,13 @@
             {:else}
               <span class="field-empty">aucun preset</span>
             {/if}
+          </dd>
+        </div>
+
+        <div class="field-row">
+          <dt>Dossier par défaut</dt>
+          <dd class="field-mono">
+            {importPreview.default_output_dir || "aucun (Téléchargements)"}
           </dd>
         </div>
 

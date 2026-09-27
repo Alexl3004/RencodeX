@@ -177,6 +177,7 @@ fn main() {
             commands::encoding::reorder_queue,
             // files
             commands::files::get_default_output_dir,
+            commands::files::resolve_startup_output_dir,
             commands::files::list_subtitle_tracks,
             commands::files::extract_subtitles,
             commands::files::scan_folder,

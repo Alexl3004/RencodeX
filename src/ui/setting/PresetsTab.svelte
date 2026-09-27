@@ -1,15 +1,19 @@
 <script lang="ts">
-  import { FolderInput, Check, X } from "@lucide/svelte";
+  import { FolderInput, Check, X, Star } from "@lucide/svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   let {
     presets,
+    defaultPath,
     onAdd,
     onRemove,
+    onSetDefault,
   }: {
     presets: string[];
+    defaultPath: string;
     onAdd: (path: string) => Promise<void>;
     onRemove: (path: string) => Promise<void>;
+    onSetDefault: (path: string | null) => Promise<void>;
   } = $props();
 
   let newPreset = $state("");
@@ -42,7 +46,11 @@
       <h2 class="section-title">Chemins de sortie</h2>
       <p class="section-desc">
         Ces chemins apparaîtront dans le menu de la DropZone, en plus de
-        l'historique récent.
+        l'historique récent. Marquez-en un comme dossier de sortie par
+        défaut pour qu'il soit utilisé automatiquement au démarrage — sans
+        défaut, l'application retombe sur Téléchargements. Si le dossier
+        par défaut a été supprimé ou déplacé, l'app revient aussi sur
+        Téléchargements et vous prévient.
       </p>
     </div>
   </header>
@@ -82,16 +90,35 @@
   {#if presets.length > 0}
     <div class="space-y-1" role="list" aria-label="Chemins prédéfinis">
       {#each presets as preset}
+        {@const isDefault = preset === defaultPath}
         <div
-          class="flex items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)]"
-          style="background: var(--color-surface); border: 1px solid var(--color-border);"
+          class="flex items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)] preset-row"
+          class:preset-row--default={isDefault}
+          style="background: var(--color-surface); border: 1px solid {isDefault ? 'var(--color-accent)' : 'var(--color-border)'};"
           role="listitem"
         >
+          <button
+            type="button"
+            onclick={() => onSetDefault(isDefault ? null : preset)}
+            class="icon-btn-inline shrink-0"
+            aria-pressed={isDefault}
+            aria-label={isDefault
+              ? "Retirer comme dossier par défaut"
+              : "Définir comme dossier de sortie par défaut"}
+            title={isDefault
+              ? "Dossier par défaut — cliquer pour retirer"
+              : "Définir comme dossier de sortie par défaut"}
+          >
+            <Star class="w-3.5 h-3.5 {isDefault ? 'star-on' : ''}" />
+          </button>
           <span
             class="font-mono text-[10px] flex-1 min-w-0 truncate"
             style="color: var(--color-text); direction: rtl; text-align: left;"
             title={preset}>{preset}</span
           >
+          {#if isDefault}
+            <span class="default-badge">Défaut</span>
+          {/if}
           <button
             type="button"
             onclick={() => onRemove(preset)}
@@ -170,5 +197,28 @@
   }
   .icon-btn-inline:hover {
     color: var(--color-text);
+  }
+
+  .star-on {
+    color: var(--color-accent);
+    fill: var(--color-accent);
+  }
+
+  .preset-row--default {
+    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface)) !important;
+  }
+
+  .default-badge {
+    font-family: "Geist Mono", monospace;
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    border-radius: var(--radius-xs);
+    padding: 2px 6px;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 </style>

@@ -13,6 +13,46 @@ pub fn get_default_output_dir() -> String {
         .to_string()
 }
 
+/// Résultat de la résolution du dossier de sortie au démarrage : le chemin à
+/// utiliser, et si un repli a eu lieu (défaut personnalisé configuré mais
+/// introuvable — supprimé, renommé, disque externe débranché, etc.).
+#[derive(Clone, serde::Serialize)]
+pub struct ResolvedOutputDir {
+    pub path: String,
+    pub fell_back: bool,
+    pub configured_path: Option<String>,
+}
+
+/// Résout le dossier de sortie à utiliser à l'ouverture de l'app :
+/// - si un défaut personnalisé est configuré ET existe toujours sur le
+///   disque, on l'utilise ;
+/// - sinon (aucun défaut configuré, ou dossier configuré introuvable), on
+///   retombe sur le dossier Téléchargements système, en signalant le repli
+///   au front pour qu'il puisse avertir l'utilisateur.
+#[tauri::command]
+pub fn resolve_startup_output_dir(default_output_dir: String) -> ResolvedOutputDir {
+    let trimmed = default_output_dir.trim();
+    if !trimmed.is_empty() {
+        if std::path::Path::new(trimmed).is_dir() {
+            return ResolvedOutputDir {
+                path: trimmed.to_string(),
+                fell_back: false,
+                configured_path: Some(trimmed.to_string()),
+            };
+        }
+        return ResolvedOutputDir {
+            path: get_default_output_dir(),
+            fell_back: true,
+            configured_path: Some(trimmed.to_string()),
+        };
+    }
+    ResolvedOutputDir {
+        path: get_default_output_dir(),
+        fell_back: false,
+        configured_path: None,
+    }
+}
+
 const MAX_SCAN_DEPTH: usize = 32;
 
 /// Événement de progression émis vers le front pendant un scan de dossier.

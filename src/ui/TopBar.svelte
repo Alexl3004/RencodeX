@@ -35,8 +35,7 @@
   async function handleRefresh() {
     encoder.clearSession();
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      encoder.outputDir = await invoke<string>("get_default_output_dir");
+      await encoder.resetOutputDirToDefault();
     } catch { /* silently ignore */ }
   }
 

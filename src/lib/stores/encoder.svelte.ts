@@ -6,6 +6,7 @@ import { encodingStore } from "./encoding.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
 import type { AppFile, NamingOptions, MediaKind } from "./types";
 import { stats } from "./stats.svelte";
+import { toasts } from "./toasts.svelte";
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
 // Colle les trois stores ensemble et expose l'API publique utilisée par les
@@ -23,6 +24,10 @@ function createEncoder() {
   let navLayout        = $state<"vertical" | "horizontal">("vertical");
   let innerNavLayout   = $state<"vertical" | "horizontal">("vertical");
   let outputDirPresets = $state<string[]>([]);
+  // Dossier de sortie par défaut choisi par l'utilisateur (persisté), utilisé
+  // au démarrage à la place du dossier Téléchargements système. Vide = pas
+  // de défaut personnalisé configuré.
+  let defaultOutputDir = $state("");
   let forceUpdateCounter = $state(0);
   let selectedDetailPath = $state<string | null>(null);
 
@@ -32,8 +37,8 @@ function createEncoder() {
   // ─── Init ─────────────────────────────────────────────────────────────────
 
   async function init() {
-    outputDir = await invoke<string>("get_default_output_dir");
     await loadDirConfig();
+    outputDir = await resolveStartupOutputDir();
     await prefs.load();
     encodingStore.log(`Dossier de sortie : ${outputDir}`, "info");
     await encodingStore.listenEvents();
@@ -86,8 +91,56 @@ function createEncoder() {
       const g = (snake: string, camel: string) => cfg[snake] ?? cfg[camel];
       outputDirPresets =
         (g("output_dir_presets", "outputDirPresets") as string[] | undefined) ?? [];
+      defaultOutputDir =
+        (g("default_output_dir", "defaultOutputDir") as string | undefined) ?? "";
     } catch {
       outputDirPresets = [];
+      defaultOutputDir = "";
+    }
+  }
+
+  // Résout le dossier de sortie à utiliser à l'ouverture de l'app : le
+  // défaut personnalisé si configuré et toujours présent sur le disque,
+  // sinon repli sur Téléchargements (avec avertissement si un défaut avait
+  // été configuré mais a disparu — dossier supprimé, disque externe
+  // débranché, etc.).
+  async function resolveStartupOutputDir(): Promise<string> {
+    try {
+      const res = await invoke<{
+        path: string;
+        fell_back: boolean;
+        configured_path: string | null;
+      }>("resolve_startup_output_dir", { defaultOutputDir });
+
+      if (res.fell_back && res.configured_path) {
+        const msg = `Dossier de sortie par défaut introuvable (« ${res.configured_path} ») — repli sur Téléchargements`;
+        encodingStore.log(`⚠️ ${msg}`, "warn");
+        toasts.warn(msg);
+      }
+      return res.path;
+    } catch {
+      return await invoke<string>("get_default_output_dir");
+    }
+  }
+
+  // Définit (ou efface, avec `null`) le dossier de sortie par défaut
+  // utilisé au prochain démarrage. Persisté immédiatement dans la config.
+  async function setDefaultOutputDir(path: string | null) {
+    const value = path?.trim() ?? "";
+    try {
+      const cfg = await invoke<Record<string, any>>("load_config");
+      cfg.default_output_dir = value;
+      await invoke("save_config", { config: cfg });
+      defaultOutputDir = value;
+      encodingStore.log(
+        value
+          ? `Dossier de sortie par défaut : ${value}`
+          : "Dossier de sortie par défaut réinitialisé (Téléchargements)",
+        "info",
+      );
+    } catch (e) {
+      encodingStore.log(`Erreur sauvegarde du dossier par défaut : ${e}`, "error");
+      toasts.error("Impossible d'enregistrer le dossier de sortie par défaut");
     }
   }
 
@@ -254,6 +307,9 @@ function createEncoder() {
     get outputDir()        { return outputDir; },
     set outputDir(v)       { outputDir = v; },
     get outputDirPresets() { return outputDirPresets; },
+    get defaultOutputDir() { return defaultOutputDir; },
+    setDefaultOutputDir,
+    resetOutputDirToDefault: async () => { outputDir = await resolveStartupOutputDir(); },
     get navLayout()        { return navLayout; },
     set navLayout(v: "vertical" | "horizontal") { navLayout = v; },
     get innerNavLayout()   { return innerNavLayout; },

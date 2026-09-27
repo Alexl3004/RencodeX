@@ -67,6 +67,7 @@
     discord_fields: Record<string, string[]>;
     discord_custom_notes: Record<string, string>;
     output_dir_presets: string[];
+    default_output_dir: string;
     discord_bot_stopped: boolean;
   };
 
@@ -197,6 +198,7 @@
     discord_fields: {},
     discord_custom_notes: {},
     output_dir_presets: [],
+    default_output_dir: "",
     discord_bot_stopped: false,
     nav_layout: "vertical",
     inner_nav_layout: "vertical",
@@ -280,6 +282,9 @@
         output_dir_presets:
           g("output_dir_presets", "outputDirPresets") ??
           form.output_dir_presets,
+        default_output_dir:
+          g("default_output_dir", "defaultOutputDir") ??
+          form.default_output_dir,
         discord_bot_stopped:
           g("discord_bot_stopped", "discordBotStopped") ??
           form.discord_bot_stopped,
@@ -316,7 +321,10 @@
 
   // ── Sauvegarde ─────────────────────────────────────────────────────────────
 
-  function buildConfigPayload(overridePresets?: string[]) {
+  function buildConfigPayload(
+    overridePresets?: string[],
+    overrideDefaultOutputDir?: string,
+  ) {
     return {
       ffmpeg_path: form.ffmpeg_path,
       dark_mode: form.dark_mode,
@@ -333,6 +341,9 @@
       discord_fields: form.discord_fields,
       discord_custom_notes: form.discord_custom_notes,
       output_dir_presets: overridePresets ?? form.output_dir_presets,
+      default_output_dir: overrideDefaultOutputDir !== undefined
+        ? overrideDefaultOutputDir
+        : form.default_output_dir,
       discord_bot_stopped: form.discord_bot_stopped,
       nav_layout: form.nav_layout,
       inner_nav_layout: form.inner_nav_layout,
@@ -437,10 +448,13 @@
 
   // ── Helpers Presets ────────────────────────────────────────────────────────
 
-  async function persistPresets(presets: string[]) {
+  async function persistPresets(presets: string[], nextDefault?: string) {
     form.output_dir_presets = presets;
+    if (nextDefault !== undefined) form.default_output_dir = nextDefault;
     try {
-      await invoke("save_config", { config: buildConfigPayload(presets) });
+      await invoke("save_config", {
+        config: buildConfigPayload(presets, nextDefault),
+      });
       window.dispatchEvent(new CustomEvent("rencodex:config-saved"));
     } catch (e) {
       encoder.log(`Erreur sauvegarde presets : ${e}`, "error");
@@ -453,7 +467,33 @@
   }
 
   async function removePreset(path: string) {
-    await persistPresets(form.output_dir_presets.filter((p) => p !== path));
+    // Si on supprime le chemin actuellement défini comme dossier par défaut,
+    // on efface aussi ce défaut — sinon la config pointerait vers un chemin
+    // qui n'est même plus dans la liste des presets.
+    const nextDefault = form.default_output_dir === path ? "" : undefined;
+    await persistPresets(
+      form.output_dir_presets.filter((p) => p !== path),
+      nextDefault,
+    );
+  }
+
+  async function setDefaultOutputPreset(path: string | null) {
+    const value = path ?? "";
+    form.default_output_dir = value;
+    try {
+      await invoke("save_config", {
+        config: buildConfigPayload(undefined, value),
+      });
+      window.dispatchEvent(new CustomEvent("rencodex:config-saved"));
+      encoder.log(
+        value
+          ? `Dossier de sortie par défaut : ${value}`
+          : "Dossier de sortie par défaut réinitialisé (Téléchargements)",
+        "info",
+      );
+    } catch (e) {
+      encoder.log(`Erreur sauvegarde du dossier par défaut : ${e}`, "error");
+    }
   }
 
   // ── Init ───────────────────────────────────────────────────────────────────
@@ -592,8 +632,10 @@
         {:else if activeTab === "presets"}
           <PresetsTab
             presets={form.output_dir_presets}
+            defaultPath={form.default_output_dir}
             onAdd={addPreset}
             onRemove={removePreset}
+            onSetDefault={setDefaultOutputPreset}
           />
         {:else if activeTab === "shortcuts"}
           <ShortcutsTab />
