@@ -15,6 +15,7 @@
   import {
     X,
     Search,
+    SearchX,
     CircleCheck,
     AlertTriangle,
     Trash2,
@@ -882,109 +883,112 @@
   <!-- Table -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div class="flex-1 overflow-auto" onclick={() => {
+  <div class="flex-1 overflow-auto flex flex-col" onclick={() => {
       encoder.setDetailFile(null);
       focusedPath = null;
     }}>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <table class="w-full text-[11px] file-table" onclick={(e) => e.stopPropagation()}>
-      <colgroup>
-        <col style="width: {colNameWidth}%;" />   <!-- Fichier de sortie (redimensionnable) -->
-        <col style="width: 10%;" />   <!-- Taille -->
-        <col style="width: 12%;" />   <!-- Audio -->
-        <col style="width: 12%;" />   <!-- Sous-titres -->
-        <col style="width: 12%;" />   <!-- Temps -->
-        <col style="width: 12%;" />   <!-- Statut -->
-      </colgroup>
-      <thead
-        class="sticky top-0 z-10"
-        style="background: var(--color-surface);"
-      >
-        <tr>
-          <th class="text-left th-resizable">
-            <button class="th-sort-btn" onclick={() => toggleSort("name")} aria-label="Trier par nom">
-              Fichier de sortie
-              <span class="sort-icon" aria-hidden="true">
-                {#if sortKey === "name"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
-              </span>
-            </button>
-            <!-- Poignée de redimensionnement -->
-            <div
-              class="col-resize-handle"
-              role="separator"
-              aria-label="Redimensionner la colonne"
-              onmousedown={(e) => {
-                e.preventDefault();
-                isResizing = true;
-                resizeStartX = e.clientX;
-                resizeStartW = colNameWidth;
-                const onMove = (ev: MouseEvent) => {
-                  const tableW = tableContainer?.offsetWidth ?? 800;
-                  const delta = ((ev.clientX - resizeStartX) / tableW) * 100;
-                  colNameWidth = Math.max(20, Math.min(70, resizeStartW + delta));
-                };
-                const onUp = () => {
-                  isResizing = false;
-                  window.removeEventListener("mousemove", onMove);
-                  window.removeEventListener("mouseup", onUp);
-                };
-                window.addEventListener("mousemove", onMove);
-                window.addEventListener("mouseup", onUp);
-              }}
-            ></div>
-          </th>
-          <th class="text-right">
-            <button class="th-sort-btn th-sort-right" onclick={() => toggleSort("size")} aria-label="Trier par taille">
-              Taille
-              <span class="sort-icon" aria-hidden="true">
-                {#if sortKey === "size"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
-              </span>
-            </button>
-          </th>
-          <th class="text-center">Audio</th>
-          <th class="text-center">Sous-titres</th>
-          <th class="text-right">
-            <button class="th-sort-btn th-sort-right" onclick={() => toggleSort("duration")} aria-label="Trier par durée">
-              Temps
-              <span class="sort-icon" aria-hidden="true">
-                {#if sortKey === "duration"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
-              </span>
-            </button>
-          </th>
-          <th class="text-center">
-            <button class="th-sort-btn th-sort-center" onclick={() => toggleSort("status")} aria-label="Trier par statut">
-              Statut
-              <span class="sort-icon" aria-hidden="true">
-                {#if sortKey === "status"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
-              </span>
-            </button>
-          </th>
-        </tr>
-      </thead>
-      <tbody bind:this={tableBody}>
-        {#if encoder.files.length === 0}
+    {#if encoder.files.length === 0}
+      <!-- État vide : aucun fichier dans la liste — remplit toute la hauteur -->
+      <div class="empty-state-full">
+        <div class="empty-state">
+          <div class="empty-badge">
+            <Upload class="empty-icon" aria-hidden="true" />
+          </div>
+          <p class="empty-title">Aucun fichier</p>
+          <p class="empty-hint">Glissez des fichiers vidéo ici</p>
+        </div>
+      </div>
+    {:else if filteredFiles.length === 0}
+      <!-- État vide : aucun résultat après filtrage — remplit toute la hauteur -->
+      <div class="empty-state-full">
+        <div class="empty-state">
+          <div class="empty-badge empty-badge--muted">
+            <SearchX class="empty-icon" aria-hidden="true" />
+          </div>
+          <p class="empty-title">Aucun résultat</p>
+          <p class="empty-hint">
+            Aucun fichier ne correspond à ce filtre
+          </p>
+        </div>
+      </div>
+    {:else}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <table class="w-full text-[11px] file-table" onclick={(e) => e.stopPropagation()}>
+        <colgroup>
+          <col style="width: {colNameWidth}%;" />   <!-- Fichier de sortie (redimensionnable) -->
+          <col style="width: 10%;" />   <!-- Taille -->
+          <col style="width: 12%;" />   <!-- Audio -->
+          <col style="width: 12%;" />   <!-- Sous-titres -->
+          <col style="width: 12%;" />   <!-- Temps -->
+          <col style="width: 12%;" />   <!-- Statut -->
+        </colgroup>
+        <thead
+          class="sticky top-0 z-10"
+          style="background: var(--color-surface);"
+        >
           <tr>
-            <td colspan="7" class="py-10 text-center">
-              <div class="empty-state">
-                <Upload class="empty-icon" />
-                <p class="empty-title">Aucun fichier</p>
-                <p class="empty-hint">Glissez des fichiers vidéo ici</p>
-              </div>
-            </td>
+            <th class="text-left th-resizable">
+              <button class="th-sort-btn" onclick={() => toggleSort("name")} aria-label="Trier par nom">
+                Fichier de sortie
+                <span class="sort-icon" aria-hidden="true">
+                  {#if sortKey === "name"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
+                </span>
+              </button>
+              <!-- Poignée de redimensionnement -->
+              <div
+                class="col-resize-handle"
+                role="separator"
+                aria-label="Redimensionner la colonne"
+                onmousedown={(e) => {
+                  e.preventDefault();
+                  isResizing = true;
+                  resizeStartX = e.clientX;
+                  resizeStartW = colNameWidth;
+                  const onMove = (ev: MouseEvent) => {
+                    const tableW = tableContainer?.offsetWidth ?? 800;
+                    const delta = ((ev.clientX - resizeStartX) / tableW) * 100;
+                    colNameWidth = Math.max(20, Math.min(70, resizeStartW + delta));
+                  };
+                  const onUp = () => {
+                    isResizing = false;
+                    window.removeEventListener("mousemove", onMove);
+                    window.removeEventListener("mouseup", onUp);
+                  };
+                  window.addEventListener("mousemove", onMove);
+                  window.addEventListener("mouseup", onUp);
+                }}
+              ></div>
+            </th>
+            <th class="text-right">
+              <button class="th-sort-btn th-sort-right" onclick={() => toggleSort("size")} aria-label="Trier par taille">
+                Taille
+                <span class="sort-icon" aria-hidden="true">
+                  {#if sortKey === "size"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
+                </span>
+              </button>
+            </th>
+            <th class="text-center">Audio</th>
+            <th class="text-center">Sous-titres</th>
+            <th class="text-right">
+              <button class="th-sort-btn th-sort-right" onclick={() => toggleSort("duration")} aria-label="Trier par durée">
+                Temps
+                <span class="sort-icon" aria-hidden="true">
+                  {#if sortKey === "duration"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
+                </span>
+              </button>
+            </th>
+            <th class="text-center">
+              <button class="th-sort-btn th-sort-center" onclick={() => toggleSort("status")} aria-label="Trier par statut">
+                Statut
+                <span class="sort-icon" aria-hidden="true">
+                  {#if sortKey === "status"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
+                </span>
+              </button>
+            </th>
           </tr>
-        {:else if filteredFiles.length === 0}
-          <tr>
-            <td colspan="7" class="py-10 text-center">
-              <p
-                class="text-[11px] font-mono uppercase tracking-widest"
-                style="color: var(--color-subtext);"
-              >
-                Aucun résultat
-              </p>
-            </td>
-          </tr>
-        {:else}
+        </thead>
+        <tbody bind:this={tableBody}>
           {#each filteredFiles as file (file.path)}
             {@const isCurrentEncoding = isCurrentlyEncoding(file)}
             {@const subStatus = getSubExtractStatus(file)}
@@ -1277,9 +1281,9 @@
               </td>
             </tr>
           {/each}
-        {/if}
         </tbody>
       </table>
+    {/if}
   </div>
 </div>
 
@@ -1726,38 +1730,101 @@
   }
 
   /* ── Empty state ──────────────────────────────────────────────────────── */
+  /* Conteneur de l'état vide qui remplit toute la hauteur disponible.
+     Le parent (.flex-1.overflow-auto.flex.flex-col) étire cet enfant via
+     flex: 1, et min-height: 100% garantit qu'il occupe au moins toute la
+     zone visible même si le calcul flex est capricieux dans une webview. */
+  .empty-state-full {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    width: 100%;
+  }
   .empty-state {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
+    padding: 20px 16px;
+  }
+  .empty-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 24%, transparent);
+    margin-bottom: 10px;
+    animation: empty-float 2.6s ease-in-out infinite alternate;
+  }
+  .empty-badge--muted {
+    background: var(--color-panel2);
+    border-color: var(--color-border);
   }
   .empty-icon {
     width: 20px;
     height: 20px;
+    color: var(--color-accent);
+  }
+  .empty-badge--muted :global(.empty-icon) {
     color: var(--color-subtext);
-    margin-bottom: 4px;
-    animation: empty-float 2.6s ease-in-out infinite alternate;
   }
   @keyframes empty-float {
-    from { transform: translateY(0px);  opacity: 0.25; }
-    to   { transform: translateY(-6px); opacity: 0.5; }
+    from { transform: translateY(0px);  }
+    to   { transform: translateY(-5px); }
   }
   .empty-title {
     font-family: "Geist Mono", monospace;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--color-subtext);
-    opacity: 0.6;
+    color: var(--color-text);
   }
   .empty-hint {
     font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-size: 10px;
     color: var(--color-subtext);
-    opacity: 0.4;
-    letter-spacing: 0.05em;
+    opacity: 0.7;
+    letter-spacing: 0.02em;
+    margin: 2px 0 12px;
+  }
+  .empty-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    color: var(--color-accent);
+    font-family: "Geist Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 0.12s,
+      border-color 0.12s,
+      transform 0.12s;
+  }
+  .empty-cta:hover {
+    background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+    transform: translateY(-1px);
+  }
+  .empty-cta--ghost {
+    border-color: var(--color-border);
+    background: transparent;
+    color: var(--color-subtext);
+  }
+  .empty-cta--ghost:hover {
+    background: var(--color-panel2);
+    border-color: var(--color-border2);
+    color: var(--color-text);
   }
 
   /* ── Drop overlay ─────────────────────────────────────────────────────── */
