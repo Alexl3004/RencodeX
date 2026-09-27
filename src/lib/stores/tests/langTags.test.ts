@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import cases from "../../../shared/lang_tag_cases.json";
+import cases from "../../../../shared/lang_tag_cases.json";
 import {
   computeLangTag,
   collapseByLang,
@@ -9,8 +9,8 @@ import {
   sanitizeLangTagMapping,
   sanitizeTagText,
   withTagOverrides,
-} from "./langTags";
-import type { LangEntry } from "./types";
+} from "../langTags";
+import type { LangEntry } from "../types";
 
 type Case = {
   name: string;

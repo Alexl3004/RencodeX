@@ -5,7 +5,7 @@ import {
   AUDIO_RULES_REENCODE_ALL,
   BUILTIN_PRESETS,
   BUILTIN_AUDIO_PRESETS,
-} from "./prefs.store.svelte";
+} from "../prefs.store.svelte";
 
 describe("AUDIO_RULES_*", () => {
   it("AUDIO_RULES_COPY_ALL copie tout par défaut", () => {

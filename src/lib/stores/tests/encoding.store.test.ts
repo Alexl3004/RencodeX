@@ -11,10 +11,10 @@ vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async () => vi.fn()),
 }));
 
-const { encodingStore } = await import("./encoding.store.svelte");
-const { filesStore } = await import("./files.store.svelte");
+const { encodingStore } = await import("../encoding.store.svelte");
+const { filesStore } = await import("../files.store.svelte");
 
-import type { AppFile } from "./types";
+import type { AppFile } from "../types";
 
 function makeFile(overrides: Partial<AppFile> = {}): AppFile {
   return {

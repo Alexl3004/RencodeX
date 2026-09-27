@@ -18,14 +18,14 @@ import {
   buildOutputNameFromTemplate,
   applySeFormat,
   DEFAULT_TAG_ORDER,
-} from "./naming";
+} from "../naming";
 import type {
   CleanedName,
   StreamInfo,
   AudioCodecRules,
   AppFile,
   TagId,
-} from "./types";
+} from "../types";
 
 // ─── Helpers de test ──────────────────────────────────────────────────────────
 

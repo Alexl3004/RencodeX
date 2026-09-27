@@ -7,8 +7,8 @@ import {
   normalizeAliasKey,
   sanitizeLangTagMapping,
   sanitizeTagText,
-} from "./langTags";
-import type { LangTagMapping } from "./types";
+} from "../langTags";
+import type { LangTagMapping } from "../types";
 
 describe("cloneMapping / defaultLangTagMapping", () => {
   it("retourne une copie profonde indépendante", () => {

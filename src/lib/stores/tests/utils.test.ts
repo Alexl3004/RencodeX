@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatTime, formatSize, gainPct } from "./utils";
+import { formatTime, formatSize, gainPct } from "../../utils";
 
 describe("formatTime", () => {
   it("affiche '--:--' pour une valeur invalide", () => {

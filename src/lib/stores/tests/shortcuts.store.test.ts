@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { eventKey, bindingEquals, bindingLabel, DEFAULTS } from "./shortcuts.store.svelte";
+import { eventKey, bindingEquals, bindingLabel, DEFAULTS } from "../shortcuts.store.svelte";
 
 function keyEvent(overrides: Partial<KeyboardEvent> & { key: string; code?: string }): KeyboardEvent {
   return {
