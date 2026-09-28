@@ -8,7 +8,9 @@
 //! 2. On applique ce ratio à la taille des fichiers du lot, volume par volume
 //!    (les sorties s'accumulent : la file est séquentielle, rien n'est supprimé
 //!    entre deux fichiers).
-//! 3. On compare à l'espace libre réel du volume de sortie, en gardant une
+//! 3. Même mécanique pour la durée : vitesse d'encodage observée (secondes
+//!    d'encodage par seconde de vidéo) sur les fichiers déjà encodés.
+//! 4. On compare à l'espace libre réel du volume de sortie, en gardant une
 //!    marge de sécurité.
 //!
 //! Toute la logique de décision est pure (pas d'I/O, pas de base) afin d'être
@@ -34,6 +36,11 @@ pub const HISTORY_FILES: u64 = 100;
 /// trop mince (un seul film atypique fausserait tout) : repli sur les sessions.
 pub const MIN_SAME_SETTINGS_FILES: usize = 3;
 
+/// Bornes d'un facteur « secondes d'encodage / seconde de vidéo » : neutralise
+/// une pause très longue (elle gonfle `encode_secs`) ou une mesure absurde.
+const MIN_TIME_FACTOR: f64 = 0.005;
+const MAX_TIME_FACTOR: f64 = 20.0;
+
 /// Bornes appliquées à un ratio de session pour neutraliser les cas aberrants.
 const MIN_RATIO: f64 = 0.05;
 const MAX_RATIO: f64 = 1.5;
@@ -58,6 +65,39 @@ pub struct DiskCheckJob {
     pub crf: u32,
     #[serde(default)]
     pub preset: String,
+    /// Durée de la vidéo source (s) : sert à estimer le temps d'encodage.
+    #[serde(default)]
+    pub duration_secs: f64,
+}
+
+/// Un job pour l'aperçu du lot dans l'interface (avant lancement) : uniquement
+/// ce qu'il faut pour estimer taille et durée, sans chemins ni accès disque.
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct EstimateJob {
+    /// Taille de la source en Mo.
+    #[serde(default)]
+    pub size_mb: f64,
+    /// "encode" | "copy"
+    #[serde(default)]
+    pub video_mode: String,
+    #[serde(default)]
+    pub crf: u32,
+    #[serde(default)]
+    pub preset: String,
+    /// Durée de la vidéo source (s).
+    #[serde(default)]
+    pub duration_secs: f64,
+}
+
+/// Aperçu du lot : taille de sortie et durée estimées.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct BatchEstimate {
+    pub source_bytes: u64,
+    /// `None` = pas d'historique pour estimer la taille.
+    pub expected_bytes: Option<u64>,
+    pub worst_bytes: Option<u64>,
+    pub ratio: Option<RatioEstimate>,
+    pub time: Option<TimeEstimate>,
 }
 
 /// Un job dont la taille source est connue.
@@ -81,6 +121,29 @@ pub struct SessionSample {
 pub struct FileSample {
     pub original_mb: f64,
     pub encoded_mb: f64,
+}
+
+/// Un fichier déjà encodé : durée de la vidéo et temps d'encodage réel.
+#[derive(Clone, Copy, Debug)]
+pub struct TimeSample {
+    pub duration_s: f64,
+    pub encode_secs: f64,
+}
+
+/// Estimation de la durée totale d'un lot.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct TimeEstimate {
+    /// Durée attendue du lot (secondes d'horloge).
+    pub expected_secs: f64,
+    /// Scénario prudent (90ᵉ percentile pondéré, ≥ 15 % au-dessus).
+    pub pessimistic_secs: f64,
+    pub files_used: u32,
+    /// `true` : fichiers encodés avec les mêmes réglages que le lot.
+    pub exact_settings: bool,
+    /// Jobs pris en compte dans l'estimation (mode encodage, durée connue).
+    pub jobs_counted: usize,
+    /// Jobs exclus : mode copie ou durée inconnue (temps non estimé).
+    pub jobs_skipped: usize,
 }
 
 /// Ratios estimés, exprimés en « taille encodée / taille source ».
@@ -146,6 +209,8 @@ pub struct DiskCheckReport {
     pub margin_bytes: u64,
     /// Fichiers source illisibles, exclus du calcul.
     pub unreadable_inputs: usize,
+    /// `None` = pas assez d'historique pour estimer la durée.
+    pub time: Option<TimeEstimate>,
 }
 
 // ── Estimation à partir de l'historique ───────────────────────────────────────
@@ -231,6 +296,108 @@ pub fn estimate_ratio_same_settings(samples: &[FileSample]) -> Option<RatioEstim
     }
     let files_used = pts.len() as u32;
     summarize(pts, 0, files_used, true)
+}
+
+/// Estime la durée d'un lot de `total_duration_s` secondes de vidéo à partir de
+/// fichiers déjà encodés (idéalement avec les mêmes réglages).
+///
+/// Le facteur de chaque fichier est `encode_secs / duration_s` ; la moyenne est
+/// pondérée par la durée, ce qui revient à « Σ temps / Σ durée ». Renvoie `None`
+/// sous `MIN_SAME_SETTINGS_FILES` fichiers exploitables ou sans durée à encoder.
+pub fn estimate_time(
+    samples: &[TimeSample],
+    total_duration_s: f64,
+    exact_settings: bool,
+    jobs_counted: usize,
+    jobs_skipped: usize,
+) -> Option<TimeEstimate> {
+    if !(total_duration_s.is_finite() && total_duration_s > 0.0) {
+        return None;
+    }
+    let mut pts: Vec<(f64, f64)> = samples
+        .iter()
+        .filter(|t| {
+            t.duration_s.is_finite()
+                && t.duration_s > 0.0
+                && t.encode_secs.is_finite()
+                && t.encode_secs > 0.0
+        })
+        .map(|t| {
+            (
+                (t.encode_secs / t.duration_s).clamp(MIN_TIME_FACTOR, MAX_TIME_FACTOR),
+                t.duration_s,
+            )
+        })
+        .collect();
+    if pts.len() < MIN_SAME_SETTINGS_FILES {
+        return None;
+    }
+
+    let total_w: f64 = pts.iter().map(|p| p.1).sum();
+    let factor = pts.iter().map(|(f, w)| f * w).sum::<f64>() / total_w;
+    let files_used = pts.len() as u32;
+
+    pts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let threshold = total_w * 0.9;
+    let mut acc = 0.0;
+    let mut p90 = pts[pts.len() - 1].0;
+    for (f, w) in &pts {
+        acc += w;
+        if acc >= threshold {
+            p90 = *f;
+            break;
+        }
+    }
+
+    let expected_secs = factor * total_duration_s;
+    let pessimistic_secs = (p90 * total_duration_s)
+        .max(expected_secs * PESSIMISTIC_FACTOR)
+        .max(expected_secs);
+
+    Some(TimeEstimate {
+        expected_secs,
+        pessimistic_secs,
+        files_used,
+        exact_settings,
+        jobs_counted,
+        jobs_skipped,
+    })
+}
+
+/// Totaux de taille du lot : (source, attendu, pessimiste) en octets.
+///
+/// Un job en mode copie compte 1.0 (sortie ≈ source). `expected`/`worst` valent
+/// `None` s'il n'y a pas de ratio et qu'au moins un job est ré-encodé.
+pub fn size_totals(
+    jobs: &[EstimateJob],
+    ratio: Option<&RatioEstimate>,
+) -> (u64, Option<u64>, Option<u64>) {
+    let mut source = 0u64;
+    let mut expected = 0u64;
+    let mut worst = 0u64;
+    let mut unknown = false;
+    for j in jobs {
+        let bytes = if j.size_mb.is_finite() && j.size_mb > 0.0 {
+            (j.size_mb * 1_048_576.0) as u64
+        } else {
+            0
+        };
+        source += bytes;
+        if j.video_mode == "copy" {
+            expected += bytes;
+            worst += bytes;
+        } else if let Some(r) = ratio {
+            expected += scale(bytes, r.expected);
+            worst += scale(bytes, r.pessimistic);
+        } else {
+            unknown = true;
+        }
+    }
+    if unknown {
+        (source, None, None)
+    } else {
+        (source, Some(expected), Some(worst))
+    }
 }
 
 // ── Volumes ───────────────────────────────────────────────────────────────────
@@ -386,5 +553,6 @@ pub fn build_report(
         ratio,
         margin_bytes: SAFETY_MARGIN_BYTES,
         unreadable_inputs,
+        time: None,
     }
 }

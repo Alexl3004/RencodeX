@@ -141,6 +141,134 @@ mod same_settings {
 }
 
 #[cfg(test)]
+mod time_estimate {
+    use rencodex::services::disk_space::{
+        estimate_time, TimeSample, MIN_SAME_SETTINGS_FILES,
+    };
+
+    fn t(duration_s: f64, encode_secs: f64) -> TimeSample {
+        TimeSample { duration_s, encode_secs }
+    }
+
+    #[test]
+    fn too_few_files_gives_none() {
+        let few: Vec<_> = (0..MIN_SAME_SETTINGS_FILES - 1).map(|_| t(3600.0, 1800.0)).collect();
+        assert!(estimate_time(&few, 7200.0, true, 2, 0).is_none());
+        assert!(estimate_time(&[], 7200.0, true, 2, 0).is_none());
+    }
+
+    #[test]
+    fn nothing_to_encode_gives_none() {
+        let v = [t(3600.0, 1800.0), t(3600.0, 1800.0), t(3600.0, 1800.0)];
+        assert!(estimate_time(&v, 0.0, true, 0, 3).is_none());
+        assert!(estimate_time(&v, f64::NAN, true, 1, 0).is_none());
+    }
+
+    #[test]
+    fn invalid_samples_are_ignored_before_counting() {
+        let v = [t(3600.0, 1800.0), t(0.0, 10.0), t(100.0, 0.0), t(f64::NAN, 5.0)];
+        assert!(estimate_time(&v, 3600.0, true, 1, 0).is_none());
+    }
+
+    #[test]
+    fn expected_is_sum_of_times_over_sum_of_durations() {
+        // 2 h en 1 h (0.5) + 1 h en 1 h (1.0) : Σ 7200 / Σ 10800... = 3 h de vidéo, 2 h d'encodage
+        let v = [t(7200.0, 3600.0), t(3600.0, 3600.0), t(3600.0, 1800.0)];
+        // Σ enc = 9000, Σ dur = 14400 → facteur 0.625 ; lot de 4 h = 14400 s → 9000 s
+        let e = estimate_time(&v, 14400.0, true, 3, 0).unwrap();
+        assert!((e.expected_secs - 9000.0).abs() < 1e-6, "{}", e.expected_secs);
+        assert!(e.exact_settings);
+        assert_eq!(e.files_used, 3);
+        assert_eq!(e.jobs_counted, 3);
+    }
+
+    #[test]
+    fn pessimistic_is_at_least_fifteen_percent_above_expected() {
+        let v = [t(3600.0, 1800.0), t(3600.0, 1850.0), t(3600.0, 1900.0)];
+        let e = estimate_time(&v, 3600.0, false, 1, 0).unwrap();
+        assert!(e.pessimistic_secs >= e.expected_secs * 1.15 - 1e-9);
+        assert!(!e.exact_settings);
+    }
+
+    #[test]
+    fn pessimistic_follows_a_slow_outlier() {
+        // 2 fichiers sur 10 sont 4× plus lents (pause, charge GPU) : le p90 les voit.
+        let mut v: Vec<_> = (0..8).map(|_| t(3600.0, 1800.0)).collect();
+        v.push(t(3600.0, 7200.0));
+        v.push(t(3600.0, 7200.0));
+        let e = estimate_time(&v, 3600.0, true, 1, 0).unwrap();
+        assert!(e.pessimistic_secs > e.expected_secs * 1.15);
+    }
+
+    #[test]
+    fn absurd_factor_is_clamped() {
+        // encode_secs 100 000 s pour 60 s de vidéo (pause oubliée) : plafonné à ×20
+        let v = [t(60.0, 100_000.0), t(60.0, 100_000.0), t(60.0, 100_000.0)];
+        let e = estimate_time(&v, 60.0, true, 1, 0).unwrap();
+        assert!((e.expected_secs - 1200.0).abs() < 1e-6, "{}", e.expected_secs);
+    }
+
+    #[test]
+    fn skipped_jobs_are_reported() {
+        let v = [t(3600.0, 1800.0), t(3600.0, 1800.0), t(3600.0, 1800.0)];
+        let e = estimate_time(&v, 3600.0, true, 1, 4).unwrap();
+        assert_eq!(e.jobs_skipped, 4);
+    }
+}
+
+#[cfg(test)]
+mod batch_preview {
+    use rencodex::services::disk_space::{size_totals, EstimateJob, RatioEstimate};
+
+    const MB: f64 = 1_048_576.0;
+
+    fn job(size_mb: f64, mode: &str) -> EstimateJob {
+        EstimateJob { size_mb, video_mode: mode.to_string(), ..Default::default() }
+    }
+
+    fn ratio() -> RatioEstimate {
+        RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 5, exact_settings: true }
+    }
+
+    #[test]
+    fn scales_encoded_jobs_by_expected_and_pessimistic_ratio() {
+        let (src, exp, worst) = size_totals(&[job(1000.0, "encode"), job(1000.0, "encode")], Some(&ratio()));
+        assert_eq!(src, (2000.0 * MB) as u64);
+        assert_eq!(exp, Some((1000.0 * MB) as u64));
+        assert_eq!(worst, Some((1400.0 * MB) as u64));
+    }
+
+    #[test]
+    fn copy_jobs_count_for_their_full_size() {
+        let (_, exp, worst) = size_totals(&[job(1000.0, "encode"), job(500.0, "copy")], Some(&ratio()));
+        assert_eq!(exp, Some((1000.0 * MB) as u64)); // 500 + 500
+        assert_eq!(worst, Some((1200.0 * MB) as u64)); // 700 + 500
+    }
+
+    #[test]
+    fn no_history_gives_unknown_for_encoded_jobs() {
+        let (src, exp, worst) = size_totals(&[job(1000.0, "encode")], None);
+        assert_eq!(src, (1000.0 * MB) as u64);
+        assert_eq!(exp, None);
+        assert_eq!(worst, None);
+    }
+
+    #[test]
+    fn no_history_is_still_exact_when_everything_is_copied() {
+        let (_, exp, worst) = size_totals(&[job(1000.0, "copy")], None);
+        assert_eq!(exp, Some((1000.0 * MB) as u64));
+        assert_eq!(worst, Some((1000.0 * MB) as u64));
+    }
+
+    #[test]
+    fn invalid_sizes_are_ignored() {
+        let (src, exp, _) = size_totals(&[job(f64::NAN, "encode"), job(-5.0, "encode")], Some(&ratio()));
+        assert_eq!(src, 0);
+        assert_eq!(exp, Some(0));
+    }
+}
+
+#[cfg(test)]
 mod report {
     use rencodex::services::disk_space::{
         build_report, DiskLevel, JobSize, RatioEstimate, SAFETY_MARGIN_BYTES,

@@ -3,6 +3,12 @@
   import { formatTime, formatSize, gainPct } from "$lib/utils";
   import { Progress } from "@skeletonlabs/skeleton-svelte";
   import {
+    estimateBatch,
+    describeBatchEstimate,
+    type BatchEstimate,
+    type EstimateJobInput,
+  } from "$lib/stores/diskSpace";
+  import {
     CircleCheck,
     TvMinimalPlay,
     AlertTriangle,
@@ -118,6 +124,40 @@
   let okCount = $derived(
     s ? s.files.filter((f) => f.status === "ok").length : 0,
   );
+
+  // ── Aperçu avant lancement : durée et taille de sortie estimées ────────────
+  // Recalculé (avec anti-rebond) quand les fichiers prêts ou les réglages
+  // changent. Simple confort d'affichage : en cas d'erreur, rien ne s'affiche.
+  let previewJobs = $derived<EstimateJobInput[]>(
+    activeFiles
+      .filter((f) => f.status === "ready")
+      .map((f) => ({
+        size_mb: f.size_mb,
+        video_mode: encoder.videoMode,
+        crf: encoder.crf,
+        preset: encoder.preset ?? "p5",
+        duration_secs: f.duration_secs,
+      })),
+  );
+  let batchEstimate = $state<BatchEstimate | null>(null);
+  let batchView = $derived(batchEstimate ? describeBatchEstimate(batchEstimate) : null);
+  let estimateSeq = 0;
+
+  $effect(() => {
+    const jobs = previewJobs;
+    const busy = encoder.encoding;
+    const seq = ++estimateSeq;
+    if (busy || jobs.length === 0) {
+      batchEstimate = null;
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const result = await estimateBatch(jobs);
+      // Ignore une réponse périmée si le lot ou les réglages ont changé entre-temps.
+      if (seq === estimateSeq) batchEstimate = result;
+    }, 300);
+    return () => clearTimeout(timer);
+  });
 
   // ── Résumé EncodingSettings ─────────────────────────────────────────────
   let presetLabel = $derived.by(() => {
@@ -300,6 +340,27 @@
             <span class="meta-val">{formatSize(totalMb)}</span>
             <span class="meta-label">total</span>
           </span>
+          {#if batchView}
+            {#if batchView.timeLabel}
+              <span class="meta-item" title={batchView.timeTitle}>
+                <Clock class="w-3 h-3 shrink-0 chip-icon" />
+                <span class="meta-val">{batchView.timeLabel}</span>
+                <span class="meta-label">durée</span>
+              </span>
+            {:else}
+              <span class="meta-item" title={batchView.timeTitle} style="opacity:0.5;">
+                <Clock class="w-3 h-3 shrink-0 chip-icon" />
+                <span class="meta-label">durée : historique insuffisant</span>
+              </span>
+            {/if}
+            {#if batchView.sizeLabel}
+              <span class="meta-item" title={batchView.sizeTitle}>
+                <Package class="w-3 h-3 shrink-0 chip-icon" />
+                <span class="meta-val">{batchView.sizeLabel}</span>
+                <span class="meta-label">sortie</span>
+              </span>
+            {/if}
+          {/if}
           {#if hasSubFiles}
             <span class="meta-item">
               <span class="meta-val">{subCount}</span>

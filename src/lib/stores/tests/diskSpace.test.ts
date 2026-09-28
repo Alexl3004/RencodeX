@@ -6,10 +6,10 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
 }));
 
-const { preflightDiskSpace, summarizeDiskReport, formatBytes } = await import("../diskSpace");
+const { preflightDiskSpace, summarizeDiskReport, formatBytes, formatApproxDuration, describeBatchEstimate, estimateBatch } = await import("../diskSpace");
 const { toasts } = await import("../toasts.svelte");
 
-import type { DiskCheckReport, VolumeReport } from "../diskSpace";
+import type { BatchEstimate, DiskCheckReport, VolumeReport } from "../diskSpace";
 import type { EncodeJob } from "../types";
 
 const GB = 1024 ** 3;
@@ -47,6 +47,7 @@ const jobs = [
     video_mode: "encode",
     crf: 28,
     preset: "p5",
+    duration_secs: 3600,
     // champs volumineux qui ne doivent PAS transiter par l'IPC
     streams: [{ index: 0 }],
   },
@@ -123,7 +124,7 @@ describe("preflightDiskSpace", () => {
     invokeMock.mockResolvedValue(report());
     await preflightDiskSpace(jobs, vi.fn(), vi.fn());
     expect(invokeMock).toHaveBeenCalledWith("check_disk_space", {
-      jobs: [{ input_path: "C:\\in\\a.mkv", output_path: "C:\\out\\a.mkv", video_mode: "encode", crf: 28, preset: "p5" }],
+      jobs: [{ input_path: "C:\\in\\a.mkv", output_path: "C:\\out\\a.mkv", video_mode: "encode", crf: 28, preset: "p5", duration_secs: 3600 }],
     });
   });
 
@@ -194,5 +195,135 @@ describe("preflightDiskSpace", () => {
   it("réponse inattendue (undefined) : laisse démarrer", async () => {
     invokeMock.mockResolvedValue(undefined);
     expect(await preflightDiskSpace(jobs, vi.fn(), vi.fn())).toBe(true);
+  });
+});
+
+// ─── Durée estimée ────────────────────────────────────────────────────────────
+
+describe("formatApproxDuration", () => {
+  it("formate en heures arrondies à 5 min", () => {
+    expect(formatApproxDuration(3 * 3600 + 20 * 60 + 40)).toBe("3 h 20");
+    expect(formatApproxDuration(3 * 3600 + 2 * 60)).toBe("3 h");
+    expect(formatApproxDuration(2 * 3600 + 58 * 60)).toBe("3 h");
+  });
+
+  it("formate en minutes sous une heure", () => {
+    expect(formatApproxDuration(45 * 60 + 10)).toBe("45 min");
+  });
+
+  it("moins d'une minute et valeurs invalides", () => {
+    expect(formatApproxDuration(30)).toBe("moins d'une minute");
+    expect(formatApproxDuration(NaN)).toBe("");
+    expect(formatApproxDuration(-5)).toBe("");
+  });
+});
+
+describe("summarizeDiskReport — durée", () => {
+  const time = {
+    expected_secs: 3 * 3600 + 20 * 60,
+    pessimistic_secs: 4 * 3600,
+    files_used: 8,
+    exact_settings: true,
+    jobs_counted: 5,
+    jobs_skipped: 0,
+  };
+
+  it("affiche la durée estimée et son scénario prudent", () => {
+    const s = summarizeDiskReport(report({ time }));
+    const line = s.lines.find((l) => l.text.startsWith("Durée estimée"))!;
+    expect(line.text).toContain("environ 3 h 20");
+    expect(line.text).toContain("jusqu'à 4 h");
+    expect(line.text).toContain("8 fichiers aux mêmes réglages");
+  });
+
+  it("indique les réglages variés et les fichiers non comptés", () => {
+    const s = summarizeDiskReport(
+      report({ time: { ...time, exact_settings: false, jobs_skipped: 2 } }),
+    );
+    const line = s.lines.find((l) => l.text.startsWith("Durée estimée"))!;
+    expect(line.text).toContain("réglages variés");
+    expect(line.text).toContain("2 fichiers non comptés");
+  });
+
+  it("explique l'absence d'estimation faute d'historique", () => {
+    const s = summarizeDiskReport(report({ time: null }));
+    expect(s.lines.some((l) => l.text.includes("pas assez d'historique"))).toBe(true);
+  });
+});
+
+
+// ─── Aperçu du lot (panneau « Prêt ») ─────────────────────────────────────────
+
+describe("describeBatchEstimate", () => {
+  const batch = (over: Partial<BatchEstimate> = {}): BatchEstimate => ({
+    source_bytes: 20 * GB,
+    expected_bytes: 10 * GB,
+    worst_bytes: 14 * GB,
+    ratio: { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 12, exact_settings: true },
+    time: {
+      expected_secs: 3 * 3600 + 20 * 60,
+      pessimistic_secs: 4 * 3600,
+      files_used: 8,
+      exact_settings: true,
+      jobs_counted: 5,
+      jobs_skipped: 0,
+    },
+    ...over,
+  });
+
+  it("donne des libellés courts et des infobulles détaillées", () => {
+    const v = describeBatchEstimate(batch());
+    expect(v.timeLabel).toBe("≈ 3 h 20");
+    expect(v.timeTitle).toContain("Jusqu'à 4 h dans le pire des cas");
+    expect(v.timeTitle).toContain("8 fichiers aux mêmes réglages");
+    expect(v.sizeLabel).toBe("≈ 10.00 GB");
+    expect(v.sizeTitle).toContain("Jusqu'à 14.00 GB dans le pire des cas");
+    expect(v.sizeTitle).toContain("12 fichiers aux mêmes réglages");
+  });
+
+  it("indique les réglages variés, les sessions et les fichiers non comptés", () => {
+    const b = batch();
+    b.time = { ...b.time!, exact_settings: false, jobs_skipped: 1 };
+    b.ratio = { expected: 0.5, pessimistic: 0.7, sessions_used: 1, files_used: 4, exact_settings: false };
+    const v = describeBatchEstimate(b);
+    expect(v.timeTitle).toContain("réglages variés");
+    expect(v.timeTitle).toContain("1 fichier non compté");
+    expect(v.sizeTitle).toContain("d'après 1 session, réglages variés");
+  });
+
+  it("sans historique : pas de libellé, une infobulle qui explique pourquoi", () => {
+    const v = describeBatchEstimate(batch({ expected_bytes: null, worst_bytes: null, ratio: null, time: null }));
+    expect(v.timeLabel).toBeNull();
+    expect(v.sizeLabel).toBeNull();
+    expect(v.timeTitle).toContain("3 fichiers encodés");
+    expect(v.sizeTitle).toContain("aucun historique");
+  });
+});
+
+describe("estimateBatch", () => {
+  const input = [{ size_mb: 1000, video_mode: "encode", crf: 28, preset: "p5", duration_secs: 3600 }];
+
+  it("n'appelle pas le backend pour un lot vide", async () => {
+    invokeMock.mockReset();
+    expect(await estimateBatch([])).toBeNull();
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("appelle estimate_batch avec les jobs", async () => {
+    invokeMock.mockReset();
+    const res = { source_bytes: 1, expected_bytes: null, worst_bytes: null, ratio: null, time: null };
+    invokeMock.mockResolvedValue(res);
+    expect(await estimateBatch(input)).toEqual(res);
+    expect(invokeMock).toHaveBeenCalledWith("estimate_batch", { jobs: input });
+  });
+
+  it("renvoie null (sans lever) si le backend échoue ou répond n'importe quoi", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    invokeMock.mockReset();
+    invokeMock.mockRejectedValue(new Error("boom"));
+    expect(await estimateBatch(input)).toBeNull();
+    invokeMock.mockResolvedValue({ nope: true });
+    expect(await estimateBatch(input)).toBeNull();
+    warn.mockRestore();
   });
 });

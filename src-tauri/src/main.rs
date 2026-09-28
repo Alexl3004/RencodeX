@@ -178,6 +178,7 @@ fn main() {
             commands::encoding::reorder_queue,
             // espace disque
             commands::disk::check_disk_space,
+            commands::disk::estimate_batch,
             // files
             commands::files::get_default_output_dir,
             commands::files::resolve_startup_output_dir,

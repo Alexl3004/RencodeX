@@ -5,34 +5,50 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use crate::db::conn;
 use crate::entities::{encode_sessions, encoded_files, stats};
 use crate::services::disk_space::{
-    build_report, estimate_ratio, estimate_ratio_same_settings, free_space_for_output,
-    DiskCheckJob, DiskCheckReport, FileSample, JobSize, SessionSample, HISTORY_FILES,
-    HISTORY_SESSIONS,
+    build_report, estimate_ratio, estimate_ratio_same_settings, estimate_time,
+    free_space_for_output, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
+    EstimateJob, FileSample, JobSize, RatioEstimate, SessionSample, TimeEstimate, TimeSample,
+    HISTORY_FILES, HISTORY_SESSIONS, MIN_SAME_SETTINGS_FILES,
 };
 
-/// Fichiers récents encodés avec exactement ces réglages (CRF, preset, mode vidéo).
+/// Lignes récentes de `encoded_files` (les plus récentes d'abord).
 ///
+/// `settings = Some((crf, preset, mode))` : exactement ces réglages.
+/// `None` : tous les encodages (mode « encode »), réglages mélangés.
 /// Alimentée par `db::record_encoded_file` à chaque fichier terminé.
-async fn load_file_samples(crf: u32, preset: &str, video_mode: &str) -> Vec<FileSample> {
-    let rows = encoded_files::Entity::find()
-        .filter(encoded_files::Column::Crf.eq(crf as i32))
-        .filter(encoded_files::Column::Preset.eq(preset))
-        .filter(encoded_files::Column::VideoMode.eq(video_mode))
+async fn load_encoded_rows(settings: Option<(u32, &str, &str)>) -> Vec<encoded_files::Model> {
+    let mut q = encoded_files::Entity::find();
+    q = match settings {
+        Some((crf, preset, mode)) => q
+            .filter(encoded_files::Column::Crf.eq(crf as i32))
+            .filter(encoded_files::Column::Preset.eq(preset))
+            .filter(encoded_files::Column::VideoMode.eq(mode)),
+        None => q.filter(encoded_files::Column::VideoMode.eq("encode")),
+    };
+    match q
         .order_by_desc(encoded_files::Column::Id)
         .limit(HISTORY_FILES)
         .all(conn())
-        .await;
-
-    match rows {
-        Ok(rows) => rows
-            .into_iter()
-            .map(|f| FileSample { original_mb: f.original_mb, encoded_mb: f.encoded_mb })
-            .collect(),
+        .await
+    {
+        Ok(rows) => rows,
         Err(e) => {
             eprintln!("[disk] Lecture des fichiers encodés impossible : {e}");
             Vec::new()
         }
     }
+}
+
+fn to_file_samples(rows: &[encoded_files::Model]) -> Vec<FileSample> {
+    rows.iter()
+        .map(|f| FileSample { original_mb: f.original_mb, encoded_mb: f.encoded_mb })
+        .collect()
+}
+
+fn to_time_samples(rows: &[encoded_files::Model]) -> Vec<TimeSample> {
+    rows.iter()
+        .map(|f| TimeSample { duration_s: f.duration_s, encode_secs: f.encode_secs })
+        .collect()
 }
 
 /// Sessions d'encodage récentes (les plus récentes d'abord), réglages mélangés :
@@ -72,27 +88,39 @@ async fn load_global_sample() -> Option<SessionSample> {
     })
 }
 
-/// Estime l'espace nécessaire au lot et le compare à l'espace libre des
-/// volumes de sortie. Ne bloque jamais : c'est l'UI qui décide quoi faire
-/// du verdict.
-#[tauri::command]
-pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport, String> {
-    // 1. Fichiers déjà encodés avec les mêmes réglages que le lot. Un lot partage
-    //    les réglages (lus une fois dans les préférences) : le premier job en
-    //    mode encodage fait référence. Le mode copie vaut 1.0, sans historique.
-    let same_settings = match jobs
+/// Ratio de taille et durée estimés pour un lot, d'après l'historique SQLite.
+///
+/// Un lot partage ses réglages (lus une fois dans les préférences) : le premier
+/// job en mode encodage fait référence. Le mode copie vaut 1.0 en taille et
+/// n'a pas de temps estimable. Partagé par `check_disk_space` (au lancement)
+/// et `estimate_batch` (aperçu dans l'interface).
+async fn compute_estimates(jobs: &[EstimateJob]) -> (Option<RatioEstimate>, Option<TimeEstimate>) {
+    let reference = jobs
         .iter()
-        .find(|j| j.video_mode != "copy" && !j.preset.is_empty())
-    {
+        .find(|j| j.video_mode != "copy" && !j.preset.is_empty());
+
+    let (same_rows, all_rows) = match reference {
         Some(j) => {
-            let files = load_file_samples(j.crf, &j.preset, &j.video_mode).await;
-            estimate_ratio_same_settings(&files)
+            let same = load_encoded_rows(Some((j.crf, j.preset.as_str(), j.video_mode.as_str()))).await;
+            // Repli du temps : tout l'historique, seulement si trop peu de fichiers identiques.
+            let all = if to_time_samples(&same)
+                .iter()
+                .filter(|t| t.duration_s > 0.0 && t.encode_secs > 0.0)
+                .count()
+                < MIN_SAME_SETTINGS_FILES
+            {
+                load_encoded_rows(None).await
+            } else {
+                Vec::new()
+            };
+            (same, all)
         }
-        None => None,
+        None => (Vec::new(), Vec::new()),
     };
 
-    // 2. Repli : sessions récentes (réglages mélangés), puis ratio global.
-    let ratio = match same_settings {
+    // ── Taille ──────────────────────────────────────────────────────────────
+    // 1. Fichiers aux mêmes réglages  2. sessions récentes  3. ratio global.
+    let ratio = match estimate_ratio_same_settings(&to_file_samples(&same_rows)) {
         Some(r) => Some(r),
         None => {
             let mut samples = load_session_samples().await;
@@ -105,8 +133,50 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
         }
     };
 
+    // ── Durée ───────────────────────────────────────────────────────────────
+    let counted: Vec<&EstimateJob> = jobs
+        .iter()
+        .filter(|j| j.video_mode != "copy" && j.duration_secs.is_finite() && j.duration_secs > 0.0)
+        .collect();
+    let total_duration: f64 = counted.iter().map(|j| j.duration_secs).sum();
+    let skipped = jobs.len() - counted.len();
+
+    let time = estimate_time(&to_time_samples(&same_rows), total_duration, true, counted.len(), skipped)
+        .or_else(|| {
+            estimate_time(&to_time_samples(&all_rows), total_duration, false, counted.len(), skipped)
+        });
+
+    (ratio, time)
+}
+
+/// Aperçu du lot avant lancement : taille de sortie et durée estimées.
+/// Pas d'accès disque : l'interface envoie tailles et durées qu'elle connaît déjà.
+#[tauri::command]
+pub async fn estimate_batch(jobs: Vec<EstimateJob>) -> Result<BatchEstimate, String> {
+    let (ratio, time) = compute_estimates(&jobs).await;
+    let (source_bytes, expected_bytes, worst_bytes) = size_totals(&jobs, ratio.as_ref());
+    Ok(BatchEstimate { source_bytes, expected_bytes, worst_bytes, ratio, time })
+}
+
+/// Estime l'espace nécessaire au lot et le compare à l'espace libre des
+/// volumes de sortie. Ne bloque jamais : c'est l'UI qui décide quoi faire
+/// du verdict.
+#[tauri::command]
+pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport, String> {
+    let est_jobs: Vec<EstimateJob> = jobs
+        .iter()
+        .map(|j| EstimateJob {
+            size_mb: 0.0,
+            video_mode: j.video_mode.clone(),
+            crf: j.crf,
+            preset: j.preset.clone(),
+            duration_secs: j.duration_secs,
+        })
+        .collect();
+    let (ratio, time) = compute_estimates(&est_jobs).await;
+
     // Métadonnées fichier + espace libre = I/O bloquantes (lecteur réseau…).
-    tokio::task::spawn_blocking(move || {
+    let mut report = tokio::task::spawn_blocking(move || {
         let mut unreadable = 0usize;
         let mut sizes: Vec<JobSize> = Vec::with_capacity(jobs.len());
         for j in &jobs {
@@ -122,5 +192,8 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
         build_report(&sizes, ratio, free_space_for_output, unreadable)
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+
+    report.time = time;
+    Ok(report)
 }

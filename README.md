@@ -256,6 +256,8 @@ RenCodeX/
 | Dashboard de statistiques (encodage + extraction) et historique des **sessions**              | ✅     |
 | Historique détaillé **par fichier** (taille, durée, temps d'encodage, CRF, preset, mode vidéo) | ✅ table `encoded_files`, alimentée à chaque fichier terminé |
 | Estimation de taille avant lot à **réglages identiques** (repli sur les sessions)              | ✅ ≥ 3 fichiers encodés avec le même CRF + preset + mode vidéo |
+| Estimation de la **durée totale** du lot avant lancement (« environ 3 h 20 », scénario prudent) | ✅ vitesse observée sur ≥ 3 fichiers (mêmes réglages, sinon réglages variés) ; mode copie non compté |
+| Aperçu **durée + taille de sortie** dans le panneau « Prêt » (mis à jour quand les fichiers ou réglages changent, infobulle avec le pire cas) | ✅ commande `estimate_batch` |
 | Notifications Discord riches (embeds colorés + miniature), notes personnalisées               | ✅     |
 | Champs Discord activables/désactivables par type de notification                              | ✅ pris en compte pour toutes les notifications (test **et** encodage réel) |
 | Bot Discord avec commandes à distance (Twilight gateway)                                      | ✅     |
