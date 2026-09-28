@@ -44,6 +44,23 @@ function createEncoder() {
     await encodingStore.listenEvents();
     stats.init();
 
+    // Crash pendant un encodage lors de la session précédente ? Supprime le
+    // fichier de sortie partiel resté sur le disque et prévient l'utilisateur.
+    try {
+      const rec = await invoke<{ path: string; name: string; deleted: boolean } | null>(
+        "recover_from_crash",
+      );
+      if (rec) {
+        const msg = rec.deleted
+          ? `Encodage interrompu lors de la dernière session — fichier partiel supprimé : « ${rec.name} »`
+          : `Encodage interrompu lors de la dernière session — impossible de supprimer le fichier partiel « ${rec.path} », supprimez-le manuellement`;
+        encodingStore.log(`⚠️ ${msg}`, "warn");
+        toasts.warn(msg);
+      }
+    } catch (e) {
+      encodingStore.log(`Vérification post-crash impossible : ${e}`, "warn");
+    }
+
     // Restaure les fichiers de la session précédente, puis active la sauvegarde auto
     try {
       await filesStore.restoreSession();

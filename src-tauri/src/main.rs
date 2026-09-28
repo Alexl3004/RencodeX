@@ -184,6 +184,7 @@ fn main() {
             commands::files::scan_folder,
             commands::files::expand_dropped_paths,
             commands::files::check_paths_exist,
+            commands::files::recover_from_crash,
             commands::files::cancel_subtitle_extraction,
             commands::files::reset_subtitle_extraction,
             commands::files::generate_thumbnail, 
@@ -302,6 +303,8 @@ fn main() {
                         tokio::time::sleep(tokio::time::Duration::from_millis(600)).await;
                         let _ = crate::utils::delete_partial_output(&out_path);
                     }
+                    // Fermeture volontaire : le nettoyage est fait, pas un crash
+                    crate::utils::clear_encode_marker();
 
                     window.destroy().ok();
                 });

@@ -394,3 +394,12 @@ pub async fn check_paths_exist(paths: Vec<String>) -> Vec<String> {
     .await
     .unwrap_or_default()
 }
+
+/// À appeler au démarrage : si l'app s'est arrêtée brutalement pendant un
+/// encodage, supprime le fichier de sortie partiel et le signale au front.
+#[tauri::command]
+pub async fn recover_from_crash() -> Option<crate::utils::CrashRecovery> {
+    tauri::async_runtime::spawn_blocking(crate::utils::recover_from_crash)
+        .await
+        .unwrap_or(None)
+}

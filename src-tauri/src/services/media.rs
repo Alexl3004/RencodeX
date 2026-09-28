@@ -329,6 +329,9 @@ pub async fn start_encoding(
             .map(|m| m.len() as f64 / 1_048_576.0).unwrap_or(0.0);
 
         { lock_meta().current_out = Some(job.output_path.clone()); }
+        // Marqueur anti-crash : si l'app plante pendant cet encodage, le fichier
+        // partiel sera supprimé au prochain démarrage (voir recover_from_crash).
+        crate::utils::write_encode_marker(&job.output_path);
 
         // Build FFmpeg args
 
@@ -871,6 +874,9 @@ pub async fn start_encoding(
         let cancelled = CANCEL.load(Ordering::Relaxed);
         let skipped   = SKIP.load(Ordering::Relaxed);
         let ok = status.map(|s| s.success()).unwrap_or(false) && !cancelled && !skipped;
+        // Fichier terminé avec succès : on retire le marqueur tout de suite, pour
+        // qu'un crash juste après ne fasse jamais supprimer un fichier complet.
+        if ok { crate::utils::clear_encode_marker(); }
 
         // BUG-02 : un fichier "skipped" (via !skip Discord ou le bouton UI)
         // laissait son fichier de sortie partiel sur le disque — seule
@@ -1015,6 +1021,8 @@ pub async fn start_encoding(
         }));
 
         { lock_meta().current_out = None; }
+        // Échec / annulation / skip : le nettoyage du partiel est déjà fait
+        crate::utils::clear_encode_marker();
         idx += 1;
     }
 

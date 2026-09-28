@@ -37,6 +37,66 @@ pub fn config_path() -> PathBuf {
         .join("config.json")
 }
 
+/// Marqueur « encodage en cours » : écrit au lancement de chaque fichier et
+/// supprimé dès qu'il est terminé. S'il existe encore au démarrage suivant,
+/// l'app a planté (ou le PC s'est coupé) pendant l'encodage.
+#[allow(dead_code)]
+pub fn encode_marker_path() -> PathBuf {
+    dirs::config_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("RenCodeX")
+        .join("encoding_in_progress.json")
+}
+
+/// Résultat de la récupération après crash, renvoyé au front pour affichage.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct CrashRecovery {
+    pub path: String,
+    pub name: String,
+    /// `true` si le fichier partiel a bien été supprimé.
+    pub deleted: bool,
+}
+
+/// Écrit le marqueur `marker` pour le fichier de sortie `output_path`.
+pub fn write_marker_at(marker: &Path, output_path: &str) {
+    if let Some(dir) = marker.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let body = serde_json::json!({ "output_path": output_path }).to_string();
+    let _ = std::fs::write(marker, body);
+}
+
+/// Lit puis supprime le marqueur `marker`. Si un fichier de sortie partiel
+/// est resté sur le disque, il est supprimé. Renvoie `None` quand il n'y a
+/// rien à signaler (pas de marqueur, marqueur illisible, ou aucun fichier laissé).
+pub fn recover_from_marker(marker: &Path) -> Option<CrashRecovery> {
+    let raw = std::fs::read_to_string(marker).ok()?;
+    // Le marqueur est consommé quoi qu'il arrive : jamais de double traitement.
+    let _ = std::fs::remove_file(marker);
+    let out = serde_json::from_str::<serde_json::Value>(&raw)
+        .ok()?
+        .get("output_path")?
+        .as_str()?
+        .to_string();
+    if !Path::new(&out).is_file() {
+        return None;
+    }
+    let deleted = delete_partial_output(&out);
+    Some(CrashRecovery { name: filename_of(&out), path: out, deleted })
+}
+
+pub fn write_encode_marker(output_path: &str) {
+    write_marker_at(&encode_marker_path(), output_path);
+}
+
+pub fn clear_encode_marker() {
+    let _ = std::fs::remove_file(encode_marker_path());
+}
+
+pub fn recover_from_crash() -> Option<CrashRecovery> {
+    recover_from_marker(&encode_marker_path())
+}
+
 #[allow(dead_code)]
 pub fn stats_path() -> PathBuf {
     dirs::config_dir()
