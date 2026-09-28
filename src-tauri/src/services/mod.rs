@@ -4,3 +4,4 @@ pub mod media;
 pub mod notify;
 pub mod discord_bot;
 pub mod discord_fields;
+pub mod disk_space;

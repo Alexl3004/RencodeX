@@ -12,6 +12,7 @@ import type {
 import { formatDuration, formatMb } from "./naming";
 import { prefs } from "./prefs.store.svelte";
 import { filesStore } from "./files.store.svelte";
+import { preflightDiskSpace } from "./diskSpace";
 import type { AudioCodec, SubtitleTargetCodec } from "./types";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
@@ -283,6 +284,14 @@ function createEncodingStore() {
         external_subs:           f.external_subs   ?? [],
       };
     });
+
+    // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
+    // Avant tout changement de statut : si l'utilisateur renonce, la liste
+    // de fichiers reste exactement dans l'état où elle était.
+    if (!(await preflightDiskSpace(jobs, log))) {
+      encoding = false;
+      return;
+    }
 
     const totalSize = formatMb(targetFiles.reduce((s, f) => s + f.size_mb, 0));
     const selLabel  =

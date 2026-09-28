@@ -176,6 +176,8 @@ fn main() {
             commands::encoding::get_paused,
             commands::encoding::skip_encoding,
             commands::encoding::reorder_queue,
+            // espace disque
+            commands::disk::check_disk_space,
             // files
             commands::files::get_default_output_dir,
             commands::files::resolve_startup_output_dir,
