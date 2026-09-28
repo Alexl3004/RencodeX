@@ -14,6 +14,8 @@ export interface RatioEstimate {
   pessimistic:  number;
   sessions_used: number;
   files_used:   number;
+  /** true = fichiers encodés avec le même CRF, preset et mode vidéo que le lot */
+  exact_settings?: boolean;
 }
 
 export interface VolumeReport {
@@ -82,10 +84,14 @@ export function summarizeDiskReport(report: DiskCheckReport): DiskSummary {
 
   const r = report.ratio;
   if (r) {
+    const basis = r.exact_settings
+      ? `Estimation d'après ${r.files_used} fichier${r.files_used > 1 ? "s" : ""} ` +
+        `encodé${r.files_used > 1 ? "s" : ""} avec les mêmes réglages`
+      : `Estimation d'après ${r.sessions_used} session${r.sessions_used > 1 ? "s" : ""} ` +
+        `(${r.files_used} fichier${r.files_used > 1 ? "s" : ""}, réglages variés)`;
     lines.push({
       text:
-        `Estimation d'après ${r.sessions_used} session${r.sessions_used > 1 ? "s" : ""} ` +
-        `(${r.files_used} fichier${r.files_used > 1 ? "s" : ""}) : sortie ≈ ${pct(r.expected)} ` +
+        `${basis} : sortie ≈ ${pct(r.expected)} ` +
         `de la source, ${pct(r.pessimistic)} dans le pire des cas`,
       level: "info",
     });
@@ -165,6 +171,8 @@ export async function preflightDiskSpace(
         input_path:  j.input_path,
         output_path: j.output_path,
         video_mode:  j.video_mode,
+        crf:         j.crf,
+        preset:      j.preset,
       })),
     });
   } catch (e) {

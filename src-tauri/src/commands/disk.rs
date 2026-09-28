@@ -1,18 +1,42 @@
 //! Commande de vérification de l'espace disque avant un lot d'encodage.
 
-use sea_orm::{EntityTrait, QueryOrder, QuerySelect};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 
 use crate::db::conn;
-use crate::entities::{encode_sessions, stats};
+use crate::entities::{encode_sessions, encoded_files, stats};
 use crate::services::disk_space::{
-    build_report, estimate_ratio, free_space_for_output, DiskCheckJob, DiskCheckReport, JobSize,
-    SessionSample, HISTORY_SESSIONS,
+    build_report, estimate_ratio, estimate_ratio_same_settings, free_space_for_output,
+    DiskCheckJob, DiskCheckReport, FileSample, JobSize, SessionSample, HISTORY_FILES,
+    HISTORY_SESSIONS,
 };
 
-/// Sessions d'encodage récentes (les plus récentes d'abord).
+/// Fichiers récents encodés avec exactement ces réglages (CRF, preset, mode vidéo).
 ///
-/// NB : la table `encoded_files` (détail par fichier) n'est jamais alimentée
-/// par l'application ; `encode_sessions` est l'historique réellement exploitable.
+/// Alimentée par `db::record_encoded_file` à chaque fichier terminé.
+async fn load_file_samples(crf: u32, preset: &str, video_mode: &str) -> Vec<FileSample> {
+    let rows = encoded_files::Entity::find()
+        .filter(encoded_files::Column::Crf.eq(crf as i32))
+        .filter(encoded_files::Column::Preset.eq(preset))
+        .filter(encoded_files::Column::VideoMode.eq(video_mode))
+        .order_by_desc(encoded_files::Column::Id)
+        .limit(HISTORY_FILES)
+        .all(conn())
+        .await;
+
+    match rows {
+        Ok(rows) => rows
+            .into_iter()
+            .map(|f| FileSample { original_mb: f.original_mb, encoded_mb: f.encoded_mb })
+            .collect(),
+        Err(e) => {
+            eprintln!("[disk] Lecture des fichiers encodés impossible : {e}");
+            Vec::new()
+        }
+    }
+}
+
+/// Sessions d'encodage récentes (les plus récentes d'abord), réglages mélangés :
+/// repli quand `encoded_files` n'a pas assez de fichiers aux mêmes réglages.
 async fn load_session_samples() -> Vec<SessionSample> {
     let rows = encode_sessions::Entity::find()
         .order_by_desc(encode_sessions::Column::Id)
@@ -53,13 +77,33 @@ async fn load_global_sample() -> Option<SessionSample> {
 /// du verdict.
 #[tauri::command]
 pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport, String> {
-    let mut samples = load_session_samples().await;
-    if samples.is_empty() {
-        if let Some(s) = load_global_sample().await {
-            samples.push(s);
+    // 1. Fichiers déjà encodés avec les mêmes réglages que le lot. Un lot partage
+    //    les réglages (lus une fois dans les préférences) : le premier job en
+    //    mode encodage fait référence. Le mode copie vaut 1.0, sans historique.
+    let same_settings = match jobs
+        .iter()
+        .find(|j| j.video_mode != "copy" && !j.preset.is_empty())
+    {
+        Some(j) => {
+            let files = load_file_samples(j.crf, &j.preset, &j.video_mode).await;
+            estimate_ratio_same_settings(&files)
         }
-    }
-    let ratio = estimate_ratio(&samples);
+        None => None,
+    };
+
+    // 2. Repli : sessions récentes (réglages mélangés), puis ratio global.
+    let ratio = match same_settings {
+        Some(r) => Some(r),
+        None => {
+            let mut samples = load_session_samples().await;
+            if samples.is_empty() {
+                if let Some(s) = load_global_sample().await {
+                    samples.push(s);
+                }
+            }
+            estimate_ratio(&samples)
+        }
+    };
 
     // Métadonnées fichier + espace libre = I/O bloquantes (lecteur réseau…).
     tokio::task::spawn_blocking(move || {

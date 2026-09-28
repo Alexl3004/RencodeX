@@ -45,6 +45,8 @@ const jobs = [
     input_path: "C:\\in\\a.mkv",
     output_path: "C:\\out\\a.mkv",
     video_mode: "encode",
+    crf: 28,
+    preset: "p5",
     // champs volumineux qui ne doivent PAS transiter par l'IPC
     streams: [{ index: 0 }],
   },
@@ -101,6 +103,13 @@ describe("summarizeDiskReport", () => {
     expect(levels).toEqual(["warn", "error"]);
   });
 
+  it("indique quand l'estimation vient de fichiers à réglages identiques", () => {
+    const s = summarizeDiskReport(
+      report({ ratio: { expected: 0.4, pessimistic: 0.5, sessions_used: 0, files_used: 12, exact_settings: true } }),
+    );
+    expect(s.lines[0].text).toContain("12 fichiers encodés avec les mêmes réglages");
+  });
+
   it("mentionne les fichiers source illisibles", () => {
     const s = summarizeDiskReport(report({ unreadable_inputs: 2 }));
     expect(s.lines.some((l) => l.text.includes("2 fichiers source illisibles"))).toBe(true);
@@ -114,7 +123,7 @@ describe("preflightDiskSpace", () => {
     invokeMock.mockResolvedValue(report());
     await preflightDiskSpace(jobs, vi.fn(), vi.fn());
     expect(invokeMock).toHaveBeenCalledWith("check_disk_space", {
-      jobs: [{ input_path: "C:\\in\\a.mkv", output_path: "C:\\out\\a.mkv", video_mode: "encode" }],
+      jobs: [{ input_path: "C:\\in\\a.mkv", output_path: "C:\\out\\a.mkv", video_mode: "encode", crf: 28, preset: "p5" }],
     });
   });
 

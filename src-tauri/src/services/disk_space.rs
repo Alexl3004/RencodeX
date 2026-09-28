@@ -2,7 +2,9 @@
 //!
 //! # Principe
 //! 1. On estime le ratio « taille encodée / taille source » à partir de
-//!    l'historique SQLite (`encode_sessions`, voir `commands::disk`).
+//!    l'historique SQLite : d'abord les fichiers déjà encodés avec les mêmes
+//!    réglages (`encoded_files` : CRF, preset, mode vidéo), sinon les sessions
+//!    récentes (`encode_sessions`, réglages mélangés). Voir `commands::disk`.
 //! 2. On applique ce ratio à la taille des fichiers du lot, volume par volume
 //!    (les sorties s'accumulent : la file est séquentielle, rien n'est supprimé
 //!    entre deux fichiers).
@@ -25,6 +27,13 @@ pub const SAFETY_MARGIN_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 /// mieux les réglages actuels (CRF, preset…) que l'historique complet.
 pub const HISTORY_SESSIONS: u64 = 30;
 
+/// Fichiers récents (mêmes réglages) pris en compte pour l'estimation précise.
+pub const HISTORY_FILES: u64 = 100;
+
+/// En dessous de ce nombre de fichiers à réglages identiques, l'échantillon est
+/// trop mince (un seul film atypique fausserait tout) : repli sur les sessions.
+pub const MIN_SAME_SETTINGS_FILES: usize = 3;
+
 /// Bornes appliquées à un ratio de session pour neutraliser les cas aberrants.
 const MIN_RATIO: f64 = 0.05;
 const MAX_RATIO: f64 = 1.5;
@@ -43,6 +52,12 @@ pub struct DiskCheckJob {
     /// "encode" | "copy" — en mode copie, la taille de sortie ≈ celle de la source.
     #[serde(default)]
     pub video_mode: String,
+    /// CRF / preset du job : clés de l'historique « réglages identiques ».
+    /// Absents (ancien front) → repli sur les sessions.
+    #[serde(default)]
+    pub crf: u32,
+    #[serde(default)]
+    pub preset: String,
 }
 
 /// Un job dont la taille source est connue.
@@ -61,6 +76,13 @@ pub struct SessionSample {
     pub gain_pct: f64,
 }
 
+/// Un fichier déjà encodé avec les réglages du lot (ligne de `encoded_files`).
+#[derive(Clone, Copy, Debug)]
+pub struct FileSample {
+    pub original_mb: f64,
+    pub encoded_mb: f64,
+}
+
 /// Ratios estimés, exprimés en « taille encodée / taille source ».
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct RatioEstimate {
@@ -68,8 +90,12 @@ pub struct RatioEstimate {
     pub expected: f64,
     /// Scénario prudent (90ᵉ percentile pondéré, plafonné à 1.0).
     pub pessimistic: f64,
+    /// 0 quand l'estimation vient de fichiers à réglages identiques.
     pub sessions_used: usize,
     pub files_used: u32,
+    /// `true` : calculé sur des fichiers encodés avec le même CRF, preset et
+    /// mode vidéo que le lot. `false` : moyenne de sessions aux réglages mélangés.
+    pub exact_settings: bool,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,28 +150,20 @@ pub struct DiskCheckReport {
 
 // ── Estimation à partir de l'historique ───────────────────────────────────────
 
-/// Calcule les ratios attendu / pessimiste à partir des sessions passées.
-///
-/// Chaque session pèse autant que son nombre de fichiers. Renvoie `None` s'il
-/// n'y a aucune session exploitable.
-pub fn estimate_ratio(samples: &[SessionSample]) -> Option<RatioEstimate> {
-    let mut pts: Vec<(f64, f64)> = samples
-        .iter()
-        .filter(|s| s.files > 0 && s.gain_pct.is_finite())
-        .map(|s| {
-            let ratio = (1.0 - s.gain_pct / 100.0).clamp(MIN_RATIO, MAX_RATIO);
-            (ratio, s.files as f64)
-        })
-        .collect();
+/// Moyenne pondérée + 90ᵉ percentile pondéré sur des points (ratio, poids).
+fn summarize(
+    mut pts: Vec<(f64, f64)>,
+    sessions_used: usize,
+    files_used: u32,
+    exact_settings: bool,
+) -> Option<RatioEstimate> {
     if pts.is_empty() {
         return None;
     }
 
     let total_w: f64 = pts.iter().map(|p| p.1).sum();
     let expected = pts.iter().map(|(r, w)| r * w).sum::<f64>() / total_w;
-    let files_used = pts.iter().map(|p| p.1 as u32).sum();
 
-    // 90ᵉ percentile pondéré.
     pts.sort_by(|a, b| a.0.total_cmp(&b.0));
     let threshold = total_w * 0.9;
     let mut acc = 0.0;
@@ -166,9 +184,53 @@ pub fn estimate_ratio(samples: &[SessionSample]) -> Option<RatioEstimate> {
     Some(RatioEstimate {
         expected,
         pessimistic,
-        sessions_used: pts.len(),
+        sessions_used,
         files_used,
+        exact_settings,
     })
+}
+
+/// Calcule les ratios attendu / pessimiste à partir des sessions passées.
+///
+/// Chaque session pèse autant que son nombre de fichiers. Renvoie `None` s'il
+/// n'y a aucune session exploitable. Les réglages (CRF, preset…) peuvent
+/// différer d'une session à l'autre : c'est le repli quand il n'y a pas assez
+/// de fichiers à réglages identiques (voir `estimate_ratio_same_settings`).
+pub fn estimate_ratio(samples: &[SessionSample]) -> Option<RatioEstimate> {
+    let pts: Vec<(f64, f64)> = samples
+        .iter()
+        .filter(|s| s.files > 0 && s.gain_pct.is_finite())
+        .map(|s| {
+            let ratio = (1.0 - s.gain_pct / 100.0).clamp(MIN_RATIO, MAX_RATIO);
+            (ratio, s.files as f64)
+        })
+        .collect();
+    let files_used = pts.iter().map(|p| p.1 as u32).sum();
+    let sessions_used = pts.len();
+    summarize(pts, sessions_used, files_used, false)
+}
+
+/// Estimation à partir de fichiers encodés avec **les mêmes réglages** que le lot.
+///
+/// Chaque fichier pèse sa taille source : la moyenne pondérée vaut alors
+/// « Σ encodé / Σ source », ce qui est exactement ce qu'on applique aux octets
+/// du lot. Renvoie `None` sous `MIN_SAME_SETTINGS_FILES` fichiers exploitables.
+pub fn estimate_ratio_same_settings(samples: &[FileSample]) -> Option<RatioEstimate> {
+    let pts: Vec<(f64, f64)> = samples
+        .iter()
+        .filter(|f| {
+            f.original_mb.is_finite()
+                && f.original_mb > 0.0
+                && f.encoded_mb.is_finite()
+                && f.encoded_mb > 0.0
+        })
+        .map(|f| ((f.encoded_mb / f.original_mb).clamp(MIN_RATIO, MAX_RATIO), f.original_mb))
+        .collect();
+    if pts.len() < MIN_SAME_SETTINGS_FILES {
+        return None;
+    }
+    let files_used = pts.len() as u32;
+    summarize(pts, 0, files_used, true)
 }
 
 // ── Volumes ───────────────────────────────────────────────────────────────────

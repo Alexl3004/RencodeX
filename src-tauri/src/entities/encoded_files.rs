@@ -13,6 +13,9 @@ pub struct Model {
     pub duration_s: f64,
     pub encode_secs: f64,
     pub encoded_at: String,
+    pub crf: i32,
+    pub preset: String,
+    pub video_mode: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -907,6 +907,17 @@ pub async fn start_encoding(
                 .unwrap_or(0.0)
         } else { 0.0 };
 
+        // Historique par fichier + réglages : base de l'estimation de taille à
+        // réglages identiques. Une erreur SQLite ne doit jamais faire échouer l'encodage.
+        if ok {
+            if let Err(e) = crate::db::record_encoded_file(
+                &file_name, original_mb, encoded_mb, file_duration, elapsed,
+                job.crf, &job.preset, &job.video_mode,
+            ).await {
+                eprintln!("[db] Enregistrement du fichier encodé impossible : {e}");
+            }
+        }
+
         if cfg.discord_enabled && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty() {
             let token = cfg.discord_bot_token.clone();
             let channel = cfg.discord_log_channel_id.clone();

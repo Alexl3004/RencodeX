@@ -13,7 +13,7 @@ use sea_orm::{
 };
 
 use crate::entities::{
-    encode_sessions, extract_sessions, file_records, stats,
+    encode_sessions, encoded_files, extract_sessions, file_records, stats,
 };
 use crate::models::{EncodeSession, ExtractSession, FileRecord, Stats};
 
@@ -71,8 +71,7 @@ pub async fn init() {
     // Le ALTER TABLE pour encode_secs est isolé et géré séparément (idempotent).
     let sql = include_str!("migrations/m20240101_000001_init.sql");
     for statement in sql.split(';').map(str::trim).filter(|s: &&str| !s.is_empty()) {
-        let is_alter_col = (statement.contains("encoded_files") || statement.contains("encode_sessions"))
-            && statement.contains("encode_secs");
+        let is_alter_col = statement.contains("ALTER TABLE") && statement.contains("ADD COLUMN");
         let result = sea_orm::ConnectionTrait::execute_unprepared(&db, statement).await;
         if let Err(e) = result {
             // ALTER TABLE échoue si la colonne existe déjà (base déjà migrée) :
@@ -369,6 +368,7 @@ pub async fn reset_stats_in_db() -> Result<(), sea_orm::DbErr> {
 
     let txn = conn().begin().await?;
 
+    encoded_files::Entity::delete_many().exec(&txn).await?;
     encode_sessions::Entity::delete_many().exec(&txn).await?;
     extract_sessions::Entity::delete_many().exec(&txn).await?;
     file_records::Entity::delete_many().exec(&txn).await?;
@@ -394,6 +394,47 @@ pub async fn reset_stats_in_db() -> Result<(), sea_orm::DbErr> {
     }
 
     txn.commit().await
+}
+
+/// Enregistre un fichier encodé avec les réglages qui l'ont produit.
+///
+/// Appelée dès qu'un fichier est terminé avec succès (pas en fin de lot) :
+/// un crash ou une annulation ultérieure ne fait pas perdre l'historique.
+/// Alimente l'estimation de taille « à réglages identiques » (`commands::disk`).
+/// Sans effet si la base n'est pas initialisée ou si les tailles sont inexploitables.
+#[allow(clippy::too_many_arguments)]
+pub async fn record_encoded_file(
+    name: &str,
+    original_mb: f64,
+    encoded_mb: f64,
+    duration_s: f64,
+    encode_secs: f64,
+    crf: u32,
+    preset: &str,
+    video_mode: &str,
+) -> Result<(), sea_orm::DbErr> {
+    let Some(db) = DB.get() else { return Ok(()) };
+    if !(original_mb.is_finite() && original_mb > 0.0 && encoded_mb.is_finite() && encoded_mb > 0.0) {
+        return Ok(());
+    }
+    encoded_files::ActiveModel {
+        session_id: Set(None),
+        name: Set(name.to_string()),
+        original_mb: Set(original_mb),
+        encoded_mb: Set(encoded_mb),
+        // Même convention que `encode_sessions` : gain en % = (orig - encodé) / orig × 100.
+        ratio_pct: Set(100.0 * (original_mb - encoded_mb) / original_mb),
+        duration_s: Set(duration_s),
+        encode_secs: Set(encode_secs),
+        encoded_at: Set(chrono::Utc::now().to_rfc3339()),
+        crf: Set(crf as i32),
+        preset: Set(preset.to_string()),
+        video_mode: Set(video_mode.to_string()),
+        ..Default::default()
+    }
+    .insert(db)
+    .await?;
+    Ok(())
 }
 
 // ── Helpers privés ────────────────────────────────────────────────────────────

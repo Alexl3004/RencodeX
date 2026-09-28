@@ -254,7 +254,8 @@ RenCodeX/
 | Export des sessions d'encodage (JSON / CSV)                                                   | ✅     |
 | Base SQLite (SeaORM) : statistiques cumulées, sessions, records, réinitialisation complète    | ✅     |
 | Dashboard de statistiques (encodage + extraction) et historique des **sessions**              | ✅     |
-| Historique détaillé **par fichier**                                                           | ❌ la table `encoded_files` existe mais n'est pas alimentée |
+| Historique détaillé **par fichier** (taille, durée, temps d'encodage, CRF, preset, mode vidéo) | ✅ table `encoded_files`, alimentée à chaque fichier terminé |
+| Estimation de taille avant lot à **réglages identiques** (repli sur les sessions)              | ✅ ≥ 3 fichiers encodés avec le même CRF + preset + mode vidéo |
 | Notifications Discord riches (embeds colorés + miniature), notes personnalisées               | ✅     |
 | Champs Discord activables/désactivables par type de notification                              | ✅ pris en compte pour toutes les notifications (test **et** encodage réel) |
 | Bot Discord avec commandes à distance (Twilight gateway)                                      | ✅     |
@@ -562,9 +563,9 @@ Gérée par **SeaORM**, initialisée au premier lancement via `migrations/m20240
 | `encode_sessions`  | Sessions d'encodage (date, nb fichiers, ratio, Mo économisés, durée) | ✅     |
 | `extract_sessions` | Sessions d'extraction (date, nb fichiers, nb pistes)               | ✅       |
 | `file_records`     | Records : fichier le plus lourd, meilleur ratio de compression     | ✅       |
-| `encoded_files`    | Détail par fichier encodé (prévu)                                  | ❌ jamais lue ni écrite |
+| `encoded_files`    | Détail par fichier encodé + CRF, preset, mode vidéo                | ✅ écrite à chaque fichier réussi, lue par la pré-vérification d'espace disque |
 
-Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le front conserve les 200 plus récentes. La réinitialisation des statistiques (Paramètres/Statistiques → « Réinitialiser ») vide désormais réellement `encode_sessions`, `extract_sessions` et `file_records` en plus des compteurs de `stats`, dans une transaction unique.
+Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le front conserve les 200 plus récentes. La réinitialisation des statistiques (Paramètres/Statistiques → « Réinitialiser ») vide désormais réellement `encoded_files`, `encode_sessions`, `extract_sessions` et `file_records` en plus des compteurs de `stats`, dans une transaction unique.
 
 ---
 

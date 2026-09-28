@@ -91,6 +91,56 @@ mod volumes {
 }
 
 #[cfg(test)]
+mod same_settings {
+    use rencodex::services::disk_space::{
+        estimate_ratio, estimate_ratio_same_settings, FileSample, SessionSample,
+        MIN_SAME_SETTINGS_FILES,
+    };
+
+    fn f(original_mb: f64, encoded_mb: f64) -> FileSample {
+        FileSample { original_mb, encoded_mb }
+    }
+
+    #[test]
+    fn too_few_files_gives_none() {
+        let few: Vec<_> = (0..MIN_SAME_SETTINGS_FILES - 1).map(|_| f(1000.0, 400.0)).collect();
+        assert!(estimate_ratio_same_settings(&few).is_none());
+        assert!(estimate_ratio_same_settings(&[]).is_none());
+    }
+
+    #[test]
+    fn invalid_files_are_ignored_before_counting() {
+        let v = [f(1000.0, 400.0), f(0.0, 10.0), f(500.0, 0.0), f(f64::NAN, 1.0)];
+        assert!(estimate_ratio_same_settings(&v).is_none());
+    }
+
+    #[test]
+    fn mean_is_weighted_by_source_size() {
+        // 4 Go → 1 Go (0.25) et 1 Go → 0.75 Go (0.75) ×2 : Σenc/Σsrc = 2.5/6
+        let v = [f(4000.0, 1000.0), f(1000.0, 750.0), f(1000.0, 750.0)];
+        let r = estimate_ratio_same_settings(&v).unwrap();
+        assert!((r.expected - 2500.0 / 6000.0).abs() < 1e-9, "{}", r.expected);
+        assert!(r.exact_settings);
+        assert_eq!(r.sessions_used, 0);
+        assert_eq!(r.files_used, 3);
+    }
+
+    #[test]
+    fn pessimistic_bounds_hold() {
+        let v = [f(1000.0, 400.0), f(1000.0, 450.0), f(1000.0, 500.0)];
+        let r = estimate_ratio_same_settings(&v).unwrap();
+        assert!(r.pessimistic >= r.expected * 1.15 - 1e-9);
+        assert!(r.pessimistic <= 1.0);
+    }
+
+    #[test]
+    fn session_estimate_is_flagged_as_mixed_settings() {
+        let r = estimate_ratio(&[SessionSample { files: 4, gain_pct: 60.0 }]).unwrap();
+        assert!(!r.exact_settings);
+    }
+}
+
+#[cfg(test)]
 mod report {
     use rencodex::services::disk_space::{
         build_report, DiskLevel, JobSize, RatioEstimate, SAFETY_MARGIN_BYTES,
@@ -103,7 +153,7 @@ mod report {
     }
 
     fn ratio() -> Option<RatioEstimate> {
-        Some(RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 5, files_used: 20 })
+        Some(RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 5, files_used: 20, exact_settings: false })
     }
 
     #[test]

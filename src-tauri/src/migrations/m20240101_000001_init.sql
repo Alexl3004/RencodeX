@@ -62,3 +62,8 @@ ALTER TABLE encoded_files ADD COLUMN encode_secs REAL NOT NULL DEFAULT 0;
 
 -- Ajout du temps d'encodage total de la session sur les bases existantes.
 ALTER TABLE encode_sessions ADD COLUMN encode_secs REAL NOT NULL DEFAULT 0;
+
+-- Réglages utilisés pour chaque fichier encodé (estimation à réglages identiques).
+ALTER TABLE encoded_files ADD COLUMN crf INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE encoded_files ADD COLUMN preset TEXT NOT NULL DEFAULT '';
+ALTER TABLE encoded_files ADD COLUMN video_mode TEXT NOT NULL DEFAULT '';
