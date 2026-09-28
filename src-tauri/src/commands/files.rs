@@ -379,3 +379,18 @@ pub async fn generate_thumbnail(path: String, timestamp: Option<String>) -> Resu
     use base64::Engine as _;
     Ok(base64::engine::general_purpose::STANDARD.encode(&bytes))
 }
+
+/// Renvoie, parmi les chemins fournis, ceux qui existent encore sur le disque.
+/// Utilisé à la restauration de la session pour écarter les fichiers déplacés,
+/// supprimés ou situés sur un disque non monté.
+#[tauri::command]
+pub async fn check_paths_exist(paths: Vec<String>) -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .filter(|p| std::path::Path::new(p).is_file())
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}

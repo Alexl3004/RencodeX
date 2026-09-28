@@ -44,6 +44,14 @@ function createEncoder() {
     await encodingStore.listenEvents();
     stats.init();
 
+    // Restaure les fichiers de la session précédente, puis active la sauvegarde auto
+    try {
+      await filesStore.restoreSession();
+    } catch (e) {
+      encodingStore.log(`Restauration de la session impossible : ${e}`, "warn");
+    }
+    filesStore.startAutoSave();
+
     try {
       const ffCheck = await invoke<FfmpegCheckResult>("check_ffmpeg", { path: "" });
       if (!ffCheck.exists) {
@@ -74,6 +82,7 @@ function createEncoder() {
       } catch (e) {
         console.error("Erreur flush préférences à la fermeture :", e);
       }
+      filesStore.flushSession();
       // Encodage actif : c'est le backend Rust qui affiche la confirmation, tue
       // FFmpeg, supprime le fichier partiel puis détruit la fenêtre. Appeler
       // destroy() ici contournerait cette confirmation et laisserait FFmpeg orphelin.

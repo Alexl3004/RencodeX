@@ -645,6 +645,150 @@ function createFilesStore() {
     _log(`Sous-titre externe retiré : ${name}${file ? ` de ${file.filename}` : ""}`, "info");
   }
 
+  // ─── Persistance de la session ────────────────────────────────────────────
+  // La liste de fichiers (avec analyses ffprobe, noms de sortie, overrides…)
+  // est sauvegardée automatiquement dans localStorage et restaurée au
+  // démarrage. Les statuts transitoires (en file, en cours d'encodage…) sont
+  // ramenés à "ready" : l'app a été fermée, plus rien ne tourne.
+
+  const SESSION_KEY = "rencodex.session.v1";
+  const SESSION_VERSION = 1;
+  const SAVE_DEBOUNCE_MS = 400;
+
+  let _saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let _pendingJson: string | null = null;
+  let _stopAutoSave: (() => void) | null = null;
+
+  const _mapToObj = (m: Map<string, Set<string>>) =>
+    Object.fromEntries([...m].map(([k, v]) => [k, [...v]]));
+  const _objToMap = (o: Record<string, string[]> | undefined) =>
+    new Map<string, Set<string>>(
+      Object.entries(o ?? {}).map(([k, v]) => [k, new Set(v)]),
+    );
+
+  function _snapshot() {
+    return {
+      v: SESSION_VERSION,
+      files:               $state.snapshot(files),
+      selAudioOverride:    selAudioOverride ? [...selAudioOverride] : null,
+      selSubsOverride:     selSubsOverride  ? [...selSubsOverride]  : null,
+      fileSelAudio:        _mapToObj(fileSelAudio),
+      fileSelSubs:         _mapToObj(fileSelSubs),
+      audioOverrides:      $state.snapshot(audioOverrides),
+      subOverrides:        $state.snapshot(subOverrides),
+      regionOverrides:     $state.snapshot(regionOverrides),
+      globalCodecOverride: $state.snapshot(globalCodecOverride),
+    };
+  }
+
+  function _writeSession(json: string) {
+    try {
+      localStorage.setItem(SESSION_KEY, json);
+      _pendingJson = null;
+    } catch (e) {
+      // Quota dépassé ou stockage indisponible : on ne bloque jamais l'app
+      console.warn("Sauvegarde de session impossible :", e);
+    }
+  }
+
+  /** Démarre la sauvegarde automatique (debounce). À appeler APRÈS restoreSession(). */
+  function startAutoSave() {
+    if (_stopAutoSave || typeof localStorage === "undefined") return;
+    _stopAutoSave = $effect.root(() => {
+      $effect(() => {
+        // La lecture de tout l'état ici déclenche l'effet à chaque modification
+        const json = JSON.stringify(_snapshot());
+        _pendingJson = json;
+        clearTimeout(_saveTimer);
+        _saveTimer = setTimeout(() => _writeSession(json), SAVE_DEBOUNCE_MS);
+      });
+    });
+  }
+
+  /** Écrit immédiatement la sauvegarde en attente (fermeture de la fenêtre). */
+  function flushSession() {
+    clearTimeout(_saveTimer);
+    if (_pendingJson !== null && typeof localStorage !== "undefined") {
+      _writeSession(_pendingJson);
+    }
+  }
+
+  /**
+   * Recharge la session sauvegardée. Les fichiers qui n'existent plus sur le
+   * disque sont écartés ; ceux dont l'analyse n'avait pas fini sont ré-analysés.
+   */
+  async function restoreSession(): Promise<{ restored: number; missing: number }> {
+    const none = { restored: 0, missing: 0 };
+    if (typeof localStorage === "undefined") return none;
+
+    let data: any;
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return none;
+      data = JSON.parse(raw);
+    } catch {
+      return none;
+    }
+    if (data?.v !== SESSION_VERSION || !Array.isArray(data.files) || data.files.length === 0) {
+      return none;
+    }
+
+    const saved: AppFile[] = data.files;
+
+    // Quels fichiers existent encore ? (en cas d'échec de la commande, on garde tout)
+    let existing: Set<string>;
+    try {
+      const ok = await invoke<string[]>("check_paths_exist", { paths: saved.map((f) => f.path) });
+      existing = new Set(ok);
+    } catch {
+      existing = new Set(saved.map((f) => f.path));
+    }
+
+    const present = saved.filter((f) => existing.has(f.path));
+    const missing = saved.length - present.length;
+
+    // Analyse interrompue → pas de métadonnées, on relance l'analyse plus bas
+    const interrupted = present.filter((f) => f.status === "analysing" || f.status === "pending");
+    const usable = present
+      .filter((f) => f.status !== "analysing" && f.status !== "pending")
+      .filter((f) => !files.some((cur) => cur.path === f.path)) // pas de doublon si déjà ajouté
+      .map((f): AppFile => ({
+        ...f,
+        status: ["queued", "encoding", "cancelled"].includes(f.status) ? "ready" : f.status,
+        sub_extract_status: f.sub_extract_status === "extracting" ? "none" : f.sub_extract_status,
+        external_subs: f.external_subs ?? [],
+      }));
+    const keep = new Set(usable.map((f) => f.path));
+
+    files               = [...files, ...usable];
+    selAudioOverride    = data.selAudioOverride ? new Set(data.selAudioOverride) : null;
+    selSubsOverride     = data.selSubsOverride  ? new Set(data.selSubsOverride)  : null;
+    fileSelAudio        = _objToMap(data.fileSelAudio);
+    fileSelSubs         = _objToMap(data.fileSelSubs);
+    audioOverrides      = data.audioOverrides      ?? {};
+    subOverrides        = data.subOverrides        ?? {};
+    regionOverrides     = data.regionOverrides     ?? {};
+    globalCodecOverride = data.globalCodecOverride ?? {};
+    // Nettoyage des overrides orphelins (fichiers disparus)
+    const prune = <T,>(o: Record<string, T>) =>
+      Object.fromEntries(Object.entries(o).filter(([p]) => keep.has(p)));
+    audioOverrides  = prune(audioOverrides);
+    subOverrides    = prune(subOverrides);
+    regionOverrides = prune(regionOverrides);
+    fileSelAudio    = new Map([...fileSelAudio].filter(([p]) => keep.has(p)));
+    fileSelSubs     = new Map([...fileSelSubs].filter(([p]) => keep.has(p)));
+
+    rebuildLangs();
+
+    if (usable.length > 0) _log(`Session restaurée : ${usable.length} fichier(s)`, "info");
+    if (missing > 0)
+      _log(`${missing} fichier(s) introuvable(s) sur le disque — retiré(s) de la liste`, "warn");
+
+    if (interrupted.length > 0) void addFiles(interrupted.map((f) => f.path));
+
+    return { restored: usable.length, missing };
+  }
+
   // ─── Reset ────────────────────────────────────────────────────────────────
 
   function clearAll() {
@@ -701,6 +845,9 @@ function createFilesStore() {
     set encodeSelectionMode(v)  { encodeSelectionMode = v; },
 
     setLogger,
+    restoreSession,
+    startAutoSave,
+    flushSession,
     addFiles,
     removeFile,
     clearAll,
