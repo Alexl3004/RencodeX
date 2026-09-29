@@ -1,0 +1,8 @@
+name = "rencodex-updates"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+REPO = "Alexl3004/RencodeX"   # dépôt privé qui contient les releases
+
+# Le token n'est PAS ici : wrangler secret put GH_TOKEN

@@ -1,0 +1,14 @@
+{
+  "name": "rencodex-update-proxy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Relais d'updater Tauri pour les releases d'un dépôt GitHub privé",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
