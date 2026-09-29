@@ -16,6 +16,7 @@
     Wifi,
     Bell,
     Keyboard,
+    Info,
   } from "@lucide/svelte";
 
   import InterfaceTab from "./InterfaceTab.svelte";
@@ -26,10 +27,11 @@
   import BotTab from "./BotTab.svelte";
   import ConfigTransfer from "./ConfigTransfer.svelte";
   import ShortcutsTab from "./ShortcutsTab.svelte";
+  import AboutTab from "./AboutTab.svelte";
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts";
+  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts" | "about";
   type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string };
@@ -104,6 +106,7 @@
       tabs: [
         { id: "env",       label: "Environnement", icon: Terminal,      desc: "Variables système" },
         { id: "transfer",  label: "Transfert",     icon: ArrowLeftRight, desc: "Export · Import"   },
+        { id: "about",     label: "À propos",      icon: Info,           desc: "Version · mises à jour" },
       ],
     },
   ];
@@ -651,6 +654,8 @@
             </header>
             <ConfigTransfer onImported={loadSettings} />
           </div>
+        {:else if activeTab === "about"}
+          <AboutTab />
         {/if}
       </div>
     {/if}
