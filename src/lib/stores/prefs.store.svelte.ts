@@ -169,6 +169,20 @@ export const BUILTIN_PRESETS: EncodePreset[] = [
     multipass:       "disabled",
     description:     "Ni la vidéo ni l'audio ne sont réencodés : n'est utile que pour changer de conteneur, retirer des pistes ou renommer en masse.",
   },
+  {
+    id:              "remux_audio",
+    label:           "Vidéo copiée · audio réencodé",
+    crf:             28,             // ignoré : videoMode = "copy"
+    preset:          "p5",           // ignoré : videoMode = "copy"
+    videoMode:       "copy",         // vidéo copiée telle quelle, sans réencodage
+    audioCodecRules: AUDIO_RULES_REENCODE_ALL, // toutes les pistes audio réencodées en AAC
+    audioBitrate:    192,
+    spatialAq:       false,
+    temporalAq:      false,
+    aqStrength:      8,
+    multipass:       "disabled",
+    description:     "La vidéo est copiée sans perte, seul l'audio est réencodé en AAC (DTS, TrueHD, FLAC… → AAC 192k). Rapide, et idéal pour rendre l'audio compatible ou plus léger.",
+  },
 ];
 
 // ─── Préréglages audio intégrés (AudioPreset) ─────────────────────────────────

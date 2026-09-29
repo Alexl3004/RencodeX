@@ -65,6 +65,13 @@ describe("BUILTIN_PRESETS", () => {
     expect(archive.audioCodecRules).toBe(AUDIO_RULES_COPY_ALL);
   });
 
+  it("le préréglage 'remux_audio' copie la vidéo mais réencode l'audio", () => {
+    const p = BUILTIN_PRESETS.find((x) => x.id === "remux_audio")!;
+    expect(p.videoMode).toBe("copy");
+    expect(p.audioCodecRules.__default__.action).toBe("reencode");
+    expect(Object.values(p.audioCodecRules).every((r) => r.action === "reencode")).toBe(true);
+  });
+
   it("chaque préréglage a un label non vide", () => {
     for (const p of BUILTIN_PRESETS) {
       expect(p.label.trim().length).toBeGreaterThan(0);

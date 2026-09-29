@@ -1,6 +1,6 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
-  import type { MultipassMode, EncodePreset } from "$lib/stores/types";
+  import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "$lib/stores/types";
   import {
     Pencil,
     Trash2,
@@ -35,7 +35,13 @@
       desc: "Vidéo et audio copiés sans réencodage — pour changer de conteneur, retirer des pistes ou renommer en masse rapidement.",
       tags: ["Vidéo copy", "Audio copy"],
     },
+    remux_audio: {
+      desc: "Vidéo copiée sans perte, audio réencodé en AAC — rapide, avec un audio compatible et plus léger.",
+      tags: ["Vidéo copy", "Audio AAC 192k"],
+    },
   };
+
+  const AUDIO_BITRATES = [128, 192, 256, 320];
 
   const crfBands = [
     { range: [18, 20], label: "Archivage", color: "var(--color-success)" },
@@ -122,6 +128,18 @@
   let canSave = $derived(trimmedName.length > 0 && !nameTaken);
 
   // ── Helpers d'affichage ──────────────────────────────────────────────────
+  /** Résumé court du traitement audio d'un préréglage (copie / réencodage / mixte). */
+  function audioTag(rules: AudioCodecRules | undefined, bitrate: number | undefined): string {
+    const entries = Object.values(rules ?? {});
+    if (entries.length === 0 || entries.every((r) => r.action === "copy")) return "Audio copy";
+    if (entries.every((r) => r.action === "reencode")) {
+      const targets = new Set(entries.map((r) => r.targetCodec));
+      const codec = targets.size === 1 ? [...targets][0].toUpperCase() : "réencodé";
+      return bitrate ? `Audio ${codec} ${bitrate}k` : `Audio ${codec}`;
+    }
+    return "Audio mixte";
+  }
+
   function summaryTags(p: {
     crf: number;
     preset: string;
@@ -129,8 +147,11 @@
     spatialAq: boolean;
     temporalAq: boolean;
     multipass: string;
+    audioCodecRules?: AudioCodecRules;
+    audioBitrate?: number;
   }): string[] {
-    if (p.videoMode === "copy") return ["Vidéo copy"];
+    // En mode copie, l'audio est le seul flux traité : on l'affiche dans le résumé.
+    if (p.videoMode === "copy") return ["Vidéo copy", audioTag(p.audioCodecRules, p.audioBitrate)];
     const tags = [`CRF ${p.crf}`, p.preset.toUpperCase()];
     if (p.spatialAq || p.temporalAq) tags.push("AQ");
     if (p.multipass !== "disabled") tags.push("Multipass");
@@ -159,7 +180,23 @@
       spatialAq: encoder.spatialAq,
       temporalAq: encoder.temporalAq,
       multipass: encoder.multipass,
+      audioCodecRules: encoder.audioCodecRules,
+      audioBitrate: encoder.audioBitrate,
     }),
+  );
+
+  // ── Audio du préréglage (édité directement ici, synchronisé avec l'onglet Audio) ──
+  let audioPresets = $derived(encoder.allAudioPresets());
+  function rulesMatch(a: AudioCodecRules, b: AudioCodecRules): boolean {
+    const ka = Object.keys(a);
+    if (ka.length !== Object.keys(b).length) return false;
+    return ka.every((k) => b[k] && a[k].action === b[k].action && a[k].targetCodec === b[k].targetCodec);
+  }
+  let activeAudioPresetId = $derived(
+    audioPresets.find((p: AudioPreset) => rulesMatch(p.rules, encoder.audioCodecRules))?.id ?? null,
+  );
+  let audioReencodes = $derived(
+    Object.values(encoder.audioCodecRules).some((r) => r.action === "reencode"),
   );
 
   // ── Actions ──────────────────────────────────────────────────────────────
@@ -504,9 +541,56 @@
         {#if encoder.videoMode === "copy"}
           <p class="editor-sub">
             Mode copie actif : CRF, vitesse, AQ et multipass sont ignorés — la vidéo
-            est copiée telle quelle. L'audio et les sous-titres restent traités normalement.
+            est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou
+            réencodé (ex. vidéo copiée + audio réencodé en AAC).
           </p>
         {/if}
+      </div>
+
+      <!-- 2b. Audio : copie ou réencodage (indépendant du mode vidéo) -->
+      <div class="group">
+        <span class="group-title">Audio</span>
+        <div class="row-3">
+          {#each audioPresets as ap (ap.id)}
+            <button
+              type="button"
+              class="toggle-card {activeAudioPresetId === ap.id ? 'toggle-card--active' : ''}"
+              aria-pressed={activeAudioPresetId === ap.id}
+              onclick={() => encoder.applyAudioPreset(ap.id)}
+            >
+              <span class="toggle-card-name">{ap.label}</span>
+              <span class="toggle-card-hint">
+                {ap.id === "audio_copy_all"
+                  ? "aucune perte"
+                  : ap.id === "audio_reencode_all"
+                    ? "toutes les pistes en AAC"
+                    : ap.id === "audio_smart"
+                      ? "copie AAC/AC3, réencode le reste"
+                      : "règles personnalisées"}
+              </span>
+            </button>
+          {/each}
+        </div>
+        {#if audioReencodes}
+          <div class="field">
+            <span class="field-label">Bitrate audio (réencodage)</span>
+            <div class="row-4">
+              {#each AUDIO_BITRATES as br}
+                <button
+                  type="button"
+                  class="toggle-card {encoder.audioBitrate === br ? 'toggle-card--active' : ''}"
+                  aria-pressed={encoder.audioBitrate === br}
+                  onclick={() => encoder.setAudioBitrate(br)}
+                >
+                  <span class="toggle-card-name">{br}k</span>
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        <p class="editor-sub">
+          Les règles fines par codec source restent réglables dans l'onglet Audio.
+        </p>
       </div>
 
       {#if encoder.videoMode !== "copy"}
@@ -1331,6 +1415,11 @@
   .row-3 {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .row-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
     gap: 6px;
   }
   .toggle-card {
