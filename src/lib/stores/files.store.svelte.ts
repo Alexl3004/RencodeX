@@ -257,10 +257,11 @@ function createFilesStore() {
   // simultanément → pic CPU/E-S disque, en particulier sur disque mécanique
   // ou dossier réseau. Bornes : au moins 2, au plus 8, sinon le nombre de
   // cœurs logiques dispo.
-  const MAX_CONCURRENT_ANALYSIS = Math.max(
-    2,
-    Math.min(navigator.hardwareConcurrency ?? 4, 8),
-  );
+  // `navigator` n'existe pas en Node < 21 (CI, tests, SSR) : on le teste
+  // avant usage, car ce code s'exécute dès l'import du module.
+  const logicalCores =
+    (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4;
+  const MAX_CONCURRENT_ANALYSIS = Math.max(2, Math.min(logicalCores, 8));
 
   /** Exécute `worker` sur chaque item de `items`, avec au plus `limit` en vol
    * simultanément. `worker` ne doit jamais rejeter (catcher ses propres
