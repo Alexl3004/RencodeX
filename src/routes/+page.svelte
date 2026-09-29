@@ -17,7 +17,7 @@
   import LogConsole from "$components/Log/LogConsole.svelte";
   import Settings from "$components/setting/Settings.svelte";
   import { stats } from "$lib/stores/stats.svelte";
-  import { checkForUpdate } from "$lib/stores/updater.svelte";
+  import { checkForUpdateAtStartup } from "$lib/stores/updater.svelte";
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
   let activeTab = $derived(topbar?.activeTab ?? "home");
@@ -25,7 +25,7 @@
 
   onMount(async () => {
   await encoder.init();
-  checkForUpdate(true);
+  checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
 });
 
   onMount(() => { stats.init(); });

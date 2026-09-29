@@ -1,20 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// ─── Mocks Tauri ────────────────────────────────────────────────────────────
-// checkForUpdate() ne doit jamais toucher un vrai serveur de mise à jour ni
-// relancer réellement le process pendant les tests : on mocke les trois
-// dépendances externes (plugin-updater, plugin-process, toasts) et on vérifie
-// que updater.svelte.ts les enchaîne dans le bon ordre selon le scénario.
+// ─── Mocks ──────────────────────────────────────────────────────────────────
+// checkForUpdateAtStartup() ne doit jamais installer de mise à jour toute seule :
+// il vérifie via le store `about`, puis propose un toast avec un bouton.
 
-const checkMock = vi.fn();
-vi.mock("@tauri-apps/plugin-updater", () => ({
-  check: (...args: unknown[]) => checkMock(...args),
-}));
+const aboutMock = {
+  status: "idle" as string,
+  latestVersion: null as string | null,
+  checkNow: vi.fn(),
+  install: vi.fn(),
+};
+vi.mock("$lib/stores/about.svelte", () => ({ about: aboutMock }));
 
-const relaunchMock = vi.fn();
-vi.mock("@tauri-apps/plugin-process", () => ({
-  relaunch: (...args: unknown[]) => relaunchMock(...args),
-}));
+const encoderMock = { encoding: false };
+vi.mock("$lib/stores/encoder.svelte", () => ({ encoder: encoderMock }));
 
 const toastsMock = {
   success: vi.fn(),
@@ -22,110 +21,65 @@ const toastsMock = {
   warn:    vi.fn(),
   info:    vi.fn(),
 };
-vi.mock("$lib/stores/toasts.svelte", () => ({
-  toasts: toastsMock,
-}));
+vi.mock("$lib/stores/toasts.svelte", () => ({ toasts: toastsMock }));
 
-const { checkForUpdate } = await import("../updater.svelte");
+const { checkForUpdateAtStartup } = await import("../updater.svelte");
 
 beforeEach(() => {
-  checkMock.mockReset();
-  relaunchMock.mockReset();
-  toastsMock.success.mockReset();
-  toastsMock.error.mockReset();
-  toastsMock.warn.mockReset();
-  toastsMock.info.mockReset();
+  aboutMock.status = "idle";
+  aboutMock.latestVersion = null;
+  aboutMock.checkNow.mockReset().mockResolvedValue(undefined);
+  aboutMock.install.mockReset();
+  encoderMock.encoding = false;
+  Object.values(toastsMock).forEach((m) => m.mockReset());
 });
 
-describe("checkForUpdate — aucune mise à jour disponible", () => {
-  it("affiche un toast de succès quand silent=false (défaut)", async () => {
-    checkMock.mockResolvedValue(null);
-    await checkForUpdate();
-    expect(toastsMock.success).toHaveBeenCalledWith("RenCodeX est à jour");
-    expect(relaunchMock).not.toHaveBeenCalled();
+describe("checkForUpdateAtStartup — rien à proposer", () => {
+  it("reste silencieux quand l'app est à jour", async () => {
+    aboutMock.status = "uptodate";
+    await checkForUpdateAtStartup();
+    expect(aboutMock.checkNow).toHaveBeenCalledOnce();
+    expect(toastsMock.info).not.toHaveBeenCalled();
+    expect(aboutMock.install).not.toHaveBeenCalled();
   });
 
-  it("n'affiche rien quand silent=true (vérif silencieuse au démarrage)", async () => {
-    checkMock.mockResolvedValue(null);
-    await checkForUpdate(true);
-    expect(toastsMock.success).not.toHaveBeenCalled();
-    expect(toastsMock.warn).not.toHaveBeenCalled();
+  it("reste silencieux en cas d'échec (ex. hors-ligne)", async () => {
+    aboutMock.status = "error";
+    await checkForUpdateAtStartup();
+    expect(toastsMock.info).not.toHaveBeenCalled();
     expect(toastsMock.error).not.toHaveBeenCalled();
+    expect(aboutMock.install).not.toHaveBeenCalled();
   });
 });
 
-describe("checkForUpdate — mise à jour disponible", () => {
-  it("télécharge, installe puis relance, avec les toasts warn→success dans l'ordre", async () => {
-    const downloadAndInstall = vi.fn().mockResolvedValue(undefined);
-    checkMock.mockResolvedValue({ version: "2.1.0", downloadAndInstall });
-
-    await checkForUpdate();
-
-    expect(toastsMock.warn).toHaveBeenCalledWith(
-      "Nouvelle version 2.1.0 disponible — installation..."
-    );
-    expect(downloadAndInstall).toHaveBeenCalledOnce();
-    expect(toastsMock.success).toHaveBeenCalledWith(
-      "Mise à jour installée — redémarrage..."
-    );
-    expect(relaunchMock).toHaveBeenCalledOnce();
-
-    // Ordre exact des appels : downloadAndInstall doit terminer AVANT relaunch.
-    const installOrder = downloadAndInstall.mock.invocationCallOrder[0];
-    const relaunchOrder = relaunchMock.mock.invocationCallOrder[0];
-    expect(installOrder).toBeLessThan(relaunchOrder);
+describe("checkForUpdateAtStartup — mise à jour disponible", () => {
+  beforeEach(() => {
+    aboutMock.status = "available";
+    aboutMock.latestVersion = "2.1.0";
   });
 
-  it("le mode silent=true n'empêche PAS l'installation d'une vraie mise à jour trouvée", () => {
-    // `silent` ne coupe que les toasts "pas de mise à jour" / "échec" — pas
-    // le comportement d'installation lui-même. On le vérifie explicitement
-    // car c'est un piège facile à introduire par erreur (silencer tout le
-    // bloc plutôt que juste les branches no-op/erreur).
-    const downloadAndInstall = vi.fn().mockResolvedValue(undefined);
-    checkMock.mockResolvedValue({ version: "2.1.0", downloadAndInstall });
+  it("propose la mise à jour via un toast persistant SANS l'installer", async () => {
+    await checkForUpdateAtStartup();
 
-    return checkForUpdate(true).then(() => {
-      expect(downloadAndInstall).toHaveBeenCalledOnce();
-      expect(relaunchMock).toHaveBeenCalledOnce();
-      // Les toasts warn/success de la branche "update trouvée" restent émis
-      // même en silent : seule la branche "à jour" est coupée par silent.
-      expect(toastsMock.warn).toHaveBeenCalledOnce();
-      expect(toastsMock.success).toHaveBeenCalledOnce();
-    });
-  });
-});
-
-describe("checkForUpdate — erreurs", () => {
-  it("check() qui rejette affiche un toast d'erreur avec le message, sauf en silent", async () => {
-    checkMock.mockRejectedValue(new Error("network down"));
-
-    await checkForUpdate();
-    expect(toastsMock.error).toHaveBeenCalledWith(
-      "Échec de la mise à jour : Error: network down"
-    );
-    expect(relaunchMock).not.toHaveBeenCalled();
+    expect(aboutMock.install).not.toHaveBeenCalled();
+    expect(toastsMock.info).toHaveBeenCalledOnce();
+    const [message, opts] = toastsMock.info.mock.calls[0];
+    expect(message).toContain("2.1.0");
+    expect(opts.duration).toBe(0);
+    expect(opts.action.label).toMatch(/Installer/);
   });
 
-  it("check() qui rejette en silent=true ne montre aucun toast (échec silencieux)", async () => {
-    checkMock.mockRejectedValue(new Error("network down"));
-    await checkForUpdate(true);
-    expect(toastsMock.error).not.toHaveBeenCalled();
+  it("le bouton « Installer » lance l'installation", async () => {
+    await checkForUpdateAtStartup();
+    toastsMock.info.mock.calls[0][1].action.onClick();
+    expect(aboutMock.install).toHaveBeenCalledOnce();
   });
 
-  it("downloadAndInstall() qui rejette affiche aussi un toast d'erreur, pas de relaunch", async () => {
-    const downloadAndInstall = vi.fn().mockRejectedValue(new Error("disk full"));
-    checkMock.mockResolvedValue({ version: "2.1.0", downloadAndInstall });
-
-    await checkForUpdate();
-
-    expect(toastsMock.error).toHaveBeenCalledWith(
-      "Échec de la mise à jour : Error: disk full"
-    );
-    expect(relaunchMock).not.toHaveBeenCalled();
-  });
-
-  it("ne propage jamais d'exception hors de checkForUpdate (toujours catché)", async () => {
-    checkMock.mockRejectedValue(new Error("boom"));
-    await expect(checkForUpdate()).resolves.toBeUndefined();
+  it("le bouton refuse d'installer pendant un encodage", async () => {
+    encoderMock.encoding = true;
+    await checkForUpdateAtStartup();
+    toastsMock.info.mock.calls[0][1].action.onClick();
+    expect(aboutMock.install).not.toHaveBeenCalled();
+    expect(toastsMock.warn).toHaveBeenCalledOnce();
   });
 });

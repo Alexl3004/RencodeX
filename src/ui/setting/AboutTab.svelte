@@ -12,8 +12,10 @@
 
   onMount(async () => {
     await about.init();
-    // Première ouverture de l'onglet : on vérifie automatiquement une fois.
-    if (about.status === "idle") about.checkNow();
+    // Ouverture de l'onglet : on vérifie si rien n'a encore été fait (ou si la
+    // vérification du démarrage a échoué, ex. hors-ligne). Une mise à jour déjà
+    // détectée au démarrage est conservée et affichée telle quelle.
+    if (about.status === "idle" || about.status === "error") about.checkNow();
   });
 
   const checking    = $derived(about.status === "checking");
