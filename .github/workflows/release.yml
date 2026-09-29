@@ -37,6 +37,21 @@ jobs:
 
       - run: npm install
 
+      # ── Tests : la release est bloquée si l'un d'eux échoue ──
+      - name: Tests frontend (Vitest)
+        run: npm test
+
+      # tauri::generate_context! exige que frontendDist (../build) existe
+      # à la compilation, même pour `cargo test`. Un dossier vide suffit ;
+      # le vrai build est produit plus tard par tauri-action.
+      # --release : même profil que le build final, pour réutiliser au
+      # maximum les dépendances déjà compilées (et le cache).
+      - name: Tests backend (Rust)
+        shell: bash
+        run: |
+          mkdir -p build
+          cargo test --release --manifest-path src-tauri/Cargo.toml
+
       - name: Lire la version
         id: version
         shell: bash
