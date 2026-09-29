@@ -104,6 +104,13 @@ pub struct EncodeJob {
     /// Pistes de sous-titres externes (.srt/.ass) à intégrer dans le fichier de sortie
     #[serde(default)]
     pub external_subs: Vec<ExternalSubtitleTrack>,
+    /// Piste de sous-titres marquée « par défaut » dans le fichier de sortie
+    /// (lue directement par les lecteurs, sans sélection manuelle).
+    ///   ""          → ne touche à rien (les flags de la source sont conservés)
+    ///   "__none__"  → aucune piste par défaut (flag retiré de toutes)
+    ///   "fre", …    → première piste de cette langue (hors forcée/SDH si possible)
+    #[serde(default)]
+    pub default_sub_lang: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -280,6 +287,9 @@ pub struct EncodingPrefs {
     pub default_audio_langs: Vec<String>,
     #[serde(default = "default_sub_langs")]
     pub default_sub_langs: Vec<String>,
+    /// Piste de sous-titres « par défaut » du fichier de sortie (voir `EncodeJob::default_sub_lang`).
+    #[serde(default)]
+    pub default_sub_lang: String,
     /// Mapping éditable des tags de langue (VF, VFQ, VOSTFR…). Absent des anciennes configs → défaut.
     #[serde(default)]
     pub lang_tag_mapping: LangTagMapping,
@@ -356,6 +366,7 @@ impl Default for EncodingPrefs {
             lang_order: Vec::new(),
             default_audio_langs: default_audio_langs(),
             default_sub_langs: default_sub_langs(),
+            default_sub_lang: String::new(),
             lang_tag_mapping: LangTagMapping::default(),
         }
     }

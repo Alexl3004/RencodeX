@@ -26,6 +26,69 @@ use crate::services::notify::{
 };
 use crate::commands::settings::load_config;
 
+// ─── Piste de sous-titres « par défaut » ─────────────────────────────────────
+
+/// Valeur de `default_sub_lang` : aucune piste de sous-titres par défaut.
+pub const DEFAULT_SUB_NONE: &str = "__none__";
+
+/// Vrai si le titre d'une piste indique une piste « forcée » ou pour malentendants :
+/// on évite de la choisir comme piste par défaut quand une piste complète existe.
+pub fn is_forced_or_sdh_title(title: &str) -> bool {
+    let t = title.to_lowercase();
+    ["forced", "forcé", "force", "sdh", "malentendant", "sourd", "hearing", "closed caption", "cc"]
+        .iter()
+        .any(|k| {
+            if *k == "cc" || *k == "force" {
+                // mots courts : uniquement en mot entier (évite « enforcement », « accord »…)
+                t.split(|c: char| !c.is_alphanumeric()).any(|w| w == *k)
+            } else {
+                t.contains(k)
+            }
+        })
+}
+
+/// Choisit l'index (dans la liste des pistes de sortie) de la piste à marquer « par défaut ».
+/// `tracks` = (langue, titre). Préfère une piste complète à une piste forcée/SDH de la
+/// même langue ; à défaut, prend la première piste de cette langue.
+pub fn pick_default_subtitle(tracks: &[(String, String)], wanted: &str) -> Option<usize> {
+    let wanted = wanted.trim().to_lowercase();
+    if wanted.is_empty() || wanted == DEFAULT_SUB_NONE {
+        return None;
+    }
+    let same_lang = |t: &&(String, String)| t.0.trim().to_lowercase() == wanted;
+    tracks
+        .iter()
+        .position(|t| same_lang(&t) && !is_forced_or_sdh_title(&t.1))
+        .or_else(|| tracks.iter().position(|t| same_lang(&t)))
+}
+
+/// Arguments FFmpeg `-disposition:s:N` pour appliquer la piste par défaut.
+///   - `wanted` vide  → aucun argument (les flags de la source sont conservés)
+///   - `__none__`     → retire `default` de toutes les pistes
+///   - une langue     → `+default` sur la piste choisie, `-default` sur les autres
+///                      (les flags « forced » etc. ne sont jamais touchés)
+///   - langue absente des pistes de sortie → aucun argument
+pub fn subtitle_disposition_args(tracks: &[(String, String)], wanted: &str) -> Vec<String> {
+    let wanted_trim = wanted.trim();
+    if wanted_trim.is_empty() || tracks.is_empty() {
+        return Vec::new();
+    }
+    let chosen = if wanted_trim == DEFAULT_SUB_NONE {
+        None
+    } else {
+        match pick_default_subtitle(tracks, wanted_trim) {
+            Some(i) => Some(i),
+            None => return Vec::new(),
+        }
+    };
+    let mut args = Vec::with_capacity(tracks.len() * 2);
+    for i in 0..tracks.len() {
+        args.push(format!("-disposition:s:{}", i));
+        args.push(if Some(i) == chosen { "+default".to_string() } else { "-default".to_string() });
+    }
+    args
+}
+
 pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, String> {
     let ffprobe = ffprobe_path();
     // BUG-04 : CREATE_NO_WINDOW (0x08000000) est un flag Win32 ; on l'applique
@@ -434,6 +497,8 @@ pub async fn start_encoding(
         let mut sub_mapped = false;
         let mut sub_index = 0usize;
         let mut sub_meta: Vec<String> = Vec::new();
+        // (langue, titre) de chaque piste de sous-titres de SORTIE, dans l'ordre → flag « par défaut »
+        let mut out_subs: Vec<(String, String)> = Vec::new();
         // Codec args par piste (index → args), pour gérer les conversions mixtes
         let mut sub_codec_args: Vec<String> = Vec::new();
 
@@ -453,6 +518,7 @@ pub async fn start_encoding(
                 sub_meta.extend([
                     format!("-metadata:s:s:{}", sub_index), format!("language={}", eff_lang),
                 ]);
+                out_subs.push((eff_lang.clone(), stream.title.clone()));
 
                 // Résoudre la règle pour ce stream (par codec source, puis __default__)
                 let src_codec = stream.codec_name.to_lowercase();
@@ -507,10 +573,14 @@ pub async fn start_encoding(
             sub_codec_args.extend([
                 format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
             ]);
+            out_subs.push((ext.language.clone(), ext.title.clone()));
 
             sub_index += 1;
             sub_mapped = true;
         }
+
+        // Flag « par défaut » : la piste choisie est lue directement par les lecteurs.
+        let sub_disposition_args = subtitle_disposition_args(&out_subs, &job.default_sub_lang);
 
         if !sub_mapped { cmd_args.push("-sn".into()); }
 
@@ -587,6 +657,7 @@ pub async fn start_encoding(
             cmd_args.extend(sub_meta);
             // Les codecs sont spécifiés par piste via sub_codec_args (ex: -c:s:0 subrip -c:s:1 copy)
             cmd_args.extend(sub_codec_args);
+            cmd_args.extend(sub_disposition_args);
         }
 
         // Conteneur de sortie : MKV (matroska) ou MP4

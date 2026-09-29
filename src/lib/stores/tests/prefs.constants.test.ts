@@ -5,6 +5,7 @@ import {
   AUDIO_RULES_REENCODE_ALL,
   BUILTIN_PRESETS,
   BUILTIN_AUDIO_PRESETS,
+  DEFAULT_SUB_NONE,
 } from "../prefs.store.svelte";
 
 describe("AUDIO_RULES_*", () => {
@@ -63,6 +64,17 @@ describe("BUILTIN_PRESETS", () => {
   it("le préréglage 'archive' privilégie la copie sans perte de l'audio", () => {
     const archive = BUILTIN_PRESETS.find((p) => p.id === "archive")!;
     expect(archive.audioCodecRules).toBe(AUDIO_RULES_COPY_ALL);
+  });
+
+  it("aucun préréglage intégré n'impose de piste de sous-titres par défaut", () => {
+    // Sinon appliquer un préréglage écraserait le choix de l'utilisateur.
+    for (const p of BUILTIN_PRESETS) {
+      expect(p.defaultSubLang).toBeUndefined();
+    }
+  });
+
+  it("DEFAULT_SUB_NONE vaut '__none__' (valeur attendue par le backend Rust)", () => {
+    expect(DEFAULT_SUB_NONE).toBe("__none__");
   });
 
   it("le préréglage 'remux_audio' copie la vidéo mais réencode l'audio", () => {

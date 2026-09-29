@@ -14,6 +14,9 @@ mod tests_crash_recovery;
 #[path = "tests_crypto.rs"]
 mod tests_crypto;
 
+#[path = "tests_default_sub.rs"]
+mod tests_default_sub;
+
 #[path = "tests_disk_space.rs"]
 mod tests_disk_space;
 

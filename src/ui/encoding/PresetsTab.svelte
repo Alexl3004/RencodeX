@@ -162,7 +162,7 @@
   function extraTags(p: EncodePreset): string[] {
     const tags: string[] = [];
     if (p.container !== undefined) tags.push(`→ ${p.container.toUpperCase()}`);
-    if (p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined) tags.push("Langues");
+    if (p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined) tags.push("Langues");
     if (p.useTemplate !== undefined || p.namingTemplates !== undefined) tags.push("Nommage");
     return tags;
   }
@@ -226,7 +226,7 @@
     nameInput = p.label;
     confirmDelete = null;
     includeContainer = p.container !== undefined;
-    includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined;
+    includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
     editorOpen = true;
   }
@@ -745,7 +745,12 @@
           <span class="toggle-card-name">Langues à conserver</span>
           <span class="toggle-card-hint"
             >Audio : {encoder.defaultAudioLangs.join(", ") || "—"} · Sous-titres :
-            {encoder.defaultSubLangs.join(", ") || "—"}</span
+            {encoder.defaultSubLangs.join(", ") || "—"} · Sous-titres par défaut :
+            {encoder.defaultSubLang === ""
+              ? "inchangé"
+              : encoder.defaultSubLang === "__none__"
+                ? "aucun"
+                : encoder.defaultSubLang}</span
           >
         </button>
         <button

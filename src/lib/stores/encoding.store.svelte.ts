@@ -281,6 +281,7 @@ function createEncodingStore() {
         color_space:             f.color_space     ?? "",
         hdr_tag:                 f.hdr_format      ?? "",
         preserve_dv:             prefs.preserveDv,
+        default_sub_lang:        prefs.defaultSubLang,
         external_subs:           f.external_subs   ?? [],
       };
     });

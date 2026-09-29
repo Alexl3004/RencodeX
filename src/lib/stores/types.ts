@@ -113,6 +113,11 @@ export interface EncodeJob {
   preserve_dv: boolean;
   /** Pistes de sous-titres externes (.srt/.ass) à intégrer dans la sortie FFmpeg */
   external_subs: ExternalSubtitleTrack[];
+  /**
+   * Piste de sous-titres marquée « par défaut » dans la sortie (lue directement par les lecteurs).
+   * "" = ne rien changer · "__none__" = aucune · "fre", "eng"… = première piste de cette langue.
+   */
+  default_sub_lang: string;
 }
 
 export interface ProgressEvent {
@@ -288,6 +293,8 @@ export interface EncodePreset {
    */
   defaultAudioLangs?: string[];
   defaultSubLangs?:   string[];
+  /** Piste de sous-titres « par défaut » de la sortie ("" = inchangé, "__none__" = aucune, ou un code langue). */
+  defaultSubLang?:    string;
   /**
    * Options de renommage en masse embarquées dans le préréglage (template actif,
    * texte des templates par type de média). Absent = ne touche pas au nommage.
