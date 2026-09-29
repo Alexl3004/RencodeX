@@ -8,6 +8,7 @@
   import FileInfoModal from "$components/modals/FileInfoModal.svelte";
   import FileLangModal from "$components/modals/FileLangModal.svelte";
   import ThumbnailModal from "$components/modals/ThumbnailModal.svelte";
+  import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import { invoke } from "@tauri-apps/api/core";
@@ -416,6 +417,13 @@
   // Modal pistes par fichier
   let langModalFile = $state<AppFile | null>(null);
 
+  // Modal aperçu de la commande FFmpeg
+  let ffmpegPath = $state<string | null>(null);
+  let ffmpegFile = $derived(
+    ffmpegPath ? (encoder.files.find((f) => f.path === ffmpegPath) ?? null) : null,
+  );
+  let ffmpegPosition = $state<{ x: number; y: number } | null>(null);
+
   // Context menu clic droit — l'état interne est délégué à FileContextMenu
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
 
@@ -633,6 +641,14 @@
   />
 {/if}
 
+{#if ffmpegFile && ffmpegPosition}
+  <FileFfmpegModal
+    file={ffmpegFile}
+    position={ffmpegPosition}
+    onclose={() => { ffmpegPath = null; ffmpegPosition = null; }}
+  />
+{/if}
+
 {#if renameFile && renamePosition}
   <FileRenameModal
     file={renameFile}
@@ -651,6 +667,7 @@
   onclose={() => (ctxMenu = null)}
   oninfo={(file, x, y) => { infoPath = file.path; infoPosition = { x, y }; }}
   onrename={(file, x, y) => { renamePath = file.path; renamePosition = { x, y }; }}
+  onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onthumbnail={(file, x, y) => {
     thumbPath       = file.path;
     thumbOutputPath = file.status === "done" ? (file.result?.path ?? null) : null;

@@ -10,7 +10,10 @@ use crate::state::PAUSE;
 use std::sync::atomic::Ordering;
 use crate::utils::{delete_partial_output, filename_of, resolve_config};
 use crate::naming::clean_filename as clean_filename_impl;
-use crate::services::media::{analyze_file as analyze_file_impl, start_encoding as start_encoding_impl};
+use crate::services::media::{
+    analyze_file as analyze_file_impl, start_encoding as start_encoding_impl,
+    build_ffmpeg_args, format_command_line, format_command_multiline,
+};
 use super::settings::load_config;
 
 #[derive(serde::Serialize, Debug)]
@@ -88,6 +91,19 @@ pub fn clean_filename(
     sub_langs: Vec<String>,
 ) -> CleanedName {
     clean_filename_impl(raw, audio_langs, sub_langs)
+}
+
+/// Aperçu de la commande FFmpeg qui serait lancée pour ce job (rien n'est exécuté).
+#[tauri::command]
+pub fn preview_ffmpeg_command(job: EncodeJob) -> serde_json::Value {
+    let program = crate::utils::ffmpeg_path();
+    let program = program.to_string_lossy().to_string();
+    let (args, warning) = build_ffmpeg_args(&job);
+    serde_json::json!({
+        "command":   format_command_line(&program, &args),
+        "multiline": format_command_multiline(&program, &args),
+        "warning":   warning,
+    })
 }
 
 #[tauri::command]

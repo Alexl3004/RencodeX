@@ -16,6 +16,7 @@
     Trash2,
     ScanEye,
     RefreshCw,
+    Terminal,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -33,9 +34,11 @@
     onrename: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la ThumbnailModal */
     onthumbnail: (file: AppFile, x: number, y: number) => void;
+    /** Appelé pour ouvrir la FileFfmpegModal (aperçu de la commande FFmpeg) */
+    onffmpeg: (file: AppFile, x: number, y: number) => void;
   };
 
-  let { menu, onclose, oninfo, onrename, onthumbnail }: Props = $props();
+  let { menu, onclose, oninfo, onrename, onthumbnail, onffmpeg }: Props = $props();
 
   // ── État interne ──────────────────────────────────────────────────────────
 
@@ -382,6 +385,20 @@
     >
       <ScanEye class="w-3.5 h-3.5 shrink-0" />
       Aperçu
+    </button>
+
+    <!-- Commande FFmpeg -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={["pending", "analysing", "error"].includes(menu.file.status)}
+      title="Affiche la commande FFmpeg correspondant aux réglages actuels"
+      onclick={() => { onffmpeg(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
+    >
+      <Terminal class="w-3.5 h-3.5 shrink-0" />
+      Commande FFmpeg
     </button>
 
     <!-- Renommer -->

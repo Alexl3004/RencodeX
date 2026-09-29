@@ -13,7 +13,7 @@ import { formatDuration, formatMb } from "./naming";
 import { prefs } from "./prefs.store.svelte";
 import { filesStore } from "./files.store.svelte";
 import { preflightDiskSpace } from "./diskSpace";
-import type { AudioCodec, SubtitleTargetCodec } from "./types";
+import type { AudioCodec, SubtitleTargetCodec, AppFile } from "./types";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
 
@@ -31,6 +31,8 @@ function createEncodingStore() {
   let paused             = $state(false);
   let progress           = $state<ProgressEvent | null>(null);
   let summary            = $state<EncodeSummary | null>(null);
+  // Ligne de commande FFmpeg du fichier en cours d'encodage (émise par Rust).
+  let currentCommand     = $state<string | null>(null);
   let logs               = $state<{ msg: string; level: "info" | "warn" | "error" | "success" }[]>([]);
 
   // Extraction sous-titres
@@ -197,15 +199,92 @@ function createEncodingStore() {
       },
     );
 
-    _unlisten = [u1, u2, u3, u4, u5, u6, u7, u8];
+    const u9 = await listen<{ job_id: string; name: string; command: string }>(
+      "encode-command",
+      (e) => {
+        currentCommand = e.payload.command;
+        log(`FFmpeg › ${e.payload.name}\n${e.payload.command}`, "info");
+      },
+    );
+
+    _unlisten = [u1, u2, u3, u4, u5, u6, u7, u8, u9];
   }
 
   // ─── Encodage ─────────────────────────────────────────────────────────────
+
+  // ─── Construction d'un job (partagée : encodage réel + aperçu de commande) ──
+
+  function buildJob(f: AppFile, id: string, outputDir: string): EncodeJob {
+    const outExt = prefs.container === "mp4" ? ".mp4" : ".mkv";
+    const dir    = outputDir.replace(/[\\\/]+$/, "");
+
+    // Résoudre la règle audio pour chaque stream selon son codec source
+    const rules = prefs.audioCodecRules;
+    const streamAudioRules: Record<string, { action: "copy" | "reencode"; targetCodec: AudioCodec }> = {};
+    f.streams
+      .filter((s) => s.codec_type === "audio")
+      .forEach((s) => {
+        const srcCodec = s.codec_name.toLowerCase();
+        const rule = rules[srcCodec] ?? rules["__default__"] ?? { action: "reencode", targetCodec: "aac" };
+        streamAudioRules[s.index.toString()] = rule;
+      });
+
+    // Résoudre la règle sous-titre pour chaque stream selon son codec source
+    const subRules = prefs.subtitleCodecRules;
+    const streamSubtitleRules: Record<string, { action: "copy" | "convert"; targetCodec: SubtitleTargetCodec }> = {};
+    f.streams
+      .filter((s) => s.codec_type === "subtitle")
+      .forEach((s) => {
+        const srcCodec = s.codec_name.toLowerCase();
+        const rule = subRules[srcCodec] ?? subRules["__default__"] ?? { action: "copy", targetCodec: "srt" as SubtitleTargetCodec };
+        streamSubtitleRules[s.index.toString()] = rule;
+      });
+
+    return {
+      job_id:             id,
+      input_path:         f.path,
+      output_path:        `${dir}\\${f.output_name}${outExt}`,
+      audio_langs:        [...(filesStore.fileSelAudio.get(f.path) ?? filesStore.selAudio)],
+      sub_langs:          [...(filesStore.fileSelSubs.get(f.path)  ?? filesStore.selSubs)],
+      audio_overrides:    filesStore.audioOverrides[f.path] ?? {},
+      sub_overrides:      filesStore.subOverrides[f.path]   ?? {},
+      streams:            f.streams,
+      stream_audio_rules:    streamAudioRules,
+      stream_subtitle_rules: streamSubtitleRules,
+      duration_secs:      f.duration_secs,
+      fps:                     f.fps ?? 25,
+      crf:                     prefs.crf,
+      preset:                  prefs.preset,
+      video_mode:              prefs.videoMode,
+      audio_bitrate:           prefs.audioBitrate,
+      spatial_aq:              prefs.spatialAq,
+      temporal_aq:             prefs.temporalAq,
+      aq_strength:             prefs.aqStrength,
+      multipass:               prefs.multipass,
+      container:               prefs.container,
+      color_primaries:         f.color_primaries ?? "",
+      color_transfer:          f.color_transfer  ?? "",
+      color_space:             f.color_space     ?? "",
+      hdr_tag:                 f.hdr_format      ?? "",
+      preserve_dv:             prefs.preserveDv,
+      default_sub_lang:        prefs.defaultSubLang,
+      external_subs:           f.external_subs   ?? [],
+    };
+  }
+
+  /** Aperçu de la commande FFmpeg d'un fichier, d'après les réglages actuels. */
+  async function previewCommand(
+    f: AppFile,
+    outputDir: string,
+  ): Promise<{ command: string; multiline: string; warning: string | null }> {
+    return invoke("preview_ffmpeg_command", { job: buildJob(f, uuid(), outputDir) });
+  }
 
   async function startEncoding(outputDir: string) {
     const files = filesStore.files;
     if (!files.length || encoding) return;
     encoding = true;
+    currentCommand = null;
     summary  = null;
     manuallyCancelled = false;
 
@@ -228,62 +307,7 @@ function createEncodingStore() {
       const id = uuid();
       jobIdToPath.set(id, f.path);          // enregistrement dans la map
       pathToJobId.set(f.path, id);
-
-      const outExt = prefs.container === "mp4" ? ".mp4" : ".mkv";
-      const dir    = outputDir.replace(/[\\\/]+$/, "");
-
-      // Résoudre la règle audio pour chaque stream selon son codec source
-      const rules = prefs.audioCodecRules;
-      const streamAudioRules: Record<string, { action: "copy" | "reencode"; targetCodec: AudioCodec }> = {};
-      f.streams
-        .filter((s) => s.codec_type === "audio")
-        .forEach((s) => {
-          const srcCodec = s.codec_name.toLowerCase();
-          const rule = rules[srcCodec] ?? rules["__default__"] ?? { action: "reencode", targetCodec: "aac" };
-          streamAudioRules[s.index.toString()] = rule;
-        });
-
-      // Résoudre la règle sous-titre pour chaque stream selon son codec source
-      const subRules = prefs.subtitleCodecRules;
-      const streamSubtitleRules: Record<string, { action: "copy" | "convert"; targetCodec: SubtitleTargetCodec }> = {};
-      f.streams
-        .filter((s) => s.codec_type === "subtitle")
-        .forEach((s) => {
-          const srcCodec = s.codec_name.toLowerCase();
-          const rule = subRules[srcCodec] ?? subRules["__default__"] ?? { action: "copy", targetCodec: "srt" as SubtitleTargetCodec };
-          streamSubtitleRules[s.index.toString()] = rule;
-        });
-
-      return {
-        job_id:             id,
-        input_path:         f.path,
-        output_path:        `${dir}\\${f.output_name}${outExt}`,
-        audio_langs:        [...(filesStore.fileSelAudio.get(f.path) ?? filesStore.selAudio)],
-        sub_langs:          [...(filesStore.fileSelSubs.get(f.path)  ?? filesStore.selSubs)],
-        audio_overrides:    filesStore.audioOverrides[f.path] ?? {},
-        sub_overrides:      filesStore.subOverrides[f.path]   ?? {},
-        streams:            f.streams,
-        stream_audio_rules:    streamAudioRules,
-        stream_subtitle_rules: streamSubtitleRules,
-        duration_secs:      f.duration_secs,
-        fps:                     f.fps ?? 25,
-        crf:                     prefs.crf,
-        preset:                  prefs.preset,
-        video_mode:              prefs.videoMode,
-        audio_bitrate:           prefs.audioBitrate,
-        spatial_aq:              prefs.spatialAq,
-        temporal_aq:             prefs.temporalAq,
-        aq_strength:             prefs.aqStrength,
-        multipass:               prefs.multipass,
-        container:               prefs.container,
-        color_primaries:         f.color_primaries ?? "",
-        color_transfer:          f.color_transfer  ?? "",
-        color_space:             f.color_space     ?? "",
-        hdr_tag:                 f.hdr_format      ?? "",
-        preserve_dv:             prefs.preserveDv,
-        default_sub_lang:        prefs.defaultSubLang,
-        external_subs:           f.external_subs   ?? [],
-      };
+      return buildJob(f, id, outputDir);
     });
 
     // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
@@ -640,6 +664,7 @@ function createEncodingStore() {
   function clearSummary() {
     summary  = null;
     progress = null;
+    currentCommand = null;
   }
 
   // ─── Exports ──────────────────────────────────────────────────────────────
@@ -649,12 +674,14 @@ function createEncodingStore() {
     get paused()             { return paused; },
     get progress()           { return progress; },
     get summary()            { return summary; },
+    get currentCommand()     { return currentCommand; },
     get logs()               { return logs; },
     get extractingSubs()     { return extractingSubs; },
     get subExtractProgress() { return subExtractProgress; },
 
     listenEvents,
     startEncoding,
+    previewCommand,
     cancelEncoding,
     reorderQueue,
     pauseEncoding,

@@ -170,6 +170,7 @@ fn main() {
             commands::encoding::analyze_file,
             commands::encoding::clean_filename,
             commands::encoding::start_encoding,
+            commands::encoding::preview_ffmpeg_command,
             commands::encoding::cancel_encoding,
             commands::encoding::pause_encoding,
             commands::encoding::resume_encoding,

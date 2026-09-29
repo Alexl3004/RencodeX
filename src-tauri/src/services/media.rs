@@ -31,6 +31,43 @@ use crate::commands::settings::load_config;
 /// Valeur de `default_sub_lang` : aucune piste de sous-titres par défaut.
 pub const DEFAULT_SUB_NONE: &str = "__none__";
 
+/// Met un argument entre guillemets s'il contient des espaces ou des caractères
+/// spéciaux, pour que la commande affichée soit copiable/collable dans un terminal.
+pub fn quote_arg(arg: &str) -> String {
+    let needs_quote = arg.is_empty()
+        || arg.chars().any(|c| c.is_whitespace() || "\"'$`\\&|;<>()[]{}*?!#~".contains(c));
+    if needs_quote {
+        format!("\"{}\"", arg.replace('"', "\\\""))
+    } else {
+        arg.to_string()
+    }
+}
+
+/// Reconstruit la ligne de commande FFmpeg complète (pour affichage dans le front).
+pub fn format_command_line(program: &str, args: &[String]) -> String {
+    let mut out = quote_arg(program);
+    for a in args {
+        out.push(' ');
+        out.push_str(&quote_arg(a));
+    }
+    out
+}
+
+/// Variante lisible : une option (et sa valeur) par ligne. Affichage uniquement —
+/// pour copier/coller, utiliser `format_command_line`.
+pub fn format_command_multiline(program: &str, args: &[String]) -> String {
+    let mut out = quote_arg(program);
+    for (i, a) in args.iter().enumerate() {
+        if i > 0 && a.starts_with('-') && a.len() > 1 {
+            out.push_str("\n  ");
+        } else {
+            out.push(' ');
+        }
+        out.push_str(&quote_arg(a));
+    }
+    out
+}
+
 /// Vrai si le titre d'une piste indique une piste « forcée » ou pour malentendants :
 /// on évite de la choisir comme piste par défaut quand une piste complète existe.
 pub fn is_forced_or_sdh_title(title: &str) -> bool {
@@ -226,6 +263,294 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
     })
 }
 
+/// Construit les arguments FFmpeg d'un job (sans le binaire ni le spawn).
+///
+/// Fonction pure, partagée entre l'encodage réel et l'aperçu de commande affiché
+/// dans le front. Retourne les arguments et, le cas échéant, l'avertissement de
+/// repli audio (aucune piste ne correspond aux langues demandées).
+pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
+    let mut audio_fallback_warning: Option<String> = None;
+
+    // Build FFmpeg args
+
+    // ⚠️ Ordre critique : tous les -i doivent précéder les -map.
+    // Input 0 = fichier principal, inputs 1..N = sous-titres externes.
+    let mut cmd_args: Vec<String> = vec![
+        "-i".into(), job.input_path.clone(),
+    ];
+
+    // Inputs externes sous-titres (index 1, 2, … dans la liste FFmpeg)
+    for ext in &job.external_subs {
+        cmd_args.extend(["-i".into(), ext.path.clone()]);
+    }
+
+    cmd_args.extend(["-map".into(), "0:v:0".into()]);
+
+    let audio_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "audio").collect();
+    let mut audio_codec_args: Vec<String> = Vec::new();
+    let mut audio_index = 0usize;
+    for stream in &audio_streams {
+        let raw_lang = normalize_lang(&stream.language);
+        let eff_lang = job.audio_overrides.get(&stream.index.to_string())
+            .map(|s| s.as_str()).unwrap_or(&raw_lang).to_string();
+
+        let include = job.audio_langs.contains(&eff_lang)
+            || (eff_lang == "und" && job.audio_langs.contains(&"und".to_string()));
+
+        if include {
+            cmd_args.push("-map".into());
+            cmd_args.push(format!("0:{}", stream.index));
+
+            // Résoudre la règle pour ce stream
+            let default_rule = crate::models::StreamAudioRule {
+                action: "reencode".to_string(),
+                target_codec: "aac".to_string(),
+            };
+            let rule = job.stream_audio_rules
+                .get(&stream.index.to_string())
+                .unwrap_or(&default_rule);
+
+            if rule.action == "copy" {
+                audio_codec_args.extend([
+                    format!("-c:a:{}", audio_index), "copy".into(),
+                    format!("-metadata:s:a:{}", audio_index), format!("language={}", eff_lang),
+                ]);
+            } else {
+                let codec = match rule.target_codec.as_str() {
+                    "ac3"  => "ac3",
+                    "opus" => "libopus",
+                    _      => "aac",
+                };
+                audio_codec_args.extend([
+                    format!("-c:a:{}", audio_index), codec.into(),
+                    format!("-b:a:{}", audio_index), format!("{}k", job.audio_bitrate),
+                    format!("-metadata:s:a:{}", audio_index), format!("language={}", eff_lang),
+                ]);
+            }
+            audio_index += 1;
+        }
+    }
+    if audio_index == 0 {
+        // Fallback : aucune piste ne correspond aux langues — on mappe tout et on applique la règle __default__.
+        // BUG-05 : on avertit explicitement l'UI et les logs Rust pour que l'utilisateur sache
+        // que des pistes non désirées (commentaires, audiodescription…) peuvent être incluses.
+        let langs_str = job.audio_langs.join(", ");
+        eprintln!(
+            "[WARN][audio-fallback] Aucune piste audio ne correspond aux langues [{}] \
+             pour « {} » — fallback sur 0:a (toutes les pistes incluses).",
+            langs_str,
+            job.input_path,
+        );
+        audio_fallback_warning = Some(format!(
+            "Aucune piste audio ne correspond aux langues demandées [{}]. \
+             Toutes les pistes audio sont incluses en fallback.",
+            langs_str,
+        ));
+        cmd_args.extend(["-map".into(), "0:a".into()]);
+        let default_rule = crate::models::StreamAudioRule {
+            action: "reencode".to_string(),
+            target_codec: "aac".to_string(),
+        };
+        let rule = job.stream_audio_rules.get("__default__").unwrap_or(&default_rule);
+        if rule.action == "copy" {
+            audio_codec_args.extend(["-c:a".into(), "copy".into()]);
+        } else {
+            let codec = match rule.target_codec.as_str() {
+                "ac3"  => "ac3",
+                "opus" => "libopus",
+                _      => "aac",
+            };
+            audio_codec_args.extend(["-c:a".into(), codec.into(), "-b:a".into(), format!("{}k", job.audio_bitrate)]);
+        }
+    }
+
+    let sub_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "subtitle").collect();
+    let mut sub_mapped = false;
+    let mut sub_index = 0usize;
+    let mut sub_meta: Vec<String> = Vec::new();
+    // (langue, titre) de chaque piste de sous-titres de SORTIE, dans l'ordre → flag « par défaut »
+    let mut out_subs: Vec<(String, String)> = Vec::new();
+    // Codec args par piste (index → args), pour gérer les conversions mixtes
+    let mut sub_codec_args: Vec<String> = Vec::new();
+
+    // Règle par défaut : copier, ou convertir selon le container si non spécifié
+    let default_sub_rule = StreamSubtitleRule {
+        action: "copy".to_string(),
+        target_codec: if job.container == "mp4" { "mov_text".to_string() } else { "srt".to_string() },
+    };
+
+    for stream in &sub_streams {
+        let raw_lang = normalize_lang(&stream.language);
+        let eff_lang = job.sub_overrides.get(&stream.index.to_string())
+            .map(|s| s.as_str()).unwrap_or(&raw_lang).to_string();
+        if job.sub_langs.contains(&eff_lang) {
+            cmd_args.push("-map".into());
+            cmd_args.push(format!("0:{}", stream.index));
+            sub_meta.extend([
+                format!("-metadata:s:s:{}", sub_index), format!("language={}", eff_lang),
+            ]);
+            out_subs.push((eff_lang.clone(), stream.title.clone()));
+
+            // Résoudre la règle pour ce stream (par codec source, puis __default__)
+            let src_codec = stream.codec_name.to_lowercase();
+            let rule = job.stream_subtitle_rules
+                .get(&stream.index.to_string())
+                .unwrap_or_else(|| {
+                    job.stream_subtitle_rules
+                        .get(&src_codec)
+                        .unwrap_or(&default_sub_rule)
+                });
+
+            if rule.action == "copy" {
+                sub_codec_args.extend([
+                    format!("-c:s:{}", sub_index), "copy".into(),
+                ]);
+            } else {
+                // Conversion : choisir l'encodeur ffmpeg selon le codec cible
+                let ffmpeg_codec = match rule.target_codec.as_str() {
+                    "ass"      => "ass",
+                    "mov_text" => "mov_text",
+                    _          => "subrip",  // "srt" → encodeur subrip
+                };
+                sub_codec_args.extend([
+                    format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
+                ]);
+            }
+
+            sub_index += 1;
+            sub_mapped = true;
+        }
+    }
+    // ── Sous-titres externes (.srt / .ass) ───────────────────────────
+    // Les inputs externes sont à l'index 1 + i dans la liste FFmpeg.
+    // On mappe le premier (et unique) stream sous-titre de chaque input externe.
+    for (i, ext) in job.external_subs.iter().enumerate() {
+        let input_index = i + 1; // 0 = fichier principal
+        cmd_args.push("-map".into());
+        cmd_args.push(format!("{}:s:0", input_index));
+
+        sub_meta.extend([
+            format!("-metadata:s:s:{}", sub_index),
+            format!("language={}", ext.language),
+        ]);
+        if !ext.title.is_empty() {
+            sub_meta.extend([
+                format!("-metadata:s:s:{}", sub_index),
+                format!("title={}", ext.title),
+            ]);
+        }
+
+        let ffmpeg_codec = if ext.codec == "ass" { "ass" } else { "subrip" };
+        sub_codec_args.extend([
+            format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
+        ]);
+        out_subs.push((ext.language.clone(), ext.title.clone()));
+
+        sub_index += 1;
+        sub_mapped = true;
+    }
+
+    // Flag « par défaut » : la piste choisie est lue directement par les lecteurs.
+    let sub_disposition_args = subtitle_disposition_args(&out_subs, &job.default_sub_lang);
+
+    if !sub_mapped { cmd_args.push("-sn".into()); }
+
+    // ── Codec vidéo : copie ou réencodage NVENC ───────────────────────
+    if job.video_mode == "copy" {
+        // Remuxage pur : le flux vidéo est copié bit-à-bit, aucune dégradation.
+        // Les paramètres CRF, preset, AQ et multipass sont ignorés.
+        cmd_args.extend([
+            "-c:v".into(), "copy".into(),
+        ]);
+    } else {
+        // Paramètres d'encodage DYNAMIQUES (CRF et Preset depuis le job)
+        cmd_args.extend([
+            "-c:v".into(), "hevc_nvenc".into(),
+            "-profile:v".into(), "main10".into(),
+            "-pix_fmt".into(), "p010le".into(),
+            "-preset".into(), job.preset.clone(),
+            "-cq".into(), job.crf.to_string(),
+        ]);
+
+        // Préservation des métadonnées de couleur HDR
+        // Si les champs sont remplis (source HDR), on les copie explicitement.
+        // Si vides (source SDR), on ne touche pas — FFmpeg utilisera ses propres défauts.
+        if !job.color_primaries.is_empty() {
+            cmd_args.extend([
+                "-color_primaries".into(), job.color_primaries.clone(),
+                "-color_trc".into(),       job.color_transfer.clone(),
+                "-colorspace".into(),      job.color_space.clone(),
+            ]);
+        }
+        // color_range : les sources BD/streaming HDR sont toujours "tv" (limited range).
+        // On force "tv" si HDR, on laisse FFmpeg décider sinon.
+        if !job.hdr_tag.is_empty() {
+            cmd_args.extend(["-color_range".into(), "tv".into()]);
+        }
+
+        // Qualité NVENC avancée : AQ spatiale/temporelle + multipass
+        cmd_args.extend([
+            "-spatial-aq".into(), if job.spatial_aq { "1".into() } else { "0".into() },
+            "-temporal-aq".into(), if job.temporal_aq { "1".into() } else { "0".into() },
+        ]);
+        if job.spatial_aq || job.temporal_aq {
+            cmd_args.extend(["-aq-strength".into(), job.aq_strength.to_string()]);
+        }
+        // Dolby Vision — transmission du RPU à travers l'encodeur NVENC.
+        //
+        // `-strict experimental` est nécessaire parce que le support des
+        // side-data Dolby Vision (RPU) dans les encodeurs n'est pas encore
+        // stabilisé dans l'API publique de FFmpeg. Sans ce flag, FFmpeg
+        // silencieusement supprime les side-data DV et le fichier de sortie
+        // ne contiendra que la couche HDR10 de base.
+        //
+        // Pré-requis :
+        //   • FFmpeg ≥ 5.1 compilé avec le support Dolby Vision (libdovi ou
+        //     le patch interne, selon la build).
+        //   • Source contenant un flux DV valide (profil 5, 7 ou 8).
+        //   • Container MKV recommandé — MP4 ne supporte pas le DV RPU natif.
+        //
+        // Si la source ne contient pas de DV, le flag est inoffensif.
+        if job.preserve_dv {
+            cmd_args.extend(["-strict".into(), "experimental".into()]);
+        }
+
+        let multipass_val = match job.multipass.as_str() {
+            "qres" => "qres",
+            "fullres" => "fullres",
+            _ => "disabled",
+        };
+        cmd_args.extend(["-multipass".into(), multipass_val.into()]);
+    }
+
+    cmd_args.extend(audio_codec_args);
+    if !sub_meta.is_empty() {
+        cmd_args.extend(sub_meta);
+        // Les codecs sont spécifiés par piste via sub_codec_args (ex: -c:s:0 subrip -c:s:1 copy)
+        cmd_args.extend(sub_codec_args);
+        cmd_args.extend(sub_disposition_args);
+    }
+
+    // Conteneur de sortie : MKV (matroska) ou MP4
+    let container_fmt = if job.container == "mp4" { "mp4" } else { "matroska" };
+    cmd_args.extend([
+        "-map_metadata".into(), "0".into(),
+        "-map_chapters".into(), "0".into(),
+        "-f".into(), container_fmt.into(),
+        "-progress".into(), "pipe:1".into(),
+        "-nostats".into(),
+        "-stats_period".into(), "1".into(),
+        // BUG-07 : `-y` reste nécessaire pour éviter que FFmpeg ne bloque sur un
+        // prompt interactif, mais toute collision de nom de sortie a déjà été
+        // détectée et écartée plus haut (avant le spawn) — cet écrasement ne
+        // concerne donc plus que le fichier de sortie de cette exécution même.
+        "-y".into(),
+        job.output_path.clone(),
+    ]);
+
+    (cmd_args, audio_fallback_warning)
+}
+
 pub async fn start_encoding(
     app: AppHandle,
     jobs: Vec<EncodeJob>,
@@ -396,286 +721,15 @@ pub async fn start_encoding(
         // partiel sera supprimé au prochain démarrage (voir recover_from_crash).
         crate::utils::write_encode_marker(&job.output_path);
 
-        // Build FFmpeg args
-
-        // ⚠️ Ordre critique : tous les -i doivent précéder les -map.
-        // Input 0 = fichier principal, inputs 1..N = sous-titres externes.
-        let mut cmd_args: Vec<String> = vec![
-            "-i".into(), job.input_path.clone(),
-        ];
-
-        // Inputs externes sous-titres (index 1, 2, … dans la liste FFmpeg)
-        for ext in &job.external_subs {
-            cmd_args.extend(["-i".into(), ext.path.clone()]);
-        }
-
-        cmd_args.extend(["-map".into(), "0:v:0".into()]);
-
-        let audio_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "audio").collect();
-        let mut audio_codec_args: Vec<String> = Vec::new();
-        let mut audio_index = 0usize;
-        for stream in &audio_streams {
-            let raw_lang = normalize_lang(&stream.language);
-            let eff_lang = job.audio_overrides.get(&stream.index.to_string())
-                .map(|s| s.as_str()).unwrap_or(&raw_lang).to_string();
-
-            let include = job.audio_langs.contains(&eff_lang)
-                || (eff_lang == "und" && job.audio_langs.contains(&"und".to_string()));
-
-            if include {
-                cmd_args.push("-map".into());
-                cmd_args.push(format!("0:{}", stream.index));
-
-                // Résoudre la règle pour ce stream
-                let default_rule = crate::models::StreamAudioRule {
-                    action: "reencode".to_string(),
-                    target_codec: "aac".to_string(),
-                };
-                let rule = job.stream_audio_rules
-                    .get(&stream.index.to_string())
-                    .unwrap_or(&default_rule);
-
-                if rule.action == "copy" {
-                    audio_codec_args.extend([
-                        format!("-c:a:{}", audio_index), "copy".into(),
-                        format!("-metadata:s:a:{}", audio_index), format!("language={}", eff_lang),
-                    ]);
-                } else {
-                    let codec = match rule.target_codec.as_str() {
-                        "ac3"  => "ac3",
-                        "opus" => "libopus",
-                        _      => "aac",
-                    };
-                    audio_codec_args.extend([
-                        format!("-c:a:{}", audio_index), codec.into(),
-                        format!("-b:a:{}", audio_index), format!("{}k", job.audio_bitrate),
-                        format!("-metadata:s:a:{}", audio_index), format!("language={}", eff_lang),
-                    ]);
-                }
-                audio_index += 1;
-            }
-        }
-        if audio_index == 0 {
-            // Fallback : aucune piste ne correspond aux langues — on mappe tout et on applique la règle __default__.
-            // BUG-05 : on avertit explicitement l'UI et les logs Rust pour que l'utilisateur sache
-            // que des pistes non désirées (commentaires, audiodescription…) peuvent être incluses.
-            let langs_str = job.audio_langs.join(", ");
-            eprintln!(
-                "[WARN][audio-fallback] Aucune piste audio ne correspond aux langues [{}] \
-                 pour « {} » — fallback sur 0:a (toutes les pistes incluses).",
-                langs_str,
-                job.input_path,
-            );
+        // Build FFmpeg args (logique partagée avec l'aperçu de commande)
+        let (cmd_args, audio_fallback_warning) = build_ffmpeg_args(job);
+        if let Some(message) = audio_fallback_warning {
             let _ = app.emit("encode-warning", serde_json::json!({
                 "job_id":  job.job_id,
                 "file":    job.input_path,
-                "message": format!(
-                    "Aucune piste audio ne correspond aux langues demandées [{}]. \
-                     Toutes les pistes audio sont incluses en fallback.",
-                    langs_str,
-                ),
+                "message": message,
             }));
-            cmd_args.extend(["-map".into(), "0:a".into()]);
-            let default_rule = crate::models::StreamAudioRule {
-                action: "reencode".to_string(),
-                target_codec: "aac".to_string(),
-            };
-            let rule = job.stream_audio_rules.get("__default__").unwrap_or(&default_rule);
-            if rule.action == "copy" {
-                audio_codec_args.extend(["-c:a".into(), "copy".into()]);
-            } else {
-                let codec = match rule.target_codec.as_str() {
-                    "ac3"  => "ac3",
-                    "opus" => "libopus",
-                    _      => "aac",
-                };
-                audio_codec_args.extend(["-c:a".into(), codec.into(), "-b:a".into(), format!("{}k", job.audio_bitrate)]);
-            }
         }
-
-        let sub_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "subtitle").collect();
-        let mut sub_mapped = false;
-        let mut sub_index = 0usize;
-        let mut sub_meta: Vec<String> = Vec::new();
-        // (langue, titre) de chaque piste de sous-titres de SORTIE, dans l'ordre → flag « par défaut »
-        let mut out_subs: Vec<(String, String)> = Vec::new();
-        // Codec args par piste (index → args), pour gérer les conversions mixtes
-        let mut sub_codec_args: Vec<String> = Vec::new();
-
-        // Règle par défaut : copier, ou convertir selon le container si non spécifié
-        let default_sub_rule = StreamSubtitleRule {
-            action: "copy".to_string(),
-            target_codec: if job.container == "mp4" { "mov_text".to_string() } else { "srt".to_string() },
-        };
-
-        for stream in &sub_streams {
-            let raw_lang = normalize_lang(&stream.language);
-            let eff_lang = job.sub_overrides.get(&stream.index.to_string())
-                .map(|s| s.as_str()).unwrap_or(&raw_lang).to_string();
-            if job.sub_langs.contains(&eff_lang) {
-                cmd_args.push("-map".into());
-                cmd_args.push(format!("0:{}", stream.index));
-                sub_meta.extend([
-                    format!("-metadata:s:s:{}", sub_index), format!("language={}", eff_lang),
-                ]);
-                out_subs.push((eff_lang.clone(), stream.title.clone()));
-
-                // Résoudre la règle pour ce stream (par codec source, puis __default__)
-                let src_codec = stream.codec_name.to_lowercase();
-                let rule = job.stream_subtitle_rules
-                    .get(&stream.index.to_string())
-                    .unwrap_or_else(|| {
-                        job.stream_subtitle_rules
-                            .get(&src_codec)
-                            .unwrap_or(&default_sub_rule)
-                    });
-
-                if rule.action == "copy" {
-                    sub_codec_args.extend([
-                        format!("-c:s:{}", sub_index), "copy".into(),
-                    ]);
-                } else {
-                    // Conversion : choisir l'encodeur ffmpeg selon le codec cible
-                    let ffmpeg_codec = match rule.target_codec.as_str() {
-                        "ass"      => "ass",
-                        "mov_text" => "mov_text",
-                        _          => "subrip",  // "srt" → encodeur subrip
-                    };
-                    sub_codec_args.extend([
-                        format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
-                    ]);
-                }
-
-                sub_index += 1;
-                sub_mapped = true;
-            }
-        }
-        // ── Sous-titres externes (.srt / .ass) ───────────────────────────
-        // Les inputs externes sont à l'index 1 + i dans la liste FFmpeg.
-        // On mappe le premier (et unique) stream sous-titre de chaque input externe.
-        for (i, ext) in job.external_subs.iter().enumerate() {
-            let input_index = i + 1; // 0 = fichier principal
-            cmd_args.push("-map".into());
-            cmd_args.push(format!("{}:s:0", input_index));
-
-            sub_meta.extend([
-                format!("-metadata:s:s:{}", sub_index),
-                format!("language={}", ext.language),
-            ]);
-            if !ext.title.is_empty() {
-                sub_meta.extend([
-                    format!("-metadata:s:s:{}", sub_index),
-                    format!("title={}", ext.title),
-                ]);
-            }
-
-            let ffmpeg_codec = if ext.codec == "ass" { "ass" } else { "subrip" };
-            sub_codec_args.extend([
-                format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
-            ]);
-            out_subs.push((ext.language.clone(), ext.title.clone()));
-
-            sub_index += 1;
-            sub_mapped = true;
-        }
-
-        // Flag « par défaut » : la piste choisie est lue directement par les lecteurs.
-        let sub_disposition_args = subtitle_disposition_args(&out_subs, &job.default_sub_lang);
-
-        if !sub_mapped { cmd_args.push("-sn".into()); }
-
-        // ── Codec vidéo : copie ou réencodage NVENC ───────────────────────
-        if job.video_mode == "copy" {
-            // Remuxage pur : le flux vidéo est copié bit-à-bit, aucune dégradation.
-            // Les paramètres CRF, preset, AQ et multipass sont ignorés.
-            cmd_args.extend([
-                "-c:v".into(), "copy".into(),
-            ]);
-        } else {
-            // Paramètres d'encodage DYNAMIQUES (CRF et Preset depuis le job)
-            cmd_args.extend([
-                "-c:v".into(), "hevc_nvenc".into(),
-                "-profile:v".into(), "main10".into(),
-                "-pix_fmt".into(), "p010le".into(),
-                "-preset".into(), job.preset.clone(),
-                "-cq".into(), job.crf.to_string(),
-            ]);
-
-            // Préservation des métadonnées de couleur HDR
-            // Si les champs sont remplis (source HDR), on les copie explicitement.
-            // Si vides (source SDR), on ne touche pas — FFmpeg utilisera ses propres défauts.
-            if !job.color_primaries.is_empty() {
-                cmd_args.extend([
-                    "-color_primaries".into(), job.color_primaries.clone(),
-                    "-color_trc".into(),       job.color_transfer.clone(),
-                    "-colorspace".into(),      job.color_space.clone(),
-                ]);
-            }
-            // color_range : les sources BD/streaming HDR sont toujours "tv" (limited range).
-            // On force "tv" si HDR, on laisse FFmpeg décider sinon.
-            if !job.hdr_tag.is_empty() {
-                cmd_args.extend(["-color_range".into(), "tv".into()]);
-            }
-
-            // Qualité NVENC avancée : AQ spatiale/temporelle + multipass
-            cmd_args.extend([
-                "-spatial-aq".into(), if job.spatial_aq { "1".into() } else { "0".into() },
-                "-temporal-aq".into(), if job.temporal_aq { "1".into() } else { "0".into() },
-            ]);
-            if job.spatial_aq || job.temporal_aq {
-                cmd_args.extend(["-aq-strength".into(), job.aq_strength.to_string()]);
-            }
-            // Dolby Vision — transmission du RPU à travers l'encodeur NVENC.
-            //
-            // `-strict experimental` est nécessaire parce que le support des
-            // side-data Dolby Vision (RPU) dans les encodeurs n'est pas encore
-            // stabilisé dans l'API publique de FFmpeg. Sans ce flag, FFmpeg
-            // silencieusement supprime les side-data DV et le fichier de sortie
-            // ne contiendra que la couche HDR10 de base.
-            //
-            // Pré-requis :
-            //   • FFmpeg ≥ 5.1 compilé avec le support Dolby Vision (libdovi ou
-            //     le patch interne, selon la build).
-            //   • Source contenant un flux DV valide (profil 5, 7 ou 8).
-            //   • Container MKV recommandé — MP4 ne supporte pas le DV RPU natif.
-            //
-            // Si la source ne contient pas de DV, le flag est inoffensif.
-            if job.preserve_dv {
-                cmd_args.extend(["-strict".into(), "experimental".into()]);
-            }
-
-            let multipass_val = match job.multipass.as_str() {
-                "qres" => "qres",
-                "fullres" => "fullres",
-                _ => "disabled",
-            };
-            cmd_args.extend(["-multipass".into(), multipass_val.into()]);
-        }
-
-        cmd_args.extend(audio_codec_args);
-        if !sub_meta.is_empty() {
-            cmd_args.extend(sub_meta);
-            // Les codecs sont spécifiés par piste via sub_codec_args (ex: -c:s:0 subrip -c:s:1 copy)
-            cmd_args.extend(sub_codec_args);
-            cmd_args.extend(sub_disposition_args);
-        }
-
-        // Conteneur de sortie : MKV (matroska) ou MP4
-        let container_fmt = if job.container == "mp4" { "mp4" } else { "matroska" };
-        cmd_args.extend([
-            "-map_metadata".into(), "0".into(),
-            "-map_chapters".into(), "0".into(),
-            "-f".into(), container_fmt.into(),
-            "-progress".into(), "pipe:1".into(),
-            "-nostats".into(),
-            "-stats_period".into(), "1".into(),
-            // BUG-07 : `-y` reste nécessaire pour éviter que FFmpeg ne bloque sur un
-            // prompt interactif, mais toute collision de nom de sortie a déjà été
-            // détectée et écartée plus haut (avant le spawn) — cet écrasement ne
-            // concerne donc plus que le fichier de sortie de cette exécution même.
-            "-y".into(),
-            job.output_path.clone(),
-        ]);
 
         // Spawn ffmpeg
         // BUG-04 : CREATE_NO_WINDOW uniquement sur Windows.
