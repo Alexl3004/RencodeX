@@ -4,6 +4,7 @@ version = "1.0.3"
 description = "RenCodeX – Video Encoder (H265/HEVC NVENC)"
 authors = ["you"]
 edition = "2021"
+autotests = false   # les binaires de test sont listés explicitement plus bas
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -63,25 +64,58 @@ tempfile = "3"
 [features]
 custom-protocol = ["tauri/custom-protocol"]
 
-# ── Tests d'intégration P1 ────────────────────────────────────────────────────
+# ── Cibles compilées par `cargo test` ────────────────────────────────────────
+# Le lib et le bin n'ont AUCUN test unitaire : sans ces lignes, cargo compile et
+# lie quand même deux exécutables « vides » (dont main.rs, énorme à cause de
+# tauri) ainsi que les doc-tests. Si vous ajoutez un jour des `#[cfg(test)]`
+# dans src/, remettez `test = true` sur la cible concernée.
+[lib]
+test    = false
+doctest = false
+
+[[bin]]
+name = "rencodex"
+path = "src/main.rs"
+test = false
+
+# ── Profils : uniquement dev/test (n'affectent PAS `--release`) ──────────────
+[profile.dev]
+debug = "line-tables-only"   # backtraces de panic OK, PDB beaucoup plus léger → link rapide
+
+[profile.test]
+debug = "line-tables-only"
+
+# Dépendances (tauri, sqlx, tokio…) : optimisées une seule fois, jamais recompilées
+# tant que Cargo.lock ne change pas. Rend aussi les tests DB plus rapides.
+[profile.dev.package."*"]
+opt-level = 1
+
+# ── Tests d'intégration ──────────────────────────────────────────────────────
+# 1 binaire « isolated » (tests/isolated.rs) regroupe les suites qui ne touchent
+# aucun état global du crate → 1 seul link au lieu de 7.
+[[test]]
+name = "isolated"
+path = "tests/isolated.rs"
+
+# Ces suites modifient des globals partagés (groupes, sources, tags, providers…)
+# ou lisent du comportement dépendant d'eux : elles restent chacune dans leur
+# propre processus, sinon les tests deviendraient aléatoires.
+[[test]]
+name = "tests"
+path = "tests/tests.rs"
 
 [[test]]
-name = "p1_settings"
-path = "tests/tests_p1_settings.rs"
+name = "tests_extended"
+path = "tests/tests_extended.rs"
 
 [[test]]
-name = "p1_db_reset"
-path = "tests/tests_p1_db_reset.rs"
+name = "tests_custom_groups"
+path = "tests/tests_custom_groups.rs"
+
+[[test]]
+name = "tests_sources"
+path = "tests/tests_sources.rs"
 
 [[test]]
 name = "p1_merge"
 path = "tests/tests_p1_merge.rs"
-harness = true
-
-[[test]]
-name = "crash_recovery"
-path = "tests/tests_crash_recovery.rs"
-
-[[test]]
-name = "p2_lang_tags_region"
-path = "tests/tests_p2_lang_tags_region.rs"

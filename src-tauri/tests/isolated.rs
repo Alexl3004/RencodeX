@@ -1,0 +1,32 @@
+//! Binaire de test unique regroupant les suites d'intégration qui n'utilisent
+//! aucun état global partagé du crate (donc sans risque de course entre elles).
+//!
+//! Pourquoi : chaque fichier de `tests/` liste dans un binaire séparé, et le
+//! link sous Windows/MSVC coûte cher. En regrouper 7 ici évite 6 links.
+//!
+//! Les suites qui modifient des globals (tests.rs, tests_extended.rs,
+//! tests_custom_groups.rs, tests_sources.rs, tests_p1_merge.rs) restent
+//! volontairement à part : dans un même processus elles se marcheraient dessus.
+
+#[path = "tests_crash_recovery.rs"]
+mod tests_crash_recovery;
+
+#[path = "tests_crypto.rs"]
+mod tests_crypto;
+
+#[path = "tests_disk_space.rs"]
+mod tests_disk_space;
+
+#[path = "tests_p1_db_reset.rs"]
+mod tests_p1_db_reset;
+
+#[path = "tests_p1_settings.rs"]
+mod tests_p1_settings;
+
+#[path = "tests_p2_lang_tags_region.rs"]
+mod tests_p2_lang_tags_region;
+
+// Manipule des variables d'environnement, mais uniquement RENCODEX_* et
+// sérialisées par son propre Mutex : aucune autre suite ci-dessus n'y touche.
+#[path = "tests_resolve_config.rs"]
+mod tests_resolve_config;
