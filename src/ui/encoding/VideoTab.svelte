@@ -252,7 +252,7 @@
   }
   .mode-tags { display: flex; flex-wrap: wrap; gap: 4px; }
   .tag {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 2px 6px;
     border-radius: 3px;
@@ -283,7 +283,7 @@
   }
   .callout strong { color: var(--color-text); font-weight: 600; }
   .callout code {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     background: var(--color-panel);
     border: 1px solid var(--color-border);
@@ -297,14 +297,14 @@
   }
   .callout--info strong { color: var(--color-accent); }
   .callout--warn {
-    background: color-mix(in srgb, #e5a020 6%, var(--color-surface));
-    border-color: color-mix(in srgb, #e5a020 30%, var(--color-border));
-    color: color-mix(in srgb, #e5a020 70%, var(--color-subtext));
+    background: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
+    border-color: color-mix(in srgb, var(--color-warning) 30%, var(--color-border));
+    color: color-mix(in srgb, var(--color-warning) 70%, var(--color-subtext));
   }
-  .callout--warn strong { color: #e5a020; }
+  .callout--warn strong { color: var(--color-warning); }
   .callout--warn code {
-    background: color-mix(in srgb, #e5a020 8%, var(--color-panel));
-    border-color: color-mix(in srgb, #e5a020 25%, var(--color-border));
+    background: color-mix(in srgb, var(--color-warning) 8%, var(--color-panel));
+    border-color: color-mix(in srgb, var(--color-warning) 25%, var(--color-border));
   }
   .callout-icon {
     flex-shrink: 0;
@@ -312,7 +312,7 @@
     color: var(--color-subtext2);
   }
   .callout--info .callout-icon { color: var(--color-accent); }
-  .callout--warn .callout-icon { color: #e5a020; }
+  .callout--warn .callout-icon { color: var(--color-warning); }
 
   /* ── Dolby Vision ───────────────────────────────────────────────────────── */
   .dv-section {
@@ -347,7 +347,7 @@
   .dv-pill {
     font-size: 9px;
     font-weight: 600;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     padding: 2px 6px;
     border-radius: 3px;
     background: var(--color-panel);
@@ -356,9 +356,9 @@
     letter-spacing: 0.03em;
   }
   .dv-pill--active {
-    background: color-mix(in srgb, #e5a020 10%, var(--color-panel));
-    border-color: color-mix(in srgb, #e5a020 35%, var(--color-border));
-    color: #e5a020;
+    background: color-mix(in srgb, var(--color-warning) 10%, var(--color-panel));
+    border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
+    color: var(--color-warning);
   }
 
   /* Toggle switch */
@@ -414,7 +414,7 @@
     margin: 0;
   }
   .dv-hint code {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     background: var(--color-panel);
     border: 1px solid var(--color-border);

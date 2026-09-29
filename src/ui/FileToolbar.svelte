@@ -258,11 +258,9 @@
   }
 
   .section-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext);
     white-space: nowrap;
     opacity: 0.6;
@@ -303,7 +301,7 @@
     border: none;
     background: transparent;
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 500;
     cursor: pointer;
@@ -337,7 +335,7 @@
     border: none;
     background: transparent;
     color: var(--color-text);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 500;
     cursor: pointer;
@@ -419,7 +417,7 @@
   }
 
   .output-path-text {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-text);
     white-space: nowrap;
@@ -475,11 +473,9 @@
 
   :global(.history-header) {
     padding: 4px 12px 6px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext);
     opacity: 0.6;
     border-bottom: 1px solid var(--color-border);
@@ -492,7 +488,7 @@
     justify-content: space-between;
     width: 100%;
     padding: 6px 12px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-text);
     text-align: left;

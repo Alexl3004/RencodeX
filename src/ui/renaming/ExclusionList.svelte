@@ -294,7 +294,7 @@
 
 <style>
   code {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
   }
@@ -379,7 +379,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 400;
     line-height: 15px;
@@ -393,7 +393,7 @@
   .text-input {
     flex: 1;
     min-width: 0;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     padding: 10px 12px;
     border-radius: var(--radius-sm);
@@ -425,7 +425,7 @@
     border: 1px solid var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
     color: var(--color-text);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     cursor: pointer;
     white-space: nowrap;
@@ -468,7 +468,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     user-select: text;
   }

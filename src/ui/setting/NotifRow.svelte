@@ -148,7 +148,7 @@
       <!-- Header champs -->
       <div class="fields-panel-header">
         <span
-          class="font-mono text-[9px] uppercase tracking-wider"
+          class="font-mono text-[9px] "
           style="color: var(--color-subtext);">Champs inclus dans l'embed</span
         >
         <div class="flex gap-2">
@@ -190,7 +190,7 @@
       <!-- Note personnalisée -->
       <div class="custom-note-block">
         <label
-          class="font-mono text-[9px] uppercase tracking-wider"
+          class="font-mono text-[9px] "
           style="color: var(--color-subtext);"
           for="custom-note-{row.notifType}"
         >
@@ -315,7 +315,7 @@
     display: block;
   }
   .discord-card-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     color: var(--color-subtext);
     margin-top: 1px;
@@ -331,7 +331,7 @@
   }
 
   .field-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 1px 5px;
     border-radius: 999px;
@@ -344,13 +344,13 @@
   .field-badge--warn {
     background: color-mix(
       in srgb,
-      var(--color-danger, #e74c3c) 15%,
+      var(--color-danger) 15%,
       transparent
     );
-    color: var(--color-danger, #e74c3c);
+    color: var(--color-danger);
     border-color: color-mix(
       in srgb,
-      var(--color-danger, #e74c3c) 25%,
+      var(--color-danger) 25%,
       transparent
     );
   }
@@ -371,7 +371,7 @@
   }
 
   .micro-btn {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 2px 6px;
     border-radius: var(--radius-xs);
@@ -398,7 +398,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     padding: 3px 8px;
     border-radius: 999px;
@@ -445,7 +445,7 @@
     flex: 1;
   }
   .var-chip {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 2px 7px;
     border-radius: var(--radius-full);
@@ -469,7 +469,7 @@
     resize: vertical;
     min-height: 46px;
     padding: 7px 10px;
-    font-family: "DM Sans", sans-serif;
+    font-family: var(--font-ui), sans-serif;
     font-size: 11px;
     line-height: 1.45;
     border-radius: var(--radius-sm);
@@ -486,7 +486,7 @@
     color: var(--color-subtext2);
   }
   .custom-note-counter {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     text-align: right;
@@ -498,10 +498,8 @@
     gap: 5px;
   }
   .embed-preview-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
   .embed-mock {
@@ -544,7 +542,7 @@
     color: #f2f3f5;
   }
   .embed-mock-bot-tag {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 6px;
     font-weight: 700;
     padding: 0px 2px;
@@ -555,7 +553,7 @@
     line-height: 1.4;
   }
   .embed-mock-timestamp {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 7px;
     color: #949ba4;
     margin-left: auto;
@@ -578,26 +576,26 @@
     gap: 1px;
   }
   .embed-mock-field-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 600;
     color: #b5bac1;
   }
   .embed-mock-field-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: #5c6370;
   }
 
   .field-label {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin-bottom: 4px;
   }
   .field-input {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);

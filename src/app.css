@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;600&family=DM+Sans:wght@400;500;600&display=swap");
 @import "tailwindcss";
 @import "@skeletonlabs/skeleton";
 @import "@skeletonlabs/skeleton-svelte";
@@ -9,51 +8,59 @@
   display: none !important;
 }
 
-/* ── Dark theme (default) ─────────────────────────────────────────── */
+/* ── Dark theme (default) — gris neutre, accent gris clair ── */
 :root {
-  --color-surface: #14151b;
-  --color-panel: #1a1b22;
-  --color-panel2: #17181f;
-  --color-border: #262832;
-  --color-border2: #303240;
-  --color-accent: #7c6af7;
-  --color-accent2: #6d5ee0;
-  --color-danger: #e05252;
-  --color-success: #4dbb6a;
-  --color-warning: #d4a043;
-  --color-muted: #363948;
-  --color-text: #e6e8ef;
-  --color-subtext: #8b90a0;
-  --color-subtext2: #5c6070;
+  --color-surface: #212121;
+  --color-panel: #292929;
+  --color-panel2: #252525;
+  --color-field: #141414;
+  --color-border: #353535;
+  --color-border2: #3d3d3d;
+  --color-accent: #b8adad;
+  --color-accent2: #a29898;
+  --color-on-accent: #1c1d1f;
+  --color-danger: #c2504a;
+  --color-success: #5a9a6b;
+  --color-warning: #b8923f;
+  --color-muted: #454545;
+  --color-text: #e0e0e0;
+  --color-subtext: #a0a0a0;
+  --color-subtext2: #707070;
 
   --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
   --radius-full: 999px;
+
+  /* Polices système : rendu natif sur Windows, aucune ressource externe */
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;
+  --font-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Liberation Mono";
 }
 
-/* ── Light theme ──────────────────────────────────────────────────── */
+/* ── Light theme — gris fenêtre, champs blancs, sélection bleue ───── */
 .light {
-  --color-surface: #f4f5f9;
-  --color-panel: #ffffff;
-  --color-panel2: #eceef4;
-  --color-border: #dcdfe8;
-  --color-border2: #c9cdda;
-  --color-accent: #5b4bd6;
-  --color-accent2: #4f41bd;
-  --color-danger: #c0392b;
-  --color-success: #27834a;
-  --color-warning: #b07d20;
-  --color-muted: #c3c7d4;
-  --color-text: #1a1b22;
-  --color-subtext: #6f7280;
-  --color-subtext2: #a3a6b3;
+  --color-surface: #f0f0f0;
+  --color-panel: #e8e8e8;
+  --color-panel2: #ececec;
+  --color-field: #ffffff;
+  --color-border: #cfcfcf;
+  --color-border2: #c0c0c0;
+  --color-accent: #2f74ad;
+  --color-accent2: #296698;
+  --color-on-accent: #ffffff;
+  --color-danger: #b03a34;
+  --color-success: #2f7a4a;
+  --color-warning: #94702a;
+  --color-muted: #cccccc;
+  --color-text: #1a1a1a;
+  --color-subtext: #555555;
+  --color-subtext2: #8a8a8a;
 }
 
 /* ── Base ─────────────────────────────────────────────────────────── */
 body {
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-ui), sans-serif;
   font-size: 13px;
   background: var(--color-surface);
   color: var(--color-text);
@@ -109,7 +116,7 @@ body {
   gap: 5px;
   padding: 6px 14px;
   font-size: 12px;
-  font-family: "DM Sans", sans-serif;
+  font-family: inherit;
   font-weight: 500;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
@@ -118,13 +125,11 @@ body {
   cursor: pointer;
   transition: background 0.1s, border-color 0.12s, color 0.1s;
   user-select: none;
-  letter-spacing: 0.01em;
 }
 .btn:hover   { background: var(--color-muted); border-color: var(--color-subtext2); }
-.btn:active  { transform: translateY(1px); }
 .btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
 
-.btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: #fff; font-weight: 600; }
+.btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 500; }
 .btn-primary:hover { background: color-mix(in srgb, var(--color-accent) 82%, white); }
 
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
@@ -135,34 +140,28 @@ body {
 
 .btn-secondary { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
 .btn-secondary:hover { background: var(--color-panel2); border-color: var(--color-border2); color: var(--color-text); }
-.btn-secondary:active  { transform: translateY(1px); }
 .btn-secondary:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
 
 /* ── Section labels ───────────────────────────────────────────────── */
 .section-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: var(--color-subtext);
-  font-family: "Geist Mono", monospace;
 }
 
 /* ── Mono utility ─────────────────────────────────────────────────── */
-.font-mono { font-family: "Geist Mono", monospace; }
+.font-mono { font-family: var(--font-mono), monospace; }
 
 /* ── Table ────────────────────────────────────────────────────────── */
 .file-table { border-collapse: collapse; }
 .file-table th {
   background: var(--color-surface);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-align: left;
   color: var(--color-subtext);
   border-bottom: 1px solid var(--color-border);
   padding: 7px 12px;
-  font-family: "Geist Mono", monospace;
 }
 .file-table td {
   padding: 7px 12px;
@@ -191,8 +190,8 @@ progress::-webkit-progress-value { background: var(--color-accent);  border-radi
 input[type="text"],
 input[type="email"],
 input[type="password"] {
-  font-family: "Geist Mono", monospace;
-  background: var(--color-surface);
+  font-family: var(--font-mono), monospace;
+  background: var(--color-field, var(--color-surface));
   border: 1px solid var(--color-border);
   color: var(--color-text);
   border-radius: var(--radius-sm);
@@ -222,10 +221,10 @@ input[type="password"]:focus { border-color: var(--color-accent); }
   top: 2px; left: 2px;
   width: 11px; height: 11px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-text);
   transition: transform 0.15s;
 }
-.toggle.on::after { transform: translateX(15px); }
+.toggle.on::after { transform: translateX(15px); background: var(--color-on-accent); }
 
 /* ── Accent line decoration ───────────────────────────────────────── */
 .accent-bar { width: 3px; background: var(--color-accent); border-radius: 1px; }

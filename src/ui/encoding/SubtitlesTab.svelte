@@ -291,11 +291,9 @@
     gap: 8px;
   }
   .section-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--color-subtext2);
     margin-bottom: 2px;
   }
@@ -315,11 +313,9 @@
     margin-bottom: 2px;
   }
   .th {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext2);
   }
 
@@ -350,7 +346,7 @@
   .td--src { gap: 6px; flex-wrap: wrap; }
 
   .src-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 600;
     color: var(--color-subtext);
@@ -374,7 +370,7 @@
     opacity: 0.7;
   }
   .image-tag {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 600;
     color: var(--color-subtext2);
@@ -382,8 +378,6 @@
     border-radius: 3px;
     background: var(--color-surface);
     border: 1px dashed var(--color-border);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
   }
 
   .copy-label,
@@ -416,7 +410,7 @@
     opacity: 0.7;
   }
   :global(.target-segment [data-part="item-text"]) {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 600;
     padding: 2px 7px;
@@ -440,10 +434,8 @@
     gap: 8px;
   }
   .field-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
   .field-2col {
@@ -495,7 +487,7 @@
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--color-subtext);
@@ -540,7 +532,7 @@
   }
   .path-input {
     flex: 1;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     padding: 8px 10px;
     border-radius: var(--radius-sm);

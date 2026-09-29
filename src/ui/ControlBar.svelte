@@ -179,7 +179,7 @@
     padding: 5px 14px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -202,7 +202,7 @@
   .cb-btn--primary {
     background: var(--color-accent);
     border-color: var(--color-accent);
-    color: #fff;
+    color: var(--color-on-accent);
   }
 
   .cb-btn--primary:hover:not(:disabled) {

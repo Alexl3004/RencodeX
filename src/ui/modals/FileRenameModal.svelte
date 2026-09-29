@@ -302,15 +302,13 @@
     min-width: 0;
   }
   .header-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
     color: var(--color-accent);
   }
   .header-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -357,7 +355,7 @@
     gap: 4px;
   }
   .current-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-subtext);
     word-break: break-all;
@@ -368,11 +366,9 @@
   }
 
   .field-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
     color: var(--color-subtext);
   }
   .section {
@@ -389,7 +385,7 @@
   .name-input {
     width: 100%;
     padding: 7px 10px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     color: var(--color-text);
     background: var(--color-surface);
@@ -407,7 +403,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-accent);
     background: transparent;
@@ -425,7 +421,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
   }
@@ -433,7 +429,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     padding: 6px 10px;
     border-radius: var(--radius-sm);
@@ -486,7 +482,7 @@
     padding: 6px 14px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
@@ -503,7 +499,7 @@
   .footer-btn--primary {
     background: var(--color-accent);
     border-color: var(--color-accent);
-    color: #fff;
+    color: var(--color-on-accent);
   }
   .footer-btn--primary:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-accent) 85%, #000);

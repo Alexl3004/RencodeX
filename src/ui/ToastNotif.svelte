@@ -169,7 +169,7 @@
   }
 
   .toast-title {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 700;
     color: var(--color-text);
@@ -178,7 +178,7 @@
   }
 
   .toast-msg {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
     line-height: 1.45;
@@ -202,7 +202,7 @@
 
   /* Badge dédoublonnage */
   .toast-count {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     padding: 1px 5px;
@@ -241,7 +241,7 @@
     justify-content: flex-end;
   }
   .toast-action-btn {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 600;
     padding: 4px 12px;

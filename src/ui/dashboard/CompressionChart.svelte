@@ -284,19 +284,17 @@
     min-height: 16px;
   }
   .chart-title {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
   }
   .chart-hovered {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-accent);
   }
   .chart-hint {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
   }
@@ -307,7 +305,7 @@
     align-items: center;
     justify-content: center;
     height: 72px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-subtext2);
     text-align: center;
@@ -327,7 +325,7 @@
 
   /* Les textes SVG héritent de la police via CSS (fill via attribut class) */
   :global(.chart-svg .ax-label) {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     fill: var(--color-subtext);
   }

@@ -311,7 +311,7 @@
     gap: 5px;
     padding: 5px 10px;
     font-size: 11px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-weight: 500;
     color: var(--color-subtext);
     background: var(--color-panel);
@@ -394,18 +394,16 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 10px;
-    font-family: "Geist Mono", monospace;
+    font-size: 11px;
+    font-family: var(--font-mono), monospace;
     color: color-mix(in srgb, var(--color-success) 80%, var(--color-text));
     margin-bottom: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
   }
   .hero-label--accent {
     color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
   }
   .hero-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: clamp(22px, 5cqi, 36px);
     font-weight: 700;
     line-height: 1;
@@ -416,7 +414,7 @@
     color: var(--color-accent);
   }
   .hero-sub {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     color: color-mix(in srgb, var(--color-success) 55%, var(--color-subtext2));
   }
@@ -473,7 +471,7 @@
     margin-bottom: 12px;
   }
   .stat-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 20px;
     font-weight: 700;
     line-height: 1;
@@ -488,10 +486,8 @@
     margin-bottom: 14px; /* ← espace entre les deux chart-section */
   }
   .chart-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
   }
 
@@ -515,7 +511,7 @@
     padding-bottom: 24px;
   }
   .bar-y-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     white-space: nowrap;
@@ -535,7 +531,7 @@
     min-width: 0;
   }
   .bar-val {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -564,7 +560,7 @@
     opacity: 0.85;
   }
   .bar-col-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext2);
     padding-top: 4px;

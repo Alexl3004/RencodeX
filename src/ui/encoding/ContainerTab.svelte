@@ -110,7 +110,7 @@
     gap: 8px;
   }
   .cc-format {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 20px;
     font-weight: 700;
     color: var(--color-subtext);
@@ -124,7 +124,7 @@
     flex: 1;
   }
   .cc-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     letter-spacing: 0.04em;
     padding: 2px 6px;
@@ -148,7 +148,7 @@
     gap: 3px;
   }
   .cc-features li {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     padding-left: 10px;
@@ -170,8 +170,8 @@
     background: var(--color-surface);
   }
   .callout--warn {
-    background: color-mix(in srgb, var(--color-warning, #fbbf24) 5%, var(--color-surface));
-    border-color: color-mix(in srgb, var(--color-warning, #fbbf24) 25%, var(--color-border));
-    color: color-mix(in srgb, var(--color-warning, #fbbf24) 65%, var(--color-subtext));
+    background: color-mix(in srgb, var(--color-warning) 5%, var(--color-surface));
+    border-color: color-mix(in srgb, var(--color-warning) 25%, var(--color-border));
+    color: color-mix(in srgb, var(--color-warning) 65%, var(--color-subtext));
   }
 </style>

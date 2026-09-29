@@ -217,7 +217,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     cursor: pointer;
     white-space: nowrap;
@@ -272,7 +272,7 @@
   }
 
   .tag-pos {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext2);
     width: 16px;
@@ -318,7 +318,7 @@
     color: var(--color-subtext2);
   }
   .tag-empty {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     background: var(--color-surface);

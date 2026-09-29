@@ -443,7 +443,7 @@
           theme.setBackground(
             (e.currentTarget as HTMLInputElement).value.trim(),
           )}
-        placeholder="#14151b"
+        placeholder="#1c1d1f"
         maxlength="7"
         class="field-input px-2 py-1.5 w-24 text-center"
         aria-label="Code hexadécimal du fond"
@@ -480,20 +480,20 @@
 <style>
   .field-label {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin-bottom: 4px;
   }
   .field-hint {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin: 2px 0 6px;
     opacity: 0.7;
   }
   .field-input {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -589,7 +589,7 @@
     background: var(--color-surface);
     color: var(--color-subtext);
     cursor: pointer;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     transition:
       border-color 0.15s,
@@ -620,7 +620,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
@@ -682,11 +682,9 @@
     flex: 1;
   }
   .combo-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     white-space: nowrap;
   }
   .combo-btn--active .combo-label {

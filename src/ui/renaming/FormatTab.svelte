@@ -361,7 +361,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     cursor: pointer;
     white-space: nowrap;
@@ -391,16 +391,14 @@
     gap: 10px;
   }
   .fp-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
     flex-shrink: 0;
     width: 32px;
   }
   .fp-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
     word-break: break-all;
@@ -430,12 +428,10 @@
     flex-shrink: 0;
   }
   .format-card-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 10px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 600;
     color: var(--color-subtext);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
   }
   .format-card-options {
     display: flex;
@@ -445,7 +441,7 @@
   }
 
   .opt-pill {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     padding: 3px 9px;
     border-radius: 999px;

@@ -490,7 +490,7 @@
     gap: 8px;
     flex-shrink: 0;
     cursor: pointer;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
   }
@@ -552,7 +552,7 @@
     border: none;
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-subtext);
     cursor: pointer;
@@ -567,11 +567,9 @@
   }
 
   .te-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    letter-spacing: 0.07em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
-    text-transform: uppercase;
     margin-bottom: 8px;
   }
   .te-field {
@@ -590,7 +588,7 @@
     margin-bottom: 8px;
   }
   .te-preview-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     font-weight: 600;
     line-height: 1.5;
@@ -649,7 +647,7 @@
     background: transparent;
     border: none;
     color: inherit;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     cursor: pointer;
   }
@@ -695,7 +693,7 @@
     gap: 5px;
     align-items: center;
     padding: 4px 9px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     opacity: 0.55;
     cursor: pointer;
   }
@@ -723,7 +721,7 @@
   }
   .te-add-input {
     width: 110px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     padding: 4px 8px;
     border-radius: var(--radius-full);
@@ -767,7 +765,7 @@
   .te-input {
     flex: 1 1 0;
     min-width: 0;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     padding: 10px 12px;
     border-radius: var(--radius-sm);
@@ -785,7 +783,7 @@
     align-items: center;
     gap: 6px;
     padding: 0 12px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     background: transparent;
@@ -810,7 +808,7 @@
     color: var(--color-danger);
   }
   .te-warn code {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-weight: 600;
   }
 
@@ -825,7 +823,7 @@
     color: var(--color-subtext);
   }
   .te-help code {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     color: var(--color-text);
   }
 

@@ -183,7 +183,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-family: "DM Sans", sans-serif;
+    font-family: var(--font-ui), sans-serif;
     font-size: 13px;
     font-weight: 600;
     color: var(--color-text);
@@ -227,11 +227,9 @@
     gap: 4px;
   }
   .group-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     color: var(--color-accent);
     margin-bottom: 6px;
   }
@@ -283,7 +281,7 @@
     min-width: 26px;
     height: 22px;
     padding: 0 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 500;
     color: var(--color-text);

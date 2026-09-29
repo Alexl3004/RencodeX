@@ -433,10 +433,8 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
   }
 
@@ -480,7 +478,7 @@
 
   /* Dernière session */
   .ls-date {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-subtext2);
     letter-spacing: 0.03em;
@@ -503,14 +501,12 @@
     flex-shrink: 0;
   }
   .ls-stat-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
   }
   .ls-stat-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: clamp(14px, 3.5cqi, 20px);
     font-weight: 700;
     color: var(--color-text);
@@ -528,18 +524,16 @@
 
   /* Total sessions */
   .total-number {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: clamp(24px, 5cqi, 36px);
     font-weight: 700;
     color: var(--color-text);
     line-height: 1;
   }
   .total-sub {
-    font-family: "Geist Mono", monospace;
-    font-size: 10px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
   }
   .spark-inner {
     display: flex;
@@ -548,10 +542,8 @@
     margin-top: 4px;
   }
   .spark-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--color-subtext2);
   }
 
@@ -594,14 +586,12 @@
     gap: 6px;
   }
   .record-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
   .record-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
     white-space: nowrap;
@@ -616,7 +606,7 @@
     flex-wrap: wrap;
   }
   .record-val {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     color: var(--color-subtext);
   }
@@ -629,7 +619,7 @@
     color: var(--color-subtext2);
   }
   .record-ratio {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 16px;
     font-weight: 700;
     color: var(--color-success);
@@ -685,11 +675,9 @@
 
   .sess-table th {
     padding: 5px 6px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--color-subtext2);
     white-space: nowrap;
   }
@@ -707,7 +695,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: inherit;
     font-weight: inherit;
     color: var(--color-subtext2);
@@ -745,7 +733,7 @@
 
   .sess-table td {
     padding: 0 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-subtext);
     overflow: hidden;

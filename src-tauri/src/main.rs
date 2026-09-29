@@ -211,6 +211,8 @@ fn main() {
             commands::sources::remove_custom_source,
             commands::sources::set_source_enabled,
             commands::sources::set_source_aliases,
+            // fenêtre
+            commands::window::set_titlebar_color,
 
             // discord
             commands::discord::send_discord_notification,

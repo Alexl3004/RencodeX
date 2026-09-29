@@ -171,7 +171,7 @@
     line-height: 1;
   }
   .logo-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     letter-spacing: 0.06em;
     padding: 2px 7px;
@@ -196,7 +196,7 @@
     padding: 3px 10px;
     border-radius: var(--radius-full);
     border: 1px solid transparent;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 500;
     letter-spacing: 0.05em;

@@ -323,7 +323,7 @@
   }
   .text-input {
     width: 100%;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     padding: 10px 12px;
     border-radius: var(--radius-sm);
@@ -359,7 +359,7 @@
   }
   .test-error {
     margin-top: 12px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-danger);
     word-break: break-all;
@@ -377,15 +377,13 @@
     margin-bottom: 20px;
   }
   .pnb-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    letter-spacing: 0.07em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
-    text-transform: uppercase;
     margin-bottom: 8px;
   }
   .pnb-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     font-weight: 600;
     color: var(--color-text);
@@ -429,7 +427,7 @@
     font-size: 11px;
   }
   .ptg-val {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -456,14 +454,12 @@
     border-bottom: none;
   }
   .pp-key {
-    font-family: "Geist Mono", monospace;
-    font-size: 10px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
   .pp-val {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--color-text);

@@ -215,7 +215,7 @@
     letter-spacing: -0.02em;
   }
   .version-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     padding: 2px 8px;
     border-radius: 999px;
@@ -227,10 +227,10 @@
   .meta { margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .meta-row { display: flex; gap: 12px; font-size: 12px; }
   .meta-row dt { width: 110px; color: var(--color-subtext); }
-  .meta-row dd { margin: 0; color: var(--color-text); font-family: "Geist Mono", monospace; }
+  .meta-row dd { margin: 0; color: var(--color-text); font-family: var(--font-mono), monospace; }
 
   .checked {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
   }
@@ -263,7 +263,7 @@
   }
 
   .notes-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
   }
@@ -272,7 +272,7 @@
     max-height: 160px;
     overflow: auto;
     padding: 10px 12px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     line-height: 1.55;
     white-space: pre-wrap;

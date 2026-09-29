@@ -775,7 +775,7 @@
         onclick={() => (filterStatus = "all")}
         class="font-mono text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
         style={filterStatus === "all"
-          ? "background: var(--color-accent); color: #fff;"
+          ? "background: var(--color-accent); color: var(--color-on-accent);"
           : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
         aria-pressed={filterStatus === "all"}
       >
@@ -790,7 +790,7 @@
             onclick={() => (filterStatus = btn.key as typeof filterStatus)}
             class="font-mono text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
             style={filterStatus === btn.key
-              ? "background: var(--color-accent); color: #fff;"
+              ? "background: var(--color-accent); color: var(--color-on-accent);"
               : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
             aria-pressed={filterStatus === btn.key}
           >
@@ -1336,7 +1336,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 600;
     cursor: pointer;
@@ -1452,16 +1452,7 @@
     100% { background-position:  200% center; }
   }
   .row-encoding {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--color-accent) 5%, transparent) 0%,
-      color-mix(in srgb, var(--color-accent) 5%, transparent) 35%,
-      color-mix(in srgb, var(--color-accent) 20%, transparent) 50%,
-      color-mix(in srgb, var(--color-accent) 5%, transparent) 65%,
-      color-mix(in srgb, var(--color-accent) 5%, transparent) 100%
-    );
-    background-size: 300% 100%;
-    animation: row-shimmer 2.5s ease-in-out infinite;
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
   }
   .row-encoding td {
     background: transparent !important;
@@ -1550,7 +1541,7 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -1558,13 +1549,13 @@
   .sel-count {
     display: inline-block;
     min-width: 26px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     color: var(--color-accent);
   }
   .micro-btn {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 2px 7px;
     border-radius: var(--radius-xs, 4px);
@@ -1616,7 +1607,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: inherit;
     font-weight: inherit;
     color: var(--color-subtext);
@@ -1653,7 +1644,7 @@
     overflow: hidden;
   }
   .cell-lang-tag {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 700;
     padding: 1px 4px;
@@ -1689,7 +1680,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 2px 8px;
     border-radius: var(--radius-xs);
@@ -1779,15 +1770,13 @@
     to   { transform: translateY(-5px); }
   }
   .empty-title {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-text);
   }
   .empty-hint {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     opacity: 0.7;
@@ -1803,7 +1792,7 @@
     border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     color: var(--color-accent);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
@@ -1858,14 +1847,14 @@
     to   { transform: translateY(-6px); }
   }
   .drop-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--color-accent);
   }
   .drop-hint {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     opacity: 0.7;

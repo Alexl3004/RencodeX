@@ -50,7 +50,7 @@
     min-width: 120px;
     height: 24px;
     padding: 0 10px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-text);
     background: var(--color-panel2);

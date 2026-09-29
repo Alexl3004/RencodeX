@@ -304,7 +304,7 @@
   }
 
   .side-label {
-    font-family: "DM Sans", sans-serif;
+    font-family: var(--font-ui), sans-serif;
     font-size: 9px;
     font-weight: 500;
     line-height: 1;
@@ -336,7 +336,7 @@
     color: #fff;
     font-size: 8px;
     font-weight: 700;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     line-height: 1;
   }
 
@@ -437,7 +437,7 @@
 
   /* Label visible uniquement sur l'onglet actif, animé comme side-label */
   .top-label {
-    font-family: "DM Sans", sans-serif;
+    font-family: var(--font-ui), sans-serif;
     font-size: 9px;
     font-weight: 500;
     line-height: 1;

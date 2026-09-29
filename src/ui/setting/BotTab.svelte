@@ -850,16 +850,14 @@
   }
 
   .status-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--status-color);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
   }
 
   .status-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     color: var(--color-text);
     display: flex;
@@ -868,9 +866,9 @@
   }
 
   .status-error {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
-    color: var(--color-danger, #e05c5c);
+    color: var(--color-danger);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -881,7 +879,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-success);
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
@@ -900,7 +898,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     cursor: pointer;
     flex-shrink: 0;
@@ -931,10 +929,8 @@
   }
 
   .creds-title {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
 
@@ -953,10 +949,8 @@
   }
 
   .cred-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
 
@@ -968,7 +962,7 @@
 
   .cred-input {
     width: 100%;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     background: var(--color-panel);
     border: 1px solid var(--color-border);
@@ -1024,7 +1018,7 @@
   }
 
   .cred-note {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -1041,7 +1035,7 @@
     border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     color: var(--color-accent);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     cursor: pointer;
     flex-shrink: 0;
@@ -1089,15 +1083,13 @@
   }
 
   .info-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
 
   .info-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
     white-space: nowrap;
@@ -1107,28 +1099,28 @@
 
   .info-badge {
     flex-shrink: 0;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 2px 6px;
     border-radius: 999px;
     font-weight: 500;
   }
   .badge-ok      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 12%, transparent); }
-  .badge-missing { color: var(--color-danger, #e05c5c); background: color-mix(in srgb, var(--color-danger, #e05c5c) 12%, transparent); }
+  .badge-missing { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
 
   /* ── Notice ──────────────────────────────────────────────────────────────── */
 
   .notice {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     padding: 10px 14px;
     border-radius: var(--radius-sm);
     line-height: 1.5;
   }
   .notice-warn {
-    color: var(--color-warning, #d4a017);
-    background: color-mix(in srgb, var(--color-warning, #d4a017) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-warning, #d4a017) 25%, transparent);
+    color: var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
   }
 
   /* ── Panneau de contrôle ─────────────────────────────────────────────────── */
@@ -1149,15 +1141,13 @@
   }
 
   .control-title {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
 
   .control-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     padding: 1px 6px;
     border-radius: 999px;
@@ -1174,7 +1164,7 @@
   }
 
   .control-empty {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     padding: 12px 14px 0;
@@ -1198,7 +1188,7 @@
   }
 
   .progress-filename {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
     white-space: nowrap;
@@ -1208,7 +1198,7 @@
   }
 
   .progress-pos {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     flex-shrink: 0;
@@ -1239,14 +1229,12 @@
     gap: 1px;
   }
   .prog-stat-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--color-subtext);
   }
   .prog-stat-val {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
     font-weight: 600;
@@ -1256,12 +1244,12 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 600;
-    color: var(--color-warning, #d4a017);
-    background: color-mix(in srgb, var(--color-warning, #d4a017) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-warning, #d4a017) 25%, transparent);
+    color: var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
     border-radius: 999px;
     padding: 2px 8px;
     width: fit-content;
@@ -1282,7 +1270,7 @@
     gap: 5px;
     padding: 6px 12px;
     border-radius: var(--radius-sm);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 600;
     cursor: pointer;
@@ -1312,12 +1300,12 @@
   }
 
   .ctrl-btn--danger {
-    background: color-mix(in srgb, var(--color-danger, #e05c5c) 12%, var(--color-panel));
-    border-color: color-mix(in srgb, var(--color-danger, #e05c5c) 30%, transparent);
-    color: var(--color-danger, #e05c5c);
+    background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel));
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
+    color: var(--color-danger);
   }
   .ctrl-btn--danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-danger, #e05c5c) 20%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-danger) 20%, var(--color-panel));
   }
 
   /* ── Référence commandes ─────────────────────────────────────────────────── */
@@ -1345,10 +1333,8 @@
   }
 
   .commands-toggle-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
 
@@ -1369,7 +1355,7 @@
   }
 
   .cmd-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-accent);
     flex-shrink: 0;
@@ -1378,21 +1364,21 @@
   }
 
   .cmd-name-inline {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-accent);
     font-weight: 600;
   }
 
   .cmd-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     line-height: 1.5;
   }
 
   .cmd-note {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     padding: 6px 14px 8px;
@@ -1420,15 +1406,13 @@
   }
 
   .log-title {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
 
   .log-clear {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     background: transparent;
@@ -1450,7 +1434,7 @@
   }
 
   .log-empty {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext2, var(--color-subtext));
     padding: 8px 14px;
@@ -1461,7 +1445,7 @@
     align-items: baseline;
     gap: 10px;
     padding: 3px 14px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     line-height: 1.5;
   }
@@ -1474,7 +1458,7 @@
   }
 
   .log-msg { color: var(--color-text); }
-  .log-entry--error   .log-msg { color: var(--color-danger, #e05c5c); }
+  .log-entry--error   .log-msg { color: var(--color-danger); }
   .log-entry--success .log-msg { color: var(--color-success); }
 
   /* ── Bot actions (Stop / Start / Restart) ────────────────────────────────── */
@@ -1486,12 +1470,12 @@
   }
 
   .restart-btn--danger {
-    background: color-mix(in srgb, var(--color-danger, #e05c5c) 12%, var(--color-panel));
-    border-color: color-mix(in srgb, var(--color-danger, #e05c5c) 30%, transparent) !important;
-    color: var(--color-danger, #e05c5c) !important;
+    background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel));
+    border-color: color-mix(in srgb, var(--color-danger) 30%, transparent) !important;
+    color: var(--color-danger) !important;
   }
   .restart-btn--danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-danger, #e05c5c) 20%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-danger) 20%, var(--color-panel));
   }
 
   .restart-btn--start {
@@ -1507,11 +1491,9 @@
   .stopped-badge {
     display: inline-flex;
     align-items: center;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--color-subtext);
     background: color-mix(in srgb, var(--color-subtext) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-subtext) 22%, transparent);
@@ -1526,7 +1508,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     margin-top: 2px;

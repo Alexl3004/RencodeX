@@ -317,7 +317,7 @@
     flex-shrink: 0;
   }
   .win-title {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--color-text);
@@ -370,11 +370,9 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext);
   }
 
@@ -391,7 +389,7 @@
   .info-path {
     flex: 1;
     min-width: 0;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -426,7 +424,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
   }
@@ -439,7 +437,7 @@
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
   }
@@ -452,7 +450,7 @@
     gap: 3px;
   }
   .info-name-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-text);
     word-break: break-all;
@@ -504,7 +502,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-text);
     padding: 3px 6px;

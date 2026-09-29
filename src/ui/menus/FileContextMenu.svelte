@@ -738,7 +738,7 @@
     align-items: center;
     gap: 6px;
     padding: 8px 12px 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     overflow: hidden;
@@ -748,7 +748,7 @@
     align-items: center;
     gap: 8px;
     padding: 7px 12px;
-    font-family: "DM Sans", sans-serif;
+    font-family: var(--font-ui), sans-serif;
     font-size: 12px;
     background: transparent;
     border: none;
@@ -776,7 +776,7 @@
   }
   .ctx-badge {
     margin-left: auto;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 1px 5px;
     border-radius: var(--radius-sm);
@@ -812,11 +812,9 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
     color: var(--color-subtext);
   }
   .ctx-lang-chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -824,7 +822,7 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 700;
     padding: 3px 7px;
@@ -848,7 +846,7 @@
     color: var(--color-success);
   }
   .ctx-lang-empty {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     opacity: 0.5;
@@ -866,7 +864,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 600;
     padding: 4px 8px;
@@ -882,12 +880,12 @@
     color: var(--color-danger);
     background: color-mix(in srgb, var(--color-danger) 8%, transparent);
   }
-  .ctx-action-btn--apply { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+  .ctx-action-btn--apply { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
   .ctx-action-btn--apply:hover { opacity: 0.85; }
 
   /* ── Pistes und ──────────────────────────────────────────────────── */
   .ctx-und-count {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 700;
     padding: 1px 5px;
@@ -898,7 +896,7 @@
   }
   .ctx-und-row { display: flex; flex-direction: column; gap: 4px; padding: 5px 0 3px; }
   .ctx-und-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -908,7 +906,7 @@
   }
   .ctx-und-select {
     width: 100%;
-    font-family: "DM Sans", sans-serif;
+    font-family: var(--font-ui), sans-serif;
     font-size: 11px;
     padding: 4px 7px;
     border-radius: var(--radius-sm);
@@ -931,7 +929,7 @@
   .ctx-ext-tracks { display: flex; flex-direction: column; gap: 4px; }
   .ctx-ext-track-row { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
   .ctx-ext-track-codec {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 700;
     padding: 1px 5px;
@@ -942,7 +940,7 @@
     flex-shrink: 0;
   }
   .ctx-ext-track-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -952,7 +950,7 @@
     min-width: 0;
   }
   .ctx-ext-track-lang {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 600;
     padding: 1px 3px;
@@ -992,7 +990,7 @@
   .se-badge {
     display: inline-block;
     margin-left: 5px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 1px 4px;
     border-radius: var(--radius-sm);
@@ -1004,15 +1002,15 @@
     letter-spacing: 0.02em;
   }
   .se-badge--mismatch {
-    background: color-mix(in srgb, #f59e0b 12%, transparent);
-    color: #f59e0b;
-    border-color: color-mix(in srgb, #f59e0b 30%, var(--color-border));
+    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+    color: var(--color-warning);
+    border-color: color-mix(in srgb, var(--color-warning) 30%, var(--color-border));
   }
 
   /* ── Badges extraction / sous-titres externes ────────────────────── */
   .ctx-extract-fmt {
     margin-left: auto;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     padding: 1px 5px;
@@ -1023,7 +1021,7 @@
   }
   .ctx-ext-sub-count {
     margin-left: auto;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     padding: 1px 5px;
@@ -1040,12 +1038,12 @@
     gap: 5px;
     padding: 5px 8px;
     border-radius: var(--radius-sm);
-    background: color-mix(in srgb, #f59e0b 10%, transparent);
-    border: 1px solid color-mix(in srgb, #f59e0b 30%, transparent);
-    font-family: "Geist Mono", monospace;
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 600;
-    color: #f59e0b;
+    color: var(--color-warning);
     line-height: 1.3;
   }
 </style>

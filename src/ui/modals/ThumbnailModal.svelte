@@ -491,7 +491,7 @@
     flex-shrink: 0;
   }
   .win-title {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--color-text);
@@ -559,7 +559,7 @@
     position: absolute;
     bottom: 8px;
     right: 10px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: rgba(255,255,255,0.45);
     letter-spacing: 0.08em;
@@ -619,7 +619,6 @@
     width: 2px;
     flex: 1;
     background: var(--color-accent);
-    box-shadow: 0 0 8px var(--color-accent);
   }
   .slider-handle {
     position: absolute;
@@ -645,17 +644,17 @@
   .compare-label--before { left: 10px; }
   .compare-label--after  { right: 10px; }
   .compare-label span:first-child {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.12em;
-    color: white;
+    color: var(--color-on-accent);
     background: var(--color-accent);
     padding: 1px 7px;
     border-radius: 3px;
   }
   .compare-ts {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     color: rgba(255,255,255,0.55);
     letter-spacing: 0.06em;
@@ -673,10 +672,8 @@
     height: 100%;
   }
   .placeholder-hint {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
     opacity: 0.5;
     animation: pulse 1.4s ease-in-out infinite;
@@ -687,11 +684,9 @@
     50%       { opacity: 0.7; }
   }
   .retry-btn {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     padding: 4px 12px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--color-border);
@@ -713,10 +708,8 @@
     gap: 6px;
   }
   .filmstrip-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
     color: var(--color-subtext2);
     opacity: 0.6;
     display: flex;
@@ -771,7 +764,7 @@
     left: 0;
     right: 0;
     text-align: center;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 7px;
     color: rgba(255,255,255,0.7);
     text-shadow: 0 1px 3px rgba(0,0,0,0.9);
@@ -785,7 +778,7 @@
     width: 14px;
     height: 14px;
     border-radius: 3px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 700;
     display: flex;
@@ -793,17 +786,15 @@
     justify-content: center;
     pointer-events: none;
   }
-  .strip-badge--main    { background: var(--color-accent); color: white; }
-  .strip-badge--enc     { background: #22c55e; color: white; right: auto; left: 2px; }
-  .strip-badge--enc-err { background: #ef4444; color: white; right: auto; left: 2px; }
+  .strip-badge--main    { background: var(--color-accent); color: var(--color-on-accent); }
+  .strip-badge--enc     { background: var(--color-success); color: white; right: auto; left: 2px; }
+  .strip-badge--enc-err { background: var(--color-danger); color: white; right: auto; left: 2px; }
 
   /* ── Badge titlebar ───────────────────────────────────────────────── */
   .compare-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 700;
-    letter-spacing: 0.10em;
-    text-transform: uppercase;
     padding: 2px 7px;
     border-radius: var(--radius-xs);
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
@@ -814,7 +805,7 @@
 
   /* ── Erreur encodé (overlay bas) ─────────────────────────────────── */
   .enc-error {
-    color: #f59e0b;
+    color: var(--color-warning);
     font-size: 9px;
   }
 
@@ -830,7 +821,7 @@
     justify-content: flex-end;
   }
   .single-footer-ts {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     letter-spacing: 0.08em;

@@ -133,7 +133,7 @@
   }
   .field-label {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin-bottom: 4px;
@@ -207,7 +207,7 @@
     min-width: 26px;
     height: 22px;
     padding: 0 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 500;
     color: var(--color-text);
@@ -218,9 +218,9 @@
     white-space: nowrap;
   }
   .conflict {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
-    color: var(--color-warn, #e0a030);
+    color: var(--color-warning);
     white-space: nowrap;
   }
 </style>

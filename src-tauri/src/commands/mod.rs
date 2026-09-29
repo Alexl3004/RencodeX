@@ -7,3 +7,4 @@ pub mod tech_tags;
 pub mod providers;
 pub mod sources;
 pub mod disk;
+pub mod window;

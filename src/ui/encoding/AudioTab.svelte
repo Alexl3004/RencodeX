@@ -299,11 +299,9 @@
     gap: 8px;
   }
   .section-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--color-subtext2);
   }
 
@@ -369,7 +367,7 @@
     transition: color 0.1s, background 0.1s;
   }
   .preset-icon-btn:hover { color: var(--color-subtext); background: var(--color-surface); }
-  .preset-icon-btn--delete:hover { color: var(--color-danger, #e05252); }
+  .preset-icon-btn--delete:hover { color: var(--color-danger); }
 
   .preset-rename-input {
     font-size: 11px;
@@ -424,7 +422,7 @@
     border-radius: var(--radius-sm);
     transition: color 0.1s;
   }
-  .save-cancel:hover { color: var(--color-danger, #e05252); }
+  .save-cancel:hover { color: var(--color-danger); }
 
   .preset-save-btn {
     display: inline-flex;
@@ -455,11 +453,9 @@
     margin-bottom: 2px;
   }
   .th {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext2);
   }
 
@@ -491,7 +487,7 @@
   .td--src { gap: 6px; }
 
   .src-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 600;
     color: var(--color-subtext);
@@ -555,7 +551,7 @@
     padding: 0;
   }
   :global(.target-segment [data-part="item-text"]) {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 600;
     padding: 2px 7px;
@@ -600,7 +596,7 @@
     background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
   }
   .bitrate-val {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 17px;
     font-weight: 700;
     color: var(--color-subtext);
@@ -609,7 +605,7 @@
   }
   .bitrate-btn--active .bitrate-val { color: var(--color-accent); }
   .bitrate-unit {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     color: var(--color-subtext2);
   }

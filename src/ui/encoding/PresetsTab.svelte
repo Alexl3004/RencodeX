@@ -38,11 +38,11 @@
   };
 
   const crfBands = [
-    { range: [18, 20], label: "Archivage", color: "#6ee7b7" },
-    { range: [21, 23], label: "Home cinéma", color: "#86efac" },
-    { range: [24, 26], label: "Général", color: "#fbbf24" },
-    { range: [27, 29], label: "Web / Mobile", color: "#fb923c" },
-    { range: [30, 35], label: "Compact", color: "#f87171" },
+    { range: [18, 20], label: "Archivage", color: "var(--color-success)" },
+    { range: [21, 23], label: "Home cinéma", color: "color-mix(in srgb, var(--color-success) 60%, var(--color-warning))" },
+    { range: [24, 26], label: "Général", color: "var(--color-warning)" },
+    { range: [27, 29], label: "Web / Mobile", color: "color-mix(in srgb, var(--color-warning) 55%, var(--color-danger))" },
+    { range: [30, 35], label: "Compact", color: "var(--color-danger)" },
   ];
 
   const speedMeta: Record<string, { label: string; speed: number }> = {
@@ -778,7 +778,7 @@
     gap: 4px;
   }
   .tag {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 2px 6px;
     border-radius: 3px;
@@ -793,7 +793,7 @@
   }
 
   .badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     letter-spacing: 0.05em;
     padding: 2px 6px;
@@ -843,10 +843,8 @@
     min-width: 0;
   }
   .current-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
   .current-line {
@@ -872,11 +870,9 @@
     align-items: center;
     gap: 6px;
     margin: 0;
-    font-family: "Geist Mono", monospace;
-    font-size: 10px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--color-subtext);
   }
   .count {
@@ -1093,7 +1089,7 @@
   }
   .btn--primary {
     background: var(--color-accent);
-    color: #fff;
+    color: var(--color-on-accent);
   }
   .btn--primary:hover:not(:disabled) {
     background: var(--color-accent2, var(--color-accent));
@@ -1167,11 +1163,9 @@
     border-bottom: 1px solid var(--color-border);
   }
   .group-title {
-    font-family: "Geist Mono", monospace;
-    font-size: 10px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--color-accent);
   }
 
@@ -1226,14 +1220,12 @@
     justify-content: space-between;
   }
   .field-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
   }
   .field-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--c, var(--color-subtext2));
     padding: 2px 7px;
@@ -1247,7 +1239,7 @@
     );
   }
   .field-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--color-accent);
@@ -1261,7 +1253,7 @@
   .slider-hints {
     display: flex;
     justify-content: space-between;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
   }
@@ -1298,7 +1290,7 @@
     );
   }
   .speed-id {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 700;
     color: var(--color-subtext);
@@ -1375,7 +1367,7 @@
     color: var(--color-accent);
   }
   .toggle-card-hint {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
   }

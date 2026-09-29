@@ -82,17 +82,15 @@
     margin-bottom: 20px;
   }
   .field-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext);
     margin-bottom: 10px;
   }
 
   .text-input {
     width: 100%;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     padding: 10px 12px;
     border-radius: var(--radius-sm);
@@ -118,15 +116,13 @@
       color-mix(in srgb, var(--color-accent) 22%, var(--color-border));
   }
   .tpb-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    letter-spacing: 0.06em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
-    text-transform: uppercase;
     margin-bottom: 5px;
   }
   .tpb-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 18px;
     font-weight: 700;
     color: var(--color-accent);
@@ -139,13 +135,13 @@
     flex-wrap: wrap;
   }
   .tpb-ex-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     white-space: nowrap;
   }
   .tpb-ex-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     word-break: break-all;

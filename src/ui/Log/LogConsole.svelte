@@ -253,7 +253,7 @@
   }
   .sidebar-title {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 13px;
     font-weight: 600;
     color: var(--color-text);
@@ -261,7 +261,7 @@
   }
   .sidebar-sub {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin-top: 2px;
@@ -325,7 +325,7 @@
     flex: 1;
   }
   .nav-item-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 500;
     color: var(--color-subtext);
@@ -337,7 +337,7 @@
     color: var(--color-text);
   }
   .nav-item-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     white-space: nowrap;
@@ -358,7 +358,7 @@
 
   /* Badges de comptage */
   .nav-badge {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 600;
     padding: 1px 5px;
@@ -489,7 +489,7 @@
     margin: 0 0 4px;
   }
   .content-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext2);
     margin: 0;
@@ -509,7 +509,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-warning);
     background: color-mix(in srgb, var(--color-warning) 10%, transparent);
@@ -546,7 +546,7 @@
     display: flex;
     align-items: baseline;
     gap: 8px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     line-height: 1.6;
     padding: 3px 8px;

@@ -692,7 +692,7 @@
 
   .sidebar-title {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 13px;
     font-weight: 600;
     color: var(--color-text);
@@ -701,7 +701,7 @@
 
   .sidebar-sub {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin-top: 2px;
@@ -769,7 +769,7 @@
   }
 
   .nav-item-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 500;
     color: var(--color-subtext);
@@ -782,7 +782,7 @@
   }
 
   .nav-item-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     white-space: nowrap;
@@ -814,7 +814,7 @@
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
     color: var(--color-accent);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
@@ -843,11 +843,9 @@
   }
 
   .nav-group-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext2);
     padding: 8px 14px 3px;
   }
@@ -879,7 +877,7 @@
     border-bottom: 2px solid transparent;
     background: transparent;
     color: var(--color-subtext);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
@@ -954,7 +952,7 @@
   }
 
   .transfer-page-title {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 15px;
     font-weight: 600;
     color: var(--color-text);
@@ -962,7 +960,7 @@
   }
 
   .transfer-page-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin: 0;

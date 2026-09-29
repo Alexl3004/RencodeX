@@ -744,16 +744,14 @@
 
   /* ── Textes ─────────────────────────────────────────────────── */
   .state-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
     color: var(--color-text);
     flex-shrink: 0;
   }
   .counter {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     flex-shrink: 0;
@@ -778,7 +776,7 @@
     flex-shrink: 0;
   }
   .meta-val {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     font-weight: 700;
     color: var(--color-text);
@@ -791,7 +789,7 @@
     color: var(--color-success);
   }
   .meta-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     color: var(--color-subtext);
   }
@@ -823,7 +821,7 @@
     background: var(--color-subtext) !important;
   }
   .progress-pct {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 700;
     color: var(--color-text);
@@ -837,7 +835,7 @@
 
   /* ── Chips ──────────────────────────────────────────────────── */
   .gain-chip {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     color: var(--color-success);
@@ -851,7 +849,7 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: color-mix(in srgb, var(--color-accent) 80%, var(--color-subtext));
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
@@ -920,7 +918,7 @@
   }
 
   .chip-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     letter-spacing: 0.02em;
@@ -928,7 +926,7 @@
   }
 
   .chip-val {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 600;
     color: var(--color-subtext);
@@ -952,7 +950,7 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 600;
     border-radius: 999px;
@@ -985,7 +983,7 @@
     min-width: 0;
   }
   .failed-pill {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-danger);
     background: color-mix(in srgb, var(--color-danger) 8%, transparent);

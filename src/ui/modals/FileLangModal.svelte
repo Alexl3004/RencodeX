@@ -261,7 +261,7 @@
               aria-pressed={active}
             >
               {#if active}<CircleCheck class="w-3 h-3 shrink-0" />{/if}
-              <span class="text-[9px] tracking-wider" style="opacity:.7"
+              <span class="text-[9px] " style="opacity:.7"
                 >{lang.toUpperCase()}</span
               >
               <span class="font-mono text-[11px]">{langName(lang)}</span>
@@ -301,7 +301,7 @@
               aria-pressed={active}
             >
               {#if active}<CircleCheck class="w-3 h-3 shrink-0" />{/if}
-              <span class="text-[9px] tracking-wider" style="opacity:.7"
+              <span class="text-[9px] " style="opacity:.7"
                 >{lang.toUpperCase()}</span
               >
               <span class="font-mono text-[11px]">{langName(lang)}</span>
@@ -435,7 +435,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel2);
     color: var(--color-subtext);
-    font-family: "DM Sans", sans-serif;
+    font-family: var(--font-ui), sans-serif;
     font-size: 12px;
     cursor: pointer;
     transition:
@@ -488,11 +488,9 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext2);
   }
 
@@ -518,7 +516,7 @@
 
   .und-select {
     flex: 1;
-    font-family: "DM Sans", sans-serif;
+    font-family: var(--font-ui), sans-serif;
     font-size: 11px;
     padding: 4px 8px;
     border-radius: var(--radius-sm);
@@ -545,7 +543,7 @@
 
   .und-assigned-badge {
     flex-shrink: 0;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     padding: 2px 7px;

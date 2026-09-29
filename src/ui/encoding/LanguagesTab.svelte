@@ -139,11 +139,9 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     color: var(--color-subtext2);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     padding-bottom: 6px;
     border-bottom: 1px solid var(--color-border);
     margin-bottom: 2px;
@@ -195,7 +193,7 @@
     text-align: left;
   }
   .lang-code {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext2);
     flex-shrink: 0;

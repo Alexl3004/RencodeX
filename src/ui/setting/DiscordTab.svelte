@@ -264,7 +264,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 600;
     color: var(--color-subtext);
@@ -293,14 +293,13 @@
   .pill-dot.dot-active {
     background: var(--color-accent);
     opacity: 1;
-    box-shadow: 0 0 5px color-mix(in srgb, var(--color-accent) 55%, transparent);
   }
 
   .env-chip {
     display: flex;
     align-items: center;
     gap: 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -393,7 +392,7 @@
   }
 
   .row-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--color-subtext);
@@ -405,7 +404,7 @@
   .row-label.label-on { color: var(--color-text); }
 
   .row-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     opacity: 0.45;
@@ -469,7 +468,7 @@
     gap: 7px;
     width: 100%;
     padding: 9px 16px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -497,9 +496,9 @@
   }
 
   .test-btn.btn-err {
-    color: var(--color-danger, #e05c5c);
-    border-color: color-mix(in srgb, var(--color-danger, #e05c5c) 35%, transparent);
-    background: color-mix(in srgb, var(--color-danger, #e05c5c) 8%, var(--color-surface));
+    color: var(--color-danger);
+    border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
+    background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface));
   }
 
   /* ── Skeletons ───────────────────────────────────────────────────────────── */

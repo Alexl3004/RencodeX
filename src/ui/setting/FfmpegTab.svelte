@@ -131,13 +131,13 @@
 
   .field-label {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin-bottom: 4px;
   }
   .field-input {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -150,15 +150,15 @@
     border-color: var(--color-accent);
   }
   .field-input--error {
-    border-color: #f87171 !important;
+    border-color: var(--color-danger) !important;
   }
   .field-input--ok {
-    border-color: #4ade80 !important;
+    border-color: var(--color-success) !important;
   }
 
   .ffmpeg-status {
     min-height: 20px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
   }
   .ffmpeg-status--checking,
@@ -172,10 +172,10 @@
     color: var(--color-subtext);
   }
   .ffmpeg-status--ok {
-    color: #4ade80;
+    color: var(--color-success);
   }
   .ffmpeg-status--error {
-    color: #f87171;
+    color: var(--color-danger);
   }
 
   .spinner--xs {

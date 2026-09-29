@@ -144,5 +144,5 @@
   .chip.ro { opacity: 0.7; }
   .chip button { border: 0; background: none; cursor: pointer; padding: 0; }
   .hint { font-size: 0.85em; opacity: 0.7; margin: 0.3rem 0 0; }
-  .error { color: var(--danger, #c0392b); margin: 0; }
+  .error { color: var(--color-danger); margin: 0; }
 </style>

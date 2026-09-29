@@ -271,16 +271,14 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 10px;
-    font-family: "Geist Mono", monospace;
+    font-size: 11px;
+    font-family: var(--font-mono), monospace;
     color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
     margin-bottom: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
   }
   .hero-label--muted { color: var(--color-subtext2); }
   .hero-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 36px;
     font-weight: 700;
     line-height: 1;
@@ -289,7 +287,7 @@
   }
   .hero-value--muted { color: var(--color-text); }
   .hero-sub {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     color: color-mix(in srgb, var(--color-accent) 55%, var(--color-subtext2));
   }
@@ -317,7 +315,7 @@
   }
 
   .stat-value {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 20px;
     font-weight: 700;
     line-height: 1;
@@ -340,10 +338,8 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     color: var(--color-subtext2);
     margin-bottom: 12px;
   }
@@ -358,10 +354,8 @@
     margin-bottom: 12px;
   }
   .spark-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--color-subtext2);
   }
   .table-wrap {
@@ -401,11 +395,9 @@
 
   .sess-table th {
     padding: 5px 6px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--color-subtext2);
     white-space: nowrap;
   }
@@ -425,7 +417,7 @@
 
   .sess-table td {
     padding: 0 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     color: var(--color-subtext);
     overflow: hidden;
@@ -442,7 +434,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: inherit;
     font-weight: inherit;
     color: var(--color-subtext2);

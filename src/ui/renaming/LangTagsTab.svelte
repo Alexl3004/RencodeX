@@ -562,11 +562,9 @@
   }
   h2 {
     margin: 0 0 4px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .head-text p,
   .hint {
@@ -580,7 +578,7 @@
     opacity: 0.85;
   }
   code {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10.5px;
   }
 
@@ -604,11 +602,9 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext);
   }
   .count {
@@ -627,7 +623,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xs);
     padding: 5px 8px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     min-width: 0;
     transition:
@@ -655,7 +651,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -686,7 +682,7 @@
   .btn--accent {
     background: var(--color-accent);
     border-color: var(--color-accent);
-    color: #fff;
+    color: var(--color-on-accent);
   }
   .btn--accent:hover:not(:disabled) {
     color: #fff;
@@ -762,11 +758,9 @@
     gap: 5px;
     width: 104px;
     flex-shrink: 0;
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--color-subtext);
   }
   .pv-tracks,
@@ -782,7 +776,7 @@
     gap: 3px;
   }
   .pill {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     padding: 3px 10px;
@@ -813,14 +807,12 @@
     border-radius: var(--radius-md);
   }
   .pv-result-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--color-subtext);
   }
   .pv-tag {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 22px;
     font-weight: 800;
     letter-spacing: 0.02em;
@@ -834,7 +826,7 @@
     opacity: 0.6;
   }
   .pv-example {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext);
     text-align: center;
@@ -894,7 +886,7 @@
   .rank {
     width: 18px;
     text-align: center;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 700;
     color: var(--color-subtext);
@@ -968,7 +960,7 @@
   }
 
   .chip {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8.5px;
     font-weight: 600;
     padding: 2px 8px;
@@ -1001,7 +993,7 @@
     width: 116px;
     flex-shrink: 0;
     text-align: center;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.03em;
@@ -1035,11 +1027,9 @@
     gap: 4px;
   }
   .field > span {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--color-subtext);
   }
   .field .sel {
@@ -1067,7 +1057,7 @@
     font-size: 10px;
   }
   .alias-target {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8.5px;
     font-weight: 700;
     padding: 1px 7px;

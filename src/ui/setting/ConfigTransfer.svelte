@@ -375,14 +375,14 @@
   }
 
   .section-title {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 12px;
     font-weight: 600;
     color: var(--color-text);
   }
 
   .section-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     line-height: 1.5;
@@ -405,7 +405,7 @@
     gap: 6px;
     padding: 7px 14px;
     border-radius: var(--radius-sm);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
@@ -429,13 +429,13 @@
   }
 
   .transfer-btn--import {
-    background: color-mix(in srgb, #a78bfa 12%, transparent);
-    border-color: color-mix(in srgb, #a78bfa 30%, transparent);
-    color: #a78bfa;
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+    color: var(--color-accent);
   }
   .transfer-btn--import:hover:not(:disabled) {
-    background: color-mix(in srgb, #a78bfa 20%, transparent);
-    border-color: color-mix(in srgb, #a78bfa 45%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
   }
 
   /* ── Status badge ─────────────────────────────────────────────────────────── */
@@ -444,7 +444,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     font-weight: 500;
     padding: 4px 8px;
@@ -452,15 +452,15 @@
   }
 
   .status-badge--ok {
-    background: color-mix(in srgb, #4ade80 12%, transparent);
-    color: #4ade80;
-    border: 1px solid color-mix(in srgb, #4ade80 30%, transparent);
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    color: var(--color-success);
+    border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
   }
 
   .status-badge--error {
-    background: color-mix(in srgb, #f87171 12%, transparent);
-    color: #f87171;
-    border: 1px solid color-mix(in srgb, #f87171 30%, transparent);
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    color: var(--color-danger);
+    border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
   }
 
   /* ── Preview card ─────────────────────────────────────────────────────────── */
@@ -483,14 +483,14 @@
   }
 
   .preview-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 600;
     color: var(--color-text);
   }
 
   .preview-meta {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
   }
@@ -512,14 +512,14 @@
   }
 
   .field-row dt {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     padding-top: 2px;
   }
 
   .field-row dd {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-text);
     margin: 0;
@@ -553,7 +553,7 @@
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
     color: var(--color-accent);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     padding: 2px 6px;
     border-radius: 3px;
@@ -583,11 +583,11 @@
   /* ── Warning ──────────────────────────────────────────────────────────────── */
 
   .preview-warning {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
-    color: #f59e0b;
-    background: color-mix(in srgb, #f59e0b 8%, transparent);
-    border: 1px solid color-mix(in srgb, #f59e0b 25%, transparent);
+    color: var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
     border-radius: var(--radius-sm);
     padding: 7px 10px;
     margin: 0;
@@ -606,18 +606,18 @@
     gap: 6px;
     padding: 7px 14px;
     border-radius: var(--radius-sm);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 500;
     cursor: pointer;
-    border: 1px solid color-mix(in srgb, #4ade80 35%, transparent);
-    background: color-mix(in srgb, #4ade80 12%, transparent);
-    color: #4ade80;
+    border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    color: var(--color-success);
     transition: background 0.15s;
   }
 
   .confirm-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, #4ade80 22%, transparent);
+    background: color-mix(in srgb, var(--color-success) 22%, transparent);
   }
 
   .confirm-btn:disabled {
@@ -630,7 +630,7 @@
     align-items: center;
     padding: 7px 14px;
     border-radius: var(--radius-sm);
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     cursor: pointer;
     border: 1px solid var(--color-border);

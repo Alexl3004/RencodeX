@@ -262,7 +262,7 @@
   }
   .sidebar-title {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 13px;
     font-weight: 600;
     color: var(--color-text);
@@ -270,7 +270,7 @@
   }
   .sidebar-sub {
     display: block;
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext);
     margin-top: 2px;
@@ -326,7 +326,7 @@
     min-width: 0;
   }
   .nav-item-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 11px;
     font-weight: 500;
     color: var(--color-subtext);
@@ -338,7 +338,7 @@
     color: var(--color-text);
   }
   .nav-item-desc {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
     white-space: nowrap;
@@ -364,15 +364,13 @@
     flex-shrink: 0;
   }
   .sp-label {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext2);
     margin-bottom: 5px;
   }
   .sp-name {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-text);
     line-height: 1.5;
@@ -380,7 +378,7 @@
     margin-bottom: 4px;
   }
   .sp-meta {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 8px;
     color: var(--color-subtext2);
   }
@@ -392,11 +390,9 @@
     opacity: 0.6;
   }
   .nav-group-label {
-    font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--color-subtext2);
     padding: 8px 14px 3px;
   }

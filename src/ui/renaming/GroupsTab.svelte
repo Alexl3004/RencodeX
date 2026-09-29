@@ -341,14 +341,14 @@
     padding: 0 5px;
     border-radius: var(--radius-full);
     border: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 9px;
     font-weight: 400;
     line-height: 14px;
     color: var(--color-text);
   }
   .mode-tab-sample {
-    font-family: "Geist Mono", monospace;
+    font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-subtext2);
     white-space: nowrap;
