@@ -20,6 +20,9 @@ mod tests_default_sub;
 #[path = "tests_disk_space.rs"]
 mod tests_disk_space;
 
+#[path = "tests_eta.rs"]
+mod tests_eta;
+
 #[path = "tests_p1_db_reset.rs"]
 mod tests_p1_db_reset;
 

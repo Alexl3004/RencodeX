@@ -457,7 +457,7 @@
               style="color: var(--color-subtext2);"
             />
             <span class="meta-val"
-              >{speedKnown ? "" : "~"}{formatTime(p.remaining_file)}</span
+              >{speedKnown ? formatTime(p.remaining_file) : "—"}</span
             >
           </span>
         </div>
@@ -493,14 +493,16 @@
               class="w-3 h-3 shrink-0"
               style="color: var(--color-subtext2);"
             />
-            <span class="meta-val">{p.speed?.toFixed(1)}x</span>
+            <span class="meta-val"
+              >{speedKnown ? `${p.speed.toFixed(1)}x` : "—"}</span
+            >
           </span>
           {#if p.remaining_total > 0}
             <div class="vsep"></div>
             <span class="meta-item">
               <span class="meta-label">total</span>
               <span class="meta-val"
-                >{speedKnown ? "" : "~"}{formatTime(p.remaining_total)}</span
+                >{formatTime(p.remaining_total)}</span
               >
             </span>
           {/if}

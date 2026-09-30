@@ -7,7 +7,8 @@ use tokio::process::Command;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
-use crate::naming::regex::{FFMPEG_FRAME, FFMPEG_SPEED, FFMPEG_OUT_TIME, normalize_hdr_tags};
+use crate::naming::regex::{FFMPEG_FRAME, FFMPEG_OUT_TIME, normalize_hdr_tags};
+use crate::services::eta::{RateEstimator, compute_eta};
 
 use crate::models::{StreamInfo, EncodeJob, ProgressEvent, FileResult, EncodeSummary, StreamSubtitleRule};
 use std::sync::atomic::Ordering;
@@ -662,6 +663,9 @@ pub async fn start_encoding(
     // suivants.
     crate::state::set_pending_queue(jobs.clone());
     let mut idx = 0usize;
+    // Vitesse finale du dernier fichier réussi : sert d'estimation de départ au
+    // fichier suivant (voir services::eta).
+    let mut prior_rate: Option<f64> = None;
     while let Some(job) = crate::state::pop_next_job() {
         let job = &job;
         if CANCEL.load(Ordering::Relaxed) {
@@ -832,13 +836,14 @@ pub async fn start_encoding(
         };
 
         let re_frame = &*FFMPEG_FRAME;
-        let re_speed = &*FFMPEG_SPEED;
         let re_out_time = &*FFMPEG_OUT_TIME;
 
         let mut current_frame: Option<f64> = None;
         let mut out_time_us: Option<f64> = None;
-        let mut speed_val: Option<f64> = None;
-        let mut speed_history: Vec<f64> = Vec::new();
+        // Estimateur de vitesse (fenêtre glissante sur out_time, démarrage exclu).
+        // On n'utilise volontairement PAS `speed=` de ffmpeg : cumulatif depuis
+        // le lancement du process, il est sous-estimé au début (surtout NVENC).
+        let mut rate_est = RateEstimator::new(prior_rate);
         let mut last_emit = Instant::now();
         let mut last_discord_progress = Instant::now();
         let progress_interval = cfg.discord_progress_interval.max(10);
@@ -877,34 +882,24 @@ pub async fn start_encoding(
                     out_time_us = Some(us / 1_000_000.0);
                 }
             }
-            if let Some(cap) = re_speed.captures(l) {
-                let s: f64 = cap[1].parse().unwrap_or(1.0);
-                if s > 0.05 && s < 500.0 {
-                    speed_history.push(s);
-                    if speed_history.len() > 20 { speed_history.remove(0); }
-                    speed_val = Some(speed_history.iter().sum::<f64>() / speed_history.len() as f64);
-                }
-            }
-
             let is_progress_line = l.starts_with("progress=");
             let should_emit = is_progress_line || last_emit.elapsed() >= Duration::from_millis(800);
 
             if should_emit {
                 last_emit = Instant::now();
 
-                let elapsed = file_start.elapsed().as_secs_f64();
+                // Avancement : out_time_us, sinon frame/fps, sinon 0. Plus de
+                // progression « inventée » à partir du temps écoulé : avant la
+                // première donnée réelle, on affiche 0 % et pas d'ETA.
+                let done = out_time_us.filter(|&t| t > 0.0)
+                    .or_else(|| current_frame.filter(|&f| f > 0.0).map(|f| f / file_fps))
+                    .unwrap_or(0.0)
+                    .min(file_duration);
 
-                // Priorité : out_time_us > frame > vitesse*elapsed > linéaire
-                let done = if let Some(t) = out_time_us.filter(|&t| t > 0.5) {
-                    t.min(file_duration)
-                } else if let Some(frame) = current_frame.filter(|&f| f > 0.0) {
-                    (frame / file_fps).min(file_duration)
-                } else if let Some(speed) = speed_val.filter(|&s| s > 0.0) {
-                    (elapsed * speed).min(file_duration)
-                } else {
-                    // Dernier recours : progression linéaire conservative
-                    (elapsed * 0.8).min(file_duration * 0.8)
-                };
+                // Un point par bloc `progress=` (1/s avec -stats_period 1).
+                if is_progress_line {
+                    rate_est.push(file_start.elapsed().as_secs_f64(), done);
+                }
 
                 let percent = if file_duration > 0.0 {
                     (done / file_duration * 100.0).clamp(0.0, 99.9)
@@ -920,25 +915,12 @@ pub async fn start_encoding(
                 // longueur, elle, ne change pas, donc la somme reste exacte.
                 let remaining_next: f64 = crate::state::pending_durations_sum();
 
-                let (remaining_file, remaining_total) = if let Some(avg_speed) = speed_val.filter(|&s| s > 0.01) {
-                    // Estimation précise : basée sur la vitesse mesurée
-                    let rf = ((file_duration - done) / avg_speed).max(0.0);
-                    let rt = rf + remaining_next / avg_speed;
-                    (rf, rt)
-                } else if done > 0.5 && elapsed > 0.5 {
-                    // Estimation par ratio temps-réel / avancement
-                    let rate = elapsed / done;
-                    let rf = (rate * (file_duration - done)).max(0.0);
-                    let rt = rf + remaining_next * rate;
-                    (rf, rt)
-                } else {
-                    // Pas assez de données
-                    let rf = (file_duration - done).max(0.0);
-                    let rt = rf + remaining_next;
-                    (rf, rt)
-                };
-
-                let avg_speed = speed_val.unwrap_or(0.0);
+                // `None` tant que la vitesse est inconnue : l'UI affiche « — »
+                // (remaining = 0 et speed = 0) au lieu d'un nombre faux.
+                let rate = rate_est.rate();
+                let (remaining_file, remaining_total) =
+                    compute_eta(rate, file_duration, done, remaining_next).unwrap_or((0.0, 0.0));
+                let avg_speed = rate.unwrap_or(0.0);
 
                 // Métriques de progression : stores atomiques indépendants,
                 // pas de lock. La boucle chaude ci-dessus reste libre de lire
@@ -999,6 +981,10 @@ pub async fn start_encoding(
         let cancelled = CANCEL.load(Ordering::Relaxed);
         let skipped   = SKIP.load(Ordering::Relaxed);
         let ok = status.map(|s| s.success()).unwrap_or(false) && !cancelled && !skipped;
+        // Mémorise la vitesse mesurée pour amorcer le fichier suivant.
+        if ok {
+            if let Some(r) = rate_est.measured_rate() { prior_rate = Some(r); }
+        }
         // Fichier terminé avec succès : on retire le marqueur tout de suite, pour
         // qu'un crash juste après ne fasse jamais supprimer un fichier complet.
         if ok { crate::utils::clear_encode_marker(); }
