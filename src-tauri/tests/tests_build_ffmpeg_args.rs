@@ -1,0 +1,703 @@
+//! Tests — `services::media::build_ffmpeg_args`.
+//!
+//! C'est la commande d'encodage réelle : une erreur ici ne « nomme » pas mal un
+//! fichier, elle produit une sortie corrompue (mauvaise piste, vidéo ré-encodée
+//! alors qu'on voulait un remux, HDR perdu…). On construit donc des `EncodeJob`
+//! et on vérifie les arguments produits.
+//!
+//! Fonction pure : aucun FFmpeg requis, aucun état global → peut vivre dans le
+//! binaire `isolated`.
+//!
+//! Les assertions portent sur des *paires* `(flag, valeur)` et sur l'ordre des
+//! `-map`, jamais sur la ligne complète : on teste le contrat, pas la mise en
+//! page exacte de la commande.
+
+use std::collections::HashMap;
+
+use rencodex::models::{
+    DefaultAudioPick, DefaultAudioRule, DefaultAudioRules, DefaultAudioWhen, EncodeJob,
+    ExternalSubtitleTrack, StreamAudioRule, StreamInfo, StreamSubtitleRule,
+};
+use rencodex::services::media::build_ffmpeg_args;
+
+// ─── Fabriques ───────────────────────────────────────────────────────────────
+
+fn s(v: &str) -> String {
+    v.to_string()
+}
+
+fn stream(index: u32, kind: &str, codec: &str, lang: &str, title: &str) -> StreamInfo {
+    StreamInfo {
+        index,
+        codec_type: s(kind),
+        codec_name: s(codec),
+        language: s(lang),
+        width: None,
+        height: None,
+        title: s(title),
+        region: None,
+    }
+}
+
+/// 0 vidéo · 1 audio jpn · 2 audio fre · 3 audio eng (commentaire)
+///        · 4 ST fre (subrip) · 5 ST eng (ass)
+fn movie_streams() -> Vec<StreamInfo> {
+    vec![
+        stream(0, "video", "hevc", "und", ""),
+        stream(1, "audio", "eac3", "jpn", ""),
+        stream(2, "audio", "ac3", "fre", ""),
+        stream(3, "audio", "aac", "eng", "Commentary"),
+        stream(4, "subtitle", "subrip", "fre", ""),
+        stream(5, "subtitle", "ass", "eng", ""),
+    ]
+}
+
+/// Job de référence : ré-encodage NVENC, MKV, audio jpn + fre, aucun sous-titre.
+fn base_job() -> EncodeJob {
+    EncodeJob {
+        job_id: s("job-1"),
+        input_path: s("/in/Movie.mkv"),
+        output_path: s("/out/Movie.mkv"),
+        audio_langs: vec![s("jpn"), s("fre")],
+        sub_langs: vec![],
+        audio_overrides: HashMap::new(),
+        sub_overrides: HashMap::new(),
+        streams: movie_streams(),
+        duration_secs: 7200.0,
+        fps: 24.0,
+        crf: 20,
+        preset: s("p5"),
+        video_mode: s("encode"),
+        stream_audio_rules: HashMap::new(),
+        stream_subtitle_rules: HashMap::new(),
+        audio_bitrate: 192,
+        spatial_aq: false,
+        temporal_aq: false,
+        aq_strength: 8,
+        multipass: s("disabled"),
+        container: s("mkv"),
+        color_primaries: String::new(),
+        color_transfer: String::new(),
+        color_space: String::new(),
+        hdr_tag: String::new(),
+        preserve_dv: false,
+        external_subs: vec![],
+        default_sub_lang: String::new(),
+        media_kind: String::new(),
+        default_audio: DefaultAudioRules::default(), // enabled = false
+    }
+}
+
+fn audio_rule(action: &str, codec: &str) -> StreamAudioRule {
+    StreamAudioRule { action: s(action), target_codec: s(codec) }
+}
+
+fn sub_rule(action: &str, codec: &str) -> StreamSubtitleRule {
+    StreamSubtitleRule { action: s(action), target_codec: s(codec) }
+}
+
+fn ext_sub(path: &str, lang: &str, title: &str, codec: &str) -> ExternalSubtitleTrack {
+    ExternalSubtitleTrack { path: s(path), language: s(lang), title: s(title), codec: s(codec) }
+}
+
+/// Règles « audio par défaut » : une seule règle sans condition qui vise `lang`.
+fn default_audio_pick(lang: &str) -> DefaultAudioRules {
+    DefaultAudioRules {
+        enabled: true,
+        rules: Some(vec![DefaultAudioRule {
+            id: s("t"),
+            enabled: true,
+            when: DefaultAudioWhen::default(),
+            pick: DefaultAudioPick { lang: s(lang), region: None },
+        }]),
+        if_none: s("first"),
+        preferred: None,
+        fallback: None,
+    }
+}
+
+// ─── Helpers d'assertion ─────────────────────────────────────────────────────
+
+fn args_of(job: &EncodeJob) -> Vec<String> {
+    build_ffmpeg_args(job).0
+}
+
+/// Le flag `flag` est-il immédiatement suivi de `val` ?
+fn has_pair(a: &[String], flag: &str, val: &str) -> bool {
+    a.windows(2).any(|w| w[0] == flag && w[1] == val)
+}
+
+fn has(a: &[String], flag: &str) -> bool {
+    a.iter().any(|x| x == flag)
+}
+
+fn count(a: &[String], flag: &str) -> usize {
+    a.iter().filter(|x| x.as_str() == flag).count()
+}
+
+/// Valeurs de tous les `-map`, dans l'ordre.
+fn maps(a: &[String]) -> Vec<&str> {
+    a.windows(2).filter(|w| w[0] == "-map").map(|w| w[1].as_str()).collect()
+}
+
+/// Valeurs de tous les `-i`, dans l'ordre.
+fn inputs(a: &[String]) -> Vec<&str> {
+    a.windows(2).filter(|w| w[0] == "-i").map(|w| w[1].as_str()).collect()
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Structure générale
+// ═════════════════════════════════════════════════════════════════════════════
+
+#[test]
+fn all_inputs_precede_every_map() {
+    // Un -i placé après un -map serait interprété comme une option de sortie
+    // et FFmpeg échouerait (ou mapperait la mauvaise source).
+    let mut job = base_job();
+    job.external_subs = vec![
+        ext_sub("/in/Movie.eng.ass", "eng", "", "ass"),
+        ext_sub("/in/Movie.ger.srt", "ger", "", "subrip"),
+    ];
+    let a = args_of(&job);
+
+    assert_eq!(a[0], "-i");
+    assert_eq!(a[1], job.input_path);
+    assert_eq!(inputs(&a), vec!["/in/Movie.mkv", "/in/Movie.eng.ass", "/in/Movie.ger.srt"]);
+
+    let last_input = a.iter().rposition(|x| x == "-i").unwrap();
+    let first_map = a.iter().position(|x| x == "-map").unwrap();
+    assert!(last_input < first_map, "un -i apparaît après un -map : {a:?}");
+}
+
+#[test]
+fn video_is_always_the_first_map() {
+    let a = args_of(&base_job());
+    assert_eq!(maps(&a)[0], "0:v:0");
+}
+
+#[test]
+fn paths_with_spaces_stay_single_arguments_and_output_is_last() {
+    // Le quoting (quote_arg) n'est que pour l'affichage : les arguments passés
+    // à FFmpeg doivent rester bruts, sinon les guillemets finiraient dans le nom.
+    let mut job = base_job();
+    job.input_path = s("/in/My Movie (2020) [1080p].mkv");
+    job.output_path = s("/out/My Movie (2020).mkv");
+    let a = args_of(&job);
+
+    assert_eq!(a[1], "/in/My Movie (2020) [1080p].mkv");
+    assert_eq!(a.last().unwrap(), "/out/My Movie (2020).mkv");
+    assert_eq!(a[a.len() - 2], "-y");
+}
+
+#[test]
+fn container_selects_muxer() {
+    for (container, muxer) in [("mkv", "matroska"), ("mp4", "mp4"), ("avi", "matroska"), ("", "matroska")] {
+        let mut job = base_job();
+        job.container = s(container);
+        let a = args_of(&job);
+        assert!(has_pair(&a, "-f", muxer), "container={container:?} → -f {muxer} attendu : {a:?}");
+    }
+}
+
+#[test]
+fn metadata_chapters_and_progress_are_always_present() {
+    let a = args_of(&base_job());
+    assert!(has_pair(&a, "-map_metadata", "0"));
+    assert!(has_pair(&a, "-map_chapters", "0"));
+    assert!(has_pair(&a, "-progress", "pipe:1"));
+    assert!(has(&a, "-nostats"));
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Vidéo : copy vs ré-encodage
+// ═════════════════════════════════════════════════════════════════════════════
+
+#[test]
+fn copy_mode_remuxes_video_and_passes_no_encoder_option() {
+    // Même avec tous les réglages d'encodage renseignés, le mode copy doit les
+    // ignorer : ils n'ont aucun sens sur un flux copié bit-à-bit.
+    let mut job = base_job();
+    job.video_mode = s("copy");
+    job.crf = 18;
+    job.preset = s("p7");
+    job.spatial_aq = true;
+    job.temporal_aq = true;
+    job.multipass = s("fullres");
+    job.preserve_dv = true;
+    job.color_primaries = s("bt2020");
+    job.color_transfer = s("smpte2084");
+    job.color_space = s("bt2020nc");
+    job.hdr_tag = s("HDR10");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:v", "copy"), "{a:?}");
+    assert_eq!(count(&a, "-c:v"), 1);
+    assert!(!has(&a, "hevc_nvenc"));
+
+    for flag in [
+        "-cq", "-preset", "-profile:v", "-pix_fmt", "-spatial-aq", "-temporal-aq",
+        "-aq-strength", "-multipass", "-color_primaries", "-color_trc", "-colorspace",
+        "-color_range", "-strict",
+    ] {
+        assert!(!has(&a, flag), "{flag} ne doit pas apparaître en mode copy : {a:?}");
+    }
+}
+
+#[test]
+fn encode_mode_uses_hevc_nvenc_main10_p010_with_job_preset_and_cq() {
+    let mut job = base_job();
+    job.crf = 18;
+    job.preset = s("p7");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:v", "hevc_nvenc"), "{a:?}");
+    assert!(has_pair(&a, "-profile:v", "main10"));
+    assert!(has_pair(&a, "-pix_fmt", "p010le"));
+    assert!(has_pair(&a, "-preset", "p7"));
+    assert!(has_pair(&a, "-cq", "18"));
+    assert!(!has_pair(&a, "-c:v", "copy"));
+    assert_eq!(count(&a, "-c:v"), 1);
+}
+
+#[test]
+fn multipass_accepts_known_values_and_falls_back_to_disabled() {
+    for (input, expected) in [
+        ("qres", "qres"),
+        ("fullres", "fullres"),
+        ("disabled", "disabled"),
+        ("bogus", "disabled"),
+        ("", "disabled"),
+    ] {
+        let mut job = base_job();
+        job.multipass = s(input);
+        let a = args_of(&job);
+        assert!(has_pair(&a, "-multipass", expected), "multipass={input:?} → {expected} attendu : {a:?}");
+    }
+}
+
+#[test]
+fn adaptive_quantization_flags_follow_the_job() {
+    let mut job = base_job();
+    job.spatial_aq = true;
+    job.temporal_aq = false;
+    job.aq_strength = 12;
+    let a = args_of(&job);
+    assert!(has_pair(&a, "-spatial-aq", "1"));
+    assert!(has_pair(&a, "-temporal-aq", "0"));
+    assert!(has_pair(&a, "-aq-strength", "12"));
+
+    // Temporel seul suffit aussi à activer la force AQ.
+    job.spatial_aq = false;
+    job.temporal_aq = true;
+    let a = args_of(&job);
+    assert!(has_pair(&a, "-spatial-aq", "0"));
+    assert!(has_pair(&a, "-temporal-aq", "1"));
+    assert!(has_pair(&a, "-aq-strength", "12"));
+}
+
+#[test]
+fn aq_strength_is_omitted_when_both_aq_modes_are_off() {
+    let a = args_of(&base_job());
+    assert!(has_pair(&a, "-spatial-aq", "0"));
+    assert!(has_pair(&a, "-temporal-aq", "0"));
+    assert!(!has(&a, "-aq-strength"));
+}
+
+// ─── HDR / Dolby Vision ──────────────────────────────────────────────────────
+
+#[test]
+fn hdr_source_forwards_color_metadata_and_forces_tv_range() {
+    let mut job = base_job();
+    job.color_primaries = s("bt2020");
+    job.color_transfer = s("smpte2084");
+    job.color_space = s("bt2020nc");
+    job.hdr_tag = s("HDR10");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-color_primaries", "bt2020"), "{a:?}");
+    assert!(has_pair(&a, "-color_trc", "smpte2084"));
+    assert!(has_pair(&a, "-colorspace", "bt2020nc"));
+    assert!(has_pair(&a, "-color_range", "tv"));
+}
+
+#[test]
+fn sdr_source_gets_no_color_arguments() {
+    let a = args_of(&base_job());
+    for flag in ["-color_primaries", "-color_trc", "-colorspace", "-color_range"] {
+        assert!(!has(&a, flag), "{flag} ne doit pas apparaître pour une source SDR : {a:?}");
+    }
+}
+
+#[test]
+fn color_range_is_only_forced_when_an_hdr_tag_is_set() {
+    let mut job = base_job();
+    job.color_primaries = s("bt2020");
+    job.color_transfer = s("arib-std-b67");
+    job.color_space = s("bt2020nc");
+    job.hdr_tag = String::new(); // métadonnées présentes mais pas de tag HDR
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-color_primaries", "bt2020"));
+    assert!(!has(&a, "-color_range"), "{a:?}");
+}
+
+#[test]
+fn preserve_dv_adds_strict_experimental_only_when_reencoding() {
+    let mut job = base_job();
+    job.preserve_dv = true;
+    assert!(has_pair(&args_of(&job), "-strict", "experimental"));
+
+    job.preserve_dv = false;
+    assert!(!has(&args_of(&job), "-strict"));
+
+    job.preserve_dv = true;
+    job.video_mode = s("copy");
+    assert!(!has(&args_of(&job), "-strict"), "-strict n'a pas de sens en mode copy");
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Audio
+// ═════════════════════════════════════════════════════════════════════════════
+
+#[test]
+fn only_selected_audio_languages_are_mapped_in_source_order() {
+    let a = args_of(&base_job()); // jpn + fre, pas eng
+    assert_eq!(maps(&a), vec!["0:v:0", "0:1", "0:2"], "{a:?}");
+    assert!(build_ffmpeg_args(&base_job()).1.is_none(), "pas d'avertissement quand une piste correspond");
+}
+
+#[test]
+fn audio_output_index_is_independent_of_source_index() {
+    // Seule la piste source n°2 est gardée : en sortie c'est la piste audio 0.
+    // La règle, elle, est cherchée par index SOURCE ("2").
+    let mut job = base_job();
+    job.audio_langs = vec![s("fre")];
+    job.stream_audio_rules.insert(s("2"), audio_rule("copy", "aac"));
+    let a = args_of(&job);
+
+    assert_eq!(maps(&a), vec!["0:v:0", "0:2"]);
+    assert!(has_pair(&a, "-c:a:0", "copy"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:0", "language=fre"));
+    assert!(!has(&a, "-c:a:1"));
+    assert!(!has(&a, "-c:a:2"));
+    assert!(!has(&a, "-b:a:0"), "pas de bitrate sur une piste copiée");
+}
+
+#[test]
+fn audio_without_rule_defaults_to_aac_at_job_bitrate() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:a:0", "aac"), "{a:?}");
+    assert!(has_pair(&a, "-b:a:0", "192k"));
+    assert!(has_pair(&a, "-metadata:s:a:0", "language=jpn"));
+}
+
+#[test]
+fn audio_reencode_maps_target_codec_to_ffmpeg_encoder() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn"), s("fre"), s("eng")];
+    job.audio_bitrate = 256;
+    job.stream_audio_rules.insert(s("1"), audio_rule("reencode", "ac3"));
+    job.stream_audio_rules.insert(s("2"), audio_rule("reencode", "opus"));
+    job.stream_audio_rules.insert(s("3"), audio_rule("reencode", "flac")); // inconnu → aac
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:a:0", "ac3"), "{a:?}");
+    assert!(has_pair(&a, "-b:a:0", "256k"));
+    assert!(has_pair(&a, "-c:a:1", "libopus"));
+    assert!(has_pair(&a, "-b:a:1", "256k"));
+    assert!(has_pair(&a, "-c:a:2", "aac"));
+    assert!(has_pair(&a, "-b:a:2", "256k"));
+}
+
+#[test]
+fn mixed_copy_and_reencode_rules_apply_per_track() {
+    let mut job = base_job();
+    job.stream_audio_rules.insert(s("1"), audio_rule("copy", "aac"));
+    job.stream_audio_rules.insert(s("2"), audio_rule("reencode", "aac"));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:a:0", "copy"));
+    assert!(has_pair(&a, "-c:a:1", "aac"));
+    assert!(has_pair(&a, "-b:a:1", "192k"));
+    assert!(!has(&a, "-b:a:0"));
+}
+
+#[test]
+fn audio_overrides_change_both_selection_and_language_tag() {
+    // piste 3 (eng) renommée fre → gardée ; piste 2 (fre) renommée ger → écartée.
+    let mut job = base_job();
+    job.audio_langs = vec![s("fre")];
+    job.audio_overrides.insert(s("3"), s("fre"));
+    job.audio_overrides.insert(s("2"), s("ger"));
+    let a = args_of(&job);
+
+    assert_eq!(maps(&a), vec!["0:v:0", "0:3"], "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:0", "language=fre"));
+    assert!(!has(&a, "-c:a:1"));
+}
+
+#[test]
+fn audio_fallback_maps_all_audio_and_warns_when_no_language_matches() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("kor")];
+    let (a, warning) = build_ffmpeg_args(&job);
+
+    let w = warning.expect("un avertissement de repli est attendu");
+    assert!(w.contains("[kor]"), "l'avertissement doit citer les langues demandées : {w}");
+
+    assert_eq!(maps(&a), vec!["0:v:0", "0:a"], "{a:?}");
+    assert!(has_pair(&a, "-c:a", "aac"));
+    assert!(has_pair(&a, "-b:a", "192k"));
+    assert!(!has(&a, "-c:a:0"), "pas de règle par piste dans le repli");
+}
+
+#[test]
+fn audio_fallback_honours_the_default_rule() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("kor")];
+    job.stream_audio_rules.insert(s("__default__"), audio_rule("copy", "aac"));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:a", "copy"), "{a:?}");
+    assert!(!has(&a, "-b:a"));
+}
+
+// ─── Piste audio « par défaut » ──────────────────────────────────────────────
+
+#[test]
+fn default_audio_flag_uses_output_track_indices() {
+    // Sortie : [fre (src 2), eng (src 3)] → la piste visée « eng » est la n°1
+    // EN SORTIE, pas la n°3 de la source.
+    let mut job = base_job();
+    job.audio_langs = vec![s("fre"), s("eng")];
+    job.default_audio = default_audio_pick("eng");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-disposition:a:0", "-default"), "{a:?}");
+    assert!(has_pair(&a, "-disposition:a:1", "+default"));
+    assert!(!has(&a, "-disposition:a:2"));
+}
+
+#[test]
+fn default_audio_flag_is_left_alone_when_disabled() {
+    let a = args_of(&base_job());
+    assert!(!a.iter().any(|x| x.starts_with("-disposition:a")), "{a:?}");
+}
+
+#[test]
+fn default_audio_flag_is_not_applied_in_the_all_tracks_fallback() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("kor")];
+    job.default_audio = default_audio_pick("jpn");
+    let a = args_of(&job);
+    assert!(!a.iter().any(|x| x.starts_with("-disposition:a")), "{a:?}");
+}
+
+#[test]
+fn default_audio_flag_keeps_source_flags_when_nothing_matches_and_if_none_is_keep() {
+    let mut job = base_job();
+    job.default_audio = default_audio_pick("ger"); // aucune piste allemande
+    job.default_audio.if_none = s("keep");
+    let a = args_of(&job);
+    assert!(!a.iter().any(|x| x.starts_with("-disposition:a")), "{a:?}");
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Sous-titres
+// ═════════════════════════════════════════════════════════════════════════════
+
+#[test]
+fn only_selected_subtitle_languages_are_mapped() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    job.sub_langs = vec![s("fre")];
+    let a = args_of(&job);
+
+    assert_eq!(maps(&a), vec!["0:v:0", "0:1", "0:4"], "{a:?}");
+    assert!(!has(&a, "-sn"));
+    assert!(has_pair(&a, "-metadata:s:s:0", "language=fre"));
+    assert!(has_pair(&a, "-c:s:0", "copy"));
+}
+
+#[test]
+fn no_selected_subtitle_disables_subtitles_with_sn() {
+    for sub_langs in [vec![], vec![s("ger")]] {
+        let mut job = base_job();
+        job.sub_langs = sub_langs.clone();
+        job.default_sub_lang = s("fre"); // sans piste de sortie, rien à marquer
+        let a = args_of(&job);
+
+        assert!(has(&a, "-sn"), "sub_langs={sub_langs:?} : -sn attendu : {a:?}");
+        assert!(!maps(&a).contains(&"0:4") && !maps(&a).contains(&"0:5"));
+        assert!(!has(&a, "-c:s:0"));
+        assert!(!a.iter().any(|x| x.starts_with("-disposition:s")));
+    }
+}
+
+#[test]
+fn subtitle_rule_resolution_prefers_stream_index_then_source_codec() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    job.sub_langs = vec![s("fre"), s("eng")];
+    // piste 4 (subrip) : pas de règle par index → règle du codec "subrip"
+    // piste 5 (ass)    : règle par index "5" (copy) > règle du codec "ass" (convert)
+    job.stream_subtitle_rules.insert(s("subrip"), sub_rule("convert", "ass"));
+    job.stream_subtitle_rules.insert(s("ass"), sub_rule("convert", "mov_text"));
+    job.stream_subtitle_rules.insert(s("5"), sub_rule("copy", "srt"));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:s:0", "ass"), "{a:?}");
+    assert!(has_pair(&a, "-c:s:1", "copy"), "{a:?}");
+}
+
+#[test]
+fn subtitle_convert_maps_target_codec_to_ffmpeg_encoder() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    job.sub_langs = vec![s("fre"), s("eng")];
+    job.stream_subtitle_rules.insert(s("4"), sub_rule("convert", "srt")); // → encodeur « subrip »
+    job.stream_subtitle_rules.insert(s("5"), sub_rule("convert", "mov_text"));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:s:0", "subrip"), "{a:?}");
+    assert!(has_pair(&a, "-c:s:1", "mov_text"));
+}
+
+#[test]
+fn subtitle_overrides_change_selection_and_language_tag() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    job.sub_langs = vec![s("jpn")];
+    job.sub_overrides.insert(s("5"), s("jpn")); // ST eng → jpn : gardé
+    let a = args_of(&job);
+
+    assert_eq!(maps(&a), vec!["0:v:0", "0:1", "0:5"], "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:s:0", "language=jpn"));
+}
+
+// ─── Sous-titres externes ────────────────────────────────────────────────────
+
+#[test]
+fn external_subtitles_are_mapped_from_their_own_input_and_indexed_after_internal_ones() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    job.sub_langs = vec![s("fre")]; // interne → sortie s:0
+    job.external_subs = vec![
+        ext_sub("/in/Movie.eng.ass", "eng", "Full", "ass"), // input 1 → sortie s:1
+        ext_sub("/in/Movie.ger.srt", "ger", "", "subrip"),  // input 2 → sortie s:2
+    ];
+    let a = args_of(&job);
+
+    assert_eq!(maps(&a), vec!["0:v:0", "0:1", "0:4", "1:s:0", "2:s:0"], "{a:?}");
+
+    assert!(has_pair(&a, "-c:s:0", "copy"));
+
+    assert!(has_pair(&a, "-metadata:s:s:1", "language=eng"));
+    assert!(has_pair(&a, "-metadata:s:s:1", "title=Full"));
+    assert!(has_pair(&a, "-c:s:1", "ass"));
+
+    assert!(has_pair(&a, "-metadata:s:s:2", "language=ger"));
+    assert!(has_pair(&a, "-c:s:2", "subrip"));
+    // titre vide → seul le tag langue est posé
+    assert_eq!(count(&a, "-metadata:s:s:2"), 1, "{a:?}");
+}
+
+#[test]
+fn external_subtitles_alone_do_not_trigger_sn() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    job.external_subs = vec![ext_sub("/in/Movie.eng.srt", "eng", "", "subrip")];
+    let a = args_of(&job);
+
+    assert!(!has(&a, "-sn"), "{a:?}");
+    assert_eq!(maps(&a), vec!["0:v:0", "0:1", "1:s:0"]);
+    assert!(has_pair(&a, "-metadata:s:s:0", "language=eng"));
+    assert!(has_pair(&a, "-c:s:0", "subrip"));
+}
+
+// ─── Disposition « par défaut » des sous-titres ──────────────────────────────
+
+fn subtitle_default_job(default_sub_lang: &str) -> EncodeJob {
+    let mut job = base_job();
+    job.streams = vec![
+        stream(0, "video", "hevc", "und", ""),
+        stream(1, "audio", "eac3", "jpn", ""),
+        stream(2, "subtitle", "subrip", "eng", ""),
+        stream(3, "subtitle", "subrip", "fre", "Forced"),
+        stream(4, "subtitle", "subrip", "fre", ""),
+    ];
+    job.audio_langs = vec![s("jpn")];
+    job.sub_langs = vec![s("eng"), s("fre")];
+    job.default_sub_lang = s(default_sub_lang);
+    job
+}
+
+#[test]
+fn default_subtitle_prefers_the_full_track_over_the_forced_one() {
+    // Sortie : s:0 eng · s:1 fre (Forced) · s:2 fre (complet) → le complet gagne.
+    let a = args_of(&subtitle_default_job("fre"));
+
+    assert!(has_pair(&a, "-disposition:s:0", "-default"), "{a:?}");
+    assert!(has_pair(&a, "-disposition:s:1", "-default"));
+    assert!(has_pair(&a, "-disposition:s:2", "+default"));
+}
+
+#[test]
+fn default_subtitle_none_clears_default_on_every_track() {
+    let a = args_of(&subtitle_default_job("__none__"));
+
+    for i in 0..3 {
+        assert!(has_pair(&a, &format!("-disposition:s:{i}"), "-default"), "s:{i} : {a:?}");
+    }
+    assert!(!a.iter().any(|x| x == "+default"));
+}
+
+#[test]
+fn default_subtitle_empty_leaves_source_flags_untouched() {
+    let a = args_of(&subtitle_default_job(""));
+    assert!(!a.iter().any(|x| x.starts_with("-disposition:s")), "{a:?}");
+}
+
+#[test]
+fn default_subtitle_language_missing_from_output_changes_nothing() {
+    let a = args_of(&subtitle_default_job("ger"));
+    assert!(!a.iter().any(|x| x.starts_with("-disposition:s")), "{a:?}");
+}
+
+#[test]
+fn default_subtitle_can_target_an_external_track() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    job.external_subs = vec![ext_sub("/in/Movie.eng.srt", "eng", "Full", "subrip")];
+    job.default_sub_lang = s("eng");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-disposition:s:0", "+default"), "{a:?}");
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Écart connu
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// `media.rs` (l.409-413) documente « copier, ou convertir selon le container si
+/// non spécifié » et prépare `mov_text` pour le MP4, mais l'action est codée en
+/// dur à `"copy"` : `target_codec` n'est donc jamais utilisé. Sans règle
+/// explicite, un ST subrip/ass serait copié tel quel dans un MP4.
+///
+/// En pratique le front envoie toujours une règle par piste (voir `buildJob` dans
+/// `encoding.store.svelte.ts`), donc le chemin n'est pas atteint via l'UI. Test
+/// ignoré : à activer une fois l'intention tranchée (corriger le code ou le
+/// commentaire).
+#[test]
+fn mp4_without_explicit_rule_converts_subtitles_to_mov_text() {
+    let mut job = base_job();
+    job.container = s("mp4");
+    job.audio_langs = vec![s("jpn")];
+    job.sub_langs = vec![s("fre")];
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:s:0", "mov_text"), "{a:?}");
+}

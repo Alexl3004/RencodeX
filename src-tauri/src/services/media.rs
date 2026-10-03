@@ -407,9 +407,10 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     let mut sub_codec_args: Vec<String> = Vec::new();
 
     // Règle par défaut : copier, ou convertir selon le container si non spécifié
-    let default_sub_rule = StreamSubtitleRule {
-        action: "copy".to_string(),
-        target_codec: if job.container == "mp4" { "mov_text".to_string() } else { "srt".to_string() },
+    let default_sub_rule = if job.container == "mp4" {
+        StreamSubtitleRule { action: "convert".to_string(), target_codec: "mov_text".to_string() }
+    } else {
+        StreamSubtitleRule { action: "copy".to_string(), target_codec: "srt".to_string() }
     };
 
     for stream in &sub_streams {

@@ -8,6 +8,10 @@
 //! tests_custom_groups.rs, tests_sources.rs, tests_p1_merge.rs) restent
 //! volontairement à part : dans un même processus elles se marcheraient dessus.
 
+// `build_ffmpeg_args` est pure (aucun global, aucun FFmpeg lancé).
+#[path = "tests_build_ffmpeg_args.rs"]
+mod tests_build_ffmpeg_args;
+
 #[path = "tests_crash_recovery.rs"]
 mod tests_crash_recovery;
 
