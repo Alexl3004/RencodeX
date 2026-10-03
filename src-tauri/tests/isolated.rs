@@ -15,6 +15,10 @@ mod tests_build_ffmpeg_args;
 #[path = "tests_crash_recovery.rs"]
 mod tests_crash_recovery;
 
+// Contrat front ↔ back : lit `shared/encode_job_contract.json` (pure, sans global).
+#[path = "tests_encode_job_contract.rs"]
+mod tests_encode_job_contract;
+
 #[path = "tests_crypto.rs"]
 mod tests_crypto;
 
