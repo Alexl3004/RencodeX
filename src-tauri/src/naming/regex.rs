@@ -820,6 +820,37 @@ pub static AUDIO_DTS: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\bDTS(?:[-:\s]?(?:HD|MA|X))?\b").unwrap()
 );
 
+
+/// Codec audio COMPLET + canaux éventuels, à retirer AVANT la détection
+/// d'épisode (sinon "AC3 5 1" ou "E-AC-3" laissent un chiffre en fin de nom
+/// que EP_TRAIL prend pour un épisode).
+/// Les points sont déjà devenus des espaces à ce stade ("5.1" → "5 1").
+/// FLAC/OPUS/MP2/MP3 ne sont retirés ici qu'avec des canaux (« Opus » peut
+/// être un titre de film) ; sans canaux, TECH_TAGS s'en charge plus tard.
+pub static AUDIO_FULL: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(concat!(
+        r"(?i)\b(?:HE-?AAC|AAC|ACC|E-?AC-?3|EAC3|AC-?3|TrueHD",
+        r"|DTS(?:-?HD)?(?:[ -]?MA)?(?:-?X)?)\b",
+        r"(?:[ ._]?Atmos\b)?(?:[ ._]?[1-9][ ._][0-9]\b)?",
+        r"|\b(?:FLAC|OPUS|MP[23])[ ._]?[1-9][ ._][0-9]\b",
+        r"|\bDDP?\+?[ ._]?[1-9][ ._][0-9]\b",
+        r"|\bDDP?\+",
+    )).unwrap()
+);
+
+/// « HDLight » / « HD-Light » / « HD.Light » : modificateur de release, pas
+/// une résolution. À retirer avant RESOLUTION (sinon `\bHD\b` → 720P).
+pub static HDLIGHT: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\bHD[ ._-]?Light\b").unwrap()
+);
+
+/// Numéro d'épisode en fin de nom précédé d'un tiret explicite (" - 12").
+/// Seule forme acceptée pour un épisode trailing quand le fichier ressemble
+/// à un film (année détectée).
+pub static EP_TRAIL_DASH: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\s[-–]\s*(\d{1,3})\s*$").unwrap()
+);
+
 // ── H.264 / H.265 — espaces parasites ────────────────────────────────────
 
 pub static H264_SPACE: Lazy<InnerRegex> = Lazy::new(||
@@ -1152,7 +1183,7 @@ pub const BUILTIN_GROUP_NAMES: &[&str] = &[
     "TM", "TRiToN", "TRUSTNO1", "URANiME", "USAViD",
     "VETO", "VietHD", "ViSUM", "VORE", "W4NK3R",
     "WAF", "WiKi", "WMD", "WOMO",
-    "ZQ", "dAV1nci", "lvl99",
+    "ZQ", "dAV1nci", "lvl99", "QTZ",
 ];
 
 /// Compile les deux motifs (fin de nom / collé après un codec) d'un groupe

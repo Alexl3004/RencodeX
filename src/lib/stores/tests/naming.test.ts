@@ -427,6 +427,24 @@ describe("buildOutputName", () => {
     const name = buildOutputName(makeCleaned(), "VF", "S01E01", "AAC", DEFAULT_TAG_ORDER, "MyTeam");
     expect(name).toContain("MyTeam");
   });
+  it("film sans épisode n'affiche jamais EP", () => {
+  const cleaned = makeCleaned({
+    title: "100 METERS",
+    year: "2025",
+    season_episode: "",
+    resolution: "1080p",
+    source: "WEB",
+    provider: "NF",
+  });
+  const out = buildOutputName(cleaned, "MULTI");
+  expect(out).not.toMatch(/\bEP\d/);
+  expect(out).toBe("100 METERS (2025) MULTI 1080P NF WEB H265 10bit AAC");
+  });
+
+  it("un épisode absolu sans saison reste formaté EPxx (non-régression)", () => {
+    const cleaned = makeCleaned({ title: "One Piece", year: "", season_episode: "E1180" });
+    expect(buildOutputName(cleaned, "VOSTFR")).toContain("EP1180");
+  });
 });
 
 // ─── Templates libres ─────────────────────────────────────────────────────────

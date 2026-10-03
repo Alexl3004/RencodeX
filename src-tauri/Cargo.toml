@@ -123,3 +123,7 @@ path = "tests/tests_p1_merge.rs"
 [[test]]
 name = "tests_default_audio"
 path = "tests/tests_default_audio.rs"
+
+[[test]]
+name = "tests_naming_codecs"
+path = "tests/tests_naming_codecs.rs"

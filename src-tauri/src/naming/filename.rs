@@ -93,6 +93,9 @@ pub fn clean_filename(
         .unwrap_or(&raw)
         .to_string();
 
+    // « HD.Light » ne doit jamais être lu comme une résolution (HD → 720P).
+    let base_raw = regex::HDLIGHT.replace_all(&base_raw, " ").to_string();
+
     // ── Phase 1 : Détections précoces (sur le nom brut) ─────────────────
     // On détecte avant tout remplacement pour ne pas rater des patterns
     // qui disparaîtraient lors du nettoyage.
@@ -147,6 +150,10 @@ pub fn clean_filename(
         base = new;
     }
 
+    // 2b'. Codecs audio complets (+ canaux) : AVANT la détection d'épisode,
+    // sinon "AC3 5 1" / "E-AC-3" laissent un chiffre final pris pour un épisode.
+    base = regex::AUDIO_FULL.replace_all(&base, " ").to_string();
+
     // 2c. Groupe de release en fin de nom — premier passage, avant suppression
     //     des tags techniques (attrape les formes " - GroupName" encore visibles).
     try_strip_trail_group(&mut base);
@@ -176,6 +183,21 @@ pub fn clean_filename(
 
     base = regex::RESOLUTION.replace_all(&base, " ").to_string();
     base = regex::RESOLUTION_NUM.replace_all(&base, " ").to_string();
+
+    // Indice « film » : calculé une fois, utilisé pour interdire l'invention
+    // d'un épisode (Phase 5c). Même condition que Phase 4 et Phase 10.
+    let movie_hint = !year.is_empty() && (year_in_paren || {
+        let after = regex::YEAR.find(&base_raw)
+            .map(|m| base_raw[m.end()..].trim())
+            .unwrap_or("");
+        regex::RESOLUTION.is_match(after)
+            || regex::has_source_hint(after)
+            || {
+                let up = after.to_uppercase();
+                up.contains("SUBFRENCH") || up.contains("VOSTFR")
+                    || up.contains("FRENCH") || up.contains("MULTI")
+            }
+    });
 
     // ── Phase 4 : Année ──────────────────────────────────────────────────────
     // Suppression de l'année uniquement si c'est clairement un film.
@@ -249,9 +271,11 @@ pub fn clean_filename(
     base = regex::TRAIL_DASH.replace(&base, "").to_string();
 
     // 5c. Numéro d'épisode trailing isolé (ex: "Show - 12")
+    // Jamais pour un film : seul " - N" explicite reste accepté.
     if season_episode.is_empty() {
         let has_ova_context = regex::OVA_CONTEXT.is_match(&base);
-        if !has_ova_context {
+        let ep_trail_allowed = !movie_hint || regex::EP_TRAIL_DASH.is_match(&base);
+        if !has_ova_context && ep_trail_allowed {
             if let Some(cap) = regex::EP_TRAIL.captures(&base) {
                 let num: u32 = cap[1].parse().unwrap_or(0);
                 // Exclure les années et les 0
