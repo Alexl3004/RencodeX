@@ -1,13 +1,17 @@
 <script lang="ts">
   import { prefs } from "$lib/stores/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
-  import { Volume2, ChevronDown, GripVertical, Trash2, Plus, RotateCcw } from "@lucide/svelte";
+  import {
+    Volume2, ChevronDown, ChevronUp, GripVertical, Trash2, Plus, RotateCcw, Play, SlidersHorizontal,
+  } from "@lucide/svelte";
   import {
     MEDIA_KINDS,
     MEDIA_KIND_LABELS,
     pickDefaultAudio,
+    whenMatches,
     cloneDefaultAudioRules,
     factoryDefaultAudioRules,
+    type DefaultAudioRule,
     type DefaultAudioRules,
     type DefaultAudioWhen,
     type DefaultAudioIfNone,
@@ -21,7 +25,6 @@
     return LANG_NAMES[code] ?? code.toUpperCase();
   }
 
-  // ── Piste audio « par défaut » : règles ordonnées (même principe que Nommage → Langues) ──
   const REGIONS = ["FR", "CA", "BE", "CH"];
   let audioRules = $derived(prefs.defaultAudioRules);
 
@@ -31,22 +34,44 @@
     mut(next);
     prefs.setDefaultAudioRules(next);
   }
-  function toggleAudioRules() {
-    commit((r) => { r.enabled = !r.enabled; });
-  }
-  function setIfNone(v: DefaultAudioIfNone) {
-    commit((r) => { r.ifNone = v; });
-  }
-  function resetRules() {
-    commit((r) => { r.rules = factoryDefaultAudioRules(); r.ifNone = "first"; });
+  function toggleAudioRules() { commit((r) => { r.enabled = !r.enabled; }); }
+  function setIfNone(v: DefaultAudioIfNone) { commit((r) => { r.ifNone = v; }); }
+
+  // ── Démarrages rapides : remplacent la liste par un jeu de règles prêt à l'emploi ──
+  const mk = (lang: string, kind?: MediaKind): DefaultAudioRule => ({
+    id: `${kind ?? "any"}-${lang}`,
+    enabled: true,
+    when: kind ? { kind } : {},
+    pick: { lang },
+  });
+  const QUICK: { id: string; label: string; hint: string; build: () => DefaultAudioRule[] }[] = [
+    {
+      id: "vo",
+      label: "VO d'abord",
+      hint: "Animé → japonais, série/film → anglais, puis japonais › anglais › français",
+      build: () => [mk("jpn", "anime"), mk("eng", "series"), mk("eng", "movie"), mk("jpn"), mk("eng"), mk("fre")],
+    },
+    {
+      id: "vf",
+      label: "VF d'abord",
+      hint: "Français partout, puis anglais › japonais",
+      build: () => [mk("fre"), mk("eng"), mk("jpn")],
+    },
+    {
+      id: "factory",
+      label: "Réglages d'usine",
+      hint: "Animé → japonais, série/film → anglais, repli français › anglais › japonais",
+      build: () => factoryDefaultAudioRules(),
+    },
+  ];
+  function applyQuick(q: (typeof QUICK)[number]) {
+    commit((r) => { r.rules = q.build(); r.ifNone = "first"; });
+    openRules = new Set();
   }
 
-  function toggleRule(i: number) {
-    commit((r) => { r.rules[i].enabled = !r.rules[i].enabled; });
-  }
-  function removeRule(i: number) {
-    commit((r) => { r.rules.splice(i, 1); });
-  }
+  // ── Édition des règles ──
+  function toggleRule(i: number) { commit((r) => { r.rules[i].enabled = !r.rules[i].enabled; }); }
+  function removeRule(i: number) { commit((r) => { r.rules.splice(i, 1); }); }
   function moveRule(from: number, to: number) {
     if (from === to || to < 0 || to >= audioRules.rules.length) return;
     commit((r) => {
@@ -71,9 +96,7 @@
     const list = raw.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
     return list.length ? list : "";
   }
-  function setPickLang(i: number, lang: string) {
-    commit((r) => { r.rules[i].pick.lang = lang; });
-  }
+  function setPickLang(i: number, lang: string) { commit((r) => { r.rules[i].pick.lang = lang; }); }
   function setPickRegion(i: number, region: string) {
     commit((r) => {
       if (region) r.rules[i].pick.region = region;
@@ -81,7 +104,6 @@
     });
   }
 
-  // Dépliage de l'éditeur de conditions par règle
   let openRules = $state<Set<string>>(new Set());
   function toggleOpen(id: string) {
     const o = new Set(openRules);
@@ -89,7 +111,6 @@
     openRules = o;
   }
 
-  // Réordonnancement par glisser-déposer natif + boutons Monter / Descendre au clavier
   let dragFrom = $state<number | null>(null);
   let dragOver = $state<number | null>(null);
   function onDrop(to: number) {
@@ -98,92 +119,210 @@
     dragOver = null;
   }
 
-  type Chip = { kind: "type" | "audio" | "sub" | "any"; label: string };
-  function chips(w: DefaultAudioWhen): Chip[] {
-    const c: Chip[] = [];
-    if (w.kind) c.push({ kind: "type", label: MEDIA_KIND_LABELS[w.kind] });
+  /** Conditions autres que le type (le type est éditable directement dans la ligne). */
+  function extraChips(w: DefaultAudioWhen): { kind: "audio" | "sub"; label: string }[] {
+    const c: { kind: "audio" | "sub"; label: string }[] = [];
     if (w.audioCount) c.push({ kind: "audio", label: w.audioCount === "many" ? "plusieurs audios" : "1 audio" });
-    if (w.audioInclude?.length) c.push({ kind: "audio", label: `audio ∋ ${w.audioInclude.join(" / ").toUpperCase()}` });
-    if (w.subsInclude?.length) c.push({ kind: "sub", label: `ST ∋ ${w.subsInclude.join(" / ").toUpperCase()}` });
+    if (w.audioInclude?.length) c.push({ kind: "audio", label: `audio avec ${w.audioInclude.join("/").toUpperCase()}` });
+    if (w.subsInclude?.length) c.push({ kind: "sub", label: `ST avec ${w.subsInclude.join("/").toUpperCase()}` });
     if (w.subsCount) c.push({ kind: "sub", label: { none: "sans ST", one: "1 ST", many: "plusieurs ST" }[w.subsCount] });
-    return c.length ? c : [{ kind: "any", label: "toujours" }];
+    return c;
+  }
+
+  /** Phrase lisible d'une règle (utilisée dans l'aperçu). */
+  function ruleSentence(r: DefaultAudioRule): string {
+    const parts: string[] = [r.when.kind ? MEDIA_KIND_LABELS[r.when.kind] : "Tout fichier"];
+    parts.push(...extraChips(r.when).map((c) => c.label));
+    const region = r.pick.region ? ` ${r.pick.region}` : "";
+    return `${parts.join(" · ")} → ${langLabel(r.pick.lang)}${region}`;
   }
 
   // ── Aperçu en direct ────────────────────────────────────────────────────
+  type PvTrack = { lang: string; region: string; commentary: boolean };
   let pvKind = $state<MediaKind>("anime");
-  let pvAudio = $state<{ lang: string; region: string }[]>([
-    { lang: "jpn", region: "" },
-    { lang: "fre", region: "" },
+  let pvAudio = $state<PvTrack[]>([
+    { lang: "jpn", region: "", commentary: false },
+    { lang: "fre", region: "", commentary: false },
   ]);
-  let pvSubs = $state<string[]>([]);
+  let pvSubs = $state<string[]>(["fre"]);
+
+  const SCENARIOS: { label: string; kind: MediaKind; audio: [string, string][]; subs: string[] }[] = [
+    { label: "Animé VO + VF", kind: "anime", audio: [["jpn", ""], ["fre", ""]], subs: ["fre"] },
+    { label: "Série VF + VO", kind: "series", audio: [["fre", ""], ["eng", ""]], subs: [] },
+    { label: "Film VF + VO", kind: "movie", audio: [["fre", ""], ["eng", ""]], subs: ["fre"] },
+    { label: "Film VFQ + VFF", kind: "movie", audio: [["fre", "CA"], ["fre", "FR"]], subs: [] },
+  ];
+  function loadScenario(s: (typeof SCENARIOS)[number]) {
+    pvKind = s.kind;
+    pvAudio = s.audio.map(([lang, region]) => ({ lang, region, commentary: false }));
+    pvSubs = [...s.subs];
+  }
   function togglePvSub(l: string) {
     pvSubs = pvSubs.includes(l) ? pvSubs.filter((x) => x !== l) : [...pvSubs, l];
   }
-  let pvChoice = $derived(
-    pickDefaultAudio(
-      pvAudio.map((a) => ({ lang: a.lang, region: a.region || undefined })),
-      { kind: pvKind, subs: pvSubs },
-      audioRules,
-    ),
-  );
-  let pvResult = $derived.by(() => {
-    if (pvChoice.index === null) return "Inchangé (flags de la source)";
-    const t = pvAudio[pvChoice.index];
-    const rank = audioRules.rules.findIndex((r) => r.id === pvChoice.ruleId) + 1;
-    return `Piste ${pvChoice.index + 1} · ${langLabel(t.lang)}${t.region ? ` ${t.region}` : ""}${
-      rank > 0 ? ` — règle n°${rank}` : " — aucune règle : première piste"
-    }`;
-  });
+  function pvInfo() {
+    return pvAudio.map((a) => ({
+      lang: a.lang,
+      region: a.region || undefined,
+      title: a.commentary ? "Commentary" : undefined,
+    }));
+  }
+  let pvChoice = $derived(pickDefaultAudio(pvInfo(), { kind: pvKind, subs: pvSubs }, audioRules));
+  let pvRuleIndex = $derived(audioRules.rules.findIndex((r) => r.id === pvChoice.ruleId));
+
+  /** État de chaque règle face à l'aperçu : décide / conditions non remplies / piste absente / jamais évaluée. */
+  type RuleState = "hit" | "nomatch" | "missing" | "skipped" | "off";
+  function ruleState(r: DefaultAudioRule, i: number): RuleState {
+    if (!r.enabled) return "off";
+    if (pvRuleIndex >= 0 && i === pvRuleIndex) return "hit";
+    if (pvRuleIndex >= 0 && i > pvRuleIndex) return "skipped";
+    const tracks = pvInfo();
+    if (!whenMatches(r.when, tracks, { kind: pvKind, subs: pvSubs })) return "nomatch";
+    const found = pickDefaultAudio(tracks, { kind: pvKind, subs: pvSubs }, { rules: [r], ifNone: "keep" });
+    return found.index === null ? "missing" : "skipped";
+  }
+  const STATE_LABEL: Record<RuleState, string> = {
+    hit: "Choisie",
+    nomatch: "Conditions non remplies",
+    missing: "Piste absente",
+    skipped: "",
+    off: "",
+  };
 </script>
 
 <section class="tab">
   <header class="tab-header">
     <h2 class="tab-title">Audio par défaut</h2>
-    <p class="tab-desc">
-      Piste audio que les lecteurs jouent d'office dans le fichier encodé.
-    </p>
+    <p class="tab-desc">Choisissez la piste audio que les lecteurs jouent d'office dans le fichier encodé.</p>
   </header>
 
-  <!-- Piste audio lue automatiquement : règles ordonnées -->
-  <div class="default-audio default-audio--first">
-    <div class="lang-col-header">
-      <Volume2 class="w-3.5 h-3.5" />
-      <span>Audio activé d'office dans le fichier</span>
+  <button
+    type="button"
+    class="lang-row {audioRules.enabled ? 'lang-row--on' : ''}"
+    onclick={toggleAudioRules}
+    aria-pressed={audioRules.enabled}
+  >
+    <Volume2 class="w-3.5 h-3.5 lead-ico" />
+    <span class="lang-name">Choisir la piste audio par défaut</span>
+    <span class="lang-code">{audioRules.enabled ? "activé" : "inchangé"}</span>
+    <span class="pill" aria-hidden="true"><span class="pill-thumb"></span></span>
+  </button>
+
+  {#if !audioRules.enabled}
+    <p class="hint">Inchangé : les marques « par défaut » de la source sont conservées.</p>
+  {:else}
+    <!-- 1 · Démarrage rapide -->
+    <div class="block">
+      <div class="block-head"><span class="kind-label">Démarrage rapide</span></div>
+      <div class="chip-row">
+        {#each QUICK as q (q.id)}
+          <button type="button" class="chip" title={q.hint} onclick={() => applyQuick(q)}>{q.label}</button>
+        {/each}
+      </div>
     </div>
-    <p class="default-sub-desc">
-      Marque une piste audio « par défaut » : les lecteurs la jouent directement. La première
-      règle activée dont les conditions correspondent <em>et</em> dont la piste existe dans le
-      fichier gagne.
-    </p>
 
-    <button
-      type="button"
-      class="lang-row {audioRules.enabled ? 'lang-row--on' : ''}"
-      onclick={toggleAudioRules}
-      aria-pressed={audioRules.enabled}
-    >
-      <span class="lang-name">Choisir la piste audio par défaut</span>
-      <span class="lang-code">{audioRules.enabled ? "activé" : "inchangé"}</span>
-      <span class="pill" aria-hidden="true"><span class="pill-thumb"></span></span>
-    </button>
-
-    {#if audioRules.enabled}
-      <div class="rules-head">
-        <span class="kind-label">Règles <span class="count">{audioRules.rules.length}</span></span>
-        <div class="rules-head-actions">
-          <button type="button" class="btn" onclick={resetRules} title="Revenir aux règles d'usine">
-            <RotateCcw class="w-3 h-3" /> Défauts
-          </button>
-          <button type="button" class="btn btn--accent" onclick={addRule}>
-            <Plus class="w-3 h-3" /> Ajouter une règle
-          </button>
+    <!-- 2 · Aperçu -->
+    <div class="preview">
+      <div class="preview-head">
+        <span class="kind-label">Aperçu en direct</span>
+        <div class="chip-row">
+          {#each SCENARIOS as s (s.label)}
+            <button type="button" class="chip chip--sm" onclick={() => loadScenario(s)}>{s.label}</button>
+          {/each}
         </div>
       </div>
 
+      <div class="pv-grid">
+        <span class="pv-label">Contenu</span>
+        <div class="chip-row" role="radiogroup" aria-label="Type de contenu simulé">
+          {#each MEDIA_KINDS as k (k)}
+            <button type="button" role="radio" aria-checked={pvKind === k}
+              class="chip chip--sm {pvKind === k ? 'chip--on' : ''}"
+              onclick={() => (pvKind = k)}>{MEDIA_KIND_LABELS[k]}</button>
+          {/each}
+        </div>
+
+        <span class="pv-label">Sous-titres</span>
+        <div class="chip-row">
+          {#each ["fre", "eng", "jpn"] as l (l)}
+            <button type="button" class="chip chip--sm {pvSubs.includes(l) ? 'chip--on' : ''}"
+              aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</button>
+          {/each}
+          {#if pvSubs.length === 0}<span class="muted">aucun</span>{/if}
+        </div>
+      </div>
+
+      <ul class="tracks" aria-label="Pistes audio simulées">
+        {#each pvAudio as a, i}
+          {@const chosen = pvChoice.index === i}
+          <li class="track {chosen ? 'track--chosen' : ''}">
+            <span class="track-idx">{i + 1}</span>
+            <select class="sel sel--sm" bind:value={a.lang} aria-label="Langue">
+              {#each langOrder as code (code)}<option value={code}>{langLabel(code)}</option>{/each}
+            </select>
+            <select class="sel sel--sm" bind:value={a.region} aria-label="Région">
+              <option value="">Région —</option>
+              {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
+            </select>
+            <button type="button" class="chip chip--sm {a.commentary ? 'chip--on' : ''}"
+              aria-pressed={a.commentary} title="Piste de commentaire / audiodescription"
+              onclick={() => (a.commentary = !a.commentary)}>Commentaire</button>
+            <span class="track-badge" aria-live="polite">
+              {#if chosen}<Play class="w-2.5 h-2.5" /> Par défaut{/if}
+            </span>
+            {#if pvAudio.length > 1}
+              <button type="button" class="icon-btn" aria-label="Retirer la piste"
+                onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))}>
+                <Trash2 class="w-3 h-3" />
+              </button>
+            {/if}
+          </li>
+        {/each}
+        <li>
+          <button type="button" class="btn"
+            onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "", commentary: false }])}>
+            <Plus class="w-3 h-3" /> Ajouter une piste
+          </button>
+        </li>
+      </ul>
+
+      <div class="pv-result {pvChoice.index === null ? 'pv-result--none' : ''}">
+        {#if pvChoice.index === null}
+          <strong>Inchangé</strong>
+          <span class="muted">Aucune règle ne correspond : les flags de la source sont conservés.</span>
+        {:else}
+          {@const t = pvAudio[pvChoice.index]}
+          <strong>Piste {pvChoice.index + 1} · {langLabel(t.lang)}{t.region ? ` ${t.region}` : ""}</strong>
+          <span class="muted">
+            {#if pvRuleIndex >= 0}
+              Règle n°{pvRuleIndex + 1} : {ruleSentence(audioRules.rules[pvRuleIndex])}
+            {:else}
+              Aucune règle ne correspond : première piste utilisée.
+            {/if}
+          </span>
+        {/if}
+      </div>
+    </div>
+
+    <!-- 3 · Règles -->
+    <div class="block">
+      <div class="block-head">
+        <span class="kind-label">Règles <span class="count">{audioRules.rules.length}</span></span>
+        <button type="button" class="btn btn--accent" onclick={addRule}>
+          <Plus class="w-3 h-3" /> Ajouter
+        </button>
+      </div>
+      <p class="hint">
+        Les règles sont lues de haut en bas : la première dont les conditions correspondent
+        <em>et</em> dont la piste existe l'emporte.
+      </p>
+
       <ol class="rules">
         {#each audioRules.rules as rule, i (rule.id)}
+          {@const st = ruleState(rule, i)}
+          {@const extras = extraChips(rule.when)}
           <li
-            class="rule {rule.enabled ? '' : 'rule--off'} {dragOver === i && dragFrom !== i ? 'rule--over' : ''} {dragFrom === i ? 'rule--dragging' : ''}"
+            class="rule rule--{st} {dragOver === i && dragFrom !== i ? 'rule--over' : ''} {dragFrom === i ? 'rule--dragging' : ''}"
             ondragover={(e) => { e.preventDefault(); dragOver = i; }}
             ondrop={() => onDrop(i)}
           >
@@ -209,18 +348,18 @@
                 onclick={() => toggleRule(i)}
               ><span class="mini-knob"></span></button>
 
-              <button
-                type="button"
-                class="conds"
-                onclick={() => toggleOpen(rule.id)}
-                aria-expanded={openRules.has(rule.id)}
-                title="Modifier les conditions"
-              >
-                {#each chips(rule.when) as c}
-                  <span class="chip-tag chip-tag--{c.kind}">{c.label}</span>
-                {/each}
-                <ChevronDown class="w-3 h-3 chev {openRules.has(rule.id) ? 'chev--open' : ''}" />
-              </button>
+              <span class="word">Si</span>
+              <select class="sel" value={rule.when.kind ?? ""}
+                aria-label="Type de contenu"
+                onchange={(e) => setWhen(i, "kind", e.currentTarget.value as DefaultAudioWhen["kind"] | "")}>
+                <option value="">tout fichier</option>
+                {#each MEDIA_KINDS as k (k)}<option value={k}>{MEDIA_KIND_LABELS[k]}</option>{/each}
+              </select>
+
+              {#each extras as c}
+                <button type="button" class="chip-tag chip-tag--{c.kind}" onclick={() => toggleOpen(rule.id)}
+                  title="Modifier les conditions">{c.label}</button>
+              {/each}
 
               <span class="arrow" aria-hidden="true">→</span>
 
@@ -237,23 +376,28 @@
                   <option value={rule.pick.lang}>{rule.pick.lang.toUpperCase()}</option>
                 {/if}
               </select>
+              {#if rule.pick.region}<span class="chip-tag">{rule.pick.region}</span>{/if}
 
-              <button type="button" class="icon-btn" onclick={() => removeRule(i)}
-                aria-label="Supprimer la règle">
-                <Trash2 class="w-3.5 h-3.5" />
-              </button>
+              <span class="rule-actions">
+                {#if STATE_LABEL[st]}
+                  <span class="state state--{st}">{STATE_LABEL[st]}</span>
+                {/if}
+                <button type="button" class="icon-btn" onclick={() => toggleOpen(rule.id)}
+                  aria-expanded={openRules.has(rule.id)} aria-label="Conditions avancées" title="Conditions avancées">
+                  <SlidersHorizontal class="w-3.5 h-3.5" />
+                </button>
+                <button type="button" class="icon-btn" disabled={i === 0} onclick={() => moveRule(i, i - 1)}
+                  aria-label="Monter" title="Monter"><ChevronUp class="w-3.5 h-3.5" /></button>
+                <button type="button" class="icon-btn" disabled={i === audioRules.rules.length - 1}
+                  onclick={() => moveRule(i, i + 1)} aria-label="Descendre" title="Descendre">
+                  <ChevronDown class="w-3.5 h-3.5" /></button>
+                <button type="button" class="icon-btn" onclick={() => removeRule(i)}
+                  aria-label="Supprimer la règle" title="Supprimer"><Trash2 class="w-3.5 h-3.5" /></button>
+              </span>
             </div>
 
             {#if openRules.has(rule.id)}
               <div class="rule-edit">
-                <label class="field">
-                  <span>Type de contenu</span>
-                  <select class="sel" value={rule.when.kind ?? ""}
-                    onchange={(e) => setWhen(i, "kind", e.currentTarget.value as DefaultAudioWhen["kind"] | "")}>
-                    <option value="">Indifférent</option>
-                    {#each MEDIA_KINDS as k (k)}<option value={k}>{MEDIA_KIND_LABELS[k]}</option>{/each}
-                  </select>
-                </label>
                 <label class="field">
                   <span>Nombre d'audios</span>
                   <select class="sel" value={rule.when.audioCount ?? ""}
@@ -261,6 +405,14 @@
                     <option value="">Indifférent</option>
                     <option value="one">Un seul</option>
                     <option value="many">Plusieurs</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Région de la piste visée</span>
+                  <select class="sel" value={rule.pick.region ?? ""}
+                    onchange={(e) => setPickRegion(i, e.currentTarget.value)}>
+                    <option value="">Toutes</option>
+                    {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
                   </select>
                 </label>
                 <label class="field">
@@ -285,33 +437,11 @@
                     <option value="many">Plusieurs</option>
                   </select>
                 </label>
-                <label class="field">
-                  <span>Région de la piste visée</span>
-                  <select class="sel" value={rule.pick.region ?? ""}
-                    onchange={(e) => setPickRegion(i, e.currentTarget.value)}>
-                    <option value="">Toutes</option>
-                    {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
-                  </select>
-                </label>
-                <div class="field">
-                  <span>Priorité</span>
-                  <div class="order">
-                    <button type="button" class="btn" disabled={i === 0} onclick={() => moveRule(i, i - 1)}>Monter</button>
-                    <button type="button" class="btn" disabled={i === audioRules.rules.length - 1}
-                      onclick={() => moveRule(i, i + 1)}>Descendre</button>
-                  </div>
-                </div>
               </div>
             {/if}
           </li>
         {/each}
       </ol>
-      <p class="default-sub-hint">
-        Si la piste visée par une règle n'existe pas dans le fichier, on passe à la règle suivante.
-        Une nouvelle règle est ajoutée en bas : remontez-la pour qu'elle passe avant les règles plus
-        générales. Un commentaire ou une audiodescription n'est choisi que s'il n'existe pas de
-        piste normale dans la même langue.
-      </p>
 
       <div class="if-none">
         <span class="kind-label">Si aucune règle ne désigne de piste</span>
@@ -326,364 +456,152 @@
         </div>
       </div>
 
-      <div class="preview">
-        <span class="kind-label">Aperçu en direct</span>
-        <div class="pv-line">
-          <span class="pv-label">Type</span>
-          <div class="chip-row" role="radiogroup" aria-label="Type de contenu simulé">
-            {#each MEDIA_KINDS as k (k)}
-              <button type="button" role="radio" aria-checked={pvKind === k}
-                class="chip {pvKind === k ? 'chip--on' : ''}"
-                onclick={() => (pvKind = k)}>{MEDIA_KIND_LABELS[k]}</button>
-            {/each}
-          </div>
-        </div>
-        <div class="pv-line">
-          <span class="pv-label">Audio</span>
-          <div class="pv-tracks">
-            {#each pvAudio as a, i}
-              <span class="pv-track">
-                <select class="sel sel--sm" bind:value={a.lang} aria-label="Langue">
-                  {#each langOrder as code (code)}<option value={code}>{code.toUpperCase()}</option>{/each}
-                </select>
-                <select class="sel sel--sm" bind:value={a.region} aria-label="Région">
-                  <option value="">—</option>
-                  {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
-                </select>
-                {#if pvAudio.length > 1}
-                  <button type="button" class="icon-btn" aria-label="Retirer la piste"
-                    onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))}>
-                    <Trash2 class="w-3 h-3" />
-                  </button>
-                {/if}
-              </span>
-            {/each}
-            <button type="button" class="btn"
-              onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "" }])}>
-              <Plus class="w-3 h-3" /> piste
-            </button>
-          </div>
-        </div>
-        <div class="pv-line">
-          <span class="pv-label">ST</span>
-          <div class="chip-row">
-            {#each ["fre", "eng", "jpn"] as l (l)}
-              <button type="button" class="chip {pvSubs.includes(l) ? 'chip--on' : ''}"
-                aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</button>
-            {/each}
-          </div>
-        </div>
-        <div class="pv-result">
-          <span class="kind-label">Piste par défaut</span>
-          <strong>{pvResult}</strong>
-        </div>
-        <p class="default-sub-hint">
-          Le type est détecté d'après le nom (saison/épisode) et les pistes audio (une piste
-          japonaise sans anglais, ou en première position → animé).
-        </p>
-      </div>
-    {:else}
-      <p class="default-sub-hint">
-        Inchangé : les marques « par défaut » de la source sont conservées.
+      <p class="hint">
+        Un commentaire ou une audiodescription n'est choisi que s'il n'existe pas de piste normale
+        dans la même langue. Le type de contenu est détecté d'après le nom (saison/épisode) et les
+        pistes audio (japonais sans anglais, ou en première position → animé).
       </p>
-    {/if}
-  </div>
+    </div>
+  {/if}
 </section>
 
 <style>
-  .tab {
-    padding: 24px 28px;
-    max-width: 560px;
+  .tab { padding: 24px 28px; max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
+  .tab-header { padding-bottom: 14px; border-bottom: 1px solid var(--color-border); }
+  .tab-title { font-size: 15px; font-weight: 600; color: var(--color-text); letter-spacing: -0.02em; margin: 0 0 4px; }
+  .tab-desc { font-size: 12px; color: var(--color-subtext); margin: 0; }
+  .hint { font-size: 11px; line-height: 1.5; color: var(--color-subtext2); margin: 0; }
+  .muted { font-size: 11px; color: var(--color-subtext2); }
+  .block { display: flex; flex-direction: column; gap: 8px; }
+  .block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kind-label { font-size: 11px; font-weight: 600; color: var(--color-subtext2); }
+  .count {
+    margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--color-border);
+    font-family: var(--font-mono), monospace; font-size: 10px;
   }
-  .tab-header {
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .tab-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 4px;
-  }
-  .tab-desc {
-    font-size: 12px;
-    color: var(--color-subtext);
-    margin: 0;
-  }
-  .lang-col {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .lang-col-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--color-subtext2);
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--color-border);
-    margin-bottom: 2px;
-  }
+
+  /* Interrupteur principal */
   .lang-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 8px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    cursor: pointer;
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px;
+    border-radius: var(--radius-sm); border: 1px solid var(--color-border);
+    background: var(--color-surface); cursor: pointer; user-select: none;
     transition: border-color 0.12s, background 0.12s;
-    user-select: none;
   }
-  .lang-row:hover {
-    border-color: var(--color-subtext2);
-    background: color-mix(in srgb, var(--color-accent) 3%, var(--color-surface));
-  }
+  .lang-row:hover { border-color: var(--color-subtext2); }
   .lang-row--on {
     border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
   }
-  .lang-row--on:hover {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
-  }
-  .lang-name {
-    flex: 1;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--color-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: left;
-  }
-  .lang-code {
-    font-family: var(--font-mono), monospace;
-    font-size: 10px;
-    color: var(--color-subtext2);
-    flex-shrink: 0;
-  }
-  .pill {
-    position: relative;
-    width: 28px;
-    height: 16px;
-    border-radius: 999px;
-    background: var(--color-border);
-    flex-shrink: 0;
-    transition: background 0.18s;
-  }
+  :global(.lead-ico) { color: var(--color-subtext2); flex-shrink: 0; }
+  .lang-row--on :global(.lead-ico) { color: var(--color-accent); }
+  .lang-name { flex: 1; font-size: 12px; font-weight: 500; color: var(--color-text); text-align: left; }
+  .lang-code { font-family: var(--font-mono), monospace; font-size: 10px; color: var(--color-subtext2); }
+  .pill { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--color-border); flex-shrink: 0; transition: background 0.18s; }
   .lang-row--on .pill { background: var(--color-accent); }
-  /* ── Piste de sous-titres par défaut ───────────────────────────────────── */
-  .default-sub {
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid var(--color-border);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.18s; }
+  .lang-row--on .pill-thumb { transform: translateX(12px); }
+
+  /* Chips & boutons */
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .chip {
-    padding: 5px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-subtext);
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: border-color 0.12s, background 0.12s, color 0.12s;
+    padding: 5px 10px; border-radius: 999px; border: 1px solid var(--color-border);
+    background: var(--color-surface); color: var(--color-subtext); font-size: 11px; font-weight: 500;
+    cursor: pointer; transition: border-color 0.12s, background 0.12s, color 0.12s;
   }
+  .chip--sm { padding: 3px 8px; font-size: 10.5px; }
   .chip:hover { border-color: var(--color-subtext2); }
   .chip--on {
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
     color: var(--color-accent);
   }
-  .pill-thumb {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: white;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
-    transition: transform 0.18s;
-  }
-  .lang-row--on .pill-thumb { transform: translateX(12px); }
-  /* ── Piste audio par défaut : règles ordonnées ────────────────────────── */
-  .default-audio {
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid var(--color-border);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .kind-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--color-subtext2);
-  }
-  .count {
-    margin-left: 4px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--color-border);
-    font-family: var(--font-mono), monospace;
-    font-size: 10px;
-  }
-  .rules-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
-  .rules-head-actions { display: flex; gap: 6px; }
   .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 9px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-subtext);
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
+    font-size: 11px; font-weight: 500; cursor: pointer;
   }
   .btn:hover:not(:disabled) { border-color: var(--color-subtext2); color: var(--color-text); }
-  .btn:disabled { opacity: 0.4; cursor: default; }
-  .btn--accent {
-    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
-    color: var(--color-accent);
+  .btn--accent { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); color: var(--color-accent); }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; padding: 3px;
+    border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent;
+    color: var(--color-subtext); cursor: pointer;
   }
+  .icon-btn:hover:not(:disabled) { border-color: var(--color-border); color: var(--color-text); }
+  .icon-btn:disabled { opacity: 0.3; cursor: default; }
+  .sel {
+    padding: 4px 6px; border-radius: var(--radius-sm); border: 1px solid var(--color-border);
+    background: var(--color-surface); color: var(--color-text); font-size: 11px; min-width: 0;
+  }
+  .sel--sm { padding: 3px 4px; }
+
+  /* Aperçu */
+  .preview {
+    display: flex; flex-direction: column; gap: 10px; padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-accent) 3%, var(--color-surface));
+  }
+  .preview-head { display: flex; flex-direction: column; gap: 6px; }
+  .pv-grid { display: grid; grid-template-columns: 74px 1fr; gap: 8px 10px; align-items: center; }
+  .pv-label { font-size: 10px; color: var(--color-subtext2); }
+  .tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .track {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px;
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface);
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .track--chosen {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
+  }
+  .track-idx { width: 14px; text-align: center; font-family: var(--font-mono), monospace; font-size: 10px; color: var(--color-subtext2); }
+  .track-badge {
+    margin-left: auto; display: inline-flex; align-items: center; gap: 3px;
+    font-size: 10px; font-weight: 600; color: var(--color-accent);
+  }
+  .pv-result {
+    display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm);
+    border-left: 3px solid var(--color-accent); background: var(--color-surface);
+  }
+  .pv-result--none { border-left-color: var(--color-subtext2); }
+  .pv-result strong { font-size: 12.5px; color: var(--color-text); }
+
+  /* Règles */
   .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .rule {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
+    border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--radius-sm);
+    background: var(--color-surface); transition: border-color 0.12s, opacity 0.12s;
   }
-  .rule--off { opacity: 0.55; }
+  .rule--hit { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface)); }
+  .rule--nomatch { opacity: 0.6; }
+  .rule--off { opacity: 0.45; }
   .rule--over { border-color: var(--color-accent); }
   .rule--dragging { opacity: 0.4; }
   .rule-main { display: flex; align-items: center; gap: 6px; padding: 6px 8px; flex-wrap: wrap; }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext2); }
-  .rank {
-    width: 14px;
-    font-family: var(--font-mono), monospace;
-    font-size: 10px;
-    color: var(--color-subtext2);
-    text-align: center;
-  }
-  .mini-switch {
-    position: relative;
-    width: 24px;
-    height: 14px;
-    border-radius: 999px;
-    border: none;
-    background: var(--color-border);
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background 0.18s;
-  }
+  .rank { width: 14px; font-family: var(--font-mono), monospace; font-size: 10px; color: var(--color-subtext2); text-align: center; }
+  .word { font-size: 11px; color: var(--color-subtext2); }
+  .arrow { color: var(--color-subtext2); font-size: 12px; }
+  .mini-switch { position: relative; width: 24px; height: 14px; border-radius: 999px; border: none; background: var(--color-border); cursor: pointer; flex-shrink: 0; transition: background 0.18s; }
   .mini-switch--on { background: var(--color-accent); }
-  .mini-knob {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: white;
-    transition: transform 0.18s;
-  }
+  .mini-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: white; transition: transform 0.18s; }
   .mini-switch--on .mini-knob { transform: translateX(10px); }
-  .conds {
-    flex: 1;
-    min-width: 120px;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 2px 4px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    cursor: pointer;
-    text-align: left;
-  }
-  .conds:hover { border-color: var(--color-border); }
   .chip-tag {
-    padding: 2px 7px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 600;
-    background: var(--color-border);
-    color: var(--color-subtext);
+    padding: 2px 7px; border-radius: 999px; border: none; font-size: 10px; font-weight: 600;
+    background: var(--color-border); color: var(--color-subtext);
   }
-  .chip-tag--type { background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface)); color: var(--color-accent); }
+  button.chip-tag { cursor: pointer; }
   .chip-tag--audio { background: color-mix(in srgb, var(--color-success, #3fb950) 14%, var(--color-surface)); }
   .chip-tag--sub { background: color-mix(in srgb, var(--color-warning, #d29922) 14%, var(--color-surface)); }
-  .chip-tag--any { font-style: italic; font-weight: 500; }
-  :global(.chev) { transition: transform 0.15s; color: var(--color-subtext2); }
-  :global(.chev--open) { transform: rotate(180deg); }
-  .arrow { color: var(--color-subtext2); font-size: 12px; }
-  .sel {
-    padding: 4px 6px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-size: 11px;
-    min-width: 0;
-  }
-  .sel--sm { padding: 3px 4px; }
+  .rule-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+  .state { margin-right: 4px; font-size: 10px; font-weight: 600; white-space: nowrap; color: var(--color-subtext2); }
+  .state--hit { color: var(--color-accent); }
+  .state--missing { color: var(--color-warning, #d29922); }
   .rule-edit {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 12px;
-    padding: 8px 10px 10px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 8px 10px 10px;
     border-top: 1px dashed var(--color-border);
   }
   .field { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: var(--color-subtext2); }
-  .order { display: flex; gap: 6px; }
   .if-none { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-  .preview {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 4px;
-    padding: 10px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-  }
-  .pv-line { display: flex; align-items: flex-start; gap: 10px; }
-  .pv-label { width: 36px; padding-top: 5px; font-size: 10px; color: var(--color-subtext2); flex-shrink: 0; }
-  .pv-tracks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .pv-track { display: inline-flex; align-items: center; gap: 3px; }
-  .pv-result {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding-top: 8px;
-    border-top: 1px dashed var(--color-border);
-  }
-  .pv-result strong { font-size: 12px; color: var(--color-text); }
-  .icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-  }
-  .icon-btn:hover:not(:disabled) { border-color: var(--color-border); color: var(--color-text); }
-  .default-audio--first { margin-top: 0; padding-top: 0; border-top: none; }
 </style>
