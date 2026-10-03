@@ -414,20 +414,42 @@ Trois **presets audio** intégrés — _Tout copier_, _Intelligent_, _Tout réen
 
 ### Piste audio par défaut
 
-Réglage : **Encodage → Langues → « Audio activé d'office dans le fichier »** (désactivé par défaut).
+Réglage : **Encodage → Par défaut → Audio** (désactivé par défaut).
 Quand il est activé, une seule piste audio de sortie est marquée « par défaut » (`-disposition:a:N +default`,
 `-default` sur les autres) — les lecteurs la jouent sans sélection manuelle.
 
-| Type de contenu | Langue préférée (par défaut) |
-| --------------- | ---------------------------- |
-| Animé           | Japonais                     |
-| Série           | Anglais                      |
-| Film            | Anglais                      |
+Le choix est piloté par une **liste de règles ordonnées**, sur le même principe que _Nommage → Langues_ :
+pour chaque règle activée, dans l'ordre, (1) ses **conditions** doivent correspondre au fichier, (2) la **piste
+qu'elle vise** doit exister en sortie. La première règle qui remplit les deux gagne ; si la piste visée est
+absente, on passe simplement à la suivante.
 
-Sélection : langue préférée du type si une piste existe → sinon premier élément de l'ordre de repli
-présent (par défaut Français › Anglais › Japonais) → sinon première piste. Un commentaire ou une
-audiodescription n'est choisi que s'il n'existe pas de piste normale dans la même langue. Un film VF
-(français seul) tombe donc naturellement sur le français.
+| Condition (toutes facultatives, cumulées)  | Exemple                                  |
+| ------------------------------------------ | ---------------------------------------- |
+| Type de contenu                            | Animé · Série · Film                     |
+| Nombre d'audios                            | Un seul · Plusieurs                      |
+| Audio contenant                            | `jpn, kor` (au moins une présente)       |
+| Sous-titres contenant                      | `fre` (au moins un présent)              |
+| Nombre de sous-titres                      | Aucun · Un seul · Plusieurs              |
+
+La **piste visée** est une langue, avec une **région** facultative (`FR`, `CA`…) pour départager VFF et VFQ.
+Les règles se réordonnent par glisser-déposer (ou Monter / Descendre), s'activent/désactivent individuellement,
+et un **aperçu en direct** (type, pistes audio, sous-titres) indique la piste retenue et la règle responsable.
+
+Règles d'usine (équivalentes à l'ancien comportement) : Animé → Japonais · Série → Anglais · Film → Anglais,
+puis Français › Anglais › Japonais pour tout le reste.
+
+**Si aucune règle ne désigne de piste** : _Première piste_ (hors commentaire / audiodescription — défaut) ou
+_Inchangé_ (les marques « par défaut » de la source sont conservées). Un commentaire ou une audiodescription
+n'est choisi que s'il n'existe pas de piste normale dans la même langue.
+
+Exemples de règles :
+
+- _Sous-titres FR présents → piste japonaise_ puis _tout le reste → français_ (VO si ST FR, sinon VF) ;
+- _Plusieurs audios + audio contenant `eng` → anglais_ ;
+- _Film → français (région CA)_ avant une règle _français_ générale pour préférer le VFQ.
+
+Les anciennes configurations (langue préférée par type + ordre de repli) sont **migrées automatiquement** en
+règles équivalentes.
 
 Le type est détecté côté front (`detectAudioContentKind`) : piste japonaise en 1ʳᵉ position, ou sans
 piste anglaise → animé ; saison/épisode dans le nom → série ; sinon film. La logique est dans

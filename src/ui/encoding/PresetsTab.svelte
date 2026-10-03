@@ -751,7 +751,9 @@
               : encoder.defaultSubLang === "__none__"
                 ? "aucun"
                 : encoder.defaultSubLang} · Audio par défaut :
-            {encoder.defaultAudioRules.enabled ? "selon le type de contenu" : "inchangé"}</span
+            {encoder.defaultAudioRules.enabled
+              ? `${encoder.defaultAudioRules.rules.filter((r) => r.enabled).length} règle(s)`
+              : "inchangé"}</span
           >
         </button>
         <button

@@ -66,29 +66,137 @@ pub struct ExternalSubtitleTrack {
     pub codec: String,  // "subrip" | "ass"
 }
 
+/// Conditions d'une règle « audio par défaut ». Tous les critères renseignés doivent être
+/// vrais (ET) ; un critère absent est ignoré. Même principe que `LangTagWhen` (onglet
+/// « Langues » du nommage).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DefaultAudioWhen {
+    /// Type de contenu : `"anime"` | `"series"` | `"movie"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Nombre de pistes audio en sortie : `"one"` | `"many"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_count: Option<String>,
+    /// Au moins une de ces langues est présente parmi les pistes audio de sortie.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_include: Option<Vec<String>>,
+    /// Au moins une de ces langues est présente parmi les sous-titres de sortie.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subs_include: Option<Vec<String>>,
+    /// Nombre de sous-titres en sortie : `"none"` | `"one"` | `"many"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subs_count: Option<String>,
+}
+
+/// Piste visée par une règle : langue (+ région facultative : `FR`, `CA`…).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DefaultAudioPick {
+    #[serde(default)]
+    pub lang: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+}
+
+fn rule_enabled_default() -> bool { true }
+
+/// Une règle : « si `when` correspond, marquer la piste `pick` ». Si cette piste n'existe pas
+/// dans le fichier, on passe à la règle suivante.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct DefaultAudioRule {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default = "rule_enabled_default")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub when: DefaultAudioWhen,
+    #[serde(default)]
+    pub pick: DefaultAudioPick,
+}
+
+fn rule(id: &str, kind: Option<&str>, lang: &str) -> DefaultAudioRule {
+    DefaultAudioRule {
+        id: id.to_string(),
+        enabled: true,
+        when: DefaultAudioWhen { kind: kind.map(str::to_string), ..Default::default() },
+        pick: DefaultAudioPick { lang: lang.to_string(), region: None },
+    }
+}
+
 /// Règles de la piste audio « par défaut » (voir `services::default_audio`).
 ///
-/// `preferred` associe un type de contenu (`"movie"`, `"series"`, `"anime"`) à la langue
-/// audio préférée ; `fallback` est l'ordre de repli quand cette langue est absente.
+/// `rules` est une liste ordonnée : la première règle activée dont les conditions correspondent
+/// ET dont la piste visée existe gagne. `if_none` décide quoi faire si aucune règle ne désigne
+/// de piste : `"first"` (1re piste, hors commentaire) ou `"keep"` (flags de la source conservés).
+///
+/// `preferred` / `fallback` sont l'ancien format (langue préférée par type + ordre de repli) :
+/// lus uniquement pour migrer une config existante (voir `effective_rules`).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(default)]
 pub struct DefaultAudioRules {
     /// `false` → ne touche à rien (les flags `default` de la source sont conservés).
+    #[serde(default)]
     pub enabled: bool,
-    pub preferred: std::collections::BTreeMap<String, String>,
-    pub fallback: Vec<String>,
+    /// `None` (champ absent) = ancienne config → migration via `effective_rules`.
+    /// ⚠ Pas de `#[serde(default)]` au niveau de la struct : un `rules` absent doit rester `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<Vec<DefaultAudioRule>>,
+    #[serde(default = "if_none_default", rename = "ifNone")]
+    pub if_none: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred: Option<std::collections::BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback: Option<Vec<String>>,
+}
+
+fn if_none_default() -> String { "first".to_string() }
+
+impl DefaultAudioRules {
+    /// Règles d'usine : animé → jpn, série/film → eng, puis repli fre › eng › jpn.
+    pub fn factory_rules() -> Vec<DefaultAudioRule> {
+        vec![
+            rule("anime-jpn", Some("anime"), "jpn"),
+            rule("series-eng", Some("series"), "eng"),
+            rule("movie-eng", Some("movie"), "eng"),
+            rule("any-fre", None, "fre"),
+            rule("any-eng", None, "eng"),
+            rule("any-jpn", None, "jpn"),
+        ]
+    }
+
+    /// Règles réellement appliquées : `rules` si présent, sinon migration de l'ancien format.
+    pub fn effective_rules(&self) -> Vec<DefaultAudioRule> {
+        if let Some(r) = &self.rules {
+            return r.clone();
+        }
+        if self.preferred.is_none() && self.fallback.is_none() {
+            return Self::factory_rules();
+        }
+        let mut out = Vec::new();
+        if let Some(pref) = &self.preferred {
+            for kind in ["anime", "series", "movie"] {
+                if let Some(l) = pref.get(kind).filter(|l| !l.trim().is_empty()) {
+                    out.push(rule(&format!("{kind}-{}", l.trim().to_lowercase()), Some(kind), l.trim()));
+                }
+            }
+        }
+        for l in self.fallback.as_deref().unwrap_or(&[]) {
+            if !l.trim().is_empty() {
+                out.push(rule(&format!("any-{}", l.trim().to_lowercase()), None, l.trim()));
+            }
+        }
+        out
+    }
 }
 
 impl Default for DefaultAudioRules {
     fn default() -> Self {
-        let mut preferred = std::collections::BTreeMap::new();
-        preferred.insert("movie".to_string(),  "eng".to_string());
-        preferred.insert("series".to_string(), "eng".to_string());
-        preferred.insert("anime".to_string(),  "jpn".to_string());
         Self {
             enabled: false,
-            preferred,
-            fallback: vec!["fre".into(), "eng".into(), "jpn".into()],
+            rules: Some(Self::factory_rules()),
+            if_none: "first".to_string(),
+            preferred: None,
+            fallback: None,
         }
     }
 }

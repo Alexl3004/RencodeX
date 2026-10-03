@@ -290,8 +290,8 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     let audio_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "audio").collect();
     let mut audio_codec_args: Vec<String> = Vec::new();
     let mut audio_index = 0usize;
-    // (langue, titre) de chaque piste audio de SORTIE, dans l'ordre → flag « par défaut »
-    let mut out_audios: Vec<(String, String)> = Vec::new();
+    // Chaque piste audio de SORTIE, dans l'ordre (langue, titre, région) → flag « par défaut »
+    let mut out_audios: Vec<crate::services::default_audio::OutAudio> = Vec::new();
     for stream in &audio_streams {
         let raw_lang = normalize_lang(&stream.language);
         let eff_lang = job.audio_overrides.get(&stream.index.to_string())
@@ -303,7 +303,11 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
         if include {
             cmd_args.push("-map".into());
             cmd_args.push(format!("0:{}", stream.index));
-            out_audios.push((eff_lang.clone(), stream.title.clone()));
+            out_audios.push(crate::services::default_audio::OutAudio::new(
+                &eff_lang,
+                &stream.title,
+                stream.region.as_deref().unwrap_or(""),
+            ));
 
             // Résoudre la règle pour ce stream
             let default_rule = crate::models::StreamAudioRule {
@@ -368,17 +372,27 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
         }
     }
 
-    // Flag « par défaut » audio : langue préférée du type de contenu, sinon repli, sinon 1re piste.
+    // Flag « par défaut » audio : première règle (ordre de l'utilisateur) dont les conditions
+    // correspondent ET dont la piste visée existe ; sinon `ifNone` (1re piste ou source inchangée).
     // Pas appliqué dans le repli « toutes les pistes » (audio_index == 0) : les pistes de
     // sortie ne sont alors pas connues une à une.
     let audio_disposition_args = if job.default_audio.enabled && audio_index > 0 {
-        let preferred = job.default_audio.preferred
-            .get(job.media_kind.trim())
-            .map(|s| s.as_str())
-            .unwrap_or("");
-        crate::services::default_audio::audio_disposition_args(
-            &out_audios, preferred, &job.default_audio.fallback,
-        )
+        // Langues des sous-titres de SORTIE (mêmes critères d'inclusion que plus bas) → conditions « ST ».
+        let mut out_sub_langs: Vec<String> = job.streams.iter()
+            .filter(|s| s.codec_type == "subtitle")
+            .filter_map(|s| {
+                let raw = normalize_lang(&s.language);
+                let eff = job.sub_overrides.get(&s.index.to_string())
+                    .map(|v| v.as_str()).unwrap_or(&raw).to_string();
+                job.sub_langs.contains(&eff).then_some(eff)
+            })
+            .collect();
+        out_sub_langs.extend(job.external_subs.iter().map(|e| normalize_lang(&e.language)));
+        let ctx = crate::services::default_audio::AudioContext {
+            kind: job.media_kind.trim(),
+            subs: &out_sub_langs,
+        };
+        crate::services::default_audio::audio_disposition_args(&out_audios, &job.default_audio, &ctx)
     } else {
         Vec::new()
     };

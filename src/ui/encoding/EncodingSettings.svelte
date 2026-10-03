@@ -1,7 +1,7 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
   import { navMemory } from "$lib/stores/nav.svelte";
-  import { Zap, Video, Volume2, Box, Subtitles, Languages } from "@lucide/svelte";
+  import { Zap, Video, Volume2, Box, Subtitles, Languages, Headphones, MessageSquare } from "@lucide/svelte";
 
   import PresetsTab   from "./PresetsTab.svelte";
   import VideoTab     from "./VideoTab.svelte";
@@ -9,10 +9,15 @@
   import ContainerTab from "./ContainerTab.svelte";
   import SubtitlesTab from "./SubtitlesTab.svelte";
   import LanguagesTab from "./LanguagesTab.svelte";
+  import DefaultAudioTab from "./DefaultAudioTab.svelte";
+  import DefaultSubsTab  from "./DefaultSubsTab.svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
-  type SectionId = "presets" | "video" | "audio" | "container" | "subtitles" | "languages";
+  type SectionId =
+    | "presets" | "video" | "audio" | "container"
+    | "subtitles" | "languages"
+    | "defaultAudio" | "defaultSubs";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -32,6 +37,13 @@
       tabs: [
         { id: "subtitles", label: "Sous-titres", icon: Subtitles, desc: "Extraction"         },
         { id: "languages", label: "Langues",     icon: Languages, desc: "Ordre de priorité"  },
+      ],
+    },
+    {
+      label: "Par défaut",
+      tabs: [
+        { id: "defaultAudio", label: "Audio",       icon: Headphones,    desc: "Piste lue d'office"     },
+        { id: "defaultSubs",  label: "Sous-titres", icon: MessageSquare, desc: "Piste affichée d'office" },
       ],
     },
   ];
@@ -96,6 +108,10 @@
       <SubtitlesTab />
     {:else if activeSection === "languages"}
       <LanguagesTab />
+    {:else if activeSection === "defaultAudio"}
+      <DefaultAudioTab />
+    {:else if activeSection === "defaultSubs"}
+      <DefaultSubsTab />
     {/if}
   </div>
 </div>
