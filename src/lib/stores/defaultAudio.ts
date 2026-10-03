@@ -12,6 +12,7 @@
  * inchangée).
  */
 import type { MediaKind } from "./types";
+import { detectContentKind, type KindInput } from "./mediaKind";
 
 export interface DefaultAudioWhen {
   /** Type de contenu détecté (animé / série / film). */
@@ -244,22 +245,11 @@ export function pickDefaultAudio(
 /**
  * Type de contenu pour le choix de la piste audio.
  *
- * - piste japonaise présente et (en 1ʳᵉ position, ou aucune piste anglaise) → animé
- *   (couvre « FR + JAP » où le français est listé en premier) ;
- * - saison/épisode détecté → série ;
- * - sinon → film.
- *
- * Volontairement plus tolérant que `isAnimeFile` (naming.ts), qui ne regarde que la
- * 1ʳᵉ piste et sert au choix du template de nom.
+ * Délègue à la détection par score (`mediaKind.ts`), partagée avec le nommage : langue des
+ * pistes, numérotation des épisodes, nom du fichier source et durée.
  */
-export function detectAudioContentKind(file: {
-  audio_langs: string[];
-  cleaned?: { season_episode?: string } | undefined;
-}): MediaKind {
-  const langs = file.audio_langs;
-  const hasJpn = langs.includes("jpn");
-  if (hasJpn && (langs[0] === "jpn" || !langs.includes("eng"))) return "anime";
-  return file.cleaned?.season_episode ? "series" : "movie";
+export function detectAudioContentKind(file: KindInput): MediaKind {
+  return detectContentKind(file);
 }
 
 /** Copie profonde (les règles sont stockées dans des états réactifs et des préréglages). */

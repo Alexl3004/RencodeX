@@ -15,6 +15,7 @@ import type {
   LangTagMapping,
 } from "./types";
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./langTags";
+import { isAnimeContent } from "./mediaKind";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -494,9 +495,14 @@ export function findUnknownVariables(template: string): string[] {
   return [...unknown];
 }
 
-/** Heuristique : première piste audio japonaise → anime. */
-export function isAnimeFile(file: Pick<AppFile, "audio_langs">): boolean {
-  return file.audio_langs[0] === "jpn";
+/**
+ * Heuristique par score (voir `mediaKind.ts`) : langue des pistes, numérotation des épisodes,
+ * nom du fichier source, durée. Les champs autres que `audio_langs` sont facultatifs.
+ */
+export function isAnimeFile(
+  file: Pick<AppFile, "audio_langs"> & Partial<Pick<AppFile, "filename" | "duration_secs" | "cleaned">>,
+): boolean {
+  return isAnimeContent(file);
 }
 
 /**

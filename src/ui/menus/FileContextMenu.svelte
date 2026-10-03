@@ -1,7 +1,9 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
-  import type { AppFile, StreamInfo } from "$lib/stores/types";
+  import type { AppFile, StreamInfo, MediaKind } from "$lib/stores/types";
+  import { detectContentKind, scoreAnime, ANIME_THRESHOLD } from "$lib/stores/mediaKind";
+  import { MEDIA_KIND_LABELS } from "$lib/stores/defaultAudio";
   import {
     Tag,
     Captions,
@@ -17,6 +19,9 @@
     ScanEye,
     RefreshCw,
     Terminal,
+    Sparkles,
+    Tv,
+    Clapperboard,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -306,6 +311,21 @@
   // ── Dérivées ──────────────────────────────────────────────────────────────
 
   let fileSE = $derived(menu ? extractSE(menu.file.path) : "");
+
+  // Type de média détecté (même détection que le nommage et l'audio par défaut).
+  // Masqué tant que le fichier n'est pas analysé : sans pistes, tout passerait pour un film.
+  let mediaInfo = $derived.by(() => {
+    if (!menu) return null;
+    const f = menu.file;
+    if (f.status === "pending" || f.status === "analysing") return null;
+    const kind: MediaKind = detectContentKind(f);
+    const { score, reasons } = scoreAnime(f);
+    const tip = [
+      `${MEDIA_KIND_LABELS[kind]} — score animé ${score} (seuil ${ANIME_THRESHOLD})`,
+      ...(reasons.length ? reasons : ["aucun indice d'animation"]),
+    ].join("\n");
+    return { kind, label: MEDIA_KIND_LABELS[kind], tip };
+  });
   let hasUnd = $derived(
     menu
       ? menu.file.streams.some(
@@ -360,6 +380,21 @@
         <span class="ctx-badge">override</span>
       {/if}
     </div>
+
+    {#if mediaInfo}
+      <div class="ctx-kind-row">
+        <span class="kind-pill kind-pill--{mediaInfo.kind}" title={mediaInfo.tip}>
+          {#if mediaInfo.kind === "anime"}
+            <Sparkles class="w-3 h-3 shrink-0" />
+          {:else if mediaInfo.kind === "series"}
+            <Tv class="w-3 h-3 shrink-0" />
+          {:else}
+            <Clapperboard class="w-3 h-3 shrink-0" />
+          {/if}
+          {mediaInfo.label}
+        </span>
+      </div>
+    {/if}
 
     <div class="ctx-sep"></div>
 
@@ -759,6 +794,34 @@
     font-size: 9px;
     color: var(--color-subtext);
     overflow: hidden;
+  }
+  .ctx-kind-row { padding: 0 12px 8px; }
+  .kind-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-ui), sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    cursor: help;
+  }
+  .kind-pill--anime {
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+  .kind-pill--series {
+    color: var(--color-success);
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
+  }
+  .kind-pill--movie {
+    color: var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-warning) 30%, transparent);
   }
   .ctx-item {
     display: flex;

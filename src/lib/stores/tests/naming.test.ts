@@ -449,9 +449,22 @@ describe("isAnimeFile", () => {
   it("détecte l'anime via la première langue audio japonaise", () => {
     expect(isAnimeFile({ audio_langs: ["jpn", "fre"] })).toBe(true);
   });
-  it("retourne false si la première langue n'est pas japonaise", () => {
-    expect(isAnimeFile({ audio_langs: ["fre", "jpn"] })).toBe(false);
+  it("détecte l'anime quand le japonais n'est pas en tête mais sans anglais", () => {
+    expect(isAnimeFile({ audio_langs: ["fre", "jpn"] })).toBe(true);
+  });
+  it("retourne false sans japonais, ou avec japonais derrière de l'anglais", () => {
+    expect(isAnimeFile({ audio_langs: ["eng", "jpn"] })).toBe(false);
+    expect(isAnimeFile({ audio_langs: ["fre", "eng"] })).toBe(false);
     expect(isAnimeFile({ audio_langs: [] })).toBe(false);
+  });
+  it("utilise le nom du fichier et la durée quand ils sont fournis", () => {
+    expect(isAnimeFile({ audio_langs: ["eng"], filename: "[SubsPlease] Show - 12.mkv" })).toBe(false);
+    expect(
+      isAnimeFile({ audio_langs: ["eng"], filename: "[SubsPlease] Show - 12.mkv", cleaned: makeCleaned({ season_episode: "E12" }) }),
+    ).toBe(true);
+    expect(
+      isAnimeFile({ audio_langs: ["jpn"], cleaned: makeCleaned({ season_episode: "S01E01" }), duration_secs: 3000 }),
+    ).toBe(false);
   });
 });
 
