@@ -820,7 +820,6 @@ pub static AUDIO_DTS: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\bDTS(?:[-:\s]?(?:HD|MA|X))?\b").unwrap()
 );
 
-
 /// Codec audio COMPLET + canaux éventuels, à retirer AVANT la détection
 /// d'épisode (sinon "AC3 5 1" ou "E-AC-3" laissent un chiffre en fin de nom
 /// que EP_TRAIL prend pour un épisode).
@@ -1161,7 +1160,7 @@ pub const BUILTIN_GROUP_NAMES: &[&str] = &[
     "EDPH", "MIXED", "BLUEFOX", "XZVCD", "BUYMORE", "PLZPROPER",
     "Slay3R", "Slay3r", "EXTREME", "PREM", "ACOOL", "SYNAPSE",
     "BLURAY-GROUP", "FRENSHiCK", "PiMPAND",
-    "QCF", "WARPZONE", "STVFRENCH", "TFSERIES", "FRENCH-RELEASE",
+    "QCF", "QTZ", "WARPZONE", "STVFRENCH", "TFSERIES", "FRENCH-RELEASE",
     "HARIBO", "STVFR", "FREEFR", "MiXED", "VF2HD",
     "NOTEAM", "TEAM-W4F", "W4F", "ZT", "SH",
     "HDForever", "HDFever", "K7", "PHD", "ATeam", "ATB",
@@ -1183,15 +1182,17 @@ pub const BUILTIN_GROUP_NAMES: &[&str] = &[
     "TM", "TRiToN", "TRUSTNO1", "URANiME", "USAViD",
     "VETO", "VietHD", "ViSUM", "VORE", "W4NK3R",
     "WAF", "WiKi", "WMD", "WOMO",
-    "ZQ", "dAV1nci", "lvl99", "QTZ",
+    "ZQ", "dAV1nci", "lvl99",
 ];
 
 /// Compile les deux motifs (fin de nom / collé après un codec) d'un groupe
 /// intégré. Comportement historique, inchangé.
 fn builtin_group_patterns(name: &str) -> Vec<InnerRegex> {
     let escaped = regex::escape(name);
-    // Pattern 1 : séparateur optionnel + groupe + séparateur optionnel en fin
-    let p1 = InnerRegex::new(&format!(r"(?i)\s*[-–_]?\s*{}\s*[-–]?\s*$", escaped)).unwrap();
+    // Pattern 1 : séparateur OBLIGATOIRE + groupe + séparateur optionnel en fin.
+    // Le séparateur évite qu'un groupe court ne mange la fin d'un titre
+    // ("ANE" dans « Arcane », "MA" dans « Emma »).
+    let p1 = InnerRegex::new(&format!(r"(?i)[\s\-–_]+{}\s*[-–]?\s*$", escaped)).unwrap();
     // Pattern 2 : collé après un token alphanumérique (ex: "x264-Tsundere-Raws")
     // Sans lookbehind : on matche [alnum]-groupe en fin de chaîne
     let p2 = InnerRegex::new(&format!(r"(?i)\b(?:x264|x265|H264|H265|HEVC|AVC|AV1|XviD|DivX|VP9|VC-1)-{}\s*$", escaped)).unwrap();
@@ -1309,6 +1310,34 @@ pub fn set_custom_groups(names: &[String]) {
 pub fn strip_known_groups(base: &str) -> String {
     let mut out = base.to_string();
     for re in KNOWN_GROUPS.iter() {
+        out = re.replace_all(&out, " ").to_string();
+    }
+    let custom = CUSTOM_GROUPS.read().unwrap_or_else(|e| e.into_inner());
+    for g in custom.iter() {
+        for re in &g.patterns {
+            out = re.replace_all(&out, " ").to_string();
+        }
+    }
+    out
+}
+
+/// Groupes intégrés, variante « tiret obligatoire » : réservée au second
+/// passage (le nom ne contient plus que le titre) pour qu'un titre finissant
+/// par un nom de groupe séparé d'un espace ("The Crow") ne soit pas amputé.
+pub static KNOWN_GROUPS_DASHED: Lazy<Vec<InnerRegex>> = Lazy::new(|| {
+    BUILTIN_GROUP_NAMES
+        .iter()
+        .map(|g| {
+            InnerRegex::new(&format!(r"(?i)\s*[-–]\s*{}\s*[-–]?\s*$", regex::escape(g))).unwrap()
+        })
+        .collect()
+});
+
+/// Comme [`strip_known_groups`], mais un groupe intégré n'est retiré que s'il
+/// est précédé d'un tiret. Les groupes personnalisés gardent leurs motifs.
+pub fn strip_known_groups_dashed(base: &str) -> String {
+    let mut out = base.to_string();
+    for re in KNOWN_GROUPS_DASHED.iter() {
         out = re.replace_all(&out, " ").to_string();
     }
     let custom = CUSTOM_GROUPS.read().unwrap_or_else(|e| e.into_inner());

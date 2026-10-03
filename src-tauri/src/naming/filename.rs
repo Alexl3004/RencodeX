@@ -100,6 +100,11 @@ pub fn clean_filename(
     // On détecte avant tout remplacement pour ne pas rater des patterns
     // qui disparaîtraient lors du nettoyage.
 
+    // Version du nom brut avec `.` et `_` → espace (mêmes offsets d'octets).
+    // Les regex de source (`WEB`, `BD`…) exigent des espaces : sur
+    // "Show.S01E03.1080p.WEB.x265" elles ne voient rien.
+    let base_raw_sp = base_raw.replace(['.', '_'], " ");
+
     let provider = regex::detect_provider(&base_raw);
 
     // L'année est dans le groupe 1 du nouveau pattern (le contexte avant n'est pas capturé)
@@ -135,7 +140,7 @@ pub fn clean_filename(
         })
         .unwrap_or_default();
 
-    let source_early = regex::detect_source(&base_raw);
+    let source_early = regex::detect_source(&base_raw_sp);
 
     // ── Phase 2 : Nettoyage du titre ────────────────────────────────────
 
@@ -187,8 +192,8 @@ pub fn clean_filename(
     // Indice « film » : calculé une fois, utilisé pour interdire l'invention
     // d'un épisode (Phase 5c). Même condition que Phase 4 et Phase 10.
     let movie_hint = !year.is_empty() && (year_in_paren || {
-        let after = regex::YEAR.find(&base_raw)
-            .map(|m| base_raw[m.end()..].trim())
+        let after = regex::YEAR.find(&base_raw_sp)
+            .map(|m| base_raw_sp[m.end()..].trim())
             .unwrap_or("");
         regex::RESOLUTION.is_match(after)
             || regex::has_source_hint(after)
@@ -204,8 +209,8 @@ pub fn clean_filename(
     // Si ce qui suit l'année dans le nom brut contient des tags techniques,
     // c'est un millésime de série (ex: "HEROINES 2026 SUBFRENCH") — on garde.
     if !year.is_empty() {
-        let after_year_raw = regex::YEAR.find(&base_raw)
-            .map(|m| base_raw[m.end()..].trim())
+        let after_year_raw = regex::YEAR.find(&base_raw_sp)
+            .map(|m| base_raw_sp[m.end()..].trim())
             .unwrap_or("");
         let looks_technical = regex::RESOLUTION.is_match(after_year_raw)
             || regex::has_source_hint(after_year_raw)
@@ -339,7 +344,10 @@ pub fn clean_filename(
 
     // Second passage KNOWN_GROUPS : après suppression des tech tags,
     // les formes collées type "x264-Tsundere-Raws" sont maintenant accessibles.
-    base = regex::strip_known_groups(&base);
+    // Variante « tiret obligatoire » : à ce stade `base` ne contient plus que
+    // le titre, et un titre finissant par un nom de groupe séparé d'un simple
+    // espace ("The Crow", "Finding Nemo") ne doit pas être amputé.
+    base = regex::strip_known_groups_dashed(&base);
 
     // Second passage TRAIL_GROUP : cas résiduels après nettoyage technique.
     try_strip_trail_group(&mut base);
@@ -381,8 +389,8 @@ pub fn clean_filename(
             // Année entre parenthèses → film, sans ambiguïté.
             true
         } else {
-            let after_year = regex::YEAR.find(&base_raw)
-                .map(|m| base_raw[m.end()..].trim())
+            let after_year = regex::YEAR.find(&base_raw_sp)
+                .map(|m| base_raw_sp[m.end()..].trim())
                 .unwrap_or("");
             let looks_technical = regex::RESOLUTION.is_match(after_year)
                 || regex::has_source_hint(after_year)

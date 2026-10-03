@@ -1,0 +1,366 @@
+{
+  "_comment": "Corpus partagé Rust/TS. Rust: clean_filename(raw) doit produire `expected` (titre comparé sans tenir compte de la casse). TS: buildOutputName(expected) ne doit jamais inventer d'épisode sur un film. Les 5 premiers cas sont confirmés par vos sorties réelles ; les autres sont déduits à la main : en cas d'échec, trier entre bug de parsing et attente erronée. Ajouter ici chaque nouveau nom qui pose problème.",
+  "forbidden_title_tokens": [
+    "aac",
+    "acc",
+    "ac3",
+    "eac3",
+    "e-ac-3",
+    "ddp",
+    "dts",
+    "truehd",
+    "atmos",
+    "x264",
+    "x265",
+    "h264",
+    "h265",
+    "hevc",
+    "av1",
+    "10bit",
+    "10bits",
+    "multi",
+    "vff",
+    "vfq",
+    "vf2",
+    "vostfr",
+    "french",
+    "truefrench",
+    "1080p",
+    "2160p",
+    "720p",
+    "bluray",
+    "web",
+    "web-dl",
+    "hdlight",
+    "remux"
+  ],
+  "cases": [
+    {
+      "name": "Django Unchained — HE-AAC 5.1, HDLight, groupe -QTZ",
+      "raw": "Django Unchained (2012) MULTi VFF 1080p 10bit HDLight BluRay x265 HE-AAC 5.1 - QTZ.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Django Unchained",
+        "year": "2012",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "100 METERS — E-AC-3, groupe, provider (NF)",
+      "raw": "100 METERS (2025) MULTi 1080p WEB AV1 E-AC-3 -Tsundere-Raws (NF).mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "100 METERS",
+        "year": "2025",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "NF",
+        "source": "WEB"
+      }
+    },
+    {
+      "name": "A Silent Voice — typo ACC, sans année",
+      "raw": "A Silent Voice MULTI 1080p WEB ACC HEVC.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "A Silent Voice",
+        "year": "",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "WEB"
+      }
+    },
+    {
+      "name": "Chainsaw Man Reze Arc — H.265, E-AC-3, provider (AMZN)",
+      "raw": "Chainsaw Man The Movie Reze Arc (2025) MULTi 1080p WEB H.265 E-AC-3 -Tsundere-Raws (AMZN).mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Chainsaw Man the Movie Reze Arc",
+        "year": "2025",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "AMZN",
+        "source": "WEB"
+      }
+    },
+    {
+      "name": "Over the Sky — 10bits, AC3 5.1",
+      "raw": "Over the Sky (2020) VOSTFR 1080p 10bits BluRay x265 AC3 5.1 -Punisher694.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Over the Sky",
+        "year": "2020",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Parasite — DTS-HD MA 5.1, groupe collé au codec",
+      "raw": "Parasite (2019) MULTi VF2 1080p BluRay DTS-HD MA 5.1 x264-FRATERNiTY.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Parasite",
+        "year": "2019",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Spider-Man — DDP5.1 Atmos, titre avec tiret, 2160p",
+      "raw": "Spider-Man No Way Home (2021) MULTi 2160p WEB-DL DDP5.1 Atmos x265.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Spider-Man No Way Home",
+        "year": "2021",
+        "season_episode": "",
+        "resolution": "2160P",
+        "provider": "",
+        "source": "WEB-DL"
+      }
+    },
+    {
+      "name": "Mad Max — AAC 5.1 en fin de nom, 10bits",
+      "raw": "Mad Max Fury Road (2015) 1080p BluRay 10bits x265 AAC 5.1.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Mad Max Fury Road",
+        "year": "2015",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "The Batman — style points, EAC3.5.1, groupe -GRP",
+      "raw": "The.Batman.2022.MULTi.TRUEFRENCH.1080p.WEB.H265.EAC3.5.1-GRP.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "The Batman",
+        "year": "2022",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "WEB"
+      }
+    },
+    {
+      "name": "Your Name — AAC 2.0 en fin de nom",
+      "raw": "Your Name (2016) MULTi 1080p BluRay x265 AAC 2.0-GRP.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Your Name",
+        "year": "2016",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Oppenheimer — TrueHD Atmos 7.1, 2160p UHD",
+      "raw": "Oppenheimer (2023) MULTi VFQ 2160p UHD BluRay HDR10 x265 TrueHD Atmos 7.1-GRP.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Oppenheimer",
+        "year": "2023",
+        "season_episode": "",
+        "resolution": "2160P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Série S01E03 — style points, AAC 5.1",
+      "raw": "Show.Name.S01E03.MULTi.1080p.WEB.x265.AAC.5.1-GRP.mkv",
+      "kind": "series",
+      "expected": {
+        "title": "Show Name",
+        "year": "",
+        "season_episode": "S01E03",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "WEB"
+      }
+    },
+    {
+      "name": "Série Arcane — provider NF, E-AC-3 5.1",
+      "raw": "Arcane S02E05 MULTi 1080p NF WEB-DL x265 E-AC-3 5.1-GRP.mkv",
+      "kind": "series",
+      "expected": {
+        "title": "Arcane",
+        "year": "",
+        "season_episode": "S02E05",
+        "resolution": "1080P",
+        "provider": "NF",
+        "source": "WEB-DL"
+      }
+    },
+    {
+      "name": "Double épisode S02E03E04",
+      "raw": "My.Show.S02E03E04.1080p.BluRay.mkv",
+      "kind": "series",
+      "expected": {
+        "title": "My Show",
+        "year": "",
+        "season_episode": "S02E03-E04",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Anime fansub — groupe entre crochets, ' - 12'",
+      "raw": "[SubsPlease] Frieren - 12 (1080p) [ABC12345].mkv",
+      "kind": "series",
+      "expected": {
+        "title": "Frieren",
+        "year": "",
+        "season_episode": "E12",
+        "resolution": "1080P",
+        "provider": "",
+        "source": ""
+      }
+    },
+    {
+      "name": "Épisode absolu EP1180",
+      "raw": "One Piece EP1180 1080p.mkv",
+      "kind": "series",
+      "expected": {
+        "title": "One Piece",
+        "year": "",
+        "season_episode": "E1180",
+        "resolution": "1080P",
+        "provider": "",
+        "source": ""
+      }
+    },
+    {
+      "name": "Série avec année entre parenthèses et ' - 12' (la garde film ne doit pas la casser)",
+      "raw": "Show Name (2024) - 12 [1080p].mkv",
+      "kind": "series",
+      "expected": {
+        "title": "Show Name",
+        "year": "2024",
+        "season_episode": "E12",
+        "resolution": "1080P",
+        "provider": "",
+        "source": ""
+      }
+    },
+    {
+      "name": "Titre finissant par un nom de groupe (EMMA → 'MA')",
+      "raw": "Emma (2020) MULTi 1080p BluRay x265.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Emma",
+        "year": "2020",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Titre = nom de groupe (Underwater)",
+      "raw": "Underwater (2020) MULTi 1080p BluRay x265.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Underwater",
+        "year": "2020",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Titre finissant par un groupe séparé d'un espace (NEMO)",
+      "raw": "Finding Nemo (2003) MULTi 1080p BluRay x264.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Finding Nemo",
+        "year": "2003",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Titre finissant par un groupe séparé d'un espace (Crow)",
+      "raw": "The Crow (1994) MULTi 1080p BluRay x264.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "The Crow",
+        "year": "1994",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "Série à points avec WEB générique (source perdue après S01E03)",
+      "raw": "Show.Name.S02E04.1080p.WEB.x265.mkv",
+      "kind": "series",
+      "expected": {
+        "title": "Show Name",
+        "year": "",
+        "season_episode": "S02E04",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "WEB"
+      }
+    },
+    {
+      "name": "Film à points, année suivie seulement de WEB",
+      "raw": "Movie.Name.2021.WEB.x265.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Movie Name",
+        "year": "2021",
+        "season_episode": "",
+        "resolution": "",
+        "provider": "",
+        "source": "WEB"
+      }
+    }
+  ],
+  "pending": [
+    {
+      "name": "BUG PROBABLE — titre contenant un nombre ressemblant à une année (2049)",
+      "raw": "Blade Runner 2049 (2017) MULTi 1080p BluRay x265.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Blade Runner 2049",
+        "year": "2017",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    },
+    {
+      "name": "BUG PROBABLE — titre contenant un nombre ressemblant à une année (1984)",
+      "raw": "Wonder Woman 1984 (2020) MULTi 1080p BluRay x265.mkv",
+      "kind": "movie",
+      "expected": {
+        "title": "Wonder Woman 1984",
+        "year": "2020",
+        "season_episode": "",
+        "resolution": "1080P",
+        "provider": "",
+        "source": "BluRay"
+      }
+    }
+  ]
+}
