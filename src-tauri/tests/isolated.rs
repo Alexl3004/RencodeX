@@ -31,6 +31,11 @@ mod tests_disk_space;
 #[path = "tests_eta.rs"]
 mod tests_eta;
 
+// Garde-fous anti-perte de données de `start_encoding` (collisions de sortie
+// + suppression du fichier partiel) : fonctions pures, aucun global.
+#[path = "tests_output_guards.rs"]
+mod tests_output_guards;
+
 #[path = "tests_p1_db_reset.rs"]
 mod tests_p1_db_reset;
 

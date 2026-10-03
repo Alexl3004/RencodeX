@@ -586,6 +586,47 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     (cmd_args, audio_fallback_warning)
 }
 
+/// Collision détectée pour un job avant de lancer FFmpeg (qui tourne avec `-y`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputCollision {
+    pub job_id: String,
+    /// Un job précédent de la même file vise déjà ce `output_path`.
+    pub duplicate: bool,
+    /// Le fichier de sortie existe déjà (run précédent, fichier source, etc.).
+    pub already_exists: bool,
+}
+
+/// Détecte, avant tout encodage, les jobs dont la sortie en écraserait une autre.
+///
+/// Fonction pure : `exists` est injecté pour ne pas dépendre du disque.
+/// - `duplicate` : le job n'est pas le premier de la file à viser ce `output_path`
+///   (le premier est conservé, les suivants sont refusés).
+/// - `already_exists` : `exists(output_path)` — couvre aussi le cas où la sortie
+///   est le fichier source lui-même.
+///
+/// Ne retourne que les jobs en collision, dans l'ordre de la file.
+pub fn find_collisions(jobs: &[EncodeJob], exists: impl Fn(&str) -> bool) -> Vec<OutputCollision> {
+    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for job in jobs {
+        let duplicate = !seen.insert(job.output_path.as_str());
+        let already_exists = exists(&job.output_path);
+        if duplicate || already_exists {
+            out.push(OutputCollision { job_id: job.job_id.clone(), duplicate, already_exists });
+        }
+    }
+    out
+}
+
+/// Faut-il supprimer le fichier de sortie après la fin d'un job ?
+///
+/// Oui pour un échec ou un « skip » ; jamais pour un succès, ni pour une
+/// annulation (gérée par le nettoyage différé de `cancel_encoding_and_cleanup`).
+/// `skipped` implique `!ok` par construction (voir `ok` dans `start_encoding`).
+pub fn should_delete_partial(ok: bool, cancelled: bool, _skipped: bool) -> bool {
+    !ok && !cancelled
+}
+
 pub async fn start_encoding(
     app: AppHandle,
     jobs: Vec<EncodeJob>,
@@ -681,13 +722,11 @@ pub async fn start_encoding(
     // `-y` écraser une donnée existante : le job est marqué en erreur et
     // un événement `output-collision` est émis pour que l'UI puisse alerter
     // l'utilisateur (et lui proposer de renommer / choisir un autre dossier).
-    let mut seen_outputs: std::collections::HashSet<String> = std::collections::HashSet::new();
-    let mut duplicate_job_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for job in &jobs {
-        if !seen_outputs.insert(job.output_path.clone()) {
-            duplicate_job_ids.insert(job.job_id.clone());
-        }
-    }
+    let collisions: std::collections::HashMap<String, OutputCollision> =
+        find_collisions(&jobs, |p| std::path::Path::new(p).exists())
+            .into_iter()
+            .map(|c| (c.job_id.clone(), c))
+            .collect();
 
     // File d'attente mutable : permet à l'UI de réordonner les fichiers
     // "queued" pendant que le fichier courant encode (drag & drop en cours
@@ -717,9 +756,10 @@ pub async fn start_encoding(
         // BUG-07 : collision de nom de sortie détectée — on n'invoque pas
         // FFmpeg pour ce job (qui écraserait silencieusement un autre fichier
         // via `-y`), on le marque en erreur et on prévient l'UI.
-        let is_duplicate_in_batch = duplicate_job_ids.contains(&job.job_id);
-        let output_already_exists = std::path::Path::new(&job.output_path).exists();
-        if is_duplicate_in_batch || output_already_exists {
+        let collision = collisions.get(&job.job_id);
+        let is_duplicate_in_batch = collision.map_or(false, |c| c.duplicate);
+        let output_already_exists = collision.map_or(false, |c| c.already_exists);
+        if collision.is_some() {
             let reason = if is_duplicate_in_batch {
                 "Plusieurs fichiers de la file produisent le même nom de sortie."
             } else {
@@ -1030,7 +1070,7 @@ pub async fn start_encoding(
         // Le cas "cancelled" reste géré séparément par le nettoyage différé
         // de `cancel_encoding_and_cleanup` (délai de 500 ms pour laisser
         // l'OS relâcher le handle après le kill), donc on ne le duplique pas ici.
-        if !ok && !cancelled {
+        if should_delete_partial(ok, cancelled, skipped) {
             let deleted = delete_partial_output(&job.output_path);
             let out_name = filename_of(&job.output_path);
             if deleted {
