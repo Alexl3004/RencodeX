@@ -412,6 +412,27 @@ Trois **presets audio** intégrés — _Tout copier_, _Intelligent_, _Tout réen
 
 ---
 
+### Piste audio par défaut
+
+Réglage : **Encodage → Langues → « Audio activé d'office dans le fichier »** (désactivé par défaut).
+Quand il est activé, une seule piste audio de sortie est marquée « par défaut » (`-disposition:a:N +default`,
+`-default` sur les autres) — les lecteurs la jouent sans sélection manuelle.
+
+| Type de contenu | Langue préférée (par défaut) |
+| --------------- | ---------------------------- |
+| Animé           | Japonais                     |
+| Série           | Anglais                      |
+| Film            | Anglais                      |
+
+Sélection : langue préférée du type si une piste existe → sinon premier élément de l'ordre de repli
+présent (par défaut Français › Anglais › Japonais) → sinon première piste. Un commentaire ou une
+audiodescription n'est choisi que s'il n'existe pas de piste normale dans la même langue. Un film VF
+(français seul) tombe donc naturellement sur le français.
+
+Le type est détecté côté front (`detectAudioContentKind`) : piste japonaise en 1ʳᵉ position, ou sans
+piste anglaise → animé ; saison/épisode dans le nom → série ; sinon film. La logique est dans
+`src-tauri/src/services/default_audio.rs` (miroir TS : `src/lib/stores/defaultAudio.ts`).
+
 ## Sous-titres
 
 ### Règles par codec

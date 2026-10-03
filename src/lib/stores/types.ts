@@ -1,3 +1,5 @@
+import type { DefaultAudioRules } from "./defaultAudio";
+
 // ─── Types & Interfaces ───────────────────────────────────────────────────────
 
 export interface StreamInfo {
@@ -118,6 +120,10 @@ export interface EncodeJob {
    * "" = ne rien changer · "__none__" = aucune · "fre", "eng"… = première piste de cette langue.
    */
   default_sub_lang: string;
+  /** Type de contenu détecté pour ce fichier (choix de la langue audio par défaut). */
+  media_kind: MediaKind;
+  /** Règles de la piste audio « par défaut » de la sortie (voir `defaultAudio.ts`). */
+  default_audio: DefaultAudioRules;
 }
 
 export interface ProgressEvent {
@@ -295,6 +301,8 @@ export interface EncodePreset {
   defaultSubLangs?:   string[];
   /** Piste de sous-titres « par défaut » de la sortie ("" = inchangé, "__none__" = aucune, ou un code langue). */
   defaultSubLang?:    string;
+  /** Règles de la piste audio « par défaut » par type de contenu. */
+  defaultAudioRules?: DefaultAudioRules;
   /**
    * Options de renommage en masse embarquées dans le préréglage (template actif,
    * texte des templates par type de média). Absent = ne touche pas au nommage.

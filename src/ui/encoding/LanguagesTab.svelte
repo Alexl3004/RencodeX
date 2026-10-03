@@ -2,7 +2,14 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { prefs, DEFAULT_SUB_NONE } from "$lib/stores/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
-  import { Volume2, Subtitles } from "@lucide/svelte";
+  import { Volume2, Subtitles, ChevronUp, ChevronDown, X } from "@lucide/svelte";
+  import {
+    MEDIA_KINDS,
+    MEDIA_KIND_LABELS,
+    pickDefaultAudioLang,
+    type DefaultAudioRules,
+  } from "$lib/stores/defaultAudio";
+  import type { MediaKind } from "$lib/stores/types";
 
   let langOrder = $state<string[]>([...prefs.langOrder]);
   $effect(() => { langOrder = [...prefs.langOrder]; });
@@ -48,6 +55,49 @@
     defaultSubLangs = next;
     prefs.setDefaultSubLangs(next);
   }
+
+  // ── Piste audio « par défaut » selon le type de contenu ─────────────────
+  let audioRules = $derived(prefs.defaultAudioRules);
+
+  function updateAudioRules(patch: Partial<DefaultAudioRules>) {
+    prefs.setDefaultAudioRules({ ...audioRules, ...patch });
+  }
+  function toggleAudioRules() {
+    updateAudioRules({ enabled: !audioRules.enabled });
+  }
+  function pickPreferred(kind: MediaKind, code: string) {
+    updateAudioRules({ preferred: { ...audioRules.preferred, [kind]: code } });
+  }
+  function moveFallback(i: number, dir: -1 | 1) {
+    const j = i + dir;
+    if (j < 0 || j >= audioRules.fallback.length) return;
+    const next = [...audioRules.fallback];
+    [next[i], next[j]] = [next[j], next[i]];
+    updateAudioRules({ fallback: next });
+  }
+  function removeFallback(code: string) {
+    updateAudioRules({ fallback: audioRules.fallback.filter((c) => c !== code) });
+  }
+  function addFallback(code: string) {
+    if (audioRules.fallback.includes(code)) return;
+    updateAudioRules({ fallback: [...audioRules.fallback, code] });
+  }
+  /** Langues proposables à l'ajout dans le repli. */
+  let fallbackCandidates = $derived(langOrder.filter((c) => !audioRules.fallback.includes(c)));
+
+  /** Scénarios types, calculés avec les réglages actuels (même règle que le backend). */
+  const SCENARIOS: { label: string; kind: MediaKind; langs: string[] }[] = [
+    { label: "Animé multi JAP + FR", kind: "anime",  langs: ["jpn", "fre"] },
+    { label: "Série multi ENG + FR", kind: "series", langs: ["eng", "fre"] },
+    { label: "Film multi ENG + FR",  kind: "movie",  langs: ["eng", "fre"] },
+    { label: "Film VF (FR seul)",    kind: "movie",  langs: ["fre"] },
+  ];
+  let scenarioResults = $derived(
+    SCENARIOS.map((sc) => {
+      const lang = pickDefaultAudioLang(sc.langs, sc.kind, audioRules);
+      return { ...sc, result: lang ? langLabel(lang) : "—" };
+    }),
+  );
 </script>
 
 <section class="tab">
@@ -162,6 +212,108 @@
       <p class="default-sub-hint">
         Si plusieurs pistes ont cette langue, la piste complète est préférée à une piste
         « forcée » ou pour sourds et malentendants.
+      </p>
+    {/if}
+  </div>
+  <!-- Piste audio lue automatiquement, selon le type de contenu -->
+  <div class="default-audio">
+    <div class="lang-col-header">
+      <Volume2 class="w-3.5 h-3.5" />
+      <span>Audio activé d'office dans le fichier</span>
+    </div>
+    <p class="default-sub-desc">
+      Marque une piste audio « par défaut » : les lecteurs la jouent directement. La langue
+      dépend du type de contenu (animé, série ou film).
+    </p>
+
+    <button
+      type="button"
+      class="lang-row {audioRules.enabled ? 'lang-row--on' : ''}"
+      onclick={toggleAudioRules}
+      aria-pressed={audioRules.enabled}
+    >
+      <span class="lang-name">Choisir la piste audio par défaut</span>
+      <span class="lang-code">{audioRules.enabled ? "activé" : "inchangé"}</span>
+      <span class="pill" aria-hidden="true"><span class="pill-thumb"></span></span>
+    </button>
+
+    {#if audioRules.enabled}
+      <div class="kind-list">
+        {#each MEDIA_KINDS as kind (kind)}
+          <div class="kind-row">
+            <span class="kind-label">{MEDIA_KIND_LABELS[kind]}</span>
+            <div class="chip-row" role="radiogroup" aria-label="Langue audio par défaut — {MEDIA_KIND_LABELS[kind]}">
+              {#each langOrder as code (code)}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={audioRules.preferred[kind] === code}
+                  class="chip {audioRules.preferred[kind] === code ? 'chip--on' : ''}"
+                  onclick={() => pickPreferred(kind, code)}
+                >{langLabel(code)}</button>
+              {/each}
+            </div>
+          </div>
+        {/each}
+      </div>
+
+      <div class="fallback">
+        <span class="kind-label">Si la langue préférée est absente</span>
+        <p class="default-sub-desc">
+          Première langue de cette liste présente dans le fichier ; sinon, la première piste.
+        </p>
+        {#if audioRules.fallback.length === 0}
+          <p class="default-sub-hint">Aucun repli : la première piste sera utilisée.</p>
+        {:else}
+          <ol class="fallback-list" aria-label="Ordre de repli audio">
+            {#each audioRules.fallback as code, i (code)}
+              <li class="fallback-row">
+                <span class="fallback-rank">{i + 1}</span>
+                <span class="lang-name">{langLabel(code)}</span>
+                <span class="lang-code">{code}</span>
+                <button type="button" class="icon-btn" disabled={i === 0}
+                  onclick={() => moveFallback(i, -1)} aria-label="Monter {langLabel(code)}">
+                  <ChevronUp class="w-3.5 h-3.5" />
+                </button>
+                <button type="button" class="icon-btn" disabled={i === audioRules.fallback.length - 1}
+                  onclick={() => moveFallback(i, 1)} aria-label="Descendre {langLabel(code)}">
+                  <ChevronDown class="w-3.5 h-3.5" />
+                </button>
+                <button type="button" class="icon-btn" onclick={() => removeFallback(code)}
+                  aria-label="Retirer {langLabel(code)} du repli">
+                  <X class="w-3.5 h-3.5" />
+                </button>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+        {#if fallbackCandidates.length > 0}
+          <div class="chip-row" aria-label="Ajouter une langue au repli">
+            {#each fallbackCandidates as code (code)}
+              <button type="button" class="chip" onclick={() => addFallback(code)}>
+                + {langLabel(code)}
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      <div class="preview">
+        <span class="kind-label">Aperçu</span>
+        <ul class="preview-list">
+          {#each scenarioResults as sc (sc.label)}
+            <li><span>{sc.label}</span><strong>{sc.result}</strong></li>
+          {/each}
+        </ul>
+        <p class="default-sub-hint">
+          Un commentaire ou une audiodescription n'est choisi que s'il n'existe pas de piste
+          normale dans la même langue. Le type est détecté d'après le nom (saison/épisode) et
+          les pistes audio (une piste japonaise sans anglais, ou en première position → animé).
+        </p>
+      </div>
+    {:else}
+      <p class="default-sub-hint">
+        Inchangé : les marques « par défaut » de la source sont conservées.
       </p>
     {/if}
   </div>
@@ -327,4 +479,62 @@
     transition: transform 0.18s;
   }
   .lang-row--on .pill-thumb { transform: translateX(12px); }
+
+  /* ── Piste audio par défaut ───────────────────────────────────────────── */
+  .default-audio {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .kind-list { display: flex; flex-direction: column; gap: 10px; }
+  .kind-row { display: flex; flex-direction: column; gap: 6px; }
+  .kind-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-subtext2);
+  }
+  .fallback, .preview { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+  .fallback-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .fallback-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+  .fallback-rank {
+    width: 16px;
+    font-family: var(--font-mono), monospace;
+    font-size: 10px;
+    color: var(--color-subtext2);
+  }
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-subtext);
+    cursor: pointer;
+  }
+  .icon-btn:hover:not(:disabled) { border-color: var(--color-border); color: var(--color-text); }
+  .icon-btn:disabled { opacity: 0.35; cursor: default; }
+  .preview-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .preview-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--color-subtext);
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--color-border);
+  }
+  .preview-list strong { color: var(--color-text); font-weight: 600; }
 </style>

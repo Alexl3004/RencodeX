@@ -66,6 +66,33 @@ pub struct ExternalSubtitleTrack {
     pub codec: String,  // "subrip" | "ass"
 }
 
+/// Règles de la piste audio « par défaut » (voir `services::default_audio`).
+///
+/// `preferred` associe un type de contenu (`"movie"`, `"series"`, `"anime"`) à la langue
+/// audio préférée ; `fallback` est l'ordre de repli quand cette langue est absente.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct DefaultAudioRules {
+    /// `false` → ne touche à rien (les flags `default` de la source sont conservés).
+    pub enabled: bool,
+    pub preferred: std::collections::BTreeMap<String, String>,
+    pub fallback: Vec<String>,
+}
+
+impl Default for DefaultAudioRules {
+    fn default() -> Self {
+        let mut preferred = std::collections::BTreeMap::new();
+        preferred.insert("movie".to_string(),  "eng".to_string());
+        preferred.insert("series".to_string(), "eng".to_string());
+        preferred.insert("anime".to_string(),  "jpn".to_string());
+        Self {
+            enabled: false,
+            preferred,
+            fallback: vec!["fre".into(), "eng".into(), "jpn".into()],
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct EncodeJob {
     pub job_id: String,
@@ -111,6 +138,12 @@ pub struct EncodeJob {
     ///   "fre", …    → première piste de cette langue (hors forcée/SDH si possible)
     #[serde(default)]
     pub default_sub_lang: String,
+    /// Type de contenu détecté côté front : `"movie"`, `"series"` ou `"anime"` (vide = inconnu).
+    #[serde(default)]
+    pub media_kind: String,
+    /// Règles de la piste audio « par défaut » de la sortie.
+    #[serde(default)]
+    pub default_audio: DefaultAudioRules,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -290,6 +323,9 @@ pub struct EncodingPrefs {
     /// Piste de sous-titres « par défaut » du fichier de sortie (voir `EncodeJob::default_sub_lang`).
     #[serde(default)]
     pub default_sub_lang: String,
+    /// Règles de la piste audio « par défaut » par type de contenu (voir `DefaultAudioRules`).
+    #[serde(default)]
+    pub default_audio_rules: DefaultAudioRules,
     /// Mapping éditable des tags de langue (VF, VFQ, VOSTFR…). Absent des anciennes configs → défaut.
     #[serde(default)]
     pub lang_tag_mapping: LangTagMapping,
@@ -367,6 +403,7 @@ impl Default for EncodingPrefs {
             default_audio_langs: default_audio_langs(),
             default_sub_langs: default_sub_langs(),
             default_sub_lang: String::new(),
+            default_audio_rules: DefaultAudioRules::default(),
             lang_tag_mapping: LangTagMapping::default(),
         }
     }

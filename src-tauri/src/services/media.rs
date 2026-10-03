@@ -290,6 +290,8 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     let audio_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "audio").collect();
     let mut audio_codec_args: Vec<String> = Vec::new();
     let mut audio_index = 0usize;
+    // (langue, titre) de chaque piste audio de SORTIE, dans l'ordre → flag « par défaut »
+    let mut out_audios: Vec<(String, String)> = Vec::new();
     for stream in &audio_streams {
         let raw_lang = normalize_lang(&stream.language);
         let eff_lang = job.audio_overrides.get(&stream.index.to_string())
@@ -301,6 +303,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
         if include {
             cmd_args.push("-map".into());
             cmd_args.push(format!("0:{}", stream.index));
+            out_audios.push((eff_lang.clone(), stream.title.clone()));
 
             // Résoudre la règle pour ce stream
             let default_rule = crate::models::StreamAudioRule {
@@ -364,6 +367,21 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
             audio_codec_args.extend(["-c:a".into(), codec.into(), "-b:a".into(), format!("{}k", job.audio_bitrate)]);
         }
     }
+
+    // Flag « par défaut » audio : langue préférée du type de contenu, sinon repli, sinon 1re piste.
+    // Pas appliqué dans le repli « toutes les pistes » (audio_index == 0) : les pistes de
+    // sortie ne sont alors pas connues une à une.
+    let audio_disposition_args = if job.default_audio.enabled && audio_index > 0 {
+        let preferred = job.default_audio.preferred
+            .get(job.media_kind.trim())
+            .map(|s| s.as_str())
+            .unwrap_or("");
+        crate::services::default_audio::audio_disposition_args(
+            &out_audios, preferred, &job.default_audio.fallback,
+        )
+    } else {
+        Vec::new()
+    };
 
     let sub_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "subtitle").collect();
     let mut sub_mapped = false;
@@ -525,6 +543,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     }
 
     cmd_args.extend(audio_codec_args);
+    cmd_args.extend(audio_disposition_args);
     if !sub_meta.is_empty() {
         cmd_args.extend(sub_meta);
         // Les codecs sont spécifiés par piste via sub_codec_args (ex: -c:s:0 subrip -c:s:1 copy)

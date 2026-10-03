@@ -162,7 +162,7 @@
   function extraTags(p: EncodePreset): string[] {
     const tags: string[] = [];
     if (p.container !== undefined) tags.push(`→ ${p.container.toUpperCase()}`);
-    if (p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined) tags.push("Langues");
+    if (p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined) tags.push("Langues");
     if (p.useTemplate !== undefined || p.namingTemplates !== undefined) tags.push("Nommage");
     return tags;
   }
@@ -226,7 +226,7 @@
     nameInput = p.label;
     confirmDelete = null;
     includeContainer = p.container !== undefined;
-    includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined;
+    includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
     editorOpen = true;
   }
@@ -750,7 +750,8 @@
               ? "inchangé"
               : encoder.defaultSubLang === "__none__"
                 ? "aucun"
-                : encoder.defaultSubLang}</span
+                : encoder.defaultSubLang} · Audio par défaut :
+            {encoder.defaultAudioRules.enabled ? "selon le type de contenu" : "inchangé"}</span
           >
         </button>
         <button

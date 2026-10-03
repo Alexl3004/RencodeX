@@ -448,6 +448,7 @@ function createEncoder() {
     get defaultAudioLangs()    { return prefs.defaultAudioLangs; },
     get defaultSubLangs()      { return prefs.defaultSubLangs; },
     get defaultSubLang()       { return prefs.defaultSubLang; },
+    get defaultAudioRules()    { return prefs.defaultAudioRules; },
     get subExtractFormat()     { return prefs.subExtractFormat; },
     get subExtractNaming()     { return prefs.subExtractNaming; },
     get subExtractPathMode()   { return prefs.subExtractPathMode; },

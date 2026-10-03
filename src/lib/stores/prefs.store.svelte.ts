@@ -38,6 +38,12 @@ import {
   SEASON_EPISODE_FORMATS,
   EPISODE_ONLY_FORMATS,
 } from "./naming";
+import {
+  defaultAudioRules as makeDefaultAudioRules,
+  sanitizeDefaultAudioRules,
+  cloneDefaultAudioRules,
+  type DefaultAudioRules,
+} from "./defaultAudio";
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
 
@@ -276,6 +282,8 @@ function _sanitizePresetPatch(p: any): Partial<EncodePreset> {
   if (Array.isArray(p.defaultSubLangs))
     out.defaultSubLangs = p.defaultSubLangs.filter((l: unknown) => typeof l === "string");
   if (typeof p.defaultSubLang === "string") out.defaultSubLang = p.defaultSubLang;
+  if (p.defaultAudioRules && typeof p.defaultAudioRules === "object")
+    out.defaultAudioRules = sanitizeDefaultAudioRules(p.defaultAudioRules);
   if (typeof p.useTemplate === "boolean") out.useTemplate = p.useTemplate;
   if (p.namingTemplates && typeof p.namingTemplates === "object") out.namingTemplates = { ...p.namingTemplates };
   if (typeof p.description === "string") out.description = p.description.slice(0, 160);
@@ -360,6 +368,9 @@ function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
         ? p.defaultSubLangs.filter((l: unknown) => typeof l === "string")
         : undefined,
       defaultSubLang:  typeof p.defaultSubLang === "string" ? p.defaultSubLang : undefined,
+      defaultAudioRules: p.defaultAudioRules && typeof p.defaultAudioRules === "object"
+        ? sanitizeDefaultAudioRules(p.defaultAudioRules)
+        : undefined,
       useTemplate:     typeof p.useTemplate === "boolean" ? p.useTemplate : undefined,
       namingTemplates: p.namingTemplates && typeof p.namingTemplates === "object"
         ? { ...p.namingTemplates }
@@ -459,6 +470,8 @@ function createPrefsStore() {
   let defaultSubLangs     = $state<string[]>(["fre"]);
   // Piste de sous-titres marquée « par défaut » dans la sortie : "" = inchangé, "__none__" = aucune, ou code langue
   let defaultSubLang      = $state<string>("");
+  // Piste audio marquée « par défaut » dans la sortie, selon le type de contenu (film / série / animé)
+  let defaultAudio        = $state<DefaultAudioRules>(makeDefaultAudioRules());
   // Tags de langue personnalisables (VF/VFQ/VOSTFR/MULTI…) : règles + alias de région
   let langTagMapping      = $state<LangTagMapping>(defaultLangTagMapping());
 
@@ -537,6 +550,7 @@ function createPrefsStore() {
       default_audio_langs:     defaultAudioLangs,
       default_sub_langs:       defaultSubLangs,
       default_sub_lang:        defaultSubLang,
+      default_audio_rules:     defaultAudio,
       lang_tag_mapping:        langTagMapping,
       naming_templates:        namingTemplates,
       use_template:            useTemplate,
@@ -618,6 +632,7 @@ function createPrefsStore() {
         default_audio_langs?: string[];
         default_sub_langs?: string[];
         default_sub_lang?: string;
+        default_audio_rules?: unknown;
         lang_tag_mapping?: unknown;
         naming_templates?: Record<string, unknown>;
         use_template?: boolean;
@@ -675,6 +690,8 @@ function createPrefsStore() {
         defaultSubLangs = p.default_sub_langs as string[];
       if (typeof p.default_sub_lang === "string")
         defaultSubLang = p.default_sub_lang;
+      // Ancienne config sans le champ → réglage d'usine (désactivé : comportement inchangé).
+      defaultAudio = sanitizeDefaultAudioRules(p.default_audio_rules);
       // Ancienne config sans mapping (ou mapping corrompu) → mapping par défaut,
       // ce qui reproduit exactement l'ancien comportement des tags.
       langTagMapping = sanitizeLangTagMapping(p.lang_tag_mapping);
@@ -791,6 +808,7 @@ function createPrefsStore() {
       defaultAudioLangs: opts?.includeLangs ? [...defaultAudioLangs] : undefined,
       defaultSubLangs:   opts?.includeLangs ? [...defaultSubLangs] : undefined,
       defaultSubLang:    opts?.includeLangs ? defaultSubLang : undefined,
+      defaultAudioRules: opts?.includeLangs ? cloneDefaultAudioRules(defaultAudio) : undefined,
       useTemplate:       opts?.includeNaming ? useTemplate : undefined,
       namingTemplates:   opts?.includeNaming ? { ...namingTemplates } : undefined,
     };
@@ -827,7 +845,7 @@ function createPrefsStore() {
     if (!existing) return;
     const resolvedOpts = opts ?? {
       includeContainer: existing.container !== undefined,
-      includeLangs: existing.defaultAudioLangs !== undefined || existing.defaultSubLangs !== undefined || existing.defaultSubLang !== undefined,
+      includeLangs: existing.defaultAudioLangs !== undefined || existing.defaultSubLangs !== undefined || existing.defaultSubLang !== undefined || existing.defaultAudioRules !== undefined,
       includeNaming: existing.useTemplate !== undefined || existing.namingTemplates !== undefined,
     };
     const patch = {
@@ -898,6 +916,7 @@ function createPrefsStore() {
       audioCodecRules:   { ...src.audioCodecRules },
       defaultAudioLangs: src.defaultAudioLangs ? [...src.defaultAudioLangs] : undefined,
       defaultSubLangs:   src.defaultSubLangs ? [...src.defaultSubLangs] : undefined,
+      defaultAudioRules: src.defaultAudioRules ? cloneDefaultAudioRules(src.defaultAudioRules) : undefined,
       namingTemplates:   src.namingTemplates ? { ...src.namingTemplates } : undefined,
     };
     customPresets = [...customPresets, dup];
@@ -970,6 +989,7 @@ function createPrefsStore() {
     if (p.defaultAudioLangs !== undefined) defaultAudioLangs = [...p.defaultAudioLangs];
     if (p.defaultSubLangs   !== undefined) defaultSubLangs   = [...p.defaultSubLangs];
     if (p.defaultSubLang    !== undefined) defaultSubLang    = p.defaultSubLang;
+    if (p.defaultAudioRules !== undefined) defaultAudio      = cloneDefaultAudioRules(p.defaultAudioRules);
     if (p.useTemplate       !== undefined) useTemplate       = p.useTemplate;
     if (p.namingTemplates   !== undefined) namingTemplates   = { ...p.namingTemplates };
 
@@ -1102,6 +1122,11 @@ function createPrefsStore() {
   function setDefaultAudioLangs(v: string[])     { defaultAudioLangs = v; _namingChanged(); }
   function setDefaultSubLangs(v: string[])       { defaultSubLangs = v;   _namingChanged(); }
   function setDefaultSubLang(v: string)          { defaultSubLang = v;    _markCustom(); schedule(); }
+  function setDefaultAudioRules(v: DefaultAudioRules) {
+    defaultAudio = sanitizeDefaultAudioRules(v);
+    _markCustom();
+    schedule();
+  }
 
   function setLangOrder(v: string[]) {
     const seen = new Set<string>();
@@ -1176,6 +1201,7 @@ function createPrefsStore() {
     defaultAudioLangs    = base.defaultAudioLangs ? [...base.defaultAudioLangs] : ["fre", "eng", "jpn"];
     defaultSubLangs      = base.defaultSubLangs ? [...base.defaultSubLangs] : ["fre"];
     defaultSubLang       = base.defaultSubLang ?? "";
+    defaultAudio         = base.defaultAudioRules ? cloneDefaultAudioRules(base.defaultAudioRules) : makeDefaultAudioRules();
     langTagMapping       = defaultLangTagMapping();
     _pushLangTagMapping();
     namingTemplates      = base.namingTemplates ? { ...base.namingTemplates } : { ...DEFAULT_TEMPLATES };
@@ -1210,6 +1236,7 @@ function createPrefsStore() {
     get defaultAudioLangs()    { return defaultAudioLangs; },
     get defaultSubLangs()      { return defaultSubLangs; },
     get defaultSubLang()       { return defaultSubLang; },
+    get defaultAudioRules()    { return defaultAudio; },
     get langTagMapping()       { return langTagMapping; },
     get namingTemplates()      { return namingTemplates; },
     get useTemplate()          { return useTemplate; },
@@ -1276,6 +1303,7 @@ function createPrefsStore() {
     setDefaultAudioLangs,
     setDefaultSubLangs,
     setDefaultSubLang,
+    setDefaultAudioRules,
     setLangTagMapping,
     resetLangTagMapping,
     setNamingTemplate,

@@ -12,6 +12,7 @@ import type {
 import { formatDuration, formatMb } from "./naming";
 import { prefs } from "./prefs.store.svelte";
 import { filesStore } from "./files.store.svelte";
+import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
 import { preflightDiskSpace } from "./diskSpace";
 import type { AudioCodec, SubtitleTargetCodec, AppFile } from "./types";
 
@@ -268,6 +269,8 @@ function createEncodingStore() {
       hdr_tag:                 f.hdr_format      ?? "",
       preserve_dv:             prefs.preserveDv,
       default_sub_lang:        prefs.defaultSubLang,
+      media_kind:              detectAudioContentKind(f),
+      default_audio:           cloneDefaultAudioRules(prefs.defaultAudioRules),
       external_subs:           f.external_subs   ?? [],
     };
   }

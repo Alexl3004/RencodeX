@@ -119,3 +119,7 @@ path = "tests/tests_sources.rs"
 [[test]]
 name = "p1_merge"
 path = "tests/tests_p1_merge.rs"
+
+[[test]]
+name = "tests_default_audio"
+path = "tests/tests_default_audio.rs"
