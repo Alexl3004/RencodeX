@@ -255,3 +255,56 @@ a:focus-visible,
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ── Barres latérales internes : mode réduit (icônes seules) ─────────────
+   Partagé par Dashboard, Paramètres, Encodage, Nommage et Logs.
+   Classe posée par chaque composant : `sidebar--collapsed` (uniquement en
+   navigation interne verticale). `aside.sidebar` ne cible PAS la navigation
+   globale (un <div class="sidebar"> dans +page.svelte). */
+aside.sidebar { transition: width 0.15s ease; }
+aside.sidebar .sidebar-header { position: relative; }
+/* Place pour le bouton réduire/déplier à droite du titre. */
+aside.sidebar:not(.sidebar--collapsed) .sidebar-header:has(> .sb-toggle) { padding-right: 40px; }
+
+aside.sidebar.sidebar--collapsed { width: 52px; min-width: 52px; }
+
+aside.sidebar.sidebar--collapsed .sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 0;
+}
+aside.sidebar.sidebar--collapsed .sidebar-title,
+aside.sidebar.sidebar--collapsed .sidebar-sub,
+aside.sidebar.sidebar--collapsed .nav-item-text,
+aside.sidebar.sidebar--collapsed .nav-group-label,
+aside.sidebar.sidebar--collapsed .sidebar-preview,
+aside.sidebar.sidebar--collapsed .collapsible-label { display: none; }
+
+aside.sidebar.sidebar--collapsed .nav-item {
+  position: relative;
+  justify-content: center;
+  gap: 0;
+  padding: 8px 0;
+  min-height: 44px;
+}
+aside.sidebar.sidebar--collapsed .nav-sep { margin: 6px 10px; }
+
+/* Compteur (Logs) : pastille en coin de l'icône. */
+aside.sidebar.sidebar--collapsed .nav-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  margin: 0;
+  padding: 0 4px;
+  min-width: 14px;
+  font-size: 8px;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* Pieds de page : boutons réduits à leur icône. */
+aside.sidebar.sidebar--collapsed .sidebar-footer { padding: 8px 6px; align-items: stretch; }
+aside.sidebar.sidebar--collapsed .sidebar-footer button { padding-left: 0; padding-right: 0; justify-content: center; gap: 0; }
+aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }

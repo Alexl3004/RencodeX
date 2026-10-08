@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
+  import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { navMemory } from "$lib/stores/nav.svelte";
   import { Tag, AlignLeft, Users, Eye, ListFilter, Braces, Languages } from "@lucide/svelte";
@@ -133,10 +135,11 @@
   class:page-root--horizontal={encoder.innerNavLayout === "horizontal"}
 >
   <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <aside class="sidebar">
+  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed(encoder.innerNavLayout)}>
     <div class="sidebar-header">
       <span class="sidebar-title">Renommage</span>
       <span class="sidebar-sub">Tags &amp; format</span>
+      <SidebarToggle />
     </div>
 
     <nav class="sidebar-nav" aria-label="Sections">
@@ -150,6 +153,8 @@
             type="button"
             class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
             onclick={() => (activeSection = sec.id)}
+            aria-label={sec.label}
+            title={sidebarCollapsed(encoder.innerNavLayout) ? sec.label : undefined}
             aria-current={activeSection === sec.id ? "page" : undefined}
           >
             <div class="nav-item-icon">

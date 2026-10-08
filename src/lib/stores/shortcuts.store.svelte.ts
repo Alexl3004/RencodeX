@@ -6,6 +6,7 @@ export type Binding = { ctrl?: boolean; shift?: boolean; alt?: boolean; key: str
 
 export type ShortcutId =
   | "toggle-modal"
+  | "toggle-sidebar"
   | "add-files"
   | "scan-folder"
   | "start-encoding"
@@ -65,6 +66,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-ffmpeg",    group: "Sélection clavier (liste de fichiers)", description: "Afficher la commande FFmpeg",          binding: { key: "f" } },
   { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer le fichier (fenêtre)",         binding: { key: "r" } },
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
+  { id: "toggle-sidebar",  group: "Interface",  description: "Réduire / déplier le menu latéral",          binding: { ctrl: true, key: "b" } },
   { id: "toggle-modal",    group: "Interface",  description: "Afficher / masquer la liste des raccourcis", binding: { ctrl: true, key: ":" } },
 ];
 

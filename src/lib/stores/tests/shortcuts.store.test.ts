@@ -101,6 +101,15 @@ describe("DEFAULTS", () => {
   });
 });
 
+describe("toggle-sidebar", () => {
+  it("existe par défaut (Ctrl+B) dans le groupe Interface et apparaît dans l'infobulle", () => {
+    const d = DEFAULTS.find((x) => x.id === "toggle-sidebar")!;
+    expect(d.binding).toEqual({ ctrl: true, key: "b" });
+    expect(d.group).toBe("Interface");
+    expect(withShortcut("Réduire le menu", "toggle-sidebar")).toBe("Réduire le menu (Ctrl+B)");
+  });
+});
+
 describe("cycle-preset", () => {
   it("existe par défaut (Ctrl+P) et apparaît dans l'infobulle", () => {
     const d = DEFAULTS.find((x) => x.id === "cycle-preset")!;

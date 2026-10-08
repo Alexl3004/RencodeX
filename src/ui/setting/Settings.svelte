@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
+  import SidebarToggle from "$components/SidebarToggle.svelte";
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { downloadDir } from "@tauri-apps/api/path";
@@ -509,10 +511,11 @@
   class:page-root--horizontal={encoder.innerNavLayout === "horizontal"}
 >
   <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <aside class="sidebar">
+  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed(encoder.innerNavLayout)}>
     <div class="sidebar-header">
       <span class="sidebar-title">Paramètres</span>
       <span class="sidebar-sub">Config · Outils</span>
+      <SidebarToggle />
     </div>
 
     <nav class="sidebar-nav" aria-label="Navigation paramètres">
@@ -526,6 +529,8 @@
             type="button"
             onclick={() => (activeTab = tab.id)}
             class="nav-item {activeTab === tab.id ? 'nav-item--active' : ''}"
+            aria-label={tab.label}
+            title={sidebarCollapsed(encoder.innerNavLayout) ? tab.label : undefined}
             aria-current={activeTab === tab.id ? "page" : undefined}
           >
             <div class="nav-item-icon">
@@ -548,16 +553,17 @@
         onclick={save}
         disabled={saving}
         class="save-btn"
+        title="Sauvegarder les paramètres"
         aria-label={saving
           ? "Sauvegarde en cours"
           : "Sauvegarder les paramètres"}
       >
         {#if saving}
           <span class="spinner" aria-hidden="true"></span>
-          Sauvegarde…
+          <span class="collapsible-label">Sauvegarde…</span>
         {:else}
           <Check class="w-3.5 h-3.5" />
-          Sauvegarder
+          <span class="collapsible-label">Sauvegarder</span>
         {/if}
       </button>
     </div>

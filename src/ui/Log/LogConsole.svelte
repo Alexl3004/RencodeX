@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
+  import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { tick } from "svelte";
   import {
@@ -79,10 +81,11 @@
 <div class="page-root" class:page-root--horizontal={encoder.innerNavLayout === "horizontal"}>
 
   <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <aside class="sidebar">
+  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed(encoder.innerNavLayout)}>
     <div class="sidebar-header">
       <span class="sidebar-title">Journal</span>
       <span class="sidebar-sub">Logs · Activité</span>
+      <SidebarToggle />
     </div>
 
     <nav class="sidebar-nav" aria-label="Filtres">
@@ -92,6 +95,8 @@
           type="button"
           class="nav-item {activeFilter === sec.id ? 'nav-item--active' : ''}"
           onclick={() => (activeFilter = sec.id)}
+          aria-label={sec.label}
+          title={sidebarCollapsed(encoder.innerNavLayout) ? sec.label : undefined}
           aria-current={activeFilter === sec.id ? "page" : undefined}
         >
           <div class="nav-item-icon nav-item-icon--{sec.id}">
@@ -121,11 +126,12 @@
         onclick={() => (autoScroll = !autoScroll)}
         class="autoscroll-toggle {autoScroll ? 'autoscroll-toggle--on' : ''}"
         aria-label="Auto-scroll"
+        title="Auto-scroll"
       >
         <span class="switch-track {autoScroll ? 'switch-on' : 'switch-off'}">
           <span class="switch-thumb {autoScroll ? 'thumb-on' : 'thumb-off'}"></span>
         </span>
-        <span class="toggle-label">Auto-scroll</span>
+        <span class="toggle-label collapsible-label">Auto-scroll</span>
       </button>
 
       <!-- Actions -->
@@ -135,13 +141,14 @@
           onclick={copyAll}
           class="footer-btn {copied ? 'footer-btn--success' : ''}"
           aria-label={copied ? 'Copié' : 'Copier tous les logs'}
+          title={copied ? 'Copié' : 'Copier tous les logs'}
         >
           {#if copied}
             <CircleCheck class="w-3.5 h-3.5" />
-            Copié
+            <span class="collapsible-label">Copié</span>
           {:else}
             <Copy class="w-3.5 h-3.5" />
-            Copier tout
+            <span class="collapsible-label">Copier tout</span>
           {/if}
         </button>
         <button
@@ -149,9 +156,10 @@
           onclick={() => encoder.clearLogs()}
           class="footer-btn footer-btn--danger"
           aria-label="Effacer les logs"
+          title="Effacer les logs"
         >
           <Trash2 class="w-3.5 h-3.5" />
-          Effacer
+          <span class="collapsible-label">Effacer</span>
         </button>
       </div>
     </div>

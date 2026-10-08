@@ -7,6 +7,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { sidebar } from "$lib/stores/sidebar.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
   import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
@@ -87,6 +88,11 @@
 
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
     "toggle-modal":   () => { showShortcuts = !showShortcuts; },
+    "toggle-sidebar": () => {
+      // Sans effet en navigation interne horizontale (plus de barre latérale).
+      if (encoder.innerNavLayout !== "vertical") return false;
+      sidebar.toggle();
+    },
     "add-files":      () => { pickFiles(); },
     "scan-folder":    () => { pickFolder(); },
     "start-encoding": () => { encoder.startEncoding(); },
