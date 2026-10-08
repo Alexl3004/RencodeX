@@ -3,6 +3,10 @@
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { navMemory } from "$lib/stores/nav.svelte";
+  import { tick } from "svelte";
+  import SettingsSearch from "$components/setting/SettingsSearch.svelte";
+  import { searchRenaming, type RenamingEntry } from "$lib/stores/sectionsIndex";
+  import { highlight } from "$lib/searchHighlight";
   import { Tag, AlignLeft, Users, Eye, ListFilter, Braces, Languages } from "@lucide/svelte";
 
   import TagsTab from "./TagsTab.svelte";
@@ -44,6 +48,15 @@
 
   let activeSection = $state<SectionId>(navMemory.renaming as SectionId);
   $effect(() => { navMemory.renaming = activeSection; });
+
+  // ── Recherche : navigation + surlignage ────────────────────────────────────
+  let contentEl = $state<HTMLDivElement | null>(null);
+
+  async function goToEntry(e: RenamingEntry) {
+    activeSection = e.tab;
+    await tick();
+    highlight(() => contentEl, e.anchor ?? e.label);
+  }
 
   // ── État dérivé du store ───────────────────────────────────────────────────
 
@@ -191,6 +204,12 @@
 
   <!-- ── Content panel ────────────────────────────────────────────────────── -->
   <div class="content-panel">
+    <SettingsSearch
+      search={(q) => searchRenaming(q)}
+      onSelect={goToEntry}
+      ariaLabel="Rechercher dans les réglages de renommage"
+    />
+    <div class="content-scroll" bind:this={contentEl}>
     {#if activeSection === "tags"}
       <TagsTab {tagOrder} {disabledTags} {yearFormat} />
     {:else if activeSection === "langtags"}
@@ -237,6 +256,7 @@
         {yearFormat}
       />
     {/if}
+    </div>
   </div>
 </div>
 
@@ -406,6 +426,14 @@
   .content-panel {
     flex: 1 1 0;
     min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .content-scroll {
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
   }
 
@@ -470,9 +498,8 @@
     flex: 1 1 0;
     min-height: 0;
     min-width: 0;
-    overflow-y: auto;
   }
-  .page-root--horizontal .content-panel > :global(*) {
+  .page-root--horizontal .content-scroll > :global(*) {
     max-width: 760px;
     margin-left: auto;
     margin-right: auto;

@@ -3,6 +3,10 @@
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { navMemory } from "$lib/stores/nav.svelte";
+  import { tick } from "svelte";
+  import SettingsSearch from "$components/setting/SettingsSearch.svelte";
+  import { searchEncoding, type EncodingEntry } from "$lib/stores/sectionsIndex";
+  import { highlight } from "$lib/searchHighlight";
   import { Zap, Video, Volume2, Box, Subtitles, Languages, Headphones, MessageSquare } from "@lucide/svelte";
 
   import PresetsTab   from "./PresetsTab.svelte";
@@ -52,6 +56,15 @@
 
   let activeSection = $state<SectionId>(navMemory.encoding as SectionId);
   $effect(() => { navMemory.encoding = activeSection; });
+
+  // ── Recherche : navigation + surlignage ────────────────────────────────────
+  let contentEl = $state<HTMLDivElement | null>(null);
+
+  async function goToEntry(e: EncodingEntry) {
+    activeSection = e.tab;
+    await tick();
+    highlight(() => contentEl, e.anchor ?? e.label);
+  }
 </script>
 
 <div
@@ -100,7 +113,13 @@
   </aside>
 
   <!-- Contenu -->
-  <div class="content">
+  <div class="content-panel">
+    <SettingsSearch
+      search={(q) => searchEncoding(q)}
+      onSelect={goToEntry}
+      ariaLabel="Rechercher dans les réglages d'encodage"
+    />
+    <div class="content" bind:this={contentEl}>
     {#if activeSection === "presets"}
       <PresetsTab />
     {:else if activeSection === "video"}
@@ -118,6 +137,7 @@
     {:else if activeSection === "defaultSubs"}
       <DefaultSubsTab />
     {/if}
+    </div>
   </div>
 </div>
 
@@ -256,8 +276,17 @@
   }
 
   /* ── Contenu ────────────────────────────────────────────────────────────── */
+  .content-panel {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
   .content {
-    flex: 1;
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
   }
 

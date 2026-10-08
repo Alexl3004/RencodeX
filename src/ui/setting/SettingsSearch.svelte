@@ -1,24 +1,37 @@
-<!-- SettingsSearch.svelte — recherche globale dans les Paramètres.
-     Saisie → liste de réglages (tous onglets) ; choisir un résultat navigue
-     vers l'onglet et surligne la ligne (cf. goToEntry dans Settings.svelte). -->
-<script lang="ts">
+<!-- SettingsSearch.svelte — recherche globale d'une page à onglets
+     (Paramètres, Encodage, Renommage). Saisie → liste de réglages (tous onglets
+     de la page) ; choisir un résultat navigue vers l'onglet et surligne la
+     ligne (cf. goToEntry dans chaque page). -->
+<script lang="ts" generics="T extends SearchableEntry & { tab: string; sub?: string }">
   import { Search, X, CornerDownLeft } from "@lucide/svelte";
-  import { searchSettings, type SettingsEntry } from "$lib/stores/settingsIndex";
+  import type { SearchableEntry } from "$lib/stores/settingsIndex";
 
-  let { onSelect }: { onSelect: (entry: SettingsEntry) => void } = $props();
+  let {
+    search,
+    onSelect,
+    placeholder = "Rechercher un réglage…",
+    ariaLabel = "Rechercher dans les paramètres",
+    emptyLabel = "Aucun réglage ne correspond à",
+  }: {
+    search:       (query: string) => T[];
+    onSelect:     (entry: T) => void;
+    placeholder?: string;
+    ariaLabel?:   string;
+    emptyLabel?:  string;
+  } = $props();
 
   let query   = $state("");
   let focused = $state(false);
   let active  = $state(0);
   let input   = $state<HTMLInputElement | null>(null);
 
-  const results = $derived(searchSettings(query));
+  const results = $derived(search(query));
   const open    = $derived(focused && query.trim().length > 0);
 
   // La sélection revient en haut quand la requête change.
   $effect(() => { query; active = 0; });
 
-  function choose(e: SettingsEntry) {
+  function choose(e: T) {
     onSelect(e);
     query = "";
     input?.blur();
@@ -55,8 +68,8 @@
       class="ss-input"
       data-search-field
       data-search-global
-      placeholder="Rechercher un réglage…"
-      aria-label="Rechercher dans les paramètres"
+      {placeholder}
+      aria-label={ariaLabel}
       role="combobox"
       aria-expanded={open}
       aria-controls="ss-results"
@@ -75,7 +88,7 @@
   {#if open}
     <ul class="ss-results" id="ss-results" role="listbox">
       {#if results.length === 0}
-        <li class="ss-empty">Aucun réglage ne correspond à « {query.trim()} ».</li>
+        <li class="ss-empty">{emptyLabel} « {query.trim()} ».</li>
       {:else}
         {#each results as r, i (r.tab + (r.sub ?? "") + r.label)}
           <li role="option" aria-selected={i === active}>

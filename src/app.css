@@ -308,3 +308,15 @@ aside.sidebar.sidebar--collapsed .nav-badge {
 aside.sidebar.sidebar--collapsed .sidebar-footer { padding: 8px 6px; align-items: stretch; }
 aside.sidebar.sidebar--collapsed .sidebar-footer button { padding-left: 0; padding-right: 0; justify-content: center; gap: 0; }
 aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }
+
+/* ── Surlignage d'un résultat de recherche (Paramètres / Encodage / Renommage) ── */
+.settings-hit {
+  border-radius: var(--radius-xs);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  animation: settings-hit 1.8s ease-out forwards;
+}
+@keyframes settings-hit {
+  0%, 55% { outline-color: var(--color-accent); }
+  100%    { outline-color: transparent; }
+}

@@ -1,0 +1,117 @@
+// sectionsIndex.ts
+// Index de recherche des pages Encodage et Renommage (même mécanique que
+// settingsIndex.ts, qui fournit `searchEntries`). Pur → testable seul.
+//
+// Quand un réglage est ajouté ou renommé dans un onglet, penser à mettre à jour
+// la liste correspondante. `anchor` = texte à retrouver dans la page pour
+// scroller et surligner la ligne après navigation (défaut : `label`).
+
+import { searchEntries, type SearchableEntry } from "./settingsIndex";
+
+export type EncodingSectionId =
+  | "presets" | "video" | "audio" | "container"
+  | "subtitles" | "languages"
+  | "defaultAudio" | "defaultSubs";
+
+export type RenamingSectionId =
+  | "tags" | "langtags" | "template" | "format" | "team" | "groups" | "preview";
+
+export interface SectionEntry<T extends string> extends SearchableEntry {
+  tab:     T;
+  anchor?: string;
+}
+
+export type EncodingEntry = SectionEntry<EncodingSectionId>;
+export type RenamingEntry = SectionEntry<RenamingSectionId>;
+
+const P  = "Profil";
+const PI = "Pistes";
+const DF = "Par défaut";
+
+export const ENCODING_INDEX: EncodingEntry[] = [
+  // ── Profil › Préréglages ───────────────────────────────────────────────
+  { tab: "presets", label: "Préréglages intégrés",   section: `${P} › Préréglages`, keywords: "profils qualité vitesse presets" },
+  { tab: "presets", label: "Créer un préréglage",    section: `${P} › Préréglages`, anchor: "Préréglages", keywords: "nouveau dupliquer supprimer éditeur nom" },
+  { tab: "presets", label: "Mode vidéo du préréglage", section: `${P} › Préréglages`, anchor: "Mode vidéo", keywords: "encoder copier remux" },
+  { tab: "presets", label: "Bitrate audio (réencodage)", section: `${P} › Préréglages`, keywords: "débit kbps aac" },
+  { tab: "presets", label: "Qualité vidéo (CRF)",    section: `${P} › Préréglages`, anchor: "Qualité vidéo", keywords: "crf cq constant quality" },
+  { tab: "presets", label: "Vitesse d'encodage",     section: `${P} › Préréglages`, keywords: "preset p1 p7 lent rapide nvenc" },
+  { tab: "presets", label: "Quantification adaptative (AQ)", section: `${P} › Préréglages`, keywords: "aq spatiale temporelle force" },
+  { tab: "presets", label: "Multipass",              section: `${P} › Préréglages`, keywords: "deux passes qualité" },
+  { tab: "presets", label: "Options avancées",       section: `${P} › Préréglages`, keywords: "conteneur langues conserver renommage en masse" },
+
+  // ── Profil › Vidéo ─────────────────────────────────────────────────────
+  { tab: "video", label: "Vidéo : encoder ou copier", section: `${P} › Vidéo`, anchor: "Vidéo", keywords: "remux h265 hevc nvenc copie réencodage" },
+  { tab: "video", label: "Préserver Dolby Vision",    section: `${P} › Vidéo`, keywords: "dv hdr hdr10 métadonnées" },
+
+  // ── Profil › Audio ─────────────────────────────────────────────────────
+  { tab: "audio", label: "Préréglages audio",       section: `${P} › Audio`, anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },
+  { tab: "audio", label: "Débit de réencodage",     section: `${P} › Audio`, keywords: "bitrate kbps canaux" },
+
+  // ── Profil › Conteneur ─────────────────────────────────────────────────
+  { tab: "container", label: "Conteneur de sortie", section: `${P} › Conteneur`, anchor: "Conteneur", keywords: "mkv mp4 matroska mpeg-4 format" },
+
+  // ── Pistes › Sous-titres ───────────────────────────────────────────────
+  { tab: "subtitles", label: "Règles par codec source",  section: `${PI} › Sous-titres`, keywords: "srt ass pgs vobsub copie conversion image texte" },
+  { tab: "subtitles", label: "Extraction des sous-titres", section: `${PI} › Sous-titres`, anchor: "Extraction", keywords: "extraire exporter" },
+  { tab: "subtitles", label: "Bouton d'extraction dans la barre de contrôle", section: `${PI} › Sous-titres`, anchor: "Bouton dans la barre de contrôle", keywords: "afficher masquer" },
+  { tab: "subtitles", label: "Format de sortie des sous-titres", section: `${PI} › Sous-titres`, anchor: "Format de sortie", keywords: "srt ass vtt extension" },
+  { tab: "subtitles", label: "Nommage des sous-titres",  section: `${PI} › Sous-titres`, anchor: "Nommage", keywords: "nom fichier langue" },
+  { tab: "subtitles", label: "Dossier de destination des sous-titres", section: `${PI} › Sous-titres`, anchor: "Dossier de destination", keywords: "chemin parcourir" },
+
+  // ── Pistes › Langues ───────────────────────────────────────────────────
+  { tab: "languages", label: "Langues sélectionnées", section: `${PI} › Langues`, keywords: "audio sous-titres priorité ordre conserver fre eng jpn" },
+
+  // ── Par défaut › Audio ─────────────────────────────────────────────────
+  { tab: "defaultAudio", label: "Piste audio par défaut", section: `${DF} › Audio`, anchor: "Audio par défaut", keywords: "lue d'office disposition flag" },
+  { tab: "defaultAudio", label: "Règles de la piste audio par défaut", section: `${DF} › Audio`, anchor: "Règles", keywords: "conditions type contenu langue réordonner" },
+  { tab: "defaultAudio", label: "Aperçu en direct (audio par défaut)", section: `${DF} › Audio`, anchor: "Aperçu en direct", keywords: "simulation pistes" },
+  { tab: "defaultAudio", label: "Si aucune règle ne désigne de piste", section: `${DF} › Audio`, keywords: "comportement repli source" },
+
+  // ── Par défaut › Sous-titres ───────────────────────────────────────────
+  { tab: "defaultSubs", label: "Sous-titres par défaut", section: `${DF} › Sous-titres`, keywords: "forcés piste affichée d'office aucun" },
+];
+
+const R  = "Règles";
+
+export const RENAMING_INDEX: RenamingEntry[] = [
+  // ── Règles › Tags ──────────────────────────────────────────────────────
+  { tab: "tags", label: "Ordre des tags", section: `${R} › Tags`, keywords: "glisser activer désactiver résolution source codec audio provider année" },
+
+  // ── Règles › Langues ───────────────────────────────────────────────────
+  { tab: "langtags", label: "Tag produit des langues", section: `${R} › Langues`, anchor: "Tag produit", keywords: "vf vfq vostfr vo multi alias règles" },
+  { tab: "langtags", label: "Aperçu en direct (langues)", section: `${R} › Langues`, anchor: "Aperçu en direct", keywords: "simulation pistes" },
+
+  // ── Règles › Template ──────────────────────────────────────────────────
+  { tab: "template", label: "Template de nommage", section: `${R} › Template`, keywords: "nom libre variables blocs séparateur team" },
+  { tab: "template", label: "Éditer le template en texte brut", section: `${R} › Template`, keywords: "avancé variables" },
+
+  // ── Règles › Format ────────────────────────────────────────────────────
+  { tab: "format", label: "Format des noms", section: `${R} › Format`, anchor: "Format", keywords: "casse séparateurs options" },
+  { tab: "format", label: "Résolution", section: `${R} › Format`, keywords: "1080p 720p casse majuscules minuscules" },
+  { tab: "format", label: "Titre", section: `${R} › Format`, keywords: "casse majuscules minuscules" },
+  { tab: "format", label: "Format saison / épisode", section: `${R} › Format`, anchor: "S/E format", keywords: "s01e01 1x01 numérotation" },
+  { tab: "format", label: "Codec vidéo", section: `${R} › Format`, keywords: "x265 h265 hevc h264 avc" },
+  { tab: "format", label: "Séparateur de tags", section: `${R} › Format`, anchor: "Séparateur", keywords: "point espace tiret underscore" },
+  { tab: "format", label: "Provider", section: `${R} › Format`, keywords: "amzn nf netflix plateforme source web" },
+  { tab: "format", label: "Version japonaise", section: `${R} › Format`, anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
+  { tab: "format", label: "Année (films)", section: `${R} › Format`, keywords: "parenthèses crochets" },
+
+  // ── Règles › Groupe ────────────────────────────────────────────────────
+  { tab: "team", label: "Nom de la team", section: `${R} › Groupe`, keywords: "groupe tag inséré subsplease erai-raws release" },
+
+  // ── Règles › Exclusions ────────────────────────────────────────────────
+  { tab: "groups", label: "Exclusions", section: `${R} › Exclusions`, keywords: "groupes tags providers ignorer ajouts personnalisés liste noire" },
+
+  // ── Résultat › Aperçu ──────────────────────────────────────────────────
+  { tab: "preview", label: "Aperçu du nom", section: "Résultat › Aperçu", keywords: "nom généré série film" },
+  { tab: "preview", label: "Tester un nom de fichier brut", section: "Résultat › Aperçu", anchor: "TEST DE NOM", keywords: "coller nom suggéré backend" },
+];
+
+export function searchEncoding(query: string, limit = 8): EncodingEntry[] {
+  return searchEntries(query, ENCODING_INDEX, limit);
+}
+
+export function searchRenaming(query: string, limit = 8): RenamingEntry[] {
+  return searchEntries(query, RENAMING_INDEX, limit);
+}

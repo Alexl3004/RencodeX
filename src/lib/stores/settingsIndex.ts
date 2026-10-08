@@ -80,20 +80,27 @@ export function norm(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
+/** Forme minimale d'une entrée indexable (Paramètres, Encodage, Renommage…). */
+export interface SearchableEntry {
+  label:     string;
+  section:   string;
+  keywords?: string;
+}
+
 /**
  * Recherche : tous les mots saisis doivent apparaître (libellé, section ou
  * mots-clés), accents et casse ignorés. Tri : libellé qui commence par un mot
  * > libellé qui le contient > section / mots-clés, puis ordre de l'index.
  */
-export function searchSettings(
+export function searchEntries<T extends SearchableEntry>(
   query: string,
+  index: T[],
   limit = 8,
-  index: SettingsEntry[] = SETTINGS_INDEX,
-): SettingsEntry[] {
+): T[] {
   const terms = norm(query).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [];
 
-  const scored: { e: SettingsEntry; score: number; i: number }[] = [];
+  const scored: { e: T; score: number; i: number }[] = [];
   index.forEach((e, i) => {
     const label = norm(e.label);
     const hay = `${label} ${norm(e.section)} ${norm(e.keywords ?? "")}`;
@@ -111,4 +118,12 @@ export function searchSettings(
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .slice(0, limit)
     .map((x) => x.e);
+}
+
+export function searchSettings(
+  query: string,
+  limit = 8,
+  index: SettingsEntry[] = SETTINGS_INDEX,
+): SettingsEntry[] {
+  return searchEntries(query, index, limit);
 }
