@@ -2,11 +2,13 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { theme } from "$lib/stores/theme.svelte";
+  import { appearance } from "$lib/stores/appearance.svelte";
 
   let { children } = $props();
 
   onMount(() => {
     theme.init();
+    appearance.init();
   });
 
   $effect(() => {

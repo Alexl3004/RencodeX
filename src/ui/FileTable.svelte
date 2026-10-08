@@ -1507,13 +1507,13 @@
   }
   tbody tr {
     animation: row-in 0.16s ease-out both;
-    height: 44px;
-    max-height: 44px;
+    height: var(--row-h, 44px);
+    max-height: var(--row-h, 44px);
   }
   /* Les lignes "done" affichent 3 infos dans la colonne Statut (label + ratio + temps d'encodage). */
   tbody tr.row-done {
-    height: 58px;
-    max-height: 58px;
+    height: var(--row-h-done, 58px);
+    max-height: var(--row-h-done, 58px);
   }
   tbody td {
     overflow: hidden;

@@ -35,6 +35,13 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "interface", label: "Thèmes prédéfinis",       section: I, anchor: "Thèmes", keywords: "palettes combinaisons couleurs preset" },
   { tab: "interface", label: "Couleur primaire",        section: I, keywords: "accent couleur hexadécimal personnalisée" },
   { tab: "interface", label: "Couleur de fond",         section: I, keywords: "background arrière-plan hexadécimal personnalisée" },
+  { tab: "interface", label: "Taille de l'interface",   section: I, keywords: "zoom échelle agrandir réduire texte police grande petite" },
+  { tab: "interface", label: "Densité",                 section: I, keywords: "compact confortable espacement hauteur lignes marges" },
+  { tab: "interface", label: "Arrondi des coins",       section: I, keywords: "rayon radius carré arrondi bordures style" },
+  { tab: "interface", label: "Barre latérale",          section: I, keywords: "largeur sidebar description onglets menu" },
+  { tab: "interface", label: "Polices",                 section: I, keywords: "font typographie texte monospace code" },
+  { tab: "interface", label: "Couleurs d'état",         section: I, keywords: "succès erreur avertissement vert rouge orange danger warning" },
+  { tab: "interface", label: "Mes thèmes",              section: I, keywords: "personnalisé enregistrer exporter importer partager thème" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
   { tab: "ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur" },

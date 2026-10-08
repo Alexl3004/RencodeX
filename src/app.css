@@ -262,6 +262,12 @@ a:focus-visible,
    navigation interne verticale). `aside.sidebar` ne cible PAS la navigation
    globale (un <div class="sidebar"> dans +page.svelte). */
 aside.sidebar { transition: width 0.15s ease; }
+/* Largeur / densité réglables (Paramètres › Interface). En layout horizontal les
+   règles propres à chaque page, plus spécifiques, reprennent la main. */
+aside.sidebar:not(.sidebar--collapsed) { width: var(--sidebar-w, 200px); }
+aside.sidebar .nav-item { min-height: var(--nav-item-h, 48px); }
+html.hide-nav-desc aside.sidebar .nav-item-desc { display: none; }
+html.hide-nav-desc aside.sidebar .nav-item { min-height: calc(var(--nav-item-h, 48px) * 0.75); }
 aside.sidebar .sidebar-header { position: relative; }
 /* Place pour le bouton réduire/déplier à droite du titre. */
 aside.sidebar:not(.sidebar--collapsed) .sidebar-header:has(> .sb-toggle) { padding-right: 40px; }

@@ -2,6 +2,8 @@
   import { Sun, Moon, RotateCcw, Palette } from "@lucide/svelte";
   import { theme, DARK_COMBOS, LIGHT_COMBOS } from "$lib/stores/theme.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { appearance } from "$lib/stores/appearance.svelte";
+  import AppearanceSection from "./AppearanceSection.svelte";
 
   type SavedConfig = {
     nav_layout: "vertical" | "horizontal";
@@ -325,7 +327,7 @@
       <button
         type="button"
         onclick={() => {
-          if (!theme.dark) theme.toggle();
+          if (!theme.dark) { appearance.clearStatus(); theme.toggle(); }
         }}
         class="mode-btn {theme.dark ? 'mode-btn--active' : ''}"
         aria-pressed={theme.dark}
@@ -336,7 +338,7 @@
       <button
         type="button"
         onclick={() => {
-          if (theme.dark) theme.toggle();
+          if (theme.dark) { appearance.clearStatus(); theme.toggle(); }
         }}
         class="mode-btn {!theme.dark ? 'mode-btn--active' : ''}"
         aria-pressed={!theme.dark}
@@ -357,7 +359,7 @@
           theme.accent.toLowerCase() === combo.accent}
         <button
           type="button"
-          onclick={() => theme.applyCombo(combo)}
+          onclick={() => { appearance.clearStatus(); theme.applyCombo(combo); }}
           class="combo-btn {isActive ? 'combo-btn--active' : ''}"
           title={combo.label}
           aria-pressed={isActive}
@@ -460,6 +462,8 @@
       {/if}
     </div>
   </div>
+
+  <AppearanceSection />
 
   <button
     onclick={onReset}
