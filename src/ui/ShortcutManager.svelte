@@ -110,7 +110,7 @@
       const idx  = presets.findIndex((p) => p.id === encoder.activePresetId);
       const next = presets[(idx + 1) % presets.length]; // idx = -1 (« Personnalisé ») → 1er préréglage
       encoder.applyPreset(next.id);
-      toasts.info(`Préréglage : ${next.label}`, { duration: 1000 });
+      toasts.info(`Préréglage : ${next.label}`, { duration: 2000 });
     },
     "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
     "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },
@@ -120,6 +120,7 @@
     "goto-tab-4":     () => gotoTab(4),
     "goto-tab-5":     () => gotoTab(5),
     "goto-tab-6":     () => gotoTab(6),
+    "focus-search":   () => false, // géré en phase de capture (handleSearchKey)
     "rename-file": () => {
       if (!topbar || topbar.activeTab !== "home") return false;
       window.dispatchEvent(new CustomEvent("shortcut:rename-file"));
@@ -179,15 +180,52 @@
     }
   }
 
+  // ─── Ctrl+F : champ de recherche de l'onglet actif (phase de capture) ──────
+  // Tout champ marqué `data-search-field` (liste de fichiers, raccourcis,
+  // exclusions, sources, historique par fichier…) est ciblé : on prend le
+  // premier visible, de préférence celui qui est à l'écran. Traité à part du
+  // handler principal pour fonctionner aussi quand un champ a déjà le focus
+  // (sinon la recherche native s'ouvre) et ne pas être avalé en aval.
+  function findSearchField(): HTMLInputElement | null {
+    const all = [...document.querySelectorAll<HTMLInputElement>("input[data-search-field]")]
+      .filter((el) => !el.disabled && el.offsetParent !== null && el.getClientRects().length > 0);
+    const onScreen = all.find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.top < window.innerHeight;
+    });
+    return onScreen ?? all[0] ?? null;
+  }
+
+  function handleSearchKey(e: KeyboardEvent) {
+    if (shortcutsStore.capturing || showShortcuts) return;
+    const def = shortcutsStore.shortcuts.find((x) => x.id === "focus-search");
+    if (!def) return;
+    const b = def.binding;
+    // Raccourci personnalisé sans Ctrl/Alt : ne pas détourner la frappe dans un champ.
+    if (!b.ctrl && !b.alt && isInputFocused()) return;
+    const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
+    if (!bindingEquals(b, pressed)) return;
+    // Dans tous les cas on bloque la recherche native (inutile dans l'app).
+    e.preventDefault();
+    e.stopPropagation();
+    const field = findSearchField();
+    if (field) {
+      field.focus();
+      field.select();
+    }
+  }
+
   function toggleModal() { showShortcuts = !showShortcuts; }
 
   onMount(() => {
+    window.addEventListener("keydown", handleSearchKey, true);
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("shortcut:toggle-modal", toggleModal);
   });
 
   // Même référence de fonction qu'à l'ajout → le retrait fonctionne réellement
   onDestroy(() => {
+    window.removeEventListener("keydown", handleSearchKey, true);
     window.removeEventListener("keydown", handleKeydown);
     window.removeEventListener("shortcut:toggle-modal", toggleModal);
   });

@@ -96,6 +96,7 @@
       <input
         type="text"
         class="search-input"
+        data-search-field
         bind:value={filter}
         onkeydown={onFilterKeydown}
         placeholder="Filtrer par action, groupe ou touche…"

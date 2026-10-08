@@ -241,6 +241,7 @@
     <input
       type="text"
       class="text-input text-input--search"
+      data-search-field
       bind:value={filter}
       placeholder="Filtrer la liste…"
       aria-label={`Filtrer les ${config.plural} intégrés`}

@@ -70,7 +70,7 @@
 </script>
 
 <div class="sources">
-  <input class="filter" type="search" placeholder="Filtrer les sources…" bind:value={filter} />
+  <input class="filter" type="search" data-search-field placeholder="Filtrer les sources…" bind:value={filter} />
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <section>

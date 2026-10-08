@@ -284,6 +284,7 @@
           <input
             type="text"
             placeholder="Filtrer par nom…"
+            data-search-field
             bind:value={query}
           />
         </label>

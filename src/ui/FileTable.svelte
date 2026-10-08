@@ -30,6 +30,7 @@
   lineSpinner.register();
 
   let filterText = $state("");
+  let searchInput = $state<HTMLInputElement | null>(null);
   let filterStatus = $state<
     "all" | "ready" | "queued" | "encoding" | "done" | "skipped" | "cancelled" | "error"
   >("all");
@@ -835,7 +836,15 @@
         />
         <input
           type="text"
+          bind:this={searchInput}
+          data-search-field
           bind:value={filterText}
+          onkeydown={(e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            if (filterText) filterText = "";
+            else searchInput?.blur();
+          }}
           placeholder="Rechercher…"
           class="font-mono text-[10px] pl-6 pr-2 py-1 rounded-[var(--radius-sm)] w-36 outline-none"
           style="background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-text);"
