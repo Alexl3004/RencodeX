@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AppFile } from "$lib/stores/types";
+  import type { AppFile, StreamExtra } from "$lib/stores/types";
   import { formatDuration, LANG_NAMES } from "$lib/stores/naming";
   import { formatSize } from "$lib/utils";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -18,6 +18,7 @@
     FolderOpen,
     Tag,
     Sparkles,
+    Layers,
   } from "@lucide/svelte";
 
   type Props = {
@@ -60,6 +61,105 @@
     if (type === "subtitle") return Captions;
     return HardDrive;
   }
+
+  // ── Détails techniques (ffprobe) ─────────────────────────────────────────
+  const VIDEO_CODEC_NAMES: Record<string, string> = {
+    av1: "AV1",
+    hevc: "HEVC (H.265)",
+    h265: "HEVC (H.265)",
+    h264: "AVC (H.264)",
+    vp9: "VP9",
+    vp8: "VP8",
+    mpeg2video: "MPEG-2",
+    mpeg4: "MPEG-4",
+    vc1: "VC-1",
+    wmv3: "WMV",
+  };
+
+  function videoCodecLabel(name: string | undefined): string {
+    if (!name) return "?";
+    return VIDEO_CODEC_NAMES[name.toLowerCase()] ?? name.toUpperCase();
+  }
+
+  function extraOf(index: number): StreamExtra | undefined {
+    return file.stream_extras?.find((e) => e.index === index);
+  }
+
+  /** « 3,52 Mb/s » / « 640 kb/s » */
+  function formatBitrate(bps: number | null | undefined): string {
+    if (!bps || bps <= 0) return "";
+    if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(2).replace(".", ",")} Mb/s`;
+    return `${Math.round(bps / 1000)} kb/s`;
+  }
+
+  /** Niveau ffprobe → notation habituelle (4.0, 5.1…), selon le codec. */
+  function formatLevel(codec: string, level: number | null | undefined): string {
+    if (level == null || level <= 0) return "";
+    const c = codec.toLowerCase();
+    if (c === "av1") {
+      // seq_level_idx : 0→2.0, 1→2.1, … 4→3.0, 8→4.0, 12→5.0…
+      return `${2 + (level >> 2)}.${level & 3}`;
+    }
+    if (c === "hevc" || c === "h265") {
+      const v = level / 30;
+      return Number.isInteger(v) ? `${v}.0` : v.toFixed(1);
+    }
+    if (c === "h264") return (level / 10).toFixed(1);
+    return String(level);
+  }
+
+  function formatChannels(x: StreamExtra | undefined): string {
+    if (!x?.channels) return "";
+    const layout = x.channel_layout?.replace(/\(.*\)/, "") ?? "";
+    const known: Record<string, string> = {
+      mono: "Mono",
+      stereo: "Stéréo",
+      "5.1": "5.1",
+      "7.1": "7.1",
+      "2.1": "2.1",
+    };
+    return known[layout] ?? (x.channels === 1 ? "Mono" : x.channels === 2 ? "Stéréo" : `${x.channels} ch`);
+  }
+
+  function formatRange(r: string | undefined): string {
+    if (r === "tv") return "Limitée (TV)";
+    if (r === "pc") return "Complète (PC)";
+    return "";
+  }
+
+  function formatScan(f: string | undefined): string {
+    if (!f || f === "unknown") return "";
+    return f === "progressive" ? "Progressif" : "Entrelacé";
+  }
+
+  let videoStream = $derived(file.streams.find((s) => s.codec_type === "video"));
+  let videoExtra = $derived(videoStream ? extraOf(videoStream.index) : undefined);
+
+  /** Lignes affichées dans la section « Vidéo » (les valeurs vides sont masquées). */
+  let videoLines = $derived.by(() => {
+    if (!videoStream) return [];
+    const x = videoExtra;
+    const lvl = formatLevel(videoStream.codec_name, x?.level);
+    const profile = [x?.profile, lvl ? `L${lvl}` : ""].filter(Boolean).join(" · ");
+    return [
+      { key: "Codec", val: videoCodecLabel(videoStream.codec_name) },
+      { key: "Profil", val: profile },
+      {
+        key: "Résolution",
+        val: videoStream.width && videoStream.height ? `${videoStream.width}×${videoStream.height}` : "",
+      },
+      { key: "Ratio", val: x?.display_aspect_ratio && x.display_aspect_ratio !== "0:1" ? x.display_aspect_ratio : "" },
+      { key: "Images/s", val: file.fps ? `${file.fps.toFixed(3).replace(/\.?0+$/, "")} fps` : "" },
+      { key: "Format de pixel", val: x?.pix_fmt ?? "" },
+      { key: "Profondeur", val: x?.bit_depth ? `${x.bit_depth} bits` : "" },
+      { key: "Plage couleur", val: formatRange(x?.color_range) },
+      { key: "Balayage", val: formatScan(x?.field_order) },
+      { key: "Débit vidéo", val: formatBitrate(x?.bit_rate) },
+    ].filter((l) => l.val);
+  });
+
+  let containerLine = $derived(file.container ?? "");
+  let globalBitrate = $derived(formatBitrate(file.bit_rate));
 
   let dirPath = $derived.by(() => {
     const sep = file.path.includes("\\") ? "\\" : "/";
@@ -174,8 +274,14 @@
           <span>{file.fps ? `${file.fps.toFixed(2)} fps` : "—"}</span>
         </div>
       </div>
-      {#if file.hdr_format || file.color_space}
+      {#if containerLine || globalBitrate || file.hdr_format || file.color_space}
         <div class="info-lines">
+          {#if containerLine}
+            <div class="info-line"><span class="info-label">Conteneur</span><span class="info-val" title={containerLine}>{containerLine}</span></div>
+          {/if}
+          {#if globalBitrate}
+            <div class="info-line"><span class="info-label">Débit global</span><span>{globalBitrate}</span></div>
+          {/if}
           {#if file.hdr_format}
             <div class="info-line"><span class="info-label">HDR</span><span>{file.hdr_format}</span></div>
           {/if}
@@ -185,6 +291,21 @@
         </div>
       {/if}
     </section>
+
+    <!-- Vidéo source -->
+    {#if videoLines.length}
+      <section class="info-section">
+        <span class="info-section-title"><Layers class="w-3 h-3 opacity-60" /> Vidéo source</span>
+        <div class="info-lines">
+          {#each videoLines as l}
+            <div class="info-line">
+              <span class="info-label">{l.key}</span>
+              <span class="info-val" title={l.val}>{l.val}</span>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
 
     <!-- Nommage -->
     <section class="info-section">
@@ -227,6 +348,22 @@
             {/if}
             {#if s.codec_type === "audio" || s.codec_type === "subtitle"}
               <span class="info-stream-lang" title={s.language}>{langLabel(s.language)}</span>
+            {/if}
+            {#if s.codec_type === "audio"}
+              {@const x = extraOf(s.index)}
+              {@const ch = formatChannels(x)}
+              {@const br = formatBitrate(x?.bit_rate)}
+              {#if x?.profile && x.profile !== "LC"}
+                <span class="info-stream-res">{x.profile}</span>
+              {/if}
+              {#if ch}<span class="info-stream-res">{ch}</span>{/if}
+              {#if x?.sample_rate}
+                <span class="info-stream-res">{(x.sample_rate / 1000).toString().replace(".", ",")} kHz</span>
+              {/if}
+              {#if br}<span class="info-stream-res">{br}</span>{/if}
+            {:else if s.codec_type === "video"}
+              {@const x = extraOf(s.index)}
+              {#if x?.bit_depth}<span class="info-stream-res">{x.bit_depth} bits</span>{/if}
             {/if}
             {#if s.title}
               <span class="info-stream-title truncate" title={s.title}>{s.title}</span>
@@ -442,6 +579,14 @@
     color: var(--color-subtext);
   }
   .info-label { color: var(--color-subtext2, var(--color-subtext)); flex-shrink: 0; }
+  .info-val {
+    min-width: 0;
+    color: var(--color-text);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
   /* Nommage */
   .info-name-block {
@@ -501,7 +646,8 @@
   .info-stream-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 2px 6px;
     font-family: var(--font-mono), monospace;
     font-size: 10px;
     color: var(--color-text);

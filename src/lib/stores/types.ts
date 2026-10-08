@@ -14,6 +14,30 @@ export interface StreamInfo {
   region?: string;
 }
 
+/** Détails techniques d'une piste (ffprobe) — affichés dans la modale d'infos. */
+export interface StreamExtra {
+  index: number;
+  /** Profil du codec (ex: "Main", "High", "Main 10", "LC"). */
+  profile?: string;
+  /** Niveau ffprobe brut (ex: 40 → 4.0 pour H.264). */
+  level?: number | null;
+  /** Format de pixel (ex: "yuv420p10le"). */
+  pix_fmt?: string;
+  /** Profondeur de bits (vidéo : 8/10/12). */
+  bit_depth?: number | null;
+  /** Débit de la piste en bit/s. */
+  bit_rate?: number | null;
+  /** Plage de couleur ("tv" / "pc"). */
+  color_range?: string;
+  /** Entrelacement ("progressive", "tt", "bb"…). */
+  field_order?: string;
+  /** Ratio d'affichage (ex: "16:9"). */
+  display_aspect_ratio?: string;
+  channels?: number | null;
+  channel_layout?: string;
+  sample_rate?: number | null;
+}
+
 export interface FileAnalysis {
   path: string;
   filename: string;
@@ -27,6 +51,12 @@ export interface FileAnalysis {
   color_primaries: string;
   color_transfer: string;
   color_space: string;
+  /** Conteneur source (ex: "Matroska / WebM"). */
+  container?: string;
+  /** Débit global du fichier en bit/s. */
+  bit_rate?: number | null;
+  /** Détails techniques par piste. */
+  stream_extras?: StreamExtra[];
 }
 
 export type AudioCodec = "aac" | "ac3" | "opus";
@@ -198,6 +228,9 @@ export interface AppFile {
   color_primaries?: string;
   color_transfer?: string;
   color_space?: string;
+  container?: string;
+  bit_rate?: number | null;
+  stream_extras?: StreamExtra[];
   /** Pistes de sous-titres externes associées à ce fichier avant encodage */
   external_subs: ExternalSubtitleTrack[];
 }

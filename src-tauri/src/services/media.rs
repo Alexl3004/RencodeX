@@ -127,6 +127,58 @@ pub fn subtitle_disposition_args(tracks: &[(String, String)], wanted: &str) -> V
     args
 }
 
+/// Profondeur de bits d'une piste vidéo : `bits_per_raw_sample` si présent,
+/// sinon déduite du `pix_fmt` (ex: `yuv420p10le` → 10, `p010le` → 10).
+/// `bits_per_raw_sample` est souvent absent pour AV1/VP9 : le pix_fmt fait foi.
+pub fn bit_depth_from(pix_fmt: &str, bits_per_raw_sample: Option<&str>) -> Option<u32> {
+    if let Some(b) = bits_per_raw_sample.and_then(|s| s.parse::<u32>().ok()).filter(|b| *b > 0) {
+        return Some(b);
+    }
+    if pix_fmt.is_empty() { return None; }
+    let p = pix_fmt.to_lowercase();
+    if p.contains("p010") || p.contains("p10") || p.contains("10le") || p.contains("10be") { return Some(10); }
+    if p.contains("p012") || p.contains("p12") || p.contains("12le") || p.contains("12be") { return Some(12); }
+    if p.contains("p016") || p.contains("16le") || p.contains("16be") { return Some(16); }
+    Some(8)
+}
+
+/// Lit un entier ffprobe qui peut être un nombre JSON ou une chaîne.
+fn json_u64(v: &serde_json::Value) -> Option<u64> {
+    v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+}
+
+/// Extrait les détails techniques d'une piste ffprobe.
+pub fn stream_extra_from(s: &serde_json::Value) -> crate::models::StreamExtra {
+    let codec_type = s["codec_type"].as_str().unwrap_or("");
+    let pix_fmt = s["pix_fmt"].as_str().unwrap_or("").to_string();
+    let bit_depth = match codec_type {
+        "video" => bit_depth_from(&pix_fmt, s["bits_per_raw_sample"].as_str()),
+        "audio" => s["bits_per_raw_sample"].as_str()
+            .and_then(|b| b.parse::<u32>().ok())
+            .filter(|b| *b > 0),
+        _ => None,
+    };
+    // Débit : `bit_rate`, sinon tag MKV `BPS` (mkvmerge/ffmpeg ne remplissent pas
+    // toujours `bit_rate` dans les Matroska).
+    let bit_rate = json_u64(&s["bit_rate"])
+        .or_else(|| s["tags"]["BPS"].as_str().and_then(|b| b.parse::<u64>().ok()))
+        .or_else(|| s["tags"]["BPS-eng"].as_str().and_then(|b| b.parse::<u64>().ok()));
+    crate::models::StreamExtra {
+        index: s["index"].as_u64().unwrap_or(0) as u32,
+        profile: s["profile"].as_str().unwrap_or("").to_string(),
+        level: s["level"].as_i64().filter(|l| *l > 0),
+        pix_fmt,
+        bit_depth,
+        bit_rate,
+        color_range: s["color_range"].as_str().unwrap_or("").to_string(),
+        field_order: s["field_order"].as_str().unwrap_or("").to_string(),
+        display_aspect_ratio: s["display_aspect_ratio"].as_str().unwrap_or("").to_string(),
+        channels: s["channels"].as_u64().map(|c| c as u32),
+        channel_layout: s["channel_layout"].as_str().unwrap_or("").to_string(),
+        sample_rate: json_u64(&s["sample_rate"]).map(|r| r as u32),
+    }
+}
+
 pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, String> {
     let ffprobe = ffprobe_path();
     // BUG-04 : CREATE_NO_WINDOW (0x08000000) est un flag Win32 ; on l'applique
@@ -169,6 +221,15 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
                 })
         })
         .unwrap_or(25.0);
+
+    let container = format["format_long_name"].as_str()
+        .or_else(|| format["format_name"].as_str())
+        .unwrap_or("")
+        .to_string();
+    let file_bit_rate = json_u64(&format["bit_rate"]);
+    let stream_extras: Vec<crate::models::StreamExtra> = json["streams"].as_array()
+        .map(|a| a.iter().map(stream_extra_from).collect())
+        .unwrap_or_default();
 
     let mut streams = Vec::new();
     let mut audio_langs = Vec::new();
@@ -261,6 +322,9 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
         color_primaries,
         color_transfer,
         color_space,
+        container,
+        bit_rate: file_bit_rate,
+        stream_extras,
     })
 }
 

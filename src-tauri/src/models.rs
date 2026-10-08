@@ -33,6 +33,46 @@ pub struct StreamInfo {
     pub region: Option<String>,
 }
 
+/// Détails techniques d'une piste (ffprobe), affichés dans la modale d'infos.
+/// Séparés de `StreamInfo` pour ne pas toucher au contrat d'encodage.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct StreamExtra {
+    pub index: u32,
+    /// Profil du codec (ex: "Main", "High", "Main 10", "LC").
+    #[serde(default)]
+    pub profile: String,
+    /// Niveau du codec brut ffprobe (ex: "40" pour H.264 4.0).
+    #[serde(default)]
+    pub level: Option<i64>,
+    /// Format de pixel (ex: "yuv420p10le").
+    #[serde(default)]
+    pub pix_fmt: String,
+    /// Profondeur de bits (vidéo : 8/10/12, audio : bits par échantillon si connu).
+    #[serde(default)]
+    pub bit_depth: Option<u32>,
+    /// Débit de la piste en bit/s (si fourni par le conteneur).
+    #[serde(default)]
+    pub bit_rate: Option<u64>,
+    /// Plage de couleur ("tv" / "pc").
+    #[serde(default)]
+    pub color_range: String,
+    /// Entrelacement ("progressive", "tt", "bb"…).
+    #[serde(default)]
+    pub field_order: String,
+    /// Ratio d'affichage (ex: "16:9").
+    #[serde(default)]
+    pub display_aspect_ratio: String,
+    /// Nombre de canaux audio.
+    #[serde(default)]
+    pub channels: Option<u32>,
+    /// Disposition des canaux audio (ex: "5.1(side)").
+    #[serde(default)]
+    pub channel_layout: String,
+    /// Fréquence d'échantillonnage audio en Hz.
+    #[serde(default)]
+    pub sample_rate: Option<u32>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct FileAnalysis {
     pub path: String,
@@ -55,6 +95,15 @@ pub struct FileAnalysis {
     /// colorspace brut ffprobe (ex: "bt2020nc")
     #[serde(default)]
     pub color_space: String,
+    /// Conteneur source (ffprobe `format_long_name`/`format_name`, ex: "Matroska / WebM").
+    #[serde(default)]
+    pub container: String,
+    /// Débit global du fichier en bit/s.
+    #[serde(default)]
+    pub bit_rate: Option<u64>,
+    /// Détails techniques par piste (profil, pix_fmt, débit, canaux…).
+    #[serde(default)]
+    pub stream_extras: Vec<StreamExtra>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

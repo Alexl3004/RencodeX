@@ -12,6 +12,9 @@
 #[path = "tests_build_ffmpeg_args.rs"]
 mod tests_build_ffmpeg_args;
 
+#[path = "tests_stream_extra.rs"]
+mod tests_stream_extra;
+
 #[path = "tests_crash_recovery.rs"]
 mod tests_crash_recovery;
 
