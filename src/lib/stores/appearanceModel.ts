@@ -5,7 +5,7 @@
 // export de thèmes. Aucune dépendance Svelte / Tauri / DOM → testable seul.
 // Application au DOM et persistance : appearance.svelte.ts.
 
-import { isValidHex } from "./theme.svelte";
+import { isValidHex, DARK_COMBOS, LIGHT_COMBOS } from "./theme.svelte";
 
 export type Density = "compact" | "normal" | "comfortable";
 
@@ -24,6 +24,27 @@ export interface CustomTheme {
   status?: StatusColors;
 }
 
+/** Modifications apportées à un thème par défaut (le thème d'origine reste intact). */
+export interface ThemeOverride {
+  label?:  string;
+  dark?:   boolean;
+  bg?:     string;
+  accent?: string;
+}
+
+/** Thème tel qu'affiché dans la liste : par défaut ou personnalisé, avec ses modifications appliquées. */
+export interface ListedTheme {
+  id:       string;
+  label:    string;
+  dark:     boolean;
+  bg:       string;
+  accent:   string;
+  status?:  StatusColors;
+  builtin:  boolean;
+  /** Thème par défaut dont les valeurs ont été modifiées. */
+  modified: boolean;
+}
+
 export interface AppearanceSettings {
   /** Zoom de l'interface en % (90–150). */
   uiScale:        number;
@@ -38,6 +59,10 @@ export interface AppearanceSettings {
   fontMono:       string;
   status:         StatusColors;
   customThemes:   CustomTheme[];
+  /** Modifications des thèmes par défaut, par id. */
+  themeOverrides: Record<string, ThemeOverride>;
+  /** Ids des thèmes par défaut supprimés de la liste. */
+  hiddenThemes:   string[];
 }
 
 export const UI_SCALES: readonly number[] = [90, 100, 110, 125, 150];
@@ -65,6 +90,8 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   fontMono: "",
   status: {},
   customThemes: [],
+  themeOverrides: {},
+  hiddenThemes: [],
 };
 
 const DENSITY_FACTOR: Record<Density, number> = { compact: 0.85, normal: 1, comfortable: 1.15 };
@@ -107,10 +134,55 @@ export function sanitizeCustomTheme(raw: unknown): CustomTheme | null {
   };
 }
 
+export const BUILTIN_THEMES = [...DARK_COMBOS, ...LIGHT_COMBOS];
+const BUILTIN_IDS = new Set(BUILTIN_THEMES.map((t) => t.id));
+
+function sanitizeOverrides(raw: unknown): Record<string, ThemeOverride> {
+  const out: Record<string, ThemeOverride> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!BUILTIN_IDS.has(id) || !v || typeof v !== "object") continue;
+    const r = v as Record<string, unknown>;
+    const o: ThemeOverride = {};
+    if (typeof r.label === "string" && r.label.trim()) o.label = r.label.trim().slice(0, 40);
+    if (typeof r.dark === "boolean") o.dark = r.dark;
+    if (typeof r.bg === "string" && isValidHex(r.bg)) o.bg = r.bg.toLowerCase();
+    if (typeof r.accent === "string" && isValidHex(r.accent)) o.accent = r.accent.toLowerCase();
+    if (Object.keys(o).length) out[id] = o;
+  }
+  return out;
+}
+
+function sanitizeHidden(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((x): x is string => typeof x === "string" && BUILTIN_IDS.has(x)))];
+}
+
+/** Liste complète des thèmes (par défaut non supprimés + personnalisés), modifications appliquées. */
+export function listThemes(s: Pick<AppearanceSettings, "customThemes" | "themeOverrides" | "hiddenThemes">): ListedTheme[] {
+  const hidden = new Set(s.hiddenThemes);
+  const builtin: ListedTheme[] = BUILTIN_THEMES
+    .filter((t) => !hidden.has(t.id))
+    .map((t) => {
+      const o = s.themeOverrides[t.id];
+      return {
+        id: t.id,
+        label:  o?.label  ?? t.label,
+        dark:   o?.dark   ?? t.dark,
+        bg:     o?.bg     ?? t.bg,
+        accent: o?.accent ?? t.accent,
+        builtin: true,
+        modified: !!o && Object.keys(o).length > 0,
+      };
+    });
+  const custom: ListedTheme[] = s.customThemes.map((t) => ({ ...t, builtin: false, modified: false }));
+  return [...builtin, ...custom];
+}
+
 /** Réglages valides à partir de n'importe quoi (stockage ancien, corrompu, partiel). */
 export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   const d = DEFAULT_APPEARANCE;
-  if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [] };
+  if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [] };
   const r = raw as Record<string, unknown>;
 
   const scale = num(r.uiScale, d.uiScale);
@@ -132,6 +204,8 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     fontMono: sanitizeFontName(r.fontMono),
     status: sanitizeStatus(r.status),
     customThemes: themes,
+    themeOverrides: sanitizeOverrides(r.themeOverrides),
+    hiddenThemes: sanitizeHidden(r.hiddenThemes),
   };
 }
 

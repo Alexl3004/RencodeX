@@ -3,11 +3,11 @@
 // Persistés en localStorage (comme le thème) et appliqués au DOM via des
 // variables CSS posées sur <html>. Logique pure : appearanceModel.ts.
 
-import { theme, type ThemeCombo } from "./theme.svelte";
+import { theme, isValidHex, type ThemeCombo } from "./theme.svelte";
 import {
-  DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, parseThemesFile,
+  DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, listThemes, parseThemesFile,
   sanitizeAppearance, sanitizeFontName, uniqueLabel,
-  type AppearanceSettings, type CustomTheme, type Density, type StatusColors,
+  type AppearanceSettings, type CustomTheme, type Density, type ListedTheme, type StatusColors,
 } from "./appearanceModel";
 
 export const APPEARANCE_STORAGE_KEY = "rencodex.appearance";
@@ -105,6 +105,62 @@ function createAppearance() {
     update({ customThemes: s.customThemes.filter((t) => t.id !== id) });
   }
 
+  // ── Liste unifiée (thèmes par défaut + perso) : modifier / supprimer tout ──
+  function applyTheme(t: ListedTheme) {
+    const combo: ThemeCombo = { id: t.id, label: t.label, dark: t.dark, bg: t.bg, accent: t.accent };
+    theme.applyCombo(combo);
+    update({ status: t.status ?? {} });
+  }
+
+  /** Modifie un thème (par défaut ou perso). L'original d'un thème par défaut est conservé et peut être restauré. */
+  function updateTheme(id: string, patch: { label?: string; dark?: boolean; bg?: string; accent?: string }) {
+    const clean: { label?: string; dark?: boolean; bg?: string; accent?: string } = {};
+    if (typeof patch.label === "string" && patch.label.trim()) clean.label = patch.label.trim().slice(0, 40);
+    if (typeof patch.dark === "boolean") clean.dark = patch.dark;
+    if (patch.bg && isValidHex(patch.bg)) clean.bg = patch.bg.toLowerCase();
+    if (patch.accent && isValidHex(patch.accent)) clean.accent = patch.accent.toLowerCase();
+
+    if (s.customThemes.some((t) => t.id === id)) {
+      const others = s.customThemes.filter((t) => t.id !== id).map((t) => t.label);
+      update({
+        customThemes: s.customThemes.map((t) =>
+          t.id === id ? { ...t, ...clean, ...(clean.label ? { label: uniqueLabel(clean.label, others) } : {}) } : t),
+      });
+    } else {
+      update({ themeOverrides: { ...s.themeOverrides, [id]: { ...s.themeOverrides[id], ...clean } } });
+    }
+  }
+
+  /** Supprime un thème : retiré pour un thème perso, masqué pour un thème par défaut (restaurable). */
+  function deleteTheme(id: string) {
+    if (s.customThemes.some((t) => t.id === id)) { deleteCustomTheme(id); return; }
+    if (s.hiddenThemes.includes(id)) return;
+    update({ hiddenThemes: [...s.hiddenThemes, id] });
+  }
+
+  /** Remet un thème par défaut à son état d'origine (visible, non modifié). */
+  function restoreTheme(id: string) {
+    const { [id]: _removed, ...rest } = s.themeOverrides;
+    update({ themeOverrides: rest, hiddenThemes: s.hiddenThemes.filter((h) => h !== id) });
+  }
+
+  /** Restaure tous les thèmes par défaut (les thèmes perso ne sont pas touchés). */
+  function restoreBuiltinThemes() {
+    update({ themeOverrides: {}, hiddenThemes: [] });
+  }
+
+  function duplicateTheme(id: string) {
+    const src = listThemes(s).find((t) => t.id === id);
+    if (!src) return;
+    const t: CustomTheme = {
+      id: newId(),
+      label: uniqueLabel(src.label, listThemes(s).map((x) => x.label)),
+      dark: src.dark, bg: src.bg, accent: src.accent,
+      ...(src.status ? { status: src.status } : {}),
+    };
+    update({ customThemes: [...s.customThemes, t] });
+  }
+
   function exportCustomThemes(): string {
     return exportThemes(s.customThemes);
   }
@@ -134,6 +190,11 @@ function createAppearance() {
     get fontMono() { return s.fontMono; },
     get status() { return s.status; },
     get customThemes() { return s.customThemes; },
+    /** Tous les thèmes affichables : par défaut (non supprimés, modifications appliquées) + personnalisés. */
+    get allThemes(): ListedTheme[] { return listThemes(s); },
+    /** Nombre de thèmes par défaut modifiés ou supprimés. */
+    get builtinChanges(): number { return Object.keys(s.themeOverrides).length + s.hiddenThemes.length; },
+    get hiddenThemes() { return s.hiddenThemes; },
     /** Couleur d'état effective (personnalisée ou défaut du mode courant). */
     statusColor(k: keyof StatusColors): string {
       return s.status[k] ?? DEFAULT_STATUS[theme.dark ? "dark" : "light"][k];
@@ -149,9 +210,10 @@ function createAppearance() {
     clearStatus()           { if (Object.keys(s.status).length) update({ status: {} }); },
     /** Remet tous les réglages d'apparence (hors thèmes enregistrés) aux valeurs par défaut. */
     reset() {
-      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: s.customThemes });
+      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: s.customThemes, themeOverrides: s.themeOverrides, hiddenThemes: s.hiddenThemes });
       void applyZoom(DEFAULT_APPEARANCE.uiScale);
     },
+    applyTheme, updateTheme, deleteTheme, restoreTheme, restoreBuiltinThemes, duplicateTheme,
     saveCurrentTheme, applyCustomTheme, renameCustomTheme, duplicateCustomTheme, deleteCustomTheme,
     exportCustomThemes, importCustomThemes,
     init,

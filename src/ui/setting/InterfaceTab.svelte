@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { Sun, Moon, RotateCcw, Palette } from "@lucide/svelte";
-  import { theme, DARK_COMBOS, LIGHT_COMBOS } from "$lib/stores/theme.svelte";
+  import { RotateCcw } from "@lucide/svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { appearance } from "$lib/stores/appearance.svelte";
   import AppearanceSection from "./AppearanceSection.svelte";
+  import ThemePicker from "./ThemePicker.svelte";
 
   type SavedConfig = {
     nav_layout: "vertical" | "horizontal";
@@ -31,6 +30,17 @@
     </div>
   </header>
 
+  <!-- Thème -->
+  <div class="group">
+    <h3 class="group-title">Thème</h3>
+    <p class="group-desc">Cliquez sur un thème pour l'appliquer. Le menu « ⋯ » de chaque carte permet de le modifier, le dupliquer ou le supprimer.</p>
+    <ThemePicker />
+  </div>
+
+  <!-- Navigation -->
+  <div class="group group--ruled">
+    <h3 class="group-title">Navigation</h3>
+    <div class="group-body">
   <!-- Navigation globale -->
   <div>
     <span class="field-label">Navigation globale</span>
@@ -319,147 +329,6 @@
       </button>
     </div>
   </div>
-
-  <!-- Mode sombre / clair -->
-  <div>
-    <span class="field-label">Apparence</span>
-    <div class="mode-toggle-row">
-      <button
-        type="button"
-        onclick={() => {
-          if (!theme.dark) { appearance.clearStatus(); theme.toggle(); }
-        }}
-        class="mode-btn {theme.dark ? 'mode-btn--active' : ''}"
-        aria-pressed={theme.dark}
-      >
-        <Moon class="w-3.5 h-3.5" />
-        Sombre
-      </button>
-      <button
-        type="button"
-        onclick={() => {
-          if (theme.dark) { appearance.clearStatus(); theme.toggle(); }
-        }}
-        class="mode-btn {!theme.dark ? 'mode-btn--active' : ''}"
-        aria-pressed={!theme.dark}
-      >
-        <Sun class="w-3.5 h-3.5" />
-        Clair
-      </button>
-    </div>
-  </div>
-
-  <!-- Thèmes prédéfinis -->
-  <div>
-    <span class="field-label">Thèmes {theme.dark ? "sombres" : "clairs"}</span>
-    <div class="combo-grid">
-      {#each theme.dark ? DARK_COMBOS : LIGHT_COMBOS as combo}
-        {@const isActive =
-          theme.backgroundColor.toLowerCase() === combo.bg &&
-          theme.accent.toLowerCase() === combo.accent}
-        <button
-          type="button"
-          onclick={() => { appearance.clearStatus(); theme.applyCombo(combo); }}
-          class="combo-btn {isActive ? 'combo-btn--active' : ''}"
-          title={combo.label}
-          aria-pressed={isActive}
-        >
-          <span class="combo-preview">
-            <span class="combo-bg" style="background: {combo.bg};"></span>
-            <span class="combo-accent" style="background: {combo.accent};"
-            ></span>
-          </span>
-          <span class="combo-label">{combo.label}</span>
-        </button>
-      {/each}
-    </div>
-  </div>
-
-  <!-- Couleur primaire -->
-  <div>
-    <span class="field-label flex items-center gap-1.5">
-      <Palette class="w-3 h-3" />
-      Couleur primaire
-    </span>
-    <div class="flex items-center gap-2 flex-wrap">
-      <label
-        class="color-swatch-input"
-        style="background: {theme.accent};"
-        title="Choisir une couleur personnalisée"
-      >
-        <input
-          type="color"
-          value={theme.accent}
-          oninput={(e) =>
-            theme.setAccent((e.currentTarget as HTMLInputElement).value)}
-          aria-label="Couleur primaire personnalisée"
-        />
-      </label>
-      <input
-        type="text"
-        value={theme.accent}
-        onchange={(e) =>
-          theme.setAccent((e.currentTarget as HTMLInputElement).value.trim())}
-        placeholder="#e07b39"
-        maxlength="7"
-        class="field-input px-2 py-1.5 w-24 text-center"
-        aria-label="Code hexadécimal de la couleur primaire"
-      />
-      {#if theme.accent.toLowerCase() !== (theme.dark ? theme.defaultAccentDark : theme.defaultAccentLight)}
-        <button
-          type="button"
-          onclick={() => theme.resetAccent()}
-          class="icon-btn-inline"
-          title="Réinitialiser"
-        >
-          <RotateCcw class="w-3.5 h-3.5" />
-        </button>
-      {/if}
-    </div>
-  </div>
-
-  <!-- Couleur de fond -->
-  <div>
-    <span class="field-label flex items-center gap-1.5">
-      <Palette class="w-3 h-3" />
-      Couleur de fond
-    </span>
-    <div class="flex items-center gap-2 flex-wrap">
-      <label
-        class="color-swatch-input"
-        style="background: {theme.backgroundColor};"
-        title="Choisir une couleur de fond"
-      >
-        <input
-          type="color"
-          value={theme.backgroundColor}
-          oninput={(e) =>
-            theme.setBackground((e.currentTarget as HTMLInputElement).value)}
-          aria-label="Couleur de fond personnalisée"
-        />
-      </label>
-      <input
-        type="text"
-        value={theme.backgroundColor}
-        onchange={(e) =>
-          theme.setBackground(
-            (e.currentTarget as HTMLInputElement).value.trim(),
-          )}
-        placeholder="#1c1d1f"
-        maxlength="7"
-        class="field-input px-2 py-1.5 w-24 text-center"
-        aria-label="Code hexadécimal du fond"
-      />
-      {#if theme.backgroundColor.toLowerCase() !== (theme.dark ? theme.defaultBgDark : theme.defaultBgLight)}
-        <button
-          type="button"
-          onclick={() => theme.resetBackground()}
-          class="icon-btn-inline"
-          title="Réinitialiser"
-        >
-          <RotateCcw class="w-3.5 h-3.5" />
-        </button>
-      {/if}
     </div>
   </div>
 
@@ -496,19 +365,6 @@
     margin: 2px 0 6px;
     opacity: 0.7;
   }
-  .field-input {
-    font-family: var(--font-mono), monospace;
-    font-size: 11px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    border-radius: var(--radius-sm);
-    outline: none;
-    transition: border-color 0.12s;
-  }
-  .field-input:focus {
-    border-color: var(--color-accent);
-  }
 
   .content-section {
     padding: 28px 32px;
@@ -540,48 +396,6 @@
     margin: 0;
   }
 
-  .icon-btn-inline {
-    color: var(--color-subtext);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: color 0.1s;
-  }
-  .icon-btn-inline:hover {
-    color: var(--color-text);
-  }
-
-  .color-swatch-input {
-    position: relative;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    cursor: pointer;
-    flex-shrink: 0;
-    overflow: hidden;
-    transition:
-      border-color 0.12s,
-      transform 0.12s;
-  }
-  .color-swatch-input:hover {
-    border-color: var(--color-border2);
-    transform: scale(1.04);
-  }
-  .color-swatch-input input[type="color"] {
-    position: absolute;
-    inset: -4px;
-    width: calc(100% + 8px);
-    height: calc(100% + 8px);
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    opacity: 0;
-  }
-
   .layout-btn {
     display: flex;
     flex-direction: column;
@@ -610,88 +424,9 @@
     color: var(--color-accent);
   }
 
-  .mode-toggle-row {
-    display: flex;
-    gap: 6px;
-    margin-top: 6px;
-  }
-  .mode-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
-    font-size: 11px;
-    font-weight: 500;
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      color 0.15s,
-      border-color 0.15s;
-  }
-  .mode-btn:hover {
-    border-color: var(--color-subtext2);
-    color: var(--color-text);
-  }
-  .mode-btn--active {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
-    color: var(--color-accent);
-  }
-
-  .combo-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 6px;
-  }
-  .combo-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    cursor: pointer;
-    transition:
-      border-color 0.15s,
-      transform 0.1s;
-  }
-  .combo-btn:hover {
-    border-color: var(--color-subtext2);
-    transform: translateY(-1px);
-  }
-  .combo-btn--active {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-  }
-  .combo-preview {
-    width: 40px;
-    height: 26px;
-    border-radius: var(--radius-xs);
-    overflow: hidden;
-    display: flex;
-    border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
-  }
-  .combo-bg {
-    flex: 3;
-  }
-  .combo-accent {
-    flex: 1;
-  }
-  .combo-label {
-    font-family: var(--font-mono), monospace;
-    font-size: 11px;
-    color: var(--color-subtext);
-    white-space: nowrap;
-  }
-  .combo-btn--active .combo-label {
-    color: var(--color-accent);
-  }
+  .group { display: flex; flex-direction: column; gap: 10px; }
+  .group--ruled { padding-top: 20px; border-top: 1px solid var(--color-border); }
+  .group-body { display: flex; flex-direction: column; gap: 20px; }
+  .group-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-text); }
+  .group-desc { margin: 0; font-size: 11px; line-height: 1.5; color: var(--color-subtext); }
 </style>
