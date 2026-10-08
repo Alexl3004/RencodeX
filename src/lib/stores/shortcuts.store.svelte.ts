@@ -21,7 +21,13 @@ export type ShortcutId =
   | "rename-file"
   | "select-all"
   | "deselect-all"
-  | "delete-selected";
+  | "delete-selected"
+  | "clear-session"
+  | "file-info"
+  | "file-thumbnail"
+  | "file-ffmpeg"
+  | "file-rename"
+  | "file-menu";
 
 export type ShortcutDef = {
   id: ShortcutId;
@@ -37,6 +43,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "add-files",       group: "Fichiers",   description: "Ajouter des fichiers",                       binding: { ctrl: true, key: "o" } },
   { id: "scan-folder",     group: "Fichiers",   description: "Scanner un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
   { id: "delete-selected", group: "Fichiers",   description: "Supprimer le(s) fichier(s) sélectionné(s)", binding: { key: "Delete" } },
+  { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },
   { id: "rename-file",     group: "Fichiers",   description: "Renommer le fichier focalisé (inline)",      binding: { key: "F2" } },
   { id: "select-all",      group: "Fichiers",   description: "Tout sélectionner (onglet Accueil)",         binding: { ctrl: true, key: "a" } },
   { id: "deselect-all",    group: "Fichiers",   description: "Tout désélectionner",                        binding: { ctrl: true, shift: true, key: "a" } },
@@ -50,6 +57,12 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "goto-tab-4",      group: "Navigation", description: "Aller à l'onglet Statistiques",              binding: { ctrl: true, key: "4" } },
   { id: "goto-tab-5",      group: "Navigation", description: "Aller à l'onglet Logs",                      binding: { ctrl: true, key: "5" } },
   { id: "goto-tab-6",      group: "Navigation", description: "Aller à l'onglet Paramètres",                binding: { ctrl: true, key: "6" } },
+  // Actions sur le fichier focalisé de la liste (anciennes touches fixes I / A / R / M).
+  { id: "file-info",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir les infos du fichier",          binding: { key: "i" } },
+  { id: "file-thumbnail", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir l'aperçu (thumbnail)",          binding: { key: "a" } },
+  { id: "file-ffmpeg",    group: "Sélection clavier (liste de fichiers)", description: "Afficher la commande FFmpeg",          binding: { key: "f" } },
+  { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer le fichier (fenêtre)",         binding: { key: "r" } },
+  { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
   { id: "toggle-modal",    group: "Interface",  description: "Afficher / masquer la liste des raccourcis", binding: { ctrl: true, key: ":" } },
 ];
 
@@ -152,3 +165,47 @@ class ShortcutsStore {
 }
 
 export const shortcutsStore = new ShortcutsStore();
+
+// ── Libellés texte (infobulles, menus) ─────────────────
+// Les raccourcis étant configurables, ces helpers lisent TOUJOURS le store :
+// appelés dans un template/$derived, ils se mettent à jour dès qu'un raccourci
+// est modifié (ou réinitialisé) dans l'onglet Raccourcis.
+
+const TEXT_KEY_LABELS: Record<string, string> = {
+  " ": "Espace",
+  Enter: "Entrée",
+  Escape: "Échap",
+  Delete: "Suppr",
+  Backspace: "Retour arrière",
+  Tab: "Tab",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+};
+
+/** Binding → texte brut lisible : « Ctrl+Maj+O », « F2 », « Suppr ». */
+export function bindingText(b: Binding): string {
+  const parts: string[] = [];
+  if (b.ctrl) parts.push("Ctrl");
+  if (b.alt) parts.push("Alt");
+  if (b.shift) parts.push("Maj");
+  parts.push(TEXT_KEY_LABELS[b.key] ?? (b.key.length === 1 ? b.key.toUpperCase() : b.key));
+  return parts.join("+");
+}
+
+/** Raccourci actuel (défaut ou personnalisé) d'une action, ou null si inconnu. */
+export function shortcutLabel(id: ShortcutId): string | null {
+  const s = shortcutsStore.shortcuts.find((d) => d.id === id);
+  return s ? bindingText(s.binding) : null;
+}
+
+/**
+ * Ajoute le(s) raccourci(s) actuel(s) à un libellé d'infobulle :
+ *   withShortcut("Ajouter des fichiers", "add-files") → "Ajouter des fichiers (Ctrl+O)"
+ * Plusieurs ids → « (Ctrl+5 / Ctrl+L) » (doublons retirés). Sans raccourci → libellé inchangé.
+ */
+export function withShortcut(text: string, ...ids: ShortcutId[]): string {
+  const labels = [...new Set(ids.map(shortcutLabel).filter((l): l is string => !!l))];
+  return labels.length ? `${text} (${labels.join(" / ")})` : text;
+}

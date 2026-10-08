@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
   import { theme } from "$lib/stores/theme.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatSize } from "$lib/utils";
@@ -38,6 +40,13 @@
       await encoder.resetOutputDirToDefault();
     } catch { /* silently ignore */ }
   }
+
+  // Raccourci « Vider la session » (configurable) : dispatché par ShortcutManager.
+  onMount(() => {
+    const onClear = () => { handleRefresh(); };
+    window.addEventListener("shortcut:clear-session", onClear);
+    return () => window.removeEventListener("shortcut:clear-session", onClear);
+  });
 
   // ── Métriques ─────────────────────────────────────────────────────────────
   let totalSize  = $derived(encoder.files.reduce((a, f) => a + (f.size_mb ?? 0), 0));
@@ -92,7 +101,7 @@
         type="button"
         onclick={handleRefresh}
         class="util-btn"
-        title="Vider la session"
+        title={withShortcut("Vider la session", "clear-session")}
         aria-label="Vider la session"
       >
         <RefreshCw class="w-[14px] h-[14px]" aria-hidden="true" />
@@ -101,7 +110,7 @@
         type="button"
         onclick={() => window.dispatchEvent(new CustomEvent("shortcut:toggle-modal"))}
         class="util-btn"
-        title="Raccourcis clavier (Ctrl+:)"
+        title={withShortcut("Raccourcis clavier", "toggle-modal")}
         aria-label="Raccourcis clavier"
       >
         <Keyboard class="w-[14px] h-[14px]" aria-hidden="true" />

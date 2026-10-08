@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ShortcutKbd from "$components/ShortcutKbd.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
   import type { AppFile, StreamInfo, MediaKind } from "$lib/stores/types";
@@ -408,6 +409,7 @@
     >
       <Tag class="w-3.5 h-3.5 shrink-0" />
       Infos
+      <ShortcutKbd id="file-info" />
     </button>
 
     <!-- Aperçu thumbnail -->
@@ -420,6 +422,7 @@
     >
       <ScanEye class="w-3.5 h-3.5 shrink-0" />
       Aperçu
+      <ShortcutKbd id="file-thumbnail" />
     </button>
 
     <!-- Commande FFmpeg -->
@@ -434,6 +437,7 @@
     >
       <Terminal class="w-3.5 h-3.5 shrink-0" />
       Commande FFmpeg
+      <ShortcutKbd id="file-ffmpeg" />
     </button>
 
     <!-- Renommer -->
@@ -446,6 +450,7 @@
     >
       <Tag class="w-3.5 h-3.5 shrink-0" />
       Renommer
+      <ShortcutKbd id="file-rename" />
     </button>
 
     <!-- Recalculer le nom (re-nettoyage avec les groupes actuels) -->
@@ -763,6 +768,7 @@
     >
       <Trash2 class="w-3.5 h-3.5 shrink-0" />
       Supprimer
+      <ShortcutKbd id="delete-selected" />
     </button>
   </div>
 {/if}

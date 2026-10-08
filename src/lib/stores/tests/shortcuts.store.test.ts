@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { eventKey, bindingEquals, bindingLabel, DEFAULTS } from "../shortcuts.store.svelte";
+import {
+  eventKey, bindingEquals, bindingLabel, DEFAULTS,
+  bindingText, shortcutLabel, withShortcut, shortcutsStore,
+  type ShortcutId,
+} from "../shortcuts.store.svelte";
 
 function keyEvent(overrides: Partial<KeyboardEvent> & { key: string; code?: string }): KeyboardEvent {
   return {
@@ -94,5 +98,81 @@ describe("DEFAULTS", () => {
         expect(bindingEquals(DEFAULTS[i].binding, DEFAULTS[j].binding)).toBe(false);
       }
     }
+  });
+});
+
+describe("bindingText (libellés d'infobulle)", () => {
+  it("formate les modificateurs dans l'ordre Ctrl, Alt, Maj", () => {
+    expect(bindingText({ ctrl: true, key: "o" })).toBe("Ctrl+O");
+    expect(bindingText({ ctrl: true, shift: true, key: "o" })).toBe("Ctrl+Maj+O");
+    expect(bindingText({ ctrl: true, alt: true, shift: true, key: "x" })).toBe("Ctrl+Alt+Maj+X");
+  });
+
+  it("traduit les touches spéciales en français", () => {
+    expect(bindingText({ key: "Delete" })).toBe("Suppr");
+    expect(bindingText({ key: " " })).toBe("Espace");
+    expect(bindingText({ ctrl: true, key: "Enter" })).toBe("Ctrl+Entrée");
+    expect(bindingText({ key: "F2" })).toBe("F2");
+    expect(bindingText({ ctrl: true, key: ":" })).toBe("Ctrl+:");
+  });
+});
+
+describe("shortcutLabel / withShortcut (raccourcis configurables)", () => {
+  const id: ShortcutId = "add-files";
+
+  it("renvoie le raccourci par défaut", () => {
+    shortcutsStore.reset();
+    expect(shortcutLabel(id)).toBe("Ctrl+O");
+    expect(withShortcut("Ajouter des fichiers", id)).toBe("Ajouter des fichiers (Ctrl+O)");
+  });
+
+  it("suit un raccourci personnalisé, puis sa réinitialisation", () => {
+    shortcutsStore.set(id, { ctrl: true, alt: true, key: "P" });
+    expect(shortcutLabel(id)).toBe("Ctrl+Alt+P");
+    expect(withShortcut("Ajouter des fichiers", id)).toBe("Ajouter des fichiers (Ctrl+Alt+P)");
+
+    shortcutsStore.reset(id);
+    expect(shortcutLabel(id)).toBe("Ctrl+O");
+  });
+
+  it("combine plusieurs raccourcis sans doublon", () => {
+    shortcutsStore.reset();
+    expect(withShortcut("Logs", "goto-tab-5", "goto-logs")).toBe("Logs (Ctrl+5 / Ctrl+L)");
+    shortcutsStore.set("goto-logs", { ctrl: true, key: "5" });
+    expect(withShortcut("Logs", "goto-tab-5", "goto-logs")).toBe("Logs (Ctrl+5)");
+    shortcutsStore.reset();
+  });
+
+  it("laisse le libellé intact si l'action est inconnue", () => {
+    expect(shortcutLabel("nope" as ShortcutId)).toBeNull();
+    expect(withShortcut("Texte", "nope" as ShortcutId)).toBe("Texte");
+  });
+});
+
+describe("raccourcis du fichier focalisé et de la session", () => {
+  const byId = (id: string) => DEFAULTS.find((d) => d.id === id)!;
+
+  it("reprend les anciennes touches fixes I / A / R / M et ajoute F pour la commande FFmpeg", () => {
+    expect(byId("file-info").binding).toEqual({ key: "i" });
+    expect(byId("file-thumbnail").binding).toEqual({ key: "a" });
+    expect(byId("file-rename").binding).toEqual({ key: "r" });
+    expect(byId("file-menu").binding).toEqual({ key: "m" });
+    expect(byId("file-ffmpeg").binding).toEqual({ key: "f" });
+  });
+
+  it("définit un raccourci pour vider la session (Ctrl+Maj+Suppr)", () => {
+    expect(byId("clear-session").binding).toEqual({ ctrl: true, shift: true, key: "Delete" });
+    shortcutsStore.reset();
+    expect(shortcutLabel("clear-session")).toBe("Ctrl+Maj+Suppr");
+    expect(withShortcut("Vider la session", "clear-session")).toBe("Vider la session (Ctrl+Maj+Suppr)");
+  });
+
+  it("les libellés suivent une personnalisation (ex. Infos : I → Alt+Entrée)", () => {
+    shortcutsStore.reset();
+    expect(shortcutLabel("file-info")).toBe("I");
+    shortcutsStore.set("file-info", { alt: true, key: "Enter" });
+    expect(shortcutLabel("file-info")).toBe("Alt+Entrée");
+    shortcutsStore.reset("file-info");
+    expect(shortcutLabel("file-info")).toBe("I");
   });
 });

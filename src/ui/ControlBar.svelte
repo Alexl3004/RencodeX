@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import {
     X,
@@ -72,7 +73,7 @@
         onclick={() =>
           encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding()}
         class="cb-btn cb-btn--ghost"
-        title={encoder.paused ? "Reprendre l'encodage" : "Mettre en pause"}
+        title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
       >
         {#if encoder.paused}
           <PlayCircle class="cb-icon" />
@@ -99,7 +100,7 @@
         onclick={() => encoder.startEncoding()}
         disabled={!canEncode}
         class="cb-btn cb-btn--primary"
-        title={canEncode ? encodeLabel : "Aucun fichier prêt"}
+        title={canEncode ? withShortcut(encodeLabel, "start-encoding") : "Aucun fichier prêt"}
       >
         <Play class="cb-icon" fill="currentColor" stroke="none" />
         <span>{encodeLabel}</span>

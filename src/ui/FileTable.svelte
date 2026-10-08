@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
   import { encoder} from "$lib/stores/encoder.svelte";
   import { toasts } from "$lib/stores/toasts.svelte";
   import { type AppFile } from "$lib/stores/types";
@@ -258,58 +259,72 @@
     // Suppr / Retour / F2 : gérés via ShortcutManager (raccourcis configurables),
     // voir handleDeleteSelected / handleRenameFocused ci-dessous.
 
-    // ── Raccourcis sur la ligne focalisée ──────────────────────────────────
-    if (!focusedPath) return;
-    const focusedFile = files[focusedIndex];
-    if (!focusedFile) return;
 
-    // i → Infos
-    if (e.key === "i" && !e.ctrlKey && !e.metaKey) {
-      e.preventDefault();
-      const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
-      const rect = row?.getBoundingClientRect();
-      const x = rect ? rect.right - 200 : window.innerWidth / 2;
-      const y = rect ? rect.bottom + 4 : window.innerHeight / 2;
-      infoPath = focusedFile.path;
-      infoPosition = { x, y };
-      return;
-    }
+    // Infos / Aperçu / Commande FFmpeg / Renommer / Menu contextuel : plus de touches
+    // codées en dur ici — ce sont des raccourcis configurables (voir openInfoFocused…).
+  }
 
-    // a → Aperçu thumbnail
-    if (e.key === "a" && !e.ctrlKey && !e.metaKey) {
-      e.preventDefault();
-      const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
-      const rect = row?.getBoundingClientRect();
-      const x = rect ? rect.right - 200 : window.innerWidth / 2;
-      const y = rect ? rect.bottom + 4 : window.innerHeight / 2;
-      thumbPath = focusedFile.path;
-      thumbOutputPath = focusedFile.status === "done" ? (focusedFile.result?.path ?? null) : null;
-      thumbPosition = { x, y };
-      return;
-    }
+  // ── Actions sur le fichier focalisé (raccourcis configurables) ───────────────
+  // Déclenchées par ShortcutManager via les events « shortcut:file-* ». Touches par
+  // défaut : I, A, F, R, M — modifiables dans Paramètres › Raccourcis.
+  function focusedRow() {
+    if (!focusedPath) return null;
+    const file = filteredFiles[focusedIndex];
+    if (!file) return null;
+    const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
+    return { file, rect: row?.getBoundingClientRect() };
+  }
 
-    // r → Renommer
-    if (e.key === "r" && !e.ctrlKey && !e.metaKey) {
-      e.preventDefault();
-      const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
-      const rect = row?.getBoundingClientRect();
-      const x = rect ? rect.left + 8 : window.innerWidth / 2;
-      const y = rect ? rect.bottom + 4 : window.innerHeight / 2;
-      renamePath = focusedFile.path;
-      renamePosition = { x, y };
-      return;
-    }
+  function openInfoFocused() {
+    const t = focusedRow();
+    if (!t) return;
+    infoPath = t.file.path;
+    infoPosition = {
+      x: t.rect ? t.rect.right - 200 : window.innerWidth / 2,
+      y: t.rect ? t.rect.bottom + 4 : window.innerHeight / 2,
+    };
+  }
 
-    // m → Ouvrir le menu contextuel
-    if (e.key === "m" && !e.ctrlKey && !e.metaKey) {
-      e.preventDefault();
-      const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
-      const rect = row?.getBoundingClientRect();
-      const x = rect ? rect.left + 32 : window.innerWidth / 2;
-      const y = rect ? rect.bottom + 2 : window.innerHeight / 2;
-      ctxMenu = { x, y, file: focusedFile };
-      return;
-    }
+  function openThumbnailFocused() {
+    const t = focusedRow();
+    if (!t) return;
+    thumbPath = t.file.path;
+    thumbOutputPath = t.file.status === "done" ? (t.file.result?.path ?? null) : null;
+    thumbPosition = {
+      x: t.rect ? t.rect.right - 200 : window.innerWidth / 2,
+      y: t.rect ? t.rect.bottom + 4 : window.innerHeight / 2,
+    };
+  }
+
+  function openFfmpegFocused() {
+    const t = focusedRow();
+    // Même garde que l'entrée du menu contextuel (commande indisponible tant que le fichier n'est pas analysé).
+    if (!t || ["pending", "analysing", "error"].includes(t.file.status)) return;
+    ffmpegPath = t.file.path;
+    ffmpegPosition = {
+      x: t.rect ? t.rect.right - 200 : window.innerWidth / 2,
+      y: t.rect ? t.rect.bottom + 4 : window.innerHeight / 2,
+    };
+  }
+
+  function openRenameFocused() {
+    const t = focusedRow();
+    if (!t) return;
+    renamePath = t.file.path;
+    renamePosition = {
+      x: t.rect ? t.rect.left + 8 : window.innerWidth / 2,
+      y: t.rect ? t.rect.bottom + 4 : window.innerHeight / 2,
+    };
+  }
+
+  function openMenuFocused() {
+    const t = focusedRow();
+    if (!t) return;
+    ctxMenu = {
+      x: t.rect ? t.rect.left + 32 : window.innerWidth / 2,
+      y: t.rect ? t.rect.bottom + 2 : window.innerHeight / 2,
+      file: t.file,
+    };
   }
 
   function scrollToFocused(index: number) {
@@ -334,6 +349,14 @@
     window.addEventListener("shortcut:deselect-all", onDeselectAll as EventListener);
     window.addEventListener("shortcut:delete-selected", onDelete);
     window.addEventListener("shortcut:rename-file", onRename);
+    const fileActions: Record<string, () => void> = {
+      "shortcut:file-info": openInfoFocused,
+      "shortcut:file-thumbnail": openThumbnailFocused,
+      "shortcut:file-ffmpeg": openFfmpegFocused,
+      "shortcut:file-rename": openRenameFocused,
+      "shortcut:file-menu": openMenuFocused,
+    };
+    for (const [name, handler] of Object.entries(fileActions)) window.addEventListener(name, handler);
     window.addEventListener("keydown", onKeyNav);
 
     unlistenSelectAll = () => window.removeEventListener("shortcut:select-all", onSelectAll as EventListener);
@@ -344,6 +367,7 @@
       unlistenDeselectAll?.();
       window.removeEventListener("shortcut:delete-selected", onDelete);
       window.removeEventListener("shortcut:rename-file", onRename);
+      for (const [name, handler] of Object.entries(fileActions)) window.removeEventListener(name, handler);
       window.removeEventListener("keydown", onKeyNav);
     };
   });
@@ -795,7 +819,7 @@
             deleteFiles([...encoder.selectedForEncoding]);
           }
         }}
-        title={encoder.selectedForEncoding.size > 0 ? `Supprimer les ${encoder.selectedForEncoding.size} fichiers sélectionnés` : "Aucun fichier sélectionné"}
+        title={encoder.selectedForEncoding.size > 0 ? withShortcut(`Supprimer les ${encoder.selectedForEncoding.size} fichiers sélectionnés`, "delete-selected") : "Aucun fichier sélectionné"}
         aria-label="Supprimer les fichiers sélectionnés"
         class="delete-sel-btn"
         disabled={encoder.selectedForEncoding.size === 0 || encoder.encoding || encoder.extractingSubs}
@@ -913,6 +937,7 @@
               if (hasExtract) encoder.clearExtractSelection();
             }}
             disabled={!selMode || (selEncCount === 0 && selExtCount === 0)}
+            title={withShortcut("Tout désélectionner", "deselect-all")}
             class="micro-btn">Aucun</button
           >
           <button
@@ -933,6 +958,7 @@
                 );
             }}
             disabled={!selMode}
+            title={withShortcut("Tout sélectionner", "select-all")}
             class="micro-btn">Tout</button
           >
         </div>

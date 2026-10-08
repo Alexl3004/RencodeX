@@ -78,6 +78,13 @@
     topbar.activeTab = tab.id;
   }
 
+  // Actions sur le fichier focalisé : propres à l'onglet Accueil, exécutées par FileTable
+  // (qui connaît le fichier focalisé et la position de sa ligne).
+  function fileAction(name: string): boolean | void {
+    if (!topbar || topbar.activeTab !== "home") return false;
+    window.dispatchEvent(new CustomEvent(`shortcut:${name}`));
+  }
+
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
     "toggle-modal":   () => { showShortcuts = !showShortcuts; },
     "add-files":      () => { pickFiles(); },
@@ -107,6 +114,16 @@
     "deselect-all": () => {
       window.dispatchEvent(new CustomEvent("shortcut:deselect-all"));
     },
+    "clear-session": () => {
+      // Jamais pendant un encodage / une extraction (évite de perdre la file en cours).
+      if (encoder.encoding || encoder.extractingSubs) return false;
+      window.dispatchEvent(new CustomEvent("shortcut:clear-session"));
+    },
+    "file-info":      () => fileAction("file-info"),
+    "file-thumbnail": () => fileAction("file-thumbnail"),
+    "file-ffmpeg":    () => fileAction("file-ffmpeg"),
+    "file-rename":    () => fileAction("file-rename"),
+    "file-menu":      () => fileAction("file-menu"),
     "delete-selected": () => {
       if (!topbar || topbar.activeTab !== "home") return false;
       window.dispatchEvent(new CustomEvent("shortcut:delete-selected"));

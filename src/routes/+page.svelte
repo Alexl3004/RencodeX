@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withShortcut, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
   import { onMount } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
 
@@ -22,6 +23,18 @@
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
   let activeTab = $derived(topbar?.activeTab ?? "home");
   let TABS      = $derived(topbar?.TABS ?? []);
+
+  // Infobulle d'un onglet = libellé + raccourci(s) ACTUEL(S) (configurables).
+  // Ctrl+N suit la position de l'onglet (même logique que ShortcutManager.gotoTab) ;
+  // Logs / Paramètres ont en plus leur raccourci dédié.
+  function tabTip(tab: { id: string; label: string }): string {
+    const idx = TABS.findIndex((t) => t.id === tab.id);
+    const ids: ShortcutId[] = [];
+    if (idx >= 0 && idx < 6) ids.push(`goto-tab-${idx + 1}` as ShortcutId);
+    if (tab.id === "logs") ids.push("goto-logs");
+    if (tab.id === "settings") ids.push("goto-settings");
+    return withShortcut(tab.label, ...ids);
+  }
 
   onMount(async () => {
   await encoder.init();
@@ -56,6 +69,7 @@
       {@const isActive = activeTab === tab.id}
       <button type="button" role="tab" aria-selected={isActive}
         aria-label={tab.label}
+        title={!isActive ? tabTip(tab) : undefined}
         class="side-tab" class:side-tab--active={isActive}
         onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
         <div style="position:relative;display:flex;">
@@ -75,6 +89,7 @@
         {@const badge = tab.badge?.()}
         <button type="button" role="tab" aria-selected={isActive}
           aria-label={tab.label}
+          title={!isActive ? tabTip(tab) : undefined}
           class="side-tab" class:side-tab--active={isActive}
           onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
           <div style="position:relative;display:flex;">
@@ -94,6 +109,7 @@
       {@const isActive = activeTab === tab.id}
       <button type="button" role="tab" aria-selected={isActive}
         aria-label={tab.label}
+        title={!isActive ? tabTip(tab) : undefined}
         class="side-tab" class:side-tab--active={isActive}
         onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
         <div style="position:relative;display:flex;">
@@ -117,7 +133,7 @@
       {#each TABS.filter(t => t.id === "home") as tab}
         {@const isActive = activeTab === tab.id}
         <button type="button" role="tab" aria-selected={isActive}
-          aria-label={tab.label} title={!isActive ? tab.label : undefined}
+          aria-label={tab.label} title={!isActive ? tabTip(tab) : undefined}
           class="side-tab" class:side-tab--active={isActive}
           onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
           <tab.icon class="side-icon" aria-hidden="true" />
@@ -134,7 +150,7 @@
           {@const isActive = activeTab === tab.id}
           {@const badge = tab.badge?.()}
           <button type="button" role="tab" aria-selected={isActive}
-            aria-label={tab.label} title={!isActive ? tab.label : undefined}
+            aria-label={tab.label} title={!isActive ? tabTip(tab) : undefined}
             class="side-tab" class:side-tab--active={isActive}
             onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
             <tab.icon class="side-icon" aria-hidden="true" />
@@ -151,7 +167,7 @@
       {#each TABS.filter(t => t.id === "settings") as tab}
         {@const isActive = activeTab === tab.id}
         <button type="button" role="tab" aria-selected={isActive}
-          aria-label={tab.label} title={!isActive ? tab.label : undefined}
+          aria-label={tab.label} title={!isActive ? tabTip(tab) : undefined}
           class="side-tab" class:side-tab--active={isActive}
           onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
           <tab.icon class="side-icon" aria-hidden="true" />

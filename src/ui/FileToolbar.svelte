@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
@@ -111,7 +112,7 @@
       onclick={pickFiles}
       disabled={encoder.encoding}
       class="action-btn"
-      title="Ajouter des fichiers vidéo"
+      title={withShortcut("Ajouter des fichiers vidéo", "add-files")}
       aria-label="Ajouter des fichiers"
     >
       <File class="btn-icon" />
@@ -124,7 +125,7 @@
       onclick={pickFolder}
       disabled={encoder.encoding || scanning}
       class="action-btn"
-      title="Scanner un dossier"
+      title={withShortcut("Scanner un dossier", "scan-folder")}
       aria-label="Scanner un dossier"
     >
       {#if scanning}

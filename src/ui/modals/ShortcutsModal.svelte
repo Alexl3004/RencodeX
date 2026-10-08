@@ -24,10 +24,6 @@
       shortcuts: [
         { keys: ["↑ / ↓"],       description: "Déplacer le curseur" },
         { keys: ["⇧", "↑ / ↓"], description: "Étendre la sélection" },
-        { keys: ["I"],           description: "Ouvrir les infos du fichier" },
-        { keys: ["A"],           description: "Ouvrir l'aperçu (thumbnail)" },
-        { keys: ["R"],           description: "Renommer le fichier" },
-        { keys: ["M"],           description: "Ouvrir le menu contextuel" },
         { keys: ["↑ / ↓"],       description: "Naviguer dans le menu contextuel" },
         { keys: ["↵"],           description: "Confirmer l'action du menu" },
       ],
@@ -50,7 +46,11 @@
       g.shortcuts.push(...extras);
       byLabel.set(label, g);
     }
-    for (const g of STATIC_GROUPS) byLabel.set(g.label, g);
+    // Un groupe statique est FUSIONNÉ avec le groupe du store de même nom (ses lignes en premier).
+    for (const g of STATIC_GROUPS) {
+      const existing = byLabel.get(g.label);
+      byLabel.set(g.label, existing ? { label: g.label, shortcuts: [...g.shortcuts, ...existing.shortcuts] } : g);
+    }
 
     const known = ORDER.filter((l) => byLabel.has(l)).map((l) => byLabel.get(l)!);
     // Groupes ajoutés plus tard dans le store : conservés en fin de liste.
