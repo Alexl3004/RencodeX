@@ -2,12 +2,13 @@
   import { stats } from "$lib/stores/stats.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { navMemory } from "$lib/stores/nav.svelte";
-  import { BarChart3, Subtitles, History } from "@lucide/svelte";
+  import { BarChart3, Subtitles, History, FileVideo } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { onMount } from "svelte";
 
   import EncodageTab from "./EncodageTab.svelte";
   import HistoryTab from "./HistoryTab.svelte";
+  import FilesTab from "./FilesTab.svelte";
   import ExtractionTab from "./ExtractionTab.svelte";
 
   onMount(() => {
@@ -42,7 +43,7 @@
   let hasExtractData = $derived(totalExtractLaunched > 0);
 
   // ── Navigation ──────────────────────────────────────────────────────────
-  type SectionId = "encodage" | "historique" | "extraction";
+  type SectionId = "encodage" | "historique" | "fichiers" | "extraction";
   let activeSection = $state<SectionId>(navMemory.dashboard as SectionId);
   $effect(() => { navMemory.dashboard = activeSection; });
 
@@ -61,6 +62,7 @@
       label: "Sessions",
       tabs: [
         { id: "historique", label: "Historique", icon: History,   desc: "Sessions · records"     },
+        { id: "fichiers",   label: "Fichiers",   icon: FileVideo, desc: "Détail · réglages"      },
       ],
     },
   ];
@@ -134,6 +136,8 @@
         {recordBestRatio}
         {encodeSessions}
       />
+    {:else if activeSection === "fichiers"}
+      <FilesTab loaded={stats.loaded} rows={stats.encodedFiles} />
     {:else if activeSection === "extraction"}
       <ExtractionTab
         {hasExtractData}

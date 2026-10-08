@@ -82,6 +82,22 @@ pub async fn load_stats() -> Stats {
     }
 }
 
+/// Historique détaillé par fichier (taille, durée, temps d'encodage, CRF, preset, mode vidéo).
+/// `limit` : 2000 par défaut, plafonné à 10 000.
+#[tauri::command]
+pub async fn load_encoded_files(
+    limit: Option<u64>,
+) -> Vec<crate::models::EncodedFileRow> {
+    let limit = limit.unwrap_or(2000).clamp(1, 10_000);
+    match crate::db::load_encoded_files_from_db(limit).await {
+        Ok(rows) => rows,
+        Err(e) => {
+            eprintln!("[stats] Erreur lecture encoded_files : {}", e);
+            Vec::new()
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn save_stats(stats: Stats) -> Result<(), String> {
     crate::db::save_stats_to_db(&stats).await.map_err(|e| e.to_string())

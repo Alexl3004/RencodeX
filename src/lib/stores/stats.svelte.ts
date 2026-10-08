@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeSummary } from "./types";
+import type { EncodedFileRow } from "./encodedFiles";
 
 // ── Record d'un fichier ────────────────────────────────────────────────────
 interface FileRecord {
@@ -81,6 +82,16 @@ function createStats() {
   let recordBestRatio      = $state<FileRecord | null>(null);
   let encodeSessions       = $state<EncodeSession[]>([]);
   let extractSessions      = $state<ExtractSession[]>([]);
+  let encodedFiles         = $state<EncodedFileRow[]>([]);
+
+  // Historique détaillé par fichier : chargé à part (table `encoded_files`).
+  async function loadEncodedFiles() {
+    try {
+      encodedFiles = await invoke<EncodedFileRow[]>("load_encoded_files", { limit: 2000 });
+    } catch (e) {
+      console.error("Impossible de charger l'historique par fichier :", e);
+    }
+  }
 
   // ── Persistance ─────────────────────────────────────────────────────────
 
@@ -133,6 +144,7 @@ function createStats() {
       recordBestRatio      = raw.record_best_ratio      ?? null;
       encodeSessions       = raw.encode_sessions        ?? [];
       extractSessions      = raw.extract_sessions       ?? [];
+      await loadEncodedFiles();
 
     } catch (e) {
       console.error("Impossible de charger les statistiques :", e);
@@ -189,6 +201,8 @@ function createStats() {
     lastUpdated = new Date().toISOString();
 
     await persist();
+    // Les lignes `encoded_files` sont écrites côté Rust à chaque fichier terminé.
+    await loadEncodedFiles();
   }
 
   // ── Extraction ───────────────────────────────────────────────────────────
@@ -249,6 +263,7 @@ function createStats() {
     recordBestRatio      = e.record_best_ratio;
     encodeSessions       = e.encode_sessions;
     extractSessions      = e.extract_sessions;
+    encodedFiles         = [];
 
     try {
       await invoke("reset_stats");
@@ -276,11 +291,13 @@ function createStats() {
     get recordBestRatio()    { return recordBestRatio; },
     get encodeSessions()     { return encodeSessions; },
     get extractSessions()    { return extractSessions; },
+    get encodedFiles()       { return encodedFiles; },
     get totalExtractedFiles()  { return totalExtractedFiles; },
     get totalExtractLaunched() { return totalExtractLaunched; },
     get totalTracksExtracted() { return totalTracksExtracted; },
     get avgTracksPerFile()     { return totalExtractedFiles > 0 ? totalTracksExtracted / totalExtractedFiles : 0; },
     init,
+    loadEncodedFiles,
     recordSummary,
     recordExtraction,
     reset,

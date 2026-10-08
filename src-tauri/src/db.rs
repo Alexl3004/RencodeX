@@ -9,13 +9,13 @@ use std::time::Duration;
 use once_cell::sync::OnceCell;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectOptions, Database, DatabaseConnection,
-    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
+    EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
 };
 
 use crate::entities::{
     encode_sessions, encoded_files, extract_sessions, file_records, stats,
 };
-use crate::models::{EncodeSession, ExtractSession, FileRecord, Stats};
+use crate::models::{EncodeSession, EncodedFileRow, ExtractSession, FileRecord, Stats};
 
 // ── Handle global ─────────────────────────────────────────────────────────────
 
@@ -435,6 +435,32 @@ pub async fn record_encoded_file(
     .insert(db)
     .await?;
     Ok(())
+}
+
+/// Historique détaillé par fichier, du plus récent au plus ancien (au plus `limit` lignes).
+/// Renvoie une liste vide si la base n'est pas initialisée.
+pub async fn load_encoded_files_from_db(limit: u64) -> Result<Vec<EncodedFileRow>, sea_orm::DbErr> {
+    let Some(db) = DB.get() else { return Ok(Vec::new()) };
+    let rows = encoded_files::Entity::find()
+        .order_by_desc(encoded_files::Column::Id)
+        .limit(limit)
+        .all(db)
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| EncodedFileRow {
+            name: r.name,
+            original_mb: r.original_mb,
+            encoded_mb: r.encoded_mb,
+            ratio_pct: r.ratio_pct,
+            duration_s: r.duration_s,
+            encode_secs: r.encode_secs,
+            encoded_at: r.encoded_at,
+            crf: r.crf,
+            preset: r.preset,
+            video_mode: r.video_mode,
+        })
+        .collect())
 }
 
 // ── Helpers privés ────────────────────────────────────────────────────────────

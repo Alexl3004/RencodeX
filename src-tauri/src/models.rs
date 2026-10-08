@@ -604,6 +604,23 @@ pub struct ExtractSession {
     #[serde(default)] pub tracks: u32,
 }
 
+/// Ligne de l'historique détaillé par fichier (`encoded_files`), exposée au dashboard.
+/// `crf` / `preset` / `video_mode` valent 0 / "" / "" pour les fichiers encodés
+/// avant l'ajout de ces colonnes.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct EncodedFileRow {
+    pub name: String,
+    pub original_mb: f64,
+    pub encoded_mb: f64,
+    pub ratio_pct: f64,
+    pub duration_s: f64,
+    pub encode_secs: f64,
+    pub encoded_at: String,
+    pub crf: i32,
+    pub preset: String,
+    pub video_mode: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Stats {
     #[serde(default)] pub total_files:             u32,
