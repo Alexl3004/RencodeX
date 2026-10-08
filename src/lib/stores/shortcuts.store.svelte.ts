@@ -10,6 +10,7 @@ export type ShortcutId =
   | "scan-folder"
   | "start-encoding"
   | "pause-resume"
+  | "cycle-preset"
   | "goto-settings"
   | "goto-logs"
   | "goto-tab-1"
@@ -49,6 +50,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "deselect-all",    group: "Fichiers",   description: "Tout désélectionner",                        binding: { ctrl: true, shift: true, key: "a" } },
   { id: "start-encoding",  group: "Encodage",   description: "Lancer l'encodage",                          binding: { ctrl: true, key: "Enter" } },
   { id: "pause-resume",    group: "Encodage",   description: "Pause / Reprendre",                          binding: { key: " " } },
+  { id: "cycle-preset",    group: "Encodage",   description: "Changer de préréglage (suivant)",             binding: { ctrl: true, key: "p" } },
   { id: "goto-settings",   group: "Navigation", description: "Aller aux Paramètres",                       binding: { ctrl: true, key: "," } },
   { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
   { id: "goto-tab-1",      group: "Navigation", description: "Aller à l'onglet Accueil",                   binding: { ctrl: true, key: "1" } },

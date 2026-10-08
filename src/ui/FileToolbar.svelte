@@ -148,7 +148,7 @@
       <Popover.Trigger
         disabled={encoder.encoding}
         class="preset-trigger"
-        title="Changer de préréglage d'encodage"
+        title={withShortcut("Changer de préréglage d'encodage", "cycle-preset")}
       >
         
         <span class="preset-trigger-label">{activePresetLabel}</span>

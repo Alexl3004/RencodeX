@@ -101,6 +101,14 @@ describe("DEFAULTS", () => {
   });
 });
 
+describe("cycle-preset", () => {
+  it("existe par défaut (Ctrl+P) et apparaît dans l'infobulle", () => {
+    const d = DEFAULTS.find((x) => x.id === "cycle-preset")!;
+    expect(d.binding).toEqual({ ctrl: true, key: "p" });
+    expect(withShortcut("Changer de préréglage", "cycle-preset")).toBe("Changer de préréglage (Ctrl+P)");
+  });
+});
+
 describe("bindingText (libellés d'infobulle)", () => {
   it("formate les modificateurs dans l'ordre Ctrl, Alt, Maj", () => {
     expect(bindingText({ ctrl: true, key: "o" })).toBe("Ctrl+O");

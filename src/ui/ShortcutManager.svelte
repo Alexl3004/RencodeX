@@ -95,6 +95,15 @@
       if (encoder.paused) encoder.resumeEncoding();
       else encoder.pauseEncoding();
     },
+    "cycle-preset":   () => {
+      // Jamais pendant un encodage (le sélecteur de préréglage est désactivé aussi).
+      if (encoder.encoding) return false;
+      const presets = encoder.allEncodePresets();
+      if (presets.length === 0) return false;
+      const idx  = presets.findIndex((p) => p.id === encoder.activePresetId);
+      const next = presets[(idx + 1) % presets.length]; // idx = -1 (« Personnalisé ») → 1er préréglage
+      encoder.applyPreset(next.id);
+    },
     "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
     "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },
     "goto-tab-1":     () => gotoTab(1),
