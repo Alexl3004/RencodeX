@@ -9,6 +9,7 @@
     totalExtractLaunched,
     avgTracksPerFile,
     extractSessions,
+    showSuccess = true,
   }: {
     hasExtractData: boolean;
     totalTracksExtracted: number;
@@ -16,6 +17,8 @@
     totalExtractLaunched: number;
     avgTracksPerFile: number;
     extractSessions: any[];
+    /** false quand un filtre de période est actif : « lancés » n'est pas daté. */
+    showSuccess?: boolean;
   } = $props();
 
   function shortDate(iso: string): string {
@@ -93,6 +96,7 @@
           {totalExtractedFiles} fichier{totalExtractedFiles > 1 ? "s" : ""} traité{totalExtractedFiles > 1 ? "s" : ""} avec succès
         </div>
       </div>
+      {#if showSuccess}
       <div class="hero-card hero-card--muted">
         <div class="hero-label hero-label--muted">
           <FileCheck2 class="w-3.5 h-3.5" />
@@ -101,6 +105,7 @@
         <div class="hero-value hero-value--muted">{successRate}%</div>
         <div class="hero-sub hero-sub--muted">{totalExtractedFiles} / {totalExtractLaunched} fichiers</div>
       </div>
+      {/if}
     </div>
 
     <!-- Stats grid -->
@@ -112,7 +117,9 @@
         </div>
         <div class="stat-value">
           {totalExtractedFiles}
-          <span class="stat-value-sub">/ {totalExtractLaunched}</span>
+          {#if showSuccess}
+            <span class="stat-value-sub">/ {totalExtractLaunched}</span>
+          {/if}
         </div>
       </div>
       <div class="stat-card accent-card">

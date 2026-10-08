@@ -38,6 +38,7 @@
     totalLaunched,
     // ── AJOUT ─────────────────────────────────────────────────────────────────
     encodeSessions,
+    showSuccess = true,
   }: {
     loaded: boolean;
     hasData: boolean;
@@ -53,6 +54,8 @@
     totalLaunched: number;
     // ── AJOUT ─────────────────────────────────────────────────────────────────
     encodeSessions: EncodeSession[];
+    /** false quand un filtre de période est actif : « lancés » n'est pas daté. */
+    showSuccess?: boolean;
   } = $props();
 
   let successRate = $derived(
@@ -193,11 +196,12 @@
         </div>
         <div class="stat-value">
           {totalFiles}
-          {#if totalLaunched > totalFiles}
+          {#if showSuccess && totalLaunched > totalFiles}
             <span class="stat-value-sub">/ {totalLaunched}</span>
           {/if}
         </div>
       </div>
+      {#if showSuccess}
       <div class="stat-card {successRate < 80 ? 'stat-card--warn' : successRate === 100 ? 'stat-card--ok' : ''}">
         <div class="stat-icon-row">
           <FileCheck2 class="w-4 h-4 stat-icon" />
@@ -205,6 +209,7 @@
         </div>
         <div class="stat-value {successRate < 80 ? 'stat-value--warn' : 'stat-value--ok'}">{successRate}%</div>
       </div>
+      {/if}
       <div class="stat-card">
         <div class="stat-icon-row">
           <TrendingDown class="w-4 h-4 stat-icon" />

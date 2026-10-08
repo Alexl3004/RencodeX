@@ -8,6 +8,7 @@
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { sidebar } from "$lib/stores/sidebar.svelte";
+  import { toasts } from "$lib/stores/toasts.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
   import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
@@ -109,6 +110,7 @@
       const idx  = presets.findIndex((p) => p.id === encoder.activePresetId);
       const next = presets[(idx + 1) % presets.length]; // idx = -1 (« Personnalisé ») → 1er préréglage
       encoder.applyPreset(next.id);
+      toasts.info(`Préréglage : ${next.label}`, { duration: 1000 });
     },
     "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
     "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },

@@ -1,26 +1,60 @@
 <!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. -->
 <script lang="ts">
-  import { RotateCcw, Pencil, Check, X } from "@lucide/svelte";
+  import { RotateCcw, Pencil, Check, X, Search } from "@lucide/svelte";
   import {
     shortcutsStore,
     bindingLabel,
+    bindingText,
     type ShortcutId,
     type Binding,
   } from "$lib/stores/shortcuts.store.svelte";
   import KeyCapture from "$components/KeyCapture.svelte";
 
-  const groups = $derived(
-    [...new Set(shortcutsStore.shortcuts.map((s) => s.group))].map((g) => ({
-      label: g,
-      shortcuts: shortcutsStore.shortcuts.filter((s) => s.group === g),
-    })),
-  );
-
   let editingId = $state<ShortcutId | null>(null);
   let pendingBind = $state<Binding | null>(null);
+
+  // ── Filtre ────────────────────────────────────────────────────────────────
+  let filter = $state("");
+
+  /** Minuscules + sans accents : « eteindre » trouve « Éteindre ». */
+  const norm = (str: string) =>
+    str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  /** Tous les mots saisis doivent être présents (ET), dans n'importe quel ordre. */
+  const terms = $derived(norm(filter).split(/\s+/).filter(Boolean));
+
+  function matches(s: { id: ShortcutId; group: string; description: string; binding: Binding }) {
+    if (editingId === s.id) return true; // ne jamais faire disparaître la ligne en cours d'édition
+    if (terms.length === 0) return true;
+    const hay = norm(
+      `${s.description} ${s.group} ${bindingText(s.binding)} ${bindingLabel(s.binding).join(" ")}`,
+    );
+    return terms.every((t) => hay.includes(t));
+  }
+
+  const groups = $derived(
+    [...new Set(shortcutsStore.shortcuts.map((s) => s.group))]
+      .map((g) => ({
+        label: g,
+        shortcuts: shortcutsStore.shortcuts.filter((s) => s.group === g && matches(s)),
+      }))
+      .filter((g) => g.shortcuts.length > 0),
+  );
+
+  const total = $derived(shortcutsStore.shortcuts.length);
+  const shown = $derived(groups.reduce((n, g) => n + g.shortcuts.length, 0));
+
   const conflictWith = $derived(
     pendingBind && editingId ? (shortcutsStore.conflict(pendingBind, editingId) ?? null) : null,
   );
+
+  function onFilterKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && filter) {
+      e.preventDefault();
+      e.stopPropagation();
+      filter = "";
+    }
+  }
 
   function startEdit(id: ShortcutId) {
     editingId = id;
@@ -55,6 +89,35 @@
       RÉINITIALISER TOUT
     </button>
   </header>
+
+  <div class="search-block">
+    <div class="search-wrap">
+      <Search class="w-3 h-3 search-icon" />
+      <input
+        type="text"
+        class="search-input"
+        bind:value={filter}
+        onkeydown={onFilterKeydown}
+        placeholder="Filtrer par action, groupe ou touche…"
+        aria-label="Filtrer les raccourcis"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      {#if filter}
+        <button type="button" class="search-clear" onclick={() => (filter = "")}
+          title="Effacer le filtre" aria-label="Effacer le filtre">
+          <X class="w-3 h-3" />
+        </button>
+      {/if}
+    </div>
+    <span class="search-count" aria-live="polite">
+      {filter.trim() ? `${shown} / ${total}` : `${total}`} raccourcis
+    </span>
+  </div>
+
+  {#if groups.length === 0}
+    <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
+  {/if}
 
   {#each groups as group (group.label)}
     <div>
@@ -155,6 +218,63 @@
   .icon-btn-inline:disabled {
     opacity: 0.35;
     cursor: not-allowed;
+  }
+
+  /* Filtre */
+  .search-block {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  :global(.search-wrap .search-icon) {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-subtext2);
+    pointer-events: none;
+  }
+  .search-input {
+    width: 100%;
+    padding: 7px 30px 7px 30px;
+  }
+  .search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    color: var(--color-subtext);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+  }
+  .search-clear:hover {
+    color: var(--color-text);
+  }
+  .search-count {
+    font-family: var(--font-mono), monospace;
+    font-size: 10px;
+    color: var(--color-subtext);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .empty {
+    padding: 24px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--color-subtext);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
   }
 
   /* Liste de raccourcis : carte bordée, lignes séparées */

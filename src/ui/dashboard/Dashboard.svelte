@@ -1,7 +1,7 @@
 <script lang="ts">
   import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
-  import { stats } from "$lib/stores/stats.svelte";
+  import { stats, type FileRecord } from "$lib/stores/stats.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { navMemory } from "$lib/stores/nav.svelte";
   import { BarChart3, Subtitles, History, FileVideo } from "@lucide/svelte";
@@ -19,30 +19,85 @@
 
   let { onClose }: { onClose?: () => void } = $props();
 
-  // ── Stats dérivées ──────────────────────────────────────────────────────
-  let totalFiles = $derived(stats.totalFiles);
-  let totalLaunched = $derived(stats.totalLaunched);
-  let totalSavedMb = $derived(stats.totalSavedMb);
-  let totalOriginalMb = $derived(stats.totalOriginalMb);
-  let totalEncodedMb = $derived(stats.totalEncodedMb);
-  let avgInputMb = $derived(stats.avgInputMb);
-  let avgOutputMb = $derived(stats.avgOutputMb);
-  let avgRatioPct = $derived(stats.avgRatioPct);
-  let avgSecs = $derived(stats.avgSecs);
-  let totalSecs = $derived(stats.totalSecs);
-  let totalExtractedFiles = $derived(stats.totalExtractedFiles);
-  let totalExtractLaunched = $derived(stats.totalExtractLaunched);
-  let totalTracksExtracted = $derived(stats.totalTracksExtracted);
-  let avgTracksPerFile = $derived(stats.avgTracksPerFile);
-  let recordHeaviest = $derived(stats.recordHeaviest);
-  let recordBestRatio = $derived(stats.recordBestRatio);
-  let encodeSessions = $derived(stats.encodeSessions);
-  let extractSessions = $derived(stats.extractSessions);
-  let hasData = $derived(totalFiles > 0);
-  let lastSession = $derived(
-    encodeSessions.length > 0 ? encodeSessions[0] : null,
+  // ── Période ─────────────────────────────────────────────────────────────
+  // « Tout » = compteurs cumulés exacts du store. 7 j / 30 j = recalcul à partir
+  // des sessions (datées) et de l'historique par fichier (`encoded_files`),
+  // car les compteurs cumulés n'ont pas de date.
+  type Period = "7d" | "30d" | "all";
+  const PERIODS: { id: Period; label: string; days: number | null }[] = [
+    { id: "7d",  label: "7 jours",  days: 7 },
+    { id: "30d", label: "30 jours", days: 30 },
+    { id: "all", label: "Tout",     days: null },
+  ];
+  let period = $state<Period>(navMemory.dashboardPeriod as Period);
+  $effect(() => { navMemory.dashboardPeriod = period; });
+
+  let isFiltered = $derived(period !== "all");
+  let periodLabel = $derived(PERIODS.find((p) => p.id === period)?.label ?? "");
+  let cutoff = $derived.by(() => {
+    const days = PERIODS.find((p) => p.id === period)?.days;
+    return days ? Date.now() - days * 86_400_000 : null;
+  });
+  const inPeriod = (iso: string) => cutoff === null || new Date(iso).getTime() >= cutoff;
+
+  // Données filtrées
+  let encodeSessions  = $derived(stats.encodeSessions.filter((s) => inPeriod(s.date)));
+  let extractSessions = $derived(stats.extractSessions.filter((s) => inPeriod(s.date)));
+  let periodRows = $derived(
+    isFiltered
+      ? stats.encodedFiles.filter((r) => r.original_mb > 0 && inPeriod(r.encoded_at))
+      : stats.encodedFiles,
   );
-  let hasExtractData = $derived(totalExtractLaunched > 0);
+
+  // Agrégats d'encodage de la période (uniquement utilisés si isFiltered)
+  let agg = $derived.by(() => {
+    const rows = periodRows.filter((r) => r.original_mb > 0);
+    const n = rows.length;
+    let orig = 0, enc = 0, ratioSum = 0;
+    let heaviest: FileRecord | null = null;
+    let best: FileRecord | null = null;
+    for (const r of rows) {
+      orig += r.original_mb;
+      enc += r.encoded_mb;
+      ratioSum += r.ratio_pct;
+      const rec: FileRecord = {
+        name: r.name, original_mb: r.original_mb, encoded_mb: r.encoded_mb, ratio_pct: r.ratio_pct,
+      };
+      if (!heaviest || r.original_mb > heaviest.original_mb) heaviest = rec;
+      if (!best || r.ratio_pct > best.ratio_pct) best = rec;
+    }
+    const secs = encodeSessions.reduce((a, s) => a + s.encode_secs, 0);
+    return { n, orig, enc, ratioSum, secs, heaviest, best };
+  });
+
+  let totalFiles      = $derived(isFiltered ? agg.n : stats.totalFiles);
+  let totalLaunched   = $derived(isFiltered ? agg.n : stats.totalLaunched);
+  let totalOriginalMb = $derived(isFiltered ? agg.orig : stats.totalOriginalMb);
+  let totalEncodedMb  = $derived(isFiltered ? agg.enc : stats.totalEncodedMb);
+  let totalSavedMb    = $derived(Math.max(0, totalOriginalMb - totalEncodedMb));
+  let avgInputMb      = $derived(isFiltered ? (agg.n ? agg.orig / agg.n : 0) : stats.avgInputMb);
+  let avgOutputMb     = $derived(isFiltered ? (agg.n ? agg.enc / agg.n : 0) : stats.avgOutputMb);
+  let avgRatioPct     = $derived(isFiltered ? (agg.n ? agg.ratioSum / agg.n : 0) : stats.avgRatioPct);
+  let totalSecs       = $derived(isFiltered ? agg.secs : stats.totalSecs);
+  let avgSecs         = $derived(isFiltered ? (agg.n ? agg.secs / agg.n : 0) : stats.avgSecs);
+  let recordHeaviest  = $derived(isFiltered ? agg.heaviest : stats.recordHeaviest);
+  let recordBestRatio = $derived(isFiltered ? agg.best : stats.recordBestRatio);
+
+  // Extraction
+  let totalExtractedFiles  = $derived(
+    isFiltered ? extractSessions.reduce((a, s) => a + s.files, 0) : stats.totalExtractedFiles,
+  );
+  let totalTracksExtracted = $derived(
+    isFiltered ? extractSessions.reduce((a, s) => a + s.tracks, 0) : stats.totalTracksExtracted,
+  );
+  let totalExtractLaunched = $derived(isFiltered ? totalExtractedFiles : stats.totalExtractLaunched);
+  let avgTracksPerFile = $derived(
+    totalExtractedFiles > 0 ? totalTracksExtracted / totalExtractedFiles : 0,
+  );
+
+  let hasData = $derived(totalFiles > 0);
+  let lastSession = $derived(encodeSessions.length > 0 ? encodeSessions[0] : null);
+  let hasExtractData = $derived(isFiltered ? extractSessions.length > 0 : totalExtractLaunched > 0);
 
   // ── Navigation ──────────────────────────────────────────────────────────
   type SectionId = "encodage" | "historique" | "fichiers" | "extraction";
@@ -117,7 +172,31 @@
 
   <!-- ── Content ─────────────────────────────────────────────────────────── -->
   <div class="content-panel">
-    {#if activeSection === "encodage"}
+    <div class="period-bar">
+      <span class="period-label">Période</span>
+      <div class="period-seg" role="group" aria-label="Période des statistiques">
+        {#each PERIODS as p (p.id)}
+          <button
+            type="button"
+            class="period-btn"
+            class:period-btn--active={period === p.id}
+            aria-pressed={period === p.id}
+            onclick={() => (period = p.id)}
+          >{p.label}</button>
+        {/each}
+      </div>
+    </div>
+
+    {#if stats.loaded && isFiltered && (
+      (activeSection === "extraction" && !hasExtractData) ||
+      (activeSection === "fichiers" && periodRows.length === 0) ||
+      ((activeSection === "encodage" || activeSection === "historique") && !hasData)
+    )}
+      <div class="period-empty">
+        <span class="period-empty-label">Aucune donnée sur cette période</span>
+        <span class="period-empty-sub">Rien n'a été enregistré sur les {periodLabel.toLowerCase()} écoulés. Choisis « Tout » pour voir l'historique complet.</span>
+      </div>
+    {:else if activeSection === "encodage"}
       <EncodageTab
         loaded={stats.loaded}
         {hasData}
@@ -132,6 +211,7 @@
         {totalFiles}
         {totalLaunched}
         {encodeSessions}
+        showSuccess={!isFiltered}
       />
     {:else if activeSection === "historique"}
       <HistoryTab
@@ -142,7 +222,7 @@
         {encodeSessions}
       />
     {:else if activeSection === "fichiers"}
-      <FilesTab loaded={stats.loaded} rows={stats.encodedFiles} />
+      <FilesTab loaded={stats.loaded} rows={periodRows} />
     {:else if activeSection === "extraction"}
       <ExtractionTab
         {hasExtractData}
@@ -151,6 +231,7 @@
         {totalExtractLaunched}
         {avgTracksPerFile}
         {extractSessions}
+        showSuccess={!isFiltered}
       />
     {/if}
 
@@ -336,6 +417,68 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
+  }
+  /* ── Filtre de période ── */
+  .period-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 10px 32px;
+    border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+  .period-label {
+    font-family: var(--font-mono), monospace;
+    font-size: 10px;
+    color: var(--color-subtext);
+  }
+  .period-seg {
+    display: inline-flex;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .period-btn {
+    padding: 4px 12px;
+    font-family: var(--font-mono), monospace;
+    font-size: 10px;
+    color: var(--color-subtext);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+  }
+  .period-btn + .period-btn {
+    border-left: 1px solid var(--color-border);
+  }
+  .period-btn:hover {
+    color: var(--color-text);
+  }
+  .period-btn--active {
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  }
+  .period-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 48px 32px;
+    text-align: center;
+  }
+  .period-empty-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text);
+  }
+  .period-empty-sub {
+    font-size: 11px;
+    color: var(--color-subtext);
+    max-width: 320px;
+    line-height: 1.5;
   }
   .content-reset-bar {
     margin-top: auto;

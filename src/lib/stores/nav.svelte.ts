@@ -11,6 +11,7 @@ export const navMemory = $state({
   renaming: "tags",
   encoding: "presets",
   dashboard: "encodage",
+  dashboardPeriod: "all",
   settings: "interface",
   settingsDiscord: "bot",
 });
