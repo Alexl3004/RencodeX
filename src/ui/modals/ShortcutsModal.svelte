@@ -162,12 +162,14 @@
     border: 1px solid var(--color-border2);
     border-radius: var(--radius-md);
     box-shadow: 0 24px 64px rgba(0,0,0,.55);
-    animation: slide-up 0.15s cubic-bezier(0.22,1,0.36,1);
+    animation: slide-up 0.15s cubic-bezier(0.22,1,0.36,1) backwards;
     overflow: hidden;
   }
   @keyframes slide-up {
-    from { opacity: 0; transform: translateY(10px) scale(0.98); }
-    to   { opacity: 1; transform: translateY(0)    scale(1); }
+    /* Opacité uniquement : toute animation de `transform`/`scale`/`translate` peut
+       entrer en conflit avec le déplacement/redimensionnement (draggable). */
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
 
   /* ── En-tête ──────────────────────────────────────────────────────────── */

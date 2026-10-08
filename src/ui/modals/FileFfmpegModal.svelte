@@ -193,11 +193,13 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: ffmpeg-in 0.12s cubic-bezier(0.2, 0, 0, 1.3) both;
+    animation: ffmpeg-in 0.12s cubic-bezier(0.2, 0, 0, 1.3) backwards;
   }
   @keyframes ffmpeg-in {
-    from { opacity: 0; transform: scale(0.96) translateY(-4px); }
-    to   { opacity: 1; transform: scale(1) translateY(0); }
+    /* Opacité uniquement : toute animation de `transform`/`scale`/`translate` peut
+       entrer en conflit avec le déplacement/redimensionnement (draggable). */
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
 
   /* ── Barre de titre ───────────────────────────────────────────────── */
