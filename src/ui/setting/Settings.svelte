@@ -1,7 +1,7 @@
 <script lang="ts">
   import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { downloadDir } from "@tauri-apps/api/path";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -30,6 +30,8 @@
   import ConfigTransfer from "./ConfigTransfer.svelte";
   import ShortcutsTab from "./ShortcutsTab.svelte";
   import AboutTab from "./AboutTab.svelte";
+  import SettingsSearch from "./SettingsSearch.svelte";
+  import { norm, type SettingsEntry } from "$lib/stores/settingsIndex";
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -503,6 +505,40 @@
 
   // ── Init ───────────────────────────────────────────────────────────────────
 
+  // ── Recherche globale : navigation + surlignage ─────────────────────────────
+  let contentEl = $state<HTMLDivElement | null>(null);
+
+  /** Premier élément dont le texte commence par `text` (accents/casse ignorés). */
+  function findByText(root: HTMLElement, text: string): HTMLElement | null {
+    const needle = norm(text);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const t = norm((n.nodeValue ?? "").trim());
+      if (t && t.startsWith(needle)) return n.parentElement;
+    }
+    return null;
+  }
+
+  function highlight(text: string, retries = 3) {
+    const root = contentEl?.querySelector<HTMLElement>(".content-inner, .discord-content");
+    const el = root ? findByText(root, text) : null;
+    if (!el) {
+      // Contenu pas encore monté (ex. onglet qui charge ses données) : on retente.
+      if (retries > 0) setTimeout(() => highlight(text, retries - 1), 120);
+      return;
+    }
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.add("settings-hit");
+    setTimeout(() => el.classList.remove("settings-hit"), 1800);
+  }
+
+  async function goToEntry(e: SettingsEntry) {
+    activeTab = e.tab;
+    if (e.sub) discordSubTab = e.sub;
+    await tick();
+    highlight(e.anchor ?? e.label);
+  }
+
   onMount(() => loadSettings());
 </script>
 
@@ -570,7 +606,9 @@
   </aside>
 
   <!-- ── Content panel ────────────────────────────────────────────────────── -->
-  <div class="content-panel">
+  <div class="content-panel" bind:this={contentEl}>
+    <SettingsSearch onSelect={goToEntry} />
+
     {#if activeTab === "discord"}
       <!-- Discord hors de content-inner pour pouvoir remplir la hauteur -->
       <div class="discord-shell">
@@ -925,6 +963,18 @@
     max-width: 760px;
     margin: 0 auto;
     width: 100%;
+  }
+
+  /* ── Surlignage d'un résultat de recherche ─────────────────────────────── */
+  :global(.settings-hit) {
+    border-radius: var(--radius-xs);
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    animation: -global-settings-hit 1.8s ease-out forwards;
+  }
+  @keyframes -global-settings-hit {
+    0%, 55% { outline-color: var(--color-accent); }
+    100%    { outline-color: transparent; }
   }
 
   /* ── Spinner ─────────────────────────────────────────────────────────────── */

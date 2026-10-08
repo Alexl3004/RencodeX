@@ -189,11 +189,15 @@
   function findSearchField(): HTMLInputElement | null {
     const all = [...document.querySelectorAll<HTMLInputElement>("input[data-search-field]")]
       .filter((el) => !el.disabled && el.offsetParent !== null && el.getClientRects().length > 0);
-    const onScreen = all.find((el) => {
+    // Un champ « global » (recherche des Paramètres) cède la place au filtre
+    // propre à la page affichée (ex. filtre de l'onglet Raccourcis).
+    const local = all.filter((el) => !el.hasAttribute("data-search-global"));
+    const pool = local.length > 0 ? local : all;
+    const onScreen = pool.find((el) => {
       const r = el.getBoundingClientRect();
       return r.bottom > 0 && r.top < window.innerHeight;
     });
-    return onScreen ?? all[0] ?? null;
+    return onScreen ?? pool[0] ?? null;
   }
 
   function handleSearchKey(e: KeyboardEvent) {
