@@ -11,7 +11,10 @@
     Star,
     RotateCcw,
     Copy,
+    GitCompareArrows,
   } from "@lucide/svelte";
+  import PresetCompare from "./PresetCompare.svelte";
+  import { audioSummary } from "$lib/stores/presetCompare";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
   const PRESET_META: Record<string, { desc: string; tags: string[] }> = {
@@ -111,6 +114,19 @@
     allPresetsFlat.find((p) => p.id === editTargetId) ?? null,
   );
 
+  // ── Comparaison de deux préréglages ──────────────────────────────────────
+  let compareOpen = $state(false);
+  let compareA = $state<string | null>(null);
+  let compareB = $state<string | null>(null);
+
+  /** Depuis une carte : le 1er clic remplit A, les suivants remplissent B. */
+  function pickForCompare(id: string, e?: Event) {
+    e?.stopPropagation();
+    compareOpen = true;
+    if (compareA === null || compareA === id) compareA = id;
+    else compareB = id;
+  }
+
   // ── Options additionnelles embarquées dans le préréglage ─────────────────
   let includeContainer = $state(false);
   let includeLangs = $state(false);
@@ -130,14 +146,7 @@
   // ── Helpers d'affichage ──────────────────────────────────────────────────
   /** Résumé court du traitement audio d'un préréglage (copie / réencodage / mixte). */
   function audioTag(rules: AudioCodecRules | undefined, bitrate: number | undefined): string {
-    const entries = Object.values(rules ?? {});
-    if (entries.length === 0 || entries.every((r) => r.action === "copy")) return "Audio copy";
-    if (entries.every((r) => r.action === "reencode")) {
-      const targets = new Set(entries.map((r) => r.targetCodec));
-      const codec = targets.size === 1 ? [...targets][0].toUpperCase() : "réencodé";
-      return bitrate ? `Audio ${codec} ${bitrate}k` : `Audio ${codec}`;
-    }
-    return "Audio mixte";
+    return audioSummary(rules, bitrate);
   }
 
   function summaryTags(p: {
@@ -400,6 +409,14 @@
           <button
             type="button"
             class="link-btn"
+            title="Comparer avec un autre préréglage"
+            onclick={(e) => pickForCompare(p.id, e)}
+          >
+            <GitCompareArrows size={12} /> Comparer
+          </button>
+          <button
+            type="button"
+            class="link-btn"
             onclick={() => startEdit(p)}
           >
             <Pencil size={12} /> Modifier
@@ -448,9 +465,15 @@
           >{customPresets.length}</span
         >{/if}
     </h3>
-    <button type="button" class="btn btn--ghost btn--sm" onclick={startNew}>
-      <Plus size={13} /> Nouveau
-    </button>
+    <div class="section-actions">
+      <button type="button" class="btn btn--ghost btn--sm" aria-pressed={compareOpen}
+        onclick={() => (compareOpen = !compareOpen)}>
+        <GitCompareArrows size={13} /> Comparer
+      </button>
+      <button type="button" class="btn btn--ghost btn--sm" onclick={startNew}>
+        <Plus size={13} /> Nouveau
+      </button>
+    </div>
   </div>
 
   {#if customPresets.length === 0}
@@ -467,6 +490,15 @@
         {@render presetCard(p)}
       {/each}
     </div>
+  {/if}
+
+  {#if compareOpen}
+    <PresetCompare
+      presets={allPresetsFlat}
+      bind:aId={compareA}
+      bind:bId={compareB}
+      onClose={() => (compareOpen = false)}
+    />
   {/if}
 
   <!-- ── Éditeur ──────────────────────────────────────────────────────────── -->
@@ -863,6 +895,8 @@
   .link-btn--reset {
     margin-left: auto;
   }
+
+  .section-actions { display: inline-flex; gap: 6px; }
 
   .chips {
     display: flex;
@@ -1467,5 +1501,44 @@
     font-family: var(--font-mono), monospace;
     font-size: 9px;
     color: var(--color-subtext2);
+  }
+
+  /* ── Responsive ─────────────────────────────────────────────────────────── */
+  .tab {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  /* minmax(0, …) : les cellules ne forcent plus la grille à déborder. */
+  .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .speed-row   { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .row-2       { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row-3       { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .row-4       { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .preset-card, .card-main, .toggle-card, .editor { min-width: 0; }
+  .preset-name { overflow-wrap: anywhere; }
+  .section-head { flex-wrap: wrap; gap: 6px 10px; }
+  .card-foot, .editor-actions { flex-wrap: wrap; }
+
+  @media (max-width: 640px) {
+    .tab { padding: 16px 14px; }
+  }
+
+  @container (max-width: 520px) {
+    .speed-row   { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+    .speed-btn   { padding: 8px 0; }
+    .row-4       { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .current     { flex-wrap: wrap; align-items: flex-start; }
+    .editor-head { padding: 14px; }
+    .editor-actions { padding: 12px 14px; }
+  }
+
+  @container (max-width: 400px) {
+    .preset-grid { grid-template-columns: minmax(0, 1fr); }
+    .speed-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .editor-actions .spacer { flex-basis: 100%; height: 0; }
+    .editor-actions .btn { flex: 1 1 auto; justify-content: center; }
   }
 </style>
