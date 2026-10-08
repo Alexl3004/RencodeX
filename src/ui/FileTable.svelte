@@ -21,9 +21,9 @@
     AlertTriangle,
     Trash2,
     Upload,
-    GripVertical,
   } from "@lucide/svelte";
   import { sortedLangs } from "$lib/stores/naming";
+  import { computeCopyHint } from "$lib/stores/copyHint";
   import { dotPulse, lineSpinner } from "ldrs";
   dotPulse.register();
   lineSpinner.register();
@@ -65,34 +65,57 @@
   }
 
   // ── Réordonnancement par glisser-déposer des lignes ───────────────────────
-  // Actif uniquement sans tri de colonne (sortKey === null) et hors mode
-  // sélection multiple, pour ne pas entrer en conflit avec ces interactions.
+  // Sans icône : on saisit la ligne entière. Pour éviter tout déplacement
+  // accidentel (simple clic, double-clic de renommage, sélection), le drag ne
+  // démarre qu'après un déplacement de DRAG_THRESHOLD px avec le bouton enfoncé.
+  // Actif uniquement sans tri de colonne (sortKey === null), hors mode
+  // sélection multiple, et seulement sur les fichiers ready/queued.
   //
-  // ⚠️ Implémenté en pointer events (pointerdown/move/up) et NON en drag&drop
-  // HTML5 natif (draggable + ondragstart/ondragover/ondrop) : dans une
-  // webview Tauri, "dragDropEnabled" (activé par défaut) intercepte le drag
-  // natif du système pour son propre mécanisme de dépôt de fichiers, ce qui
-  // empêche le drag&drop DOM classique de fonctionner (le curseur système
-  // reste bloqué en "interdit" tant que le survol n'est jamais validé côté
-  // JS). Passer en pointer events contourne complètement ce conflit tout en
-  // laissant le drop de fichiers OS (zone de dépôt du tableau) intact.
+  // ⚠️ Implémenté en pointer events et NON en drag&drop HTML5 natif : dans une
+  // webview Tauri, "dragDropEnabled" intercepte le drag natif pour le dépôt de
+  // fichiers, ce qui empêche le drag&drop DOM classique de fonctionner. Le dépôt
+  // de fichiers OS (zone de dépôt du tableau) reste intact.
+  const DRAG_THRESHOLD = 6;
   let draggedPath  = $state<string | null>(null);
   let dragOverPath = $state<string | null>(null);
   let pointerDragActive = $state(false);
 
-  function startRowPointerDrag(e: PointerEvent, path: string) {
-    e.preventDefault();
-    e.stopPropagation();
-    draggedPath = path;
-    dragOverPath = path;
-    pointerDragActive = true;
+  $effect(() => {
+    document.body.classList.toggle("row-dragging", pointerDragActive);
+    return () => document.body.classList.remove("row-dragging");
+  });
+
+  let pendingDragPath: string | null = null;
+  let pendingStartX = 0;
+  let pendingStartY = 0;
+  // Après un vrai drag, le navigateur émet un « click » au relâchement : on l'ignore.
+  let suppressNextClick = false;
+
+  function armRowDrag(e: PointerEvent, path: string) {
+    if (e.button !== 0) return;
+    const t = e.target as HTMLElement;
+    // Ne pas armer depuis un contrôle interactif ni pendant un renommage.
+    if (t.closest("button, input, textarea, a, select")) return;
+    if (editingPath) return;
+    pendingDragPath = path;
+    pendingStartX = e.clientX;
+    pendingStartY = e.clientY;
     window.addEventListener("pointermove", onRowPointerMove);
     window.addEventListener("pointerup", endRowPointerDrag);
     window.addEventListener("pointercancel", endRowPointerDrag);
   }
 
   function onRowPointerMove(e: PointerEvent) {
-    if (!draggedPath) return;
+    if (!pointerDragActive) {
+      if (!pendingDragPath) return;
+      if (Math.hypot(e.clientX - pendingStartX, e.clientY - pendingStartY) < DRAG_THRESHOLD) return;
+      // Seuil franchi → le drag démarre vraiment.
+      draggedPath = pendingDragPath;
+      dragOverPath = pendingDragPath;
+      pointerDragActive = true;
+      window.getSelection()?.removeAllRanges();
+    }
+    e.preventDefault();
     const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     const row = el?.closest<HTMLElement>("tr[data-file-path]");
     const path = row?.dataset.filePath;
@@ -103,19 +126,20 @@
     window.removeEventListener("pointermove", onRowPointerMove);
     window.removeEventListener("pointerup", endRowPointerDrag);
     window.removeEventListener("pointercancel", endRowPointerDrag);
-    if (draggedPath && dragOverPath && draggedPath !== dragOverPath) {
-      // Pendant l'encodage, les fichiers "queued" affichés peuvent être
-      // réordonnés, mais l'ordre réel de traitement est décidé côté Rust
-      // (le batch a déjà été envoyé au backend) — il faut donc aussi
-      // répercuter le déplacement dans sa file d'attente, pas seulement
-      // dans le tableau local. Hors encodage, seul le réordonnancement
-      // local a un sens (rien n'a encore été envoyé au backend).
-      if (encoder.encoding) {
-        encoder.reorderQueue(draggedPath, dragOverPath);
-      } else {
-        encoder.reorderFiles(draggedPath, dragOverPath);
+    if (pointerDragActive) {
+      suppressNextClick = true;
+      setTimeout(() => (suppressNextClick = false), 0);
+      if (draggedPath && dragOverPath && draggedPath !== dragOverPath) {
+        // Pendant l'encodage, l'ordre réel est décidé côté Rust : on répercute
+        // aussi le déplacement dans la file d'attente backend.
+        if (encoder.encoding) {
+          encoder.reorderQueue(draggedPath, dragOverPath);
+        } else {
+          encoder.reorderFiles(draggedPath, dragOverPath);
+        }
       }
     }
+    pendingDragPath = null;
     draggedPath = null;
     dragOverPath = null;
     pointerDragActive = false;
@@ -582,6 +606,24 @@
     return "—";
   }
 
+  /**
+   * Alerte « pas en copie » : la source est déjà en AV1/HEVC mais le profil
+   * actif réencode. Uniquement pour les fichiers pas encore traités.
+   * `null` = aucune alerte.
+   */
+  function getCopyWarning(file: AppFile): { label: string; title: string } | null {
+    if (encoder.videoMode === "copy") return null;
+    if (file.status !== "ready" && file.status !== "queued") return null;
+    const hint = computeCopyHint(file);
+    if (!hint.codec) return null;
+    return hint.suggest
+      ? { label: "Mode copie", title: `Copie conseillée — ${hint.reason}` }
+      : {
+          label: `${hint.codec} hors copie`,
+          title: `Source déjà en ${hint.codec} : le profil actuel réencode la vidéo.`,
+        };
+  }
+
   const STATUS_COLOR: Record<string, string> = {
     analysing: "text-[var(--color-accent)]",
     encoding: "text-[var(--color-accent)]",
@@ -1009,6 +1051,7 @@
           {#each filteredFiles as file (file.path)}
             {@const isCurrentEncoding = isCurrentlyEncoding(file)}
             {@const subStatus = getSubExtractStatus(file)}
+            {@const copyWarn = getCopyWarning(file)}
             {@const durSecs = file.result?.duration_secs ?? file.duration_secs ?? 0}
 
             {@const isEncodeEligible = file.status === "ready"}
@@ -1029,14 +1072,8 @@
             {@const isSelected = isEncodeSelected || isExtractSelected}
             {@const isEligible = isEncodeEligible}
 
-            <!-- Réordonnancement manuel : uniquement sans tri de colonne actif,
-                 hors mode sélection, et seulement sur les fichiers pas encore
-                 traités (ready/queued) — réordonner un fichier "done"/"error"
-                 n'a pas de sens. Volontairement autorisé aussi pendant que
-                 l'encodage tourne : "queued" reste draggable, et
-                 endRowPointerDrag() répercute alors le déplacement dans la
-                 file d'attente backend (voir encoder.reorderQueue). Le
-                 fichier "encoding" (en cours) n'est jamais draggable. -->
+            <!-- Réordonnancement : sans tri actif, hors mode sélection, fichiers
+                 ready/queued uniquement (jamais celui en cours d'encodage). -->
             {@const canDrag =
               sortKey === null &&
               !inSelMode &&
@@ -1050,16 +1087,18 @@
                 {!inSelMode ? 'row-clickable' : ''}
                 {inSelMode && !isEligible ? 'row-sel-disabled' : ''}
                 {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
+                {copyWarn ? 'row-copy-warn' : ''}
                 {focusedPath === file.path ? 'row-focused' : ''}
                 {canDrag ? 'row-draggable' : ''}
                 {dragOverPath === file.path && draggedPath !== file.path ? 'row-drag-over' : ''}
                 {pointerDragActive && draggedPath === file.path ? 'row-being-dragged' : ''}"
               tabindex="0"
               data-file-path={file.path}
+              onpointerdown={(e) => { if (canDrag) armRowDrag(e, file.path); }}
               oncontextmenu={(e) => openCtx(e, file)}
               onclick={(e) => {
+                if (suppressNextClick) { e.stopPropagation(); return; }
                 if ((e.target as HTMLElement).closest("button")) return;
-                if ((e.target as HTMLElement).closest(".drag-handle")) return;
                 focusedPath = file.path;
 
                 // Shift+Clic → sélectionner la plage entre lastSelectedPath et ici
@@ -1130,16 +1169,6 @@
                 }}
               >
                 <div class="td-name-inner">
-                {#if canDrag}
-                  <span
-                    class="drag-handle"
-                    aria-hidden="true"
-                    title="Glisser pour réordonner"
-                    onpointerdown={(e) => startRowPointerDrag(e, file.path)}
-                  >
-                    <GripVertical size={12} />
-                  </span>
-                {/if}
                 {#if editingPath === file.path}
                   <input
                     bind:this={inlineInput}
@@ -1281,6 +1310,15 @@
                   >
                 {/if}
 
+                {#if copyWarn}
+                  <div class="flex flex-col items-center gap-0.5 mt-0.5 max-w-full min-w-0">
+                    <span class="copy-warn-badge" title={copyWarn.title}>
+                      <AlertTriangle class="w-2.5 h-2.5 shrink-0" />
+                      <span class="copy-warn-label">{copyWarn.label}</span>
+                    </span>
+                  </div>
+                {/if}
+
                 {#if subStatus.label}
                   <div class="flex flex-col items-center gap-0.5 mt-0.5">
                     <span
@@ -1397,37 +1435,21 @@
     min-width: 0;
   }
 
-  /* ── Poignée de drag ───────────────────────────────────────────────────── */
-  .drag-handle {
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-    color: var(--color-subtext);
-    opacity: 0;
-    cursor: grab;
+  /* ── Réordonnancement des lignes (pointer events, pas de drag&drop natif) ──
+     Aucune icône : toute la ligne est saisissable après DRAG_THRESHOLD px. */
+  tr.row-draggable {
     touch-action: none; /* évite le scroll tactile pendant le pointerdown/move */
-    transition: opacity 0.15s ease;
   }
-  .group:hover .drag-handle {
-    opacity: 0.6;
-  }
-  .drag-handle:hover {
-    opacity: 1 !important;
-  }
-  .drag-handle:active {
-    cursor: grabbing;
-  }
-
-  /* ── Réordonnancement des lignes (pointer events, pas de drag&drop natif) ─
-     Voir le commentaire dans <script> : dragDropEnabled de Tauri intercepte
-     le drag&drop HTML5, d'où l'implémentation via pointerdown/move/up et la
-     poignée .drag-handle comme seule zone de saisie du drag. */
   tr.row-drag-over {
     outline: 2px dashed var(--color-accent);
     outline-offset: -2px;
   }
   tr.row-being-dragged {
     opacity: 0.5;
+  }
+  :global(body.row-dragging), :global(body.row-dragging) * {
+    cursor: grabbing !important;
+    user-select: none !important;
   }
 
   /* ── Renommage inline ──────────────────────────────────────────────────── */
@@ -1723,6 +1745,34 @@
   /* ── Empêcher la sélection de texte au Shift+clic / double-clic ─────── */
   tbody tr {
     user-select: none;
+  }
+
+  /* ── Alerte « source AV1/HEVC mais profil pas en copie » ─────────────────
+     Teinte sur le <tr> (les cellules sélection/survol se superposent en alpha,
+     donc elle reste visible) + liseré de 3 px sur la 1re cellule. */
+  tbody tr.row-copy-warn {
+    background: color-mix(in srgb, var(--color-warning) 9%, transparent);
+  }
+  tbody tr.row-copy-warn td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-warning);
+  }
+  .copy-warn-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-mono), monospace;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--color-warning);
+    cursor: help;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .copy-warn-label {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   /* ── Ligne focalisée (curseur clavier) ───────────────────────────────── */

@@ -4,6 +4,7 @@
   import { formatSize } from "$lib/utils";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { draggable } from "$lib/actions/draggable";
+  import { computeCopyHint } from "$lib/stores/copyHint";
   import {
     X,
     Info,
@@ -19,6 +20,8 @@
     Tag,
     Sparkles,
     Layers,
+    ShieldCheck,
+    TriangleAlert,
   } from "@lucide/svelte";
 
   type Props = {
@@ -158,6 +161,9 @@
     ].filter((l) => l.val);
   });
 
+  // Détection AV1 / HEVC : bandeau visible dans tous les modes.
+  let copyHint = $derived(computeCopyHint(file));
+
   let containerLine = $derived(file.container ?? "");
   let globalBitrate = $derived(formatBitrate(file.bit_rate));
 
@@ -239,6 +245,9 @@
       <div class="win-icon"><Info class="w-3.5 h-3.5" style="color:var(--color-accent);" /></div>
       <span class="win-title" title={file.filename}>{file.filename}</span>
     </div>
+    {#if copyHint.codec}
+      <span class="codec-chip" class:codec-chip--ok={encoder.videoMode === "copy"}>{copyHint.codec}</span>
+    {/if}
     <button class="win-btn win-btn--close" onclick={onclose} aria-label="Fermer">
       <X class="w-3.5 h-3.5" />
     </button>
@@ -246,6 +255,44 @@
 
   <!-- Corps -->
   <div class="win-body">
+    <!-- Bandeau codec efficace (AV1 / HEVC) : toujours visible, quel que soit le mode -->
+    {#if copyHint.codec}
+      {#if encoder.videoMode === "copy"}
+        <div class="codec-banner codec-banner--ok" role="status">
+          <ShieldCheck class="w-4 h-4 shrink-0" />
+          <div class="codec-banner-text">
+            <strong>{copyHint.codec} détecté — mode copie actif</strong>
+            <span>La vidéo est copiée telle quelle, sans recompression.</span>
+          </div>
+        </div>
+      {:else if copyHint.suggest}
+        <div class="codec-banner codec-banner--warn" role="alert">
+          <TriangleAlert class="w-4 h-4 shrink-0" />
+          <div class="codec-banner-text">
+            <strong>{copyHint.codec} à faible débit — copie recommandée</strong>
+            <span>{copyHint.reason}</span>
+            <span class="codec-banner-sub">
+              {formatBitrate(copyHint.bitrate)}{copyHint.bpp != null ? ` · ${copyHint.bpp.toFixed(3)} bit/px` : ""}
+            </span>
+          </div>
+          <button type="button" class="codec-banner-btn" onclick={() => encoder.setVideoMode("copy")}>
+            Passer en copie
+          </button>
+        </div>
+      {:else}
+        <div class="codec-banner codec-banner--info" role="status">
+          <Info class="w-4 h-4 shrink-0" />
+          <div class="codec-banner-text">
+            <strong>{copyHint.codec} détecté</strong>
+            <span>Source déjà dans un codec moderne : le réencodage n'est utile que pour réduire la taille.</span>
+          </div>
+          <button type="button" class="codec-banner-btn" onclick={() => encoder.setVideoMode("copy")}>
+            Passer en copie
+          </button>
+        </div>
+      {/if}
+    {/if}
+
     <!-- Emplacement -->
     <section class="info-section">
       <span class="info-section-title"><FolderOpen class="w-3 h-3 opacity-60" /> Emplacement</span>
@@ -511,6 +558,58 @@
     font-size: 11px;
     font-weight: 700;
     color: var(--color-subtext);
+  }
+
+  /* Bandeau codec efficace */
+  .codec-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    color: var(--color-text);
+    border: 1px solid var(--bn-color);
+    border-left-width: 4px;
+    background: color-mix(in srgb, var(--bn-color) 14%, var(--color-surface));
+  }
+  .codec-banner > :global(svg) { color: var(--bn-color); margin-top: 1px; }
+  .codec-banner--ok   { --bn-color: var(--color-success); }
+  .codec-banner--warn { --bn-color: var(--color-warning); }
+  .codec-banner--info { --bn-color: var(--color-accent); }
+  .codec-banner-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .codec-banner-text strong { font-size: 12px; color: var(--bn-color); }
+  .codec-banner-text span { color: var(--color-subtext); font-size: 10px; }
+  .codec-banner-sub { font-family: var(--font-mono), monospace; }
+  .codec-banner-btn {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border: 1px solid var(--bn-color);
+    border-radius: var(--radius-xs);
+    background: var(--bn-color);
+    color: var(--color-bg, #000);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .codec-banner-btn:hover { filter: brightness(1.1); }
+
+  /* Pastille codec dans la barre de titre */
+  .codec-chip {
+    flex-shrink: 0;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-family: var(--font-mono), monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--color-warning);
+    border: 1px solid var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  }
+  .codec-chip--ok {
+    color: var(--color-success);
+    border-color: var(--color-success);
+    background: color-mix(in srgb, var(--color-success) 14%, transparent);
   }
 
   /* Chemin */
