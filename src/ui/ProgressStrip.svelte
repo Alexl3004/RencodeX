@@ -1,7 +1,8 @@
 <!--
   ProgressStrip — remplace les modes « encodage », « extraction » et « résumé »
-  de l'ancien ProgressPanel. Se loge dans la ControlBar, entre les boutons et
-  « Annuler ». Deux lignes, occupe TOUTE la hauteur de la barre (fixe).
+  de l'ancien ProgressPanel. Se loge dans le bandeau du bas (.progress-dock de
+  +page.svelte), visible sur tous les onglets. Deux lignes, occupe TOUTE la
+  hauteur du bandeau (fixe).
 -->
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -287,8 +288,8 @@
 </div>
 
 <style>
-  /* Hauteur MAX permanente : le strip remplit toute la hauteur de la ControlBar
-     (fixe) avec 2 rangées égales réservées, quel que soit l'état. */
+  /* Hauteur MAX permanente : le strip remplit toute la hauteur du bandeau
+     (.progress-dock, fixe) avec 2 rangées égales réservées, quel que soit l'état. */
   .strip {
     flex: 1 1 380px;
     min-width: 0;

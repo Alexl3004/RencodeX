@@ -11,7 +11,11 @@
     ChevronDown,
     Loader2,
     Check,
-    Zap,
+    Play,
+    Pause,
+    SkipForward,
+    FileDown,
+    X,
   } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
 
@@ -100,238 +104,435 @@
     encoder.outputDir = dir;
     encoder.log(`Dossier de sortie : ${dir}`, "info");
   }
+
+  // ── Actions d'encodage / extraction (ex-ControlBar) ────────────────────────
+  let readyCount = $derived(
+    encoder.files.filter((f) => f.status === "ready").length,
+  );
+
+  let encodeTargetCount = $derived(
+    encoder.encodeSelectionMode && encoder.selectedForEncoding.size > 0
+      ? encoder.selectedForEncoding.size
+      : readyCount,
+  );
+  let canEncode = $derived(!encoder.encoding && encodeTargetCount > 0);
+  let encodeLabel = $derived(`Encoder (${encodeTargetCount})`);
+
+  let extractTargetCount = $derived(
+    encoder.extractSelectionMode && encoder.selectedForExtraction.size > 0
+      ? encoder.selectedForExtraction.size
+      : encoder.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0).length,
+  );
+  let extractLabel = $derived(`Extraire (${extractTargetCount})`);
+
+  let hasExtractable = $derived(
+    encoder.files.some((f) => f.status === "ready" && f.sub_langs.length > 0),
+  );
+  let canExtract = $derived(
+    !encoder.encoding &&
+      !encoder.extractingSubs &&
+      hasExtractable &&
+      encoder.selSubs.size > 0 &&
+      !(encoder.extractSelectionMode && encoder.selectedForExtraction.size === 0),
+  );
+
+  // « Suivant » n'a de sens que s'il reste d'autres fichiers dans le lot.
+  let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
+
+  // Bouton d'extraction : affiché seulement quand il est utile (ou en cours).
+  let showExtract = $derived(
+    encoder.showExtractButton &&
+      (encoder.extractingSubs || (!encoder.encoding && hasExtractable)),
+  );
 </script>
 
+<!--
+  FileToolbar — barre d'actions centrale sur une seule ligne (esprit HandBrake).
+  De gauche à droite :
+    source (fichiers / dossier) · préréglage et dossier de sortie (prend l'espace libre)
+    · extraction · encodage.
+  « Encoder » devient « Pause » + « Annuler » pendant un encodage
+  (« Suivant » s'ajoute s'il reste des fichiers) ; « Extraire » devient
+  « Annuler » pendant une extraction. Même largeur pour tous.
+  La progression est affichée dans le bandeau du bas (ProgressStrip).
+-->
 <div class="toolbar">
-  <!-- Source label -->
-  <span class="section-label">Source</span>
-
-  <!-- Source actions -->
-  <div class="action-group">
-    <button
-      onclick={pickFiles}
-      disabled={encoder.encoding}
-      class="action-btn"
-      title={withShortcut("Ajouter des fichiers vidéo", "add-files")}
-      aria-label="Ajouter des fichiers"
-    >
-      <File class="btn-icon" />
-      <span>Fichiers</span>
-    </button>
-
-    <div class="action-sep"></div>
-
-    <button
-      onclick={pickFolder}
-      disabled={encoder.encoding || scanning}
-      class="action-btn"
-      title={withShortcut("Scanner un dossier", "scan-folder")}
-      aria-label="Scanner un dossier"
-    >
-      {#if scanning}
-        <Loader2 class="btn-icon animate-spin" />
-        <span>Scan… {scanFound > 0 ? `(${scanFound})` : ""}</span>
-      {:else}
-        <FolderOpen class="btn-icon" />
-        <span>Dossier</span>
-      {/if}
-    </button>
-  </div>
-
-  <div class="toolbar-divider"></div>
-
-  <!-- Préréglage label -->
-  <span class="section-label">Préréglage</span>
-
-  <div class="preset-wrap">
-    <Popover positioning={{ placement: "bottom-start" }}>
-      <Popover.Trigger
-        disabled={encoder.encoding}
-        class="preset-trigger"
-        title={withShortcut("Changer de préréglage d'encodage", "cycle-preset")}
-      >
-        
-        <span class="preset-trigger-label">{activePresetLabel}</span>
-        <ChevronDown class="chevron-icon" />
-      </Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content class="history-popover preset-popover">
-            <p class="history-header">Préréglages d'encodage</p>
-            {#each allPresets as p (p.id)}
-              <Popover.CloseTrigger
-                onclick={() => applyQuickPreset(p.id)}
-                class="history-item preset-item {p.id === encoder.activePresetId ? 'history-item--active' : ''}"
-                title={p.label}
-              >
-                <span class="preset-item-text">
-                  <span class="preset-item-label">{p.label}</span>
-                  <span class="preset-item-hint">{quickPresetSummary(p)}</span>
-                </span>
-                {#if p.id === encoder.activePresetId}
-                  <Check class="history-check" />
-                {/if}
-              </Popover.CloseTrigger>
-            {/each}
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover>
-  </div>
-
-  <!-- Spacer -->
-  <div class="flex-1"></div>
-
-  <div class="toolbar-divider"></div>
-
-  <!-- Sortie label -->
-  <span class="section-label">Sortie</span>
-
-  <!-- Output path -->
-  <div class="output-path-wrap">
-    {#if encoder.outputDirPresets.length > 0}
-      <Popover positioning={{ placement: "bottom-end" }}>
-        <Popover.Trigger
-          disabled={encoder.encoding}
-          class="output-trigger"
-          title={encoder.outputDir || "Choisir un dossier de sortie"}
-          style="display:flex; flex-direction:row; align-items:center; flex-wrap:nowrap; width:100%; overflow:hidden;"
-        >
-          <span class="output-path-text">{encoder.outputDir ? encoder.outputDir : "Choisir…"}</span>
-          <ChevronDown class="chevron-icon" />
-        </Popover.Trigger>
-        <Portal>
-          <Popover.Positioner>
-            <Popover.Content class="history-popover">
-              <p class="history-header">Prédéfinis</p>
-              {#each encoder.outputDirPresets as dir}
-                <Popover.CloseTrigger
-                  onclick={() => setOutputDir(dir)}
-                  class="history-item {dir === encoder.outputDir ? 'history-item--active' : ''}"
-                  title={dir}
-                >
-                  <span class="history-item-path">{shortPath(dir)}</span>
-                  {#if dir === encoder.outputDir}
-                    <Check class="history-check" />
-                  {/if}
-                </Popover.CloseTrigger>
-              {/each}
-            </Popover.Content>
-          </Popover.Positioner>
-        </Portal>
-      </Popover>
-    {:else}
+  <div class="tb-actions">
+    <!-- Source -->
+    <div class="tb-group tb-src">
       <button
-        onclick={pickOutputDir}
+        onclick={pickFiles}
         disabled={encoder.encoding}
-        class="output-trigger output-trigger--empty"
-        title="Choisir le dossier de sortie"
+        class="tb-btn"
+        title={withShortcut("Ajouter des fichiers vidéo", "add-files")}
+        aria-label="Ajouter des fichiers"
       >
-        <span class="output-path-text output-path-text--placeholder">Choisir un dossier…</span>
+        <File class="tb-icon" />
+        <span>Fichiers</span>
       </button>
-    {/if}
-  </div>
+      <button
+        onclick={pickFolder}
+        disabled={encoder.encoding || scanning}
+        class="tb-btn"
+        title={withShortcut("Scanner un dossier", "scan-folder")}
+        aria-label="Scanner un dossier"
+      >
+        {#if scanning}
+          <Loader2 class="tb-icon animate-spin" />
+          <span>Scan…{scanFound > 0 ? ` ${scanFound}` : ""}</span>
+        {:else}
+          <FolderOpen class="tb-icon" />
+          <span>Dossier</span>
+        {/if}
+      </button>
+    </div>
 
-  <!-- Browse button -->
-  <button
-    onclick={pickOutputDir}
-    disabled={encoder.encoding}
-    class="output-browse-btn"
-    title="Parcourir"
-    aria-label="Choisir le dossier de sortie"
-  >
-    <FolderInput class="btn-icon" />
-  </button>
+    <div class="tb-sep" aria-hidden="true"></div>
+
+    <!-- Préréglage + sortie : occupe tout l'espace libre -->
+    <div class="tb-settings">
+      <span class="field-label">Préréglage</span>
+      <div class="preset-wrap">
+        <Popover positioning={{ placement: "bottom-start" }}>
+          <Popover.Trigger
+            disabled={encoder.encoding}
+            class="preset-trigger"
+            title={withShortcut("Changer de préréglage d'encodage", "cycle-preset")}
+          >
+            <span class="preset-trigger-label">{activePresetLabel}</span>
+            <ChevronDown class="chevron-icon" />
+          </Popover.Trigger>
+          <Portal>
+            <Popover.Positioner>
+              <Popover.Content class="history-popover preset-popover">
+                <p class="history-header">Préréglages d'encodage</p>
+                {#each allPresets as p (p.id)}
+                  <Popover.CloseTrigger
+                    onclick={() => applyQuickPreset(p.id)}
+                    class="history-item preset-item {p.id === encoder.activePresetId ? 'history-item--active' : ''}"
+                    title={p.label}
+                  >
+                    <span class="preset-item-text">
+                      <span class="preset-item-label">{p.label}</span>
+                      <span class="preset-item-hint">{quickPresetSummary(p)}</span>
+                    </span>
+                    {#if p.id === encoder.activePresetId}
+                      <Check class="history-check" />
+                    {/if}
+                  </Popover.CloseTrigger>
+                {/each}
+              </Popover.Content>
+            </Popover.Positioner>
+          </Portal>
+        </Popover>
+      </div>
+
+      <span class="field-label">Sortie</span>
+      <div class="output-field">
+        <div class="output-path-wrap">
+          {#if encoder.outputDirPresets.length > 0}
+            <Popover positioning={{ placement: "bottom-end" }}>
+              <Popover.Trigger
+                disabled={encoder.encoding}
+                class="output-trigger"
+                title={encoder.outputDir || "Choisir un dossier de sortie"}
+                style="display:flex; flex-direction:row; align-items:center; flex-wrap:nowrap; width:100%; overflow:hidden;"
+              >
+                <span class="output-path-text">{encoder.outputDir ? encoder.outputDir : "Choisir…"}</span>
+                <ChevronDown class="chevron-icon" />
+              </Popover.Trigger>
+              <Portal>
+                <Popover.Positioner>
+                  <Popover.Content class="history-popover">
+                    <p class="history-header">Prédéfinis</p>
+                    {#each encoder.outputDirPresets as dir}
+                      <Popover.CloseTrigger
+                        onclick={() => setOutputDir(dir)}
+                        class="history-item {dir === encoder.outputDir ? 'history-item--active' : ''}"
+                        title={dir}
+                      >
+                        <span class="history-item-path">{shortPath(dir)}</span>
+                        {#if dir === encoder.outputDir}
+                          <Check class="history-check" />
+                        {/if}
+                      </Popover.CloseTrigger>
+                    {/each}
+                  </Popover.Content>
+                </Popover.Positioner>
+              </Portal>
+            </Popover>
+          {:else}
+            <button
+              onclick={pickOutputDir}
+              disabled={encoder.encoding}
+              class="output-trigger output-trigger--empty"
+              title="Choisir le dossier de sortie"
+            >
+              <span class="output-path-text output-path-text--placeholder">Choisir un dossier…</span>
+            </button>
+          {/if}
+        </div>
+
+        <button
+          onclick={pickOutputDir}
+          disabled={encoder.encoding}
+          class="output-browse-btn"
+          title="Parcourir"
+          aria-label="Choisir le dossier de sortie"
+        >
+          <FolderInput class="btn-icon" />
+        </button>
+      </div>
+    </div>
+
+    <div class="tb-sep" aria-hidden="true"></div>
+
+    <!-- Extraction des sous-titres : « Extraire » devient « Annuler » pendant l'extraction -->
+    {#if showExtract}
+      <div class="tb-group">
+        {#if encoder.extractingSubs}
+          <button
+            onclick={() => encoder.cancelSubtitleExtraction()}
+            class="tb-btn tb-wide tb-btn--danger"
+            title="Annuler l'extraction"
+          >
+            <X class="tb-icon" />
+            <span>Annuler</span>
+          </button>
+        {:else}
+          <button
+            onclick={() => encoder.startSubtitleExtraction()}
+            disabled={!canExtract}
+            class="tb-btn tb-wide"
+            title={extractLabel}
+          >
+            <FileDown class="tb-icon" />
+            <span>{extractLabel}</span>
+          </button>
+        {/if}
+      </div>
+      <div class="tb-sep" aria-hidden="true"></div>
+    {/if}
+
+    <!-- Encodage : « Encoder » devient « Pause » + « Annuler » (largeur totale constante) -->
+    <div class="tb-group tb-run">
+      {#if encoder.encoding}
+        <button
+          onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}
+          class="tb-btn tb-ico"
+          aria-label={encoder.paused ? "Reprendre" : "Pause"}
+          title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
+        >
+          {#if encoder.paused}
+            <Play class="tb-icon" />
+            <span>Reprendre</span>
+          {:else}
+            <Pause class="tb-icon" />
+            <span>Pause</span>
+          {/if}
+        </button>
+
+        <button
+          onclick={() => encoder.cancelEncoding()}
+          class="tb-btn tb-ico tb-btn--danger"
+          aria-label="Annuler"
+          title="Annuler l'encodage"
+        >
+          <X class="tb-icon" />
+          <span>Annuler</span>
+        </button>
+
+        {#if hasNextFile}
+          <button
+            onclick={() => encoder.skipEncoding()}
+            disabled={encoder.paused}
+            class="tb-btn tb-ico"
+            aria-label="Suivant"
+            title="Ignorer ce fichier et passer au suivant"
+          >
+            <SkipForward class="tb-icon" />
+            <span>Suivant</span>
+          </button>
+        {/if}
+      {:else}
+        <button
+          onclick={() => encoder.startEncoding()}
+          disabled={!canEncode}
+          class="tb-btn tb-wide tb-btn--primary"
+          title={canEncode ? withShortcut(encodeLabel, "start-encoding") : "Aucun fichier prêt"}
+        >
+          <Play class="tb-icon" fill="currentColor" stroke="none" />
+          <span>{encodeLabel}</span>
+        </button>
+      {/if}
+    </div>
+  </div>
 </div>
 
 <style>
   .toolbar {
     display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 0;
-    height: 36px;
+    flex-direction: column;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
     overflow: hidden;
-    padding: 0 4px;
+    container-type: inline-size;
   }
 
-  .section-label {
-    font-family: var(--font-mono), monospace;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--color-subtext);
-    white-space: nowrap;
-    opacity: 0.6;
-    padding: 0 8px;
-    flex-shrink: 0;
+  /* ── Rangée unique ──────────────────────────── */
+  .tb-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 6px;
+    background: var(--color-panel);
+    --tb-slot: 92px; /* largeur d'un bouton d'action */
   }
 
-  .toolbar-divider {
-    width: 1px;
-    height: 18px;
-    background: var(--color-border);
-    flex-shrink: 0;
-    margin: 0 2px;
-  }
-
-  /* ── Action group ────────────────────────────── */
-  .action-group {
+  .tb-group {
     display: flex;
     align-items: center;
     gap: 2px;
     flex-shrink: 0;
   }
 
-  .action-sep {
+  .tb-sep {
     width: 1px;
-    height: 14px;
+    align-self: stretch;
+    margin: 2px 4px;
     background: var(--color-border);
     flex-shrink: 0;
-    margin: 0 2px;
   }
 
-  .action-btn {
+  /* Bouton compact : icône et libellé sur une ligne */
+  .tb-btn {
     display: inline-flex;
+    flex-direction: row;
     align-items: center;
+    justify-content: center;
     gap: 5px;
-    padding: 4px 8px;
+    height: 24px;
+    padding: 0 8px;
     border-radius: var(--radius-sm);
-    border: none;
+    border: 1px solid transparent;
     background: transparent;
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
     font-size: 10px;
-    font-weight: 500;
-    cursor: pointer;
+    font-weight: 600;
+    letter-spacing: 0.01em;
     white-space: nowrap;
-    transition: background 0.12s, color 0.12s;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
   }
-
-  .action-btn:hover:not(:disabled) {
-    background: var(--color-panel);
+  .tb-btn:hover:not(:disabled) {
+    background: var(--color-surface);
+    border-color: var(--color-border);
     color: var(--color-text);
   }
-
-  .action-btn:disabled {
+  .tb-btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+  .tb-btn:disabled {
     opacity: 0.35;
     cursor: not-allowed;
+  }
+  :global(.tb-icon) {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+  /* Encoder / Pause / Annuler / Extraire : même largeur, pour que le bouton
+     qui prend la place d'un autre ne décale rien. */
+  .tb-wide {
+    width: var(--tb-slot);
+    justify-content: center;
+  }
+
+  /* Groupe encodage : même largeur qu'un bouton « Encoder ». Pendant l'encodage,
+     Pause / Annuler / Suivant sont des boutons à icône seule qui se la partagent :
+     rien ne bouge à côté. */
+  .tb-run {
+    width: var(--tb-slot);
+  }
+  .tb-ico {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+  }
+  .tb-ico span { display: none; }
+
+  /* Encoder : action principale */
+  .tb-btn--primary {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .tb-btn--primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-accent) 85%, #000);
+    border-color: color-mix(in srgb, var(--color-accent) 85%, #000);
+    color: var(--color-on-accent);
+  }
+
+  .tb-btn--danger { color: var(--color-danger); }
+  .tb-btn--danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel));
+    border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-border));
+    color: var(--color-danger);
+  }
+
+  /* ── Préréglage / sortie : absorbe l'espace libre ── */
+  .tb-settings {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 2px;
+  }
+
+  .field-label {
+    font-family: var(--font-mono), monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--color-subtext);
+    opacity: 0.7;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .preset-wrap,
+  .output-field {
+    box-sizing: border-box;
+    height: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-panel);
+    overflow: hidden;
   }
 
   /* ── Préréglage ───────────────────────────────── */
   .preset-wrap {
-    flex: 0 1 150px;
-    min-width: 40px;
-    overflow: hidden;
+    display: flex;
+    align-items: stretch;
+    flex: 1 1 0;
+    min-width: 80px;
+    max-width: 180px;
   }
   :global(.preset-trigger) {
     display: flex;
     align-items: center;
     gap: 5px;
     width: 100%;
-    padding: 4px 8px;
+    height: 100%;
+    box-sizing: border-box;
+    line-height: 1;
+    padding: 0 6px;
     border-radius: var(--radius-sm);
     border: none;
     background: transparent;
@@ -385,7 +586,26 @@
     white-space: nowrap;
   }
 
+  /* Icônes des champs : taille fixe pour ne pas gonfler la hauteur */
+  :global(.chevron-icon) {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+  :global(.btn-icon) {
+    width: 13px;
+    height: 13px;
+  }
+
   /* ── Output path ─────────────────────────────── */
+  .output-field {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 80px;
+    max-width: 180px;
+  }
   .output-path-wrap {
     min-width: 0;
     flex: 1;
@@ -393,12 +613,15 @@
   }
 
   .output-trigger {
+    box-sizing: border-box;
+    height: 24px;
+    line-height: 1;
     display: flex;
     align-items: center;
     flex-direction: row;
     gap: 3px;
     width: 100%;
-    padding: 4px 6px;
+    padding: 0 6px;
     border-radius: var(--radius-sm);
     border: none;
     background: transparent;
@@ -441,7 +664,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 4px 6px;
+    align-self: stretch;
+    padding: 0 5px;
     border-radius: var(--radius-sm);
     border: none;
     background: transparent;
@@ -459,6 +683,14 @@
   .output-browse-btn:disabled {
     opacity: 0.35;
     cursor: not-allowed;
+  }
+
+  /* ── Écran réduit : les libellés restent toujours visibles, seuls les champs rétrécissent ── */
+  @container (max-width: 680px) {
+    .tb-actions { --tb-slot: 80px; }
+    .tb-wide { padding: 0 6px; }
+    .preset-wrap,
+    .output-field { min-width: 70px; max-width: 140px; }
   }
 
   /* ── History popover ─────────────────────────── */

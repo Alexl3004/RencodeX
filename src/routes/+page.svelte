@@ -11,7 +11,7 @@
   import FileToolbar from "$components/FileToolbar.svelte";
   import FileTable from "$components/FileTable.svelte";
   import StatusBar from "$components/StatusBar.svelte";
-  import ControlBar from "$components/ControlBar.svelte";
+  import ProgressStrip from "$components/ProgressStrip.svelte";
   import EncodingSettings from "$components/encoding/EncodingSettings.svelte"
   import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
   import Dashboard from "$components/dashboard/Dashboard.svelte";
@@ -231,7 +231,9 @@
         <div class="status-pack">
           <StatusBar {activeTab} onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
         </div>
-      <ControlBar />
+      <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
+           (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
+      <div class="progress-dock"><ProgressStrip /></div>
     </div>
   </div>
 </div>
@@ -394,6 +396,16 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     margin: 0 6px 6px 6px;
+  }
+  /* Bandeau de progression (ex-ControlBar) : hauteur fixe, rien ne bouge entre les états */
+  .progress-dock {
+    display: flex;
+    align-items: stretch;
+    box-sizing: border-box;
+    height: 58px;
+    flex-shrink: 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-panel);
   }
   .filetable-slot {
     flex: 1 1 0;
