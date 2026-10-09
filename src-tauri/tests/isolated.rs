@@ -52,3 +52,7 @@ mod tests_p2_lang_tags_region;
 // sérialisées par son propre Mutex : aucune autre suite ci-dessus n'y touche.
 #[path = "tests_resolve_config.rs"]
 mod tests_resolve_config;
+
+// Blocage de la mise en veille : faux backend + instance locale, aucun global.
+#[path = "tests_power.rs"]
+mod tests_power;

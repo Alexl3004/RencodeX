@@ -720,6 +720,11 @@ pub async fn start_encoding(
         ENCODING.store(true, Ordering::Release);
     }
 
+    // Bloque la mise en veille du système pendant toute la file : un lot de
+    // plusieurs heures ne doit pas être interrompu. Garde RAII : relâchée aussi
+    // sur `?`, retour anticipé ou panic.
+    let sleep_guard = crate::services::power::prevent_sleep();
+
     let ffmpeg = ffmpeg_path();
     let total = jobs.len();
     let start_all = Instant::now();
@@ -1325,6 +1330,8 @@ pub async fn start_encoding(
         }
         ENCODING.store(false, Ordering::Release);
     }
+    // Fin de session : la mise en veille redevient possible.
+    drop(sleep_guard);
 
     // BUG-06 : "encode-done" est écouté côté front (BotTab.svelte, pour
     // réinitialiser l'affichage de progression du panneau Discord) mais

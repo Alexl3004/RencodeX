@@ -7,3 +7,4 @@ pub mod discord_bot;
 pub mod discord_fields;
 pub mod disk_space;
 pub mod default_audio;
+pub mod power;
