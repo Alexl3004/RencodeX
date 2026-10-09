@@ -1,0 +1,473 @@
+<script lang="ts">
+  import { encoder } from "$lib/stores/encoder.svelte";
+  import type { AppFile } from "$lib/stores/types";
+  import { formatDuration } from "$lib/stores/naming";
+  import { formatSize } from "$lib/utils";
+  import { effectiveLangs } from "$lib/fileTable/langs";
+  import { isExtractEligible } from "$lib/fileTable/selection";
+  import {
+    getStatusLabel,
+    getStatusTone,
+    getCopyWarning,
+    getSubExtractStatus,
+  } from "$lib/fileTable/statusView";
+  import StatusPill from "./StatusPill.svelte";
+  import InlineRename from "./InlineRename.svelte";
+  import { AlertTriangle, CircleCheck } from "@lucide/svelte";
+  import { dotPulse } from "ldrs";
+  dotPulse.register();
+
+  type Props = {
+    file: AppFile;
+    /** Fichier actuellement encodé (calculé une fois par le parent, pas par ligne). */
+    isCurrentEncoding: boolean;
+    /** Prêt mais déjà dans la file (après le fichier en cours). */
+    isPending: boolean;
+    isFocused: boolean;
+    isDragOver: boolean;
+    isBeingDragged: boolean;
+    /** Aucun tri de colonne actif → le réordonnancement est possible. */
+    reorderable: boolean;
+    /** Renommage inline en cours sur cette ligne. */
+    editing: boolean;
+    showSize: boolean;
+    showAudio: boolean;
+    showSubs: boolean;
+    showTime: boolean;
+    onrowclick: (e: MouseEvent, file: AppFile) => void;
+    onrowdblclick: (e: MouseEvent, file: AppFile) => void;
+    onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
+    onarmdrag: (e: PointerEvent, path: string) => void;
+    onstartrename: (file: AppFile) => void;
+    oncommitrename: (value: string) => void;
+    oncancelrename: () => void;
+  };
+  let {
+    file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
+    reorderable, editing, showSize, showAudio, showSubs, showTime,
+    onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
+    onstartrename, oncommitrename, oncancelrename,
+  }: Props = $props();
+
+  // ── État dérivé (lu depuis le store : seule cette ligne se réévalue) ────────
+  let copyWarn = $derived(getCopyWarning(file, encoder.videoMode));
+  let subStatus = $derived(getSubExtractStatus(file));
+  let durSecs = $derived(file.result?.duration_secs ?? file.duration_secs ?? 0);
+
+  let isEncodeEligible = $derived(file.status === "ready");
+  let isEncodeSelected = $derived(encoder.selectedForEncoding.has(file.path));
+  let isExtractSelected = $derived(encoder.selectedForExtraction.has(file.path));
+  let inExtractMode = $derived(encoder.extractSelectionMode);
+  // En mode sélection unifié les deux modes sont actifs en même temps
+  let inSelMode = $derived(encoder.encodeSelectionMode || inExtractMode);
+  let isSelected = $derived(isEncodeSelected || isExtractSelected);
+
+  // Sans tri actif, hors mode sélection, ready/queued uniquement (jamais celui en cours).
+  let canDrag = $derived(
+    reorderable && !inSelMode && (file.status === "ready" || file.status === "queued"),
+  );
+
+  let statusLabel = $derived(getStatusLabel(file.status, encoder.paused, isPending));
+  let statusTone = $derived(getStatusTone(file.status, encoder.paused, isPending));
+
+  let audioLangs = $derived(
+    effectiveLangs(file, "audio", encoder.audioOverrides, encoder.subOverrides),
+  );
+  let audioSel = $derived(encoder.fileSelAudio.get(file.path) ?? encoder.selAudio);
+  let hasAudioOverride = $derived(encoder.fileSelAudio.has(file.path));
+
+  let subLangs = $derived(
+    effectiveLangs(file, "subtitle", encoder.audioOverrides, encoder.subOverrides),
+  );
+  let subSel = $derived(encoder.fileSelSubs.get(file.path) ?? encoder.selSubs);
+  let hasSubOverride = $derived(encoder.fileSelSubs.has(file.path));
+
+  let rowTitle = $derived(
+    inSelMode
+      ? isEncodeEligible
+        ? isEncodeSelected ? "Désélectionner" : "Sélectionner"
+        : "Fichier non prêt"
+      : isEncodeEligible ? "Ctrl+Clic pour sélectionner" : "",
+  );
+</script>
+
+<tr
+  class="group transition-colors
+    {isCurrentEncoding ? 'row-encoding' : ''}
+    {isSelected ? 'row-selected' : ''}
+    {inSelMode && isEncodeEligible ? 'row-sel-mode' : ''}
+    {!inSelMode ? 'row-clickable' : ''}
+    {inSelMode && !isEncodeEligible ? 'row-sel-disabled' : ''}
+    {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
+    {copyWarn ? 'row-copy-warn' : ''}
+    {isFocused ? 'row-focused' : ''}
+    {canDrag ? 'row-draggable' : ''}
+    {isDragOver ? 'row-drag-over' : ''}
+    {isBeingDragged ? 'row-being-dragged' : ''}"
+  tabindex="0"
+  data-file-path={file.path}
+  onpointerdown={(e) => { if (canDrag) onarmdrag(e, file.path); }}
+  oncontextmenu={(e) => onrowcontextmenu(e, file)}
+  onclick={(e) => onrowclick(e, file)}
+  ondblclick={(e) => onrowdblclick(e, file)}
+  title={rowTitle}
+>
+  <!-- Nom de sortie -->
+  <td
+    class="td-name"
+    ondblclick={(e) => {
+      // Isolé du dblclick de la ligne (qui ouvre le panneau d'info) :
+      // double-clic sur le nom = renommage inline, pas l'aperçu.
+      e.stopPropagation();
+      if ((e.target as HTMLElement).closest("button")) return;
+      onstartrename(file);
+    }}
+  >
+    <div class="td-name-inner">
+      {#if editing}
+        <InlineRename
+          initialValue={file.output_name}
+          oncommit={oncommitrename}
+          oncancel={oncancelrename}
+        />
+      {:else}
+        <span
+          class="truncate font-mono block"
+          style="color: var(--color-text);"
+          title={file.output_name + file.output_ext}
+        >
+          {#if inSelMode && isEncodeSelected}
+            <span class="sel-dot encode-dot" aria-hidden="true"></span>
+          {:else if inSelMode && isExtractSelected}
+            <span class="sel-dot extract-dot" aria-hidden="true"></span>
+          {/if}
+          {file.output_name}{file.output_ext}
+          {#if encoder.fileSelAudio.has(file.path) || encoder.fileSelSubs.has(file.path)}
+            <span class="override-dot" title="Pistes personnalisées"></span>
+          {/if}
+        </span>
+      {/if}
+    </div>
+  </td>
+
+  {#if showSize}
+    <td class="num">
+      {file.size_mb > 0 ? formatSize(file.size_mb) : "—"}
+    </td>
+  {/if}
+
+  <!-- Audio -->
+  {#if showAudio}
+    <td class="text-center font-mono" style="color: var(--color-subtext);">
+      {#if file.status === "analysing"}
+        <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
+      {:else}
+        <span class="cell-lang-grid" title={hasAudioOverride ? "Pistes personnalisées" : ""}>
+          {#each audioLangs as lang}
+            <span class="cell-lang-tag {audioSel.has(lang) ? 'cell-lang-tag--on' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
+          {/each}
+          {#if audioLangs.length === 0}<span>—</span>{/if}
+          {#if hasAudioOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
+        </span>
+      {/if}
+    </td>
+  {/if}
+
+  <!-- Sous-titres -->
+  {#if showSubs}
+    <td class="text-center font-mono" style="color: var(--color-subtext);">
+      <span class="cell-lang-grid" title={hasSubOverride ? "Pistes personnalisées" : ""}>
+        {#each subLangs as lang}
+          <span class="cell-lang-tag {subSel.has(lang) ? 'cell-lang-tag--sub' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
+        {/each}
+        {#if subLangs.length === 0}<span>—</span>{/if}
+        {#if hasSubOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
+      </span>
+    </td>
+  {/if}
+
+  {#if showTime}
+    <td class="num">
+      {#if durSecs > 0}
+        {Math.floor(durSecs / 60)}m{Math.floor(durSecs % 60)}s
+      {:else}—{/if}
+    </td>
+  {/if}
+
+  <!-- Statut -->
+  <td class="text-center td-status">
+    {#if isCurrentEncoding && encoder.progress}
+      <div class="status-stack">
+        <StatusPill tone="accent" spinner="line">{statusLabel}</StatusPill>
+        <div class="prog-bar-wrap">
+          <div class="prog-bar-fill" style="width: {encoder.progress.percent}%"></div>
+        </div>
+      </div>
+    {:else if file.status === "analysing"}
+      <StatusPill tone="accent" spinner="line" spinnerSpeed={1.4}>{statusLabel}</StatusPill>
+    {:else if file.sub_extract_status === "extracting"}
+      <StatusPill tone="accent" spinner="ring" spinnerSpeed={0.9}>Extraction…</StatusPill>
+    {:else if file.status === "done" && file.result}
+      <span
+        class="status-inline"
+        title={file.result.encode_secs > 0 ? `Temps d'encodage : ${formatDuration(file.result.encode_secs)}` : ""}
+      >
+        <StatusPill tone="success">{statusLabel}</StatusPill>
+        <span class="status-gain">
+          -{(
+            ((file.result.original_mb - file.result.encoded_mb) /
+              file.result.original_mb) *
+            100
+          ).toFixed(1)}%
+        </span>
+      </span>
+    {:else}
+      <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
+    {/if}
+
+    {#if copyWarn}
+      <div class="flex flex-col items-center gap-0.5 mt-0.5 max-w-full min-w-0">
+        <span class="copy-warn-badge" title={copyWarn.title}>
+          <AlertTriangle class="w-2.5 h-2.5 shrink-0" />
+          <span class="copy-warn-label">{copyWarn.label}</span>
+        </span>
+      </div>
+    {/if}
+
+    {#if subStatus.label}
+      <div class="flex flex-col items-center gap-0.5 mt-0.5">
+        <span
+          class="font-mono text-[length:var(--fs-2xs)] {subStatus.color} inline-flex items-center gap-0.5"
+        >
+          {#if file.sub_extract_status === "done"}
+            <CircleCheck class="w-2.5 h-2.5" />
+          {:else if file.sub_extract_status === "error"}
+            <AlertTriangle class="w-2.5 h-2.5" />
+          {/if}
+          {subStatus.label}
+        </span>
+      </div>
+    {/if}
+  </td>
+</tr>
+
+<style>
+  /* ── Entrée des lignes ── */
+  @keyframes row-in {
+    from { opacity: 0; transform: translateY(-3px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  :global(tbody) tr {
+    animation: row-in 0.16s ease-out both;
+    height: var(--row-h, 44px);
+    max-height: var(--row-h, 44px);
+    /* Empêche la sélection de texte au Shift+clic / double-clic */
+    user-select: none;
+  }
+  :global(tbody) td {
+    overflow: hidden;
+    white-space: nowrap;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  /* ── Réordonnancement (pointer events, pas de drag&drop natif) ──
+     Aucune icône : toute la ligne est saisissable après DRAG_THRESHOLD px. */
+  tr.row-draggable {
+    touch-action: none; /* évite le scroll tactile pendant le pointerdown/move */
+  }
+  tr.row-drag-over {
+    outline: 2px dashed var(--color-accent);
+    outline-offset: -2px;
+  }
+  tr.row-being-dragged {
+    opacity: 0.5;
+  }
+
+  /* ── Colonne nom ── */
+  .td-name {
+    max-width: 0;
+    overflow: hidden;
+    position: relative;
+  }
+  .td-name-inner {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0; /* indispensable pour que le span "truncate" enfant puisse rétrécir dans le flex */
+  }
+  .td-name-inner > span.truncate {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .override-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    margin-left: 4px;
+    vertical-align: middle;
+    flex-shrink: 0;
+    opacity: 0.85;
+  }
+
+  /* ── États de ligne ── */
+  .row-encoding {
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  }
+  .row-encoding td {
+    background: transparent !important;
+  }
+  .row-encoding.row-selected td {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent) !important;
+  }
+  .row-selected td {
+    background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+  }
+  .row-clickable {
+    cursor: pointer;
+  }
+  .row-clickable:hover td {
+    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  }
+  .row-sel-mode {
+    cursor: pointer;
+  }
+  .row-sel-mode:hover td {
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  }
+  .row-sel-disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  /* Alerte « source AV1/HEVC mais profil pas en copie » : teinte sur le <tr>
+     (les cellules sélection/survol se superposent en alpha, elle reste visible)
+     + liseré de 3 px sur la 1re cellule. */
+  :global(tbody) tr.row-copy-warn {
+    background: color-mix(in srgb, var(--color-warning) 9%, transparent);
+  }
+  :global(tbody) tr.row-copy-warn td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-warning);
+  }
+
+  /* Ligne focalisée (curseur clavier) */
+  .row-focused td {
+    outline: none;
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  }
+  .row-focused td:first-child {
+    box-shadow: inset 2px 0 0 var(--color-accent);
+  }
+  tr:focus {
+    outline: none;
+  }
+
+  /* Point coloré indiquant le type de sélection */
+  .sel-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+  .encode-dot { background: var(--color-accent); }
+  .extract-dot { background: var(--color-success); }
+
+  /* ── Cellules ── */
+  .num {
+    text-align: right;
+    font-family: var(--font-mono), monospace;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-subtext);
+  }
+
+  /* Tags langue */
+  .cell-lang-grid {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 2px;
+    justify-content: center;
+    justify-items: center;
+    max-height: calc(2 * (1.4em + 4px) + 2px); /* 2 lignes de tags */
+    overflow: hidden;
+  }
+  .cell-lang-tag {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .cell-lang-tag--off {
+    color: var(--color-subtext2);
+    opacity: 0.45;
+  }
+  .cell-lang-tag--on {
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+    color: var(--color-accent);
+  }
+  .cell-lang-tag--sub {
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
+    border-color: color-mix(in srgb, var(--color-success) 28%, transparent);
+    color: var(--color-success);
+  }
+  .cell-override-dot {
+    font-size: var(--fs-2xs);
+    color: var(--color-warning);
+    line-height: 1;
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+
+  /* Statut */
+  .td-status { white-space: nowrap; }
+  .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .status-inline { display: inline-flex; align-items: center; gap: 6px; }
+  .status-gain {
+    font-family: var(--font-mono), monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--fs-xs);
+    color: var(--color-success);
+  }
+  .prog-bar-wrap {
+    width: 52px;
+    height: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+    overflow: hidden;
+  }
+  .prog-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-accent);
+    transition: width 0.35s ease-out;
+    min-width: 4px;
+  }
+  .copy-warn-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--color-warning);
+    cursor: help;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .copy-warn-label {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+</style>

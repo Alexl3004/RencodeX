@@ -23,6 +23,8 @@
     Sparkles,
     Tv,
     Clapperboard,
+    ArrowUpToLine,
+    ArrowDownToLine,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -42,9 +44,18 @@
     onthumbnail: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileFfmpegModal (aperçu de la commande FFmpeg) */
     onffmpeg: (file: AppFile, x: number, y: number) => void;
+    /** « Mettre en premier » / « en dernier » : déplace le fichier dans la file. */
+    onmovefirst: (file: AppFile) => void;
+    onmovelast: (file: AppFile) => void;
+    /** Indique si le déplacement est possible (non, si déjà à cette place, fichier non déplaçable ou tri actif). */
+    canMoveFirst: (file: AppFile) => boolean;
+    canMoveLast: (file: AppFile) => boolean;
   };
 
-  let { menu, onclose, oninfo, onrename, onthumbnail, onffmpeg }: Props = $props();
+  let {
+    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg,
+    onmovefirst, onmovelast, canMoveFirst, canMoveLast,
+  }: Props = $props();
 
   // ── État interne ──────────────────────────────────────────────────────────
 
@@ -465,6 +476,32 @@
     >
       <RefreshCw class="w-3.5 h-3.5 shrink-0" />
       Recalculer {isBatchMode ? `les noms (${encoder.selectedForEncoding.size})` : "le nom"}
+    </button>
+
+    <div class="ctx-sep"></div>
+
+    <!-- Ordre de la file -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={!canMoveFirst(menu.file)}
+      onclick={() => { onmovefirst(menu!.file); onclose(); }}
+    >
+      <ArrowUpToLine class="w-3.5 h-3.5 shrink-0" />
+      Mettre en premier
+    </button>
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={!canMoveLast(menu.file)}
+      onclick={() => { onmovelast(menu!.file); onclose(); }}
+    >
+      <ArrowDownToLine class="w-3.5 h-3.5 shrink-0" />
+      Mettre en dernier
     </button>
 
     <div class="ctx-sep"></div>
