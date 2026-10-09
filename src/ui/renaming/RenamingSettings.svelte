@@ -288,7 +288,7 @@
   .sidebar-title {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
@@ -296,7 +296,7 @@
   .sidebar-sub {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-top: 2px;
   }
@@ -352,7 +352,7 @@
   }
   .nav-item-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -364,7 +364,7 @@
   }
   .nav-item-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     white-space: nowrap;
     overflow: hidden;
@@ -390,13 +390,13 @@
   }
   .sp-label {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     margin-bottom: 5px;
   }
   .sp-name {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-text);
     line-height: 1.5;
     word-break: break-all;
@@ -404,7 +404,7 @@
   }
   .sp-meta {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
 
@@ -416,7 +416,7 @@
   }
   .nav-group-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext2);
     padding: 8px 14px 3px;

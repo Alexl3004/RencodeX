@@ -470,13 +470,13 @@
     border-bottom: 1px solid var(--color-border);
   }
   .te-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .te-sub {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 420px;
@@ -491,7 +491,7 @@
     flex-shrink: 0;
     cursor: pointer;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .te-switch input {
@@ -532,7 +532,7 @@
   .te-note {
     margin: 0;
     padding: 8px 10px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.5;
     color: var(--color-subtext);
     border-left: 2px solid var(--color-border);
@@ -553,7 +553,7 @@
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     cursor: pointer;
     transition: color 0.12s, border-color 0.12s;
@@ -568,7 +568,7 @@
 
   .te-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     margin-bottom: 8px;
   }
@@ -589,7 +589,7 @@
   }
   .te-preview-name {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     line-height: 1.5;
     word-break: break-all;
@@ -628,7 +628,7 @@
     border-radius: var(--radius-full);
     border: 1px solid var(--color-border);
     background: var(--color-panel);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     transition: opacity 0.15s, border-color 0.12s;
   }
@@ -648,7 +648,7 @@
     border: none;
     color: inherit;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     cursor: pointer;
   }
   .te-tok-body {
@@ -722,7 +722,7 @@
   .te-add-input {
     width: 110px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     padding: 4px 8px;
     border-radius: var(--radius-full);
     background: var(--color-surface);
@@ -753,7 +753,7 @@
   .te-empty {
     margin: 0;
     align-self: center;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
 
@@ -766,7 +766,7 @@
     flex: 1 1 0;
     min-width: 0;
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     padding: 10px 12px;
     border-radius: var(--radius-sm);
     background: var(--color-surface);
@@ -784,7 +784,7 @@
     gap: 6px;
     padding: 0 12px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     background: transparent;
     border: 1px solid var(--color-border);
@@ -803,7 +803,7 @@
 
   .te-warn {
     margin: 8px 0 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.5;
     color: var(--color-danger);
   }
@@ -818,7 +818,7 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.6;
     color: var(--color-subtext);
   }

@@ -102,14 +102,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .tab-title {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 4px;
   }
   .tab-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     margin: 0;
   }
@@ -117,7 +117,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext2);
     padding-bottom: 6px;
@@ -136,7 +136,7 @@
   .default-sub-desc,
   .default-sub-hint,
   .default-sub-warn {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.55;
     margin: 0;
     color: var(--color-subtext2);
@@ -149,7 +149,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-subtext);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
     transition: border-color 0.12s, background 0.12s, color 0.12s;

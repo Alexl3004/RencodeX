@@ -176,7 +176,7 @@
     flex-shrink: 0;
   }
   .logo-name {
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     letter-spacing: -0.025em;
     color: var(--color-text);
@@ -184,7 +184,7 @@
   }
   .logo-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0.06em;
     padding: 2px 7px;
     border-radius: var(--radius-full);
@@ -209,7 +209,7 @@
     border-radius: var(--radius-full);
     border: 1px solid transparent;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     letter-spacing: 0.05em;
     white-space: nowrap;

@@ -248,7 +248,7 @@
               style="background:var(--color-panel); border:1px solid var(--color-border);"
             >
               <Popover.Description
-                class="text-[11px] leading-snug"
+                class="text-[length:var(--fs-xs)] leading-snug"
                 style="color:var(--color-text);"
               >
                 Réinitialiser toutes les statistiques cumulées ?
@@ -256,11 +256,11 @@
               <div class="flex gap-2 mt-3">
                 <Popover.CloseTrigger
                   onclick={() => stats.reset()}
-                  class="btn btn-danger flex-1 justify-center font-mono text-[9px]"
+                  class="btn btn-danger flex-1 justify-center font-mono text-[length:var(--fs-2xs)]"
                   >Confirmer</Popover.CloseTrigger
                 >
                 <Popover.CloseTrigger
-                  class="btn btn-secondary flex-1 justify-center font-mono text-[9px]"
+                  class="btn btn-secondary flex-1 justify-center font-mono text-[length:var(--fs-2xs)]"
                   >Annuler</Popover.CloseTrigger
                 >
               </div>
@@ -299,7 +299,7 @@
   .sidebar-title {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
@@ -307,7 +307,7 @@
   .sidebar-sub {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-top: 2px;
   }
@@ -360,7 +360,7 @@
   }
   .nav-item-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -372,7 +372,7 @@
   }
   .nav-item-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     white-space: nowrap;
     overflow: hidden;
@@ -396,7 +396,7 @@
   }
   .nav-group-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext2);
     padding: 8px 14px 3px;
@@ -430,7 +430,7 @@
   }
   .period-label {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .period-seg {
@@ -442,7 +442,7 @@
   .period-btn {
     padding: 4px 12px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     background: transparent;
     border: none;
@@ -470,12 +470,12 @@
     text-align: center;
   }
   .period-empty-label {
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 500;
     color: var(--color-text);
   }
   .period-empty-sub {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     max-width: 320px;
     line-height: 1.5;
@@ -493,7 +493,7 @@
     align-items: center;
     gap: 5px;
     padding: 5px 12px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-family: var(--font-mono), monospace;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
@@ -564,7 +564,7 @@
       display: none;
     }
     .page-root:not(.page-root--horizontal) .nav-item-label {
-      font-size: 9px;
+      font-size: var(--fs-2xs);
     }
     .page-root:not(.page-root--horizontal) .content-panel {
       flex: 1 1 0;

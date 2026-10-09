@@ -20,7 +20,7 @@
     margin-left: auto;
     padding-left: 16px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     letter-spacing: 0.02em;
     color: var(--color-subtext);

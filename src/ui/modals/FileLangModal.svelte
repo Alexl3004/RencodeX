@@ -202,14 +202,14 @@
       <div class="flex flex-col min-w-0">
         <span class="section-label">Pistes &amp; sous-titres</span>
         <span
-          class="font-mono text-[10px] truncate max-w-[260px]"
+          class="font-mono text-[length:var(--fs-xs)] truncate max-w-[260px]"
           style="color: var(--color-subtext);"
           title={file.filename}>{file.filename}</span
         >
       </div>
       {#if hasOverride}
         <span
-          class="font-mono text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] shrink-0"
+          class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] shrink-0"
           style="background: color-mix(in srgb, var(--color-accent) 12%, transparent);
                  color: var(--color-accent); border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));"
           >override</span
@@ -245,7 +245,7 @@
 
       {#if sortedAudio.length === 0}
         <p
-          class="font-mono text-[10px] italic"
+          class="font-mono text-[length:var(--fs-xs)] italic"
           style="color: var(--color-subtext2);"
         >
           Aucune piste audio détectée
@@ -261,10 +261,10 @@
               aria-pressed={active}
             >
               {#if active}<CircleCheck class="w-3 h-3 shrink-0" />{/if}
-              <span class="text-[9px] " style="opacity:.7"
+              <span class="text-[length:var(--fs-2xs)] " style="opacity:.7"
                 >{lang.toUpperCase()}</span
               >
-              <span class="font-mono text-[11px]">{langName(lang)}</span>
+              <span class="font-mono text-[length:var(--fs-xs)]">{langName(lang)}</span>
             </button>
           {/each}
         </div>
@@ -285,7 +285,7 @@
 
       {#if sortedSubs.length === 0}
         <p
-          class="font-mono text-[10px] italic"
+          class="font-mono text-[length:var(--fs-xs)] italic"
           style="color: var(--color-subtext2);"
         >
           Aucun sous-titre détecté
@@ -301,10 +301,10 @@
               aria-pressed={active}
             >
               {#if active}<CircleCheck class="w-3 h-3 shrink-0" />{/if}
-              <span class="text-[9px] " style="opacity:.7"
+              <span class="text-[length:var(--fs-2xs)] " style="opacity:.7"
                 >{lang.toUpperCase()}</span
               >
-              <span class="font-mono text-[11px]">{langName(lang)}</span>
+              <span class="font-mono text-[length:var(--fs-xs)]">{langName(lang)}</span>
             </button>
           {/each}
         </div>
@@ -436,7 +436,7 @@
     background: var(--color-panel2);
     color: var(--color-subtext);
     font-family: var(--font-ui), sans-serif;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     cursor: pointer;
     transition:
       background 0.1s,
@@ -471,7 +471,7 @@
 
   /* ── Pistes und ─────────────────────────────────────────────────────────── */
   .und-hint {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     margin: 0;
     line-height: 1.5;
@@ -489,7 +489,7 @@
     align-items: center;
     gap: 5px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext2);
   }
@@ -506,7 +506,7 @@
 
   .und-track-name {
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     display: flex;
     align-items: center;
@@ -517,7 +517,7 @@
   .und-select {
     flex: 1;
     font-family: var(--font-ui), sans-serif;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     padding: 4px 8px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
@@ -544,7 +544,7 @@
   .und-assigned-badge {
     flex-shrink: 0;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 999px;

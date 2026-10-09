@@ -139,13 +139,13 @@
 
 <style>
   .ap { display: flex; flex-direction: column; gap: 20px; padding-top: 20px; border-top: 1px solid var(--color-border); }
-  .ap-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-text); }
-  .ap-label { display: block; margin-bottom: 6px; font-family: var(--font-mono), monospace; font-size: 10px; color: var(--color-subtext); }
-  .ap-hint  { margin: 6px 0 0; font-family: var(--font-mono), monospace; font-size: 10px; line-height: 1.5; color: var(--color-subtext); opacity: 0.8; }
+  .ap-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .ap-label { display: block; margin-bottom: 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ap-hint  { margin: 6px 0 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); opacity: 0.8; }
 
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg-btn {
-    padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: 10px;
+    padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-subtext); background: var(--color-surface);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
     transition: border-color 0.12s, color 0.12s, background 0.12s;
@@ -156,14 +156,14 @@
 
   .slider-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
   .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }
-  .slider-val { min-width: 44px; font-family: var(--font-mono), monospace; font-size: 10px; color: var(--color-subtext); text-align: right; }
+  .slider-val { min-width: 44px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); text-align: right; }
   .radius-sample { width: 28px; height: 28px; flex-shrink: 0; background: var(--color-accent); border-radius: var(--radius-md); opacity: 0.85; }
 
-  .check { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 11px; color: var(--color-subtext); cursor: pointer; }
+  .check { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; }
   .check input { accent-color: var(--color-accent); }
 
   .ap-input {
-    min-width: 0; padding: 6px 8px; font-family: var(--font-mono), monospace; font-size: 11px;
+    min-width: 0; padding: 6px 8px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-text); background: var(--color-surface);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none;
     transition: border-color 0.12s;
@@ -171,11 +171,11 @@
   .ap-input:focus { border-color: var(--color-accent); }
 
   .font-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .font-field { display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: var(--color-subtext); }
+  .font-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--color-subtext); }
   @media (max-width: 560px) { .font-grid { grid-template-columns: minmax(0, 1fr); } }
 
   .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
-  .status-item { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; color: var(--color-subtext); cursor: pointer; }
+  .status-item { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; }
   .swatch {
     position: relative; width: 26px; height: 26px; overflow: hidden; flex-shrink: 0;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
@@ -184,7 +184,7 @@
 
   .act, .ghost {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: 10px;
+    padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-subtext); background: transparent;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
     white-space: nowrap; transition: border-color 0.12s, color 0.12s;

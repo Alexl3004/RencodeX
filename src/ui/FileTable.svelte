@@ -893,7 +893,7 @@
             else searchInput?.blur();
           }}
           placeholder="Rechercher…"
-          class="font-mono text-[10px] pl-6 pr-2 py-1 rounded-[var(--radius-sm)] w-36 outline-none"
+          class="font-mono text-[length:var(--fs-xs)] pl-6 pr-2 py-1 rounded-[var(--radius-sm)] w-36 outline-none"
           style="background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-text);"
         />
         {#if filterText}
@@ -912,7 +912,7 @@
       <!-- Badge fusionné Tous + Prêt -->
       <button
         onclick={() => (filterStatus = "all")}
-        class="font-mono text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
+        class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
         style={filterStatus === "all"
           ? "background: var(--color-accent); color: var(--color-on-accent);"
           : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
@@ -927,7 +927,7 @@
         {#if btn.count > 0}
           <button
             onclick={() => (filterStatus = btn.key as typeof filterStatus)}
-            class="font-mono text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
+            class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
             style={filterStatus === btn.key
               ? "background: var(--color-accent); color: var(--color-on-accent);"
               : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
@@ -940,7 +940,7 @@
       {/each}
 
       {#if filterText || filterStatus !== "all"}
-        <span class="font-mono text-[9px]" style="color: var(--color-subtext);">
+        <span class="font-mono text-[length:var(--fs-2xs)]" style="color: var(--color-subtext);">
           {filteredFiles.length}/{encoder.files.length}
         </span>
       {/if}
@@ -1055,7 +1055,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <table class="w-full text-[11px] file-table" onclick={(e) => e.stopPropagation()}>
+      <table class="w-full text-[length:var(--fs-xs)] file-table" onclick={(e) => e.stopPropagation()}>
         <colgroup>
           <col style="width: {colNameWidth}%;" />   <!-- Fichier de sortie (redimensionnable) -->
           {#if showSize}<col style="width: 9%;" />{/if}
@@ -1423,7 +1423,7 @@
                 {#if subStatus.label}
                   <div class="flex flex-col items-center gap-0.5 mt-0.5">
                     <span
-                      class="font-mono text-[9px] {subStatus.color} inline-flex items-center gap-0.5"
+                      class="font-mono text-[length:var(--fs-2xs)] {subStatus.color} inline-flex items-center gap-0.5"
                     >
                       {#if file.sub_extract_status === "done"}
                         <CircleCheck class="w-2.5 h-2.5" />
@@ -1493,7 +1493,7 @@
     background: var(--color-panel);
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
@@ -1679,7 +1679,7 @@
     align-items: center;
     gap: 3px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     white-space: nowrap;
   }
@@ -1687,13 +1687,13 @@
     display: inline-block;
     min-width: 26px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     color: var(--color-accent);
   }
   .micro-btn {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 2px 7px;
     border-radius: var(--radius-xs, 4px);
     border: 1px solid var(--color-border);
@@ -1762,13 +1762,13 @@
     margin: 0 auto;
   }
   .sort-icon {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     opacity: 0.45;
     line-height: 1;
   }
   thead th {
     padding: 5px 8px;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1791,7 +1791,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     line-height: 1;
     padding: 3px 8px;
@@ -1809,7 +1809,7 @@
   .status-gain {
     font-family: var(--font-mono), monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-success);
   }
   .td-status { white-space: nowrap; }
@@ -1836,7 +1836,7 @@
     display: flex; align-items: center; gap: 6px; width: 100%;
     padding: 4px 6px; border: none; border-radius: 4px;
     background: transparent; color: var(--color-text);
-    font-size: 11px; text-align: left; cursor: pointer;
+    font-size: var(--fs-xs); text-align: left; cursor: pointer;
   }
   .col-menu-item:hover { background: var(--color-border); }
   .col-menu-check { display: inline-flex; width: 12px; color: var(--color-accent); }
@@ -1853,7 +1853,7 @@
   }
   .cell-lang-tag {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 1px 4px;
     border-radius: 3px;
@@ -1876,7 +1876,7 @@
     color: var(--color-success);
   }
   .cell-override-dot {
-    font-size: 6px;
+    font-size: var(--fs-2xs);
     color: var(--color-warning);
     line-height: 1;
     align-self: flex-start;
@@ -1889,7 +1889,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 2px 8px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--color-border);
@@ -1930,7 +1930,7 @@
     align-items: center;
     gap: 3px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     color: var(--color-warning);
     cursor: help;
@@ -2007,13 +2007,13 @@
   }
   .empty-title {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
   }
   .empty-hint {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     opacity: 0.7;
     letter-spacing: 0.02em;
@@ -2029,7 +2029,7 @@
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     color: var(--color-accent);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     cursor: pointer;
     transition:
@@ -2084,14 +2084,14 @@
   }
   .drop-label {
     font-family: var(--font-mono), monospace;
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--color-accent);
   }
   .drop-hint {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     opacity: 0.7;
     letter-spacing: 0.06em;

@@ -67,14 +67,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .tab-title {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 4px;
   }
   .tab-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     margin: 0;
   }
@@ -119,13 +119,13 @@
   }
   .container-card--active .cc-format { color: var(--color-accent); }
   .cc-name {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     flex: 1;
   }
   .cc-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0.04em;
     padding: 2px 6px;
     border-radius: var(--radius-full);
@@ -149,7 +149,7 @@
   }
   .cc-features li {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     padding-left: 10px;
     position: relative;
@@ -163,7 +163,7 @@
   .callout {
     padding: 11px 14px;
     border-radius: var(--radius-sm);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.5;
     border: 1px solid var(--color-border);

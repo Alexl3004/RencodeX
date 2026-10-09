@@ -94,7 +94,7 @@
     border-radius: var(--radius-sm);
   }
   .cmp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .cmp-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--color-text); }
+  .cmp-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .cmp-icon {
     display: inline-flex; padding: 4px; background: transparent; border: none;
     color: var(--color-subtext); cursor: pointer; border-radius: 4px;
@@ -108,7 +108,7 @@
     min-width: 0;
     padding: 6px 28px 6px 8px;
     font-family: var(--font-ui), sans-serif;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     background-color: var(--color-surface);
     /* Chevron dessiné en CSS : prend la couleur du thème. */
@@ -135,10 +135,10 @@
   .cmp-select option:disabled { color: var(--color-subtext2); }
 
   .cmp-bar { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
-  .cmp-count { font-family: var(--font-mono), monospace; font-size: 10px; color: var(--color-subtext); }
-  .cmp-check { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--color-subtext); cursor: pointer; }
+  .cmp-count { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .cmp-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; }
 
-  .cmp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
+  .cmp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-xs); }
   .cmp-table th, .cmp-table td {
     padding: 7px 8px; text-align: left; vertical-align: top;
     border-top: 1px solid var(--color-border); overflow-wrap: anywhere;
@@ -155,7 +155,7 @@
   @container (max-width: 520px) {
     .cmp { padding: 12px; }
     .cmp-pick { gap: 6px; }
-    .cmp-table { font-size: 10px; }
+    .cmp-table { font-size: var(--fs-xs); }
     .cmp-table th, .cmp-table td { padding: 6px 5px; }
     .cmp-table tbody th { width: 24%; }
   }
@@ -174,7 +174,7 @@
       width: auto;
       padding-bottom: 0;
       border-top: 1px solid var(--color-border);
-      font-size: 9px;
+      font-size: var(--fs-2xs);
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
@@ -182,5 +182,5 @@
     .cmp-diff th { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
   }
 
-  .cmp-empty { margin: 12px 0 0; font-size: 11px; color: var(--color-subtext); }
+  .cmp-empty { margin: 12px 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

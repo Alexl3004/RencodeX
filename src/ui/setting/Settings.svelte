@@ -717,7 +717,7 @@
   .sidebar-title {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
@@ -726,7 +726,7 @@
   .sidebar-sub {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-top: 2px;
   }
@@ -794,7 +794,7 @@
 
   .nav-item-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -807,7 +807,7 @@
 
   .nav-item-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     white-space: nowrap;
     overflow: hidden;
@@ -839,7 +839,7 @@
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
     color: var(--color-accent);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
     transition:
@@ -868,7 +868,7 @@
 
   .nav-group-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext2);
     padding: 8px 14px 3px;
@@ -902,7 +902,7 @@
     background: transparent;
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
     margin-bottom: -1px;
@@ -977,7 +977,7 @@
 
   .transfer-page-title {
     font-family: var(--font-mono), monospace;
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     margin: 0 0 4px;
@@ -985,7 +985,7 @@
 
   .transfer-page-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin: 0;
     line-height: 1.6;

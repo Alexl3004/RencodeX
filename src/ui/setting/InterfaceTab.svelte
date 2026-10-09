@@ -337,7 +337,7 @@
   <button
     onclick={onReset}
     disabled={encoder.encoding || encoder.extractingSubs}
-    class="w-full btn font-mono text-[11px] justify-center gap-1.5"
+    class="w-full btn font-mono text-[length:var(--fs-xs)] justify-center gap-1.5"
     class:btn-danger={confirmReset}
     aria-label={confirmReset
       ? "Confirmer la réinitialisation"
@@ -354,13 +354,13 @@
   .field-label {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-bottom: 4px;
   }
   .field-hint {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin: 2px 0 6px;
     opacity: 0.7;
@@ -382,14 +382,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -408,7 +408,7 @@
     color: var(--color-subtext);
     cursor: pointer;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     transition:
       border-color 0.15s,
       color 0.15s,
@@ -427,6 +427,6 @@
   .group { display: flex; flex-direction: column; gap: 10px; }
   .group--ruled { padding-top: 20px; border-top: 1px solid var(--color-border); }
   .group-body { display: flex; flex-direction: column; gap: 20px; }
-  .group-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-text); }
-  .group-desc { margin: 0; font-size: 11px; line-height: 1.5; color: var(--color-subtext); }
+  .group-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .group-desc { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 </style>

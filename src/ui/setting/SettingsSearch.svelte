@@ -181,13 +181,13 @@
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   }
   .ss-label {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-text);
   }
   .ss-section {
     margin-left: auto;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     white-space: nowrap;
   }
@@ -198,7 +198,7 @@
   }
   .ss-empty {
     padding: 10px 8px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 </style>

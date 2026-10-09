@@ -285,17 +285,17 @@
   }
   .chart-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
   .chart-hovered {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-accent);
   }
   .chart-hint {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
 
@@ -306,7 +306,7 @@
     justify-content: center;
     height: 72px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     text-align: center;
   }
@@ -326,7 +326,7 @@
   /* Les textes SVG héritent de la police via CSS (fill via attribut class) */
   :global(.chart-svg .ax-label) {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     fill: var(--color-subtext);
   }
 </style>

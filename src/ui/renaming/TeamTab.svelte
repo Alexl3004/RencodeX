@@ -64,14 +64,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -83,7 +83,7 @@
   }
   .field-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-bottom: 10px;
   }
@@ -91,7 +91,7 @@
   .text-input {
     width: 100%;
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     padding: 10px 12px;
     border-radius: var(--radius-sm);
     background: var(--color-panel);
@@ -117,7 +117,7 @@
   }
   .tpb-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     margin-bottom: 5px;
   }
@@ -136,13 +136,13 @@
   }
   .tpb-ex-label {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     white-space: nowrap;
   }
   .tpb-ex-name {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     word-break: break-all;
   }
@@ -152,7 +152,7 @@
     border-radius: var(--radius-sm);
     background: var(--color-panel);
     border: 1px solid var(--color-border);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.5;
   }

@@ -82,7 +82,7 @@
     </div>
     <button
       type="button"
-      class="btn font-mono text-[11px] gap-1.5 shrink-0"
+      class="btn font-mono text-[length:var(--fs-xs)] gap-1.5 shrink-0"
       onclick={() => shortcutsStore.reset()}
     >
       <RotateCcw class="w-3.5 h-3.5 shrink-0" />
@@ -182,14 +182,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -198,7 +198,7 @@
   .field-label {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-bottom: 4px;
   }
@@ -263,7 +263,7 @@
   }
   .search-count {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     white-space: nowrap;
     flex-shrink: 0;
@@ -271,7 +271,7 @@
   .empty {
     padding: 24px 12px;
     text-align: center;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -306,7 +306,7 @@
   .row-desc {
     flex: 1;
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-text);
   }
   .keys-wrap {
@@ -317,7 +317,7 @@
     margin-right: 4px;
   }
   .plus {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     margin: 0 1px;
   }
@@ -329,7 +329,7 @@
     height: 22px;
     padding: 0 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-text);
     background: var(--color-panel2);
@@ -340,7 +340,7 @@
   }
   .conflict {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-warning);
     white-space: nowrap;
   }

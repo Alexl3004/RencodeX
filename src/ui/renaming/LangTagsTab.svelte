@@ -563,13 +563,13 @@
   h2 {
     margin: 0 0 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
   }
   .head-text p,
   .hint {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.55;
     color: var(--color-subtext);
     max-width: 64ch;
@@ -579,7 +579,7 @@
   }
   code {
     font-family: var(--font-mono), monospace;
-    font-size: 10.5px;
+    font-size: var(--fs-xs);
   }
 
   /* ── Cartes ────────────────────────────────────────────────────────────── */
@@ -603,12 +603,12 @@
     align-items: center;
     gap: 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext);
   }
   .count {
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     padding: 1px 7px;
     border-radius: 999px;
     background: var(--color-panel2);
@@ -624,7 +624,7 @@
     border-radius: var(--radius-xs);
     padding: 5px 8px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     min-width: 0;
     transition:
       border-color 0.12s,
@@ -652,7 +652,7 @@
     align-items: center;
     gap: 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     letter-spacing: 0.04em;
     padding: 6px 11px;
@@ -677,7 +677,7 @@
   }
   .btn--tiny {
     padding: 3px 8px;
-    font-size: 8.5px;
+    font-size: var(--fs-2xs);
   }
   .btn--accent {
     background: var(--color-accent);
@@ -759,7 +759,7 @@
     width: 104px;
     flex-shrink: 0;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext);
   }
@@ -777,7 +777,7 @@
   }
   .pill {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 3px 10px;
     border-radius: 999px;
@@ -808,7 +808,7 @@
   }
   .pv-result-label {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
   }
   .pv-tag {
@@ -820,14 +820,14 @@
     line-height: 1.1;
   }
   .pv-tag--empty {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--color-subtext);
     opacity: 0.6;
   }
   .pv-example {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     text-align: center;
     word-break: break-word;
@@ -887,7 +887,7 @@
     width: 18px;
     text-align: center;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     color: var(--color-subtext);
     opacity: 0.6;
@@ -961,7 +961,7 @@
 
   .chip {
     font-family: var(--font-mono), monospace;
-    font-size: 8.5px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
@@ -987,14 +987,14 @@
   .arrow {
     color: var(--color-subtext);
     opacity: 0.5;
-    font-size: 12px;
+    font-size: var(--fs-sm);
   }
   .tag {
     width: 116px;
     flex-shrink: 0;
     text-align: center;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.03em;
     color: var(--color-text);
@@ -1028,7 +1028,7 @@
   }
   .field > span {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     color: var(--color-subtext);
   }
@@ -1054,11 +1054,11 @@
     border-radius: 999px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    font-size: 10px;
+    font-size: var(--fs-xs);
   }
   .alias-target {
     font-family: var(--font-mono), monospace;
-    font-size: 8.5px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 1px 7px;
     border-radius: 999px;
@@ -1075,7 +1075,7 @@
     border: none;
     background: transparent;
     color: var(--color-subtext);
-    font-size: 13px;
+    font-size: var(--fs-md);
     cursor: pointer;
   }
   .alias-x:hover {

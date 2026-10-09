@@ -316,7 +316,7 @@
   }
 
   .filename {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-text);
     white-space: nowrap;
@@ -328,12 +328,12 @@
   .counter, .pct, .meta, .lbl, .state, .gain-chip, .next-chip, .err-badge, .fail-btn {
     font-family: var(--font-mono), monospace;
   }
-  .counter { font-size: 10px; color: var(--color-subtext); flex-shrink: 0; }
-  .state { font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .counter { font-size: var(--fs-xs); color: var(--color-subtext); flex-shrink: 0; }
+  .state { font-size: var(--fs-sm); font-weight: 600; flex-shrink: 0; }
   .state--ok { color: var(--color-success); }
   .state--warn { color: var(--color-warning); }
   .pct {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-text);
     min-width: 30px;
@@ -341,12 +341,12 @@
     flex-shrink: 0;
   }
   .pct--muted { color: var(--color-subtext); }
-  .meta { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 11px; white-space: nowrap; }
+  .meta { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: var(--fs-xs); white-space: nowrap; }
   .meta b { font-weight: 700; color: var(--color-text); }
   .meta b.ok { color: var(--color-success); }
-  .lbl { color: var(--color-subtext); font-size: 11px; }
-  .hint { font-size: 11px; color: var(--color-subtext2); }
-  .ok-hint { white-space: nowrap; font-size: 10px; color: var(--color-success); opacity: 0.85; }
+  .lbl { color: var(--color-subtext); font-size: var(--fs-xs); }
+  .hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .ok-hint { white-space: nowrap; font-size: var(--fs-xs); color: var(--color-success); opacity: 0.85; }
 
   :global(.strip .ico) { width: 14px; height: 14px; flex-shrink: 0; }
   :global(.strip .ico-sm) { width: 12px; height: 12px; flex-shrink: 0; }
@@ -388,7 +388,7 @@
   .strip--paused .pct { opacity: 0.6; }
 
   .gain-chip {
-    font-size: 10px; font-weight: 700;
+    font-size: var(--fs-xs); font-weight: 700;
     color: var(--color-success);
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
@@ -396,7 +396,7 @@
   }
   .next-chip {
     display: inline-flex; align-items: center; gap: 3px;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: color-mix(in srgb, var(--color-accent) 80%, var(--color-subtext));
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent);
@@ -406,7 +406,7 @@
   .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .err-badge {
     display: inline-flex; align-items: center; gap: 3px;
-    font-size: 10px; font-weight: 700; color: var(--color-danger);
+    font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger);
     background: color-mix(in srgb, var(--color-danger) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-danger) 18%, transparent);
     border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
@@ -416,7 +416,7 @@
   .fail-wrap { position: relative; }
   .fail-btn {
     display: inline-flex; align-items: center; gap: 4px;
-    font-size: 10px; font-weight: 700; color: var(--color-danger);
+    font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger);
     background: color-mix(in srgb, var(--color-danger) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-danger) 20%, transparent);
     border-radius: 999px; padding: 1px 8px; cursor: pointer;
@@ -434,7 +434,7 @@
   }
   .fail-item {
     font-family: var(--font-mono), monospace;
-    font-size: 10px; color: var(--color-danger);
+    font-size: var(--fs-xs); color: var(--color-danger);
     padding: 3px 6px; border-radius: 4px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }

@@ -25,7 +25,7 @@
   --color-muted: #454545;
   --color-text: #e0e0e0;
   --color-subtext: #a0a0a0;
-  --color-subtext2: #707070;
+  --color-subtext2: #919191;
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -36,6 +36,27 @@
   /* Polices système : rendu natif sur Windows, aucune ressource externe */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;
   --font-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Liberation Mono";
+
+  /* ── Échelle typographique ── */
+  --fs-2xs: 10px;  /* badges, tags de langue, micro-étiquettes */
+  --fs-xs: 11px;   /* texte secondaire, méta, tableaux */
+  --fs-sm: 12px;   /* texte courant, boutons, champs */
+  --fs-md: 13px;   /* sous-titres, texte mis en avant */
+  --fs-lg: 15px;   /* titres de section */
+
+  /* ── Espacements ── */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 24px;
+
+  /* ── Hauteurs de contrôle ── */
+  --ctl-h-sm: 24px;
+  --ctl-h-md: 28px;
+  --ctl-h-lg: 34px;
 }
 
 /* ── Light theme — gris fenêtre, champs blancs, sélection bleue ───── */
@@ -55,13 +76,13 @@
   --color-muted: #cccccc;
   --color-text: #1a1a1a;
   --color-subtext: #555555;
-  --color-subtext2: #8a8a8a;
+  --color-subtext2: #666666;
 }
 
 /* ── Base ─────────────────────────────────────────────────────────── */
 body {
   font-family: var(--font-ui), sans-serif;
-  font-size: 13px;
+  font-size: var(--fs-md);
   background: var(--color-surface);
   color: var(--color-text);
 }
@@ -113,9 +134,11 @@ body {
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  font-size: 12px;
+  justify-content: center;
+  gap: var(--sp-3);
+  min-height: var(--ctl-h-md);
+  padding: var(--sp-2) 14px;
+  font-size: var(--fs-sm);
   font-family: inherit;
   font-weight: 500;
   border-radius: var(--radius-sm);
@@ -127,6 +150,8 @@ body {
   user-select: none;
 }
 .btn:hover   { background: var(--color-muted); border-color: var(--color-subtext2); }
+.btn-sm { min-height: var(--ctl-h-sm); padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); }
+.btn-lg { min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6); }
 .btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
 
 .btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 500; }
@@ -144,7 +169,7 @@ body {
 
 /* ── Section labels ───────────────────────────────────────────────── */
 .section-label {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--color-subtext);
 }
@@ -156,7 +181,7 @@ body {
 .file-table { border-collapse: collapse; }
 .file-table th {
   background: var(--color-surface);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-align: left;
   color: var(--color-subtext);
@@ -195,10 +220,12 @@ input[type="password"] {
   border: 1px solid var(--color-border);
   color: var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   transition: border-color 0.12s;
   outline: none;
 }
+/* Champ unifié (opt-in : class="field" sur input / select) */
+.field { min-height: var(--ctl-h-md); padding: 0 var(--sp-4); font-size: var(--fs-sm); }
 input[type="text"]:focus,
 input[type="email"]:focus,
 input[type="password"]:focus { border-color: var(--color-accent); }
@@ -305,7 +332,7 @@ aside.sidebar.sidebar--collapsed .nav-badge {
   margin: 0;
   padding: 0 4px;
   min-width: 14px;
-  font-size: 8px;
+  font-size: var(--fs-2xs);
   line-height: 14px;
   text-align: center;
 }

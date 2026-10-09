@@ -186,7 +186,7 @@
     align-items: center;
     gap: 8px;
     font-family: var(--font-ui), sans-serif;
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
   }
@@ -230,7 +230,7 @@
   }
   .group-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-accent);
     margin-bottom: 6px;
@@ -258,7 +258,7 @@
     background: color-mix(in srgb, var(--color-muted) 30%, transparent);
   }
   .shortcut-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-text);
     flex: 1;
     min-width: 0;
@@ -270,7 +270,7 @@
     flex-shrink: 0;
   }
   .key-plus {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     margin: 0 1px;
   }
@@ -284,7 +284,7 @@
     height: 22px;
     padding: 0 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-text);
     background: var(--color-panel2);
@@ -296,7 +296,7 @@
   }
   .key--sm {
     height: 18px;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     min-width: 22px;
     padding: 0 5px;
   }
@@ -310,7 +310,7 @@
     justify-content: center;
   }
   .footer-hint {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     display: flex;
     align-items: center;

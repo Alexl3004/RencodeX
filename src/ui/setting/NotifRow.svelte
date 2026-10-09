@@ -148,7 +148,7 @@
       <!-- Header champs -->
       <div class="fields-panel-header">
         <span
-          class="font-mono text-[9px] "
+          class="font-mono text-[length:var(--fs-2xs)] "
           style="color: var(--color-subtext);">Champs inclus dans l'embed</span
         >
         <div class="flex gap-2">
@@ -190,7 +190,7 @@
       <!-- Note personnalisée -->
       <div class="custom-note-block">
         <label
-          class="font-mono text-[9px] "
+          class="font-mono text-[length:var(--fs-2xs)] "
           style="color: var(--color-subtext);"
           for="custom-note-{row.notifType}"
         >
@@ -252,7 +252,7 @@
               {/each}
               {#if active === 0}
                 <span
-                  class="font-mono text-[9px]"
+                  class="font-mono text-[length:var(--fs-2xs)]"
                   style="color: var(--color-subtext);"
                 >
                   Aucun champ — embed vide
@@ -305,18 +305,18 @@
     min-width: 0;
   }
   .discord-card-icon {
-    font-size: 13px;
+    font-size: var(--fs-md);
     line-height: 1;
     flex-shrink: 0;
   }
   .discord-card-title {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     display: block;
   }
   .discord-card-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     margin-top: 1px;
   }
@@ -332,7 +332,7 @@
 
   .field-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 1px 5px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
@@ -372,7 +372,7 @@
 
   .micro-btn {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 2px 6px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--color-border);
@@ -399,7 +399,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 3px 8px;
     border-radius: 999px;
     border: 1px solid var(--color-border);
@@ -446,7 +446,7 @@
   }
   .var-chip {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 2px 7px;
     border-radius: var(--radius-full);
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -470,7 +470,7 @@
     min-height: 46px;
     padding: 7px 10px;
     font-family: var(--font-ui), sans-serif;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.45;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
@@ -487,7 +487,7 @@
   }
   .custom-note-counter {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     text-align: right;
   }
@@ -499,7 +499,7 @@
   }
   .embed-preview-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .embed-mock {
@@ -533,17 +533,17 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 7px;
+    font-size: var(--fs-2xs);
     flex-shrink: 0;
   }
   .embed-mock-botname {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     color: #f2f3f5;
   }
   .embed-mock-bot-tag {
     font-family: var(--font-mono), monospace;
-    font-size: 6px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 0px 2px;
     border-radius: 2px;
@@ -554,13 +554,13 @@
   }
   .embed-mock-timestamp {
     font-family: var(--font-mono), monospace;
-    font-size: 7px;
+    font-size: var(--fs-2xs);
     color: #949ba4;
     margin-left: auto;
     white-space: nowrap;
   }
   .embed-mock-title {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: #f2f3f5;
     margin-bottom: 4px;
@@ -577,26 +577,26 @@
   }
   .embed-mock-field-name {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     color: #b5bac1;
   }
   .embed-mock-field-value {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: #5c6370;
   }
 
   .field-label {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-bottom: 4px;
   }
   .field-input {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     color: var(--color-text);

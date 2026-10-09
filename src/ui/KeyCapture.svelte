@@ -51,7 +51,7 @@
     height: 24px;
     padding: 0 10px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     background: var(--color-panel2);
     border: 1px solid var(--color-border2);

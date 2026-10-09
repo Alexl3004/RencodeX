@@ -809,14 +809,14 @@
     margin-bottom: 4px;
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     margin: 0;
@@ -851,14 +851,14 @@
 
   .status-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--status-color);
   }
 
   .status-name {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-text);
     display: flex;
     align-items: center;
@@ -867,7 +867,7 @@
 
   .status-error {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-danger);
     white-space: nowrap;
     overflow: hidden;
@@ -880,7 +880,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-success);
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
@@ -899,7 +899,7 @@
     background: var(--color-panel);
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     cursor: pointer;
     flex-shrink: 0;
     transition: color 0.12s, border-color 0.12s, background 0.12s;
@@ -930,7 +930,7 @@
 
   .creds-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
@@ -950,7 +950,7 @@
 
   .cred-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
@@ -963,7 +963,7 @@
   .cred-input {
     width: 100%;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     color: var(--color-text);
@@ -1019,7 +1019,7 @@
 
   .cred-note {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     white-space: nowrap;
     overflow: hidden;
@@ -1036,7 +1036,7 @@
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     color: var(--color-accent);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     cursor: pointer;
     flex-shrink: 0;
     transition: background 0.12s, opacity 0.12s;
@@ -1084,13 +1084,13 @@
 
   .info-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
   .info-value {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     white-space: nowrap;
     overflow: hidden;
@@ -1100,7 +1100,7 @@
   .info-badge {
     flex-shrink: 0;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 2px 6px;
     border-radius: 999px;
     font-weight: 500;
@@ -1112,7 +1112,7 @@
 
   .notice {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     padding: 10px 14px;
     border-radius: var(--radius-sm);
     line-height: 1.5;
@@ -1142,13 +1142,13 @@
 
   .control-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
   .control-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     padding: 1px 6px;
     border-radius: 999px;
     font-weight: 700;
@@ -1165,7 +1165,7 @@
 
   .control-empty {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     padding: 12px 14px 0;
     margin: 0;
@@ -1189,7 +1189,7 @@
 
   .progress-filename {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     white-space: nowrap;
     overflow: hidden;
@@ -1199,7 +1199,7 @@
 
   .progress-pos {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     flex-shrink: 0;
   }
@@ -1230,12 +1230,12 @@
   }
   .prog-stat-label {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
   }
   .prog-stat-val {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     font-weight: 600;
   }
@@ -1245,7 +1245,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     color: var(--color-warning);
     background: color-mix(in srgb, var(--color-warning) 12%, transparent);
@@ -1271,7 +1271,7 @@
     padding: 6px 12px;
     border-radius: var(--radius-sm);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     cursor: pointer;
     transition: opacity 0.1s, background 0.12s, border-color 0.12s;
@@ -1334,7 +1334,7 @@
 
   .commands-toggle-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
@@ -1356,7 +1356,7 @@
 
   .cmd-name {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-accent);
     flex-shrink: 0;
     min-width: 80px;
@@ -1365,21 +1365,21 @@
 
   .cmd-name-inline {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-accent);
     font-weight: 600;
   }
 
   .cmd-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.5;
   }
 
   .cmd-note {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     padding: 6px 14px 8px;
     border-top: 1px solid var(--color-border);
@@ -1407,13 +1407,13 @@
 
   .log-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
   .log-clear {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     background: transparent;
     border: none;
@@ -1435,7 +1435,7 @@
 
   .log-empty {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2, var(--color-subtext));
     padding: 8px 14px;
   }
@@ -1446,7 +1446,7 @@
     gap: 10px;
     padding: 3px 14px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     line-height: 1.5;
   }
   .log-entry:hover { background: color-mix(in srgb, var(--color-accent) 4%, transparent); }
@@ -1454,7 +1454,7 @@
   .log-time {
     color: var(--color-subtext2, var(--color-subtext));
     flex-shrink: 0;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
   }
 
   .log-msg { color: var(--color-text); }
@@ -1492,7 +1492,7 @@
     display: inline-flex;
     align-items: center;
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     color: var(--color-subtext);
     background: color-mix(in srgb, var(--color-subtext) 12%, transparent);
@@ -1509,7 +1509,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     margin-top: 2px;
   }

@@ -230,7 +230,7 @@
     margin: 0 0 8px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     margin: 0;
@@ -245,13 +245,13 @@
     text-align: center;
   }
   .empty-label {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 500;
     color: var(--color-subtext);
     margin-top: 6px;
   }
   .empty-sub {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext2);
     max-width: 320px;
     line-height: 1.6;
@@ -278,7 +278,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-family: var(--font-mono), monospace;
     color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
     margin-bottom: 12px;
@@ -295,7 +295,7 @@
   .hero-value--muted { color: var(--color-text); }
   .hero-sub {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: color-mix(in srgb, var(--color-accent) 55%, var(--color-subtext2));
   }
   .hero-sub--muted { color: var(--color-subtext2); }
@@ -329,7 +329,7 @@
     color: var(--color-text);
   }
   .stat-value-sub {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 400;
     color: var(--color-subtext2);
     margin-left: 3px;
@@ -346,7 +346,7 @@
     align-items: center;
     gap: 7px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     margin-bottom: 12px;
   }
@@ -362,7 +362,7 @@
   }
   .spark-label {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
   .table-wrap {
@@ -386,7 +386,7 @@
     table-layout: fixed;
     width: 100%;
     border-collapse: collapse;
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
 
   .sess-table thead {
@@ -403,7 +403,7 @@
   .sess-table th {
     padding: 5px 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext2);
     white-space: nowrap;
@@ -425,7 +425,7 @@
   .sess-table td {
     padding: 0 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     overflow: hidden;
     white-space: nowrap;
@@ -455,7 +455,7 @@
   .th-sort-right { margin-left: auto; }
 
   .sort-icon {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     opacity: 0.45;
     line-height: 1;
   }

@@ -68,7 +68,7 @@
     <button
       type="button"
       onclick={browsePreset}
-      class="btn btn-secondary font-mono text-[11px] px-3"
+      class="btn btn-secondary font-mono text-[length:var(--fs-xs)] px-3"
       aria-label="Parcourir"
       title="Choisir un dossier"
     >
@@ -78,7 +78,7 @@
       type="button"
       onclick={addPreset}
       disabled={!newPreset.trim()}
-      class="btn btn-primary font-mono text-[11px] px-3"
+      class="btn btn-primary font-mono text-[length:var(--fs-xs)] px-3"
       aria-label="Ajouter le chemin"
       title="Ajouter"
     >
@@ -112,7 +112,7 @@
             <Star class="w-3.5 h-3.5 {isDefault ? 'star-on' : ''}" />
           </button>
           <span
-            class="font-mono text-[10px] flex-1 min-w-0 truncate"
+            class="font-mono text-[length:var(--fs-xs)] flex-1 min-w-0 truncate"
             style="color: var(--color-text); direction: rtl; text-align: left;"
             title={preset}>{preset}</span
           >
@@ -132,7 +132,7 @@
     </div>
   {:else}
     <p
-      class="font-mono text-[10px] text-center py-2"
+      class="font-mono text-[length:var(--fs-xs)] text-center py-2"
       style="color: var(--color-subtext); opacity: 0.5;"
     >
       Aucun chemin prédéfini
@@ -157,14 +157,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -173,7 +173,7 @@
 
   .field-input {
     font-family: "Geist Mono", monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     color: var(--color-text);
@@ -205,7 +205,7 @@
 
   .default-badge {
     font-family: "Geist Mono", monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;

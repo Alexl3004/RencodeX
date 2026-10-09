@@ -61,7 +61,7 @@
             onBrowse(selected);
           }
         }}
-        class="btn btn-secondary font-mono text-[11px] px-3"
+        class="btn btn-secondary font-mono text-[length:var(--fs-xs)] px-3"
         title="Parcourir"
         aria-label="Choisir le binaire ffmpeg"
       >
@@ -115,14 +115,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -132,13 +132,13 @@
   .field-label {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-bottom: 4px;
   }
   .field-input {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     color: var(--color-text);
@@ -159,7 +159,7 @@
   .ffmpeg-status {
     min-height: 20px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
   .ffmpeg-status--checking,
   .ffmpeg-status--ok,

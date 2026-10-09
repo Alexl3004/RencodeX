@@ -270,14 +270,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 460px;
@@ -333,7 +333,7 @@
     min-width: 0;
   }
   .mode-tab-label {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
   }
   .mode-tab-badge {
@@ -342,14 +342,14 @@
     border-radius: var(--radius-full);
     border: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 400;
     line-height: 14px;
     color: var(--color-text);
   }
   .mode-tab-sample {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     white-space: nowrap;
     overflow: hidden;
@@ -368,7 +368,7 @@
     border-radius: var(--radius-sm);
     background: var(--color-panel);
     border: 1px solid var(--color-border);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.5;
   }

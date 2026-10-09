@@ -300,14 +300,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -324,7 +324,7 @@
   .text-input {
     width: 100%;
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     padding: 10px 12px;
     border-radius: var(--radius-sm);
     background: var(--color-surface);
@@ -352,7 +352,7 @@
     overflow: hidden;
   }
   .test-hint {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.5;
     margin: 10px 0 0;
@@ -360,7 +360,7 @@
   .test-error {
     margin-top: 12px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-danger);
     word-break: break-all;
   }
@@ -378,13 +378,13 @@
   }
   .pnb-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     margin-bottom: 8px;
   }
   .pnb-name {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
     line-height: 1.5;
@@ -405,7 +405,7 @@
     border-radius: var(--radius-full);
     border: 1px solid var(--color-border);
     background: var(--color-panel);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     transition: opacity 0.15s;
   }
@@ -424,11 +424,11 @@
     background: var(--color-subtext2);
   }
   .ptg-name {
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
   .ptg-val {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     padding: 1px 5px;
@@ -455,12 +455,12 @@
   }
   .pp-key {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
   .pp-val {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-text);
   }

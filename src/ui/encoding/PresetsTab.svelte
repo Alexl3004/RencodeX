@@ -865,14 +865,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .tab-title {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 4px;
   }
   .tab-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     margin: 0;
   }
@@ -882,7 +882,7 @@
     flex-wrap: wrap;
     gap: 6px;
     margin: 10px 0 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
   .tab-default-line strong {
@@ -905,7 +905,7 @@
   }
   .tag {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 2px 6px;
     border-radius: 3px;
     background: var(--color-panel);
@@ -920,7 +920,7 @@
 
   .badge {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0.05em;
     padding: 2px 6px;
     border-radius: 3px;
@@ -970,7 +970,7 @@
   }
   .current-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .current-line {
@@ -979,7 +979,7 @@
     gap: 8px;
   }
   .current-name {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
   }
@@ -997,12 +997,12 @@
     gap: 6px;
     margin: 0;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
   }
   .count {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 1px 6px;
     border-radius: 999px;
     background: var(--color-panel);
@@ -1052,7 +1052,7 @@
     justify-content: space-between;
   }
   .preset-name {
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.01em;
@@ -1061,7 +1061,7 @@
     color: var(--color-accent);
   }
   .preset-desc {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.5;
     margin: 0;
@@ -1103,7 +1103,7 @@
     border-top: 1px solid var(--color-border);
   }
   .confirm-text {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-right: auto;
   }
@@ -1113,7 +1113,7 @@
     align-items: center;
     gap: 4px;
     padding: 3px 7px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     border-radius: 4px;
     border: 1px solid transparent;
     background: transparent;
@@ -1158,7 +1158,7 @@
     color: var(--color-accent);
   }
   .empty-title {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
   }
@@ -1166,7 +1166,7 @@
     color: var(--color-accent);
   }
   .empty-hint {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     text-align: center;
   }
@@ -1177,7 +1177,7 @@
     align-items: center;
     gap: 6px;
     padding: 8px 14px;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
@@ -1194,7 +1194,7 @@
   }
   .btn--sm {
     padding: 4px 9px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
   .btn--ghost {
     background: transparent;
@@ -1270,13 +1270,13 @@
   }
   .editor-title {
     margin: 0 0 3px;
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
   }
   .editor-sub {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.5;
   }
@@ -1290,14 +1290,14 @@
   }
   .group-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-accent);
   }
 
   .text-input {
     width: 100%;
-    font-size: 13px;
+    font-size: var(--fs-md);
     padding: 9px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
@@ -1312,14 +1312,14 @@
     border-color: var(--color-danger);
   }
   .field-error {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-danger);
   }
 
   .editor-note {
     margin: 0;
     padding: 12px 18px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.5;
     border-bottom: 1px solid var(--color-border);
@@ -1347,12 +1347,12 @@
   }
   .field-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .field-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--c, var(--color-subtext2));
     padding: 2px 7px;
     border-radius: 3px;
@@ -1366,7 +1366,7 @@
   }
   .field-value {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-accent);
   }
@@ -1380,7 +1380,7 @@
     display: flex;
     justify-content: space-between;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
 
@@ -1417,7 +1417,7 @@
   }
   .speed-id {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext);
   }
@@ -1425,7 +1425,7 @@
     color: var(--color-accent);
   }
   .speed-name {
-    font-size: 7.5px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     text-align: center;
     line-height: 1.2;
@@ -1490,7 +1490,7 @@
     );
   }
   .toggle-card-name {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-subtext);
   }
@@ -1499,7 +1499,7 @@
   }
   .toggle-card-hint {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
 

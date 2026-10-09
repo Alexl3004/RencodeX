@@ -262,7 +262,7 @@
   .sidebar-title {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
@@ -270,7 +270,7 @@
   .sidebar-sub {
     display: block;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-top: 2px;
   }
@@ -334,7 +334,7 @@
   }
   .nav-item-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -346,7 +346,7 @@
   }
   .nav-item-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     white-space: nowrap;
     overflow: hidden;
@@ -367,7 +367,7 @@
   /* Badges de comptage */
   .nav-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     padding: 1px 5px;
     border-radius: var(--radius-full, 999px);
@@ -408,7 +408,7 @@
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
   }
   .toggle-label {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
   }
@@ -454,7 +454,7 @@
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
     cursor: pointer;
@@ -490,7 +490,7 @@
     flex-shrink: 0;
   }
   .content-title {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.01em;
@@ -498,7 +498,7 @@
   }
   .content-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     margin: 0;
   }
@@ -518,7 +518,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-warning);
     background: color-mix(in srgb, var(--color-warning) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
@@ -555,7 +555,7 @@
     align-items: baseline;
     gap: 8px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.6;
     padding: 3px 8px;
     border-radius: var(--radius-xs);
@@ -613,13 +613,13 @@
     text-align: center;
   }
   .empty-label {
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 500;
     color: var(--color-subtext);
     margin-top: 4px;
   }
   .empty-sub {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     max-width: 260px;
     line-height: 1.5;
@@ -704,7 +704,7 @@
   .page-root--horizontal .footer-btn {
     flex: none;
     padding: 4px 10px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
 
   .page-root--horizontal .content-panel {

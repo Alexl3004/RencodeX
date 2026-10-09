@@ -133,11 +133,11 @@ function createTheme() {
     if (light) {
       document.documentElement.style.setProperty("--color-text",     "#1a1a1a");
       document.documentElement.style.setProperty("--color-subtext",  "#555555");
-      document.documentElement.style.setProperty("--color-subtext2", "#8a8a8a");
+      document.documentElement.style.setProperty("--color-subtext2", "#666666");
     } else {
       document.documentElement.style.setProperty("--color-text",     "#e0e0e0");
       document.documentElement.style.setProperty("--color-subtext",  "#a0a0a0");
-      document.documentElement.style.setProperty("--color-subtext2", "#707070");
+      document.documentElement.style.setProperty("--color-subtext2", "#919191");
     }
   }
 

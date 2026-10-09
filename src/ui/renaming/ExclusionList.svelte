@@ -296,7 +296,7 @@
 <style>
   code {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
   }
 
@@ -310,7 +310,7 @@
   }
   .how-rule {
     margin: 0 0 10px;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     line-height: 1.5;
     color: var(--color-text);
   }
@@ -340,7 +340,7 @@
   }
   .how-note {
     margin: 10px 0 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.5;
     color: var(--color-subtext);
   }
@@ -357,13 +357,13 @@
   }
   .block-title {
     margin: 0 0 10px;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.01em;
   }
   .note {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     white-space: nowrap;
   }
@@ -381,7 +381,7 @@
     border: 1px solid var(--color-border);
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 400;
     line-height: 15px;
   }
@@ -395,7 +395,7 @@
     flex: 1;
     min-width: 0;
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     padding: 10px 12px;
     border-radius: var(--radius-sm);
     background: var(--color-panel);
@@ -427,7 +427,7 @@
     background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
     color: var(--color-text);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     cursor: pointer;
     white-space: nowrap;
     transition: background 0.12s, opacity 0.12s;
@@ -443,7 +443,7 @@
   }
   .msg {
     margin: 8px 0 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.5;
     color: var(--color-subtext);
   }
@@ -470,7 +470,7 @@
     background: var(--color-panel);
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     user-select: text;
   }
   .chip--custom {
@@ -542,7 +542,7 @@
     align-items: center;
     gap: 6px 16px;
     margin-bottom: 10px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .legend-item {
@@ -580,7 +580,7 @@
     background: var(--color-panel2);
   }
   .empty {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     text-align: center;
     padding: 12px 0;
@@ -590,7 +590,7 @@
     border-radius: var(--radius-sm);
     background: var(--color-panel);
     border: 1px dashed var(--color-border);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.5;
   }

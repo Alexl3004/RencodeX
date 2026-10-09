@@ -110,14 +110,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .tab-title {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 4px;
   }
   .tab-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     margin: 0;
   }
@@ -136,7 +136,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext2);
     padding-bottom: 6px;
@@ -178,7 +178,7 @@
   }
   .lang-name {
     flex: 1;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--color-text);
     white-space: nowrap;
@@ -188,7 +188,7 @@
   }
   .lang-code {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     flex-shrink: 0;
   }

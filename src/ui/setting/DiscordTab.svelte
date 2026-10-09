@@ -236,7 +236,7 @@
   }
 
   .section-title {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
@@ -244,7 +244,7 @@
   }
 
   .section-desc {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.55;
     margin: 0;
@@ -265,7 +265,7 @@
     align-items: center;
     gap: 5px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
     background: var(--color-surface);
@@ -300,7 +300,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     color: var(--color-success);
@@ -386,14 +386,14 @@
   }
 
   .row-icon {
-    font-size: 13px;
+    font-size: var(--fs-md);
     line-height: 1;
     flex-shrink: 0;
   }
 
   .row-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
     white-space: nowrap;
@@ -405,7 +405,7 @@
 
   .row-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     opacity: 0.45;
     white-space: nowrap;
@@ -469,7 +469,7 @@
     width: 100%;
     padding: 9px 16px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     border-radius: var(--radius-sm);

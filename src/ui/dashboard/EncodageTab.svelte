@@ -297,7 +297,7 @@
     margin: 0 0 4px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     margin: 0;
@@ -315,7 +315,7 @@
     align-items: center;
     gap: 5px;
     padding: 5px 10px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-family: var(--font-mono), monospace;
     font-weight: 500;
     color: var(--color-subtext);
@@ -335,7 +335,7 @@
   .toast {
     padding: 8px 12px;
     border-radius: var(--radius-sm);
-    font-size: 12px;
+    font-size: var(--fs-sm);
     margin-bottom: 12px;
   }
   .toast--success {
@@ -360,13 +360,13 @@
     text-align: center;
   }
   .empty-label {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 500;
     color: var(--color-subtext);
     margin-top: 6px;
   }
   .empty-sub {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext2);
     max-width: 320px;
     line-height: 1.6;
@@ -399,7 +399,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-family: var(--font-mono), monospace;
     color: color-mix(in srgb, var(--color-success) 80%, var(--color-text));
     margin-bottom: 12px;
@@ -420,7 +420,7 @@
   }
   .hero-sub {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: color-mix(in srgb, var(--color-success) 55%, var(--color-subtext2));
   }
   .hero-sub--accent {
@@ -464,7 +464,7 @@
   .stat-value--ok  { color: var(--color-success); }
   .stat-value--warn { color: var(--color-warning); }
   .stat-value-sub {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 400;
     color: var(--color-subtext2);
     margin-left: 3px;
@@ -492,7 +492,7 @@
   }
   .chart-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
 
@@ -517,7 +517,7 @@
   }
   .bar-y-label {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     white-space: nowrap;
   }
@@ -537,7 +537,7 @@
   }
   .bar-val {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     white-space: nowrap;
   }
@@ -566,7 +566,7 @@
   }
   .bar-col-label {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     padding-top: 4px;
   }

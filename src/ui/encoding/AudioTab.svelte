@@ -280,14 +280,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .tab-title {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 4px;
   }
   .tab-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     margin: 0;
   }
@@ -300,7 +300,7 @@
   }
   .section-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext2);
   }
@@ -323,7 +323,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     padding: 4px 11px;
     border-radius: var(--radius-sm);
@@ -370,7 +370,7 @@
   .preset-icon-btn--delete:hover { color: var(--color-danger); }
 
   .preset-rename-input {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     padding: 3px 8px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-accent);
@@ -386,7 +386,7 @@
     gap: 4px;
   }
   .save-input {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     padding: 3px 8px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
@@ -398,7 +398,7 @@
   }
   .save-input:focus { border-color: var(--color-accent); }
   .save-confirm {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     padding: 3px 9px;
     border-radius: var(--radius-sm);
@@ -428,7 +428,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     padding: 4px 10px;
     border-radius: var(--radius-sm);
@@ -454,7 +454,7 @@
   }
   .th {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext2);
   }
@@ -488,7 +488,7 @@
 
   .src-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
     padding: 2px 6px;
@@ -516,7 +516,7 @@
     width: fit-content;
   }
   :global(.action-segment [data-part="control"]) {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 2px;
     gap: 2px;
   }
@@ -524,7 +524,7 @@
     padding: 0;
   }
   :global(.action-segment [data-part="item-text"]) {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 2px 8px;
     white-space: nowrap;
     opacity: 0.7;
@@ -552,7 +552,7 @@
   }
   :global(.target-segment [data-part="item-text"]) {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     padding: 2px 7px;
     opacity: 0.7;
@@ -567,7 +567,7 @@
   }
 
   .copy-label {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     font-style: italic;
   }
@@ -597,7 +597,7 @@
   }
   .bitrate-val {
     font-family: var(--font-mono), monospace;
-    font-size: 17px;
+    font-size: var(--fs-lg);
     font-weight: 700;
     color: var(--color-subtext);
     line-height: 1;
@@ -606,11 +606,11 @@
   .bitrate-btn--active .bitrate-val { color: var(--color-accent); }
   .bitrate-unit {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
   .bitrate-hint {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     margin-top: 1px;
   }

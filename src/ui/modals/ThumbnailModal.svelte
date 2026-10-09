@@ -492,7 +492,7 @@
   }
   .win-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-text);
     white-space: nowrap;
@@ -560,7 +560,7 @@
     bottom: 8px;
     right: 10px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: rgba(255,255,255,0.45);
     letter-spacing: 0.08em;
     pointer-events: none;
@@ -645,7 +645,7 @@
   .compare-label--after  { right: 10px; }
   .compare-label span:first-child {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     letter-spacing: 0.12em;
     color: var(--color-on-accent);
@@ -655,7 +655,7 @@
   }
   .compare-ts {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: rgba(255,255,255,0.55);
     letter-spacing: 0.06em;
   }
@@ -673,7 +673,7 @@
   }
   .placeholder-hint {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     opacity: 0.5;
     animation: pulse 1.4s ease-in-out infinite;
@@ -685,7 +685,7 @@
   }
   .retry-btn {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     padding: 4px 12px;
     border-radius: var(--radius-xs);
@@ -709,7 +709,7 @@
   }
   .filmstrip-label {
     font-family: var(--font-mono), monospace;
-    font-size: 8.5px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     opacity: 0.6;
     display: flex;
@@ -756,7 +756,7 @@
     align-items: center;
     justify-content: center;
     color: var(--color-subtext2);
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
   .strip-ts {
     position: absolute;
@@ -765,7 +765,7 @@
     right: 0;
     text-align: center;
     font-family: var(--font-mono), monospace;
-    font-size: 7px;
+    font-size: var(--fs-2xs);
     color: rgba(255,255,255,0.7);
     text-shadow: 0 1px 3px rgba(0,0,0,0.9);
     letter-spacing: 0.04em;
@@ -779,7 +779,7 @@
     height: 14px;
     border-radius: 3px;
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -793,7 +793,7 @@
   /* ── Badge titlebar ───────────────────────────────────────────────── */
   .compare-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 2px 7px;
     border-radius: var(--radius-xs);
@@ -806,7 +806,7 @@
   /* ── Erreur encodé (overlay bas) ─────────────────────────────────── */
   .enc-error {
     color: var(--color-warning);
-    font-size: 9px;
+    font-size: var(--fs-2xs);
   }
 
   /* ── Contrôles comparaison (supprimé — plus de bouton) ───────────── */
@@ -822,7 +822,7 @@
   }
   .single-footer-ts {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     letter-spacing: 0.08em;
   }

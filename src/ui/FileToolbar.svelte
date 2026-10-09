@@ -420,7 +420,7 @@
     background: transparent;
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     letter-spacing: 0.01em;
     white-space: nowrap;
@@ -498,7 +498,7 @@
 
   .field-label {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
     opacity: 0.7;
@@ -538,7 +538,7 @@
     background: transparent;
     color: var(--color-text);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
@@ -579,7 +579,7 @@
     white-space: nowrap;
   }
   .preset-item-hint {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     opacity: 0.6;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -642,7 +642,7 @@
 
   .output-path-text {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     white-space: nowrap;
     overflow: hidden;
@@ -707,7 +707,7 @@
   :global(.history-header) {
     padding: 4px 12px 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
     opacity: 0.6;
@@ -722,7 +722,7 @@
     width: 100%;
     padding: 6px 12px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     text-align: left;
     background: transparent;

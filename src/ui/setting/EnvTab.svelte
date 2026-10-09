@@ -64,11 +64,11 @@
         style="background: var(--color-surface); border: 1px solid var(--color-border);"
         role="listitem"
       >
-        <span class="font-mono text-[10px]" style="color: var(--color-subtext);"
+        <span class="font-mono text-[length:var(--fs-xs)]" style="color: var(--color-subtext);"
           >{v.key}</span
         >
         <span
-          class="font-mono text-[10px] inline-flex items-center gap-1"
+          class="font-mono text-[length:var(--fs-xs)] inline-flex items-center gap-1"
           style="color: {v.active
             ? 'var(--color-success)'
             : 'var(--color-subtext2)'};"
@@ -98,14 +98,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;

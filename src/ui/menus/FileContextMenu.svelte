@@ -797,7 +797,7 @@
     gap: 6px;
     padding: 8px 12px 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     overflow: hidden;
   }
@@ -807,7 +807,7 @@
     align-items: center;
     gap: 5px;
     font-family: var(--font-ui), sans-serif;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
@@ -835,7 +835,7 @@
     gap: 8px;
     padding: 7px 12px;
     font-family: var(--font-ui), sans-serif;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     background: transparent;
     border: none;
     color: var(--color-text);
@@ -863,7 +863,7 @@
   .ctx-badge {
     margin-left: auto;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 1px 5px;
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
@@ -899,7 +899,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext);
   }
@@ -909,7 +909,7 @@
     align-items: center;
     gap: 3px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     padding: 3px 7px;
     border-radius: var(--radius-sm);
@@ -933,7 +933,7 @@
   }
   .ctx-lang-empty {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     opacity: 0.5;
     text-align: center;
@@ -951,7 +951,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     padding: 4px 8px;
     border-radius: var(--radius-sm);
@@ -972,7 +972,7 @@
   /* ── Pistes und ──────────────────────────────────────────────────── */
   .ctx-und-count {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 1px 5px;
     border-radius: 999px;
@@ -983,7 +983,7 @@
   .ctx-und-row { display: flex; flex-direction: column; gap: 4px; padding: 5px 0 3px; }
   .ctx-und-name {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     white-space: nowrap;
     overflow: hidden;
@@ -993,7 +993,7 @@
   .ctx-und-select {
     width: 100%;
     font-family: var(--font-ui), sans-serif;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     padding: 4px 7px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
@@ -1016,7 +1016,7 @@
   .ctx-ext-track-row { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
   .ctx-ext-track-codec {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 1px 5px;
     border-radius: var(--radius-full);
@@ -1027,7 +1027,7 @@
   }
   .ctx-ext-track-name {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     white-space: nowrap;
     overflow: hidden;
@@ -1037,7 +1037,7 @@
   }
   .ctx-ext-track-lang {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     padding: 1px 3px;
     border-radius: var(--radius-xs);
@@ -1077,7 +1077,7 @@
     display: inline-block;
     margin-left: 5px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 1px 4px;
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--color-subtext) 10%, transparent);
@@ -1097,7 +1097,7 @@
   .ctx-extract-fmt {
     margin-left: auto;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 1px 5px;
     border-radius: var(--radius-full);
@@ -1108,7 +1108,7 @@
   .ctx-ext-sub-count {
     margin-left: auto;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 1px 5px;
     border-radius: var(--radius-full);
@@ -1127,7 +1127,7 @@
     background: color-mix(in srgb, var(--color-warning) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     color: var(--color-warning);
     line-height: 1.3;

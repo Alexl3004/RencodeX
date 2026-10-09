@@ -270,14 +270,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -306,14 +306,14 @@
     gap: 10px;
   }
   .app-name {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
   }
   .version-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     padding: 2px 8px;
     border-radius: 999px;
     color: var(--color-accent);
@@ -330,7 +330,7 @@
   .meta-row {
     display: flex;
     gap: 12px;
-    font-size: 12px;
+    font-size: var(--fs-sm);
   }
   .meta-row dt {
     width: 110px;
@@ -344,12 +344,12 @@
 
   .checked {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
   .status {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     min-height: 18px;
   }
   .status span {
@@ -398,7 +398,7 @@
 
   .notes-label {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .notes {
@@ -407,7 +407,7 @@
     overflow: auto;
     padding: 10px 12px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.55;
     white-space: pre-wrap;
     color: var(--color-text);
@@ -421,7 +421,7 @@
     align-items: flex-start;
     gap: 6px;
     margin: 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.5;
     color: var(--color-warning);
   }
@@ -436,7 +436,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     line-height: 1.5;
   }
   .history-state.status--error {
@@ -484,12 +484,12 @@
   }
   .rel-ver {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
   }
   .rel-current {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 1px 7px;
     border-radius: 999px;
     color: var(--color-accent);
@@ -498,13 +498,13 @@
   }
   .rel-date {
     margin-left: auto;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
   .rel-body {
     padding: 4px 14px 12px;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     line-height: 1.55;
     color: var(--color-text);
     border-top: 1px solid var(--color-border);
@@ -515,7 +515,7 @@
   .rel-body :global(h1),
   .rel-body :global(h2),
   .rel-body :global(h3) {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     margin: 10px 0 4px;
   }
@@ -530,7 +530,7 @@
   }
   .rel-body :global(code) {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
   }
 
   :global(.spin) {

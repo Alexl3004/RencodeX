@@ -237,7 +237,7 @@
   }
   .win-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-text);
     white-space: nowrap;
@@ -275,7 +275,7 @@
   }
   .state-msg {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     opacity: 0.7;
     text-align: center;
@@ -288,7 +288,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 1.55;
     color: var(--color-text);
     white-space: pre;
@@ -310,7 +310,7 @@
     padding: 6px 8px;
     border-radius: var(--radius-sm);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     line-height: 1.4;
   }
   .notice--warn {
@@ -337,7 +337,7 @@
   }
   .hint {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     opacity: 0.7;
     white-space: nowrap;
@@ -350,7 +350,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     padding: 4px 8px;
     border-radius: var(--radius-sm);

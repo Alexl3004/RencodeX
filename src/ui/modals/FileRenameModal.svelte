@@ -303,13 +303,13 @@
   }
   .header-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-accent);
   }
   .header-name {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     white-space: nowrap;
     overflow: hidden;
@@ -356,7 +356,7 @@
   }
   .current-name {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     word-break: break-all;
     padding: 6px 10px;
@@ -367,7 +367,7 @@
 
   .field-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext);
   }
@@ -386,7 +386,7 @@
     width: 100%;
     padding: 7px 10px;
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-text);
     background: var(--color-surface);
     border: 1px solid var(--color-accent);
@@ -404,7 +404,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-accent);
     background: transparent;
     border: none;
@@ -422,7 +422,7 @@
     align-items: center;
     gap: 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .suggestion-btn {
@@ -430,7 +430,7 @@
     align-items: center;
     gap: 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     padding: 6px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
@@ -459,7 +459,7 @@
     color: var(--color-success);
   }
   .empty-label {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-style: italic;
     color: var(--color-subtext);
   }
@@ -483,7 +483,7 @@
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     cursor: pointer;
     transition:

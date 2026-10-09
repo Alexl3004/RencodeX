@@ -272,14 +272,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .tab-title {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 4px;
   }
   .tab-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     margin: 0;
   }
@@ -292,7 +292,7 @@
   }
   .section-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext2);
     margin-bottom: 2px;
@@ -314,7 +314,7 @@
   }
   .th {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext2);
   }
@@ -347,7 +347,7 @@
 
   .src-badge {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
     padding: 2px 6px;
@@ -371,7 +371,7 @@
   }
   .image-tag {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     color: var(--color-subtext2);
     padding: 1px 5px;
@@ -382,7 +382,7 @@
 
   .copy-label,
   .forced-label {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     font-style: italic;
   }
@@ -394,7 +394,7 @@
   }
   :global(.action-segment [data-part="control"]),
   :global(.target-segment [data-part="control"]) {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 2px;
     gap: 2px;
   }
@@ -404,14 +404,14 @@
   }
   :global(.action-segment [data-part="item-text"]),
   :global(.target-segment [data-part="item-text"]) {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 2px 8px;
     white-space: nowrap;
     opacity: 0.7;
   }
   :global(.target-segment [data-part="item-text"]) {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     padding: 2px 7px;
   }
@@ -435,7 +435,7 @@
   }
   .field-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .field-2col {
@@ -454,7 +454,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     cursor: pointer;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--color-subtext);
     transition: border-color 0.12s, background 0.12s, color 0.12s;
@@ -488,7 +488,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
     cursor: pointer;
@@ -513,7 +513,7 @@
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     cursor: pointer;
     transition: border-color 0.12s, background 0.12s, color 0.12s;
@@ -533,7 +533,7 @@
   .path-input {
     flex: 1;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     padding: 8px 10px;
     border-radius: var(--radius-sm);
     background: var(--color-surface);

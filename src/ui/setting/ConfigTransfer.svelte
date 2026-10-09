@@ -376,14 +376,14 @@
 
   .section-title {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
   }
 
   .section-desc {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.5;
   }
@@ -406,7 +406,7 @@
     padding: 7px 14px;
     border-radius: var(--radius-sm);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
     border: 1px solid;
@@ -445,7 +445,7 @@
     align-items: center;
     gap: 5px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     padding: 4px 8px;
     border-radius: var(--radius-sm);
@@ -484,14 +484,14 @@
 
   .preview-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-text);
   }
 
   .preview-meta {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
 
@@ -513,14 +513,14 @@
 
   .field-row dt {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     padding-top: 2px;
   }
 
   .field-row dd {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     margin: 0;
     display: flex;
@@ -530,7 +530,7 @@
   }
 
   .field-mono {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-accent);
     word-break: break-all;
   }
@@ -554,7 +554,7 @@
     border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
     color: var(--color-accent);
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 2px 6px;
     border-radius: 3px;
   }
@@ -584,7 +584,7 @@
 
   .preview-warning {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-warning);
     background: color-mix(in srgb, var(--color-warning) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
@@ -607,7 +607,7 @@
     padding: 7px 14px;
     border-radius: var(--radius-sm);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
@@ -631,7 +631,7 @@
     padding: 7px 14px;
     border-radius: var(--radius-sm);
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     cursor: pointer;
     border: 1px solid var(--color-border);
     background: transparent;

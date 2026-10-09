@@ -504,7 +504,7 @@
   }
   .win-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-text);
     white-space: nowrap;
@@ -557,7 +557,7 @@
     align-items: center;
     gap: 5px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-subtext);
   }
@@ -569,7 +569,7 @@
     gap: 10px;
     padding: 10px 12px;
     border-radius: var(--radius-sm);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     border: 1px solid var(--bn-color);
     border-left-width: 4px;
@@ -580,8 +580,8 @@
   .codec-banner--warn { --bn-color: var(--color-warning); }
   .codec-banner--info { --bn-color: var(--color-accent); }
   .codec-banner-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .codec-banner-text strong { font-size: 12px; color: var(--bn-color); }
-  .codec-banner-text span { color: var(--color-subtext); font-size: 10px; }
+  .codec-banner-text strong { font-size: var(--fs-sm); color: var(--bn-color); }
+  .codec-banner-text span { color: var(--color-subtext); font-size: var(--fs-xs); }
   .codec-banner-sub { font-family: var(--font-mono), monospace; }
   .codec-banner-btn {
     flex-shrink: 0;
@@ -590,7 +590,7 @@
     border-radius: var(--radius-xs);
     background: var(--bn-color);
     color: var(--color-bg, #000);
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     cursor: pointer;
   }
@@ -602,7 +602,7 @@
     padding: 1px 7px;
     border-radius: 999px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-warning);
     border: 1px solid var(--color-warning);
@@ -628,7 +628,7 @@
     flex: 1;
     min-width: 0;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     white-space: nowrap;
     overflow: hidden;
@@ -663,7 +663,7 @@
     align-items: center;
     gap: 5px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
   }
   .info-lines {
@@ -676,7 +676,7 @@
     justify-content: space-between;
     gap: 8px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .info-label { color: var(--color-subtext2, var(--color-subtext)); flex-shrink: 0; }
@@ -697,7 +697,7 @@
   }
   .info-name-value {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     word-break: break-all;
     padding: 5px 8px;
@@ -750,7 +750,7 @@
     flex-wrap: wrap;
     gap: 2px 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     padding: 3px 6px;
     border-radius: var(--radius-xs);

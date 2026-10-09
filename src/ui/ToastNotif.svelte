@@ -170,7 +170,7 @@
 
   .toast-title {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--color-text);
     line-height: 1.3;
@@ -179,14 +179,14 @@
 
   .toast-msg {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     line-height: 1.45;
     word-break: break-word;
   }
 
   .toast-msg--sub {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
 
@@ -203,7 +203,7 @@
   /* Badge dédoublonnage */
   .toast-count {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 1px 5px;
     border-radius: var(--radius-full);
@@ -242,7 +242,7 @@
   }
   .toast-action-btn {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     padding: 4px 12px;
     border-radius: var(--radius-sm);

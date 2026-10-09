@@ -401,7 +401,7 @@
     margin: 0 0 8px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     margin: 0;
@@ -416,13 +416,13 @@
     text-align: center;
   }
   .empty-label {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 500;
     color: var(--color-subtext);
     margin-top: 6px;
   }
   .empty-sub {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext2);
     max-width: 320px;
     line-height: 1.6;
@@ -434,7 +434,7 @@
     align-items: center;
     gap: 7px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
 
@@ -479,7 +479,7 @@
   /* Dernière session */
   .ls-date {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     letter-spacing: 0.03em;
   }
@@ -502,7 +502,7 @@
   }
   .ls-stat-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
   .ls-stat-value {
@@ -532,7 +532,7 @@
   }
   .total-sub {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
   .spark-inner {
@@ -543,7 +543,7 @@
   }
   .spark-label {
     font-family: var(--font-mono), monospace;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
 
@@ -587,12 +587,12 @@
   }
   .record-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   .record-name {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     white-space: nowrap;
     overflow: hidden;
@@ -607,7 +607,7 @@
   }
   .record-val {
     font-family: var(--font-mono), monospace;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
   }
   .record-val--accent {
@@ -615,12 +615,12 @@
     font-weight: 600;
   }
   .record-arrow {
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
   .record-ratio {
     font-family: var(--font-mono), monospace;
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 700;
     color: var(--color-success);
     margin-left: auto;
@@ -658,7 +658,7 @@
     width: 100%;
     min-width: 380px;
     text-align: left;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     border-collapse: collapse;
   }
 
@@ -676,7 +676,7 @@
   .sess-table th {
     padding: 5px 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext2);
     white-space: nowrap;
@@ -713,7 +713,7 @@
   }
 
   .sort-icon {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     opacity: 0.45;
     line-height: 1;
   }
@@ -734,7 +734,7 @@
   .sess-table td {
     padding: 0 6px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     overflow: hidden;
     white-space: nowrap;

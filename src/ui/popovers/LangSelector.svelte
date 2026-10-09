@@ -33,7 +33,7 @@
   {#if isEmpty}
     <div class="h-full flex items-center justify-center">
       <span
-        class="font-mono text-[10px] italic"
+        class="font-mono text-[length:var(--fs-xs)] italic"
         style="color: var(--color-subtext);"
       >
         {mode === "audio"
@@ -58,10 +58,10 @@
           {#if isActive}
             <CircleCheck class="w-3 h-3 shrink-0" />
           {/if}
-          <span class="text-[9px] " style="opacity: 0.7;"
+          <span class="text-[length:var(--fs-2xs)] " style="opacity: 0.7;"
             >{lang.toUpperCase()}</span
           >
-          <span class="font-mono text-[11px]">{langName(lang)}</span>
+          <span class="font-mono text-[length:var(--fs-xs)]">{langName(lang)}</span>
         </button>
       {/each}
     </div>
@@ -79,7 +79,7 @@
     background: var(--color-panel2);
     color: var(--color-subtext);
     font-family: var(--font-ui), sans-serif;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     cursor: pointer;
     transition:
       background 0.1s,

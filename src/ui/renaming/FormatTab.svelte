@@ -338,14 +338,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -362,7 +362,7 @@
     background: var(--color-panel);
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
@@ -392,14 +392,14 @@
   }
   .fp-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     flex-shrink: 0;
     width: 32px;
   }
   .fp-name {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
     word-break: break-all;
   }
@@ -429,7 +429,7 @@
   }
   .format-card-label {
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
   }
@@ -442,7 +442,7 @@
 
   .opt-pill {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 3px 9px;
     border-radius: 999px;
     border: 1px solid var(--color-border);

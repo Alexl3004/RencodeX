@@ -194,14 +194,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .section-title {
-    font-size: 16px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 6px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     max-width: 380px;
@@ -218,7 +218,7 @@
     background: var(--color-panel);
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
@@ -273,7 +273,7 @@
 
   .tag-pos {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     width: 16px;
     text-align: center;
@@ -311,7 +311,7 @@
 
   .tag-label {
     flex: 1;
-    font-size: 13px;
+    font-size: var(--fs-md);
     color: var(--color-text);
   }
   .tag-label--off {
@@ -319,7 +319,7 @@
   }
   .tag-empty {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     background: var(--color-surface);
     border: 1px solid var(--color-border);

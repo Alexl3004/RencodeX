@@ -178,14 +178,14 @@
     border-bottom: 1px solid var(--color-border);
   }
   .tab-title {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.02em;
     margin: 0 0 4px;
   }
   .tab-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     margin: 0;
   }
@@ -237,7 +237,7 @@
 
   .mode-body { display: flex; flex-direction: column; gap: 6px; }
   .mode-name {
-    font-size: 13px;
+    font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.01em;
@@ -245,7 +245,7 @@
   }
   .mode-card--active .mode-name { color: var(--color-accent); }
   .mode-desc {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.55;
     margin: 0;
@@ -253,7 +253,7 @@
   .mode-tags { display: flex; flex-wrap: wrap; gap: 4px; }
   .tag {
     font-family: var(--font-mono), monospace;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 2px 6px;
     border-radius: 3px;
     background: var(--color-panel);
@@ -276,7 +276,7 @@
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.55;
     animation: fade-in 0.14s ease;
@@ -284,7 +284,7 @@
   .callout strong { color: var(--color-text); font-weight: 600; }
   .callout code {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: 3px;
@@ -339,13 +339,13 @@
   }
 
   .dv-label-text {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
   }
 
   .dv-pill {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
     font-family: var(--font-mono), monospace;
     padding: 2px 6px;
@@ -369,7 +369,7 @@
     background: none;
     border: none;
     padding: 0;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext2);
     transition: color 0.12s;
@@ -408,14 +408,14 @@
   }
 
   .dv-hint {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
     line-height: 1.55;
     margin: 0;
   }
   .dv-hint code {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: 3px;

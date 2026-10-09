@@ -371,7 +371,7 @@
     margin: 0 0 8px;
   }
   .section-desc {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     line-height: 1.6;
     margin: 0;
@@ -387,13 +387,13 @@
     text-align: center;
   }
   .empty-label {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     font-weight: 500;
     color: var(--color-subtext);
     margin-top: 6px;
   }
   .empty-sub {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--color-subtext2);
     max-width: 320px;
     line-height: 1.6;
@@ -404,7 +404,7 @@
     align-items: center;
     gap: 7px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
   .block {
@@ -450,7 +450,7 @@
     line-height: 1;
   }
   .card-value--sm {
-    font-size: 14px;
+    font-size: var(--fs-lg);
     line-height: 1.3;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -458,7 +458,7 @@
   }
   .card-sub {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
 
@@ -477,7 +477,7 @@
   }
   .chip {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 4px 9px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--color-border);
@@ -519,7 +519,7 @@
     border: none;
     outline: none;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-text);
   }
 
@@ -550,7 +550,7 @@
     width: 100%;
     min-width: 340px;
     text-align: left;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     border-collapse: collapse;
   }
   .tbl--files {
@@ -568,7 +568,7 @@
   .tbl th {
     padding: 5px 8px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext2);
     white-space: nowrap;
@@ -596,7 +596,7 @@
     color: var(--color-text);
   }
   .sort-icon {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     opacity: 0.45;
     line-height: 1;
   }
@@ -614,7 +614,7 @@
   .tbl td {
     padding: 0 8px;
     font-family: var(--font-mono), monospace;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     white-space: nowrap;
   }
@@ -656,12 +656,12 @@
     justify-content: space-between;
     margin-top: 8px;
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
   .more-btn {
     font-family: var(--font-mono), monospace;
-    font-size: 10px;
+    font-size: var(--fs-xs);
     padding: 3px 9px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--color-border);
@@ -696,7 +696,7 @@
     }
     .tbl--files .name-sub {
       margin-top: 2px;
-      font-size: 10px;
+      font-size: var(--fs-xs);
       color: var(--color-subtext2);
     }
     .tbl--files tbody tr {

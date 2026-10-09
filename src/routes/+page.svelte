@@ -332,7 +332,7 @@
 
   .side-label {
     font-family: var(--font-ui), sans-serif;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 500;
     line-height: 1;
     text-align: center;
@@ -361,7 +361,7 @@
     border-radius: 999px;
     background: var(--color-danger);
     color: #fff;
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     font-family: var(--font-mono), monospace;
     line-height: 1;
@@ -479,7 +479,7 @@
   /* Label visible uniquement sur l'onglet actif, animé comme side-label */
   .top-label {
     font-family: var(--font-ui), sans-serif;
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
