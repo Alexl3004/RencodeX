@@ -5,6 +5,8 @@
 //                                réécrites vers ce relais
 //   GET /asset/<id>/<nom>     -> redirige (302) vers l'URL signée temporaire de
 //                                l'asset GitHub (le token ne quitte jamais le relais)
+//   GET /notes                -> toutes les releases publiées avec notes, de la plus
+//                                récente à la plus ancienne : [{ version, body, published_at }]
 //
 // Variables : REPO (wrangler.toml, "owner/repo") et GH_TOKEN (secret).
 
@@ -66,12 +68,42 @@ async function handleAsset(url, env) {
   return Response.redirect(signed, 302);
 }
 
+async function handleAllNotes(url, env, ctx) {
+  const cache = caches.default;
+  const cacheKey = new Request(url.toString());
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit;
+
+  const gh = await ghFetch(env, "/releases?per_page=100");
+  if (!gh.ok) return new Response("[]", { status: 502 });
+
+  const list = await gh.json();
+  const out = [];
+  for (const r of list) {
+    if (r.draft) continue; // un token avec accès en écriture verrait aussi les brouillons
+    const m = /^v(\d+\.\d+\.\d+)$/.exec(r.tag_name ?? "");
+    if (!m) continue;
+    const body = (r.body ?? "").trim();
+    // Vide ou texte par défaut de tauri-action : pas encore rédigé -> ignoré
+    if (!body || body.startsWith("See the assets")) continue;
+    out.push({ version: m[1], body, published_at: r.published_at ?? null });
+  }
+  out.sort((a, b) => (Date.parse(b.published_at) || 0) - (Date.parse(a.published_at) || 0));
+
+  const res = new Response(JSON.stringify(out), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=600" },
+  });
+  ctx.waitUntil(cache.put(cacheKey, res.clone()));
+  return res;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
     const url = new URL(request.url);
     if (url.pathname === "/latest.json") return handleLatest(request, env);
     if (url.pathname.startsWith("/asset/")) return handleAsset(url, env);
+    if (url.pathname === "/notes") return handleAllNotes(url, env, ctx);
     return new Response("Not found", { status: 404 });
   },
 };

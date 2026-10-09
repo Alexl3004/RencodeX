@@ -6,22 +6,27 @@
     CircleCheck,
     CircleArrowUp,
     AlertTriangle,
+    ChevronDown,
   } from "@lucide/svelte";
   import { about } from "$lib/stores/about.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { changelog } from "$lib/stores/changelog.svelte";
+  import { marked } from "marked";
+  import DOMPurify from "dompurify";
 
   onMount(async () => {
     await about.init();
+    changelog.loadAll();
     // Ouverture de l'onglet : on vérifie si rien n'a encore été fait (ou si la
     // vérification du démarrage a échoué, ex. hors-ligne). Une mise à jour déjà
     // détectée au démarrage est conservée et affichée telle quelle.
     if (about.status === "idle" || about.status === "error") about.checkNow();
   });
 
-  const checking    = $derived(about.status === "checking");
+  const checking = $derived(about.status === "checking");
   const downloading = $derived(about.status === "downloading");
-  const installing  = $derived(about.status === "installing");
-  const working     = $derived(checking || downloading || installing);
+  const installing = $derived(about.status === "installing");
+  const working = $derived(checking || downloading || installing);
   // Installer redémarre l'application : on refuse pendant un encodage.
   const installBlocked = $derived(encoder.encoding);
 
@@ -31,7 +36,10 @@
 
   function formatChecked(ts: number | null): string {
     if (ts === null) return "";
-    return new Date(ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    return new Date(ts).toLocaleTimeString("fr-FR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   }
 
   // update.date n'est pas toujours de l'ISO strict : on n'affiche que si parsable.
@@ -39,10 +47,18 @@
     if (!raw) return null;
     const d = new Date(raw);
     if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    return d.toLocaleDateString("fr-FR", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
   }
 
   const published = $derived(formatPublished(about.publishedAt));
+
+  // Les notes viennent du réseau : toujours nettoyées par DOMPurify avant affichage.
+  const renderNotes = (md: string) =>
+    DOMPurify.sanitize(marked.parse(md, { async: false }) as string);
 </script>
 
 <section class="content-section">
@@ -59,7 +75,9 @@
   <div class="card">
     <div class="app-line">
       <span class="app-name">RenCodeX</span>
-      <span class="version-badge">{about.version ? `v${about.version}` : "—"}</span>
+      <span class="version-badge"
+        >{about.version ? `v${about.version}` : "—"}</span
+      >
     </div>
     <dl class="meta">
       <div class="meta-row">
@@ -78,7 +96,9 @@
     <div class="card-head">
       <span class="section-label">Mises à jour</span>
       {#if about.lastCheckedAt !== null && !checking}
-        <span class="checked">Dernière vérification : {formatChecked(about.lastCheckedAt)}</span>
+        <span class="checked"
+          >Dernière vérification : {formatChecked(about.lastCheckedAt)}</span
+        >
       {/if}
     </div>
 
@@ -96,7 +116,9 @@
       {:else if about.status === "available"}
         <span class="status--accent">
           <CircleArrowUp class="w-3.5 h-3.5" aria-hidden="true" />
-          Version {about.latestVersion} disponible{published ? ` — publiée le ${published}` : ""}.
+          Version {about.latestVersion} disponible{published
+            ? ` — publiée le ${published}`
+            : ""}.
         </span>
       {:else if downloading}
         <span class="status--accent">
@@ -119,13 +141,21 @@
     </div>
 
     {#if downloading || installing}
-      <div class="progress" role="progressbar"
-           aria-valuemin="0" aria-valuemax="100"
-           aria-valuenow={about.progress !== null ? Math.round(about.progress) : undefined}>
+      <div
+        class="progress"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={about.progress !== null
+          ? Math.round(about.progress)
+          : undefined}
+      >
         <div
           class="progress-bar"
           class:progress-bar--indeterminate={about.progress === null}
-          style:width={about.progress !== null ? `${about.progress}%` : undefined}
+          style:width={about.progress !== null
+            ? `${about.progress}%`
+            : undefined}
         ></div>
       </div>
       {#if about.total}
@@ -143,25 +173,88 @@
     {#if about.status === "available" && installBlocked}
       <p class="warn">
         <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        Un encodage est en cours : terminez-le avant d'installer, car l'application redémarre.
+        Un encodage est en cours : terminez-le avant d'installer, car l'application
+        redémarre.
       </p>
     {/if}
 
     <div class="actions">
-      <button type="button" class="btn btn-secondary"
-              onclick={() => about.checkNow()} disabled={working}>
-        <RefreshCw class="w-3.5 h-3.5 {checking ? 'spin' : ''}" aria-hidden="true" />
+      <button
+        type="button"
+        class="btn btn-secondary"
+        onclick={() => about.checkNow()}
+        disabled={working}
+      >
+        <RefreshCw
+          class="w-3.5 h-3.5 {checking ? 'spin' : ''}"
+          aria-hidden="true"
+        />
         Vérifier les mises à jour
       </button>
 
       {#if about.status === "available"}
-        <button type="button" class="btn btn-primary"
-                onclick={() => about.install()} disabled={installBlocked}>
+        <button
+          type="button"
+          class="btn btn-primary"
+          onclick={() => about.install()}
+          disabled={installBlocked}
+        >
           <Download class="w-3.5 h-3.5" aria-hidden="true" />
           Installer v{about.latestVersion} et redémarrer
         </button>
       {/if}
     </div>
+  </div>
+
+  <!-- ── Historique des versions ─────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-head">
+      <span class="section-label">Historique des versions</span>
+    </div>
+
+    {#if changelog.listLoading}
+      <span class="status--muted history-state">
+        <RefreshCw class="w-3.5 h-3.5 spin" aria-hidden="true" />
+        Chargement…
+      </span>
+    {:else if changelog.listError}
+      <span class="status--error history-state">
+        <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        {changelog.listError}
+      </span>
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          onclick={() => changelog.loadAll(true)}
+        >
+          <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
+          Réessayer
+        </button>
+      </div>
+    {:else if changelog.releases.length === 0}
+      <span class="status--muted history-state"
+        >Aucune note de version publiée.</span
+      >
+    {:else}
+      <div class="releases">
+        {#each changelog.releases as r (r.version)}
+          {@const date = formatPublished(r.published_at)}
+          <details class="release" open={r.version === about.version}>
+            <summary>
+              <span class="rel-ver">v{r.version}</span>
+              {#if r.version === about.version}<span class="rel-current"
+                  >installée</span
+                >{/if}
+              {#if date}<span class="rel-date">{date}</span>{/if}
+              <ChevronDown class="chev w-3.5 h-3.5" aria-hidden="true" />
+            </summary>
+            <!-- Contenu nettoyé par DOMPurify -->
+            <div class="rel-body">{@html renderNotes(r.body)}</div>
+          </details>
+        {/each}
+      </div>
+    {/if}
   </div>
 </section>
 
@@ -207,7 +300,11 @@
     gap: 12px;
   }
 
-  .app-line { display: flex; align-items: center; gap: 10px; }
+  .app-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
   .app-name {
     font-size: 15px;
     font-weight: 600;
@@ -224,10 +321,26 @@
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
 
-  .meta { margin: 0; display: flex; flex-direction: column; gap: 6px; }
-  .meta-row { display: flex; gap: 12px; font-size: 12px; }
-  .meta-row dt { width: 110px; color: var(--color-subtext); }
-  .meta-row dd { margin: 0; color: var(--color-text); font-family: var(--font-mono), monospace; }
+  .meta {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .meta-row {
+    display: flex;
+    gap: 12px;
+    font-size: 12px;
+  }
+  .meta-row dt {
+    width: 110px;
+    color: var(--color-subtext);
+  }
+  .meta-row dd {
+    margin: 0;
+    color: var(--color-text);
+    font-family: var(--font-mono), monospace;
+  }
 
   .checked {
     font-family: var(--font-mono), monospace;
@@ -235,12 +348,29 @@
     color: var(--color-subtext);
   }
 
-  .status { font-size: 12px; min-height: 18px; }
-  .status span { display: inline-flex; align-items: center; gap: 6px; line-height: 1.5; }
-  .status--ok     { color: var(--color-success); }
-  .status--accent { color: var(--color-accent); }
-  .status--error  { color: var(--color-danger); align-items: flex-start; }
-  .status--muted  { color: var(--color-subtext); }
+  .status {
+    font-size: 12px;
+    min-height: 18px;
+  }
+  .status span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.5;
+  }
+  .status--ok {
+    color: var(--color-success);
+  }
+  .status--accent {
+    color: var(--color-accent);
+  }
+  .status--error {
+    color: var(--color-danger);
+    align-items: flex-start;
+  }
+  .status--muted {
+    color: var(--color-subtext);
+  }
 
   .progress {
     height: 6px;
@@ -258,8 +388,12 @@
     animation: slide 1.1s ease-in-out infinite;
   }
   @keyframes slide {
-    0%   { transform: translateX(-100%); }
-    100% { transform: translateX(300%); }
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(300%);
+    }
   }
 
   .notes-label {
@@ -292,8 +426,119 @@
     color: var(--color-warning);
   }
 
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 
-  :global(.spin) { animation: spin 0.9s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+  .history-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .history-state.status--error {
+    color: var(--color-danger);
+  }
+
+  .releases {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .release {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+  .release summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 8px 12px;
+    text-align: left;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  .release summary::-webkit-details-marker {
+    display: none;
+  }
+  .release summary:hover {
+    background: var(--color-panel);
+  }
+  .release summary:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+  .release summary :global(.chev) {
+    color: var(--color-subtext);
+    transition: transform 0.12s ease;
+    flex-shrink: 0;
+  }
+  .release[open] summary :global(.chev) {
+    transform: rotate(180deg);
+  }
+  .rel-ver {
+    font-family: var(--font-mono), monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  .rel-current {
+    font-size: 10px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+  .rel-date {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--color-subtext);
+  }
+
+  .rel-body {
+    padding: 4px 14px 12px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--color-text);
+    border-top: 1px solid var(--color-border);
+  }
+  .rel-body :global(p) {
+    margin: 6px 0;
+  }
+  .rel-body :global(h1),
+  .rel-body :global(h2),
+  .rel-body :global(h3) {
+    font-size: 12px;
+    font-weight: 600;
+    margin: 10px 0 4px;
+  }
+  .rel-body :global(ul) {
+    margin: 4px 0;
+    padding-left: 18px;
+    list-style: disc;
+  }
+  .rel-body :global(a) {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+  .rel-body :global(code) {
+    font-family: var(--font-mono), monospace;
+    font-size: 11px;
+  }
+
+  :global(.spin) {
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 </style>

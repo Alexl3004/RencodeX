@@ -215,6 +215,8 @@ fn main() {
             commands::sources::set_source_aliases,
             // fenêtre
             commands::window::set_titlebar_color,
+            // notes de version
+            commands::changelog::fetch_all_release_notes,
 
             // discord
             commands::discord::send_discord_notification,
