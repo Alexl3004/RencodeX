@@ -392,6 +392,9 @@ pub(crate) mod u64_list_as_strings {
     enum StrOrNum {
         Num(u64),
         Str(String),
+        // Toute autre valeur (null, float, bool…) est ignorée sans faire échouer
+        // le parsing : une erreur ici viderait toute la config (cf. load_config).
+        Other(serde::de::IgnoredAny),
     }
 
     pub fn serialize<S: Serializer>(v: &[u64], ser: S) -> Result<S::Ok, S::Error> {
@@ -399,13 +402,15 @@ pub(crate) mod u64_list_as_strings {
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(de: D) -> Result<Vec<u64>, D::Error> {
-        let raw = Vec::<StrOrNum>::deserialize(de)?;
-        raw.into_iter()
-            .map(|x| match x {
-                StrOrNum::Num(n) => Ok(n),
-                StrOrNum::Str(s) => s.trim().parse::<u64>().map_err(serde::de::Error::custom),
+        let raw = Option::<Vec<StrOrNum>>::deserialize(de)?.unwrap_or_default();
+        Ok(raw
+            .into_iter()
+            .filter_map(|x| match x {
+                StrOrNum::Num(n) => Some(n),
+                StrOrNum::Str(s) => s.trim().parse::<u64>().ok(),
+                StrOrNum::Other(_) => None,
             })
-            .collect()
+            .collect())
     }
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy, untrack } from "svelte";
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import { invoke } from "@tauri-apps/api/core";
   import {
@@ -7,6 +7,7 @@
     Pause, Play, Square, SkipForward, Terminal, Clock,
     ChevronDown, ChevronRight, Zap, AlertTriangle,
     Eye, EyeOff, Save, ShieldCheck, Plus, X, ToggleLeft, ToggleRight,
+    FlaskConical, Copy,
   } from "@lucide/svelte";
 
   // ── Types ────────────────────────────────────────────────────────────────────
@@ -55,6 +56,20 @@
   let newUserId       = $state("");
   let accessError     = $state<string | null>(null);
 
+  /** Pseudos résolus via l'API Discord, indexés par ID (chaîne). */
+  let userNames       = $state<Record<string, string>>({});
+
+  async function resolveNames(ids: string[]) {
+    const missing = ids.filter((id) => !(id in userNames));
+    if (missing.length === 0) return;
+    try {
+      const found = await invoke<Record<string, string>>("get_discord_user_names", { ids: missing });
+      userNames = { ...userNames, ...found };
+    } catch {
+      /* token absent ou API injoignable : on garde l'affichage par ID seul */
+    }
+  }
+
   const U64_MAX = 18446744073709551615n;
 
   /** Valide un ID Discord : numérique, 17–20 chiffres, tient dans un u64. */
@@ -79,6 +94,7 @@
     localIds = [...localIds, id];
     newUserId = "";
     accessError = null;
+    resolveNames([id]);
   }
 
   function removeUserId(id: string) {
@@ -177,6 +193,84 @@
 
   let showCommands = $state(false);
   let showLogs     = $state(false);
+  let showDiag     = $state(false);
+
+  // ── Diagnostic ──────────────────────────────────────────────────────────────
+  // Les tests utilisent les valeurs du formulaire (même non sauvegardées).
+  // Chaque résultat est écrit dans le Journal ; le Journal s'ouvre sur échec.
+
+  type TestResult = { ok: boolean; message: string };
+
+  let testBusy      = $state<string | null>(null);
+  let testingAll    = $state(false);
+  let testAccessId  = $state("");
+
+  async function runTest(key: string, label: string, fn: () => Promise<TestResult>): Promise<boolean> {
+    if (testBusy) return false;
+    testBusy = key;
+    try {
+      const r = await fn();
+      addLog(`[Test ${label}] ${r.message}`, r.ok ? "success" : "error");
+      if (!r.ok) showLogs = true;
+      return r.ok;
+    } catch (e) {
+      addLog(`[Test ${label}] Erreur inattendue : ${e}`, "error");
+      showLogs = true;
+      return false;
+    } finally {
+      testBusy = null;
+    }
+  }
+
+  const testToken = () =>
+    runTest("token", "token", () =>
+      invoke<TestResult>("test_discord_token", { token: localToken }));
+
+  const testCmdChannel = () =>
+    runTest("cmd", "salon commandes", () =>
+      invoke<TestResult>("test_discord_channel", {
+        token: localToken, channelId: localChannelId, label: "commandes",
+      }));
+
+  const testLogChannel = () =>
+    runTest("log", "salon logs", () =>
+      invoke<TestResult>("test_discord_channel", {
+        token: localToken, channelId: localLogChannel, label: "logs",
+      }));
+
+  const testPanel = () =>
+    runTest("panel", "panneau", () =>
+      invoke<TestResult>("test_discord_panel", {
+        token: localToken, channelId: localChannelId,
+      }));
+
+  const testAccess = () =>
+    runTest("access", "accès", () =>
+      invoke<TestResult>("test_discord_access", { userId: testAccessId }));
+
+  async function testAll() {
+    if (testBusy || testingAll) return;
+    testingAll = true;
+    try {
+      if (!(await testToken())) return; // inutile de continuer sans token valide
+      await testCmdChannel();
+      await testLogChannel();
+    } finally {
+      testingAll = false;
+    }
+  }
+
+  async function copyLogs() {
+    const text = [...logs].reverse()
+      .map((l) => `${l.time} [${l.type}] ${l.msg}`)
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      addLog("Journal copié dans le presse-papiers.", "success");
+    } catch (e) {
+      addLog(`Copie impossible : ${e}`, "error");
+    }
+  }
 
   // ── Listeners Tauri ─────────────────────────────────────────────────────────
 
@@ -195,14 +289,38 @@
     else localStorage.removeItem(LS_BOTNAME_KEY);
   }
 
-  onMount(async () => {
-    // Initialisation des champs locaux depuis les props
-    localToken      = discordBotToken;
-    localChannelId  = discordCmdChannelId;
-    localLogChannel = discordLogChannelId;
-    localIds        = [...allowedUserIds];
-    localRestrict   = restrictAccess && allowedUserIds.length > 0;
+  // ── Synchronisation props → champs locaux ──────────────────────────────────
+  // Les props arrivent APRÈS le montage : Settings charge la config en async
+  // (loadSettings) alors que cet onglet est déjà affiché. Copier les props une
+  // seule fois dans onMount laissait donc tous les champs vides à chaque
+  // lancement (et un « Sauvegarder » aurait écrasé la vraie config).
+  // Règle : un champ est mis à jour seulement s'il n'a pas été modifié par
+  // l'utilisateur (= il est encore égal à la dernière valeur reçue).
+  let synced = {
+    token: "", cmd: "", log: "",
+    ids: [] as string[], restrict: false,
+  };
+  const sameIds = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((x, i) => x === b[i]);
 
+  $effect(() => {
+    const t = discordBotToken;
+    const c = discordCmdChannelId;
+    const l = discordLogChannelId;
+    const ids = [...allowedUserIds];
+    const r = restrictAccess && ids.length > 0;
+    untrack(() => {
+      if (localToken === synced.token)           localToken = t;
+      if (localChannelId === synced.cmd)         localChannelId = c;
+      if (localLogChannel === synced.log)        localLogChannel = l;
+      if (sameIds(localIds, synced.ids))         localIds = ids;
+      if (localRestrict === synced.restrict)     localRestrict = r;
+      synced = { token: t, cmd: c, log: l, ids, restrict: r };
+      if (ids.length > 0) resolveNames(ids);
+    });
+  });
+
+  onMount(async () => {
     // Restaurer l'état "arrêté manuellement" depuis la config persistée
     if (discordBotStopped) {
       botStopped = true;
@@ -233,9 +351,7 @@
 
         if (discordBotStopped) {
           addLog("Bot arrêté (état restauré depuis la config).", "info");
-        } else if (!localToken) {
-          addLog("Token manquant.", "info");
-        } else {
+        } else if (localToken || discordBotToken) {
           status = "connecting";
           addLog("Connexion en cours…", "info");
         }
@@ -287,6 +403,18 @@
         localStorage.removeItem(LS_SINCE_KEY);
         addLog(`Erreur : ${e.payload.message}`, "error");
       }),
+
+      await listen<{ user_id: string; name?: string | null; source: "message" | "button" }>(
+        "discord-unauthorized",
+        (e) => {
+          const { user_id, name, source } = e.payload;
+          const who = name ? `${name} (${user_id})` : user_id;
+          addLog(
+            `Accès refusé : ${who} via ${source === "button" ? "bouton" : "commande"}`,
+            "error",
+          );
+        },
+      ),
 
       await listen<ProgressEvent>("encode-progress", (e) => {
         progress = e.payload;
@@ -736,6 +864,9 @@
         <ul class="access-chips" aria-label="Utilisateurs autorisés">
           {#each localIds as id (id)}
             <li class="access-chip">
+              {#if userNames[id]}
+                <span class="access-chip-name">{userNames[id]}</span>
+              {/if}
               <code>{id}</code>
               <button
                 type="button"
@@ -907,6 +1038,84 @@
     {/if}
   </div>
 
+  <!-- ── Diagnostic ─────────────────────────────────────────────────────────── -->
+  <div class="commands-section">
+    <button
+      class="commands-toggle"
+      onclick={() => (showDiag = !showDiag)}
+      aria-expanded={showDiag}
+      type="button"
+    >
+      <FlaskConical class="w-3.5 h-3.5" style="color: var(--color-accent)" />
+      <span class="commands-toggle-label">Diagnostic</span>
+      {#if showDiag}
+        <ChevronDown class="w-3.5 h-3.5 ml-auto" style="color: var(--color-subtext)" />
+      {:else}
+        <ChevronRight class="w-3.5 h-3.5 ml-auto" style="color: var(--color-subtext)" />
+      {/if}
+    </button>
+
+    {#if showDiag}
+      <div class="diag-body">
+        <p class="cred-note diag-note">
+          Teste les valeurs saisies ci-dessus (même non sauvegardées). Les salons et le
+          panneau reçoivent un vrai message. Résultats dans le Journal.
+        </p>
+
+        <div class="diag-grid">
+          <button type="button" class="ctrl-btn ctrl-btn--secondary" onclick={testToken}
+            disabled={!!testBusy || testingAll}>
+            Token
+            {#if testBusy === "token"}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+          </button>
+          <button type="button" class="ctrl-btn ctrl-btn--secondary" onclick={testCmdChannel}
+            disabled={!!testBusy || testingAll}>
+            Salon commandes
+            {#if testBusy === "cmd"}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+          </button>
+          <button type="button" class="ctrl-btn ctrl-btn--secondary" onclick={testLogChannel}
+            disabled={!!testBusy || testingAll}>
+            Salon logs
+            {#if testBusy === "log"}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+          </button>
+          <button type="button" class="ctrl-btn ctrl-btn--secondary" onclick={testPanel}
+            disabled={!!testBusy || testingAll}>
+            Panneau
+            {#if testBusy === "panel"}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+          </button>
+          <button type="button" class="ctrl-btn ctrl-btn--success" onclick={testAll}
+            disabled={!!testBusy || testingAll}>
+            Tout tester
+            {#if testingAll}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+          </button>
+        </div>
+
+        <div class="access-add-row">
+          <input
+            type="text"
+            bind:value={testAccessId}
+            list="bot-test-ids"
+            placeholder="ID utilisateur à tester (config sauvegardée)"
+            class="cred-input"
+            autocomplete="off"
+            inputmode="numeric"
+            maxlength="20"
+            aria-label="ID utilisateur à tester"
+            onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); testAccess(); } }}
+          />
+          <datalist id="bot-test-ids">
+            {#each localIds as id (id)}<option value={id}></option>{/each}
+          </datalist>
+          <button type="button" class="save-creds-btn" onclick={testAccess}
+            disabled={!!testBusy || testingAll || !testAccessId.trim()}>
+            <ShieldCheck class="w-3.5 h-3.5" />
+            Tester l'accès
+          </button>
+        </div>
+      </div>
+    {/if}
+  </div>
+
   <!-- ── Journal ────────────────────────────────────────────────────────────── -->
   <div class="commands-section">
     <button
@@ -935,7 +1144,12 @@
               <span class="log-msg">{entry.msg}</span>
             </div>
           {/each}
-          <button onclick={() => (logs = [])} class="log-clear" type="button">Effacer</button>
+          <div class="log-actions">
+            <button onclick={copyLogs} class="log-clear" type="button">
+              <Copy class="w-3 h-3" /> Copier
+            </button>
+            <button onclick={() => (logs = [])} class="log-clear" type="button">Effacer</button>
+          </div>
         {/if}
       </div>
     {/if}
@@ -1223,6 +1437,21 @@
     color: var(--color-danger);
   }
 
+  .diag-body {
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .diag-note { white-space: normal; line-height: 1.5; }
+  .diag-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
   .cred-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1255,6 +1484,11 @@
     font-size: var(--fs-xs);
     color: var(--color-accent);
   }
+  .access-chip-name {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+  .access-chip code { color: var(--color-subtext); }
   .access-chip-x {
     display: inline-flex;
     align-items: center;
@@ -1596,9 +1830,17 @@
 
   /* ── Journal ─────────────────────────────────────────────────────────────── */
 
-  .log-clear {
-    align-self: flex-end;
+  .log-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
     margin: 4px 10px 0;
+  }
+
+  .log-clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     color: var(--color-subtext);

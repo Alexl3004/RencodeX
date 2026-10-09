@@ -51,7 +51,7 @@ fn check_rate_limit(map: &RateLimitMap, user_id: u64) -> bool {
 /// Relit la config à chaque commande pour que la whitelist s'applique sans
 /// redémarrage. Seuls les champs d'accès sont lus (le token n'est pas déchiffré).
 /// Échec fermé : si le fichier existe mais est illisible, on refuse.
-fn is_user_allowed(user_id: u64) -> bool {
+pub fn is_user_allowed(user_id: u64) -> bool {
     #[derive(serde::Deserialize, Default)]
     struct Access {
         #[serde(default)]
@@ -143,7 +143,7 @@ async fn say(http: &HttpClient, channel_id: Id<ChannelMarker>, text: &str) {
 
 
 /// Envoie le panneau de contrôle avec embed + boutons.
-async fn send_panel(http: &HttpClient, channel_id: Id<ChannelMarker>) {
+pub async fn send_panel(http: &HttpClient, channel_id: Id<ChannelMarker>) -> Result<(), String> {
     use twilight_model::channel::message::component::{
         ActionRow, Button, Component,
     };
@@ -192,7 +192,9 @@ async fn send_panel(http: &HttpClient, channel_id: Id<ChannelMarker>) {
         .await
     {
         eprintln!("[Discord bot] Erreur envoi panneau : {e}");
+        return Err(e.to_string());
     }
+    Ok(())
 }
 
 // ── Boucle principale ─────────────────────────────────────────────────────────
@@ -306,6 +308,12 @@ pub async fn start(
                 let user_id = msg.author.id.get();
                 if !is_user_allowed(user_id) {
                     eprintln!("[Discord bot] Commande ignorée (utilisateur {user_id} non autorisé).");
+                    // user_id en chaîne : un snowflake dépasse 2^53 côté JS.
+                    let _ = app.emit("discord-unauthorized", serde_json::json!({
+                        "user_id": user_id.to_string(),
+                        "name": msg.author.name,
+                        "source": "message",
+                    }));
                     continue;
                 }
                 if !check_rate_limit(&rate_limits, user_id) {
@@ -318,7 +326,7 @@ pub async fn start(
                 }
 
                 if content.as_str() == "!panel" {
-                    send_panel(&http, channel).await;
+                    let _ = send_panel(&http, channel).await;
                     continue;
                 }
 
@@ -376,6 +384,11 @@ pub async fn start(
 
                 if !is_user_allowed(user_id) {
                     eprintln!("[Discord bot] Interaction refusée (utilisateur {user_id} non autorisé).");
+                    let _ = app.emit("discord-unauthorized", serde_json::json!({
+                        "user_id": user_id.to_string(),
+                        "name": interaction.author().map(|u| u.name.clone()),
+                        "source": "button",
+                    }));
                     let data = InteractionResponseDataBuilder::new()
                         .content("⛔ Vous n'êtes pas autorisé à utiliser ce bot.")
                         .flags(MessageFlags::EPHEMERAL)

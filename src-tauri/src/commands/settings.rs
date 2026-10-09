@@ -14,7 +14,15 @@ fn encoding_prefs_path() -> std::path::PathBuf {
 #[tauri::command]
 pub fn load_config() -> AppConfig {
     if let Ok(data) = std::fs::read_to_string(config_path()) {
-        let mut cfg: AppConfig = serde_json::from_str(&data).unwrap_or_default();
+        let mut cfg: AppConfig = match serde_json::from_str(&data) {
+            Ok(c) => c,
+            Err(e) => {
+                // Ne pas échouer en silence : une config illisible apparaît
+                // sinon comme « tous les champs vides » dans l'interface.
+                eprintln!("[config] config.json illisible, valeurs par défaut utilisées : {e}");
+                AppConfig::default()
+            }
+        };
         // S1 : le champ persiste chiffré (DPAPI) sur disque, préfixé
         // "dpapi:". On le déchiffre ici pour que le reste de l'appli
         // continue de manipuler le token en clair uniquement en mémoire.

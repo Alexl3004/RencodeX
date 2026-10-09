@@ -249,6 +249,11 @@ fn main() {
             commands::discord::send_discord_file_done_notification,
             commands::discord::send_discord_error_notification,
             commands::discord::send_discord_stats_notification,
+            commands::discord::get_discord_user_names,
+            commands::discord::test_discord_token,
+            commands::discord::test_discord_channel,
+            commands::discord::test_discord_panel,
+            commands::discord::test_discord_access,
             commands::discord::send_discord_progress_notification,
             // naming
             commands_lang_tags::set_lang_tag_mapping,
