@@ -46,6 +46,34 @@ fn check_rate_limit(map: &RateLimitMap, user_id: u64) -> bool {
     true
 }
 
+// ── Contrôle d'accès (whitelist) ──────────────────────────────────────────────
+
+/// Relit la config à chaque commande pour que la whitelist s'applique sans
+/// redémarrage. Seuls les champs d'accès sont lus (le token n'est pas déchiffré).
+/// Échec fermé : si le fichier existe mais est illisible, on refuse.
+fn is_user_allowed(user_id: u64) -> bool {
+    #[derive(serde::Deserialize, Default)]
+    struct Access {
+        #[serde(default)]
+        restrict_access: bool,
+        #[serde(default, with = "crate::models::u64_list_as_strings")]
+        allowed_user_ids: Vec<u64>,
+    }
+
+    let path = crate::utils::config_path();
+    let Ok(data) = std::fs::read_to_string(&path) else {
+        // Pas de fichier de config : aucune restriction n'a pu être configurée.
+        return !path.exists();
+    };
+    match serde_json::from_str::<Access>(&data) {
+        Ok(a) => !a.restrict_access || a.allowed_user_ids.contains(&user_id),
+        Err(e) => {
+            eprintln!("[Discord bot] Config d'accès illisible, accès refusé : {e}");
+            false
+        }
+    }
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 fn format_help() -> String {
@@ -276,6 +304,10 @@ pub async fn start(
                 if !content.starts_with('!') { continue; }
 
                 let user_id = msg.author.id.get();
+                if !is_user_allowed(user_id) {
+                    eprintln!("[Discord bot] Commande ignorée (utilisateur {user_id} non autorisé).");
+                    continue;
+                }
                 if !check_rate_limit(&rate_limits, user_id) {
                     let text = format!(
                         "⏱️ Trop de commandes. Limite : {} commandes / {}s.",
@@ -341,6 +373,23 @@ pub async fn start(
                     .author_id()
                     .map(|id| id.get())
                     .unwrap_or(0);
+
+                if !is_user_allowed(user_id) {
+                    eprintln!("[Discord bot] Interaction refusée (utilisateur {user_id} non autorisé).");
+                    let data = InteractionResponseDataBuilder::new()
+                        .content("⛔ Vous n'êtes pas autorisé à utiliser ce bot.")
+                        .flags(MessageFlags::EPHEMERAL)
+                        .build();
+                    let resp = InteractionResponse {
+                        kind: InteractionResponseType::ChannelMessageWithSource,
+                        data: Some(data),
+                    };
+                    let _ = http
+                        .interaction(app_id)
+                        .create_response(interaction.id, &interaction.token, &resp)
+                        .await;
+                    continue;
+                }
 
                 if !check_rate_limit(&rate_limits, user_id) {
                     let data = InteractionResponseDataBuilder::new()

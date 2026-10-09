@@ -76,6 +76,9 @@
     output_dir_presets: string[];
     default_output_dir: string;
     discord_bot_stopped: boolean;
+    /** IDs Discord (snowflakes) en chaînes : un snowflake dépasse 2^53. */
+    allowed_user_ids: string[];
+    restrict_access: boolean;
   };
 
   type FfmpegCheckResult = {
@@ -208,6 +211,8 @@
     output_dir_presets: [],
     default_output_dir: "",
     discord_bot_stopped: false,
+    allowed_user_ids: [],
+    restrict_access: false,
     nav_layout: "vertical",
     inner_nav_layout: "vertical",
   });
@@ -296,6 +301,11 @@
         discord_bot_stopped:
           g("discord_bot_stopped", "discordBotStopped") ??
           form.discord_bot_stopped,
+        allowed_user_ids: (
+          g("allowed_user_ids", "allowedUserIds") ?? form.allowed_user_ids
+        ).map(String),
+        restrict_access:
+          g("restrict_access", "restrictAccess") ?? form.restrict_access,
         nav_layout: g("nav_layout", "navLayout") ?? form.nav_layout,
         inner_nav_layout:
           g("inner_nav_layout", "innerNavLayout") ?? form.inner_nav_layout,
@@ -353,6 +363,8 @@
         ? overrideDefaultOutputDir
         : form.default_output_dir,
       discord_bot_stopped: form.discord_bot_stopped,
+      allowed_user_ids: form.allowed_user_ids,
+      restrict_access: form.restrict_access,
       nav_layout: form.nav_layout,
       inner_nav_layout: form.inner_nav_layout,
     };
@@ -612,6 +624,12 @@
               discordCmdChannelId={form.discord_cmd_channel_id}
               discordLogChannelId={form.discord_log_channel_id}
               discordBotStopped={form.discord_bot_stopped}
+              allowedUserIds={form.allowed_user_ids}
+              restrictAccess={form.restrict_access}
+              onAccessChange={(ids, restrict) => {
+                form.allowed_user_ids = ids;
+                form.restrict_access = restrict;
+              }}
               onConfigChange={(token, cmdChannelId, logChannelId, enabled, botStopped) => {
                 form.discord_bot_token = token;
                 form.discord_cmd_channel_id = cmdChannelId;

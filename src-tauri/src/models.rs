@@ -373,6 +373,52 @@ pub struct AppConfig {
     /// true = l'utilisateur a arrêté le bot manuellement ; ne pas redémarrer au prochain lancement.
     #[serde(default)]
     pub discord_bot_stopped: bool,
+    /// Whitelist : ID Discord (snowflakes) autorisés à piloter le bot.
+    /// Sérialisé en chaînes pour ne pas perdre de précision côté JS
+    /// (un snowflake dépasse 2^53). Accepte aussi des nombres à la lecture.
+    #[serde(default, with = "u64_list_as_strings")]
+    pub allowed_user_ids: Vec<u64>,
+    /// true = seuls les IDs de `allowed_user_ids` peuvent envoyer des commandes.
+    #[serde(default)]
+    pub restrict_access: bool,
+}
+
+/// (dé)sérialise `Vec<u64>` sous forme de chaînes, tolère nombres et chaînes en entrée.
+pub(crate) mod u64_list_as_strings {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum StrOrNum {
+        Num(u64),
+        Str(String),
+    }
+
+    pub fn serialize<S: Serializer>(v: &[u64], ser: S) -> Result<S::Ok, S::Error> {
+        ser.collect_seq(v.iter().map(|id| id.to_string()))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(de: D) -> Result<Vec<u64>, D::Error> {
+        let raw = Vec::<StrOrNum>::deserialize(de)?;
+        raw.into_iter()
+            .map(|x| match x {
+                StrOrNum::Num(n) => Ok(n),
+                StrOrNum::Str(s) => s.trim().parse::<u64>().map_err(serde::de::Error::custom),
+            })
+            .collect()
+    }
+}
+
+impl AppConfig {
+    /// Nettoie la whitelist : retire les 0 et les doublons, et applique le
+    /// garde-fou « liste vide ⇒ restriction désactivée ».
+    pub fn normalize_access(&mut self) {
+        let mut seen = std::collections::HashSet::new();
+        self.allowed_user_ids.retain(|id| *id != 0 && seen.insert(*id));
+        if self.allowed_user_ids.is_empty() {
+            self.restrict_access = false;
+        }
+    }
 }
 
 impl Default for AppConfig {
@@ -398,6 +444,8 @@ impl Default for AppConfig {
             default_output_dir: String::new(),
             discord_custom_notes: HashMap::new(),
             discord_bot_stopped: false,
+            allowed_user_ids: Vec::new(),
+            restrict_access: false,
         }
     }
 }

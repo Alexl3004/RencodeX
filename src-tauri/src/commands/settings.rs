@@ -21,6 +21,7 @@ pub fn load_config() -> AppConfig {
         // Rétro-compatible : une ancienne valeur en clair (sans préfixe)
         // est renvoyée telle quelle par decrypt_secret.
         cfg.discord_bot_token = crate::crypto::decrypt_secret(&cfg.discord_bot_token);
+        cfg.normalize_access();
         cfg
     } else {
         AppConfig::default()
@@ -36,6 +37,8 @@ pub fn save_config(config: AppConfig, app: tauri::AppHandle) -> Result<(), Strin
     // juste avant écriture ; `config` (en mémoire, utilisée par le reste
     // de la commande / retournée à l'appelant) garde le token en clair.
     let mut on_disk = config.clone();
+    // Whitelist : dédoublonnage + garde-fou (liste vide ⇒ restriction off).
+    on_disk.normalize_access();
     on_disk.discord_bot_token = crate::crypto::encrypt_secret(&config.discord_bot_token);
 
     let json = serde_json::to_string_pretty(&on_disk).map_err(|e| e.to_string())?;

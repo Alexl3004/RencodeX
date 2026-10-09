@@ -6,7 +6,7 @@
     RefreshCw, Wifi, WifiOff, Bot, Hash, Key, Activity,
     Pause, Play, Square, SkipForward, Terminal, Clock,
     ChevronDown, ChevronRight, Zap, AlertTriangle,
-    Eye, EyeOff, Save,
+    Eye, EyeOff, Save, ShieldCheck, Plus, X, ToggleLeft, ToggleRight,
   } from "@lucide/svelte";
 
   // ── Types ────────────────────────────────────────────────────────────────────
@@ -29,10 +29,18 @@
     discordCmdChannelId: string;
     discordLogChannelId: string;
     discordBotStopped: boolean;
+    /** IDs Discord autorisés (chaînes : un snowflake dépasse 2^53). */
+    allowedUserIds?: string[];
+    restrictAccess?: boolean;
     onConfigChange?: (token: string, cmdChannelId: string, logChannelId: string, enabled: boolean, botStopped: boolean) => void;
+    onAccessChange?: (ids: string[], restrict: boolean) => void;
   };
 
-  let { discordEnabled, discordBotToken, discordCmdChannelId, discordLogChannelId, discordBotStopped, onConfigChange }: Props = $props();
+  let {
+    discordEnabled, discordBotToken, discordCmdChannelId, discordLogChannelId, discordBotStopped,
+    allowedUserIds = [], restrictAccess = false,
+    onConfigChange, onAccessChange,
+  }: Props = $props();
 
   // Champs locaux éditables — initialisés depuis les props dans onMount
   let localToken      = $state("");
@@ -40,6 +48,49 @@
   let localLogChannel = $state("");
   let showToken       = $state(false);
   let savingCreds     = $state(false);
+
+  // ── Accès (whitelist) ───────────────────────────────────────────────────────
+  let localIds        = $state<string[]>([]);
+  let localRestrict   = $state(false);
+  let newUserId       = $state("");
+  let accessError     = $state<string | null>(null);
+
+  const U64_MAX = 18446744073709551615n;
+
+  /** Valide un ID Discord : numérique, 17–20 chiffres, tient dans un u64. */
+  function parseUserId(raw: string): string | null {
+    const v = raw.trim();
+    if (!/^\d{17,20}$/.test(v)) return null;
+    const n = BigInt(v);
+    if (n === 0n || n > U64_MAX) return null;
+    return n.toString();
+  }
+
+  function addUserId() {
+    const id = parseUserId(newUserId);
+    if (!id) {
+      accessError = "ID invalide : 17 à 20 chiffres attendus (ex : 123456789012345678).";
+      return;
+    }
+    if (localIds.includes(id)) {
+      accessError = "Cet ID est déjà dans la liste.";
+      return;
+    }
+    localIds = [...localIds, id];
+    newUserId = "";
+    accessError = null;
+  }
+
+  function removeUserId(id: string) {
+    localIds = localIds.filter((x) => x !== id);
+    // Garde-fou : liste vide ⇒ restriction désactivée (sinon bot inutilisable).
+    if (localIds.length === 0) localRestrict = false;
+  }
+
+  function toggleRestrict() {
+    if (localIds.length === 0) return;
+    localRestrict = !localRestrict;
+  }
 
   // ── Constantes de persistance (cache UI seulement) ───────────────────────
   // La source de vérité est get_bot_status() côté Rust.
@@ -125,6 +176,7 @@
   ] as const;
 
   let showCommands = $state(false);
+  let showLogs     = $state(false);
 
   // ── Listeners Tauri ─────────────────────────────────────────────────────────
 
@@ -148,6 +200,8 @@
     localToken      = discordBotToken;
     localChannelId  = discordCmdChannelId;
     localLogChannel = discordLogChannelId;
+    localIds        = [...allowedUserIds];
+    localRestrict   = restrictAccess && allowedUserIds.length > 0;
 
     // Restaurer l'état "arrêté manuellement" depuis la config persistée
     if (discordBotStopped) {
@@ -271,6 +325,8 @@
     if (savingCreds) return;
     savingCreds = true;
     try {
+      // Garde-fou : liste vide ⇒ restriction désactivée.
+      const restrict = localRestrict && localIds.length > 0;
       const currentCfg = await invoke<Record<string, unknown>>("load_config");
       await invoke("save_config", {
         config: {
@@ -280,10 +336,14 @@
           discord_log_channel_id: localLogChannel,
           discord_enabled: discordEnabled,
           discord_bot_stopped: botStopped,
+          allowed_user_ids: localIds,
+          restrict_access: restrict,
         },
       });
+      localRestrict = restrict;
       onConfigChange?.(localToken, localChannelId, localLogChannel, discordEnabled, botStopped);
-      addLog("Identifiants sauvegardés.", "success");
+      onAccessChange?.([...localIds], restrict);
+      addLog("Configuration sauvegardée.", "success");
     } catch (e) {
       addLog(`Erreur sauvegarde : ${e}`, "error");
     } finally {
@@ -416,6 +476,14 @@
     localLogChannel !== discordLogChannelId
   );
 
+  let accessDirty = $derived(
+    localRestrict !== (restrictAccess && allowedUserIds.length > 0) ||
+    localIds.length !== allowedUserIds.length ||
+    localIds.some((id, i) => id !== allowedUserIds[i])
+  );
+
+  let configDirty = $derived(credsDirty || accessDirty);
+
   let progressFilled = $derived(
     progress ? Math.round((progress.percent / 100) * 20) : 0
   );
@@ -533,11 +601,11 @@
     </div>
   </div>
 
-  <!-- ── Identifiants du bot ────────────────────────────────────────────────── -->
+  <!-- ── Configuration (identifiants + accès) ───────────────────────────────── -->
   <div class="creds-section">
     <div class="creds-header">
       <Key class="w-3.5 h-3.5" style="color: var(--color-accent)" />
-      <span class="creds-title">Identifiants du bot</span>
+      <span class="creds-title">Configuration</span>
     </div>
 
     <div class="creds-body">
@@ -567,63 +635,132 @@
             {/if}
           </button>
         </div>
-        <div class="cred-badge-row">
-          <span class="info-badge" class:badge-ok={!!localToken} class:badge-missing={!localToken}>
-            {localToken ? "Défini" : "Manquant"}
+      </div>
+
+      <!-- Salons -->
+      <div class="cred-grid">
+        <div class="cred-field">
+          <label for="bot-cmd-channel" class="cred-label">Salon de commandes</label>
+          <input
+            id="bot-cmd-channel"
+            type="text"
+            bind:value={localChannelId}
+            placeholder="ID du salon"
+            class="cred-input"
+            autocomplete="off"
+            inputmode="numeric"
+          />
+        </div>
+        <div class="cred-field">
+          <label for="bot-log-channel" class="cred-label">Salon de logs</label>
+          <input
+            id="bot-log-channel"
+            type="text"
+            bind:value={localLogChannel}
+            placeholder="ID du salon"
+            class="cred-input"
+            autocomplete="off"
+            inputmode="numeric"
+          />
+        </div>
+      </div>
+
+      <!-- Accès -->
+      <div class="cred-divider"></div>
+
+      <div class="access-switch-row">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={localRestrict}
+          aria-label="Restreindre l'accès aux utilisateurs autorisés"
+          class="access-switch"
+          onclick={toggleRestrict}
+          disabled={localIds.length === 0}
+          title={localIds.length === 0
+            ? "Ajoutez au moins un ID pour activer la restriction"
+            : localRestrict ? "Désactiver la restriction" : "Activer la restriction"}
+        >
+          {#if localRestrict}
+            <ToggleRight class="w-4 h-4" style="color: var(--color-accent)" />
+          {:else}
+            <ToggleLeft class="w-4 h-4" style="color: var(--color-subtext); opacity: 0.5" />
+          {/if}
+        </button>
+        <div class="access-switch-text">
+          <span class="cred-label">Restreindre l'accès</span>
+          <span class="cred-note access-note">
+            {#if localIds.length === 0}
+              Ajoutez un ID pour activer la restriction.
+            {:else if localRestrict}
+              Seuls les IDs ci-dessous peuvent piloter le bot.
+            {:else}
+              Désactivé : tout le salon peut piloter le bot.
+            {/if}
           </span>
         </div>
       </div>
 
-      <!-- Salon de commandes -->
       <div class="cred-field">
-        <label for="bot-cmd-channel" class="cred-label">Salon de commandes</label>
-        <input
-          id="bot-cmd-channel"
-          type="text"
-          bind:value={localChannelId}
-          placeholder="ID du salon (ex : 1234567890)"
-          class="cred-input"
-          autocomplete="off"
-          inputmode="numeric"
-        />
-        <div class="cred-badge-row">
-          <span class="info-badge" class:badge-ok={!!localChannelId} class:badge-missing={!localChannelId}>
-            {localChannelId ? "Configuré" : "Manquant"}
-          </span>
+        <div class="access-add-row">
+          <input
+            id="bot-allowed-id"
+            type="text"
+            bind:value={newUserId}
+            oninput={() => (accessError = null)}
+            onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); addUserId(); } }}
+            placeholder="Ajouter un ID utilisateur (17–20 chiffres)"
+            class="cred-input"
+            autocomplete="off"
+            inputmode="numeric"
+            maxlength="20"
+            aria-label="ID utilisateur Discord à autoriser"
+            title="Discord → Avancés → Mode développeur, puis clic droit sur l'utilisateur → Copier l'identifiant"
+          />
+          <button
+            type="button"
+            class="save-creds-btn"
+            onclick={addUserId}
+            disabled={!newUserId.trim()}
+          >
+            <Plus class="w-3.5 h-3.5" />
+            Ajouter
+          </button>
         </div>
+        {#if accessError}
+          <span class="access-error" role="alert">{accessError}</span>
+        {/if}
       </div>
 
-      <!-- Salon de logs -->
-      <div class="cred-field">
-        <label for="bot-log-channel" class="cred-label">Salon de logs</label>
-        <input
-          id="bot-log-channel"
-          type="text"
-          bind:value={localLogChannel}
-          placeholder="ID du salon (ex : 1234567890)"
-          class="cred-input"
-          autocomplete="off"
-          inputmode="numeric"
-        />
-        <div class="cred-badge-row">
-          <span class="info-badge" class:badge-ok={!!localLogChannel} class:badge-missing={!localLogChannel}>
-            {localLogChannel ? "Configuré" : "Manquant"}
-          </span>
-        </div>
-      </div>
+      {#if localIds.length > 0}
+        <ul class="access-chips" aria-label="Utilisateurs autorisés">
+          {#each localIds as id (id)}
+            <li class="access-chip">
+              <code>{id}</code>
+              <button
+                type="button"
+                class="access-chip-x"
+                onclick={() => removeUserId(id)}
+                aria-label={`Retirer ${id}`}
+                title="Retirer"
+              >
+                <X class="w-3 h-3" />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
 
-      <!-- Supervision info + bouton save -->
       <div class="creds-footer">
-        <div class="info-row-inline">
-          <Activity class="w-3 h-3" style="color: var(--color-subtext)" />
-          <span class="cred-note">Redémarrage automatique · backoff 5s → 5min</span>
-        </div>
+        <span class="cred-note">
+          {configDirty ? "Modifications non sauvegardées · redémarre le bot" : "À jour"}
+        </span>
         <button
           type="button"
           onclick={saveCredentials}
-          disabled={savingCreds || !credsDirty}
+          disabled={savingCreds || !configDirty}
           class="save-creds-btn"
-          title={credsDirty ? "Sauvegarder les identifiants" : "Aucune modification"}
+          title={configDirty ? "Sauvegarder la configuration" : "Aucune modification"}
         >
           <Save class="w-3.5 h-3.5" />
           {#if savingCreds}
@@ -637,15 +774,12 @@
   </div>
 
   <!-- ── Panneau de contrôle encodage ──────────────────────────────────────── -->
+  {#if encoding}
   <div class="control-panel">
     <div class="control-header">
       <Zap class="w-3.5 h-3.5" style="color: var(--color-accent)" />
       <span class="control-title">Contrôle encodage</span>
-      {#if encoding}
-        <span class="control-badge badge-encoding">EN COURS</span>
-      {:else}
-        <span class="control-badge badge-idle">INACTIF</span>
-      {/if}
+      <span class="control-badge badge-encoding">EN COURS</span>
     </div>
 
     {#if encoding && progress}
@@ -739,6 +873,7 @@
       </button>
     </div>
   </div>
+  {/if}
 
   <!-- ── Référence des commandes bot ────────────────────────────────────────── -->
   <div class="commands-section">
@@ -773,25 +908,37 @@
   </div>
 
   <!-- ── Journal ────────────────────────────────────────────────────────────── -->
-  <div class="log-section">
-    <div class="log-header">
-      <span class="log-title">Journal</span>
-      {#if logs.length > 0}
-        <button onclick={() => (logs = [])} class="log-clear" type="button">Effacer</button>
-      {/if}
-    </div>
-    <div class="log-body" aria-live="polite" aria-label="Journal du bot Discord">
-      {#if logs.length === 0}
-        <span class="log-empty">Aucun événement pour cette session.</span>
+  <div class="commands-section">
+    <button
+      class="commands-toggle"
+      onclick={() => (showLogs = !showLogs)}
+      aria-expanded={showLogs}
+      type="button"
+    >
+      <Activity class="w-3.5 h-3.5" style="color: var(--color-accent)" />
+      <span class="commands-toggle-label">Journal{logs.length > 0 ? ` (${logs.length})` : ""}</span>
+      {#if showLogs}
+        <ChevronDown class="w-3.5 h-3.5 ml-auto" style="color: var(--color-subtext)" />
       {:else}
-        {#each logs as entry (entry.time + entry.msg)}
-          <div class="log-entry log-entry--{entry.type}">
-            <span class="log-time">{entry.time}</span>
-            <span class="log-msg">{entry.msg}</span>
-          </div>
-        {/each}
+        <ChevronRight class="w-3.5 h-3.5 ml-auto" style="color: var(--color-subtext)" />
       {/if}
-    </div>
+    </button>
+
+    {#if showLogs}
+      <div class="log-body" aria-live="polite" aria-label="Journal du bot Discord">
+        {#if logs.length === 0}
+          <span class="log-empty">Aucun événement pour cette session.</span>
+        {:else}
+          {#each logs as entry (entry.time + entry.msg)}
+            <div class="log-entry log-entry--{entry.type}">
+              <span class="log-time">{entry.time}</span>
+              <span class="log-msg">{entry.msg}</span>
+            </div>
+          {/each}
+          <button onclick={() => (logs = [])} class="log-clear" type="button">Effacer</button>
+        {/if}
+      </div>
+    {/if}
   </div>
 </section>
 
@@ -995,12 +1142,6 @@
     padding: 7px 10px;
   }
 
-  .cred-badge-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
   .creds-footer {
     display: flex;
     align-items: center;
@@ -1045,6 +1186,86 @@
     background: color-mix(in srgb, var(--color-accent) 18%, transparent);
   }
   .save-creds-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+
+  /* ── Accès (whitelist) ───────────────────────────────────────────────────── */
+
+  .access-switch-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .access-switch {
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+  .access-switch:disabled { opacity: 0.35; cursor: not-allowed; }
+  .access-switch-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .access-note { white-space: normal; }
+
+  .access-add-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .access-error {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    color: var(--color-danger);
+  }
+
+  .cred-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 640px) { .cred-grid { grid-template-columns: 1fr; } }
+
+  .cred-divider {
+    height: 1px;
+    background: var(--color-border);
+  }
+
+  .access-chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .access-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 4px 3px 9px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-accent);
+  }
+  .access-chip-x {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    color: var(--color-subtext);
+    cursor: pointer;
+  }
+  .access-chip-x:hover { color: var(--color-danger); }
 
   /* ── Info grid ───────────────────────────────────────────────────────────── */
 
@@ -1097,17 +1318,6 @@
     text-overflow: ellipsis;
   }
 
-  .info-badge {
-    flex-shrink: 0;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 2px 6px;
-    border-radius: 999px;
-    font-weight: 500;
-  }
-  .badge-ok      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 12%, transparent); }
-  .badge-missing { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
-
   /* ── Notice ──────────────────────────────────────────────────────────────── */
 
   .notice {
@@ -1157,10 +1367,6 @@
   .badge-encoding {
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-  }
-  .badge-idle {
-    color: var(--color-subtext);
-    background: color-mix(in srgb, var(--color-subtext) 10%, transparent);
   }
 
   .control-empty {
@@ -1390,28 +1596,9 @@
 
   /* ── Journal ─────────────────────────────────────────────────────────────── */
 
-  .log-section {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-
-  .log-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 14px;
-    background: var(--color-panel);
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .log-title {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-
   .log-clear {
+    align-self: flex-end;
+    margin: 4px 10px 0;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     color: var(--color-subtext);
