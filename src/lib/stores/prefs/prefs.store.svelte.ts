@@ -39,6 +39,11 @@ import {
   EPISODE_ONLY_FORMATS,
 } from "../naming";
 import {
+  mergePresets,
+  type ConflictStrategy,
+  type MergeResult,
+} from "./configTransfer";
+import {
   defaultAudioRules as makeDefaultAudioRules,
   sanitizeDefaultAudioRules,
   cloneDefaultAudioRules,
@@ -219,19 +224,29 @@ export const BUILTIN_AUDIO_PRESETS: AudioPreset[] = [
 
 // ─── Helpers de persistance préréglages audio ─────────────────────────────────
 
-/** Ne garde que les entrées qui ressemblent à un AudioPreset custom valide. */
+/** Ne garde que les entrées qui ressemblent à un AudioPreset custom valide (et les normalise). */
 function sanitizeAudioPresets(parsed: unknown): AudioPreset[] {
   if (!Array.isArray(parsed)) return [];
-  return parsed.filter(
-    (p): p is AudioPreset =>
-      p &&
-      typeof p.id === "string" &&
-      typeof p.label === "string" &&
-      typeof p.rules === "object",
-  );
+  const out: AudioPreset[] = [];
+  const seen = new Set<string>(BUILTIN_AUDIO_PRESETS.map((b) => b.id));
+  for (const p of parsed) {
+    if (
+      !p ||
+      typeof p.id !== "string" || !p.id || seen.has(p.id) ||
+      typeof p.label !== "string" || !p.label.trim() ||
+      !p.rules || typeof p.rules !== "object" || Array.isArray(p.rules)
+    ) continue;
+    seen.add(p.id);
+    out.push({ id: p.id, label: p.label.trim(), builtin: false, rules: { ...p.rules } });
+  }
+  return out;
 }
 
-function loadCustomAudioPresets(): AudioPreset[] {
+/**
+ * Ancien stockage des presets audio custom (localStorage). Lu uniquement pour la
+ * migration unique vers `encoding_prefs.json` (voir `load()`).
+ */
+function readLegacyAudioPresets(): AudioPreset[] {
   try {
     const raw = localStorage.getItem(AUDIO_PRESETS_KEY);
     if (!raw) return [];
@@ -239,10 +254,8 @@ function loadCustomAudioPresets(): AudioPreset[] {
   } catch { return []; }
 }
 
-function saveCustomAudioPresets(presets: AudioPreset[]): void {
-  try {
-    localStorage.setItem(AUDIO_PRESETS_KEY, JSON.stringify(presets));
-  } catch { /* storage indisponible */ }
+function removeLegacyAudioPresets(): void {
+  try { localStorage.removeItem(AUDIO_PRESETS_KEY); } catch { /* storage indisponible */ }
 }
 
 // ─── Store préférences ────────────────────────────────────────────────────────
@@ -425,6 +438,12 @@ function _readActivePreset(fallbackId: string): string | null {
   }
 }
 
+let _uidCounter = 0;
+/** Identifiant court, unique dans la session (évite les collisions `Date.now()` lors d'un import en rafale). */
+function _uid(): string {
+  return `${Date.now().toString(36)}${(_uidCounter++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+}
+
 function createPrefsStore() {
   // Encodage
   let crf    = $state(28);
@@ -509,10 +528,11 @@ function createPrefsStore() {
     typeof localStorage !== "undefined" ? loadCustomEncodePresets() : [],
   );
 
-  // Préréglages audio custom (chargés depuis localStorage)
-  let customAudioPresets = $state<AudioPreset[]>(
-    typeof localStorage !== "undefined" ? loadCustomAudioPresets() : [],
-  );
+  // Préréglages audio custom — stockés côté backend (encoding_prefs.json).
+  // `audioPresetsReady` reste faux tant que `load()` n'a pas lu (ou migré) la
+  // valeur du backend : d'ici là on envoie `null` pour ne rien écraser.
+  let customAudioPresets = $state<AudioPreset[]>([]);
+  let audioPresetsReady = false;
 
   // Extraction sous-titres
   let subExtractFormat     = $state<SubExtractFormat>("srt");
@@ -568,18 +588,25 @@ function createPrefsStore() {
       sub_extract_path_mode:   subExtractPathMode,
       sub_extract_custom_path: subExtractCustomPath,
       show_extract_button:     showExtractButton,
+      // null = pas encore migré/lu : le backend garde « jamais migré » (None).
+      audio_presets: audioPresetsReady
+        ? customAudioPresets.map((p) => ({ id: p.id, label: p.label, rules: { ...p.rules } }))
+        : null,
     };
   }
 
-  async function flush() {
+  /** Écrit les préférences sur disque. Renvoie false en cas d'échec. */
+  async function flush(): Promise<boolean> {
     if (_persistTimer) {
       clearTimeout(_persistTimer);
       _persistTimer = null;
     }
     try {
       await invoke("save_encoding_prefs", { prefs: snapshot() });
+      return true;
     } catch (e) {
       console.error(`Erreur sauvegarde préférences : ${e}`);
+      return false;
     }
   }
 
@@ -636,6 +663,7 @@ function createPrefsStore() {
         lang_tag_mapping?: unknown;
         naming_templates?: Record<string, unknown>;
         use_template?: boolean;
+        audio_presets?: unknown[] | null;
       }>("load_encoding_prefs");
 
       if (typeof p.crf === "number") crf = p.crf;
@@ -763,6 +791,20 @@ function createPrefsStore() {
         subExtractCustomPath = p.sub_extract_custom_path;
       if (typeof p.show_extract_button === "boolean")
         showExtractButton = p.show_extract_button;
+
+      // Presets audio custom : source de vérité = backend.
+      if (Array.isArray(p.audio_presets)) {
+        customAudioPresets = sanitizeAudioPresets(p.audio_presets);
+        audioPresetsReady = true;
+        removeLegacyAudioPresets(); // reliquat éventuel d'une ancienne version
+      } else {
+        // Migration unique : le backend ne les connaît pas encore (null/absent).
+        // On reprend ceux du localStorage, on les écrit sur disque, et on ne
+        // supprime l'ancienne clé qu'une fois l'écriture confirmée.
+        customAudioPresets = readLegacyAudioPresets();
+        audioPresetsReady = true;
+        if (await flush()) removeLegacyAudioPresets();
+      }
     } catch (e) {
       console.error(`Erreur chargement préférences : ${e}`);
     }
@@ -959,14 +1001,64 @@ function createPrefsStore() {
     _persistDefaultPresetId();
   }
 
-  function exportCustomEncodePresets(): EncodePreset[] {
-    return loadCustomEncodePresets();
+  /** Tout ce qui définit les presets d'encodage (pour l'export de config). */
+  function exportEncodeConfig() {
+    return {
+      encode_presets:    customPresets.map((p) => ({ ...p })),
+      builtin_hidden:    [...hiddenBuiltinIds],
+      builtin_overrides: JSON.parse(JSON.stringify(builtinOverrides)) as Record<string, Partial<EncodePreset>>,
+      default_preset_id: defaultPresetId,
+    };
   }
 
-  function importCustomEncodePresets(raw: unknown) {
-    customPresets = sanitizeEncodePresets(raw);
+  interface EncodeConfigImport {
+    presets?:         unknown;
+    hidden?:          unknown;
+    overrides?:       unknown;
+    defaultPresetId?: unknown;
+  }
+
+  /**
+   * Importe les presets d'encodage selon la stratégie de conflit.
+   * - presets perso : fusionnés (renommer / écraser) ou remplacés ;
+   * - intégrés modifiés/masqués : remplacés en mode « Tout remplacer », sinon
+   *   appliqués par-dessus l'existant (modifs importées prioritaires, masqués cumulés).
+   */
+  function importEncodeConfig(data: EncodeConfigImport, strategy: ConflictStrategy): MergeResult<EncodePreset> {
+    const incoming = sanitizeEncodePresets(data.presets);
+    const merged = mergePresets(customPresets, incoming, strategy, () => `enc_custom_${_uid()}`);
+    customPresets = sanitizeEncodePresets(merged.result);
     saveCustomEncodePresets(customPresets);
+
+    const builtinIds = new Set(BUILTIN_PRESETS.map((b) => b.id));
+    if (data.overrides && typeof data.overrides === "object") {
+      const imported: Record<string, Partial<EncodePreset>> = {};
+      for (const [id, patch] of Object.entries(data.overrides as Record<string, unknown>)) {
+        if (builtinIds.has(id)) imported[id] = _sanitizePresetPatch(patch);
+      }
+      builtinOverrides = strategy === "replace" ? imported : { ...builtinOverrides, ...imported };
+      saveBuiltinOverrides(builtinOverrides);
+    }
+    if (Array.isArray(data.hidden)) {
+      const imported = (data.hidden as unknown[]).filter(
+        (x): x is string => typeof x === "string" && builtinIds.has(x),
+      );
+      hiddenBuiltinIds = new Set(strategy === "replace" ? imported : [...hiddenBuiltinIds, ...imported]);
+      saveHiddenBuiltinIds(hiddenBuiltinIds);
+    }
+
+    // Preset par défaut : repris seulement si l'id existe encore et si l'on n'est pas en
+    // mode « Conserver les deux » (où un id importé peut désigner un doublon renommé).
+    const dpid = data.defaultPresetId;
+    if (strategy !== "rename" && typeof dpid === "string" && allEncodePresets().some((p) => p.id === dpid)) {
+      defaultPresetId = dpid;
+      _persistDefaultPresetId();
+    } else if (!allEncodePresets().some((p) => p.id === defaultPresetId)) {
+      resetDefaultPreset();
+    }
+
     if (activePresetId && !allEncodePresets().some((p) => p.id === activePresetId)) _markCustom();
+    return merged;
   }
 
   function applyPreset(id: string) {
@@ -1027,7 +1119,7 @@ function createPrefsStore() {
       rules: { ...audioCodecRules },
     };
     customAudioPresets = [...customAudioPresets, newPreset];
-    saveCustomAudioPresets(customAudioPresets);
+    schedule();
     return newPreset;
   }
 
@@ -1036,24 +1128,34 @@ function createPrefsStore() {
     customAudioPresets = customAudioPresets.map((p) =>
       p.id === id ? { ...p, label: newLabel.trim() } : p,
     );
-    saveCustomAudioPresets(customAudioPresets);
+    schedule();
   }
 
   /** Supprime un préréglage audio custom (les intégrés sont protégés). */
   function deleteAudioPreset(id: string) {
     customAudioPresets = customAudioPresets.filter((p) => p.id !== id);
-    saveCustomAudioPresets(customAudioPresets);
+    schedule();
   }
 
-  /** Préréglages audio custom tels que stockés en localStorage (pour l'export de config). */
+  /** Préréglages audio custom actuels (pour l'export de config). */
   function exportCustomAudioPresets(): AudioPreset[] {
-    return loadCustomAudioPresets();
+    return customAudioPresets.map((p) => ({ ...p, rules: { ...p.rules } }));
   }
 
-  /** Remplace les préréglages audio custom (import de config). */
-  function importCustomAudioPresets(raw: unknown) {
-    customAudioPresets = sanitizeAudioPresets(raw);
-    saveCustomAudioPresets(customAudioPresets);
+  /**
+   * Importe des préréglages audio custom (import de config) selon la stratégie
+   * choisie en cas de conflit de nom. Persisté immédiatement dans le backend.
+   */
+  async function importCustomAudioPresets(
+    raw: unknown,
+    strategy: ConflictStrategy = "replace",
+  ): Promise<MergeResult<AudioPreset>> {
+    const incoming = sanitizeAudioPresets(raw);
+    const merged = mergePresets(customAudioPresets, incoming, strategy, () => `audio_custom_${_uid()}`);
+    customAudioPresets = sanitizeAudioPresets(merged.result);
+    audioPresetsReady = true;
+    await flush();
+    return merged;
   }
 
   // ─── Setters ──────────────────────────────────────────────────────────────
@@ -1272,8 +1374,8 @@ function createPrefsStore() {
     restoreBuiltinPresets,
     setDefaultPreset,
     resetDefaultPreset,
-    exportCustomEncodePresets,
-    importCustomEncodePresets,
+    exportEncodeConfig,
+    importEncodeConfig,
     allAudioPresets,
     applyAudioPreset,
     saveAudioPreset,

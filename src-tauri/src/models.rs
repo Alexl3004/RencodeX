@@ -455,6 +455,17 @@ impl Default for AppConfig {
     }
 }
 
+/// Preset audio personnalisé. Le contenu de `rules` est volontairement opaque
+/// (`Value`) : le frontend le valide/assainit, et une entrée inattendue ne doit
+/// jamais faire échouer la lecture de tout `encoding_prefs.json`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct AudioPresetDef {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub rules: serde_json::Value,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct EncodingPrefs {
     #[serde(default = "default_crf")]
@@ -539,6 +550,17 @@ pub struct EncodingPrefs {
     /// Mapping éditable des tags de langue (VF, VFQ, VOSTFR…). Absent des anciennes configs → défaut.
     #[serde(default)]
     pub lang_tag_mapping: LangTagMapping,
+    /// Presets audio personnalisés. `None` = jamais migrés depuis l'ancien
+    /// stockage `localStorage` (le frontend effectue alors la migration unique
+    /// au premier lancement, puis écrit `Some(..)`, éventuellement vide).
+    #[serde(default)]
+    pub audio_presets: Option<Vec<AudioPresetDef>>,
+    /// Gabarits de nommage par type de média ("movie" | "series" | "anime").
+    #[serde(default)]
+    pub naming_templates: HashMap<String, String>,
+    /// true = les gabarits ci-dessus remplacent le nommage par tags.
+    #[serde(default)]
+    pub use_template: bool,
 }
 
 fn default_nav_layout() -> String { "vertical".to_string() }
@@ -615,6 +637,9 @@ impl Default for EncodingPrefs {
             default_sub_lang: String::new(),
             default_audio_rules: DefaultAudioRules::default(),
             lang_tag_mapping: LangTagMapping::default(),
+            audio_presets: None,
+            naming_templates: HashMap::new(),
+            use_template: false,
         }
     }
 }

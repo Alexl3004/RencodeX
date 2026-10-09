@@ -2,6 +2,8 @@
 // Source de vérité des raccourcis clavier configurables.
 // Lecture : ShortcutManager · Écriture : ShortcutsTab.
 
+import { sanitizeShortcutOverrides } from "./configTransfer";
+
 export type Binding = { ctrl?: boolean; shift?: boolean; alt?: boolean; key: string };
 
 export type ShortcutId =
@@ -151,6 +153,20 @@ class ShortcutsStore {
 
   set(id: ShortcutId, binding: Binding) {
     this.#overrides = { ...this.#overrides, [id]: { ...binding, key: normKey(binding.key) } };
+    this.#persist();
+  }
+
+  /** Raccourcis personnalisés (écarts par rapport aux défauts) — pour l'export de config. */
+  exportOverrides(): Partial<Record<ShortcutId, Binding>> {
+    return JSON.parse(JSON.stringify(this.#overrides));
+  }
+
+  /** Remplace les raccourcis personnalisés (import de config). Entrées inconnues/invalides ignorées. */
+  importOverrides(raw: unknown) {
+    this.#overrides = sanitizeShortcutOverrides(
+      raw,
+      new Set(DEFAULTS.map((d) => d.id)),
+    ) as Partial<Record<ShortcutId, Binding>>;
     this.#persist();
   }
 

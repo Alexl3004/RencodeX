@@ -179,7 +179,21 @@ function createAppearance() {
     return { added: added.length, skipped };
   }
 
+  /** Réglages d'apparence complets (thèmes perso inclus) — pour l'export de config. */
+  function exportSettings(): AppearanceSettings {
+    return JSON.parse(JSON.stringify($state.snapshot(s)));
+  }
+
+  /** Remplace les réglages d'apparence (import de config) : assainis, appliqués et persistés. */
+  function importSettings(raw: unknown) {
+    s = sanitizeAppearance(raw);
+    apply();
+    persist();
+    void applyZoom(s.uiScale);
+  }
+
   return {
+    exportSettings, importSettings,
     get settings() { return s; },
     get uiScale() { return s.uiScale; },
     get density() { return s.density; },

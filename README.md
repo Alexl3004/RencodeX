@@ -406,7 +406,7 @@ Le mode **Intelligent** (règles par défaut) copie les codecs déjà compatible
 | AAC, AC3, E-AC3, OPUS               | Copie directe    |
 | DTS, TrueHD, FLAC, MP3, Vorbis, PCM | Réencodage → AAC |
 
-Trois **presets audio** intégrés — _Tout copier_, _Intelligent_, _Tout réencoder_ (AAC) — sont disponibles, et vous pouvez enregistrer, renommer et supprimer vos propres presets audio. Ceux-ci sont stockés dans le `localStorage` de l'application (donc **non inclus** dans l'export de configuration).
+Trois **presets audio** intégrés — _Tout copier_, _Intelligent_, _Tout réencoder_ (AAC) — sont disponibles, et vous pouvez enregistrer, renommer et supprimer vos propres presets audio. Ceux-ci sont stockés dans `encoding_prefs.json` (migrés automatiquement depuis l'ancien `localStorage` au premier lancement) et **inclus** dans l'export de configuration.
 
 **Sélection des pistes :** seules les pistes dont la langue (après override éventuel) est sélectionnée sont conservées, globalement ou par fichier. Si aucune piste ne correspond, **toutes** les pistes audio sont incluses en fallback ; un avertissement (`encode-warning`) est désormais remonté dans les logs et via une notification lors de l'encodage lui-même, en plus de l'écriture dans les logs Rust au moment de l'analyse. Les pistes copiées conservent uniquement la métadonnée de langue.
 
@@ -529,7 +529,7 @@ $env:RENCODEX_DISCORD_CMD_CHANNEL = "ID_salon_commandes"
 
 Le sous-onglet _Connexion_ permet de démarrer/arrêter le bot et affiche son statut ; l'arrêt manuel est mémorisé (`discord_bot_stopped`) pour le prochain lancement. Le bot se reconnecte automatiquement en cas de déconnexion, avec un **backoff exponentiel** (5 s, doublé à chaque échec, plafonné à 5 min). Il abandonne après 5 échecs d'authentification consécutifs. La configuration est relue à chaque redémarrage du bot.
 
-> **Sécurité :** le token est chiffré au repos avec **DPAPI Windows** (`CryptProtectData`, lié à l'utilisateur + à la machine — voir [Notes techniques](#notes-techniques)) avant d'être écrit dans `config.json`, mais reste en clair dans un export de configuration (voir [Import / Export](#import--export)). Le bot ne vérifie **aucune autorisation** : toute personne pouvant écrire dans le salon de commandes peut piloter l'encodage. Restreignez donc l'accès à ce salon. Un **rate limiting** par utilisateur est actif : 2 commandes maximum sur une fenêtre glissante de 10 secondes.
+> **Sécurité :** le token est chiffré au repos avec **DPAPI Windows** (`CryptProtectData`, lié à l'utilisateur + à la machine — voir [Notes techniques](#notes-techniques)) avant d'être écrit dans `config.json`, et n'est **jamais** inclus dans un export de configuration (voir [Import / Export](#import--export)). Le bot ne vérifie **aucune autorisation** : toute personne pouvant écrire dans le salon de commandes peut piloter l'encodage. Restreignez donc l'accès à ce salon. Un **rate limiting** par utilisateur est actif : 2 commandes maximum sur une fenêtre glissante de 10 secondes.
 
 ### Notifications disponibles
 
@@ -617,8 +617,9 @@ Seules les sessions ayant au moins un fichier réussi sont enregistrées ; le fr
 ## Import / Export
 
 - **Configuration** — Paramètres → onglet _Transfert_ (`ConfigTransfer.svelte`) :
-  - **Exporter** `config.json` + `encoding_prefs.json` dans un seul fichier JSON (`schema_version` 1). Contrairement à `config.json` (chiffré DPAPI sur disque, voir [Notes techniques](#notes-techniques)), **le token Discord figure en clair dans le fichier exporté**, pour rester portable d'une machine à l'autre — traitez ce fichier comme un secret. Les presets audio personnalisés (`localStorage`) n'en font pas partie.
-  - **Importer** : le fichier est validé, un aperçu (token masqué) est affiché, puis après confirmation les deux fichiers de configuration sont **remplacés** (pas de fusion) et l'événement `config-saved` recharge le bot Discord si nécessaire. Le token importé est re-chiffré (DPAPI) au moment de l'écriture de `config.json`.
+  - **Exporter** : un seul fichier JSON (`schema_version` 2) contenant `config.json`, `encoding_prefs.json` (dont les **presets audio**), les listes de nommage (sources, providers, tags techniques, groupes) et un bloc `ui` avec les données de la webview : presets d'encodage (personnalisés, intégrés modifiés/masqués, preset par défaut), raccourcis personnalisés, thème et apparence. **Le token Discord n'est jamais exporté.**
+  - **Importer** : le fichier est validé (les schémas 1 et 2 sont lus ; un schéma plus récent est refusé), puis un aperçu liste chaque section avec un résumé (« 12 presets (2 conflits de nom) », « 3 raccourcis modifiés »…) et une **case à cocher par section**. Les sections absentes d'un ancien export sont grisées et laissent les réglages actuels intacts. Les **chemins locaux** (FFmpeg, dossiers de sortie) sont décochés par défaut. Le token Discord de la machine est toujours conservé, même si un ancien export en contient un en clair.
+  - **Conflits de noms de presets** (audio et encodage) : _Conserver les deux_ (le doublon importé est renommé « Nom (2) »), _Écraser_, ou _Tout remplacer_. Les listes de nommage (sources, providers, tags, groupes) sont **fusionnées**, jamais effacées.
 - **Sessions d'encodage** — Statistiques → onglet _Encodage_ : export CSV (`date,files,ratio_pct,saved_mb,encode_secs`) ou JSON depuis la base SQLite.
 
 ---

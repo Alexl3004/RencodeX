@@ -203,18 +203,42 @@ pub async fn export_sessions(format: String) -> Result<String, String> {
 }
 // ─── Export / Import de configuration ─────────────────────────────────────────
 
-/// Structure d'export complète — tout ce qui est transportable entre machines.
-/// Le token Discord est présent en clair pour permettre la synchronisation,
-/// mais le frontend l'affichera masqué dans l'UI d'aperçu.
+/// Version courante du schéma d'export.
+/// - v1 : app_config + encoding_prefs + listes de nommage (presets audio /
+///   d'encodage éventuellement injectés à la racine par le frontend).
+/// - v2 : presets audio dans `encoding_prefs.audio_presets`, bloc `ui` ajouté par
+///   le frontend (presets d'encodage, raccourcis, thème, apparence), token Discord
+///   jamais exporté.
+pub const CONFIG_SCHEMA_VERSION: u32 = 2;
+/// Plus ancien schéma encore lisible à l'import.
+pub const CONFIG_SCHEMA_MIN: u32 = 1;
+
+/// Identifiants des sections de l'import gérées par le backend. Les sections
+/// purement frontend (`audio_presets`, `encode_presets`, `shortcuts`, `appearance`)
+/// sont appliquées par l'interface après l'appel à `import_config`.
+pub mod section {
+    pub const PATHS: &str = "paths";
+    pub const DISCORD: &str = "discord";
+    pub const INTERFACE: &str = "interface";
+    pub const NAMING_ENCODING: &str = "naming_encoding";
+    pub const LANGUAGES: &str = "languages";
+    pub const GROUPS: &str = "groups";
+    pub const TECH_TAGS: &str = "tech_tags";
+    pub const PROVIDERS: &str = "providers";
+    pub const SOURCES: &str = "sources";
+}
+
+/// Structure d'export — tout ce qui est transportable entre machines.
+/// Le token Discord n'est JAMAIS écrit dans l'export (voir `export_config`).
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct ConfigExport {
     /// Version du schéma — permet les migrations futures.
     pub schema_version: u32,
     /// Horodatage ISO-8601 de la création de l'export.
     pub exported_at: String,
-    /// Config principale (chemins, Discord, layout…).
+    /// Config principale (chemins, Discord, layout…). Token toujours vide.
     pub app_config: crate::models::AppConfig,
-    /// Préférences d'encodage (presets audio, ordre des tags…).
+    /// Préférences d'encodage (presets audio, ordre des tags, langues…).
     pub encoding_prefs: crate::models::EncodingPrefs,
     /// Groupes de release personnalisés (absent des anciens exports).
     #[serde(default)]
@@ -243,12 +267,18 @@ pub struct ConfigExport {
     pub source_aliases: std::collections::BTreeMap<String, Vec<String>>,
 }
 
-/// Exporte la configuration complète sous forme de JSON transportable.
-/// Retourne la chaîne JSON ; c'est le frontend qui déclenche le dialogue
-/// de sauvegarde natif et écrit le fichier.
+/// Exporte la configuration sous forme de JSON transportable.
+/// Retourne la chaîne JSON ; c'est le frontend qui complète avec le bloc `ui`
+/// (données stockées côté webview), déclenche le dialogue de sauvegarde natif
+/// et écrit le fichier.
+///
+/// Sécurité : le token Discord est volontairement vidé — il ne sort jamais du
+/// poste (il est chiffré DPAPI sur disque et ne doit pas se retrouver en clair
+/// dans un fichier qu'on peut partager).
 #[tauri::command]
 pub fn export_config() -> Result<String, String> {
-    let app_config     = load_config();
+    let mut app_config = load_config();
+    app_config.discord_bot_token.clear();
     let encoding_prefs = load_encoding_prefs();
 
     // Horodatage simple sans dépendance externe
@@ -259,13 +289,12 @@ pub fn export_config() -> Result<String, String> {
             .unwrap_or_default()
             .as_secs();
         // Format ISO-8601 minimaliste (UTC)
-        let s = secs;
-        let (y, mo, d, h, mi, sec) = epoch_to_parts(s);
+        let (y, mo, d, h, mi, sec) = epoch_to_parts(secs);
         format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, mo, d, h, mi, sec)
     };
 
     let export = ConfigExport {
-        schema_version: 1,
+        schema_version: CONFIG_SCHEMA_VERSION,
         exported_at,
         app_config,
         encoding_prefs,
@@ -282,40 +311,233 @@ pub fn export_config() -> Result<String, String> {
     serde_json::to_string_pretty(&export).map_err(|e| e.to_string())
 }
 
-/// Importe une configuration depuis un JSON exporté.
-/// Sauvegarde immédiatement les deux fichiers de config.
-/// Le token Discord du payload est conservé tel quel.
+/// `true` si la section est demandée (`None` = toutes les sections backend).
+fn wants(sections: &Option<Vec<String>>, id: &str) -> bool {
+    match sections {
+        None => true,
+        Some(list) => list.iter().any(|s| s == id),
+    }
+}
+
+/// Fusionne la config importée dans la config courante, section par section.
+/// Le token Discord n'est JAMAIS repris du fichier (même un ancien export v1 qui
+/// le contiendrait en clair) : celui de la machine est conservé.
+fn merge_app_config(
+    current: crate::models::AppConfig,
+    imported: &crate::models::AppConfig,
+    sections: &Option<Vec<String>>,
+) -> crate::models::AppConfig {
+    let mut cfg = current;
+
+    if wants(sections, section::PATHS) {
+        cfg.ffmpeg_path = imported.ffmpeg_path.clone();
+        cfg.output_dir_presets = imported.output_dir_presets.clone();
+        cfg.output_dir_history = imported.output_dir_history.clone();
+        cfg.default_output_dir = imported.default_output_dir.clone();
+    }
+
+    if wants(sections, section::DISCORD) {
+        // cfg.discord_bot_token : inchangé (voir doc de la fonction).
+        cfg.discord_log_channel_id = imported.discord_log_channel_id.clone();
+        cfg.discord_cmd_channel_id = imported.discord_cmd_channel_id.clone();
+        cfg.discord_enabled = imported.discord_enabled;
+        cfg.discord_notify_start = imported.discord_notify_start;
+        cfg.discord_notify_file_done = imported.discord_notify_file_done;
+        cfg.discord_notify_summary = imported.discord_notify_summary;
+        cfg.discord_notify_error = imported.discord_notify_error;
+        cfg.discord_notify_progress = imported.discord_notify_progress;
+        cfg.discord_progress_interval = imported.discord_progress_interval;
+        cfg.discord_fields = imported.discord_fields.clone();
+        cfg.discord_custom_notes = imported.discord_custom_notes.clone();
+        cfg.allowed_user_ids = imported.allowed_user_ids.clone();
+        cfg.restrict_access = imported.restrict_access;
+    }
+
+    if wants(sections, section::INTERFACE) {
+        cfg.dark_mode = imported.dark_mode;
+        cfg.nav_layout = imported.nav_layout.clone();
+        cfg.inner_nav_layout = imported.inner_nav_layout.clone();
+    }
+
+    cfg
+}
+
+/// Fusionne les préférences d'encodage importées dans les courantes.
+/// - `naming_encoding` : tout sauf langues, chemins et presets audio ;
+/// - `languages` : ordre des langues, langues par défaut, mapping des tags ;
+/// - `paths` : uniquement le chemin d'extraction personnalisé des sous-titres.
+/// Les presets audio ne sont jamais touchés ici : le frontend les fusionne
+/// (stratégie de conflit choisie par l'utilisateur) puis les sauvegarde.
+fn merge_encoding_prefs(
+    current: &EncodingPrefs,
+    imported: &EncodingPrefs,
+    sections: &Option<Vec<String>>,
+) -> EncodingPrefs {
+    let mut next = if wants(sections, section::NAMING_ENCODING) {
+        imported.clone()
+    } else {
+        current.clone()
+    };
+
+    let lang_src = if wants(sections, section::LANGUAGES) { imported } else { current };
+    next.lang_order = lang_src.lang_order.clone();
+    next.default_audio_langs = lang_src.default_audio_langs.clone();
+    next.default_sub_langs = lang_src.default_sub_langs.clone();
+    next.default_sub_lang = lang_src.default_sub_lang.clone();
+    next.lang_tag_mapping = lang_src.lang_tag_mapping.clone();
+
+    let path_src = if wants(sections, section::PATHS) { imported } else { current };
+    next.sub_extract_custom_path = path_src.sub_extract_custom_path.clone();
+
+    next.audio_presets = current.audio_presets.clone();
+    next
+}
+
+/// Importe une configuration depuis un JSON exporté (schémas 1 et 2).
+///
+/// `sections` : sections backend à appliquer (`None` = toutes). Une section absente
+/// du fichier (ancien export) laisse les valeurs actuelles intactes pour les
+/// listes de nommage (fusion, jamais d'effacement).
 #[tauri::command]
-pub fn import_config(json: String, app: tauri::AppHandle) -> Result<(), String> {
+pub fn import_config(
+    json: String,
+    sections: Option<Vec<String>>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
     let export: ConfigExport = serde_json::from_str(&json)
         .map_err(|e| format!("JSON invalide : {e}"))?;
 
-    if export.schema_version != 1 {
+    if export.schema_version < CONFIG_SCHEMA_MIN {
         return Err(format!(
-            "Version de schéma non supportée : {} (attendu : 1)",
+            "Version de schéma invalide : {}",
             export.schema_version
         ));
     }
+    if export.schema_version > CONFIG_SCHEMA_VERSION {
+        return Err(format!(
+            "Ce fichier a été créé par une version plus récente de RencodeX (schéma {}, supporté : {}). Mettez l'application à jour.",
+            export.schema_version, CONFIG_SCHEMA_VERSION
+        ));
+    }
 
-    save_config(export.app_config, app).map_err(|e| format!("Erreur sauvegarde config : {e}"))?;
-    save_encoding_prefs(export.encoding_prefs)
-        .map_err(|e| format!("Erreur sauvegarde préférences : {e}"))?;
-    // Fusion (et non remplacement) : un ancien export sans ce champ ne doit
-    // pas effacer les groupes déjà saisis.
-    crate::commands::groups::merge_custom_groups(&export.custom_groups)
-        .map_err(|e| format!("Erreur sauvegarde groupes : {e}"))?;
-    crate::commands::tech_tags::merge_tech_tags(&export.custom_tech_tags, &export.disabled_tech_tags)
-        .map_err(|e| format!("Erreur sauvegarde tags techniques : {e}"))?;
-    crate::commands::providers::merge_providers(&export.custom_providers, &export.disabled_providers)
-        .map_err(|e| format!("Erreur sauvegarde providers : {e}"))?;
-    crate::commands::sources::merge_sources(
-        &export.custom_sources,
-        &export.disabled_sources,
-        &export.source_aliases,
-    )
-    .map_err(|e| format!("Erreur sauvegarde sources : {e}"))?;
+    if wants(&sections, section::PATHS)
+        || wants(&sections, section::DISCORD)
+        || wants(&sections, section::INTERFACE)
+    {
+        let merged = merge_app_config(load_config(), &export.app_config, &sections);
+        save_config(merged, app).map_err(|e| format!("Erreur sauvegarde config : {e}"))?;
+    }
+
+    if wants(&sections, section::NAMING_ENCODING)
+        || wants(&sections, section::LANGUAGES)
+        || wants(&sections, section::PATHS)
+    {
+        let merged = merge_encoding_prefs(&load_encoding_prefs(), &export.encoding_prefs, &sections);
+        save_encoding_prefs(merged)
+            .map_err(|e| format!("Erreur sauvegarde préférences : {e}"))?;
+    }
+
+    // Fusion (et non remplacement) : un ancien export sans ces champs ne doit
+    // pas effacer les éléments déjà saisis.
+    if wants(&sections, section::GROUPS) {
+        crate::commands::groups::merge_custom_groups(&export.custom_groups)
+            .map_err(|e| format!("Erreur sauvegarde groupes : {e}"))?;
+    }
+    if wants(&sections, section::TECH_TAGS) {
+        crate::commands::tech_tags::merge_tech_tags(&export.custom_tech_tags, &export.disabled_tech_tags)
+            .map_err(|e| format!("Erreur sauvegarde tags techniques : {e}"))?;
+    }
+    if wants(&sections, section::PROVIDERS) {
+        crate::commands::providers::merge_providers(&export.custom_providers, &export.disabled_providers)
+            .map_err(|e| format!("Erreur sauvegarde providers : {e}"))?;
+    }
+    if wants(&sections, section::SOURCES) {
+        crate::commands::sources::merge_sources(
+            &export.custom_sources,
+            &export.disabled_sources,
+            &export.source_aliases,
+        )
+        .map_err(|e| format!("Erreur sauvegarde sources : {e}"))?;
+    }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod config_transfer_tests {
+    use super::*;
+    use crate::models::{AppConfig, AudioPresetDef};
+
+    fn only(ids: &[&str]) -> Option<Vec<String>> {
+        Some(ids.iter().map(|s| s.to_string()).collect())
+    }
+
+    #[test]
+    fn wants_none_means_everything() {
+        assert!(wants(&None, "paths"));
+        assert!(wants(&only(&["paths"]), "paths"));
+        assert!(!wants(&only(&["paths"]), "discord"));
+    }
+
+    #[test]
+    fn app_config_merge_never_takes_the_token() {
+        let mut current = AppConfig::default();
+        current.discord_bot_token = "local-secret".into();
+        let mut imported = AppConfig::default();
+        imported.discord_bot_token = "leaked-secret".into();
+        imported.discord_log_channel_id = "123".into();
+
+        let merged = merge_app_config(current, &imported, &None);
+        assert_eq!(merged.discord_bot_token, "local-secret");
+        assert_eq!(merged.discord_log_channel_id, "123");
+    }
+
+    #[test]
+    fn app_config_merge_respects_sections() {
+        let current = AppConfig::default();
+        let mut imported = AppConfig::default();
+        imported.ffmpeg_path = "C:\\ffmpeg.exe".into();
+        imported.discord_log_channel_id = "999".into();
+
+        let merged = merge_app_config(current, &imported, &only(&["discord"]));
+        assert_eq!(merged.discord_log_channel_id, "999");
+        assert_ne!(merged.ffmpeg_path, "C:\\ffmpeg.exe");
+    }
+
+    #[test]
+    fn prefs_merge_keeps_current_audio_presets_and_unselected_sections() {
+        let mut current = EncodingPrefs::default();
+        current.audio_presets = Some(vec![AudioPresetDef {
+            id: "a".into(),
+            label: "A".into(),
+            rules: serde_json::json!({}),
+        }]);
+        current.sub_extract_custom_path = "D:\\subs".into();
+
+        let mut imported = EncodingPrefs::default();
+        imported.crf = 20;
+        imported.audio_presets = None;
+        imported.lang_order = vec!["jpn".into()];
+        imported.sub_extract_custom_path = "E:\\other".into();
+
+        let merged = merge_encoding_prefs(&current, &imported, &only(&["naming_encoding"]));
+        assert_eq!(merged.crf, 20);
+        assert_eq!(merged.audio_presets.as_ref().map(|v| v.len()), Some(1));
+        assert_eq!(merged.sub_extract_custom_path, "D:\\subs");
+        assert_eq!(merged.lang_order, current.lang_order);
+
+        let merged = merge_encoding_prefs(&current, &imported, &only(&["languages", "paths"]));
+        assert_eq!(merged.crf, current.crf);
+        assert_eq!(merged.lang_order, vec!["jpn".to_string()]);
+        assert_eq!(merged.sub_extract_custom_path, "E:\\other");
+    }
+
+    #[test]
+    fn old_prefs_without_audio_presets_deserialize_as_unmigrated() {
+        let p: EncodingPrefs = serde_json::from_str("{}").unwrap();
+        assert!(p.audio_presets.is_none());
+        assert!(p.naming_templates.is_empty());
+    }
 }
 
 // ── Utilitaire : conversion timestamp Unix → (année, mois, jour, h, min, sec) ─

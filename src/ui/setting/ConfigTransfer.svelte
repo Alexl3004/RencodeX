@@ -2,9 +2,18 @@
   import { invoke }              from "@tauri-apps/api/core";
   import { save, open }          from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
-  import { Download, Upload, CheckCircle, XCircle, Eye, EyeOff } from "@lucide/svelte";
+  import { Download, Upload, CheckCircle, XCircle, TriangleAlert } from "@lucide/svelte";
   import { encoder }             from "$lib/stores/encoder.svelte";
   import { prefs }               from "$lib/stores/prefs/prefs.store.svelte";
+  import { shortcutsStore, DEFAULTS as SHORTCUT_DEFAULTS } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { theme }               from "$lib/stores/appearance/theme.svelte";
+  import { appearance }          from "$lib/stores/appearance/appearance.svelte";
+  import {
+    SCHEMA_VERSION, STRATEGIES,
+    checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection,
+    isBackendSection,
+    type ConflictStrategy, type SectionId, type SectionPreview,
+  } from "$lib/stores/prefs/configTransfer";
 
   // ── Props ──────────────────────────────────────────────────────────────────
   interface Props {
@@ -19,31 +28,22 @@
   let exportStatus  = $state<Status>("idle");
   let importStatus  = $state<Status>("idle");
   let statusMsg     = $state("");
-  let previewJson   = $state<string | null>(null);
-  let showToken     = $state(false);
-  let importPreview = $state<null | {
-    exported_at: string;
-    schema_version: number;
-    ffmpeg_path: string;
-    output_dir_presets: string[];
-    default_output_dir: string;
-    tag_order: string[];
-    discord_token_set: boolean;
-    discord_token_masked: string;
-  }>(null);
+
+  /** Contenu brut du fichier choisi (envoyé tel quel au backend à la confirmation). */
   let pendingImportJson = $state<string | null>(null);
-  // Presets audio custom lus dans le fichier (absents des anciens exports → undefined)
-  let pendingAudioPresets: unknown = undefined;
-  // Presets d'encodage custom lus dans le fichier
-  let pendingEncodePresets: unknown = undefined;
+  let pendingParsed: Record<string, any> | null = null;
+  let importMeta = $state<null | { exported_at: string; schema_version: number; plainToken: boolean }>(null);
+  let previews   = $state<SectionPreview[]>([]);
+  let selected   = $state<Record<string, boolean>>({});
+  let strategy   = $state<ConflictStrategy>("rename");
+
+  const SHORTCUT_IDS = new Set<string>(SHORTCUT_DEFAULTS.map((d) => d.id));
+
+  const selectedCount = $derived(previews.filter((p) => selected[p.id]).length);
+  const presetsSelected = $derived(!!selected["audio_presets"] || !!selected["encode_presets"]);
+  const replaceSelected = $derived(presetsSelected && strategy === "replace");
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-
-  function maskToken(token: string): string {
-    if (!token) return "—";
-    if (token.length <= 8) return "•".repeat(token.length);
-    return token.slice(0, 4) + "•".repeat(Math.max(token.length - 8, 4)) + token.slice(-4);
-  }
 
   function formatDate(iso: string): string {
     try {
@@ -67,16 +67,36 @@
     }
   }
 
+  function resetImportState() {
+    importMeta = null;
+    pendingImportJson = null;
+    pendingParsed = null;
+    previews = [];
+    selected = {};
+    strategy = "rename";
+  }
+
   // ── Export ─────────────────────────────────────────────────────────────────
 
   async function handleExport() {
     exportStatus = "loading";
     try {
-      // Le backend ne connaît pas les presets audio custom (stockés en localStorage) :
-      // on les injecte dans le JSON exporté.
+      // Les presets audio vivent dans encoding_prefs.json : on force l'écriture
+      // des préférences en attente (debounce) avant que le backend ne les relise.
+      await prefs.flush();
+
+      // Le backend fournit tout ce qu'il connaît (token Discord toujours vidé).
       const exported = JSON.parse(await invoke<string>("export_config"));
-      exported.audio_presets = prefs.exportCustomAudioPresets();
-      exported.encode_presets = prefs.exportCustomEncodePresets();
+      exported.schema_version = SCHEMA_VERSION;
+      exported.encoding_prefs.audio_presets = prefs.exportCustomAudioPresets();
+
+      // Données de la webview, absentes du backend.
+      exported.ui = {
+        ...prefs.exportEncodeConfig(),
+        shortcuts:  shortcutsStore.exportOverrides(),
+        theme:      { dark: theme.dark, accent: theme.accent, bg: theme.backgroundColor },
+        appearance: appearance.exportSettings(),
+      };
       const json = JSON.stringify(exported, null, 2);
 
       // Dialogue de sauvegarde natif
@@ -103,9 +123,7 @@
 
   async function handleImportPick() {
     importStatus = "loading";
-    importPreview = null;
-    pendingImportJson = null;
-    showToken = false;
+    resetImportState();
 
     try {
       const filePath = await open({
@@ -118,28 +136,32 @@
       }
 
       const json = await readTextFile(filePath);
-      const parsed = JSON.parse(json);
+      let raw: unknown;
+      try { raw = JSON.parse(json); }
+      catch { flashStatus("import", "error", "Fichier invalide — JSON illisible."); return; }
 
-      // Validation minimale avant aperçu
-      if (!parsed.schema_version || !parsed.app_config || !parsed.encoding_prefs) {
-        flashStatus("import", "error", "Fichier invalide — ce n'est pas un export RencodeX.");
+      const check = checkExportFile(raw);
+      if (!check.ok) {
+        flashStatus("import", "error", check.error);
         return;
       }
 
-      const token = parsed.app_config?.discord_bot_token ?? "";
-      importPreview = {
-        exported_at:          parsed.exported_at ?? "—",
-        schema_version:       parsed.schema_version,
-        ffmpeg_path:          parsed.app_config?.ffmpeg_path ?? "—",
-        output_dir_presets:   parsed.app_config?.output_dir_presets ?? [],
-        default_output_dir:   parsed.app_config?.default_output_dir ?? "",
-        tag_order:            parsed.encoding_prefs?.tag_order ?? [],
-        discord_token_set:    token.length > 0,
-        discord_token_masked: maskToken(token),
+      previews = buildSectionPreviews(
+        check.parsed,
+        {
+          audioPresets:  prefs.customAudioPresets,
+          encodePresets: prefs.customPresets,
+        },
+        SHORTCUT_IDS,
+      );
+      selected = defaultSelection(previews);
+      importMeta = {
+        exported_at:    check.parsed.exported_at ?? "—",
+        schema_version: check.version,
+        plainToken:     hasPlainToken(check.parsed),
       };
+      pendingParsed = check.parsed;
       pendingImportJson = json;
-      pendingAudioPresets = parsed.audio_presets;
-      pendingEncodePresets = parsed.encode_presets;
       importStatus = "idle";
     } catch (e) {
       flashStatus("import", "error", `Erreur lecture fichier : ${e}`);
@@ -149,25 +171,57 @@
   // ── Import — étape 2 : confirmer ──────────────────────────────────────────
 
   async function confirmImport() {
-    if (!pendingImportJson) return;
+    if (!pendingImportJson || !pendingParsed || selectedCount === 0) return;
     importStatus = "loading";
     try {
-      await invoke("import_config", { json: pendingImportJson });
-      // Restaurer les presets audio custom (localStorage) seulement si l'export les contient
-      if (pendingAudioPresets !== undefined) {
-        prefs.importCustomAudioPresets(pendingAudioPresets);
+      const ids = previews.filter((p) => selected[p.id]).map((p) => p.id as SectionId);
+      const backendIds = ids.filter(isBackendSection);
+      const ui = readUiData(pendingParsed);
+      const notes: string[] = [];
+
+      // Écrire d'abord les préférences en attente (debounce) : le backend fusionne
+      // l'import par-dessus le fichier actuel.
+      await prefs.flush();
+
+      // 1) Sections backend (config, naming, langues, listes de nommage…)
+      if (backendIds.length > 0) {
+        await invoke("import_config", { json: pendingImportJson, sections: backendIds });
       }
-      if (pendingEncodePresets !== undefined) {
-        prefs.importCustomEncodePresets(pendingEncodePresets);
-      }
-      // Recharger les prefs dans le store frontend
+      // Recharger les prefs backend dans le store AVANT de fusionner les presets,
+      // sinon le prochain flush écraserait l'import avec l'ancien état en mémoire.
       await prefs.load();
-      importPreview = null;
-      pendingImportJson = null;
-      pendingAudioPresets = undefined;
-      pendingEncodePresets = undefined;
+
+      // 2) Presets audio (backend via le store, avec stratégie de conflit)
+      if (ids.includes("audio_presets") && ui.audioPresets) {
+        const r = await prefs.importCustomAudioPresets(ui.audioPresets, strategy);
+        notes.push(`presets audio : ${r.added} ajouté(s), ${r.overwritten} écrasé(s), ${r.renamed} renommé(s)`);
+      }
+
+      // 3) Presets d'encodage (localStorage)
+      if (ids.includes("encode_presets")) {
+        const r = prefs.importEncodeConfig(
+          {
+            presets:         ui.encodePresets,
+            hidden:          ui.builtinHidden,
+            overrides:       ui.builtinOverrides,
+            defaultPresetId: ui.defaultPresetId,
+          },
+          strategy,
+        );
+        notes.push(`presets d'encodage : ${r.added} ajouté(s), ${r.overwritten} écrasé(s), ${r.renamed} renommé(s)`);
+      }
+
+      // 4) Raccourcis, thème & apparence
+      if (ids.includes("shortcuts") && ui.shortcuts) shortcutsStore.importOverrides(ui.shortcuts);
+      if (ids.includes("appearance")) {
+        if (ui.appearance) appearance.importSettings(ui.appearance);
+        if (ui.theme) theme.applyCombo({ id: "imported", label: "Importé", ...ui.theme });
+      }
+
+      await prefs.flush();
+      resetImportState();
       flashStatus("import", "ok", "Configuration importée et appliquée !");
-      encoder.log("Config importée avec succès.", "success");
+      encoder.log(`Config importée (${ids.length} section(s))${notes.length ? " — " + notes.join(" ; ") : ""}.`, "success");
       onImported?.();
     } catch (e) {
       flashStatus("import", "error", `Erreur import : ${e}`);
@@ -176,10 +230,7 @@
   }
 
   function cancelImport() {
-    importPreview = null;
-    pendingImportJson = null;
-    pendingAudioPresets = undefined;
-    pendingEncodePresets = undefined;
+    resetImportState();
     importStatus = "idle";
   }
 </script>
@@ -189,7 +240,9 @@
   <div class="section-header">
     <span class="section-title">Exporter la configuration</span>
     <span class="section-desc">
-      Crée un fichier JSON transportable (presets audio, ordre des tags, chemins, token Discord).
+      Crée un fichier JSON transportable : presets audio et d'encodage, réglages de nommage,
+      langues, raccourcis, thème et apparence, sources, providers, tags techniques, groupes,
+      réglages Discord. Le token Discord n'est jamais inclus.
     </span>
   </div>
 
@@ -227,11 +280,11 @@
   <div class="section-header">
     <span class="section-title">Importer une configuration</span>
     <span class="section-desc">
-      Charge un export JSON RencodeX et remplace la configuration actuelle.
+      Charge un export JSON RencodeX. Vous choisissez, section par section, ce qui est appliqué.
     </span>
   </div>
 
-  {#if !importPreview}
+  {#if !importMeta}
     <div class="action-row">
       <button
         class="transfer-btn transfer-btn--import"
@@ -263,88 +316,91 @@
       <div class="preview-header">
         <span class="preview-label">Aperçu de l'import</span>
         <span class="preview-meta">
-          Exporté le {formatDate(importPreview.exported_at)}
-          · Schéma v{importPreview.schema_version}
+          Exporté le {formatDate(importMeta.exported_at)}
+          · Schéma v{importMeta.schema_version}
         </span>
       </div>
 
-      <dl class="preview-fields">
-        <div class="field-row">
-          <dt>FFmpeg</dt>
-          <dd class="field-mono">{importPreview.ffmpeg_path}</dd>
-        </div>
+      {#if importMeta.schema_version < SCHEMA_VERSION}
+        <p class="preview-note">
+          Ancien export (schéma v{importMeta.schema_version}) : les sections absentes du fichier
+          sont grisées et vos réglages actuels correspondants ne sont pas modifiés.
+        </p>
+      {/if}
 
-        <div class="field-row">
-          <dt>Chemins de sortie</dt>
-          <dd>
-            {#if importPreview.output_dir_presets.length > 0}
-              {#each importPreview.output_dir_presets as p}
-                <span class="tag">{p}</span>
-              {/each}
-            {:else}
-              <span class="field-empty">aucun preset</span>
+      {#if importMeta.plainToken}
+        <p class="preview-warning">
+          <TriangleAlert class="w-3 h-3 inline-block" />
+          Ce fichier contient un token Discord en clair. Il sera ignoré (le token de cet ordinateur est
+          conservé) — pensez à le régénérer et à supprimer ce fichier.
+        </p>
+      {/if}
+
+      <ul class="section-list">
+        {#each previews as p (p.id)}
+          <li class="section-item" class:section-item--off={!p.available}>
+            <label class="section-check">
+              <input
+                type="checkbox"
+                bind:checked={selected[p.id]}
+                disabled={!p.available}
+              />
+              <span class="section-name">{p.label}</span>
+              <span class="section-summary" class:field-empty={!p.available}>{p.summary}</span>
+            </label>
+            {#if p.hint && p.available}
+              <span class="section-hint">{p.hint}</span>
             {/if}
-          </dd>
-        </div>
+          </li>
+        {/each}
+      </ul>
 
-        <div class="field-row">
-          <dt>Dossier par défaut</dt>
-          <dd class="field-mono">
-            {importPreview.default_output_dir || "aucun (Téléchargements)"}
-          </dd>
-        </div>
+      {#if presetsSelected}
+        <fieldset class="strategy">
+          <legend>Presets du même nom</legend>
+          {#each STRATEGIES as st (st.id)}
+            <label class="strategy-opt">
+              <input type="radio" name="conflict-strategy" value={st.id} bind:group={strategy} />
+              <span class="strategy-label">{st.label}</span>
+              <span class="strategy-desc">{st.desc}</span>
+            </label>
+          {/each}
+        </fieldset>
+      {/if}
 
-        <div class="field-row">
-          <dt>Ordre des tags</dt>
-          <dd class="field-tags">
-            {#each importPreview.tag_order as tag}
-              <span class="tag">{tag}</span>
-            {/each}
-          </dd>
-        </div>
+      {#if replaceSelected}
+        <p class="preview-warning">
+          <TriangleAlert class="w-3 h-3 inline-block" />
+          « Tout remplacer » supprime vos presets personnalisés actuels qui ne sont pas dans le fichier.
+        </p>
+      {/if}
 
-        <div class="field-row">
-          <dt>Token Discord</dt>
-          <dd class="field-token">
-            {#if importPreview.discord_token_set}
-              <span class="field-mono">
-                {showToken ? importPreview.discord_token_masked : "•".repeat(24)}
-              </span>
-              <button
-                class="icon-btn"
-                onclick={() => (showToken = !showToken)}
-                aria-label={showToken ? "Masquer le token" : "Afficher le token"}
-              >
-                {#if showToken}
-                  <EyeOff class="w-3 h-3" />
-                {:else}
-                  <Eye class="w-3 h-3" />
-                {/if}
-              </button>
-            {:else}
-              <span class="field-empty">non défini</span>
-            {/if}
-          </dd>
-        </div>
-      </dl>
-
-      <p class="preview-warning">
-        ⚠ Cette action remplacera toutes vos préférences actuelles.
+      <p class="preview-meta">
+        {selectedCount} section{selectedCount > 1 ? "s" : ""} sélectionnée{selectedCount > 1 ? "s" : ""}.
       </p>
 
       <div class="preview-actions">
-        <button class="confirm-btn" onclick={confirmImport} disabled={importStatus === "loading"}>
+        <button
+          class="confirm-btn"
+          onclick={confirmImport}
+          disabled={importStatus === "loading" || selectedCount === 0}
+        >
           {#if importStatus === "loading"}
             <span class="spinner" aria-hidden="true"></span>
             Application…
           {:else}
             <CheckCircle class="w-3.5 h-3.5" />
-            Confirmer l'import
+            Importer la sélection
           {/if}
         </button>
         <button class="cancel-btn" onclick={cancelImport}>
           Annuler
         </button>
+        {#if importStatus === "error"}
+          <span class="status-badge status-badge--error">
+            <XCircle class="w-3 h-3" /> {statusMsg}
+          </span>
+        {/if}
       </div>
     </div>
   {/if}
@@ -495,89 +551,9 @@
     color: var(--color-subtext2);
   }
 
-  /* ── Preview fields ───────────────────────────────────────────────────────── */
-
-  .preview-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
-  }
-
-  .field-row {
-    display: grid;
-    grid-template-columns: 130px 1fr;
-    gap: 8px;
-    align-items: start;
-  }
-
-  .field-row dt {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    padding-top: 2px;
-  }
-
-  .field-row dd {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    align-items: center;
-  }
-
-  .field-mono {
-    font-size: var(--fs-xs);
-    color: var(--color-accent);
-    word-break: break-all;
-  }
-
   .field-empty {
     color: var(--color-subtext2);
     font-style: italic;
-  }
-
-  .field-token {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  /* ── Tags ─────────────────────────────────────────────────────────────────── */
-
-  .tag {
-    display: inline-block;
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
-    color: var(--color-accent);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 2px 6px;
-    border-radius: 3px;
-  }
-
-  /* ── Icon button (eye toggle) ─────────────────────────────────────────────── */
-
-  .icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition: background 0.12s, color 0.12s;
-  }
-
-  .icon-btn:hover {
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    color: var(--color-accent);
   }
 
   /* ── Warning ──────────────────────────────────────────────────────────────── */
@@ -642,6 +618,88 @@
   .cancel-btn:hover {
     background: color-mix(in srgb, var(--color-border) 40%, transparent);
     color: var(--color-text);
+  }
+
+  /* ── Liste de sections (aperçu import) ────────────────────────────────────── */
+
+  .section-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .section-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px 6px;
+    border-radius: var(--radius-sm);
+  }
+  .section-item:hover:not(.section-item--off) {
+    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  }
+  .section-item--off { opacity: 0.55; }
+
+  .section-check {
+    display: grid;
+    grid-template-columns: auto minmax(150px, 220px) 1fr;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .section-item--off .section-check { cursor: not-allowed; }
+
+  .section-name { font-weight: 500; }
+  .section-summary { color: var(--color-subtext); }
+
+  .section-hint {
+    margin-left: 26px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext2);
+    line-height: 1.4;
+  }
+
+  .strategy {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .strategy legend {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--color-text);
+    padding: 0 4px;
+  }
+  .strategy-opt {
+    display: grid;
+    grid-template-columns: auto minmax(130px, 160px) 1fr;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    cursor: pointer;
+  }
+  .strategy-label { color: var(--color-text); font-weight: 500; }
+  .strategy-desc  { color: var(--color-subtext); }
+
+  .preview-note {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-subtext);
+    margin: 0;
+    line-height: 1.5;
   }
 
   /* ── Spinner ──────────────────────────────────────────────────────────────── */

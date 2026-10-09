@@ -1,0 +1,384 @@
+// configTransfer.ts — logique pure de l'export / import de configuration.
+// Aucune dépendance Svelte / Tauri / DOM → testable seul (cf. tests/configTransfer.test.ts).
+//
+// Format du fichier (schema_version 2) :
+//   {
+//     schema_version, exported_at,
+//     app_config,        // backend (token Discord toujours vide)
+//     encoding_prefs,    // backend (contient audio_presets depuis la v2)
+//     custom_groups, custom_tech_tags, disabled_tech_tags, custom_providers,
+//     disabled_providers, custom_sources, disabled_sources, source_aliases,
+//     ui: {              // données de la webview, ajoutées par le frontend
+//       encode_presets, builtin_hidden, builtin_overrides, default_preset_id,
+//       shortcuts, theme: { dark, accent, bg }, appearance
+//     }
+//   }
+// Les fichiers v1 portaient `audio_presets` / `encode_presets` à la racine : lus ici
+// pour rester compatibles.
+
+export const SCHEMA_VERSION = 2;
+export const MIN_SCHEMA_VERSION = 1;
+
+// ── Sections ────────────────────────────────────────────────────────────────
+
+/** Sections appliquées par le backend (`import_config`). */
+export type BackendSectionId =
+  | "paths" | "discord" | "interface" | "naming_encoding" | "languages"
+  | "groups" | "tech_tags" | "providers" | "sources";
+
+/** Sections appliquées par l'interface (données de la webview + presets audio). */
+export type FrontendSectionId = "audio_presets" | "encode_presets" | "shortcuts" | "appearance";
+
+export type SectionId = BackendSectionId | FrontendSectionId;
+
+export interface SectionDef {
+  id: SectionId;
+  label: string;
+  /** Coché par défaut à l'import. */
+  defaultChecked: boolean;
+  /** Avertissement affiché sous la ligne (ex. chemins propres à une machine). */
+  hint?: string;
+}
+
+const BACKEND_IDS: ReadonlySet<string> = new Set<BackendSectionId>([
+  "paths", "discord", "interface", "naming_encoding", "languages",
+  "groups", "tech_tags", "providers", "sources",
+]);
+
+export const isBackendSection = (id: SectionId): id is BackendSectionId => BACKEND_IDS.has(id);
+
+/** Ordre d'affichage dans l'aperçu. */
+export const SECTIONS: readonly SectionDef[] = [
+  { id: "audio_presets",   label: "Presets audio",              defaultChecked: true },
+  { id: "encode_presets",  label: "Presets d'encodage",         defaultChecked: true },
+  { id: "naming_encoding", label: "Réglages d'encodage & nommage", defaultChecked: true },
+  { id: "languages",       label: "Langues & tags de langue",   defaultChecked: true },
+  { id: "shortcuts",       label: "Raccourcis clavier",         defaultChecked: true },
+  { id: "appearance",      label: "Thème & apparence",          defaultChecked: true },
+  { id: "sources",         label: "Sources vidéo",              defaultChecked: true },
+  { id: "providers",       label: "Providers",                  defaultChecked: true },
+  { id: "tech_tags",       label: "Tags techniques",            defaultChecked: true },
+  { id: "groups",          label: "Groupes de release",         defaultChecked: true },
+  { id: "discord",         label: "Discord (hors token)",       defaultChecked: true,
+    hint: "Le token n'est jamais exporté ni importé : celui de cet ordinateur est conservé." },
+  { id: "interface",       label: "Disposition de l'interface", defaultChecked: true },
+  { id: "paths",           label: "Chemins locaux",             defaultChecked: false,
+    hint: "FFmpeg, dossiers de sortie : propres à chaque ordinateur, décochés par défaut." },
+];
+
+// ── Lecture d'un fichier ────────────────────────────────────────────────────
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === "object" && !Array.isArray(v);
+
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+export type FileCheck =
+  | { ok: true; parsed: Record<string, any>; version: number }
+  | { ok: false; error: string };
+
+/** Valide la forme minimale d'un export RencodeX et sa version de schéma. */
+export function checkExportFile(parsed: unknown): FileCheck {
+  if (!isObj(parsed) || !isObj(parsed.app_config) || !isObj(parsed.encoding_prefs)
+      || typeof parsed.schema_version !== "number") {
+    return { ok: false, error: "Fichier invalide — ce n'est pas un export RencodeX." };
+  }
+  const v = parsed.schema_version;
+  if (!Number.isInteger(v) || v < MIN_SCHEMA_VERSION) {
+    return { ok: false, error: `Version de schéma invalide : ${String(v)}.` };
+  }
+  if (v > SCHEMA_VERSION) {
+    return {
+      ok: false,
+      error: `Fichier créé par une version plus récente de RencodeX (schéma ${v}, supporté : ${SCHEMA_VERSION}). Mettez l'application à jour.`,
+    };
+  }
+  return { ok: true, parsed, version: v };
+}
+
+/** Un ancien export (v1) pouvait contenir le token Discord en clair. */
+export function hasPlainToken(parsed: Record<string, any>): boolean {
+  const t = parsed?.app_config?.discord_bot_token;
+  return typeof t === "string" && t.length > 0;
+}
+
+/** Données « frontend » d'un fichier, v1 et v2 confondues (undefined = absent du fichier). */
+export interface UiData {
+  audioPresets?: unknown[];
+  encodePresets?: unknown[];
+  builtinHidden?: unknown[];
+  builtinOverrides?: Record<string, unknown>;
+  defaultPresetId?: string;
+  shortcuts?: Record<string, unknown>;
+  theme?: { dark: boolean; accent: string; bg: string };
+  appearance?: unknown;
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+export function readUiData(parsed: Record<string, any>): UiData {
+  const ui = isObj(parsed.ui) ? parsed.ui : {};
+  const out: UiData = {};
+
+  // Presets audio : v2 dans encoding_prefs, v1 à la racine.
+  const audio = Array.isArray(parsed.encoding_prefs?.audio_presets)
+    ? parsed.encoding_prefs.audio_presets
+    : Array.isArray(parsed.audio_presets) ? parsed.audio_presets : undefined;
+  if (audio) out.audioPresets = audio;
+
+  const enc = Array.isArray(ui.encode_presets) ? ui.encode_presets
+    : Array.isArray(parsed.encode_presets) ? parsed.encode_presets : undefined;
+  if (enc) out.encodePresets = enc;
+
+  if (Array.isArray(ui.builtin_hidden)) out.builtinHidden = ui.builtin_hidden;
+  if (isObj(ui.builtin_overrides)) out.builtinOverrides = ui.builtin_overrides;
+  if (typeof ui.default_preset_id === "string") out.defaultPresetId = ui.default_preset_id;
+  if (isObj(ui.shortcuts)) out.shortcuts = ui.shortcuts;
+
+  const t = ui.theme;
+  if (isObj(t) && typeof t.dark === "boolean"
+      && typeof t.accent === "string" && HEX.test(t.accent)
+      && typeof t.bg === "string" && HEX.test(t.bg)) {
+    out.theme = { dark: t.dark, accent: t.accent, bg: t.bg };
+  }
+  if (isObj(ui.appearance)) out.appearance = ui.appearance;
+  return out;
+}
+
+// ── Presets : fusion & conflits ─────────────────────────────────────────────
+
+export type ConflictStrategy = "rename" | "overwrite" | "replace";
+
+export const STRATEGIES: readonly { id: ConflictStrategy; label: string; desc: string }[] = [
+  { id: "rename",    label: "Conserver les deux", desc: "Un preset importé du même nom est renommé « Nom (2) »." },
+  { id: "overwrite", label: "Écraser",            desc: "Le preset importé remplace celui du même nom." },
+  { id: "replace",   label: "Tout remplacer",     desc: "Les presets actuels sont supprimés, seuls ceux du fichier restent." },
+];
+
+interface Named { id: string; label: string }
+
+const norm = (s: string) => s.trim().toLocaleLowerCase();
+
+/** « Nom » → « Nom (2) », « Nom (3) »… tant que le libellé est déjà pris (insensible à la casse). */
+export function uniqueName(label: string, taken: Iterable<string>): string {
+  const set = new Set([...taken].map(norm));
+  if (!set.has(norm(label))) return label;
+  const base = label.replace(/\s*\(\d+\)\s*$/, "");
+  for (let n = 2; n < 10_000; n++) {
+    const cand = `${base} (${n})`;
+    if (!set.has(norm(cand))) return cand;
+  }
+  return `${base} (${Date.now()})`;
+}
+
+/** Nombre de presets du fichier qui entrent en conflit (même id ou même nom) avec les presets actuels. */
+export function countConflicts(existing: Named[], incoming: Named[]): number {
+  const ids = new Set(existing.map((p) => p.id));
+  const names = new Set(existing.map((p) => norm(p.label)));
+  return incoming.filter((p) => ids.has(p.id) || names.has(norm(p.label))).length;
+}
+
+export interface MergeResult<T> {
+  result: T[];
+  added: number;
+  overwritten: number;
+  renamed: number;
+}
+
+/**
+ * Fusionne des presets importés dans les presets existants.
+ * - `replace`   : seuls les presets importés restent ;
+ * - `overwrite` : un preset importé de même nom (ou même id) remplace l'existant
+ *                 en gardant son id (le preset actif / par défaut reste valide) ;
+ * - `rename`    : un doublon est ajouté sous un nom libre, avec un id libre.
+ * `makeId` fournit un nouvel identifiant quand l'id importé est déjà pris.
+ */
+export function mergePresets<T extends Named>(
+  existing: T[],
+  incoming: T[],
+  strategy: ConflictStrategy,
+  makeId: () => string,
+): MergeResult<T> {
+  if (strategy === "replace") {
+    return { result: incoming.map((p) => ({ ...p })), added: incoming.length, overwritten: 0, renamed: 0 };
+  }
+
+  const result: T[] = existing.map((p) => ({ ...p }));
+  let added = 0, overwritten = 0, renamed = 0;
+
+  for (const inc of incoming) {
+    const idx = result.findIndex((p) => p.id === inc.id || norm(p.label) === norm(inc.label));
+    if (idx === -1) {
+      result.push({ ...inc });
+      added++;
+      continue;
+    }
+    if (strategy === "overwrite") {
+      result[idx] = { ...inc, id: result[idx].id };
+      overwritten++;
+      continue;
+    }
+    // rename
+    const label = uniqueName(inc.label, result.map((p) => p.label));
+    let id = inc.id;
+    while (result.some((p) => p.id === id)) id = makeId();
+    result.push({ ...inc, id, label });
+    renamed++;
+  }
+  return { result, added, overwritten, renamed };
+}
+
+// ── Raccourcis ──────────────────────────────────────────────────────────────
+
+export interface BindingLike { ctrl?: boolean; shift?: boolean; alt?: boolean; key: string }
+
+/** Ne garde que les overrides de raccourcis connus et bien formés. */
+export function sanitizeShortcutOverrides(
+  raw: unknown,
+  validIds: ReadonlySet<string>,
+): Record<string, BindingLike> {
+  const out: Record<string, BindingLike> = {};
+  if (!isObj(raw)) return out;
+  for (const [id, b] of Object.entries(raw)) {
+    if (!validIds.has(id) || !isObj(b)) continue;
+    if (typeof b.key !== "string" || b.key.length === 0 || b.key.length > 20) continue;
+    const key = b.key.length === 1 ? b.key.toLowerCase() : b.key;
+    const binding: BindingLike = { key };
+    if (b.ctrl === true) binding.ctrl = true;
+    if (b.shift === true) binding.shift = true;
+    if (b.alt === true) binding.alt = true;
+    out[id] = binding;
+  }
+  return out;
+}
+
+// ── Aperçu ──────────────────────────────────────────────────────────────────
+
+export interface SectionPreview extends SectionDef {
+  /** false = absent du fichier (ancien export) : case désactivée. */
+  available: boolean;
+  /** Résumé lisible : « 12 presets », « 3 raccourcis modifiés »… */
+  summary: string;
+}
+
+/** Contexte « état actuel » nécessaire pour compter les conflits. */
+export interface CurrentState {
+  audioPresets: Named[];
+  encodePresets: Named[];
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+export function buildSectionPreviews(
+  parsed: Record<string, any>,
+  current: CurrentState,
+  validShortcutIds: ReadonlySet<string>,
+): SectionPreview[] {
+  const ui = readUiData(parsed);
+  const ap = parsed.app_config ?? {};
+  const ep = parsed.encoding_prefs ?? {};
+
+  const named = (list: unknown[] | undefined): Named[] =>
+    arr(list).filter((p): p is Named => isObj(p) && typeof p.id === "string" && typeof p.label === "string");
+
+  const withConflicts = (n: number, existing: Named[], incoming: Named[]) => {
+    const c = countConflicts(existing, incoming);
+    return c > 0 ? `${plural(n, "preset")} (${plural(c, "conflit de nom", "conflits de nom")})` : plural(n, "preset");
+  };
+
+  const info = (id: SectionId): { available: boolean; summary: string } => {
+    switch (id) {
+      case "audio_presets": {
+        if (!ui.audioPresets) return { available: false, summary: "absent du fichier" };
+        const list = named(ui.audioPresets);
+        return { available: true, summary: list.length ? withConflicts(list.length, current.audioPresets, list) : "aucun preset personnalisé" };
+      }
+      case "encode_presets": {
+        if (!ui.encodePresets && !ui.builtinOverrides && !ui.builtinHidden)
+          return { available: false, summary: "absent du fichier" };
+        const list = named(ui.encodePresets);
+        const parts: string[] = [];
+        parts.push(list.length ? withConflicts(list.length, current.encodePresets, list) : "aucun preset personnalisé");
+        const mod = Object.keys(ui.builtinOverrides ?? {}).length;
+        const hid = arr(ui.builtinHidden).length;
+        if (mod) parts.push(`${plural(mod, "intégré modifié", "intégrés modifiés")}`);
+        if (hid) parts.push(`${plural(hid, "intégré masqué", "intégrés masqués")}`);
+        return { available: true, summary: parts.join(" · ") };
+      }
+      case "naming_encoding": {
+        const order = arr(ep.tag_order).length;
+        const tpl = isObj(ep.naming_templates) && ep.use_template ? " · gabarits actifs" : "";
+        return { available: true, summary: `CRF ${ep.crf ?? "—"}, ${order} tags ordonnés${tpl}` };
+      }
+      case "languages": {
+        const m: any = isObj(ep.lang_tag_mapping) ? ep.lang_tag_mapping : {};
+        const rules = arr(m.rules).length;
+        const aliases = isObj(m.aliases) ? Object.keys(m.aliases).length : 0;
+        const order = arr(ep.lang_order).length;
+        const parts = [plural(order, "langue ordonnée", "langues ordonnées")];
+        if (rules) parts.push(plural(rules, "règle de tag", "règles de tag"));
+        if (aliases) parts.push(plural(aliases, "alias", "alias"));
+        return { available: true, summary: parts.join(" · ") };
+      }
+      case "shortcuts": {
+        if (!ui.shortcuts) return { available: false, summary: "absent du fichier" };
+        const n = Object.keys(sanitizeShortcutOverrides(ui.shortcuts, validShortcutIds)).length;
+        return { available: true, summary: n ? `${plural(n, "raccourci modifié", "raccourcis modifiés")}` : "aucun raccourci modifié" };
+      }
+      case "appearance": {
+        if (!ui.theme && !ui.appearance) return { available: false, summary: "absent du fichier" };
+        const a = isObj(ui.appearance) ? ui.appearance : {};
+        const custom = arr((a as any).customThemes).length;
+        const parts = [ui.theme ? (ui.theme.dark ? "thème sombre" : "thème clair") : "apparence"];
+        if (custom) parts.push(plural(custom, "thème perso", "thèmes persos"));
+        return { available: true, summary: parts.join(" · ") };
+      }
+      case "sources": {
+        if (!("custom_sources" in parsed) && !("disabled_sources" in parsed) && !("source_aliases" in parsed))
+          return { available: false, summary: "absent du fichier" };
+        const c = arr(parsed.custom_sources).length;
+        const d = arr(parsed.disabled_sources).length;
+        const al = isObj(parsed.source_aliases) ? Object.keys(parsed.source_aliases).length : 0;
+        return { available: true, summary: [plural(c, "source perso", "sources persos"), d ? plural(d, "désactivée") : "", al ? plural(al, "alias", "alias") : ""].filter(Boolean).join(" · ") };
+      }
+      case "providers": {
+        if (!("custom_providers" in parsed) && !("disabled_providers" in parsed))
+          return { available: false, summary: "absent du fichier" };
+        const c = arr(parsed.custom_providers).length;
+        const d = arr(parsed.disabled_providers).length;
+        return { available: true, summary: [plural(c, "provider perso", "providers persos"), d ? plural(d, "désactivé") : ""].filter(Boolean).join(" · ") };
+      }
+      case "tech_tags": {
+        if (!("custom_tech_tags" in parsed) && !("disabled_tech_tags" in parsed))
+          return { available: false, summary: "absent du fichier" };
+        const c = arr(parsed.custom_tech_tags).length;
+        const d = arr(parsed.disabled_tech_tags).length;
+        return { available: true, summary: [plural(c, "tag perso", "tags persos"), d ? plural(d, "désactivé") : ""].filter(Boolean).join(" · ") };
+      }
+      case "groups": {
+        if (!("custom_groups" in parsed)) return { available: false, summary: "absent du fichier" };
+        return { available: true, summary: plural(arr(parsed.custom_groups).length, "groupe") };
+      }
+      case "discord": {
+        const on = ap.discord_enabled ? "activé" : "désactivé";
+        const wl = arr(ap.allowed_user_ids).length;
+        return { available: true, summary: `bot ${on}${wl ? ` · ${plural(wl, "utilisateur autorisé", "utilisateurs autorisés")}` : ""}` };
+      }
+      case "interface":
+        return { available: true, summary: `navigation ${ap.nav_layout ?? "—"}` };
+      case "paths": {
+        const n = arr(ap.output_dir_presets).length;
+        return { available: true, summary: `${ap.ffmpeg_path ? "FFmpeg" : "FFmpeg non défini"}, ${plural(n, "dossier de sortie", "dossiers de sortie")}` };
+      }
+    }
+  };
+
+  return SECTIONS.map((def) => ({ ...def, ...info(def.id) }));
+}
+
+/** État initial des cases : cochées si par défaut ET disponibles. */
+export function defaultSelection(previews: SectionPreview[]): Record<SectionId, boolean> {
+  const out = {} as Record<SectionId, boolean>;
+  for (const p of previews) out[p.id] = p.available && p.defaultChecked;
+  return out;
+}
