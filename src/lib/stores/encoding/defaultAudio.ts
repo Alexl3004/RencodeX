@@ -11,8 +11,8 @@
  * qui remplit les deux gagne ; sinon `ifNone` décide (1re piste, ou source
  * inchangée).
  */
-import type { MediaKind } from "./types";
-import { detectContentKind, type KindInput } from "./mediaKind";
+import type { MediaKind } from "../types";
+import { detectContentKind, type KindInput } from "../files/mediaKind";
 
 export interface DefaultAudioWhen {
   /** Type de contenu détecté (animé / série / film). */

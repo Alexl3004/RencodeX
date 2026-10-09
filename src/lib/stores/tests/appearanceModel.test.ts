@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   DEFAULT_APPEARANCE, cssVars, exportThemes, parseThemesFile, sanitizeAppearance,
   sanitizeFontName, uniqueLabel, type CustomTheme,
-} from "../appearanceModel";
+} from "../appearance/appearanceModel";
 
 describe("sanitizeAppearance", () => {
   it("renvoie les valeurs par défaut pour du contenu absent ou corrompu", () => {

@@ -6,10 +6,10 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
 }));
 
-const { preflightDiskSpace, summarizeDiskReport, formatBytes, formatApproxDuration, describeBatchEstimate, estimateBatch } = await import("../diskSpace");
-const { toasts } = await import("../toasts.svelte");
+const { preflightDiskSpace, summarizeDiskReport, formatBytes, formatApproxDuration, describeBatchEstimate, estimateBatch } = await import("../encoding/diskSpace");
+const { toasts } = await import("../app/toasts.svelte");
 
-import type { BatchEstimate, DiskCheckReport, VolumeReport } from "../diskSpace";
+import type { BatchEstimate, DiskCheckReport, VolumeReport } from "../encoding/diskSpace";
 import type { EncodeJob } from "../types";
 
 const GB = 1024 ** 3;

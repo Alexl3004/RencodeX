@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { toasts } from "$lib/stores/toasts.svelte";
-import { formatMb } from "./naming";
-import type { EncodeJob } from "./types";
+import { toasts } from "$lib/stores/app/toasts.svelte";
+import { formatMb } from "../naming";
+import type { EncodeJob } from "../types";
 
 // ─── Types (miroir de services/disk_space.rs) ────────────────────────────────
 

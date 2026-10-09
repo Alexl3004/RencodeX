@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
-  import { theme } from "$lib/stores/theme.svelte";
+  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { theme } from "$lib/stores/appearance/theme.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { restoreTab, readSavedTab, saveTab } from "$lib/stores/activeTab";
-  import { toasts } from "$lib/stores/toasts.svelte";
-  import { about } from "$lib/stores/about.svelte";
-  import { summarizeGlobalStatus } from "$lib/stores/globalStatus";
+  import { restoreTab, readSavedTab, saveTab } from "$lib/stores/app/activeTab";
+  import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { about } from "$lib/stores/app/about.svelte";
+  import { summarizeGlobalStatus } from "$lib/stores/encoding/globalStatus";
   import {
     Sun, Moon, SlidersHorizontal, Tags,
     Terminal , RefreshCw, Cpu, ChartColumnDecreasing, Home, Settings, Keyboard,

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   ENCODING_INDEX, RENAMING_INDEX, searchEncoding, searchRenaming,
   type EncodingSectionId, type RenamingSectionId,
-} from "../sectionsIndex";
+} from "../prefs/sectionsIndex";
 
 const ENCODING_TABS: EncodingSectionId[] = [
   "presets", "video", "audio", "container", "subtitles", "languages", "defaultAudio", "defaultSubs",

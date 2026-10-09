@@ -22,7 +22,7 @@
     isLegacy,
     type EncodedFileRow,
     type ModeFilter,
-  } from "$lib/stores/encodedFiles";
+  } from "$lib/stores/files/encodedFiles";
 
   let { loaded, rows }: { loaded: boolean; rows: EncodedFileRow[] } = $props();
 

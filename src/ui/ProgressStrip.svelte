@@ -15,7 +15,7 @@
     outputName,
     selectActiveFiles,
     summarize,
-  } from "$lib/stores/progressView";
+  } from "$lib/stores/encoding/progressView";
   import {
     AlertTriangle,
     ChevronRight,

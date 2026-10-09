@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { withShortcut, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
+  import { withShortcut, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { onMount } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
 
@@ -17,10 +17,10 @@
   import Dashboard from "$components/dashboard/Dashboard.svelte";
   import LogConsole from "$components/Log/LogConsole.svelte";
   import Settings from "$components/setting/Settings.svelte";
-  import { stats } from "$lib/stores/stats.svelte";
-  import { saveNavMemory } from "$lib/stores/nav.svelte";
+  import { stats } from "$lib/stores/app/stats.svelte";
+  import { saveNavMemory } from "$lib/stores/app/nav.svelte";
   import { showMainWindow } from "$lib/window";
-  import { checkForUpdateAtStartup } from "$lib/stores/updater.svelte";
+  import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
   let activeTab = $derived(topbar?.activeTab ?? "home");

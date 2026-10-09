@@ -6,7 +6,7 @@ import {
   BUILTIN_PRESETS,
   BUILTIN_AUDIO_PRESETS,
   DEFAULT_SUB_NONE,
-} from "../prefs.store.svelte";
+} from "../prefs/prefs.store.svelte";
 
 describe("AUDIO_RULES_*", () => {
   it("AUDIO_RULES_COPY_ALL copie tout par défaut", () => {

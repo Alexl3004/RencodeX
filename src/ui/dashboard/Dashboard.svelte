@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
+  import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
-  import { stats, type FileRecord } from "$lib/stores/stats.svelte";
+  import { stats, type FileRecord } from "$lib/stores/app/stats.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { navMemory } from "$lib/stores/nav.svelte";
+  import { navMemory } from "$lib/stores/app/nav.svelte";
   import { BarChart3, Subtitles, History, FileVideo } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { onMount } from "svelte";

@@ -11,7 +11,7 @@ import {
   selectActiveFiles,
   summarize,
   videoSummary,
-} from "../progressView";
+} from "../encoding/progressView";
 import type { AppFile, EncodeSummary, FileResult, ProgressEvent } from "../types";
 
 function file(over: Partial<AppFile> = {}): AppFile {

@@ -4,7 +4,7 @@
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
   import { Download, Upload, CheckCircle, XCircle, Eye, EyeOff } from "@lucide/svelte";
   import { encoder }             from "$lib/stores/encoder.svelte";
-  import { prefs }               from "$lib/stores/prefs.store.svelte";
+  import { prefs }               from "$lib/stores/prefs/prefs.store.svelte";
 
   // ── Props ──────────────────────────────────────────────────────────────────
   interface Props {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { restoreNav, NAV_DEFAULTS } from "../navModel";
+import { restoreNav, NAV_DEFAULTS } from "../app/navModel";
 
 describe("restoreNav", () => {
   it("rien de sauvegardé → valeurs par défaut", () => {

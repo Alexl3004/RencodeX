@@ -3,7 +3,7 @@ import {
   eventKey, bindingEquals, bindingLabel, DEFAULTS,
   bindingText, shortcutLabel, withShortcut, shortcutsStore,
   type ShortcutId,
-} from "../shortcuts.store.svelte";
+} from "../prefs/shortcuts.store.svelte";
 
 function keyEvent(overrides: Partial<KeyboardEvent> & { key: string; code?: string }): KeyboardEvent {
   return {

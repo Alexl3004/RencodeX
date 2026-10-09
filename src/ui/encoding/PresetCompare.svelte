@@ -3,7 +3,7 @@
 <script lang="ts">
   import { ArrowLeftRight, X } from "@lucide/svelte";
   import type { EncodePreset } from "$lib/stores/types";
-  import { comparePresets } from "$lib/stores/presetCompare";
+  import { comparePresets } from "$lib/stores/encoding/presetCompare";
 
   let {
     presets,

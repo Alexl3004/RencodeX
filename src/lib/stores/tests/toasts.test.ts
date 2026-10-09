@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { toasts } from "../toasts.svelte";
+import { toasts } from "../app/toasts.svelte";
 
 // toasts.svelte.ts est de la logique d'état pure ($state + setTimeout), sans
 // dépendance Tauri ni DOM : testable directement, contrairement à

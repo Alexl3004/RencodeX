@@ -5,7 +5,7 @@
   N'affiche rien si l'action n'a pas de raccourci.
 -->
 <script lang="ts">
-  import { shortcutLabel, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
+  import { shortcutLabel, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
 
   let { id }: { id: ShortcutId } = $props();
   let label = $derived(shortcutLabel(id));

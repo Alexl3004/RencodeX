@@ -8,8 +8,8 @@
  *   - `shared/lang_tag_cases.json`           (jeu de cas testé des deux côtés)
  * Toute modification de sémantique doit être répercutée dans les deux.
  */
-import type { LangAlias, LangEntry, LangTagMapping, LangTagRule, LangTagWhen } from "./types";
-import defaultMappingJson from "../../../shared/lang_tag_default_mapping.json";
+import type { LangAlias, LangEntry, LangTagMapping, LangTagRule, LangTagWhen } from "../types";
+import defaultMappingJson from "../../../../shared/lang_tag_default_mapping.json";
 
 // ─── Mapping par défaut ───────────────────────────────────────────────────────
 

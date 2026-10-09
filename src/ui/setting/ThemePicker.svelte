@@ -12,8 +12,8 @@
   import { tick } from "svelte";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
-  import { theme, isLight, shiftHex } from "$lib/stores/theme.svelte";
-  import { appearance } from "$lib/stores/appearance.svelte";
+  import { theme, isLight, shiftHex } from "$lib/stores/appearance/theme.svelte";
+  import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
 
   const NEW_ID = "__new__";

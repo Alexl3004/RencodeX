@@ -9,7 +9,7 @@ import {
   type AudioTrackInfo,
   type DefaultAudioRule,
   type DefaultAudioRules,
-} from "../defaultAudio";
+} from "../encoding/defaultAudio";
 import type { MediaKind } from "../types";
 
 const cfg = defaultAudioRules();

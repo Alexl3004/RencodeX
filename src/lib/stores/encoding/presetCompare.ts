@@ -3,7 +3,7 @@
 // `EncodePreset` en lignes {libellé, valeur A, valeur B, différent ?}.
 // Pur (aucune dépendance Svelte / Tauri) → testable seul. Lecture : PresetCompare.
 
-import type { AudioCodecRules, EncodePreset } from "./types";
+import type { AudioCodecRules, EncodePreset } from "../types";
 
 export interface CompareRow {
   id:    string;

@@ -9,7 +9,7 @@
  * est classé « animé » à partir de `ANIME_THRESHOLD`. Sans les champs facultatifs
  * (`filename`, `duration_secs`), seule la langue des pistes compte.
  */
-import type { MediaKind } from "./types";
+import type { MediaKind } from "../types";
 
 export interface KindInput {
   /** Langues des pistes audio, dans l'ordre du fichier. */

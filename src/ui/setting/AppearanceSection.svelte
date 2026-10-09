@@ -3,8 +3,8 @@
      (Les thèmes sont gérés dans ThemePicker.) Rendu à la suite des réglages de InterfaceTab. -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { appearance } from "$lib/stores/appearance.svelte";
-  import { UI_SCALES, RADIUS_RANGE, SIDEBAR_RANGE, type Density, type FontScale } from "$lib/stores/appearanceModel";
+  import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { UI_SCALES, RADIUS_RANGE, SIDEBAR_RANGE, type Density, type FontScale } from "$lib/stores/appearance/appearanceModel";
 
   const DENSITIES: { id: Density; label: string; hint: string }[] = [
     { id: "compact",     label: "Compact",     hint: "−15 %" },

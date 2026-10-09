@@ -21,7 +21,7 @@ vi.mock("@tauri-apps/plugin-process", () => ({
 // Le store est un singleton : on ré-importe un module neuf pour chaque test.
 async function freshAbout() {
   vi.resetModules();
-  return (await import("../about.svelte")).about;
+  return (await import("../app/about.svelte")).about;
 }
 
 beforeEach(() => {

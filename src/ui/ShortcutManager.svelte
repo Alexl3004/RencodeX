@@ -7,11 +7,11 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { sidebar } from "$lib/stores/sidebar.svelte";
-  import { toasts } from "$lib/stores/toasts.svelte";
+  import { sidebar } from "$lib/stores/app/sidebar.svelte";
+  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
-  import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/shortcuts.store.svelte";
+  import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
 
   // ─── Étape 6 : modale raccourcis ─────────────────────────────────────────
   import ShortcutsModal from "$components/modals/ShortcutsModal.svelte";

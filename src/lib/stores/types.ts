@@ -1,4 +1,4 @@
-import type { DefaultAudioRules } from "./defaultAudio";
+import type { DefaultAudioRules } from "./encoding/defaultAudio";
 
 // ─── Types & Interfaces ───────────────────────────────────────────────────────
 

@@ -2,7 +2,7 @@
 // ligne par son texte, scrolle jusqu'à elle et la surligne (classe `settings-hit`,
 // définie dans app.css). Partagé par Paramètres, Encodage et Renommage.
 
-import { norm } from "./stores/settingsIndex";
+import { norm } from "./stores/prefs/settingsIndex";
 
 /** Premier élément dont le texte commence par `text` (accents/casse ignorés). */
 export function findByText(root: HTMLElement, text: string): HTMLElement | null {

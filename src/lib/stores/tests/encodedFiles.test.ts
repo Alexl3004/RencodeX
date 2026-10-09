@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   speedX, formatSpeed, settingsLabel, settingsKey, groupBySettings,
   summarize, filterRows, isLegacy, type EncodedFileRow,
-} from "../encodedFiles";
+} from "../files/encodedFiles";
 
 function row(o: Partial<EncodedFileRow> = {}): EncodedFileRow {
   return {

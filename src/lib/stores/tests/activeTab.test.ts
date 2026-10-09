@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { restoreTab } from "../activeTab";
+import { restoreTab } from "../app/activeTab";
 
 const TABS = ["home", "encoding", "renaming", "stats", "logs", "settings"] as const;
 

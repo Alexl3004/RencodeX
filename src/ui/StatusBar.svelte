@@ -13,7 +13,7 @@
     describeBatchEstimate,
     type BatchEstimate,
     type EstimateJobInput,
-  } from "$lib/stores/diskSpace";
+  } from "$lib/stores/encoding/diskSpace";
   import {
     aggregateFiles,
     audioSummary,
@@ -22,7 +22,7 @@
     presetLabel,
     selectActiveFiles,
     videoSummary,
-  } from "$lib/stores/progressView";
+  } from "$lib/stores/encoding/progressView";
   import {
     Box,
     Clock,

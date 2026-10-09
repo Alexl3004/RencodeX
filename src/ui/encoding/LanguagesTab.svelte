@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { prefs } from "$lib/stores/prefs.store.svelte";
+  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
   import { Volume2, Subtitles } from "@lucide/svelte";
 

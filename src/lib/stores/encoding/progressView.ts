@@ -9,7 +9,7 @@ import type {
   FileResult,
   ProgressEvent,
   SubExtractProgress,
-} from "./types";
+} from "../types";
 
 // ── Sélection ────────────────────────────────────────────────────────────────
 

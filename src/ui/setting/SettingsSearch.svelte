@@ -4,7 +4,7 @@
      ligne (cf. goToEntry dans chaque page). -->
 <script lang="ts" generics="T extends SearchableEntry & { tab: string; sub?: string }">
   import { Search, X, CornerDownLeft } from "@lucide/svelte";
-  import type { SearchableEntry } from "$lib/stores/settingsIndex";
+  import type { SearchableEntry } from "$lib/stores/prefs/settingsIndex";
 
   let {
     search,

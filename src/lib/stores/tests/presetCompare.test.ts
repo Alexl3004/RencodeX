@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { comparePresets, crfBand, audioSummary } from "../presetCompare";
+import { comparePresets, crfBand, audioSummary } from "../encoding/presetCompare";
 import type { EncodePreset } from "../types";
 
 const base: EncodePreset = {

@@ -8,7 +8,7 @@
    * ce dernier est écrit tel quel dans `-metadata language=…` par ffmpeg, qui
    * attend un code ISO. La région ne change que le NOM de fichier.
    */
-  import { filesStore } from "$lib/stores/files.store.svelte";
+  import { filesStore } from "$lib/stores/files/files.store.svelte";
   import type { StreamInfo } from "$lib/stores/types";
 
   let { filePath, stream }: { filePath: string; stream: StreamInfo } = $props();
