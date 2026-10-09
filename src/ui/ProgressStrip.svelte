@@ -1,0 +1,456 @@
+<!--
+  ProgressStrip — remplace les modes « encodage », « extraction » et « résumé »
+  de l'ancien ProgressPanel. Se loge dans la ControlBar, entre les boutons et
+  « Annuler ». Deux lignes, occupe TOUTE la hauteur de la barre (fixe).
+-->
+<script lang="ts">
+  import { encoder } from "$lib/stores/encoder.svelte";
+  import { formatTime, gainPct } from "$lib/utils";
+  import {
+    computeExtractPercent,
+    computeTotalPercent,
+    estimateBatchGain,
+    findByProgressName,
+    isSpeedKnown,
+    outputName,
+    selectActiveFiles,
+    summarize,
+  } from "$lib/stores/progressView";
+  import {
+    AlertTriangle,
+    ChevronRight,
+    CircleCheck,
+    Clock,
+    PauseCircle,
+    Subtitles,
+    XCircle,
+    Zap,
+  } from "@lucide/svelte";
+
+  type Mode = "encoding" | "extracting" | "summary" | "none";
+
+  let mode = $derived<Mode>(
+    encoder.encoding ? "encoding"
+    : encoder.extractingSubs ? "extracting"
+    : encoder.summary ? "summary"
+    : "none",
+  );
+
+  let p = $derived(encoder.progress);
+  let sp = $derived(encoder.subExtractProgress);
+  let s = $derived(encoder.summary);
+  let paused = $derived(encoder.paused);
+
+  let activeFiles = $derived(
+    selectActiveFiles(encoder.files, {
+      encodeMode: encoder.encodeSelectionMode,
+      encodeSelected: encoder.selectedForEncoding,
+      extractMode: encoder.extractSelectionMode,
+      extractSelected: encoder.selectedForExtraction,
+    }),
+  );
+
+  let speedKnown = $derived(isSpeedKnown(p));
+  let totalPercent = $derived(computeTotalPercent(p));
+  let extractPercent = $derived(computeExtractPercent(sp));
+  let batchGain = $derived(estimateBatchGain(activeFiles));
+  let errorCount = $derived(activeFiles.filter((f) => f.status === "error").length);
+
+  let currentFile = $derived(p ? findByProgressName(encoder.files, p.file_name) : null);
+  let spFile = $derived(sp ? findByProgressName(encoder.files, sp.file_name) : null);
+  let nextFile = $derived(activeFiles.find((f) => f.status === "queued") ?? null);
+  let nextSubFile = $derived(
+    encoder.extractingSubs
+      ? (activeFiles.find((f) => f.sub_extract_status === "none") ?? null)
+      : null,
+  );
+
+  let view = $derived(s ? summarize(s) : null);
+
+  // ── Annonce lecteur d'écran : uniquement sur changement d'état (pas à chaque %) ──
+  let announce = $derived.by(() => {
+    if (mode === "encoding") {
+      if (paused) return "Encodage en pause";
+      return p ? `Encodage en cours, fichier ${p.file_index + 1} sur ${p.file_total}` : "Encodage en cours";
+    }
+    if (mode === "extracting") return "Extraction des sous-titres en cours";
+    if (mode === "summary" && view) {
+      return view.wasCancelled
+        ? "Encodage annulé"
+        : `Encodage terminé, ${view.okCount} sur ${view.total} réussis`;
+    }
+    return "";
+  });
+
+  // ── Popover des échecs ──────────────────────────────────────────────────
+  let failOpen = $state(false);
+  let failWrap = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    if (mode !== "summary") failOpen = false;
+  });
+
+  function onWindowClick(e: MouseEvent) {
+    if (failOpen && failWrap && !failWrap.contains(e.target as Node)) failOpen = false;
+  }
+  function onWindowKey(e: KeyboardEvent) {
+    if (e.key === "Escape" && failOpen) {
+      failOpen = false;
+    }
+  }
+
+  function failName(r: { name: string; path: string }): string {
+    const f = encoder.files.find((x) => x.filename === r.name || x.path === r.path);
+    return f ? outputName(f) : r.name;
+  }
+</script>
+
+<svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
+
+{#snippet bar(value: number, label: string, muted: boolean = false)}
+  <div
+    class="bar"
+    class:bar--muted={muted}
+    role="progressbar"
+    aria-label={label}
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow={Math.round(value)}
+  >
+    <div class="bar-fill" style="width: {value}%"></div>
+  </div>
+{/snippet}
+
+<span class="sr-only" aria-live="polite" aria-atomic="true">{announce}</span>
+
+<!-- Conteneur toujours rendu : réserve la place, rien ne bouge entre les états -->
+<div class="strip" class:strip--paused={mode === "encoding" && paused}>
+
+  <!-- ══ ENCODAGE ══ -->
+  {#if mode === "encoding"}
+    <div class="line">
+      {#if paused}
+        <PauseCircle class="ico" style="color: var(--color-warning);" aria-hidden="true" />
+      {:else}
+        <span class="dot dot-pulse" aria-hidden="true"></span>
+      {/if}
+      {#if p && p.file_total > 1}
+        <span class="counter">{p.file_index + 1}/{p.file_total}</span>
+      {/if}
+      {#if errorCount > 0}
+        <span class="err-badge" title="{errorCount} fichier(s) en erreur dans ce lot">
+          <AlertTriangle class="ico-sm" aria-hidden="true" />{errorCount}
+        </span>
+      {/if}
+
+      {#if p}
+        {@const name = currentFile ? outputName(currentFile) : p.file_name}
+        <span class="filename" title={name}>{name}</span>
+        <span class="spacer"></span>
+        {@render bar(p.percent, "Progression du fichier en cours")}
+        <span class="pct">{Math.floor(p.percent)}%</span>
+        <span class="sep" aria-hidden="true"></span>
+        <span class="meta" title="Temps restant pour ce fichier">
+          <Clock class="ico-sm muted" aria-hidden="true" />
+          <b>{speedKnown ? formatTime(p.remaining_file) : "—"}</b>
+        </span>
+      {:else}
+        <span class="hint">Initialisation…</span>
+      {/if}
+    </div>
+
+    {#if p}
+      <div class="line line--2">
+        {#if nextFile}
+          <span class="next-chip opt-wide" title="Fichier suivant">
+            <ChevronRight class="ico-sm" aria-hidden="true" />
+            <span class="trunc">{outputName(nextFile)}</span>
+          </span>
+        {/if}
+        <span class="spacer"></span>
+        {#if p.file_total > 1}
+          {@render bar(totalPercent, "Progression globale du lot", true)}
+          <span class="pct pct--muted">{totalPercent.toFixed(0)}%</span>
+          <span class="sep" aria-hidden="true"></span>
+        {/if}
+        <span class="meta" title="Vitesse moyenne">
+          <Zap class="ico-sm muted" aria-hidden="true" />
+          <b>{speedKnown ? `${p.speed.toFixed(1)}x` : "—"}</b>
+        </span>
+        {#if p.remaining_total > 0}
+          <span class="sep" aria-hidden="true"></span>
+          <span class="meta" title="Temps restant pour toute la file">
+            <span class="lbl">total</span><b>{formatTime(p.remaining_total)}</b>
+          </span>
+        {/if}
+        {#if batchGain}
+          <span class="sep opt-wide" aria-hidden="true"></span>
+          <span class="gain-chip opt-wide" title="Gain estimé sur l'ensemble du lot">
+            {batchGain.gainPct.toFixed(1)}%
+          </span>
+        {/if}
+      </div>
+    {/if}
+
+  <!-- ══ EXTRACTION SOUS-TITRES ══ -->
+  {:else if mode === "extracting"}
+    <div class="line">
+      <span class="dot dot-pulse" aria-hidden="true"></span>
+      {#if sp && sp.file_total > 1}
+        <span class="counter">{sp.file_index + 1}/{sp.file_total}</span>
+      {/if}
+      {#if sp}
+        {@const name = spFile ? outputName(spFile) : sp.file_name}
+        <Subtitles class="ico-sm accent" aria-hidden="true" />
+        <span class="filename" title={name}>{name}</span>
+        <span class="spacer"></span>
+        {@render bar(extractPercent, "Progression de l'extraction")}
+        <span class="pct">{extractPercent.toFixed(0)}%</span>
+      {:else}
+        <span class="hint">Initialisation…</span>
+      {/if}
+    </div>
+    {#if nextSubFile}
+      <div class="line line--2">
+        <span class="next-chip opt-wide" title="Fichier suivant">
+          <ChevronRight class="ico-sm" aria-hidden="true" />
+          <span class="trunc">{outputName(nextSubFile)}</span>
+        </span>
+      </div>
+    {/if}
+
+  <!-- ══ RÉSUMÉ ══ -->
+  {:else if mode === "summary" && s && view}
+    <div class="line">
+      {#if view.wasCancelled}
+        <XCircle class="ico" style="color: var(--color-warning);" aria-hidden="true" />
+        <span class="state state--warn">Annulé</span>
+      {:else}
+        <CircleCheck class="ico" style="color: var(--color-success);" aria-hidden="true" />
+        <span class="state state--ok">Terminé</span>
+      {/if}
+      <span class="meta"><b>{view.okCount}/{view.total}</b><span class="lbl">succès</span></span>
+      {#if view.cancelledCount > 0}
+        <span class="sep" aria-hidden="true"></span>
+        <span class="meta">
+          <b style="color: var(--color-warning);">{view.cancelledCount}</b>
+          <span class="lbl">annulé{view.cancelledCount > 1 ? "s" : ""}</span>
+        </span>
+      {/if}
+      {#if view.skippedCount > 0}
+        <span class="sep" aria-hidden="true"></span>
+        <span class="meta">
+          <b>{view.skippedCount}</b>
+          <span class="lbl">ignoré{view.skippedCount > 1 ? "s" : ""}</span>
+        </span>
+      {/if}
+      <span class="sep" aria-hidden="true"></span>
+      <span class="meta">
+        <b class="ok">{gainPct(s.total_original_mb, s.total_encoded_mb)}</b>
+        <span class="lbl">réduction</span>
+      </span>
+      <span class="sep" aria-hidden="true"></span>
+      <span class="meta" title="Durée totale">
+        <Clock class="ico-sm muted" aria-hidden="true" />
+        <b>{formatTime(s.total_secs)}</b>
+      </span>
+    </div>
+
+    {#if view.failed.length > 0 || view.allOk}
+      <div class="line line--2">
+        {#if view.failed.length > 0}
+          <div class="fail-wrap" bind:this={failWrap}>
+            <button
+              type="button"
+              class="fail-btn"
+              aria-expanded={failOpen}
+              aria-haspopup="true"
+              onclick={() => (failOpen = !failOpen)}
+            >
+              <AlertTriangle class="ico-sm" aria-hidden="true" />
+              {view.failed.length} échec{view.failed.length > 1 ? "s" : ""}
+            </button>
+            {#if failOpen}
+              <ul class="fail-pop" aria-label="Fichiers en échec">
+                {#each view.failed as r}
+                  <li class="fail-item" title={failName(r)}>{failName(r)}</li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        {:else}
+          <span class="ok-hint">Tous les fichiers encodés sans erreur</span>
+        {/if}
+      </div>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  /* Hauteur MAX permanente : le strip remplit toute la hauteur de la ControlBar
+     (fixe) avec 2 rangées égales réservées, quel que soit l'état. */
+  .strip {
+    flex: 1 1 380px;
+    min-width: 0;
+    align-self: stretch;
+    flex-shrink: 1;
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    align-content: stretch;
+    padding: 6px 6px;
+    position: relative;
+    container-type: inline-size;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    min-height: 0;
+    line-height: 1.2;
+  }
+  .line--2 { grid-row: 2; }
+
+  .spacer { flex: 1; min-width: 8px; }
+  .sep {
+    width: 1px;
+    height: 12px;
+    background: var(--color-border);
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+
+  .filename {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .counter, .pct, .meta, .lbl, .state, .gain-chip, .next-chip, .err-badge, .fail-btn {
+    font-family: var(--font-mono), monospace;
+  }
+  .counter { font-size: 10px; color: var(--color-subtext); flex-shrink: 0; }
+  .state { font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .state--ok { color: var(--color-success); }
+  .state--warn { color: var(--color-warning); }
+  .pct {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--color-text);
+    min-width: 30px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .pct--muted { color: var(--color-subtext); }
+  .meta { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 11px; white-space: nowrap; }
+  .meta b { font-weight: 700; color: var(--color-text); }
+  .meta b.ok { color: var(--color-success); }
+  .lbl { color: var(--color-subtext); font-size: 11px; }
+  .hint { font-size: 11px; color: var(--color-subtext2); }
+  .ok-hint { font-size: 10px; color: var(--color-success); opacity: 0.85; }
+
+  :global(.strip .ico) { width: 14px; height: 14px; flex-shrink: 0; }
+  :global(.strip .ico-sm) { width: 12px; height: 12px; flex-shrink: 0; }
+  :global(.strip .muted) { color: var(--color-subtext2); }
+  :global(.strip .accent) { color: var(--color-accent); }
+
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--color-accent); flex-shrink: 0;
+  }
+  .dot-pulse { animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dot-pulse { animation: none; }
+    .bar-fill { transition: none !important; }
+  }
+
+  .bar {
+    width: 150px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--color-accent);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+  .bar--muted .bar-fill { background: var(--color-subtext); }
+  .strip--paused .bar-fill { background: var(--color-warning); }
+  .strip--paused .meta b,
+  .strip--paused .pct { opacity: 0.6; }
+
+  .gain-chip {
+    font-size: 10px; font-weight: 700;
+    color: var(--color-success);
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
+    border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
+  }
+  .next-chip {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 10px;
+    color: color-mix(in srgb, var(--color-accent) 80%, var(--color-subtext));
+    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent);
+    border-radius: 999px; padding: 1px 7px 1px 5px;
+    max-width: 220px; overflow: hidden; flex-shrink: 1; min-width: 0;
+  }
+  .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .err-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 10px; font-weight: 700; color: var(--color-danger);
+    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-danger) 18%, transparent);
+    border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
+  }
+
+  /* Échecs : le popover s'ouvre vers le HAUT (la barre est en bas) */
+  .fail-wrap { position: relative; }
+  .fail-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 700; color: var(--color-danger);
+    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-danger) 20%, transparent);
+    border-radius: 999px; padding: 1px 8px; cursor: pointer;
+  }
+  .fail-btn:hover { background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
+  .fail-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .fail-pop {
+    position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 30;
+    min-width: 220px; max-width: 420px; max-height: 200px; overflow: auto;
+    margin: 0; padding: 4px; list-style: none;
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  }
+  .fail-item {
+    font-family: var(--font-mono), monospace;
+    font-size: 10px; color: var(--color-danger);
+    padding: 3px 6px; border-radius: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  @container (max-width: 560px) {
+    .opt-wide { display: none; }
+    .bar { width: 100px; }
+  }
+  @container (max-width: 420px) {
+    .filename { display: none; }
+    .spacer { display: none; }
+  }
+</style>

@@ -10,7 +10,7 @@
   import TopBar from "$components/TopBar.svelte";
   import FileToolbar from "$components/FileToolbar.svelte";
   import FileTable from "$components/FileTable.svelte";
-  import ProgressPanel from "$components/ProgressPanel.svelte";
+  import StatusBar from "$components/StatusBar.svelte";
   import ControlBar from "$components/ControlBar.svelte";
   import EncodingSettings from "$components/encoding/EncodingSettings.svelte"
   import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
@@ -193,7 +193,6 @@
             </div>
             <div class="filetable-wrap"><FileTable /></div>
           </section>
-          <div class="progress-slot"><ProgressPanel /></div>
         </div>
 
       {:else if activeTab === "encoding"}
@@ -221,7 +220,9 @@
           <Settings />
         </div>
       {/if}
-
+        <div class="status-pack">
+          <StatusBar {activeTab} onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
+        </div>
       <ControlBar />
     </div>
   </div>
@@ -376,8 +377,18 @@
     overflow: hidden;
   }
   .fileToolbar-slot  { flex: 0 0 auto; }
+  /* Barre d'état sous la FileToolbar */
+  .status-pack {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    margin: 0 6px 6px 6px;
+  }
   .filetable-slot {
-    flex: 3 1 0;
+    flex: 1 1 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -386,12 +397,6 @@
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
-  }
-  .progress-slot {
-    flex: 0.5 1 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
   }
 
   /* ── Pages génériques ───────────────────────────────────────────────────── */

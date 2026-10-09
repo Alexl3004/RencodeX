@@ -10,6 +10,8 @@
     Loader2,
     SkipForward,
   } from "@lucide/svelte";
+  import ProgressStrip from "./ProgressStrip.svelte";
+  import { computeExtractPercent, computeTotalPercent } from "$lib/stores/progressView";
   import { ring2, dotPulse } from "ldrs";
   ring2.register();
   dotPulse.register();
@@ -44,6 +46,14 @@
       encoder.files.some((f) => f.status === "ready" && f.sub_langs.length > 0),
   );
 
+  // Fine ligne de progression globale sur le bord haut de la barre.
+  let topline = $derived.by(() => {
+    if (encoder.encoding && encoder.progress) return computeTotalPercent(encoder.progress);
+    if (encoder.extractingSubs && encoder.subExtractProgress)
+      return computeExtractPercent(encoder.subExtractProgress);
+    return null;
+  });
+
   let canExtract = $derived(
     !encoder.extractingSubs &&
       encoder.selSubs.size > 0 &&
@@ -54,6 +64,12 @@
 </script>
 
 <div class="control-bar">
+  {#if topline !== null}
+    <div class="topline" class:topline--paused={encoder.paused} aria-hidden="true">
+      <div class="topline-fill" style="width: {topline}%"></div>
+    </div>
+  {/if}
+
   <!-- Encode -->
   <div class="btn-group">
     {#if encoder.encoding}
@@ -133,6 +149,9 @@
     </div>
   {/if}
 
+  <!-- Progression / résumé (remplace l'ancien ProgressPanel) -->
+  <ProgressStrip />
+
   <!-- Annuler collé à droite -->
   {#if encoder.encoding || encoder.extractingSubs}
     <div class="cancel-slot">
@@ -156,20 +175,46 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 12px;
+    box-sizing: border-box;
+    height: 70px;            /* hauteur fixe : indépendante du contenu */
+    flex-shrink: 0;
+    padding: 0 12px;
     border-top: 1px solid var(--color-border);
     background: var(--color-panel);
-    flex-wrap: wrap;
+    flex-wrap: nowrap;       /* jamais de retour à la ligne */
+    position: relative;
+  }
+
+  /* ── Ligne fine de progression globale ──────── */
+  .topline {
+    position: absolute;
+    top: -1px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: transparent;
+    pointer-events: none;
+  }
+  .topline-fill {
+    height: 100%;
+    background: var(--color-accent);
+    transition: width 0.3s ease;
+  }
+  .topline--paused .topline-fill { background: var(--color-warning); }
+  @media (prefers-reduced-motion: reduce) {
+    .topline-fill { transition: none; }
   }
 
   .btn-group {
     display: flex;
     align-items: center;
     gap: 4px;
+    flex-shrink: 0;          /* les boutons gardent toujours leur taille */
   }
 
   .cancel-slot {
     margin-left: auto;
+    flex-shrink: 0;
   }
 
   /* ── Base button ────────────────────────────── */
