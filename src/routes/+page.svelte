@@ -19,6 +19,7 @@
   import Settings from "$components/setting/Settings.svelte";
   import { stats } from "$lib/stores/stats.svelte";
   import { saveNavMemory } from "$lib/stores/nav.svelte";
+  import { showMainWindow } from "$lib/window";
   import { checkForUpdateAtStartup } from "$lib/stores/updater.svelte";
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
@@ -38,7 +39,11 @@
   }
 
   onMount(async () => {
-  await encoder.init();
+  try {
+    await encoder.init();
+  } finally {
+    showMainWindow(); // fenêtre créée cachée : on l'affiche une fois l'interface prête
+  }
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
 });
 

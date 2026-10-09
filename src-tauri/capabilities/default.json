@@ -6,6 +6,7 @@
   "permissions": [
     "core:default",
     "core:window:allow-set-theme",
+    "core:window:allow-show",
     "core:webview:allow-set-webview-zoom",
     "shell:allow-open",
     "dialog:default",

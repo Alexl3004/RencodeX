@@ -123,9 +123,16 @@ async fn supervise_discord_bot(
 // écrit l'état (taille, position, maximisé) sur disque AVANT, sans dépendre de
 // la sauvegarde automatique du plugin à la sortie.
 
+/// Tout sauf la visibilité : la fenêtre est créée cachée et affichée par le
+/// frontend (une fois prêt) ; le plugin ne doit ni la montrer ni la cacher.
+fn window_state_flags() -> tauri_plugin_window_state::StateFlags {
+    use tauri_plugin_window_state::StateFlags;
+    StateFlags::all() & !StateFlags::VISIBLE
+}
+
 fn save_window_state_now(window: &tauri::Window) {
-    use tauri_plugin_window_state::{AppHandleExt, StateFlags};
-    if let Err(e) = window.app_handle().save_window_state(StateFlags::all()) {
+    use tauri_plugin_window_state::AppHandleExt;
+    if let Err(e) = window.app_handle().save_window_state(window_state_flags()) {
         eprintln!("[window-state] Sauvegarde impossible : {e}");
     }
 }
@@ -161,7 +168,11 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build()) 
         .plugin(tauri_plugin_process::init())
         // Mémorise taille, position et état maximisé de la fenêtre entre deux lancements
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(window_state_flags())
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             // settings
             commands::settings::load_config,
@@ -243,6 +254,18 @@ fn main() {
             commands_lang_tags::set_lang_tag_mapping,
         ])
         .setup(move |app| {
+            // Filet de sécurité : la fenêtre est créée cachée et affichée par le
+            // frontend. Si celui-ci ne charge jamais, on la montre quand même.
+            let fallback = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
+                if let Some(w) = fallback.get_webview_window("main") {
+                    if !w.is_visible().unwrap_or(true) {
+                        let _ = w.show();
+                    }
+                }
+            });
+
             if !cfg.discord_bot_stopped
                 && !cfg.discord_bot_token.is_empty()
                 && !cfg.discord_cmd_channel_id.is_empty()
