@@ -1,8 +1,7 @@
 <!--
   ProgressStrip — remplace les modes « encodage », « extraction » et « résumé »
   de l'ancien ProgressPanel. Se loge dans le bandeau du bas (.progress-dock de
-  +page.svelte), visible sur tous les onglets. Deux lignes, occupe TOUTE la
-  hauteur du bandeau (fixe).
+  +page.svelte), visible sur tous les onglets. Une seule ligne compacte.
 -->
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -158,22 +157,14 @@
       {:else}
         <span class="hint">Initialisation…</span>
       {/if}
-    </div>
-
-    {#if p}
-      <div class="line line--2">
+      {#if p}
         {#if nextFile}
-          <span class="next-chip opt-wide" title="Fichier suivant">
+          <span class="next-chip opt-xwide" title="Fichier suivant">
             <ChevronRight class="ico-sm" aria-hidden="true" />
             <span class="trunc">{outputName(nextFile)}</span>
           </span>
         {/if}
-        <span class="spacer"></span>
-        {#if p.file_total > 1}
-          {@render bar(totalPercent, "Progression globale du lot", true)}
-          <span class="pct pct--muted">{totalPercent.toFixed(0)}%</span>
-          <span class="sep" aria-hidden="true"></span>
-        {/if}
+        <span class="sep" aria-hidden="true"></span>
         <span class="meta" title="Vitesse moyenne">
           <Zap class="ico-sm muted" aria-hidden="true" />
           <b>{speedKnown ? `${p.speed.toFixed(1)}x` : "—"}</b>
@@ -184,14 +175,21 @@
             <span class="lbl">total</span><b>{formatTime(p.remaining_total)}</b>
           </span>
         {/if}
+        {#if p.file_total > 1}
+          <span class="sep opt-wide" aria-hidden="true"></span>
+          <span class="opt-wide batch" title="Progression globale du lot">
+            {@render bar(totalPercent, "Progression globale du lot", true)}
+            <span class="pct pct--muted">{totalPercent.toFixed(0)}%</span>
+          </span>
+        {/if}
         {#if batchGain}
           <span class="sep opt-wide" aria-hidden="true"></span>
           <span class="gain-chip opt-wide" title="Gain estimé sur l'ensemble du lot">
             {batchGain.gainPct.toFixed(1)}%
           </span>
         {/if}
-      </div>
-    {/if}
+      {/if}
+    </div>
 
   <!-- ══ EXTRACTION SOUS-TITRES ══ -->
   {:else if mode === "extracting"}
@@ -210,15 +208,13 @@
       {:else}
         <span class="hint">Initialisation…</span>
       {/if}
-    </div>
-    {#if nextSubFile}
-      <div class="line line--2">
+      {#if nextSubFile}
         <span class="next-chip opt-wide" title="Fichier suivant">
           <ChevronRight class="ico-sm" aria-hidden="true" />
           <span class="trunc">{outputName(nextSubFile)}</span>
         </span>
-      </div>
-    {/if}
+      {/if}
+    </div>
 
   <!-- ══ RÉSUMÉ ══ -->
   {:else if mode === "summary" && s && view}
@@ -255,10 +251,8 @@
         <Clock class="ico-sm muted" aria-hidden="true" />
         <b>{formatTime(s.total_secs)}</b>
       </span>
-    </div>
-
-    {#if view.failed.length > 0 || view.allOk}
-      <div class="line line--2">
+      {#if view.failed.length > 0 || view.allOk}
+      <span class="sep" aria-hidden="true"></span>
         {#if view.failed.length > 0}
           <div class="fail-wrap" bind:this={failWrap}>
             <button
@@ -282,23 +276,21 @@
         {:else}
           <span class="ok-hint">Tous les fichiers encodés sans erreur</span>
         {/if}
-      </div>
     {/if}
+    </div>
   {/if}
 </div>
 
 <style>
-  /* Hauteur MAX permanente : le strip remplit toute la hauteur du bandeau
-     (.progress-dock, fixe) avec 2 rangées égales réservées, quel que soit l'état. */
+  /* Une seule ligne : le strip remplit la hauteur (fixe) du bandeau .progress-dock. */
   .strip {
     flex: 1 1 380px;
     min-width: 0;
     align-self: stretch;
     flex-shrink: 1;
-    display: grid;
-    grid-template-rows: 1fr 1fr;
-    align-content: stretch;
-    padding: 6px 6px;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
     position: relative;
     container-type: inline-size;
   }
@@ -310,8 +302,9 @@
     min-width: 0;
     min-height: 0;
     line-height: 1.2;
+    flex: 1;
   }
-  .line--2 { grid-row: 2; }
+  .batch { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
   .spacer { flex: 1; min-width: 8px; }
   .sep {
@@ -353,7 +346,7 @@
   .meta b.ok { color: var(--color-success); }
   .lbl { color: var(--color-subtext); font-size: 11px; }
   .hint { font-size: 11px; color: var(--color-subtext2); }
-  .ok-hint { font-size: 10px; color: var(--color-success); opacity: 0.85; }
+  .ok-hint { white-space: nowrap; font-size: 10px; color: var(--color-success); opacity: 0.85; }
 
   :global(.strip .ico) { width: 14px; height: 14px; flex-shrink: 0; }
   :global(.strip .ico-sm) { width: 12px; height: 12px; flex-shrink: 0; }
@@ -446,9 +439,15 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
-  @container (max-width: 560px) {
+  @container (max-width: 860px) {
+    .opt-xwide { display: none; }
+  }
+  @container (max-width: 700px) {
     .opt-wide { display: none; }
     .bar { width: 100px; }
+  }
+  @container (max-width: 520px) {
+    .bar { width: 70px; }
   }
   @container (max-width: 420px) {
     .filename { display: none; }

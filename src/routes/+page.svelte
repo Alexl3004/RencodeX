@@ -402,7 +402,7 @@
     display: flex;
     align-items: stretch;
     box-sizing: border-box;
-    height: 58px;
+    height: 30px;
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--color-panel);
