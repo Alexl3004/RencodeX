@@ -331,6 +331,15 @@ function createEncoder() {
     forceUpdate();
   }
 
+  /** Instantané de la liste pour pouvoir annuler « Vider la session ». */
+  function snapshotSession() { return filesStore.takeSnapshot(); }
+  function restoreSnapshot(snap: ReturnType<typeof filesStore.takeSnapshot>) {
+    filesStore.applySnapshot(snap);
+    encodingStore.log("Session restaurée", "info");
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 10);
+    forceUpdate();
+  }
+
   // ─── Exports ──────────────────────────────────────────────────────────────
 
   return {
@@ -525,6 +534,8 @@ function createEncoder() {
     init,
     resetToDefault,
     clearSession,
+    snapshotSession,
+    restoreSnapshot,
   };
 }
 

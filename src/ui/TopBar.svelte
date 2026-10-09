@@ -4,6 +4,7 @@
   import { theme } from "$lib/stores/theme.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { restoreTab, readSavedTab, saveTab } from "$lib/stores/activeTab";
+  import { toasts } from "$lib/stores/toasts.svelte";
   import { about } from "$lib/stores/about.svelte";
   import { summarizeGlobalStatus } from "$lib/stores/globalStatus";
   import {
@@ -39,10 +40,29 @@
 
   // ── Refresh ───────────────────────────────────────────────────────────────
   async function handleRefresh() {
+    const count = encoder.files.length;
+    // Pas d'annulation possible en plein encodage : les fichiers en cours ne se « restaurent » pas.
+    const snap = count > 0 && !encoder.encoding ? encoder.snapshotSession() : null;
+    const prevDir = encoder.outputDir;
     encoder.clearSession();
     try {
       await encoder.resetOutputDirToDefault();
     } catch { /* silently ignore */ }
+    if (snap) {
+      toasts.info(
+        `Session vidée — ${count} fichier${count > 1 ? "s" : ""} retiré${count > 1 ? "s" : ""}`,
+        {
+          duration: 8000,
+          action: {
+            label: "Annuler",
+            onClick: () => {
+              encoder.restoreSnapshot(snap);
+              encoder.outputDir = prevDir;
+            },
+          },
+        },
+      );
+    }
   }
 
   // Raccourci « Vider la session » (configurable) : dispatché par ShortcutManager.

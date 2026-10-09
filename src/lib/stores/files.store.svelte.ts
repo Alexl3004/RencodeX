@@ -822,6 +822,46 @@ function createFilesStore() {
     encodeSelectionMode   = false;
   }
 
+  // ─── Instantané de session (annulation de « Vider la session ») ────────────
+
+  /** Copie indépendante de tout l'état de la liste de fichiers. */
+  function takeSnapshot() {
+    const cloneMapSet = (m: Map<string, Set<string>>) =>
+      new Map([...m].map(([k, v]) => [k, new Set(v)] as [string, Set<string>]));
+    return {
+      files:                 $state.snapshot(files) as AppFile[],
+      audioLangs:            new Set(audioLangs),
+      subLangs:              new Set(subLangs),
+      selAudioOverride:      selAudioOverride ? new Set(selAudioOverride) : null,
+      selSubsOverride:       selSubsOverride  ? new Set(selSubsOverride)  : null,
+      fileSelAudio:          cloneMapSet(fileSelAudio),
+      fileSelSubs:           cloneMapSet(fileSelSubs),
+      audioOverrides:        $state.snapshot(audioOverrides),
+      subOverrides:          $state.snapshot(subOverrides),
+      regionOverrides:       $state.snapshot(regionOverrides),
+      globalCodecOverride:   $state.snapshot(globalCodecOverride),
+      selectedForExtraction: new Set(selectedForExtraction),
+      selectedForEncoding:   new Set(selectedForEncoding),
+    };
+  }
+  type SessionSnapshot = ReturnType<typeof takeSnapshot>;
+
+  function applySnapshot(s: SessionSnapshot) {
+    files                 = s.files;
+    audioLangs            = new Set(s.audioLangs);
+    subLangs              = new Set(s.subLangs);
+    selAudioOverride      = s.selAudioOverride ? new Set(s.selAudioOverride) : null;
+    selSubsOverride       = s.selSubsOverride  ? new Set(s.selSubsOverride)  : null;
+    fileSelAudio          = new Map(s.fileSelAudio);
+    fileSelSubs           = new Map(s.fileSelSubs);
+    audioOverrides        = s.audioOverrides;
+    subOverrides          = s.subOverrides;
+    regionOverrides       = s.regionOverrides;
+    globalCodecOverride   = s.globalCodecOverride;
+    selectedForExtraction = new Set(s.selectedForExtraction);
+    selectedForEncoding   = new Set(s.selectedForEncoding);
+  }
+
   // ─── Exports ──────────────────────────────────────────────────────────────
 
   return {
@@ -853,6 +893,8 @@ function createFilesStore() {
     removeFile,
     clearAll,
     clearSession,
+    takeSnapshot,
+    applySnapshot,
     refreshOutputNames,
     recomputeNames,
     toggleAudioLang,
