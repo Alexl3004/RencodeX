@@ -200,6 +200,9 @@
               {/if}
             </div>
             <div class="filetable-wrap"><FileTable /></div>
+            <div class="status-pack">
+              <StatusBar {activeTab} onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
+            </div>
           </section>
         </div>
 
@@ -228,9 +231,7 @@
           <Settings />
         </div>
       {/if}
-        <div class="status-pack">
-          <StatusBar {activeTab} onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
-        </div>
+
       <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
       <div class="progress-dock"><ProgressStrip /></div>
@@ -395,9 +396,8 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    margin: 0 6px 6px 6px;
+    margin: 6px 0 0 0;
   }
-  /* Bandeau de progression (ex-ControlBar) : hauteur fixe, rien ne bouge entre les états */
   .progress-dock {
     display: flex;
     align-items: stretch;

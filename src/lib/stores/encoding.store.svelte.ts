@@ -389,7 +389,7 @@ function createEncodingStore() {
       }
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error");
-      toasts.error(`Erreur fatale : ${e}`);
+      toasts.fail(e, { title: "Encodage interrompu" });
     } finally {
       encoding              = false;
       paused                = false;
@@ -647,7 +647,7 @@ function createEncodingStore() {
               ? { ...f, sub_extract_status: "error", sub_extract_error: errMsg }
               : f,
           );
-          toasts.error(errMsg, { title: `Erreur — ${file.output_name}` });
+          toasts.fail(errMsg, { title: `Extraction impossible — ${file.output_name}` });
           log(`Erreur extraction pour ${file.filename} : ${errMsg}`, "error");
         }
       }

@@ -4,7 +4,8 @@
   import { theme } from "$lib/stores/theme.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { restoreTab, readSavedTab, saveTab } from "$lib/stores/activeTab";
-  import { formatSize } from "$lib/utils";
+  import { about } from "$lib/stores/about.svelte";
+  import { summarizeGlobalStatus } from "$lib/stores/globalStatus";
   import {
     Sun, Moon, SlidersHorizontal, Tags,
     Terminal , RefreshCw, Cpu, ChartColumnDecreasing, Home, Settings, Keyboard,
@@ -52,28 +53,20 @@
   });
 
   // ── Métriques ─────────────────────────────────────────────────────────────
-  let totalSize  = $derived(encoder.files.reduce((a, f) => a + (f.size_mb ?? 0), 0));
-  let readyCount = $derived(encoder.files.filter(f => f.status === "ready").length);
-  let doneCount  = $derived(encoder.files.filter(f => f.status === "done").length);
   let errorCount = $derived(encoder.logs.filter(e => e.level === "error").length);
   let warnCount  = $derived(encoder.logs.filter(e => e.level === "warn").length);
 
-  type StatusKind = "encoding" | "done" | "ready" | "idle";
-  let statusKind = $derived<StatusKind>(
-    encoder.encoding                                       ? "encoding"
-    : doneCount > 0 && doneCount === encoder.files.length ? "done"
-    : encoder.files.length > 0                            ? "ready"
-    :                                                       "idle"
-  );
-  let statusLabel = $derived(
-    statusKind === "encoding"
-      ? `ENCODING${encoder.progress ? " · " + encoder.progress.percent.toFixed(0) + "%" : ""}`
-    : statusKind === "done"
-      ? `DONE · ${doneCount} fichier${doneCount > 1 ? "s" : ""}`
-    : statusKind === "ready"
-      ? `${readyCount}/${encoder.files.length} prêt${readyCount > 1 ? "s" : ""}${totalSize > 0 ? " · " + formatSize(totalSize) : ""}`
-    : "IDLE"
-  );
+  let globalStatus = $derived(summarizeGlobalStatus({
+    files: encoder.files,
+    encoding: encoder.encoding,
+    paused: encoder.paused,
+    extracting: encoder.extractingSubs,
+    percent: encoder.progress?.percent ?? null,
+  }));
+  let statusKind  = $derived(globalStatus.kind);
+  let statusLabel = $derived(globalStatus.label);
+
+  onMount(() => { void about.init(); });
 </script>
 
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
@@ -86,6 +79,7 @@
         <Cpu class="w-[14px] h-[14px]" />
       </div>
       <span class="logo-name">RenCodeX</span>
+      {#if about.version}<span class="logo-version" title="Version installée">v{about.version}</span>{/if}
       <span class="logo-badge">H.265 · NVENC</span>
     </div>
 
@@ -182,6 +176,12 @@
     color: var(--color-text);
     line-height: 1;
   }
+  .logo-version {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext2);
+    line-height: 1;
+  }
   .logo-badge {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
@@ -211,7 +211,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     font-weight: 500;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.02em;
     white-space: nowrap;
     line-height: 1;
   }
@@ -229,6 +229,16 @@
     background: var(--color-surface);
     border-color: var(--color-border);
     color: var(--color-subtext);
+  }
+  .status-pill--paused {
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    border-color: color-mix(in srgb, var(--color-warning) 30%, var(--color-border));
+    color: var(--color-warning);
+  }
+  .status-pill--error {
+    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+    border-color: color-mix(in srgb, var(--color-danger) 28%, var(--color-border));
+    color: var(--color-danger);
   }
   .status-pill--idle {
     color: var(--color-subtext2);

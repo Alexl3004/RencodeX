@@ -1,3 +1,5 @@
+import { explainError, formatExplained } from "./errorExplain";
+
 export type ToastType = "success" | "error" | "warn" | "info";
 
 export interface ToastAction {
@@ -80,6 +82,12 @@ function createToasts() {
     },
     error(message: string, opts?: { title?: string; duration?: number; action?: ToastAction }) {
       return add("error", message, { duration: 0, ...opts });
+    },
+    /** Erreur brute → toast actionnable (cause + que faire). Renvoie le texte d'origine pour le journal. */
+    fail(err: unknown, opts?: { title?: string; duration?: number; action?: ToastAction }) {
+      const x = explainError(err);
+      add("error", formatExplained(x), { duration: 0, ...opts });
+      return x.raw;
     },
     warn(message: string, opts?: { title?: string; duration?: number; action?: ToastAction }) {
       return add("warn", message, opts);

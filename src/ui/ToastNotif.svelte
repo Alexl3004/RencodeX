@@ -183,6 +183,7 @@
     color: var(--color-text);
     line-height: 1.45;
     word-break: break-word;
+    white-space: pre-line;
   }
 
   .toast-msg--sub {

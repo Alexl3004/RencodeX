@@ -224,7 +224,11 @@
 
   <div id="excl-panel" role="tabpanel" aria-labelledby={`excl-tab-${mode}`}>
     {#if loading}
-      <div class="info-callout">Chargement…</div>
+      <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
+        {#each [72, 55, 84, 63, 48] as w}
+          <span class="skeleton" style="height: 28px; width: {w}%;" aria-hidden="true"></span>
+        {/each}
+      </div>
     {:else if loadError}
       <div class="info-callout info-callout--error">
         Impossible de charger la liste : {loadError}

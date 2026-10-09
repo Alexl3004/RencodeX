@@ -37,7 +37,7 @@
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;
   --font-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Liberation Mono";
 
-  /* ── Échelle typographique ── */
+  /* ── Échelle typographique (plancher de lisibilité : 10px pour les badges, 11px pour le texte) ── */
   --fs-2xs: 10px;  /* badges, tags de langue, micro-étiquettes */
   --fs-xs: 11px;   /* texte secondaire, méta, tableaux */
   --fs-sm: 12px;   /* texte courant, boutons, champs */
@@ -53,7 +53,7 @@
   --sp-6: 16px;
   --sp-7: 24px;
 
-  /* ── Hauteurs de contrôle ── */
+  /* ── Hauteurs de contrôle (boutons, champs, sélecteurs) ── */
   --ctl-h-sm: 24px;
   --ctl-h-md: 28px;
   --ctl-h-lg: 34px;
@@ -224,7 +224,7 @@ input[type="password"] {
   transition: border-color 0.12s;
   outline: none;
 }
-/* Champ unifié (opt-in : class="field" sur input / select) */
+/* Champ de formulaire unifié (opt-in : ajouter class="field" sur input / select) */
 .field { min-height: var(--ctl-h-md); padding: 0 var(--sp-4); font-size: var(--fs-sm); }
 input[type="text"]:focus,
 input[type="email"]:focus,
@@ -352,4 +352,25 @@ aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }
 @keyframes settings-hit {
   0%, 55% { outline-color: var(--color-accent); }
   100%    { outline-color: transparent; }
+}
+/* ── Squelettes de chargement ─────────────────────────────────────── */
+.skeleton {
+  display: block;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--color-panel2) 25%,
+    color-mix(in srgb, var(--color-border) 70%, var(--color-panel2)) 50%,
+    var(--color-panel2) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.3s ease-in-out infinite;
+}
+.skeleton-rows { display: flex; flex-direction: column; gap: var(--sp-4); }
+@keyframes skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to   { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
 }

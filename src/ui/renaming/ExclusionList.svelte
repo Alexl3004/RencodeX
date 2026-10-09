@@ -101,7 +101,7 @@
     try {
       custom = await invoke<string[]>(config.removeCmd, { name });
     } catch (e) {
-      toasts.error(String(e));
+      toasts.fail(e, { title: "Suppression impossible" });
     } finally {
       busy = false;
     }
@@ -114,7 +114,7 @@
       const enabled = disabledSet.has(name.toLowerCase());
       disabled = await invoke<string[]>(config.toggleCmd, { name, enabled });
     } catch (e) {
-      toasts.error(String(e));
+      toasts.fail(e, { title: "Modification impossible" });
     } finally {
       busy = false;
     }

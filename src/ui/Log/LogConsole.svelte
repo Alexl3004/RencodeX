@@ -5,7 +5,7 @@
   import { tick } from "svelte";
   import {
     Copy, CircleCheck, Trash2, X, AlertTriangle,
-    Info, TriangleAlert, CircleX, CircleCheckBig, ScrollText,
+    Info, TriangleAlert, CircleX, CircleCheckBig, ScrollText, Search,
   } from '@lucide/svelte';
 
   let { onClose }: { onClose?: () => void } = $props();
@@ -27,6 +27,7 @@
   ];
 
   let activeFilter = $state<FilterId>("all");
+  let query = $state("");
 
   // ── Compteurs dérivés ───────────────────────────────────────────────────────
   let countInfo    = $derived(encoder.logs.filter(e => e.level === "info").length);
@@ -44,11 +45,14 @@
   }
 
   // ── Logs filtrés ────────────────────────────────────────────────────────────
+  let q = $derived(query.trim().toLowerCase());
   let filteredLogs = $derived(
-    activeFilter === "all"
-      ? encoder.logs
-      : encoder.logs.filter(e => e.level === activeFilter)
+    encoder.logs.filter(e =>
+      (activeFilter === "all" || e.level === activeFilter) &&
+      (q === "" || e.msg.toLowerCase().includes(q))
+    )
   );
+  let isFiltered = $derived(activeFilter !== "all" || q !== "");
 
   // ── Auto-scroll ─────────────────────────────────────────────────────────────
   $effect(() => {
@@ -70,9 +74,11 @@
 
   // ── Actions ─────────────────────────────────────────────────────────────────
   async function copyAll() {
-    await navigator.clipboard.writeText(
-      encoder.logs.map(l => l.msg).join("\n"),
-    );
+    try {
+      await navigator.clipboard.writeText(
+        filteredLogs.map(l => l.msg).join("\n"),
+      );
+    } catch { return; }
     copied = true;
     setTimeout(() => (copied = false), 2000);
   }
@@ -140,15 +146,15 @@
           type="button"
           onclick={copyAll}
           class="footer-btn {copied ? 'footer-btn--success' : ''}"
-          aria-label={copied ? 'Copié' : 'Copier tous les logs'}
-          title={copied ? 'Copié' : 'Copier tous les logs'}
+          aria-label={copied ? 'Copié' : isFiltered ? 'Copier les logs affichés' : 'Copier tous les logs'}
+          title={copied ? 'Copié' : isFiltered ? 'Copier les logs affichés' : 'Copier tous les logs'}
         >
           {#if copied}
             <CircleCheck class="w-3.5 h-3.5" />
             <span class="collapsible-label">Copié</span>
           {:else}
             <Copy class="w-3.5 h-3.5" />
-            <span class="collapsible-label">Copier tout</span>
+            <span class="collapsible-label">{isFiltered ? "Copier la vue" : "Copier tout"}</span>
           {/if}
         </button>
         <button
@@ -175,12 +181,27 @@
         </h2>
         <p class="content-desc">
           {filteredLogs.length} entrée{filteredLogs.length !== 1 ? "s" : ""}
-          {#if activeFilter !== "all" && filteredLogs.length !== encoder.logs.length}
+          {#if isFiltered && filteredLogs.length !== encoder.logs.length}
             <span class="desc-total">sur {encoder.logs.length} au total</span>
           {/if}
         </p>
       </div>
       <div class="header-right">
+        <label class="log-search">
+          <Search class="w-3 h-3" aria-hidden="true" />
+          <input
+            type="text"
+            bind:value={query}
+            placeholder="Rechercher…"
+            aria-label="Rechercher dans le journal"
+            onkeydown={(e) => { if (e.key === "Escape") { query = ""; } }}
+          />
+          {#if query}
+            <button type="button" class="log-search-clear" aria-label="Effacer la recherche" onclick={() => (query = "")}>
+              <X class="w-3 h-3" aria-hidden="true" />
+            </button>
+          {/if}
+        </label>
         {#if encoder.logs.length >= 400}
           <span class="warn-badge">
             <AlertTriangle class="w-3 h-3" />
@@ -214,11 +235,12 @@
         <div class="empty-state">
           <ScrollText class="w-8 h-8" style="color:var(--color-subtext2);" />
           <span class="empty-label">
-            {encoder.logs.length === 0 ? "Aucune activité" : "Aucune entrée pour ce filtre"}
+            {encoder.logs.length === 0 ? "Aucune activité" : q ? "Aucun résultat" : "Aucune entrée pour ce filtre"}
           </span>
           <span class="empty-sub">
             {encoder.logs.length === 0
               ? "Les logs apparaîtront ici lors d'un encodage."
+              : q ? "Modifiez la recherche ou changez de filtre."
               : "Sélectionnez un autre filtre pour voir les entrées."}
           </span>
         </div>
@@ -513,6 +535,37 @@
     gap: 8px;
     flex-shrink: 0;
   }
+  .log-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: var(--ctl-h-sm, 24px);
+    padding: 0 8px;
+    min-width: 160px;
+    background: var(--color-field, var(--color-surface));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-subtext2);
+  }
+  .log-search:focus-within { border-color: var(--color-accent); }
+  .log-search input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--color-text);
+    font-size: var(--fs-xs);
+  }
+  .log-search-clear {
+    display: inline-flex;
+    padding: 0;
+    background: transparent;
+    border: none;
+    color: var(--color-subtext);
+    cursor: pointer;
+  }
+  .log-search-clear:hover { color: var(--color-text); }
   .warn-badge {
     display: inline-flex;
     align-items: center;

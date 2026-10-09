@@ -141,6 +141,11 @@ export interface EncodeJob {
   aq_strength: number;
   multipass: MultipassMode;
   container: ContainerFormat;
+    /** Métadonnées couleur brutes ffprobe (miroir de `EncodeJob` côté Rust) ; "" si inconnues. */
+  color_primaries: string;
+  color_transfer: string;
+  color_space: string;
+  hdr_tag: string;
   /** Préserve les métadonnées Dolby Vision via -dolbyvision_profile / -strict experimental */
   preserve_dv: boolean;
   /** Pistes de sous-titres externes (.srt/.ass) à intégrer dans la sortie FFmpeg */
