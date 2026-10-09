@@ -14,6 +14,10 @@ describe("sanitizeAppearance", () => {
     const s = sanitizeAppearance({ uiScale: 400, radius: -5, sidebarWidth: 9999, density: "huge", showNavDesc: false });
     expect(s).toMatchObject({ uiScale: 150, radius: 0, sidebarWidth: 320, density: "normal", showNavDesc: false });
   });
+  it("taille du texte : valeur inconnue → normal", () => {
+    expect(sanitizeAppearance({ fontScale: "gigantic" }).fontScale).toBe("normal");
+    expect(sanitizeAppearance({ fontScale: "xlarge" }).fontScale).toBe("xlarge");
+  });
   it("ne garde que des couleurs d'état hexadécimales valides", () => {
     const s = sanitizeAppearance({ status: { success: "#ABCDEF", danger: "red", warning: 3 } });
     expect(s.status).toEqual({ success: "#abcdef" });
@@ -46,6 +50,14 @@ describe("cssVars", () => {
   it("densité compacte et confortable", () => {
     expect(cssVars({ ...DEFAULT_APPEARANCE, density: "compact" })["--row-h"]).toBe("37.4px");
     expect(cssVars({ ...DEFAULT_APPEARANCE, density: "comfortable" })["--nav-item-h"]).toBe("55.2px");
+  });
+  it("taille du texte : normal ne surcharge rien, grand met à l'échelle --fs-*", () => {
+    const n = cssVars(DEFAULT_APPEARANCE);
+    expect(n["--fs-xs"]).toBeNull();
+    const l = cssVars({ ...DEFAULT_APPEARANCE, fontScale: "large" });
+    expect(l["--fs-xs"]).toBe("12.1px");
+    expect(l["--fs-sm"]).toBe("13.2px");
+    expect(cssVars({ ...DEFAULT_APPEARANCE, fontScale: "small" })["--fs-2xs"]).toBe("9.2px");
   });
   it("police personnalisée avec repli sur la pile par défaut", () => {
     const v = cssVars({ ...DEFAULT_APPEARANCE, fontUi: "Inter" });

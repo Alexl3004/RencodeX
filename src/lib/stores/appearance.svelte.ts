@@ -7,7 +7,7 @@ import { theme, isValidHex, type ThemeCombo } from "./theme.svelte";
 import {
   DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, listThemes, parseThemesFile,
   sanitizeAppearance, sanitizeFontName, uniqueLabel,
-  type AppearanceSettings, type CustomTheme, type Density, type ListedTheme, type StatusColors,
+  type AppearanceSettings, type CustomTheme, type Density, type FontScale, type ListedTheme, type StatusColors,
 } from "./appearanceModel";
 
 export const APPEARANCE_STORAGE_KEY = "rencodex.appearance";
@@ -183,6 +183,7 @@ function createAppearance() {
     get settings() { return s; },
     get uiScale() { return s.uiScale; },
     get density() { return s.density; },
+    get fontScale() { return s.fontScale; },
     get radius() { return s.radius; },
     get sidebarWidth() { return s.sidebarWidth; },
     get showNavDesc() { return s.showNavDesc; },
@@ -201,6 +202,7 @@ function createAppearance() {
     },
     setUiScale(v: number)   { update({ uiScale: v }); void applyZoom(s.uiScale); },
     setDensity(v: Density)  { update({ density: v }); },
+    setFontScale(v: FontScale) { update({ fontScale: v }); },
     setRadius(v: number)    { update({ radius: v }); },
     setSidebarWidth(v: number) { update({ sidebarWidth: v }); },
     setShowNavDesc(v: boolean) { update({ showNavDesc: v }); },

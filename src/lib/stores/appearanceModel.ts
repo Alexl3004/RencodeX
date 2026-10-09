@@ -8,6 +8,7 @@
 import { isValidHex, DARK_COMBOS, LIGHT_COMBOS } from "./theme.svelte";
 
 export type Density = "compact" | "normal" | "comfortable";
+export type FontScale = "small" | "normal" | "large" | "xlarge";
 
 export interface StatusColors {
   success?: string;
@@ -49,6 +50,8 @@ export interface AppearanceSettings {
   /** Zoom de l'interface en % (90–150). */
   uiScale:        number;
   density:        Density;
+  /** Taille du texte seul (échelle `--fs-*`), sans toucher aux icônes ni aux marges. */
+  fontScale:      FontScale;
   /** Rayon de base des coins en px (0–16) = `--radius-sm`. */
   radius:         number;
   /** Largeur de la barre latérale dépliée, en px (160–320). */
@@ -64,6 +67,10 @@ export interface AppearanceSettings {
   /** Ids des thèmes par défaut supprimés de la liste. */
   hiddenThemes:   string[];
 }
+
+export const FONT_SCALE_FACTOR: Record<FontScale, number> = { small: 0.92, normal: 1, large: 1.1, xlarge: 1.2 };
+/** Tailles de base (px) des variables `--fs-*` — doit rester aligné sur app.css. */
+export const FONT_SIZES_BASE = { "--fs-2xs": 10, "--fs-xs": 11, "--fs-sm": 12, "--fs-md": 13, "--fs-lg": 15 } as const;
 
 export const UI_SCALES: readonly number[] = [90, 100, 110, 125, 150];
 export const RADIUS_RANGE    = { min: 0,   max: 16,  default: 6 } as const;
@@ -83,6 +90,7 @@ export const DEFAULT_STATUS = {
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   uiScale: 100,
   density: "normal",
+  fontScale: "normal",
   radius: RADIUS_RANGE.default,
   sidebarWidth: SIDEBAR_RANGE.default,
   showNavDesc: true,
@@ -197,6 +205,7 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   return {
     uiScale: clamp(Math.round(scale), UI_SCALES[0], UI_SCALES[UI_SCALES.length - 1]),
     density: r.density === "compact" || r.density === "comfortable" ? r.density : "normal",
+    fontScale: r.fontScale === "small" || r.fontScale === "large" || r.fontScale === "xlarge" ? r.fontScale : "normal",
     radius: clamp(Math.round(num(r.radius, d.radius)), RADIUS_RANGE.min, RADIUS_RANGE.max),
     sidebarWidth: clamp(Math.round(num(r.sidebarWidth, d.sidebarWidth)), SIDEBAR_RANGE.min, SIDEBAR_RANGE.max),
     showNavDesc: r.showNavDesc !== false,
@@ -214,7 +223,12 @@ export function cssVars(s: AppearanceSettings): Record<string, string | null> {
   const f = DENSITY_FACTOR[s.density];
   const r = s.radius;
   const px = (n: number) => `${Math.round(n * 10) / 10}px`;
+  const fs = FONT_SCALE_FACTOR[s.fontScale];
+  const fsVars = Object.fromEntries(
+    Object.entries(FONT_SIZES_BASE).map(([k, base]) => [k, fs === 1 ? null : px(base * fs)]),
+  ) as Record<string, string | null>;
   return {
+    ...fsVars,
     "--radius-xs": px(r * 0.67),
     "--radius-sm": px(r),
     "--radius-md": px(r * 1.33),

@@ -4,12 +4,19 @@
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
   import { appearance } from "$lib/stores/appearance.svelte";
-  import { UI_SCALES, RADIUS_RANGE, SIDEBAR_RANGE, type Density } from "$lib/stores/appearanceModel";
+  import { UI_SCALES, RADIUS_RANGE, SIDEBAR_RANGE, type Density, type FontScale } from "$lib/stores/appearanceModel";
 
   const DENSITIES: { id: Density; label: string; hint: string }[] = [
     { id: "compact",     label: "Compact",     hint: "−15 %" },
     { id: "normal",      label: "Normal",      hint: "100 %" },
     { id: "comfortable", label: "Confortable", hint: "+15 %" },
+  ];
+
+  const FONT_SCALES: { id: FontScale; label: string; hint: string }[] = [
+    { id: "small",  label: "Petit",      hint: "−8 %" },
+    { id: "normal", label: "Normal",     hint: "100 %" },
+    { id: "large",  label: "Grand",      hint: "+10 %" },
+    { id: "xlarge", label: "Très grand", hint: "+20 %" },
   ];
 
   const RADIUS_PRESETS = [
@@ -40,6 +47,20 @@
           aria-pressed={appearance.uiScale === v} onclick={() => appearance.setUiScale(v)}>{v} %</button>
       {/each}
     </div>
+  </div>
+
+  <!-- Taille du texte -->
+  <div>
+    <span class="ap-label">Taille du texte</span>
+    <div class="seg" role="group" aria-label="Taille du texte">
+      {#each FONT_SCALES as f}
+        <button type="button" class="seg-btn" class:seg-btn--on={appearance.fontScale === f.id}
+          aria-pressed={appearance.fontScale === f.id} onclick={() => appearance.setFontScale(f.id)}>
+          {f.label} <span class="seg-hint">{f.hint}</span>
+        </button>
+      {/each}
+    </div>
+    <p class="ap-hint">Agrandit ou réduit uniquement les textes, sans modifier les icônes, les boutons ni les marges (contrairement à la taille de l'interface).</p>
   </div>
 
   <!-- Densité -->

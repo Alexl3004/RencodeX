@@ -36,6 +36,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "interface", label: "Couleur primaire",        section: I, keywords: "accent couleur hexadécimal personnalisée" },
   { tab: "interface", label: "Couleur de fond",         section: I, keywords: "background arrière-plan hexadécimal personnalisée" },
   { tab: "interface", label: "Taille de l'interface",   section: I, keywords: "zoom échelle agrandir réduire texte police grande petite" },
+  { tab: "interface", label: "Taille du texte",       section: I, keywords: "police texte agrandir réduire lisibilité petit grand caractères taille" },
   { tab: "interface", label: "Densité",                 section: I, keywords: "compact confortable espacement hauteur lignes marges" },
   { tab: "interface", label: "Arrondi des coins",       section: I, keywords: "rayon radius carré arrondi bordures style" },
   { tab: "interface", label: "Barre latérale",          section: I, keywords: "largeur sidebar description onglets menu" },
