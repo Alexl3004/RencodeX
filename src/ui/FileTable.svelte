@@ -22,6 +22,8 @@
     AlertTriangle,
     Trash2,
     Upload,
+    Columns3,
+    Check,
   } from "@lucide/svelte";
   import { sortedLangs } from "$lib/stores/naming";
   import { computeCopyHint } from "$lib/stores/copyHint";
@@ -669,6 +671,46 @@
     return STATUS_COLOR[file.status] ?? "";
   }
 
+  type Tone = "accent" | "success" | "danger" | "warn" | "muted";
+  const STATUS_TONE: Record<string, Tone> = {
+    analysing: "accent", encoding: "accent", paused: "warn", queued: "muted",
+    ready: "success", pending: "muted", done: "success", skipped: "muted",
+    error: "danger", cancelled: "warn",
+  };
+  function getStatusTone(file: AppFile): Tone {
+    if (file.status === "queued" || file.status === "encoding") {
+      return encoder.paused ? "warn" : STATUS_TONE[file.status];
+    }
+    if (file.status === "ready" && pendingPaths.has(file.path)) return STATUS_TONE.pending;
+    return STATUS_TONE[file.status] ?? "muted";
+  }
+
+  // ── Colonnes masquables (persistées) ───────────────────────────────────
+  type OptCol = "size" | "audio" | "subs" | "time";
+  const OPT_COLS: { key: OptCol; label: string }[] = [
+    { key: "size", label: "Taille" },
+    { key: "audio", label: "Audio" },
+    { key: "subs", label: "Sous-titres" },
+    { key: "time", label: "Durée" },
+  ];
+  const COLS_KEY = "filetable.hiddenCols";
+  function loadHiddenCols(): OptCol[] {
+    try {
+      const raw = JSON.parse(localStorage.getItem(COLS_KEY) ?? "[]");
+      return Array.isArray(raw) ? raw.filter((k) => OPT_COLS.some((c) => c.key === k)) : [];
+    } catch { return []; }
+  }
+  let hiddenCols = $state<OptCol[]>(loadHiddenCols());
+  let colMenuOpen = $state(false);
+  function toggleCol(k: OptCol) {
+    hiddenCols = hiddenCols.includes(k) ? hiddenCols.filter((x) => x !== k) : [...hiddenCols, k];
+    try { localStorage.setItem(COLS_KEY, JSON.stringify(hiddenCols)); } catch { /* ignore */ }
+  }
+  let showSize  = $derived(!hiddenCols.includes("size"));
+  let showAudio = $derived(!hiddenCols.includes("audio"));
+  let showSubs  = $derived(!hiddenCols.includes("subs"));
+  let showTime  = $derived(!hiddenCols.includes("time"));
+
   function getSubExtractStatus(file: AppFile) {
     switch (file.sub_extract_status) {
       case "done":
@@ -689,6 +731,11 @@
   }
 
 </script>
+
+<svelte:window
+  onclickcapture={(e) => { if (colMenuOpen && !(e.target as HTMLElement).closest?.(".col-menu-wrap")) colMenuOpen = false; }}
+  onkeydown={(e) => { if (e.key === "Escape" && colMenuOpen) colMenuOpen = false; }}
+/>
 
 
 {#if infoFile && infoPosition}
@@ -1011,11 +1058,11 @@
       <table class="w-full text-[11px] file-table" onclick={(e) => e.stopPropagation()}>
         <colgroup>
           <col style="width: {colNameWidth}%;" />   <!-- Fichier de sortie (redimensionnable) -->
-          <col style="width: 10%;" />   <!-- Taille -->
-          <col style="width: 12%;" />   <!-- Audio -->
-          <col style="width: 12%;" />   <!-- Sous-titres -->
-          <col style="width: 12%;" />   <!-- Temps -->
-          <col style="width: 12%;" />   <!-- Statut -->
+          {#if showSize}<col style="width: 9%;" />{/if}
+          {#if showAudio}<col style="width: 12%;" />{/if}
+          {#if showSubs}<col style="width: 12%;" />{/if}
+          {#if showTime}<col style="width: 9%;" />{/if}
+          <col style="width: 15%;" />   <!-- Statut -->
         </colgroup>
         <thead
           class="sticky top-0 z-10"
@@ -1025,7 +1072,7 @@
             <th class="text-left th-resizable">
               <button class="th-sort-btn" onclick={() => toggleSort("name")} aria-label="Trier par nom">
                 Fichier de sortie
-                <span class="sort-icon" aria-hidden="true">
+                <span class="sort-icon" class:sort-active={sortKey === "name"} aria-hidden="true">
                   {#if sortKey === "name"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
                 </span>
               </button>
@@ -1054,31 +1101,62 @@
                 }}
               ></div>
             </th>
+            {#if showSize}
             <th class="text-right">
               <button class="th-sort-btn th-sort-right" onclick={() => toggleSort("size")} aria-label="Trier par taille">
                 Taille
-                <span class="sort-icon" aria-hidden="true">
+                <span class="sort-icon" class:sort-active={sortKey === "size"} aria-hidden="true">
                   {#if sortKey === "size"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
                 </span>
               </button>
             </th>
-            <th class="text-center">Audio</th>
-            <th class="text-center">Sous-titres</th>
+            {/if}
+            {#if showAudio}<th class="text-center">Audio</th>{/if}
+            {#if showSubs}<th class="text-center">Sous-titres</th>{/if}
+            {#if showTime}
             <th class="text-right">
               <button class="th-sort-btn th-sort-right" onclick={() => toggleSort("duration")} aria-label="Trier par durée">
-                Temps
-                <span class="sort-icon" aria-hidden="true">
+                Durée
+                <span class="sort-icon" class:sort-active={sortKey === "duration"} aria-hidden="true">
                   {#if sortKey === "duration"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
                 </span>
               </button>
             </th>
-            <th class="text-center">
+            {/if}
+            <th class="text-center th-last">
               <button class="th-sort-btn th-sort-center" onclick={() => toggleSort("status")} aria-label="Trier par statut">
                 Statut
-                <span class="sort-icon" aria-hidden="true">
+                <span class="sort-icon" class:sort-active={sortKey === "status"} aria-hidden="true">
                   {#if sortKey === "status"}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
                 </span>
               </button>
+              <div class="col-menu-wrap">
+                <button
+                  type="button"
+                  class="col-menu-btn"
+                  aria-label="Choisir les colonnes"
+                  aria-haspopup="true"
+                  aria-expanded={colMenuOpen}
+                  title="Colonnes"
+                  onclick={(e) => { e.stopPropagation(); colMenuOpen = !colMenuOpen; }}
+                ><Columns3 class="w-3 h-3" aria-hidden="true" /></button>
+                {#if colMenuOpen}
+                  <div class="col-menu" role="menu">
+                    {#each OPT_COLS as c}
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={!hiddenCols.includes(c.key)}
+                        class="col-menu-item"
+                        onclick={(e) => { e.stopPropagation(); toggleCol(c.key); }}
+                      >
+                        <span class="col-menu-check">{#if !hiddenCols.includes(c.key)}<Check class="w-3 h-3" aria-hidden="true" />{/if}</span>
+                        {c.label}
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
             </th>
           </tr>
         </thead>
@@ -1239,14 +1317,14 @@
                 </div>
               </td>
 
-              <td
-                class="text-right font-mono"
-                style="color: var(--color-subtext);"
-              >
+              {#if showSize}
+              <td class="num">
                 {file.size_mb > 0 ? formatSize(file.size_mb) : "—"}
               </td>
+              {/if}
 
               <!-- Audio -->
+              {#if showAudio}
               <td class="text-center font-mono" style="color: var(--color-subtext);">
                 {#if file.status === "analysing"}
                   <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
@@ -1264,7 +1342,10 @@
                 {/if}
               </td>
 
+              {/if}
+
               <!-- Sous-titres -->
+              {#if showSubs}
               <td class="text-center font-mono" style="color: var(--color-subtext);">
                 {#if true}
                   {@const fileSubSel = encoder.fileSelSubs.get(file.path) ?? encoder.selSubs}
@@ -1280,69 +1361,54 @@
                 {/if}
               </td>
 
-              <td
-                class="text-right font-mono"
-                style="color: var(--color-subtext);"
-              >
+              {/if}
+
+              {#if showTime}
+              <td class="num">
                 {#if durSecs > 0}
                   {Math.floor(durSecs / 60)}m{Math.floor(durSecs % 60)}s
                 {:else}—{/if}
               </td>
+              {/if}
 
               <!-- Statut -->
-              <td class="text-center">
+              <td class="text-center td-status">
                 {#if isCurrentEncoding && encoder.progress}
-                  <!-- Encodage en cours : spinner + label + barre de progression -->
-                  <div class="flex flex-col items-center gap-1">
-                    <div class="flex items-center gap-1.5">
-                      <l-line-spinner size="12" stroke="2" speed="1.2" color="var(--color-accent)"></l-line-spinner>
-                      <span class="font-mono text-[10px] font-bold" style="color: var(--color-accent);">
-                        {getStatusLabel(file)}
-                      </span>
-                    </div>
+                  <div class="status-stack">
+                    <span class="status-pill status-pill--accent">
+                      <l-line-spinner size="10" stroke="2" speed="1.2" color="var(--color-accent)"></l-line-spinner>
+                      {getStatusLabel(file)}
+                    </span>
                     <div class="prog-bar-wrap">
                       <div class="prog-bar-fill" style="width: {encoder.progress.percent}%"></div>
                     </div>
                   </div>
                 {:else if file.status === "analysing"}
-                  <!-- Analyse en cours -->
-                  <div class="flex items-center justify-center gap-1.5">
-                    <l-line-spinner size="12" stroke="2" speed="1.4" color="var(--color-accent)"></l-line-spinner>
-                    <span class="font-mono text-[10px]" style="color: var(--color-accent);">
-                      {getStatusLabel(file)}
-                    </span>
-                  </div>
+                  <span class="status-pill status-pill--accent">
+                    <l-line-spinner size="10" stroke="2" speed="1.4" color="var(--color-accent)"></l-line-spinner>
+                    {getStatusLabel(file)}
+                  </span>
                 {:else if file.sub_extract_status === "extracting"}
-                  <!-- Extraction sous-titres -->
-                  <div class="flex items-center justify-center gap-1.5">
-                    <l-ring-2 size="12" stroke="2" speed="0.9" color="var(--color-accent)"></l-ring-2>
-                    <span class="font-mono text-[10px]" style="color: var(--color-accent);">Extraction…</span>
-                  </div>
+                  <span class="status-pill status-pill--accent">
+                    <l-ring-2 size="10" stroke="2" speed="0.9" color="var(--color-accent)"></l-ring-2>
+                    Extraction…
+                  </span>
                 {:else if file.status === "done" && file.result}
-                  <div class="flex flex-col items-center gap-0.5">
-                    <span class="font-mono text-[10px] {getStatusColor(file)}"
-                      >{getStatusLabel(file)}</span
-                    >
-                    <span
-                      class="font-mono text-[10px]"
-                      style="color: var(--color-success);"
-                    >
+                  <span
+                    class="status-inline"
+                    title={file.result.encode_secs > 0 ? `Temps d'encodage : ${formatDuration(file.result.encode_secs)}` : ""}
+                  >
+                    <span class="status-pill status-pill--success">{getStatusLabel(file)}</span>
+                    <span class="status-gain">
                       -{(
                         ((file.result.original_mb - file.result.encoded_mb) /
                           file.result.original_mb) *
                         100
                       ).toFixed(1)}%
                     </span>
-                    {#if file.result.encode_secs > 0}
-                      <span class="font-mono text-[9px]" style="color: var(--color-subtext); opacity: 0.65;" title="Temps d'encodage">
-                        ⏱ {formatDuration(file.result.encode_secs)}
-                      </span>
-                    {/if}
-                  </div>
+                  </span>
                 {:else}
-                  <span class="font-mono text-[10px] {getStatusColor(file)}"
-                    >{getStatusLabel(file)}</span
-                  >
+                  <span class="status-pill status-pill--{getStatusTone(file)}">{getStatusLabel(file)}</span>
                 {/if}
 
                 {#if copyWarn}
@@ -1511,10 +1577,7 @@
     max-height: var(--row-h, 44px);
   }
   /* Les lignes "done" affichent 3 infos dans la colonne Statut (label + ratio + temps d'encodage). */
-  tbody tr.row-done {
-    height: var(--row-h-done, 58px);
-    max-height: var(--row-h-done, 58px);
-  }
+  /* (statut « done » tient désormais sur une ligne : même hauteur que les autres) */
   tbody td {
     overflow: hidden;
     white-space: nowrap;
@@ -1704,8 +1767,79 @@
     line-height: 1;
   }
   thead th {
-    padding: 4px 6px;
+    padding: 5px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: inset 0 -1px 0 var(--color-border);
   }
+  .th-sort-btn .sort-icon { opacity: 0; transition: opacity 0.1s; }
+  .th-sort-btn:hover .sort-icon { opacity: 0.5; }
+  .th-sort-btn .sort-icon.sort-active { opacity: 0.9; color: var(--color-accent); }
+  tbody td { padding-top: 3px; padding-bottom: 3px; }
+  .num {
+    text-align: right;
+    font-family: var(--font-mono), monospace;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-subtext);
+  }
+
+  /* ── Pastilles de statut ── */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono), monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 3px 8px;
+    border-radius: var(--radius-full, 999px);
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .status-pill--accent  { color: var(--color-accent);  background: color-mix(in srgb, var(--color-accent) 12%, transparent);  border-color: color-mix(in srgb, var(--color-accent) 25%, transparent); }
+  .status-pill--success { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 11%, transparent); border-color: color-mix(in srgb, var(--color-success) 25%, transparent); }
+  .status-pill--danger  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 11%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 25%, transparent); }
+  .status-pill--warn    { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
+  .status-pill--muted   { color: var(--color-subtext); background: color-mix(in srgb, var(--color-muted) 30%, transparent);   border-color: color-mix(in srgb, var(--color-border) 80%, transparent); }
+  .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .status-inline { display: inline-flex; align-items: center; gap: 6px; }
+  .status-gain {
+    font-family: var(--font-mono), monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 10px;
+    color: var(--color-success);
+  }
+  .td-status { white-space: nowrap; }
+
+  /* ── Menu des colonnes ── */
+  .th-last { position: relative; }
+  .col-menu-wrap { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+  .col-menu-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 3px; border: none; border-radius: var(--radius-xs, 4px);
+    background: transparent; color: var(--color-subtext2); cursor: pointer;
+  }
+  .col-menu-btn:hover, .col-menu-btn[aria-expanded="true"] { background: var(--color-border); color: var(--color-text); }
+  .col-menu {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 40;
+    min-width: 140px; padding: 4px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    text-transform: none; letter-spacing: 0;
+  }
+  .col-menu-item {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+    padding: 4px 6px; border: none; border-radius: 4px;
+    background: transparent; color: var(--color-text);
+    font-size: 11px; text-align: left; cursor: pointer;
+  }
+  .col-menu-item:hover { background: var(--color-border); }
+  .col-menu-check { display: inline-flex; width: 12px; color: var(--color-accent); }
 
   /* ── Tags langue dans cellules ── */
   .cell-lang-grid {
