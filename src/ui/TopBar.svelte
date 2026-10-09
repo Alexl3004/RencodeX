@@ -3,6 +3,7 @@
   import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
   import { theme } from "$lib/stores/theme.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { restoreTab, readSavedTab, saveTab } from "$lib/stores/activeTab";
   import { formatSize } from "$lib/utils";
   import {
     Sun, Moon, SlidersHorizontal, Tags,
@@ -24,7 +25,9 @@
     { id: "settings", label: "Paramètres",  icon: Settings },
   ];
 
-  let activeTab = $state<TabId>("home");
+  // Onglet restauré depuis le dernier lancement (« home » si absent ou invalide).
+  let activeTab = $state<TabId>(restoreTab(readSavedTab(), TABS.map((t) => t.id), "home"));
+  $effect(() => { saveTab(activeTab); });
 
   function setTab(id: TabId) {
     activeTab = id;

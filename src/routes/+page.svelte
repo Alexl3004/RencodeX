@@ -18,6 +18,7 @@
   import LogConsole from "$components/Log/LogConsole.svelte";
   import Settings from "$components/setting/Settings.svelte";
   import { stats } from "$lib/stores/stats.svelte";
+  import { saveNavMemory } from "$lib/stores/nav.svelte";
   import { checkForUpdateAtStartup } from "$lib/stores/updater.svelte";
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
@@ -42,6 +43,8 @@
 });
 
   onMount(() => { stats.init(); });
+  // Sous-onglets mémorisés entre deux lancements (relit toutes les clés → suit chaque changement).
+  $effect(() => { saveNavMemory(); });
   // Le listener drag & drop tauri://file-drop est géré exclusivement dans
   // FileTable.svelte (qui pilote aussi l'overlay visuel) — pas de double écoute.
 </script>

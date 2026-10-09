@@ -118,6 +118,18 @@ async fn supervise_discord_bot(
     }
 }
 
+// ── Fenêtre : sauvegarde explicite de la géométrie ────────────────────────────
+// Le handler de fermeture ci-dessous appelle window.destroy() lui-même : on
+// écrit l'état (taille, position, maximisé) sur disque AVANT, sans dépendre de
+// la sauvegarde automatique du plugin à la sortie.
+
+fn save_window_state_now(window: &tauri::Window) {
+    use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+    if let Err(e) = window.app_handle().save_window_state(StateFlags::all()) {
+        eprintln!("[window-state] Sauvegarde impossible : {e}");
+    }
+}
+
 // ── Point d'entrée ────────────────────────────────────────────────────────────
 
 fn main() {
@@ -148,6 +160,8 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build()) 
         .plugin(tauri_plugin_process::init())
+        // Mémorise taille, position et état maximisé de la fenêtre entre deux lancements
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(tauri::generate_handler![
             // settings
             commands::settings::load_config,
@@ -275,6 +289,7 @@ fn main() {
                 let is_encoding = crate::state::ENCODING.load(std::sync::atomic::Ordering::Acquire);
 
                 if !is_encoding {
+                    save_window_state_now(window);
                     window.destroy().ok();
                     return;
                 }
@@ -315,6 +330,7 @@ fn main() {
                     // Fermeture volontaire : le nettoyage est fait, pas un crash
                     crate::utils::clear_encode_marker();
 
+                    save_window_state_now(&window);
                     window.destroy().ok();
                 });
             }
