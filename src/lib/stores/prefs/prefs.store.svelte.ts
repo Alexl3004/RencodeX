@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { VideoMode } from "./types";
+import type { VideoMode } from "../types";
 import type {
   YearFormat,
   SeasonEpisodeFormat,
@@ -26,24 +26,24 @@ import type {
   MediaKind,
   NamingTemplate,
   LangTagMapping,
-} from "./types";
+} from "../types";
 import {
   defaultLangTagMapping,
   sanitizeLangTagMapping,
-} from "./langTags";
+} from "../files/langTags";
 import {
   DEFAULT_TAG_ORDER,
   DEFAULT_TEMPLATES,
   LANG_ORDER,
   SEASON_EPISODE_FORMATS,
   EPISODE_ONLY_FORMATS,
-} from "./naming";
+} from "../naming";
 import {
   defaultAudioRules as makeDefaultAudioRules,
   sanitizeDefaultAudioRules,
   cloneDefaultAudioRules,
   type DefaultAudioRules,
-} from "./defaultAudio";
+} from "../encoding/defaultAudio";
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
 
@@ -1001,7 +1001,7 @@ function createPrefsStore() {
   // ─── Préréglages audio custom ─────────────────────────────────────────────
 
   /** Retourne tous les préréglages audio (intégrés + custom). */
-  function allAudioPresets(): import("./types").AudioPreset[] {
+  function allAudioPresets(): import("../types").AudioPreset[] {
     return [
       ...BUILTIN_AUDIO_PRESETS,
       ...customAudioPresets,

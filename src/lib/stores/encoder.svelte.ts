@@ -1,12 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { prefs } from "./prefs.store.svelte";
-import { filesStore } from "./files.store.svelte";
-import { encodingStore } from "./encoding.store.svelte";
+import { prefs } from "./prefs/prefs.store.svelte";
+import { filesStore } from "./files/files.store.svelte";
+import { encodingStore } from "./encoding/encoding.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
 import type { AppFile, NamingOptions, MediaKind } from "./types";
-import { stats } from "./stats.svelte";
-import { toasts } from "./toasts.svelte";
+import { stats } from "./app/stats.svelte";
+import { toasts } from "./app/toasts.svelte";
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
 // Colle les trois stores ensemble et expose l'API publique utilisée par les

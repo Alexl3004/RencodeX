@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry } from "./types";
+import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry } from "../types";
 import { collapseByLang } from "./langTags";
 import {
   computeTag,
@@ -10,8 +10,8 @@ import {
   formatMb,
   langName,
   sortedLangs,
-} from "./naming";
-import { prefs } from "./prefs.store.svelte";
+} from "../naming";
+import { prefs } from "../prefs/prefs.store.svelte";
 
 // ─── Store fichiers ───────────────────────────────────────────────────────────
 
@@ -159,7 +159,7 @@ function createFilesStore() {
           disabledTags:    _disabled,
           resolutionCase:  _resCase,
           titleCase:       _titleCase,
-          codecFormat:     codecTag as import("./types").CodecFormat,
+          codecFormat:     codecTag as import("../types").CodecFormat,
           sourceCase:      _srcCase,
           yearFormat:      _yearParen,
           webSourceFormat: _webFmt,
@@ -193,7 +193,7 @@ function createFilesStore() {
       audioTag,
       prefs.tagOrder,
       prefs.team,
-      { ..._buildOptions(), codecFormat: codecTag as import("./types").CodecFormat },
+      { ..._buildOptions(), codecFormat: codecTag as import("../types").CodecFormat },
       f.hdr_format,
     );
   }
@@ -356,7 +356,7 @@ function createFilesStore() {
             audioTag,
             prefs.tagOrder,
             prefs.team,
-            { ..._buildOptions(), codecFormat: codecTag as import("./types").CodecFormat },
+            { ..._buildOptions(), codecFormat: codecTag as import("../types").CodecFormat },
           );
 
           const updated: AppFile = {

@@ -1,6 +1,6 @@
 // Libellés / tons / alertes affichés dans la colonne Statut — pur.
 import type { AppFile } from "$lib/stores/types";
-import { computeCopyHint } from "$lib/stores/copyHint";
+import { computeCopyHint } from "$lib/stores/files/copyHint";
 
 export type Tone = "accent" | "success" | "danger" | "warn" | "muted";
 

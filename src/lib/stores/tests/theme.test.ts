@@ -6,7 +6,7 @@ import {
   isLight,
   DARK_COMBOS,
   LIGHT_COMBOS,
-} from "../theme.svelte";
+} from "../appearance/theme.svelte";
 
 // Ces tests couvrent uniquement la logique de couleur pure (aucun accès à
 // `document` ou `localStorage`, absents en environnement de test "node").

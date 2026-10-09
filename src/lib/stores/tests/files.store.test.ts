@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { filesStore } from "../files.store.svelte";
+import { filesStore } from "../files/files.store.svelte";
 import type { AppFile, StreamInfo, CleanedName, ExternalSubtitleTrack } from "../types";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

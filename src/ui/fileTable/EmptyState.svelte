@@ -63,11 +63,6 @@
     background: var(--color-panel2);
     border-color: var(--color-border);
   }
-  .empty-icon {
-    width: 20px;
-    height: 20px;
-    color: var(--color-accent);
-  }
   .empty-badge--muted :global(.empty-icon) {
     color: var(--color-subtext);
   }

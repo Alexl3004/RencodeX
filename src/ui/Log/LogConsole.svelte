@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
+  import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { tick } from "svelte";

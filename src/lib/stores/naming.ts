@@ -14,8 +14,8 @@ import type {
   LangEntry,
   LangTagMapping,
 } from "./types";
-import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./langTags";
-import { isAnimeContent } from "./mediaKind";
+import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
+import { isAnimeContent } from "./files/mediaKind";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 

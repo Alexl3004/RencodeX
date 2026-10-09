@@ -24,7 +24,7 @@
 
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { toasts } from "$lib/stores/toasts.svelte";
+  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { Plus, X, Search, Lock, Check, ArrowRight } from "@lucide/svelte";
 
   let {

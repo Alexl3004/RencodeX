@@ -7,7 +7,7 @@
     bindingText,
     type ShortcutId,
     type Binding,
-  } from "$lib/stores/shortcuts.store.svelte";
+  } from "$lib/stores/prefs/shortcuts.store.svelte";
   import KeyCapture from "$components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);

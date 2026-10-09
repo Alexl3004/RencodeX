@@ -10,7 +10,7 @@ const aboutMock = {
   checkNow: vi.fn(),
   install: vi.fn(),
 };
-vi.mock("$lib/stores/about.svelte", () => ({ about: aboutMock }));
+vi.mock("$lib/stores/app/about.svelte", () => ({ about: aboutMock }));
 
 const encoderMock = { encoding: false };
 vi.mock("$lib/stores/encoder.svelte", () => ({ encoder: encoderMock }));
@@ -21,9 +21,9 @@ const toastsMock = {
   warn:    vi.fn(),
   info:    vi.fn(),
 };
-vi.mock("$lib/stores/toasts.svelte", () => ({ toasts: toastsMock }));
+vi.mock("$lib/stores/app/toasts.svelte", () => ({ toasts: toastsMock }));
 
-const { checkForUpdateAtStartup } = await import("../updater.svelte");
+const { checkForUpdateAtStartup } = await import("../app/updater.svelte");
 
 beforeEach(() => {
   aboutMock.status = "idle";

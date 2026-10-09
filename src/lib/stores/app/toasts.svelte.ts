@@ -1,4 +1,4 @@
-import { explainError, formatExplained } from "./errorExplain";
+import { explainError, formatExplained } from "../encoding/errorExplain";
 
 export type ToastType = "success" | "error" | "warn" | "info";
 

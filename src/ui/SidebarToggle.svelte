@@ -5,8 +5,8 @@
 -->
 <script lang="ts">
   import { PanelLeftClose, PanelLeftOpen } from "@lucide/svelte";
-  import { sidebar } from "$lib/stores/sidebar.svelte";
-  import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
+  import { sidebar } from "$lib/stores/app/sidebar.svelte";
+  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
 </script>
 

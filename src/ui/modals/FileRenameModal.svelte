@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { prefs } from "$lib/stores/prefs.store.svelte";
+  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { buildOutputName, computeTag, computeVideoCodecTag } from "$lib/stores/naming";
   import type { AppFile, CleanedName } from "$lib/stores/types";
   import { Loader2, RefreshCw, CircleCheck, X, Pencil } from "@lucide/svelte";

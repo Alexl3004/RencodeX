@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { prefs } from "$lib/stores/prefs.store.svelte";
+  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
   import {
     Volume2, ChevronDown, ChevronUp, GripVertical, Trash2, Plus, RotateCcw, Play, SlidersHorizontal,
@@ -15,7 +15,7 @@
     type DefaultAudioRules,
     type DefaultAudioWhen,
     type DefaultAudioIfNone,
-  } from "$lib/stores/defaultAudio";
+  } from "$lib/stores/encoding/defaultAudio";
   import type { MediaKind } from "$lib/stores/types";
 
   let langOrder = $state<string[]>([...prefs.langOrder]);

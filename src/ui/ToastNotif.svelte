@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CircleCheck, CircleAlert, Info, AlertTriangle, X } from "@lucide/svelte";
-  import { toasts, type Toast } from "$lib/stores/toasts.svelte";
+  import { toasts, type Toast } from "$lib/stores/app/toasts.svelte";
 
   const CONFIG = {
     success: { Icon: CircleCheck,  accent: "var(--color-success)", bg: "color-mix(in srgb, var(--color-success) 8%, var(--color-panel))"  },

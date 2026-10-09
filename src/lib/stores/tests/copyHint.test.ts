@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeCopyHint, type CopyHintInput } from "../copyHint";
+import { computeCopyHint, type CopyHintInput } from "../files/copyHint";
 
 const video = (codec: string, width = 1920, height = 1080) => ({
   index: 0, codec_type: "video", codec_name: codec, language: "und", width, height,

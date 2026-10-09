@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { summarizeGlobalStatus } from "../globalStatus";
+import { summarizeGlobalStatus } from "../encoding/globalStatus";
 
 const f = (...s: string[]) => s.map((status) => ({ status }));
 const base = { encoding: false, paused: false, extracting: false };

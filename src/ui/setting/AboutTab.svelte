@@ -8,9 +8,9 @@
     AlertTriangle,
     ChevronDown,
   } from "@lucide/svelte";
-  import { about } from "$lib/stores/about.svelte";
+  import { about } from "$lib/stores/app/about.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { changelog } from "$lib/stores/changelog.svelte";
+  import { changelog } from "$lib/stores/app/changelog.svelte";
   import { marked } from "marked";
   import DOMPurify from "dompurify";
 

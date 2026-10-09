@@ -5,13 +5,13 @@
    * Toute modification passe par `prefs.setLangTagMapping` (assaini + persisté
    * + transmis au backend).
    */
-  import { prefs } from "$lib/stores/prefs.store.svelte";
+  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import {
     computeLangTag,
     collapseByLang,
     cloneMapping,
     normalizeAliasKey,
-  } from "$lib/stores/langTags";
+  } from "$lib/stores/files/langTags";
   import type { LangTagMapping, LangTagWhen } from "$lib/stores/types";
   import {
     GripVertical,

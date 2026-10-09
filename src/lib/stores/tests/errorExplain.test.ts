@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { explainError, errorText, formatExplained } from "../errorExplain";
+import { explainError, errorText, formatExplained } from "../encoding/errorExplain";
 
 describe("errorText", () => {
   it("gère string, Error, objet et valeurs vides", () => {

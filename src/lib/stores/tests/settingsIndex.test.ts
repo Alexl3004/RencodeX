@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SETTINGS_INDEX, searchSettings, norm } from "../settingsIndex";
+import { SETTINGS_INDEX, searchSettings, norm } from "../prefs/settingsIndex";
 
 describe("norm", () => {
   it("retire les accents et la casse", () => {

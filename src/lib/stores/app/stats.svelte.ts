@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { EncodeSummary } from "./types";
-import type { EncodedFileRow } from "./encodedFiles";
+import type { EncodeSummary } from "../types";
+import type { EncodedFileRow } from "../files/encodedFiles";
 
 // ── Record d'un fichier ────────────────────────────────────────────────────
 interface FileRecord {

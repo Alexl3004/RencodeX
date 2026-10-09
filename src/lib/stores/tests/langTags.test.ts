@@ -9,7 +9,7 @@ import {
   sanitizeLangTagMapping,
   sanitizeTagText,
   withTagOverrides,
-} from "../langTags";
+} from "../files/langTags";
 import type { LangEntry } from "../types";
 
 type Case = {

@@ -4,7 +4,7 @@
   import { formatSize } from "$lib/utils";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { draggable } from "$lib/actions/draggable";
-  import { computeCopyHint } from "$lib/stores/copyHint";
+  import { computeCopyHint } from "$lib/stores/files/copyHint";
   import {
     X,
     Info,

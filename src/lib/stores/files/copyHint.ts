@@ -1,4 +1,4 @@
-import type { StreamExtra, StreamInfo } from "./types";
+import type { StreamExtra, StreamInfo } from "../types";
 
 /**
  * Détection des fichiers qu'il vaut mieux ne PAS réencoder.

@@ -2,7 +2,7 @@
 <script lang="ts">
   import { X, Keyboard } from "@lucide/svelte";
   import { draggable } from "$lib/actions/draggable";
-  import { shortcutsStore, bindingLabel } from "$lib/stores/shortcuts.store.svelte";
+  import { shortcutsStore, bindingLabel } from "$lib/stores/prefs/shortcuts.store.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 

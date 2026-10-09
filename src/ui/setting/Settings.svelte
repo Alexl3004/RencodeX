@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
+  import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { onMount, tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { downloadDir } from "@tauri-apps/api/path";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { navMemory } from "$lib/stores/nav.svelte";
+  import { navMemory } from "$lib/stores/app/nav.svelte";
   import { Check } from "@lucide/svelte";
   import {
     Monitor,
@@ -31,7 +31,7 @@
   import ShortcutsTab from "./ShortcutsTab.svelte";
   import AboutTab from "./AboutTab.svelte";
   import SettingsSearch from "./SettingsSearch.svelte";
-  import { searchSettings, type SettingsEntry } from "$lib/stores/settingsIndex";
+  import { searchSettings, type SettingsEntry } from "$lib/stores/prefs/settingsIndex";
   import { highlight } from "$lib/searchHighlight";
 
   // ── Types ──────────────────────────────────────────────────────────────────

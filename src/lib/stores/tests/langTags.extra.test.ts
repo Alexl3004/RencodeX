@@ -7,7 +7,7 @@ import {
   normalizeAliasKey,
   sanitizeLangTagMapping,
   sanitizeTagText,
-} from "../langTags";
+} from "../files/langTags";
 import type { LangTagMapping } from "../types";
 
 describe("cloneMapping / defaultLangTagMapping", () => {

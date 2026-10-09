@@ -1,20 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import { toasts } from "$lib/stores/toasts.svelte";
-import { stats } from "./stats.svelte";
+import { toasts } from "$lib/stores/app/toasts.svelte";
+import { stats } from "../app/stats.svelte";
 import type {
   ProgressEvent,
   EncodeSummary,
   SubExtractProgress,
   EncodeJob,
-} from "./types";
-import { formatDuration, formatMb } from "./naming";
-import { prefs } from "./prefs.store.svelte";
-import { filesStore } from "./files.store.svelte";
+} from "../types";
+import { formatDuration, formatMb } from "../naming";
+import { prefs } from "../prefs/prefs.store.svelte";
+import { filesStore } from "../files/files.store.svelte";
 import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
 import { preflightDiskSpace } from "./diskSpace";
-import type { AudioCodec, SubtitleTargetCodec, AppFile } from "./types";
+import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
 

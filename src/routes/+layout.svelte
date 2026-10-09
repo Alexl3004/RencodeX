@@ -1,8 +1,8 @@
 <script lang="ts">
   import "../app.css";
   import { onMount } from "svelte";
-  import { theme } from "$lib/stores/theme.svelte";
-  import { appearance } from "$lib/stores/appearance.svelte";
+  import { theme } from "$lib/stores/appearance/theme.svelte";
+  import { appearance } from "$lib/stores/appearance/appearance.svelte";
 
   let { children } = $props();
 

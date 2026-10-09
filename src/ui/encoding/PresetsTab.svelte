@@ -14,7 +14,7 @@
     GitCompareArrows,
   } from "@lucide/svelte";
   import PresetCompare from "./PresetCompare.svelte";
-  import { audioSummary } from "$lib/stores/presetCompare";
+  import { audioSummary } from "$lib/stores/encoding/presetCompare";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
   const PRESET_META: Record<string, { desc: string; tags: string[] }> = {

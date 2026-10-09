@@ -3,8 +3,8 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
   import type { AppFile, StreamInfo, MediaKind } from "$lib/stores/types";
-  import { detectContentKind, scoreAnime, ANIME_THRESHOLD } from "$lib/stores/mediaKind";
-  import { MEDIA_KIND_LABELS } from "$lib/stores/defaultAudio";
+  import { detectContentKind, scoreAnime, ANIME_THRESHOLD } from "$lib/stores/files/mediaKind";
+  import { MEDIA_KIND_LABELS } from "$lib/stores/encoding/defaultAudio";
   import {
     Tag,
     Captions,
@@ -301,7 +301,7 @@
       multiple: false,
     });
     if (selected && typeof selected === "string") {
-      const { filesStore } = await import("$lib/stores/files.store.svelte");
+      const { filesStore } = await import("$lib/stores/files/files.store.svelte");
       const codec = selected.toLowerCase().endsWith(".ass") ? "ass" : "subrip";
       const defaultLang = "fre";
       filesStore.addExternalSub(file.path, {
@@ -607,7 +607,7 @@
                     class="ctx-ext-track-lang"
                     value={ext.language}
                     onchange={async (e) => {
-                      const { filesStore } = await import("$lib/stores/files.store.svelte");
+                      const { filesStore } = await import("$lib/stores/files/files.store.svelte");
                       const lang = (e.target as HTMLSelectElement).value;
                       filesStore.updateExternalSubLang(menu!.file.path, ext.path, lang);
                       if (!ext.title || LANG_NAMES[ext.language] === ext.title) {
@@ -626,7 +626,7 @@
                     class="ctx-ext-track-remove"
                     title="Supprimer cette piste"
                     onclick={async () => {
-                      const { filesStore } = await import("$lib/stores/files.store.svelte");
+                      const { filesStore } = await import("$lib/stores/files/files.store.svelte");
                       filesStore.removeExternalSub(menu!.file.path, ext.path);
                     }}
                   >

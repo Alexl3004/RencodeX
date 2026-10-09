@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { sidebarCollapsed } from "$lib/stores/sidebar.svelte";
+  import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { navMemory } from "$lib/stores/nav.svelte";
+  import { navMemory } from "$lib/stores/app/nav.svelte";
   import { tick } from "svelte";
   import SettingsSearch from "$components/setting/SettingsSearch.svelte";
-  import { searchEncoding, type EncodingEntry } from "$lib/stores/sectionsIndex";
+  import { searchEncoding, type EncodingEntry } from "$lib/stores/prefs/sectionsIndex";
   import { highlight } from "$lib/searchHighlight";
   import { Zap, Video, Volume2, Box, Subtitles, Languages, Headphones, MessageSquare } from "@lucide/svelte";
 

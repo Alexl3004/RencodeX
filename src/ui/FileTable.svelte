@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
+  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { toasts } from "$lib/stores/toasts.svelte";
+  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { type AppFile } from "$lib/stores/types";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
   import FileInfoModal from "$components/modals/FileInfoModal.svelte";

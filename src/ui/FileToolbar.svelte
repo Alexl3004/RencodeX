@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { withShortcut } from "$lib/stores/shortcuts.store.svelte";
+  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";

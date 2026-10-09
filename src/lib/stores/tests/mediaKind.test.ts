@@ -5,7 +5,7 @@ import {
   isAnimeContent,
   scoreAnime,
   type KindInput,
-} from "../mediaKind";
+} from "../files/mediaKind";
 
 const MIN = 60;
 const f = (audio_langs: string[], extra: Partial<KindInput> = {}): KindInput => ({ audio_langs, ...extra });

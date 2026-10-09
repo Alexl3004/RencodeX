@@ -12,7 +12,7 @@ function stubStorage(initial: Record<string, string> = {}) {
 
 async function load() {
   vi.resetModules();
-  return await import("../sidebar.svelte");
+  return await import("../app/sidebar.svelte");
 }
 
 describe("sidebar store", () => {

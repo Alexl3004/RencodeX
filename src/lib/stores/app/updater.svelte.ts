@@ -7,9 +7,9 @@
 // Paramètres › À propos, qui partage le même état (store `about`).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { about } from "$lib/stores/about.svelte";
+import { about } from "$lib/stores/app/about.svelte";
 import { encoder } from "$lib/stores/encoder.svelte";
-import { toasts } from "$lib/stores/toasts.svelte";
+import { toasts } from "$lib/stores/app/toasts.svelte";
 
 /** Vérifie silencieusement au démarrage et propose (sans imposer) l'installation. */
 export async function checkForUpdateAtStartup() {
