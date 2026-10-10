@@ -4,6 +4,7 @@
 // variables CSS posées sur <html>. Logique pure : appearanceModel.ts.
 
 import { theme, isValidHex, type ThemeCombo } from "./theme.svelte";
+import { DEFAULT_TOAST_PREFS, sanitizeToastPrefs, type ToastPrefs } from "./toastPrefsModel";
 import {
   DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, listThemes, parseThemesFile,
   sanitizeAppearance, sanitizeFontName, uniqueLabel,
@@ -199,6 +200,7 @@ function createAppearance() {
     get density() { return s.density; },
     get fontScale() { return s.fontScale; },
     get radius() { return s.radius; },
+    get toast(): ToastPrefs { return s.toast; },
     get sidebarWidth() { return s.sidebarWidth; },
     get showNavDesc() { return s.showNavDesc; },
     get fontUi() { return s.fontUi; },
@@ -218,6 +220,8 @@ function createAppearance() {
     setDensity(v: Density)  { update({ density: v }); },
     setFontScale(v: FontScale) { update({ fontScale: v }); },
     setRadius(v: number)    { update({ radius: v }); },
+    setToast(patch: Partial<ToastPrefs>) { update({ toast: sanitizeToastPrefs({ ...s.toast, ...patch }) }); },
+    resetToast()            { update({ toast: { ...DEFAULT_TOAST_PREFS } }); },
     setSidebarWidth(v: number) { update({ sidebarWidth: v }); },
     setShowNavDesc(v: boolean) { update({ showNavDesc: v }); },
     setFontUi(v: string)    { update({ fontUi: sanitizeFontName(v) }); },

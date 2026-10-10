@@ -6,6 +6,7 @@
 // Application au DOM et persistance : appearance.svelte.ts.
 
 import { isValidHex, DARK_COMBOS, LIGHT_COMBOS } from "./theme.svelte";
+import { DEFAULT_TOAST_PREFS, sanitizeToastPrefs, type ToastPrefs } from "./toastPrefsModel";
 
 export type Density = "compact" | "normal" | "comfortable";
 export type FontScale = "small" | "normal" | "large" | "xlarge";
@@ -66,6 +67,8 @@ export interface AppearanceSettings {
   themeOverrides: Record<string, ThemeOverride>;
   /** Ids des thèmes par défaut supprimés de la liste. */
   hiddenThemes:   string[];
+  /** Notifications (toasts) : position, animations, durée… */
+  toast:          ToastPrefs;
 }
 
 export const FONT_SCALE_FACTOR: Record<FontScale, number> = { small: 0.92, normal: 1, large: 1.1, xlarge: 1.2 };
@@ -100,6 +103,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   customThemes: [],
   themeOverrides: {},
   hiddenThemes: [],
+  toast: { ...DEFAULT_TOAST_PREFS },
 };
 
 const DENSITY_FACTOR: Record<Density, number> = { compact: 0.85, normal: 1, comfortable: 1.15 };
@@ -190,7 +194,7 @@ export function listThemes(s: Pick<AppearanceSettings, "customThemes" | "themeOv
 /** Réglages valides à partir de n'importe quoi (stockage ancien, corrompu, partiel). */
 export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   const d = DEFAULT_APPEARANCE;
-  if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [] };
+  if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], toast: { ...DEFAULT_TOAST_PREFS } };
   const r = raw as Record<string, unknown>;
 
   const scale = num(r.uiScale, d.uiScale);
@@ -215,6 +219,7 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     customThemes: themes,
     themeOverrides: sanitizeOverrides(r.themeOverrides),
     hiddenThemes: sanitizeHidden(r.hiddenThemes),
+    toast: sanitizeToastPrefs(r.toast),
   };
 }
 

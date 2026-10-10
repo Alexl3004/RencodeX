@@ -43,6 +43,11 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "interface", label: "Polices",                 section: I, keywords: "font typographie texte monospace code" },
   { tab: "interface", label: "Couleurs d'état",         section: I, keywords: "succès erreur avertissement vert rouge orange danger warning" },
   { tab: "interface", label: "Mes thèmes",              section: I, keywords: "personnalisé enregistrer exporter importer partager thème" },
+  { tab: "interface", label: "Notifications : position",            section: I, anchor: "Notifications", keywords: "toast bulle alerte coin haut bas gauche droite centre emplacement" },
+  { tab: "interface", label: "Notifications : animations",           section: I, anchor: "Animation d'entrée", keywords: "toast entrée sortie fondu glissement zoom rebond flou balayage vitesse mouvement" },
+  { tab: "interface", label: "Notifications : durée d'affichage",    section: I, anchor: "Durée d'affichage", keywords: "toast temps secondes disparition persistant" },
+  { tab: "interface", label: "Notifications : largeur et nombre",    section: I, anchor: "Largeur", keywords: "toast taille empilement maximum visibles compact large" },
+  { tab: "interface", label: "Notifications : barre et survol",      section: I, anchor: "barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
   { tab: "ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur" },

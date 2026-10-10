@@ -1,261 +1,312 @@
 <script lang="ts">
-  import { CircleCheck, CircleAlert, Info, AlertTriangle, X } from "@lucide/svelte";
-  import { toasts, type Toast } from "$lib/stores/app/toasts.svelte";
+  import { CircleCheck, CircleAlert, TriangleAlert, Info, LoaderCircle, X } from "@lucide/svelte";
+  import { flip } from "svelte/animate";
+  import { toasts, type Toast, type ToastType } from "$lib/stores/app/toasts.svelte";
+  import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import {
+    positionInfo, TOAST_SPEED_FACTOR, TOAST_DURATION_FACTOR, TOAST_WIDTH_PX,
+  } from "$lib/stores/appearance/toastPrefsModel";
+  import { toastEnter, toastExit } from "$lib/stores/appearance/toastTransitions";
 
-  const CONFIG = {
-    success: { Icon: CircleCheck,  accent: "var(--color-success)", bg: "color-mix(in srgb, var(--color-success) 8%, var(--color-panel))"  },
-    error:   { Icon: CircleAlert,  accent: "var(--color-danger)",  bg: "color-mix(in srgb, var(--color-danger)  8%, var(--color-panel))"  },
-    warn:    { Icon: AlertTriangle, accent: "var(--color-warning)", bg: "color-mix(in srgb, var(--color-warning) 8%, var(--color-panel))"  },
-    info:    { Icon: Info,         accent: "var(--color-accent)",  bg: "color-mix(in srgb, var(--color-accent)  8%, var(--color-panel))"  },
-  } as const;
+  const CONFIG: Record<ToastType, { Icon: typeof Info; accent: string; label: string; urgent: boolean }> = {
+    success: { Icon: CircleCheck,   accent: "var(--color-success)", label: "Succès",         urgent: false },
+    error:   { Icon: CircleAlert,   accent: "var(--color-danger)",  label: "Erreur",         urgent: true  },
+    warn:    { Icon: TriangleAlert, accent: "var(--color-warning)", label: "Avertissement",  urgent: true  },
+    info:    { Icon: Info,          accent: "var(--color-accent)",  label: "Information",    urgent: false },
+    loading: { Icon: LoaderCircle,  accent: "var(--color-accent)",  label: "En cours",       urgent: false },
+  };
 
-  let hoveredId = $state<number | null>(null);
+  // ── Réglages utilisateur (Paramètres › Interface › Notifications) ─────────
+  const prefs = $derived(appearance.toast);
+  const geo   = $derived(positionInfo(prefs.position));
+  // Les transitions Svelte sont en JS : la règle CSS globale prefers-reduced-motion ne les couvre pas.
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const speed = $derived(TOAST_SPEED_FACTOR[prefs.speed]);
+  const flipMs = () => (reduced() ? 0 : Math.round(180 * speed));
+  const enterP = $derived({ kind: prefs.enter, pos: prefs.position, speed });
+  const exitP  = $derived({ kind: prefs.exit,  pos: prefs.position, speed });
+  const enterFn = (node: Element) => toastEnter(node, reduced() ? { ...enterP, kind: "none" } : enterP);
+  const exitFn  = (node: Element) => toastExit(node,  reduced() ? { ...exitP,  kind: "none" } : exitP);
 
-  function dismiss(id: number) { toasts.remove(id); }
+  // Le store ne connaît pas les réglages : on les lui pousse.
+  $effect(() => {
+    toasts.setMaxVisible(prefs.max);
+    toasts.setDurationScale(TOAST_DURATION_FACTOR[prefs.duration]);
+  });
 
-  function progressPct(t: Toast, now: number): number {
-    if (t.duration <= 0) return 100;
-    return Math.max(0, 100 - ((now - t.addedAt) / t.duration) * 100);
+  // En haut, le plus récent est tout en haut (au plus près du bord) ; en bas, tout en bas.
+  const ordered = $derived(geo.top ? [...toasts.items].reverse() : toasts.items);
+
+  // ── Focus : on mémorise d'où l'on vient pour le rendre après Échap ──────────
+  let returnTo: HTMLElement | null = null;
+  function onFocusIn(e: FocusEvent) {
+    const from = e.relatedTarget as HTMLElement | null;
+    if (from && !(e.currentTarget as HTMLElement).contains(from)) returnTo = from;
   }
 
-  let now = $state(Date.now());
-  $effect(() => {
-    const id = setInterval(() => { now = Date.now(); }, 50);
-    return () => clearInterval(id);
-  });
+  function dismiss(t: Toast, viaKeyboard = false) {
+    toasts.remove(t.id);
+    if (viaKeyboard) {
+      const r = returnTo;
+      returnTo = null;
+      queueMicrotask(() => (r && r.isConnected ? r.focus() : (document.activeElement as HTMLElement | null)?.blur()));
+    }
+  }
+
+  function runAction(t: Toast) {
+    t.action!.onClick();
+    if (!t.action!.keepOpen) dismiss(t);
+  }
+
+  function onKeydown(e: KeyboardEvent, t: Toast) {
+    if (e.key === "Escape") { e.stopPropagation(); dismiss(t, true); }
+  }
 </script>
 
-<div class="toast-stack" role="region" aria-label="Notifications" aria-live="polite">
-  {#each toasts.items as toast (toast.id)}
+<div
+  class="toast-stack"
+  role="region"
+  aria-label="Notifications"
+  data-pos={prefs.position}
+  style="--toast-w: {TOAST_WIDTH_PX[prefs.width]}px;"
+>
+  {#each ordered as toast (toast.id)}
     {@const cfg = CONFIG[toast.type]}
-    {@const pct = progressPct(toast, now)}
-    {@const paused = hoveredId === toast.id}
-
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
       class="toast"
-      style="--accent: {cfg.accent}; --toast-bg: {cfg.bg};"
-      onmouseenter={() => (hoveredId = toast.id)}
-      onmouseleave={() => (hoveredId = null)}
-      role="alert"
+      class:toast--pausable={prefs.pauseOnHover}
+      data-type={toast.type}
+      data-accent={prefs.accentBar ? "on" : "off"}
+      role={cfg.urgent ? "alert" : "status"}
+      style="--accent: {cfg.accent};"
+      onmouseenter={() => { if (prefs.pauseOnHover) toasts.pause(toast.id); }}
+      onmouseleave={(e) => { if (prefs.pauseOnHover && !e.currentTarget.matches(":focus-within")) toasts.resume(toast.id); }}
+      onfocusin={(e) => { onFocusIn(e); toasts.pause(toast.id); }}
+      onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) toasts.resume(toast.id); }}
+      onkeydown={(e) => onKeydown(e, toast)}
+      in:enterFn
+      out:exitFn
+      animate:flip={{ duration: flipMs() }}
     >
-      <!-- Barre de progression (haut) -->
-      {#if toast.duration > 0}
-        <div class="toast-progress-track">
-          <div
-            class="toast-progress-bar"
-            style="width: {pct}%; transition: width {paused ? 'none' : '50ms linear'};"
-          ></div>
-        </div>
-      {/if}
-
-      <!-- Corps -->
       <div class="toast-body">
-        <!-- Icône dans bulle colorée -->
-        <div class="toast-icon-wrap">
-          <cfg.Icon class="w-4 h-4" />
-        </div>
+        <span class="toast-icon" aria-hidden="true">
+          <cfg.Icon class="size-4 {toast.type === 'loading' ? 'animate-spin' : ''}" />
+        </span>
 
         <div class="toast-text">
+          <span class="sr-only">{cfg.label} : </span>
           {#if toast.title}
-            <span class="toast-title">{toast.title}</span>
+            <div class="toast-title-row">
+              <span class="toast-title">{toast.title}</span>
+              {#if toast.count > 1}
+                <span class="toast-count" title="{toast.count} occurrences">×{toast.count}</span>
+              {/if}
+            </div>
+            <span class="toast-msg toast-msg--sub">{toast.message}</span>
+          {:else}
+            <span class="toast-msg">
+              {toast.message}
+              {#if toast.count > 1}<span class="toast-count" title="{toast.count} occurrences">×{toast.count}</span>{/if}
+            </span>
           {/if}
-          <span class="toast-msg" class:toast-msg--sub={!!toast.title}>{toast.message}</span>
+
+          {#if toast.action}
+            <div class="toast-actions">
+              <button
+                type="button"
+                class="toast-btn"
+                class:toast-btn--primary={toast.action.emphasis === "primary"}
+                onclick={() => runAction(toast)}
+              >
+                {toast.action.label}
+              </button>
+            </div>
+          {/if}
         </div>
 
-        <div class="toast-right">
-          {#if toast.count > 1}
-            <span class="toast-count" title="{toast.count} occurrences">×{toast.count}</span>
-          {/if}
-          <button class="toast-close" onclick={() => dismiss(toast.id)} aria-label="Fermer">
-            <X class="w-3 h-3" />
-          </button>
-        </div>
+        <button type="button" class="toast-close" onclick={() => dismiss(toast)} aria-label="Fermer la notification">
+          <X class="size-3.5" aria-hidden="true" />
+        </button>
       </div>
 
-      <!-- Action CTA -->
-      {#if toast.action}
-        <div class="toast-action-row">
-          <button
-            class="toast-action-btn"
-            onclick={() => { toast.action!.onClick(); dismiss(toast.id); }}
-          >
-            {toast.action.label}
-          </button>
-        </div>
+      {#if toast.duration > 0 && prefs.showProgress}
+        {#key toast.addedAt}
+          <div class="toast-countdown" aria-hidden="true" style="--dur: {toast.duration}ms;"></div>
+        {/key}
       {/if}
     </div>
   {/each}
 </div>
 
 <style>
-  /* ── Conteneur ── */
+  /* ── Conteneur ─────────────────────────────────────────────────────────────
+     Position réglable (data-pos). En bas : au-dessus du bandeau de progression.
+     En haut : sous la TopBar. Le plus récent est toujours au plus près du bord. */
   .toast-stack {
+    --toast-w: 380px;               /* écrasé inline selon le réglage de largeur */
+    --toast-inset: 16px;
+    --toast-dock-h: 30px;           /* = .progress-dock dans +page.svelte */
+    --toast-top: 56px;              /* TopBar (≈ 40 px) + marge */
+
     position: fixed;
-    top: 1rem;
-    right: 1rem;
     z-index: 9999;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--sp-4);
+    width: min(var(--toast-w), calc(100vw - 2 * var(--toast-inset)));
+    max-height: calc(100vh - var(--toast-top) - var(--toast-dock-h) - 2 * var(--toast-inset));
     pointer-events: none;
-    align-items: flex-end;
-    width: 360px;
   }
+  .toast-stack[data-pos^="top"]    { top: var(--toast-top); }
+  .toast-stack[data-pos^="bottom"] { bottom: calc(var(--toast-dock-h) + var(--toast-inset)); }
+  .toast-stack[data-pos$="left"]   { left: var(--toast-inset); }
+  .toast-stack[data-pos$="right"]  { right: var(--toast-inset); }
+  .toast-stack[data-pos$="center"] { left: 0; right: 0; margin-inline: auto; }
 
-  /* ── Carte toast ── */
+  /* ── Carte ───────────────────────────────────────────────────────────────── */
   .toast {
-    pointer-events: all;
-    width: 100%;
-    background: var(--toast-bg);
-    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--color-border));
-    border-radius: var(--radius-md);
-    box-shadow:
-      0 4px 16px rgba(0, 0, 0, 0.28),
-      0 1px 4px  rgba(0, 0, 0, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    position: relative;
+    pointer-events: auto;
     overflow: hidden;
-    animation: toast-in 0.25s cubic-bezier(0.34, 1.3, 0.64, 1) both;
-    backdrop-filter: blur(8px);
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-family: var(--font-ui), sans-serif;
+    box-shadow:
+      0 8px 24px rgb(0 0 0 / 0.36),
+      0 1px 3px  rgb(0 0 0 / 0.24);
+  }
+  :global(.light) .toast {
+    box-shadow:
+      0 8px 20px rgb(0 0 0 / 0.14),
+      0 1px 3px  rgb(0 0 0 / 0.12);
   }
 
-  @keyframes toast-in {
-    from { opacity: 0; transform: translateX(16px) scale(0.97); }
-    to   { opacity: 1; transform: translateX(0)    scale(1);    }
-  }
+  .toast[data-accent="off"]::before { display: none; }
+  .toast[data-accent="off"] .toast-body { padding-left: var(--sp-5); }
 
-  /* ── Barre de progression ── */
-  .toast-progress-track {
-    height: 2px;
-    background: color-mix(in srgb, var(--accent) 15%, transparent);
-  }
-  .toast-progress-bar {
-    height: 100%;
+  /* Filet d'état : renfort visuel, jamais seul porteur de l'info (icône + libellé SR). */
+  .toast::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
     background: var(--accent);
-    opacity: 0.8;
-    border-radius: 0 1px 1px 0;
   }
 
-  /* ── Corps ── */
   .toast-body {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 12px 12px 12px 14px;
+    gap: var(--sp-5);
+    padding: var(--sp-5) var(--sp-4) var(--sp-5) calc(var(--sp-5) + 3px + var(--sp-2));
   }
 
-  /* Icône dans cercle coloré semi-transparent */
-  .toast-icon-wrap {
+  /* Icône nue (pas de pastille teintée : une teinte sur fond fait tomber le contraste < 3:1). */
+  .toast-icon {
     flex-shrink: 0;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-    display: flex;
+    display: inline-flex;
+    height: 20px;            /* = hauteur de ligne du texte → alignement optique */
     align-items: center;
-    justify-content: center;
     color: var(--accent);
-    margin-top: 1px;
   }
 
-  /* Texte */
   .toast-text {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 0;
-    padding-top: 4px;
   }
 
+  .toast-title-row { display: flex; align-items: center; gap: var(--sp-3); }
   .toast-title {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
+    font-size: var(--fs-sm);       /* 12 px */
+    font-weight: 600;
+    line-height: 20px;
     color: var(--color-text);
-    line-height: 1.3;
-    letter-spacing: 0.01em;
   }
-
   .toast-msg {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);       /* 12 px, plancher de lisibilité pour les toasts */
+    line-height: 20px;
     color: var(--color-text);
-    line-height: 1.45;
-    word-break: break-word;
-    white-space: pre-line;
+    white-space: pre-line;         /* conserve les \n (diskSpace, errorExplain) */
+    overflow-wrap: anywhere;       /* chemins / noms de fichiers longs */
+    max-height: 10em;
+    overflow-y: auto;
   }
+  .toast-msg--sub { color: var(--color-subtext); }   /* ≥ 5,6:1 sur --color-panel */
 
-  .toast-msg--sub {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-
-  /* Zone droite : badge + bouton fermer */
-  .toast-right {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-    padding-top: 2px;
-  }
-
-  /* Badge dédoublonnage */
+  /* Compteur de doublons : neutre, plus de texte blanc sur accent (≈ 2,2:1 en thème Default). */
   .toast-count {
+    display: inline-block;
+    min-width: 20px;
+    padding: 0 var(--sp-3);
+    border: 1px solid var(--color-border2);
+    border-radius: var(--radius-full);
+    background: var(--color-panel2);
+    color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
-    font-weight: 700;
-    padding: 1px 5px;
-    border-radius: var(--radius-full);
-    background: var(--accent);
-    color: #fff;
-    min-width: 20px;
+    font-weight: 600;
+    line-height: 16px;
     text-align: center;
-    line-height: 1.6;
+    vertical-align: 1px;
+    margin-left: var(--sp-2);
   }
+  .toast-title-row .toast-count { margin-left: 0; }
 
-  /* Bouton fermer */
+  /* ── Actions ─────────────────────────────────────────────────────────────── */
+  .toast-actions { display: flex; gap: var(--sp-4); margin-top: var(--sp-4); }
+  .toast-btn {
+    height: var(--ctl-h-md);       /* 28 px */
+    padding: 0 var(--sp-6);
+    border: 1px solid var(--color-border2);
+    border-radius: var(--radius-sm);
+    background: var(--color-panel2);
+    color: var(--color-text);      /* texte neutre : l'accent d'état n'a pas 4,5:1 */
+    font-family: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .toast-btn:hover { background: var(--color-muted); border-color: var(--color-subtext2); }
+  .toast-btn:active { background: var(--color-panel); }
+  /* Même paire que .btn-primary dans app.css (couleurs déjà validées par le thème). */
+  .toast-btn--primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+  .toast-btn--primary:hover { background: color-mix(in srgb, var(--color-accent) 82%, white); border-color: transparent; }
+
+  /* ── Fermer : 24 × 24, toujours visible (pas de bouton révélé au survol) ─── */
   .toast-close {
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: var(--ctl-h-sm);        /* 24 px — minimum WCAG 2.2 (2.5.8) */
+    height: var(--ctl-h-sm);
+    margin-top: -2px;
+    border: 0;
     border-radius: var(--radius-xs);
-    border: 1px solid transparent;
     background: transparent;
-    color: var(--color-subtext2);
+    color: var(--color-subtext);
     cursor: pointer;
-    transition: color 0.1s, background 0.1s, border-color 0.1s;
+    transition: color 0.1s, background 0.1s;
   }
-  .toast-close:hover {
-    color: var(--color-text);
-    background: color-mix(in srgb, var(--color-border) 60%, transparent);
-    border-color: var(--color-border);
-  }
+  .toast-close:hover { color: var(--color-text); background: var(--color-muted); }
 
-  /* CTA action */
-  .toast-action-row {
-    padding: 0 12px 10px 14px;
-    display: flex;
-    justify-content: flex-end;
-  }
-  .toast-action-btn {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    padding: 4px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--accent);
-    background: transparent;
-    color: var(--accent);
-    cursor: pointer;
-    letter-spacing: 0.04em;
-    transition: background 0.12s, color 0.12s;
-  }
-  .toast-action-btn:hover {
+  /* ── Compte à rebours : transform (GPU), 0 JS, pause native au survol/focus ─ */
+  .toast-countdown {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
     background: var(--accent);
-    color: #fff;
+    opacity: 0.55;
+    transform-origin: left center;
+    animation: toast-countdown var(--dur) linear forwards;
   }
+  .toast--pausable:hover .toast-countdown,
+  .toast:focus-within .toast-countdown { animation-play-state: paused; }
+  @keyframes toast-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 </style>

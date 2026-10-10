@@ -145,3 +145,78 @@ describe("action", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 });
+
+describe("pause / resume", () => {
+  it("pause fige le timer, resume le relance avec le temps restant", () => {
+    const id = toasts.info("pausable", { duration: 4000 });
+    vi.advanceTimersByTime(1000);
+    toasts.pause(id);
+    vi.advanceTimersByTime(60_000);
+    expect(toasts.items).toHaveLength(1);       // toujours là malgré 60 s
+    toasts.resume(id);
+    vi.advanceTimersByTime(2999);
+    expect(toasts.items).toHaveLength(1);       // restait 3000 ms
+    vi.advanceTimersByTime(1);
+    expect(toasts.items).toHaveLength(0);
+  });
+
+  it("pause / resume sont sans effet sur un toast persistant", () => {
+    const id = toasts.error("persistant");
+    toasts.pause(id);
+    toasts.resume(id);
+    vi.advanceTimersByTime(60_000);
+    expect(toasts.items).toHaveLength(1);
+  });
+});
+
+describe("dédoublonnage : timer réarmé", () => {
+  it("le toast ne disparaît pas à l'échéance d'origine", () => {
+    toasts.info("répété", { duration: 1000 });
+    vi.advanceTimersByTime(900);
+    toasts.info("répété", { duration: 1000 });
+    vi.advanceTimersByTime(500);                // 1400 ms depuis le 1er ajout
+    expect(toasts.items).toHaveLength(1);
+    vi.advanceTimersByTime(500);
+    expect(toasts.items).toHaveLength(0);
+  });
+});
+
+describe("plafond : un toast persistant survit", () => {
+  it("éjecte le plus ancien toast temporaire plutôt qu'une erreur persistante", () => {
+    toasts.error("à garder");
+    for (let i = 1; i <= 5; i++) toasts.info(`t${i}`);
+    expect(toasts.items).toHaveLength(5);
+    expect(toasts.items.some(t => t.message === "à garder")).toBe(true);
+    expect(toasts.items.some(t => t.message === "t1")).toBe(false);
+  });
+});
+
+describe("réglages poussés par l'UI", () => {
+  afterEach(() => { toasts.setMaxVisible(5); toasts.setDurationScale(1); });
+
+  it("setMaxVisible change le plafond", () => {
+    toasts.setMaxVisible(3);
+    for (let i = 1; i <= 4; i++) toasts.info(`t${i}`);
+    expect(toasts.items.map(t => t.message)).toEqual(["t2", "t3", "t4"]);
+  });
+
+  it("setDurationScale met à l'échelle les durées finies, pas les persistantes", () => {
+    toasts.setDurationScale(2);
+    toasts.info("fini", { duration: 1000 });
+    toasts.error("persistant");
+    expect(toasts.items[0].duration).toBe(2000);
+    expect(toasts.items[1].duration).toBe(0);
+  });
+});
+
+describe("loading / update", () => {
+  it("loading est persistant ; update le transforme et réarme sa durée", () => {
+    const id = toasts.loading("Extraction…");
+    expect(toasts.items[0].duration).toBe(0);
+    toasts.update(id, { type: "success", message: "Terminé" });
+    expect(toasts.items[0].type).toBe("success");
+    expect(toasts.items[0].duration).toBeGreaterThan(0);
+    vi.advanceTimersByTime(4000);
+    expect(toasts.items).toHaveLength(0);
+  });
+});
