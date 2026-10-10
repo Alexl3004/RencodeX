@@ -238,6 +238,11 @@ export interface AppFile {
   stream_extras?: StreamExtra[];
   /** Pistes de sous-titres externes associées à ce fichier avant encodage */
   external_subs: ExternalSubtitleTrack[];
+  /**
+   * Préréglage d'encodage propre à ce fichier (id d'un `EncodePreset`).
+   * Absent / null = réglages globaux. Persisté avec la session.
+   */
+  preset_id?: string | null;
 }
 
 export interface SubExtractProgress {

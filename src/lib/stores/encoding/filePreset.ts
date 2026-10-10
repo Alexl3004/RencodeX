@@ -1,0 +1,109 @@
+// filePreset.ts
+// Préréglage d'encodage propre à un fichier : fusionne les réglages globaux et
+// ceux d'un `EncodePreset` pour produire les réglages EFFECTIFS d'un fichier.
+// Pur (aucune dépendance Svelte / Tauri) → testable seul.
+// Écriture : prefs.settingsFor() · lecture : buildJob, noms de sortie, estimations, UI.
+//
+// Périmètre : seuls les réglages qui décident COMMENT un fichier est encodé sont
+// surchargés (vidéo, audio, conteneur, piste par défaut). Les langues à garder
+// (déjà par fichier) et le nommage (global) ne sont jamais touchés.
+
+import type {
+  AudioCodecRules,
+  ContainerFormat,
+  EncodePreset,
+  MultipassMode,
+  VideoMode,
+} from "../types";
+import { cloneDefaultAudioRules, type DefaultAudioRules } from "./defaultAudio";
+
+/** Réglages d'encodage effectifs d'un fichier. */
+export interface EncodeSettings {
+  crf:               number;
+  preset:            string;
+  videoMode:         VideoMode;
+  audioCodecRules:   AudioCodecRules;
+  audioBitrate:      number;
+  spatialAq:         boolean;
+  temporalAq:        boolean;
+  aqStrength:        number;
+  multipass:         MultipassMode;
+  container:         ContainerFormat;
+  defaultSubLang:    string;
+  defaultAudioRules: DefaultAudioRules;
+}
+
+/** Applique `p` sur `base` ; les champs optionnels absents du préréglage sont conservés. */
+export function overlayPreset(base: EncodeSettings, p: EncodePreset | null | undefined): EncodeSettings {
+  if (!p) return base;
+  return {
+    crf:             p.crf,
+    preset:          p.preset,
+    videoMode:       p.videoMode,
+    audioCodecRules: { ...p.audioCodecRules },
+    audioBitrate:    p.audioBitrate,
+    spatialAq:       p.spatialAq,
+    temporalAq:      p.temporalAq,
+    aqStrength:      p.aqStrength,
+    multipass:       p.multipass,
+    container:       p.container ?? base.container,
+    defaultSubLang:  p.defaultSubLang ?? base.defaultSubLang,
+    defaultAudioRules:
+      p.defaultAudioRules !== undefined
+        ? cloneDefaultAudioRules(p.defaultAudioRules)
+        : base.defaultAudioRules,
+  };
+}
+
+/** Situation d'un fichier vis-à-vis des préréglages. */
+export type FilePresetState =
+  | { kind: "global" }                                   // aucun préréglage propre : réglages globaux
+  | { kind: "preset"; preset: EncodePreset }             // préréglage valide
+  | { kind: "missing"; id: string };                     // préréglage supprimé ou masqué depuis
+
+export function resolveFilePreset(
+  presetId: string | null | undefined,
+  presets: readonly EncodePreset[],
+): FilePresetState {
+  if (!presetId) return { kind: "global" };
+  const preset = presets.find((p) => p.id === presetId);
+  return preset ? { kind: "preset", preset } : { kind: "missing", id: presetId };
+}
+
+/** Courte description d'un préréglage pour l'infobulle : « CRF 24 · P7 » ou « Copie vidéo ». */
+export function presetSummary(p: Pick<EncodePreset, "crf" | "preset" | "videoMode">): string {
+  return p.videoMode === "copy" ? "Copie vidéo" : `CRF ${p.crf} · ${p.preset.toUpperCase()}`;
+}
+
+/**
+ * Texte de la cellule du tableau.
+ * `globalLabel` = nom du préréglage global actif (« Custom » s'il est modifié à la main).
+ */
+export function filePresetCell(
+  state: FilePresetState,
+  globalLabel: string,
+): { text: string; title: string; own: boolean; missing: boolean } {
+  switch (state.kind) {
+    case "preset":
+      return {
+        text: state.preset.label,
+        title: `Préréglage propre à ce fichier — ${presetSummary(state.preset)}`,
+        own: true,
+        missing: false,
+      };
+    case "missing":
+      return {
+        text: globalLabel,
+        title: "Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.",
+        own: false,
+        missing: true,
+      };
+    default:
+      return {
+        text: globalLabel,
+        title: "Réglages globaux (préréglage actif)",
+        own: false,
+        missing: false,
+      };
+  }
+}

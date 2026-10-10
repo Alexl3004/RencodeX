@@ -1,7 +1,6 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { buildOutputName, computeTag, computeVideoCodecTag } from "$lib/stores/naming";
   import type { AppFile, CleanedName } from "$lib/stores/types";
   import { Loader2, RefreshCw, CircleCheck, X, Pencil } from "@lucide/svelte";
@@ -38,9 +37,11 @@
       encoder.selAudio,
       encoder.selSubs,
     );
-    const codecTag = computeVideoCodecTag(file.streams, encoder.videoMode, encoder.codecFormat);
-    // Codec audio effectif depuis la règle __default__ des prefs — évite le hardcode "AAC"
-    const defaultAudioRule = prefs.audioCodecRules["__default__"];
+    // Réglages effectifs du fichier (préréglage propre, sinon réglages globaux)
+    const eff = encoder.settingsFor(file.preset_id);
+    const codecTag = computeVideoCodecTag(file.streams, eff.videoMode, encoder.codecFormat);
+    // Codec audio effectif depuis la règle __default__ — évite le hardcode "AAC"
+    const defaultAudioRule = eff.audioCodecRules["__default__"];
     const audioCodecTag = defaultAudioRule?.action === "copy"
       ? `${defaultAudioRule.targetCodec.toUpperCase()} copy`
       : (defaultAudioRule?.targetCodec?.toUpperCase() ?? "AAC");
@@ -62,7 +63,7 @@
         tagSeparator:    encoder.tagSeparator,
         providerCase:    encoder.providerCase,
         keepJapaneseVer: encoder.keepJapaneseVer,
-        videoMode:       encoder.videoMode,
+        videoMode:       eff.videoMode,
       },
     );
   });

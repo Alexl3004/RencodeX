@@ -257,6 +257,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Extraction de sous-titres (SRT/ASS), annulable                                                                                                    | ✅                                                       |
 | 6 presets intégrés + presets d'encodage **personnalisés** + presets audio personnalisés                                                           | ✅                                                       |
 | Comparaison de presets (`PresetCompare`)                                                                                                          | ✅                                                       |
+| Préréglage d'encodage **par fichier** (menu contextuel, colonne « Préréglage », multi-sélection)                                                  | ✅                                                       |
 | Nommage par tags (14 tags, ordre et activation configurables) **ou** par template libre (film / série / anime)                                    | ✅                                                       |
 | Tags de langue éditables (règles + alias + régions VFF/VFQ)                                                                                       | ✅                                                       |
 | Listes personnalisables : groupes de release, tags techniques, providers, sources (+ alias)                                                       | ✅                                                       |
@@ -310,7 +311,7 @@ Six onglets principaux (`Ctrl+1` … `Ctrl+6`) :
 | **Logs**         | Console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées                   |
 | **Paramètres**   | Application : Interface, FFmpeg, Chemins, Raccourcis · Intégrations : Discord (Connexion, Notifications) · Système : Environnement, Transfert, À propos ; recherche dans les réglages |
 
-Le tableau de fichiers offre tri, filtre, surlignage de recherche, colonnes masquables, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. La barre du haut affiche un **statut global** (inactif, prêt, en cours avec pourcentage, en pause, terminé, erreurs). Pendant un encodage, « Encoder » est remplacé par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; pendant une extraction, « Extraire » devient « Annuler ». La progression tient dans une **bande d'une ligne** (`ProgressStrip`) et les estimations sont dans la barre de statut. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Les menus latéraux internes se réduisent en icônes seules (`Ctrl+B`). Le tableau affiche des pastilles de statut (`StatusPill`) ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
+Le tableau de fichiers offre tri, filtre, surlignage de recherche, colonnes masquables, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. La barre du haut affiche un **statut global** (inactif, prêt, en cours avec pourcentage, en pause, terminé, erreurs). Pendant un encodage, « Encoder » est remplacé par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; pendant une extraction, « Extraire » devient « Annuler ». La progression tient dans une **bande d'une ligne** (`ProgressStrip`) et les estimations sont dans la barre de statut. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Les menus latéraux internes se réduisent en icônes seules (`Ctrl+B`). Le tableau affiche des pastilles de statut (`StatusPill`) et une colonne **Préréglage** (masquable) qui indique le préréglage appliqué à chaque fichier ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
 
 Une fenêtre fait 800 × 850 px par défaut (minimum 800 × 700) ; sa taille et sa position sont mémorisées.
 
@@ -538,6 +539,21 @@ Six presets intégrés ; en appliquer un règle CRF, preset NVENC, mode vidéo, 
 | Copie / Remux                  | —   | —     | **copy**   | Tout copier          | 192   | non                        | disabled  |
 | Vidéo copiée · audio réencodé  | —   | —     | **copy**   | Tout réencoder (AAC) | 192   | non                        | disabled  |
 
+### Préréglage par fichier
+
+Un fichier peut avoir son **propre préréglage**, différent de celui de l'onglet Encodage : clic droit → **Préréglage** → choisir un préréglage (intégré ou personnalisé), ou **Réglages globaux** pour revenir au comportement par défaut. Avec une sélection multiple (Ctrl+clic), le choix s'applique à tous les fichiers sélectionnés.
+
+| Point                        | Comportement                                                                                                                                                                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colonne « Préréglage »       | Pastille accentuée avec icône pour un préréglage propre au fichier ; nom du préréglage global en discret sinon ; ⚠ si le préréglage choisi n'existe plus (les réglages globaux s'appliquent)                                                      |
+| Réglages surchargés          | CRF, preset NVENC, mode vidéo, règles et débit audio, AQ, multipass, conteneur, piste de sous-titres par défaut, règles d'audio par défaut (conteneur, piste de sous-titres et règles d'audio par défaut seulement si le préréglage les embarque) |
+| Non surchargés               | Langues conservées (déjà propres à chaque fichier), règles de sous-titres par codec, options de nommage, Dolby Vision                                                                                                                             |
+| Nom de sortie                | Tags `codec`, `bitdepth` et `audioCodec` calculés avec le mode vidéo et les règles audio du préréglage du fichier                                                                                                                                 |
+| Estimations et aperçu        | Taille / durée du lot, aperçu de la commande FFmpeg et modales d'infos / de renommage utilisent les réglages effectifs du fichier                                                                                                                 |
+| Disponibilité                | Désactivé pendant un encodage ; ignoré pour les fichiers déjà en file, en cours ou terminés                                                                                                                                                       |
+| Modification d'un préréglage | Les fichiers qui l'utilisent suivent la modification ; la suppression d'un préréglage ramène ses fichiers aux réglages globaux                                                                                                                    |
+| Persistance                  | Champ `preset_id` conservé avec la session de fichiers (`rencodex.session.v1`) ; **non inclus** dans l'export de configuration                                                                                                                    |
+
 Presets **personnalisés** : enregistrer l'état courant, écraser, renommer, dupliquer, supprimer, définir un preset par défaut, masquer ou surcharger un preset intégré, tout restaurer. Une modification manuelle repasse en mode « personnalisé ». `Ctrl+P` passe au preset suivant. Les presets sont stockés dans le `localStorage` du webview (voir [Stockage](#stockage--configuration)) et inclus dans l'export de config.
 
 ---
@@ -677,12 +693,12 @@ Secrets : `RELEASE_PAT` (bump), `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PR
 
 ## Tests
 
-Décompte statique (`#[test]` / `it(`), à titre indicatif :
+Décompte Rust statique (`#[test]`), à titre indicatif ; Vitest : décompte réel :
 
-| Suite                     | Volume                             | Contenu                                                                                                                                                                                    |
-| ------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rust — `src-tauri/tests/` | ≈ 484 tests, 22 fichiers, 9 cibles | nommage et regex, langues, args FFmpeg, audio/sous-titres par défaut, ETA, espace disque, état global, crypto, DB, config, sources/groupes, collisions, crash, veille, contrat `EncodeJob` |
-| Frontend — Vitest         | ≈ 530 tests, 36 fichiers           | nommage, tags de langue, stores (fichiers, encodage, presets, thème, toasts, updater, raccourcis), transfert de config, tableau (tri, filtre, sélection, file), estimations                |
+| Suite                     | Volume                                           | Contenu                                                                                                                                                                                    |
+| ------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rust — `src-tauri/tests/` | ≈ 484 tests, 22 fichiers, 9 cibles               | nommage et regex, langues, args FFmpeg, audio/sous-titres par défaut, ETA, espace disque, état global, crypto, DB, config, sources/groupes, collisions, crash, veille, contrat `EncodeJob` |
+| Frontend — Vitest         | ≈ 680 tests, 37 fichiers (compte réel de Vitest) | nommage, tags de langue, stores (fichiers, encodage, presets, thème, toasts, updater, raccourcis), transfert de config, tableau (tri, filtre, sélection, file), estimations                |
 
 - `autotests = false` : chaque cible est déclarée dans `Cargo.toml`. La cible `isolated` regroupe 14 suites sans état global (un seul link) ; les suites qui modifient des globals (`tests`, `tests_extended`, `tests_custom_groups`, `tests_sources`, `p1_merge`, `tests_default_audio`, `tests_state`, `tests_naming_codecs`) ont chacune leur processus.
 - `[lib]` et `[[bin]]` ont `test = false` : les 5 tests inline de `commands/settings.rs` ne sont **pas exécutés**.
@@ -718,7 +734,8 @@ Décompte statique (`#[test]` / `it(`), à titre indicatif :
 - Pas de détection automatique de sous-titres externes ; extensions d'entrée limitées à `mp4`, `mkv`, `avi`, `mov`, `flv`.
 - Le backoff de reconnexion du bot ne se remet pas à zéro après une connexion réussie (5 s doublées jusqu'à 300 s).
 - Sans liste blanche activée, le bot n'a aucun contrôle d'accès hormis le salon et le rate limit.
-- Les 5 tests inline de `commands/settings.rs` ne sont pas exécutés ; le décompte de tests ci-dessus est statique.
+- Les 5 tests inline de `commands/settings.rs` ne sont pas exécutés ; le décompte Rust ci-dessus est statique.
+- Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; la colonne n'est pas triable ; l'extension affichée dans le tableau reste `.mkv` même si le préréglage d'un fichier force MP4 (le fichier produit a bien la bonne extension).
 - `Cargo.toml` n'est pas synchronisé avec la version de l'application (choix assumé).
 - Le User-Agent des requêtes Discord reste `RenCodeX/2.0`.
 - Les mises à jour exigent que le Worker `update-proxy` et le secret `GH_TOKEN` soient déployés et valides.
@@ -739,4 +756,3 @@ Synthèse des 270 commits (versions publiées : 1.0.1 le 14 sept. 2026 → 1.2.6
 | 1.2.6         | Tableau de fichiers modernisé (pastilles, colonnes masquables), échelles de typo et d'espacement, taille du texte, toasts actionnables, recherche dans les logs, statut global, annulation de « Vider la session », découpage de `FileTable` en modules, stores regroupés par domaine, liste blanche et diagnostics du bot Discord, export / import de configuration étendu (schéma 2)                                                                     |
 
 ---
-

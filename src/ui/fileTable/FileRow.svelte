@@ -11,9 +11,11 @@
     getCopyWarning,
     getSubExtractStatus,
   } from "$lib/fileTable/statusView";
+  import { presetLabel } from "$lib/stores/encoding/progressView";
+  import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import StatusPill from "./StatusPill.svelte";
   import InlineRename from "./InlineRename.svelte";
-  import { AlertTriangle, CircleCheck } from "@lucide/svelte";
+  import { AlertTriangle, CircleCheck, SlidersHorizontal } from "@lucide/svelte";
   import { dotPulse } from "ldrs";
   dotPulse.register();
 
@@ -34,6 +36,7 @@
     showAudio: boolean;
     showSubs: boolean;
     showTime: boolean;
+    showPreset: boolean;
     onrowclick: (e: MouseEvent, file: AppFile) => void;
     onrowdblclick: (e: MouseEvent, file: AppFile) => void;
     onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
@@ -44,13 +47,20 @@
   };
   let {
     file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
-    reorderable, editing, showSize, showAudio, showSubs, showTime,
+    reorderable, editing, showSize, showAudio, showSubs, showTime, showPreset,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
 
   // ── État dérivé (lu depuis le store : seule cette ligne se réévalue) ────────
-  let copyWarn = $derived(getCopyWarning(file, encoder.videoMode));
+  // Réglages effectifs : préréglage propre au fichier, sinon réglages globaux.
+  let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode));
+  let presetCell = $derived(
+    filePresetCell(
+      encoder.filePresetState(file),
+      presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom",
+    ),
+  );
   let subStatus = $derived(getSubExtractStatus(file));
   let durSecs = $derived(file.result?.duration_secs ?? file.duration_secs ?? 0);
 
@@ -191,6 +201,23 @@
       {#if durSecs > 0}
         {Math.floor(durSecs / 60)}m{Math.floor(durSecs % 60)}s
       {:else}—{/if}
+    </td>
+  {/if}
+
+  <!-- Préréglage d'encodage (propre au fichier, sinon préréglage global) -->
+  {#if showPreset}
+    <td class="text-center">
+      <span
+        class="preset-pill"
+        class:preset-pill--own={presetCell.own}
+        class:preset-pill--missing={presetCell.missing}
+        title={presetCell.title}
+      >
+        {#if presetCell.own}<SlidersHorizontal class="w-2.5 h-2.5 shrink-0" aria-hidden="true" />{/if}
+        {#if presetCell.missing}<span aria-hidden="true">⚠</span>{/if}
+        <span class="preset-pill-text">{presetCell.text}</span>
+        {#if presetCell.own}<span class="sr-only">(préréglage propre à ce fichier)</span>{/if}
+      </span>
     </td>
   {/if}
 
@@ -419,6 +446,35 @@
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border-color: color-mix(in srgb, var(--color-success) 28%, transparent);
     color: var(--color-success);
+  }
+  /* Préréglage : discret quand il vient du réglage global, accentué quand il est propre au fichier */
+  .preset-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+    padding: 1px 6px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.4;
+    white-space: nowrap;
+    color: var(--color-subtext2);
+  }
+  .preset-pill-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .preset-pill--own {
+    font-weight: 700;
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+  .preset-pill--missing {
+    color: var(--color-warning);
+    border-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
   }
   .cell-override-dot {
     font-size: var(--fs-2xs);

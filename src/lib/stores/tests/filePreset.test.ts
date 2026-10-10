@@ -1,0 +1,98 @@
+import { describe, it, expect } from "vitest";
+import {
+  overlayPreset,
+  resolveFilePreset,
+  presetSummary,
+  filePresetCell,
+  type EncodeSettings,
+} from "../encoding/filePreset";
+import type { EncodePreset } from "../types";
+
+const base: EncodeSettings = {
+  crf: 28, preset: "p5", videoMode: "encode",
+  audioCodecRules: { aac: { action: "copy", targetCodec: "aac" } },
+  audioBitrate: 192, spatialAq: false, temporalAq: false, aqStrength: 8,
+  multipass: "disabled", container: "mkv", defaultSubLang: "fre",
+  defaultAudioRules: { enabled: false, rules: [], ifNone: "first" } as unknown as EncodeSettings["defaultAudioRules"],
+};
+
+const archive: EncodePreset = {
+  id: "archive", label: "Archive", crf: 20, preset: "p7", videoMode: "encode",
+  audioCodecRules: { eac3: { action: "reencode", targetCodec: "opus" } },
+  audioBitrate: 320, spatialAq: true, temporalAq: true, aqStrength: 10, multipass: "fullres",
+};
+
+describe("overlayPreset", () => {
+  it("sans préréglage : renvoie les réglages globaux inchangés", () => {
+    expect(overlayPreset(base, null)).toBe(base);
+    expect(overlayPreset(base, undefined)).toBe(base);
+  });
+
+  it("le préréglage remplace les réglages vidéo et audio", () => {
+    const r = overlayPreset(base, archive);
+    expect(r).toMatchObject({
+      crf: 20, preset: "p7", videoMode: "encode", audioBitrate: 320,
+      spatialAq: true, temporalAq: true, aqStrength: 10, multipass: "fullres",
+    });
+    expect(r.audioCodecRules).toEqual(archive.audioCodecRules);
+  });
+
+  it("champs optionnels absents : conserve le conteneur et la piste par défaut globaux", () => {
+    const r = overlayPreset({ ...base, container: "mp4", defaultSubLang: "eng" }, archive);
+    expect(r.container).toBe("mp4");
+    expect(r.defaultSubLang).toBe("eng");
+    expect(r.defaultAudioRules).toBe(base.defaultAudioRules);
+  });
+
+  it("champs optionnels présents : le préréglage gagne", () => {
+    const r = overlayPreset(base, { ...archive, container: "mp4", defaultSubLang: "__none__" });
+    expect(r.container).toBe("mp4");
+    expect(r.defaultSubLang).toBe("__none__");
+  });
+
+  it("ne modifie ni les réglages globaux ni le préréglage (copies)", () => {
+    const before = JSON.stringify(base);
+    const r = overlayPreset(base, archive);
+    r.audioCodecRules.extra = { action: "copy", targetCodec: "aac" };
+    expect(JSON.stringify(base)).toBe(before);
+    expect(archive.audioCodecRules.extra).toBeUndefined();
+  });
+
+  it("mode copie : le mode vidéo du préréglage s'applique", () => {
+    expect(overlayPreset(base, { ...archive, videoMode: "copy" }).videoMode).toBe("copy");
+  });
+});
+
+describe("resolveFilePreset", () => {
+  const list = [archive];
+  it("id vide : réglages globaux", () => {
+    expect(resolveFilePreset(null, list)).toEqual({ kind: "global" });
+    expect(resolveFilePreset(undefined, list)).toEqual({ kind: "global" });
+    expect(resolveFilePreset("", list)).toEqual({ kind: "global" });
+  });
+  it("id connu : préréglage", () => {
+    expect(resolveFilePreset("archive", list)).toEqual({ kind: "preset", preset: archive });
+  });
+  it("id inconnu (supprimé) : état « missing »", () => {
+    expect(resolveFilePreset("disparu", list)).toEqual({ kind: "missing", id: "disparu" });
+  });
+});
+
+describe("presetSummary / filePresetCell", () => {
+  it("résume un préréglage encodé et un préréglage copie", () => {
+    expect(presetSummary(archive)).toBe("CRF 20 · P7");
+    expect(presetSummary({ ...archive, videoMode: "copy" })).toBe("Copie vidéo");
+  });
+
+  it("cellule : préréglage propre, global, manquant", () => {
+    const own = filePresetCell({ kind: "preset", preset: archive }, "Équilibré");
+    expect(own).toMatchObject({ text: "Archive", own: true, missing: false });
+    expect(own.title).toContain("CRF 20 · P7");
+
+    const glob = filePresetCell({ kind: "global" }, "Équilibré");
+    expect(glob).toMatchObject({ text: "Équilibré", own: false, missing: false });
+
+    const miss = filePresetCell({ kind: "missing", id: "x" }, "Custom");
+    expect(miss).toMatchObject({ text: "Custom", own: false, missing: true });
+  });
+});

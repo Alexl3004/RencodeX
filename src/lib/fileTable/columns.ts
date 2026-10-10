@@ -1,11 +1,12 @@
 // Colonnes optionnelles du tableau (masquables, persistées).
-export type OptCol = "size" | "audio" | "subs" | "time";
+export type OptCol = "size" | "audio" | "subs" | "time" | "preset";
 
 export const OPT_COLS: { key: OptCol; label: string }[] = [
   { key: "size", label: "Taille" },
   { key: "audio", label: "Audio" },
   { key: "subs", label: "Sous-titres" },
   { key: "time", label: "Durée" },
+  { key: "preset", label: "Préréglage" },
 ];
 
 export const COLS_KEY = "filetable.hiddenCols";

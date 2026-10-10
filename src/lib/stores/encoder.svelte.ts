@@ -5,6 +5,7 @@ import { filesStore } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
 import type { AppFile, NamingOptions, MediaKind } from "./types";
+import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
 import { toasts } from "./app/toasts.svelte";
 
@@ -173,7 +174,8 @@ function createEncoder() {
   // ─── Helpers nommage ──────────────────────────────────────────────────────
 
   function getDisplayName(file: AppFile): string {
-    const codecTag = computeVideoCodecTag(file.streams, prefs.videoMode, prefs.codecFormat);
+    const fileVideoMode = prefs.settingsFor(file.preset_id).videoMode;   // préréglage propre au fichier, sinon global
+    const codecTag = computeVideoCodecTag(file.streams, fileVideoMode, prefs.codecFormat);
     return applySeFormat(file, prefs.seasonEpisodeFormat, prefs.tagOrder, prefs.team, {
       disabledTags:    prefs.disabledTags,
       resolutionCase:  prefs.resolutionCase,
@@ -185,7 +187,7 @@ function createEncoder() {
       tagSeparator:    prefs.tagSeparator,
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
-      videoMode:       prefs.videoMode,
+      videoMode:       fileVideoMode,
       episodeFormat:   prefs.episodeFormat,
     } satisfies NamingOptions, {
       enabled:   prefs.useTemplate,
@@ -389,6 +391,11 @@ function createEncoder() {
     setGlobalCodecOverride:    filesStore.setGlobalCodecOverride,
     renameFile:                filesStore.renameFile,
     recomputeNames:            filesStore.recomputeNames,
+    // Préréglage d'encodage par fichier
+    canSetFilePreset:          filesStore.canSetFilePreset,
+    setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
+    settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
+    filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
     reorderFiles:              filesStore.reorderFiles,
     // Réordonnancement pendant l'encodage : distinct de `reorderFiles` (qui
     // ne fait que réordonner le tableau local) — celui-ci répercute aussi le
@@ -476,12 +483,17 @@ function createEncoder() {
     effectiveBuiltinPresets: () => prefs.effectiveBuiltinPresets(),
     saveEncodePreset:        (label: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) =>
                                prefs.saveEncodePreset(label, opts),
-    overwriteEncodePreset:   (id: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) =>
-                               prefs.overwriteEncodePreset(id, opts),
+    overwriteEncodePreset:   (id: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) => {
+                               prefs.overwriteEncodePreset(id, opts);
+                               filesStore.refreshOutputNames();   // des fichiers peuvent utiliser ce préréglage
+                             },
     renameEncodePreset:      (id: string, label: string) => prefs.renameEncodePreset(id, label),
-    deleteEncodePreset:      (id: string) => prefs.deleteEncodePreset(id),
+    deleteEncodePreset:      (id: string) => {
+                               prefs.deleteEncodePreset(id);
+                               filesStore.clearPresetRefs(id);    // les fichiers qui l'utilisaient repassent en global
+                             },
     duplicateEncodePreset:   (id: string) => prefs.duplicateEncodePreset(id),
-    restoreBuiltinPresets:   () => prefs.restoreBuiltinPresets(),
+    restoreBuiltinPresets:   () => { prefs.restoreBuiltinPresets(); filesStore.refreshOutputNames(); },
     setDefaultPreset:        (id: string) => prefs.setDefaultPreset(id),
     resetDefaultPreset:      () => prefs.resetDefaultPreset(),
     allAudioPresets:         () => prefs.allAudioPresets(),

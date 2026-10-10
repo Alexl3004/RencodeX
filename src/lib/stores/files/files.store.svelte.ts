@@ -145,9 +145,13 @@ function createFilesStore() {
       const effSubs  = _fileSelSubs.get(f.path)  ?? _selSubs;
       const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio", regionOverrides[f.path]);
       const effSubLangs   = effectiveLangs(f.streams, subOverrides[f.path],   "subtitle");
+      // Préréglage propre au fichier : mode vidéo et règles audio effectifs.
+      const own      = f.preset_id ? prefs.settingsFor(f.preset_id) : null;
+      const fileVideoMode  = own?.videoMode       ?? _videoMode;
+      const fileAudioRules = own?.audioCodecRules ?? _audioCodecRules;
       const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs, _langMapping);
-      const audioTag = computeAudioTag(f.streams, effAudio, _audioCodecRules);
-      const codecTag = computeVideoCodecTag(f.streams, _videoMode, _codecFmt);
+      const audioTag = computeAudioTag(f.streams, effAudio, fileAudioRules);
+      const codecTag = computeVideoCodecTag(f.streams, fileVideoMode, _codecFmt);
       const name     = buildOutputName(
         f.cleaned,
         tag,
@@ -166,7 +170,7 @@ function createFilesStore() {
           tagSeparator:    _tagSep,
           providerCase:    _provCase,
           keepJapaneseVer: _keepJapVer,
-          videoMode:       _videoMode,
+          videoMode:       fileVideoMode,
         },
         f.hdr_format,
       );
@@ -183,9 +187,10 @@ function createFilesStore() {
     const effSubs  = fileSelSubs.get(f.path)  ?? getSelSubs();
     const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio", regionOverrides[f.path]);
     const effSubLangs   = effectiveLangs(f.streams, subOverrides[f.path],   "subtitle");
+    const own      = prefs.settingsFor(f.preset_id);   // = réglages globaux si le fichier n'a pas de préréglage
     const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs, prefs.langTagMapping);
-    const audioTag = computeAudioTag(f.streams, effAudio, prefs.audioCodecRules);
-    const codecTag = computeVideoCodecTag(f.streams, prefs.videoMode, prefs.codecFormat);
+    const audioTag = computeAudioTag(f.streams, effAudio, own.audioCodecRules);
+    const codecTag = computeVideoCodecTag(f.streams, own.videoMode, prefs.codecFormat);
     return buildOutputName(
       f.cleaned!,
       tag,
@@ -193,7 +198,7 @@ function createFilesStore() {
       audioTag,
       prefs.tagOrder,
       prefs.team,
-      { ..._buildOptions(), codecFormat: codecTag as import("../types").CodecFormat },
+      { ..._buildOptions(), codecFormat: codecTag as import("../types").CodecFormat, videoMode: own.videoMode },
       f.hdr_format,
     );
   }
@@ -473,6 +478,46 @@ function createFilesStore() {
       fileSelSubs = m;
     }
     refreshOutputNames();
+  }
+
+  // ─── Préréglage d'encodage par fichier ────────────────────────────────────
+
+  /** Un préréglage ne peut plus changer une fois le fichier en file, en cours ou terminé. */
+  function canSetFilePreset(f: AppFile): boolean {
+    return f.status !== "encoding" && f.status !== "queued" && f.status !== "done";
+  }
+
+  /**
+   * Attribue le préréglage `presetId` (null = réglages globaux) aux fichiers
+   * `paths`. Les fichiers non éligibles sont ignorés. Retourne le nombre de
+   * fichiers réellement modifiés.
+   */
+  function setFilePreset(paths: string[], presetId: string | null): number {
+    const wanted = new Set(paths);
+    const next = presetId || null;
+    let changed = 0;
+    files = files.map((f) => {
+      if (!wanted.has(f.path) || !canSetFilePreset(f)) return f;
+      if ((f.preset_id ?? null) === next) return f;
+      changed++;
+      const { preset_id: _drop, ...rest } = f;
+      return next ? { ...rest, preset_id: next } : rest;
+    });
+    if (changed > 0) refreshOutputNames();
+    return changed;
+  }
+
+  /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */
+  function clearPresetRefs(presetId: string): number {
+    let changed = 0;
+    files = files.map((f) => {
+      if (f.preset_id !== presetId) return f;
+      changed++;
+      const { preset_id: _drop, ...rest } = f;
+      return rest;
+    });
+    if (changed > 0) refreshOutputNames();
+    return changed;
   }
 
   function clearFileLangSel(path: string) {
@@ -901,6 +946,9 @@ function createFilesStore() {
     toggleSubLang,
     setFileLangSel,
     setBatchFileLangSel,
+    canSetFilePreset,
+    setFilePreset,
+    clearPresetRefs,
     clearFileLangSel,
     setAudioOverride,
     setSubOverride,

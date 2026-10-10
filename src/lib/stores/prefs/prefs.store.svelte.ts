@@ -49,6 +49,7 @@ import {
   cloneDefaultAudioRules,
   type DefaultAudioRules,
 } from "../encoding/defaultAudio";
+import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
 
@@ -1061,6 +1062,30 @@ function createPrefsStore() {
     return merged;
   }
 
+  // ─── Réglages effectifs d'un fichier (préréglage propre au fichier) ────────
+
+  /** Réglages d'encodage globaux (ceux de l'onglet Encodage). */
+  function currentSettings(): EncodeSettings {
+    return {
+      crf, preset, videoMode,
+      audioCodecRules, audioBitrate,
+      spatialAq, temporalAq, aqStrength, multipass,
+      container, defaultSubLang,
+      defaultAudioRules: defaultAudio,
+    };
+  }
+
+  /**
+   * Réglages effectifs d'un fichier : réglages globaux, surchargés par le
+   * préréglage `presetId` s'il existe encore. Id vide ou inconnu → globaux.
+   * Ne modifie ni les réglages globaux ni le préréglage actif.
+   */
+  function settingsFor(presetId?: string | null): EncodeSettings {
+    const base = currentSettings();
+    if (!presetId) return base;
+    return overlayPreset(base, allEncodePresets().find((p) => p.id === presetId));
+  }
+
   function applyPreset(id: string) {
     const p = allEncodePresets().find((p) => p.id === id);
     if (!p) return;
@@ -1363,6 +1388,7 @@ function createPrefsStore() {
     load,
     flush,
     applyPreset,
+    settingsFor,
     markCustom: _markCustom,
     allEncodePresets,
     effectiveBuiltinPresets,

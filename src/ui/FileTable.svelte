@@ -30,7 +30,7 @@
   let sort = $state<SortState>({ key: null, dir: "asc" });
   function toggleSort(key: SortKey) { sort = nextSort(sort, key); }
 
-  let colNameWidth = $state(42); // % initial
+  let colNameWidth = $state(37); // % initial
   let hiddenCols = $state<OptCol[]>(loadHiddenCols());
   function toggleCol(k: OptCol) {
     hiddenCols = toggleHiddenCol(hiddenCols, k);
@@ -40,6 +40,7 @@
   let showAudio = $derived(!hiddenCols.includes("audio"));
   let showSubs  = $derived(!hiddenCols.includes("subs"));
   let showTime  = $derived(!hiddenCols.includes("time"));
+  let showPreset = $derived(!hiddenCols.includes("preset"));
 
   // Fichiers « prêts » déjà dans la file. Le Set est réutilisé tant que son contenu
   // ne change pas : sans ça, chaque tick de progression relancerait filtre + tri.
@@ -682,11 +683,12 @@
       <table class="w-full text-[length:var(--fs-xs)] file-table" onclick={(e) => e.stopPropagation()}>
         <colgroup>
           <col style="width: {colNameWidth}%;" />   <!-- Fichier de sortie (redimensionnable) -->
-          {#if showSize}<col style="width: 9%;" />{/if}
-          {#if showAudio}<col style="width: 12%;" />{/if}
-          {#if showSubs}<col style="width: 12%;" />{/if}
-          {#if showTime}<col style="width: 9%;" />{/if}
-          <col style="width: 15%;" />   <!-- Statut -->
+          {#if showSize}<col style="width: 8%;" />{/if}
+          {#if showAudio}<col style="width: 11%;" />{/if}
+          {#if showSubs}<col style="width: 11%;" />{/if}
+          {#if showTime}<col style="width: 8%;" />{/if}
+          {#if showPreset}<col style="width: 11%;" />{/if}
+          <col style="width: 14%;" />   <!-- Statut -->
         </colgroup>
         <FileTableHeader
           sortKey={sort.key}
@@ -712,6 +714,7 @@
               {showAudio}
               {showSubs}
               {showTime}
+              {showPreset}
               onrowclick={handleRowClick}
               onrowdblclick={handleRowDblClick}
               onrowcontextmenu={openCtx}

@@ -23,6 +23,7 @@
   let showAudio = $derived(!hiddenCols.includes("audio"));
   let showSubs  = $derived(!hiddenCols.includes("subs"));
   let showTime  = $derived(!hiddenCols.includes("time"));
+  let showPreset = $derived(!hiddenCols.includes("preset"));
 
   let colMenuOpen = $state(false);
 
@@ -89,6 +90,7 @@
         </button>
       </th>
     {/if}
+    {#if showPreset}<th class="text-center">Préréglage</th>{/if}
     <th class="text-center th-last">
       <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("status")} aria-label="Trier par statut">
         Statut

@@ -32,6 +32,9 @@
 
   let { file, position, onclose }: Props = $props();
 
+  // Mode vidéo effectif de ce fichier (préréglage propre, sinon réglages globaux).
+  let fileVideoMode = $derived(encoder.settingsFor(file.preset_id).videoMode);
+
   // ── Positionnement automatique (identique aux autres modales) ───────────
   let panelEl = $state<HTMLDivElement | null>(null);
 
@@ -246,7 +249,7 @@
       <span class="win-title" title={file.filename}>{file.filename}</span>
     </div>
     {#if copyHint.codec}
-      <span class="codec-chip" class:codec-chip--ok={encoder.videoMode === "copy"}>{copyHint.codec}</span>
+      <span class="codec-chip" class:codec-chip--ok={fileVideoMode === "copy"}>{copyHint.codec}</span>
     {/if}
     <button class="win-btn win-btn--close" onclick={onclose} aria-label="Fermer">
       <X class="w-3.5 h-3.5" />
@@ -257,7 +260,7 @@
   <div class="win-body">
     <!-- Bandeau codec efficace (AV1 / HEVC) : toujours visible, quel que soit le mode -->
     {#if copyHint.codec}
-      {#if encoder.videoMode === "copy"}
+      {#if fileVideoMode === "copy"}
         <div class="codec-banner codec-banner--ok" role="status">
           <ShieldCheck class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">

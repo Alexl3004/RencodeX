@@ -60,13 +60,17 @@
   let previewJobs = $derived<EstimateJobInput[]>(
     activeFiles
       .filter((f) => f.status === "ready")
-      .map((f) => ({
-        size_mb: f.size_mb,
-        video_mode: encoder.videoMode,
-        crf: encoder.crf,
-        preset: encoder.preset ?? "p5",
-        duration_secs: f.duration_secs,
-      })),
+      .map((f) => {
+        // Réglages effectifs de chaque fichier (préréglage propre ou global)
+        const s = encoder.settingsFor(f.preset_id);
+        return {
+          size_mb: f.size_mb,
+          video_mode: s.videoMode,
+          crf: s.crf,
+          preset: s.preset ?? "p5",
+          duration_secs: f.duration_secs,
+        };
+      }),
   );
   let batchEstimate = $state<BatchEstimate | null>(null);
   let batchView = $derived(batchEstimate ? describeBatchEstimate(batchEstimate) : null);
@@ -88,8 +92,18 @@
   });
 
   // ── Réglages ────────────────────────────────────────────────────────────
+  // Fichiers prêts qui ont leur propre préréglage (hors réglage global).
+  let ownPresetCount = $derived(
+    activeFiles.filter((f) => f.status === "ready" && f.preset_id).length,
+  );
   let settings = $derived([
-    { icon: Zap,       label: "Préréglage",  val: presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom" },
+    {
+      icon: Zap,
+      label: "Préréglage",
+      val:
+        (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom") +
+        (ownPresetCount > 0 ? ` · ${ownPresetCount} personnalisé${ownPresetCount > 1 ? "s" : ""}` : ""),
+    },
     { icon: Video,     label: "Vidéo",       val: videoSummary(encoder.videoMode, encoder.crf, encoder.preset) },
     { icon: Volume2,   label: "Audio",       val: audioSummary(encoder.audioCodecRules, encoder.audioBitrate) },
     { icon: Box,       label: "Conteneur",   val: (encoder.container ?? "mkv").toUpperCase() },

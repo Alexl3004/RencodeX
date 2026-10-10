@@ -5,6 +5,8 @@
   import type { AppFile, StreamInfo, MediaKind } from "$lib/stores/types";
   import { detectContentKind, scoreAnime, ANIME_THRESHOLD } from "$lib/stores/files/mediaKind";
   import { MEDIA_KIND_LABELS } from "$lib/stores/encoding/defaultAudio";
+  import { presetLabel } from "$lib/stores/encoding/progressView";
+  import { presetSummary } from "$lib/stores/encoding/filePreset";
   import {
     Tag,
     Captions,
@@ -25,6 +27,7 @@
     Clapperboard,
     ArrowUpToLine,
     ArrowDownToLine,
+    SlidersHorizontal,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -59,7 +62,7 @@
 
   // ── État interne ──────────────────────────────────────────────────────────
 
-  let submenu = $state<"lang" | "und" | null>(null);
+  let submenu = $state<"lang" | "und" | "preset" | null>(null);
   let ctxAudio = $state<Set<string>>(new Set());
   let ctxSubs  = $state<Set<string>>(new Set());
   let ctxUndAudioOverrides = $state<Record<number, string>>({});
@@ -77,7 +80,9 @@
 
   function getMenuItems(): HTMLElement[] {
     if (!menuEl) return [];
-    return Array.from(menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])'));
+    return Array.from(
+      menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled])'),
+    );
   }
 
   function focusItem(index: number) {
@@ -361,6 +366,59 @@
         encoder.selectedForEncoding.has(menu.file.path)
       : false
   );
+
+  // ── Préréglage d'encodage par fichier ─────────────────────────────────────
+
+  /** Fichiers visés : la sélection multiple si le fichier cliqué en fait partie, sinon lui seul. */
+  let presetTargets = $derived<AppFile[]>(
+    !menu
+      ? []
+      : isBatchMode
+        ? encoder.files.filter((f) => encoder.selectedForEncoding.has(f.path))
+        : [menu.file],
+  );
+  let presetEligible = $derived(presetTargets.filter((f) => encoder.canSetFilePreset(f)));
+  /** Impossible pendant un encodage (les jobs sont déjà construits) ou si aucun fichier n'est éligible. */
+  let canChoosePreset = $derived(!encoder.encoding && presetEligible.length > 0);
+
+  let encodePresets = $derived(encoder.allEncodePresets());
+  let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+
+  /** Préréglage commun aux fichiers visés : id, null (= global) ou undefined (= mixte). */
+  let sharedPresetId = $derived.by<string | null | undefined>(() => {
+    const ids = new Set(presetTargets.map((f) => f.preset_id ?? null));
+    return ids.size === 1 ? [...ids][0] : undefined;
+  });
+
+  /** Libellé affiché à droite de l'entrée du menu. */
+  let currentPresetText = $derived.by(() => {
+    if (sharedPresetId === undefined) return "Mixte";
+    if (sharedPresetId === null) return "Global";
+    return encodePresets.find((p) => p.id === sharedPresetId)?.label ?? "Global";
+  });
+
+  function choosePreset(presetId: string | null) {
+    if (!menu || !canChoosePreset) return;
+    const paths = presetEligible.map((f) => f.path);
+    const changed = encoder.setFilePreset(paths, presetId);
+    const label = presetId ? (encodePresets.find((p) => p.id === presetId)?.label ?? presetId) : null;
+    const n = paths.length;
+    const plural = n > 1 ? "s" : "";
+    onclose();
+    if (changed === 0) {
+      encoder.log(
+        label ? `Préréglage « ${label} » déjà appliqué` : "Réglages globaux déjà appliqués",
+        "info",
+      );
+      return;
+    }
+    encoder.log(
+      label
+        ? `Préréglage « ${label} » appliqué à ${n} fichier${plural}`
+        : `Réglages globaux rétablis sur ${n} fichier${plural}`,
+      "success",
+    );
+  }
 </script>
 
 {#if menu}
@@ -505,6 +563,69 @@
     </button>
 
     <div class="ctx-sep"></div>
+
+    <!-- ── Préréglage d'encodage (propre au fichier / à la sélection) ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--section"
+      role="menuitem"
+      tabindex="-1"
+      disabled={!canChoosePreset}
+      title={encoder.encoding
+        ? "Indisponible pendant un encodage"
+        : "Choisir un préréglage d'encodage différent des réglages globaux"}
+      aria-expanded={submenu === "preset"}
+      onclick={() => (submenu = submenu === "preset" ? null : "preset")}
+    >
+      <SlidersHorizontal class="w-3.5 h-3.5 shrink-0" />
+      Préréglage{isBatchMode ? ` (${presetEligible.length})` : ""}
+      <span class="ctx-preset-current {sharedPresetId ? 'ctx-preset-current--own' : ''}">{currentPresetText}</span>
+      <ChevronRight class="w-3 h-3 shrink-0 transition-transform {submenu === 'preset' ? 'rotate-90' : ''}" />
+    </button>
+
+    {#if submenu === "preset"}
+      <div class="ctx-lang-panel ctx-lang-panel--scroll" role="group" aria-label="Préréglages d'encodage">
+        {#if isBatchMode}
+          <div class="ctx-batch-notice">
+            <span>⚠ S'appliquera aux {presetEligible.length} fichiers sélectionnés</span>
+          </div>
+        {/if}
+
+        <!-- Réglages globaux : retire le préréglage propre au fichier -->
+        <button
+          type="button"
+          class="ctx-preset-row {sharedPresetId === null ? 'ctx-preset-row--on' : ''}"
+          role="menuitemradio"
+          aria-checked={sharedPresetId === null}
+          tabindex="-1"
+          onclick={() => choosePreset(null)}
+        >
+          <span class="ctx-preset-check" aria-hidden="true">
+            {#if sharedPresetId === null}<CircleCheck class="w-3 h-3" />{/if}
+          </span>
+          <span class="ctx-preset-name">Réglages globaux</span>
+          <span class="ctx-preset-meta">{globalPresetLabel}</span>
+        </button>
+
+        {#each encodePresets as p (p.id)}
+          <button
+            type="button"
+            class="ctx-preset-row {sharedPresetId === p.id ? 'ctx-preset-row--on' : ''}"
+            role="menuitemradio"
+            aria-checked={sharedPresetId === p.id}
+            tabindex="-1"
+            title={p.description ?? ""}
+            onclick={() => choosePreset(p.id)}
+          >
+            <span class="ctx-preset-check" aria-hidden="true">
+              {#if sharedPresetId === p.id}<CircleCheck class="w-3 h-3" />{/if}
+            </span>
+            <span class="ctx-preset-name">{p.label}</span>
+            <span class="ctx-preset-meta">{presetSummary(p)}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
 
     <!-- ── Changer les pistes ── -->
     <button
@@ -1152,6 +1273,65 @@
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
     color: var(--color-accent);
+  }
+
+  /* ── Préréglage d'encodage ───────────────────────────────────────── */
+  .ctx-preset-current {
+    margin-left: auto;
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    color: var(--color-subtext2);
+  }
+  .ctx-preset-current--own { color: var(--color-accent); }
+  .ctx-preset-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 5px 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text);
+    font-family: var(--font-ui), sans-serif;
+    font-size: var(--fs-sm);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.08s, border-color 0.08s;
+  }
+  .ctx-preset-row:hover,
+  .ctx-preset-row:focus {
+    background: var(--color-panel2);
+    outline: none;
+  }
+  .ctx-preset-row:focus-visible { border-color: var(--color-accent); }
+  .ctx-preset-row--on {
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  }
+  .ctx-preset-check {
+    display: inline-flex;
+    width: 12px;
+    flex-shrink: 0;
+    color: var(--color-accent);
+  }
+  .ctx-preset-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ctx-preset-meta {
+    flex-shrink: 0;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext2);
   }
 
   /* ── Bandeau sélection batch ─────────────────────────────────────── */

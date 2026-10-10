@@ -216,11 +216,13 @@ function createEncodingStore() {
   // ─── Construction d'un job (partagée : encodage réel + aperçu de commande) ──
 
   function buildJob(f: AppFile, id: string, outputDir: string): EncodeJob {
-    const outExt = prefs.container === "mp4" ? ".mp4" : ".mkv";
+    // Réglages effectifs : globaux, surchargés par le préréglage propre au fichier.
+    const eff    = prefs.settingsFor(f.preset_id);
+    const outExt = eff.container === "mp4" ? ".mp4" : ".mkv";
     const dir    = outputDir.replace(/[\\\/]+$/, "");
 
     // Résoudre la règle audio pour chaque stream selon son codec source
-    const rules = prefs.audioCodecRules;
+    const rules = eff.audioCodecRules;
     const streamAudioRules: Record<string, { action: "copy" | "reencode"; targetCodec: AudioCodec }> = {};
     f.streams
       .filter((s) => s.codec_type === "audio")
@@ -254,23 +256,23 @@ function createEncodingStore() {
       stream_subtitle_rules: streamSubtitleRules,
       duration_secs:      f.duration_secs,
       fps:                     f.fps ?? 25,
-      crf:                     prefs.crf,
-      preset:                  prefs.preset,
-      video_mode:              prefs.videoMode,
-      audio_bitrate:           prefs.audioBitrate,
-      spatial_aq:              prefs.spatialAq,
-      temporal_aq:             prefs.temporalAq,
-      aq_strength:             prefs.aqStrength,
-      multipass:               prefs.multipass,
-      container:               prefs.container,
+      crf:                     eff.crf,
+      preset:                  eff.preset,
+      video_mode:              eff.videoMode,
+      audio_bitrate:           eff.audioBitrate,
+      spatial_aq:              eff.spatialAq,
+      temporal_aq:             eff.temporalAq,
+      aq_strength:             eff.aqStrength,
+      multipass:               eff.multipass,
+      container:               eff.container,
       color_primaries:         f.color_primaries ?? "",
       color_transfer:          f.color_transfer  ?? "",
       color_space:             f.color_space     ?? "",
       hdr_tag:                 f.hdr_format      ?? "",
       preserve_dv:             prefs.preserveDv,
-      default_sub_lang:        prefs.defaultSubLang,
+      default_sub_lang:        eff.defaultSubLang,
       media_kind:              detectAudioContentKind(f),
-      default_audio:           cloneDefaultAudioRules(prefs.defaultAudioRules),
+      default_audio:           cloneDefaultAudioRules(eff.defaultAudioRules),
       external_subs:           f.external_subs   ?? [],
     };
   }

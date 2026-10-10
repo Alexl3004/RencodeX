@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loadHiddenCols, saveHiddenCols, toggleHiddenCol, COLS_KEY } from "../columns";
+import { loadHiddenCols, saveHiddenCols, toggleHiddenCol, COLS_KEY, OPT_COLS } from "../columns";
 
 const fakeStorage = (initial?: string) => {
   const data: Record<string, string> = initial === undefined ? {} : { [COLS_KEY]: initial };
@@ -11,6 +11,12 @@ const fakeStorage = (initial?: string) => {
 };
 
 describe("colonnes masquables", () => {
+  it("la colonne Préréglage est déclarée, visible par défaut et masquable", () => {
+    expect(OPT_COLS.map((c) => c.key)).toContain("preset");
+    expect(loadHiddenCols(fakeStorage())).not.toContain("preset");
+    expect(toggleHiddenCol([], "preset")).toEqual(["preset"]);
+    expect(loadHiddenCols(fakeStorage('["preset"]'))).toEqual(["preset"]);
+  });
   it("toggleHiddenCol ajoute puis retire", () => {
     expect(toggleHiddenCol([], "size")).toEqual(["size"]);
     expect(toggleHiddenCol(["size", "time"], "size")).toEqual(["time"]);
