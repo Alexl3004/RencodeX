@@ -7,8 +7,18 @@ const invokeMock = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
 }));
+// `listen` mémorise les handlers par nom d'événement pour pouvoir les déclencher.
+const handlers: Record<string, (e: { payload: any }) => void> = {};
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async () => vi.fn()),
+  listen: vi.fn(async (name: string, cb: (e: { payload: any }) => void) => {
+    handlers[name] = cb;
+    return vi.fn();
+  }),
+}));
+// Vérification d'espace disque pilotable (true = le lot peut démarrer).
+const preflightMock = vi.fn(async (..._a: unknown[]) => true);
+vi.mock("../encoding/diskSpace", () => ({
+  preflightDiskSpace: (...args: unknown[]) => preflightMock(...args),
 }));
 
 const { encodingStore } = await import("../encoding/encoding.store.svelte");
@@ -37,6 +47,8 @@ function makeFile(overrides: Partial<AppFile> = {}): AppFile {
 
 beforeEach(() => {
   invokeMock.mockReset();
+  preflightMock.mockReset();
+  preflightMock.mockResolvedValue(true);
   filesStore.clearAll();
   encodingStore.clearLogs();
 });
@@ -127,5 +139,175 @@ describe("cancelEncoding", () => {
     invokeMock.mockResolvedValue(undefined);
     await encodingStore.cancelEncoding();
     expect(encodingStore.logs.some((l) => l.msg.includes("Encodage annulé"))).toBe(true);
+  });
+});
+
+// ─── Relance des fichiers en échec ────────────────────────────────────────────
+
+const EMPTY_SUMMARY = { files: [], total_original_mb: 0, total_encoded_mb: 0, total_secs: 0 };
+
+/** Simule `start_encoding` : renvoie les jobs reçus et une fonction pour terminer le lot. */
+function mockStartEncoding() {
+  const run: { jobs: any[]; finish: () => void } = { jobs: [], finish: () => {} };
+  invokeMock.mockImplementation(async (cmd: string, args: any) => {
+    if (cmd !== "start_encoding") return null;
+    run.jobs = args.jobs;
+    return new Promise((resolve) => { run.finish = () => resolve(EMPTY_SUMMARY); });
+  });
+  return run;
+}
+
+describe("encode-file-done : message d'erreur FFmpeg conservé sur le fichier", () => {
+  it("stocke error_msg à l'échec et l'efface à la réussite", async () => {
+    await encodingStore.listenEvents();
+    filesStore.files = [makeFile({ path: "a" }), makeFile({ path: "b" })];
+    const run = mockStartEncoding();
+
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(2));
+    const [jobA, jobB] = run.jobs;
+
+    handlers["encode-file-done"]({ payload: { job_id: jobA.job_id, status: "error", error_msg: "Invalid argument" } });
+    handlers["encode-file-done"]({ payload: { job_id: jobB.job_id, status: "ok", original_mb: 10, encoded_mb: 5, duration_secs: 1, encode_secs: 1, name: "b" } });
+    run.finish();
+    await p;
+
+    const byPath = Object.fromEntries(filesStore.files.map((f) => [f.path, f]));
+    expect(byPath.a.status).toBe("error");
+    expect(byPath.a.error_msg).toBe("Invalid argument");
+    expect(byPath.b.status).toBe("done");
+    expect(byPath.b.error_msg).toBeUndefined();
+  });
+
+  it("un échec sans sortie stderr reste rejouable (error_msg vide, pas undefined)", async () => {
+    await encodingStore.listenEvents();
+    filesStore.files = [makeFile({ path: "a" })];
+    const run = mockStartEncoding();
+
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+    handlers["encode-file-done"]({ payload: { job_id: run.jobs[0].job_id, status: "error", error_msg: null } });
+    run.finish();
+    await p;
+
+    expect(filesStore.files[0].status).toBe("error");
+    expect(filesStore.files[0].error_msg).toBe("");
+  });
+});
+
+describe("retryFailed", () => {
+  it("ne fait rien (et n'appelle pas invoke) s'il n'y a aucun échec d'encodage", async () => {
+    filesStore.files = [
+      makeFile({ path: "ok", status: "done" }),
+      makeFile({ path: "analyse", status: "error" }), // erreur d'analyse : pas d'error_msg
+    ];
+    await encodingStore.retryFailed("D:\\out");
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(filesStore.files.find((f) => f.path === "analyse")!.status).toBe("error");
+  });
+
+  it("relance uniquement les fichiers en échec d'encodage, et efface leur message", async () => {
+    filesStore.files = [
+      makeFile({ path: "fail1", status: "error", error_msg: "Invalid argument" }),
+      makeFile({ path: "fail2", status: "error", error_msg: "" }),
+      makeFile({ path: "analyse", status: "error" }),
+      makeFile({ path: "done", status: "done" }),
+      makeFile({ path: "ready", status: "ready" }), // prêt mais hors relance
+    ];
+    const run = mockStartEncoding();
+
+    const p = encodingStore.retryFailed("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(2));
+
+    expect(run.jobs.map((j) => j.input_path).sort()).toEqual(["fail1", "fail2"]);
+    const byPath = Object.fromEntries(filesStore.files.map((f) => [f.path, f]));
+    expect(byPath.fail1.status).toBe("queued");
+    expect(byPath.fail1.error_msg).toBeUndefined();
+    expect(byPath.analyse.status).toBe("error");
+    expect(byPath.ready.status).toBe("ready");
+    expect(encodingStore.logs.some((l) => l.msg.includes("Nouvelle tentative"))).toBe(true);
+
+    run.finish();
+    await p;
+    // La sélection temporaire utilisée pour restreindre le lot est nettoyée.
+    expect(filesStore.encodeSelectionMode).toBe(false);
+    expect(filesStore.selectedForEncoding.size).toBe(0);
+  });
+
+  it("un fichier qui échoue de nouveau reçoit son nouveau message", async () => {
+    await encodingStore.listenEvents();
+    filesStore.files = [makeFile({ path: "a", status: "error", error_msg: "ancien message" })];
+    const run = mockStartEncoding();
+
+    const p = encodingStore.retryFailed("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+    handlers["encode-file-done"]({ payload: { job_id: run.jobs[0].job_id, status: "error", error_msg: "nouveau message" } });
+    run.finish();
+    await p;
+
+    expect(filesStore.files[0].status).toBe("error");
+    expect(filesStore.files[0].error_msg).toBe("nouveau message");
+  });
+
+  it("lot non démarré (espace disque refusé) : l'état d'avant est rétabli", async () => {
+    preflightMock.mockResolvedValue(false);
+    filesStore.files = [
+      makeFile({ path: "a", status: "error", error_msg: "Invalid argument" }),
+      makeFile({ path: "b", status: "ready" }),
+    ];
+    filesStore.encodeSelectionMode = true;
+    filesStore.selectedForEncoding = new Set(["b"]);
+
+    await encodingStore.retryFailed("D:\\out");
+
+    const byPath = Object.fromEntries(filesStore.files.map((f) => [f.path, f]));
+    expect(byPath.a.status).toBe("error");
+    expect(byPath.a.error_msg).toBe("Invalid argument");
+    expect(byPath.b.status).toBe("ready");
+    expect(filesStore.encodeSelectionMode).toBe(true);
+    expect([...filesStore.selectedForEncoding]).toEqual(["b"]);
+    expect(invokeMock).not.toHaveBeenCalledWith("start_encoding", expect.anything());
+  });
+});
+
+// ─── Collision de sortie : « existe déjà » ≠ erreur critique ─────────────────
+
+describe("output-collision", () => {
+  async function runWithCollision(payloadExtra: Record<string, unknown>) {
+    await encodingStore.listenEvents();
+    filesStore.files = [makeFile({ path: "a" })];
+    const run = mockStartEncoding();
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+    handlers["output-collision"]({
+      payload: { job_id: run.jobs[0].job_id, name: "film.mkv", message: "msg", ...payloadExtra },
+    });
+    run.finish();
+    await p;
+    return filesStore.files[0];
+  }
+
+  it("sortie déjà existante : fichier « ignoré » avec sa raison, sans error_msg", async () => {
+    const f = await runWithCollision({ already_exists: true, duplicate: false });
+    expect(f.status).toBe("skipped");
+    expect(f.skip_reason).toBe("Sortie déjà existante");
+    expect(f.error_msg).toBeUndefined();
+    // Journal en avertissement (pas en erreur) et fichier absent de « Réessayer ».
+    const line = encodingStore.logs.find((l) => l.msg.includes("film.mkv"));
+    expect(line?.level).toBe("warn");
+  });
+
+  it("doublon dans le lot : reste une vraie erreur", async () => {
+    const f = await runWithCollision({ already_exists: false, duplicate: true });
+    expect(f.status).toBe("error");
+    expect(f.error_msg).toBe("msg");
+    const line = encodingStore.logs.find((l) => l.msg.includes("film.mkv"));
+    expect(line?.level).toBe("error");
+  });
+
+  it("un fichier ignoré n'est pas relancé par retryFailed", async () => {
+    filesStore.files = [makeFile({ path: "a", status: "skipped", skip_reason: "Sortie déjà existante" })];
+    await encodingStore.retryFailed("D:\\out");
+    expect(invokeMock).not.toHaveBeenCalled();
   });
 });

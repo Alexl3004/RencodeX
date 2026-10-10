@@ -108,6 +108,10 @@ function createEncodingStore() {
                                      "error";
         const updated = { ...f, status: newStatus } as typeof f;
         if (p.status === "ok") updated.result = p;
+        // Garde le message FFmpeg sur la ligne (sinon il faut passer par les logs).
+        // Défini même s'il est vide : c'est ce qui rend l'échec « rejouable ».
+        updated.error_msg = newStatus === "error" ? String(p.error_msg ?? "") : undefined;
+        updated.skip_reason = undefined;
         return updated;
       });
 
@@ -189,13 +193,25 @@ function createEncodingStore() {
     const u8 = await listen<{ job_id: string; path: string; name: string; duplicate: boolean; already_exists: boolean; message: string }>(
       "output-collision",
       (e) => {
-        log(`⛔ ${e.payload.name} — ${e.payload.message}`, "error");
-        toasts.error(`${e.payload.name} : ${e.payload.message}`);
+        // Sortie déjà présente : rien n'a échoué, le fichier est simplement ignoré
+        // (statut « Ignoré », pas d'erreur rouge, pas de « Réessayer »).
+        // Un doublon dans le lot reste une vraie erreur de configuration.
+        const onlyExists = e.payload.already_exists && !e.payload.duplicate;
+        if (onlyExists) {
+          log(`⏭ ${e.payload.name} — ignoré : ${e.payload.message}`, "warn");
+          toasts.warn(`${e.payload.name} : ${e.payload.message}`);
+        } else {
+          log(`⛔ ${e.payload.name} — ${e.payload.message}`, "error");
+          toasts.error(`${e.payload.name} : ${e.payload.message}`);
+        }
         const targetPath = jobIdToPath.get(e.payload.job_id);
         if (targetPath) {
-          filesStore.files = filesStore.files.map((f) =>
-            f.path === targetPath ? { ...f, status: "error" as const } : f,
-          );
+          filesStore.files = filesStore.files.map((f) => {
+            if (f.path !== targetPath) return f;
+            return onlyExists
+              ? { ...f, status: "skipped" as const, error_msg: undefined, skip_reason: "Sortie déjà existante" }
+              : { ...f, status: "error" as const, error_msg: e.payload.message };
+          });
         }
       },
     );
@@ -285,9 +301,10 @@ function createEncodingStore() {
     return invoke("preview_ffmpeg_command", { job: buildJob(f, uuid(), outputDir) });
   }
 
-  async function startEncoding(outputDir: string) {
+  /** Renvoie `true` si un lot a réellement démarré, `false` sinon. */
+  async function startEncoding(outputDir: string): Promise<boolean> {
     const files = filesStore.files;
-    if (!files.length || encoding) return;
+    if (!files.length || encoding) return false;
     encoding = true;
     currentCommand = null;
     summary  = null;
@@ -301,7 +318,7 @@ function createEncodingStore() {
 
     if (targetFiles.length === 0) {
       encoding = false;
-      return;
+      return false;
     }
 
     // ── Construire les jobs avec un job_id unique par fichier ─────────────
@@ -320,7 +337,7 @@ function createEncodingStore() {
     // de fichiers reste exactement dans l'état où elle était.
     if (!(await preflightDiskSpace(jobs, log))) {
       encoding = false;
-      return;
+      return false;
     }
 
     const totalSize = formatMb(targetFiles.reduce((s, f) => s + f.size_mb, 0));
@@ -352,6 +369,7 @@ function createEncodingStore() {
       const ok        = summary.files.filter((f) => f.status === "ok").length;
       const errors    = summary.files.filter((f) => f.status === "error").length;
       const cancelled = summary.files.filter((f) => f.status === "cancelled").length;
+      const skipped   = summary.files.filter((f) => f.status === "skipped").length;
       const gain      =
         summary.total_original_mb > 0
           ? (
@@ -367,20 +385,22 @@ function createEncodingStore() {
         `── Encodage terminé — ${ok}/${jobs.length} réussi${ok > 1 ? "s" : ""}` +
           (errors    > 0 ? `, ${errors} erreur${errors > 1 ? "s" : ""}`          : "") +
           (cancelled > 0 ? `, ${cancelled} annulé${cancelled > 1 ? "s" : ""}`   : "") +
+          (skipped   > 0 ? `, ${skipped} ignoré${skipped > 1 ? "s" : ""}`       : "") +
           (gain ? ` — gain global ${gain}%` : "") +
           (dur  ? ` — durée ${dur}` : "") +
           ` ──`,
-        errors > 0 && ok === 0 ? "error" : "success",
+        errors > 0 && ok === 0 ? "error" : ok === 0 && skipped > 0 ? "warn" : "success",
       );
 
       if (!manuallyCancelled) {
         if (errors > 0 && ok === 0)
           toasts.error(`Batch échoué — ${errors}/${jobs.length} erreurs`);
-        else if (errors > 0 || cancelled > 0)
+        else if (errors > 0 || cancelled > 0 || skipped > 0)
           toasts.warn(
             `${ok}/${jobs.length} réussis` +
               (gain ? ` · −${gain}%` : "") +
-              (errors > 0 ? ` · ${errors} erreur${errors > 1 ? "s" : ""}` : ""),
+              (errors > 0 ? ` · ${errors} erreur${errors > 1 ? "s" : ""}` : "") +
+              (skipped > 0 ? ` · ${skipped} ignoré${skipped > 1 ? "s" : ""}` : ""),
           );
         else
           toasts.success(
@@ -402,6 +422,44 @@ function createEncodingStore() {
       filesStore.selectedForEncoding = new Set();
       filesStore.encodeSelectionMode = false;
     }
+    return true;
+  }
+
+  // ─── Relance des fichiers en échec ──────────────────────────────────────────
+
+  /** Fichiers dont l'encodage a échoué (les erreurs d'analyse n'ont pas d'`error_msg`). */
+  function failedFiles(): AppFile[] {
+    return filesStore.files.filter((f) => f.status === "error" && f.error_msg !== undefined);
+  }
+
+  /** Remet les fichiers en échec dans la file et relance un lot avec eux seuls. */
+  async function retryFailed(outputDir: string): Promise<void> {
+    if (encoding) return;
+    const failed = failedFiles();
+    if (failed.length === 0) return;
+
+    const saved   = new Map(failed.map((f) => [f.path, f.error_msg] as const));
+    const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
+
+    filesStore.files = filesStore.files.map((f) =>
+      saved.has(f.path) ? { ...f, status: "ready" as const, error_msg: undefined } : f,
+    );
+    // startEncoding ne traite que les « ready » : on restreint le lot aux échecs.
+    filesStore.encodeSelectionMode = true;
+    filesStore.selectedForEncoding = new Set(saved.keys());
+
+    log(`↻ Nouvelle tentative — ${failed.length} fichier${failed.length > 1 ? "s" : ""} en échec`, "info");
+    const started = await startEncoding(outputDir);
+    if (started) return;
+
+    // Lot non démarré (espace disque refusé…) : on rétablit l'état d'avant.
+    filesStore.files = filesStore.files.map((f) =>
+      saved.has(f.path) && f.status === "ready"
+        ? { ...f, status: "error" as const, error_msg: saved.get(f.path) }
+        : f,
+    );
+    filesStore.encodeSelectionMode = prevSel.mode;
+    filesStore.selectedForEncoding = prevSel.paths;
   }
 
   // ─── Réordonnancement de la file en cours d'encodage ───────────────────────
@@ -686,6 +744,7 @@ function createEncodingStore() {
 
     listenEvents,
     startEncoding,
+    retryFailed,
     previewCommand,
     cancelEncoding,
     reorderQueue,

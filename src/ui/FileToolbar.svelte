@@ -15,6 +15,7 @@
     Pause,
     SkipForward,
     FileDown,
+    RotateCcw,
     X,
   } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
@@ -116,6 +117,15 @@
       : readyCount,
   );
   let canEncode = $derived(!encoder.encoding && encodeTargetCount > 0);
+
+  // Fichiers dont l'encodage a échoué (hors erreurs d'analyse) → bouton « Réessayer ».
+  let failedCount = $derived(
+    encoder.files.filter((f) => f.status === "error" && f.error_msg !== undefined).length,
+  );
+  // Plus rien à encoder mais des échecs : « Réessayer » prend la place d'« Encoder ».
+  let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
+  // Des fichiers prêts existent aussi : « Encoder » reste, « Réessayer » s'ajoute à côté.
+  let showRetrySide = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount > 0);
   let encodeLabel = $derived(`Encoder (${encodeTargetCount})`);
 
   let extractTargetCount = $derived(
@@ -314,6 +324,21 @@
       <div class="tb-sep" aria-hidden="true"></div>
     {/if}
 
+    <!-- Relance des échecs (à côté d'« Encoder » seulement s'il reste des fichiers prêts) -->
+    {#if showRetrySide}
+      <div class="tb-group">
+        <button
+          onclick={() => encoder.retryFailed()}
+          class="tb-btn tb-wide tb-btn--warn"
+          title="Relancer les {failedCount} fichier{failedCount > 1 ? 's' : ''} en échec"
+        >
+          <RotateCcw class="tb-icon" />
+          <span>Réessayer ({failedCount})</span>
+        </button>
+      </div>
+      <div class="tb-sep" aria-hidden="true"></div>
+    {/if}
+
     <!-- Encodage : « Encoder » devient « Pause » + « Annuler » (largeur totale constante) -->
     <div class="tb-group tb-run">
       {#if encoder.encoding}
@@ -354,6 +379,15 @@
             <span>Suivant</span>
           </button>
         {/if}
+      {:else if retryMode}
+        <button
+          onclick={() => encoder.retryFailed()}
+          class="tb-btn tb-wide tb-btn--primary"
+          title={withShortcut(`Relancer les ${failedCount} fichier${failedCount > 1 ? "s" : ""} en échec`, "start-encoding")}
+        >
+          <RotateCcw class="tb-icon" />
+          <span>Réessayer ({failedCount})</span>
+        </button>
       {:else}
         <button
           onclick={() => encoder.startEncoding()}
@@ -478,6 +512,10 @@
     color: var(--color-on-accent);
   }
 
+  .tb-btn--warn { color: var(--color-warning); }
+  .tb-btn--warn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  }
   .tb-btn--danger { color: var(--color-danger); }
   .tb-btn--danger:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel));

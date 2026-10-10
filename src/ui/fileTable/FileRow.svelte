@@ -12,6 +12,7 @@
     getSubExtractStatus,
   } from "$lib/fileTable/statusView";
   import { presetLabel } from "$lib/stores/encoding/progressView";
+  import { summarizeFailure } from "$lib/stores/encoding/errorExplain";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import StatusPill from "./StatusPill.svelte";
   import InlineRename from "./InlineRename.svelte";
@@ -79,6 +80,12 @@
 
   let statusLabel = $derived(getStatusLabel(file.status, encoder.paused, isPending));
   let statusTone = $derived(getStatusTone(file.status, encoder.paused, isPending));
+  // Échec d'encodage : cause FFmpeg résumée directement dans la ligne.
+  let failure = $derived(
+    file.status === "error" && file.error_msg !== undefined
+      ? summarizeFailure(file.error_msg)
+      : null,
+  );
 
   let audioLangs = $derived(
     effectiveLangs(file, "audio", encoder.audioOverrides, encoder.subOverrides),
@@ -250,6 +257,19 @@
       </span>
     {:else}
       <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
+    {/if}
+
+    {#if failure}
+      <div class="fail-summary" title={failure.detail}>
+        <AlertTriangle class="w-2.5 h-2.5 shrink-0" />
+        <span class="fail-text">{failure.short}</span>
+      </div>
+    {/if}
+
+    {#if file.status === "skipped" && file.skip_reason}
+      <div class="fail-summary fail-summary--note" title="Le fichier de sortie existe déjà : il n'est pas écrasé. Renommez ou supprimez-le pour encoder ce fichier.">
+        <span class="fail-text">{file.skip_reason}</span>
+      </div>
     {/if}
 
     {#if copyWarn}
@@ -486,6 +506,27 @@
 
   /* Statut */
   .td-status { white-space: nowrap; }
+  .fail-summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    margin-top: 3px;
+    max-width: 220px;
+    margin-inline: auto;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.2;
+    color: var(--color-danger);
+    cursor: help;
+  }
+  .fail-summary--note { color: var(--color-warning); }
+  .fail-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .status-inline { display: inline-flex; align-items: center; gap: 6px; }
   .status-gain {

@@ -843,13 +843,16 @@ pub async fn start_encoding(
                 "message":     reason,
             }));
             eprintln!("[WARN][output-collision] {} — « {} »", reason, job.output_path);
+            // Sortie déjà présente = fichier ignoré (rien n'a échoué, rien n'est écrasé).
+            // Un doublon dans le lot reste une erreur : c'est un problème de configuration.
+            let only_exists = output_already_exists && !is_duplicate_in_batch;
             results.push(FileResult {
                 job_id: job.job_id.clone(),
                 path: job.input_path.clone(),
                 name: filename_of(&job.input_path),
-                status: "error".to_string(),
+                status: (if only_exists { "skipped" } else { "error" }).to_string(),
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0,
-                error_msg: Some(reason.to_string()),
+                error_msg: if only_exists { None } else { Some(reason.to_string()) },
             });
             idx += 1;
             continue;

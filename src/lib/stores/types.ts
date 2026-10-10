@@ -226,6 +226,13 @@ export interface AppFile {
   output_name: string;
   output_ext: string;
   result?: FileResult;
+  /**
+   * Sortie stderr FFmpeg brute (dernières lignes) quand l'encodage a échoué.
+   * Défini (même vide) = échec d'encodage rejouable ; absent pour une erreur d'analyse.
+   */
+  error_msg?: string;
+  /** Raison d'un fichier ignoré sans erreur (ex. sortie déjà existante). */
+  skip_reason?: string;
   cleaned?: CleanedName;
   sub_extract_status: "none" | "extracting" | "done" | "error";
   sub_extract_error?: string;

@@ -74,3 +74,51 @@ export function explainError(e: unknown): ExplainedError {
 export function formatExplained(x: ExplainedError): string {
   return x.hint ? `${x.message}\n→ ${x.hint}` : x.message;
 }
+
+// ─── Résumé d'un échec FFmpeg (affiché dans la ligne du fichier) ─────────────
+
+/** Lignes de bruit FFmpeg : progression, bannière, résumé des flux, etc. */
+const FFMPEG_NOISE =
+  /^(frame=|size=|video:|audio:|subtitle:|\[out#|\[in#|stream mapping|press \[q\]|ffmpeg version|built with|configuration:|lib\w+\s+\d|input #|output #|metadata:|duration:|stream #|chapters:|conversion failed|\d+\s+frames?\b)/i;
+/** Lignes qui portent probablement la cause de l'échec. */
+const FFMPEG_SIGNAL =
+  /error|invalid|unable|cannot|can't|could not|failed|no such|not found|unknown|unsupported|permission|denied|incorrect|does not|not enough|no space|moov|corrupt|not supported|impossible|introuvable/i;
+
+/**
+ * Extrait de la sortie stderr FFmpeg la ligne la plus parlante : la dernière
+ * qui ressemble à une erreur, sinon la dernière ligne utile. Chaîne vide si
+ * rien d'exploitable.
+ */
+export function summarizeFfmpegError(raw: string, max = 160): string {
+  const lines = raw
+    .split(/[\r\n]+/)
+    .map((l) => l.trim())
+    .filter((l) => l && !FFMPEG_NOISE.test(l));
+  if (lines.length === 0) return "";
+  let line = [...lines].reverse().find((l) => FFMPEG_SIGNAL.test(l)) ?? lines[lines.length - 1];
+  line = line.replace(/\s*@\s*0x[0-9a-f]+/gi, "").replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max)}…` : line;
+}
+
+export interface FailureSummary {
+  /** Texte court pour la ligne du tableau. */
+  short: string;
+  /** Texte complet pour l'infobulle (cause, ligne FFmpeg, action suggérée). */
+  detail: string;
+}
+
+/** Résumé d'un échec d'encodage à partir du stderr FFmpeg (ou d'un message d'app). */
+export function summarizeFailure(raw?: string | null): FailureSummary {
+  const line = summarizeFfmpegError(raw ?? "");
+  if (!line) {
+    return {
+      short: "Échec de l'encodage",
+      detail: "Aucun message FFmpeg n'a été capturé — voir les logs pour le détail.",
+    };
+  }
+  const x = explainError(line);
+  if (x.hint) {
+    return { short: x.message, detail: `${x.message}\nFFmpeg : ${line}\n→ ${x.hint}` };
+  }
+  return { short: line, detail: `FFmpeg : ${line}` };
+}

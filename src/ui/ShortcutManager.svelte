@@ -96,7 +96,15 @@
     },
     "add-files":      () => { pickFiles(); },
     "scan-folder":    () => { pickFolder(); },
-    "start-encoding": () => { encoder.startEncoding(); },
+    "start-encoding": () => {
+      // Même règle que la barre d'outils : sans fichier prêt, le bouton devient « Réessayer ».
+      const targets = encoder.encodeSelectionMode && encoder.selectedForEncoding.size > 0
+        ? encoder.selectedForEncoding.size
+        : encoder.files.filter((f) => f.status === "ready").length;
+      const hasFailed = encoder.files.some((f) => f.status === "error" && f.error_msg !== undefined);
+      if (!encoder.encoding && targets === 0 && hasFailed) encoder.retryFailed();
+      else encoder.startEncoding();
+    },
     "pause-resume":   () => {
       if (!encoder.encoding) return false; // évite les conflits de scroll
       if (encoder.paused) encoder.resumeEncoding();

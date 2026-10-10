@@ -421,6 +421,7 @@ function createEncoder() {
     get extractingSubs()     { return encodingStore.extractingSubs; },
     get subExtractProgress() { return encodingStore.subExtractProgress; },
     startEncoding:            () => { selectedDetailPath = null; return encodingStore.startEncoding(outputDir); },
+    retryFailed:              () => { selectedDetailPath = null; return encodingStore.retryFailed(outputDir); },
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),
     cancelEncoding:           () => encodingStore.cancelEncoding(),
     pauseEncoding:            () => encodingStore.pauseEncoding(),
