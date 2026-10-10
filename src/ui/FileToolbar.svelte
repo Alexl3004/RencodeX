@@ -388,7 +388,7 @@
     gap: 2px;
     padding: 3px 6px;
     background: var(--color-panel);
-    --tb-slot: 92px; /* largeur d'un bouton d'action */
+    --tb-slot: 106px; /* largeur d'un bouton d'action (tient « Encoder (999) ») */
   }
 
   .tb-group {
@@ -521,8 +521,8 @@
     display: flex;
     align-items: stretch;
     flex: 1 1 0;
-    min-width: 80px;
-    max-width: 180px;
+    min-width: 70px;
+    max-width: 140px;
   }
   :global(.preset-trigger) {
     display: flex;
@@ -687,9 +687,9 @@
 
   /* ── Écran réduit : les libellés restent toujours visibles, seuls les champs rétrécissent ── */
   @container (max-width: 680px) {
-    .tb-actions { --tb-slot: 80px; }
+    .tb-actions { --tb-slot: 94px; }
     .tb-wide { padding: 0 6px; }
-    .preset-wrap,
+    .preset-wrap { min-width: 60px; max-width: 110px; }
     .output-field { min-width: 70px; max-width: 140px; }
   }
 
