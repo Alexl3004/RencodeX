@@ -1,7 +1,8 @@
 // Tri / filtre / compteurs du tableau de fichiers — logique pure, sans UI ni store.
 import type { AppFile } from "$lib/stores/types";
+import { sourceVideoInfo, RESOLUTION_BUCKETS } from "$lib/stores/encoding/autoPreset";
 
-export type SortKey = "name" | "size" | "duration" | "status";
+export type SortKey = "name" | "size" | "duration" | "status" | "preset";
 export type SortDir = "asc" | "desc";
 export type StatusFilter =
   | "all" | "ready" | "queued" | "encoding" | "done" | "skipped" | "cancelled" | "error";
@@ -58,15 +59,72 @@ export function computeStatusCounts(files: AppFile[], pending: ReadonlySet<strin
   return counts;
 }
 
+/** Valeur « pas de filtre » des listes déroulantes codec / résolution / préréglage. */
+export const FACET_ALL = "all";
+/** Filtre préréglage : fichiers sans préréglage propre (réglages globaux). */
+export const PRESET_GLOBAL = "__global__";
+
 export interface FilterOptions {
   status: StatusFilter;
   text: string;
   sort: SortState;
   pending: ReadonlySet<string>;
+  /** Codec vidéo normalisé (« hevc », « h264 »…) ou `FACET_ALL`. */
+  codec?: string;
+  /** Famille de résolution (« 1080p »…) ou `FACET_ALL`. */
+  resolution?: string;
+  /** Id de préréglage, `PRESET_GLOBAL` ou `FACET_ALL`. */
+  preset?: string;
+  /**
+   * Libellé du préréglage effectif d'un fichier (celui affiché dans la colonne) :
+   * sert au tri de la colonne Préréglage et à la recherche texte.
+   */
+  presetLabel?: (f: AppFile) => string;
+  /** Ids de préréglages existants — un id supprimé compte comme « global ». */
+  knownPresetIds?: ReadonlySet<string>;
+}
+
+/** Codec vidéo normalisé de la source (null tant que le fichier n'est pas analysé). */
+export function fileCodec(f: AppFile): string | null {
+  return sourceVideoInfo(f.streams).codec;
+}
+
+/** Famille de résolution de la source (null tant que le fichier n'est pas analysé). */
+export function fileResolution(f: AppFile): string | null {
+  return sourceVideoInfo(f.streams).resolution;
+}
+
+/** Valeurs réellement présentes dans la liste : alimentent les listes déroulantes de filtre. */
+export interface FacetOptions {
+  codecs: string[];
+  resolutions: string[];
+  presetIds: string[];
+  hasGlobal: boolean;
+}
+
+export function computeFacets(files: AppFile[], knownPresetIds?: ReadonlySet<string>): FacetOptions {
+  const codecs = new Set<string>();
+  const resolutions = new Set<string>();
+  const presetIds = new Set<string>();
+  let hasGlobal = false;
+  for (const f of files) {
+    const info = sourceVideoInfo(f.streams);
+    if (info.codec) codecs.add(info.codec);
+    if (info.resolution) resolutions.add(info.resolution);
+    if (f.preset_id && (!knownPresetIds || knownPresetIds.has(f.preset_id))) presetIds.add(f.preset_id);
+    else hasGlobal = true;
+  }
+  const resOrder = new Map<string, number>(RESOLUTION_BUCKETS.map((r, i) => [r, i]));
+  return {
+    codecs: [...codecs].sort(),
+    resolutions: [...resolutions].sort((a, b) => (resOrder.get(a) ?? 99) - (resOrder.get(b) ?? 99)),
+    presetIds: [...presetIds],
+    hasGlobal,
+  };
 }
 
 export function filterAndSortFiles(files: AppFile[], opts: FilterOptions): AppFile[] {
-  const { status, text, sort, pending } = opts;
+  const { status, text, sort, pending, codec, resolution, preset, presetLabel, knownPresetIds } = opts;
   let result = files;
 
   if (status !== "all") {
@@ -77,10 +135,22 @@ export function filterAndSortFiles(files: AppFile[], opts: FilterOptions): AppFi
     });
   }
 
+  if (codec && codec !== FACET_ALL) result = result.filter((f) => fileCodec(f) === codec);
+  if (resolution && resolution !== FACET_ALL) result = result.filter((f) => fileResolution(f) === resolution);
+  if (preset && preset !== FACET_ALL) {
+    result = result.filter((f) => {
+      const own = !!f.preset_id && (!knownPresetIds || knownPresetIds.has(f.preset_id));
+      return preset === PRESET_GLOBAL ? !own : own && f.preset_id === preset;
+    });
+  }
+
   const q = text.trim().toLowerCase();
   if (q) {
     result = result.filter(
-      (f) => f.output_name.toLowerCase().includes(q) || f.filename.toLowerCase().includes(q),
+      (f) =>
+        f.output_name.toLowerCase().includes(q) ||
+        f.filename.toLowerCase().includes(q) ||
+        (presetLabel?.(f) ?? "").toLowerCase().includes(q),
     );
   }
 
@@ -96,6 +166,11 @@ export function filterAndSortFiles(files: AppFile[], opts: FilterOptions): AppFi
         const da = a.result?.duration_secs ?? a.duration_secs ?? 0;
         const db = b.result?.duration_secs ?? b.duration_secs ?? 0;
         return dir * (da - db);
+      }
+      if (key === "preset") {
+        const la = presetLabel?.(a) ?? "";
+        const lb = presetLabel?.(b) ?? "";
+        return dir * la.localeCompare(lb, undefined, { sensitivity: "base" });
       }
       const sa = STATUS_ORDER[pending.has(a.path) ? "queued" : a.status] ?? 99;
       const sb = STATUS_ORDER[pending.has(b.path) ? "queued" : b.status] ?? 99;

@@ -15,8 +15,12 @@
   import { X, Search, Trash2, Upload } from "@lucide/svelte";
   import {
     nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
+    computeFacets, FACET_ALL, PRESET_GLOBAL,
     type SortKey, type SortState, type StatusFilter,
   } from "$lib/fileTable/sortFilter";
+  import { CODEC_LABELS, RESOLUTION_LABELS } from "$lib/stores/encoding/autoPreset";
+  import { filePresetCell } from "$lib/stores/encoding/filePreset";
+  import { presetLabel as globalPresetLabel } from "$lib/stores/encoding/progressView";
   import { planRowClick, nextFocusIndex } from "$lib/fileTable/selection";
   import { loadHiddenCols, saveHiddenCols, toggleHiddenCol, type OptCol } from "$lib/fileTable/columns";
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
@@ -63,10 +67,49 @@
     return f && f.status === "encoding" ? f.path : null;
   });
 
+  // ── Filtres codec / résolution / préréglage ───────────────────────────────
+  let filterCodec = $state<string>(FACET_ALL);
+  let filterResolution = $state<string>(FACET_ALL);
+  let filterPreset = $state<string>(FACET_ALL);
+
+  let allPresets = $derived(encoder.allEncodePresets());
+  let knownPresetIds = $derived(new Set(allPresets.map((p) => p.id)));
+  let facets = $derived(computeFacets(encoder.files, knownPresetIds));
+
+  // Libellé du préréglage effectif d'un fichier (même texte que la colonne Préréglage).
+  let globalLabel = $derived(globalPresetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+  function presetLabelOf(f: AppFile): string {
+    return filePresetCell(encoder.filePresetState(f), globalLabel).text;
+  }
+  function presetOptionLabel(id: string): string {
+    return allPresets.find((p) => p.id === id)?.label ?? id;
+  }
+
+  // Une valeur de filtre qui n'existe plus dans la liste (fichiers retirés) repasse sur « Tous ».
+  $effect(() => {
+    if (filterCodec !== FACET_ALL && !facets.codecs.includes(filterCodec)) filterCodec = FACET_ALL;
+    if (filterResolution !== FACET_ALL && !facets.resolutions.includes(filterResolution)) filterResolution = FACET_ALL;
+    if (
+      filterPreset !== FACET_ALL &&
+      !(filterPreset === PRESET_GLOBAL ? facets.hasGlobal : facets.presetIds.includes(filterPreset))
+    ) filterPreset = FACET_ALL;
+  });
+
+  let facetFilterActive = $derived(
+    filterCodec !== FACET_ALL || filterResolution !== FACET_ALL || filterPreset !== FACET_ALL,
+  );
+  function resetFacetFilters() {
+    filterCodec = FACET_ALL;
+    filterResolution = FACET_ALL;
+    filterPreset = FACET_ALL;
+  }
+
   let statusCounts = $derived(computeStatusCounts(encoder.files, pendingPaths));
   let filteredFiles = $derived(
     filterAndSortFiles(encoder.files, {
       status: filterStatus, text: filterText, sort, pending: pendingPaths,
+      codec: filterCodec, resolution: filterResolution, preset: filterPreset,
+      presetLabel: presetLabelOf, knownPresetIds,
     }),
   );
 
@@ -584,7 +627,57 @@
         {/if}
       {/each}
 
-      {#if filterText || filterStatus !== "all"}
+      <!-- Filtres codec / résolution / préréglage (valeurs présentes dans la liste) -->
+      {#if facets.codecs.length > 1 || filterCodec !== FACET_ALL}
+        <select
+          class="facet-select"
+          class:facet-select--active={filterCodec !== FACET_ALL}
+          bind:value={filterCodec}
+          aria-label="Filtrer par codec vidéo"
+          title="Codec vidéo de la source"
+        >
+          <option value={FACET_ALL}>Codec : tous</option>
+          {#each facets.codecs as c (c)}
+            <option value={c}>{CODEC_LABELS[c as keyof typeof CODEC_LABELS] ?? c.toUpperCase()}</option>
+          {/each}
+        </select>
+      {/if}
+      {#if facets.resolutions.length > 1 || filterResolution !== FACET_ALL}
+        <select
+          class="facet-select"
+          class:facet-select--active={filterResolution !== FACET_ALL}
+          bind:value={filterResolution}
+          aria-label="Filtrer par résolution"
+          title="Résolution de la source"
+        >
+          <option value={FACET_ALL}>Résolution : toutes</option>
+          {#each facets.resolutions as r (r)}
+            <option value={r}>{RESOLUTION_LABELS[r as keyof typeof RESOLUTION_LABELS] ?? r}</option>
+          {/each}
+        </select>
+      {/if}
+      {#if facets.presetIds.length + (facets.hasGlobal ? 1 : 0) > 1 || filterPreset !== FACET_ALL}
+        <select
+          class="facet-select"
+          class:facet-select--active={filterPreset !== FACET_ALL}
+          bind:value={filterPreset}
+          aria-label="Filtrer par préréglage"
+          title="Préréglage d'encodage"
+        >
+          <option value={FACET_ALL}>Préréglage : tous</option>
+          {#if facets.hasGlobal}<option value={PRESET_GLOBAL}>Réglages globaux</option>{/if}
+          {#each facets.presetIds as id (id)}
+            <option value={id}>{presetOptionLabel(id)}</option>
+          {/each}
+        </select>
+      {/if}
+      {#if facetFilterActive}
+        <button type="button" class="micro-btn facet-reset" onclick={resetFacetFilters} title="Retirer les filtres codec, résolution et préréglage">
+          Effacer
+        </button>
+      {/if}
+
+      {#if filterText || filterStatus !== "all" || facetFilterActive}
         <span class="font-mono text-[length:var(--fs-2xs)]" style="color: var(--color-subtext);">
           {filteredFiles.length}/{encoder.files.length}
         </span>
@@ -781,6 +874,25 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
+  .facet-select {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    padding: 2px 4px;
+    max-width: 150px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-panel);
+    color: var(--color-subtext);
+    outline: none;
+    cursor: pointer;
+  }
+  .facet-select:hover,
+  .facet-select:focus-visible { border-color: var(--color-accent); }
+  .facet-select--active {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+  .facet-reset { width: auto; }
   .file-table {
     table-layout: fixed;
     width: 100%;

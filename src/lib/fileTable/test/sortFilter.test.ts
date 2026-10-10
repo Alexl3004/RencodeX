@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
+  computeFacets, FACET_ALL, PRESET_GLOBAL,
 } from "../sortFilter";
 import { files, makeFile } from "./helpers";
 
@@ -78,5 +79,56 @@ describe("filterAndSortFiles", () => {
   it("ne modifie pas le tableau source", () => {
     run({ sort: { key: "size", dir: "desc" } });
     expect(list.map((f) => f.path)).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("filtres codec / résolution / préréglage et tri Préréglage", () => {
+  const v = (codec_name: string, width: number, height: number) => [
+    { index: 0, codec_type: "video", codec_name, language: "", width, height },
+  ];
+  const list = [
+    makeFile({ path: "a", output_name: "a", streams: v("hevc", 1920, 1080), preset_id: "remux" }),
+    makeFile({ path: "b", output_name: "b", streams: v("h264", 1920, 1080), preset_id: "quality" }),
+    makeFile({ path: "c", output_name: "c", streams: v("h264", 1280, 720) }),
+    makeFile({ path: "d", output_name: "d", streams: v("h264", 1280, 720), preset_id: "deleted" }),
+  ];
+  const known = new Set(["remux", "quality"]);
+  const label = (f: { preset_id?: string | null }) =>
+    f.preset_id === "remux" ? "Copie" : f.preset_id === "quality" ? "Haute qualité" : "Équilibré";
+  const base = { status: "all", text: "", sort: noSort, pending: none, presetLabel: label, knownPresetIds: known } as const;
+  const paths = (r: { path: string }[]) => r.map((f) => f.path);
+
+  it("filtre par codec", () => {
+    expect(paths(filterAndSortFiles(list, { ...base, codec: "hevc" }))).toEqual(["a"]);
+    expect(paths(filterAndSortFiles(list, { ...base, codec: FACET_ALL }))).toHaveLength(4);
+  });
+  it("filtre par résolution", () => {
+    expect(paths(filterAndSortFiles(list, { ...base, resolution: "720p" }))).toEqual(["c", "d"]);
+  });
+  it("filtre par préréglage ; un id supprimé compte comme global", () => {
+    expect(paths(filterAndSortFiles(list, { ...base, preset: "quality" }))).toEqual(["b"]);
+    expect(paths(filterAndSortFiles(list, { ...base, preset: PRESET_GLOBAL }))).toEqual(["c", "d"]);
+  });
+  it("les filtres se cumulent", () => {
+    expect(paths(filterAndSortFiles(list, { ...base, codec: "h264", resolution: "1080p" }))).toEqual(["b"]);
+  });
+  it("la recherche texte couvre aussi le libellé du préréglage", () => {
+    expect(paths(filterAndSortFiles(list, { ...base, text: "haute" }))).toEqual(["b"]);
+  });
+  it("tri par préréglage asc / desc", () => {
+    const asc = filterAndSortFiles(list, { ...base, sort: { key: "preset", dir: "asc" } });
+    expect(paths(asc)).toEqual(["a", "c", "d", "b"]);
+    const desc = filterAndSortFiles(list, { ...base, sort: { key: "preset", dir: "desc" } });
+    expect(paths(desc)[0]).toBe("b");
+  });
+  it("nextSort accepte la clé preset", () => {
+    expect(nextSort(noSort, "preset")).toEqual({ key: "preset", dir: "asc" });
+  });
+  it("computeFacets liste les valeurs présentes", () => {
+    const f = computeFacets(list, known);
+    expect(f.codecs).toEqual(["h264", "hevc"]);
+    expect(f.resolutions).toEqual(["1080p", "720p"]);
+    expect(f.presetIds.sort()).toEqual(["quality", "remux"]);
+    expect(f.hasGlobal).toBe(true);
   });
 });

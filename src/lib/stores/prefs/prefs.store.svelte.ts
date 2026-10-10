@@ -50,6 +50,12 @@ import {
   type DefaultAudioRules,
 } from "../encoding/defaultAudio";
 import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
+import {
+  defaultAutoRules,
+  sanitizeAutoRules,
+  pickAutoPreset,
+  type AutoPresetRule,
+} from "../encoding/autoPreset";
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
 
@@ -542,6 +548,10 @@ function createPrefsStore() {
   let subExtractCustomPath = $state<string>("");
   let showExtractButton    = $state(true);
 
+  // Règles automatiques de préréglage (attribuées à l'ajout d'un fichier)
+  let autoPresetEnabled    = $state(true);
+  let autoPresetRules      = $state<AutoPresetRule[]>(defaultAutoRules());
+
   // ─── Timer de debounce ───────────────────────────────────────────────────
 
   let _persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -589,6 +599,8 @@ function createPrefsStore() {
       sub_extract_path_mode:   subExtractPathMode,
       sub_extract_custom_path: subExtractCustomPath,
       show_extract_button:     showExtractButton,
+      auto_preset_enabled:     autoPresetEnabled,
+      auto_preset_rules:       autoPresetRules.map((r) => ({ ...r })),
       // null = pas encore migré/lu : le backend garde « jamais migré » (None).
       audio_presets: audioPresetsReady
         ? customAudioPresets.map((p) => ({ id: p.id, label: p.label, rules: { ...p.rules } }))
@@ -644,6 +656,8 @@ function createPrefsStore() {
         sub_extract_path_mode?: string;
         sub_extract_custom_path?: string;
         show_extract_button?: boolean;
+        auto_preset_enabled?: boolean;
+        auto_preset_rules?: unknown;
         disabled_tags?: string[];
         resolution_case?: string;
         title_case?: string;
@@ -792,6 +806,13 @@ function createPrefsStore() {
         subExtractCustomPath = p.sub_extract_custom_path;
       if (typeof p.show_extract_button === "boolean")
         showExtractButton = p.show_extract_button;
+      if (typeof p.auto_preset_enabled === "boolean")
+        autoPresetEnabled = p.auto_preset_enabled;
+      {
+        // null/absent = jamais personnalisées → règles par défaut
+        const rules = sanitizeAutoRules(p.auto_preset_rules);
+        autoPresetRules = rules ?? defaultAutoRules();
+      }
 
       // Presets audio custom : source de vérité = backend.
       if (Array.isArray(p.audio_presets)) {
@@ -1210,6 +1231,22 @@ function createPrefsStore() {
   function setSubExtractCustomPath(v: string)          { subExtractCustomPath = v; schedule(); }
   function setShowExtractButton(v: boolean)            { showExtractButton = v;    schedule(); }
 
+  function setAutoPresetEnabled(v: boolean)            { autoPresetEnabled = v;    schedule(); }
+  function setAutoPresetRules(rules: AutoPresetRule[]) {
+    autoPresetRules = rules.map((r) => ({ ...r }));
+    schedule();
+  }
+  function resetAutoPresetRules()                      { autoPresetRules = defaultAutoRules(); schedule(); }
+
+  /**
+   * Préréglage à attribuer automatiquement à un fichier fraîchement analysé,
+   * ou null (règles désactivées, aucune règle applicable → réglages globaux).
+   */
+  function autoPresetFor(streams: import("../types").StreamInfo[]): string | null {
+    if (!autoPresetEnabled) return null;
+    return pickAutoPreset(streams, autoPresetRules, allEncodePresets());
+  }
+
   function _namingChanged() { schedule(); }
 
   /** Transmet le mapping au backend (tag suggéré, détection de région, nettoyage des titres). */
@@ -1315,6 +1352,8 @@ function createPrefsStore() {
     subExtractPathMode   = "source";
     subExtractCustomPath = "";
     showExtractButton    = true;
+    autoPresetEnabled    = true;
+    autoPresetRules      = defaultAutoRules();
     resolutionCase       = "upper";
     titleCase            = "original";
     codecFormat          = "H265";
@@ -1381,6 +1420,8 @@ function createPrefsStore() {
     get subExtractPathMode()   { return subExtractPathMode; },
     get subExtractCustomPath() { return subExtractCustomPath; },
     get showExtractButton()    { return showExtractButton; },
+    get autoPresetEnabled()    { return autoPresetEnabled; },
+    get autoPresetRules()      { return autoPresetRules; },
     get customAudioPresets()   { return customAudioPresets; },
     get customPresets()        { return customPresets; },
     get builtinsCustomized()   { return hiddenBuiltinIds.size > 0 || Object.keys(builtinOverrides).length > 0; },
@@ -1389,6 +1430,10 @@ function createPrefsStore() {
     flush,
     applyPreset,
     settingsFor,
+    autoPresetFor,
+    setAutoPresetEnabled,
+    setAutoPresetRules,
+    resetAutoPresetRules,
     markCustom: _markCustom,
     allEncodePresets,
     effectiveBuiltinPresets,

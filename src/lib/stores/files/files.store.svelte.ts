@@ -351,9 +351,13 @@ function createFilesStore() {
 
           const effAudioLangs = effectiveLangs(analysis.streams, audioOverrides[path], "audio", regionOverrides[path]);
           const effSubLangs   = effectiveLangs(analysis.streams, subOverrides[path],   "subtitle");
+          // Règles automatiques : préréglage attribué d'après la source (résolution, codec).
+          // Jamais appliqué si le fichier en a déjà un (choix manuel / session restaurée).
+          const autoPresetId = files[idx].preset_id ? null : prefs.autoPresetFor(analysis.streams);
+          const own      = prefs.settingsFor(autoPresetId ?? files[idx].preset_id);
           const tag      = computeTag(effAudioLangs, effSubLangs, getSelAudio(), getSelSubs(), prefs.langTagMapping);
-          const audioTag = computeAudioTag(analysis.streams, getSelAudio(), prefs.audioCodecRules);
-          const codecTag = computeVideoCodecTag(analysis.streams, prefs.videoMode, prefs.codecFormat);
+          const audioTag = computeAudioTag(analysis.streams, getSelAudio(), own.audioCodecRules);
+          const codecTag = computeVideoCodecTag(analysis.streams, own.videoMode, prefs.codecFormat);
           const outName  = buildOutputName(
             cleanedWithHdr,
             tag,
@@ -361,7 +365,7 @@ function createFilesStore() {
             audioTag,
             prefs.tagOrder,
             prefs.team,
-            { ..._buildOptions(), codecFormat: codecTag as import("../types").CodecFormat },
+            { ..._buildOptions(), codecFormat: codecTag as import("../types").CodecFormat, videoMode: own.videoMode },
           );
 
           const updated: AppFile = {
@@ -379,6 +383,7 @@ function createFilesStore() {
             // Préserver les external_subs déjà associées (si l'utilisateur les
             // a ajoutées pendant l'analyse, ce qui est rare mais possible)
             external_subs: files[idx].external_subs ?? [],
+            ...(autoPresetId ? { preset_id: autoPresetId } : {}),
           };
           files = files.map((f, i) => (i === idx ? updated : f));
 

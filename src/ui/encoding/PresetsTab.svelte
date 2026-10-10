@@ -14,6 +14,7 @@
     GitCompareArrows,
   } from "@lucide/svelte";
   import PresetCompare from "./PresetCompare.svelte";
+  import AutoPresetRules from "./AutoPresetRules.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
@@ -500,6 +501,9 @@
       onClose={() => (compareOpen = false)}
     />
   {/if}
+
+  <!-- ── Règles automatiques (préréglage par fichier selon la source) ───────── -->
+  <AutoPresetRules />
 
   <!-- ── Éditeur ──────────────────────────────────────────────────────────── -->
   {#if editorOpen}

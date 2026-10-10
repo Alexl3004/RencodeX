@@ -561,6 +561,13 @@ pub struct EncodingPrefs {
     /// true = les gabarits ci-dessus remplacent le nommage par tags.
     #[serde(default)]
     pub use_template: bool,
+    /// Règles automatiques de préréglage actives (désactivable dans l'onglet Préréglages).
+    #[serde(default = "default_auto_preset_enabled")]
+    pub auto_preset_enabled: bool,
+    /// Règles « si la source est … → préréglage … ». `None` = jamais personnalisées
+    /// (le frontend utilise alors ses règles par défaut). Contenu opaque : validé côté frontend.
+    #[serde(default)]
+    pub auto_preset_rules: Option<serde_json::Value>,
 }
 
 fn default_nav_layout() -> String { "vertical".to_string() }
@@ -585,6 +592,7 @@ fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
 fn default_show_extract_button() -> bool { true }
+fn default_auto_preset_enabled() -> bool { true }
 fn default_resolution_case()   -> String { "upper".to_string() }
 fn default_title_case()        -> String { "original".to_string() }
 fn default_codec_format()      -> String { "H265".to_string() }
@@ -640,6 +648,8 @@ impl Default for EncodingPrefs {
             audio_presets: None,
             naming_templates: HashMap::new(),
             use_template: false,
+            auto_preset_enabled: default_auto_preset_enabled(),
+            auto_preset_rules: None,
         }
     }
 }

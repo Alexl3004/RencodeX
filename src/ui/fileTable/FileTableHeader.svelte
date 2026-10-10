@@ -90,7 +90,14 @@
         </button>
       </th>
     {/if}
-    {#if showPreset}<th class="text-center">Préréglage</th>{/if}
+    {#if showPreset}
+      <th class="text-center">
+        <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("preset")} aria-label="Trier par préréglage">
+          Préréglage
+          {@render sortIcon("preset")}
+        </button>
+      </th>
+    {/if}
     <th class="text-center th-last">
       <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("status")} aria-label="Trier par statut">
         Statut
