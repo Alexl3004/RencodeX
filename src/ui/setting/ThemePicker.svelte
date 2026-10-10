@@ -10,6 +10,7 @@
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
+  import { scrollBehavior } from "$lib/motion";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
   import { theme, isLight, shiftHex } from "$lib/stores/appearance/theme.svelte";
@@ -61,7 +62,7 @@
   /** Amène l'éditeur à l'écran (il s'ouvre sous la grille) et place le curseur dans le nom. */
   async function revealEditor() {
     await tick();
-    editorEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    editorEl?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
     nameEl?.focus({ preventScroll: true });
     nameEl?.select();
   }

@@ -433,7 +433,7 @@
     to   { opacity: 1; transform: translateX(0); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tab-page { animation: none; }
+    :global(html:not(.motion-always)) .tab-page { animation: none; }
   }
   /* ── Navbar horizontale ─────────────────────────────────────────────────── */
   .topnav {

@@ -3,6 +3,7 @@
 // définie dans app.css). Partagé par Paramètres, Encodage et Renommage.
 
 import { norm } from "./stores/prefs/settingsIndex";
+import { scrollBehavior } from "./motion";
 
 /** Premier élément dont le texte commence par `text` (accents/casse ignorés). */
 export function findByText(root: HTMLElement, text: string): HTMLElement | null {
@@ -26,7 +27,7 @@ export function highlight(getRoot: () => HTMLElement | null | undefined, text: s
     if (retries > 0) setTimeout(() => highlight(getRoot, text, retries - 1), 120);
     return;
   }
-  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   el.classList.add("settings-hit");
   setTimeout(() => el.classList.remove("settings-hit"), 1800);
 }

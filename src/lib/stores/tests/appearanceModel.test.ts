@@ -98,3 +98,20 @@ describe("uniqueLabel", () => {
     expect(uniqueLabel("  ", [])).toBe("Thème");
   });
 });
+describe("motion (animations de toute l'application)", () => {
+  it("« system » par défaut, « always » accepté, le reste rejeté", () => {
+    expect(sanitizeAppearance({}).motion).toBe("system");
+    expect(sanitizeAppearance(null).motion).toBe("system");
+    expect(sanitizeAppearance({ motion: "always" }).motion).toBe("always");
+    expect(sanitizeAppearance({ motion: "off" }).motion).toBe("system");
+  });
+
+  it("migre l'ancien réglage stocké dans toast.motion", () => {
+    expect(sanitizeAppearance({ toast: { motion: "always" } }).motion).toBe("always");
+    expect(sanitizeAppearance({ toast: { motion: "system" } }).motion).toBe("system");
+  });
+
+  it("le réglage global prime sur l'ancien emplacement", () => {
+    expect(sanitizeAppearance({ motion: "system", toast: { motion: "always" } }).motion).toBe("system");
+  });
+});

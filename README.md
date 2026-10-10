@@ -283,6 +283,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Réglages d'apparence : zoom, densité, taille du texte, arrondi, largeur du menu, polices, couleurs d'état                                         | ✅                                                       |
 | Statut global dans la barre du haut (« 1 en cours · 2 en attente… »)                                                                              | ✅                                                       |
 | Toasts actionnables (erreurs expliquées avec piste d'action, dédoublonnage, bouton d'annulation)                                                  | ✅                                                       |
+| Animations : réglage « Suivre Windows » / « Toujours animer » appliqué à toute l'application (CSS, notifications, défilement)                     | ✅                                                       |
 | Annulation de « Vider la session » et de la dernière suppression de fichiers                                                                      | ✅                                                       |
 | Avertissement « source déjà AV1 / HEVC efficace » et suggestion du mode copie                                                                     | ✅                                                       |
 | Recherche et filtre par niveau dans les logs                                                                                                      | ✅                                                       |

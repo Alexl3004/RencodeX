@@ -8,7 +8,10 @@
   import { navMemory } from "$lib/stores/app/nav.svelte";
   import { Check } from "@lucide/svelte";
   import {
-    Monitor,
+    Palette,
+    PanelLeft,
+    Sparkles,
+    RotateCcw,
     Cpu,
     FolderOpen,
     MessageSquare,
@@ -22,6 +25,9 @@
   } from "@lucide/svelte";
 
   import InterfaceTab from "./InterfaceTab.svelte";
+  import NavigationTab from "./NavigationTab.svelte";
+  import AnimationsTab from "./AnimationsTab.svelte";
+  import NotificationsTab from "./NotificationsTab.svelte";
   import FfmpegTab from "./FfmpegTab.svelte";
   import PresetsTab from "./PresetsTab.svelte";
   import DiscordTab from "./DiscordTab.svelte";
@@ -36,7 +42,11 @@
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts" | "about";
+  type TabId =
+    | "interface" | "navigation" | "animations" | "notifications"
+    | "ffmpeg" | "presets" | "shortcuts"
+    | "discord"
+    | "env" | "transfer" | "about";
   type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string };
@@ -95,9 +105,17 @@
 
   const GROUPS: GroupDef[] = [
     {
+      label: "Interface",
+      tabs: [
+        { id: "interface",     label: "Apparence",     icon: Palette,   desc: "Thème · couleurs · polices" },
+        { id: "navigation",    label: "Navigation",    icon: PanelLeft, desc: "Menus · disposition"        },
+        { id: "animations",    label: "Animations",    icon: Sparkles,  desc: "Mouvement · transitions"    },
+        { id: "notifications", label: "Notifications", icon: Bell,      desc: "Bulles · position · durée"  },
+      ],
+    },
+    {
       label: "Application",
       tabs: [
-        { id: "interface", label: "Interface", icon: Monitor,      desc: "Thème · apparence"   },
         { id: "ffmpeg",    label: "FFmpeg",    icon: Cpu,          desc: "Binaire · version"   },
         { id: "presets",   label: "Chemins",   icon: FolderOpen,   desc: "Dossiers de sortie"  },
         { id: "shortcuts", label: "Raccourcis", icon: Keyboard,    desc: "Touches · bindings"  },
@@ -657,12 +675,13 @@
     {:else}
       <div class="content-inner">
         {#if activeTab === "interface"}
-          <InterfaceTab
-            {form}
-            {confirmReset}
-            onReset={handleReset}
-            onSave={save}
-          />
+          <InterfaceTab />
+        {:else if activeTab === "navigation"}
+          <NavigationTab {form} onSave={save} />
+        {:else if activeTab === "animations"}
+          <AnimationsTab />
+        {:else if activeTab === "notifications"}
+          <NotificationsTab />
         {:else if activeTab === "ffmpeg"}
           <FfmpegTab
             bind:ffmpegPath={form.ffmpeg_path}
@@ -695,6 +714,25 @@
               </p>
             </header>
             <ConfigTransfer onImported={loadSettings} />
+
+            <section class="reset-zone">
+              <h3 class="reset-title">Réinitialisation</h3>
+              <p class="reset-desc">Remet tous les paramètres de l'application à leurs valeurs par défaut.</p>
+              <button
+                onclick={handleReset}
+                disabled={encoder.encoding || encoder.extractingSubs}
+                class="w-full btn font-mono text-[length:var(--fs-xs)] justify-center gap-1.5"
+                class:btn-danger={confirmReset}
+                aria-label={confirmReset
+                  ? "Confirmer la réinitialisation"
+                  : "Réinitialiser aux valeurs par défaut"}
+              >
+                <RotateCcw class="w-3.5 h-3.5 shrink-0" />
+                {confirmReset
+                  ? "CONFIRMER LA RÉINITIALISATION ?"
+                  : "RÉINITIALISER LES PARAMÈTRES"}
+              </button>
+            </section>
           </div>
         {:else if activeTab === "about"}
           <AboutTab />
@@ -1000,6 +1038,17 @@
     color: var(--color-text);
     margin: 0 0 4px;
   }
+
+  .reset-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border);
+  }
+  .reset-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .reset-desc { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
   .transfer-page-desc {
     font-family: var(--font-mono), monospace;

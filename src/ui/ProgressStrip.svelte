@@ -363,8 +363,8 @@
     50% { opacity: 0.4; transform: scale(0.8); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .dot-pulse { animation: none; }
-    .bar-fill { transition: none !important; }
+    :global(html:not(.motion-always)) .dot-pulse { animation: none; }
+    :global(html:not(.motion-always)) .bar-fill { transition: none !important; }
   }
 
   .bar {

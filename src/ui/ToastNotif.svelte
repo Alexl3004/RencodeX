@@ -3,6 +3,7 @@
   import { flip } from "svelte/animate";
   import { toasts, type Toast, type ToastType } from "$lib/stores/app/toasts.svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { reducedMotion } from "$lib/motion";
   import {
     positionInfo, TOAST_SPEED_FACTOR, TOAST_DURATION_FACTOR, TOAST_WIDTH_PX,
   } from "$lib/stores/appearance/toastPrefsModel";
@@ -16,12 +17,12 @@
     loading: { Icon: LoaderCircle,  accent: "var(--color-accent)",  label: "En cours",       urgent: false },
   };
 
-  // ── Réglages utilisateur (Paramètres › Interface › Notifications) ─────────
+  // ── Réglages utilisateur (Paramètres › Notifications) ─────────
   const prefs = $derived(appearance.toast);
   const geo   = $derived(positionInfo(prefs.position));
   // Les transitions Svelte sont en JS : la règle CSS globale prefers-reduced-motion ne les couvre pas.
-  // Windows « Réduire les animations » coupe tout, sauf si l'utilisateur a choisi « Toujours animer ».
-  const reduced = () => prefs.motion !== "always" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Même règle que pour toute l'app (Paramètres › Animations) : voir $lib/motion.
+  const reduced = reducedMotion;
   const speed = $derived(TOAST_SPEED_FACTOR[prefs.speed]);
   const flipMs = () => (reduced() ? 0 : Math.round(180 * speed));
   const enterP = $derived({ kind: prefs.enter, pos: prefs.position, speed });

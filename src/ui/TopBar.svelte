@@ -325,6 +325,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dot-pulse { animation: none; }
+    :global(html:not(.motion-always)) .dot-pulse { animation: none; }
   }
 </style>

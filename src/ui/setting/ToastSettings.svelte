@@ -1,42 +1,22 @@
-<!-- ToastSettings.svelte — Paramètres › Interface › Notifications.
-     Position, animations d'entrée / sortie, vitesse, durée, largeur, plafond et options.
-     Même mécanique que AppearanceSection : appearance.setToast() assainit, applique et persiste
-     (export/import de config « Thème & apparence » inclus). À rendre sous <AppearanceSection />. -->
+<!-- ToastSettings.svelte — Paramètres › Notifications.
+     Position, durée, largeur, plafond et options. Les animations (entrée / sortie / vitesse /
+     mouvement) sont dans Paramètres › Animations (AnimationsTab.svelte).
+     appearance.setToast() assainit, applique et persiste (export/import « Thème & apparence » inclus). -->
 <script lang="ts">
   import { RotateCcw, Play, BellRing } from "@lucide/svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import {
-    TOAST_POSITIONS, TOAST_ENTER_ANIMS, TOAST_EXIT_ANIMS,
-    type ToastPosition, type ToastEnterAnim, type ToastExitAnim,
-    type ToastSpeed, type ToastDuration, type ToastWidth, type ToastMax,
+    TOAST_POSITIONS,
+    type ToastPosition, type ToastDuration, type ToastWidth, type ToastMax,
   } from "$lib/stores/appearance/toastPrefsModel";
 
   const prefs = $derived(appearance.toast);
-
-  // Windows « Effets d'animation » désactivé → prefers-reduced-motion : les animations sont coupées.
-  let osReduced = $state(false);
-  $effect(() => {
-    const mq = matchMedia("(prefers-reduced-motion: reduce)");
-    osReduced = mq.matches;
-    const h = () => { osReduced = mq.matches; };
-    mq.addEventListener("change", h);
-    return () => mq.removeEventListener("change", h);
-  });
 
   const POS_LABEL: Record<ToastPosition, string> = {
     "top-left": "Haut gauche", "top-center": "Haut centre", "top-right": "Haut droite",
     "bottom-left": "Bas gauche", "bottom-center": "Bas centre", "bottom-right": "Bas droite",
   };
-  const ENTER_LABEL: Record<ToastEnterAnim, string> = {
-    none: "Aucune", fade: "Fondu", slide: "Glissement", rise: "Montée", scale: "Zoom", pop: "Rebond", blur: "Flou",
-  };
-  const EXIT_LABEL: Record<ToastExitAnim, string> = {
-    none: "Aucune", fade: "Fondu", slide: "Glissement", scale: "Réduction", blur: "Flou", swipe: "Balayage",
-  };
-  const SPEEDS: { id: ToastSpeed; label: string; hint: string }[] = [
-    { id: "fast", label: "Rapide", hint: "×0,6" }, { id: "normal", label: "Normale", hint: "×1" }, { id: "slow", label: "Lente", hint: "×1,6" },
-  ];
   const DURATIONS: { id: ToastDuration; label: string; hint: string }[] = [
     { id: "short", label: "Courte", hint: "≈ 2,5 s" }, { id: "normal", label: "Normale", hint: "≈ 4 s" }, { id: "long", label: "Longue", hint: "≈ 7 s" },
   ];
@@ -49,7 +29,7 @@
   // un NOUVEAU toast à chaque clic, donc une animation d'entrée rejouée.
   let n = 0;
   function preview() {
-    toasts.info(`Aperçu de l'animation (n° ${++n})`, { title: "Notification", duration: 3500 });
+    toasts.info(`Aperçu de la notification (n° ${++n})`, { title: "Notification", duration: 3500 });
   }
   function testAll() {
     const k = ++n;
@@ -64,9 +44,6 @@
 </script>
 
 <div class="ts">
-  <h3 class="ts-title">Notifications</h3>
-  <p class="ts-desc">Position, animations et comportement des bulles de notification (succès, erreurs, avertissements…).</p>
-
   <!-- Position -->
   <div>
     <span class="ts-label">Position</span>
@@ -80,55 +57,6 @@
       {/each}
     </div>
     <p class="ts-hint">{POS_LABEL[prefs.position]}. En haut, les notifications s'affichent sous la barre de titre ; en bas, au-dessus du bandeau de progression.</p>
-  </div>
-
-  <!-- Animations -->
-  <div>
-    <span class="ts-label">Animation d'entrée</span>
-    <div class="seg" role="group" aria-label="Animation d'entrée">
-      {#each TOAST_ENTER_ANIMS as a}
-        <button type="button" class="seg-btn" class:seg-btn--on={prefs.enter === a} aria-pressed={prefs.enter === a}
-          onclick={() => { appearance.setToast({ enter: a }); preview(); }}>{ENTER_LABEL[a]}</button>
-      {/each}
-    </div>
-  </div>
-
-  <div>
-    <span class="ts-label">Animation de sortie</span>
-    <div class="seg" role="group" aria-label="Animation de sortie">
-      {#each TOAST_EXIT_ANIMS as a}
-        <button type="button" class="seg-btn" class:seg-btn--on={prefs.exit === a} aria-pressed={prefs.exit === a}
-          onclick={() => { appearance.setToast({ exit: a }); preview(); }}>{EXIT_LABEL[a]}</button>
-      {/each}
-    </div>
-  </div>
-
-  <div>
-    <span class="ts-label">Vitesse des animations</span>
-    <div class="seg" role="group" aria-label="Vitesse des animations">
-      {#each SPEEDS as o}
-        <button type="button" class="seg-btn" class:seg-btn--on={prefs.speed === o.id} aria-pressed={prefs.speed === o.id}
-          onclick={() => { appearance.setToast({ speed: o.id }); preview(); }}>{o.label} <span class="seg-hint">{o.hint}</span></button>
-      {/each}
-    </div>
-  </div>
-
-  <div>
-    <span class="ts-label">Mouvement</span>
-    <div class="seg" role="group" aria-label="Mouvement">
-      <button type="button" class="seg-btn" class:seg-btn--on={prefs.motion === "system"} aria-pressed={prefs.motion === "system"}
-        onclick={() => appearance.setToast({ motion: "system" })}>Suivre Windows</button>
-      <button type="button" class="seg-btn" class:seg-btn--on={prefs.motion === "always"} aria-pressed={prefs.motion === "always"}
-        onclick={() => { appearance.setToast({ motion: "always" }); preview(); }}>Toujours animer</button>
-    </div>
-    {#if osReduced && prefs.motion === "system"}
-      <p class="ts-warn" role="status">
-        Windows désactive actuellement les animations (Paramètres › Accessibilité › Effets visuels › Effets d'animation) :
-        les animations ci-dessus sont donc coupées. Choisissez « Toujours animer » pour les activer malgré ce réglage.
-      </p>
-    {:else}
-      <p class="ts-hint">« Suivre Windows » coupe les animations si Windows est réglé sur « Réduire les animations ».</p>
-    {/if}
   </div>
 
   <!-- Comportement -->
@@ -179,18 +107,14 @@
   <div class="ts-actions">
     <button type="button" class="act" onclick={preview}><Play size={12} /> Aperçu</button>
     <button type="button" class="act" onclick={testAll}><BellRing size={12} /> Tester les 4 types</button>
-    <button type="button" class="act" onclick={() => appearance.resetToast()}><RotateCcw size={12} /> Réinitialiser</button>
+    <button type="button" class="act" onclick={() => appearance.resetToast()}><RotateCcw size={12} /> Réinitialiser les notifications</button>
   </div>
 </div>
 
 <style>
-  .ts { display: flex; flex-direction: column; gap: 20px; padding-top: 20px; border-top: 1px solid var(--color-border); }
-  .ts-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .ts-desc  { margin: -12px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .ts { display: flex; flex-direction: column; gap: 20px; }
   .ts-label { display: block; margin-bottom: 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
   .ts-hint  { margin: 6px 0 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); opacity: 0.8; }
-
-  .ts-warn { margin: 8px 0 0; padding: 8px 10px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-text); background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border)); border-radius: var(--radius-sm); }
 
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg-btn {

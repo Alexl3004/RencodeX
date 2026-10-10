@@ -275,8 +275,12 @@ a:focus-visible,
 }
 
 /* ── Respect des préférences de mouvement réduit ─────────────────── */
+/* Désactivé si l'utilisateur a choisi « Toujours animer » (html.motion-always,
+   Paramètres › Animations) : les animations restent alors actives malgré Windows. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html:not(.motion-always) *,
+  html:not(.motion-always) *::before,
+  html:not(.motion-always) *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
@@ -372,5 +376,5 @@ aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }
   to   { background-position: -100% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; }
+  html:not(.motion-always) .skeleton { animation: none; }
 }

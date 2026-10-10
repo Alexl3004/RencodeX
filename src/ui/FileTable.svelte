@@ -13,6 +13,7 @@
   import FileRow from "$components/fileTable/FileRow.svelte";
   import EmptyState from "$components/fileTable/EmptyState.svelte";
   import { onMount, onDestroy } from "svelte";
+  import { scrollBehavior } from "$lib/motion";
   import { X, Search, Trash2, Upload } from "@lucide/svelte";
   import {
     nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
@@ -358,7 +359,7 @@
   function scrollToFocused(index: number) {
     if (!tableBody) return;
     const row = tableBody.querySelectorAll("tr")[index] as HTMLElement | undefined;
-    row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    row?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }
 
   // ── Events custom dispatchés par ShortcutManager + navigation clavier ──────

@@ -47,6 +47,9 @@ export interface ListedTheme {
   modified: boolean;
 }
 
+/** "system" = respecte « Effets d'animation » de Windows ; "always" = anime toute l'application malgré ce réglage. */
+export type MotionMode = "system" | "always";
+
 export interface AppearanceSettings {
   /** Zoom de l'interface en % (90–150). */
   uiScale:        number;
@@ -69,6 +72,8 @@ export interface AppearanceSettings {
   hiddenThemes:   string[];
   /** Notifications (toasts) : position, animations, durée… */
   toast:          ToastPrefs;
+  /** Animations de TOUTE l'application (transitions CSS, notifications, défilement). */
+  motion:         MotionMode;
 }
 
 export const FONT_SCALE_FACTOR: Record<FontScale, number> = { small: 0.92, normal: 1, large: 1.1, xlarge: 1.2 };
@@ -104,6 +109,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   themeOverrides: {},
   hiddenThemes: [],
   toast: { ...DEFAULT_TOAST_PREFS },
+  motion: "system",
 };
 
 const DENSITY_FACTOR: Record<Density, number> = { compact: 0.85, normal: 1, comfortable: 1.15 };
@@ -196,6 +202,8 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   const d = DEFAULT_APPEARANCE;
   if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], toast: { ...DEFAULT_TOAST_PREFS } };
   const r = raw as Record<string, unknown>;
+  // Ancien emplacement : le réglage était stocké dans `toast.motion` (avant d'être étendu à toute l'app).
+  const legacy = r.toast && typeof r.toast === "object" ? (r.toast as Record<string, unknown>).motion : undefined;
 
   const scale = num(r.uiScale, d.uiScale);
   const themes: CustomTheme[] = [];
@@ -220,6 +228,7 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     themeOverrides: sanitizeOverrides(r.themeOverrides),
     hiddenThemes: sanitizeHidden(r.hiddenThemes),
     toast: sanitizeToastPrefs(r.toast),
+    motion: r.motion === "always" || r.motion === "system" ? r.motion : legacy === "always" ? "always" : "system",
   };
 }
 
