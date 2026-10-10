@@ -209,6 +209,9 @@ pub struct DiskCheckReport {
     pub margin_bytes: u64,
     /// Fichiers source illisibles, exclus du calcul.
     pub unreadable_inputs: usize,
+    /// Noms (sans dossier) des fichiers source illisibles, dans l'ordre du lot.
+    /// Rempli par la commande ; peut être plus court que `unreadable_inputs`.
+    pub unreadable_names: Vec<String>,
     /// `None` = pas assez d'historique pour estimer la durée.
     pub time: Option<TimeEstimate>,
 }
@@ -553,6 +556,7 @@ pub fn build_report(
         ratio,
         margin_bytes: SAFETY_MARGIN_BYTES,
         unreadable_inputs,
+        unreadable_names: Vec::new(),
         time: None,
     }
 }

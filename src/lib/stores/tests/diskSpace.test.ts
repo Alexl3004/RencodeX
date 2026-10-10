@@ -115,6 +115,26 @@ describe("summarizeDiskReport", () => {
     const s = summarizeDiskReport(report({ unreadable_inputs: 2 }));
     expect(s.lines.some((l) => l.text.includes("2 fichiers source illisibles"))).toBe(true);
   });
+
+  it("nomme les fichiers source illisibles", () => {
+    const s = summarizeDiskReport(report({ unreadable_inputs: 1, unreadable_names: ["film.mkv"] }));
+    const line = s.lines.find((l) => l.text.includes("illisible"))!;
+    expect(line.text).toBe("1 fichier source illisible ignoré dans l'estimation : film.mkv");
+  });
+
+  it("limite la liste des noms et complète par « +N autres »", () => {
+    const s = summarizeDiskReport(
+      report({ unreadable_inputs: 5, unreadable_names: ["a.mkv", "b.mkv", "c.mkv", "d.mkv", "e.mkv"] }),
+    );
+    const line = s.lines.find((l) => l.text.includes("illisible"))!;
+    expect(line.text).toContain(": a.mkv, b.mkv, c.mkv (+2 autres)");
+    expect(line.text).not.toContain("d.mkv");
+  });
+
+  it("noms moins nombreux que le compteur : le reste est compté", () => {
+    const s = summarizeDiskReport(report({ unreadable_inputs: 3, unreadable_names: ["a.mkv"] }));
+    expect(s.lines.find((l) => l.text.includes("illisible"))!.text).toContain(": a.mkv (+2 autres)");
+  });
 });
 
 // ─── preflightDiskSpace ───────────────────────────────────────────────────────

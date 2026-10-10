@@ -7,6 +7,8 @@
   import { MEDIA_KIND_LABELS } from "$lib/stores/encoding/defaultAudio";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetSummary } from "$lib/stores/encoding/filePreset";
+  import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
+  import { toasts } from "$lib/stores/app/toasts.svelte";
   import {
     Tag,
     Captions,
@@ -22,6 +24,8 @@
     ScanEye,
     RefreshCw,
     Terminal,
+    CircleX,
+    Copy,
     Sparkles,
     Tv,
     Clapperboard,
@@ -47,6 +51,8 @@
     onthumbnail: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileFfmpegModal (aperçu de la commande FFmpeg) */
     onffmpeg: (file: AppFile, x: number, y: number) => void;
+    /** Appelé pour ouvrir la FileErrorModal (stderr FFmpeg complet d'un échec) */
+    onerror: (file: AppFile, x: number, y: number) => void;
     /** « Mettre en premier » / « en dernier » : déplace le fichier dans la file. */
     onmovefirst: (file: AppFile) => void;
     onmovelast: (file: AppFile) => void;
@@ -56,7 +62,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg,
+    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast,
   }: Props = $props();
 
@@ -325,6 +331,37 @@
     encoder.startSubtitleExtraction();
   }
 
+  // ── Fichier en échec d'encodage ───────────────────────────────────────────
+  // `error_msg` défini (même vide) = échec d'encodage ; absent = erreur d'analyse (rien à relancer).
+
+  let isEncodeFailure = $derived(
+    menu ? menu.file.status === "error" && menu.file.error_msg !== undefined : false,
+  );
+
+  function retryThisFile() {
+    if (!menu || encoder.encoding) return;
+    const path = menu.file.path;
+    onclose();
+    encoder.retryFailed([path]);
+  }
+
+  async function copyError() {
+    if (!menu) return;
+    const raw = (menu.file.error_msg ?? "").replace(/\r\n?/g, "\n").trim();
+    const text = raw || summarizeFfmpegError(raw);
+    onclose();
+    if (!text) {
+      toasts.warn("Aucun message d'erreur à copier");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      toasts.success("Erreur copiée");
+    } catch {
+      toasts.warn("Impossible d'accéder au presse-papiers");
+    }
+  }
+
   // ── Dérivées ──────────────────────────────────────────────────────────────
 
   let fileSE = $derived(menu ? extractSE(menu.file.path) : "");
@@ -464,6 +501,44 @@
           {mediaInfo.label}
         </span>
       </div>
+    {/if}
+
+    {#if isEncodeFailure}
+      <div class="ctx-sep"></div>
+
+      <!-- Échec d'encodage : relance ciblée, erreur complète, copie -->
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        disabled={encoder.encoding}
+        title={encoder.encoding ? "Indisponible pendant un encodage" : "Relance l'encodage de ce fichier uniquement"}
+        onclick={retryThisFile}
+      >
+        <RotateCcw class="w-3.5 h-3.5 shrink-0" />
+        Réessayer ce fichier
+      </button>
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        onclick={() => { onerror(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
+      >
+        <CircleX class="w-3.5 h-3.5 shrink-0" />
+        Voir l'erreur FFmpeg complète
+      </button>
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        onclick={copyError}
+      >
+        <Copy class="w-3.5 h-3.5 shrink-0" />
+        Copier l'erreur
+      </button>
     {/if}
 
     <div class="ctx-sep"></div>

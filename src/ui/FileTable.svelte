@@ -7,6 +7,7 @@
   import FileInfoModal from "$components/modals/FileInfoModal.svelte";
   import ThumbnailModal from "$components/modals/ThumbnailModal.svelte";
   import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
+  import FileErrorModal from "$components/modals/FileErrorModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import FileTableHeader from "$components/fileTable/FileTableHeader.svelte";
   import FileRow from "$components/fileTable/FileRow.svelte";
@@ -421,6 +422,10 @@
   let ffmpegPosition = $state<Pos | null>(null);
   let ffmpegFile = $derived(byPath(ffmpegPath));
 
+  let errorPath = $state<string | null>(null);
+  let errorPosition = $state<Pos | null>(null);
+  let errorFile = $derived(byPath(errorPath));
+
   // Menu clic droit — l'état interne est délégué à FileContextMenu
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
 </script>
@@ -450,6 +455,14 @@
   />
 {/if}
 
+{#if errorFile && errorPosition}
+  <FileErrorModal
+    file={errorFile}
+    position={errorPosition}
+    onclose={() => { errorPath = null; errorPosition = null; }}
+  />
+{/if}
+
 {#if renameFile && renamePosition}
   <FileRenameModal
     file={renameFile}
@@ -465,6 +478,7 @@
   oninfo={(file, x, y) => { infoPath = file.path; infoPosition = { x, y }; }}
   onrename={(file, x, y) => { renamePath = file.path; renamePosition = { x, y }; }}
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
+  onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
   onthumbnail={(file, x, y) => {
     thumbPath       = file.path;
     thumbOutputPath = file.status === "done" ? (file.result?.path ?? null) : null;

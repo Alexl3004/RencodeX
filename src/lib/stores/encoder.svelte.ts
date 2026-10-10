@@ -421,7 +421,7 @@ function createEncoder() {
     get extractingSubs()     { return encodingStore.extractingSubs; },
     get subExtractProgress() { return encodingStore.subExtractProgress; },
     startEncoding:            () => { selectedDetailPath = null; return encodingStore.startEncoding(outputDir); },
-    retryFailed:              () => { selectedDetailPath = null; return encodingStore.retryFailed(outputDir); },
+    retryFailed:              (paths?: string[]) => { selectedDetailPath = null; return encodingStore.retryFailed(outputDir, paths); },
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),
     cancelEncoding:           () => encodingStore.cancelEncoding(),
     pauseEncoding:            () => encodingStore.pauseEncoding(),
@@ -430,8 +430,8 @@ function createEncoder() {
     startSubtitleExtraction:  () => encodingStore.startSubtitleExtraction(outputDir),
     cancelSubtitleExtraction: () => encodingStore.cancelSubtitleExtraction(),
     clearLogs:                () => encodingStore.clearLogs(),
-    log:                      (m: string, l?: "info"|"warn"|"error"|"success") =>
-                                encodingStore.log(m, l),
+    log:                      (m: string, l?: "info"|"warn"|"error"|"success", detail?: string) =>
+                                encodingStore.log(m, l, detail),
 
     // Prefs — lecture
     get crf()                  { return prefs.crf; },

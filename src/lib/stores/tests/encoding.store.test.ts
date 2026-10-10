@@ -195,6 +195,82 @@ describe("encode-file-done : message d'erreur FFmpeg conservé sur le fichier", 
   });
 });
 
+describe("journal d'un échec", () => {
+  it("une ligne de résumé ; le stderr complet est rangé dans `detail`", async () => {
+    await encodingStore.listenEvents();
+    filesStore.files = [makeFile({ path: "a" })];
+    const run = mockStartEncoding();
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+
+    const stderr = [
+      "ffmpeg version 7.0 Copyright (c) 2000-2024 the FFmpeg developers",
+      "  built with gcc 13",
+      "Error opening input files: No such file or directory",
+    ].join("\n");
+    handlers["encode-file-done"]({ payload: { job_id: run.jobs[0].job_id, status: "error", name: "film.mkv", error_msg: stderr } });
+    run.finish();
+    await p;
+
+    const entry = encodingStore.logs.find((l) => l.level === "error" && l.msg.includes("film.mkv"))!;
+    expect(entry.msg).toMatch(/✗ film\.mkv — échec : Error opening input files: No such file or directory$/);
+    expect(entry.msg).not.toContain("ffmpeg version");
+    expect(entry.detail).toBe(stderr);
+  });
+
+  it("chaque entrée de journal a un id unique", () => {
+    encodingStore.log("a");
+    encodingStore.log("b", "info", "détail");
+    const [a, b] = encodingStore.logs;
+    expect(a.id).not.toBe(b.id);
+    expect(a.detail).toBeUndefined();
+    expect(b.detail).toBe("détail");
+  });
+});
+
+describe("copie vidéo : gain nul expliqué", () => {
+  it("journalise « copie vidéo, pas de réencodage » au lieu de « gain 0.0% » et marque le fichier", async () => {
+    await encodingStore.listenEvents();
+    filesStore.files = [makeFile({ path: "a", preset_id: "remux" }), makeFile({ path: "b" })];
+    const run = mockStartEncoding();
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(2));
+    const jobA = run.jobs.find((j) => j.input_path === "a");
+    const jobB = run.jobs.find((j) => j.input_path === "b");
+    expect(jobA.video_mode).toBe("copy");
+
+    const done = (job: any, name: string, encoded: number) =>
+      handlers["encode-file-done"]({ payload: { job_id: job.job_id, status: "ok", name, original_mb: 685, encoded_mb: encoded, duration_secs: 1, encode_secs: 1 } });
+    done(jobA, "copie.mkv", 685);
+    done(jobB, "encode.mkv", 300);
+    run.finish();
+    await p;
+
+    const logOf = (name: string) => encodingStore.logs.find((l) => l.msg.includes(name))!.msg;
+    expect(logOf("copie.mkv")).toContain("copie vidéo, pas de réencodage");
+    expect(logOf("copie.mkv")).not.toContain("gain 0.0%");
+    expect(logOf("encode.mkv")).toContain("gain 56.2%");
+    expect(logOf("encode.mkv")).not.toContain("copie vidéo");
+
+    const byPath = Object.fromEntries(filesStore.files.map((f) => [f.path, f]));
+    expect(byPath.a.video_copy).toBe(true);
+    expect(byPath.b.video_copy).toBeUndefined();
+  });
+
+  it("copie avec un gain réel (pistes retirées) : le gain reste affiché", async () => {
+    await encodingStore.listenEvents();
+    filesStore.files = [makeFile({ path: "a", preset_id: "remux" })];
+    const run = mockStartEncoding();
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+    handlers["encode-file-done"]({ payload: { job_id: run.jobs[0].job_id, status: "ok", name: "x.mkv", original_mb: 1000, encoded_mb: 900, duration_secs: 1, encode_secs: 1 } });
+    run.finish();
+    await p;
+    const msg = encodingStore.logs.find((l) => l.msg.includes("x.mkv"))!.msg;
+    expect(msg).toContain("copie vidéo, pas de réencodage, gain 10.0%");
+  });
+});
+
 describe("retryFailed", () => {
   it("ne fait rien (et n'appelle pas invoke) s'il n'y a aucun échec d'encodage", async () => {
     filesStore.files = [
@@ -247,6 +323,35 @@ describe("retryFailed", () => {
 
     expect(filesStore.files[0].status).toBe("error");
     expect(filesStore.files[0].error_msg).toBe("nouveau message");
+  });
+
+  it("avec une liste de chemins : ne relance que ces fichiers, les autres échecs restent intacts", async () => {
+    filesStore.files = [
+      makeFile({ path: "fail1", status: "error", error_msg: "Invalid argument" }),
+      makeFile({ path: "fail2", status: "error", error_msg: "Cannot allocate memory" }),
+    ];
+    const run = mockStartEncoding();
+
+    const p = encodingStore.retryFailed("D:\\out", ["fail2"]);
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+
+    expect(run.jobs.map((j) => j.input_path)).toEqual(["fail2"]);
+    const byPath = Object.fromEntries(filesStore.files.map((f) => [f.path, f]));
+    expect(byPath.fail1.status).toBe("error");
+    expect(byPath.fail1.error_msg).toBe("Invalid argument");
+    expect(byPath.fail2.status).toBe("queued");
+
+    run.finish();
+    await p;
+  });
+
+  it("un chemin qui n'est pas un échec d'encodage est ignoré (aucun lot lancé)", async () => {
+    filesStore.files = [
+      makeFile({ path: "done", status: "done" }),
+      makeFile({ path: "analyse", status: "error" }),
+    ];
+    await encodingStore.retryFailed("D:\\out", ["done", "analyse"]);
+    expect(invokeMock).not.toHaveBeenCalled();
   });
 
   it("lot non démarré (espace disque refusé) : l'état d'avant est rétabli", async () => {

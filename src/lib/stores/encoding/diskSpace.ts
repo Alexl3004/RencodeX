@@ -67,6 +67,8 @@ export interface DiskCheckReport {
   ratio:             RatioEstimate | null;
   margin_bytes:      number;
   unreadable_inputs: number;
+  /** Noms des fichiers source illisibles (absent avec un ancien backend). */
+  unreadable_names?: string[];
   /** absent / null = pas assez d'historique pour estimer la durée */
   time?:             TimeEstimate | null;
 }
@@ -253,8 +255,16 @@ export function summarizeDiskReport(report: DiskCheckReport): DiskSummary {
 
   if (report.unreadable_inputs > 0) {
     const n = report.unreadable_inputs;
+    const names = report.unreadable_names ?? [];
+    const MAX_NAMES = 3;
+    const shown = names.slice(0, MAX_NAMES).join(", ");
+    // Les noms peuvent être moins nombreux que `n` : on complète par « +N autre(s) ».
+    const more = n - Math.min(names.length, MAX_NAMES);
+    const who = shown
+      ? ` : ${shown}${more > 0 ? ` (+${more} autre${more > 1 ? "s" : ""})` : ""}`
+      : "";
     lines.push({
-      text: `${n} fichier${n > 1 ? "s" : ""} source illisible${n > 1 ? "s" : ""} ignoré${n > 1 ? "s" : ""} dans l'estimation`,
+      text: `${n} fichier${n > 1 ? "s" : ""} source illisible${n > 1 ? "s" : ""} ignoré${n > 1 ? "s" : ""} dans l'estimation${who}`,
       level: "warn",
     });
   }

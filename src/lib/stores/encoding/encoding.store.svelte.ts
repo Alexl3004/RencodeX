@@ -14,6 +14,7 @@ import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
 import { preflightDiskSpace } from "./diskSpace";
+import { formatFailureLog } from "./errorExplain";
 import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
@@ -25,6 +26,19 @@ function uuid(): string {
   });
 }
 
+// ─── Journal ──────────────────────────────────────────────────────────────────
+
+export type LogLevel = "info" | "warn" | "error" | "success";
+
+export interface LogEntry {
+  /** Identifiant stable (clé d'affichage, état replié/déplié). */
+  id: number;
+  msg: string;
+  level: LogLevel;
+  /** Détail volumineux affiché à la demande (stderr FFmpeg complet…). */
+  detail?: string;
+}
+
 // ─── Store encodage ───────────────────────────────────────────────────────────
 
 function createEncodingStore() {
@@ -34,7 +48,9 @@ function createEncodingStore() {
   let summary            = $state<EncodeSummary | null>(null);
   // Ligne de commande FFmpeg du fichier en cours d'encodage (émise par Rust).
   let currentCommand     = $state<string | null>(null);
-  let logs               = $state<{ msg: string; level: "info" | "warn" | "error" | "success" }[]>([]);
+  // `detail` : texte replié sous la ligne (ex. stderr FFmpeg complet d'un échec).
+  let logs               = $state<LogEntry[]>([]);
+  let logSeq             = 0;
 
   // Extraction sous-titres
   let extractingSubs      = $state(false);
@@ -52,6 +68,9 @@ function createEncodingStore() {
   // `reorder_queue` (qui, elle, raisonne en job_id pour ne pas dépendre de
   // l'unicité des chemins entre deux batches successifs).
   let pathToJobId = new Map<string, string>();
+  // job_id des jobs en « copie vidéo » du lot courant : un gain proche de 0 % y est
+  // normal (remux, pas de réencodage) et ne doit pas passer pour un bug.
+  let copyJobIds = new Set<string>();
 
   let _unlisten: UnlistenFn[] = [];
 
@@ -59,10 +78,13 @@ function createEncodingStore() {
 
   function log(
     msg: string,
-    level: "info" | "warn" | "error" | "success" = "info",
+    level: LogLevel = "info",
+    detail?: string,
   ) {
     const ts = new Date().toLocaleTimeString("fr-FR");
-    logs = [...logs, { msg: `[${ts}] ${msg}`, level }];
+    const entry: LogEntry = { id: ++logSeq, msg: `[${ts}] ${msg}`, level };
+    if (detail) entry.detail = detail;
+    logs = [...logs, entry];
     if (logs.length > 500) logs = logs.slice(-400);
   }
 
@@ -112,6 +134,7 @@ function createEncodingStore() {
         // Défini même s'il est vide : c'est ce qui rend l'échec « rejouable ».
         updated.error_msg = newStatus === "error" ? String(p.error_msg ?? "") : undefined;
         updated.skip_reason = undefined;
+        updated.video_copy = p.status === "ok" && copyJobIds.has(p.job_id) ? true : undefined;
         return updated;
       });
 
@@ -121,9 +144,16 @@ function createEncodingStore() {
             ? (((p.original_mb - p.encoded_mb) / p.original_mb) * 100).toFixed(1)
             : null;
         const dur = formatDuration(p.duration_secs);
+        const isCopy = copyJobIds.has(p.job_id);
+        // Copie vidéo : on le dit, et on n'affiche le gain que s'il est réel
+        // (pistes audio/sous-titres retirées…) plutôt qu'un « gain 0.0% » trompeur.
+        const gainTxt = isCopy
+          ? " — copie vidéo, pas de réencodage" +
+            (gain && Math.abs(Number(gain)) >= 0.05 ? `, gain ${gain}%` : "")
+          : gain ? ` — gain ${gain}%` : "";
         log(
           `✓ ${p.name}` +
-            (gain ? ` — gain ${gain}%` : "") +
+            gainTxt +
             ` (${formatMb(p.encoded_mb)}` +
             (dur ? `, ${dur}` : "") +
             `)`,
@@ -132,10 +162,9 @@ function createEncodingStore() {
       } else if (p.status === "skipped") {
         log(`⏭ ${p.name} — ignoré`, "warn");
       } else {
-        log(
-          `✗ ${p.name} — échec${p.error_msg ? ` : ${p.error_msg}` : ""}`,
-          "error",
-        );
+        // Une ligne de résumé ; le stderr complet reste consultable en le dépliant.
+        const failure = formatFailureLog(p.name, p.error_msg);
+        log(failure.msg, "error", failure.detail);
       }
     });
     const u3 = await listen<boolean>("encode-paused", (e) => {
@@ -324,12 +353,15 @@ function createEncodingStore() {
     // ── Construire les jobs avec un job_id unique par fichier ─────────────
     jobIdToPath = new Map();
     pathToJobId = new Map();
+    copyJobIds  = new Set();
 
     const jobs: EncodeJob[] = targetFiles.map((f) => {
       const id = uuid();
       jobIdToPath.set(id, f.path);          // enregistrement dans la map
       pathToJobId.set(f.path, id);
-      return buildJob(f, id, outputDir);
+      const job = buildJob(f, id, outputDir);
+      if (job.video_mode === "copy") copyJobIds.add(id);
+      return job;
     });
 
     // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
@@ -419,6 +451,7 @@ function createEncodingStore() {
       encodingFilePaths     = [];
       jobIdToPath           = new Map();   // nettoyage de la map
       pathToJobId           = new Map();
+      copyJobIds            = new Set();
       filesStore.selectedForEncoding = new Set();
       filesStore.encodeSelectionMode = false;
     }
@@ -432,10 +465,15 @@ function createEncodingStore() {
     return filesStore.files.filter((f) => f.status === "error" && f.error_msg !== undefined);
   }
 
-  /** Remet les fichiers en échec dans la file et relance un lot avec eux seuls. */
-  async function retryFailed(outputDir: string): Promise<void> {
+  /**
+   * Remet les fichiers en échec dans la file et relance un lot avec eux seuls.
+   * `onlyPaths` restreint la relance à ces fichiers (menu contextuel) ; sans lui,
+   * tous les échecs sont relancés (bouton « Réessayer » de la barre d'outils).
+   */
+  async function retryFailed(outputDir: string, onlyPaths?: string[]): Promise<void> {
     if (encoding) return;
-    const failed = failedFiles();
+    const only   = onlyPaths ? new Set(onlyPaths) : null;
+    const failed = failedFiles().filter((f) => !only || only.has(f.path));
     if (failed.length === 0) return;
 
     const saved   = new Map(failed.map((f) => [f.path, f.error_msg] as const));

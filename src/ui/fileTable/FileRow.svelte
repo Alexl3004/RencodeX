@@ -254,6 +254,12 @@
             100
           ).toFixed(1)}%
         </span>
+        {#if file.video_copy}
+          <span
+            class="copy-done-badge"
+            title="Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal."
+          >copie</span>
+        {/if}
       </span>
     {:else}
       <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
@@ -534,6 +540,17 @@
     font-variant-numeric: tabular-nums;
     font-size: var(--fs-xs);
     color: var(--color-success);
+  }
+  .copy-done-badge {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.4;
+    padding: 0 5px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    color: var(--color-subtext);
+    white-space: nowrap;
+    cursor: help;
   }
   .prog-bar-wrap {
     width: 52px;

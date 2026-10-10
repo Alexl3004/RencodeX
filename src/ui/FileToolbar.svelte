@@ -528,6 +528,7 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     flex: 1 1 0;
     min-width: 0;

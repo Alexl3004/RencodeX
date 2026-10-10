@@ -26,15 +26,30 @@ const RULES: Rule[] = [
   { test: /ffmpeg.*(not found|introuvable|not recognized)|ffprobe.*(not found|introuvable)/i,
     message: "FFmpeg est introuvable.",
     hint: "Vérifiez le chemin de FFmpeg dans les paramètres ou réinstallez l'application." },
+  // Option FFmpeg refusée : paramètre du profil inconnu de cette version.
+  { test: /unrecognized option|unknown option|option not found|error setting option|error parsing (global )?options/i,
+    message: "Une option FFmpeg n'est pas reconnue.",
+    hint: "Un paramètre du profil n'existe pas dans cette version de FFmpeg. Mettez FFmpeg à jour, ou simplifiez les réglages avancés du profil." },
   { test: /moov atom not found|invalid data found|could not find codec parameters|end of file|corrupt|truncated/i,
     message: "Le fichier source semble corrompu ou incomplet.",
     hint: "Essayez de le lire dans un lecteur vidéo. S'il est tronqué, retéléchargez-le ou ignorez-le." },
+  // Sous-titres incompatibles avec le conteneur (ex. PGS/ASS dans un MP4).
+  { test: /subtitle encoding currently only possible|could not find tag for codec (subrip|srt|ass|ssa|webvtt|mov_text|text|\w*subtitle\w*)|(subtitle|subrip|webvtt|mov_text|hdmv_pgs|dvd_subtitle|dvb_subtitle)[^\n]*(not (currently )?supported|incompatible)/i,
+    message: "Un format de sous-titres est incompatible avec le conteneur de sortie.",
+    hint: "Le MP4 n'accepte que les sous-titres texte (mov_text). Passez la sortie en MKV, ou convertissez/retirez les sous-titres image (PGS, VobSub) dans l'onglet Sous-titres." },
   { test: /unknown encoder|encoder.*not found|unknown decoder|unsupported codec|codec not currently supported/i,
     message: "L'encodeur ou le codec demandé n'est pas disponible dans cette version de FFmpeg.",
     hint: "Choisissez un autre codec dans le profil, ou utilisez une version de FFmpeg qui l'inclut." },
   { test: /cuda|nvenc|qsv|amf|vaapi|hardware|gpu|device.*(not|failed)/i,
     message: "L'accélération matérielle (GPU) a échoué.",
     hint: "Mettez à jour le pilote graphique, ou passez le profil en encodage logiciel (CPU)." },
+  { test: /cannot allocate memory|out of memory|ENOMEM|memory allocation|insufficient memory/i,
+    message: "Mémoire insuffisante.",
+    hint: "Fermez les autres applications, ou allégez le profil (moins de références/lookahead, résolution plus basse), puis réessayez." },
+  // « Invalid argument » côté sortie : nom/chemin refusé ou paramètres incompatibles.
+  { test: /(output|encoder|header|filter)[^\n]*invalid argument|invalid argument[^\n]*output|could not write header|error initializing output stream/i,
+    message: "FFmpeg refuse la sortie (argument invalide).",
+    hint: "Vérifiez le nom et le chemin de sortie (caractères interdits : \\ / : * ? \" < > |, chemin trop long) et la compatibilité des réglages avec le conteneur." },
   { test: /already exists|existe déjà|EEXIST/i,
     message: "Un fichier du même nom existe déjà en sortie.",
     hint: "Renommez le fichier de sortie ou choisissez un autre dossier." },
@@ -121,4 +136,26 @@ export function summarizeFailure(raw?: string | null): FailureSummary {
     return { short: x.message, detail: `${x.message}\nFFmpeg : ${line}\n→ ${x.hint}` };
   }
   return { short: line, detail: `FFmpeg : ${line}` };
+}
+
+// ─── Ligne de journal d'un échec ─────────────────────────────────────────────
+
+export interface FailureLog {
+  /** Ligne courte pour le journal : `✗ nom — échec : <dernière erreur FFmpeg>`. */
+  msg: string;
+  /** stderr FFmpeg complet, à replier sous la ligne (absent si rien n'a été capturé). */
+  detail?: string;
+}
+
+/**
+ * Journal d'un échec d'encodage : une ligne lisible, et le stderr complet à part
+ * (au lieu de recopier toute la bannière FFmpeg dans la ligne).
+ */
+export function formatFailureLog(name: string, raw?: string | null): FailureLog {
+  const full = (raw ?? "").replace(/\r\n?/g, "\n").trim();
+  const line = summarizeFfmpegError(full);
+  return {
+    msg: `✗ ${name} — échec${line ? ` : ${line}` : ""}`,
+    detail: full || undefined,
+  };
 }

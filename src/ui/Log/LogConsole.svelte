@@ -5,7 +5,7 @@
   import { tick } from "svelte";
   import {
     Copy, CircleCheck, Trash2, X, AlertTriangle,
-    Info, TriangleAlert, CircleX, CircleCheckBig, ScrollText, Search,
+    Info, TriangleAlert, CircleX, CircleCheckBig, ScrollText, Search, ChevronRight,
   } from '@lucide/svelte';
 
   let { onClose }: { onClose?: () => void } = $props();
@@ -14,6 +14,14 @@
   let container = $state<HTMLDivElement | null>(null);
   let autoScroll = $state(true);
   let copied = $state(false);
+  // Entrées dont le détail (stderr FFmpeg complet…) est déplié, par id.
+  let expanded = $state<Set<number>>(new Set());
+
+  function toggleDetail(id: number) {
+    const next = new Set(expanded);
+    next.has(id) ? next.delete(id) : next.add(id);
+    expanded = next;
+  }
 
   // ── Sections sidebar ────────────────────────────────────────────────────────
   type FilterId = "all" | "info" | "warn" | "error" | "success";
@@ -49,7 +57,7 @@
   let filteredLogs = $derived(
     encoder.logs.filter(e =>
       (activeFilter === "all" || e.level === activeFilter) &&
-      (q === "" || e.msg.toLowerCase().includes(q))
+      (q === "" || e.msg.toLowerCase().includes(q) || (e.detail?.toLowerCase().includes(q) ?? false))
     )
   );
   let isFiltered = $derived(activeFilter !== "all" || q !== "");
@@ -76,7 +84,10 @@
   async function copyAll() {
     try {
       await navigator.clipboard.writeText(
-        filteredLogs.map(l => l.msg).join("\n"),
+        // Le détail est toujours copié (utile pour un rapport de bug), replié ou non.
+        filteredLogs
+          .map(l => l.detail ? `${l.msg}\n${l.detail.replace(/^/gm, "    ")}` : l.msg)
+          .join("\n"),
       );
     } catch { return; }
     copied = true;
@@ -245,10 +256,26 @@
           </span>
         </div>
       {:else}
-        {#each filteredLogs as entry}
+        {#each filteredLogs as entry (entry.id)}
+          {@const open = expanded.has(entry.id)}
           <div class="log-row {LEVEL_CLASS[entry.level] ?? 'log-info'}">
             <span class="log-dot"></span>
             <span class="log-msg">{entry.msg}</span>
+            {#if entry.detail}
+              <button
+                type="button"
+                class="log-toggle"
+                aria-expanded={open}
+                title={open ? "Replier la sortie FFmpeg" : "Afficher la sortie FFmpeg complète"}
+                onclick={() => toggleDetail(entry.id)}
+              >
+                <ChevronRight class="w-3 h-3 shrink-0 transition-transform {open ? 'rotate-90' : ''}" />
+                stderr
+              </button>
+              {#if open}
+                <pre class="log-detail">{entry.detail}</pre>
+              {/if}
+            {/if}
           </div>
         {/each}
       {/if}
@@ -605,6 +632,7 @@
 
   .log-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 8px;
     font-family: var(--font-mono), monospace;
@@ -625,6 +653,42 @@
     flex: 1;
     white-space: pre-wrap;
     word-break: break-all;
+  }
+
+  /* Détail repliable (stderr FFmpeg complet d'un échec) */
+  .log-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    padding: 0 6px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--fs-2xs);
+    line-height: 1.5;
+    opacity: 0.75;
+    cursor: pointer;
+  }
+  .log-toggle:hover { opacity: 1; }
+  .log-detail {
+    flex-basis: 100%;
+    margin: 4px 0 2px 13px;
+    padding: 8px 10px;
+    max-height: 260px;
+    overflow: auto;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-subtext);
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+    user-select: text;
   }
 
   /* Niveaux */

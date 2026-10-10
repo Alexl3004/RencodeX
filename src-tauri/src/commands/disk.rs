@@ -158,6 +158,15 @@ pub async fn estimate_batch(jobs: Vec<EstimateJob>) -> Result<BatchEstimate, Str
     Ok(BatchEstimate { source_bytes, expected_bytes, worst_bytes, ratio, time })
 }
 
+/// Nom de fichier sans dossier, quel que soit le séparateur (`\\` ou `/`).
+fn file_name_of(path: &str) -> String {
+    path.rsplit(|c: char| c == '\\' || c == '/')
+        .next()
+        .filter(|n| !n.is_empty())
+        .unwrap_or(path)
+        .to_string()
+}
+
 /// Estime l'espace nécessaire au lot et le compare à l'espace libre des
 /// volumes de sortie. Ne bloque jamais : c'est l'UI qui décide quoi faire
 /// du verdict.
@@ -178,6 +187,7 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
     // Métadonnées fichier + espace libre = I/O bloquantes (lecteur réseau…).
     let mut report = tokio::task::spawn_blocking(move || {
         let mut unreadable = 0usize;
+        let mut unreadable_names: Vec<String> = Vec::new();
         let mut sizes: Vec<JobSize> = Vec::with_capacity(jobs.len());
         for j in &jobs {
             match std::fs::metadata(&j.input_path) {
@@ -186,10 +196,15 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
                     source_bytes: m.len(),
                     video_copy: j.video_mode == "copy",
                 }),
-                Err(_) => unreadable += 1,
+                Err(_) => {
+                    unreadable += 1;
+                    unreadable_names.push(file_name_of(&j.input_path));
+                }
             }
         }
-        build_report(&sizes, ratio, free_space_for_output, unreadable)
+        let mut report = build_report(&sizes, ratio, free_space_for_output, unreadable);
+        report.unreadable_names = unreadable_names;
+        report
     })
     .await
     .map_err(|e| e.to_string())?;
