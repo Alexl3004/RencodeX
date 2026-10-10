@@ -12,7 +12,10 @@
 use std::collections::{HashMap, HashSet};
 
 use rencodex::models::{DefaultAudioRules, EncodeJob};
-use rencodex::services::media::{find_collisions, should_delete_partial, OutputCollision};
+use rencodex::services::media::{
+    effective_collision, find_collisions, numbered_output_path, same_path, should_delete_partial,
+    OnExists, OutputCollision,
+};
 use rencodex::utils::delete_partial_output;
 
 // ─── Fabriques ───────────────────────────────────────────────────────────────
@@ -247,4 +250,87 @@ fn decision_drives_real_file_deletion() {
         assert!(delete_partial_output(out.to_str().unwrap()));
     }
     assert!(!out.exists());
+}
+
+// ─── Politique « sortie déjà existante » ─────────────────────────────────────
+
+#[test]
+fn on_exists_parses_known_values_and_defaults_to_skip() {
+    assert_eq!(OnExists::parse(Some("skip")), OnExists::Skip);
+    assert_eq!(OnExists::parse(Some("overwrite")), OnExists::Overwrite);
+    assert_eq!(OnExists::parse(Some(" number ")), OnExists::Number);
+    // Inconnu ou absent : jamais d'écrasement par surprise.
+    assert_eq!(OnExists::parse(Some("n'importe quoi")), OnExists::Skip);
+    assert_eq!(OnExists::parse(Some("")), OnExists::Skip);
+    assert_eq!(OnExists::parse(None), OnExists::Skip);
+}
+
+#[test]
+fn numbered_path_picks_first_free_number_and_keeps_extension() {
+    let t = existing(&["/out/Film.mkv"]);
+    assert_eq!(numbered_output_path("/out/Film.mkv", &t).as_deref(), Some("/out/Film (1).mkv"));
+
+    let t = existing(&["/out/Film.mkv", "/out/Film (1).mkv", "/out/Film (2).mkv"]);
+    assert_eq!(numbered_output_path("/out/Film.mkv", &t).as_deref(), Some("/out/Film (3).mkv"));
+}
+
+#[test]
+fn numbered_path_keeps_the_original_separator_and_existing_parentheses() {
+    let t = existing(&[]);
+    assert_eq!(
+        numbered_output_path("D:\\out\\Film (2020).mkv", &t).as_deref(),
+        Some("D:\\out\\Film (2020) (1).mkv"),
+    );
+    // Les points du dossier ne sont pas pris pour une extension.
+    assert_eq!(
+        numbered_output_path("/out.v2/Film", &t).as_deref(),
+        Some("/out.v2/Film (1)"),
+    );
+}
+
+#[test]
+fn numbered_path_handles_names_without_directory_or_with_leading_dot() {
+    let t = existing(&[]);
+    assert_eq!(numbered_output_path("Film.mkv", &t).as_deref(), Some("Film (1).mkv"));
+    assert_eq!(numbered_output_path("/out/.hidden", &t).as_deref(), Some("/out/.hidden (1)"));
+}
+
+#[test]
+fn numbered_path_gives_up_instead_of_returning_the_original() {
+    assert_eq!(numbered_output_path("/out/Film.mkv", |_| true), None);
+}
+
+#[test]
+fn same_path_ignores_case_and_separator_style() {
+    assert!(same_path("D:\\Media\\Film.mkv", "d:/media/film.mkv"));
+    assert!(!same_path("D:\\Media\\Film.mkv", "D:\\Media\\Film (1).mkv"));
+}
+
+#[test]
+fn skip_policy_keeps_every_detected_collision() {
+    let c = collision("a", false, true);
+    assert_eq!(effective_collision(OnExists::Skip, Some(&c), false), Some(c.clone()));
+    let d = collision("b", true, false);
+    assert_eq!(effective_collision(OnExists::Skip, Some(&d), false), Some(d.clone()));
+    assert_eq!(effective_collision(OnExists::Skip, None, false), None);
+}
+
+#[test]
+fn number_policy_never_blocks() {
+    for c in [collision("a", false, true), collision("b", true, false), collision("c", true, true)] {
+        assert_eq!(effective_collision(OnExists::Number, Some(&c), false), None);
+        assert_eq!(effective_collision(OnExists::Number, Some(&c), true), None);
+    }
+}
+
+#[test]
+fn overwrite_policy_allows_replacing_an_existing_file_only() {
+    // Sortie déjà présente sur le disque : on écrase.
+    let exists = collision("a", false, true);
+    assert_eq!(effective_collision(OnExists::Overwrite, Some(&exists), false), None);
+    // Deux jobs du même lot sur le même fichier : l'un écraserait l'autre, refusé.
+    let dup = collision("b", true, true);
+    assert_eq!(effective_collision(OnExists::Overwrite, Some(&dup), false), Some(dup.clone()));
+    // Sortie == source : refusé même en mode « écraser ».
+    assert_eq!(effective_collision(OnExists::Overwrite, Some(&exists), true), Some(exists.clone()));
 }

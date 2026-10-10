@@ -39,6 +39,17 @@ export interface LogEntry {
   detail?: string;
 }
 
+/**
+ * Un fichier peut-il être relancé par « Réessayer » ? Échec d'encodage, ou
+ * ignoré parce que la sortie existait déjà. Partagé avec la barre d'outils et le menu.
+ */
+export function isRetryable(f: Pick<AppFile, "status" | "error_msg" | "skip_reason">): boolean {
+  return (
+    (f.status === "error" && f.error_msg !== undefined) ||
+    (f.status === "skipped" && f.skip_reason !== undefined)
+  );
+}
+
 // ─── Store encodage ───────────────────────────────────────────────────────────
 
 function createEncodingStore() {
@@ -253,7 +264,23 @@ function createEncodingStore() {
       },
     );
 
-    _unlisten = [u1, u2, u3, u4, u5, u6, u7, u8, u9];
+    // Sortie déjà existante en mode « numéroter » : le fichier est écrit sous un autre nom.
+    const u10 = await listen<{ job_id: string; from_name: string; name: string; path: string }>(
+      "output-renamed",
+      (e) => {
+        const { job_id, from_name, name } = e.payload;
+        log(`↳ ${from_name} existe déjà — sortie écrite sous « ${name} »`, "info");
+        const targetPath = jobIdToPath.get(job_id);
+        if (!targetPath) return;
+        // Le tableau affiche le nom réellement utilisé (sans extension, comme output_name).
+        const stem = name.replace(/\.[^./\\]+$/, "");
+        filesStore.files = filesStore.files.map((f) =>
+          f.path === targetPath ? { ...f, output_name: stem } : f,
+        );
+      },
+    );
+
+    _unlisten = [u1, u2, u3, u4, u5, u6, u7, u8, u9, u10];
   }
 
   // ─── Encodage ─────────────────────────────────────────────────────────────
@@ -395,7 +422,11 @@ function createEncodingStore() {
     encodingFilePaths = targetFiles.map((f) => f.path);
 
     try {
-      summary = await invoke<EncodeSummary>("start_encoding", { jobs });
+      summary = await invoke<EncodeSummary>("start_encoding", {
+        jobs,
+        // Politique « sortie déjà existante » (ignorer / écraser / numéroter).
+        onExists: prefs.onOutputExists,
+      });
       await stats.recordSummary(summary);
 
       const ok        = summary.files.filter((f) => f.status === "ok").length;
@@ -460,9 +491,14 @@ function createEncodingStore() {
 
   // ─── Relance des fichiers en échec ──────────────────────────────────────────
 
-  /** Fichiers dont l'encodage a échoué (les erreurs d'analyse n'ont pas d'`error_msg`). */
+  /**
+   * Fichiers à relancer : encodages en échec (les erreurs d'analyse n'ont pas
+   * d'`error_msg`) et fichiers ignorés parce que leur sortie existait déjà
+   * (`skip_reason`) — typiquement une fois cette sortie supprimée. Un fichier
+   * passé à la main (« skip ») n'a pas de `skip_reason` et n'est pas concerné.
+   */
   function failedFiles(): AppFile[] {
-    return filesStore.files.filter((f) => f.status === "error" && f.error_msg !== undefined);
+    return filesStore.files.filter(isRetryable);
   }
 
   /**
@@ -476,26 +512,38 @@ function createEncodingStore() {
     const failed = failedFiles().filter((f) => !only || only.has(f.path));
     if (failed.length === 0) return;
 
-    const saved   = new Map(failed.map((f) => [f.path, f.error_msg] as const));
+    const saved   = new Map(
+      failed.map((f) => [f.path, { status: f.status, error_msg: f.error_msg, skip_reason: f.skip_reason }] as const),
+    );
     const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
 
     filesStore.files = filesStore.files.map((f) =>
-      saved.has(f.path) ? { ...f, status: "ready" as const, error_msg: undefined } : f,
+      saved.has(f.path)
+        ? { ...f, status: "ready" as const, error_msg: undefined, skip_reason: undefined }
+        : f,
     );
     // startEncoding ne traite que les « ready » : on restreint le lot aux échecs.
     filesStore.encodeSelectionMode = true;
     filesStore.selectedForEncoding = new Set(saved.keys());
 
-    log(`↻ Nouvelle tentative — ${failed.length} fichier${failed.length > 1 ? "s" : ""} en échec`, "info");
+    const nSkipped = failed.filter((f) => f.status === "skipped").length;
+    log(
+      `↻ Nouvelle tentative — ${failed.length} fichier${failed.length > 1 ? "s" : ""}` +
+        (nSkipped > 0 && nSkipped === failed.length ? " ignoré" + (nSkipped > 1 ? "s" : "")
+         : nSkipped > 0 ? ` (dont ${nSkipped} ignoré${nSkipped > 1 ? "s" : ""})`
+         : " en échec"),
+      "info",
+    );
     const started = await startEncoding(outputDir);
     if (started) return;
 
     // Lot non démarré (espace disque refusé…) : on rétablit l'état d'avant.
-    filesStore.files = filesStore.files.map((f) =>
-      saved.has(f.path) && f.status === "ready"
-        ? { ...f, status: "error" as const, error_msg: saved.get(f.path) }
-        : f,
-    );
+    filesStore.files = filesStore.files.map((f) => {
+      const prev = saved.get(f.path);
+      return prev && f.status === "ready"
+        ? { ...f, status: prev.status, error_msg: prev.error_msg, skip_reason: prev.skip_reason }
+        : f;
+    });
     filesStore.encodeSelectionMode = prevSel.mode;
     filesStore.selectedForEncoding = prevSel.paths;
   }

@@ -21,7 +21,8 @@ vi.mock("../encoding/diskSpace", () => ({
   preflightDiskSpace: (...args: unknown[]) => preflightMock(...args),
 }));
 
-const { encodingStore } = await import("../encoding/encoding.store.svelte");
+const { encodingStore, isRetryable } = await import("../encoding/encoding.store.svelte");
+const { prefs } = await import("../prefs/prefs.store.svelte");
 const { filesStore } = await import("../files/files.store.svelte");
 
 import type { AppFile } from "../types";
@@ -375,6 +376,127 @@ describe("retryFailed", () => {
   });
 });
 
+// ─── Sortie déjà existante : politique + relance des fichiers ignorés ────────
+
+describe("isRetryable", () => {
+  it("échec d'encodage et fichier ignoré pour sortie existante : oui", () => {
+    expect(isRetryable({ status: "error", error_msg: "x" })).toBe(true);
+    expect(isRetryable({ status: "error", error_msg: "" })).toBe(true);
+    expect(isRetryable({ status: "skipped", skip_reason: "Sortie déjà existante" })).toBe(true);
+  });
+  it("erreur d'analyse, fichier passé à la main, terminé ou prêt : non", () => {
+    expect(isRetryable({ status: "error" })).toBe(false);
+    expect(isRetryable({ status: "skipped" })).toBe(false);
+    expect(isRetryable({ status: "done" })).toBe(false);
+    expect(isRetryable({ status: "ready" })).toBe(false);
+  });
+});
+
+describe("politique « sortie déjà existante »", () => {
+  beforeEach(() => prefs.setOnOutputExists("skip"));
+
+  it("est envoyée au backend à côté des jobs (défaut : skip)", async () => {
+    filesStore.files = [makeFile({ path: "a" })];
+    const run = mockStartEncoding();
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+    expect(invokeMock).toHaveBeenCalledWith("start_encoding", expect.objectContaining({ onExists: "skip" }));
+    run.finish();
+    await p;
+  });
+
+  it.each(["number", "overwrite"] as const)("transmet le choix « %s »", async (policy) => {
+    prefs.setOnOutputExists(policy);
+    filesStore.files = [makeFile({ path: "a" })];
+    const run = mockStartEncoding();
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+    expect(invokeMock).toHaveBeenCalledWith("start_encoding", expect.objectContaining({ onExists: policy }));
+    run.finish();
+    await p;
+  });
+
+  it("refuse une valeur inconnue (le réglage précédent est conservé)", () => {
+    prefs.setOnOutputExists("number");
+    prefs.setOnOutputExists("n'importe quoi" as never);
+    expect(prefs.onOutputExists).toBe("number");
+  });
+
+  it("output-renamed : journalise et met à jour le nom de sortie affiché", async () => {
+    await encodingStore.listenEvents();
+    prefs.setOnOutputExists("number");
+    filesStore.files = [makeFile({ path: "a", output_name: "Film" })];
+    const run = mockStartEncoding();
+    const p = encodingStore.startEncoding("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+
+    handlers["output-renamed"]({
+      payload: { job_id: run.jobs[0].job_id, from_name: "Film.mkv", name: "Film (1).mkv", path: "D:\\out\\Film (1).mkv" },
+    });
+    run.finish();
+    await p;
+
+    expect(filesStore.files[0].output_name).toBe("Film (1)");
+    expect(encodingStore.logs.some((l) => l.msg.includes("Film.mkv existe déjà") && l.msg.includes("Film (1).mkv"))).toBe(true);
+  });
+});
+
+describe("retryFailed : fichiers ignorés car la sortie existait", () => {
+  it("relance les ignorés avec skip_reason, pas ceux passés à la main", async () => {
+    filesStore.files = [
+      makeFile({ path: "exists", status: "skipped", skip_reason: "Sortie déjà existante" }),
+      makeFile({ path: "manual", status: "skipped" }),
+      makeFile({ path: "fail", status: "error", error_msg: "boom" }),
+    ];
+    const run = mockStartEncoding();
+
+    const p = encodingStore.retryFailed("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(2));
+
+    expect(run.jobs.map((j) => j.input_path).sort()).toEqual(["exists", "fail"]);
+    const byPath = Object.fromEntries(filesStore.files.map((f) => [f.path, f]));
+    expect(byPath.exists.status).toBe("queued");
+    expect(byPath.exists.skip_reason).toBeUndefined();
+    expect(byPath.manual.status).toBe("skipped");
+    expect(encodingStore.logs.some((l) => l.msg.includes("dont 1 ignoré"))).toBe(true);
+
+    run.finish();
+    await p;
+  });
+
+  it("un lot composé uniquement d'ignorés le dit dans le journal", async () => {
+    filesStore.files = [makeFile({ path: "a", status: "skipped", skip_reason: "Sortie déjà existante" })];
+    const run = mockStartEncoding();
+    const p = encodingStore.retryFailed("D:\\out");
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+    expect(encodingStore.logs.some((l) => l.msg.includes("1 fichier ignoré"))).toBe(true);
+    run.finish();
+    await p;
+  });
+
+  it("par chemin (menu contextuel) : relance un fichier ignoré précis", async () => {
+    filesStore.files = [
+      makeFile({ path: "a", status: "skipped", skip_reason: "Sortie déjà existante" }),
+      makeFile({ path: "b", status: "skipped", skip_reason: "Sortie déjà existante" }),
+    ];
+    const run = mockStartEncoding();
+    const p = encodingStore.retryFailed("D:\\out", ["b"]);
+    await vi.waitFor(() => expect(run.jobs.length).toBe(1));
+    expect(run.jobs[0].input_path).toBe("b");
+    expect(filesStore.files.find((f) => f.path === "a")!.status).toBe("skipped");
+    run.finish();
+    await p;
+  });
+
+  it("lot non démarré : un fichier ignoré retrouve son statut et son motif", async () => {
+    preflightMock.mockResolvedValue(false);
+    filesStore.files = [makeFile({ path: "a", status: "skipped", skip_reason: "Sortie déjà existante" })];
+    await encodingStore.retryFailed("D:\\out");
+    expect(filesStore.files[0].status).toBe("skipped");
+    expect(filesStore.files[0].skip_reason).toBe("Sortie déjà existante");
+  });
+});
+
 // ─── Collision de sortie : « existe déjà » ≠ erreur critique ─────────────────
 
 describe("output-collision", () => {
@@ -397,7 +519,7 @@ describe("output-collision", () => {
     expect(f.status).toBe("skipped");
     expect(f.skip_reason).toBe("Sortie déjà existante");
     expect(f.error_msg).toBeUndefined();
-    // Journal en avertissement (pas en erreur) et fichier absent de « Réessayer ».
+    // Journal en avertissement (pas en erreur) ; relançable via « Réessayer » une fois la sortie supprimée.
     const line = encodingStore.logs.find((l) => l.msg.includes("film.mkv"));
     expect(line?.level).toBe("warn");
   });
@@ -410,8 +532,8 @@ describe("output-collision", () => {
     expect(line?.level).toBe("error");
   });
 
-  it("un fichier ignoré n'est pas relancé par retryFailed", async () => {
-    filesStore.files = [makeFile({ path: "a", status: "skipped", skip_reason: "Sortie déjà existante" })];
+  it("un fichier ignoré à la main (sans motif de sortie existante) n'est pas relancé par retryFailed", async () => {
+    filesStore.files = [makeFile({ path: "a", status: "skipped" })];
     await encodingStore.retryFailed("D:\\out");
     expect(invokeMock).not.toHaveBeenCalled();
   });

@@ -535,6 +535,10 @@ pub struct EncodingPrefs {
     /// Préserve les métadonnées Dolby Vision lors du ré-encodage
     #[serde(default)]
     pub preserve_dv: bool,
+    /// Que faire si le fichier de sortie existe déjà :
+    /// `"skip"` (ignorer, défaut), `"overwrite"` (écraser) ou `"number"` (`nom (1).mkv`).
+    #[serde(default = "default_on_output_exists")]
+    pub on_output_exists: String,
     #[serde(default)]
     pub lang_order: Vec<String>,
     #[serde(default = "default_audio_langs")]
@@ -592,6 +596,7 @@ fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
 fn default_show_extract_button() -> bool { true }
+fn default_on_output_exists() -> String { "skip".to_string() }
 fn default_auto_preset_enabled() -> bool { true }
 fn default_resolution_case()   -> String { "upper".to_string() }
 fn default_title_case()        -> String { "original".to_string() }
@@ -639,6 +644,7 @@ impl Default for EncodingPrefs {
             web_source_format: default_web_source_format(),
             keep_japanese_ver: false,
             preserve_dv: false,
+            on_output_exists: default_on_output_exists(),
             lang_order: Vec::new(),
             default_audio_langs: default_audio_langs(),
             default_sub_langs: default_sub_langs(),

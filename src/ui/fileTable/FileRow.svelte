@@ -273,7 +273,7 @@
     {/if}
 
     {#if file.status === "skipped" && file.skip_reason}
-      <div class="fail-summary fail-summary--note" title="Le fichier de sortie existe déjà : il n'est pas écrasé. Renommez ou supprimez-le pour encoder ce fichier.">
+      <div class="fail-summary fail-summary--note" title="Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Encodage › Conteneur.">
         <span class="fail-text">{file.skip_reason}</span>
       </div>
     {/if}

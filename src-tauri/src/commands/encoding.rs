@@ -110,8 +110,11 @@ pub fn preview_ffmpeg_command(job: EncodeJob) -> serde_json::Value {
 pub async fn start_encoding(
     app: AppHandle,
     jobs: Vec<EncodeJob>,
+    // Politique « sortie déjà existante » : "skip" | "overwrite" | "number".
+    // Absente ou inconnue = "skip" (comportement historique, aucune perte de données).
+    on_exists: Option<String>,
 ) -> Result<EncodeSummary, String> {
-    start_encoding_impl(app, jobs).await
+    start_encoding_impl(app, jobs, on_exists).await
 }
 
 /// Annule l'encodage en cours et supprime le fichier partiel associé.

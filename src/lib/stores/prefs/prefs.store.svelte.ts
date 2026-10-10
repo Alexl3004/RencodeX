@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { VideoMode } from "../types";
+import type { VideoMode, OutputExistsPolicy } from "../types";
+import { OUTPUT_EXISTS_POLICIES } from "../types";
 import type {
   YearFormat,
   SeasonEpisodeFormat,
@@ -491,6 +492,8 @@ function createPrefsStore() {
   let team                = $state("");
   let keepJapaneseVer     = $state<boolean>(false);
   let preserveDv          = $state<boolean>(false);
+  // Sortie déjà existante : ignorer (défaut) | écraser | numéroter « nom (1).mkv ».
+  let onOutputExists      = $state<OutputExistsPolicy>("skip");
   let langOrder           = $state<string[]>([...LANG_ORDER]);
   let defaultAudioLangs   = $state<string[]>(["fre", "eng", "jpn"]);
   let defaultSubLangs     = $state<string[]>(["fre"]);
@@ -577,6 +580,7 @@ function createPrefsStore() {
       team,
       keep_japanese_ver:       keepJapaneseVer,
       preserve_dv:             preserveDv,
+      on_output_exists:        onOutputExists,
       lang_order:              langOrder,
       default_audio_langs:     defaultAudioLangs,
       default_sub_langs:       defaultSubLangs,
@@ -670,6 +674,7 @@ function createPrefsStore() {
         provider_case?: string;
         keep_japanese_ver?: boolean;
         preserve_dv?: boolean;
+        on_output_exists?: string;
         lang_order?: string[];
         default_audio_langs?: string[];
         default_sub_langs?: string[];
@@ -722,6 +727,8 @@ function createPrefsStore() {
       if (typeof p.team === "string") team = p.team;
       if (typeof p.keep_japanese_ver === "boolean") keepJapaneseVer = p.keep_japanese_ver;
       if (typeof p.preserve_dv === "boolean") preserveDv = p.preserve_dv;
+      if ((OUTPUT_EXISTS_POLICIES as readonly string[]).includes(p.on_output_exists ?? ""))
+        onOutputExists = p.on_output_exists as OutputExistsPolicy;
       if (
         Array.isArray(p.lang_order) &&
         (p.lang_order as string[]).every((c) => typeof c === "string" && c.length > 0)
@@ -1283,6 +1290,11 @@ function createPrefsStore() {
   }
   function setUseTemplate(v: boolean) { useTemplate = v; _namingChanged(); }
   function setPreserveDv(v: boolean)             { preserveDv = v;       schedule(); }
+  function setOnOutputExists(v: OutputExistsPolicy) {
+    if (!OUTPUT_EXISTS_POLICIES.includes(v)) return;
+    onOutputExists = v;
+    schedule();
+  }
   function setDefaultAudioLangs(v: string[])     { defaultAudioLangs = v; _namingChanged(); }
   function setDefaultSubLangs(v: string[])       { defaultSubLangs = v;   _namingChanged(); }
   function setDefaultSubLang(v: string)          { defaultSubLang = v;    _markCustom(); schedule(); }
@@ -1347,6 +1359,7 @@ function createPrefsStore() {
     team                 = "";
     keepJapaneseVer      = false;
     preserveDv           = false;
+    onOutputExists       = "skip";
     subExtractFormat     = "srt";
     subExtractNaming     = "source";
     subExtractPathMode   = "source";
@@ -1398,6 +1411,7 @@ function createPrefsStore() {
     get team()                 { return team; },
     get keepJapaneseVer()      { return keepJapaneseVer; },
     get preserveDv()           { return preserveDv; },
+    get onOutputExists()       { return onOutputExists; },
     get langOrder()            { return langOrder; },
     get defaultAudioLangs()    { return defaultAudioLangs; },
     get defaultSubLangs()      { return defaultSubLangs; },
@@ -1472,6 +1486,7 @@ function createPrefsStore() {
     setTeam,
     setKeepJapaneseVer,
     setPreserveDv,
+    setOnOutputExists,
     setLangOrder,
     setDefaultAudioLangs,
     setDefaultSubLangs,

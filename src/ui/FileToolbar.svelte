@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
@@ -118,10 +119,9 @@
   );
   let canEncode = $derived(!encoder.encoding && encodeTargetCount > 0);
 
-  // Fichiers dont l'encodage a échoué (hors erreurs d'analyse) → bouton « Réessayer ».
-  let failedCount = $derived(
-    encoder.files.filter((f) => f.status === "error" && f.error_msg !== undefined).length,
-  );
+  // Échecs d'encodage (hors erreurs d'analyse) + fichiers ignorés car leur sortie
+  // existait déjà → bouton « Réessayer ».
+  let failedCount = $derived(encoder.files.filter(isRetryable).length);
   // Plus rien à encoder mais des échecs : « Réessayer » prend la place d'« Encoder ».
   let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
   // Des fichiers prêts existent aussi : « Encoder » reste, « Réessayer » s'ajoute à côté.
@@ -528,7 +528,6 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    justify-content: center;
     gap: 6px;
     flex: 1 1 0;
     min-width: 0;

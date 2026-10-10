@@ -1,7 +1,29 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
 
+  import type { OutputExistsPolicy } from "$lib/stores/types";
+
   let container = $derived(encoder.container);
+  let onExists = $derived(encoder.onOutputExists);
+
+  const EXISTS_OPTIONS: { id: OutputExistsPolicy; label: string; desc: string; badge?: string }[] = [
+    {
+      id: "skip",
+      label: "Ignorer",
+      badge: "Par défaut",
+      desc: "Le fichier est marqué « Ignoré » et rien n'est écrasé. « Réessayer » le relance une fois la sortie supprimée.",
+    },
+    {
+      id: "number",
+      label: "Numéroter automatiquement",
+      desc: "Écrit « nom (1).mkv », « nom (2).mkv »… à côté de l'existant, qui n'est jamais touché.",
+    },
+    {
+      id: "overwrite",
+      label: "Écraser",
+      desc: "Remplace la sortie existante. Irréversible : l'ancien fichier est perdu.",
+    },
+  ];
 </script>
 
 <section class="tab">
@@ -53,6 +75,45 @@
       Les sous-titres ASS avancés seront convertis en mov_text — certains styles peuvent être perdus.
     </div>
   {/if}
+
+  <!-- Sortie déjà existante -->
+  <div class="exists-block">
+    <h3 class="exists-title">Si la sortie existe déjà</h3>
+    <p class="exists-desc">
+      Que faire quand un fichier du même nom est déjà présent dans le dossier de sortie.
+    </p>
+
+    <div class="exists-list" role="radiogroup" aria-label="Si la sortie existe déjà">
+      {#each EXISTS_OPTIONS as opt (opt.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={onExists === opt.id}
+          class="exists-opt {onExists === opt.id ? 'exists-opt--active' : ''} {opt.id === 'overwrite' ? 'exists-opt--danger' : ''}"
+          onclick={() => encoder.setOnOutputExists(opt.id)}
+        >
+          <span class="exists-radio" aria-hidden="true"></span>
+          <span class="exists-text">
+            <span class="exists-label">
+              {opt.label}
+              {#if opt.badge}<span class="cc-badge">{opt.badge}</span>{/if}
+            </span>
+            <span class="exists-opt-desc">{opt.desc}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+
+    {#if onExists === "overwrite"}
+      <div class="callout callout--warn">
+        Un fichier source n'est jamais écrasé, et deux fichiers de la file visant le même nom restent refusés.
+      </div>
+    {:else if onExists === "number"}
+      <div class="callout">
+        Les doublons entre fichiers de la même file sont aussi numérotés.
+      </div>
+    {/if}
+  </div>
 </section>
 
 <style>
@@ -158,6 +219,83 @@
     content: "·";
     position: absolute;
     left: 0;
+  }
+
+  .exists-block {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border);
+  }
+  .exists-title {
+    font-size: var(--fs-md);
+    font-weight: 600;
+    color: var(--color-text);
+    letter-spacing: -0.01em;
+    margin: 0 0 4px;
+  }
+  .exists-desc {
+    font-size: var(--fs-sm);
+    color: var(--color-subtext);
+    margin: 0 0 12px;
+  }
+  .exists-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .exists-opt {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .exists-opt:hover { border-color: var(--color-subtext2); }
+  .exists-opt--active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface));
+  }
+  .exists-opt--danger.exists-opt--active {
+    border-color: var(--color-danger);
+    background: color-mix(in srgb, var(--color-danger) 7%, var(--color-surface));
+  }
+  .exists-radio {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    border-radius: 50%;
+    border: 1.5px solid var(--color-subtext2);
+    box-sizing: border-box;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .exists-opt--active .exists-radio {
+    border-color: var(--color-accent);
+    background: radial-gradient(circle, var(--color-accent) 0 38%, transparent 42%);
+  }
+  .exists-opt--danger.exists-opt--active .exists-radio {
+    border-color: var(--color-danger);
+    background: radial-gradient(circle, var(--color-danger) 0 38%, transparent 42%);
+  }
+  .exists-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .exists-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  .exists-opt-desc {
+    font-size: var(--fs-xs);
+    color: var(--color-subtext);
+    line-height: 1.45;
   }
 
   .callout {

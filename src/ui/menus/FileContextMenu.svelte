@@ -9,6 +9,7 @@
   import { presetSummary } from "$lib/stores/encoding/filePreset";
   import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
   import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import {
     Tag,
     Captions,
@@ -337,6 +338,12 @@
   let isEncodeFailure = $derived(
     menu ? menu.file.status === "error" && menu.file.error_msg !== undefined : false,
   );
+  // Ignoré parce que la sortie existait déjà : relançable (une fois la sortie supprimée),
+  // mais il n'y a pas d'erreur FFmpeg à afficher ni à copier.
+  let isSkippedExisting = $derived(
+    menu ? menu.file.status === "skipped" && menu.file.skip_reason !== undefined : false,
+  );
+  let canRetryFile = $derived(menu ? isRetryable(menu.file) : false);
 
   function retryThisFile() {
     if (!menu || encoder.encoding) return;
@@ -503,22 +510,27 @@
       </div>
     {/if}
 
-    {#if isEncodeFailure}
+    {#if canRetryFile}
       <div class="ctx-sep"></div>
 
-      <!-- Échec d'encodage : relance ciblée, erreur complète, copie -->
+      <!-- Échec d'encodage ou sortie déjà existante : relance ciblée ; erreur complète et copie pour les échecs -->
       <button
         type="button"
         class="ctx-item"
         role="menuitem"
         tabindex="-1"
         disabled={encoder.encoding}
-        title={encoder.encoding ? "Indisponible pendant un encodage" : "Relance l'encodage de ce fichier uniquement"}
+        title={encoder.encoding
+          ? "Indisponible pendant un encodage"
+          : isSkippedExisting
+            ? "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Encodage › Conteneur)"
+            : "Relance l'encodage de ce fichier uniquement"}
         onclick={retryThisFile}
       >
         <RotateCcw class="w-3.5 h-3.5 shrink-0" />
         Réessayer ce fichier
       </button>
+      {#if isEncodeFailure}
       <button
         type="button"
         class="ctx-item"
@@ -539,6 +551,7 @@
         <Copy class="w-3.5 h-3.5 shrink-0" />
         Copier l'erreur
       </button>
+      {/if}
     {/if}
 
     <div class="ctx-sep"></div>

@@ -682,6 +682,74 @@ pub fn find_collisions(jobs: &[EncodeJob], exists: impl Fn(&str) -> bool) -> Vec
     out
 }
 
+/// Politique appliquée quand le fichier de sortie existe déjà.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnExists {
+    /// Le job est ignoré, rien n'est écrasé (défaut).
+    Skip,
+    /// FFmpeg écrase la sortie existante (sauf si c'est le fichier source).
+    Overwrite,
+    /// La sortie est écrite sous « nom (1).ext », « nom (2).ext »…
+    Number,
+}
+
+impl OnExists {
+    /// Valeur inconnue ou absente → `Skip` : on ne perd jamais de données par défaut.
+    pub fn parse(s: Option<&str>) -> Self {
+        match s.map(str::trim) {
+            Some("overwrite") => OnExists::Overwrite,
+            Some("number") => OnExists::Number,
+            _ => OnExists::Skip,
+        }
+    }
+}
+
+fn normalize_path_for_compare(p: &str) -> String {
+    p.replace('/', "\\").to_lowercase()
+}
+
+/// Deux chemins désignent-ils le même fichier (séparateurs et casse ignorés) ?
+pub fn same_path(a: &str, b: &str) -> bool {
+    normalize_path_for_compare(a) == normalize_path_for_compare(b)
+}
+
+/// Premier chemin libre de la forme `dossier/nom (N).ext` (N à partir de 1).
+///
+/// Fonction pure : `taken` est injecté. Le séparateur d'origine est conservé.
+/// `None` si aucun numéro n'est libre (jamais en pratique) : l'appelant ne doit
+/// alors surtout pas retomber sur le chemin d'origine pour l'écraser.
+pub fn numbered_output_path(path: &str, taken: impl Fn(&str) -> bool) -> Option<String> {
+    let cut = path.rfind(|c: char| c == '\\' || c == '/').map(|i| i + 1).unwrap_or(0);
+    let (dir, file) = path.split_at(cut);
+    let (stem, ext) = match file.rfind('.') {
+        Some(i) if i > 0 => file.split_at(i),
+        _ => (file, ""),
+    };
+    (1..10_000u32)
+        .map(|n| format!("{dir}{stem} ({n}){ext}"))
+        .find(|candidate| !taken(candidate))
+}
+
+/// Collision réellement bloquante pour un job, selon la politique choisie.
+///
+/// - `Skip` : toute collision détectée bloque (ignoré ou erreur).
+/// - `Number` : rien ne bloque, les doublons sont numérotés à la volée.
+/// - `Overwrite` : écraser une sortie existante est permis, mais deux jobs du
+///   même lot visant le même fichier restent refusés, et une sortie identique
+///   au fichier source l'est aussi (FFmpeg lirait et écrirait le même fichier).
+pub fn effective_collision(
+    policy: OnExists,
+    found: Option<&OutputCollision>,
+    output_is_source: bool,
+) -> Option<OutputCollision> {
+    let c = found?;
+    match policy {
+        OnExists::Skip => Some(c.clone()),
+        OnExists::Number => None,
+        OnExists::Overwrite => (c.duplicate || output_is_source).then(|| c.clone()),
+    }
+}
+
 /// Faut-il supprimer le fichier de sortie après la fin d'un job ?
 ///
 /// Oui pour un échec ou un « skip » ; jamais pour un succès, ni pour une
@@ -694,7 +762,9 @@ pub fn should_delete_partial(ok: bool, cancelled: bool, _skipped: bool) -> bool 
 pub async fn start_encoding(
     app: AppHandle,
     jobs: Vec<EncodeJob>,
+    on_exists: Option<String>,
 ) -> Result<EncodeSummary, String> {
+    let on_exists = OnExists::parse(on_exists.as_deref());
     // Initialisation de la session — ordre délibéré : ENCODING=true en dernier
     // pour qu'un snapshot concurrent voie un état déjà cohérent.
     {
@@ -808,8 +878,10 @@ pub async fn start_encoding(
     // Vitesse finale du dernier fichier réussi : sert d'estimation de départ au
     // fichier suivant (voir services::eta).
     let mut prior_rate: Option<f64> = None;
-    while let Some(job) = crate::state::pop_next_job() {
-        let job = &job;
+    // Sorties déjà attribuées dans ce lot (minuscules) : sert à numéroter aussi les
+    // doublons entre jobs du même lot, pas seulement ceux déjà présents sur le disque.
+    let mut claimed: std::collections::HashSet<String> = std::collections::HashSet::new();
+    while let Some(mut job) = crate::state::pop_next_job() {
         if CANCEL.load(Ordering::Relaxed) {
             results.push(FileResult {
                 job_id: job.job_id.clone(),
@@ -822,15 +894,53 @@ pub async fn start_encoding(
             continue;
         }
 
+        // Politique « sortie déjà existante ». En mode « numéroter », on cherche le
+        // premier « nom (N).ext » libre (disque + sorties déjà attribuées au lot).
+        // Si aucun n'est libre, on retombe sur « ignorer » : jamais d'écrasement par surprise.
+        let mut policy = on_exists;
+        if policy == OnExists::Number {
+            let wanted = job.output_path.clone();
+            let taken = |p: &str| {
+                std::path::Path::new(p).exists() || claimed.contains(&p.to_lowercase())
+            };
+            let chosen = if taken(&wanted) {
+                numbered_output_path(&wanted, &taken)
+            } else {
+                Some(wanted.clone())
+            };
+            match chosen {
+                Some(path) => {
+                    claimed.insert(path.to_lowercase());
+                    if path != wanted {
+                        let _ = app.emit("output-renamed", serde_json::json!({
+                            "job_id":    job.job_id,
+                            "from":      wanted,
+                            "from_name": filename_of(&wanted),
+                            "path":      path,
+                            "name":      filename_of(&path),
+                        }));
+                        job.output_path = path;
+                    }
+                }
+                None => policy = OnExists::Skip,
+            }
+        }
+        let job = &job;
+
         // BUG-07 : collision de nom de sortie détectée — on n'invoque pas
         // FFmpeg pour ce job (qui écraserait silencieusement un autre fichier
         // via `-y`), on le marque en erreur et on prévient l'UI.
-        let collision = collisions.get(&job.job_id);
-        let is_duplicate_in_batch = collision.map_or(false, |c| c.duplicate);
-        let output_already_exists = collision.map_or(false, |c| c.already_exists);
+        // (Selon la politique, une sortie existante peut être écrasée ou numérotée :
+        // voir `effective_collision`.)
+        let output_is_source = same_path(&job.input_path, &job.output_path);
+        let collision = effective_collision(policy, collisions.get(&job.job_id), output_is_source);
+        let is_duplicate_in_batch = collision.as_ref().map_or(false, |c| c.duplicate);
+        let output_already_exists = collision.as_ref().map_or(false, |c| c.already_exists);
         if collision.is_some() {
             let reason = if is_duplicate_in_batch {
                 "Plusieurs fichiers de la file produisent le même nom de sortie."
+            } else if output_is_source {
+                "La sortie est le fichier source : il ne peut pas être écrasé."
             } else {
                 "Le fichier de sortie existe déjà et ne sera pas écrasé."
             };

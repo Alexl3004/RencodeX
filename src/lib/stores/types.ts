@@ -111,6 +111,15 @@ export type SubExtractFormat = "srt" | "ass";
 export type SubExtractNaming = "source" | "cleaned";
 export type SubExtractPathMode = "source" | "downloads" | "custom";
 
+/**
+ * Que faire quand le fichier de sortie existe déjà :
+ * ignorer (défaut, rien n'est écrasé), écraser, ou numéroter (`nom (1).mkv`).
+ * Envoyé au backend à côté des jobs (pas dans le job : le contrat reste inchangé).
+ */
+export type OutputExistsPolicy = "skip" | "overwrite" | "number";
+
+export const OUTPUT_EXISTS_POLICIES: readonly OutputExistsPolicy[] = ["skip", "overwrite", "number"];
+
 export interface EncodeJob {
   job_id: string;
   input_path: string;

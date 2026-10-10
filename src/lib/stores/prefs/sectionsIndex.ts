@@ -50,6 +50,7 @@ export const ENCODING_INDEX: EncodingEntry[] = [
 
   // ── Profil › Conteneur ─────────────────────────────────────────────────
   { tab: "container", label: "Conteneur de sortie", section: `${P} › Conteneur`, anchor: "Conteneur", keywords: "mkv mp4 matroska mpeg-4 format" },
+  { tab: "container", label: "Si la sortie existe déjà", section: `${P} › Conteneur`, anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà" },
 
   // ── Pistes › Sous-titres ───────────────────────────────────────────────
   { tab: "subtitles", label: "Règles par codec source",  section: `${PI} › Sous-titres`, keywords: "srt ass pgs vobsub copie conversion image texte" },
