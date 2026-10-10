@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   resolutionBucket, codecBucket, sourceVideoInfo, pickAutoPreset,
   sanitizeAutoRules, defaultAutoRules, audioCodecBucket, sourceInfo, type AutoPresetRule,
+  shadowedBy, sameRules, moveRule,
 } from "../encoding/autoPreset";
 import type { StreamInfo } from "../types";
 
@@ -126,5 +127,59 @@ describe("sanitizeAutoRules", () => {
   });
   it("un tableau vide reste vide (l'utilisateur a supprimé toutes les règles)", () => {
     expect(sanitizeAutoRules([])).toEqual([]);
+  });
+});
+
+describe("shadowedBy (règle jamais atteinte)", () => {
+  const hevc = { kind: "codec", value: "hevc" } as const;
+  const p1080 = { kind: "resolution", value: "1080p" } as const;
+  const aac = { kind: "audioCodec", value: "aac" } as const;
+
+  it("une règle plus générale placée avant masque la plus précise", () => {
+    const r = [rule("a", "remux", hevc), rule("b", "quality", hevc, p1080)];
+    expect(shadowedBy(r, 0, presets)).toBe(-1);
+    expect(shadowedBy(r, 1, presets)).toBe(0);
+  });
+  it("l'inverse ne masque rien : la plus précise avant la plus générale est valide", () => {
+    const r = [rule("a", "quality", hevc, p1080), rule("b", "remux", hevc)];
+    expect(shadowedBy(r, 1, presets)).toBe(-1);
+  });
+  it("un doublon exact est masqué, alias de codec compris (h265 = hevc)", () => {
+    const r = [rule("a", "remux", hevc), rule("b", "fast", { kind: "codec", value: "h265" })];
+    expect(shadowedBy(r, 1, presets)).toBe(0);
+  });
+  it("ignore les règles désactivées ou au préréglage introuvable", () => {
+    const off = { ...rule("a", "remux", hevc), enabled: false };
+    expect(shadowedBy([off, rule("b", "fast", hevc)], 1, presets)).toBe(-1);
+    expect(shadowedBy([rule("a", "gone", hevc), rule("b", "fast", hevc)], 1, presets)).toBe(-1);
+  });
+  it("une règle désactivée n'est jamais signalée", () => {
+    const r = [rule("a", "remux", hevc), { ...rule("b", "fast", hevc), enabled: false }];
+    expect(shadowedBy(r, 1, presets)).toBe(-1);
+  });
+  it("des critères différents ne se masquent pas", () => {
+    const r = [rule("a", "remux", hevc, aac), rule("b", "fast", hevc)];
+    expect(shadowedBy(r, 1, presets)).toBe(-1);
+  });
+});
+
+describe("sameRules / moveRule", () => {
+  it("détecte le retour aux règles par défaut", () => {
+    expect(sameRules(defaultAutoRules(), defaultAutoRules())).toBe(true);
+    const edited = defaultAutoRules();
+    edited[0].conditions[0].value = "av1";
+    expect(sameRules(edited, defaultAutoRules())).toBe(false);
+    expect(sameRules([], defaultAutoRules())).toBe(false);
+  });
+  it("déplace une règle sans muter la liste d'origine", () => {
+    const base = [rule("a", "x"), rule("b", "x"), rule("c", "x")];
+    expect(moveRule(base, 0, 2).map((r) => r.id)).toEqual(["b", "c", "a"]);
+    expect(moveRule(base, 2, 0).map((r) => r.id)).toEqual(["c", "a", "b"]);
+    expect(base.map((r) => r.id)).toEqual(["a", "b", "c"]);
+  });
+  it("ignore les indices invalides", () => {
+    const base = [rule("a", "x"), rule("b", "x")];
+    expect(moveRule(base, 0, 5).map((r) => r.id)).toEqual(["a", "b"]);
+    expect(moveRule(base, -1, 0).map((r) => r.id)).toEqual(["a", "b"]);
   });
 });

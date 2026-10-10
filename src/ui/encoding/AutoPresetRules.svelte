@@ -1,16 +1,21 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { ArrowUp, ArrowDown, Plus, Trash2, RotateCcw, WandSparkles, X } from "@lucide/svelte";
+  import { GripVertical, Plus, RotateCcw, Trash2, TriangleAlert, WandSparkles, X } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
-    AUDIO_CODEC_BUCKETS, AUDIO_CODEC_LABELS, AUTO_RULE_KINDS, KIND_LABELS,
-    newAutoRuleId, codecBucket, audioCodecBucket, defaultValueFor,
+    AUDIO_CODEC_BUCKETS, AUDIO_CODEC_LABELS, AUTO_RULE_KINDS, KIND_LABELS, KIND_HINTS,
+    newAutoRuleId, codecBucket, audioCodecBucket, defaultValueFor, defaultAutoRules,
+    shadowedBy, sameRules, moveRule,
     type AutoPresetRule, type AutoCondition, type AutoRuleKind,
   } from "$lib/stores/encoding/autoPreset";
 
   let enabled = $derived(encoder.autoPresetEnabled);
   let rules = $derived(encoder.autoPresetRules);
   let presets = $derived(encoder.allEncodePresets());
+  let isDefault = $derived(sameRules(rules, defaultAutoRules()));
+
+  /* ── Édition d'une règle ─────────────────────────────────────────────── */
 
   function valueOptions(kind: AutoRuleKind): { value: string; label: string }[] {
     if (kind === "resolution") return RESOLUTION_BUCKETS.map((v) => ({ value: v, label: RESOLUTION_LABELS[v] }));
@@ -27,14 +32,12 @@
   // Une valeur inconnue du menu (ancienne config) reste affichable.
   const knownValue = (c: AutoCondition) => valueOptions(c.kind).some((o) => o.value === shownValue(c));
 
-  /** Remplace la règle `id` par sa version modifiée. */
   function patch(id: string, change: Partial<AutoPresetRule>) {
     encoder.setAutoPresetRules(rules.map((r) => (r.id === id ? { ...r, ...change } : r)));
   }
   function patchCond(rule: AutoPresetRule, ci: number, change: Partial<AutoCondition>) {
     patch(rule.id, { conditions: rule.conditions.map((c, i) => (i === ci ? { ...c, ...change } : c)) });
   }
-
   function changeKind(rule: AutoPresetRule, ci: number, kind: AutoRuleKind) {
     if (kind === rule.conditions[ci].kind) return;
     patchCond(rule, ci, { kind, value: defaultValueFor(kind) });
@@ -58,323 +61,363 @@
     patch(rule.id, { conditions: rule.conditions.filter((_, i) => i !== ci) });
   }
 
-  function move(index: number, delta: -1 | 1) {
-    const j = index + delta;
-    if (j < 0 || j >= rules.length) return;
-    const next = [...rules];
-    [next[index], next[j]] = [next[j], next[index]];
-    encoder.setAutoPresetRules(next);
-  }
-
-  function remove(id: string) {
-    encoder.setAutoPresetRules(rules.filter((r) => r.id !== id));
-  }
+  /* ── Liste : ajout, suppression, ordre ───────────────────────────────── */
 
   function add() {
     const presetId = presets.find((p) => p.id === "quality")?.id ?? presets[0]?.id;
     if (!presetId) return;
+    // Propose une résolution pas encore couverte, pour éviter un doublon d'emblée.
+    const taken = new Set(
+      rules.filter((r) => r.conditions.length === 1 && r.conditions[0].kind === "resolution").map((r) => r.conditions[0].value),
+    );
+    const value = RESOLUTION_BUCKETS.find((v) => !taken.has(v)) ?? "1080p";
     encoder.setAutoPresetRules([
       ...rules,
-      { id: newAutoRuleId(), enabled: true, conditions: [{ kind: "resolution", value: "1080p" }], presetId },
+      { id: newAutoRuleId(), enabled: true, conditions: [{ kind: "resolution", value }], presetId },
     ]);
+  }
+  const remove = (id: string) => encoder.setAutoPresetRules(rules.filter((r) => r.id !== id));
+  const reorder = (from: number, to: number) => encoder.setAutoPresetRules(moveRule(rules, from, to));
+
+  let dragFrom = $state<number | null>(null);
+  let dragOver = $state<number | null>(null);
+  function onDrop(to: number) {
+    if (dragFrom !== null) reorder(dragFrom, to);
+    dragFrom = null;
+    dragOver = null;
+  }
+
+  /** Clavier : ↑ / ↓ sur la poignée déplace la règle ; le focus la suit. */
+  async function onGripKey(e: KeyboardEvent, i: number, id: string) {
+    const delta = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    if (!delta || i + delta < 0 || i + delta >= rules.length) return;
+    e.preventDefault();
+    reorder(i, i + delta);
+    await tick();
+    document.querySelector<HTMLElement>(`[data-grip="${CSS.escape(id)}"]`)?.focus();
+  }
+
+  /* ── Réinitialisation (confirmée en deux temps) ──────────────────────── */
+
+  let confirmReset = $state(false);
+  function doReset() {
+    encoder.resetAutoPresetRules();
+    confirmReset = false;
   }
 
   const presetExists = (id: string) => presets.some((p) => p.id === id);
 </script>
 
 <section class="auto" aria-labelledby="auto-preset-title">
-  <div class="section-head">
+  <div class="head">
     <h3 class="section-title" id="auto-preset-title">
-      <WandSparkles size={12} aria-hidden="true" /> Règles automatiques
+      Règles automatiques
+      {#if rules.length > 0}<span class="count">{rules.length}</span>{/if}
     </h3>
-    {#if rules.length > 0 || !enabled}
-      <button type="button" class="link-btn" onclick={() => encoder.resetAutoPresetRules()}>
-        <RotateCcw size={12} /> Règles par défaut
-      </button>
-    {/if}
+
+    <button
+      type="button"
+      class="master {enabled ? 'master--on' : ''}"
+      role="switch"
+      aria-checked={enabled}
+      aria-label="Attribution automatique des préréglages"
+      onclick={() => encoder.setAutoPresetEnabled(!enabled)}
+    >
+      <span class="master-label">{enabled ? "Activée" : "Désactivée"}</span>
+      <span class="pill"><span class="pill-thumb"></span></span>
+    </button>
   </div>
 
-  <p class="auto-desc">
-    À l'ajout d'un fichier, la première règle dont toutes les conditions correspondent à la
-    source lui attribue un préréglage (comme le choix manuel par clic droit). Un préréglage déjà choisi n'est jamais écrasé.
+  <p class="hint">
+    À l'ajout d'un fichier, la première règle qui correspond à sa source lui attribue un préréglage.
+    Les règles sont lues de haut en bas ; un préréglage déjà choisi manuellement n'est jamais remplacé.
   </p>
 
-  <button
-    type="button"
-    class="toggle-row {enabled ? 'toggle-row--on' : ''}"
-    role="switch"
-    aria-checked={enabled}
-    onclick={() => encoder.setAutoPresetEnabled(!enabled)}
-  >
-    <span class="toggle-dot"></span>
-    <span class="toggle-row-label">
-      {enabled ? "Attribution automatique activée" : "Attribution automatique désactivée"}
-    </span>
-  </button>
+  {#if !enabled}
+    <p class="notice" role="status">
+      Attribution désactivée : les règles sont conservées mais ne s'appliquent pas.
+    </p>
+  {/if}
 
-  <div class="rules" class:rules--off={!enabled} aria-disabled={!enabled}>
-    {#each rules as rule, i (rule.id)}
-      {@const missing = !presetExists(rule.presetId)}
-      <div class="rule" class:rule--disabled={!rule.enabled}>
-        <input
-          type="checkbox"
-          class="rule-check"
-          checked={rule.enabled}
-          disabled={!enabled}
-          onchange={(e) => patch(rule.id, { enabled: e.currentTarget.checked })}
-          aria-label="Activer cette règle"
-        />
+  {#if rules.length === 0}
+    <p class="empty">Aucune règle : les réglages d'encodage globaux s'appliquent à tous les nouveaux fichiers.</p>
+  {:else}
+    <ol class="rules" class:rules--off={!enabled} aria-label="Règles, par ordre de priorité">
+      {#each rules as rule, i (rule.id)}
+        {@const missing = !presetExists(rule.presetId)}
+        {@const shadow = shadowedBy(rules, i, presets)}
+        <li
+          class="rule {!rule.enabled ? 'rule--off' : ''} {missing || shadow >= 0 ? 'rule--warn' : ''} {dragOver === i && dragFrom !== i ? 'rule--over' : ''} {dragFrom === i ? 'rule--dragging' : ''}"
+          ondragover={(e) => { e.preventDefault(); dragOver = i; }}
+          ondrop={() => onDrop(i)}
+        >
+          <div class="rule-main">
+            <span class="lead">
+              <span
+                class="grip"
+                role="button"
+                tabindex="0"
+                data-grip={rule.id}
+                aria-label="Réordonner la règle {i + 1} (glisser, ou flèches haut et bas)"
+                title="Glisser pour réordonner"
+                draggable="true"
+                ondragstart={() => (dragFrom = i)}
+                ondragend={() => { dragFrom = null; dragOver = null; }}
+                onkeydown={(e) => onGripKey(e, i, rule.id)}
+              ><GripVertical size={14} /></span>
+              <span class="rank" aria-hidden="true">{i + 1}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={rule.enabled}
+                aria-label="Activer la règle {i + 1}"
+                class="mini-switch {rule.enabled ? 'mini-switch--on' : ''}"
+                onclick={() => patch(rule.id, { enabled: !rule.enabled })}
+              ><span class="mini-knob"></span></button>
+            </span>
 
-        <div class="rule-body">
-          <!-- Conditions reliées par ET -->
-          {#each rule.conditions as cond, ci (ci)}
-            <div class="cond">
-              <span class="rule-word rule-word--lead">{ci === 0 ? "Si" : "ET"}</span>
-              <select
-                class="rule-select"
-                value={cond.kind}
-                disabled={!enabled}
-                onchange={(e) => changeKind(rule, ci, e.currentTarget.value as AutoRuleKind)}
-                aria-label="Critère"
-              >
-                {#each kindsFor(rule, ci) as k (k)}
-                  <option value={k}>{KIND_LABELS[k]}</option>
+            <div class="body">
+              <div class="conds">
+                {#each rule.conditions as cond, ci (ci)}
+                  <span class="cond">
+                    <span class="word">{ci === 0 ? "Si" : "et"}</span>
+                    <span class="pair">
+                      <select
+                        class="sel sel--kind"
+                        value={cond.kind}
+                        title={KIND_HINTS[cond.kind]}
+                        onchange={(e) => changeKind(rule, ci, e.currentTarget.value as AutoRuleKind)}
+                        aria-label="Critère"
+                      >
+                        {#each kindsFor(rule, ci) as k (k)}
+                          <option value={k}>{KIND_LABELS[k]}</option>
+                        {/each}
+                      </select>
+                      <select
+                        class="sel sel--value"
+                        value={shownValue(cond)}
+                        onchange={(e) => patchCond(rule, ci, { value: e.currentTarget.value })}
+                        aria-label="Valeur"
+                      >
+                        {#if !knownValue(cond)}<option value={cond.value}>{cond.value}</option>{/if}
+                        {#each valueOptions(cond.kind) as o (o.value)}
+                          <option value={o.value}>{o.label}</option>
+                        {/each}
+                      </select>
+                    </span>
+                    {#if rule.conditions.length > 1}
+                      <button type="button" class="icon-btn icon-btn--sm" onclick={() => removeCond(rule, ci)}
+                        aria-label="Retirer cette condition" title="Retirer la condition"><X size={12} /></button>
+                    {/if}
+                  </span>
                 {/each}
-              </select>
-              <select
-                class="rule-select"
-                value={shownValue(cond)}
-                disabled={!enabled}
-                onchange={(e) => patchCond(rule, ci, { value: e.currentTarget.value })}
-                aria-label="Valeur"
-              >
-                {#if !knownValue(cond)}<option value={cond.value}>{cond.value}</option>{/if}
-                {#each valueOptions(cond.kind) as o (o.value)}
-                  <option value={o.value}>{o.label}</option>
-                {/each}
-              </select>
-              {#if rule.conditions.length > 1}
-                <button type="button" class="icon-mini" disabled={!enabled} onclick={() => removeCond(rule, ci)} aria-label="Retirer cette condition" title="Retirer la condition">
-                  <X size={12} />
-                </button>
-              {/if}
+                {#if canAddCond(rule)}
+                  <button type="button" class="add-cond" onclick={() => addCond(rule)}
+                    title="Exiger aussi un autre critère">
+                    <Plus size={11} /> critère
+                  </button>
+                {/if}
+              </div>
+
+              <div class="target">
+                <span class="arrow" aria-hidden="true">→</span>
+                <select
+                  class="sel sel--preset {missing ? 'sel--missing' : ''}"
+                  value={rule.presetId}
+                  onchange={(e) => patch(rule.id, { presetId: e.currentTarget.value })}
+                  aria-label="Préréglage à attribuer"
+                >
+                  {#if missing}<option value={rule.presetId}>⚠ Préréglage introuvable</option>{/if}
+                  {#each presets as p (p.id)}
+                    <option value={p.id}>{p.label}</option>
+                  {/each}
+                </select>
+              </div>
             </div>
-          {/each}
 
-          <div class="cond cond--then">
-            {#if canAddCond(rule)}
-              <button type="button" class="btn-cond" disabled={!enabled} onclick={() => addCond(rule)}>
-                <Plus size={11} /> condition
-              </button>
-            {/if}
-            <span class="rule-word">→</span>
-            <select
-              class="rule-select rule-select--preset"
-              class:rule-select--missing={missing}
-              value={rule.presetId}
-              disabled={!enabled}
-              onchange={(e) => patch(rule.id, { presetId: e.currentTarget.value })}
-              aria-label="Préréglage à attribuer"
-              title={missing ? "Ce préréglage n'existe plus : la règle est ignorée." : undefined}
-            >
-              {#if missing}<option value={rule.presetId}>⚠ introuvable</option>{/if}
-              {#each presets as p (p.id)}
-                <option value={p.id}>{p.label}</option>
-              {/each}
-            </select>
+            <button type="button" class="icon-btn" onclick={() => remove(rule.id)}
+              aria-label="Supprimer la règle {i + 1}" title="Supprimer"><Trash2 size={13} /></button>
           </div>
-        </div>
 
-        <span class="rule-actions">
-          <button type="button" class="icon-mini" disabled={!enabled || i === 0} onclick={() => move(i, -1)} aria-label="Monter (priorité plus haute)" title="Monter">
-            <ArrowUp size={12} />
-          </button>
-          <button type="button" class="icon-mini" disabled={!enabled || i === rules.length - 1} onclick={() => move(i, 1)} aria-label="Descendre" title="Descendre">
-            <ArrowDown size={12} />
-          </button>
-          <button type="button" class="icon-mini icon-mini--danger" disabled={!enabled} onclick={() => remove(rule.id)} aria-label="Supprimer la règle" title="Supprimer">
-            <Trash2 size={12} />
-          </button>
-        </span>
-      </div>
-    {/each}
+          {#if missing}
+            <p class="note"><TriangleAlert size={11} aria-hidden="true" /> Ce préréglage n'existe plus : la règle est ignorée.</p>
+          {:else if shadow >= 0}
+            <p class="note"><TriangleAlert size={11} aria-hidden="true" /> Jamais appliquée : la règle {shadow + 1} couvre déjà ces cas.</p>
+          {/if}
+        </li>
+      {/each}
+    </ol>
+  {/if}
 
-    {#if rules.length === 0}
-      <p class="auto-empty">Aucune règle : les réglages globaux s'appliquent à tous les nouveaux fichiers.</p>
-    {/if}
+  <div class="foot">
+    <button type="button" class="btn btn--accent" disabled={presets.length === 0} onclick={add}>
+      <Plus size={12} /> Ajouter une règle
+    </button>
 
-    <div class="auto-foot">
-      <button type="button" class="btn-add" disabled={!enabled || presets.length === 0} onclick={add}>
-        <Plus size={12} /> Ajouter une règle
+    {#if confirmReset}
+      <span class="confirm" role="alert">
+        Remplacer vos règles par celles par défaut ?
+        <button type="button" class="link-btn link-btn--danger" onclick={doReset}>Remplacer</button>
+        <button type="button" class="link-btn" onclick={() => (confirmReset = false)}>Annuler</button>
+      </span>
+    {:else if !isDefault}
+      <button type="button" class="link-btn" onclick={() => (confirmReset = true)}>
+        <RotateCcw size={12} /> Rétablir les règles par défaut
       </button>
-      <span class="auto-hint">Les règles sont testées dans l'ordre, de haut en bas.</span>
-    </div>
+    {/if}
   </div>
 </section>
 
 <style>
-  .auto {
-    margin: 0 0 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-  }
-  .section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px 10px;
-  }
+  .auto { margin: 0 0 24px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  /* En-tête */
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
   .section-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-subtext);
+    display: flex; align-items: center; gap: 6px; margin: 0;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext);
   }
-  .link-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    background: transparent;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
+  .count {
+    font-size: var(--fs-2xs); padding: 1px 6px; border-radius: 999px;
+    background: var(--color-panel); border: 1px solid var(--color-border);
   }
-  .link-btn:hover { color: var(--color-text); }
-  .auto-desc {
-    margin: 0;
-    font-size: var(--fs-xs);
-    line-height: 1.55;
-    color: var(--color-subtext2);
+  .hint { margin: 0; font-size: var(--fs-xs); line-height: 1.55; color: var(--color-subtext2); }
+  .notice {
+    margin: 0; padding: 6px 10px; font-size: var(--fs-xs); color: var(--color-subtext);
+    border-left: 3px solid var(--color-subtext2); border-radius: var(--radius-sm); background: var(--color-surface);
+  }
+  .empty {
+    margin: 0; padding: 14px 10px; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext);
+    border: 1px dashed var(--color-border); border-radius: var(--radius-sm);
   }
 
-  .toggle-row {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    align-self: flex-start;
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-subtext);
-    cursor: pointer;
-    font-size: var(--fs-xs);
-    transition: border-color 0.12s, background 0.12s;
+  /* Interrupteur principal */
+  .master {
+    display: inline-flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px;
+    border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface);
+    color: var(--color-subtext); cursor: pointer; font-size: var(--fs-xs); font-weight: 500;
+    transition: border-color 0.12s, background 0.12s, color 0.12s;
   }
-  .toggle-row:hover { border-color: var(--color-subtext2); }
-  .toggle-row--on {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+  .master:hover { border-color: var(--color-subtext2); }
+  .master--on {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
     color: var(--color-accent);
   }
-  .toggle-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--color-subtext2);
+  .pill { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--color-border); transition: background 0.18s; }
+  .master--on .pill { background: var(--color-accent); }
+  .pill-thumb {
+    position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+    background: white; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.18s;
   }
-  .toggle-row--on .toggle-dot { background: var(--color-accent); }
+  .master--on .pill-thumb { transform: translateX(12px); }
 
-  .rules { display: flex; flex-direction: column; gap: 6px; }
-  .rules--off { opacity: 0.5; }
+  /* Règles */
+  .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; transition: opacity 0.12s; }
+  .rules--off { opacity: 0.55; }
   .rule {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
+    border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--radius-sm);
+    background: var(--color-surface); transition: border-color 0.12s, opacity 0.12s;
   }
-  .rule--disabled { opacity: 0.55; }
-  .rule-check { accent-color: var(--color-accent); cursor: pointer; margin-top: 6px; }
-  .rule-body { display: flex; flex-direction: column; gap: 5px; flex: 1 1 0; min-width: 0; }
-  .cond { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-  .cond--then { padding-top: 2px; }
-  .rule-word--lead { min-width: 22px; font-weight: 600; }
-  .btn-cond {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    padding: 2px 7px;
-    border-radius: var(--radius-sm);
-    border: 1px dashed var(--color-border);
-    background: transparent;
-    color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    cursor: pointer;
+  .rule--off { opacity: 0.5; }
+  .rule--warn { border-left-color: var(--color-warning, #d29922); }
+  .rule--over { border-color: var(--color-accent); }
+  .rule--dragging { opacity: 0.4; }
+  .rule-main { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; }
+  .lead { display: inline-flex; align-items: center; gap: 6px; height: 26px; flex-shrink: 0; }
+  .grip { display: inline-flex; cursor: grab; color: var(--color-subtext2); border-radius: var(--radius-xs); }
+  .grip:hover { color: var(--color-text); }
+  .grip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .rank { width: 12px; text-align: center; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .mini-switch {
+    position: relative; width: 24px; height: 14px; border-radius: 999px; border: none; padding: 0;
+    background: var(--color-border); cursor: pointer; flex-shrink: 0; transition: background 0.18s;
   }
-  .btn-cond:hover:not(:disabled) { color: var(--color-accent); border-color: var(--color-accent); }
-  .btn-cond:disabled { opacity: 0.4; cursor: not-allowed; }
-  .rule-word {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .rule-select {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    padding: 3px 6px;
-    min-width: 0;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    color: var(--color-text);
-    outline: none;
-    cursor: pointer;
-  }
-  .rule-select:focus-visible { border-color: var(--color-accent); }
-  .rule-select--preset { flex: 1 1 120px; }
-  .rule-select--missing { border-color: var(--color-warning); color: var(--color-warning); }
-  .rule-actions { display: inline-flex; gap: 2px; margin-left: auto; flex-shrink: 0; }
-  .icon-mini {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border: none;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-  }
-  .icon-mini:hover:not(:disabled) { background: var(--color-border); color: var(--color-text); }
-  .icon-mini--danger:hover:not(:disabled) { color: var(--color-danger); }
-  .icon-mini:disabled, .rule-select:disabled, .rule-check:disabled { cursor: not-allowed; opacity: 0.4; }
+  .mini-switch--on { background: var(--color-accent); }
+  .mini-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: white; transition: transform 0.18s; }
+  .mini-switch--on .mini-knob { transform: translateX(10px); }
 
-  .auto-empty {
-    margin: 0;
-    padding: 8px;
-    text-align: center;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
+  /* Corps : conditions puis cible */
+  .body { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .conds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+  .cond { display: inline-flex; align-items: center; gap: 6px; }
+  .word { min-width: 12px; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .pair {
+    display: inline-flex; align-items: stretch; min-width: 0; overflow: hidden;
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel);
   }
-  .auto-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-  .btn-add {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 9px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: transparent;
-    color: var(--color-subtext);
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    cursor: pointer;
+  .pair:focus-within { border-color: var(--color-accent); }
+  .target { display: flex; align-items: center; gap: 6px; flex: 1 1 170px; min-width: 0; }
+  .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
+
+  /* Menus : flèche dessinée en CSS et liste déroulante qui suit le thème (même modèle que PresetCompare). */
+  .sel {
+    padding: 4px 24px 4px 8px; min-width: 0; max-width: 100%;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-text);
+    background-color: transparent;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--color-subtext) 50%),
+      linear-gradient(135deg, var(--color-subtext) 50%, transparent 50%);
+    background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    border: none; outline: none; cursor: pointer;
+    appearance: none; color-scheme: dark; text-overflow: ellipsis;
+    transition: background-color 0.12s, border-color 0.12s;
   }
-  .btn-add:hover:not(:disabled) { color: var(--color-text); border-color: var(--color-subtext2); }
-  .btn-add:disabled { opacity: 0.4; cursor: not-allowed; }
-  .auto-hint { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  :global(.light) .sel { color-scheme: light; }
+  .sel:hover { background-color: color-mix(in srgb, var(--color-text) 5%, transparent); }
+  .sel option { background-color: var(--color-panel); color: var(--color-text); }
+  .sel--kind {
+    color: var(--color-subtext); background-color: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+  }
+  .sel--kind:hover { background-color: color-mix(in srgb, var(--color-text) 6%, var(--color-surface)); }
+  .sel--preset {
+    flex: 1 1 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    background-color: var(--color-panel); font-weight: 500;
+  }
+  .sel--preset:hover { border-color: var(--color-subtext2); background-color: var(--color-panel); }
+  .sel--preset:focus-visible { border-color: var(--color-accent); }
+  .sel--missing { border-color: var(--color-warning, #d29922); color: var(--color-warning, #d29922); }
+
+  .add-cond {
+    display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 999px;
+    border: 1px dashed var(--color-border); background: transparent; color: var(--color-subtext);
+    font-size: var(--fs-xs); cursor: pointer;
+  }
+  .add-cond:hover { color: var(--color-accent); border-color: var(--color-accent); }
+
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex-shrink: 0;
+    border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent;
+    color: var(--color-subtext); cursor: pointer;
+  }
+  .icon-btn--sm { width: 20px; height: 20px; }
+  .icon-btn:hover { border-color: var(--color-border); color: var(--color-text); }
+  .rule-main > .icon-btn:hover { color: var(--color-danger); }
+
+  .note {
+    display: flex; align-items: center; gap: 5px; margin: 0; padding: 0 10px 7px 38px;
+    font-size: var(--fs-xs); color: var(--color-warning, #d29922);
+  }
+
+  /* Pied */
+  .foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
+    font-size: var(--fs-xs); font-weight: 500; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--color-subtext2); color: var(--color-text); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn--accent { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); color: var(--color-accent); }
+  .link-btn {
+    display: inline-flex; align-items: center; gap: 5px; background: transparent; border: none; padding: 0;
+    cursor: pointer; font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .link-btn:hover { color: var(--color-text); }
+  .link-btn--danger { color: var(--color-danger); font-weight: 600; }
+  .link-btn--danger:hover { color: var(--color-danger); text-decoration: underline; }
+  .confirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

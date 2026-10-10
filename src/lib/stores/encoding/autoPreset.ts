@@ -48,9 +48,16 @@ export const AUDIO_CODEC_LABELS: Record<AudioCodecBucket, string> = {
 };
 
 export const KIND_LABELS: Record<AutoRuleKind, string> = {
-  resolution: "la résolution est",
-  codec: "le codec vidéo est",
-  audioCodec: "un codec audio est",
+  resolution: "Résolution",
+  codec: "Codec vidéo",
+  audioCodec: "Codec audio",
+};
+
+/** Précisions affichées en infobulle (le codec audio porte une nuance : « au moins une piste »). */
+export const KIND_HINTS: Record<AutoRuleKind, string> = {
+  resolution: "Résolution de la piste vidéo",
+  codec: "Codec de la piste vidéo",
+  audioCodec: "Vrai si au moins une piste audio utilise ce codec",
 };
 
 export const RESOLUTION_LABELS: Record<ResolutionBucket, string> = {
@@ -226,4 +233,54 @@ export function pickAutoPreset(
     if (ruleMatches(r, info)) return r.presetId;
   }
   return null;
+}
+
+/** Clé canonique d'une condition (alias de codec normalisés) pour comparer deux conditions. */
+function conditionKey(c: AutoCondition): string {
+  const v = c.kind === "codec" ? codecBucket(c.value)
+    : c.kind === "audioCodec" ? audioCodecBucket(c.value)
+    : c.value;
+  return `${c.kind}:${v ?? c.value}`;
+}
+
+/**
+ * Index (dans `rules`) d'une règle antérieure qui rend la règle `index` inatteignable, ou -1.
+ * Une règle active A masque B quand toutes les conditions de A figurent aussi dans B :
+ * tout fichier qui satisfait B satisfait déjà A, qui passe avant.
+ * Une règle désactivée, ou dont le préréglage n'existe plus, ne masque rien.
+ */
+export function shadowedBy(
+  rules: readonly AutoPresetRule[],
+  index: number,
+  presets: readonly Pick<EncodePreset, "id">[],
+): number {
+  const target = rules[index];
+  if (!target || !target.enabled || target.conditions.length === 0) return -1;
+  const keys = new Set(target.conditions.map(conditionKey));
+  const known = new Set(presets.map((p) => p.id));
+  for (let i = 0; i < index; i++) {
+    const r = rules[i];
+    if (!r.enabled || !known.has(r.presetId) || r.conditions.length === 0) continue;
+    if (r.conditions.every((c) => keys.has(conditionKey(c)))) return i;
+  }
+  return -1;
+}
+
+/** Égalité structurelle de deux listes de règles (sert à savoir si on est revenu aux règles par défaut). */
+export function sameRules(a: readonly AutoPresetRule[], b: readonly AutoPresetRule[]): boolean {
+  return a.length === b.length && a.every((r, i) => {
+    const o = b[i];
+    return r.id === o.id && r.enabled === o.enabled && r.presetId === o.presetId
+      && r.conditions.length === o.conditions.length
+      && r.conditions.every((c, j) => c.kind === o.conditions[j].kind && c.value === o.conditions[j].value);
+  });
+}
+
+/** Copie de `rules` où la règle `from` est déplacée à la position `to` (indices hors bornes ignorés). */
+export function moveRule(rules: readonly AutoPresetRule[], from: number, to: number): AutoPresetRule[] {
+  const next = [...rules];
+  if (from === to || from < 0 || to < 0 || from >= next.length || to >= next.length) return next;
+  const [r] = next.splice(from, 1);
+  next.splice(to, 0, r);
+  return next;
 }
