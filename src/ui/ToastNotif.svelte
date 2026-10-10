@@ -20,7 +20,8 @@
   const prefs = $derived(appearance.toast);
   const geo   = $derived(positionInfo(prefs.position));
   // Les transitions Svelte sont en JS : la règle CSS globale prefers-reduced-motion ne les couvre pas.
-  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Windows « Réduire les animations » coupe tout, sauf si l'utilisateur a choisi « Toujours animer ».
+  const reduced = () => prefs.motion !== "always" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const speed = $derived(TOAST_SPEED_FACTOR[prefs.speed]);
   const flipMs = () => (reduced() ? 0 : Math.round(180 * speed));
   const enterP = $derived({ kind: prefs.enter, pos: prefs.position, speed });
@@ -132,7 +133,7 @@
 
       {#if toast.duration > 0 && prefs.showProgress}
         {#key toast.addedAt}
-          <div class="toast-countdown" aria-hidden="true" style="--dur: {toast.duration}ms;"></div>
+          <div class="toast-countdown" aria-hidden="true" style="--dur: {toast.duration}ms; animation-duration: {toast.duration}ms !important;"></div>
         {/key}
       {/if}
     </div>

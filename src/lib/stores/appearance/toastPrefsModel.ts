@@ -19,6 +19,8 @@ export type ToastSpeed = "fast" | "normal" | "slow";
 export type ToastDuration = "short" | "normal" | "long";
 export type ToastWidth = "compact" | "normal" | "large";
 export type ToastMax = 3 | 5 | 8;
+/** "system" = respecte « Réduire les animations » de Windows ; "always" = anime malgré ce réglage. */
+export type ToastMotion = "system" | "always";
 
 export interface ToastPrefs {
   position:     ToastPosition;
@@ -37,6 +39,7 @@ export interface ToastPrefs {
   pauseOnHover: boolean;
   /** Filet coloré à gauche. */
   accentBar:    boolean;
+  motion:       ToastMotion;
 }
 
 export const DEFAULT_TOAST_PREFS: ToastPrefs = {
@@ -50,6 +53,7 @@ export const DEFAULT_TOAST_PREFS: ToastPrefs = {
   showProgress: true,
   pauseOnHover: true,
   accentBar: true,
+  motion: "system",
 };
 
 export const TOAST_SPEED_FACTOR:    Record<ToastSpeed, number>    = { fast: 0.6, normal: 1, slow: 1.6 };
@@ -76,6 +80,7 @@ export function sanitizeToastPrefs(raw: unknown): ToastPrefs {
     showProgress: bool(r.showProgress, d.showProgress),
     pauseOnHover: bool(r.pauseOnHover, d.pauseOnHover),
     accentBar:    bool(r.accentBar, d.accentBar),
+    motion:       pick(r.motion, ["system", "always"] as const, d.motion),
   };
 }
 

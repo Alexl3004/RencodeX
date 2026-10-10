@@ -14,6 +14,16 @@
 
   const prefs = $derived(appearance.toast);
 
+  // Windows « Effets d'animation » désactivé → prefers-reduced-motion : les animations sont coupées.
+  let osReduced = $state(false);
+  $effect(() => {
+    const mq = matchMedia("(prefers-reduced-motion: reduce)");
+    osReduced = mq.matches;
+    const h = () => { osReduced = mq.matches; };
+    mq.addEventListener("change", h);
+    return () => mq.removeEventListener("change", h);
+  });
+
   const POS_LABEL: Record<ToastPosition, string> = {
     "top-left": "Haut gauche", "top-center": "Haut centre", "top-right": "Haut droite",
     "bottom-left": "Bas gauche", "bottom-center": "Bas centre", "bottom-right": "Bas droite",
@@ -101,7 +111,24 @@
           onclick={() => { appearance.setToast({ speed: o.id }); preview(); }}>{o.label} <span class="seg-hint">{o.hint}</span></button>
       {/each}
     </div>
-    <p class="ts-hint">Si Windows est réglé sur « Réduire les animations », les notifications apparaissent sans animation, quel que soit ce réglage.</p>
+  </div>
+
+  <div>
+    <span class="ts-label">Mouvement</span>
+    <div class="seg" role="group" aria-label="Mouvement">
+      <button type="button" class="seg-btn" class:seg-btn--on={prefs.motion === "system"} aria-pressed={prefs.motion === "system"}
+        onclick={() => appearance.setToast({ motion: "system" })}>Suivre Windows</button>
+      <button type="button" class="seg-btn" class:seg-btn--on={prefs.motion === "always"} aria-pressed={prefs.motion === "always"}
+        onclick={() => { appearance.setToast({ motion: "always" }); preview(); }}>Toujours animer</button>
+    </div>
+    {#if osReduced && prefs.motion === "system"}
+      <p class="ts-warn" role="status">
+        Windows désactive actuellement les animations (Paramètres › Accessibilité › Effets visuels › Effets d'animation) :
+        les animations ci-dessus sont donc coupées. Choisissez « Toujours animer » pour les activer malgré ce réglage.
+      </p>
+    {:else}
+      <p class="ts-hint">« Suivre Windows » coupe les animations si Windows est réglé sur « Réduire les animations ».</p>
+    {/if}
   </div>
 
   <!-- Comportement -->
@@ -162,6 +189,8 @@
   .ts-desc  { margin: -12px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .ts-label { display: block; margin-bottom: 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
   .ts-hint  { margin: 6px 0 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); opacity: 0.8; }
+
+  .ts-warn { margin: 8px 0 0; padding: 8px 10px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-text); background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface)); border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border)); border-radius: var(--radius-sm); }
 
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg-btn {

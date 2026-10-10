@@ -35,6 +35,12 @@ describe("sanitizeToastPrefs", () => {
     expect(p.accentBar).toBe(true);
   });
 
+  it("motion : « system » par défaut, « always » accepté, le reste rejeté", () => {
+    expect(sanitizeToastPrefs({}).motion).toBe("system");
+    expect(sanitizeToastPrefs({ motion: "always" }).motion).toBe("always");
+    expect(sanitizeToastPrefs({ motion: "off" }).motion).toBe("system");
+  });
+
   it("toutes les valeurs listées sont acceptées telles quelles", () => {
     for (const position of TOAST_POSITIONS) expect(sanitizeToastPrefs({ position }).position).toBe(position);
     for (const enter of TOAST_ENTER_ANIMS) expect(sanitizeToastPrefs({ enter }).enter).toBe(enter);
