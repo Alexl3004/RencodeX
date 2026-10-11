@@ -223,8 +223,8 @@
     white-space: nowrap;
     flex-shrink: 0;
     transition:
-      border-color 0.12s,
-      color 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1));
   }
   .reset-btn:hover {
     border-color: var(--color-subtext);
@@ -248,9 +248,9 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     transition:
-      background 0.12s,
-      border-color 0.12s,
-      opacity 0.12s;
+      background calc(0.12s * var(--motion-scale, 1)),
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      opacity calc(0.12s * var(--motion-scale, 1));
   }
 
   .tag-row-main {
@@ -288,7 +288,7 @@
     background: var(--color-border);
     border: none;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: background calc(0.15s * var(--motion-scale, 1));
     flex-shrink: 0;
     padding: 0;
   }
@@ -303,7 +303,7 @@
     height: 12px;
     border-radius: 50%;
     background: white;
-    transition: transform 0.15s;
+    transition: transform calc(0.15s * var(--motion-scale, 1));
   }
   .toggle-switch--on .toggle-thumb {
     transform: translateX(12px);
@@ -346,9 +346,9 @@
     color: var(--color-subtext2);
     cursor: pointer;
     transition:
-      background 0.1s,
-      color 0.1s,
-      border-color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1)),
+      border-color calc(0.1s * var(--motion-scale, 1));
   }
   .icon-btn:hover:not(:disabled) {
     background: var(--color-surface);
@@ -373,8 +373,8 @@
     cursor: grab;
     touch-action: none;
     transition:
-      background 0.1s,
-      color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1));
   }
   .drag-handle:hover {
     background: var(--color-surface);

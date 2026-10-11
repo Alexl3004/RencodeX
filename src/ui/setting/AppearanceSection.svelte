@@ -169,7 +169,7 @@
     padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-subtext); background: var(--color-surface);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    transition: border-color 0.12s, color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
   .seg-btn--on { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
@@ -187,7 +187,7 @@
     min-width: 0; padding: 6px 8px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-text); background: var(--color-surface);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .ap-input:focus { border-color: var(--color-accent); }
 
@@ -208,7 +208,7 @@
     padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-subtext); background: transparent;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    white-space: nowrap; transition: border-color 0.12s, color 0.12s;
+    white-space: nowrap; transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .act:hover:not(:disabled), .ghost:hover { border-color: var(--color-accent); color: var(--color-text); }
   .act:disabled { opacity: 0.4; cursor: default; }

@@ -296,7 +296,7 @@
     display: inline-flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px;
     border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface);
     color: var(--color-subtext); cursor: pointer; font-size: var(--fs-xs); font-weight: 500;
-    transition: border-color 0.12s, background 0.12s, color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .master:hover { border-color: var(--color-subtext2); }
   .master--on {
@@ -304,20 +304,20 @@
     background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
     color: var(--color-accent);
   }
-  .pill { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--color-border); transition: background 0.18s; }
+  .pill { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--color-border); transition: background calc(0.18s * var(--motion-scale, 1)); }
   .master--on .pill { background: var(--color-accent); }
   .pill-thumb {
     position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
-    background: white; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.18s;
+    background: white; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform calc(0.18s * var(--motion-scale, 1));
   }
   .master--on .pill-thumb { transform: translateX(12px); }
 
   /* Règles */
-  .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; transition: opacity 0.12s; }
+  .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; transition: opacity calc(0.12s * var(--motion-scale, 1)); }
   .rules--off { opacity: 0.55; }
   .rule {
     border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--radius-sm);
-    background: var(--color-surface); transition: border-color 0.12s, opacity 0.12s;
+    background: var(--color-surface); transition: border-color calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
   }
   .rule--off { opacity: 0.5; }
   .rule--warn { border-left-color: var(--color-warning, #d29922); }
@@ -331,10 +331,10 @@
   .rank { width: 12px; text-align: center; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext2); }
   .mini-switch {
     position: relative; width: 24px; height: 14px; border-radius: 999px; border: none; padding: 0;
-    background: var(--color-border); cursor: pointer; flex-shrink: 0; transition: background 0.18s;
+    background: var(--color-border); cursor: pointer; flex-shrink: 0; transition: background calc(0.18s * var(--motion-scale, 1));
   }
   .mini-switch--on { background: var(--color-accent); }
-  .mini-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: white; transition: transform 0.18s; }
+  .mini-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: white; transition: transform calc(0.18s * var(--motion-scale, 1)); }
   .mini-switch--on .mini-knob { transform: translateX(10px); }
 
   /* Corps : conditions puis cible */
@@ -363,7 +363,7 @@
     background-repeat: no-repeat;
     border: none; outline: none; cursor: pointer;
     appearance: none; color-scheme: dark; text-overflow: ellipsis;
-    transition: background-color 0.12s, border-color 0.12s;
+    transition: background-color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   :global(.light) .sel { color-scheme: light; }
   .sel:hover { background-color: color-mix(in srgb, var(--color-text) 5%, transparent); }

@@ -183,6 +183,7 @@
   role="dialog"
   aria-modal="true"
   aria-label="Sélection des pistes — {file.filename}"
+  data-surface="modal"
   use:draggable={{
     handle: ".modal-drag-handle",
     ignoreFrom: "button",
@@ -416,9 +417,9 @@
     color: var(--color-subtext);
     cursor: pointer;
     transition:
-      background 0.1s,
-      color 0.1s,
-      border-color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1)),
+      border-color calc(0.1s * var(--motion-scale, 1));
   }
   .icon-btn:hover {
     background: var(--color-panel2);
@@ -439,9 +440,9 @@
     font-size: var(--fs-sm);
     cursor: pointer;
     transition:
-      background 0.1s,
-      border-color 0.12s,
-      color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1));
     user-select: none;
   }
   .lang-btn:hover {
@@ -525,7 +526,7 @@
     color: var(--color-subtext);
     outline: none;
     cursor: pointer;
-    transition: border-color 0.12s, color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
     appearance: auto;
   }
 

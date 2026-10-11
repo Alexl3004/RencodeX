@@ -13,7 +13,6 @@
   import FileRow from "$components/fileTable/FileRow.svelte";
   import EmptyState from "$components/fileTable/EmptyState.svelte";
   import { onMount, onDestroy } from "svelte";
-  import { scrollBehavior } from "$lib/motion";
   import { X, Search, Trash2, Upload } from "@lucide/svelte";
   import {
     nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
@@ -28,6 +27,7 @@
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "$lib/fileTable/fileDrop";
+  import { scrollBehavior } from "$lib/motion";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
   let filterText = $state("");
@@ -505,7 +505,7 @@
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
   class="flex flex-col rounded-[var(--radius-md)] h-full overflow-hidden relative"
-  style="border: 1px solid {isDragOver ? 'var(--color-accent)' : 'var(--color-border)'}; transition: border-color 0.15s;"
+  style="border: 1px solid {isDragOver ? 'var(--color-accent)' : 'var(--color-border)'}; transition: border-color calc(0.15s * var(--motion-scale, 1));"
   ondragenter={(e) => {
     e.preventDefault();
     dragEnterCount++;
@@ -850,9 +850,9 @@
     color: var(--color-subtext);
     cursor: pointer;
     transition:
-      background 0.1s,
-      color 0.1s,
-      border-color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1)),
+      border-color calc(0.1s * var(--motion-scale, 1));
     flex-shrink: 0;
   }
   .clear-all-btn:hover {
@@ -875,7 +875,7 @@
     font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.1s, color 0.1s, border-color 0.1s, opacity 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), opacity calc(0.1s * var(--motion-scale, 1));
   }
   .delete-sel-btn:not(:disabled) {
     border-color: var(--color-danger);
@@ -959,8 +959,8 @@
     color: var(--color-subtext);
     cursor: pointer;
     transition:
-      background 0.1s,
-      color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1));
     width: 38px;
     text-align: center;
   }

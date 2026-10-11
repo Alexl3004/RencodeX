@@ -441,7 +441,7 @@
     overflow: hidden;
     min-width: 300px;
     min-height: 42px;
-    transition: border-radius 0.15s;
+    transition: border-radius calc(0.15s * var(--motion-scale, 1));
   }
   .win--minimized {
     overflow: hidden;
@@ -515,7 +515,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.1s, color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
     border-radius: 0;
   }
   .win-btn--reload { border-radius: var(--radius-xs); width: 28px; margin-right: 4px; }
@@ -639,7 +639,7 @@
     align-items: center;
     gap: 2px;
     pointer-events: none;
-    transition: opacity 0.2s;
+    transition: opacity calc(0.2s * var(--motion-scale, 1));
   }
   .compare-label--before { left: 10px; }
   .compare-label--after  { right: 10px; }
@@ -693,7 +693,7 @@
     background: var(--color-surface);
     color: var(--color-subtext);
     cursor: pointer;
-    transition: border-color 0.1s, color 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .retry-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
 
@@ -737,7 +737,7 @@
     overflow: hidden;
     cursor: pointer;
     position: relative;
-    transition: border-color 0.1s, transform 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), transform calc(0.1s * var(--motion-scale, 1));
     padding: 0;
   }
   .strip-item:hover { border-color: var(--color-subtext); transform: scale(1.04); }

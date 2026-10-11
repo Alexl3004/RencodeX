@@ -203,7 +203,7 @@
     border-left: 2px solid transparent;
     cursor: pointer;
     text-align: left;
-    transition: background 0.12s, border-color 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   .nav-item:hover {
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);

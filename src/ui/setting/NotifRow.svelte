@@ -284,8 +284,8 @@
     background: var(--color-panel2, var(--color-panel));
     overflow: hidden;
     transition:
-      opacity 0.15s,
-      border-color 0.15s;
+      opacity calc(0.15s * var(--motion-scale, 1)),
+      border-color calc(0.15s * var(--motion-scale, 1));
   }
   .discord-card--off {
     opacity: 0.55;
@@ -380,8 +380,8 @@
     color: var(--color-subtext);
     cursor: pointer;
     transition:
-      background 0.1s,
-      color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1));
   }
   .micro-btn:hover {
     background: var(--color-border);
@@ -407,9 +407,9 @@
     color: var(--color-subtext);
     cursor: pointer;
     transition:
-      background 0.1s,
-      color 0.1s,
-      border-color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1)),
+      border-color calc(0.1s * var(--motion-scale, 1));
     white-space: nowrap;
   }
   .field-chip:hover {
@@ -454,8 +454,8 @@
     color: var(--color-accent);
     cursor: pointer;
     transition:
-      background 0.1s,
-      transform 0.08s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      transform calc(0.08s * var(--motion-scale, 1));
   }
   .var-chip:hover {
     background: color-mix(in srgb, var(--color-accent) 22%, transparent);
@@ -477,7 +477,7 @@
     background: var(--color-surface);
     color: var(--color-text);
     outline: none;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .custom-note-textarea:focus {
     border-color: var(--color-accent);
@@ -602,7 +602,7 @@
     color: var(--color-text);
     border-radius: var(--radius-sm);
     outline: none;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .field-input:focus {
     border-color: var(--color-accent);

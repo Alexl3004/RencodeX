@@ -20,6 +20,7 @@ Encodeur vidéo desktop **H265/HEVC NVENC** pour **Windows 10/11 x64** (Windows 
 - [Fonctionnalités](#fonctionnalités)
 - [Interface](#interface)
 - [Apparence & thèmes](#apparence--thèmes)
+- [Animations](#animations)
 - [Raccourcis clavier](#raccourcis-clavier)
 - [Nommage des fichiers de sortie](#nommage-des-fichiers-de-sortie)
 - [Encodage vidéo](#encodage-vidéo)
@@ -179,7 +180,7 @@ RencodeX/
 │   │   ├── encoding/  Presets · Video · Audio · Container · Subtitles · Languages · DefaultAudio · DefaultSubs · PresetCompare
 │   │   ├── renaming/  Tags · LangTags · Template · Format · Team · Groups(Exclusions/Sources) · Preview
 │   │   ├── dashboard/ Encodage · Extraction · Historique · Fichiers · CompressionChart
-│   │   └── setting/   Interface · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Environnement · Transfert · À propos
+│   │   └── setting/   Interface · Animations · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Environnement · Transfert · À propos
 │   └── lib/
 │       ├── actions/draggable.ts   # Modales déplaçables / redimensionnables
 │       ├── fileTable/             # Logique pure testée : sortFilter · selection · columns · langs · statusView · queueOrder · rowDrag · fileDrop
@@ -283,7 +284,6 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Réglages d'apparence : zoom, densité, taille du texte, arrondi, largeur du menu, polices, couleurs d'état                                         | ✅                                                       |
 | Statut global dans la barre du haut (« 1 en cours · 2 en attente… »)                                                                              | ✅                                                       |
 | Toasts actionnables (erreurs expliquées avec piste d'action, dédoublonnage, bouton d'annulation)                                                  | ✅                                                       |
-| Animations : réglage « Suivre Windows » / « Toujours animer » appliqué à toute l'application (CSS, notifications, défilement)                     | ✅                                                       |
 | Annulation de « Vider la session » et de la dernière suppression de fichiers                                                                      | ✅                                                       |
 | Avertissement « source déjà AV1 / HEVC efficace » et suggestion du mode copie                                                                     | ✅                                                       |
 | Recherche et filtre par niveau dans les logs                                                                                                      | ✅                                                       |
@@ -334,6 +334,33 @@ Paramètres → Interface. Les réglages sont persistés dans le `localStorage` 
 | Couleurs d'état (succès, danger, avertissement)                   | couleur libre, différente en sombre et en clair                                   | voir `appearanceModel.ts` |
 
 **Thèmes** : 7 sombres (Default, Classic, Midnight, Forest, Crimson, Violet, Slate) et 7 clairs (Default, Paper, Stone, Sky, Rose, Sage, Sand) = 14 palettes. On peut créer des thèmes personnalisés (fond + accent + mode), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème. La couleur de la barre de titre suit le thème (Windows 11 build 22000+ uniquement).
+
+---
+
+## Animations
+
+Paramètres → Animations. Même stockage que l'apparence (`rencodex.appearance`, clé `motion`) et même export de configuration (section `appearance`). Le niveau global plafonne les autres réglages ; `resolveMotion()` (`motionModel.ts`) calcule ce qui est réellement appliqué.
+
+| Réglage                                      | Valeurs                                        | Défaut     |
+| -------------------------------------------- | ---------------------------------------------- | ---------- |
+| Niveau d'animation                           | complet · réduit · aucun                       | complet    |
+| Vitesse globale (toasts compris)             | rapide (×0,6) · normale · lente (×1,6)         | normale    |
+| Réglage de Windows « Réduire les animations » | suivre Windows · toujours animer              | suivre     |
+| Changement d'onglet principal                | aucune · fondu · glissement                    | glissement |
+| Barre latérale (repli / dépliage)            | animée · instantanée                           | animée     |
+| Défilement fluide                            | activé · désactivé                             | activé     |
+| Ouverture des fenêtres (modales)             | aucune · fondu · zoom                          | fondu      |
+| Ouverture des menus contextuels              | aucune · fondu · zoom                          | zoom       |
+| Effets de survol                             | animés · instantanés                           | animés     |
+| Mise en évidence après une recherche         | aucune · fondu · clignotement · fixe (1,2 · 1,8 · 3,2 s) | fondu · 1,8 s |
+| Barres de progression                        | fluides · instantanées                         | fluides    |
+| Indicateurs pulsants                         | activés · désactivés                           | activés    |
+| Notifications : entrée / sortie              | voir Paramètres → Animations                   | glissement |
+
+- **Réduit** : plus de glissement, de zoom, de pulsation ni de défilement animé ; fondus et retours d'état (survol, progression) conservés.
+- **Aucun** : tout est instantané (`--motion-scale: 0`). Les spinners et le compte à rebours des notifications restent actifs : ce sont des indicateurs, pas des effets.
+
+**Pour les développeurs.** `appearance.svelte.ts` pose sur `<html>` la variable `--motion-scale` et des attributs `data-m-*` ; `app.css` en tire les règles de chaque famille. Toute durée de transition / d'animation s'écrit `calc(0.15s * var(--motion-scale, 1))` (les classes Tailwind `transition-*` sont couvertes via `--default-transition-duration`). Une fenêtre déplaçable porte `data-surface="modal"`, un menu contextuel `data-surface="menu"`. Côté JS : `scrollBehavior()`, `hitStyle()` et `hitDurationMs()` dans `src/lib/motion.ts`.
 
 ---
 

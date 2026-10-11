@@ -466,7 +466,7 @@
     font-weight: 500;
     cursor: pointer;
     border: 1px solid;
-    transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1)), opacity calc(0.15s * var(--motion-scale, 1));
   }
 
   .transfer-btn:disabled {
@@ -589,7 +589,7 @@
     border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
     background: color-mix(in srgb, var(--color-success) 12%, transparent);
     color: var(--color-success);
-    transition: background 0.15s;
+    transition: background calc(0.15s * var(--motion-scale, 1));
   }
 
   .confirm-btn:hover:not(:disabled) {
@@ -612,7 +612,7 @@
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
-    transition: background 0.15s, color 0.15s;
+    transition: background calc(0.15s * var(--motion-scale, 1)), color calc(0.15s * var(--motion-scale, 1));
   }
 
   .cancel-btn:hover {

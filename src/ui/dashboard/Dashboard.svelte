@@ -333,8 +333,8 @@
     cursor: pointer;
     text-align: left;
     transition:
-      background 0.12s,
-      border-color 0.12s;
+      background calc(0.12s * var(--motion-scale, 1)),
+      border-color calc(0.12s * var(--motion-scale, 1));
   }
   .nav-item:hover {
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
@@ -447,7 +447,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    transition: background 0.12s, color 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .period-btn + .period-btn {
     border-left: 1px solid var(--color-border);
@@ -501,8 +501,8 @@
     color: var(--color-subtext2);
     cursor: pointer;
     transition:
-      border-color 0.12s,
-      color 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1));
   }
   :global(.reset-btn:hover) {
     border-color: var(--color-danger);

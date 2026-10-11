@@ -505,7 +505,7 @@
     height: 16px;
     border-radius: 8px;
     background: var(--color-border);
-    transition: background 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1));
   }
   .te-switch-track::after {
     content: "";
@@ -516,7 +516,7 @@
     height: 12px;
     border-radius: 50%;
     background: var(--color-surface);
-    transition: transform 0.12s;
+    transition: transform calc(0.12s * var(--motion-scale, 1));
   }
   .te-switch input:checked + .te-switch-track {
     background: var(--color-accent);
@@ -556,7 +556,7 @@
     font-size: var(--fs-xs);
     color: var(--color-subtext);
     cursor: pointer;
-    transition: color 0.12s, border-color 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   .te-tab:hover {
     color: var(--color-text);
@@ -630,7 +630,7 @@
     background: var(--color-panel);
     font-size: var(--fs-xs);
     color: var(--color-subtext);
-    transition: opacity 0.15s, border-color 0.12s;
+    transition: opacity calc(0.15s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   .te-tok:hover {
     border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-border));
@@ -773,7 +773,7 @@
     border: 1px solid var(--color-border);
     color: var(--color-text);
     box-sizing: border-box;
-    transition: border-color 0.15s;
+    transition: border-color calc(0.15s * var(--motion-scale, 1));
   }
   .te-input:focus {
     border-color: var(--color-accent);

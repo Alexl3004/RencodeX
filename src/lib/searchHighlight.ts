@@ -3,7 +3,7 @@
 // définie dans app.css). Partagé par Paramètres, Encodage et Renommage.
 
 import { norm } from "./stores/prefs/settingsIndex";
-import { scrollBehavior } from "./motion";
+import { hitDurationMs, hitStyle, scrollBehavior } from "./motion";
 
 /** Premier élément dont le texte commence par `text` (accents/casse ignorés). */
 export function findByText(root: HTMLElement, text: string): HTMLElement | null {
@@ -28,6 +28,8 @@ export function highlight(getRoot: () => HTMLElement | null | undefined, text: s
     return;
   }
   el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+  // Style « Aucun » (Paramètres › Animations) : on se contente de scroller.
+  if (hitStyle() === "none") return;
   el.classList.add("settings-hit");
-  setTimeout(() => el.classList.remove("settings-hit"), 1800);
+  setTimeout(() => el.classList.remove("settings-hit"), hitDurationMs());
 }

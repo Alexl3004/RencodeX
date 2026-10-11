@@ -627,8 +627,8 @@
     font-size: var(--fs-xs);
     min-width: 0;
     transition:
-      border-color 0.12s,
-      box-shadow 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      box-shadow calc(0.12s * var(--motion-scale, 1));
   }
   .sel--sm {
     padding: 3px 6px;
@@ -662,7 +662,7 @@
     color: var(--color-text);
     cursor: pointer;
     white-space: nowrap;
-    transition: all 0.12s;
+    transition: all calc(0.12s * var(--motion-scale, 1));
   }
   .btn:hover:not(:disabled) {
     border-color: var(--color-subtext);
@@ -702,7 +702,7 @@
     border-radius: var(--radius-xs);
     color: var(--color-subtext);
     cursor: pointer;
-    transition: all 0.1s;
+    transition: all calc(0.1s * var(--motion-scale, 1));
   }
   .icon:hover {
     background: var(--color-panel2);
@@ -785,7 +785,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-subtext);
-    transition: all 0.12s;
+    transition: all calc(0.12s * var(--motion-scale, 1));
   }
   .pill:hover {
     color: var(--color-text);
@@ -848,9 +848,9 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     transition:
-      border-color 0.12s,
-      opacity 0.12s,
-      box-shadow 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      opacity calc(0.12s * var(--motion-scale, 1)),
+      box-shadow calc(0.12s * var(--motion-scale, 1));
   }
   .rule:hover {
     border-color: var(--color-subtext);
@@ -904,8 +904,8 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel2);
     transition:
-      background 0.15s,
-      border-color 0.15s;
+      background calc(0.15s * var(--motion-scale, 1)),
+      border-color calc(0.15s * var(--motion-scale, 1));
   }
   .switch-knob {
     position: absolute;
@@ -916,8 +916,8 @@
     border-radius: 50%;
     background: var(--color-subtext);
     transition:
-      transform 0.15s,
-      background 0.15s;
+      transform calc(0.15s * var(--motion-scale, 1)),
+      background calc(0.15s * var(--motion-scale, 1));
   }
   .switch--on {
     background: var(--color-accent);
@@ -943,8 +943,8 @@
     color: inherit;
     text-align: left;
     transition:
-      background 0.1s,
-      border-color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      border-color calc(0.1s * var(--motion-scale, 1));
   }
   .conds:hover {
     background: var(--color-panel2);
@@ -953,7 +953,7 @@
   :global(.chev) {
     margin-left: auto;
     color: var(--color-subtext);
-    transition: transform 0.15s;
+    transition: transform calc(0.15s * var(--motion-scale, 1));
   }
   :global(.chev--open) {
     transform: rotate(180deg);
@@ -1003,8 +1003,8 @@
     border-radius: 999px;
     padding: 4px 10px;
     transition:
-      border-color 0.12s,
-      box-shadow 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      box-shadow calc(0.12s * var(--motion-scale, 1));
   }
   .tag::placeholder {
     color: var(--color-subtext);

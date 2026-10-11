@@ -1263,7 +1263,7 @@
     font-size: var(--fs-xs);
     cursor: pointer;
     flex-shrink: 0;
-    transition: color 0.12s, border-color 0.12s, background 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .restart-btn:hover:not(:disabled) {
     color: var(--color-text);
@@ -1331,7 +1331,7 @@
     border-radius: var(--radius-sm);
     padding: 7px 36px 7px 10px;
     outline: none;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .cred-input:focus {
     border-color: var(--color-accent);
@@ -1346,7 +1346,7 @@
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    transition: color 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1));
     padding: 0;
   }
   .cred-eye:hover { color: var(--color-text); }
@@ -1394,7 +1394,7 @@
     font-size: var(--fs-xs);
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.12s, opacity 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
   }
   .save-creds-btn:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-accent) 18%, transparent);
@@ -1654,7 +1654,7 @@
     height: 100%;
     background: var(--color-accent);
     border-radius: 999px;
-    transition: width 0.5s ease;
+    transition: width calc(0.5s * var(--motion-scale, 1)) ease;
   }
 
   .progress-stats {
@@ -1714,7 +1714,7 @@
     font-size: var(--fs-xs);
     font-weight: 600;
     cursor: pointer;
-    transition: opacity 0.1s, background 0.12s, border-color 0.12s;
+    transition: opacity calc(0.1s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
     border: 1px solid transparent;
     position: relative;
   }
@@ -1766,7 +1766,7 @@
     border: none;
     cursor: pointer;
     text-align: left;
-    transition: background 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1));
   }
   .commands-toggle:hover {
     background: color-mix(in srgb, var(--color-accent) 5%, var(--color-panel));
@@ -1849,7 +1849,7 @@
     cursor: pointer;
     padding: 2px 4px;
     border-radius: 3px;
-    transition: color 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .log-clear:hover { color: var(--color-text); }
 

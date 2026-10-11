@@ -1032,8 +1032,8 @@
     cursor: pointer;
     text-align: left;
     transition:
-      border-color 0.12s,
-      background 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      background calc(0.12s * var(--motion-scale, 1));
   }
   .preset-card:hover {
     border-color: var(--color-subtext2);
@@ -1154,8 +1154,8 @@
     color: var(--color-subtext);
     cursor: pointer;
     transition:
-      border-color 0.12s,
-      color 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1));
   }
   .empty:hover {
     border-color: var(--color-accent);
@@ -1188,9 +1188,9 @@
     cursor: pointer;
     white-space: nowrap;
     transition:
-      background 0.12s,
-      border-color 0.12s,
-      color 0.12s;
+      background calc(0.12s * var(--motion-scale, 1)),
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1));
   }
   .btn:disabled {
     opacity: 0.4;
@@ -1252,7 +1252,7 @@
       color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
     border-radius: var(--radius-md, 12px);
     background: var(--color-panel2);
-    animation: slide-in 0.15s ease;
+    animation: slide-in calc(0.15s * var(--motion-scale, 1)) ease;
   }
   @keyframes slide-in {
     from {
@@ -1405,8 +1405,8 @@
     background: var(--color-surface);
     cursor: pointer;
     transition:
-      border-color 0.12s,
-      background 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      background calc(0.12s * var(--motion-scale, 1));
   }
   .speed-btn:hover {
     border-color: var(--color-subtext2);
@@ -1479,8 +1479,8 @@
     cursor: pointer;
     text-align: left;
     transition:
-      border-color 0.12s,
-      background 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      background calc(0.12s * var(--motion-scale, 1));
   }
   .toggle-card:hover {
     border-color: var(--color-subtext2);

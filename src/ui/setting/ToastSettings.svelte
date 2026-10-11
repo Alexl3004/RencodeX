@@ -1,14 +1,16 @@
-<!-- ToastSettings.svelte — Paramètres › Notifications.
-     Position, durée, largeur, plafond et options. Les animations (entrée / sortie / vitesse /
-     mouvement) sont dans Paramètres › Animations (AnimationsTab.svelte).
-     appearance.setToast() assainit, applique et persiste (export/import « Thème & apparence » inclus). -->
+<!-- ToastSettings.svelte — Paramètres › Interface › Notifications.
+     Position, durée, largeur, plafond et options. (Animations d'entrée / sortie, vitesse et
+     « Suivre Windows » : Paramètres › Animations.)
+     Même mécanique que AppearanceSection : appearance.setToast() assainit, applique et persiste
+     (export/import de config « Thème & apparence » inclus). À rendre sous <AppearanceSection />. -->
 <script lang="ts">
   import { RotateCcw, Play, BellRing } from "@lucide/svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import {
     TOAST_POSITIONS,
-    type ToastPosition, type ToastDuration, type ToastWidth, type ToastMax,
+    type ToastPosition,
+    type ToastDuration, type ToastWidth, type ToastMax,
   } from "$lib/stores/appearance/toastPrefsModel";
 
   const prefs = $derived(appearance.toast);
@@ -44,6 +46,9 @@
 </script>
 
 <div class="ts">
+  <h3 class="ts-title">Notifications</h3>
+  <p class="ts-desc">Position, durée et comportement des bulles de notification (succès, erreurs, avertissements…). Les animations se règlent dans Paramètres › Animations.</p>
+
   <!-- Position -->
   <div>
     <span class="ts-label">Position</span>
@@ -107,21 +112,24 @@
   <div class="ts-actions">
     <button type="button" class="act" onclick={preview}><Play size={12} /> Aperçu</button>
     <button type="button" class="act" onclick={testAll}><BellRing size={12} /> Tester les 4 types</button>
-    <button type="button" class="act" onclick={() => appearance.resetToast()}><RotateCcw size={12} /> Réinitialiser les notifications</button>
+    <button type="button" class="act" onclick={() => appearance.resetToast()}><RotateCcw size={12} /> Réinitialiser</button>
   </div>
 </div>
 
 <style>
-  .ts { display: flex; flex-direction: column; gap: 20px; }
+  .ts { display: flex; flex-direction: column; gap: 20px; padding-top: 20px; border-top: 1px solid var(--color-border); }
+  .ts-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .ts-desc  { margin: -12px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .ts-label { display: block; margin-bottom: 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
   .ts-hint  { margin: 6px 0 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); opacity: 0.8; }
+
 
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg-btn {
     padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-subtext); background: var(--color-surface);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    transition: border-color 0.12s, color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
   .seg-btn--on { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
@@ -135,7 +143,7 @@
   }
   .pos-cell {
     display: flex; padding: 4px; background: transparent; border: 1px dashed var(--color-border);
-    border-radius: var(--radius-sm); cursor: pointer; transition: border-color 0.12s, background 0.12s;
+    border-radius: var(--radius-sm); cursor: pointer; transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .pos-cell:hover { border-color: var(--color-accent); }
   .pos-cell--on { border-style: solid; border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
@@ -157,7 +165,7 @@
     padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-subtext); background: transparent;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    white-space: nowrap; transition: border-color 0.12s, color 0.12s;
+    white-space: nowrap; transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .act:hover { border-color: var(--color-accent); color: var(--color-text); }
 </style>

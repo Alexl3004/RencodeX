@@ -80,6 +80,7 @@
   role="dialog"
   aria-modal="true"
   aria-label="Erreur FFmpeg {file.filename}"
+  data-surface="modal"
   use:draggable={{
     handle: ".titlebar",
     ignoreFrom: "button",
@@ -151,7 +152,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: err-in 0.12s cubic-bezier(0.2, 0, 0, 1.3) backwards;
+    animation: err-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) backwards;
   }
   @keyframes err-in {
     /* Opacité uniquement : un `transform` entrerait en conflit avec le draggable. */
@@ -204,7 +205,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.1s, color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
     border-radius: var(--radius-xs);
     flex-shrink: 0;
   }
@@ -295,7 +296,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: all 0.1s;
+    transition: all calc(0.1s * var(--motion-scale, 1));
     white-space: nowrap;
   }
   .act-btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }

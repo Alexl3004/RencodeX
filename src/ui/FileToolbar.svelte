@@ -460,7 +460,7 @@
     white-space: nowrap;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
   }
   .tb-btn:hover:not(:disabled) {
     background: var(--color-surface);
@@ -581,7 +581,7 @@
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
-    transition: background 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1));
   }
   :global(.preset-trigger:hover:not(:disabled)) {
     background: var(--color-panel);
@@ -664,7 +664,7 @@
     border: none;
     background: transparent;
     cursor: pointer;
-    transition: background 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1));
     min-width: 0;
     overflow: hidden;
   }
@@ -709,7 +709,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.12s, color 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
     flex-shrink: 0;
   }
 
@@ -767,7 +767,7 @@
     border: none;
     cursor: pointer;
     gap: 8px;
-    transition: background 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1));
   }
 
   :global(.history-item:hover) {

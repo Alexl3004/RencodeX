@@ -1,15 +1,33 @@
-<!-- InterfaceTab.svelte — Paramètres › Apparence.
-     Thème et personnalisation avancée. (Navigation, animations et notifications ont leur propre onglet.) -->
 <script lang="ts">
+  import { RotateCcw } from "@lucide/svelte";
+  import { encoder } from "$lib/stores/encoder.svelte";
   import AppearanceSection from "./AppearanceSection.svelte";
+  import ToastSettings from "./ToastSettings.svelte";
   import ThemePicker from "./ThemePicker.svelte";
+
+  type SavedConfig = {
+    nav_layout: "vertical" | "horizontal";
+    inner_nav_layout: "vertical" | "horizontal";
+  };
+
+  let {
+    form,
+    confirmReset,
+    onReset,
+    onSave,
+  }: {
+    form: SavedConfig;
+    confirmReset: boolean;
+    onReset: () => void;
+    onSave: () => void;
+  } = $props();
 </script>
 
 <section class="content-section">
   <header class="section-header">
     <div>
-      <h2 class="section-title">Apparence</h2>
-      <p class="section-desc">Thème, couleurs, polices et densité de l'interface.</p>
+      <h2 class="section-title">Interface</h2>
+      <p class="section-desc">Personnalisez l'apparence de l'application.</p>
     </div>
   </header>
 
@@ -20,11 +38,337 @@
     <ThemePicker />
   </div>
 
-  <!-- Personnalisation avancée -->
+  <!-- Navigation -->
+  <div class="group group--ruled">
+    <h3 class="group-title">Navigation</h3>
+    <div class="group-body">
+  <!-- Navigation globale -->
+  <div>
+    <span class="field-label">Navigation globale</span>
+    <p class="field-hint">
+      Disposition de la barre de navigation principale de l'application.
+    </p>
+    <div class="flex gap-2">
+      <button
+        type="button"
+        onclick={() => {
+          form.nav_layout = "vertical";
+          encoder.navLayout = "vertical";
+          onSave();
+        }}
+        class="layout-btn {form.nav_layout === 'vertical'
+          ? 'layout-btn--active'
+          : ''}"
+        aria-pressed={form.nav_layout === "vertical"}
+      >
+        <svg
+          width="36"
+          height="28"
+          viewBox="0 0 36 28"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect
+            x="0.5"
+            y="0.5"
+            width="35"
+            height="27"
+            rx="3.5"
+            stroke="currentColor"
+            stroke-opacity="0.3"
+          />
+          <rect
+            x="2"
+            y="2"
+            width="8"
+            height="24"
+            rx="2"
+            fill="currentColor"
+            fill-opacity="0.15"
+          />
+          <rect
+            x="3"
+            y="4"
+            width="6"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+          <rect
+            x="3"
+            y="8"
+            width="6"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+          <rect
+            x="3"
+            y="12"
+            width="6"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+        </svg>
+        <span>Verticale</span>
+      </button>
+      <button
+        type="button"
+        onclick={() => {
+          form.nav_layout = "horizontal";
+          encoder.navLayout = "horizontal";
+          onSave();
+        }}
+        class="layout-btn {form.nav_layout === 'horizontal'
+          ? 'layout-btn--active'
+          : ''}"
+        aria-pressed={form.nav_layout === "horizontal"}
+      >
+        <svg
+          width="36"
+          height="28"
+          viewBox="0 0 36 28"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect
+            x="0.5"
+            y="0.5"
+            width="35"
+            height="27"
+            rx="3.5"
+            stroke="currentColor"
+            stroke-opacity="0.3"
+          />
+          <rect
+            x="2"
+            y="2"
+            width="32"
+            height="7"
+            rx="2"
+            fill="currentColor"
+            fill-opacity="0.15"
+          />
+          <rect
+            x="4"
+            y="3.5"
+            width="5"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+          <rect
+            x="11"
+            y="3.5"
+            width="5"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+          <rect
+            x="18"
+            y="3.5"
+            width="5"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+        </svg>
+        <span>Horizontale</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Navigation interne -->
+  <div>
+    <span class="field-label">Navigation des pages</span>
+    <p class="field-hint">
+      Disposition des menus de navigation dans chaque page (Encodage, Renommage,
+      etc.).
+    </p>
+    <div class="flex gap-2">
+      <button
+        type="button"
+        onclick={() => {
+          form.inner_nav_layout = "vertical";
+          encoder.innerNavLayout = "vertical";
+          onSave();
+        }}
+        class="layout-btn {form.inner_nav_layout === 'vertical'
+          ? 'layout-btn--active'
+          : ''}"
+        aria-pressed={form.inner_nav_layout === "vertical"}
+      >
+        <svg
+          width="36"
+          height="28"
+          viewBox="0 0 36 28"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect
+            x="0.5"
+            y="0.5"
+            width="35"
+            height="27"
+            rx="3.5"
+            stroke="currentColor"
+            stroke-opacity="0.3"
+          />
+          <rect
+            x="2"
+            y="2"
+            width="8"
+            height="24"
+            rx="2"
+            fill="currentColor"
+            fill-opacity="0.15"
+          />
+          <rect
+            x="3"
+            y="4"
+            width="6"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+          <rect
+            x="3"
+            y="8"
+            width="6"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+          <rect
+            x="3"
+            y="12"
+            width="6"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+        </svg>
+        <span>Verticale</span>
+      </button>
+      <button
+        type="button"
+        onclick={() => {
+          form.inner_nav_layout = "horizontal";
+          encoder.innerNavLayout = "horizontal";
+          onSave();
+        }}
+        class="layout-btn {form.inner_nav_layout === 'horizontal'
+          ? 'layout-btn--active'
+          : ''}"
+        aria-pressed={form.inner_nav_layout === "horizontal"}
+      >
+        <svg
+          width="36"
+          height="28"
+          viewBox="0 0 36 28"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect
+            x="0.5"
+            y="0.5"
+            width="35"
+            height="27"
+            rx="3.5"
+            stroke="currentColor"
+            stroke-opacity="0.3"
+          />
+          <rect
+            x="2"
+            y="2"
+            width="32"
+            height="7"
+            rx="2"
+            fill="currentColor"
+            fill-opacity="0.15"
+          />
+          <rect
+            x="4"
+            y="3.5"
+            width="5"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+          <rect
+            x="11"
+            y="3.5"
+            width="5"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+          <rect
+            x="18"
+            y="3.5"
+            width="5"
+            height="2"
+            rx="1"
+            fill="currentColor"
+            fill-opacity="0.5"
+          />
+        </svg>
+        <span>Horizontale</span>
+      </button>
+    </div>
+  </div>
+    </div>
+  </div>
+
   <AppearanceSection />
+
+  <ToastSettings />
+
+  <button
+    onclick={onReset}
+    disabled={encoder.encoding || encoder.extractingSubs}
+    class="w-full btn font-mono text-[length:var(--fs-xs)] justify-center gap-1.5"
+    class:btn-danger={confirmReset}
+    aria-label={confirmReset
+      ? "Confirmer la réinitialisation"
+      : "Réinitialiser aux valeurs par défaut"}
+  >
+    <RotateCcw class="w-3.5 h-3.5 shrink-0" />
+    {confirmReset
+      ? "CONFIRMER LA RÉINITIALISATION ?"
+      : "RÉINITIALISER LES PARAMÈTRES"}
+  </button>
 </section>
 
 <style>
+  .field-label {
+    display: block;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-subtext);
+    margin-bottom: 4px;
+  }
+  .field-hint {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-subtext);
+    margin: 2px 0 6px;
+    opacity: 0.7;
+  }
+
   .content-section {
     padding: 28px 32px;
     display: flex;
@@ -55,7 +399,37 @@
     margin: 0;
   }
 
+  .layout-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext);
+    cursor: pointer;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    transition:
+      border-color calc(0.15s * var(--motion-scale, 1)),
+      color calc(0.15s * var(--motion-scale, 1)),
+      background calc(0.15s * var(--motion-scale, 1));
+  }
+  .layout-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-text);
+  }
+  .layout-btn--active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    color: var(--color-accent);
+  }
+
   .group { display: flex; flex-direction: column; gap: 10px; }
+  .group--ruled { padding-top: 20px; border-top: 1px solid var(--color-border); }
+  .group-body { display: flex; flex-direction: column; gap: 20px; }
   .group-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .group-desc { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 </style>

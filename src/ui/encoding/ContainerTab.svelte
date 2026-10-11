@@ -157,7 +157,7 @@
     background: var(--color-surface);
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .container-card:hover { border-color: var(--color-subtext2); }
   .container-card--active {
@@ -176,7 +176,7 @@
     font-weight: 700;
     color: var(--color-subtext);
     line-height: 1;
-    transition: color 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1));
   }
   .container-card--active .cc-format { color: var(--color-accent); }
   .cc-name {
@@ -254,7 +254,7 @@
     background: var(--color-surface);
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .exists-opt:hover { border-color: var(--color-subtext2); }
   .exists-opt--active {
@@ -273,7 +273,7 @@
     border-radius: 50%;
     border: 1.5px solid var(--color-subtext2);
     box-sizing: border-box;
-    transition: border-color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .exists-opt--active .exists-radio {
     border-color: var(--color-accent);

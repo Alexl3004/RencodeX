@@ -208,7 +208,7 @@
     background: var(--color-surface);
     cursor: pointer;
     text-align: left;
-    transition: border-color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .mode-card:hover { border-color: var(--color-subtext2); }
   .mode-card--active {
@@ -227,7 +227,7 @@
     background: var(--color-panel);
     color: var(--color-subtext);
     flex-shrink: 0;
-    transition: color 0.12s, border-color 0.12s, background 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .mode-card--active .mode-icon {
     color: var(--color-accent);
@@ -241,7 +241,7 @@
     font-weight: 600;
     color: var(--color-text);
     letter-spacing: -0.01em;
-    transition: color 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1));
   }
   .mode-card--active .mode-name { color: var(--color-accent); }
   .mode-desc {
@@ -259,7 +259,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     color: var(--color-subtext2);
-    transition: color 0.12s, border-color 0.12s, background 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .mode-card--active .tag {
     border-color: color-mix(in srgb, var(--color-accent) 22%, var(--color-border));
@@ -279,7 +279,7 @@
     font-size: var(--fs-xs);
     color: var(--color-subtext);
     line-height: 1.55;
-    animation: fade-in 0.14s ease;
+    animation: fade-in calc(0.14s * var(--motion-scale, 1)) ease;
   }
   .callout strong { color: var(--color-text); font-weight: 600; }
   .callout code {
@@ -372,7 +372,7 @@
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext2);
-    transition: color 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1));
     cursor: pointer;
   }
   .dv-toggle--on { color: var(--color-accent); }
@@ -384,7 +384,7 @@
     border-radius: 9px;
     background: var(--color-border);
     border: 1px solid var(--color-border);
-    transition: background 0.15s, border-color 0.15s;
+    transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
     flex-shrink: 0;
   }
   .dv-toggle--on .dv-toggle-track {
@@ -400,7 +400,7 @@
     height: 11px;
     border-radius: 50%;
     background: var(--color-subtext2);
-    transition: transform 0.15s, background 0.15s;
+    transition: transform calc(0.15s * var(--motion-scale, 1)), background calc(0.15s * var(--motion-scale, 1));
   }
   .dv-toggle--on .dv-toggle-thumb {
     transform: translateX(13px);

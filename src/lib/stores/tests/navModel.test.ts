@@ -29,4 +29,8 @@ describe("restoreNav", () => {
   it("ignore les clés inconnues", () => {
     expect(restoreNav(JSON.stringify({ autre: "x" }))).toEqual(NAV_DEFAULTS);
   });
+
+  it("conserve l'onglet Paramètres › Animations", () => {
+    expect(restoreNav(JSON.stringify({ settings: "animations" })).settings).toBe("animations");
+  });
 });

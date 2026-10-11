@@ -44,7 +44,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.1s, color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .sb-toggle:hover {
     background: var(--color-muted);

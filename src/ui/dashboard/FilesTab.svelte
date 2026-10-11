@@ -485,8 +485,8 @@
     color: var(--color-subtext);
     cursor: pointer;
     transition:
-      background 0.1s,
-      color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1));
   }
   .chip:hover {
     color: var(--color-text);
@@ -590,7 +590,7 @@
     color: var(--color-subtext2);
     padding: 0;
     white-space: nowrap;
-    transition: color 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .th-sort-btn:hover {
     color: var(--color-text);
@@ -603,7 +603,7 @@
   .tbl tbody tr {
     height: 36px;
     border-bottom: 1px solid var(--color-border);
-    transition: background 0.08s;
+    transition: background calc(0.08s * var(--motion-scale, 1));
   }
   .tbl tbody tr:last-child {
     border-bottom: none;

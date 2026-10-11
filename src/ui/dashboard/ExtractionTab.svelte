@@ -414,7 +414,7 @@
   .sess-table tbody tr {
     height: 38px;
     border-bottom: 1px solid var(--color-border);
-    transition: background 0.08s;
+    transition: background calc(0.08s * var(--motion-scale, 1));
   }
   .sess-table tbody tr:last-child { border-bottom: none; }
 
@@ -447,7 +447,7 @@
     color: var(--color-subtext2);
     padding: 0;
     white-space: nowrap;
-    transition: color 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1));
     letter-spacing: inherit;
     text-transform: inherit;
   }

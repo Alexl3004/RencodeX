@@ -478,6 +478,7 @@
   <div
     bind:this={menuEl}
     class="ctx-menu fixed z-[9961] flex flex-col overflow-hidden"
+    data-surface="menu"
     style="left:{menu.x}px; top:{menu.y}px;"
     role="menu"
     aria-label="Menu contextuel"
@@ -1029,7 +1030,7 @@
     min-width: 200px;
     max-width: 260px;
     overflow: hidden;
-    animation: ctx-in 0.12s cubic-bezier(0.2, 0, 0, 1.3) both;
+    animation: ctx-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) both;
     transform-origin: top left;
   }
   @keyframes ctx-in {
@@ -1088,7 +1089,7 @@
     cursor: pointer;
     text-align: left;
     width: 100%;
-    transition: background 0.08s, color 0.08s;
+    transition: background calc(0.08s * var(--motion-scale, 1)), color calc(0.08s * var(--motion-scale, 1));
   }
   .ctx-item:hover,
   .ctx-item:focus { background: var(--color-panel2); color: var(--color-accent); outline: none; }
@@ -1126,7 +1127,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    animation: lang-panel-in 0.15s ease-out both;
+    animation: lang-panel-in calc(0.15s * var(--motion-scale, 1)) ease-out both;
     overflow: hidden;
   }
   @keyframes lang-panel-in {
@@ -1163,7 +1164,7 @@
     background: var(--color-panel);
     color: var(--color-subtext);
     cursor: pointer;
-    transition: all 0.1s;
+    transition: all calc(0.1s * var(--motion-scale, 1));
     white-space: nowrap;
   }
   .ctx-chip:hover { border-color: var(--color-subtext); color: var(--color-text); }
@@ -1205,7 +1206,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: all 0.1s;
+    transition: all calc(0.1s * var(--motion-scale, 1));
   }
   .ctx-action-btn--reset:hover {
     border-color: var(--color-danger);
@@ -1247,7 +1248,7 @@
     color: var(--color-subtext);
     outline: none;
     cursor: pointer;
-    transition: border-color 0.1s, color 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
     appearance: auto;
   }
   .ctx-und-select:focus, .ctx-und-select:hover { border-color: var(--color-subtext2); color: var(--color-text); }
@@ -1294,7 +1295,7 @@
     flex-shrink: 0;
     outline: none;
     appearance: auto;
-    transition: border-color 0.1s, color 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
     max-width: 52px;
   }
   .ctx-ext-track-lang:hover, .ctx-ext-track-lang:focus { border-color: var(--color-accent); color: var(--color-text); }
@@ -1310,7 +1311,7 @@
     color: var(--color-subtext);
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.1s, color 0.1s, border-color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
   .ctx-ext-track-remove:hover {
     background: color-mix(in srgb, var(--color-danger) 12%, transparent);
@@ -1390,7 +1391,7 @@
     font-size: var(--fs-sm);
     text-align: left;
     cursor: pointer;
-    transition: background 0.08s, border-color 0.08s;
+    transition: background calc(0.08s * var(--motion-scale, 1)), border-color calc(0.08s * var(--motion-scale, 1));
   }
   .ctx-preset-row:hover,
   .ctx-preset-row:focus {

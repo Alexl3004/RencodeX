@@ -307,7 +307,7 @@
     background: var(--color-panel);
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .mode-tab:hover {
     border-color: var(--color-subtext2);

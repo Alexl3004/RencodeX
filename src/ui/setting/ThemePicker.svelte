@@ -10,11 +10,11 @@
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { scrollBehavior } from "$lib/motion";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
   import { theme, isLight, shiftHex } from "$lib/stores/appearance/theme.svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { scrollBehavior } from "$lib/motion";
   import { encoder } from "$lib/stores/encoder.svelte";
 
   const NEW_ID = "__new__";
@@ -369,7 +369,7 @@
   .swatch {
     position: relative; width: 28px; height: 28px; flex-shrink: 0; overflow: hidden; cursor: pointer;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-    transition: border-color 0.12s, transform 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), transform calc(0.12s * var(--motion-scale, 1));
   }
   .swatch:hover { border-color: var(--color-border2); transform: scale(1.05); }
   .swatch input { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; cursor: pointer; border: none; padding: 0; }
@@ -377,7 +377,7 @@
     min-width: 0; padding: 6px 8px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-text); background: var(--color-surface);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .hex { width: 84px; text-align: center; }
   .hex:focus, .name-input:focus { border-color: var(--color-accent); }
@@ -392,7 +392,7 @@
     padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-subtext); background: transparent; white-space: nowrap;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    transition: border-color 0.12s, color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-text); }
   .btn:disabled { opacity: 0.4; cursor: default; }
@@ -406,7 +406,7 @@
     display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext);
     background: var(--color-surface); border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm); cursor: pointer; transition: border-color 0.12s, color 0.12s, background 0.12s;
+    border-radius: var(--radius-sm); cursor: pointer; transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
   .seg-btn--on { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
@@ -419,7 +419,7 @@
   .card {
     position: relative; display: flex; flex-direction: column;
     background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
-    transition: border-color 0.12s, transform 0.1s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), transform calc(0.1s * var(--motion-scale, 1));
   }
   .card:hover { border-color: var(--color-subtext2); transform: translateY(-1px); }
   /* La carte dont le menu est ouvert (ou survolée) passe au-dessus des suivantes,

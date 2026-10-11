@@ -5,10 +5,11 @@
 
 import { theme, isValidHex, type ThemeCombo } from "./theme.svelte";
 import { DEFAULT_TOAST_PREFS, sanitizeToastPrefs, type ToastPrefs } from "./toastPrefsModel";
+import { DEFAULT_MOTION, motionAttrs, motionCssVars, resolveMotion, sanitizeMotion, type MotionPrefs, type ResolvedMotion } from "./motionModel";
 import {
   DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, listThemes, parseThemesFile,
   sanitizeAppearance, sanitizeFontName, uniqueLabel,
-  type AppearanceSettings, type CustomTheme, type Density, type FontScale, type ListedTheme, type MotionMode, type StatusColors,
+  type AppearanceSettings, type CustomTheme, type Density, type FontScale, type ListedTheme, type StatusColors,
 } from "./appearanceModel";
 
 export const APPEARANCE_STORAGE_KEY = "rencodex.appearance";
@@ -43,8 +44,11 @@ function createAppearance() {
       else root.style.setProperty(k, v);
     }
     root.classList.toggle("hide-nav-desc", !s.showNavDesc);
-    // « Toujours animer » : neutralise la coupure globale de app.css quand Windows réduit les animations.
-    root.classList.toggle("motion-always", s.motion === "always");
+    // Animations : `--motion-scale` (durées) + attributs data-* lus par app.css.
+    const m = resolveMotion(s.motion);
+    for (const [k, v] of Object.entries(motionCssVars(m))) root.style.setProperty(k, v);
+    for (const [k, v] of Object.entries(motionAttrs(m))) root.setAttribute(k, v);
+    root.setAttribute("data-motion-os", s.motion.os);
   }
 
   function persist() {
@@ -203,7 +207,10 @@ function createAppearance() {
     get fontScale() { return s.fontScale; },
     get radius() { return s.radius; },
     get toast(): ToastPrefs { return s.toast; },
-    get motion(): MotionMode { return s.motion; },
+    /** Réglages d'animation tels que saisis (avant plafond du niveau). */
+    get motion(): MotionPrefs { return s.motion; },
+    /** Réglages d'animation réellement appliqués (niveau Réduit / Aucun pris en compte). */
+    get resolvedMotion(): ResolvedMotion { return resolveMotion(s.motion); },
     get sidebarWidth() { return s.sidebarWidth; },
     get showNavDesc() { return s.showNavDesc; },
     get fontUi() { return s.fontUi; },
@@ -225,7 +232,8 @@ function createAppearance() {
     setRadius(v: number)    { update({ radius: v }); },
     setToast(patch: Partial<ToastPrefs>) { update({ toast: sanitizeToastPrefs({ ...s.toast, ...patch }) }); },
     resetToast()            { update({ toast: { ...DEFAULT_TOAST_PREFS } }); },
-    setMotion(v: MotionMode) { update({ motion: v === "always" ? "always" : "system" }); },
+    setMotion(patch: Partial<MotionPrefs>) { update({ motion: sanitizeMotion({ ...s.motion, ...patch }) }); },
+    resetMotion()           { update({ motion: { ...DEFAULT_MOTION } }); },
     setSidebarWidth(v: number) { update({ sidebarWidth: v }); },
     setShowNavDesc(v: boolean) { update({ showNavDesc: v }); },
     setFontUi(v: string)    { update({ fontUi: sanitizeFontName(v) }); },

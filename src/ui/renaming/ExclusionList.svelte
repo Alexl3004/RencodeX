@@ -402,7 +402,7 @@
     border: 1px solid var(--color-border);
     color: var(--color-text);
     outline: none;
-    transition: border-color 0.15s;
+    transition: border-color calc(0.15s * var(--motion-scale, 1));
     box-sizing: border-box;
   }
   .text-input:focus {
@@ -430,7 +430,7 @@
     font-size: var(--fs-xs);
     cursor: pointer;
     white-space: nowrap;
-    transition: background 0.12s, opacity 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
   }
   .add-btn:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-accent) 22%, var(--color-panel));
@@ -490,7 +490,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.1s, color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .chip-remove:hover:not(:disabled) {
     background: var(--color-danger);
@@ -508,7 +508,7 @@
     color: var(--color-text);
     border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel));
-    transition: background 0.1s, border-color 0.1s, color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .chip--toggle:hover:not(:disabled) {
     border-color: var(--color-accent);

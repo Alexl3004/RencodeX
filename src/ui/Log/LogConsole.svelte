@@ -348,8 +348,8 @@
     cursor: pointer;
     text-align: left;
     transition:
-      background 0.12s,
-      border-color 0.12s;
+      background calc(0.12s * var(--motion-scale, 1)),
+      border-color calc(0.12s * var(--motion-scale, 1));
   }
   .nav-item:hover {
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
@@ -450,7 +450,7 @@
     padding: 7px 10px;
     cursor: pointer;
     width: 100%;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color calc(0.15s * var(--motion-scale, 1)), background calc(0.15s * var(--motion-scale, 1));
   }
   .autoscroll-toggle--on {
     border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
@@ -470,7 +470,7 @@
     height: 15px;
     border-radius: 999px;
     border: 1px solid;
-    transition: background 0.15s, border-color 0.15s;
+    transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
     flex-shrink: 0;
   }
   .switch-on  { background: var(--color-accent); border-color: var(--color-accent); }
@@ -483,7 +483,7 @@
     height: 11px;
     border-radius: 50%;
     background: white;
-    transition: left 0.15s;
+    transition: left calc(0.15s * var(--motion-scale, 1));
   }
   .thumb-on  { left: 15px; }
   .thumb-off { left: 2px; }
@@ -507,7 +507,7 @@
     font-weight: 500;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: border-color 0.1s, color 0.1s, background 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), background calc(0.1s * var(--motion-scale, 1));
   }
   .footer-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .footer-btn--success {
@@ -616,7 +616,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: border-color 0.1s, color 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .close-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
 

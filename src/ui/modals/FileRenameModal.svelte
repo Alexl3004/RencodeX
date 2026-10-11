@@ -149,6 +149,7 @@
   role="dialog"
   aria-modal="true"
   aria-label="Renommer le fichier"
+  data-surface="modal"
   use:draggable={{
     handle: ".popover-header",
     ignoreFrom: "button",
@@ -330,9 +331,9 @@
     cursor: pointer;
     flex-shrink: 0;
     transition:
-      background 0.1s,
-      color 0.1s,
-      border-color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1)),
+      border-color calc(0.1s * var(--motion-scale, 1));
   }
   .close-btn:hover {
     background: var(--color-panel2);
@@ -394,7 +395,7 @@
     border-radius: var(--radius-sm);
     outline: none;
     box-sizing: border-box;
-    transition: box-shadow 0.15s;
+    transition: box-shadow calc(0.15s * var(--motion-scale, 1));
   }
   .name-input:focus {
     box-shadow: 0 0 0 3px
@@ -412,7 +413,7 @@
     cursor: pointer;
     padding: 0;
     opacity: 0.8;
-    transition: opacity 0.1s;
+    transition: opacity calc(0.1s * var(--motion-scale, 1));
   }
   .reset-btn:hover {
     opacity: 1;
@@ -441,9 +442,9 @@
     width: 100%;
     overflow: hidden;
     transition:
-      background 0.12s,
-      border-color 0.12s,
-      color 0.12s;
+      background calc(0.12s * var(--motion-scale, 1)),
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1));
   }
   .suggestion-btn:hover {
     background: var(--color-panel);
@@ -488,10 +489,10 @@
     font-weight: 600;
     cursor: pointer;
     transition:
-      background 0.12s,
-      border-color 0.12s,
-      color 0.12s,
-      opacity 0.12s;
+      background calc(0.12s * var(--motion-scale, 1)),
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1)),
+      opacity calc(0.12s * var(--motion-scale, 1));
   }
   .footer-btn:disabled {
     opacity: 0.35;

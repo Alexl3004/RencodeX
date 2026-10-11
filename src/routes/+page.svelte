@@ -307,7 +307,7 @@
     color: var(--color-subtext);
     cursor: pointer;
     overflow: hidden;
-    transition: opacity 0.15s, background 0.15s, color 0.15s;
+    transition: opacity calc(0.15s * var(--motion-scale, 1)), background calc(0.15s * var(--motion-scale, 1)), color calc(0.15s * var(--motion-scale, 1));
     flex-shrink: 0;
   }
   .side-tab:hover {
@@ -342,7 +342,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     opacity: 0;
-    animation: label-in 0.18s ease forwards;
+    animation: label-in calc(0.18s * var(--motion-scale, 1)) ease forwards;
   }
   @keyframes label-in {
     from { opacity: 0; transform: translateY(3px); }
@@ -426,14 +426,14 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    animation: tab-in 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: tab-in calc(0.15s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1);
   }
   @keyframes tab-in {
     from { opacity: 0; transform: translateX(-6px); }
     to   { opacity: 1; transform: translateX(0); }
   }
   @media (prefers-reduced-motion: reduce) {
-    :global(html:not(.motion-always)) .tab-page { animation: none; }
+    :global(html:not([data-motion-os="always"])) .tab-page { animation: none; }
   }
   /* ── Navbar horizontale ─────────────────────────────────────────────────── */
   .topnav {
@@ -484,6 +484,6 @@
     line-height: 1;
     white-space: nowrap;
     opacity: 0;
-    animation: label-in 0.18s ease forwards;
+    animation: label-in calc(0.18s * var(--motion-scale, 1)) ease forwards;
   }
 </style>

@@ -236,6 +236,7 @@
   role="dialog"
   aria-modal="true"
   aria-label="Informations {file.filename}"
+  data-surface="modal"
   use:draggable={{
     handle: ".titlebar",
     ignoreFrom: "button",
@@ -463,7 +464,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: info-in 0.12s cubic-bezier(0.2, 0, 0, 1.3) backwards;
+    animation: info-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) backwards;
   }
   @keyframes info-in {
     /* Opacité uniquement : toute animation de `transform`/`scale`/`translate` peut
@@ -524,7 +525,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.1s, color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
     border-radius: var(--radius-xs);
     flex-shrink: 0;
   }
@@ -651,7 +652,7 @@
     color: var(--color-subtext);
     cursor: pointer;
     border-radius: var(--radius-xs);
-    transition: background 0.1s, color 0.1s, border-color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
   .icon-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
 

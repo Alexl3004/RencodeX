@@ -98,7 +98,7 @@
     border: 1px solid var(--color-border);
     color: var(--color-text);
     outline: none;
-    transition: border-color 0.15s;
+    transition: border-color calc(0.15s * var(--motion-scale, 1));
     box-sizing: border-box;
   }
   .text-input:focus {

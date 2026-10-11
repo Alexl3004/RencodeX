@@ -44,4 +44,18 @@ describe("searchSettings", () => {
       else expect(e.sub).toBeUndefined();
     }
   });
+
+  it("les réglages d'animation sont trouvables dans l'onglet Animations", () => {
+    for (const q of ["vitesse globale", "défilement fluide", "effets de survol", "pulsants", "clignotement", "menus contextuels", "barres de progression"]) {
+      const r = searchSettings(q);
+      expect(r.length).toBeGreaterThan(0);
+      expect(r[0].tab).toBe("animations");
+    }
+  });
+
+  it("les animations des notifications ont quitté Interface › Notifications", () => {
+    const toastAnim = SETTINGS_INDEX.filter((e) => e.label.startsWith("Notifications : animations"));
+    expect(toastAnim.length).toBe(1);
+    expect(toastAnim[0].tab).toBe("animations");
+  });
 });

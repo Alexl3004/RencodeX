@@ -298,7 +298,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.1s, border-color 0.1s, color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .util-btn:hover {
     background: var(--color-panel2);
@@ -325,6 +325,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :global(html:not(.motion-always)) .dot-pulse { animation: none; }
+    :global(html:not([data-motion-os="always"])) .dot-pulse { animation: none; }
   }
 </style>

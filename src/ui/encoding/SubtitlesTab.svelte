@@ -332,7 +332,7 @@
     padding: 5px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    transition: background 0.1s, border-color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
   .rule-row--present {
     background: color-mix(in srgb, var(--color-accent) 4%, transparent);
@@ -457,7 +457,7 @@
     font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--color-subtext);
-    transition: border-color 0.12s, background 0.12s, color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .toggle-row:hover { border-color: var(--color-subtext2); }
   .toggle-row--on {
@@ -471,7 +471,7 @@
     border-radius: 50%;
     background: var(--color-border);
     flex-shrink: 0;
-    transition: background 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1));
   }
   .toggle-row--on .toggle-dot { background: var(--color-accent); }
   .toggle-row-label { flex: 1; }
@@ -493,7 +493,7 @@
     color: var(--color-subtext);
     cursor: pointer;
     text-align: center;
-    transition: border-color 0.12s, background 0.12s, color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .seg-btn--active {
@@ -516,7 +516,7 @@
     font-size: var(--fs-xs);
     color: var(--color-subtext);
     cursor: pointer;
-    transition: border-color 0.12s, background 0.12s, color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .dest-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .dest-btn--active {
@@ -540,7 +540,7 @@
     border: 1px solid var(--color-border);
     color: var(--color-text);
     outline: none;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .path-input:focus { border-color: var(--color-accent); }
   .browse-btn {
@@ -555,7 +555,7 @@
     color: var(--color-subtext);
     cursor: pointer;
     flex-shrink: 0;
-    transition: border-color 0.1s, color 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .browse-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
 </style>

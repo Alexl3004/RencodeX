@@ -272,7 +272,7 @@
     border: 1px solid var(--color-border);
     border-radius: 999px;
     padding: 2px 8px 2px 6px;
-    transition: color 0.15s, border-color 0.15s, background 0.15s;
+    transition: color calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1)), background calc(0.15s * var(--motion-scale, 1));
   }
 
   .status-pill.pill-active {
@@ -287,7 +287,7 @@
     border-radius: 50%;
     background: var(--color-subtext);
     opacity: 0.4;
-    transition: background 0.15s, opacity 0.15s;
+    transition: background calc(0.15s * var(--motion-scale, 1)), opacity calc(0.15s * var(--motion-scale, 1));
   }
 
   .pill-dot.dot-active {
@@ -323,7 +323,7 @@
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     overflow: hidden;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
 
   .collapsible:hover {
@@ -356,7 +356,7 @@
     border-right: 1px solid var(--color-border);
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1));
   }
 
   .row-toggle:hover {
@@ -378,7 +378,7 @@
     cursor: pointer;
     text-align: left;
     min-width: 0;
-    transition: background 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1));
   }
 
   .row-expand:hover {
@@ -397,7 +397,7 @@
     font-weight: 600;
     color: var(--color-subtext);
     white-space: nowrap;
-    transition: color 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1));
     flex-shrink: 0;
   }
 
@@ -418,7 +418,7 @@
     color: var(--color-subtext);
     opacity: 0;
     flex-shrink: 0;
-    transition: opacity 0.12s, color 0.12s;
+    transition: opacity calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
 
   .row-expand:hover :global(.row-settings-icon),
@@ -430,7 +430,7 @@
   :global(.row-chevron) {
     color: var(--color-subtext);
     flex-shrink: 0;
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.12s;
+    transition: transform calc(0.2s * var(--motion-scale, 1)) cubic-bezier(0.4, 0, 0.2, 1), color calc(0.12s * var(--motion-scale, 1));
     opacity: 0.5;
   }
 
@@ -445,7 +445,7 @@
     border-top: 1px solid var(--color-border);
     background: color-mix(in srgb, var(--color-accent) 2%, var(--color-panel));
     padding: 12px 14px;
-    animation: expand-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: expand-in calc(0.18s * var(--motion-scale, 1)) cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   @keyframes expand-in {
@@ -477,7 +477,7 @@
     background: var(--color-surface);
     color: var(--color-subtext);
     cursor: pointer;
-    transition: all 0.12s;
+    transition: all calc(0.12s * var(--motion-scale, 1));
   }
 
   .test-btn:hover:not(:disabled) {

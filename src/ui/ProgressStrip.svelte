@@ -363,8 +363,8 @@
     50% { opacity: 0.4; transform: scale(0.8); }
   }
   @media (prefers-reduced-motion: reduce) {
-    :global(html:not(.motion-always)) .dot-pulse { animation: none; }
-    :global(html:not(.motion-always)) .bar-fill { transition: none !important; }
+    :global(html:not([data-motion-os="always"])) .dot-pulse { animation: none; }
+    :global(html:not([data-motion-os="always"])) .bar-fill { transition: none !important; }
   }
 
   .bar {
@@ -380,7 +380,7 @@
     height: 100%;
     background: var(--color-accent);
     border-radius: 999px;
-    transition: width 0.3s ease;
+    transition: width calc(0.3s * var(--motion-scale, 1)) ease;
   }
   .bar--muted .bar-fill { background: var(--color-subtext); }
   .strip--paused .bar-fill { background: var(--color-warning); }

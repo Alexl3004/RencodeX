@@ -367,8 +367,8 @@
     white-space: nowrap;
     flex-shrink: 0;
     transition:
-      border-color 0.12s,
-      color 0.12s;
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1));
   }
   .reset-btn:hover {
     border-color: var(--color-subtext);
@@ -450,9 +450,9 @@
     color: var(--color-subtext);
     cursor: pointer;
     transition:
-      background 0.1s,
-      color 0.1s,
-      border-color 0.1s;
+      background calc(0.1s * var(--motion-scale, 1)),
+      color calc(0.1s * var(--motion-scale, 1)),
+      border-color calc(0.1s * var(--motion-scale, 1));
     white-space: nowrap;
   }
   .opt-pill:hover {

@@ -1,19 +1,23 @@
-// motion.ts — animations de toute l'application.
-// Windows « Effets d'animation » désactivé → WebView2 expose prefers-reduced-motion: reduce.
-// Par défaut on le respecte (Paramètres › Animations › « Suivre Windows ») ; « Toujours animer »
-// ignore ce réglage. Côté CSS, la classe `motion-always` sur <html> (posée par le store
-// d'apparence) neutralise les règles prefers-reduced-motion (voir app.css). Ce module couvre
-// ce que le CSS ne peut pas : transitions Svelte, défilement programmatique, animations JS.
+// motion.ts — lecture des réglages d'animation côté JS (défilement, surlignage).
+// Les réglages sont posés sur <html> par appearance.svelte.ts (attributs data-*) :
+// ce module n'importe donc aucun store et reste utilisable partout (y compris en test).
 
-/** true si les animations doivent être coupées (Windows les coupe ET l'utilisateur suit Windows). */
-export function reducedMotion(): boolean {
-  if (typeof matchMedia === "undefined") return false;
-  // Classe posée par le store d'apparence (réglage « Toujours animer »).
-  if (document.documentElement.classList.contains("motion-always")) return false;
-  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** `smooth` si le défilement animé est actif (Paramètres › Animations), `auto` sinon. */
+export function scrollBehavior(): ScrollBehavior {
+  if (typeof document === "undefined") return "auto";
+  return document.documentElement.getAttribute("data-smooth-scroll") === "off" ? "auto" : "smooth";
 }
 
-/** Comportement de défilement : « smooth » seulement si les animations sont actives. */
-export function scrollBehavior(): ScrollBehavior {
-  return reducedMotion() ? "auto" : "smooth";
+/** Style du surlignage de recherche : `none` = ne rien surligner. */
+export function hitStyle(): "none" | "fade" | "flash" | "solid" {
+  if (typeof document === "undefined") return "fade";
+  const v = document.documentElement.getAttribute("data-m-hit");
+  return v === "none" || v === "flash" || v === "solid" ? v : "fade";
+}
+
+/** Durée du surlignage de recherche, en millisecondes (1800 par défaut). */
+export function hitDurationMs(): number {
+  if (typeof document === "undefined") return 1800;
+  const n = Number(document.documentElement.getAttribute("data-hit-ms"));
+  return Number.isFinite(n) && n > 0 ? n : 1800;
 }

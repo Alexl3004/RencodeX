@@ -240,7 +240,7 @@
               fill={hoveredIdx === i ? "var(--color-accent)" : "var(--color-panel)"}
               stroke="var(--color-accent)"
               stroke-width="1.5"
-              style="transition: r 0.1s, fill 0.1s;"
+              style="transition: r calc(0.1s * var(--motion-scale, 1)), fill calc(0.1s * var(--motion-scale, 1));"
             />
           {/if}
         {/each}

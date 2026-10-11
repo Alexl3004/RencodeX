@@ -7,8 +7,7 @@
 // surligner la ligne après navigation (défaut : `label`).
 
 export type SettingsTabId =
-  | "interface" | "navigation" | "animations" | "notifications"
-  | "ffmpeg" | "presets" | "shortcuts"
+  | "interface" | "animations" | "ffmpeg" | "presets" | "shortcuts"
   | "discord" | "env" | "transfer" | "about";
 
 export type DiscordSubTab = "bot" | "notifs";
@@ -24,19 +23,15 @@ export interface SettingsEntry {
   anchor?:   string;
 }
 
-const I = "Apparence";
-const NAV = "Navigation";
-const ANIM = "Animations";
-const NOTIF = "Notifications";
+const I = "Interface";
+const A = "Animations";
 const D_BOT = "Discord › Connexion";
 const D_NOT = "Discord › Notifications";
 
 export const SETTINGS_INDEX: SettingsEntry[] = [
-  // ── Navigation ─────────────────────────────────────────────────────────
-  { tab: "navigation", label: "Navigation globale",      section: NAV, keywords: "menu onglets barre verticale horizontale disposition layout" },
-  { tab: "navigation", label: "Navigation des pages",    section: NAV, keywords: "sous-menu latéral sidebar verticale horizontale disposition layout" },
-
-  // ── Apparence ──────────────────────────────────────────────────────────
+  // ── Interface ──────────────────────────────────────────────────────────
+  { tab: "interface", label: "Navigation globale",      section: I, keywords: "menu onglets barre verticale horizontale disposition layout" },
+  { tab: "interface", label: "Navigation des pages",    section: I, keywords: "sous-menu latéral sidebar verticale horizontale disposition layout" },
   { tab: "interface", label: "Apparence : sombre / clair", section: I, anchor: "Apparence", keywords: "mode thème dark light nuit jour" },
   { tab: "interface", label: "Thèmes prédéfinis",       section: I, anchor: "Thèmes", keywords: "palettes combinaisons couleurs preset" },
   { tab: "interface", label: "Couleur primaire",        section: I, keywords: "accent couleur hexadécimal personnalisée" },
@@ -49,16 +44,25 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "interface", label: "Polices",                 section: I, keywords: "font typographie texte monospace code" },
   { tab: "interface", label: "Couleurs d'état",         section: I, keywords: "succès erreur avertissement vert rouge orange danger warning" },
   { tab: "interface", label: "Mes thèmes",              section: I, keywords: "personnalisé enregistrer exporter importer partager thème" },
+  { tab: "interface", label: "Notifications : position",            section: I, anchor: "Notifications", keywords: "toast bulle alerte coin haut bas gauche droite centre emplacement" },
+  { tab: "interface", label: "Notifications : durée d'affichage",    section: I, anchor: "Durée d'affichage", keywords: "toast temps secondes disparition persistant" },
+  { tab: "interface", label: "Notifications : largeur et nombre",    section: I, anchor: "Largeur", keywords: "toast taille empilement maximum visibles compact large" },
+  { tab: "interface", label: "Notifications : barre et survol",      section: I, anchor: "barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
 
   // ── Animations ─────────────────────────────────────────────────────────
-  { tab: "animations", label: "Mouvement de l'application",        section: ANIM, anchor: "Mouvement", keywords: "animations transitions windows effets d'animation réduire toujours animer suivre accessibilité prefers-reduced-motion" },
-  { tab: "animations", label: "Notifications : animations",        section: ANIM, anchor: "Animation d'entrée", keywords: "toast entrée sortie fondu glissement zoom rebond flou balayage vitesse mouvement" },
-
-  // ── Notifications ──────────────────────────────────────────────────────
-  { tab: "notifications", label: "Notifications : position",         section: NOTIF, anchor: "Position", keywords: "toast bulle alerte coin haut bas gauche droite centre emplacement" },
-  { tab: "notifications", label: "Notifications : durée d'affichage", section: NOTIF, anchor: "Durée d'affichage", keywords: "toast temps secondes disparition persistant" },
-  { tab: "notifications", label: "Notifications : largeur et nombre", section: NOTIF, anchor: "Largeur", keywords: "toast taille empilement maximum visibles compact large" },
-  { tab: "notifications", label: "Notifications : barre et survol",   section: NOTIF, anchor: "barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
+  { tab: "animations", label: "Niveau d'animation",              section: `${A} › Général`, keywords: "complet réduit aucun mouvement animations désactiver couper supprimer accessibilité processeur cpu léger" },
+  { tab: "animations", label: "Vitesse globale des animations",  section: `${A} › Général`, anchor: "Vitesse globale", keywords: "rapide normale lente durée transitions accélérer ralentir multiplicateur motion scale" },
+  { tab: "animations", label: "Réglage de Windows (réduire les animations)", section: `${A} › Général`, anchor: "Réglage de Windows", keywords: "suivre windows toujours animer accessibilité effets d'animation prefers-reduced-motion" },
+  { tab: "animations", label: "Animation de changement d'onglet", section: `${A} › Navigation`, anchor: "Changement d'onglet", keywords: "page transition fondu glissement aucune" },
+  { tab: "animations", label: "Animation de la barre latérale",  section: `${A} › Navigation`, anchor: "Barre latérale", keywords: "réduire déplier menu largeur instantanée sidebar" },
+  { tab: "animations", label: "Défilement fluide",               section: `${A} › Navigation`, keywords: "smooth scroll défilement animé liste fichiers recherche éditeur thème" },
+  { tab: "animations", label: "Animation des fenêtres (modales)", section: `${A} › Fenêtres et menus`, anchor: "Ouverture des fenêtres", keywords: "modale popup dialogue fondu zoom aucune ouverture" },
+  { tab: "animations", label: "Animation des menus contextuels",  section: `${A} › Fenêtres et menus`, anchor: "Ouverture des menus contextuels", keywords: "clic droit menu fondu zoom aucune sous-menu" },
+  { tab: "animations", label: "Effets de survol",                 section: `${A} › Retours visuels`, keywords: "hover boutons lignes liens transitions immédiat instantané" },
+  { tab: "animations", label: "Mise en évidence après une recherche", section: `${A} › Retours visuels`, keywords: "surlignage contour clignotement fixe fondu durée settings-hit résultat" },
+  { tab: "animations", label: "Barres de progression",            section: `${A} › Progression et activité`, keywords: "largeur fluide instantanée encodage cpu mises à jour pourcentage" },
+  { tab: "animations", label: "Indicateurs pulsants",             section: `${A} › Progression et activité`, keywords: "pulse point état battement clignotement encodage actif" },
+  { tab: "animations", label: "Notifications : animations d'entrée et de sortie", section: `${A} › Notifications`, anchor: "Animation d'entrée", keywords: "toast bulle fondu glissement montée zoom rebond flou balayage" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
   { tab: "ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur" },

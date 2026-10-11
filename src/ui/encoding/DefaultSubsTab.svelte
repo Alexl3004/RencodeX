@@ -152,7 +152,7 @@
     font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: border-color 0.12s, background 0.12s, color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .chip:hover { border-color: var(--color-subtext2); }
   .chip--on {

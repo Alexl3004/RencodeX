@@ -147,7 +147,7 @@
     width: 6px;
     cursor: col-resize;
     background: transparent;
-    transition: background 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1));
     z-index: 1;
   }
   .col-resize-handle:hover,
@@ -170,7 +170,7 @@
     color: var(--color-subtext);
     padding: 0;
     white-space: nowrap;
-    transition: color 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .th-sort-btn:hover {
     color: var(--color-text);
@@ -194,7 +194,7 @@
     letter-spacing: 0.04em;
     box-shadow: inset 0 -1px 0 var(--color-border);
   }
-  .th-sort-btn .sort-icon { opacity: 0; transition: opacity 0.1s; }
+  .th-sort-btn .sort-icon { opacity: 0; transition: opacity calc(0.1s * var(--motion-scale, 1)); }
   .th-sort-btn:hover .sort-icon { opacity: 0.5; }
   .th-sort-btn .sort-icon.sort-active { opacity: 0.9; color: var(--color-accent); }
 

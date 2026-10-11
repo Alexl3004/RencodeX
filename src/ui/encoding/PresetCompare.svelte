@@ -124,7 +124,7 @@
     cursor: pointer;
     appearance: none;
     color-scheme: dark;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
     text-overflow: ellipsis;
   }
   :global(.light) .cmp-select { color-scheme: light; }

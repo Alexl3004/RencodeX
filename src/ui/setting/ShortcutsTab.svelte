@@ -211,7 +211,7 @@
     align-items: center;
     justify-content: center;
     padding: 4px;
-    transition: color 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .icon-btn-inline:hover:not(:disabled) {
     color: var(--color-text);
@@ -292,7 +292,7 @@
     gap: 8px;
     padding: 8px 12px;
     min-height: 40px;
-    transition: background 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1));
   }
   .row + .row {
     border-top: 1px solid var(--color-border);

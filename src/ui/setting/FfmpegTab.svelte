@@ -144,7 +144,7 @@
     color: var(--color-text);
     border-radius: var(--radius-sm);
     outline: none;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .field-input:focus {
     border-color: var(--color-accent);

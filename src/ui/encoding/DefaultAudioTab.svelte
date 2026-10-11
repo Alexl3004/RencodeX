@@ -485,7 +485,7 @@
     display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px;
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
     background: var(--color-surface); cursor: pointer; user-select: none;
-    transition: border-color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .lang-row:hover { border-color: var(--color-subtext2); }
   .lang-row--on {
@@ -496,9 +496,9 @@
   .lang-row--on :global(.lead-ico) { color: var(--color-accent); }
   .lang-name { flex: 1; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); text-align: left; }
   .lang-code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .pill { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--color-border); flex-shrink: 0; transition: background 0.18s; }
+  .pill { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--color-border); flex-shrink: 0; transition: background calc(0.18s * var(--motion-scale, 1)); }
   .lang-row--on .pill { background: var(--color-accent); }
-  .pill-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.18s; }
+  .pill-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform calc(0.18s * var(--motion-scale, 1)); }
   .lang-row--on .pill-thumb { transform: translateX(12px); }
 
   /* Chips & boutons */
@@ -506,7 +506,7 @@
   .chip {
     padding: 5px 10px; border-radius: 999px; border: 1px solid var(--color-border);
     background: var(--color-surface); color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500;
-    cursor: pointer; transition: border-color 0.12s, background 0.12s, color 0.12s;
+    cursor: pointer; transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .chip--sm { padding: 3px 8px; font-size: var(--fs-xs); }
   .chip:hover { border-color: var(--color-subtext2); }
@@ -549,7 +549,7 @@
   .track {
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface);
-    transition: border-color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .track--chosen {
     border-color: var(--color-accent);
@@ -571,7 +571,7 @@
   .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .rule {
     border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--radius-sm);
-    background: var(--color-surface); transition: border-color 0.12s, opacity 0.12s;
+    background: var(--color-surface); transition: border-color calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
   }
   .rule--hit { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface)); }
   .rule--nomatch { opacity: 0.6; }
@@ -583,9 +583,9 @@
   .rank { width: 14px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext2); text-align: center; }
   .word { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
-  .mini-switch { position: relative; width: 24px; height: 14px; border-radius: 999px; border: none; background: var(--color-border); cursor: pointer; flex-shrink: 0; transition: background 0.18s; }
+  .mini-switch { position: relative; width: 24px; height: 14px; border-radius: 999px; border: none; background: var(--color-border); cursor: pointer; flex-shrink: 0; transition: background calc(0.18s * var(--motion-scale, 1)); }
   .mini-switch--on { background: var(--color-accent); }
-  .mini-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: white; transition: transform 0.18s; }
+  .mini-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: white; transition: transform calc(0.18s * var(--motion-scale, 1)); }
   .mini-switch--on .mini-knob { transform: translateX(10px); }
   .chip-tag {
     padding: 2px 7px; border-radius: 999px; border: none; font-size: var(--fs-xs); font-weight: 600;

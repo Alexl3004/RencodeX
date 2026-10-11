@@ -332,7 +332,7 @@
     color: var(--color-subtext);
     cursor: pointer;
     white-space: nowrap;
-    transition: border-color 0.1s, background 0.1s, color 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .preset-btn:hover {
     border-color: var(--color-subtext2);
@@ -364,7 +364,7 @@
     color: var(--color-subtext2);
     cursor: pointer;
     border-radius: 3px;
-    transition: color 0.1s, background 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1)), background calc(0.1s * var(--motion-scale, 1));
   }
   .preset-icon-btn:hover { color: var(--color-subtext); background: var(--color-surface); }
   .preset-icon-btn--delete:hover { color: var(--color-danger); }
@@ -394,7 +394,7 @@
     color: var(--color-text);
     outline: none;
     width: 130px;
-    transition: border-color 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1));
   }
   .save-input:focus { border-color: var(--color-accent); }
   .save-confirm {
@@ -406,7 +406,7 @@
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     color: var(--color-accent);
     cursor: pointer;
-    transition: background 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1));
   }
   .save-confirm:hover { background: color-mix(in srgb, var(--color-accent) 20%, transparent); }
   .save-cancel {
@@ -420,7 +420,7 @@
     color: var(--color-subtext2);
     cursor: pointer;
     border-radius: var(--radius-sm);
-    transition: color 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .save-cancel:hover { color: var(--color-danger); }
 
@@ -437,7 +437,7 @@
     color: var(--color-subtext2);
     cursor: pointer;
     white-space: nowrap;
-    transition: border-color 0.1s, color 0.1s;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .preset-save-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
 
@@ -472,7 +472,7 @@
     padding: 5px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    transition: background 0.1s, border-color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
 
   .rule-row--present {
@@ -588,7 +588,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     cursor: pointer;
-    transition: border-color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .bitrate-btn:hover { border-color: var(--color-subtext2); }
   .bitrate-btn--active {
@@ -601,7 +601,7 @@
     font-weight: 700;
     color: var(--color-subtext);
     line-height: 1;
-    transition: color 0.12s;
+    transition: color calc(0.12s * var(--motion-scale, 1));
   }
   .bitrate-btn--active .bitrate-val { color: var(--color-accent); }
   .bitrate-unit {

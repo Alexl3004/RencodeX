@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   DEFAULT_TOAST_PREFS, TOAST_POSITIONS, TOAST_ENTER_ANIMS, TOAST_EXIT_ANIMS,
-  sanitizeToastPrefs, positionInfo,
+  sanitizeToastPrefs, positionInfo, calmToastAnim,
 } from "../appearance/toastPrefsModel";
 import { DEFAULT_APPEARANCE, sanitizeAppearance } from "../appearance/appearanceModel";
 
@@ -13,11 +13,10 @@ describe("sanitizeToastPrefs", () => {
   });
 
   it("rejette les valeurs hors liste et garde les valides", () => {
-    const p = sanitizeToastPrefs({ position: "middle", enter: "pop", exit: "explode", speed: "fast", max: 7, width: "large" });
+    const p = sanitizeToastPrefs({ position: "middle", enter: "pop", exit: "explode", max: 7, width: "large" });
     expect(p.position).toBe(DEFAULT_TOAST_PREFS.position);
     expect(p.enter).toBe("pop");
     expect(p.exit).toBe(DEFAULT_TOAST_PREFS.exit);
-    expect(p.speed).toBe("fast");
     expect(p.max).toBe(5);
     expect(p.width).toBe("large");
   });
@@ -33,6 +32,12 @@ describe("sanitizeToastPrefs", () => {
     expect(p.showProgress).toBe(false);
     expect(p.pauseOnHover).toBe(true);
     expect(p.accentBar).toBe(true);
+  });
+
+  it("la vitesse et « Suivre Windows » ne sont plus des réglages de notification (voir motionModel)", () => {
+    const p = sanitizeToastPrefs({ speed: "fast", motion: "always" }) as Record<string, unknown>;
+    expect(p.speed).toBeUndefined();
+    expect(p.motion).toBeUndefined();
   });
 
   it("toutes les valeurs listées sont acceptées telles quelles", () => {
@@ -63,5 +68,12 @@ describe("intégration à l'apparence", () => {
   it("un `toast` partiel est complété et assaini", () => {
     expect(sanitizeAppearance({ toast: { position: "top-center", enter: "nope" } }).toast)
       .toEqual({ ...DEFAULT_TOAST_PREFS, position: "top-center" });
+  });
+});
+
+describe("calmToastAnim (niveau « Réduit »)", () => {
+  it("remplace tout mouvement par un fondu, garde « Aucune »", () => {
+    for (const k of ["slide", "rise", "scale", "pop", "blur", "swipe", "fade"]) expect(calmToastAnim(k)).toBe("fade");
+    expect(calmToastAnim("none")).toBe("none");
   });
 });

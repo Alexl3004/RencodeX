@@ -76,6 +76,7 @@
 <!-- Backdrop -->
 <div
   class="backdrop"
+  data-surface="modal-backdrop"
   role="dialog"
   aria-modal="true"
   aria-label="Raccourcis clavier"
@@ -89,6 +90,7 @@
     role="document"
     onclick={(e) => e.stopPropagation()}
     onkeydown={(e) => e.stopPropagation()}
+    data-surface="modal"
     use:draggable={{
       handle: ".modal-header",
       ignoreFrom: "button",
@@ -145,7 +147,7 @@
     align-items: center;
     justify-content: center;
     background: color-mix(in srgb, var(--color-surface) 60%, transparent);
-    animation: fade-in 0.12s ease;
+    animation: fade-in calc(0.12s * var(--motion-scale, 1)) ease;
   }
   @keyframes fade-in {
     from { opacity: 0; }
@@ -162,7 +164,7 @@
     border: 1px solid var(--color-border2);
     border-radius: var(--radius-md);
     box-shadow: 0 24px 64px rgba(0,0,0,.55);
-    animation: slide-up 0.15s cubic-bezier(0.22,1,0.36,1) backwards;
+    animation: slide-up calc(0.15s * var(--motion-scale, 1)) cubic-bezier(0.22,1,0.36,1) backwards;
     overflow: hidden;
   }
   @keyframes slide-up {
@@ -205,7 +207,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background 0.1s, color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .close-btn:hover {
     background: var(--color-muted);
@@ -252,7 +254,7 @@
     gap: 12px;
     padding: 6px 8px;
     border-radius: var(--radius-xs);
-    transition: background 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1));
   }
   .shortcut-row:hover {
     background: color-mix(in srgb, var(--color-muted) 30%, transparent);

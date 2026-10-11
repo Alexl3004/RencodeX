@@ -292,7 +292,7 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
-    transition: background 0.12s, border-color 0.12s;
+    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   .settings:hover { background: var(--color-surface); border-color: var(--color-border); }
   .settings:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }

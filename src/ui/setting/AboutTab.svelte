@@ -381,7 +381,7 @@
   .progress-bar {
     height: 100%;
     background: var(--color-accent);
-    transition: width 0.15s linear;
+    transition: width calc(0.15s * var(--motion-scale, 1)) linear;
   }
   .progress-bar--indeterminate {
     width: 35%;
@@ -476,7 +476,7 @@
   }
   .release summary :global(.chev) {
     color: var(--color-subtext);
-    transition: transform 0.12s ease;
+    transition: transform calc(0.12s * var(--motion-scale, 1)) ease;
     flex-shrink: 0;
   }
   .release[open] summary :global(.chev) {

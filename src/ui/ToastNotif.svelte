@@ -3,9 +3,8 @@
   import { flip } from "svelte/animate";
   import { toasts, type Toast, type ToastType } from "$lib/stores/app/toasts.svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { reducedMotion } from "$lib/motion";
   import {
-    positionInfo, TOAST_SPEED_FACTOR, TOAST_DURATION_FACTOR, TOAST_WIDTH_PX,
+    positionInfo, calmToastAnim, TOAST_DURATION_FACTOR, TOAST_WIDTH_PX,
   } from "$lib/stores/appearance/toastPrefsModel";
   import { toastEnter, toastExit } from "$lib/stores/appearance/toastTransitions";
 
@@ -17,18 +16,25 @@
     loading: { Icon: LoaderCircle,  accent: "var(--color-accent)",  label: "En cours",       urgent: false },
   };
 
-  // ── Réglages utilisateur (Paramètres › Notifications) ─────────
-  const prefs = $derived(appearance.toast);
-  const geo   = $derived(positionInfo(prefs.position));
+  // ── Réglages utilisateur ──────────────────────────────────────────────────
+  // Position, durée, largeur… : Paramètres › Interface › Notifications.
+  // Animations d'entrée / sortie : Paramètres › Animations (niveau et vitesse globaux).
+  const prefs  = $derived(appearance.toast);
+  const motion = $derived(appearance.resolvedMotion);
+  const geo    = $derived(positionInfo(prefs.position));
   // Les transitions Svelte sont en JS : la règle CSS globale prefers-reduced-motion ne les couvre pas.
-  // Même règle que pour toute l'app (Paramètres › Animations) : voir $lib/motion.
-  const reduced = reducedMotion;
-  const speed = $derived(TOAST_SPEED_FACTOR[prefs.speed]);
-  const flipMs = () => (reduced() ? 0 : Math.round(180 * speed));
-  const enterP = $derived({ kind: prefs.enter, pos: prefs.position, speed });
-  const exitP  = $derived({ kind: prefs.exit,  pos: prefs.position, speed });
-  const enterFn = (node: Element) => toastEnter(node, reduced() ? { ...enterP, kind: "none" } : enterP);
-  const exitFn  = (node: Element) => toastExit(node,  reduced() ? { ...exitP,  kind: "none" } : exitP);
+  // Windows « Réduire les animations » coupe tout, sauf si l'utilisateur a choisi « Toujours animer ».
+  const osReduced = () => appearance.motion.os !== "always" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const off     = () => osReduced() || motion.level === "none";
+  const speed   = $derived(motion.scale);
+  const flipMs  = () => (off() ? 0 : Math.round(180 * speed));
+  // Niveau « Réduit » : fondu seulement, sans déplacement.
+  const enterKind = $derived(motion.level === "reduced" ? calmToastAnim(prefs.enter) : prefs.enter);
+  const exitKind  = $derived(motion.level === "reduced" ? calmToastAnim(prefs.exit)  : prefs.exit);
+  const enterP = $derived({ kind: enterKind, pos: prefs.position, speed });
+  const exitP  = $derived({ kind: exitKind,  pos: prefs.position, speed });
+  const enterFn = (node: Element) => toastEnter(node, off() ? { ...enterP, kind: "none" } : enterP);
+  const exitFn  = (node: Element) => toastExit(node,  off() ? { ...exitP,  kind: "none" } : exitP);
 
   // Le store ne connaît pas les réglages : on les lui pousse.
   $effect(() => {
@@ -272,7 +278,7 @@
     font-size: var(--fs-sm);
     font-weight: 500;
     cursor: pointer;
-    transition: background 0.1s, border-color 0.1s;
+    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
   .toast-btn:hover { background: var(--color-muted); border-color: var(--color-subtext2); }
   .toast-btn:active { background: var(--color-panel); }
@@ -294,7 +300,7 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: color 0.1s, background 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1)), background calc(0.1s * var(--motion-scale, 1));
   }
   .toast-close:hover { color: var(--color-text); background: var(--color-muted); }
 

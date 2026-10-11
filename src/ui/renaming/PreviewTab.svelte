@@ -331,7 +331,7 @@
     border: 1px solid var(--color-border);
     color: var(--color-text);
     outline: none;
-    transition: border-color 0.15s;
+    transition: border-color calc(0.15s * var(--motion-scale, 1));
     box-sizing: border-box;
   }
   .text-input:focus {
@@ -341,7 +341,7 @@
     color: var(--color-subtext2);
   }
   .test-result {
-    transition: opacity 0.12s;
+    transition: opacity calc(0.12s * var(--motion-scale, 1));
   }
   .test-result--loading {
     opacity: 0.6;
@@ -407,7 +407,7 @@
     background: var(--color-panel);
     font-size: var(--fs-xs);
     color: var(--color-subtext);
-    transition: opacity 0.15s;
+    transition: opacity calc(0.15s * var(--motion-scale, 1));
   }
   .ptg-item--off {
     opacity: 0.35;

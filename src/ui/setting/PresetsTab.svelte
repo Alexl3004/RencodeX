@@ -179,7 +179,7 @@
     color: var(--color-text);
     border-radius: var(--radius-sm);
     outline: none;
-    transition: border-color 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .field-input:focus {
     border-color: var(--color-accent);
@@ -193,7 +193,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: color 0.1s;
+    transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .icon-btn-inline:hover {
     color: var(--color-text);

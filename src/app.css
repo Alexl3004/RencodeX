@@ -106,7 +106,7 @@ body {
 ::-webkit-scrollbar-thumb {
   background: transparent;
   border-radius: 999px;
-  transition: background 0.2s;
+  transition: background calc(0.2s * var(--motion-scale, 1));
 }
 *:hover::-webkit-scrollbar-thumb {
   background: var(--color-border2);
@@ -146,7 +146,7 @@ body {
   background: var(--color-panel2);
   color: var(--color-text);
   cursor: pointer;
-  transition: background 0.1s, border-color 0.12s, color 0.1s;
+  transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   user-select: none;
 }
 .btn:hover   { background: var(--color-muted); border-color: var(--color-subtext2); }
@@ -221,7 +221,7 @@ input[type="password"] {
   color: var(--color-text);
   border-radius: var(--radius-sm);
   font-size: var(--fs-sm);
-  transition: border-color 0.12s;
+  transition: border-color calc(0.12s * var(--motion-scale, 1));
   outline: none;
 }
 /* Champ de formulaire unifié (opt-in : ajouter class="field" sur input / select) */
@@ -239,7 +239,7 @@ input[type="password"]:focus { border-color: var(--color-accent); }
   border: 1px solid var(--color-border2);
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
 }
 .toggle.on { background: var(--color-accent); border-color: var(--color-accent2); }
 .toggle::after {
@@ -249,7 +249,7 @@ input[type="password"]:focus { border-color: var(--color-accent); }
   width: 11px; height: 11px;
   border-radius: 50%;
   background: var(--color-text);
-  transition: transform 0.15s;
+  transition: transform calc(0.15s * var(--motion-scale, 1));
 }
 .toggle.on::after { transform: translateX(15px); background: var(--color-on-accent); }
 
@@ -274,13 +274,13 @@ a:focus-visible,
   border-radius: var(--radius-xs);
 }
 
-/* ── Respect des préférences de mouvement réduit ─────────────────── */
-/* Désactivé si l'utilisateur a choisi « Toujours animer » (html.motion-always,
-   Paramètres › Animations) : les animations restent alors actives malgré Windows. */
+/* ── Respect des préférences de mouvement réduit (Windows) ───────────────
+   Réglable dans Paramètres › Animations : « Toujours animer » pose
+   data-motion-os="always" sur <html> et neutralise cette règle. */
 @media (prefers-reduced-motion: reduce) {
-  html:not(.motion-always) *,
-  html:not(.motion-always) *::before,
-  html:not(.motion-always) *::after {
+  html:not([data-motion-os="always"]) *,
+  html:not([data-motion-os="always"]) *::before,
+  html:not([data-motion-os="always"]) *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
@@ -292,7 +292,7 @@ a:focus-visible,
    Classe posée par chaque composant : `sidebar--collapsed` (uniquement en
    navigation interne verticale). `aside.sidebar` ne cible PAS la navigation
    globale (un <div class="sidebar"> dans +page.svelte). */
-aside.sidebar { transition: width 0.15s ease; }
+aside.sidebar { transition: width calc(0.15s * var(--motion-scale, 1)) ease; }
 /* Largeur / densité réglables (Paramètres › Interface). En layout horizontal les
    règles propres à chaque page, plus spécifiques, reprennent la main. */
 aside.sidebar:not(.sidebar--collapsed) { width: var(--sidebar-w, 200px); }
@@ -346,17 +346,28 @@ aside.sidebar.sidebar--collapsed .sidebar-footer { padding: 8px 6px; align-items
 aside.sidebar.sidebar--collapsed .sidebar-footer button { padding-left: 0; padding-right: 0; justify-content: center; gap: 0; }
 aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }
 
-/* ── Surlignage d'un résultat de recherche (Paramètres / Encodage / Renommage) ── */
+/* ── Surlignage d'un résultat de recherche (Paramètres / Encodage / Renommage) ──
+   Style et durée : Paramètres › Animations (`data-m-hit`, `--hit-duration`).
+   La classe est retirée par searchHighlight.ts au bout de la même durée. */
 .settings-hit {
   border-radius: var(--radius-xs);
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
-  animation: settings-hit 1.8s ease-out forwards;
+  animation: settings-hit var(--hit-duration, 1.8s) ease-out forwards;
 }
 @keyframes settings-hit {
   0%, 55% { outline-color: var(--color-accent); }
   100%    { outline-color: transparent; }
 }
+/* Clignotement : trois éclats sur la durée choisie. */
+html[data-m-hit="flash"] .settings-hit { animation: settings-hit-flash var(--hit-duration, 1.8s) ease-in-out forwards; }
+@keyframes settings-hit-flash {
+  0%, 30%, 60% { outline-color: var(--color-accent); }
+  15%, 45%, 75%, 100% { outline-color: transparent; }
+}
+/* Fixe : le contour reste tel quel jusqu'à la fin de la durée. */
+html[data-m-hit="solid"] .settings-hit { animation: none; }
+html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
 /* ── Squelettes de chargement ─────────────────────────────────────── */
 .skeleton {
   display: block;
@@ -376,5 +387,80 @@ aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }
   to   { background-position: -100% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:not(.motion-always) .skeleton { animation: none; }
+  .skeleton { animation: none; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Animations — Paramètres › Animations (motionModel.ts / appearance.svelte.ts)
+   ──────────────────────────────────────────────────────────────────────────
+   • `--motion-scale` (posée sur <html>) multiplie TOUTES les durées : chaque
+     transition / animation de l'application s'écrit
+     `calc(0.15s * var(--motion-scale, 1))`. Rapide 0,6 · Normale 1 · Lente 1,6 ·
+     niveau « Aucun » 0. Écrire les nouvelles durées de la même façon.
+   • Exceptions volontaires : animations infinies (spinners, shimmer, pulsations)
+     et compte à rebours des toasts — ce sont des indicateurs, pas des effets.
+   • Chaque famille se coupe / change via un attribut data-* de <html>.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --motion-scale: 1;
+  /* Classes Tailwind `transition-*` (durée par défaut de 150 ms). */
+  --default-transition-duration: calc(150ms * var(--motion-scale, 1));
+}
+
+@keyframes motion-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+/* `scale` (propriété individuelle) et non `transform` : les fenêtres déplaçables
+   écrivent `transform` en style inline, l'animation ne doit pas l'écraser. */
+@keyframes motion-modal-zoom {
+  from { opacity: 0; scale: 0.96; }
+  to   { opacity: 1; scale: 1; }
+}
+@keyframes motion-menu-zoom {
+  from { opacity: 0; transform: scale(0.93) translateY(-4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Changement d'onglet principal : glissement (défaut, défini dans +page.svelte), fondu, aucune. */
+html[data-m-tab="none"] .tab-page { animation: none !important; }
+html[data-m-tab="fade"] .tab-page { animation: motion-fade calc(0.15s * var(--motion-scale, 1)) ease-out !important; }
+
+/* Barre latérale : bascule instantanée plutôt que transition de largeur. */
+html[data-m-sidebar="instant"] aside.sidebar { transition: none !important; }
+
+/* Fenêtres (modales) : fondu (défaut), zoom léger, aucune. */
+html[data-m-modal="fade"] [data-surface="modal"] {
+  animation: motion-fade calc(0.12s * var(--motion-scale, 1)) ease-out backwards !important;
+}
+html[data-m-modal="zoom"] [data-surface="modal"] {
+  animation: motion-modal-zoom calc(0.16s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards !important;
+}
+html[data-m-modal="none"] [data-surface="modal"],
+html[data-m-modal="none"] [data-surface="modal-backdrop"] { animation: none !important; }
+
+/* Menus contextuels : zoom (défaut), fondu, aucune (sous-menus compris). */
+html[data-m-menu="fade"] [data-surface="menu"] {
+  animation: motion-fade calc(0.1s * var(--motion-scale, 1)) ease-out both !important;
+}
+html[data-m-menu="none"] [data-surface="menu"],
+html[data-m-menu="none"] [data-surface="menu"] .ctx-lang-panel { animation: none !important; }
+
+/* Survol : changement immédiat des boutons, lignes, liens et champs
+   (les interrupteurs gardent leur glissement : c'est un changement d'état, pas un survol). */
+html[data-m-hover="instant"] :where(
+  button, a, tr, li, label, input, select, textarea, summary,
+  [role="button"], [role="menuitem"], [role="option"], [role="tab"], [tabindex]
+):not(.toggle) { transition-duration: 0s !important; }
+
+/* Barres de progression : saut direct plutôt que largeur animée
+   (utile quand l'encodage envoie des mises à jour très fréquentes). */
+html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar) { transition: none !important; }
+
+/* Indicateurs pulsants : point d'état, bandeau de progression, icône de la liste vide. */
+html[data-m-pulse="off"] .dot-pulse,
+html[data-m-pulse="off"] .empty-badge { animation: none !important; }
+
+/* Entrée décorative des lignes de la liste de fichiers : retirée dès « Réduit ». */
+html[data-motion="reduced"] tbody tr,
+html[data-motion="none"] tbody tr { animation: none !important; }

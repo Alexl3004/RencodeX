@@ -161,7 +161,7 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     cursor: pointer;
-    transition: border-color 0.12s, background 0.12s;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
     user-select: none;
   }
   .lang-row:hover {
@@ -199,7 +199,7 @@
     border-radius: 999px;
     background: var(--color-border);
     flex-shrink: 0;
-    transition: background 0.18s;
+    transition: background calc(0.18s * var(--motion-scale, 1));
   }
   .lang-row--on .pill { background: var(--color-accent); }
   /* ── Piste de sous-titres par défaut ───────────────────────────────────── */
@@ -212,7 +212,7 @@
     border-radius: 50%;
     background: white;
     box-shadow: 0 1px 3px rgba(0,0,0,0.25);
-    transition: transform 0.18s;
+    transition: transform calc(0.18s * var(--motion-scale, 1));
   }
   .lang-row--on .pill-thumb { transform: translateX(12px); }
 </style>

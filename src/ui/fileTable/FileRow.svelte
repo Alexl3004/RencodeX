@@ -311,7 +311,7 @@
     to   { opacity: 1; transform: translateY(0); }
   }
   :global(tbody) tr {
-    animation: row-in 0.16s ease-out both;
+    animation: row-in calc(0.16s * var(--motion-scale, 1)) ease-out both;
     height: var(--row-h, 44px);
     max-height: var(--row-h, 44px);
     /* Empêche la sélection de texte au Shift+clic / double-clic */
@@ -563,7 +563,7 @@
     height: 100%;
     border-radius: 999px;
     background: var(--color-accent);
-    transition: width 0.35s ease-out;
+    transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
   }
   .copy-warn-badge {
