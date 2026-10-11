@@ -30,6 +30,10 @@ describe("restoreNav", () => {
     expect(restoreNav(JSON.stringify({ autre: "x" }))).toEqual(NAV_DEFAULTS);
   });
 
+  it("conserve l'onglet Paramètres › Notifications", () => {
+    expect(restoreNav(JSON.stringify({ settings: "notifications" })).settings).toBe("notifications");
+  });
+
   it("conserve l'onglet Paramètres › Animations", () => {
     expect(restoreNav(JSON.stringify({ settings: "animations" })).settings).toBe("animations");
   });

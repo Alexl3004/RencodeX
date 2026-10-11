@@ -42,7 +42,7 @@ function defaultDuration(type: ToastType): number {
 function createToasts() {
   let items = $state<Toast[]>([]);
 
-  // Réglages (Paramètres › Interface › Notifications), poussés par ToastNotif.
+  // Réglages (Paramètres › Notifications), poussés par ToastNotif.
   let maxVisible = 5;
   let durationScale = 1;
   const scaled = (ms: number) => (ms > 0 ? Math.max(500, Math.round(ms * durationScale)) : 0);

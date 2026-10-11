@@ -1,4 +1,4 @@
-<!-- ToastSettings.svelte — Paramètres › Interface › Notifications.
+<!-- ToastSettings.svelte — Paramètres › Notifications.
      Position, durée, largeur, plafond et options. (Animations d'entrée / sortie, vitesse et
      « Suivre Windows » : Paramètres › Animations.)
      Même mécanique que AppearanceSection : appearance.setToast() assainit, applique et persiste
@@ -46,8 +46,7 @@
 </script>
 
 <div class="ts">
-  <h3 class="ts-title">Notifications</h3>
-  <p class="ts-desc">Position, durée et comportement des bulles de notification (succès, erreurs, avertissements…). Les animations se règlent dans Paramètres › Animations.</p>
+  <p class="ts-desc">Les animations des bulles (entrée, sortie, vitesse) se règlent dans Paramètres › Animations.</p>
 
   <!-- Position -->
   <div>
@@ -117,9 +116,8 @@
 </div>
 
 <style>
-  .ts { display: flex; flex-direction: column; gap: 20px; padding-top: 20px; border-top: 1px solid var(--color-border); }
-  .ts-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .ts-desc  { margin: -12px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .ts { display: flex; flex-direction: column; gap: 20px; }
+  .ts-desc  { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .ts-label { display: block; margin-bottom: 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
   .ts-hint  { margin: 6px 0 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); opacity: 0.8; }
 

@@ -17,7 +17,7 @@
   };
 
   // ── Réglages utilisateur ──────────────────────────────────────────────────
-  // Position, durée, largeur… : Paramètres › Interface › Notifications.
+  // Position, durée, largeur… : Paramètres › Notifications.
   // Animations d'entrée / sortie : Paramètres › Animations (niveau et vitesse globaux).
   const prefs  = $derived(appearance.toast);
   const motion = $derived(appearance.resolvedMotion);

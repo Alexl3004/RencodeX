@@ -2,7 +2,6 @@
   import { RotateCcw } from "@lucide/svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import AppearanceSection from "./AppearanceSection.svelte";
-  import ToastSettings from "./ToastSettings.svelte";
   import ThemePicker from "./ThemePicker.svelte";
 
   type SavedConfig = {
@@ -334,8 +333,6 @@
   </div>
 
   <AppearanceSection />
-
-  <ToastSettings />
 
   <button
     onclick={onReset}

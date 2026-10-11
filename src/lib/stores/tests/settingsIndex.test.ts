@@ -53,6 +53,16 @@ describe("searchSettings", () => {
     }
   });
 
+  it("les réglages des bulles sont dans l'onglet Notifications, plus dans Interface", () => {
+    const bubbles = SETTINGS_INDEX.filter((e) => e.label.startsWith("Notifications :") && !e.label.startsWith("Notifications : animations"));
+    expect(bubbles.length).toBe(4);
+    for (const e of bubbles) {
+      expect(e.tab).toBe("notifications");
+      expect(e.section).toBe("Notifications");
+    }
+    expect(searchSettings("durée d'affichage")[0].tab).toBe("notifications");
+  });
+
   it("les animations des notifications ont quitté Interface › Notifications", () => {
     const toastAnim = SETTINGS_INDEX.filter((e) => e.label.startsWith("Notifications : animations"));
     expect(toastAnim.length).toBe(1);

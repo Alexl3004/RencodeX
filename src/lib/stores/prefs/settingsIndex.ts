@@ -7,7 +7,7 @@
 // surligner la ligne après navigation (défaut : `label`).
 
 export type SettingsTabId =
-  | "interface" | "animations" | "ffmpeg" | "presets" | "shortcuts"
+  | "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "shortcuts"
   | "discord" | "env" | "transfer" | "about";
 
 export type DiscordSubTab = "bot" | "notifs";
@@ -25,6 +25,7 @@ export interface SettingsEntry {
 
 const I = "Interface";
 const A = "Animations";
+const N = "Notifications";
 const D_BOT = "Discord › Connexion";
 const D_NOT = "Discord › Notifications";
 
@@ -44,10 +45,10 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "interface", label: "Polices",                 section: I, keywords: "font typographie texte monospace code" },
   { tab: "interface", label: "Couleurs d'état",         section: I, keywords: "succès erreur avertissement vert rouge orange danger warning" },
   { tab: "interface", label: "Mes thèmes",              section: I, keywords: "personnalisé enregistrer exporter importer partager thème" },
-  { tab: "interface", label: "Notifications : position",            section: I, anchor: "Notifications", keywords: "toast bulle alerte coin haut bas gauche droite centre emplacement" },
-  { tab: "interface", label: "Notifications : durée d'affichage",    section: I, anchor: "Durée d'affichage", keywords: "toast temps secondes disparition persistant" },
-  { tab: "interface", label: "Notifications : largeur et nombre",    section: I, anchor: "Largeur", keywords: "toast taille empilement maximum visibles compact large" },
-  { tab: "interface", label: "Notifications : barre et survol",      section: I, anchor: "barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
+  { tab: "notifications", label: "Notifications : position",            section: N, anchor: "Notifications", keywords: "toast bulle alerte coin haut bas gauche droite centre emplacement" },
+  { tab: "notifications", label: "Notifications : durée d'affichage",    section: N, anchor: "Durée d'affichage", keywords: "toast temps secondes disparition persistant" },
+  { tab: "notifications", label: "Notifications : largeur et nombre",    section: N, anchor: "Largeur", keywords: "toast taille empilement maximum visibles compact large" },
+  { tab: "notifications", label: "Notifications : barre et survol",      section: N, anchor: "barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
 
   // ── Animations ─────────────────────────────────────────────────────────
   { tab: "animations", label: "Niveau d'animation",              section: `${A} › Général`, keywords: "complet réduit aucun mouvement animations désactiver couper supprimer accessibilité processeur cpu léger" },

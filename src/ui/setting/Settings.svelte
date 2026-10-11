@@ -24,6 +24,7 @@
 
   import InterfaceTab from "./InterfaceTab.svelte";
   import AnimationsTab from "./AnimationsTab.svelte";
+  import NotificationsTab from "./NotificationsTab.svelte";
   import FfmpegTab from "./FfmpegTab.svelte";
   import PresetsTab from "./PresetsTab.svelte";
   import DiscordTab from "./DiscordTab.svelte";
@@ -38,7 +39,7 @@
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "animations" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts" | "about";
+  type TabId = "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts" | "about";
   type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string };
@@ -100,6 +101,7 @@
       label: "Application",
       tabs: [
         { id: "interface", label: "Interface", icon: Monitor,      desc: "Thème · apparence"   },
+        { id: "notifications", label: "Notifications", icon: Bell, desc: "Bulles · position · durée" },
         { id: "animations", label: "Animations", icon: Sparkles,    desc: "Transitions · vitesse" },
         { id: "ffmpeg",    label: "FFmpeg",    icon: Cpu,          desc: "Binaire · version"   },
         { id: "presets",   label: "Chemins",   icon: FolderOpen,   desc: "Dossiers de sortie"  },
@@ -666,6 +668,8 @@
             onReset={handleReset}
             onSave={save}
           />
+        {:else if activeTab === "notifications"}
+          <NotificationsTab />
         {:else if activeTab === "animations"}
           <AnimationsTab />
         {:else if activeTab === "ffmpeg"}

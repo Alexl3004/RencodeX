@@ -265,7 +265,7 @@
   <!-- ── Notifications ────────────────────────────────────────────────────── -->
   <div class="group group--ruled">
     <h3 class="group-title">Notifications</h3>
-    <p class="group-desc">Animations des bulles de notification. Position, durée, largeur et comportement restent dans Interface › Notifications.</p>
+    <p class="group-desc">Animations des bulles de notification. Position, durée, largeur et comportement restent dans Paramètres › Notifications.</p>
     <div class="group-body">
       <MotionOption label="Animation d'entrée" options={ENTERS} value={prefs.enter}
         onpick={(v) => { appearance.setToast({ enter: v }); previewToast(); }}
