@@ -100,18 +100,18 @@ describe("uniqueLabel", () => {
 });
 describe("motion (animations de toute l'application)", () => {
   it("« system » par défaut, « always » accepté, le reste rejeté", () => {
-    expect(sanitizeAppearance({}).motion).toBe("system");
-    expect(sanitizeAppearance(null).motion).toBe("system");
-    expect(sanitizeAppearance({ motion: "always" }).motion).toBe("always");
-    expect(sanitizeAppearance({ motion: "off" }).motion).toBe("system");
+    expect(sanitizeAppearance({}).motion.os).toBe("system");
+    expect(sanitizeAppearance(null).motion.os).toBe("system");
+    expect(sanitizeAppearance({ motion: { os: "always" } }).motion.os).toBe("always");
+    expect(sanitizeAppearance({ motion: { os: "off" } }).motion.os).toBe("system");
   });
 
   it("migre l'ancien réglage stocké dans toast.motion", () => {
-    expect(sanitizeAppearance({ toast: { motion: "always" } }).motion).toBe("always");
-    expect(sanitizeAppearance({ toast: { motion: "system" } }).motion).toBe("system");
+    expect(sanitizeAppearance({ toast: { motion: "always" } }).motion.os).toBe("always");
+    expect(sanitizeAppearance({ toast: { motion: "system" } }).motion.os).toBe("system");
   });
 
   it("le réglage global prime sur l'ancien emplacement", () => {
-    expect(sanitizeAppearance({ motion: "system", toast: { motion: "always" } }).motion).toBe("system");
+    expect(sanitizeAppearance({ motion: { os: "system" }, toast: { motion: "always" } }).motion.os).toBe("system");
   });
 });

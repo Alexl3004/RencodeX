@@ -179,27 +179,41 @@
     }
   });
 
-  // ── Repositionnement après rendu ─────────────────────────────────────────
-  // S'exécute dès que le menu est monté ou que le sous-menu change de taille.
+  // ── Repositionnement ─────────────────────────────────────────────────────
+  // Recalculé à l'ouverture, à chaque ouverture/fermeture de sous-menu et à chaque
+  // changement de taille (animation d'ouverture des panneaux, contenu dynamique).
+  // On mesure avec offsetWidth/offsetHeight : getBoundingClientRect() inclut le
+  // `transform: scale()` de l'animation d'ouverture et sous-estimerait la taille.
+
+  function reposition() {
+    if (!menu || !menuEl) return;
+    const margin = 6;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = menuEl.offsetWidth;
+    const h = menuEl.offsetHeight; // déjà plafonné par max-height (CSS)
+    let x = rawX;
+    let y = rawY;
+    if (x + w + margin > vw) x = vw - w - margin;
+    if (y + h + margin > vh) y = vh - h - margin;
+    x = Math.max(margin, x);
+    y = Math.max(margin, y);
+    menuEl.style.left = `${x}px`;
+    menuEl.style.top  = `${y}px`;
+  }
 
   $effect(() => {
     if (!menu || !menuEl) return;
-    void submenu; // dépendance : recalculer à chaque ouverture de sous-menu
-    requestAnimationFrame(() => {
-      if (!menuEl || !menu) return;
-      const rect   = menuEl.getBoundingClientRect();
-      const margin = 6;
-      let x = rawX;
-      let y = rawY;
-      if (x + rect.width  + margin > window.innerWidth)  x = window.innerWidth  - rect.width  - margin;
-      if (y + rect.height + margin > window.innerHeight) y = window.innerHeight - rect.height - margin;
-      x = Math.max(margin, x);
-      y = Math.max(margin, y);
-      // On met à jour la position via le style directement pour éviter
-      // un re-render complet du composant parent.
-      menuEl.style.left = `${x}px`;
-      menuEl.style.top  = `${y}px`;
-    });
+    void submenu;
+    reposition();
+    const ro = new ResizeObserver(() => reposition());
+    ro.observe(menuEl);
+    const onResize = () => reposition();
+    window.addEventListener("resize", onResize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
   });
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -477,7 +491,7 @@
   <!-- Menu -->
   <div
     bind:this={menuEl}
-    class="ctx-menu fixed z-[9961] flex flex-col overflow-hidden"
+    class="ctx-menu fixed z-[9961] flex flex-col"
     data-surface="menu"
     style="left:{menu.x}px; top:{menu.y}px;"
     role="menu"
@@ -1029,10 +1043,18 @@
     box-shadow: 0 12px 40px rgba(0,0,0,0.5);
     min-width: 200px;
     max-width: 260px;
-    overflow: hidden;
+    /* Ne dépasse jamais l'écran : défile si le contenu (sous-menus ouverts) est trop haut. */
+    max-height: calc(100vh - 12px);
+    max-height: calc(100dvh - 12px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
     animation: ctx-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) both;
     transform-origin: top left;
   }
+  /* Les enfants ne se compressent pas : c'est le menu qui défile. */
+  .ctx-menu > :global(*) { flex-shrink: 0; }
   @keyframes ctx-in {
     from { opacity: 0; transform: scale(0.93) translateY(-4px); }
     to   { opacity: 1; transform: scale(1)    translateY(0); }
