@@ -314,7 +314,7 @@
             onclick={() => encoder.startSubtitleExtraction()}
             disabled={!canExtract}
             class="tb-btn tb-wide"
-            title={extractLabel}
+            title={withShortcut(`${extractLabel} — ouvre le panneau d'extraction`, "extract-subs")}
           >
             <FileDown class="tb-icon" />
             <span>{extractLabel}</span>

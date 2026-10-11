@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { prefs } from "./prefs/prefs.store.svelte";
 import { filesStore } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
+import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
 import type { AppFile, NamingOptions, MediaKind } from "./types";
 import { resolveFilePreset } from "./encoding/filePreset";
@@ -418,8 +419,13 @@ function createEncoder() {
     get summary()            { return encodingStore.summary; },
     get currentCommand()     { return encodingStore.currentCommand; },
     get logs()               { return encodingStore.logs; },
-    get extractingSubs()     { return encodingStore.extractingSubs; },
-    get subExtractProgress() { return encodingStore.subExtractProgress; },
+    get extractingSubs()     { return extraction.running; },
+    get subExtractProgress() {
+      const p = extraction.progress;
+      if (!p) return null;
+      // Format attendu par ProgressStrip (SubExtractProgress).
+      return { file_index: p.fileIndex, file_total: p.fileTotal, file_name: p.path.split(/[\\/]/).pop() ?? p.path, percent: p.percent };
+    },
     startEncoding:            () => { selectedDetailPath = null; return encodingStore.startEncoding(outputDir); },
     retryFailed:              (paths?: string[]) => { selectedDetailPath = null; return encodingStore.retryFailed(outputDir, paths); },
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),
@@ -427,8 +433,9 @@ function createEncoder() {
     pauseEncoding:            () => encodingStore.pauseEncoding(),
     resumeEncoding:           () => encodingStore.resumeEncoding(),
     skipEncoding:             () => encodingStore.skipEncoding(),
-    startSubtitleExtraction:  () => encodingStore.startSubtitleExtraction(outputDir),
-    cancelSubtitleExtraction: () => encodingStore.cancelSubtitleExtraction(),
+    // Ouvre le drawer d'extraction (plan + options) au lieu de lancer à l'aveugle.
+    startSubtitleExtraction:  () => extraction.openForSelection(),
+    cancelSubtitleExtraction: () => extraction.cancel(),
     clearLogs:                () => encodingStore.clearLogs(),
     log:                      (m: string, l?: "info"|"warn"|"error"|"success", detail?: string) =>
                                 encodingStore.log(m, l, detail),

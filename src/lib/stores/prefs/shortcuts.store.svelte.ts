@@ -11,6 +11,7 @@ export type ShortcutId =
   | "toggle-sidebar"
   | "add-files"
   | "scan-folder"
+  | "extract-subs"
   | "focus-search"
   | "start-encoding"
   | "pause-resume"
@@ -47,6 +48,7 @@ const STORAGE_KEY = "rencodex.shortcuts.v1";
 export const DEFAULTS: ShortcutDef[] = [
   { id: "add-files",       group: "Fichiers",   description: "Ajouter des fichiers",                       binding: { ctrl: true, key: "o" } },
   { id: "scan-folder",     group: "Fichiers",   description: "Scanner un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
+  { id: "extract-subs",    group: "Fichiers",   description: "Extraire les sous-titres (ouvre le panneau d'extraction)", binding: { ctrl: true, key: "e" } },
   { id: "focus-search",    group: "Fichiers",   description: "Rechercher / filtrer (champ de l'onglet actif)",  binding: { ctrl: true, key: "f" } },
   { id: "delete-selected", group: "Fichiers",   description: "Supprimer le(s) fichier(s) sélectionné(s)", binding: { key: "Delete" } },
   { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },

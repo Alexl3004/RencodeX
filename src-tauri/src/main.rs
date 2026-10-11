@@ -217,6 +217,9 @@ fn main() {
             commands::files::recover_from_crash,
             commands::files::cancel_subtitle_extraction,
             commands::files::reset_subtitle_extraction,
+            commands::extraction::probe_extraction_plan,
+            commands::extraction::run_extraction,
+            commands::extraction::reveal_in_explorer,
             commands::files::generate_thumbnail, 
             // groupes de release
             commands::groups::get_known_groups,

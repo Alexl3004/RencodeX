@@ -239,6 +239,29 @@ function createStats() {
     await persist();
   }
 
+  /**
+   * Enregistre un lot d'extraction à partir du résultat réel du backend
+   * (fichiers lancés / fichiers avec au moins une piste écrite / pistes écrites),
+   * contrairement à `recordExtraction` qui devinait d'après les langues cochées.
+   */
+  async function recordExtractionBatch(launched: number, okFiles: number, tracks: number) {
+    totalExtractLaunched += launched;
+    totalExtractedFiles  += okFiles;
+    totalTracksExtracted += tracks;
+
+    if (okFiles > 0) {
+      const newSession: ExtractSession = {
+        date:   new Date().toISOString(),
+        files:  okFiles,
+        tracks,
+      };
+      extractSessions = [newSession, ...extractSessions].slice(0, MAX_SESSIONS);
+    }
+
+    lastUpdated = new Date().toISOString();
+    await persist();
+  }
+
   // ── Reset ────────────────────────────────────────────────────────────────
 
   async function reset() {
@@ -300,6 +323,7 @@ function createStats() {
     loadEncodedFiles,
     recordSummary,
     recordExtraction,
+    recordExtractionBatch,
     reset,
   };
 }

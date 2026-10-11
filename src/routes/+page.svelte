@@ -16,6 +16,7 @@
   import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
   import Dashboard from "$components/dashboard/Dashboard.svelte";
   import LogConsole from "$components/Log/LogConsole.svelte";
+  import ExtractionDrawer from "$components/extraction/ExtractionDrawer.svelte";
   import Settings from "$components/setting/Settings.svelte";
   import { stats } from "$lib/stores/app/stats.svelte";
   import { saveNavMemory } from "$lib/stores/app/nav.svelte";
@@ -235,6 +236,9 @@
       <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
       <div class="progress-dock"><ProgressStrip /></div>
+
+      <!-- Drawer d'extraction de sous-titres (non modal, superposé au contenu) -->
+      <ExtractionDrawer />
     </div>
   </div>
 </div>
@@ -370,6 +374,7 @@
 
   /* ── Zone de contenu ────────────────────────────────────────────────────── */
   .view-area {
+    position: relative; /* ancre du drawer d'extraction */
     flex: 1 1 0;
     min-width: 0;
     display: flex;

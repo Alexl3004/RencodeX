@@ -9,6 +9,7 @@
   import { presetSummary } from "$lib/stores/encoding/filePreset";
   import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
   import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import {
     Tag,
@@ -449,10 +450,11 @@
   }
 
   function extractSubs(file: AppFile) {
-    if (!file.sub_langs.length || encoder.extractingSubs) return;
+    if (!file.sub_langs.length) return;
     onclose();
-    encoder.setExtractSelection([file.path]);
-    encoder.startSubtitleExtraction();
+    // Ouvre le drawer d'extraction pour ce fichier (plan + options) ;
+    // si une extraction tourne déjà, le drawer s'ouvre simplement sur sa progression.
+    void extraction.openFor([file.path]);
   }
 
   // ── Fichier en échec d'encodage ───────────────────────────────────────────
@@ -841,7 +843,6 @@
         class="ctx-item"
         role="menuitem"
         tabindex="-1"
-        disabled={encoder.extractingSubs}
         onclick={() => extractSubs(menu!.file)}
       >
         {#if encoder.extractingSubs}
@@ -849,7 +850,7 @@
         {:else}
           <FileDown class="w-3.5 h-3.5 shrink-0" />
         {/if}
-        Extraire les sous-titres
+        {encoder.extractingSubs ? "Extraction en cours…" : "Extraire les sous-titres…"}
         <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
       </button>
     {/if}

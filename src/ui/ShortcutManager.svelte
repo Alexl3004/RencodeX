@@ -9,6 +9,7 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { sidebar } from "$lib/stores/app/sidebar.svelte";
   import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
   import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
@@ -96,6 +97,11 @@
     },
     "add-files":      () => { pickFiles(); },
     "scan-folder":    () => { pickFolder(); },
+    "extract-subs":   () => {
+      // Ouvre le drawer d'extraction (ou le ré-affiche s'il tourne déjà).
+      if (encoder.encoding) return false;
+      void extraction.openForSelection();
+    },
     "start-encoding": () => {
       // Même règle que la barre d'outils : sans fichier prêt, le bouton devient « Réessayer ».
       const targets = encoder.encodeSelectionMode && encoder.selectedForEncoding.size > 0
