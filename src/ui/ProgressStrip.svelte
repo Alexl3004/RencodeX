@@ -21,6 +21,7 @@
     ChevronRight,
     CircleCheck,
     Clock,
+    PanelRightOpen,
     PauseCircle,
     Subtitles,
     XCircle,
@@ -40,6 +41,7 @@
   let sp = $derived(encoder.subExtractProgress);
   let s = $derived(encoder.summary);
   let paused = $derived(encoder.paused);
+  let extractPaused = $derived(encoder.extractPaused);
 
   let activeFiles = $derived(
     selectActiveFiles(encoder.files, {
@@ -73,7 +75,7 @@
       if (paused) return "Encodage en pause";
       return p ? `Encodage en cours, fichier ${p.file_index + 1} sur ${p.file_total}` : "Encodage en cours";
     }
-    if (mode === "extracting") return "Extraction des sous-titres en cours";
+    if (mode === "extracting") return extractPaused ? "Extraction des sous-titres en pause" : "Extraction des sous-titres en cours";
     if (mode === "summary" && view) {
       return view.wasCancelled
         ? "Encodage annulé"
@@ -124,7 +126,7 @@
 <span class="sr-only" aria-live="polite" aria-atomic="true">{announce}</span>
 
 <!-- Conteneur toujours rendu : réserve la place, rien ne bouge entre les états -->
-<div class="strip" class:strip--paused={mode === "encoding" && paused}>
+<div class="strip" class:strip--paused={(mode === "encoding" && paused) || (mode === "extracting" && extractPaused)}>
 
   <!-- ══ ENCODAGE ══ -->
   {#if mode === "encoding"}
@@ -194,7 +196,11 @@
   <!-- ══ EXTRACTION SOUS-TITRES ══ -->
   {:else if mode === "extracting"}
     <div class="line">
-      <span class="dot dot-pulse" aria-hidden="true"></span>
+      {#if extractPaused}
+        <PauseCircle class="ico" style="color: var(--color-warning);" aria-hidden="true" />
+      {:else}
+        <span class="dot dot-pulse" aria-hidden="true"></span>
+      {/if}
       {#if sp && sp.file_total > 1}
         <span class="counter">{sp.file_index + 1}/{sp.file_total}</span>
       {/if}
@@ -214,6 +220,16 @@
           <span class="trunc">{outputName(nextSubFile)}</span>
         </span>
       {/if}
+      <button
+        type="button"
+        class="details-btn"
+        onclick={() => encoder.showExtractionPanel()}
+        title="Afficher le panneau d'extraction"
+        aria-label="Afficher le panneau d'extraction"
+      >
+        <PanelRightOpen class="ico-sm" aria-hidden="true" />
+        <span class="opt-wide">Détails</span>
+      </button>
     </div>
 
   <!-- ══ RÉSUMÉ ══ -->
@@ -383,6 +399,14 @@
     transition: width calc(0.3s * var(--motion-scale, 1)) ease;
   }
   .bar--muted .bar-fill { background: var(--color-subtext); }
+  .details-btn {
+    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: auto;
+    padding: 2px 8px; border-radius: var(--radius-sm); cursor: pointer;
+    border: 1px solid var(--color-border); background: var(--color-surface);
+    color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 600;
+  }
+  .details-btn:hover { color: var(--color-text); border-color: var(--color-subtext2); }
+  .details-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .strip--paused .bar-fill { background: var(--color-warning); }
   .strip--paused .meta b,
   .strip--paused .pct { opacity: 0.6; }

@@ -28,5 +28,6 @@ describe("getSubExtractStatus", () => {
     expect(getSubExtractStatus(makeFile({ sub_extract_status: "done" })).label).toBe("Extraits");
     expect(getSubExtractStatus(makeFile({ sub_extract_status: "error" })).label).toBe("Erreur extraction");
     expect(getSubExtractStatus(makeFile({ sub_extract_status: "none" })).label).toBe("");
+    expect(getSubExtractStatus(makeFile({ sub_extract_status: "paused" })).label).toBe("Extraction en pause");
   });
 });

@@ -15,7 +15,6 @@
     Play,
     Pause,
     SkipForward,
-    FileDown,
     RotateCcw,
     X,
   } from "@lucide/svelte";
@@ -128,32 +127,13 @@
   let showRetrySide = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount > 0);
   let encodeLabel = $derived(`Encoder (${encodeTargetCount})`);
 
-  let extractTargetCount = $derived(
-    encoder.extractSelectionMode && encoder.selectedForExtraction.size > 0
-      ? encoder.selectedForExtraction.size
-      : encoder.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0).length,
-  );
-  let extractLabel = $derived(`Extraire (${extractTargetCount})`);
-
-  let hasExtractable = $derived(
-    encoder.files.some((f) => f.status === "ready" && f.sub_langs.length > 0),
-  );
-  let canExtract = $derived(
-    !encoder.encoding &&
-      !encoder.extractingSubs &&
-      hasExtractable &&
-      encoder.selSubs.size > 0 &&
-      !(encoder.extractSelectionMode && encoder.selectedForExtraction.size === 0),
-  );
-
   // « Suivant » n'a de sens que s'il reste d'autres fichiers dans le lot.
   let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
 
-  // Bouton d'extraction : affiché seulement quand il est utile (ou en cours).
-  let showExtract = $derived(
-    encoder.showExtractButton &&
-      (encoder.extractingSubs || (!encoder.encoding && hasExtractable)),
-  );
+  // Contrôles d'extraction (pause / annuler / suivant) : seulement pendant une extraction.
+  // Le lancement et le ré-affichage du panneau passent par le menu contextuel,
+  // Ctrl+E et la barre de progression.
+  let showExtract = $derived(encoder.extractingSubs);
 </script>
 
 <!--
@@ -297,27 +277,41 @@
 
     <div class="tb-sep" aria-hidden="true"></div>
 
-    <!-- Extraction des sous-titres : « Extraire » devient « Annuler » pendant l'extraction -->
+    <!-- Extraction des sous-titres en cours : « Pause » + « Annuler » + « Suivant » -->
     {#if showExtract}
       <div class="tb-group">
         {#if encoder.extractingSubs}
           <button
+            onclick={() => (encoder.extractPaused ? encoder.resumeSubtitleExtraction() : encoder.pauseSubtitleExtraction())}
+            class="tb-btn tb-ico"
+            aria-label={encoder.extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}
+            title={withShortcut(encoder.extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause", "pause-resume")}
+          >
+            {#if encoder.extractPaused}
+              <Play class="tb-icon" />
+              <span>Reprendre</span>
+            {:else}
+              <Pause class="tb-icon" />
+              <span>Pause</span>
+            {/if}
+          </button>
+          <button
             onclick={() => encoder.cancelSubtitleExtraction()}
-            class="tb-btn tb-wide tb-btn--danger"
+            class="tb-btn tb-ico tb-btn--danger"
+            aria-label="Annuler l'extraction"
             title="Annuler l'extraction"
           >
             <X class="tb-icon" />
             <span>Annuler</span>
           </button>
-        {:else}
           <button
-            onclick={() => encoder.startSubtitleExtraction()}
-            disabled={!canExtract}
-            class="tb-btn tb-wide"
-            title={withShortcut(`${extractLabel} — ouvre le panneau d'extraction`, "extract-subs")}
+            onclick={() => encoder.skipSubtitleExtraction()}
+            class="tb-btn tb-ico"
+            aria-label="Suivant"
+            title="Ignorer ce fichier et passer au suivant"
           >
-            <FileDown class="tb-icon" />
-            <span>{extractLabel}</span>
+            <SkipForward class="tb-icon" />
+            <span>Suivant</span>
           </button>
         {/if}
       </div>

@@ -76,7 +76,8 @@ export interface ExtractEvent {
   out_path: string | null;
 }
 
-export type ExtractPhase = "idle" | "probing" | "ready" | "running" | "done";
+/** `paused` : extraction suspendue (process FFmpeg gelé), reprenable ou annulable. */
+export type ExtractPhase = "idle" | "probing" | "ready" | "running" | "paused" | "done";
 
 /** Clé unique d'une piste dans le plan. */
 export const trackId = (path: string, key: string) => `${path}::${key}`;

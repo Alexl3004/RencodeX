@@ -153,6 +153,16 @@ pub static FILE_TOTAL: AtomicUsize = AtomicUsize::new(0);
 /// côté Rust avant de lancer FFmpeg pour un kill immédiat.
 pub static CANCEL_EXTRACTION: AtomicBool = AtomicBool::new(false);
 
+/// `true` quand le process FFmpeg d'extraction est suspendu (pause).
+/// Écrit par `pause_extraction_process` / `resume_extraction_process`,
+/// remis à `false` par l'annulation, le skip et `reset_extraction_state`.
+pub static EXTRACTION_PAUSE: AtomicBool = AtomicBool::new(false);
+
+/// `true` quand le fichier d'extraction courant a été volontairement ignoré
+/// (bouton « Suivant »). Distinct de `CANCEL_EXTRACTION` : la boucle continue
+/// vers le fichier suivant. Remis à `false` en tête de chaque fichier.
+pub static EXTRACTION_SKIP: AtomicBool = AtomicBool::new(false);
+
 /// `true` quand le bot Discord est authentifié et prêt.
 /// Écrit depuis le handler `ready` du bot, lu par la commande `get_bot_status`.
 pub static BOT_CONNECTED: AtomicBool = AtomicBool::new(false);
@@ -476,7 +486,14 @@ pub fn request_cancel_extraction() {
     // Tuer le process FFmpeg d'extraction en cours s'il existe.
     let pid = EXTRACTION_PID.swap(NO_PID, Ordering::AcqRel);
     if pid == NO_PID {
+        EXTRACTION_PAUSE.store(false, Ordering::Release);
         return;
+    }
+
+    // Process suspendu : on le réveille d'abord pour qu'il relâche ses handles
+    // sur les fichiers `.part` avant d'être tué (même logique que l'encodage).
+    if EXTRACTION_PAUSE.swap(false, Ordering::AcqRel) {
+        resume_process(pid);
     }
 
     #[cfg(target_os = "windows")]
@@ -502,6 +519,88 @@ pub fn request_cancel_extraction() {
 pub fn reset_extraction_state() {
     EXTRACTION_PID.store(NO_PID, Ordering::Relaxed);
     CANCEL_EXTRACTION.store(false, Ordering::Relaxed);
+    EXTRACTION_PAUSE.store(false, Ordering::Relaxed);
+    EXTRACTION_SKIP.store(false, Ordering::Relaxed);
+}
+
+/// Suspend le process FFmpeg d'extraction en cours.
+///
+/// Retourne `true` si la suspension a réussi. Ne fait rien si aucun process
+/// n'est actif, s'il est déjà en pause ou si une annulation est demandée.
+pub fn pause_extraction_process() -> bool {
+    if CANCEL_EXTRACTION.load(Ordering::Acquire)
+        || EXTRACTION_PAUSE.load(Ordering::Acquire)
+    {
+        return false;
+    }
+    let pid = EXTRACTION_PID.load(Ordering::Acquire);
+    if pid == NO_PID {
+        return false;
+    }
+    let ok = suspend_process(pid);
+    if ok {
+        EXTRACTION_PAUSE.store(true, Ordering::Release);
+    }
+    ok
+}
+
+/// Reprend le process FFmpeg d'extraction suspendu.
+pub fn resume_extraction_process() -> bool {
+    if !EXTRACTION_PAUSE.load(Ordering::Acquire) {
+        return false;
+    }
+    let pid = EXTRACTION_PID.load(Ordering::Acquire);
+    if pid == NO_PID {
+        // Le process a disparu entre-temps : plus rien à reprendre.
+        EXTRACTION_PAUSE.store(false, Ordering::Release);
+        return false;
+    }
+    let ok = resume_process(pid);
+    if ok {
+        EXTRACTION_PAUSE.store(false, Ordering::Release);
+    }
+    ok
+}
+
+/// Ignore le fichier d'extraction en cours : tue son process FFmpeg sans
+/// annuler le lot (la boucle passe au fichier suivant).
+///
+/// `EXTRACTION_SKIP` est positionné AVANT le kill pour que `run_ffmpeg`, qui
+/// se réveille à la mort du process, le voie à coup sûr.
+/// Retourne `true` si un process a bien été visé.
+pub fn skip_extraction_process() -> bool {
+    if CANCEL_EXTRACTION.load(Ordering::Acquire) {
+        return false;
+    }
+    let pid = EXTRACTION_PID.swap(NO_PID, Ordering::AcqRel);
+    if pid == NO_PID {
+        return false;
+    }
+    EXTRACTION_SKIP.store(true, Ordering::Release);
+
+    // Process suspendu : réveil avant le kill, puis la pause est terminée.
+    if EXTRACTION_PAUSE.swap(false, Ordering::AcqRel) {
+        resume_process(pid);
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+        use windows::Win32::Foundation::CloseHandle;
+        unsafe {
+            if let Ok(handle) = OpenProcess(PROCESS_TERMINATE, false, pid) {
+                let _ = TerminateProcess(handle, 1);
+                let _ = CloseHandle(handle);
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    unsafe {
+        libc::kill(pid as i32, libc::SIGKILL);
+    }
+
+    true
 }
 
 /// PID du process FFmpeg d'extraction en cours. Vaut `NO_PID` si absent.

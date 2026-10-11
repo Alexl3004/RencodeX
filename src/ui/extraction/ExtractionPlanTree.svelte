@@ -4,7 +4,7 @@
   Entrée sur un fichier = (dé)cocher toutes ses pistes.
 -->
 <script lang="ts">
-  import { ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, Image as ImageIcon } from "@lucide/svelte";
+  import { ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { trackId, type PlanFile, type PlanTrack } from "$lib/stores/extraction/extraction.types";
   import { fileName, trackBadges } from "$lib/stores/extraction/extractionModel";
@@ -118,7 +118,8 @@
                   {/if}
                 </span>
                 <span class="state" aria-live="off">
-                  {#if st === "running"}<l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2><span class="sr-only">En cours</span>
+                  {#if st === "running" && extraction.paused}<PauseCircle class="w-4 h-4 st-warn" /><span class="sr-only">En pause</span>
+                  {:else if st === "running"}<l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2><span class="sr-only">En cours</span>
                   {:else if st === "ok"}<CircleCheck class="w-4 h-4 st-ok" /><span class="sr-only">Extrait</span>
                   {:else if st === "error"}<CircleAlert class="w-4 h-4 st-err" /><span class="sr-only">Erreur</span>
                   {:else if st === "skipped"}<CircleSlash class="w-4 h-4 st-muted" /><span class="sr-only">Ignoré</span>
@@ -135,6 +136,7 @@
 </div>
 
 <style>
+  :global(.st-warn) { color: var(--color-warning); }
   .tree { display: flex; flex-direction: column; gap: 6px; }
   .file { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
   .file-head { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: color-mix(in srgb, var(--color-panel) 60%, var(--color-surface)); }

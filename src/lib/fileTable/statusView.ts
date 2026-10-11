@@ -50,6 +50,8 @@ export function getCopyWarning(
 
 export function getSubExtractStatus(file: AppFile): { label: string; color: string } {
   switch (file.sub_extract_status) {
+    case "paused":
+      return { label: "Extraction en pause", color: "text-[var(--color-warning)]" };
     case "done":
       return { label: "Extraits", color: "text-[var(--color-success)]" };
     case "error":

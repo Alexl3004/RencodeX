@@ -19,7 +19,7 @@ use tauri::Emitter;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 
 use super::settings::load_config;
-use crate::state::{CANCEL_EXTRACTION, EXTRACTION_PID};
+use crate::state::{CANCEL_EXTRACTION, EXTRACTION_PID, EXTRACTION_SKIP};
 use crate::utils::resolve_config;
 
 const NO_PID: u32 = u32::MAX;
@@ -443,7 +443,21 @@ struct Job<'a> {
 
 enum FfErr {
     Cancelled,
+    /// Fichier ignoré volontairement (bouton « Suivant ») : pas une erreur.
+    Skipped,
     Failed(String),
+}
+
+const SKIPPED_MSG: &str = "Ignoré manuellement";
+
+fn skipped_result(path: &str, j: &Job<'_>) -> TrackResult {
+    TrackResult {
+        path: path.to_string(),
+        key: j.track.key.clone(),
+        status: "skipped".into(),
+        out_path: j.final_path.to_string_lossy().to_string(),
+        error: Some(SKIPPED_MSG.into()),
+    }
 }
 
 fn last_error_line(stderr: &str) -> String {
@@ -539,6 +553,9 @@ async fn run_ffmpeg(
     if CANCEL_EXTRACTION.load(Ordering::Acquire) {
         return Err(FfErr::Cancelled);
     }
+    if EXTRACTION_SKIP.swap(false, Ordering::AcqRel) {
+        return Err(FfErr::Skipped);
+    }
     match status {
         Ok(s) if s.success() => Ok(()),
         Ok(s) => {
@@ -602,6 +619,8 @@ pub async fn run_extraction(
             cancelled = true;
             break;
         }
+        // Un « Suivant » tardif visant le fichier précédent ne doit pas toucher celui-ci.
+        EXTRACTION_SKIP.store(false, Ordering::Release);
         let _ = app.emit("subextract-progress", ExtractEvent::new("file_start", fi, total, &file.path));
 
         // 1) Résolution des sorties (re-vérifie le disque : l'état a pu changer
@@ -663,9 +682,20 @@ pub async fn run_extraction(
                     results.extend(file_results);
                     break 'files;
                 }
-                Err(FfErr::Failed(msg)) if jobs.len() > 1 => {
+                Err(FfErr::Skipped) => {
                     cleanup_parts(&refs);
                     for j in &jobs {
+                        file_results.push(skipped_result(&file.path, j));
+                    }
+                }
+                Err(FfErr::Failed(msg)) if jobs.len() > 1 => {
+                    cleanup_parts(&refs);
+                    let mut skip_rest = false;
+                    for j in &jobs {
+                        if skip_rest {
+                            file_results.push(skipped_result(&file.path, j));
+                            continue;
+                        }
                         let one = [j];
                         match run_ffmpeg(&cfg.ffmpeg_path, &file.path, &one, file.duration_secs, &mut emit_pct).await {
                             Ok(()) => file_results.push(finalize(&file.path, j)),
@@ -674,6 +704,11 @@ pub async fn run_extraction(
                                 cancelled = true;
                                 results.extend(file_results);
                                 break 'files;
+                            }
+                            Err(FfErr::Skipped) => {
+                                cleanup_parts(&one);
+                                file_results.push(skipped_result(&file.path, j));
+                                skip_rest = true;
                             }
                             Err(FfErr::Failed(m)) => {
                                 cleanup_parts(&one);
@@ -728,6 +763,27 @@ pub async fn run_extraction(
         elapsed_ms: started.elapsed().as_millis() as u64,
         results,
     })
+}
+
+// ─── Contrôle de l'extraction en cours ───────────────────────────────────────
+
+/// Met en pause le process FFmpeg d'extraction. `true` si la pause a réussi.
+#[tauri::command]
+pub fn pause_extraction() -> bool {
+    crate::state::pause_extraction_process()
+}
+
+/// Reprend une extraction en pause. `true` si la reprise a réussi.
+#[tauri::command]
+pub fn resume_extraction() -> bool {
+    crate::state::resume_extraction_process()
+}
+
+/// Ignore le fichier en cours d'extraction et passe au suivant.
+/// `true` si un process a bien été interrompu.
+#[tauri::command]
+pub fn skip_extraction() -> bool {
+    crate::state::skip_extraction_process()
 }
 
 /// Ouvre l'Explorateur Windows en sélectionnant le fichier (ou le dossier).

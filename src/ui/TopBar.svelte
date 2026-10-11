@@ -79,7 +79,7 @@
   let globalStatus = $derived(summarizeGlobalStatus({
     files: encoder.files,
     encoding: encoder.encoding,
-    paused: encoder.paused,
+    paused: encoder.paused || encoder.extractPaused,
     extracting: encoder.extractingSubs,
     percent: encoder.progress?.percent ?? null,
   }));

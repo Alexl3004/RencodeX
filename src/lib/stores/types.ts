@@ -245,7 +245,7 @@ export interface AppFile {
   /** Encodé en copie vidéo (remux) : un gain proche de 0 % est normal, pas un bug. */
   video_copy?: boolean;
   cleaned?: CleanedName;
-  sub_extract_status: "none" | "extracting" | "done" | "error";
+  sub_extract_status: "none" | "extracting" | "paused" | "done" | "error";
   sub_extract_error?: string;
   hdr_format?: string;
   color_primaries?: string;

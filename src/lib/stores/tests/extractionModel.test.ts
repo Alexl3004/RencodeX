@@ -8,6 +8,8 @@ import {
   summaryText,
   formatElapsed,
   fileName,
+  isActivePhase,
+  fileEndStatus,
 } from "../extraction/extractionModel";
 import { trackId, type PlanTrack, type PlanFile } from "../extraction/extraction.types";
 
@@ -85,5 +87,22 @@ describe("libellés", () => {
     expect(formatElapsed(800)).toBe("800 ms");
     expect(formatElapsed(2500)).toBe("2.5 s");
     expect(fileName("C:\\a\\b.mkv")).toBe("b.mkv");
+  });
+});
+
+describe("isActivePhase", () => {
+  it("running et paused sont actifs, le reste non", () => {
+    expect(isActivePhase("running")).toBe(true);
+    expect(isActivePhase("paused")).toBe(true);
+    for (const p of ["idle", "probing", "ready", "done"] as const) expect(isActivePhase(p)).toBe(false);
+  });
+});
+
+describe("fileEndStatus", () => {
+  it("erreur prioritaire, tout ignoré = rien, sinon terminé", () => {
+    expect(fileEndStatus(["ok", "error"])).toBe("error");
+    expect(fileEndStatus(["skipped", "skipped"])).toBe("none");
+    expect(fileEndStatus(["ok", "skipped"])).toBe("done");
+    expect(fileEndStatus(["ok"])).toBe("done");
   });
 });

@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "test": "svelte-kit sync && vitest run",
     "test:watch": "vitest",
+    "test:back": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:all": "npm run test && npm run test:back",
     "tauri": "tauri"
   },
   "dependencies": {

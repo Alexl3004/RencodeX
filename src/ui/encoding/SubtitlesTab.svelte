@@ -164,21 +164,6 @@
   <div class="section">
     <span class="section-label">Extraction</span>
 
-    <!-- Bouton d'extraction -->
-    <div class="field">
-      <span class="field-label">Bouton dans la barre de contrôle</span>
-      <button
-        type="button"
-        class="toggle-row {encoder.showExtractButton ? 'toggle-row--on' : ''}"
-        onclick={() => encoder.setShowExtractButton(!encoder.showExtractButton)}
-      >
-        <span class="toggle-dot"></span>
-        <span class="toggle-row-label">
-          {encoder.showExtractButton ? 'Bouton « Extraire » visible' : 'Bouton « Extraire » masqué'}
-        </span>
-      </button>
-    </div>
-
     <!-- Format + Nommage côte à côte -->
     <div class="field-2col">
       <div class="field">
@@ -443,38 +428,6 @@
     grid-template-columns: 1fr 1fr;
     gap: 16px;
   }
-
-  /* Toggle on/off */
-  .toggle-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 14px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    cursor: pointer;
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    color: var(--color-subtext);
-    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
-  }
-  .toggle-row:hover { border-color: var(--color-subtext2); }
-  .toggle-row--on {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface));
-    color: var(--color-accent);
-  }
-  .toggle-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--color-border);
-    flex-shrink: 0;
-    transition: background calc(0.12s * var(--motion-scale, 1));
-  }
-  .toggle-row--on .toggle-dot { background: var(--color-accent); }
-  .toggle-row-label { flex: 1; }
 
   /* Segments */
   .seg-group {

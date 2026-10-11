@@ -7,7 +7,7 @@
 <script lang="ts">
   import { fly } from "svelte/transition";
   import { tick } from "svelte";
-  import { X, FileDown, Ban, ArrowLeft } from "@lucide/svelte";
+  import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward } from "@lucide/svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import ExtractionOptions from "./ExtractionOptions.svelte";
   import ExtractionPlanTree from "./ExtractionPlanTree.svelte";
@@ -19,7 +19,9 @@
   let opener: HTMLElement | null = null;
 
   const phase = $derived(extraction.phase);
-  const running = $derived(phase === "running");
+  const paused = $derived(phase === "paused");
+  /** En cours OU en pause : le lot n'est pas terminé, les réglages restent verrouillés. */
+  const running = $derived(phase === "running" || paused);
   const c = $derived(extraction.counts);
   const prog = $derived(extraction.progress);
 
@@ -47,7 +49,7 @@
 
   const live = $derived(
     running && prog
-      ? `Extraction : fichier ${prog.fileIndex + 1} sur ${prog.fileTotal}`
+      ? `${paused ? "Extraction en pause" : "Extraction"} : fichier ${prog.fileIndex + 1} sur ${prog.fileTotal}`
       : phase === "done" && extraction.summary
         ? `Extraction terminée : ${extraction.summary.ok} extrait(s), ${extraction.summary.errors} erreur(s)`
         : "",
@@ -57,7 +59,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 {#if extraction.open}
-  <aside
+  <div
     bind:this={panel}
     class="drawer"
     role="dialog"
@@ -94,13 +96,20 @@
             <strong>{c.selected}</strong> piste{c.selected > 1 ? "s" : ""} à extraire
             {#if c.skippedImage > 0} · {c.skippedImage} image{c.skippedImage > 1 ? "s" : ""} ignorée{c.skippedImage > 1 ? "s" : ""}{/if}
             {#if c.exists > 0} · {c.exists} existante{c.exists > 1 ? "s" : ""}{/if}
+            {#if extraction.plan.length > 1 && phase === "ready"}
+              <span class="bulk">
+                <button type="button" class="link" onclick={() => extraction.setAll(true)}>Tout cocher</button>
+                <button type="button" class="link" onclick={() => extraction.setAll(false)}>Tout décocher</button>
+              </span>
+            {/if}
           {:else if running && prog}
             Fichier <strong>{prog.fileIndex + 1}/{prog.fileTotal}</strong> · {fileName(prog.path)}
+            {#if paused}<span class="paused-tag">En pause</span>{/if}
           {/if}
         </div>
 
         {#if running && prog}
-          <div class="bar" role="progressbar" aria-label="Progression du fichier en cours"
+          <div class="bar" class:bar--paused={paused} role="progressbar" aria-label="Progression du fichier en cours"
             aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(prog.percent)}>
             <div class="bar-fill" style:width="{prog.percent}%"></div>
           </div>
@@ -116,6 +125,15 @@
 
     <footer class="foot">
       {#if running}
+        <button type="button" class="btn"
+          onclick={() => (paused ? extraction.resume() : extraction.pause())}
+          title={paused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}>
+          {#if paused}<Play class="w-3.5 h-3.5" /> Reprendre{:else}<Pause class="w-3.5 h-3.5" /> Pause{/if}
+        </button>
+        <button type="button" class="btn" onclick={() => extraction.skip()}
+          title="Ignorer ce fichier et passer au suivant">
+          <SkipForward class="w-3.5 h-3.5" /> Suivant
+        </button>
         <button type="button" class="btn btn--danger" onclick={() => extraction.cancel()}>
           <Ban class="w-3.5 h-3.5" /> Annuler
         </button>
@@ -134,7 +152,7 @@
         </button>
       {/if}
     </footer>
-  </aside>
+  </div>
 {/if}
 
 <style>
@@ -153,8 +171,13 @@
   .icon-btn:focus-visible, .btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
   .summary { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .bulk { margin-left: 8px; display: inline-flex; gap: 10px; }
+  .link { background: none; border: 0; padding: 0; color: var(--color-accent); font-size: inherit; cursor: pointer; text-decoration: underline; }
+  .link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
   .summary strong { color: var(--color-text); }
   .bar { height: 6px; border-radius: 3px; background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden; }
+  .bar--paused .bar-fill { background: var(--color-warning); }
+  .paused-tag { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-weight: 600; color: var(--color-warning); border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent); }
   .bar-fill { height: 100%; background: var(--color-accent); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .empty { padding: 28px 12px; text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
   .empty--err { color: var(--color-danger); }

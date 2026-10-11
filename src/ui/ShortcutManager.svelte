@@ -112,6 +112,11 @@
       else encoder.startEncoding();
     },
     "pause-resume":   () => {
+      if (encoder.extractingSubs) {
+        if (encoder.extractPaused) encoder.resumeSubtitleExtraction();
+        else encoder.pauseSubtitleExtraction();
+        return;
+      }
       if (!encoder.encoding) return false; // évite les conflits de scroll
       if (encoder.paused) encoder.resumeEncoding();
       else encoder.pauseEncoding();

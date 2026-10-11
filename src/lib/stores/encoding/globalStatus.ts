@@ -44,7 +44,11 @@ export function summarizeGlobalStatus(i: GlobalInput): GlobalStatus {
       label: join([head, !i.paused && pct, queued > 0 && `${queued} en attente`, errPart]),
     };
   }
-  if (i.extracting) return { kind: "encoding", label: "Extraction des sous-titres" };
+  if (i.extracting) {
+    return i.paused
+      ? { kind: "paused", label: "Extraction en pause" }
+      : { kind: "encoding", label: "Extraction des sous-titres" };
+  }
 
   if (i.files.length === 0) return { kind: "idle", label: "Inactif" };
 

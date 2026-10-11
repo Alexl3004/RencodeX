@@ -219,6 +219,9 @@ fn main() {
             commands::files::reset_subtitle_extraction,
             commands::extraction::probe_extraction_plan,
             commands::extraction::run_extraction,
+            commands::extraction::pause_extraction,
+            commands::extraction::resume_extraction,
+            commands::extraction::skip_extraction,
             commands::extraction::reveal_in_explorer,
             commands::files::generate_thumbnail, 
             // groupes de release

@@ -449,12 +449,30 @@
     }
   }
 
-  function extractSubs(file: AppFile) {
-    if (!file.sub_langs.length) return;
+  /**
+   * Fichiers visés par l'extraction : la sélection multiple (mode extraction, sinon
+   * sélection d'encodage) si le fichier cliqué en fait partie, sinon lui seul.
+   * Seuls les fichiers avec des sous-titres intégrés sont retenus.
+   */
+  let extractTargets = $derived.by<AppFile[]>(() => {
+    if (!menu) return [];
+    const path = menu.file.path;
+    const ext = encoder.selectedForExtraction;
+    const enc = encoder.selectedForEncoding;
+    let paths: Set<string> | null = null;
+    if (ext.size > 1 && ext.has(path)) paths = ext;
+    else if (enc.size > 1 && enc.has(path)) paths = enc;
+    const list = paths ? encoder.files.filter((f) => paths!.has(f.path)) : [menu.file];
+    return list.filter((f) => f.sub_langs.length > 0);
+  });
+
+  function extractSubs() {
+    const paths = extractTargets.map((f) => f.path);
+    if (paths.length === 0) return;
     onclose();
-    // Ouvre le drawer d'extraction pour ce fichier (plan + options) ;
+    // Ouvre le drawer d'extraction pour ces fichiers (plan + options) ;
     // si une extraction tourne déjà, le drawer s'ouvre simplement sur sa progression.
-    void extraction.openFor([file.path]);
+    void extraction.openFor(paths);
   }
 
   // ── Fichier en échec d'encodage ───────────────────────────────────────────
@@ -843,14 +861,18 @@
         class="ctx-item"
         role="menuitem"
         tabindex="-1"
-        onclick={() => extractSubs(menu!.file)}
+        onclick={extractSubs}
       >
         {#if encoder.extractingSubs}
           <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
         {:else}
           <FileDown class="w-3.5 h-3.5 shrink-0" />
         {/if}
-        {encoder.extractingSubs ? "Extraction en cours…" : "Extraire les sous-titres…"}
+        {encoder.extractingSubs
+          ? "Extraction en cours…"
+          : extractTargets.length > 1
+            ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
+            : "Extraire les sous-titres…"}
         <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
       </button>
     {/if}

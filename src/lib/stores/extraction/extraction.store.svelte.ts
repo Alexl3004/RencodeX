@@ -31,7 +31,9 @@ import {
 import {
   baseNameFor,
   countPlan,
+  fileEndStatus,
   fileName,
+  isActivePhase,
   isTrackSelected,
   summaryText,
 } from "./extractionModel";
@@ -116,7 +118,7 @@ function createExtractionStore() {
   // ── Ouverture ───────────────────────────────────────────────────────────
   async function openFor(paths: string[]) {
     open = true;
-    if (phase === "running") return; // on ré-affiche simplement la progression
+    if (isActivePhase(phase)) return; // on ré-affiche simplement la progression
     targetPaths = paths;
     overrides = new Map();
     summary = null;
@@ -128,6 +130,8 @@ function createExtractionStore() {
 
   /** Cible = sélection « extraction » de la table, sinon tous les fichiers prêts avec sous-titres. */
   async function openForSelection() {
+    // Extraction déjà en cours (ou en pause) : on ré-affiche simplement le panneau.
+    if (isActivePhase(phase)) { open = true; return; }
     const ready = filesStore.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0);
     const sel = filesStore.selectedForExtraction;
     const paths = (sel.size > 0 ? ready.filter((f) => sel.has(f.path)) : ready).map((f) => f.path);
@@ -139,10 +143,12 @@ function createExtractionStore() {
   }
 
   function close() { open = false; }
+  /** Ré-affiche le panneau sans toucher au lot (ex. après l'avoir fermé en cours d'extraction). */
+  function show() { open = true; }
 
   // ── Sondage ─────────────────────────────────────────────────────────────
   async function probe() {
-    if (phase === "running") return;
+    if (isActivePhase(phase)) return;
     const token = ++probeToken;
     phase = "probing";
     probeError = null;
@@ -168,7 +174,7 @@ function createExtractionStore() {
 
   /** Re-sonde après un changement d'option (anti-rebond : la saisie du dossier custom, etc.). */
   function scheduleProbe() {
-    if (phase === "running") return;
+    if (isActivePhase(phase)) return;
     if (probeTimer) clearTimeout(probeTimer);
     probeTimer = setTimeout(() => { void probe(); }, 150);
   }
@@ -187,13 +193,13 @@ function createExtractionStore() {
 
   // ── Sélection des pistes ────────────────────────────────────────────────
   function toggleTrack(path: string, t: PlanTrack) {
-    if (!t.extractable || t.collision === "exists_skip" || phase === "running") return;
+    if (!t.extractable || t.collision === "exists_skip" || isActivePhase(phase)) return;
     const m = new Map(overrides);
     m.set(trackId(path, t.key), !isSelected(path, t));
     overrides = m;
   }
   function setFileAll(path: string, on: boolean) {
-    if (phase === "running") return;
+    if (isActivePhase(phase)) return;
     const f = plan.find((x) => x.path === path);
     if (!f) return;
     const m = new Map(overrides);
@@ -203,8 +209,20 @@ function createExtractionStore() {
     overrides = m;
   }
 
+  /** Coche / décoche toutes les pistes extractibles de tous les fichiers du plan. */
+  function setAll(on: boolean) {
+    if (isActivePhase(phase)) return;
+    const m = new Map(overrides);
+    for (const f of plan) {
+      for (const t of f.tracks) {
+        if (t.extractable && t.collision !== "exists_skip") m.set(trackId(f.path, t.key), on);
+      }
+    }
+    overrides = m;
+  }
+
   // ── Exécution ───────────────────────────────────────────────────────────
-  function setFileStatus(path: string, status: "none" | "extracting" | "done" | "error", err?: string) {
+  function setFileStatus(path: string, status: "none" | "extracting" | "paused" | "done" | "error", err?: string) {
     filesStore.files = filesStore.files.map((f) =>
       f.path === path ? { ...f, sub_extract_status: status, sub_extract_error: err } : f,
     );
@@ -239,15 +257,16 @@ function createExtractionStore() {
       }
       case "file_end": {
         const f = plan.find((x) => x.path === ev.path);
-        const hasErr = !!f && f.tracks.some((t) => statuses[trackId(ev.path, t.key)] === "error");
-        setFileStatus(ev.path, hasErr ? "error" : "done", hasErr ? "Une ou plusieurs pistes ont échoué" : undefined);
+        const ran = f ? f.tracks.map((t) => statuses[trackId(ev.path, t.key)]).filter(Boolean) : [];
+        const end = fileEndStatus(ran);
+        setFileStatus(ev.path, end, end === "error" ? "Une ou plusieurs pistes ont échoué" : undefined);
         break;
       }
     }
   }
 
   async function start(onlyIds?: Set<string>) {
-    if (phase === "running") return;
+    if (isActivePhase(phase)) return;
     const runFiles = plan
       .map((f) => ({
         path: f.path,
@@ -331,9 +350,66 @@ function createExtractionStore() {
     await start(ids);
   }
 
-  async function cancel() {
+  /** Fichier en cours d'extraction (ou en pause) d'après la dernière progression. */
+  function currentPath(): string | null {
+    return progress?.path ?? null;
+  }
+
+  /** Met l'extraction en pause (process FFmpeg suspendu). */
+  async function pause() {
     if (phase !== "running") return;
-    await invoke("cancel_subtitle_extraction");
+    try {
+      const ok = await invoke<boolean>("pause_extraction");
+      // Le lot a pu se terminer pendant l'appel : on ne bascule que si on tournait encore.
+      if (ok && phase === "running") {
+        phase = "paused";
+        const p = currentPath();
+        if (p) setFileStatus(p, "paused");
+        encodingStore.log("Extraction mise en pause", "info");
+        toasts.warn("Extraction en pause");
+      } else if (!ok) {
+        encodingStore.log("Impossible de mettre l'extraction en pause (process introuvable ?)", "warn");
+      }
+    } catch (e) {
+      toasts.fail(e, { title: "Pause impossible" });
+    }
+  }
+
+  async function resume() {
+    if (phase !== "paused") return;
+    try {
+      const ok = await invoke<boolean>("resume_extraction");
+      if (ok && phase === "paused") {
+        phase = "running";
+        const p = currentPath();
+        if (p) setFileStatus(p, "extracting");
+        encodingStore.log("Extraction reprise", "info");
+      } else if (!ok) {
+        encodingStore.log("Impossible de reprendre l'extraction", "warn");
+      }
+    } catch (e) {
+      toasts.fail(e, { title: "Reprise impossible" });
+    }
+  }
+
+  /** Ignore le fichier en cours et passe au suivant (marche aussi depuis la pause). */
+  async function skip() {
+    if (!isActivePhase(phase)) return;
+    try {
+      const ok = await invoke<boolean>("skip_extraction");
+      if (ok) {
+        // Le backend a repris puis tué le process : plus de pause.
+        if (phase === "paused") phase = "running";
+        encodingStore.log("Fichier ignoré, passage au suivant", "info");
+      }
+    } catch (e) {
+      toasts.fail(e, { title: "Impossible d'ignorer ce fichier" });
+    }
+  }
+
+  async function cancel() {
+    if (!isActivePhase(phase)) return;
+    await invoke("cancel_subtitle_extraction"); // le backend reprend d'abord un process en pause
     encodingStore.log("Annulation de l'extraction demandée…", "warn");
   }
 
@@ -355,7 +431,9 @@ function createExtractionStore() {
   return {
     get open()        { return open; },
     get phase()       { return phase; },
-    get running()     { return phase === "running"; },
+    /** Extraction en cours — y compris en pause (le lot n'est pas terminé). */
+    get running()     { return isActivePhase(phase); },
+    get paused()      { return phase === "paused"; },
     get plan()        { return plan; },
     get probeError()  { return probeError; },
     get local()       { return local; },
@@ -376,6 +454,7 @@ function createExtractionStore() {
     isSelected,
     openFor,
     openForSelection,
+    show,
     close,
     probe,
     setLocal,
@@ -385,8 +464,12 @@ function createExtractionStore() {
     setCustomPath,
     toggleTrack,
     setFileAll,
+    setAll,
     start: () => start(),
     retryFailed,
+    pause,
+    resume,
+    skip,
     cancel,
     reveal,
     backToPlan,

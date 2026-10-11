@@ -239,6 +239,8 @@
       </div>
     {:else if file.status === "analysing"}
       <StatusPill tone="accent" spinner="line" spinnerSpeed={1.4}>{statusLabel}</StatusPill>
+    {:else if file.sub_extract_status === "paused"}
+      <StatusPill tone="warn">Extraction en pause</StatusPill>
     {:else if file.sub_extract_status === "extracting"}
       <StatusPill tone="accent" spinner="ring" spinnerSpeed={0.9}>Extraction…</StatusPill>
     {:else if file.status === "done" && file.result}

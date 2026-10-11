@@ -420,6 +420,7 @@ function createEncoder() {
     get currentCommand()     { return encodingStore.currentCommand; },
     get logs()               { return encodingStore.logs; },
     get extractingSubs()     { return extraction.running; },
+    get extractPaused()      { return extraction.paused; },
     get subExtractProgress() {
       const p = extraction.progress;
       if (!p) return null;
@@ -436,6 +437,10 @@ function createEncoder() {
     // Ouvre le drawer d'extraction (plan + options) au lieu de lancer à l'aveugle.
     startSubtitleExtraction:  () => extraction.openForSelection(),
     cancelSubtitleExtraction: () => extraction.cancel(),
+    showExtractionPanel:      () => extraction.show(),
+    pauseSubtitleExtraction:  () => extraction.pause(),
+    resumeSubtitleExtraction: () => extraction.resume(),
+    skipSubtitleExtraction:   () => extraction.skip(),
     clearLogs:                () => encodingStore.clearLogs(),
     log:                      (m: string, l?: "info"|"warn"|"error"|"success", detail?: string) =>
                                 encodingStore.log(m, l, detail),

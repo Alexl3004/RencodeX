@@ -806,7 +806,7 @@ function createFilesStore() {
       .map((f): AppFile => ({
         ...f,
         status: ["queued", "encoding", "cancelled"].includes(f.status) ? "ready" : f.status,
-        sub_extract_status: f.sub_extract_status === "extracting" ? "none" : f.sub_extract_status,
+        sub_extract_status: f.sub_extract_status === "extracting" || f.sub_extract_status === "paused" ? "none" : f.sub_extract_status,
         external_subs: f.external_subs ?? [],
       }));
     const keep = new Set(usable.map((f) => f.path));

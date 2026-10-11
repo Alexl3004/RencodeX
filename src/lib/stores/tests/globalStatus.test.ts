@@ -31,5 +31,8 @@ describe("summarizeGlobalStatus", () => {
   });
   it("extraction de sous-titres", () => {
     expect(summarizeGlobalStatus({ ...base, extracting: true, files: f("ready") }).label).toBe("Extraction des sous-titres");
+    const paused = summarizeGlobalStatus({ ...base, extracting: true, paused: true, files: f("ready") });
+    expect(paused.kind).toBe("paused");
+    expect(paused.label).toBe("Extraction en pause");
   });
 });

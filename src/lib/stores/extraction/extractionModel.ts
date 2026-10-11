@@ -1,6 +1,6 @@
 // Logique pure de l'extraction (sans Tauri ni runes) — testable avec Vitest.
 
-import type { PlanFile, PlanTrack, ExtractSummary } from "./extraction.types";
+import type { PlanFile, PlanTrack, ExtractSummary, ExtractPhase } from "./extraction.types";
 import { trackId } from "./extraction.types";
 
 /** Nom de base voulu pour les fichiers extraits. */
@@ -92,4 +92,16 @@ export function formatElapsed(ms: number): string {
 
 export function fileName(p: string): string {
   return p.split(/[\\/]/).pop() ?? p;
+}
+
+/** Une extraction est « active » tant qu'elle tourne ou qu'elle est en pause. */
+export function isActivePhase(phase: ExtractPhase): boolean {
+  return phase === "running" || phase === "paused";
+}
+
+/** Statut de ligne fichier à la fin d'un fichier : erreur > tout ignoré (rien) > terminé. */
+export function fileEndStatus(statuses: string[]): "error" | "none" | "done" {
+  if (statuses.includes("error")) return "error";
+  if (statuses.length > 0 && statuses.every((s) => s === "skipped")) return "none";
+  return "done";
 }

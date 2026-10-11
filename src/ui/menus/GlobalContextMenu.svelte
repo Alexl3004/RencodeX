@@ -18,7 +18,7 @@
   import {
     Scissors, Copy, ClipboardPaste, TextSelect, FilePlus2, FolderSearch, Play, Pause,
     Search, Keyboard, ChevronRight, House, SlidersHorizontal, Tag, ChartColumn, ScrollText,
-    Settings, Trash2,
+    Settings, Trash2, FileDown,
   } from "@lucide/svelte";
 
   type Target = { x: number; y: number; el: HTMLElement | null; selection: string };
@@ -337,6 +337,11 @@
         <Play class="w-3.5 h-3.5 shrink-0" /> Lancer l'encodage <ShortcutKbd id="start-encoding" />
       </button>
     {/if}
+    <button type="button" class="gctx-item" role="menuitem" tabindex="-1" disabled={encoder.encoding || (!hasFiles && !encoder.extractingSubs)} onclick={() => run("extract-subs")}>
+      <FileDown class="w-3.5 h-3.5 shrink-0" />
+      {encoder.extractingSubs ? "Afficher l'extraction" : "Extraire les sous-titres…"}
+      <ShortcutKbd id="extract-subs" />
+    </button>
     <button type="button" class="gctx-item" role="menuitem" tabindex="-1" onclick={() => run("focus-search")}>
       <Search class="w-3.5 h-3.5 shrink-0" /> Rechercher <ShortcutKbd id="focus-search" />
     </button>
