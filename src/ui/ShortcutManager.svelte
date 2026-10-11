@@ -220,11 +220,22 @@
     // Dans tous les cas on bloque la recherche native (inutile dans l'app).
     e.preventDefault();
     e.stopPropagation();
+    focusSearch();
+  }
+
+  function focusSearch() {
     const field = findSearchField();
     if (field) {
       field.focus();
       field.select();
     }
+  }
+
+  // Menu contextuel global : exécute une action avec les mêmes gardes que le clavier.
+  function onRunShortcut(e: Event) {
+    const id = (e as CustomEvent<ShortcutId | "focus-search">).detail;
+    if (id === "focus-search") { focusSearch(); return; }
+    ACTIONS[id]?.();
   }
 
   function toggleModal() { showShortcuts = !showShortcuts; }
@@ -233,6 +244,7 @@
     window.addEventListener("keydown", handleSearchKey, true);
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("shortcut:toggle-modal", toggleModal);
+    window.addEventListener("app:run-shortcut", onRunShortcut);
   });
 
   // Même référence de fonction qu'à l'ajout → le retrait fonctionne réellement
@@ -240,6 +252,7 @@
     window.removeEventListener("keydown", handleSearchKey, true);
     window.removeEventListener("keydown", handleKeydown);
     window.removeEventListener("shortcut:toggle-modal", toggleModal);
+    window.removeEventListener("app:run-shortcut", onRunShortcut);
   });
 </script>
 

@@ -3,12 +3,16 @@
   import { onMount } from "svelte";
   import { theme } from "$lib/stores/appearance/theme.svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { installNativeGuard } from "$lib/nativeGuard";
+  import GlobalContextMenu from "$components/menus/GlobalContextMenu.svelte";
 
   let { children } = $props();
 
   onMount(() => {
     theme.init();
     appearance.init();
+    // Plus de raccourcis navigateur (F5, Ctrl+P…) ; F12 reste libre en `tauri dev`.
+    return installNativeGuard();
   });
 
   $effect(() => {
@@ -18,3 +22,4 @@
 </script>
 
 {@render children()}
+<GlobalContextMenu />
