@@ -25,8 +25,9 @@
 
   let menu = $state<Target | null>(null);
   let menuEl = $state<HTMLDivElement | null>(null);
+  let flyEl = $state<HTMLDivElement | null>(null);
+  let flyFocusPending = false;
   let gotoOpen = $state(false);
-  let focusIdx = $state(-1);
   let rawX = 0;
   let rawY = 0;
 
@@ -61,7 +62,7 @@
     e.preventDefault();
     if (handled) return;
     const t = e.target as HTMLElement | null;
-    if (t?.closest(".gctx-menu")) return;
+    if (t?.closest(".gctx-menu, .gctx-fly")) return;
 
     // Touche « Menu » / Maj+F10 : pas de coordonnées → centre de l'élément ciblé.
     let x = e.clientX, y = e.clientY;
@@ -72,7 +73,6 @@
     }
     rawX = x; rawY = y;
     gotoOpen = false;
-    focusIdx = -1;
     menu = { x, y, el: t, selection: selectionOf(t) };
   }
 
@@ -88,7 +88,7 @@
     if (!menu) return;
     const c = () => close();
     // Défiler dans le menu lui-même (long menu, petit écran) ne doit pas le fermer.
-    const onWheel = (e: WheelEvent) => { if (!(e.target as HTMLElement | null)?.closest(".gctx-menu")) close(); };
+    const onWheel = (e: WheelEvent) => { if (!(e.target as HTMLElement | null)?.closest(".gctx-menu, .gctx-fly")) close(); };
     window.addEventListener("resize", c);
     window.addEventListener("blur", c);
     window.addEventListener("wheel", onWheel, { passive: true });
@@ -109,11 +109,39 @@
     if (y + h + margin > window.innerHeight) y = window.innerHeight - h - margin;
     menuEl.style.left = `${Math.max(margin, x)}px`;
     menuEl.style.top  = `${Math.max(margin, y)}px`;
+    positionFly();
+  }
+
+  // Sous-menu « Aller à » : à droite du menu (à gauche sans place), aligné sur son entrée.
+  function positionFly() {
+    if (!menu || !menuEl || !flyEl || !gotoOpen) return;
+    const trigger = menuEl.querySelector<HTMLElement>('[data-sub="goto"]');
+    if (!trigger) return;
+    const margin = 6, gap = 2;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const mLeft = parseFloat(menuEl.style.left) || 0;
+    const mW = menuEl.offsetWidth;
+    const fw = flyEl.offsetWidth, fh = flyEl.offsetHeight;
+    const t = trigger.getBoundingClientRect();
+
+    let x: number;
+    let origin = "top left";
+    if (mLeft + mW + gap + fw + margin <= vw)  x = mLeft + mW + gap;
+    else if (mLeft - gap - fw >= margin)      { x = mLeft - gap - fw; origin = "top right"; }
+    else                                       x = Math.max(margin, vw - fw - margin);
+
+    let y = t.top - 4;
+    if (y + fh + margin > vh) y = vh - fh - margin;
+    y = Math.max(margin, y);
+
+    flyEl.style.left = `${x}px`;
+    flyEl.style.top = `${y}px`;
+    flyEl.style.transformOrigin = origin;
+    flyEl.style.visibility = "";
   }
 
   $effect(() => {
     if (!menu || !menuEl) return;
-    void gotoOpen;
     reposition();
     const ro = new ResizeObserver(reposition);
     ro.observe(menuEl);
@@ -122,25 +150,85 @@
     return () => ro.disconnect();
   });
 
+  $effect(() => {
+    const m = menuEl, f = flyEl;
+    if (!menu || !m || !f || !gotoOpen) return;
+    positionFly();
+    if (flyFocusPending) { flyFocusPending = false; flyControls()[0]?.focus(); }
+    const ro = new ResizeObserver(positionFly);
+    ro.observe(f);
+    m.addEventListener("scroll", positionFly, { passive: true });
+    return () => { ro.disconnect(); m.removeEventListener("scroll", positionFly); };
+  });
+
   // ── Clavier ───────────────────────────────────────────────────────────────
+  // Menu : ↑/↓/Début/Fin ; → ou Entrée sur « Aller à » ouvre le sous-menu et y place le
+  // focus ; Échap ferme le sous-menu puis le menu. Sous-menu : ↑/↓/Début/Fin/Tab ;
+  // ← ou Échap revient à « Aller à ».
   function items(): HTMLElement[] {
     return menuEl ? Array.from(menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])')) : [];
   }
+  function flyControls(): HTMLElement[] {
+    return flyEl ? Array.from(flyEl.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])')) : [];
+  }
+  function step(list: HTMLElement[], delta: number) {
+    if (!list.length) return;
+    const cur = list.indexOf(document.activeElement as HTMLElement);
+    let next = cur === -1 ? (delta > 0 ? 0 : list.length - 1) : cur + delta;
+    if (next < 0) next = list.length - 1;
+    if (next >= list.length) next = 0;
+    list[next].focus();
+  }
+  function swallow(e: KeyboardEvent) { e.preventDefault(); e.stopPropagation(); }
+  function gotoTrigger(): HTMLElement | null {
+    return menuEl?.querySelector<HTMLElement>('[data-sub="goto"]') ?? null;
+  }
+  function enterGoto() {
+    if (gotoOpen) { flyControls()[0]?.focus(); return; }
+    flyFocusPending = true;
+    gotoOpen = true;
+  }
+  function closeGoto() {
+    gotoOpen = false;
+    gotoTrigger()?.focus();
+  }
+
   function onKeydown(e: KeyboardEvent) {
     const list = items();
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault(); e.stopPropagation();
-      if (!list.length) return;
-      focusIdx = e.key === "ArrowDown"
-        ? (focusIdx + 1) % list.length
-        : (focusIdx <= 0 ? list.length - 1 : focusIdx - 1);
-      list[focusIdx]?.focus();
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault(); e.stopPropagation();
-      list[focusIdx]?.click();
+    const active = document.activeElement as HTMLElement | null;
+    const isGoto = !!active && active.dataset?.sub === "goto";
+
+    if (e.key === "Escape") { swallow(e); if (gotoOpen) gotoOpen = false; else close(); }
+    else if (e.key === "ArrowDown") { swallow(e); step(list, 1); }
+    else if (e.key === "ArrowUp")   { swallow(e); step(list, -1); }
+    else if (e.key === "Home")      { swallow(e); list[0]?.focus(); }
+    else if (e.key === "End")       { swallow(e); list[list.length - 1]?.focus(); }
+    else if (e.key === "ArrowRight" && isGoto) { swallow(e); enterGoto(); }
+    else if (e.key === "Enter" || e.key === " ") {
+      swallow(e);
+      if (!active || !list.includes(active)) return;
+      if (isGoto) { if (gotoOpen) gotoOpen = false; else enterGoto(); }
+      else active.click();
     } else if (e.key === "Tab") {
       e.preventDefault();
+    } else if (!e.ctrlKey && !e.metaKey) {
+      e.stopPropagation(); // pas de Suppr / Retour arrière vers la liste derrière
+    }
+  }
+
+  function onFlyKeydown(e: KeyboardEvent) {
+    const list = flyControls();
+    if (e.key === "Escape" || e.key === "ArrowLeft") { swallow(e); closeGoto(); }
+    else if (e.key === "ArrowDown") { swallow(e); step(list, 1); }
+    else if (e.key === "ArrowUp")   { swallow(e); step(list, -1); }
+    else if (e.key === "Home")      { swallow(e); list[0]?.focus(); }
+    else if (e.key === "End")       { swallow(e); list[list.length - 1]?.focus(); }
+    else if (e.key === "Tab")       { swallow(e); step(list, e.shiftKey ? -1 : 1); }
+    else if (e.key === "Enter" || e.key === " ") {
+      swallow(e);
+      (document.activeElement as HTMLElement | null)?.click();
+    } else if (!e.ctrlKey && !e.metaKey) {
+      e.stopPropagation();
     }
   }
 
@@ -204,6 +292,7 @@
     aria-label="Menu contextuel"
     tabindex="-1"
     onkeydown={onKeydown}
+    oncontextmenu={(e) => e.preventDefault()}
   >
     {#if editable && !readOnly}
       <button type="button" class="gctx-item" role="menuitem" tabindex="-1" disabled={!hasSelection} onclick={doCut}>
@@ -254,20 +343,10 @@
 
     <div class="gctx-sep"></div>
 
-    <button type="button" class="gctx-item" role="menuitem" tabindex="-1" aria-expanded={gotoOpen} onclick={() => (gotoOpen = !gotoOpen)}>
+    <button type="button" class="gctx-item" role="menuitem" tabindex="-1" aria-expanded={gotoOpen} data-sub="goto" onclick={() => (gotoOpen = !gotoOpen)}>
       <House class="w-3.5 h-3.5 shrink-0" /> Aller à
-      <ChevronRight class="w-3 h-3 shrink-0 ml-auto transition-transform {gotoOpen ? 'rotate-90' : ''}" />
+      <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
     </button>
-    {#if gotoOpen}
-      <div class="gctx-panel">
-        {#each TABS as t (t.n)}
-          {@const Icon = t.icon}
-          <button type="button" class="gctx-item gctx-item--sub" role="menuitem" tabindex="-1" onclick={() => gotoTab(t.n)}>
-            <Icon class="w-3.5 h-3.5 shrink-0" /> {t.label} <ShortcutKbd id={`goto-tab-${t.n}` as ShortcutId} />
-          </button>
-        {/each}
-      </div>
-    {/if}
     <button type="button" class="gctx-item" role="menuitem" tabindex="-1" onclick={() => run("toggle-modal")}>
       <Keyboard class="w-3.5 h-3.5 shrink-0" /> Raccourcis clavier <ShortcutKbd id="toggle-modal" />
     </button>
@@ -279,6 +358,29 @@
       </button>
     {/if}
   </div>
+
+  <!-- Sous-menu latéral : hors du menu principal (qui défile), ancré à « Aller à » -->
+  {#if gotoOpen}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      bind:this={flyEl}
+      class="gctx-fly"
+      data-surface="menu"
+      style="left:0; top:0; visibility:hidden;"
+      role="menu"
+      aria-label="Aller à"
+      tabindex="-1"
+      onkeydown={onFlyKeydown}
+      oncontextmenu={(e) => e.preventDefault()}
+    >
+      {#each TABS as t (t.n)}
+        {@const Icon = t.icon}
+        <button type="button" class="gctx-item" role="menuitem" tabindex="-1" onclick={() => gotoTab(t.n)}>
+          <Icon class="w-3.5 h-3.5 shrink-0" /> {t.label} <ShortcutKbd id={`goto-tab-${t.n}` as ShortcutId} />
+        </button>
+      {/each}
+    </div>
+  {/if}
 {/if}
 
 <style>
@@ -300,7 +402,6 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    
     outline: none;
     transform-origin: top left;
     animation: gctx-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) both;
@@ -328,18 +429,34 @@
   .gctx-item:hover:not(:disabled),
   .gctx-item:focus:not(:disabled) { background: var(--color-panel2); color: var(--color-accent); outline: none; }
   .gctx-item:disabled { opacity: 0.4; cursor: not-allowed; }
-  .gctx-item--sub { padding-left: 22px; }
   .gctx-item--danger { color: var(--color-danger); }
   .gctx-item--danger:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel2));
     color: var(--color-danger);
   }
   .gctx-sep { height: 1px; margin: 3px 0; background: var(--color-border); opacity: 0.6; }
-  .gctx-panel {
-    border-top: 1px solid var(--color-border);
-    border-bottom: 1px solid var(--color-border);
-    background: color-mix(in srgb, var(--color-surface) 60%, var(--color-panel));
+  .gctx-fly {
+    position: fixed;
+    z-index: 9952;
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    max-width: 280px;
+    max-height: calc(100vh - 12px);
+    max-height: calc(100dvh - 12px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+    padding: 3px 0;
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    outline: none;
+    animation: gctx-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) both;
   }
+  .gctx-fly > :global(*) { flex-shrink: 0; }
+  .gctx-item[aria-expanded="true"] { background: var(--color-panel2); color: var(--color-accent); }
   .gctx-kbd {
     margin-left: auto;
     padding-left: 16px;

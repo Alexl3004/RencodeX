@@ -83,7 +83,22 @@
   let rawY = 0;
 
   // ── Navigation clavier ────────────────────────────────────────────────────
-  let kbFocusIndex = $state(-1);
+  // Menu principal : ↑/↓/Début/Fin (boucle) ; → ou Entrée sur une entrée à sous-menu
+  // l'ouvre et place le focus dedans ; Échap ferme le sous-menu puis le menu.
+  // Sous-menu : ↑/↓/Début/Fin/Tab parcourent ses contrôles ; ← ou Échap revient à
+  // l'entrée parente. Les listes déroulantes gardent leurs touches natives (↑/↓).
+
+  type SubName = "lang" | "und" | "preset";
+
+  let flyEl = $state<HTMLDivElement | null>(null);
+  let flyFocusPending = false;
+
+  const FLY_LABELS: Record<SubName, string> = {
+    preset: "Préréglages d'encodage",
+    lang:   "Changer les pistes",
+    und:    "Assigner une langue",
+  };
+  let flyLabel = $derived(submenu ? FLY_LABELS[submenu] : "");
 
   function getMenuItems(): HTMLElement[] {
     if (!menuEl) return [];
@@ -92,46 +107,98 @@
     );
   }
 
-  function focusItem(index: number) {
-    const items = getMenuItems();
-    if (items.length === 0) return;
-    kbFocusIndex = Math.max(0, Math.min(items.length - 1, index));
-    items[kbFocusIndex]?.focus();
+  function getFlyControls(): HTMLElement[] {
+    if (!flyEl) return [];
+    return Array.from(flyEl.querySelectorAll<HTMLElement>("button:not([disabled]), select:not([disabled])"));
+  }
+
+  /** Déplace le focus de `delta` dans la liste (boucle) ; depuis nulle part : premier / dernier. */
+  function step(list: HTMLElement[], delta: number) {
+    if (list.length === 0) return;
+    const cur = list.indexOf(document.activeElement as HTMLElement);
+    let next = cur === -1 ? (delta > 0 ? 0 : list.length - 1) : cur + delta;
+    if (next < 0) next = list.length - 1;
+    if (next >= list.length) next = 0;
+    list[next].focus();
+  }
+
+  function triggerOf(sub: SubName): HTMLElement | null {
+    return menuEl?.querySelector<HTMLElement>(`[data-sub="${sub}"]`) ?? null;
+  }
+
+  function toggleFly(sub: SubName) {
+    submenu = submenu === sub ? null : sub;
+  }
+
+  /** Ouvre le sous-menu (ou y entre s'il est déjà ouvert) et y place le focus. */
+  function enterSub(sub: SubName) {
+    if (submenu === sub) { getFlyControls()[0]?.focus(); return; }
+    flyFocusPending = true;
+    submenu = sub;
+  }
+
+  function closeSub() {
+    const t = submenu ? triggerOf(submenu) : null;
+    submenu = null;
+    t?.focus();
+  }
+
+  function swallow(e: KeyboardEvent) {
+    e.preventDefault();
+    e.stopPropagation();
   }
 
   function handleMenuKeydown(e: KeyboardEvent) {
     if (!menu) return;
     const items = getMenuItems();
+    const active = document.activeElement as HTMLElement | null;
+    const sub = active?.dataset?.sub as SubName | undefined;
 
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      e.stopPropagation();
-      const next = kbFocusIndex < items.length - 1 ? kbFocusIndex + 1 : 0;
-      focusItem(next);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      e.stopPropagation();
-      const prev = kbFocusIndex > 0 ? kbFocusIndex - 1 : items.length - 1;
-      focusItem(prev);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onclose();
+    if (e.key === "ArrowDown")      { swallow(e); step(items, 1); }
+    else if (e.key === "ArrowUp")   { swallow(e); step(items, -1); }
+    else if (e.key === "Home")      { swallow(e); items[0]?.focus(); }
+    else if (e.key === "End")       { swallow(e); items[items.length - 1]?.focus(); }
+    else if (e.key === "ArrowRight" && sub) { swallow(e); enterSub(sub); }
+    else if (e.key === "Escape") {
+      swallow(e);
+      if (submenu) submenu = null; else onclose();
     } else if (e.key === "Enter" || e.key === " ") {
+      swallow(e);
+      if (!active || !items.includes(active)) return;
+      if (sub) { if (submenu === sub) submenu = null; else enterSub(sub); }
+      else active.click();
+    } else if (e.key === "Tab") {
       e.preventDefault();
+    } else if (!e.ctrlKey && !e.metaKey) {
+      // Menu ouvert : une frappe simple (Suppr, Retour arrière…) n'agit pas sur la liste derrière.
       e.stopPropagation();
-      items[kbFocusIndex]?.click();
     }
   }
 
-  // Quand le menu s'ouvre, réinitialiser le focus et focaliser le 1er item
+  function handleFlyKeydown(e: KeyboardEvent) {
+    const target = e.target as HTMLElement;
+    const isSelect = target instanceof HTMLSelectElement;
+    const controls = getFlyControls();
+
+    if (e.key === "Escape" || (e.key === "ArrowLeft" && !isSelect)) { swallow(e); closeSub(); return; }
+    if (e.key === "Tab") { swallow(e); step(controls, e.shiftKey ? -1 : 1); return; }
+    if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
+    if (isSelect) return; // ↑/↓ changent la valeur, Entrée / Espace ouvrent la liste
+
+    if (e.key === "ArrowDown")      { swallow(e); step(controls, 1); }
+    else if (e.key === "ArrowUp")   { swallow(e); step(controls, -1); }
+    else if (e.key === "Home")      { swallow(e); controls[0]?.focus(); }
+    else if (e.key === "End")       { swallow(e); controls[controls.length - 1]?.focus(); }
+    else if ((e.key === "Enter" || e.key === " ") && target instanceof HTMLButtonElement) {
+      swallow(e);
+      target.click();
+    }
+  }
+
+  // Quand le menu s'ouvre, focaliser la 1re entrée (après rendu)
   $effect(() => {
-    if (!menu) { kbFocusIndex = -1; return; }
-    // Délai pour laisser le DOM se rendre
-    requestAnimationFrame(() => {
-      const items = getMenuItems();
-      if (items.length > 0) { kbFocusIndex = 0; items[0].focus(); }
-    });
+    if (!menu) return;
+    requestAnimationFrame(() => getMenuItems()[0]?.focus());
   });
 
   // Langues assignables (sans "und"), triées selon LANG_ORDER
@@ -200,11 +267,40 @@
     y = Math.max(margin, y);
     menuEl.style.left = `${x}px`;
     menuEl.style.top  = `${y}px`;
+    positionFly();
+  }
+
+  // Sous-menu latéral : à droite du menu (à gauche s'il n'y a pas la place), aligné sur
+  // son entrée, toujours dans l'écran (défile de lui-même si trop haut).
+  function positionFly() {
+    if (!menu || !menuEl || !flyEl || !submenu) return;
+    const trigger = triggerOf(submenu);
+    if (!trigger) return;
+    const margin = 6, gap = 2;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const mLeft = parseFloat(menuEl.style.left) || 0;
+    const mW = menuEl.offsetWidth;
+    const fw = flyEl.offsetWidth, fh = flyEl.offsetHeight;
+    const t = trigger.getBoundingClientRect();
+
+    let x: number;
+    let origin = "top left";
+    if (mLeft + mW + gap + fw + margin <= vw)  x = mLeft + mW + gap;
+    else if (mLeft - gap - fw >= margin)      { x = mLeft - gap - fw; origin = "top right"; }
+    else                                       x = Math.max(margin, vw - fw - margin); // fenêtre étroite : recouvre
+
+    let y = t.top - 4;
+    if (y + fh + margin > vh) y = vh - fh - margin;
+    y = Math.max(margin, y);
+
+    flyEl.style.left = `${x}px`;
+    flyEl.style.top = `${y}px`;
+    flyEl.style.transformOrigin = origin;
+    flyEl.style.visibility = "";
   }
 
   $effect(() => {
     if (!menu || !menuEl) return;
-    void submenu;
     reposition();
     const ro = new ResizeObserver(() => reposition());
     ro.observe(menuEl);
@@ -214,6 +310,19 @@
       ro.disconnect();
       window.removeEventListener("resize", onResize);
     };
+  });
+
+  // Sous-menu : repositionné à l'ouverture, au changement de contenu / de taille et quand le
+  // menu principal défile (son entrée parente bouge).
+  $effect(() => {
+    const m = menuEl, f = flyEl;
+    if (!menu || !m || !f || !submenu) return;
+    positionFly();
+    if (flyFocusPending) { flyFocusPending = false; getFlyControls()[0]?.focus(); }
+    const ro = new ResizeObserver(positionFly);
+    ro.observe(f);
+    m.addEventListener("scroll", positionFly, { passive: true });
+    return () => { ro.disconnect(); m.removeEventListener("scroll", positionFly); };
   });
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -496,8 +605,9 @@
     style="left:{menu.x}px; top:{menu.y}px;"
     role="menu"
     aria-label="Menu contextuel"
-    tabindex="-1"    
+    tabindex="-1"
     onkeydown={handleMenuKeydown}
+    oncontextmenu={(e) => e.preventDefault()}
   >
     <!-- En-tête : nom du fichier + badges -->
     <div class="ctx-filename">
@@ -678,17 +788,125 @@
         ? "Indisponible pendant un encodage"
         : "Choisir un préréglage d'encodage différent des réglages globaux"}
       aria-expanded={submenu === "preset"}
-      onclick={() => (submenu = submenu === "preset" ? null : "preset")}
+      data-sub="preset"
+      onclick={() => toggleFly("preset")}
     >
       <SlidersHorizontal class="w-3.5 h-3.5 shrink-0" />
       Préréglage{isBatchMode ? ` (${presetEligible.length})` : ""}
       <span class="ctx-preset-current {sharedPresetId ? 'ctx-preset-current--own' : ''}">{currentPresetText}</span>
-      <ChevronRight class="w-3 h-3 shrink-0 transition-transform {submenu === 'preset' ? 'rotate-90' : ''}" />
+      <ChevronRight class="w-3 h-3 shrink-0" />
     </button>
 
+    <!-- ── Changer les pistes ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--section"
+      role="menuitem"
+      tabindex="-1"
+      aria-expanded={submenu === "lang"}
+      data-sub="lang"
+      onclick={() => toggleFly("lang")}
+    >
+      <Captions class="w-3.5 h-3.5 shrink-0" />
+      Changer les pistes
+      <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
+    </button>
+
+    <!-- ── Assigner une langue aux pistes UND ── -->
+    {#if hasUnd}
+      <button
+        type="button"
+        class="ctx-item ctx-item--section"
+        role="menuitem"
+        tabindex="-1"
+        aria-expanded={submenu === "und"}
+        data-sub="und"
+        onclick={() => toggleFly("und")}
+      >
+        <Languages class="w-3.5 h-3.5 shrink-0" />
+        Assigner une langue
+        {#if undOverrideCount > 0}
+          <span class="ctx-und-count">{undOverrideCount}</span>
+        {/if}
+        <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
+      </button>
+
+    {/if}
+
+    <!-- ── Extraire les sous-titres ── -->
+    {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
+      <div class="ctx-sep"></div>
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        disabled={encoder.extractingSubs}
+        onclick={() => extractSubs(menu!.file)}
+      >
+        {#if encoder.extractingSubs}
+          <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
+        {:else}
+          <FileDown class="w-3.5 h-3.5 shrink-0" />
+        {/if}
+        Extraire les sous-titres
+        <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
+      </button>
+    {/if}
+
+    <!-- ── Ajouter des sous-titres externes ── -->
+    {#if !encoder.encoding}
+      {#if menu.file.sub_langs.length === 0}
+        <div class="ctx-sep"></div>
+      {/if}
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        onclick={() => addSub(menu!.file)}
+      >
+        <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
+        Ajouter des sous-titres
+        {#if menu.file.external_subs?.length > 0}
+          <span class="ctx-ext-sub-count">{menu.file.external_subs.length}</span>
+        {/if}
+      </button>
+    {/if}
+
+    <div class="ctx-sep"></div>
+
+    <!-- ── Supprimer ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--danger"
+      role="menuitem"
+      tabindex="-1"
+      disabled={encoder.encoding || encoder.extractingSubs}
+      onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}
+    >
+      <Trash2 class="w-3.5 h-3.5 shrink-0" />
+      Supprimer
+      <ShortcutKbd id="delete-selected" />
+    </button>
+  </div>
+
+  <!-- Sous-menu latéral : hors du menu principal (qui défile / rogne), ancré à son entrée -->
+  {#if submenu}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      bind:this={flyEl}
+      class="ctx-fly"
+      data-surface="menu"
+      style="left:0; top:0; visibility:hidden;"
+      role="group"
+      aria-label={flyLabel}
+      tabindex="-1"
+      onkeydown={handleFlyKeydown}
+      oncontextmenu={(e) => e.preventDefault()}
+    >
     {#if submenu === "preset"}
-      <div class="ctx-lang-panel ctx-lang-panel--scroll" role="group" aria-label="Préréglages d'encodage">
-        {#if isBatchMode}
+              {#if isBatchMode}
           <div class="ctx-batch-notice">
             <span>⚠ S'appliquera aux {presetEligible.length} fichiers sélectionnés</span>
           </div>
@@ -727,28 +945,13 @@
             <span class="ctx-preset-meta">{presetSummary(p)}</span>
           </button>
         {/each}
-      </div>
+      
     {/if}
-
-    <!-- ── Changer les pistes ── -->
-    <button
-      type="button"
-      class="ctx-item ctx-item--section"
-      role="menuitem"
-      tabindex="-1"
-      aria-expanded={submenu === "lang"}
-      onclick={() => (submenu = submenu === "lang" ? null : "lang")}
-    >
-      <Captions class="w-3.5 h-3.5 shrink-0" />
-      Changer les pistes
-      <ChevronRight class="w-3 h-3 shrink-0 ml-auto transition-transform {submenu === 'lang' ? 'rotate-90' : ''}" />
-    </button>
 
     {#if submenu === "lang"}
       {@const effAudio = effectiveLangs(menu.file, "audio")}
       {@const effSubs  = effectiveLangs(menu.file, "subtitle")}
-      <div class="ctx-lang-panel ctx-lang-panel--scroll">
-
+      
         {#if isBatchMode}
           <div class="ctx-batch-notice">
             <span>⚠ S'appliquera aux {encoder.selectedForEncoding.size} fichiers sélectionnés</span>
@@ -892,32 +1095,13 @@
             <CircleCheck class="w-3 h-3" /> {isBatchMode ? `Appliquer (${encoder.selectedForEncoding.size})` : "Appliquer"}
           </button>
         </div>
-      </div>
+      
     {/if}
-
-    <!-- ── Assigner une langue aux pistes UND ── -->
-    {#if hasUnd}
-      <button
-        type="button"
-        class="ctx-item ctx-item--section"
-        role="menuitem"
-        tabindex="-1"
-        aria-expanded={submenu === "und"}
-        onclick={() => (submenu = submenu === "und" ? null : "und")}
-      >
-        <Languages class="w-3.5 h-3.5 shrink-0" />
-        Assigner une langue
-        {#if undOverrideCount > 0}
-          <span class="ctx-und-count">{undOverrideCount}</span>
-        {/if}
-        <ChevronRight class="w-3 h-3 shrink-0 ml-auto transition-transform {submenu === 'und' ? 'rotate-90' : ''}" />
-      </button>
 
       {#if submenu === "und"}
         {@const undAudio = menu.file.streams.filter((s: StreamInfo) => s.codec_type === "audio"    && s.language === "und")}
         {@const undSubs  = menu.file.streams.filter((s: StreamInfo) => s.codec_type === "subtitle" && s.language === "und")}
-        <div class="ctx-lang-panel ctx-lang-panel--scroll">
-
+        
           {#if undAudio.length > 0}
             <div class="ctx-lang-group">
               <span class="ctx-lang-label"><Headphones class="w-3 h-3 opacity-60" /> Audio</span>
@@ -971,67 +1155,10 @@
               <CircleCheck class="w-3 h-3" /> Appliquer
             </button>
           </div>
-        </div>
+        
       {/if}
-    {/if}
-
-    <!-- ── Extraire les sous-titres ── -->
-    {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
-      <div class="ctx-sep"></div>
-      <button
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        tabindex="-1"
-        disabled={encoder.extractingSubs}
-        onclick={() => extractSubs(menu!.file)}
-      >
-        {#if encoder.extractingSubs}
-          <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
-        {:else}
-          <FileDown class="w-3.5 h-3.5 shrink-0" />
-        {/if}
-        Extraire les sous-titres
-        <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
-      </button>
-    {/if}
-
-    <!-- ── Ajouter des sous-titres externes ── -->
-    {#if !encoder.encoding}
-      {#if menu.file.sub_langs.length === 0}
-        <div class="ctx-sep"></div>
-      {/if}
-      <button
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        tabindex="-1"
-        onclick={() => addSub(menu!.file)}
-      >
-        <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
-        Ajouter des sous-titres
-        {#if menu.file.external_subs?.length > 0}
-          <span class="ctx-ext-sub-count">{menu.file.external_subs.length}</span>
-        {/if}
-      </button>
-    {/if}
-
-    <div class="ctx-sep"></div>
-
-    <!-- ── Supprimer ── -->
-    <button
-      type="button"
-      class="ctx-item ctx-item--danger"
-      role="menuitem"
-      tabindex="-1"
-      disabled={encoder.encoding || encoder.extractingSubs}
-      onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}
-    >
-      <Trash2 class="w-3.5 h-3.5 shrink-0" />
-      Supprimer
-      <ShortcutKbd id="delete-selected" />
-    </button>
-  </div>
+    </div>
+  {/if}
 {/if}
 
 <style>
@@ -1040,7 +1167,6 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
     min-width: 200px;
     max-width: 260px;
     /* Ne dépasse jamais l'écran : défile si le contenu (sous-menus ouverts) est trop haut. */
@@ -1141,27 +1267,36 @@
     flex-shrink: 0;
   }
 
-  /* ── Sous-menu langues ───────────────────────────────────────────── */
-  .ctx-lang-panel {
-    padding: 8px 10px;
-    border-top: 1px solid var(--color-border);
-    background: color-mix(in srgb, var(--color-surface) 60%, var(--color-panel));
+  /* ── Sous-menu latéral ───────────────────────────────────────────── */
+  .ctx-fly {
+    position: fixed;
+    z-index: 9962;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    animation: lang-panel-in calc(0.15s * var(--motion-scale, 1)) ease-out both;
-    overflow: hidden;
-  }
-  @keyframes lang-panel-in {
-    from { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; }
-    to   { opacity: 1; max-height: 300px; padding-top: 8px; padding-bottom: 8px; }
-  }
-  .ctx-lang-panel--scroll {
-    max-height: 220px;
+    width: 264px;
+    max-width: calc(100vw - 12px);
+    max-height: calc(100vh - 12px);
+    max-height: calc(100dvh - 12px);
+    padding: 8px 10px;
+    overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) transparent;
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    outline: none;
+    animation: ctx-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) both;
   }
+  .ctx-fly > :global(*) { flex-shrink: 0; }
+  .ctx-fly button:focus-visible,
+  .ctx-fly select:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+  /* Entrée parente du sous-menu ouvert */
+  .ctx-item--section[aria-expanded="true"] { background: var(--color-panel2); color: var(--color-accent); }
   .ctx-lang-group { display: flex; flex-direction: column; gap: 5px; }
   .ctx-lang-label {
     display: flex;
