@@ -2,6 +2,7 @@
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
+  import { tour } from "$lib/stores/app/tour.svelte";
   import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
@@ -142,6 +143,13 @@
       class="btn btn-secondary mt-3 ml-2 inline-flex items-center gap-2 px-3"
     >
       Relancer l'assistant de configuration
+    </button>
+    <button
+      type="button"
+      onclick={() => tour.start()}
+      class="btn btn-secondary mt-3 ml-2 inline-flex items-center gap-2 px-3"
+    >
+      Revoir la visite guidée
     </button>
   </div>
 

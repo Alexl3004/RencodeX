@@ -25,6 +25,7 @@
   import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
   import FfmpegSetupModal from "$components/modals/FfmpegSetupModal.svelte";
   import OnboardingModal from "$components/modals/OnboardingModal.svelte";
+  import TourOverlay from "$components/TourOverlay.svelte";
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
   import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
 
@@ -106,7 +107,7 @@
       {#each TABS.filter(t => t.id !== "home" && t.id !== "settings") as tab}
         {@const isActive = activeTab === tab.id}
         {@const badge = tab.badge?.()}
-        <button type="button" role="tab" aria-selected={isActive}
+        <button type="button" role="tab" aria-selected={isActive} data-tour={`tab-${tab.id}`}
           aria-label={tab.label}
           title={!isActive ? tabTip(tab) : undefined}
           class="side-tab" class:side-tab--active={isActive}
@@ -126,7 +127,7 @@
     <!-- Settings — épinglé à droite -->
     {#each TABS.filter(t => t.id === "settings") as tab}
       {@const isActive = activeTab === tab.id}
-      <button type="button" role="tab" aria-selected={isActive}
+      <button type="button" role="tab" aria-selected={isActive} data-tour="settings"
         aria-label={tab.label}
         title={!isActive ? tabTip(tab) : undefined}
         class="side-tab" class:side-tab--active={isActive}
@@ -168,7 +169,7 @@
         {#each TABS.filter(t => t.id !== "home" && t.id !== "settings") as tab}
           {@const isActive = activeTab === tab.id}
           {@const badge = tab.badge?.()}
-          <button type="button" role="tab" aria-selected={isActive}
+          <button type="button" role="tab" aria-selected={isActive} data-tour={`tab-${tab.id}`}
             aria-label={tab.label} title={!isActive ? tabTip(tab) : undefined}
             class="side-tab" class:side-tab--active={isActive}
             onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
@@ -185,7 +186,7 @@
       <!-- Settings — épinglé en bas -->
       {#each TABS.filter(t => t.id === "settings") as tab}
         {@const isActive = activeTab === tab.id}
-        <button type="button" role="tab" aria-selected={isActive}
+        <button type="button" role="tab" aria-selected={isActive} data-tour="settings"
           aria-label={tab.label} title={!isActive ? tabTip(tab) : undefined}
           class="side-tab" class:side-tab--active={isActive}
           onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
@@ -256,6 +257,7 @@
 <ToastNotif />
 <FfmpegSetupModal />
 <OnboardingModal />
+<TourOverlay goHome={() => { if (topbar) topbar.activeTab = "home"; }} />
 
 <style>
   .app-shell {

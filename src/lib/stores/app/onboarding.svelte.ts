@@ -11,7 +11,7 @@
 //
 // Il s'ouvre une seule fois, sur une installation vierge. Un utilisateur existant (préréglage
 // ou dossier de sortie déjà choisis) ne le voit jamais ; il reste rouvrable depuis
-// Paramètres › FFmpeg. La logique pure (étapes, langues, récapitulatif) est dans
+// Paramètres › FFmpeg. « Terminer » enchaîne sur la visite guidée (`tour.svelte.ts`). La logique pure (étapes, langues, récapitulatif) est dans
 // `onboardingModel.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -21,6 +21,7 @@ import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
 import { theme, DARK_COMBOS, LIGHT_COMBOS, type ThemeCombo } from "$lib/stores/appearance/theme.svelte";
 import { langName } from "$lib/stores/naming";
 import { ffmpegSetup } from "./ffmpegSetup.svelte";
+import { tour } from "./tour.svelte";
 import {
   ONBOARDING_STEP_COUNT, clampStep, isLastStep, progressPercent, stepId,
   toggleLang, moveLang, sanitizeLangs, summarize, LANG_PRESETS,
@@ -105,6 +106,8 @@ function createOnboarding() {
     }
     write(DONE_KEY, "1");
     visible = false;
+    // Visite guidée de l'Accueil, une seule fois, seulement si l'assistant a été terminé.
+    if (applyChoices) setTimeout(() => { tour.maybeStart(); }, 300);
   }
 
   /** « Passer » : ferme sans rien appliquer et ne se rouvre plus tout seul. */

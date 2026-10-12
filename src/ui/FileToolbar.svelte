@@ -152,6 +152,7 @@
     <div class="tb-group tb-src">
       <button
         onclick={pickFiles}
+        data-tour="add-files"
         disabled={encoder.encoding}
         class="tb-btn"
         title={withShortcut("Ajouter des fichiers vidéo", "add-files")}
@@ -265,6 +266,7 @@
 
         <button
           onclick={pickOutputDir}
+          data-tour="output-dir"
           disabled={encoder.encoding}
           class="output-browse-btn"
           title="Parcourir"
@@ -385,6 +387,7 @@
       {:else}
         <button
           onclick={() => encoder.startEncoding()}
+          data-tour="encode"
           disabled={!canEncode}
           class="tb-btn tb-wide tb-btn--primary"
           title={canEncode ? withShortcut(encodeLabel, "start-encoding") : "Aucun fichier prêt"}
