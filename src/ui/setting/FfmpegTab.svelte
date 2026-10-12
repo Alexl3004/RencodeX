@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderInput, AlertTriangle, CircleCheck, Download } from "@lucide/svelte";
+  import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw } from "@lucide/svelte";
   import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
@@ -116,6 +116,98 @@
       Détecter ou télécharger FFmpeg…
     </button>
   </div>
+
+  <!-- Mise à jour du FFmpeg utilisé (externe ou installé par RenCodeX) -->
+  <div class="update-box" aria-live="polite">
+    {#if ffmpegSetup.updateChecking}
+      <span class="ffmpeg-status--checking">
+        <span class="spinner spinner--xs" aria-hidden="true"></span>
+        Recherche de mise à jour…
+      </span>
+    {:else if ffmpegSetup.updateError}
+      <span class="ffmpeg-status--error">
+        <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        {ffmpegSetup.updateError}
+      </span>
+    {:else if ffmpegSetup.update?.status === "update_available"}
+      <span class="update-text">
+        Mise à jour disponible : <strong>{ffmpegSetup.update.installedVersion ?? "?"}</strong>
+        → <strong>{ffmpegSetup.update.latestVersion}</strong> (build stable)
+      </span>
+      {#if !ffmpegSetup.update.isManaged}
+        <small class="update-note">
+          FFmpeg actuel : {ffmpegSetup.update.installedPath}. Il ne sera pas modifié : la version stable sera
+          installée dans %APPDATA%\RenCodeX\ffmpeg et le chemin ci-dessus pointera ensuite vers elle.
+        </small>
+      {/if}
+    {:else if ffmpegSetup.update?.status === "up_to_date"}
+      <span class="ffmpeg-status--ok">
+        <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        FFmpeg {ffmpegSetup.update.installedVersion ?? ""} est à jour
+      </span>
+    {:else if ffmpegSetup.update?.status === "not_installed"}
+      <small class="update-note">
+        Aucun FFmpeg utilisable trouvé (ni le chemin configuré, ni l'installation RenCodeX) : utilisez « Détecter ou télécharger ».
+      </small>
+    {:else if ffmpegSetup.update?.status === "unknown"}
+      <small class="update-note">
+        Version installée ({ffmpegSetup.update.installedVersion ?? "inconnue"}) non comparable à la dernière build stable
+        {#if ffmpegSetup.update.latestVersion}({ffmpegSetup.update.latestVersion}){/if}.
+      </small>
+    {/if}
+
+    {#if ffmpegSetup.update?.status === "update_available" || ffmpegSetup.update?.status === "unknown"}
+      {#if ffmpegSetup.update.latestVersion}
+        {#if ffmpegSetup.changelog}
+          <div class="changelog">
+            {#each ffmpegSetup.changelog as sec (sec.version)}
+              <h3 class="changelog-ver">FFmpeg {sec.version}</h3>
+              <ul>
+                {#each sec.items as item}<li>{item}</li>{/each}
+              </ul>
+            {:else}
+              <small class="update-note">Aucune nouveauté listée.</small>
+            {/each}
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="btn btn-secondary mt-2 px-3"
+            disabled={ffmpegSetup.changelogLoading}
+            onclick={() => ffmpegSetup.loadChangelog()}
+          >
+            {ffmpegSetup.changelogLoading ? "Chargement…" : "Voir les nouveautés"}
+          </button>
+          {#if ffmpegSetup.changelogError}
+            <small class="update-note">{ffmpegSetup.changelogError}</small>
+          {/if}
+        {/if}
+      {/if}
+    {/if}
+
+    <div class="flex gap-2 mt-2">
+      <button
+        type="button"
+        class="btn btn-secondary inline-flex items-center gap-2 px-3"
+        disabled={ffmpegSetup.updateChecking || ffmpegSetup.busy}
+        onclick={() => ffmpegSetup.checkUpdate()}
+      >
+        <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
+        Rechercher une mise à jour
+      </button>
+      {#if ffmpegSetup.update && ffmpegSetup.update.status !== "not_installed" && ffmpegSetup.update.status !== "up_to_date"}
+        <button
+          type="button"
+          class="btn btn-primary inline-flex items-center gap-2 px-3"
+          disabled={ffmpegSetup.busy}
+          onclick={() => ffmpegSetup.installUpdate()}
+        >
+          <Download class="w-3.5 h-3.5" aria-hidden="true" />
+          {ffmpegSetup.update.status === "update_available" ? `Installer FFmpeg ${ffmpegSetup.update.latestVersion}` : "Réinstaller la dernière stable"}
+        </button>
+      {/if}
+    </div>
+  </div>
 </section>
 
 <style>
@@ -197,6 +289,28 @@
   .ffmpeg-status--error {
     color: var(--color-danger);
   }
+
+  .update-box {
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border);
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+  }
+  .update-text { color: var(--color-text); }
+  .update-note { display: block; color: var(--color-subtext); line-height: 1.5; max-width: 420px; }
+
+  .changelog {
+    margin-top: 10px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+  .changelog-ver { font-weight: 600; color: var(--color-text); margin: 8px 0 4px; }
+  .changelog-ver:first-child { margin-top: 0; }
+  .changelog ul { margin: 0; padding-left: 16px; color: var(--color-subtext); line-height: 1.5; }
 
   .spinner--xs {
     display: inline-block;

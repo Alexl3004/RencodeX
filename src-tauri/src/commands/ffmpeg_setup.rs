@@ -5,6 +5,10 @@
 //! - `download_ffmpeg`     : télécharge une build officielle BtbN (GitHub), vérifie son SHA-256,
 //!                           l'extrait dans `<config>/RenCodeX/ffmpeg/bin`.
 //! - `cancel_ffmpeg_download`
+//! - `fetch_ffmpeg_changelog` : nouveautés entre la version installée et la dernière stable
+//!                           (fichier `Changelog` du dépôt FFmpeg, au tag de la stable).
+//! - `check_ffmpeg_update` : compare la version installée dans `<config>/RenCodeX/ffmpeg` avec la
+//!                           dernière build stable listée par BtbN (aucun téléchargement).
 //!
 //! Aucune dépendance supplémentaire : le SHA-256 est calculé par `certutil` et l'archive
 //! extraite par `tar.exe` (repli : PowerShell `Expand-Archive`), tous deux fournis par Windows.
@@ -55,6 +59,26 @@ pub struct FfmpegDetection {
     pub candidates: Vec<FfmpegCandidate>,
     /// Dossier où le téléchargement automatique installe FFmpeg.
     pub install_dir: String,
+}
+
+#[derive(Serialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct FfmpegUpdateInfo {
+    /// `not_installed` | `up_to_date` | `update_available` | `unknown`
+    pub status: String,
+    pub installed_path: String,
+    pub installed_version: Option<String>,
+    /// Dernière build stable disponible (`8.1`), `None` si seule la build master est listée.
+    pub latest_version: Option<String>,
+    pub latest_asset: Option<String>,
+    /// `true` : FFmpeg installé par RenCodeX ; `false` : FFmpeg externe (chemin configuré).
+    pub is_managed: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct ChangelogSection {
+    pub version: String,
+    pub items: Vec<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -115,6 +139,87 @@ fn pick_asset(checksums: &str) -> Option<(String, String)> {
         }
     }
     best.map(|(_, n, h)| (n, h)).or(master)
+}
+
+/// `(8, 1)` à partir de `ffmpeg-n8.1-latest-win64-gpl-8.1.zip` ; `None` pour la build master.
+fn stable_version_of_asset(name: &str) -> Option<(u32, u32)> {
+    let re = regex::Regex::new(r"^ffmpeg-n(\d+)\.(\d+)-latest-win64-gpl-\d+\.\d+\.zip$").ok()?;
+    let c = re.captures(name)?;
+    Some((c[1].parse().ok()?, c[2].parse().ok()?))
+}
+
+/// `(major, minor)` à partir de la version affichée par `ffmpeg -version`
+/// (`8.1`, `n7.1-3-g1a2b3c`, `7.1.1-essentials_build-www.gyan.dev`…).
+/// `None` pour une build de développement (`N-12345-g…`) ou un numéro non reconnu :
+/// on ne prétend alors pas savoir si elle est à jour.
+fn parse_version(v: &str) -> Option<(u32, u32)> {
+    let t = v.trim().trim_start_matches(['n', 'v']);
+    let end = t.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(t.len());
+    let mut parts = t[..end].trim_end_matches('.').split('.');
+    let major: u32 = parts.next()?.parse().ok()?;
+    let minor: u32 = match parts.next() {
+        Some(m) => m.parse().ok()?,
+        None => 0,
+    };
+    // Numéros de type date (2024-05-…) : pas une version stable comparable.
+    if major > 99 { return None; }
+    Some((major, minor))
+}
+
+/// Sections du `Changelog` FFmpeg (`version X.Y:` puis lignes `- …`) strictement postérieures à
+/// `from` et au plus égales à `to`, de la plus récente à la plus ancienne. Les lignes en retrait
+/// prolongent l'entrée précédente. Limité à 6 versions et 40 entrées par version.
+fn parse_changelog(text: &str, from: Option<(u32, u32)>, to: (u32, u32)) -> Vec<ChangelogSection> {
+    let head = regex::Regex::new(r"^version (\d+)\.(\d+)(?:\.\d+)?:\s*$").unwrap();
+    let mut out: Vec<ChangelogSection> = Vec::new();
+    let mut current: Option<ChangelogSection> = None;
+
+    let flush = |cur: &mut Option<ChangelogSection>, out: &mut Vec<ChangelogSection>| {
+        if let Some(mut sec) = cur.take() {
+            sec.items.truncate(40);
+            if !sec.items.is_empty() && !out.iter().any(|o| o.version == sec.version) {
+                out.push(sec);
+            }
+        }
+    };
+
+    for line in text.lines() {
+        let line = line.trim_end();
+        if let Some(c) = head.captures(line) {
+            flush(&mut current, &mut out);
+            let ver = (c[1].parse::<u32>().unwrap_or(0), c[2].parse::<u32>().unwrap_or(0));
+            if ver <= to && from.map_or(true, |f| ver > f) {
+                current = Some(ChangelogSection { version: format!("{}.{}", ver.0, ver.1), items: Vec::new() });
+            }
+        } else if let Some(sec) = current.as_mut() {
+            if let Some(item) = line.strip_prefix("- ") {
+                sec.items.push(item.trim().to_string());
+            } else if line.starts_with(char::is_whitespace) && !line.trim().is_empty() {
+                if let Some(last) = sec.items.last_mut() {
+                    last.push(' ');
+                    last.push_str(line.trim());
+                }
+            }
+        }
+    }
+    flush(&mut current, &mut out);
+    out.truncate(6);
+    out
+}
+
+/// `not_installed` | `up_to_date` | `update_available` | `unknown`.
+fn update_status(
+    installed: bool,
+    installed_version: Option<&str>,
+    latest: Option<(u32, u32)>,
+) -> &'static str {
+    if !installed {
+        return "not_installed";
+    }
+    match (installed_version.and_then(parse_version), latest) {
+        (Some(cur), Some(new)) => if new > cur { "update_available" } else { "up_to_date" },
+        _ => "unknown",
+    }
 }
 
 /// Extrait le hash de la sortie de `certutil -hashfile <f> SHA256`.
@@ -232,6 +337,78 @@ pub async fn apply_ffmpeg_path(path: String, app: AppHandle) -> Result<String, S
     cfg.ffmpeg_path = path;
     save_config(cfg, app)?;
     Ok(chk.version.unwrap_or_default())
+}
+
+/// Compare le FFmpeg utilisé par l'app (chemin configuré, où qu'il soit) avec la dernière build
+/// stable, sans rien télécharger. À défaut de FFmpeg configuré utilisable, regarde l'installation
+/// gérée `<config>/RenCodeX/ffmpeg`. L'installation est faite par `download_ffmpeg`, qui place la
+/// build stable dans `ffmpeg/bin` (un FFmpeg externe n'est jamais modifié).
+#[tauri::command]
+pub async fn check_ffmpeg_update() -> Result<FfmpegUpdateInfo, String> {
+    let managed = managed_ffmpeg();
+    let managed_str = managed.display().to_string();
+    let configured = resolve_config(load_config()).ffmpeg_path;
+
+    // Candidat : le FFmpeg configuré s'il fonctionne, sinon celui géré par RenCodeX.
+    let mut path = String::new();
+    let mut version: Option<String> = None;
+    for cand in [configured.clone(), managed_str.clone()] {
+        if cand.is_empty() || (!path.is_empty() && cand.eq_ignore_ascii_case(&path)) {
+            continue;
+        }
+        let chk = check_ffmpeg(cand.clone()).await;
+        if chk.exists && chk.executable {
+            path = cand;
+            version = chk.version;
+            break;
+        }
+    }
+    let installed = !path.is_empty();
+
+    let client = http_client()?;
+    let sums = tokio::time::timeout(Duration::from_secs(20), fetch_checksums(&client))
+        .await
+        .map_err(|_| "Impossible de joindre GitHub : délai dépassé.".to_string())??;
+    let asset = pick_asset(&sums).map(|(name, _)| name);
+    let latest = asset.as_deref().and_then(stable_version_of_asset);
+
+    Ok(FfmpegUpdateInfo {
+        status: update_status(installed, version.as_deref(), latest).to_string(),
+        is_managed: installed && path.eq_ignore_ascii_case(&managed_str),
+        installed_path: path,
+        installed_version: version,
+        latest_version: latest.map(|(a, b)| format!("{a}.{b}")),
+        latest_asset: asset,
+    })
+}
+
+/// Nouveautés de FFmpeg entre `installed` (version affichée par `ffmpeg -version`, peut être
+/// absente ou non comparable) et la stable `latest` (`9.0`), lues dans le `Changelog` du dépôt.
+#[tauri::command]
+pub async fn fetch_ffmpeg_changelog(
+    installed: Option<String>,
+    latest: String,
+) -> Result<Vec<ChangelogSection>, String> {
+    let to = parse_version(&latest).ok_or("Version cible invalide.")?;
+    let from = installed.as_deref().and_then(parse_version);
+    let url = format!("https://raw.githubusercontent.com/FFmpeg/FFmpeg/n{}.{}/Changelog", to.0, to.1);
+
+    let client = http_client()?;
+    let text = tokio::time::timeout(Duration::from_secs(20), async {
+        client
+            .get(&url)
+            .send()
+            .await
+            .and_then(|r| r.error_for_status())
+            .map_err(|e| format!("Impossible de joindre GitHub : {e}"))?
+            .text()
+            .await
+            .map_err(|e| format!("Réponse GitHub illisible : {e}"))
+    })
+    .await
+    .map_err(|_| "Impossible de joindre GitHub : délai dépassé.".to_string())??;
+
+    Ok(parse_changelog(&text, from, to))
 }
 
 // ── Téléchargement ────────────────────────────────────────────────────────────
@@ -364,17 +541,16 @@ async fn extract_zip(zip: &Path, dest: &Path) -> Result<(), String> {
     }
 }
 
-async fn install_ffmpeg(app: &AppHandle) -> Result<String, String> {
-    emit_progress(app, "prepare", 0, None);
-
-    let client = reqwest::Client::builder()
+fn http_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
         .user_agent("RenCodeX")
         .connect_timeout(Duration::from_secs(15))
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())
+}
 
-    // Les checksums sont récupérés d'abord : sans eux, on n'installe rien.
-    let sums = client
+async fn fetch_checksums(client: &reqwest::Client) -> Result<String, String> {
+    client
         .get(CHECKSUMS_URL)
         .send()
         .await
@@ -382,7 +558,16 @@ async fn install_ffmpeg(app: &AppHandle) -> Result<String, String> {
         .map_err(|e| format!("Impossible de joindre GitHub : {e}"))?
         .text()
         .await
-        .map_err(|e| format!("Réponse GitHub illisible : {e}"))?;
+        .map_err(|e| format!("Réponse GitHub illisible : {e}"))
+}
+
+async fn install_ffmpeg(app: &AppHandle) -> Result<String, String> {
+    emit_progress(app, "prepare", 0, None);
+
+    let client = http_client()?;
+
+    // Les checksums sont récupérés d'abord : sans eux, on n'installe rien.
+    let sums = fetch_checksums(&client).await?;
     let (asset, expected) =
         pick_asset(&sums).ok_or("Aucune build FFmpeg compatible n'a été trouvée.")?;
 
@@ -551,5 +736,47 @@ mod tests {
             PathBuf::from(r"C:\Outil\ffmpeg\bin\ffprobe.exe")
         );
         assert_eq!(ps_quote(Path::new("C:\\it's\\x")), "C:\\it''s\\x");
+    }
+
+    #[test]
+    fn parse_version_gere_les_formats_connus() {
+        assert_eq!(parse_version("8.1"), Some((8, 1)));
+        assert_eq!(parse_version("n7.1-3-g1a2b3c-20260101"), Some((7, 1)));
+        assert_eq!(parse_version("7.1.1-essentials_build-www.gyan.dev"), Some((7, 1)));
+        assert_eq!(parse_version("6"), Some((6, 0)));
+        assert_eq!(parse_version("N-118000-gabcdef"), None);
+        assert_eq!(parse_version("2024-05-01-git-abc"), None);
+        assert_eq!(parse_version(""), None);
+    }
+
+    #[test]
+    fn stable_version_of_asset_ignore_master_et_variantes() {
+        assert_eq!(stable_version_of_asset("ffmpeg-n8.1-latest-win64-gpl-8.1.zip"), Some((8, 1)));
+        assert_eq!(stable_version_of_asset("ffmpeg-n10.0-latest-win64-gpl-10.0.zip"), Some((10, 0)));
+        assert_eq!(stable_version_of_asset(MASTER_ASSET), None);
+        assert_eq!(stable_version_of_asset("ffmpeg-n8.1-latest-win64-lgpl-8.1.zip"), None);
+    }
+
+    #[test]
+    fn update_status_compare_installe_et_derniere_stable() {
+        assert_eq!(update_status(false, None, Some((8, 1))), "not_installed");
+        assert_eq!(update_status(true, Some("7.1"), Some((8, 1))), "update_available");
+        assert_eq!(update_status(true, Some("n8.1-2-gabc"), Some((8, 1))), "up_to_date");
+        assert_eq!(update_status(true, Some("9.0"), Some((8, 1))), "up_to_date");
+        assert_eq!(update_status(true, Some("N-1-gabc"), Some((8, 1))), "unknown");
+        assert_eq!(update_status(true, Some("7.1"), None), "unknown");
+        assert_eq!(update_status(true, None, Some((8, 1))), "unknown");
+    }
+
+    #[test]
+    fn parse_changelog_filtre_les_versions_et_joint_les_lignes_en_retrait() {
+        let txt = "Entries are sorted.\n\n\nversion 9.0:\n- A\n- B\n  suite de B\n\n\nversion 8.1:\n- C\n\n\nversion 8.0:\n- D\n\n\nversion 7.1:\n- E\n";
+        let r = parse_changelog(txt, Some((8, 0)), (9, 0));
+        assert_eq!(r.iter().map(|s| s.version.as_str()).collect::<Vec<_>>(), vec!["9.0", "8.1"]);
+        assert_eq!(r[0].items, vec!["A", "B suite de B"]);
+        // Sans version de départ : tout jusqu'à `to`, plafonné.
+        assert_eq!(parse_changelog(txt, None, (8, 1)).len(), 3);
+        // Version cible plus ancienne que tout : rien.
+        assert!(parse_changelog(txt, None, (6, 0)).is_empty());
     }
 }

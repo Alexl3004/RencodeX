@@ -86,7 +86,7 @@ Le chemin est résolu dans cet ordre (le premier qui existe gagne) :
 3. `C:\Outil\ffmpeg\bin\ffmpeg.exe` ;
 4. `ffmpeg` dans le `PATH`.
 
-`ffprobe.exe` est cherché à côté de `ffmpeg`, sinon dans le `PATH`. Au démarrage, l'application vérifie FFmpeg (`check_ffmpeg`) et écrit la version ou un avertissement dans les logs.
+`ffprobe.exe` est cherché à côté de `ffmpeg`, sinon dans le `PATH`. Paramètres → FFmpeg propose aussi de **mettre à jour** FFmpeg : `check_ffmpeg_update` compare la version (`major.minor`) du FFmpeg utilisé (chemin configuré, où qu'il soit, sinon l'installation `%APPDATA%\RenCodeX\ffmpeg`) à la dernière build stable BtbN listée dans `checksums.sha256`, sans rien télécharger. L'installation réutilise `download_ffmpeg` (SHA-256 vérifié) : la build stable est placée dans `%APPDATA%\RenCodeX\ffmpeg` et le chemin configuré y est basculé ; un FFmpeg externe n'est jamais modifié. Le bouton « Voir les nouveautés » (`fetch_ffmpeg_changelog`) affiche les entrées du `Changelog` officiel FFmpeg entre votre version et la stable. Une vérification discrète (ligne de log) a lieu ~20 s après le démarrage. Une build `master` ou à numéro non reconnu est signalée « non comparable » mais peut être réinstallée en stable. Au démarrage, l'application vérifie FFmpeg (`check_ffmpeg`) et écrit la version ou un avertissement dans les logs.
 
 ### Variables d'environnement
 
@@ -203,7 +203,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
    └─ fin de file ─► encode-done ─► résumé Discord ─► statistiques SQLite
 ```
 
-### Commandes Tauri exposées (70)
+### Commandes Tauri exposées (72)
 
 | Module    | Commandes                                                                                                                                                                                                                                                                                                                    |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

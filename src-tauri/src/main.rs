@@ -209,6 +209,8 @@ fn main() {
             commands::encoding::check_ffmpeg,
             commands::ffmpeg_setup::detect_ffmpeg,
             commands::ffmpeg_setup::apply_ffmpeg_path,
+            commands::ffmpeg_setup::check_ffmpeg_update,
+            commands::ffmpeg_setup::fetch_ffmpeg_changelog,
             commands::ffmpeg_setup::download_ffmpeg,
             commands::ffmpeg_setup::cancel_ffmpeg_download,
             commands::encoding::analyze_file,

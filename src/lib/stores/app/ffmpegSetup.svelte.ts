@@ -30,6 +30,21 @@ export interface FfmpegDetection {
   installDir: string;
 }
 
+export interface FfmpegUpdateInfo {
+  status: "not_installed" | "up_to_date" | "update_available" | "unknown";
+  installedPath: string;
+  installedVersion: string | null;
+  latestVersion: string | null;
+  latestAsset: string | null;
+  /** true : installé par RenCodeX ; false : FFmpeg externe (chemin configuré). */
+  isManaged: boolean;
+}
+
+export interface ChangelogSection {
+  version: string;
+  items: string[];
+}
+
 export type SetupPhase =
   | "idle" | "checking" | "prepare" | "download" | "verify" | "extract" | "applying" | "done" | "error";
 
@@ -53,6 +68,12 @@ function createFfmpegSetup() {
   let doneVersion  = $state<string | null>(null);
   let lastApplied  = $state<string | null>(null);
   let appliedSeq   = $state(0);
+  let update       = $state<FfmpegUpdateInfo | null>(null);
+  let updateChecking = $state(false);
+  let updateError  = $state<string | null>(null);
+  let changelog    = $state<ChangelogSection[] | null>(null);
+  let changelogLoading = $state(false);
+  let changelogError   = $state<string | null>(null);
   let dismissed    = false; // « Plus tard » : pas de réouverture automatique cette session
 
   const busy = () => ["prepare", "download", "verify", "extract", "applying", "checking"].includes(phase);
@@ -148,6 +169,58 @@ function createFfmpegSetup() {
     }
   }
 
+  /**
+   * Compare le FFmpeg installé par RenCodeX avec la dernière build stable.
+   * `silent` (démarrage) : aucune erreur affichée, seulement une ligne de log si une mise à jour existe.
+   */
+  async function checkUpdate(silent = false): Promise<FfmpegUpdateInfo | null> {
+    if (updateChecking) return update;
+    updateChecking = true;
+    updateError = null;
+    changelog = null;
+    changelogError = null;
+    try {
+      update = await invoke<FfmpegUpdateInfo>("check_ffmpeg_update");
+      if (silent && update.status === "update_available") {
+        encoder.log(
+          `Mise à jour FFmpeg disponible : ${update.installedVersion ?? "?"} → ${update.latestVersion} (Paramètres › FFmpeg)`,
+          "info",
+        );
+      }
+    } catch (e) {
+      if (!silent) updateError = msg(e);
+      update = null;
+    } finally {
+      updateChecking = false;
+    }
+    return update;
+  }
+
+  /** Nouveautés entre la version installée et la dernière stable (Changelog officiel FFmpeg). */
+  async function loadChangelog(): Promise<void> {
+    if (!update?.latestVersion || changelogLoading) return;
+    changelogLoading = true;
+    changelogError = null;
+    try {
+      changelog = await invoke<ChangelogSection[]>("fetch_ffmpeg_changelog", {
+        installed: update.installedVersion,
+        latest: update.latestVersion,
+      });
+    } catch (e) {
+      changelogError = msg(e);
+    } finally {
+      changelogLoading = false;
+    }
+  }
+
+  /** Télécharge et installe la dernière build stable (fenêtre de progression de l'assistant). */
+  async function installUpdate(): Promise<void> {
+    if (busy()) { visible = true; return; }
+    visible = true;
+    await download();
+    if (phase === "done") await checkUpdate(true);
+  }
+
   async function cancelDownload(): Promise<void> {
     try { await invoke("cancel_ffmpeg_download"); } catch { /* rien à annuler */ }
   }
@@ -169,7 +242,16 @@ function createFfmpegSetup() {
       return Math.min(100, (downloaded / total) * 100);
     },
     get busy()         { return busy(); },
+    get update()         { return update; },
+    get updateChecking() { return updateChecking; },
+    get updateError()    { return updateError; },
+    get changelog()      { return changelog; },
+    get changelogLoading() { return changelogLoading; },
+    get changelogError() { return changelogError; },
+    loadChangelog,
     check,
+    checkUpdate,
+    installUpdate,
     open,
     close,
     apply,

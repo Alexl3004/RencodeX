@@ -51,6 +51,7 @@
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
   ffmpegSetup.check();       // FFmpeg absent ? propose de le localiser ou de le télécharger
+  setTimeout(() => void ffmpegSetup.checkUpdate(true), 20_000); // mise à jour FFmpeg ? (log discret)
 });
 
   onMount(() => { stats.init(); });
