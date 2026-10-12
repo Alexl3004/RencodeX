@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick }                from "svelte";
   import { invoke }              from "@tauri-apps/api/core";
   import { save, open }          from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
@@ -12,6 +13,7 @@
   import { columnsStore }        from "$lib/fileTable/columns.store.svelte";
   import { sidebar }             from "$lib/stores/app/sidebar.svelte";
   import { buildExportJson, createBackup, getBackupsDir } from "$lib/stores/prefs/backup";
+  import BackupsPanel from "./BackupsPanel.svelte";
   import {
     SCHEMA_VERSION, STRATEGIES,
     checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection,
@@ -125,37 +127,50 @@
         return;
       }
 
-      const json = await readTextFile(filePath);
-      let raw: unknown;
-      try { raw = JSON.parse(json); }
-      catch { flashStatus("import", "error", "Fichier invalide — JSON illisible."); return; }
-
-      const check = checkExportFile(raw);
-      if (!check.ok) {
-        flashStatus("import", "error", check.error);
-        return;
-      }
-
-      previews = buildSectionPreviews(
-        check.parsed,
-        {
-          audioPresets:  prefs.customAudioPresets,
-          encodePresets: prefs.customPresets,
-        },
-        SHORTCUT_IDS,
-      );
-      selected = defaultSelection(previews);
-      importMeta = {
-        exported_at:    check.parsed.exported_at ?? "—",
-        schema_version: check.version,
-        plainToken:     hasPlainToken(check.parsed),
-      };
-      pendingParsed = check.parsed;
-      pendingImportJson = json;
-      importStatus = "idle";
+      await prepareImport(await readTextFile(filePath));
     } catch (e) {
       flashStatus("import", "error", `Erreur lecture fichier : ${e}`);
     }
+  }
+
+  /**
+   * Analyse un export JSON (fichier choisi ou sauvegarde automatique) et ouvre l'aperçu
+   * d'import. Retourne `false` (message affiché) si le contenu n'est pas exploitable.
+   */
+  async function prepareImport(json: string): Promise<boolean> {
+    resetImportState();
+    let raw: unknown;
+    try { raw = JSON.parse(json); }
+    catch { flashStatus("import", "error", "Fichier invalide — JSON illisible."); return false; }
+
+    const check = checkExportFile(raw);
+    if (!check.ok) {
+      flashStatus("import", "error", check.error);
+      return false;
+    }
+
+    previews = buildSectionPreviews(
+      check.parsed,
+      {
+        audioPresets:  prefs.customAudioPresets,
+        encodePresets: prefs.customPresets,
+      },
+      SHORTCUT_IDS,
+    );
+    selected = defaultSelection(previews);
+    importMeta = {
+      exported_at:    check.parsed.exported_at ?? "—",
+      schema_version: check.version,
+      plainToken:     hasPlainToken(check.parsed),
+    };
+    pendingParsed = check.parsed;
+    pendingImportJson = json;
+    importStatus = "idle";
+
+    // L'aperçu est affiché plus haut que la liste des sauvegardes : on l'amène à l'écran.
+    await tick();
+    document.querySelector(".preview-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
   }
 
   // ── Import — étape 2 : confirmer ──────────────────────────────────────────
@@ -427,6 +442,11 @@
     </div>
   {/if}
 </section>
+
+<div class="divider"></div>
+
+<!-- ── Sauvegardes ─────────────────────────────────────────────────────────── -->
+<BackupsPanel onRestore={prepareImport} />
 
 <style>
   /* ── Layout ───────────────────────────────────────────────────────────────── */

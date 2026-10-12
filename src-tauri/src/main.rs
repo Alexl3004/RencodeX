@@ -200,6 +200,10 @@ fn main() {
             commands::backups::save_config_backup,
             commands::backups::list_config_backups,
             commands::backups::get_backups_dir,
+            commands::backups::read_config_backup,
+            commands::backups::delete_config_backup,
+            commands::backups::get_backup_settings,
+            commands::backups::set_backup_settings,
             commands::settings::reset_config,
             // encoding
             commands::encoding::check_ffmpeg,

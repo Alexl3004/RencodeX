@@ -6,19 +6,23 @@
 //!
 //!   rencodex-backup-YYYYMMDD-HHMMSS-<raison>.json
 //!
-//! Raisons : `auto` (périodique), `pre-import`, `pre-reset` (filets de sécurité
-//! avant une action destructive). Rotation : 5 fichiers conservés par groupe —
-//! `auto` d'un côté, `pre-*` de l'autre — pour que les sauvegardes périodiques
-//! ne chassent jamais le filet de sécurité d'un import ou d'une réinitialisation.
+//! Raisons : `auto` (périodique), `manual` (bouton « Sauvegarder maintenant »),
+//! `pre-import`, `pre-reset` (filets de sécurité avant une action destructive).
+//! Rotation : 5 fichiers conservés par groupe — `auto`, `manual` et `pre-*` — pour
+//! que les sauvegardes périodiques ne chassent jamais une sauvegarde manuelle ni le
+//! filet de sécurité d'un import ou d'une réinitialisation.
+//!
+//! Les réglages (activation, fréquence) vivent dans `backup_settings.json`, à côté de
+//! `config.json` : ils survivent à une réinitialisation et ne voyagent pas dans les exports.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 const PREFIX: &str = "rencodex-backup-";
 const EXT: &str = ".json";
 const KEEP_PER_GROUP: usize = 5;
 const MAX_BYTES: usize = 20 * 1024 * 1024;
-const REASONS: [&str; 3] = ["auto", "pre-import", "pre-reset"];
+const REASONS: [&str; 4] = ["auto", "manual", "pre-import", "pre-reset"];
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -52,7 +56,11 @@ fn parse_name(name: &str) -> Option<(String, String)> {
 
 /// Groupe de rotation d'une raison.
 fn group_of(reason: &str) -> &'static str {
-    if reason == "auto" { "auto" } else { "safety" }
+    match reason {
+        "auto" => "auto",
+        "manual" => "manual",
+        _ => "safety",
+    }
 }
 
 /// Sauvegardes présentes dans `dir`, de la plus récente à la plus ancienne.
@@ -91,12 +99,11 @@ fn list_in(dir: &Path) -> Vec<BackupInfo> {
 
 /// Supprime les sauvegardes au-delà de `KEEP_PER_GROUP` dans chaque groupe.
 fn rotate(dir: &Path) {
-    let mut kept_auto = 0usize;
-    let mut kept_safety = 0usize;
+    let mut kept: std::collections::HashMap<&'static str, usize> = std::collections::HashMap::new();
     for b in list_in(dir) {
-        let counter = if group_of(&b.reason) == "auto" { &mut kept_auto } else { &mut kept_safety };
-        *counter += 1;
-        if *counter > KEEP_PER_GROUP {
+        let n = kept.entry(group_of(&b.reason)).or_insert(0);
+        *n += 1;
+        if *n > KEEP_PER_GROUP {
             let _ = std::fs::remove_file(&b.path);
         }
     }
@@ -139,6 +146,88 @@ pub fn save_config_backup(json: String, reason: String) -> Result<String, String
 #[tauri::command]
 pub fn list_config_backups() -> Vec<BackupInfo> {
     list_in(&backups_dir())
+}
+
+/// Lit le contenu d'une sauvegarde par son nom (validé : aucun chemin accepté).
+fn read_in(dir: &Path, name: &str) -> Result<String, String> {
+    parse_name(name).ok_or_else(|| "Nom de sauvegarde invalide.".to_string())?;
+    std::fs::read_to_string(dir.join(name)).map_err(|e| format!("Lecture de la sauvegarde impossible : {e}"))
+}
+
+fn delete_in(dir: &Path, name: &str) -> Result<(), String> {
+    parse_name(name).ok_or_else(|| "Nom de sauvegarde invalide.".to_string())?;
+    std::fs::remove_file(dir.join(name)).map_err(|e| format!("Suppression impossible : {e}"))
+}
+
+/// Contenu JSON d'une sauvegarde (à passer au flux d'import du frontend).
+#[tauri::command]
+pub fn read_config_backup(name: String) -> Result<String, String> {
+    read_in(&backups_dir(), &name)
+}
+
+#[tauri::command]
+pub fn delete_config_backup(name: String) -> Result<(), String> {
+    delete_in(&backups_dir(), &name)
+}
+
+// ── Réglages ──────────────────────────────────────────────────────────────────
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BackupSettings {
+    /// Sauvegardes périodiques activées (les sauvegardes avant import/reset restent toujours actives).
+    pub enabled: bool,
+    /// Délai minimal entre deux sauvegardes automatiques, en heures (1 à 720).
+    pub interval_hours: u32,
+}
+
+impl Default for BackupSettings {
+    fn default() -> Self {
+        Self { enabled: true, interval_hours: 24 }
+    }
+}
+
+impl BackupSettings {
+    fn sanitized(mut self) -> Self {
+        self.interval_hours = self.interval_hours.clamp(1, 720);
+        self
+    }
+}
+
+fn settings_path() -> PathBuf {
+    crate::utils::config_path()
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("backup_settings.json")
+}
+
+/// Réglages lus dans `path` ; valeurs par défaut si le fichier manque ou est illisible.
+fn load_settings_from(path: &Path) -> BackupSettings {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<BackupSettings>(&raw).ok())
+        .unwrap_or_default()
+        .sanitized()
+}
+
+fn save_settings_to(path: &Path, s: &BackupSettings) -> Result<BackupSettings, String> {
+    let s = s.clone().sanitized();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| format!("Enregistrement des réglages impossible : {e}"))?;
+    Ok(s)
+}
+
+#[tauri::command]
+pub fn get_backup_settings() -> BackupSettings {
+    load_settings_from(&settings_path())
+}
+
+#[tauri::command]
+pub fn set_backup_settings(settings: BackupSettings) -> Result<BackupSettings, String> {
+    save_settings_to(&settings_path(), &settings)
 }
 
 /// Chemin du dossier des sauvegardes (créé au besoin) — sert de dossier de départ
@@ -240,5 +329,77 @@ mod tests {
     fn dossier_absent_donne_liste_vide() {
         let dir = tempfile::tempdir().unwrap();
         assert!(list_in(&dir.path().join("nope")).is_empty());
+    }
+
+    #[test]
+    fn parse_name_accepte_manual() {
+        assert!(parse_name("rencodex-backup-20261012-194700-manual.json").is_some());
+    }
+
+    #[test]
+    fn les_sauvegardes_manuelles_ont_leur_propre_rotation() {
+        let dir = tempfile::tempdir().unwrap();
+        write_backup_in(dir.path(), JSON, "manual", &stamp(1)).unwrap();
+        for n in 10..=20 {
+            write_backup_in(dir.path(), JSON, "auto", &stamp(n)).unwrap();
+            write_backup_in(dir.path(), JSON, "pre-reset", &stamp(n + 100)).unwrap();
+        }
+        let list = list_in(dir.path());
+        assert_eq!(list.iter().filter(|b| b.reason == "manual").count(), 1);
+        assert_eq!(list.iter().filter(|b| b.reason == "auto").count(), 5);
+        assert_eq!(list.iter().filter(|b| b.reason == "pre-reset").count(), 5);
+    }
+
+    #[test]
+    fn lecture_et_suppression_par_nom() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = write_backup_in(dir.path(), JSON, "manual", &stamp(1)).unwrap();
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(read_in(dir.path(), &name).unwrap(), JSON);
+        delete_in(dir.path(), &name).unwrap();
+        assert!(!p.exists());
+        assert!(read_in(dir.path(), &name).is_err());
+    }
+
+    #[test]
+    fn lecture_et_suppression_refusent_les_noms_hors_format() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("secret.txt"), "x").unwrap();
+        for bad in ["../secret.txt", "secret.txt", "..\\x.json", "rencodex-backup-20261012-194700-auto.json/../../x", ""] {
+            assert!(read_in(dir.path(), bad).is_err(), "lecture acceptée : {bad}");
+            assert!(delete_in(dir.path(), bad).is_err(), "suppression acceptée : {bad}");
+        }
+        assert!(dir.path().join("secret.txt").exists());
+    }
+
+    #[test]
+    fn reglages_par_defaut_si_fichier_absent_ou_corrompu() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("backup_settings.json");
+        assert_eq!(load_settings_from(&p), BackupSettings::default());
+        std::fs::write(&p, "{ pas du json").unwrap();
+        assert_eq!(load_settings_from(&p), BackupSettings::default());
+    }
+
+    #[test]
+    fn reglages_aller_retour_et_bornes() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("sub").join("backup_settings.json");
+        let saved = save_settings_to(&p, &BackupSettings { enabled: false, interval_hours: 168 }).unwrap();
+        assert_eq!(saved, BackupSettings { enabled: false, interval_hours: 168 });
+        assert_eq!(load_settings_from(&p), saved);
+
+        let low = save_settings_to(&p, &BackupSettings { enabled: true, interval_hours: 0 }).unwrap();
+        assert_eq!(low.interval_hours, 1);
+        let high = save_settings_to(&p, &BackupSettings { enabled: true, interval_hours: 99_999 }).unwrap();
+        assert_eq!(high.interval_hours, 720);
+    }
+
+    #[test]
+    fn reglages_partiels_completes_par_les_valeurs_par_defaut() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("backup_settings.json");
+        std::fs::write(&p, r#"{"enabled":false}"#).unwrap();
+        assert_eq!(load_settings_from(&p), BackupSettings { enabled: false, interval_hours: 24 });
     }
 }

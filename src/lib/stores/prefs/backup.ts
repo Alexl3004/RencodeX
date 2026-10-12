@@ -3,8 +3,9 @@
 // Même contenu que l'export manuel (backend + données de la webview, token Discord
 // exclu), écrit dans <config>/RenCodeX/backups/ par la commande `save_config_backup`.
 //  - « pre-import » / « pre-reset » : filet de sécurité avant une action destructive ;
-//  - « auto » : sauvegarde périodique (au plus une par 24 h, uniquement si la
-//    configuration a changé depuis la précédente).
+//  - « manual » : bouton « Sauvegarder maintenant » (Paramètres › Transfert) ;
+//  - « auto » : sauvegarde périodique, réglable (activation + fréquence, par défaut
+//    une par 24 h), uniquement si la configuration a changé depuis la précédente.
 // Rotation (5 par groupe) côté backend : cf. commands/backups.rs.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -18,7 +19,7 @@ import { columnsStore } from "$lib/fileTable/columns.store.svelte";
 import { sidebar } from "$lib/stores/app/sidebar.svelte";
 import { SCHEMA_VERSION } from "./configTransfer";
 
-export type BackupReason = "auto" | "pre-import" | "pre-reset";
+export type BackupReason = "auto" | "manual" | "pre-import" | "pre-reset";
 
 export interface BackupInfo {
   name: string;
@@ -28,7 +29,13 @@ export interface BackupInfo {
   size: number;
 }
 
-const AUTO_INTERVAL_MS = 24 * 60 * 60 * 1000; // une sauvegarde auto par jour
+export interface BackupSettings {
+  enabled: boolean;
+  intervalHours: number;
+}
+
+export const DEFAULT_BACKUP_SETTINGS: BackupSettings = { enabled: true, intervalHours: 24 };
+
 const CHECK_EVERY_MS   = 60 * 60 * 1000;      // vérification toutes les heures
 const STARTUP_DELAY_MS = 30 * 1000;           // laisse l'app finir de démarrer
 const HASH_KEY         = "rencodex.backup.autoHash";
@@ -76,7 +83,8 @@ export async function createBackup(reason: BackupReason): Promise<string | null>
   try {
     const json = await buildExportJson();
     const path = await invoke<string>("save_config_backup", { json, reason });
-    if (reason !== "auto") encoder.log(`Sauvegarde de sécurité → ${path}`, "info");
+    if (reason === "manual") encoder.log(`Sauvegarde créée → ${path}`, "success");
+    else if (reason !== "auto") encoder.log(`Sauvegarde de sécurité → ${path}`, "info");
     return path;
   } catch (e) {
     encoder.log(`Sauvegarde de la configuration impossible : ${e}`, "warn");
@@ -89,11 +97,29 @@ export async function getBackupsDir(): Promise<string | undefined> {
   try { return await invoke<string>("get_backups_dir"); } catch { return undefined; }
 }
 
-async function runAutoBackup(): Promise<void> {
+export async function getBackupSettings(): Promise<BackupSettings> {
+  try { return await invoke<BackupSettings>("get_backup_settings"); }
+  catch { return { ...DEFAULT_BACKUP_SETTINGS }; }
+}
+
+/** Enregistre les réglages et retourne la valeur normalisée par le backend. */
+export async function setBackupSettings(settings: BackupSettings): Promise<BackupSettings> {
+  return invoke<BackupSettings>("set_backup_settings", { settings });
+}
+
+export async function listBackups(): Promise<BackupInfo[]> {
+  return invoke<BackupInfo[]>("list_config_backups");
+}
+
+/** Sauvegarde automatique si elle est activée et que le délai réglé est écoulé. */
+export async function runAutoBackup(): Promise<void> {
   try {
-    const list = await invoke<BackupInfo[]>("list_config_backups");
+    const settings = await getBackupSettings();
+    if (!settings.enabled) return;
+
+    const list = await listBackups();
     const last = list.filter((b) => b.reason === "auto").reduce((m, b) => Math.max(m, b.createdAt), 0);
-    if (Date.now() - last < AUTO_INTERVAL_MS) return;
+    if (Date.now() - last < settings.intervalHours * 60 * 60 * 1000) return;
 
     const json = await buildExportJson();
     const hash = contentHash(json);
