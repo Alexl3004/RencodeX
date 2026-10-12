@@ -197,6 +197,9 @@ fn main() {
             commands::settings::export_sessions,
             commands::settings::export_config,
             commands::settings::import_config,
+            commands::backups::save_config_backup,
+            commands::backups::list_config_backups,
+            commands::backups::get_backups_dir,
             commands::settings::reset_config,
             // encoding
             commands::encoding::check_ffmpeg,

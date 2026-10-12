@@ -11,6 +11,7 @@
   import { extraction }          from "$lib/stores/extraction/extraction.store.svelte";
   import { columnsStore }        from "$lib/fileTable/columns.store.svelte";
   import { sidebar }             from "$lib/stores/app/sidebar.svelte";
+  import { buildExportJson, createBackup, getBackupsDir } from "$lib/stores/prefs/backup";
   import {
     SCHEMA_VERSION, STRATEGIES,
     checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection,
@@ -84,29 +85,8 @@
   async function handleExport() {
     exportStatus = "loading";
     try {
-      // Les presets audio vivent dans encoding_prefs.json : on force l'écriture
-      // des préférences en attente (debounce) avant que le backend ne les relise.
-      await prefs.flush();
-
-      // Le backend fournit tout ce qu'il connaît (token Discord toujours vidé).
-      const exported = JSON.parse(await invoke<string>("export_config"));
-      exported.schema_version = SCHEMA_VERSION;
-      exported.encoding_prefs.audio_presets = prefs.exportCustomAudioPresets();
-
-      // Données de la webview, absentes du backend.
-      exported.ui = {
-        ...prefs.exportEncodeConfig(),
-        shortcuts:  shortcutsStore.exportOverrides(),
-        theme:      { dark: theme.dark, accent: theme.accent, bg: theme.backgroundColor },
-        appearance: appearance.exportSettings(),
-        // Espace de travail (localStorage) : options d'extraction, colonnes masquées,
-        // barre latérale, préréglage actif ("custom" = réglages modifiés à la main).
-        extraction:        extraction.exportOptions(),
-        hidden_columns:    [...columnsStore.hidden],
-        sidebar_collapsed: sidebar.collapsed,
-        active_preset_id:  prefs.activePresetId ?? "custom",
-      };
-      const json = JSON.stringify(exported, null, 2);
+      // Même construction que les sauvegardes automatiques (cf. backup.ts).
+      const json = await buildExportJson();
 
       // Dialogue de sauvegarde natif
       const filePath = await save({
@@ -136,6 +116,7 @@
 
     try {
       const filePath = await open({
+        defaultPath: await getBackupsDir(), // sauvegardes automatiques à portée de main
         filters: [{ name: "Config JSON", extensions: ["json"] }],
         multiple: false,
       });
@@ -187,6 +168,10 @@
       const backendIds = ids.filter(isBackendSection);
       const ui = readUiData(pendingParsed);
       const notes: string[] = [];
+
+      // Filet de sécurité : sauvegarde de l'état actuel avant d'écraser quoi que ce soit
+      // (écrit aussi les préférences en attente). Un échec est journalisé, pas bloquant.
+      await createBackup("pre-import");
 
       // Écrire d'abord les préférences en attente (debounce) : le backend fusionne
       // l'import par-dessus le fichier actuel.

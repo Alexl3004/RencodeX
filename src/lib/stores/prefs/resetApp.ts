@@ -10,6 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { encoder } from "$lib/stores/encoder.svelte";
 import { filesStore } from "$lib/stores/files/files.store.svelte";
 import { prefs } from "./prefs.store.svelte";
+import { createBackup } from "./backup";
 import { shortcutsStore } from "./shortcuts.store.svelte";
 import { theme, DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
 import { appearance } from "$lib/stores/appearance/appearance.svelte";
@@ -26,6 +27,10 @@ export async function resetSections(ids: readonly string[]): Promise<void> {
   const { backend, frontend } = splitResetSelection(ids);
   if (backend.length === 0 && frontend.length === 0) return;
   const has = (id: string) => backend.includes(id) || (frontend as string[]).includes(id);
+
+  // Filet de sécurité avant toute remise à zéro (couvre aussi `resetEverything`).
+  // Un échec est journalisé par `createBackup`, il ne bloque pas la réinitialisation.
+  await createBackup("pre-reset");
 
   // Le backend relit ses fichiers : on écrit d'abord les préférences en attente.
   await prefs.flush();

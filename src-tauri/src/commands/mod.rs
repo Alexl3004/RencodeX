@@ -11,3 +11,4 @@ pub mod disk;
 pub mod window;
 pub mod changelog;
 pub mod restart;
+pub mod backups;

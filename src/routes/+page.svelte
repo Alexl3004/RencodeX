@@ -21,6 +21,7 @@
   import { stats } from "$lib/stores/app/stats.svelte";
   import { saveNavMemory } from "$lib/stores/app/nav.svelte";
   import { showMainWindow } from "$lib/window";
+  import { startBackupScheduler } from "$lib/stores/prefs/backup";
   import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
@@ -46,6 +47,7 @@
     showMainWindow(); // fenêtre créée cachée : on l'affiche une fois l'interface prête
   }
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
+  startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
 });
 
   onMount(() => { stats.init(); });
