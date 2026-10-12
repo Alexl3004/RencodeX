@@ -261,6 +261,16 @@ export interface AppFile {
    * Absent / null = réglages globaux. Persisté avec la session.
    */
   preset_id?: string | null;
+  /**
+   * Vrai quand `preset_id` a été attribué par les règles automatiques (et non choisi à la main) :
+   * il est alors recalculé si le type de contenu du fichier est corrigé. Absent = choix manuel.
+   */
+  preset_auto?: boolean;
+  /**
+   * Type de contenu forcé par l'utilisateur (clic droit › Type de contenu) quand la détection
+   * automatique se trompe. Absent / null = détection automatique. Persisté avec la session.
+   */
+  content_kind_override?: MediaKind | null;
 }
 
 export interface SubExtractProgress {

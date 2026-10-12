@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry, MediaKind } from "../types";
+import { detectContentKind } from "./mediaKind";
 import { collapseByLang } from "./langTags";
 import {
   computeTag,
@@ -353,7 +354,16 @@ function createFilesStore() {
           const effSubLangs   = effectiveLangs(analysis.streams, subOverrides[path],   "subtitle");
           // Règles automatiques : préréglage attribué d'après la source (résolution, codec).
           // Jamais appliqué si le fichier en a déjà un (choix manuel / session restaurée).
-          const autoPresetId = files[idx].preset_id ? null : prefs.autoPresetFor(analysis.streams);
+          // Le type de contenu (film / série / animé) fait aussi partie des critères : il vient
+          // de l'analyse + du nom nettoyé, ou de la correction manuelle déjà posée sur le fichier.
+          const contentKind = detectContentKind({
+            audio_langs:           analysis.audio_langs,
+            filename:              analysis.filename,
+            duration_secs:         analysis.duration_secs,
+            cleaned:               cleanedWithHdr,
+            content_kind_override: files[idx].content_kind_override,
+          });
+          const autoPresetId = files[idx].preset_id ? null : prefs.autoPresetFor(analysis.streams, contentKind);
           const own      = prefs.settingsFor(autoPresetId ?? files[idx].preset_id);
           const tag      = computeTag(effAudioLangs, effSubLangs, getSelAudio(), getSelSubs(), prefs.langTagMapping);
           const audioTag = computeAudioTag(analysis.streams, getSelAudio(), own.audioCodecRules);
@@ -383,7 +393,7 @@ function createFilesStore() {
             // Préserver les external_subs déjà associées (si l'utilisateur les
             // a ajoutées pendant l'analyse, ce qui est rare mais possible)
             external_subs: files[idx].external_subs ?? [],
-            ...(autoPresetId ? { preset_id: autoPresetId } : {}),
+            ...(autoPresetId ? { preset_id: autoPresetId, preset_auto: true } : {}),
           };
           files = files.map((f, i) => (i === idx ? updated : f));
 
@@ -505,11 +515,59 @@ function createFilesStore() {
       if (!wanted.has(f.path) || !canSetFilePreset(f)) return f;
       if ((f.preset_id ?? null) === next) return f;
       changed++;
-      const { preset_id: _drop, ...rest } = f;
+      // Choix manuel : le fichier sort du pilotage automatique (plus recalculé si son type change).
+      const { preset_id: _drop, preset_auto: _auto, ...rest } = f;
       return next ? { ...rest, preset_id: next } : rest;
     });
     if (changed > 0) refreshOutputNames();
     return changed;
+  }
+
+  // ─── Type de contenu (film / série / animé) ──────────────────────────────
+
+  /** Le type ne peut plus être corrigé une fois le fichier en file / en cours / terminé, ni avant analyse. */
+  function canSetContentKind(f: AppFile): boolean {
+    return canSetFilePreset(f) && f.status !== "pending" && f.status !== "analysing";
+  }
+
+  /**
+   * Force le type de contenu de `paths` (null = retour à la détection automatique).
+   *
+   * Corrige les fichiers que la détection a mal classés. Si le préréglage du fichier vient des
+   * règles automatiques (ou s'il n'en a pas), les règles sont rejouées avec le nouveau type ;
+   * un préréglage choisi à la main n'est jamais touché.
+   * Retourne le nombre de fichiers dont le type ET/OU le préréglage a changé.
+   */
+  function setContentKind(
+    paths: string[],
+    kind: MediaKind | null,
+  ): { changed: number; presetChanged: number } {
+    const wanted = new Set(paths);
+    const next = kind ?? null;
+    let changed = 0;
+    let presetChanged = 0;
+
+    files = files.map((f) => {
+      if (!wanted.has(f.path) || !canSetContentKind(f)) return f;
+      if ((f.content_kind_override ?? null) === next) return f;
+      changed++;
+
+      const { content_kind_override: _k, ...base } = f;
+      let out: AppFile = next ? { ...base, content_kind_override: next } : base;
+
+      // Rejoue les règles automatiques avec le nouveau type effectif.
+      if (!out.preset_id || out.preset_auto) {
+        const effective = detectContentKind(out);
+        const newId = prefs.autoPresetFor(out.streams, effective);
+        if ((newId ?? null) !== (out.preset_id ?? null)) presetChanged++;
+        const { preset_id: _p, preset_auto: _a, ...rest } = out;
+        out = newId ? { ...rest, preset_id: newId, preset_auto: true } : rest;
+      }
+      return out;
+    });
+
+    if (changed > 0) refreshOutputNames();
+    return { changed, presetChanged };
   }
 
   /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */
@@ -518,7 +576,7 @@ function createFilesStore() {
     files = files.map((f) => {
       if (f.preset_id !== presetId) return f;
       changed++;
-      const { preset_id: _drop, ...rest } = f;
+      const { preset_id: _drop, preset_auto: _auto, ...rest } = f;
       return rest;
     });
     if (changed > 0) refreshOutputNames();
@@ -953,6 +1011,8 @@ function createFilesStore() {
     setBatchFileLangSel,
     canSetFilePreset,
     setFilePreset,
+    canSetContentKind,
+    setContentKind,
     clearPresetRefs,
     clearFileLangSel,
     setAudioOverride,

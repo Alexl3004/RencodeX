@@ -4,11 +4,14 @@
 // fichier (équivalent du choix manuel « clic droit › Préréglage »).
 // Pur (aucune dépendance Svelte / Tauri) → testable seul.
 
-import type { EncodePreset, StreamInfo } from "../types";
+import type { EncodePreset, MediaKind, StreamInfo } from "../types";
 
-/** Critère testé : résolution, codec vidéo, ou codec d'au moins une piste audio. */
-export type AutoRuleKind = "resolution" | "codec" | "audioCodec";
-export const AUTO_RULE_KINDS: readonly AutoRuleKind[] = ["resolution", "codec", "audioCodec"];
+/**
+ * Critère testé : type de contenu (film / série / animé), résolution, codec vidéo,
+ * ou codec d'au moins une piste audio.
+ */
+export type AutoRuleKind = "contentKind" | "resolution" | "codec" | "audioCodec";
+export const AUTO_RULE_KINDS: readonly AutoRuleKind[] = ["contentKind", "resolution", "codec", "audioCodec"];
 
 export interface AutoCondition {
   kind: AutoRuleKind;
@@ -24,6 +27,15 @@ export interface AutoPresetRule {
   /** Id d'un `EncodePreset` (intégré ou personnalisé). */
   presetId: string;
 }
+
+/** Valeurs du critère « type de contenu » (= `MediaKind`). */
+export const CONTENT_KIND_BUCKETS: readonly MediaKind[] = ["movie", "series", "anime"];
+
+export const CONTENT_KIND_LABELS: Record<MediaKind, string> = {
+  movie: "Film",
+  series: "Série",
+  anime: "Animé",
+};
 
 export const RESOLUTION_BUCKETS = ["2160p", "1080p", "720p", "480p"] as const;
 export type ResolutionBucket = (typeof RESOLUTION_BUCKETS)[number];
@@ -48,6 +60,7 @@ export const AUDIO_CODEC_LABELS: Record<AudioCodecBucket, string> = {
 };
 
 export const KIND_LABELS: Record<AutoRuleKind, string> = {
+  contentKind: "Type de contenu",
   resolution: "Résolution",
   codec: "Codec vidéo",
   audioCodec: "Codec audio",
@@ -55,6 +68,7 @@ export const KIND_LABELS: Record<AutoRuleKind, string> = {
 
 /** Précisions affichées en infobulle (le codec audio porte une nuance : « au moins une piste »). */
 export const KIND_HINTS: Record<AutoRuleKind, string> = {
+  contentKind: "Film, série ou animé (détecté automatiquement, corrigeable par clic droit sur le fichier)",
   resolution: "Résolution de la piste vidéo",
   codec: "Codec de la piste vidéo",
   audioCodec: "Vrai si au moins une piste audio utilise ce codec",
@@ -129,16 +143,18 @@ export interface SourceInfo {
   resolution: ResolutionBucket | null;
   codec: string | null;
   audioCodecs: string[];
+  /** Type de contenu du fichier (null = inconnu : un critère « type de contenu » ne correspond alors jamais). */
+  contentKind: MediaKind | null;
 }
 
-export function sourceInfo(streams: readonly StreamInfo[]): SourceInfo {
+export function sourceInfo(streams: readonly StreamInfo[], contentKind: MediaKind | null = null): SourceInfo {
   const audio = new Set<string>();
   for (const s of streams) {
     if (s.codec_type !== "audio") continue;
     const c = audioCodecBucket(s.codec_name);
     if (c) audio.add(c);
   }
-  return { ...sourceVideoInfo(streams), audioCodecs: [...audio] };
+  return { ...sourceVideoInfo(streams), audioCodecs: [...audio], contentKind };
 }
 
 /** Règles proposées par défaut : HEVC → Copie en premier (déjà compressé), puis 1080p → Haute qualité. */
@@ -153,6 +169,7 @@ export function defaultAutoRules(): AutoPresetRule[] {
 
 /** Première valeur proposée pour un critère (utilisée quand on change de critère). */
 export function defaultValueFor(kind: AutoRuleKind): string {
+  if (kind === "contentKind") return "anime";
   if (kind === "resolution") return RESOLUTION_BUCKETS[1];
   if (kind === "codec") return CODEC_BUCKETS[0];
   return AUDIO_CODEC_BUCKETS[0];
@@ -163,6 +180,7 @@ function sanitizeCondition(c: unknown): AutoCondition | null {
   const o = c as Record<string, unknown>;
   if (!AUTO_RULE_KINDS.includes(o.kind as AutoRuleKind)) return null;
   if (typeof o.value !== "string" || !o.value) return null;
+  if (o.kind === "contentKind" && !CONTENT_KIND_BUCKETS.includes(o.value as MediaKind)) return null;
   return { kind: o.kind as AutoRuleKind, value: o.value };
 }
 
@@ -202,6 +220,7 @@ export function newAutoRuleId(): string {
 
 export function conditionMatches(c: AutoCondition, info: SourceInfo): boolean {
   switch (c.kind) {
+    case "contentKind": return info.contentKind !== null && info.contentKind === c.value;
     case "resolution": return info.resolution !== null && info.resolution === c.value;
     case "codec":      return info.codec !== null && info.codec === codecBucket(c.value);
     case "audioCodec": {
@@ -220,13 +239,15 @@ export function ruleMatches(rule: AutoPresetRule, info: SourceInfo): boolean {
 /**
  * Id du préréglage à attribuer à une source, ou null (= réglages globaux).
  * La première règle activée qui correspond ET dont le préréglage existe l'emporte.
+ * `contentKind` = type de contenu du fichier (film / série / animé), pour les règles « type de contenu ».
  */
 export function pickAutoPreset(
   streams: readonly StreamInfo[],
   rules: readonly AutoPresetRule[],
   presets: readonly Pick<EncodePreset, "id">[],
+  contentKind: MediaKind | null = null,
 ): string | null {
-  const info = sourceInfo(streams);
+  const info = sourceInfo(streams, contentKind);
   const known = new Set(presets.map((p) => p.id));
   for (const r of rules) {
     if (!r.enabled || !known.has(r.presetId)) continue;

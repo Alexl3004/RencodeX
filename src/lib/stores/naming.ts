@@ -500,7 +500,7 @@ export function findUnknownVariables(template: string): string[] {
  * nom du fichier source, durée. Les champs autres que `audio_langs` sont facultatifs.
  */
 export function isAnimeFile(
-  file: Pick<AppFile, "audio_langs"> & Partial<Pick<AppFile, "filename" | "duration_secs" | "cleaned">>,
+  file: Pick<AppFile, "audio_langs"> & Partial<Pick<AppFile, "filename" | "duration_secs" | "cleaned" | "content_kind_override">>,
 ): boolean {
   return isAnimeContent(file);
 }
@@ -596,7 +596,7 @@ export function applySeFormat(
         new RegExp(`\\b${c}\\b`, "i").test(file.output_name),
       ) ?? "AAC";
     if (templateConfig?.enabled) {
-      const kind = detectMediaKind(file.cleaned, isAnimeFile(file));
+      const kind = file.content_kind_override ?? detectMediaKind(file.cleaned, isAnimeFile(file));
       return buildOutputNameFromTemplate(
         templateConfig.templates[kind],
         file.cleaned,

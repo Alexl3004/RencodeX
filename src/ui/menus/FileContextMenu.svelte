@@ -3,8 +3,8 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
   import type { AppFile, StreamInfo, MediaKind } from "$lib/stores/types";
-  import { detectContentKind, scoreAnime, ANIME_THRESHOLD } from "$lib/stores/files/mediaKind";
-  import { MEDIA_KIND_LABELS } from "$lib/stores/encoding/defaultAudio";
+  import { detectContentKind, detectContentKindAuto, scoreAnime, ANIME_THRESHOLD } from "$lib/stores/files/mediaKind";
+  import { MEDIA_KIND_LABELS, MEDIA_KINDS } from "$lib/stores/encoding/defaultAudio";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetSummary } from "$lib/stores/encoding/filePreset";
   import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
@@ -70,7 +70,7 @@
 
   // ── État interne ──────────────────────────────────────────────────────────
 
-  let submenu = $state<"lang" | "und" | "preset" | null>(null);
+  let submenu = $state<"lang" | "und" | "preset" | "kind" | null>(null);
   let ctxAudio = $state<Set<string>>(new Set());
   let ctxSubs  = $state<Set<string>>(new Set());
   let ctxUndAudioOverrides = $state<Record<number, string>>({});
@@ -89,13 +89,14 @@
   // Sous-menu : ↑/↓/Début/Fin/Tab parcourent ses contrôles ; ← ou Échap revient à
   // l'entrée parente. Les listes déroulantes gardent leurs touches natives (↑/↓).
 
-  type SubName = "lang" | "und" | "preset";
+  type SubName = "lang" | "und" | "preset" | "kind";
 
   let flyEl = $state<HTMLDivElement | null>(null);
   let flyFocusPending = false;
 
   const FLY_LABELS: Record<SubName, string> = {
     preset: "Préréglages d'encodage",
+    kind:   "Type de contenu",
     lang:   "Changer les pistes",
     und:    "Assigner une langue",
   };
@@ -523,12 +524,15 @@
     const f = menu.file;
     if (f.status === "pending" || f.status === "analysing") return null;
     const kind: MediaKind = detectContentKind(f);
+    const forced = !!f.content_kind_override;
     const { score, reasons } = scoreAnime(f);
     const tip = [
-      `${MEDIA_KIND_LABELS[kind]} — score animé ${score} (seuil ${ANIME_THRESHOLD})`,
+      forced
+        ? `${MEDIA_KIND_LABELS[kind]} — type corrigé manuellement (détection automatique : ${MEDIA_KIND_LABELS[detectContentKindAuto(f)]})`
+        : `${MEDIA_KIND_LABELS[kind]} — score animé ${score} (seuil ${ANIME_THRESHOLD})`,
       ...(reasons.length ? reasons : ["aucun indice d'animation"]),
     ].join("\n");
-    return { kind, label: MEDIA_KIND_LABELS[kind], tip };
+    return { kind, label: MEDIA_KIND_LABELS[kind], tip, forced };
   });
   let hasUnd = $derived(
     menu
@@ -606,6 +610,63 @@
       "success",
     );
   }
+
+  // ── Type de contenu (correction de la détection film / série / animé) ─────
+
+  /** Fichiers dont le type peut être corrigé (analysés, ni en file ni encodés). */
+  let kindEligible = $derived(presetTargets.filter((f) => encoder.canSetContentKind(f)));
+  let canChooseKind = $derived(!encoder.encoding && kindEligible.length > 0);
+
+  /** Type effectif commun aux fichiers visés, ou undefined (= mixte). */
+  let sharedKind = $derived.by<MediaKind | undefined>(() => {
+    const kinds = new Set(kindEligible.map((f) => detectContentKind(f)));
+    return kinds.size === 1 ? [...kinds][0] : undefined;
+  });
+  /** Aucun fichier visé n'a de correction manuelle (= tout est en détection automatique). */
+  let allAutoKind = $derived(kindEligible.every((f) => !f.content_kind_override));
+  /** Type forcé commun à tous les fichiers visés, ou null. */
+  let sharedForcedKind = $derived.by<MediaKind | null>(() => {
+    if (kindEligible.length === 0) return null;
+    const first = kindEligible[0].content_kind_override ?? null;
+    return first && kindEligible.every((f) => f.content_kind_override === first) ? first : null;
+  });
+  let currentKindText = $derived(sharedKind ? MEDIA_KIND_LABELS[sharedKind] : "Mixte");
+  /** Détection automatique du fichier cliqué (affichée sur la ligne « Détection automatique »). */
+  let autoKindText = $derived(
+    !isBatchMode && menu && kindEligible.length === 1
+      ? MEDIA_KIND_LABELS[detectContentKindAuto(kindEligible[0])]
+      : "",
+  );
+
+  function chooseKind(kind: MediaKind | null) {
+    if (!menu || !canChooseKind) return;
+    const paths = kindEligible.map((f) => f.path);
+    const { changed, presetChanged } = encoder.setContentKind(paths, kind);
+    const n = paths.length;
+    const plural = n > 1 ? "s" : "";
+    onclose();
+    if (changed === 0) {
+      encoder.log(
+        kind
+          ? `Type « ${MEDIA_KIND_LABELS[kind]} » déjà appliqué`
+          : "Déjà en détection automatique",
+        "info",
+      );
+      return;
+    }
+    encoder.log(
+      kind
+        ? `Type de contenu « ${MEDIA_KIND_LABELS[kind]} » appliqué à ${n} fichier${plural}`
+        : `Détection automatique du type rétablie sur ${n} fichier${plural}`,
+      "success",
+    );
+    if (presetChanged > 0) {
+      encoder.log(
+        `  Règles automatiques rejouées : préréglage mis à jour sur ${presetChanged} fichier${presetChanged > 1 ? "s" : ""}`,
+        "info",
+      );
+    }
+  }
 </script>
 
 {#if menu}
@@ -652,6 +713,7 @@
           {/if}
           {mediaInfo.label}
         </span>
+        {#if mediaInfo.forced}<span class="ctx-badge" title="Type corrigé manuellement">corrigé</span>{/if}
       </div>
     {/if}
 
@@ -817,6 +879,28 @@
       <ChevronRight class="w-3 h-3 shrink-0" />
     </button>
 
+    <!-- ── Type de contenu : corrige la détection film / série / animé ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--section"
+      role="menuitem"
+      tabindex="-1"
+      disabled={!canChooseKind}
+      title={encoder.encoding
+        ? "Indisponible pendant un encodage"
+        : kindEligible.length === 0
+          ? "Disponible une fois le fichier analysé (et avant sa mise en file)"
+          : "Corriger le type détecté (film / série / animé) : influence le préréglage automatique, le nommage et l'audio par défaut"}
+      aria-expanded={submenu === "kind"}
+      data-sub="kind"
+      onclick={() => toggleFly("kind")}
+    >
+      <Clapperboard class="w-3.5 h-3.5 shrink-0" />
+      Type de contenu{isBatchMode ? ` (${kindEligible.length})` : ""}
+      <span class="ctx-preset-current {sharedForcedKind ? 'ctx-preset-current--own' : ''}">{currentKindText}</span>
+      <ChevronRight class="w-3 h-3 shrink-0" />
+    </button>
+
     <!-- ── Changer les pistes ── -->
     <button
       type="button"
@@ -969,6 +1053,47 @@
           </button>
         {/each}
       
+    {/if}
+
+    {#if submenu === "kind"}
+      {#if isBatchMode}
+        <div class="ctx-batch-notice">
+          <span>⚠ S'appliquera aux {kindEligible.length} fichiers sélectionnés</span>
+        </div>
+      {/if}
+
+      <!-- Détection automatique : retire la correction manuelle -->
+      <button
+        type="button"
+        class="ctx-preset-row {allAutoKind ? 'ctx-preset-row--on' : ''}"
+        role="menuitemradio"
+        aria-checked={allAutoKind}
+        tabindex="-1"
+        title="Laisse l'application deviner le type d'après les pistes, le nom et la durée"
+        onclick={() => chooseKind(null)}
+      >
+        <span class="ctx-preset-check" aria-hidden="true">
+          {#if allAutoKind}<CircleCheck class="w-3 h-3" />{/if}
+        </span>
+        <span class="ctx-preset-name">Détection automatique</span>
+        <span class="ctx-preset-meta">{autoKindText}</span>
+      </button>
+
+      {#each MEDIA_KINDS as k (k)}
+        <button
+          type="button"
+          class="ctx-preset-row {sharedForcedKind === k ? 'ctx-preset-row--on' : ''}"
+          role="menuitemradio"
+          aria-checked={sharedForcedKind === k}
+          tabindex="-1"
+          onclick={() => chooseKind(k)}
+        >
+          <span class="ctx-preset-check" aria-hidden="true">
+            {#if sharedForcedKind === k}<CircleCheck class="w-3 h-3" />{/if}
+          </span>
+          <span class="ctx-preset-name">{MEDIA_KIND_LABELS[k]}</span>
+        </button>
+      {/each}
     {/if}
 
     {#if submenu === "lang"}
@@ -1219,7 +1344,8 @@
     color: var(--color-subtext);
     overflow: hidden;
   }
-  .ctx-kind-row { padding: 0 12px 8px; }
+  .ctx-kind-row { padding: 0 12px 8px; display: flex; align-items: center; gap: 6px; }
+  .ctx-kind-row .ctx-badge { margin-left: 0; }
   .kind-pill {
     display: inline-flex;
     align-items: center;

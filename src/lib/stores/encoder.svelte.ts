@@ -395,6 +395,9 @@ function createEncoder() {
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
+    // Type de contenu (film / série / animé) : correction manuelle de la détection
+    canSetContentKind:         filesStore.canSetContentKind,
+    setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
     filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
     reorderFiles:              filesStore.reorderFiles,
@@ -489,6 +492,14 @@ function createEncoder() {
     setAutoPresetEnabled:      (v: boolean) => prefs.setAutoPresetEnabled(v),
     setAutoPresetRules:        (r: import("./encoding/autoPreset").AutoPresetRule[]) => prefs.setAutoPresetRules(r),
     resetAutoPresetRules:      () => prefs.resetAutoPresetRules(),
+    // Profils par type de contenu (séparés des règles source)
+    get contentProfilesEnabled() { return prefs.contentProfilesEnabled; },
+    get contentProfilesFirst()   { return prefs.contentProfilesFirst; },
+    get contentProfiles()        { return prefs.contentProfiles; },
+    setContentProfilesEnabled: (v: boolean) => prefs.setContentProfilesEnabled(v),
+    setContentProfilesFirst:   (v: boolean) => prefs.setContentProfilesFirst(v),
+    setContentProfile:         (k: import("./types").MediaKind, id: string | null) => prefs.setContentProfile(k, id),
+    resetContentProfiles:      () => prefs.resetContentProfiles(),
     get activePresetId()       { return prefs.activePresetId; },
     get defaultPresetId()      { return prefs.defaultPresetId; },
     get builtinsCustomized()   { return prefs.builtinsCustomized; },

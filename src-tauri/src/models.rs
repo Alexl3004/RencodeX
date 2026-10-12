@@ -572,6 +572,16 @@ pub struct EncodingPrefs {
     /// (le frontend utilise alors ses règles par défaut). Contenu opaque : validé côté frontend.
     #[serde(default)]
     pub auto_preset_rules: Option<serde_json::Value>,
+    /// Profils par type de contenu (film / série / animé) actifs — mécanisme distinct des règles ci-dessus.
+    #[serde(default = "default_auto_preset_enabled")]
+    pub content_profiles_enabled: bool,
+    /// true = le profil du type passe avant les règles source ; false = l'inverse.
+    #[serde(default = "default_auto_preset_enabled")]
+    pub content_profiles_first: bool,
+    /// `{ "movie": "<id préréglage>", "series": …, "anime": … }`. `None` = jamais personnalisés
+    /// (le frontend migre alors d'éventuelles règles « type » de l'ancienne version). Opaque : validé côté frontend.
+    #[serde(default)]
+    pub content_profiles: Option<serde_json::Value>,
 }
 
 fn default_nav_layout() -> String { "vertical".to_string() }
@@ -656,6 +666,9 @@ impl Default for EncodingPrefs {
             use_template: false,
             auto_preset_enabled: default_auto_preset_enabled(),
             auto_preset_rules: None,
+            content_profiles_enabled: default_auto_preset_enabled(),
+            content_profiles_first: default_auto_preset_enabled(),
+            content_profiles: None,
         }
     }
 }

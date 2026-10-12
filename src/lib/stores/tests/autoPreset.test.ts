@@ -183,3 +183,54 @@ describe("sameRules / moveRule", () => {
     expect(moveRule(base, -1, 0).map((r) => r.id)).toEqual(["a", "b"]);
   });
 });
+
+describe("critère « type de contenu »", () => {
+  const src = video("h264", 1920, 1080);
+  const anime = rule("k-anime", "fast", { kind: "contentKind", value: "anime" });
+  const movie = rule("k-movie", "remux", { kind: "contentKind", value: "movie" });
+
+  it("attribue le préréglage du type correspondant", () => {
+    expect(pickAutoPreset(src, [anime, movie], presets, "anime")).toBe("fast");
+    expect(pickAutoPreset(src, [anime, movie], presets, "movie")).toBe("remux");
+    expect(pickAutoPreset(src, [anime, movie], presets, "series")).toBeNull();
+  });
+  it("type inconnu (non fourni) → ne correspond jamais", () => {
+    expect(pickAutoPreset(src, [anime], presets)).toBeNull();
+    expect(pickAutoPreset(src, [anime], presets, null)).toBeNull();
+  });
+  it("se combine en ET avec la résolution", () => {
+    const r = [rule("c", "fast", { kind: "contentKind", value: "anime" }, { kind: "resolution", value: "1080p" })];
+    expect(pickAutoPreset(src, r, presets, "anime")).toBe("fast");
+    expect(pickAutoPreset(video("h264", 1280, 720), r, presets, "anime")).toBeNull();
+    expect(pickAutoPreset(src, r, presets, "movie")).toBeNull();
+  });
+  it("l'ordre décide : une règle de type en tête passe devant 1080p → Haute qualité", () => {
+    const rules = [anime, rule("q", "quality", { kind: "resolution", value: "1080p" })];
+    expect(pickAutoPreset(src, rules, presets, "anime")).toBe("fast");
+    expect(pickAutoPreset(src, rules, presets, "movie")).toBe("quality");
+  });
+  it("une règle 1080p placée avant masque la règle de type seule", () => {
+    const rules = [rule("q", "quality", { kind: "resolution", value: "1080p" }), anime];
+    expect(pickAutoPreset(src, rules, presets, "anime")).toBe("quality");
+  });
+  it("sourceInfo expose le type", () => {
+    expect(sourceInfo(src, "series").contentKind).toBe("series");
+    expect(sourceInfo(src).contentKind).toBeNull();
+  });
+  it("sanitizeAutoRules accepte les types valides et écarte les valeurs inconnues", () => {
+    const out = sanitizeAutoRules([
+      { id: "a", presetId: "fast", conditions: [{ kind: "contentKind", value: "anime" }] },
+      { id: "b", presetId: "fast", conditions: [{ kind: "contentKind", value: "documentaire" }] },
+    ])!;
+    expect(out).toHaveLength(1);
+    expect(out[0].conditions).toEqual([{ kind: "contentKind", value: "anime" }]);
+  });
+  it("shadowedBy : « anime » seul masque « anime + 1080p » placé après", () => {
+    const rules = [anime, rule("c", "quality", { kind: "contentKind", value: "anime" }, { kind: "resolution", value: "1080p" })];
+    expect(shadowedBy(rules, 1, presets)).toBe(0);
+    expect(shadowedBy(rules, 0, presets)).toBe(-1);
+  });
+  it("les règles par défaut n'utilisent pas le type (comportement inchangé)", () => {
+    expect(defaultAutoRules().flatMap((r) => r.conditions).some((c) => c.kind === "contentKind")).toBe(false);
+  });
+});

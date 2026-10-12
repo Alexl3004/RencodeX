@@ -1,10 +1,11 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { GripVertical, Plus, RotateCcw, Trash2, TriangleAlert, WandSparkles, X } from "@lucide/svelte";
+  import { Clapperboard, GripVertical, Plus, RotateCcw, Trash2, TriangleAlert, WandSparkles, X } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
     AUDIO_CODEC_BUCKETS, AUDIO_CODEC_LABELS, AUTO_RULE_KINDS, KIND_LABELS, KIND_HINTS,
+    CONTENT_KIND_BUCKETS, CONTENT_KIND_LABELS,
     newAutoRuleId, codecBucket, audioCodecBucket, defaultValueFor, defaultAutoRules,
     shadowedBy, sameRules, moveRule,
     type AutoPresetRule, type AutoCondition, type AutoRuleKind,
@@ -18,6 +19,7 @@
   /* ── Édition d'une règle ─────────────────────────────────────────────── */
 
   function valueOptions(kind: AutoRuleKind): { value: string; label: string }[] {
+    if (kind === "contentKind") return CONTENT_KIND_BUCKETS.map((v) => ({ value: v, label: CONTENT_KIND_LABELS[v] }));
     if (kind === "resolution") return RESOLUTION_BUCKETS.map((v) => ({ value: v, label: RESOLUTION_LABELS[v] }));
     if (kind === "codec") return CODEC_BUCKETS.map((v) => ({ value: v, label: CODEC_LABELS[v] }));
     return AUDIO_CODEC_BUCKETS.map((v) => ({ value: v, label: AUDIO_CODEC_LABELS[v] }));
@@ -76,6 +78,25 @@
       { id: newAutoRuleId(), enabled: true, conditions: [{ kind: "resolution", value }], presetId },
     ]);
   }
+
+  /**
+   * Profil par type de contenu : ajoute en TÊTE une règle « Si type = … → préréglage », pour un type
+   * pas encore couvert. En tête car une règle plus bas (ex. « 1080p → Haute qualité ») la masquerait
+   * pour la plupart des fichiers ; on peut toujours la glisser ailleurs ou y ajouter un critère.
+   */
+  const kindsCovered = $derived(
+    new Set(rules.filter((r) => r.conditions.length === 1 && r.conditions[0].kind === "contentKind").map((r) => r.conditions[0].value)),
+  );
+  const canAddKindProfile = $derived(CONTENT_KIND_BUCKETS.some((k) => !kindsCovered.has(k)));
+  function addKindProfile() {
+    const presetId = presets.find((p) => p.id === "quality")?.id ?? presets[0]?.id;
+    const value = CONTENT_KIND_BUCKETS.find((k) => !kindsCovered.has(k));
+    if (!presetId || !value) return;
+    encoder.setAutoPresetRules([
+      { id: newAutoRuleId(), enabled: true, conditions: [{ kind: "contentKind", value }], presetId },
+      ...rules,
+    ]);
+  }
   const remove = (id: string) => encoder.setAutoPresetRules(rules.filter((r) => r.id !== id));
   const reorder = (from: number, to: number) => encoder.setAutoPresetRules(moveRule(rules, from, to));
 
@@ -131,6 +152,8 @@
   <p class="hint">
     À l'ajout d'un fichier, la première règle qui correspond à sa source lui attribue un préréglage.
     Les règles sont lues de haut en bas ; un préréglage déjà choisi manuellement n'est jamais remplacé.
+    Le type de contenu (film, série, animé) est détecté automatiquement ; en cas d'erreur, il se corrige par
+    clic droit sur le fichier › Type de contenu, et les règles sont alors rejouées.
   </p>
 
   {#if !enabled}
@@ -250,9 +273,20 @@
   {/if}
 
   <div class="foot">
-    <button type="button" class="btn btn--accent" disabled={presets.length === 0} onclick={add}>
-      <Plus size={12} /> Ajouter une règle
-    </button>
+    <div class="foot-add">
+      <button type="button" class="btn btn--accent" disabled={presets.length === 0} onclick={add}>
+        <Plus size={12} /> Ajouter une règle
+      </button>
+      <button
+        type="button"
+        class="btn"
+        disabled={presets.length === 0 || !canAddKindProfile}
+        onclick={addKindProfile}
+        title="Un préréglage différent pour les films, les séries ou les animés (placé en tête de liste)"
+      >
+        <Clapperboard size={12} /> Profil par type de contenu
+      </button>
+    </div>
 
     {#if confirmReset}
       <span class="confirm" role="alert">
@@ -403,6 +437,7 @@
   }
 
   /* Pied */
+  .foot-add { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; }
   .btn {
     display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: var(--radius-sm);

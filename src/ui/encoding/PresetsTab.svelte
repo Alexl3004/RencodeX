@@ -15,6 +15,7 @@
   } from "@lucide/svelte";
   import PresetCompare from "./PresetCompare.svelte";
   import AutoPresetRules from "./AutoPresetRules.svelte";
+  import ContentKindProfiles from "./ContentKindProfiles.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
@@ -504,6 +505,9 @@
 
   <!-- ── Règles automatiques (préréglage par fichier selon la source) ───────── -->
   <AutoPresetRules />
+
+  <!-- ── Profils par type de contenu (film / série / animé) — séparés des règles source ── -->
+  <ContentKindProfiles />
 
   <!-- ── Éditeur ──────────────────────────────────────────────────────────── -->
   {#if editorOpen}

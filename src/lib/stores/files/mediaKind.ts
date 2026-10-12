@@ -17,6 +17,14 @@ export interface KindInput {
   filename?: string;
   duration_secs?: number;
   cleaned?: { season_episode?: string } | undefined;
+  /** Type forcé par l'utilisateur : prioritaire sur toute détection. */
+  content_kind_override?: MediaKind | null;
+}
+
+export const MEDIA_KIND_VALUES: readonly MediaKind[] = ["anime", "series", "movie"];
+
+export function isMediaKind(v: unknown): v is MediaKind {
+  return v === "anime" || v === "series" || v === "movie";
 }
 
 export interface AnimeScore {
@@ -78,15 +86,22 @@ export function scoreAnime(file: KindInput): AnimeScore {
 }
 
 export function isAnimeContent(file: KindInput): boolean {
+  if (isMediaKind(file.content_kind_override)) return file.content_kind_override === "anime";
   return scoreAnime(file).score >= ANIME_THRESHOLD;
 }
 
 /**
+ * Détection automatique, SANS tenir compte d'une correction manuelle :
  * - score suffisant → animé (y compris un film d'animation) ;
  * - sinon saison/épisode détecté → série ;
  * - sinon → film.
  */
-export function detectContentKind(file: KindInput): MediaKind {
-  if (isAnimeContent(file)) return "anime";
+export function detectContentKindAuto(file: KindInput): MediaKind {
+  if (scoreAnime(file).score >= ANIME_THRESHOLD) return "anime";
   return file.cleaned?.season_episode ? "series" : "movie";
+}
+
+/** Type de contenu effectif : la correction manuelle de l'utilisateur, sinon la détection automatique. */
+export function detectContentKind(file: KindInput): MediaKind {
+  return isMediaKind(file.content_kind_override) ? file.content_kind_override : detectContentKindAuto(file);
 }

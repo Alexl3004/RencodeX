@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { filesStore } from "../files/files.store.svelte";
+import { prefs } from "../prefs/prefs.store.svelte";
 import type { AppFile, StreamInfo, CleanedName, ExternalSubtitleTrack } from "../types";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -389,5 +390,98 @@ describe("refreshOutputNames — pipeline complet", () => {
     filesStore.refreshOutputNames();
     expect(filesStore.files[0].output_name).toBe("kept.mkv");
     expect(filesStore.files[1].output_name).toBe("kept-too.mkv");
+  });
+});
+describe("setContentKind — correction du type de contenu", () => {
+  const videoStreams = [
+    stream({ index: 0, codec_type: "video", codec_name: "h264", language: "", width: 1920, height: 1080 }),
+    stream({ index: 1, codec_type: "audio", codec_name: "aac", language: "fre" }),
+  ];
+  const episode = (over: Partial<AppFile> = {}) =>
+    makeFile({ path: "ep", streams: videoStreams, cleaned: makeCleaned({ season_episode: "S01E01" }), ...over });
+
+  beforeEach(() => {
+    // Règles source vides : seul le profil par type de contenu peut attribuer un préréglage.
+    prefs.setAutoPresetRules([]);
+    prefs.setAutoPresetEnabled(true);
+    prefs.resetContentProfiles();
+    prefs.setContentProfilesEnabled(true);
+    prefs.setContentProfile("anime", "remux");
+  });
+
+  afterAll(() => {
+    prefs.resetAutoPresetRules();
+    prefs.setAutoPresetEnabled(true);
+    prefs.resetContentProfiles();
+  });
+
+  it("pose puis retire la correction manuelle", () => {
+    filesStore.files = [episode()];
+    const r1 = filesStore.setContentKind(["ep"], "movie");
+    expect(r1.changed).toBe(1);
+    expect(filesStore.files[0].content_kind_override).toBe("movie");
+
+    const r2 = filesStore.setContentKind(["ep"], null);
+    expect(r2.changed).toBe(1);
+    expect("content_kind_override" in filesStore.files[0]).toBe(false);
+  });
+
+  it("ne change rien si le type est déjà celui demandé", () => {
+    filesStore.files = [episode({ content_kind_override: "anime" })];
+    expect(filesStore.setContentKind(["ep"], "anime")).toEqual({ changed: 0, presetChanged: 0 });
+  });
+
+  it("ignore les fichiers en file, en cours, terminés ou pas encore analysés", () => {
+    filesStore.files = ["queued", "encoding", "done", "analysing", "pending"].map((status) =>
+      episode({ path: status, status: status as AppFile["status"] }),
+    );
+    const r = filesStore.setContentKind(filesStore.files.map((f) => f.path), "anime");
+    expect(r.changed).toBe(0);
+    expect(filesStore.files.every((f) => !f.content_kind_override)).toBe(true);
+  });
+
+  it("rejoue les règles automatiques avec le nouveau type", () => {
+    filesStore.files = [episode()];                       // détecté « série » : aucune règle ne correspond
+    expect(filesStore.files[0].preset_id).toBeUndefined();
+
+    const r = filesStore.setContentKind(["ep"], "anime"); // corrigé en « anime » → règle anime → remux
+    expect(r).toEqual({ changed: 1, presetChanged: 1 });
+    expect(filesStore.files[0].preset_id).toBe("remux");
+    expect(filesStore.files[0].preset_auto).toBe(true);
+
+    filesStore.setContentKind(["ep"], "movie");           // plus d'« anime » → retour aux réglages globaux
+    expect(filesStore.files[0].preset_id).toBeUndefined();
+    expect(filesStore.files[0].preset_auto).toBeUndefined();
+  });
+
+  it("ne touche jamais un préréglage choisi à la main", () => {
+    filesStore.files = [episode()];
+    filesStore.setFilePreset(["ep"], "quality");
+    expect(filesStore.files[0].preset_auto).toBeUndefined();
+
+    const r = filesStore.setContentKind(["ep"], "anime");
+    expect(r.changed).toBe(1);
+    expect(r.presetChanged).toBe(0);
+    expect(filesStore.files[0].preset_id).toBe("quality");
+  });
+
+  it("un choix manuel de préréglage retire le pilotage automatique", () => {
+    filesStore.files = [episode({ preset_id: "remux", preset_auto: true })];
+    filesStore.setFilePreset(["ep"], "quality");
+    expect(filesStore.files[0].preset_id).toBe("quality");
+    expect(filesStore.files[0].preset_auto).toBeUndefined();
+  });
+
+  it("profils désactivés : la correction ne pose aucun préréglage", () => {
+    prefs.setContentProfilesEnabled(false);
+    filesStore.files = [episode()];
+    expect(filesStore.setContentKind(["ep"], "anime").presetChanged).toBe(0);
+    expect(filesStore.files[0].preset_id).toBeUndefined();
+  });
+
+  it("corrige plusieurs fichiers d'un coup", () => {
+    filesStore.files = [episode({ path: "a" }), episode({ path: "b" }), episode({ path: "c" })];
+    expect(filesStore.setContentKind(["a", "c"], "anime").changed).toBe(2);
+    expect(filesStore.files.map((f) => f.content_kind_override ?? null)).toEqual(["anime", null, "anime"]);
   });
 });

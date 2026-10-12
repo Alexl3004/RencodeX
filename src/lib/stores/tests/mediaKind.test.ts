@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   ANIME_THRESHOLD,
   detectContentKind,
+  detectContentKindAuto,
   isAnimeContent,
   scoreAnime,
   type KindInput,
@@ -142,5 +143,31 @@ describe("detectContentKind", () => {
   });
   it("animé sans piste japonaise identifiée mais numéroté E12 → animé", () => {
     expect(detectContentKind(f(["fre", "eng"], { cleaned: se("E12") }))).toBe("anime");
+  });
+});
+
+describe("correction manuelle du type (content_kind_override)", () => {
+  const animeLike = f(["jpn", "fre"], { cleaned: se("S01E01") }); // détecté « anime »
+  const seriesLike = f(["fre", "eng"], { cleaned: se("S01E01") }); // détecté « série »
+
+  it("sans correction : détection automatique inchangée", () => {
+    expect(detectContentKind(animeLike)).toBe("anime");
+    expect(detectContentKind(seriesLike)).toBe("series");
+  });
+  it("une correction l'emporte sur la détection", () => {
+    expect(detectContentKind({ ...animeLike, content_kind_override: "series" })).toBe("series");
+    expect(detectContentKind({ ...seriesLike, content_kind_override: "anime" })).toBe("anime");
+    expect(detectContentKind({ ...seriesLike, content_kind_override: "movie" })).toBe("movie");
+  });
+  it("detectContentKindAuto ignore la correction", () => {
+    expect(detectContentKindAuto({ ...animeLike, content_kind_override: "movie" })).toBe("anime");
+  });
+  it("isAnimeContent suit la correction (nommage)", () => {
+    expect(isAnimeContent({ ...seriesLike, content_kind_override: "anime" })).toBe(true);
+    expect(isAnimeContent({ ...animeLike, content_kind_override: "series" })).toBe(false);
+  });
+  it("null / valeur inconnue → détection automatique", () => {
+    expect(detectContentKind({ ...animeLike, content_kind_override: null })).toBe("anime");
+    expect(detectContentKind({ ...animeLike, content_kind_override: "zzz" as never })).toBe("anime");
   });
 });

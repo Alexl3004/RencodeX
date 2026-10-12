@@ -582,6 +582,26 @@ Un fichier peut avoir son **propre préréglage**, différent de celui de l'ongl
 | Modification d'un préréglage | Les fichiers qui l'utilisent suivent la modification ; la suppression d'un préréglage ramène ses fichiers aux réglages globaux                                                                                                                    |
 | Persistance                  | Champ `preset_id` conservé avec la session de fichiers (`rencodex.session.v1`) ; **non inclus** dans l'export de configuration                                                                                                                    |
 
+### Profils par type de contenu (film / série / animé)
+
+Deux mécanismes **séparés** attribuent un préréglage à l'ajout d'un fichier (Encodage → Préréglages), chacun avec son interrupteur :
+
+- les **règles automatiques** regardent la *source* (résolution, codec vidéo, codec audio) ;
+- les **profils par type de contenu** associent un préréglage aux films, un autre aux séries, un autre aux animés (liste déroulante par type, aucun profil par défaut).
+
+Quand les deux proposent un préréglage, un réglage tranche : le profil passe avant les règles (défaut) ou après.
+
+Le type est détecté par `mediaKind.ts` (pistes japonaises, numérotation d'épisode, groupe de fansub, durée…). En cas d'erreur : clic droit sur le fichier → **Type de contenu** → Film / Série / Animé, ou **Détection automatique** pour annuler la correction. Avec une sélection multiple, la correction s'applique à tous les fichiers sélectionnés.
+
+| Point                     | Comportement                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Réévaluation              | Après une correction, le préréglage est recalculé si il vient de l'attribution automatique (champ `preset_auto`) ou si le fichier n'en a pas                   |
+| Choix manuel              | Un préréglage choisi à la main (clic droit → Préréglage) n'est jamais remplacé                                                                                |
+| Autres effets             | La correction (`content_kind_override`) pilote aussi `job.media_kind` (piste audio par défaut) et le gabarit de nommage par type                              |
+| Disponibilité             | Fichier analysé, ni en file, ni en cours, ni terminé ; désactivé pendant un encodage                                                                          |
+| Persistance               | Session : `content_kind_override`, `preset_auto`. Préférences : `content_profiles`, `content_profiles_enabled`, `content_profiles_first` (nouveaux champs de `EncodingPrefs`) |
+| Migration                 | Les règles « type » de la première version sont converties en profils (règles à une seule condition) ; celles combinées avec un autre critère sont supprimées   |
+
 Presets **personnalisés** : enregistrer l'état courant, écraser, renommer, dupliquer, supprimer, définir un preset par défaut, masquer ou surcharger un preset intégré, tout restaurer. Une modification manuelle repasse en mode « personnalisé ». `Ctrl+P` passe au preset suivant. Les presets sont stockés dans le `localStorage` du webview (voir [Stockage](#stockage--configuration)) et inclus dans l'export de config.
 
 ---

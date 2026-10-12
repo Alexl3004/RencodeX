@@ -54,9 +54,16 @@ import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 import {
   defaultAutoRules,
   sanitizeAutoRules,
-  pickAutoPreset,
   type AutoPresetRule,
 } from "../encoding/autoPreset";
+import {
+  pickPreset,
+  sanitizeContentProfiles,
+  profilesFromLegacyRules,
+  stripLegacyKindRules,
+  defaultContentProfiles,
+  type ContentProfiles,
+} from "../encoding/contentProfiles";
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
 
@@ -554,6 +561,10 @@ function createPrefsStore() {
   // Règles automatiques de préréglage (attribuées à l'ajout d'un fichier)
   let autoPresetEnabled    = $state(true);
   let autoPresetRules      = $state<AutoPresetRule[]>(defaultAutoRules());
+  // Profils par type de contenu (film / série / animé) : mécanisme séparé des règles source ci-dessus.
+  let contentProfilesEnabled = $state(true);
+  let contentProfilesFirst   = $state(true);
+  let contentProfiles        = $state<ContentProfiles>(defaultContentProfiles());
 
   // ─── Timer de debounce ───────────────────────────────────────────────────
 
@@ -605,6 +616,9 @@ function createPrefsStore() {
       show_extract_button:     showExtractButton,
       auto_preset_enabled:     autoPresetEnabled,
       auto_preset_rules:       autoPresetRules.map((r) => ({ ...r })),
+      content_profiles_enabled: contentProfilesEnabled,
+      content_profiles_first:   contentProfilesFirst,
+      content_profiles:         { ...contentProfiles },
       // null = pas encore migré/lu : le backend garde « jamais migré » (None).
       audio_presets: audioPresetsReady
         ? customAudioPresets.map((p) => ({ id: p.id, label: p.label, rules: { ...p.rules } }))
@@ -662,6 +676,9 @@ function createPrefsStore() {
         show_extract_button?: boolean;
         auto_preset_enabled?: boolean;
         auto_preset_rules?: unknown;
+        content_profiles_enabled?: boolean;
+        content_profiles_first?: boolean;
+        content_profiles?: unknown;
         disabled_tags?: string[];
         resolution_case?: string;
         title_case?: string;
@@ -817,9 +834,15 @@ function createPrefsStore() {
         autoPresetEnabled = p.auto_preset_enabled;
       {
         // null/absent = jamais personnalisées → règles par défaut
-        const rules = sanitizeAutoRules(p.auto_preset_rules);
+        const rules = sanitizeAutoRules(stripLegacyKindRules(p.auto_preset_rules));
         autoPresetRules = rules ?? defaultAutoRules();
       }
+      if (typeof p.content_profiles_enabled === "boolean")
+        contentProfilesEnabled = p.content_profiles_enabled;
+      if (typeof p.content_profiles_first === "boolean")
+        contentProfilesFirst = p.content_profiles_first;
+      // null/absent = jamais personnalisés → migration éventuelle depuis les règles « type » de la v1.
+      contentProfiles = sanitizeContentProfiles(p.content_profiles) ?? profilesFromLegacyRules(p.auto_preset_rules);
 
       // Presets audio custom : source de vérité = backend.
       if (Array.isArray(p.audio_presets)) {
@@ -1256,13 +1279,35 @@ function createPrefsStore() {
   }
   function resetAutoPresetRules()                      { autoPresetRules = defaultAutoRules(); schedule(); }
 
+  function setContentProfilesEnabled(v: boolean)       { contentProfilesEnabled = v; schedule(); }
+  function setContentProfilesFirst(v: boolean)         { contentProfilesFirst = v;   schedule(); }
+  /** Définit (ou retire, avec `presetId` null) le profil d'un type de contenu. */
+  function setContentProfile(kind: MediaKind, presetId: string | null) {
+    const next = { ...contentProfiles };
+    if (presetId) next[kind] = presetId; else delete next[kind];
+    contentProfiles = next;
+    schedule();
+  }
+  function resetContentProfiles()                      { contentProfiles = defaultContentProfiles(); schedule(); }
+
   /**
    * Préréglage à attribuer automatiquement à un fichier fraîchement analysé,
    * ou null (règles désactivées, aucune règle applicable → réglages globaux).
    */
-  function autoPresetFor(streams: import("../types").StreamInfo[]): string | null {
-    if (!autoPresetEnabled) return null;
-    return pickAutoPreset(streams, autoPresetRules, allEncodePresets());
+  function autoPresetFor(
+    streams: import("../types").StreamInfo[],
+    contentKind: MediaKind | null = null,
+  ): string | null {
+    return pickPreset({
+      streams,
+      kind: contentKind,
+      presets: allEncodePresets(),
+      rules: autoPresetRules,
+      rulesEnabled: autoPresetEnabled,
+      profiles: contentProfiles,
+      profilesEnabled: contentProfilesEnabled,
+      profilesFirst: contentProfilesFirst,
+    });
   }
 
   function _namingChanged() { schedule(); }
@@ -1383,6 +1428,9 @@ function createPrefsStore() {
     showExtractButton    = true;
     autoPresetEnabled    = true;
     autoPresetRules      = defaultAutoRules();
+    contentProfilesEnabled = true;
+    contentProfilesFirst   = true;
+    contentProfiles        = defaultContentProfiles();
     resolutionCase       = "upper";
     titleCase            = "original";
     codecFormat          = "H265";
@@ -1471,6 +1519,9 @@ function createPrefsStore() {
     get showExtractButton()    { return showExtractButton; },
     get autoPresetEnabled()    { return autoPresetEnabled; },
     get autoPresetRules()      { return autoPresetRules; },
+    get contentProfilesEnabled() { return contentProfilesEnabled; },
+    get contentProfilesFirst()   { return contentProfilesFirst; },
+    get contentProfiles()        { return contentProfiles; },
     get customAudioPresets()   { return customAudioPresets; },
     get customPresets()        { return customPresets; },
     get builtinsCustomized()   { return hiddenBuiltinIds.size > 0 || Object.keys(builtinOverrides).length > 0; },
@@ -1483,6 +1534,10 @@ function createPrefsStore() {
     setAutoPresetEnabled,
     setAutoPresetRules,
     resetAutoPresetRules,
+    setContentProfilesEnabled,
+    setContentProfilesFirst,
+    setContentProfile,
+    resetContentProfiles,
     markCustom: _markCustom,
     allEncodePresets,
     effectiveBuiltinPresets,
