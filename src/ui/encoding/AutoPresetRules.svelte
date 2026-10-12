@@ -1,17 +1,15 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { Clapperboard, GripVertical, Plus, RotateCcw, Trash2, TriangleAlert, WandSparkles, X } from "@lucide/svelte";
+  import { GripVertical, Plus, RotateCcw, Trash2, TriangleAlert, WandSparkles, X } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
     AUDIO_CODEC_BUCKETS, AUDIO_CODEC_LABELS, AUTO_RULE_KINDS, KIND_LABELS, KIND_HINTS,
-    CONTENT_KIND_BUCKETS, CONTENT_KIND_LABELS,
     newAutoRuleId, codecBucket, audioCodecBucket, defaultValueFor, defaultAutoRules,
     shadowedBy, sameRules, moveRule,
     type AutoPresetRule, type AutoCondition, type AutoRuleKind,
   } from "$lib/stores/encoding/autoPreset";
 
-  let enabled = $derived(encoder.autoPresetEnabled);
   let rules = $derived(encoder.autoPresetRules);
   let presets = $derived(encoder.allEncodePresets());
   let isDefault = $derived(sameRules(rules, defaultAutoRules()));
@@ -19,7 +17,6 @@
   /* ── Édition d'une règle ─────────────────────────────────────────────── */
 
   function valueOptions(kind: AutoRuleKind): { value: string; label: string }[] {
-    if (kind === "contentKind") return CONTENT_KIND_BUCKETS.map((v) => ({ value: v, label: CONTENT_KIND_LABELS[v] }));
     if (kind === "resolution") return RESOLUTION_BUCKETS.map((v) => ({ value: v, label: RESOLUTION_LABELS[v] }));
     if (kind === "codec") return CODEC_BUCKETS.map((v) => ({ value: v, label: CODEC_LABELS[v] }));
     return AUDIO_CODEC_BUCKETS.map((v) => ({ value: v, label: AUDIO_CODEC_LABELS[v] }));
@@ -79,24 +76,6 @@
     ]);
   }
 
-  /**
-   * Profil par type de contenu : ajoute en TÊTE une règle « Si type = … → préréglage », pour un type
-   * pas encore couvert. En tête car une règle plus bas (ex. « 1080p → Haute qualité ») la masquerait
-   * pour la plupart des fichiers ; on peut toujours la glisser ailleurs ou y ajouter un critère.
-   */
-  const kindsCovered = $derived(
-    new Set(rules.filter((r) => r.conditions.length === 1 && r.conditions[0].kind === "contentKind").map((r) => r.conditions[0].value)),
-  );
-  const canAddKindProfile = $derived(CONTENT_KIND_BUCKETS.some((k) => !kindsCovered.has(k)));
-  function addKindProfile() {
-    const presetId = presets.find((p) => p.id === "quality")?.id ?? presets[0]?.id;
-    const value = CONTENT_KIND_BUCKETS.find((k) => !kindsCovered.has(k));
-    if (!presetId || !value) return;
-    encoder.setAutoPresetRules([
-      { id: newAutoRuleId(), enabled: true, conditions: [{ kind: "contentKind", value }], presetId },
-      ...rules,
-    ]);
-  }
   const remove = (id: string) => encoder.setAutoPresetRules(rules.filter((r) => r.id !== id));
   const reorder = (from: number, to: number) => encoder.setAutoPresetRules(moveRule(rules, from, to));
 
@@ -132,40 +111,21 @@
 <section class="auto" aria-labelledby="auto-preset-title">
   <div class="head">
     <h3 class="section-title" id="auto-preset-title">
-      Règles automatiques
+      Règles selon la source
       {#if rules.length > 0}<span class="count">{rules.length}</span>{/if}
     </h3>
 
-    <button
-      type="button"
-      class="master {enabled ? 'master--on' : ''}"
-      role="switch"
-      aria-checked={enabled}
-      aria-label="Attribution automatique des préréglages"
-      onclick={() => encoder.setAutoPresetEnabled(!enabled)}
-    >
-      <span class="master-label">{enabled ? "Activée" : "Désactivée"}</span>
-      <span class="pill"><span class="pill-thumb"></span></span>
-    </button>
   </div>
 
   <p class="hint">
-    À l'ajout d'un fichier, la première règle qui correspond à sa source lui attribue un préréglage.
-    Les règles sont lues de haut en bas ; un préréglage déjà choisi manuellement n'est jamais remplacé.
-    Le type de contenu (film, série, animé) est détecté automatiquement ; en cas d'erreur, il se corrige par
-    clic droit sur le fichier › Type de contenu, et les règles sont alors rejouées.
+    La première règle qui correspond à la source du fichier (résolution, codec) lui attribue son préréglage.
+    Les règles sont lues de haut en bas : glissez-les pour changer leur priorité.
   </p>
 
-  {#if !enabled}
-    <p class="notice" role="status">
-      Attribution désactivée : les règles sont conservées mais ne s'appliquent pas.
-    </p>
-  {/if}
-
   {#if rules.length === 0}
-    <p class="empty">Aucune règle : les réglages d'encodage globaux s'appliquent à tous les nouveaux fichiers.</p>
+    <p class="empty">Aucune règle. Cliquez sur « Ajouter une règle » pour attribuer un préréglage selon la résolution ou le codec.</p>
   {:else}
-    <ol class="rules" class:rules--off={!enabled} aria-label="Règles, par ordre de priorité">
+    <ol class="rules" aria-label="Règles, par ordre de priorité">
       {#each rules as rule, i (rule.id)}
         {@const missing = !presetExists(rule.presetId)}
         {@const shadow = shadowedBy(rules, i, presets)}
@@ -277,15 +237,6 @@
       <button type="button" class="btn btn--accent" disabled={presets.length === 0} onclick={add}>
         <Plus size={12} /> Ajouter une règle
       </button>
-      <button
-        type="button"
-        class="btn"
-        disabled={presets.length === 0 || !canAddKindProfile}
-        onclick={addKindProfile}
-        title="Un préréglage différent pour les films, les séries ou les animés (placé en tête de liste)"
-      >
-        <Clapperboard size={12} /> Profil par type de contenu
-      </button>
     </div>
 
     {#if confirmReset}
@@ -303,7 +254,7 @@
 </section>
 
 <style>
-  .auto { margin: 0 0 24px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .auto { margin: 0; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-text) 2%, transparent); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
   /* En-tête */
   .head { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
@@ -316,42 +267,17 @@
     background: var(--color-panel); border: 1px solid var(--color-border);
   }
   .hint { margin: 0; font-size: var(--fs-xs); line-height: 1.55; color: var(--color-subtext2); }
-  .notice {
-    margin: 0; padding: 6px 10px; font-size: var(--fs-xs); color: var(--color-subtext);
-    border-left: 3px solid var(--color-subtext2); border-radius: var(--radius-sm); background: var(--color-surface);
-  }
   .empty {
     margin: 0; padding: 14px 10px; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext);
     border: 1px dashed var(--color-border); border-radius: var(--radius-sm);
   }
 
-  /* Interrupteur principal */
-  .master {
-    display: inline-flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px;
-    border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface);
-    color: var(--color-subtext); cursor: pointer; font-size: var(--fs-xs); font-weight: 500;
-    transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
-  }
-  .master:hover { border-color: var(--color-subtext2); }
-  .master--on {
-    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
-    color: var(--color-accent);
-  }
-  .pill { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--color-border); transition: background calc(0.18s * var(--motion-scale, 1)); }
-  .master--on .pill { background: var(--color-accent); }
-  .pill-thumb {
-    position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
-    background: white; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform calc(0.18s * var(--motion-scale, 1));
-  }
-  .master--on .pill-thumb { transform: translateX(12px); }
 
   /* Règles */
   .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; transition: opacity calc(0.12s * var(--motion-scale, 1)); }
-  .rules--off { opacity: 0.55; }
   .rule {
     border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--radius-sm);
-    background: var(--color-surface); transition: border-color calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
+    background: var(--color-panel); transition: border-color calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
   }
   .rule--off { opacity: 0.5; }
   .rule--warn { border-left-color: var(--color-warning, #d29922); }

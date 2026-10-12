@@ -126,9 +126,22 @@
       if (encoder.encoding) return false;
       const presets = encoder.allEncodePresets();
       if (presets.length === 0) return false;
-      const idx  = presets.findIndex((p) => p.id === encoder.activePresetId);
-      const next = presets[(idx + 1) % presets.length]; // idx = -1 (« Personnalisé ») → 1er préréglage
+      // Cycle : profils par type → règles selon la source → préréglages fixes → retour aux profils.
+      const mode = encoder.assignMode;
+      if (mode === "profiles") {
+        encoder.setAssignMode("rules");
+        toasts.info("Préréglage : règles selon la source", { duration: 2000 });
+        return;
+      }
+      const idx = mode === "rules" ? -1 : presets.findIndex((p) => p.id === encoder.activePresetId);
+      if (mode === "none" && idx === presets.length - 1) {
+        encoder.setAssignMode("profiles");
+        toasts.info("Préréglage : profils par type de contenu", { duration: 2000 });
+        return;
+      }
+      const next = presets[idx + 1]; // « règles » (idx -1) ou « Personnalisé » → 1er préréglage
       encoder.applyPreset(next.id);
+      encoder.setAssignMode("none");
       toasts.info(`Préréglage : ${next.label}`, { duration: 2000 });
     },
     "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },

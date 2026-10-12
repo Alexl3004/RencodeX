@@ -570,6 +570,27 @@ function createFilesStore() {
     return { changed, presetChanged };
   }
 
+  /**
+   * Rejoue l'attribution automatique (profils par type de contenu / règles selon la source) sur les
+   * fichiers déjà dans la liste. À appeler quand un réglage d'attribution change, pour que le tableau
+   * reflète tout de suite le nouveau résultat. Ne touche ni aux préréglages choisis à la main, ni aux
+   * fichiers en file / en cours / terminés. Retourne le nombre de fichiers dont le préréglage a changé.
+   */
+  function reapplyAutoPresets(): number {
+    let changed = 0;
+    files = files.map((f) => {
+      if (!canSetContentKind(f) || !f.streams?.length) return f;
+      if (f.preset_id && !f.preset_auto) return f;
+      const newId = prefs.autoPresetFor(f.streams, detectContentKind(f));
+      if ((newId ?? null) === (f.preset_id ?? null)) return f;
+      changed++;
+      const { preset_id: _p, preset_auto: _a, ...rest } = f;
+      return newId ? { ...rest, preset_id: newId, preset_auto: true } : rest;
+    });
+    if (changed > 0) refreshOutputNames();
+    return changed;
+  }
+
   /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */
   function clearPresetRefs(presetId: string): number {
     let changed = 0;
@@ -1013,6 +1034,7 @@ function createFilesStore() {
     setFilePreset,
     canSetContentKind,
     setContentKind,
+    reapplyAutoPresets,
     clearPresetRefs,
     clearFileLangSel,
     setAudioOverride,

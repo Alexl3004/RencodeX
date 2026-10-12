@@ -10,6 +10,9 @@
     FolderOpen,
     FolderInput,
     ChevronDown,
+    Clapperboard,
+    ListFilter,
+    SlidersHorizontal,
     Loader2,
     Check,
     Play,
@@ -26,26 +29,46 @@
 
   // ── Préréglages d'encodage : accès rapide ──────────────────────────────────
   let allPresets = $derived(encoder.allEncodePresets());
+  let assignMode = $derived(encoder.assignMode);
   let activePresetLabel = $derived.by(() => {
+    if (assignMode === "profiles") return "Profils par type de contenu";
+    if (assignMode === "rules") return "Règles selon la source";
     const id = encoder.activePresetId;
     if (!id) return "Personnalisé";
     return allPresets.find((p) => p.id === id)?.label ?? "Personnalisé";
   });
 
-  function quickPresetSummary(p: { videoMode: string; crf: number; preset: string }): string {
-    return p.videoMode === "copy" ? "copie sans réencodage" : `CRF ${p.crf} · ${p.preset.toUpperCase()}`;
+  /** Libellé du préréglage fixe, utilisé quand un mode automatique ne trouve aucune correspondance. */
+  let fallbackLabel = $derived(
+    allPresets.find((p) => p.id === encoder.activePresetId)?.label ??
+      "réglages globaux",
+  );
+
+  function quickPresetSummary(p: {
+    videoMode: string;
+    crf: number;
+    preset: string;
+  }): string {
+    return p.videoMode === "copy"
+      ? "copie sans réencodage"
+      : `CRF ${p.crf} · ${p.preset.toUpperCase()}`;
   }
 
+  /** Choisir un préréglage fixe quitte les modes automatiques. */
   function applyQuickPreset(id: string) {
     encoder.applyPreset(id);
+    encoder.setAssignMode("none");
   }
 
   // Les presets et l'historique sont lus directement depuis le store (réactifs).
   // loadDirConfig() est appelé par Settings après sauvegarde via l'event ci-dessous.
   $effect(() => {
-    function onConfigSaved() { encoder.loadDirConfig(); }
+    function onConfigSaved() {
+      encoder.loadDirConfig();
+    }
     window.addEventListener("rencodex:config-saved", onConfigSaved);
-    return () => window.removeEventListener("rencodex:config-saved", onConfigSaved);
+    return () =>
+      window.removeEventListener("rencodex:config-saved", onConfigSaved);
   });
 
   function shortPath(p: string): string {
@@ -58,7 +81,9 @@
   async function pickFiles() {
     const result = await open({
       multiple: true,
-      filters: [{ name: "Vidéo", extensions: ["mp4", "mkv", "avi", "mov", "flv"] }],
+      filters: [
+        { name: "Vidéo", extensions: ["mp4", "mkv", "avi", "mov", "flv"] },
+      ],
     });
     if (!result) return;
     await encoder.addFiles(Array.isArray(result) ? result : [result]);
@@ -70,13 +95,14 @@
     scanning = true;
     scanFound = 0;
     const scanId = crypto.randomUUID();
-    const unlisten = await listen<{ scan_id: string; found: number; done: boolean }>(
-      "scan-progress",
-      (event) => {
-        if (event.payload.scan_id !== scanId) return;
-        scanFound = event.payload.found;
-      },
-    );
+    const unlisten = await listen<{
+      scan_id: string;
+      found: number;
+      done: boolean;
+    }>("scan-progress", (event) => {
+      if (event.payload.scan_id !== scanId) return;
+      scanFound = event.payload.found;
+    });
     try {
       const paths = await invoke<string[]>("scan_folder", {
         folder,
@@ -122,9 +148,13 @@
   // existait déjà → bouton « Réessayer ».
   let failedCount = $derived(encoder.files.filter(isRetryable).length);
   // Plus rien à encoder mais des échecs : « Réessayer » prend la place d'« Encoder ».
-  let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
+  let retryMode = $derived(
+    !encoder.encoding && failedCount > 0 && encodeTargetCount === 0,
+  );
   // Des fichiers prêts existent aussi : « Encoder » reste, « Réessayer » s'ajoute à côté.
-  let showRetrySide = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount > 0);
+  let showRetrySide = $derived(
+    !encoder.encoding && failedCount > 0 && encodeTargetCount > 0,
+  );
   let encodeLabel = $derived(`Encoder (${encodeTargetCount})`);
 
   // « Suivant » n'a de sens que s'il reste d'autres fichiers dans le lot.
@@ -188,30 +218,96 @@
           <Popover.Trigger
             disabled={encoder.encoding}
             class="preset-trigger"
-            title={withShortcut("Changer de préréglage d'encodage", "cycle-preset")}
+            title={withShortcut(
+              "Changer de préréglage d'encodage",
+              "cycle-preset",
+            )}
           >
+            {#if assignMode === "profiles"}<Clapperboard
+                class="preset-mode-icon"
+              />
+            {:else if assignMode === "rules"}<ListFilter
+                class="preset-mode-icon"
+              />
+            {:else}<SlidersHorizontal class="preset-mode-icon" />{/if}
             <span class="preset-trigger-label">{activePresetLabel}</span>
+            {#if assignMode !== "none"}<span class="preset-auto-tag">Auto</span
+              >{/if}
             <ChevronDown class="chevron-icon" />
           </Popover.Trigger>
           <Portal>
             <Popover.Positioner>
               <Popover.Content class="history-popover preset-popover">
-                <p class="history-header">Préréglages d'encodage</p>
+                <p class="history-header">Attribution automatique</p>
+                <Popover.CloseTrigger
+                  onclick={() => encoder.setAssignMode("profiles")}
+                  class="history-item preset-item {assignMode === 'profiles'
+                    ? 'history-item--active'
+                    : ''}"
+                  title="Suivre les profils par type de contenu"
+                >
+                  <Clapperboard class="preset-item-icon" />
+                  <span class="preset-item-text">
+                    <span class="preset-item-label"
+                      >Profils par type de contenu</span
+                    >
+                    <span class="preset-item-hint"
+                      >Film, série, animé : un préréglage par type</span
+                    >
+                  </span>
+                  {#if assignMode === "profiles"}<Check
+                      class="history-check"
+                    />{/if}
+                </Popover.CloseTrigger>
+                <Popover.CloseTrigger
+                  onclick={() => encoder.setAssignMode("rules")}
+                  class="history-item preset-item {assignMode === 'rules'
+                    ? 'history-item--active'
+                    : ''}"
+                  title="Suivre les règles selon la source"
+                >
+                  <ListFilter class="preset-item-icon" />
+                  <span class="preset-item-text">
+                    <span class="preset-item-label">Règles selon la source</span
+                    >
+                    <span class="preset-item-hint"
+                      >Résolution, codec vidéo ou audio</span
+                    >
+                  </span>
+                  {#if assignMode === "rules"}<Check
+                      class="history-check"
+                    />{/if}
+                </Popover.CloseTrigger>
+                {#if assignMode !== "none"}
+                  <p class="preset-fallback">
+                    Sans correspondance : {fallbackLabel}
+                  </p>
+                {/if}
+                <p class="history-header">Préréglage fixe</p>
                 {#each allPresets as p (p.id)}
                   <Popover.CloseTrigger
                     onclick={() => applyQuickPreset(p.id)}
-                    class="history-item preset-item {p.id === encoder.activePresetId ? 'history-item--active' : ''}"
+                    class="history-item preset-item {assignMode === 'none' &&
+                    p.id === encoder.activePresetId
+                      ? 'history-item--active'
+                      : ''}"
                     title={p.label}
                   >
+                    <SlidersHorizontal class="preset-item-icon" />
                     <span class="preset-item-text">
                       <span class="preset-item-label">{p.label}</span>
-                      <span class="preset-item-hint">{quickPresetSummary(p)}</span>
+                      <span class="preset-item-hint"
+                        >{quickPresetSummary(p)}</span
+                      >
                     </span>
-                    {#if p.id === encoder.activePresetId}
+                    {#if assignMode === "none" && p.id === encoder.activePresetId}
                       <Check class="history-check" />
                     {/if}
                   </Popover.CloseTrigger>
                 {/each}
+                <p class="preset-shortcut">
+                  {withShortcut("Changer de préréglage", "cycle-preset")}
+                </p>
               </Popover.Content>
             </Popover.Positioner>
           </Portal>
@@ -229,7 +325,9 @@
                 title={encoder.outputDir || "Choisir un dossier de sortie"}
                 style="display:flex; flex-direction:row; align-items:center; flex-wrap:nowrap; width:100%; overflow:hidden;"
               >
-                <span class="output-path-text">{encoder.outputDir ? encoder.outputDir : "Choisir…"}</span>
+                <span class="output-path-text"
+                  >{encoder.outputDir ? encoder.outputDir : "Choisir…"}</span
+                >
                 <ChevronDown class="chevron-icon" />
               </Popover.Trigger>
               <Portal>
@@ -239,7 +337,9 @@
                     {#each encoder.outputDirPresets as dir}
                       <Popover.CloseTrigger
                         onclick={() => setOutputDir(dir)}
-                        class="history-item {dir === encoder.outputDir ? 'history-item--active' : ''}"
+                        class="history-item {dir === encoder.outputDir
+                          ? 'history-item--active'
+                          : ''}"
                         title={dir}
                       >
                         <span class="history-item-path">{shortPath(dir)}</span>
@@ -259,7 +359,9 @@
               class="output-trigger output-trigger--empty"
               title="Choisir le dossier de sortie"
             >
-              <span class="output-path-text output-path-text--placeholder">Choisir un dossier…</span>
+              <span class="output-path-text output-path-text--placeholder"
+                >Choisir un dossier…</span
+              >
             </button>
           {/if}
         </div>
@@ -284,10 +386,20 @@
       <div class="tb-group">
         {#if encoder.extractingSubs}
           <button
-            onclick={() => (encoder.extractPaused ? encoder.resumeSubtitleExtraction() : encoder.pauseSubtitleExtraction())}
+            onclick={() =>
+              encoder.extractPaused
+                ? encoder.resumeSubtitleExtraction()
+                : encoder.pauseSubtitleExtraction()}
             class="tb-btn tb-ico"
-            aria-label={encoder.extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}
-            title={withShortcut(encoder.extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause", "pause-resume")}
+            aria-label={encoder.extractPaused
+              ? "Reprendre l'extraction"
+              : "Mettre l'extraction en pause"}
+            title={withShortcut(
+              encoder.extractPaused
+                ? "Reprendre l'extraction"
+                : "Mettre l'extraction en pause",
+              "pause-resume",
+            )}
           >
             {#if encoder.extractPaused}
               <Play class="tb-icon" />
@@ -326,7 +438,9 @@
         <button
           onclick={() => encoder.retryFailed()}
           class="tb-btn tb-wide tb-btn--warn"
-          title="Relancer les {failedCount} fichier{failedCount > 1 ? 's' : ''} en échec"
+          title="Relancer les {failedCount} fichier{failedCount > 1
+            ? 's'
+            : ''} en échec"
         >
           <RotateCcw class="tb-icon" />
           <span>Réessayer ({failedCount})</span>
@@ -339,10 +453,14 @@
     <div class="tb-group tb-run">
       {#if encoder.encoding}
         <button
-          onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}
+          onclick={() =>
+            encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding()}
           class="tb-btn tb-ico"
           aria-label={encoder.paused ? "Reprendre" : "Pause"}
-          title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
+          title={withShortcut(
+            encoder.paused ? "Reprendre l'encodage" : "Mettre en pause",
+            "pause-resume",
+          )}
         >
           {#if encoder.paused}
             <Play class="tb-icon" />
@@ -379,7 +497,10 @@
         <button
           onclick={() => encoder.retryFailed()}
           class="tb-btn tb-wide tb-btn--primary"
-          title={withShortcut(`Relancer les ${failedCount} fichier${failedCount > 1 ? "s" : ""} en échec`, "start-encoding")}
+          title={withShortcut(
+            `Relancer les ${failedCount} fichier${failedCount > 1 ? "s" : ""} en échec`,
+            "start-encoding",
+          )}
         >
           <RotateCcw class="tb-icon" />
           <span>Réessayer ({failedCount})</span>
@@ -390,7 +511,9 @@
           data-tour="encode"
           disabled={!canEncode}
           class="tb-btn tb-wide tb-btn--primary"
-          title={canEncode ? withShortcut(encodeLabel, "start-encoding") : "Aucun fichier prêt"}
+          title={canEncode
+            ? withShortcut(encodeLabel, "start-encoding")
+            : "Aucun fichier prêt"}
         >
           <Play class="tb-icon" fill="currentColor" stroke="none" />
           <span>{encodeLabel}</span>
@@ -457,7 +580,11 @@
     white-space: nowrap;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
+    transition:
+      background calc(0.12s * var(--motion-scale, 1)),
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1)),
+      opacity calc(0.12s * var(--motion-scale, 1));
   }
   .tb-btn:hover:not(:disabled) {
     background: var(--color-surface);
@@ -495,7 +622,9 @@
     min-width: 0;
     padding: 0;
   }
-  .tb-ico span { display: none; }
+  .tb-ico span {
+    display: none;
+  }
 
   /* Encoder : action principale */
   .tb-btn--primary {
@@ -509,14 +638,22 @@
     color: var(--color-on-accent);
   }
 
-  .tb-btn--warn { color: var(--color-warning); }
+  .tb-btn--warn {
+    color: var(--color-warning);
+  }
   .tb-btn--warn:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-warning) 12%, transparent);
   }
-  .tb-btn--danger { color: var(--color-danger); }
+  .tb-btn--danger {
+    color: var(--color-danger);
+  }
   .tb-btn--danger:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel));
-    border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-border));
+    border-color: color-mix(
+      in srgb,
+      var(--color-danger) 40%,
+      var(--color-border)
+    );
     color: var(--color-danger);
   }
 
@@ -595,7 +732,7 @@
 
   :global(.preset-popover) {
     min-width: 260px;
-    max-height: 320px;
+    max-height: 380px;
     overflow-y: auto;
   }
   :global(.preset-item) {
@@ -604,9 +741,52 @@
   .preset-item-text {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+    flex: 1;
     gap: 2px;
     min-width: 0;
     overflow: hidden;
+    text-align: left;
+  }
+  :global(.preset-mode-icon) {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    color: var(--color-accent);
+  }
+  :global(.preset-item-icon) {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+  :global(.preset-item--active .preset-item-icon),
+  :global(.history-item--active .preset-item-icon) {
+    color: var(--color-accent);
+    opacity: 1;
+  }
+  .preset-auto-tag {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    line-height: 14px;
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  .preset-fallback,
+  .preset-shortcut {
+    margin: 0;
+    padding: 4px 12px 6px;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext2);
+  }
+  .preset-shortcut {
+    margin-top: 4px;
+    border-top: 1px solid var(--color-border);
+    padding-top: 8px;
   }
   .preset-item-label {
     overflow: hidden;
@@ -706,7 +886,9 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
+    transition:
+      background calc(0.12s * var(--motion-scale, 1)),
+      color calc(0.12s * var(--motion-scale, 1));
     flex-shrink: 0;
   }
 
@@ -722,10 +904,20 @@
 
   /* ── Écran réduit : les libellés restent toujours visibles, seuls les champs rétrécissent ── */
   @container (max-width: 680px) {
-    .tb-actions { --tb-slot: 94px; }
-    .tb-wide { padding: 0 6px; }
-    .preset-wrap { min-width: 60px; max-width: 110px; }
-    .output-field { min-width: 70px; max-width: 140px; }
+    .tb-actions {
+      --tb-slot: 94px;
+    }
+    .tb-wide {
+      padding: 0 6px;
+    }
+    .preset-wrap {
+      min-width: 60px;
+      max-width: 110px;
+    }
+    .output-field {
+      min-width: 70px;
+      max-width: 140px;
+    }
   }
 
   /* ── History popover ─────────────────────────── */

@@ -13,7 +13,8 @@
   import FileRow from "$components/fileTable/FileRow.svelte";
   import EmptyState from "$components/fileTable/EmptyState.svelte";
   import { onMount, onDestroy } from "svelte";
-  import { X, Search, Trash2, Upload } from "@lucide/svelte";
+  import { X, Search, Trash2, Upload, ListFilter, Check } from "@lucide/svelte";
+  import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
     nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
     computeFacets, FACET_ALL, PRESET_GLOBAL,
@@ -95,6 +96,33 @@
     ) filterPreset = FACET_ALL;
   });
 
+  const codecLabel = (c: string) => CODEC_LABELS[c as keyof typeof CODEC_LABELS] ?? c.toUpperCase();
+  const resolutionLabel = (r: string) => RESOLUTION_LABELS[r as keyof typeof RESOLUTION_LABELS] ?? r;
+  const presetFilterLabel = (id: string) => (id === PRESET_GLOBAL ? "Réglages globaux" : presetOptionLabel(id));
+
+  /** Groupes proposés dans le menu « Filtres » (uniquement ceux qui ont un vrai choix, ou déjà actifs). */
+  let facetGroups = $derived.by(() => {
+    const groups: { key: "codec" | "resolution" | "preset"; title: string; value: string; options: { value: string; label: string }[] }[] = [];
+    if (facets.codecs.length > 1 || filterCodec !== FACET_ALL)
+      groups.push({ key: "codec", title: "Codec vidéo", value: filterCodec, options: facets.codecs.map((c) => ({ value: c, label: codecLabel(c) })) });
+    if (facets.resolutions.length > 1 || filterResolution !== FACET_ALL)
+      groups.push({ key: "resolution", title: "Résolution", value: filterResolution, options: facets.resolutions.map((r) => ({ value: r, label: resolutionLabel(r) })) });
+    if (facets.presetIds.length + (facets.hasGlobal ? 1 : 0) > 1 || filterPreset !== FACET_ALL)
+      groups.push({
+        key: "preset", title: "Préréglage", value: filterPreset,
+        options: [...(facets.hasGlobal ? [{ value: PRESET_GLOBAL, label: "Réglages globaux" }] : []), ...facets.presetIds.map((id) => ({ value: id, label: presetOptionLabel(id) }))],
+      });
+    return groups;
+  });
+  let facetCount = $derived(
+    (filterCodec !== FACET_ALL ? 1 : 0) + (filterResolution !== FACET_ALL ? 1 : 0) + (filterPreset !== FACET_ALL ? 1 : 0),
+  );
+  function setFacet(key: "codec" | "resolution" | "preset", value: string) {
+    // Recliquer la valeur active la retire.
+    if (key === "codec") filterCodec = filterCodec === value ? FACET_ALL : value;
+    else if (key === "resolution") filterResolution = filterResolution === value ? FACET_ALL : value;
+    else filterPreset = filterPreset === value ? FACET_ALL : value;
+  }
   let facetFilterActive = $derived(
     filterCodec !== FACET_ALL || filterResolution !== FACET_ALL || filterPreset !== FACET_ALL,
   );
@@ -640,54 +668,63 @@
         {/if}
       {/each}
 
-      <!-- Filtres codec / résolution / préréglage (valeurs présentes dans la liste) -->
-      {#if facets.codecs.length > 1 || filterCodec !== FACET_ALL}
-        <select
-          class="facet-select"
-          class:facet-select--active={filterCodec !== FACET_ALL}
-          bind:value={filterCodec}
-          aria-label="Filtrer par codec vidéo"
-          title="Codec vidéo de la source"
-        >
-          <option value={FACET_ALL}>Codec : tous</option>
-          {#each facets.codecs as c (c)}
-            <option value={c}>{CODEC_LABELS[c as keyof typeof CODEC_LABELS] ?? c.toUpperCase()}</option>
-          {/each}
-        </select>
-      {/if}
-      {#if facets.resolutions.length > 1 || filterResolution !== FACET_ALL}
-        <select
-          class="facet-select"
-          class:facet-select--active={filterResolution !== FACET_ALL}
-          bind:value={filterResolution}
-          aria-label="Filtrer par résolution"
-          title="Résolution de la source"
-        >
-          <option value={FACET_ALL}>Résolution : toutes</option>
-          {#each facets.resolutions as r (r)}
-            <option value={r}>{RESOLUTION_LABELS[r as keyof typeof RESOLUTION_LABELS] ?? r}</option>
-          {/each}
-        </select>
-      {/if}
-      {#if facets.presetIds.length + (facets.hasGlobal ? 1 : 0) > 1 || filterPreset !== FACET_ALL}
-        <select
-          class="facet-select"
-          class:facet-select--active={filterPreset !== FACET_ALL}
-          bind:value={filterPreset}
-          aria-label="Filtrer par préréglage"
-          title="Préréglage d'encodage"
-        >
-          <option value={FACET_ALL}>Préréglage : tous</option>
-          {#if facets.hasGlobal}<option value={PRESET_GLOBAL}>Réglages globaux</option>{/if}
-          {#each facets.presetIds as id (id)}
-            <option value={id}>{presetOptionLabel(id)}</option>
-          {/each}
-        </select>
-      {/if}
-      {#if facetFilterActive}
-        <button type="button" class="micro-btn facet-reset" onclick={resetFacetFilters} title="Retirer les filtres codec, résolution et préréglage">
-          Effacer
-        </button>
+      <!-- Filtres codec / résolution / préréglage : un seul menu, valeurs présentes dans la liste -->
+      {#if facetGroups.length > 0}
+        <Popover positioning={{ placement: "bottom-start" }}>
+          <Popover.Trigger class="facet-btn {facetCount > 0 ? 'facet-btn--active' : ''}" title="Filtrer par codec, résolution ou préréglage">
+            <ListFilter class="w-3 h-3" />
+            <span>Filtres</span>
+            {#if facetCount > 0}<span class="facet-badge">{facetCount}</span>{/if}
+          </Popover.Trigger>
+          <Portal>
+            <Popover.Positioner>
+              <Popover.Content class="facet-popover">
+                {#each facetGroups as g (g.key)}
+                  <div class="facet-group" role="radiogroup" aria-label={g.title}>
+                    <p class="facet-title">{g.title}</p>
+                    <div class="facet-options">
+                      {#each g.options as o (o.value)}
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={g.value === o.value}
+                          class="facet-opt {g.value === o.value ? 'facet-opt--on' : ''}"
+                          onclick={() => setFacet(g.key, o.value)}
+                          title={o.label}
+                        >
+                          {#if g.value === o.value}<Check class="w-3 h-3" />{/if}
+                          <span class="facet-opt-label">{o.label}</span>
+                        </button>
+                      {/each}
+                    </div>
+                  </div>
+                {/each}
+                {#if facetFilterActive}
+                  <div class="facet-foot">
+                    <button type="button" class="facet-clear" onclick={resetFacetFilters}>Effacer les filtres</button>
+                  </div>
+                {/if}
+              </Popover.Content>
+            </Popover.Positioner>
+          </Portal>
+        </Popover>
+
+        <!-- Filtres actifs : pastilles retirables -->
+        {#if filterCodec !== FACET_ALL}
+          <button type="button" class="facet-chip" onclick={() => (filterCodec = FACET_ALL)} aria-label="Retirer le filtre codec {codecLabel(filterCodec)}" title="Retirer le filtre">
+            {codecLabel(filterCodec)} <X class="w-2.5 h-2.5" />
+          </button>
+        {/if}
+        {#if filterResolution !== FACET_ALL}
+          <button type="button" class="facet-chip" onclick={() => (filterResolution = FACET_ALL)} aria-label="Retirer le filtre résolution {resolutionLabel(filterResolution)}" title="Retirer le filtre">
+            {resolutionLabel(filterResolution)} <X class="w-2.5 h-2.5" />
+          </button>
+        {/if}
+        {#if filterPreset !== FACET_ALL}
+          <button type="button" class="facet-chip" onclick={() => (filterPreset = FACET_ALL)} aria-label="Retirer le filtre préréglage {presetFilterLabel(filterPreset)}" title="Retirer le filtre">
+            {presetFilterLabel(filterPreset)} <X class="w-2.5 h-2.5" />
+          </button>
+        {/if}
       {/if}
 
       {#if filterText || filterStatus !== "all" || facetFilterActive}
@@ -887,25 +924,59 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
-  .facet-select {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 2px 4px;
-    max-width: 150px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    color: var(--color-subtext);
-    outline: none;
-    cursor: pointer;
+  :global(.facet-btn) {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
+    border-radius: var(--radius-sm); border: 1px solid var(--color-border);
+    background: var(--color-panel); color: var(--color-subtext); cursor: pointer;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
-  .facet-select:hover,
-  .facet-select:focus-visible { border-color: var(--color-accent); }
-  .facet-select--active {
-    border-color: var(--color-accent);
+  :global(.facet-btn:hover), :global(.facet-btn[data-state="open"]) { border-color: var(--color-accent); color: var(--color-text); }
+  :global(.facet-btn--active) {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
     color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
   }
-  .facet-reset { width: auto; }
+  :global(.facet-btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .facet-badge {
+    min-width: 14px; height: 14px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-2xs); font-weight: 600;
+  }
+  .facet-chip {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 160px; padding: 2px 6px;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    border-radius: 999px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel)); color: var(--color-accent);
+  }
+  .facet-chip:hover { background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel)); }
+  .facet-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  :global(.facet-popover) {
+    display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
+    padding: 12px; border-radius: var(--radius-md, var(--radius-sm)); border: 1px solid var(--color-border);
+    background: var(--color-panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); z-index: 60;
+  }
+  .facet-title {
+    margin: 0 0 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-subtext2);
+  }
+  .facet-options { display: flex; flex-wrap: wrap; gap: 5px; }
+  .facet-opt {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 9px;
+    font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer;
+    border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface);
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
+  }
+  .facet-opt:hover { border-color: var(--color-subtext2); color: var(--color-text); }
+  .facet-opt:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .facet-opt--on {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border)); color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
+  }
+  .facet-opt-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .facet-foot { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--color-border); }
+  .facet-clear { background: transparent; border: none; padding: 0; cursor: pointer; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .facet-clear:hover { color: var(--color-danger); text-decoration: underline; }
   .file-table {
     table-layout: fixed;
     width: 100%;

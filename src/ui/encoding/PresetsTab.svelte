@@ -11,11 +11,9 @@
     Star,
     RotateCcw,
     Copy,
-    GitCompareArrows,
-  } from "@lucide/svelte";
+    GitCompareArrows, ChevronDown } from "@lucide/svelte";
   import PresetCompare from "./PresetCompare.svelte";
-  import AutoPresetRules from "./AutoPresetRules.svelte";
-  import ContentKindProfiles from "./ContentKindProfiles.svelte";
+  import AutoAssignment from "./AutoAssignment.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
@@ -118,6 +116,7 @@
 
   // ── Comparaison de deux préréglages ──────────────────────────────────────
   let compareOpen = $state(false);
+  let builtinsOpen = $state(false);
   let compareA = $state<string | null>(null);
   let compareB = $state<string | null>(null);
 
@@ -308,13 +307,8 @@
 <section class="tab">
   <header class="tab-header">
     <h2 class="tab-title">Préréglages</h2>
-    <p class="tab-desc">
-      Choisissez un profil, ou créez le vôtre à partir des réglages actuels.
-    </p>
     <p class="tab-default-line">
-      <Star size={11} />
-      Préréglage par défaut : <strong>{defaultLabel}</strong>
-      <span class="default-hint">— utilisé pour « Réinitialiser les paramètres »</span>
+      <Star size={11} /> Par défaut : <strong>{defaultLabel}</strong>
       {#if !defaultIsFactory}
         <button type="button" class="link-btn link-btn--reset" onclick={resetDefault}>
           <RotateCcw size={11} /> Réinitialiser
@@ -436,27 +430,36 @@
     </div>
   {/snippet}
 
+  <!-- ── Attribution automatique : profils par type de contenu + règles selon la source ── -->
+  <AutoAssignment />
+
   <!-- ── Préréglages intégrés ─────────────────────────────────────────────── -->
   <div class="section-head">
-    <h3 class="section-title">Préréglages intégrés</h3>
+    <button type="button" class="section-toggle" aria-expanded={builtinsOpen}
+      onclick={() => (builtinsOpen = !builtinsOpen)}>
+      <ChevronDown size={14} class={builtinsOpen ? "" : "chev--closed"} />
+      <h3 class="section-title">Préréglages intégrés <span class="count">{builtinPresets.length}</span></h3>
+    </button>
     {#if builtinsCustomized}
       <button type="button" class="link-btn" onclick={restoreBuiltins}>
-        <RotateCcw size={12} /> Restaurer les préréglages intégrés
+        <RotateCcw size={12} /> Restaurer
       </button>
     {/if}
   </div>
-  {#if builtinPresets.length === 0}
-    <button type="button" class="empty" onclick={restoreBuiltins}>
-      <RotateCcw size={16} />
-      <span class="empty-title">Tous les préréglages intégrés ont été supprimés</span>
-      <span class="empty-hint">Cliquez ici pour les restaurer.</span>
-    </button>
-  {:else}
-    <div class="preset-grid">
-      {#each builtinPresets as p (p.id)}
-        {@render presetCard(p)}
-      {/each}
-    </div>
+  {#if builtinsOpen}
+    {#if builtinPresets.length === 0}
+      <button type="button" class="empty" onclick={restoreBuiltins}>
+        <RotateCcw size={16} />
+        <span class="empty-title">Tous les préréglages intégrés ont été supprimés</span>
+        <span class="empty-hint">Cliquez ici pour les restaurer.</span>
+      </button>
+    {:else}
+      <div class="preset-grid">
+        {#each builtinPresets as p (p.id)}
+          {@render presetCard(p)}
+        {/each}
+      </div>
+    {/if}
   {/if}
 
   <!-- ── Mes préréglages ──────────────────────────────────────────────────── -->
@@ -502,12 +505,6 @@
       onClose={() => (compareOpen = false)}
     />
   {/if}
-
-  <!-- ── Règles automatiques (préréglage par fichier selon la source) ───────── -->
-  <AutoPresetRules />
-
-  <!-- ── Profils par type de contenu (film / série / animé) — séparés des règles source ── -->
-  <ContentKindProfiles />
 
   <!-- ── Éditeur ──────────────────────────────────────────────────────────── -->
   {#if editorOpen}
@@ -861,6 +858,8 @@
 </section>
 
 <style>
+  .section-toggle { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; padding: 0; cursor: pointer; color: inherit; }
+  .section-toggle :global(.chev--closed) { transform: rotate(-90deg); }
   /* ── Structure ──────────────────────────────────────────────────────────── */
   .tab {
     padding: 24px 28px;
@@ -879,11 +878,7 @@
     letter-spacing: -0.02em;
     margin: 0 0 4px;
   }
-  .tab-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    margin: 0;
-  }
+
   .tab-default-line {
     display: flex;
     align-items: center;
@@ -897,9 +892,7 @@
     color: var(--color-text);
     font-weight: 600;
   }
-  .default-hint {
-    color: var(--color-subtext2);
-  }
+
   .link-btn--reset {
     margin-left: auto;
   }

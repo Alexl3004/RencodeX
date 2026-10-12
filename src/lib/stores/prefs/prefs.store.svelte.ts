@@ -562,7 +562,7 @@ function createPrefsStore() {
   let autoPresetEnabled    = $state(true);
   let autoPresetRules      = $state<AutoPresetRule[]>(defaultAutoRules());
   // Profils par type de contenu (film / série / animé) : mécanisme séparé des règles source ci-dessus.
-  let contentProfilesEnabled = $state(true);
+  let contentProfilesEnabled = $state(false);
   let contentProfilesFirst   = $state(true);
   let contentProfiles        = $state<ContentProfiles>(defaultContentProfiles());
 
@@ -843,6 +843,10 @@ function createPrefsStore() {
         contentProfilesFirst = p.content_profiles_first;
       // null/absent = jamais personnalisés → migration éventuelle depuis les règles « type » de la v1.
       contentProfiles = sanitizeContentProfiles(p.content_profiles) ?? profilesFromLegacyRules(p.auto_preset_rules);
+      // Un seul mode d'attribution à la fois (ancienne config avec les deux actifs : l'ancienne priorité décide).
+      if (autoPresetEnabled && contentProfilesEnabled) {
+        if (contentProfilesFirst) autoPresetEnabled = false; else contentProfilesEnabled = false;
+      }
 
       // Presets audio custom : source de vérité = backend.
       if (Array.isArray(p.audio_presets)) {
@@ -1272,14 +1276,14 @@ function createPrefsStore() {
   function setSubExtractCustomPath(v: string)          { subExtractCustomPath = v; schedule(); }
   function setShowExtractButton(v: boolean)            { showExtractButton = v;    schedule(); }
 
-  function setAutoPresetEnabled(v: boolean)            { autoPresetEnabled = v;    schedule(); }
+  function setAutoPresetEnabled(v: boolean)            { autoPresetEnabled = v; if (v) contentProfilesEnabled = false; schedule(); }
   function setAutoPresetRules(rules: AutoPresetRule[]) {
     autoPresetRules = rules.map((r) => ({ ...r }));
     schedule();
   }
   function resetAutoPresetRules()                      { autoPresetRules = defaultAutoRules(); schedule(); }
 
-  function setContentProfilesEnabled(v: boolean)       { contentProfilesEnabled = v; schedule(); }
+  function setContentProfilesEnabled(v: boolean)       { contentProfilesEnabled = v; if (v) autoPresetEnabled = false; schedule(); }
   function setContentProfilesFirst(v: boolean)         { contentProfilesFirst = v;   schedule(); }
   /** Définit (ou retire, avec `presetId` null) le profil d'un type de contenu. */
   function setContentProfile(kind: MediaKind, presetId: string | null) {
@@ -1428,7 +1432,7 @@ function createPrefsStore() {
     showExtractButton    = true;
     autoPresetEnabled    = true;
     autoPresetRules      = defaultAutoRules();
-    contentProfilesEnabled = true;
+    contentProfilesEnabled = false;
     contentProfilesFirst   = true;
     contentProfiles        = defaultContentProfiles();
     resolutionCase       = "upper";
