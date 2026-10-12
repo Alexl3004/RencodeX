@@ -203,6 +203,10 @@ fn main() {
             commands::settings::reset_config,
             // encoding
             commands::encoding::check_ffmpeg,
+            commands::ffmpeg_setup::detect_ffmpeg,
+            commands::ffmpeg_setup::apply_ffmpeg_path,
+            commands::ffmpeg_setup::download_ffmpeg,
+            commands::ffmpeg_setup::cancel_ffmpeg_download,
             commands::encoding::analyze_file,
             commands::encoding::clean_filename,
             commands::encoding::start_encoding,

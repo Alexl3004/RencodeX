@@ -12,3 +12,4 @@ pub mod window;
 pub mod changelog;
 pub mod restart;
 pub mod backups;
+pub mod ffmpeg_setup;

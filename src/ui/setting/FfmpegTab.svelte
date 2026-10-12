@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { FolderInput, AlertTriangle, CircleCheck } from "@lucide/svelte";
+  import { FolderInput, AlertTriangle, CircleCheck, Download } from "@lucide/svelte";
+  import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   type FfmpegCheckResult = {
@@ -22,6 +23,16 @@
     onInput: (path: string) => void;
     onBrowse: (path: string) => void;
   } = $props();
+
+  // Resynchronise le champ quand l'assistant (détection / téléchargement) applique un chemin.
+  let seenApplied = ffmpegSetup.appliedSeq;
+  $effect(() => {
+    const seq = ffmpegSetup.appliedSeq;
+    if (seq === seenApplied) return;
+    seenApplied = seq;
+    const p = ffmpegSetup.lastApplied;
+    if (p) onBrowse(p);
+  });
 </script>
 
 <section class="content-section">
@@ -95,6 +106,15 @@
         </span>
       {/if}
     </div>
+
+    <button
+      type="button"
+      onclick={() => ffmpegSetup.open()}
+      class="btn btn-secondary mt-3 inline-flex items-center gap-2 px-3"
+    >
+      <Download class="w-3.5 h-3.5" aria-hidden="true" />
+      Détecter ou télécharger FFmpeg…
+    </button>
   </div>
 </section>
 
