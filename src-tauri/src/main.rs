@@ -9,6 +9,7 @@ mod commands;
 mod db;
 mod entities;
 mod commands_lang_tags;
+mod startup_error;
 
 use crate::utils::resolve_config;
 use crate::commands::settings::load_config;
@@ -140,11 +141,16 @@ fn save_window_state_now(window: &tauri::Window) {
 // ── Point d'entrée ────────────────────────────────────────────────────────────
 
 fn main() {
-    rustls::crypto::ring::default_provider()
-        .install_default()
-        .expect("Impossible d'installer le crypto provider rustls");
+    if rustls::crypto::ring::default_provider().install_default().is_err() {
+        startup_error::fatal(
+            "Impossible d'initialiser le chiffrement réseau (rustls).\n\n\
+             Réinstallez l'application ou contactez le support.",
+        );
+    }
 
-    tauri::async_runtime::block_on(db::init());
+    if let Err(e) = tauri::async_runtime::block_on(db::init()) {
+        startup_error::fatal(&e);
+    }
     commands::groups::load_custom_groups_from_disk();
     commands::tech_tags::load_tech_tags_from_disk();
     commands::providers::load_providers_from_disk();
@@ -372,5 +378,11 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .unwrap_or_else(|e| {
+            startup_error::fatal(&format!(
+                "Impossible de démarrer l'interface : {e}\n\n\
+                 Vérifiez que Microsoft Edge WebView2 Runtime est installé \
+                 (https://developer.microsoft.com/microsoft-edge/webview2/)."
+            ))
+        });
 }

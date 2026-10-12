@@ -55,9 +55,14 @@ fn stats_json_path() -> PathBuf {
 
 /// Point d'entrée appelé depuis `main.rs`.
 /// Ouvre la base, applique les migrations DDL, puis migre depuis stats.json si besoin.
-pub async fn init() {
+/// Retourne un message lisible en cas d'échec (affiché à l'utilisateur par `main.rs`).
+pub async fn init() -> Result<(), String> {
     let path = db_path();
-    std::fs::create_dir_all(path.parent().unwrap()).ok();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| {
+            format!("Impossible de créer le dossier de données « {} » : {e}", dir.display())
+        })?;
+    }
 
     let url = format!("sqlite://{}?mode=rwc", path.display());
 
@@ -82,7 +87,14 @@ pub async fn init() {
                 eprintln!("[db] Ouverture impossible ({e}), nouvelle tentative {attempt}/10…");
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }
-            Err(e) => panic!("Impossible d'ouvrir la base de données SQLite : {e}"),
+            Err(e) => {
+                return Err(format!(
+                    "Impossible d'ouvrir la base de données « {} » : {e}\n\n\
+                     Vérifiez qu'aucune autre instance de RenCodeX n'est ouverte \
+                     et que le fichier n'est pas en lecture seule.",
+                    path.display()
+                ));
+            }
         }
     };
 
@@ -98,14 +110,15 @@ pub async fn init() {
             if is_alter_col && e.to_string().contains("duplicate column") {
                 // Colonne déjà présente → rien à faire.
             } else {
-                panic!("Erreur lors de la migration DDL : {}", e);
+                return Err(format!("Erreur lors de la migration de la base de données : {e}"));
             }
         }
     }
 
-    DB.set(db).expect("DB déjà initialisé");
+    DB.set(db).map_err(|_| "Base de données déjà initialisée".to_string())?;
 
     migrate_from_json().await;
+    Ok(())
 }
 
 // ── Migration JSON → SQLite ───────────────────────────────────────────────────
