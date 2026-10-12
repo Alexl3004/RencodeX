@@ -2,7 +2,6 @@
   import { invoke }              from "@tauri-apps/api/core";
   import { save, open }          from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
-  import { relaunch }            from "@tauri-apps/plugin-process";
   import { Download, Upload, CheckCircle, XCircle, TriangleAlert } from "@lucide/svelte";
   import { encoder }             from "$lib/stores/encoder.svelte";
   import { prefs }               from "$lib/stores/prefs/prefs.store.svelte";
@@ -255,7 +254,7 @@
         flashStatus("import", "ok", "Configuration importée — redémarrage…");
         await new Promise((r) => setTimeout(r, 800)); // laisse lire le message
         try {
-          await relaunch();
+          await invoke("restart_app");
         } catch {
           window.location.reload(); // hors Tauri / permission absente
         }

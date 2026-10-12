@@ -7,7 +7,6 @@
 //    d'encodage) : leurs valeurs d'usine complètes vivent dans les stores.
 
 import { invoke } from "@tauri-apps/api/core";
-import { relaunch } from "@tauri-apps/plugin-process";
 import { encoder } from "$lib/stores/encoder.svelte";
 import { filesStore } from "$lib/stores/files/files.store.svelte";
 import { prefs } from "./prefs.store.svelte";
@@ -77,7 +76,7 @@ export async function resetEverything(): Promise<void> {
   try { localStorage.clear(); } catch { /* stockage indisponible */ }
 
   try {
-    await relaunch();
+    await invoke("restart_app");
   } catch {
     window.location.reload(); // hors Tauri / permission absente
   }

@@ -10,3 +10,4 @@ pub mod sources;
 pub mod disk;
 pub mod window;
 pub mod changelog;
+pub mod restart;

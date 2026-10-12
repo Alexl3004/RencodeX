@@ -27,6 +27,14 @@ pub fn conn() -> &'static DatabaseConnection {
     DB.get().expect("db::init() non appelé avant utilisation de DB")
 }
 
+/// Ferme proprement le pool SQLite (checkpoint WAL, libération du fichier).
+/// Appelé avant un redémarrage de l'application. Sans effet si la base n'est pas ouverte.
+pub async fn close() {
+    if let Some(db) = DB.get() {
+        let _ = db.clone().close().await;
+    }
+}
+
 // ── Chemins ───────────────────────────────────────────────────────────────────
 
 fn db_path() -> PathBuf {
@@ -63,9 +71,20 @@ pub async fn init() {
        .idle_timeout(Duration::from_secs(60))      // ferme les connexions inactives
        .sqlx_logging(false);        // silence les logs sqlx en release
 
-    let db = Database::connect(opt)
-        .await
-        .expect("Impossible d'ouvrir la base de données SQLite");
+    // Après un redémarrage (import / réinitialisation), l'ancien processus peut
+    // encore tenir la base quelques instants : on réessaie avant d'abandonner.
+    let mut attempt = 0u32;
+    let db = loop {
+        match Database::connect(opt.clone()).await {
+            Ok(db) => break db,
+            Err(e) if attempt < 10 => {
+                attempt += 1;
+                eprintln!("[db] Ouverture impossible ({e}), nouvelle tentative {attempt}/10…");
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+            Err(e) => panic!("Impossible d'ouvrir la base de données SQLite : {e}"),
+        }
+    };
 
     // Migrations DDL via fichier SQL embarqué.
     // Le ALTER TABLE pour encode_secs est isolé et géré séparément (idempotent).

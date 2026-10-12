@@ -247,6 +247,7 @@ fn main() {
             commands::sources::set_source_aliases,
             // fenêtre
             commands::window::set_titlebar_color,
+            commands::restart::restart_app,
             // notes de version
             commands::changelog::fetch_all_release_notes,
 
