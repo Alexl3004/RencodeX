@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw } from "@lucide/svelte";
+  import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
+  import { invoke } from "@tauri-apps/api/core";
+  import { onboarding } from "$lib/stores/app/onboarding.svelte";
   import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
@@ -23,6 +25,25 @@
     onInput: (path: string) => void;
     onBrowse: (path: string) => void;
   } = $props();
+
+  // ── Test de l'encodeur (hevc_nvenc) ──
+  type EncoderTest = { ok: boolean; durationMs: number; hint: string | null; detail: string };
+  let encTesting = $state(false);
+  let encResult = $state<EncoderTest | null>(null);
+  let encError = $state<string | null>(null);
+
+  async function testEncoder() {
+    encTesting = true;
+    encResult = null;
+    encError = null;
+    try {
+      encResult = await invoke<EncoderTest>("test_encoder", { path: ffmpegPath });
+    } catch (e) {
+      encError = typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
+    } finally {
+      encTesting = false;
+    }
+  }
 
   // Resynchronise le champ quand l'assistant (détection / téléchargement) applique un chemin.
   let seenApplied = ffmpegSetup.appliedSeq;
@@ -115,6 +136,51 @@
       <Download class="w-3.5 h-3.5" aria-hidden="true" />
       Détecter ou télécharger FFmpeg…
     </button>
+    <button
+      type="button"
+      onclick={() => onboarding.reopen()}
+      class="btn btn-secondary mt-3 ml-2 inline-flex items-center gap-2 px-3"
+    >
+      Relancer l'assistant de configuration
+    </button>
+  </div>
+
+  <!-- Test de l'encodeur : 1 s d'encodage hevc_nvenc, pour détecter un pilote NVIDIA manquant -->
+  <div class="update-box" aria-live="polite">
+    <div class="field-label">Encodeur vidéo (NVENC)</div>
+    <button
+      type="button"
+      class="btn btn-secondary inline-flex items-center gap-2 px-3"
+      disabled={encTesting || ffmpegChecking || !ffmpegCheck?.executable}
+      onclick={testEncoder}
+    >
+      {#if encTesting}
+        <span class="spinner spinner--xs" aria-hidden="true"></span>
+        Test en cours…
+      {:else}
+        <Cpu class="w-3.5 h-3.5" aria-hidden="true" />
+        Tester l'encodeur
+      {/if}
+    </button>
+
+    {#if encResult?.ok}
+      <div class="mt-2 ffmpeg-status--ok">
+        <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        hevc_nvenc fonctionne (1 s encodée en {(encResult.durationMs / 1000).toFixed(1)} s)
+      </div>
+    {:else if encResult}
+      <div class="mt-2 ffmpeg-status--error">
+        <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        L'encodeur hevc_nvenc ne fonctionne pas
+      </div>
+      {#if encResult.hint}<small class="update-note">{encResult.hint}</small>{/if}
+      {#if encResult.detail}<pre class="enc-detail">{encResult.detail}</pre>{/if}
+    {:else if encError}
+      <div class="mt-2 ffmpeg-status--error">
+        <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        {encError}
+      </div>
+    {/if}
   </div>
 
   <!-- Mise à jour du FFmpeg utilisé (externe ou installé par RenCodeX) -->
@@ -299,6 +365,18 @@
   .update-text { color: var(--color-text); }
   .update-note { display: block; color: var(--color-subtext); line-height: 1.5; max-width: 420px; }
 
+  .enc-detail {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-subtext);
+    font-size: var(--fs-xs);
+  }
   .changelog {
     margin-top: 10px;
     max-height: 260px;

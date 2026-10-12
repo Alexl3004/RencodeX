@@ -242,6 +242,8 @@ function createFfmpegSetup() {
       return Math.min(100, (downloaded / total) * 100);
     },
     get busy()         { return busy(); },
+    /** Relit l'état de FFmpeg sans ouvrir la fenêtre autonome (utilisé par l'assistant). */
+    refresh:           detect,
     get update()         { return update; },
     get updateChecking() { return updateChecking; },
     get updateError()    { return updateError; },

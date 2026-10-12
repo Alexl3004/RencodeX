@@ -13,3 +13,4 @@ pub mod changelog;
 pub mod restart;
 pub mod backups;
 pub mod ffmpeg_setup;
+pub mod encoder_test;

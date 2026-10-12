@@ -24,6 +24,8 @@
   import { startBackupScheduler } from "$lib/stores/prefs/backup";
   import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
   import FfmpegSetupModal from "$components/modals/FfmpegSetupModal.svelte";
+  import OnboardingModal from "$components/modals/OnboardingModal.svelte";
+  import { onboarding } from "$lib/stores/app/onboarding.svelte";
   import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
@@ -50,7 +52,9 @@
   }
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
-  ffmpegSetup.check();       // FFmpeg absent ? propose de le localiser ou de le télécharger
+  // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et
+  // le préréglage. Sinon, FFmpeg absent ? propose de le localiser ou de le télécharger.
+  void onboarding.maybeStart().then((shown) => { if (!shown) ffmpegSetup.check(); });
   setTimeout(() => void ffmpegSetup.checkUpdate(true), 20_000); // mise à jour FFmpeg ? (log discret)
 });
 
@@ -251,6 +255,7 @@
 
 <ToastNotif />
 <FfmpegSetupModal />
+<OnboardingModal />
 
 <style>
   .app-shell {

@@ -207,6 +207,7 @@ fn main() {
             commands::settings::reset_config,
             // encoding
             commands::encoding::check_ffmpeg,
+            commands::encoder_test::test_encoder,
             commands::ffmpeg_setup::detect_ffmpeg,
             commands::ffmpeg_setup::apply_ffmpeg_path,
             commands::ffmpeg_setup::check_ffmpeg_update,
