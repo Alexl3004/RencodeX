@@ -245,6 +245,11 @@ function createAppearance() {
       update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: s.customThemes, themeOverrides: s.themeOverrides, hiddenThemes: s.hiddenThemes });
       void applyZoom(DEFAULT_APPEARANCE.uiScale);
     },
+    /** Remise à zéro complète : réglages, couleurs d'état, thèmes créés/modifiés/masqués, notifications, animations. */
+    resetAll() {
+      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], toast: { ...DEFAULT_APPEARANCE.toast }, motion: { ...DEFAULT_APPEARANCE.motion } });
+      void applyZoom(DEFAULT_APPEARANCE.uiScale);
+    },
     applyTheme, updateTheme, deleteTheme, restoreTheme, restoreBuiltinThemes, duplicateTheme,
     saveCurrentTheme, applyCustomTheme, renameCustomTheme, duplicateCustomTheme, deleteCustomTheme,
     exportCustomThemes, importCustomThemes,

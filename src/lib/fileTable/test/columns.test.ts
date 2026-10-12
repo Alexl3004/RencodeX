@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loadHiddenCols, saveHiddenCols, toggleHiddenCol, COLS_KEY, OPT_COLS } from "../columns";
+import { loadHiddenCols, saveHiddenCols, sanitizeHiddenCols, toggleHiddenCol, COLS_KEY, OPT_COLS } from "../columns";
 
 const fakeStorage = (initial?: string) => {
   const data: Record<string, string> = initial === undefined ? {} : { [COLS_KEY]: initial };
@@ -32,5 +32,13 @@ describe("colonnes masquables", () => {
     saveHiddenCols(["subs"], s);
     expect(JSON.parse(s.data[COLS_KEY])).toEqual(["subs"]);
     expect(() => saveHiddenCols(["subs"], { setItem: () => { throw new Error("quota"); } })).not.toThrow();
+  });
+});
+
+describe("sanitizeHiddenCols", () => {
+  it("garde les clés connues, sans doublon, et tolère n'importe quoi", () => {
+    expect(sanitizeHiddenCols(["size", "bogus", "size", "audio"])).toEqual(["size", "audio"]);
+    expect(sanitizeHiddenCols("size")).toEqual([]);
+    expect(sanitizeHiddenCols(null)).toEqual([]);
   });
 });

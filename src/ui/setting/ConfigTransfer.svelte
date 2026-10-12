@@ -2,12 +2,16 @@
   import { invoke }              from "@tauri-apps/api/core";
   import { save, open }          from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
+  import { relaunch }            from "@tauri-apps/plugin-process";
   import { Download, Upload, CheckCircle, XCircle, TriangleAlert } from "@lucide/svelte";
   import { encoder }             from "$lib/stores/encoder.svelte";
   import { prefs }               from "$lib/stores/prefs/prefs.store.svelte";
   import { shortcutsStore, DEFAULTS as SHORTCUT_DEFAULTS } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { theme }               from "$lib/stores/appearance/theme.svelte";
   import { appearance }          from "$lib/stores/appearance/appearance.svelte";
+  import { extraction }          from "$lib/stores/extraction/extraction.store.svelte";
+  import { columnsStore }        from "$lib/fileTable/columns.store.svelte";
+  import { sidebar }             from "$lib/stores/app/sidebar.svelte";
   import {
     SCHEMA_VERSION, STRATEGIES,
     checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection,
@@ -96,6 +100,12 @@
         shortcuts:  shortcutsStore.exportOverrides(),
         theme:      { dark: theme.dark, accent: theme.accent, bg: theme.backgroundColor },
         appearance: appearance.exportSettings(),
+        // Espace de travail (localStorage) : options d'extraction, colonnes masquées,
+        // barre latérale, préréglage actif ("custom" = réglages modifiés à la main).
+        extraction:        extraction.exportOptions(),
+        hidden_columns:    [...columnsStore.hidden],
+        sidebar_collapsed: sidebar.collapsed,
+        active_preset_id:  prefs.activePresetId ?? "custom",
       };
       const json = JSON.stringify(exported, null, 2);
 
@@ -211,6 +221,12 @@
         notes.push(`presets d'encodage : ${r.added} ajouté(s), ${r.overwritten} écrasé(s), ${r.renamed} renommé(s)`);
       }
 
+      // Le marqueur « préréglage actif » suit les réglages d'encodage qu'il décrit.
+      // Appliqué après les presets : l'id doit exister pour être retenu.
+      if (ids.includes("naming_encoding") && ui.activePresetId !== undefined) {
+        prefs.restoreActivePreset(ui.activePresetId);
+      }
+
       // 4) Raccourcis, thème & apparence
       if (ids.includes("shortcuts") && ui.shortcuts) shortcutsStore.importOverrides(ui.shortcuts);
       if (ids.includes("appearance")) {
@@ -218,11 +234,32 @@
         if (ui.theme) theme.applyCombo({ id: "imported", label: "Importé", ...ui.theme });
       }
 
+      // 5) Espace de travail : options d'extraction, colonnes masquées, barre latérale
+      if (ids.includes("workspace")) {
+        if (ui.extraction) extraction.importOptions(ui.extraction);
+        if (ui.hiddenColumns) columnsStore.set(ui.hiddenColumns);
+        if (ui.sidebarCollapsed !== undefined) sidebar.set(ui.sidebarCollapsed);
+      }
+
       await prefs.flush();
       resetImportState();
-      flashStatus("import", "ok", "Configuration importée et appliquée !");
       encoder.log(`Config importée (${ids.length} section(s))${notes.length ? " — " + notes.join(" ; ") : ""}.`, "success");
       onImported?.();
+
+      // Redémarrage : tous les stores repartent de la config importée (navigation,
+      // thème, listes de nommage…). Pas pendant un encodage / une extraction : le
+      // redémarrage les tuerait — l'utilisateur redémarre alors lui-même.
+      if (encoder.encoding || encoder.extractingSubs) {
+        flashStatus("import", "ok", "Configuration importée. Redémarrez l'application pour tout appliquer.");
+      } else {
+        flashStatus("import", "ok", "Configuration importée — redémarrage…");
+        await new Promise((r) => setTimeout(r, 800)); // laisse lire le message
+        try {
+          await relaunch();
+        } catch {
+          window.location.reload(); // hors Tauri / permission absente
+        }
+      }
     } catch (e) {
       flashStatus("import", "error", `Erreur import : ${e}`);
       encoder.log(`Erreur import config : ${e}`, "error");
@@ -241,7 +278,8 @@
     <span class="section-title">Exporter la configuration</span>
     <span class="section-desc">
       Crée un fichier JSON transportable : presets audio et d'encodage, réglages de nommage,
-      langues, raccourcis, thème et apparence, sources, providers, tags techniques, groupes,
+      langues, raccourcis, thème et apparence, options d'extraction, colonnes
+      masquées, barre latérale, préréglage actif, sources, providers, tags techniques, groupes,
       réglages Discord. Le token Discord n'est jamais inclus.
     </span>
   </div>

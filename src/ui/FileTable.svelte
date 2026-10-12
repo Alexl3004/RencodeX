@@ -23,7 +23,8 @@
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "$lib/stores/encoding/progressView";
   import { planRowClick, nextFocusIndex } from "$lib/fileTable/selection";
-  import { loadHiddenCols, saveHiddenCols, toggleHiddenCol, type OptCol } from "$lib/fileTable/columns";
+  import type { OptCol } from "$lib/fileTable/columns";
+  import { columnsStore } from "$lib/fileTable/columns.store.svelte";
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "$lib/fileTable/fileDrop";
@@ -37,11 +38,8 @@
   function toggleSort(key: SortKey) { sort = nextSort(sort, key); }
 
   let colNameWidth = $state(37); // % initial
-  let hiddenCols = $state<OptCol[]>(loadHiddenCols());
-  function toggleCol(k: OptCol) {
-    hiddenCols = toggleHiddenCol(hiddenCols, k);
-    saveHiddenCols(hiddenCols);
-  }
+  let hiddenCols = $derived(columnsStore.hidden);
+  function toggleCol(k: OptCol) { columnsStore.toggle(k); }
   let showSize  = $derived(!hiddenCols.includes("size"));
   let showAudio = $derived(!hiddenCols.includes("audio"));
   let showSubs  = $derived(!hiddenCols.includes("subs"));

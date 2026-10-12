@@ -10,11 +10,19 @@
 //     disabled_providers, custom_sources, disabled_sources, source_aliases,
 //     ui: {              // données de la webview, ajoutées par le frontend
 //       encode_presets, builtin_hidden, builtin_overrides, default_preset_id,
-//       shortcuts, theme: { dark, accent, bg }, appearance
+//       shortcuts, theme: { dark, accent, bg }, appearance,
+//       // optionnels, ajoutés sans changer le schéma (absents des anciens fichiers) :
+//       extraction: { existsPolicy, includeTitle, includeUnd, imageMode },
+//       hidden_columns, sidebar_collapsed,
+//       active_preset_id   // id du préréglage sélectionné, ou "custom"
 //     }
 //   }
 // Les fichiers v1 portaient `audio_presets` / `encode_presets` à la racine : lus ici
 // pour rester compatibles.
+
+import { sanitizeExtractionOpts, type ExtractionOptions } from "../extraction/extractionModel";
+import { sanitizeHiddenCols } from "../../fileTable/columns";
+import type { OptCol } from "../../fileTable/columns";
 
 export const SCHEMA_VERSION = 2;
 export const MIN_SCHEMA_VERSION = 1;
@@ -27,7 +35,7 @@ export type BackendSectionId =
   | "groups" | "tech_tags" | "providers" | "sources";
 
 /** Sections appliquées par l'interface (données de la webview + presets audio). */
-export type FrontendSectionId = "audio_presets" | "encode_presets" | "shortcuts" | "appearance";
+export type FrontendSectionId = "audio_presets" | "encode_presets" | "shortcuts" | "appearance" | "workspace";
 
 export type SectionId = BackendSectionId | FrontendSectionId;
 
@@ -55,6 +63,7 @@ export const SECTIONS: readonly SectionDef[] = [
   { id: "languages",       label: "Langues & tags de langue",   defaultChecked: true },
   { id: "shortcuts",       label: "Raccourcis clavier",         defaultChecked: true },
   { id: "appearance",      label: "Thème & apparence",          defaultChecked: true },
+  { id: "workspace",       label: "Extraction & espace de travail", defaultChecked: true },
   { id: "sources",         label: "Sources vidéo",              defaultChecked: true },
   { id: "providers",       label: "Providers",                  defaultChecked: true },
   { id: "tech_tags",       label: "Tags techniques",            defaultChecked: true },
@@ -112,6 +121,11 @@ export interface UiData {
   shortcuts?: Record<string, unknown>;
   theme?: { dark: boolean; accent: string; bg: string };
   appearance?: unknown;
+  extraction?: ExtractionOptions;
+  hiddenColumns?: OptCol[];
+  sidebarCollapsed?: boolean;
+  /** Préréglage actif : un id, ou `null` pour « personnalisé ». Absent du fichier = undefined. */
+  activePresetId?: string | null;
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -142,6 +156,13 @@ export function readUiData(parsed: Record<string, any>): UiData {
     out.theme = { dark: t.dark, accent: t.accent, bg: t.bg };
   }
   if (isObj(ui.appearance)) out.appearance = ui.appearance;
+
+  if (isObj(ui.extraction)) out.extraction = sanitizeExtractionOpts(ui.extraction);
+  if (Array.isArray(ui.hidden_columns)) out.hiddenColumns = sanitizeHiddenCols(ui.hidden_columns);
+  if (typeof ui.sidebar_collapsed === "boolean") out.sidebarCollapsed = ui.sidebar_collapsed;
+  if (typeof ui.active_preset_id === "string" && ui.active_preset_id.length > 0) {
+    out.activePresetId = ui.active_preset_id === "custom" ? null : ui.active_preset_id;
+  }
   return out;
 }
 
@@ -308,7 +329,8 @@ export function buildSectionPreviews(
       case "naming_encoding": {
         const order = arr(ep.tag_order).length;
         const tpl = isObj(ep.naming_templates) && ep.use_template ? " · gabarits actifs" : "";
-        return { available: true, summary: `CRF ${ep.crf ?? "—"}, ${order} tags ordonnés${tpl}` };
+        const active = ui.activePresetId !== undefined ? " · préréglage actif inclus" : "";
+        return { available: true, summary: `CRF ${ep.crf ?? "—"}, ${order} tags ordonnés${tpl}${active}` };
       }
       case "languages": {
         const m: any = isObj(ep.lang_tag_mapping) ? ep.lang_tag_mapping : {};
@@ -331,6 +353,16 @@ export function buildSectionPreviews(
         const custom = arr((a as any).customThemes).length;
         const parts = [ui.theme ? (ui.theme.dark ? "thème sombre" : "thème clair") : "apparence"];
         if (custom) parts.push(plural(custom, "thème perso", "thèmes persos"));
+        return { available: true, summary: parts.join(" · ") };
+      }
+      case "workspace": {
+        if (!ui.extraction && !ui.hiddenColumns && ui.sidebarCollapsed === undefined)
+          return { available: false, summary: "absent du fichier" };
+        const parts: string[] = [];
+        if (ui.extraction) parts.push("options d'extraction");
+        if (ui.hiddenColumns) parts.push(ui.hiddenColumns.length
+          ? plural(ui.hiddenColumns.length, "colonne masquée", "colonnes masquées") : "toutes les colonnes visibles");
+        if (ui.sidebarCollapsed !== undefined) parts.push(ui.sidebarCollapsed ? "barre latérale réduite" : "barre latérale dépliée");
         return { available: true, summary: parts.join(" · ") };
       }
       case "sources": {

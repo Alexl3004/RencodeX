@@ -31,42 +31,26 @@ import {
 import {
   baseNameFor,
   countPlan,
+  EXTRACTION_OPTION_DEFAULTS,
+  sanitizeExtractionOpts,
   fileEndStatus,
   fileName,
   isActivePhase,
   isTrackSelected,
   summaryText,
 } from "./extractionModel";
+import type { ExtractionOptions } from "./extractionModel";
 
 const LS_KEY = "rencodex.extraction.opts";
 
-interface LocalOpts {
-  existsPolicy: ExistsPolicy;
-  includeTitle: boolean;
-  includeUnd: boolean;
-  imageMode: ImageMode;
-}
-const LOCAL_DEFAULTS: LocalOpts = {
-  existsPolicy: "skip",
-  includeTitle: false,
-  includeUnd: false,
-  imageMode: "skip",
-};
+type LocalOpts = ExtractionOptions;
 
 function loadLocal(): LocalOpts {
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(LS_KEY) : null;
-    if (!raw) return { ...LOCAL_DEFAULTS };
-    const p = JSON.parse(raw) as Partial<LocalOpts>;
-    return {
-      existsPolicy: ["skip", "overwrite", "number"].includes(p.existsPolicy as string)
-        ? (p.existsPolicy as ExistsPolicy) : LOCAL_DEFAULTS.existsPolicy,
-      includeTitle: p.includeTitle === true,
-      includeUnd: p.includeUnd === true,
-      imageMode: p.imageMode === "copy" ? "copy" : "skip",
-    };
+    return sanitizeExtractionOpts(raw ? JSON.parse(raw) : null);
   } catch {
-    return { ...LOCAL_DEFAULTS };
+    return { ...EXTRACTION_OPTION_DEFAULTS };
   }
 }
 
@@ -186,6 +170,16 @@ function createExtractionStore() {
     // `und` n'influence que la sélection par défaut, pas les chemins.
     if (k !== "includeUnd") scheduleProbe();
   }
+  /** Options persistées (copie) — utilisées par l'export de configuration. */
+  function exportOptions(): ExtractionOptions { return { ...local }; }
+  /** Applique des options importées (sanitisées) et les persiste. */
+  function importOptions(raw: unknown) {
+    local = sanitizeExtractionOpts(raw);
+    saveLocal(local);
+    scheduleProbe();
+  }
+  /** Remet les options d'extraction locales à leurs valeurs d'usine. */
+  function resetOptions() { importOptions(EXTRACTION_OPTION_DEFAULTS); }
   function setFormat(v: "srt" | "ass")                         { prefs.setSubExtractFormat(v);   scheduleProbe(); }
   function setNaming(v: "source" | "cleaned")                  { prefs.setSubExtractNaming(v);   scheduleProbe(); }
   function setPathMode(v: "source" | "downloads" | "custom")   { prefs.setSubExtractPathMode(v); scheduleProbe(); }
@@ -467,6 +461,9 @@ function createExtractionStore() {
     setAll,
     start: () => start(),
     retryFailed,
+    exportOptions,
+    importOptions,
+    resetOptions,
     pause,
     resume,
     skip,

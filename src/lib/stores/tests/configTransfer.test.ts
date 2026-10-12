@@ -186,3 +186,46 @@ describe("buildSectionPreviews", () => {
     expect(SECTIONS.filter((s) => isBackendSection(s.id))).toHaveLength(9);
   });
 });
+
+describe("espace de travail (extraction, colonnes, barre latérale, préréglage actif)", () => {
+  const ui = {
+    extraction: { existsPolicy: "number", includeTitle: true, includeUnd: false, imageMode: "copy" },
+    hidden_columns: ["size", "bogus", "size", "time"],
+    sidebar_collapsed: true,
+    active_preset_id: "balanced",
+  };
+
+  it("readUiData normalise les champs", () => {
+    const d = readUiData(v2({ ui }));
+    expect(d.extraction).toEqual({ existsPolicy: "number", includeTitle: true, includeUnd: false, imageMode: "copy" });
+    expect(d.hiddenColumns).toEqual(["size", "time"]);
+    expect(d.sidebarCollapsed).toBe(true);
+    expect(d.activePresetId).toBe("balanced");
+  });
+
+  it("valeurs invalides → défauts ; \"custom\" → null ; absent → undefined", () => {
+    const bad = readUiData(v2({ ui: { extraction: { existsPolicy: "x", imageMode: 3 }, active_preset_id: "custom", sidebar_collapsed: "oui" } }));
+    expect(bad.extraction).toEqual({ existsPolicy: "skip", includeTitle: false, includeUnd: false, imageMode: "skip" });
+    expect(bad.activePresetId).toBeNull();
+    expect(bad.sidebarCollapsed).toBeUndefined();
+    const none = readUiData(v2());
+    expect(none.extraction).toBeUndefined();
+    expect(none.hiddenColumns).toBeUndefined();
+    expect(none.activePresetId).toBeUndefined();
+  });
+
+  it("la section workspace est indisponible pour un ancien fichier, disponible sinon", () => {
+    const find = (parsed: Record<string, any>) => buildSectionPreviews(parsed, NONE, IDS).find((s) => s.id === "workspace")!;
+    expect(find(v2()).available).toBe(false);
+    const p = find(v2({ ui }));
+    expect(p.available).toBe(true);
+    expect(p.summary).toContain("options d'extraction");
+    expect(p.summary).toContain("2 colonnes masquées");
+    expect(p.summary).toContain("barre latérale réduite");
+  });
+
+  it("le préréglage actif est signalé dans la section encodage", () => {
+    const s = buildSectionPreviews(v2({ ui }), NONE, IDS).find((x) => x.id === "naming_encoding")!;
+    expect(s.summary).toContain("préréglage actif inclus");
+  });
+});

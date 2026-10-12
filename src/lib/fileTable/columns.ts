@@ -23,6 +23,17 @@ export function loadHiddenCols(storage: ReadStorage = localStorage): OptCol[] {
   }
 }
 
+/** Filtre une liste lue d'un fichier : clés connues uniquement, sans doublon. */
+export function sanitizeHiddenCols(raw: unknown): OptCol[] {
+  if (!Array.isArray(raw)) return [];
+  const out: OptCol[] = [];
+  for (const k of raw) {
+    const col = OPT_COLS.find((c) => c.key === k);
+    if (col && !out.includes(col.key)) out.push(col.key);
+  }
+  return out;
+}
+
 export function saveHiddenCols(hidden: OptCol[], storage: WriteStorage = localStorage): void {
   try {
     storage.setItem(COLS_KEY, JSON.stringify(hidden));

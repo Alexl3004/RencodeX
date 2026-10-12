@@ -10,6 +10,7 @@ import {
   fileName,
   isActivePhase,
   fileEndStatus,
+  sanitizeExtractionOpts,
 } from "../extraction/extractionModel";
 import { trackId, type PlanTrack, type PlanFile } from "../extraction/extraction.types";
 
@@ -104,5 +105,18 @@ describe("fileEndStatus", () => {
     expect(fileEndStatus(["skipped", "skipped"])).toBe("none");
     expect(fileEndStatus(["ok", "skipped"])).toBe("done");
     expect(fileEndStatus(["ok"])).toBe("done");
+  });
+});
+
+describe("sanitizeExtractionOpts", () => {
+  it("garde les valeurs valides", () => {
+    expect(sanitizeExtractionOpts({ existsPolicy: "overwrite", includeTitle: true, includeUnd: true, imageMode: "copy" }))
+      .toEqual({ existsPolicy: "overwrite", includeTitle: true, includeUnd: true, imageMode: "copy" });
+  });
+  it("valeurs inconnues ou entrée invalide → défauts", () => {
+    const def = { existsPolicy: "skip", includeTitle: false, includeUnd: false, imageMode: "skip" };
+    expect(sanitizeExtractionOpts({ existsPolicy: "boom", includeTitle: "oui", imageMode: "x" })).toEqual(def);
+    expect(sanitizeExtractionOpts(null)).toEqual(def);
+    expect(sanitizeExtractionOpts("texte")).toEqual(def);
   });
 });

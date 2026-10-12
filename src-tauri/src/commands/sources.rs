@@ -122,6 +122,14 @@ pub fn merge_sources(
     commit(previous, next).map(|_| ())
 }
 
+/// Remet les sources à l'état d'usine : aucune personnalisée, aucune intégrée
+/// désactivée, aucun alias ajouté.
+pub fn reset_sources() -> Result<(), String> {
+    let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let previous = current_state();
+    commit(previous, SourcesFile::default()).map(|_| ())
+}
+
 // ── Vue pour l'UI ─────────────────────────────────────────────────────────
 
 #[derive(Serialize)]

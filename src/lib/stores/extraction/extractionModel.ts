@@ -1,6 +1,6 @@
 // Logique pure de l'extraction (sans Tauri ni runes) — testable avec Vitest.
 
-import type { PlanFile, PlanTrack, ExtractSummary, ExtractPhase } from "./extraction.types";
+import type { PlanFile, PlanTrack, ExtractSummary, ExtractPhase, ExistsPolicy, ImageMode } from "./extraction.types";
 import { trackId } from "./extraction.types";
 
 /** Nom de base voulu pour les fichiers extraits. */
@@ -104,4 +104,31 @@ export function fileEndStatus(statuses: string[]): "error" | "none" | "done" {
   if (statuses.includes("error")) return "error";
   if (statuses.length > 0 && statuses.every((s) => s === "skipped")) return "none";
   return "done";
+}
+
+/** Options d'extraction propres à l'interface (persistées en localStorage, exportées avec la config). */
+export interface ExtractionOptions {
+  existsPolicy: ExistsPolicy;
+  includeTitle: boolean;
+  includeUnd: boolean;
+  imageMode: ImageMode;
+}
+
+export const EXTRACTION_OPTION_DEFAULTS: ExtractionOptions = {
+  existsPolicy: "skip",
+  includeTitle: false,
+  includeUnd: false,
+  imageMode: "skip",
+};
+
+/** Normalise des options lues du disque ou d'un fichier importé : valeur inconnue → défaut. */
+export function sanitizeExtractionOpts(raw: unknown): ExtractionOptions {
+  const p = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    existsPolicy: p.existsPolicy === "skip" || p.existsPolicy === "overwrite" || p.existsPolicy === "number"
+      ? p.existsPolicy : EXTRACTION_OPTION_DEFAULTS.existsPolicy,
+    includeTitle: p.includeTitle === true,
+    includeUnd: p.includeUnd === true,
+    imageMode: p.imageMode === "copy" ? "copy" : "skip",
+  };
 }

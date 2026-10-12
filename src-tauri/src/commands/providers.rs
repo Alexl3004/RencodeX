@@ -94,6 +94,13 @@ pub fn merge_providers(custom: &[String], disabled: &[String]) -> Result<(), Str
     commit(previous, next).map(|_| ())
 }
 
+/// Remet les providers à l'état d'usine : aucun personnalisé, aucun intégré désactivé.
+pub fn reset_providers() -> Result<(), String> {
+    let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let previous = current_state();
+    commit(previous, ProvidersFile::default()).map(|_| ())
+}
+
 #[derive(Serialize)]
 pub struct Providers {
     /// Liste intégrée (sigles d'origine).

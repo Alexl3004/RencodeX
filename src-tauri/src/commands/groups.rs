@@ -55,6 +55,13 @@ pub fn merge_custom_groups(incoming: &[String]) -> Result<(), String> {
     save_to_disk(&effective)
 }
 
+/// Supprime tous les groupes personnalisés (réinitialisation).
+pub fn reset_custom_groups() -> Result<(), String> {
+    let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    rx::set_custom_groups(&[]);
+    save_to_disk(&[])
+}
+
 #[derive(Serialize)]
 pub struct KnownGroups {
     /// Liste intégrée (lecture seule).

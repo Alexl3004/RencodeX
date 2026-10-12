@@ -226,6 +226,9 @@ pub mod section {
     pub const TECH_TAGS: &str = "tech_tags";
     pub const PROVIDERS: &str = "providers";
     pub const SOURCES: &str = "sources";
+    /// Uniquement pour `reset_config` : efface aussi le token Discord.
+    /// Jamais utilisé à l'import (le token ne voyage pas).
+    pub const DISCORD_TOKEN: &str = "discord_token";
 }
 
 /// Structure d'export — tout ce qui est transportable entre machines.
@@ -463,6 +466,60 @@ pub fn import_config(
     Ok(())
 }
 
+/// Remet à l'état d'usine les sections backend demandées (même identifiants
+/// que l'import : `paths`, `discord`, `interface`, `groups`, `tech_tags`,
+/// `providers`, `sources`, plus `discord_token` pour effacer aussi le token).
+///
+/// Les réglages d'encodage / nommage / langues et les presets vivent en mémoire
+/// côté interface (leurs valeurs d'usine complètes y sont définies) : le frontend
+/// les réinitialise lui-même puis recharge. Ici, seules les sections qui n'ont de
+/// valeur d'usine que dans le backend sont traitées.
+///
+/// Réutilise `merge_*` avec `AppConfig::default()` comme « fichier importé » :
+/// une section demandée prend la valeur d'usine, le reste est conservé.
+#[tauri::command]
+pub fn reset_config(sections: Vec<String>, app: tauri::AppHandle) -> Result<(), String> {
+    let sel = Some(sections);
+
+    if wants(&sel, section::PATHS)
+        || wants(&sel, section::DISCORD)
+        || wants(&sel, section::INTERFACE)
+        || wants(&sel, section::DISCORD_TOKEN)
+    {
+        let mut cfg = merge_app_config(load_config(), &AppConfig::default(), &sel);
+        if wants(&sel, section::DISCORD_TOKEN) {
+            cfg.discord_bot_token.clear();
+        }
+        save_config(cfg, app).map_err(|e| format!("Erreur sauvegarde config : {e}"))?;
+    }
+
+    // Seul le chemin d'extraction personnalisé des sous-titres relève de « paths ».
+    if wants(&sel, section::PATHS) {
+        let only_paths = Some(vec![section::PATHS.to_string()]);
+        let merged = merge_encoding_prefs(&load_encoding_prefs(), &EncodingPrefs::default(), &only_paths);
+        save_encoding_prefs(merged).map_err(|e| format!("Erreur sauvegarde préférences : {e}"))?;
+    }
+
+    if wants(&sel, section::GROUPS) {
+        crate::commands::groups::reset_custom_groups()
+            .map_err(|e| format!("Erreur réinitialisation groupes : {e}"))?;
+    }
+    if wants(&sel, section::TECH_TAGS) {
+        crate::commands::tech_tags::reset_tech_tags()
+            .map_err(|e| format!("Erreur réinitialisation tags techniques : {e}"))?;
+    }
+    if wants(&sel, section::PROVIDERS) {
+        crate::commands::providers::reset_providers()
+            .map_err(|e| format!("Erreur réinitialisation providers : {e}"))?;
+    }
+    if wants(&sel, section::SOURCES) {
+        crate::commands::sources::reset_sources()
+            .map_err(|e| format!("Erreur réinitialisation sources : {e}"))?;
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod config_transfer_tests {
     use super::*;
@@ -490,6 +547,21 @@ mod config_transfer_tests {
         let merged = merge_app_config(current, &imported, &None);
         assert_eq!(merged.discord_bot_token, "local-secret");
         assert_eq!(merged.discord_log_channel_id, "123");
+    }
+
+    #[test]
+    fn reset_with_default_restores_section_and_keeps_token_and_others() {
+        let mut current = AppConfig::default();
+        current.discord_bot_token = "local-secret".into();
+        current.ffmpeg_path = "D:\\ff\\ffmpeg.exe".into();
+        current.discord_log_channel_id = "123".into();
+        current.nav_layout = "horizontal".into();
+
+        let merged = merge_app_config(current, &AppConfig::default(), &only(&["discord"]));
+        assert_eq!(merged.discord_log_channel_id, "");
+        assert_eq!(merged.discord_bot_token, "local-secret");
+        assert_eq!(merged.ffmpeg_path, "D:\\ff\\ffmpeg.exe");
+        assert_eq!(merged.nav_layout, "horizontal");
     }
 
     #[test]

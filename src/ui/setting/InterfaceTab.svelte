@@ -3,6 +3,7 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import AppearanceSection from "./AppearanceSection.svelte";
   import ThemePicker from "./ThemePicker.svelte";
+  import ResetPanel from "./ResetPanel.svelte";
 
   type SavedConfig = {
     nav_layout: "vertical" | "horizontal";
@@ -12,12 +13,18 @@
   let {
     form,
     confirmReset,
+    resetting = false,
     onReset,
+    onResetPartDone,
     onSave,
   }: {
     form: SavedConfig;
     confirmReset: boolean;
+    /** Remise à zéro totale en cours (redémarrage imminent). */
+    resetting?: boolean;
     onReset: () => void;
+    /** Une ou plusieurs parties viennent d'être remises à zéro : recharger l'écran. */
+    onResetPartDone?: () => void;
     onSave: () => void;
   } = $props();
 </script>
@@ -334,23 +341,40 @@
 
   <AppearanceSection />
 
+  <!-- Remise à zéro : par parties, ou totale (redémarre l'application) -->
+  <ResetPanel onDone={onResetPartDone} />
+
   <button
     onclick={onReset}
-    disabled={encoder.encoding || encoder.extractingSubs}
+    disabled={encoder.encoding || encoder.extractingSubs || resetting}
     class="w-full btn font-mono text-[length:var(--fs-xs)] justify-center gap-1.5"
     class:btn-danger={confirmReset}
     aria-label={confirmReset
-      ? "Confirmer la réinitialisation"
-      : "Réinitialiser aux valeurs par défaut"}
+      ? "Confirmer la remise à zéro complète"
+      : "Remettre toute l'application à zéro"}
   >
     <RotateCcw class="w-3.5 h-3.5 shrink-0" />
-    {confirmReset
-      ? "CONFIRMER LA RÉINITIALISATION ?"
-      : "RÉINITIALISER LES PARAMÈTRES"}
+    {#if resetting}
+      REMISE À ZÉRO…
+    {:else if confirmReset}
+      CONFIRMER : TOUT REMETTRE À ZÉRO ET REDÉMARRER ?
+    {:else}
+      TOUT RÉINITIALISER
+    {/if}
   </button>
+  <p class="reset-full-note">
+    Remet toute l'application à zéro (réglages, presets, raccourcis, apparence, Discord y compris
+    le token, listes de nommage, chemins) puis la redémarre. L'historique et les statistiques sont conservés.
+  </p>
 </section>
 
 <style>
+  .reset-full-note {
+    margin: 0;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext2);
+    line-height: 1.4;
+  }
   .field-label {
     display: block;
     font-family: var(--font-mono), monospace;

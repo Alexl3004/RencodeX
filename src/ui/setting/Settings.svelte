@@ -5,6 +5,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { downloadDir } from "@tauri-apps/api/path";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { resetEverything } from "$lib/stores/prefs/resetApp";
   import { navMemory } from "$lib/stores/app/nav.svelte";
   import { Check } from "@lucide/svelte";
   import {
@@ -393,15 +394,24 @@
 
   // ── Réinitialisation ───────────────────────────────────────────────────────
 
-  function handleReset() {
+  /** Remise à zéro totale (confirmation en deux clics) : efface tout puis redémarre l'application. */
+  let resetting = $state(false);
+
+  async function handleReset() {
+    if (resetting) return;
     if (!confirmReset) {
       confirmReset = true;
-      setTimeout(() => (confirmReset = false), 3000);
+      setTimeout(() => (confirmReset = false), 5000);
       return;
     }
     confirmReset = false;
-    encoder.resetToDefault();
-    setTimeout(() => window.dispatchEvent(new Event("resize")), 10);
+    resetting = true;
+    try {
+      await resetEverything(); // redémarre l'application en cas de succès
+    } catch (e) {
+      resetting = false;
+      encoder.log(`Erreur remise à zéro complète : ${e}`, "error");
+    }
   }
 
   // ── Test Discord ───────────────────────────────────────────────────────────
@@ -665,7 +675,9 @@
           <InterfaceTab
             {form}
             {confirmReset}
+            {resetting}
             onReset={handleReset}
+            onResetPartDone={loadSettings}
             onSave={save}
           />
         {:else if activeTab === "notifications"}

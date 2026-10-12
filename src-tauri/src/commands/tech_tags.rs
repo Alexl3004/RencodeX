@@ -92,6 +92,13 @@ pub fn merge_tech_tags(custom: &[String], disabled: &[String]) -> Result<(), Str
     commit(previous, next).map(|_| ())
 }
 
+/// Remet les tags techniques à l'état d'usine : aucun personnalisé, aucun intégré désactivé.
+pub fn reset_tech_tags() -> Result<(), String> {
+    let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let previous = current_state();
+    commit(previous, TechTagsFile::default()).map(|_| ())
+}
+
 #[derive(Serialize)]
 pub struct TechTags {
     /// Liste intégrée (noms d'origine, avec doublons de casse éventuels).

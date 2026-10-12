@@ -938,6 +938,17 @@ function createPrefsStore() {
     try { localStorage.setItem(ACTIVE_PRESET_KEY, id); } catch { /* */ }
   }
 
+  /**
+   * Restaure le marqueur « préréglage actif » (import de configuration).
+   * `null` ou id inconnu → « personnalisé ». N'applique PAS les valeurs du préréglage :
+   * elles viennent des réglages d'encodage importés en parallèle.
+   */
+  function restoreActivePreset(id: string | null) {
+    if (id === null || !allEncodePresets().some((p) => p.id === id)) { _markCustom(); return; }
+    activePresetId = id;
+    try { localStorage.setItem(ACTIVE_PRESET_KEY, id); } catch { /* */ }
+  }
+
   /** Renomme un préréglage (intégré ou créé). */
   function renameEncodePreset(id: string, newLabel: string) {
     const name = newLabel.trim().slice(0, 40);
@@ -1333,12 +1344,17 @@ function createPrefsStore() {
     _namingChanged();
   }
 
-  function resetToDefault() {
-    // Applique le préréglage marqué comme "par défaut" (personnalisable par
-    // l'utilisateur ; "Équilibré" tant qu'il ne l'a pas changé) comme point de départ.
-    const base: EncodePreset =
-      allEncodePresets().find((p) => p.id === defaultPresetId) ??
-      BUILTIN_PRESETS.find((p) => p.id === FACTORY_DEFAULT_PRESET_ID)!;
+  /**
+   * Remet les réglages d'encodage, de nommage et de langues à leurs valeurs de départ.
+   * - `factory = false` (défaut) : point de départ = préréglage marqué « par défaut »
+   *   (personnalisable ; « Équilibré » tant qu'il n'a pas été changé) ;
+   * - `factory = true` : point de départ = préréglage d'usine, quoi qu'ait fait l'utilisateur.
+   */
+  function resetToDefault(factory = false) {
+    const factoryPreset = BUILTIN_PRESETS.find((p) => p.id === FACTORY_DEFAULT_PRESET_ID)!;
+    const base: EncodePreset = factory
+      ? factoryPreset
+      : allEncodePresets().find((p) => p.id === defaultPresetId) ?? factoryPreset;
 
     crf                = base.crf;
     preset             = base.preset;
@@ -1387,6 +1403,25 @@ function createPrefsStore() {
     useTemplate          = base.useTemplate ?? false;
     try { localStorage.setItem(ACTIVE_PRESET_KEY, base.id); } catch { /* */ }
     flush();
+  }
+
+  /**
+   * Supprime les préréglages d'encodage créés, restaure les intégrés (masqués / modifiés)
+   * et remet le préréglage par défaut d'usine. Ne touche pas aux valeurs d'encodage courantes.
+   */
+  function resetEncodePresets() {
+    customPresets = [];
+    saveCustomEncodePresets(customPresets);
+    restoreBuiltinPresets();
+    defaultPresetId = FACTORY_DEFAULT_PRESET_ID;
+    _persistDefaultPresetId();
+    if (activePresetId && !allEncodePresets().some((p) => p.id === activePresetId)) _markCustom();
+  }
+
+  /** Supprime les préréglages audio créés (persistés via le prochain flush). */
+  function resetAudioPresets() {
+    customAudioPresets = [];
+    schedule();
   }
 
   // ─── Exports ──────────────────────────────────────────────────────────────
@@ -1459,6 +1494,7 @@ function createPrefsStore() {
     restoreBuiltinPresets,
     setDefaultPreset,
     resetDefaultPreset,
+    restoreActivePreset,
     exportEncodeConfig,
     importEncodeConfig,
     allAudioPresets,
@@ -1513,6 +1549,8 @@ function createPrefsStore() {
     setShowExtractButton,
     resetFormatOptions,
     resetToDefault,
+    resetEncodePresets,
+    resetAudioPresets,
   };
 }
 
