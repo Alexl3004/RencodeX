@@ -128,190 +128,257 @@
   }
 </script>
 
-<!-- ── Comment ça marche ─────────────────────────────────────────────────── -->
-<div class="how">
-  <p class="how-rule">{config.rule}</p>
-  <div class="how-example" aria-label="Exemple avant et après nettoyage">
-    <code class="ex ex--before">
-      {#each config.example.before as seg}
-        {#if seg.removed}<span class="ex-removed">{seg.text}</span>{:else}{seg.text}{/if}
-      {/each}
-    </code>
-    <ArrowRight class="w-3.5 h-3.5 how-arrow" />
-    <code class="ex ex--after">{config.example.after}</code>
-  </div>
-  {#if config.note}
-    <p class="how-note">{config.note}</p>
-  {/if}
-</div>
-
-<!-- ── Ajout ─────────────────────────────────────────────────────────────── -->
-<div class="block">
-  <h3 class="block-title">Ajouter un {config.singular}</h3>
-  <div class="add-row">
-    <input
-      type="text"
-      class="text-input"
-      class:text-input--error={!!error}
-      bind:value={input}
-      oninput={() => (error = "")}
-      onkeydown={onKeydown}
-      maxlength={config.maxLen + 2}
-      placeholder={config.placeholder}
-      aria-label={`Ajouter un ${config.singular}`}
-      aria-invalid={!!error}
-      disabled={busy}
-    />
-    <button
-      type="button"
-      class="add-btn"
-      onclick={add}
-      disabled={busy || !input.trim()}
-    >
-      <Plus class="w-3.5 h-3.5" />
-      Ajouter
-    </button>
-  </div>
-  <p class={error ? "msg msg--error" : "msg"} role={error ? "alert" : undefined}>
-    {error || "Insensible à la casse. S'applique aux fichiers ajoutés ensuite."}
-  </p>
-</div>
-
-<!-- ── Ajouts de l'utilisateur ───────────────────────────────────────────── -->
-<div class="block">
-  <h3 class="block-title">
-    Vos {config.plural} <span class="count">{custom.length}</span>
-  </h3>
-  {#if custom.length === 0}
-    <div class="callout">
-      Aucun {config.singular} ajouté. Ajoutez ci-dessus ceux qui restent collés
-      au titre.
+<div class="stack">
+  <!-- ── Comment ça marche ─────────────────────────────────────────────────── -->
+  <section class="card">
+    <div class="card-title">Comment ça marche</div>
+    <p class="how-rule">{config.rule}</p>
+    <div class="how-example" aria-label="Exemple avant et après nettoyage">
+      <code class="ex ex--before">
+        {#each config.example.before as seg}
+          {#if seg.removed}<span class="ex-removed">{seg.text}</span>{:else}{seg.text}{/if}
+        {/each}
+      </code>
+      <ArrowRight class="ico how-arrow" />
+      <code class="ex ex--after">{config.example.after}</code>
     </div>
-  {:else}
-    <ul class="chip-list">
-      {#each custom as c (c)}
-        <li class="chip chip--custom">
-          <span>{c}</span>
-          <button
-            type="button"
-            class="chip-remove"
-            onclick={() => remove(c)}
-            disabled={busy}
-            aria-label={`Supprimer ${c}`}
-            title="Supprimer"
-          >
-            <X class="w-3 h-3" />
-          </button>
-        </li>
-      {/each}
-    </ul>
-  {/if}
-</div>
-
-<!-- ── Liste intégrée ────────────────────────────────────────────────────── -->
-<div class="block">
-  <div class="block-head">
-    <h3 class="block-title">
-      {cap(config.plural)} intégrés
-      <span class="count">
-        {toggleable ? `${activeCount}/${uniqueBuiltin.length}` : uniqueBuiltin.length}
-      </span>
-    </h3>
-    {#if !toggleable}
-      <span class="note"><Lock class="w-3 h-3 inline-icon" /> Toujours retirés, non modifiable</span>
+    {#if config.note}
+      <p class="hint">{config.note}</p>
     {/if}
-  </div>
+  </section>
 
-  {#if toggleable}
-    <div class="legend">
-      <span class="legend-item">
-        <span class="chip chip--toggle chip--sample"><Check class="w-3 h-3" />ABC</span>
-        Retiré du titre
-      </span>
-      <span class="legend-item">
-        <span class="chip chip--toggle chip--off chip--sample">ABC</span>
-        Conservé dans le titre
-      </span>
-      <span class="legend-hint">Cliquez sur un élément pour basculer.</span>
+  <!-- ── Ajout ─────────────────────────────────────────────────────────────── -->
+  <section class="card">
+    <div class="card-title">Ajouter un {config.singular}</div>
+    <div class="add-row">
+      <input
+        type="text"
+        class="sel"
+        class:sel--error={!!error}
+        bind:value={input}
+        oninput={() => (error = "")}
+        onkeydown={onKeydown}
+        maxlength={config.maxLen + 2}
+        placeholder={config.placeholder}
+        aria-label={`Ajouter un ${config.singular}`}
+        aria-invalid={!!error}
+        disabled={busy}
+      />
+      <button
+        type="button"
+        class="btn btn--accent"
+        onclick={add}
+        disabled={busy || !input.trim()}
+      >
+        <Plus class="ico-sm" /> Ajouter
+      </button>
     </div>
-  {/if}
+    <p class={error ? "hint hint--error" : "hint"} role={error ? "alert" : undefined}>
+      {error || "Insensible à la casse. S'applique aux fichiers ajoutés ensuite."}
+    </p>
+  </section>
 
-  <div class="search-wrap">
-    <Search class="w-3 h-3 search-icon" />
-    <input
-      type="text"
-      class="text-input text-input--search"
-      data-search-field
-      bind:value={filter}
-      placeholder="Filtrer la liste…"
-      aria-label={`Filtrer les ${config.plural} intégrés`}
-    />
-  </div>
-
-  <div class="builtin-box">
-    {#if displayBuiltin.length === 0}
-      <div class="empty">Aucun résultat pour « {filter} ».</div>
+  <!-- ── Ajouts de l'utilisateur ───────────────────────────────────────────── -->
+  <section class="card">
+    <div class="card-title">
+      Vos {config.plural} <span class="count">{custom.length}</span>
+    </div>
+    {#if custom.length === 0}
+      <div class="callout">
+        Aucun {config.singular} ajouté. Ajoutez ci-dessus ceux qui restent collés
+        au titre.
+      </div>
     {:else}
       <ul class="chip-list">
-        {#each displayBuiltin as b (b.toLowerCase())}
-          {#if toggleable}
-            {@const off = disabledSet.has(b.toLowerCase())}
-            <li>
-              <button
-                type="button"
-                class="chip chip--toggle"
-                class:chip--off={off}
-                onclick={() => toggle(b)}
-                disabled={busy}
-                aria-pressed={!off}
-                title={off
-                  ? "Conservé dans le titre. Cliquez pour le retirer à nouveau."
-                  : "Retiré du titre. Cliquez pour le conserver."}
-              >
-                {#if !off}<Check class="w-3 h-3" />{/if}
-                {b}
-              </button>
-            </li>
-          {:else}
-            <li class="chip">{b}</li>
-          {/if}
+        {#each custom as c (c)}
+          <li class="chip chip--custom">
+            <span>{c}</span>
+            <button
+              type="button"
+              class="chip-remove"
+              onclick={() => remove(c)}
+              disabled={busy}
+              aria-label={`Supprimer ${c}`}
+              title="Supprimer"
+            >
+              <X class="ico-sm" />
+            </button>
+          </li>
         {/each}
       </ul>
     {/if}
-  </div>
+  </section>
 
-  {#if filter.trim()}
-    <p class="msg">
-      {displayBuiltin.length} résultat{displayBuiltin.length > 1 ? "s" : ""}
-    </p>
-  {:else if toggleable && disabled.length > 0}
-    <p class="msg">
-      {disabled.length}
-      {config.singular}{disabled.length > 1 ? "s" : ""} intégré{disabled.length > 1 ? "s" : ""}
-      conservé{disabled.length > 1 ? "s" : ""} dans le titre.
-    </p>
-  {/if}
+  <!-- ── Liste intégrée ────────────────────────────────────────────────────── -->
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title">
+        {cap(config.plural)} intégrés
+        <span class="count">
+          {toggleable ? `${activeCount}/${uniqueBuiltin.length}` : uniqueBuiltin.length}
+        </span>
+      </div>
+      {#if !toggleable}
+        <span class="note"><Lock class="ico-sm inline-icon" /> Toujours retirés, non modifiable</span>
+      {/if}
+    </div>
+
+    {#if toggleable}
+      <div class="legend">
+        <span class="legend-item">
+          <span class="chip chip--toggle chip--sample"><Check class="ico-sm" />ABC</span>
+          Retiré du titre
+        </span>
+        <span class="legend-item">
+          <span class="chip chip--toggle chip--off chip--sample">ABC</span>
+          Conservé dans le titre
+        </span>
+        <span class="legend-hint">Cliquez sur un élément pour basculer.</span>
+      </div>
+    {/if}
+
+    <div class="search-wrap">
+      <Search class="ico-sm search-icon" />
+      <input
+        type="text"
+        class="sel sel--search"
+        data-search-field
+        bind:value={filter}
+        placeholder="Filtrer la liste…"
+        aria-label={`Filtrer les ${config.plural} intégrés`}
+      />
+    </div>
+
+    <div class="builtin-box">
+      {#if displayBuiltin.length === 0}
+        <div class="empty">Aucun résultat pour « {filter} ».</div>
+      {:else}
+        <ul class="chip-list">
+          {#each displayBuiltin as b (b.toLowerCase())}
+            {#if toggleable}
+              {@const off = disabledSet.has(b.toLowerCase())}
+              <li>
+                <button
+                  type="button"
+                  class="chip chip--toggle"
+                  class:chip--off={off}
+                  onclick={() => toggle(b)}
+                  disabled={busy}
+                  aria-pressed={!off}
+                  title={off
+                    ? "Conservé dans le titre. Cliquez pour le retirer à nouveau."
+                    : "Retiré du titre. Cliquez pour le conserver."}
+                >
+                  {#if !off}<Check class="ico-sm" />{/if}
+                  {b}
+                </button>
+              </li>
+            {:else}
+              <li class="chip">{b}</li>
+            {/if}
+          {/each}
+        </ul>
+      {/if}
+    </div>
+
+    {#if filter.trim()}
+      <p class="hint">
+        {displayBuiltin.length} résultat{displayBuiltin.length > 1 ? "s" : ""}
+      </p>
+    {:else if toggleable && disabled.length > 0}
+      <p class="hint">
+        {disabled.length}
+        {config.singular}{disabled.length > 1 ? "s" : ""} intégré{disabled.length > 1 ? "s" : ""}
+        conservé{disabled.length > 1 ? "s" : ""} dans le titre.
+      </p>
+    {/if}
+  </section>
 </div>
 
 <style>
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
   code {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-text);
   }
 
-  /* ── Comment ça marche ── */
-  .how {
-    padding: 14px 16px;
-    margin-bottom: 24px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
+  /* ── Cartes ────────────────────────────────────────────────────────────── */
+  .card {
     background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--color-subtext);
+  }
+  .count {
+    font-size: var(--fs-2xs);
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--color-panel2);
+    color: var(--color-subtext);
+    border: 1px solid var(--color-border);
+    font-weight: 400;
+  }
+  .hint {
+    margin: 0;
+    font-size: var(--fs-xs);
+    line-height: 1.55;
+    color: var(--color-subtext);
+    opacity: 0.85;
+    max-width: 64ch;
+  }
+  .hint--error {
+    color: var(--color-danger);
+    opacity: 1;
+  }
+  .note {
+    font-size: var(--fs-xs);
+    color: var(--color-subtext);
+    white-space: nowrap;
+  }
+  :global(.inline-icon) {
+    display: inline;
+    vertical-align: -1px;
+    margin-right: 2px;
+  }
+  :global(.ico) {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+  :global(.ico-sm) {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+  }
+
+  /* ── Comment ça marche ─────────────────────────────────────────────────── */
   .how-rule {
-    margin: 0 0 10px;
-    font-size: var(--fs-sm);
-    line-height: 1.5;
+    margin: 0;
+    font-size: var(--fs-xs);
+    line-height: 1.55;
     color: var(--color-text);
   }
   .how-example {
@@ -321,9 +388,9 @@
     gap: 10px;
   }
   .ex {
-    padding: 5px 9px;
+    padding: 6px 10px;
     border-radius: var(--radius-sm);
-    background: var(--color-panel2);
+    background: var(--color-surface);
     border: 1px solid var(--color-border);
     word-break: break-all;
   }
@@ -336,122 +403,77 @@
   }
   :global(.how-arrow) {
     color: var(--color-subtext2);
-    flex-shrink: 0;
-  }
-  .how-note {
-    margin: 10px 0 0;
-    font-size: var(--fs-xs);
-    line-height: 1.5;
-    color: var(--color-subtext);
   }
 
-  /* ── Blocs ── */
-  .block {
-    margin-bottom: 26px;
-  }
-  .block-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .block-title {
-    margin: 0 0 10px;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.01em;
-  }
-  .note {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    white-space: nowrap;
-  }
-  :global(.inline-icon) {
-    display: inline;
-    vertical-align: -1px;
-    margin-right: 2px;
-  }
-  .count {
-    display: inline-block;
-    margin-left: 4px;
-    padding: 0 6px;
-    border-radius: var(--radius-full);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 400;
-    line-height: 15px;
-  }
-
-  /* ── Ajout ── */
+  /* ── Champs & boutons ──────────────────────────────────────────────────── */
   .add-row {
     display: flex;
     gap: 8px;
   }
-  .text-input {
+  .sel {
     flex: 1;
     min-width: 0;
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    padding: 7px 10px;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-sm);
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    outline: none;
-    transition: border-color calc(0.15s * var(--motion-scale, 1));
     box-sizing: border-box;
+    transition:
+      border-color calc(0.12s * var(--motion-scale, 1)),
+      box-shadow calc(0.12s * var(--motion-scale, 1));
   }
-  .text-input:focus {
-    border-color: var(--color-accent);
-  }
-  .text-input::placeholder {
+  .sel::placeholder {
     color: var(--color-subtext2);
   }
-  .text-input--error {
+  .sel:hover:not(:disabled) {
+    border-color: var(--color-subtext);
+  }
+  .sel:focus-visible {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  }
+  .sel--error,
+  .sel--error:hover:not(:disabled) {
     border-color: var(--color-danger);
   }
-  .text-input:disabled {
+  .sel:disabled {
     opacity: 0.6;
   }
-  .add-btn {
+  .btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 0 14px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
-    color: var(--color-text);
+    gap: 6px;
     font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 6px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
     cursor: pointer;
     white-space: nowrap;
-    transition: background calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
+    transition: all calc(0.12s * var(--motion-scale, 1));
   }
-  .add-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-accent) 22%, var(--color-panel));
+  .btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
   }
-  .add-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
-    border-color: var(--color-border);
-    background: var(--color-panel);
+  .btn--accent {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
   }
-  .msg {
-    margin: 8px 0 0;
-    font-size: var(--fs-xs);
-    line-height: 1.5;
-    color: var(--color-subtext);
-  }
-  .msg--error {
-    color: var(--color-danger);
+  .btn--accent:hover:not(:disabled) {
+    opacity: 0.88;
   }
 
-  /* ── Chips ── */
+  /* ── Chips ─────────────────────────────────────────────────────────────── */
   .chip-list {
     display: flex;
     flex-wrap: wrap;
@@ -464,20 +486,20 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 9px;
-    border-radius: var(--radius-full);
+    padding: 3px 10px;
+    border-radius: 999px;
     border: 1px solid var(--color-border);
-    background: var(--color-panel);
+    background: var(--color-surface);
     color: var(--color-subtext);
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     user-select: text;
   }
   .chip--custom {
-    padding: 4px 4px 4px 10px;
+    padding: 3px 4px 3px 10px;
     color: var(--color-text);
-    border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 7%, var(--color-panel));
+    background: var(--color-panel2);
+    border-color: var(--color-subtext);
   }
   .chip-remove {
     display: inline-flex;
@@ -490,25 +512,24 @@
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
+    transition: all calc(0.1s * var(--motion-scale, 1));
   }
   .chip-remove:hover:not(:disabled) {
-    background: var(--color-danger);
-    color: white;
+    color: var(--color-danger);
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
   }
   .chip-remove:disabled {
     opacity: 0.4;
     cursor: default;
   }
 
-  /* Chip basculable : actif = retiré du titre (accent + coche),
-     désactivé = conservé (neutre, pointillé, sans rature). */
+  /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). */
   .chip--toggle {
     cursor: pointer;
     color: var(--color-text);
-    border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel));
-    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
+    background: var(--color-panel2);
+    border-color: var(--color-subtext);
+    transition: all calc(0.1s * var(--motion-scale, 1));
   }
   .chip--toggle:hover:not(:disabled) {
     border-color: var(--color-accent);
@@ -516,9 +537,11 @@
   .chip--toggle:disabled {
     cursor: default;
   }
-  .chip--toggle:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+  .chip--toggle:focus-visible,
+  .chip-remove:focus-visible,
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
   .chip--off {
     color: var(--color-subtext);
@@ -535,13 +558,11 @@
     pointer-events: none;
   }
 
-  /* ── Légende ── */
   .legend {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 16px;
-    margin-bottom: 10px;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
@@ -554,10 +575,9 @@
     color: var(--color-subtext2);
   }
 
-  /* ── Liste intégrée ── */
+  /* ── Liste intégrée ────────────────────────────────────────────────────── */
   .search-wrap {
     position: relative;
-    margin-bottom: 10px;
   }
   :global(.search-icon) {
     position: absolute;
@@ -567,7 +587,7 @@
     color: var(--color-subtext2);
     pointer-events: none;
   }
-  .text-input--search {
+  .sel--search {
     width: 100%;
     padding-left: 30px;
   }
@@ -577,21 +597,23 @@
     padding: 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
-    background: var(--color-panel2);
+    background: var(--color-surface);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
   }
   .empty {
-    font-size: var(--fs-sm);
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
     text-align: center;
     padding: 12px 0;
   }
   .callout {
-    padding: 12px 14px;
+    padding: 10px 12px;
     border-radius: var(--radius-sm);
-    background: var(--color-panel);
     border: 1px dashed var(--color-border);
-    font-size: var(--fs-sm);
+    background: var(--color-surface);
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
-    line-height: 1.5;
+    line-height: 1.55;
   }
 </style>

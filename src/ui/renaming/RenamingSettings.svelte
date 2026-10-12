@@ -211,7 +211,7 @@
     />
     <div class="content-scroll" bind:this={contentEl}>
     {#if activeSection === "tags"}
-      <TagsTab {tagOrder} {disabledTags} {yearFormat} />
+      <TagsTab {tagOrder} {disabledTags} />
     {:else if activeSection === "langtags"}
       <LangTagsTab />
     {:else if activeSection === "template"}

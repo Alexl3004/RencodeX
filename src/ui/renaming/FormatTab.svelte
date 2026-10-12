@@ -63,37 +63,42 @@
   ];
 </script>
 
-<section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">Format</h2>
-      <p class="section-desc">
-        Personnalisez la casse et le format de chaque composant du nom de
-        fichier.
-      </p>
+<div class="tab">
+  <header class="head">
+    <div class="head-left">
+      <div class="head-accent"></div>
+      <div class="head-text">
+        <h2>Format</h2>
+        <p>
+          Personnalisez la casse et le format de chaque composant du nom de
+          fichier.
+        </p>
+      </div>
     </div>
     <button
       type="button"
-      class="reset-btn"
+      class="btn btn--ghost"
       onclick={() => encoder.resetFormatOptions()}
       title="Remettre les options par défaut"
     >
-      <RotateCcw class="w-3 h-3" />
-      Réinitialiser
+      <RotateCcw class="ico" /> Valeurs par défaut
     </button>
   </header>
 
-  <!-- Aperçu compact -->
-  <div class="format-preview-box">
-    <div class="fp-row">
-      <span class="fp-label">Série</span>
-      <span class="fp-name">{previewSeries}</span>
+  <!-- Aperçu en direct -->
+  <section class="card">
+    <div class="card-title">Aperçu en direct</div>
+    <div class="fp-rows">
+      <div class="fp-row">
+        <span class="fp-label">Série</span>
+        <span class="fp-name">{previewSeries}</span>
+      </div>
+      <div class="fp-row">
+        <span class="fp-label">Film</span>
+        <span class="fp-name">{previewMovie}</span>
+      </div>
     </div>
-    <div class="fp-row">
-      <span class="fp-label">Film</span>
-      <span class="fp-name">{previewMovie}</span>
-    </div>
-  </div>
+  </section>
 
   <!-- Grille des paramètres -->
   <div class="format-grid">
@@ -101,7 +106,7 @@
     <div class="format-card">
       <div class="format-card-header">
         <Monitor
-          class="format-card-icon w-[14px] h-[14px]"
+          class="format-card-icon ico"
           aria-hidden="true"
         />
         <span class="format-card-label">Résolution</span>
@@ -121,7 +126,7 @@
     <!-- Titre -->
     <div class="format-card">
       <div class="format-card-header">
-        <Type class="format-card-icon w-[14px] h-[14px]" aria-hidden="true" />
+        <Type class="format-card-icon ico" aria-hidden="true" />
         <span class="format-card-label">Titre</span>
       </div>
       <div class="format-card-options">
@@ -139,7 +144,7 @@
     <div class="format-card">
       <div class="format-card-header">
         <Calendar
-          class="format-card-icon w-[14px] h-[14px]"
+          class="format-card-icon ico"
           aria-hidden="true"
         />
         <span class="format-card-label">S/E format</span>
@@ -160,7 +165,7 @@
     <div class="format-card">
       <div class="format-card-header">
         <Calendar
-          class="format-card-icon w-[14px] h-[14px]"
+          class="format-card-icon ico"
           aria-hidden="true"
         />
         <span
@@ -184,7 +189,7 @@
     <!-- Codec vidéo -->
     <div class="format-card">
       <div class="format-card-header">
-        <Film class="format-card-icon w-[14px] h-[14px]" aria-hidden="true" />
+        <Film class="format-card-icon ico" aria-hidden="true" />
         <span class="format-card-label">Codec vidéo</span>
       </div>
       <div class="format-card-options">
@@ -202,7 +207,7 @@
     <!-- Source BluRay -->
     <div class="format-card">
       <div class="format-card-header">
-        <Disc class="format-card-icon w-[14px] h-[14px]" aria-hidden="true" />
+        <Disc class="format-card-icon ico" aria-hidden="true" />
         <span
           class="format-card-label"
           title="Casse appliquée à toutes les sources hors WEB : BluRay, Remux, HDTV… et sources personnalisées"
@@ -224,7 +229,7 @@
     <!-- Source WEB -->
     <div class="format-card">
       <div class="format-card-header">
-        <Globe class="format-card-icon w-[14px] h-[14px]" aria-hidden="true" />
+        <Globe class="format-card-icon ico" aria-hidden="true" />
         <span
           class="format-card-label"
           title="Format des sources WEB-DL, WEBRip et WEB. Les sources personnalisées (ex : WEB-HR) ne sont pas concernées."
@@ -246,7 +251,7 @@
     <!-- Séparateur -->
     <div class="format-card">
       <div class="format-card-header">
-        <Minus class="format-card-icon w-[14px] h-[14px]" aria-hidden="true" />
+        <Minus class="format-card-icon ico" aria-hidden="true" />
         <span class="format-card-label">Séparateur</span>
       </div>
       <div class="format-card-options">
@@ -265,7 +270,7 @@
     <div class="format-card">
       <div class="format-card-header">
         <Building
-          class="format-card-icon w-[14px] h-[14px]"
+          class="format-card-icon ico"
           aria-hidden="true"
         />
         <span class="format-card-label">Provider</span>
@@ -286,7 +291,7 @@
     <div class="format-card">
       <div class="format-card-header">
         <Languages
-          class="format-card-icon w-[14px] h-[14px]"
+          class="format-card-icon ico"
           aria-hidden="true"
         />
         <span class="format-card-label">(Japanese ver.)</span>
@@ -306,7 +311,7 @@
     <div class="format-card">
       <div class="format-card-header">
         <CalendarDays
-          class="format-card-icon w-[14px] h-[14px]"
+          class="format-card-icon ico"
           aria-hidden="true"
         />
         <span class="format-card-label">Année (films)</span>
@@ -322,80 +327,122 @@
       </div>
     </div>
   </div>
-</section>
+</div>
 
 <style>
-  .content-section {
-    padding: 28px 24px;
+  .tab {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 22px 28px;
+    color: var(--color-text);
   }
-  .section-header {
+
+  /* ── En-tête ───────────────────────────────────────────────────────────── */
+  .head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 24px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
   }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
+  .head-left {
+    display: flex;
+    gap: 10px;
+    min-width: 0;
   }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 380px;
-    margin: 0;
+  .head-accent {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    flex-shrink: 0;
   }
-
-  .reset-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    color: var(--color-subtext);
+  h2 {
+    margin: 0 0 4px;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
+    font-weight: 700;
+  }
+  .head-text p {
+    margin: 0;
+    font-size: var(--fs-xs);
+    line-height: 1.55;
+    color: var(--color-subtext);
+    max-width: 64ch;
+  }
+
+  /* ── Cartes ────────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--color-subtext);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 6px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      color calc(0.12s * var(--motion-scale, 1));
+    transition: all calc(0.12s * var(--motion-scale, 1));
   }
-  .reset-btn:hover {
+  .btn:hover:not(:disabled) {
     border-color: var(--color-subtext);
-    color: var(--color-text);
+  }
+  .btn--ghost {
+    background: transparent;
+    color: var(--color-subtext);
+  }
+  :global(.ico) {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
   }
 
-  .format-preview-box {
-    padding: 14px 16px;
-    border-radius: var(--radius-sm);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    margin-bottom: 20px;
+  /* ── Aperçu ────────────────────────────────────────────────────────────── */
+  .fp-rows {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
   .fp-row {
     display: flex;
     align-items: baseline;
     gap: 10px;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
   }
   .fp-label {
     font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--color-subtext);
     flex-shrink: 0;
-    width: 32px;
+    width: 36px;
   }
   .fp-name {
     font-family: var(--font-mono), monospace;
@@ -404,64 +451,69 @@
     word-break: break-all;
   }
 
+  /* ── Grille de réglages ────────────────────────────────────────────────── */
   .format-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 10px;
   }
-
   .format-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: var(--color-panel);
-    overflow: hidden;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
+  }
+  .format-card:hover {
+    border-color: color-mix(in srgb, var(--color-subtext) 55%, var(--color-border));
   }
   .format-card-header {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 9px 12px 7px;
-    border-bottom: 1px solid var(--color-border);
+    gap: 6px;
   }
   :global(.format-card-icon) {
     color: var(--color-subtext);
-    flex-shrink: 0;
   }
   .format-card-label {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
-    font-weight: 600;
+    font-weight: 700;
     color: var(--color-subtext);
   }
   .format-card-options {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
-    padding: 9px 12px;
+    gap: 6px;
   }
 
   .opt-pill {
     font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    padding: 3px 9px;
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    padding: 3px 10px;
     border-radius: 999px;
-    border: 1px solid var(--color-border);
-    background: transparent;
-    color: var(--color-subtext);
     cursor: pointer;
-    transition:
-      background calc(0.1s * var(--motion-scale, 1)),
-      color calc(0.1s * var(--motion-scale, 1)),
-      border-color calc(0.1s * var(--motion-scale, 1));
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext);
     white-space: nowrap;
+    transition: all calc(0.12s * var(--motion-scale, 1));
   }
   .opt-pill:hover {
-    background: color-mix(in srgb, var(--color-border) 60%, transparent);
     color: var(--color-text);
   }
   .opt-pill--active {
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
-    color: var(--color-accent);
+    color: var(--color-text);
+    background: var(--color-panel2);
+    border-color: var(--color-subtext);
+  }
+  .opt-pill:focus-visible,
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
 </style>

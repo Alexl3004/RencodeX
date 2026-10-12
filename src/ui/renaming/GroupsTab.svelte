@@ -177,14 +177,18 @@
   let active = $derived(MODES.find((m) => m.id === mode)!);
 </script>
 
-<section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">Exclusions</h2>
-      <p class="section-desc">
-        Éléments retirés du titre quand un fichier est analysé. Choisissez le
-        type d'élément à gérer, puis ajoutez ceux qui manquent.
-      </p>
+<div class="tab">
+  <!-- ── En-tête ─────────────────────────────────────────────────────────── -->
+  <header class="head">
+    <div class="head-left">
+      <div class="head-accent"></div>
+      <div class="head-text">
+        <h2>Exclusions</h2>
+        <p>
+          Éléments retirés du titre quand un fichier est analysé. Choisissez le
+          type d'élément à gérer, puis ajoutez ceux qui manquent.
+        </p>
+      </div>
     </div>
   </header>
 
@@ -208,7 +212,7 @@
         class:mode-tab--active={selected}
         onclick={() => (mode = m.id)}
       >
-        <span class="mode-tab-icon"><m.icon class="w-4 h-4" /></span>
+        <span class="mode-tab-icon"><m.icon class="ico" /></span>
         <span class="mode-tab-text">
           <span class="mode-tab-label">
             {m.label}
@@ -258,34 +262,52 @@
       {/key}
     {/if}
   </div>
-</section>
+</div>
 
 <style>
-  .content-section {
-    padding: 28px 24px;
+  .tab {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 22px 28px;
+    color: var(--color-text);
   }
-  .section-header {
+
+  /* ── En-tête ───────────────────────────────────────────────────────────── */
+  .head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 20px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
   }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
+  .head-left {
+    display: flex;
+    gap: 10px;
+    min-width: 0;
   }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 460px;
+  .head-accent {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    flex-shrink: 0;
+  }
+  h2 {
+    margin: 0 0 4px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+  }
+  .head-text p {
     margin: 0;
+    font-size: var(--fs-xs);
+    line-height: 1.55;
+    color: var(--color-subtext);
+    max-width: 64ch;
+  }
+  :global(.ico) {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
   }
 
   /* ── Barre d'onglets ── */
@@ -293,16 +315,15 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
-    margin-bottom: 22px;
   }
   .mode-tab {
     display: flex;
     align-items: flex-start;
     gap: 10px;
     min-width: 0;
-    padding: 11px 12px;
+    padding: 10px 12px;
     text-align: left;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);
@@ -310,16 +331,16 @@
     transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .mode-tab:hover {
-    border-color: var(--color-subtext2);
+    border-color: var(--color-subtext);
     color: var(--color-text);
   }
   .mode-tab:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
   .mode-tab--active {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel));
+    border-color: var(--color-subtext);
+    background: var(--color-panel2);
     color: var(--color-text);
   }
   .mode-tab-icon {
@@ -337,19 +358,21 @@
     min-width: 0;
   }
   .mode-tab-label {
-    font-size: var(--fs-sm);
-    font-weight: 600;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    font-weight: 700;
   }
   .mode-tab-badge {
     margin-left: 4px;
     padding: 0 5px;
     border-radius: var(--radius-full);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     font-weight: 400;
     line-height: 14px;
-    color: var(--color-text);
+    color: var(--color-subtext);
   }
   .mode-tab-sample {
     font-family: var(--font-mono), monospace;
@@ -368,7 +391,7 @@
 
   /* ── États chargement / erreur ── */
   .info-callout {
-    padding: 12px 14px;
+    padding: 10px 12px;
     border-radius: var(--radius-sm);
     background: var(--color-panel);
     border: 1px solid var(--color-border);
