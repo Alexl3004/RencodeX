@@ -185,9 +185,9 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
     // uniquement sur Windows pour que le code compile sur les autres cibles.
     let mut ffprobe_cmd = tokio::process::Command::new(&ffprobe);
     ffprobe_cmd
-        .args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams", &path])
+        .args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", &path])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(Stdio::piped());
     #[cfg(target_os = "windows")]
     ffprobe_cmd.creation_flags(0x08000000);
     let output = ffprobe_cmd
@@ -195,32 +195,26 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
         .await
         .map_err(|e| format!("ffprobe error: {e}"))?;
 
-    let json: serde_json::Value =
-        serde_json::from_slice(&output.stdout).map_err(|e| format!("JSON parse: {e}"))?;
+    let stderr_txt = String::from_utf8_lossy(&output.stderr);
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|e| crate::services::probe::probe_error_message(&stderr_txt, &format!("JSON parse: {e}")))?;
+
+    // ffprobe en échec (fichier illisible/tronqué) sans aucun flux : message explicite
+    // plutôt qu'une analyse vide. Un code retour ≠ 0 avec des flux reste toléré.
+    let has_streams = json["streams"].as_array().map_or(false, |a| !a.is_empty());
+    if !output.status.success() && !has_streams {
+        return Err(crate::services::probe::probe_error_message(&stderr_txt, "aucun flux détecté"));
+    }
 
     let format = &json["format"];
-    let duration = format["duration"].as_str()
-        .and_then(|s| s.parse::<f64>().ok())
-        .unwrap_or(0.0);
+    let duration = crate::services::probe::duration_secs(&json);
 
     let size_mb = std::fs::metadata(&path)
         .map(|m| m.len()).unwrap_or(0) as f64 / 1_048_576.0;
 
-    let fps = json["streams"].as_array()
-        .and_then(|streams| {
-            streams.iter()
-                .find(|s| s["codec_type"].as_str() == Some("video"))
-                .and_then(|v| v["r_frame_rate"].as_str())
-                .and_then(|r| {
-                    let parts: Vec<f64> = r.split('/')
-                        .filter_map(|x| x.parse().ok())
-                        .collect();
-                    if parts.len() == 2 && parts[1] > 0.0 {
-                        Some(parts[0] / parts[1])
-                    } else { None }
-                })
-        })
-        .unwrap_or(25.0);
+    // Flux vidéo principal (même choix que `-map 0:v:0` à l'encodage).
+    let video_stream = crate::services::probe::main_video_stream(&json);
+    let fps = crate::services::probe::pick_fps(video_stream);
 
     let container = format["format_long_name"].as_str()
         .or_else(|| format["format_name"].as_str())
@@ -271,10 +265,7 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
     let filename = std::path::Path::new(&path).file_name()
         .and_then(|f| f.to_str()).unwrap_or("").to_string();
 
-    // ── Extraction des métadonnées HDR depuis le premier stream vidéo ────
-    let video_stream = json["streams"].as_array()
-        .and_then(|streams| streams.iter().find(|s| s["codec_type"].as_str() == Some("video")));
-
+    // ── Extraction des métadonnées HDR / Dolby Vision depuis le flux vidéo principal ──
     let color_primaries = video_stream
         .and_then(|v| v["color_primaries"].as_str())
         .unwrap_or("")
@@ -290,31 +281,20 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
         .unwrap_or("")
         .to_string();
 
+    // Dolby Vision lu dans les métadonnées (side data), indépendamment du nom de fichier.
+    let dolby_vision = crate::services::probe::dolby_vision_from(video_stream);
+
+    // Le tag du nom de fichier reste prioritaire (choix de l'utilisateur) ; à défaut,
+    // on déduit « DV HDR10 », « HDR10+ », « HLG »… des métadonnées ffprobe.
     let hdr_from_name = normalize_hdr_tags(&filename);
     let hdr_format = if !hdr_from_name.is_empty() {
         hdr_from_name
     } else {
-        match color_transfer.as_str() {
-            "smpte2084" => {
-                // PQ — courbe de transfer commune à HDR10 **et** HDR10+.
-                // HDR10+ se distingue par la présence de métadonnées dynamiques
-                // (type "HDR10+ Dynamic Metadata") dans side_data_list du stream vidéo.
-                // Sans ce check, un fichier HDR10+ serait annoté "HDR10" dans le
-                // nom de sortie et dans les notifications Discord.
-                let has_hdr10plus = video_stream
-                    .and_then(|v| v["side_data_list"].as_array())
-                    .map(|list| {
-                        list.iter().any(|sd| {
-                            sd["side_data_type"].as_str() == Some("HDR10+ Dynamic Metadata")
-                        })
-                    })
-                    .unwrap_or(false);
-                if has_hdr10plus { "HDR10+".to_string() } else { "HDR10".to_string() }
-            }
-            "arib-std-b67" => "HLG".to_string(), // HLG broadcast
-            _              => String::new(),       // SDR ou inconnu
-        }
+        crate::services::probe::hdr_from_probe(video_stream, dolby_vision.as_ref())
     };
+
+    let format_tags = crate::services::probe::format_tags_from(&json);
+    let chapters = crate::services::probe::chapters_from(&json);
 
     Ok(crate::models::FileAnalysis {
         path, filename, size_mb, duration_secs: duration, fps, streams, audio_langs, sub_langs,
@@ -325,6 +305,9 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
         container,
         bit_rate: file_bit_rate,
         stream_extras,
+        dolby_vision,
+        format_tags,
+        chapters,
     })
 }
 

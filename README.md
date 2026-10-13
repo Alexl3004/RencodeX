@@ -244,8 +244,9 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Ajout par dialogue, glisser-déposer (fichiers **et dossiers**), scan récursif (profondeur 32, `jwalk`) — extensions `mp4` `mkv` `avi` `mov` `flv` | ✅                                                       |
 | Analyse ffprobe concurrente (de 2 à 8 analyses selon les cœurs logiques)                                                                          | ✅                                                       |
-| Détails techniques par piste (profil, pix_fmt, profondeur, débit, canaux, ratio…) dans la modale d'infos                                          | ✅                                                       |
-| Détection HDR10 / HDR10+ / HLG / Dolby Vision (nom de fichier puis métadonnées ffprobe)                                                           | ✅                                                       |
+| Modale d'infos : détails par piste (profil, pix_fmt, profondeur, débit, canaux, ratio…), Dolby Vision (profil/niveau/RPU), chapitres et tags globaux du conteneur | ✅ |
+| Analyse ffprobe robuste : message d'erreur explicite (stderr), durée de repli (flux / tag `DURATION`), fps correct en VFR (`avg_frame_rate`) | ✅ |
+| Détection HDR10 / HDR10+ / HLG / Dolby Vision (nom de fichier d'abord ; sinon métadonnées ffprobe : `side_data_list`, profil DV, combinaisons `DV HDR10`, `DV HLG`…) | ✅ |
 | Encodage H265 NVENC (`-cq`, preset p1–p7, `main10`, `p010le`), AQ spatiale/temporelle, multipass                                                  | ✅                                                       |
 | Mode vidéo **copie** (remux sans réencodage)                                                                                                      | ✅                                                       |
 | Préservation HDR (primaires, transfert, espace colorimétrique, `color_range tv`) et option Dolby Vision                                           | ✅                                                       |

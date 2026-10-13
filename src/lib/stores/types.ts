@@ -38,6 +38,26 @@ export interface StreamExtra {
   sample_rate?: number | null;
 }
 
+/** Configuration Dolby Vision lue dans les métadonnées ffprobe. */
+export interface DolbyVisionInfo {
+  /** Profil DV (5, 7, 8, 9…). */
+  profile?: number | null;
+  /** Niveau DV (1–13). */
+  level?: number | null;
+  /** `dv_bl_signal_compatibility_id` : 0 aucune, 1 HDR10, 2 SDR, 4 HLG, 6 HDR10 (profil 7). */
+  bl_compat_id?: number | null;
+  rpu_present?: boolean;
+  el_present?: boolean;
+  bl_present?: boolean;
+}
+
+/** Chapitre du fichier source. */
+export interface ChapterInfo {
+  start_secs: number;
+  end_secs: number;
+  title: string;
+}
+
 export interface FileAnalysis {
   path: string;
   filename: string;
@@ -57,6 +77,12 @@ export interface FileAnalysis {
   bit_rate?: number | null;
   /** Détails techniques par piste. */
   stream_extras?: StreamExtra[];
+  /** Dolby Vision détecté via ffprobe (absent si non DV). */
+  dolby_vision?: DolbyVisionInfo | null;
+  /** Tags globaux du conteneur (titre, encodeur, date de création…). */
+  format_tags?: Record<string, string>;
+  /** Chapitres du fichier source. */
+  chapters?: ChapterInfo[];
 }
 
 export type AudioCodec = "aac" | "ac3" | "opus";
@@ -254,6 +280,9 @@ export interface AppFile {
   container?: string;
   bit_rate?: number | null;
   stream_extras?: StreamExtra[];
+  dolby_vision?: DolbyVisionInfo | null;
+  format_tags?: Record<string, string>;
+  chapters?: ChapterInfo[];
   /** Pistes de sous-titres externes associées à ce fichier avant encodage */
   external_subs: ExternalSubtitleTrack[];
   /**

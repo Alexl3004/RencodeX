@@ -1,6 +1,7 @@
 //! Services métier : media, notifications Discord, bot Discord.
 
 pub mod media;
+pub mod probe;
 pub mod eta;
 pub mod notify;
 pub mod discord_bot;

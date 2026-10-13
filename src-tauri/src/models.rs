@@ -73,6 +73,37 @@ pub struct StreamExtra {
     pub sample_rate: Option<u32>,
 }
 
+/// Configuration Dolby Vision lue dans le `side_data_list` du flux vidéo
+/// (`DOVI configuration record`). Absente si le fichier n'est pas Dolby Vision.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct DolbyVisionInfo {
+    /// Profil DV (5, 7, 8, 9…).
+    #[serde(default)]
+    pub profile: Option<u32>,
+    /// Niveau DV (1–13).
+    #[serde(default)]
+    pub level: Option<u32>,
+    /// `dv_bl_signal_compatibility_id` : 0 = aucune, 1 = HDR10, 2 = SDR, 4 = HLG, 6 = HDR10 (profil 7).
+    #[serde(default)]
+    pub bl_compat_id: Option<u32>,
+    #[serde(default)]
+    pub rpu_present: bool,
+    /// Couche d'amélioration présente (profil 7 « FEL/MEL »).
+    #[serde(default)]
+    pub el_present: bool,
+    #[serde(default)]
+    pub bl_present: bool,
+}
+
+/// Chapitre du fichier source (ffprobe `-show_chapters`).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ChapterInfo {
+    pub start_secs: f64,
+    pub end_secs: f64,
+    #[serde(default)]
+    pub title: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct FileAnalysis {
     pub path: String,
@@ -104,6 +135,15 @@ pub struct FileAnalysis {
     /// Détails techniques par piste (profil, pix_fmt, débit, canaux…).
     #[serde(default)]
     pub stream_extras: Vec<StreamExtra>,
+    /// Dolby Vision détecté via les métadonnées ffprobe (indépendamment du nom de fichier).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dolby_vision: Option<DolbyVisionInfo>,
+    /// Tags globaux du conteneur (titre, encodeur, date de création…), bruit technique filtré.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub format_tags: std::collections::BTreeMap<String, String>,
+    /// Chapitres du fichier source.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<ChapterInfo>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

@@ -22,6 +22,8 @@
     Layers,
     ShieldCheck,
     TriangleAlert,
+    Bookmark,
+    FileText,
   } from "@lucide/svelte";
 
   type Props = {
@@ -163,6 +165,84 @@
       { key: "Débit vidéo", val: formatBitrate(x?.bit_rate) },
     ].filter((l) => l.val);
   });
+
+  // ── Dolby Vision, tags globaux, chapitres ───────────────────────────────
+  const DV_COMPAT: Record<number, string> = {
+    1: "HDR10",
+    2: "SDR",
+    4: "HLG",
+    6: "HDR10",
+  };
+
+  /** « Profil 8.1 · niveau 6 · RPU » — vide si le fichier n'est pas Dolby Vision. */
+  let dvLine = $derived.by(() => {
+    const dv = file.dolby_vision;
+    if (!dv) return "";
+    const profile =
+      dv.profile != null
+        ? `Profil ${dv.profile}${dv.bl_compat_id != null ? `.${dv.bl_compat_id}` : ""}`
+        : "Détecté";
+    return [
+      profile,
+      dv.level != null ? `niveau ${dv.level}` : "",
+      dv.rpu_present ? "RPU" : "",
+      dv.el_present ? "couche EL" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  });
+
+  /** Couche de base compatible (HDR10 / SDR / HLG), si connue. */
+  let dvBase = $derived.by(() => {
+    const id = file.dolby_vision?.bl_compat_id;
+    if (id == null || id === 0) return id === 0 ? "Aucune (propriétaire)" : "";
+    return DV_COMPAT[id] ?? "";
+  });
+
+  const TAG_LABELS: Record<string, string> = {
+    title: "Titre",
+    encoder: "Encodeur",
+    creation_time: "Création",
+    comment: "Commentaire",
+    description: "Description",
+    artist: "Artiste",
+    date: "Date",
+    genre: "Genre",
+    copyright: "Copyright",
+    writing_application: "Application",
+    writing_library: "Bibliothèque",
+  };
+
+  function tagLabel(key: string): string {
+    return TAG_LABELS[key.toLowerCase()] ?? key;
+  }
+
+  function tagValue(key: string, val: string): string {
+    if (key.toLowerCase() === "creation_time") {
+      const d = new Date(val);
+      if (!Number.isNaN(d.getTime())) return d.toLocaleString("fr-FR");
+    }
+    return val;
+  }
+
+  let tagLines = $derived(
+    Object.entries(file.format_tags ?? {})
+      .map(([key, val]) => ({ key: tagLabel(key), val: tagValue(key, val) }))
+      .filter((t) => t.val),
+  );
+
+  let chapterList = $derived(file.chapters ?? []);
+
+  /** « 1:02:03 » / « 12:03 » */
+  function formatTimecode(secs: number): string {
+    const t = Math.max(0, Math.floor(secs));
+    const h = Math.floor(t / 3600);
+    const m = Math.floor((t % 3600) / 60);
+    const sec = t % 60;
+    const mm = String(m).padStart(2, "0");
+    const ss = String(sec).padStart(2, "0");
+    return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
+  }
 
   // Détection AV1 / HEVC : bandeau visible dans tous les modes.
   let copyHint = $derived(computeCopyHint(file));
@@ -325,7 +405,7 @@
           <span>{file.fps ? `${file.fps.toFixed(2)} fps` : "—"}</span>
         </div>
       </div>
-      {#if containerLine || globalBitrate || file.hdr_format || file.color_space}
+      {#if containerLine || globalBitrate || file.hdr_format || file.color_space || dvLine}
         <div class="info-lines">
           {#if containerLine}
             <div class="info-line"><span class="info-label">Conteneur</span><span class="info-val" title={containerLine}>{containerLine}</span></div>
@@ -338,6 +418,12 @@
           {/if}
           {#if file.color_space}
             <div class="info-line"><span class="info-label">Espace couleur</span><span>{file.color_space}</span></div>
+          {/if}
+          {#if dvLine}
+            <div class="info-line"><span class="info-label">Dolby Vision</span><span class="info-val" title={dvLine}>{dvLine}</span></div>
+            {#if dvBase}
+              <div class="info-line"><span class="info-label">Base DV</span><span>{dvBase}</span></div>
+            {/if}
           {/if}
         </div>
       {/if}
@@ -438,6 +524,40 @@
         </div>
       {/if}
     </section>
+
+    <!-- Chapitres -->
+    {#if chapterList.length}
+      <section class="info-section">
+        <span class="info-section-title">
+          <Bookmark class="w-3 h-3 opacity-60" /> Chapitres ({chapterList.length})
+        </span>
+        <div class="info-chapters">
+          {#each chapterList as c, i (i)}
+            <div class="info-line info-chapter">
+              <span class="info-label info-chapter-time">{formatTimecode(c.start_secs)}</span>
+              <span class="info-val info-chapter-title" title={c.title || `Chapitre ${i + 1}`}>
+                {c.title || `Chapitre ${i + 1}`}
+              </span>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
+    <!-- Métadonnées globales -->
+    {#if tagLines.length}
+      <section class="info-section">
+        <span class="info-section-title"><FileText class="w-3 h-3 opacity-60" /> Métadonnées</span>
+        <div class="info-lines">
+          {#each tagLines as t}
+            <div class="info-line">
+              <span class="info-label">{t.key}</span>
+              <span class="info-val" title={t.val}>{t.val}</span>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
   </div>
 </div>
 
@@ -692,6 +812,22 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  /* Chapitres */
+  .info-chapters {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 150px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .info-chapter { justify-content: flex-start; }
+  .info-chapter-time {
+    min-width: 54px;
+    font-variant-numeric: tabular-nums;
+  }
+  .info-chapter-title { text-align: left; flex: 1; }
 
   /* Nommage */
   .info-name-block {
