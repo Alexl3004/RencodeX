@@ -13,7 +13,7 @@ import { formatDuration, formatMb } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
-import { cleanedTitleOf } from "./outputMetadata";
+import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
 import { preflightDiskSpace } from "./diskSpace";
 import { formatFailureLog } from "./errorExplain";
 import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
@@ -353,6 +353,9 @@ function createEncodingStore() {
       encoder_tag:             eff.encoderTag,
       track_title_mode:        eff.trackTitleMode,
       chapters_mode:           eff.chaptersMode,
+      metadata_mode:           eff.metadataMode,
+      source_title:            sourceTitleOf(f.format_tags),
+      attachments_mode:        eff.attachmentsMode,
     };
   }
 

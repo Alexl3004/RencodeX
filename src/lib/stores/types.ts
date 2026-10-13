@@ -163,6 +163,24 @@ export const TRACK_TITLE_MODES: readonly TrackTitleMode[] = ["keep", "clear", "n
 export type ChaptersMode = "keep" | "remove";
 export const CHAPTERS_MODES: readonly ChaptersMode[] = ["keep", "remove"];
 
+/**
+ * Tags globaux du fichier de sortie (`-map_metadata`) :
+ *  - `keep`       : tags de la source reportés (`0`, comportement historique) ;
+ *  - `clear`      : aucun tag global (`-map_metadata:g -1`) ;
+ *  - `title_only` : aucun tag global sauf le titre de la source (`source_title`).
+ * Les tags de piste (langue, titre…) ne sont jamais concernés.
+ */
+export type MetadataMode = "keep" | "clear" | "title_only";
+export const METADATA_MODES: readonly MetadataMode[] = ["keep", "clear", "title_only"];
+
+/**
+ * Pièces jointes de la source (polices ASS, jaquette) :
+ *  - `remove` : non reprises (comportement historique : aucun `-map` de pièce jointe) ;
+ *  - `keep`   : reprises (`-map 0:t?`) — ignoré en MP4, qui ne supporte pas les pièces jointes.
+ */
+export type AttachmentsMode = "keep" | "remove";
+export const ATTACHMENTS_MODES: readonly AttachmentsMode[] = ["keep", "remove"];
+
 // ─── Piste de sous-titres externe ────────────────────────────────────────────
 
 export interface ExternalSubtitleTrack {
@@ -243,6 +261,12 @@ export interface EncodeJob {
   track_title_mode: TrackTitleMode;
   /** Chapitres : conservés / supprimés (voir `ChaptersMode`). */
   chapters_mode: ChaptersMode;
+  /** Tags globaux : conservés / effacés / titre seul (voir `MetadataMode`). */
+  metadata_mode: MetadataMode;
+  /** Titre global de la source (`format_tags.title`), réécrit quand `metadata_mode === "title_only"`. */
+  source_title: string;
+  /** Pièces jointes : conservées / supprimées (voir `AttachmentsMode`). */
+  attachments_mode: AttachmentsMode;
 }
 
 export interface ProgressEvent {
@@ -456,6 +480,9 @@ export interface EncodePreset {
   /** Titres des pistes audio et chapitres : mémorisés avec les deux ci-dessus (« Métadonnées de sortie »). */
   trackTitleMode?: TrackTitleMode;
   chaptersMode?:   ChaptersMode;
+  /** Tags globaux et pièces jointes : mémorisés avec les réglages ci-dessus. */
+  metadataMode?:    MetadataMode;
+  attachmentsMode?: AttachmentsMode;
   /**
    * Langues audio/sous-titres à conserver par défaut quand ce préréglage est
    * appliqué — permet un préréglage du type "copie mais on retire telle piste".

@@ -9,8 +9,10 @@
 // (déjà par fichier) et le nommage (global) ne sont jamais touchés.
 
 import type {
+  AttachmentsMode,
   AudioCodecRules,
   ChaptersMode,
+  MetadataMode,
   ContainerFormat,
   EncodePreset,
   EncoderTagMode,
@@ -43,6 +45,10 @@ export interface EncodeSettings {
   trackTitleMode:    TrackTitleMode;
   /** Chapitres (conservés / supprimés). */
   chaptersMode:      ChaptersMode;
+  /** Tags globaux (conservés / effacés / titre seul). */
+  metadataMode:      MetadataMode;
+  /** Pièces jointes : polices ASS, jaquette (conservées / supprimées). */
+  attachmentsMode:   AttachmentsMode;
 }
 
 /** Applique `p` sur `base` ; les champs optionnels absents du préréglage sont conservés. */
@@ -68,6 +74,8 @@ export function overlayPreset(base: EncodeSettings, p: EncodePreset | null | und
     encoderTag:      p.encoderTag ?? base.encoderTag,
     trackTitleMode:  p.trackTitleMode ?? base.trackTitleMode,
     chaptersMode:    p.chaptersMode   ?? base.chaptersMode,
+    metadataMode:    p.metadataMode    ?? base.metadataMode,
+    attachmentsMode: p.attachmentsMode ?? base.attachmentsMode,
   };
 }
 

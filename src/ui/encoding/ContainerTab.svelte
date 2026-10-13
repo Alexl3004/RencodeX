@@ -7,6 +7,8 @@
     ENCODER_OPTIONS,
     TRACK_TITLE_OPTIONS,
     CHAPTERS_OPTIONS,
+    METADATA_OPTIONS,
+    ATTACHMENTS_OPTIONS,
   } from "$lib/stores/encoding/outputMetadata";
 
   let container = $derived(encoder.container);
@@ -15,6 +17,8 @@
   let encoderTag = $derived(encoder.encoderTag);
   let trackTitleMode = $derived(encoder.trackTitleMode);
   let chaptersMode = $derived(encoder.chaptersMode);
+  let metadataMode = $derived(encoder.metadataMode);
+  let attachmentsMode = $derived(encoder.attachmentsMode);
 
   const EXISTS_OPTIONS: { id: OutputExistsPolicy; label: string; desc: string; badge?: string }[] = [
     {
@@ -215,8 +219,82 @@
     {/if}
   </div>
 
+  <!-- Tags globaux -->
+  <div class="exists-block">
+    <h3 class="exists-title">Tags globaux</h3>
+    <p class="exists-desc">
+      Les métadonnées du fichier lui-même (titre, date de création, commentaire…). Les langues et titres des pistes ne sont pas des tags globaux : ils ne sont pas touchés.
+    </p>
+
+    <div class="exists-list" role="radiogroup" aria-label="Tags globaux">
+      {#each METADATA_OPTIONS as opt (opt.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={metadataMode === opt.id}
+          class="exists-opt {metadataMode === opt.id ? 'exists-opt--active' : ''}"
+          onclick={() => encoder.setMetadataMode(opt.id)}
+        >
+          <span class="exists-radio" aria-hidden="true"></span>
+          <span class="exists-text">
+            <span class="exists-label">
+              {opt.label}
+              {#if opt.badge}<span class="cc-badge">{opt.badge}</span>{/if}
+            </span>
+            <span class="exists-opt-desc">{opt.desc}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+
+    {#if metadataMode === "clear"}
+      <div class="callout callout--warn">
+        Même le titre du fichier est effacé (sauf si « Titre du fichier » ci-dessus en impose un). Le fichier source n'est pas modifié.
+      </div>
+    {:else if metadataMode === "title_only"}
+      <div class="callout">
+        Le titre est lu dans le fichier source. Si « Titre du fichier » ci-dessus vide ou remplace le titre, ce réglage prévaut.
+      </div>
+    {/if}
+  </div>
+
+  <!-- Pièces jointes -->
+  <div class="exists-block">
+    <h3 class="exists-title">Pièces jointes</h3>
+    <p class="exists-desc">
+      Fichiers embarqués dans la source : polices des sous-titres ASS, jaquette. Sans les polices, certains sous-titres ASS s'affichent avec une police de remplacement.
+    </p>
+
+    <div class="exists-list" role="radiogroup" aria-label="Pièces jointes">
+      {#each ATTACHMENTS_OPTIONS as opt (opt.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={attachmentsMode === opt.id}
+          class="exists-opt {attachmentsMode === opt.id ? 'exists-opt--active' : ''}"
+          onclick={() => encoder.setAttachmentsMode(opt.id)}
+        >
+          <span class="exists-radio" aria-hidden="true"></span>
+          <span class="exists-text">
+            <span class="exists-label">
+              {opt.label}
+              {#if opt.badge}<span class="cc-badge">{opt.badge}</span>{/if}
+            </span>
+            <span class="exists-opt-desc">{opt.desc}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+
+    {#if attachmentsMode === "keep" && container === "mp4"}
+      <div class="callout callout--warn">
+        Le MP4 ne supporte pas les pièces jointes : elles ne seront pas reprises. Choisissez MKV pour les conserver.
+      </div>
+    {/if}
+  </div>
+
   <div class="callout exists-block-note">
-    Titre du fichier, mention de l'encodeur, titres des pistes audio et chapitres peuvent aussi être
+    Titre du fichier, mention de l'encodeur, titres des pistes audio, chapitres, tags globaux et pièces jointes peuvent aussi être
     mémorisés par préréglage (Préréglages › Options avancées › Métadonnées de sortie).
   </div>
 

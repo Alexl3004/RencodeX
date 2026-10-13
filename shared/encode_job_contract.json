@@ -55,5 +55,8 @@
   "cleaned_title": "Film (2020)",
   "encoder_tag": "rencodex",
   "track_title_mode": "normalize",
-  "chapters_mode": "remove"
+  "chapters_mode": "remove",
+  "metadata_mode": "title_only",
+  "source_title": "Film (source)",
+  "attachments_mode": "keep"
 }

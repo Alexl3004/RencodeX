@@ -20,8 +20,8 @@ use rencodex::models::{
 };
 use rencodex::services::media::{
     audio_title_args, build_ffmpeg_args, channel_layout_label, chapters_map_value,
-    encoder_format_args, encoder_stream_args, normalized_audio_title, sanitize_metadata_text,
-    title_metadata_args,
+    attachments_map_args, encoder_format_args, encoder_stream_args, kept_source_title_args,
+    metadata_map_args, normalized_audio_title, sanitize_metadata_text, title_metadata_args,
 };
 
 // ─── Fabriques ───────────────────────────────────────────────────────────────
@@ -95,6 +95,9 @@ fn base_job() -> EncodeJob {
         encoder_tag: "ffmpeg".to_string(),
         track_title_mode: "keep".to_string(),
         chapters_mode: "keep".to_string(),
+        metadata_mode: "keep".to_string(),
+        source_title: String::new(),
+        attachments_mode: "remove".to_string(),
     }
 }
 
@@ -1415,4 +1418,243 @@ fn mp4_without_explicit_rule_converts_subtitles_to_mov_text() {
     let a = args_of(&job);
 
     assert!(has_pair(&a, "-c:s:0", "mov_text"), "{a:?}");
+}
+
+// ── Tags globaux (`-map_metadata`) ───────────────────────────────────────────
+
+#[test]
+fn metadata_keep_is_the_historical_default() {
+    let a = args_of(&base_job());
+
+    assert!(has_pair(&a, "-map_metadata", "0"), "{a:?}");
+    assert_eq!(count(&a, "-map_metadata"), 1, "{a:?}");
+    assert!(!has(&a, "-metadata"), "aucun tag de fichier écrit : {a:?}");
+}
+
+#[test]
+fn metadata_clear_drops_the_global_tags_only() {
+    let mut job = base_job();
+    job.metadata_mode = s("clear");
+    job.source_title = s("Titre source"); // ignoré en mode « clear »
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-map_metadata:g", "-1"), "{a:?}");
+    assert!(!has(&a, "-map_metadata"), "pas de `-map_metadata` nu : il effacerait aussi les tags de piste : {a:?}");
+    assert_eq!(count(&a, "-map_metadata:g"), 1, "{a:?}");
+    assert!(!has(&a, "-metadata"), "{a:?}");
+    // Chapitres indépendants des tags globaux.
+    assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
+}
+
+#[test]
+fn metadata_title_only_rewrites_the_source_title() {
+    let mut job = base_job();
+    job.metadata_mode = s("title_only");
+    job.source_title = s("  Mon film\n ");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-map_metadata:g", "-1"), "{a:?}");
+    assert!(has_pair(&a, "-metadata", "title=Mon film"), "{a:?}");
+    assert_eq!(count(&a, "-metadata"), 1, "{a:?}");
+}
+
+#[test]
+fn metadata_title_only_without_a_source_title_writes_nothing() {
+    let mut job = base_job();
+    job.metadata_mode = s("title_only");
+    job.source_title = s("   ");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-map_metadata:g", "-1"), "{a:?}");
+    assert!(!has(&a, "-metadata"), "{a:?}");
+}
+
+#[test]
+fn metadata_title_only_yields_to_an_explicit_output_title() {
+    for (title_mode, expected) in [("cleaned", Some("title=Nom nettoyé")), ("clear", Some("title="))] {
+        let mut job = base_job();
+        job.metadata_mode = s("title_only");
+        job.source_title = s("Titre source");
+        job.title_mode = s(title_mode);
+        job.cleaned_title = s("Nom nettoyé");
+        let a = args_of(&job);
+
+        let titles: Vec<&str> = a
+            .windows(2)
+            .filter(|w| w[0] == "-metadata" && w[1].starts_with("title="))
+            .map(|w| w[1].as_str())
+            .collect();
+        assert_eq!(titles, vec![expected.unwrap()], "{title_mode} : {a:?}");
+    }
+}
+
+#[test]
+fn metadata_title_only_falls_back_to_the_source_title_when_the_cleaned_name_is_empty() {
+    let mut job = base_job();
+    job.metadata_mode = s("title_only");
+    job.source_title = s("Titre source");
+    job.title_mode = s("cleaned");
+    job.cleaned_title = s("  ");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata", "title=Titre source"), "{a:?}");
+}
+
+#[test]
+fn metadata_mode_does_not_touch_stream_metadata_or_the_track_selection() {
+    let mut job = title_job("normalize");
+    job.encoder_tag = s("rencodex");
+    let reference = args_of(&job);
+
+    job.metadata_mode = s("clear");
+    let cleared = args_of(&job);
+
+    assert_eq!(maps(&cleared), maps(&reference));
+    assert_eq!(audio_titles(&cleared), audio_titles(&reference));
+    assert!(has_pair(&cleared, "-metadata:s:a:0", "encoder=RenCodeX"), "{cleared:?}");
+}
+
+#[test]
+fn metadata_flags_are_output_options_after_the_inputs() {
+    let mut job = base_job();
+    job.metadata_mode = s("title_only");
+    job.source_title = s("T");
+    let a = args_of(&job);
+
+    let last_input = a.iter().rposition(|x| x == "-i").unwrap();
+    assert!(pos(&a, "-map_metadata:g") > last_input, "{a:?}");
+    assert!(pos(&a, "-map_metadata:g") < pos(&a, "-f"), "{a:?}");
+    assert!(pos(&a, "-metadata") < pos(&a, "-f"), "{a:?}");
+}
+
+#[test]
+fn metadata_map_args_pure_function() {
+    let keep = vec![s("-map_metadata"), s("0")];
+    let clear = vec![s("-map_metadata:g"), s("-1")];
+    assert_eq!(metadata_map_args("keep"), keep);
+    assert_eq!(metadata_map_args("clear"), clear);
+    assert_eq!(metadata_map_args("title_only"), clear);
+    // Inconnu / casse différente : jamais de perte surprise.
+    assert_eq!(metadata_map_args("CLEAR"), keep);
+    assert_eq!(metadata_map_args(""), keep);
+    assert_eq!(metadata_map_args("none"), keep);
+}
+
+#[test]
+fn kept_source_title_args_pure_function() {
+    assert_eq!(kept_source_title_args("title_only", "Film"), vec![s("-metadata"), s("title=Film")]);
+    assert!(kept_source_title_args("title_only", "").is_empty());
+    assert!(kept_source_title_args("keep", "Film").is_empty());
+    assert!(kept_source_title_args("clear", "Film").is_empty());
+    // Caractères de contrôle retirés (même normalisation que le titre nettoyé).
+    assert_eq!(kept_source_title_args("title_only", "A\u{0007}B")[1], "title=AB");
+}
+
+// ── Pièces jointes (`-map 0:t?`) ─────────────────────────────────────────────
+
+#[test]
+fn attachments_remove_is_the_historical_default() {
+    let a = args_of(&base_job());
+
+    assert!(!maps(&a).iter().any(|m| m.contains(":t")), "{a:?}");
+}
+
+#[test]
+fn attachments_keep_maps_the_optional_attachment_streams_in_mkv() {
+    let mut job = base_job();
+    job.attachments_mode = s("keep");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-map", "0:t?"), "{a:?}");
+    assert_eq!(count(&a, "0:t?"), 1, "{a:?}");
+}
+
+#[test]
+fn attachments_keep_is_ignored_in_mp4() {
+    let mut job = base_job();
+    job.container = s("mp4");
+    job.attachments_mode = s("keep");
+    let a = args_of(&job);
+
+    assert!(!a.iter().any(|x| x == "0:t?"), "MP4 ne supporte pas les pièces jointes : {a:?}");
+}
+
+#[test]
+fn attachments_keep_applies_to_video_copy_and_encode() {
+    for video_mode in ["encode", "copy"] {
+        let mut job = base_job();
+        job.video_mode = s(video_mode);
+        job.attachments_mode = s("keep");
+        let a = args_of(&job);
+        assert!(has_pair(&a, "-map", "0:t?"), "{video_mode} : {a:?}");
+    }
+}
+
+#[test]
+fn attachments_keep_does_not_shift_the_other_maps() {
+    let mut job = base_job();
+    job.external_subs = vec![ExternalSubtitleTrack {
+        path: s("/in/Movie.eng.srt"),
+        language: s("eng"),
+        title: s("English"),
+        codec: s("subrip"),
+    }];
+    let without = args_of(&job);
+    job.attachments_mode = s("keep");
+    let with = args_of(&job);
+
+    let mut expected: Vec<&str> = maps(&without);
+    expected.push("0:t?");
+    assert_eq!(maps(&with), expected, "{with:?}");
+    // La pièce jointe est mappée après les entrées, jamais avant un `-i`.
+    let last_input = with.iter().rposition(|x| x == "-i").unwrap();
+    assert!(pos(&with, "0:t?") > last_input, "{with:?}");
+}
+
+#[test]
+fn attachments_map_args_pure_function() {
+    assert_eq!(attachments_map_args("keep", "mkv"), vec![s("-map"), s("0:t?")]);
+    assert!(attachments_map_args("keep", "mp4").is_empty());
+    assert!(attachments_map_args("remove", "mkv").is_empty());
+    // Inconnu : comportement historique (rien).
+    assert!(attachments_map_args("KEEP", "mkv").is_empty());
+    assert!(attachments_map_args("", "mkv").is_empty());
+}
+
+#[test]
+fn metadata_and_attachments_combine_with_the_other_output_settings() {
+    let mut job = title_job("normalize");
+    job.chapters_mode = s("remove");
+    job.metadata_mode = s("title_only");
+    job.source_title = s("Film");
+    job.attachments_mode = s("keep");
+    job.encoder_tag = s("none");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-map_metadata:g", "-1"), "{a:?}");
+    assert!(has_pair(&a, "-metadata", "title=Film"), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "-1"), "{a:?}");
+    assert!(has_pair(&a, "-map", "0:t?"), "{a:?}");
+    assert!(has_pair(&a, "-fflags", "+bitexact"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:0", "title=Japonais 2.0"), "{a:?}");
+}
+
+// ── Persistance / rétrocompatibilité des préférences ─────────────────────────
+
+#[test]
+fn legacy_encoding_prefs_load_with_the_historical_metadata_and_attachment_defaults() {
+    let p: EncodingPrefs = serde_json::from_str("{}").unwrap();
+    assert_eq!(p.metadata_mode, "keep");
+    assert_eq!(p.attachments_mode, "remove");
+    assert_eq!(EncodingPrefs::default().metadata_mode, "keep");
+    assert_eq!(EncodingPrefs::default().attachments_mode, "remove");
+}
+
+#[test]
+fn encoding_prefs_round_trip_the_metadata_and_attachment_settings() {
+    let p: EncodingPrefs =
+        serde_json::from_str(r#"{"metadata_mode":"title_only","attachments_mode":"keep"}"#).unwrap();
+    let back: EncodingPrefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+    assert_eq!(back.metadata_mode, "title_only");
+    assert_eq!(back.attachments_mode, "keep");
 }

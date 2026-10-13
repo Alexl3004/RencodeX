@@ -786,7 +786,7 @@
         >
           <span class="toggle-card-name">Métadonnées de sortie</span>
           <span class="toggle-card-hint"
-            >{metadataSummary(encoder.titleMode, encoder.encoderTag, encoder.trackTitleMode, encoder.chaptersMode)}</span
+            >{metadataSummary(encoder.titleMode, encoder.encoderTag, encoder.trackTitleMode, encoder.chaptersMode, encoder.metadataMode, encoder.attachmentsMode)}</span
           >
         </button>
         <button

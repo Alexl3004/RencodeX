@@ -274,6 +274,71 @@ pub fn chapters_map_value(mode: &str) -> &'static str {
     if mode == CHAPTERS_REMOVE { "-1" } else { "0" }
 }
 
+// ─── Métadonnées de sortie : tags globaux et pièces jointes ─────────────────
+
+/// `EncodeJob::metadata_mode` : tags globaux de la source reportés (défaut).
+#[allow(dead_code)] // valeur par défaut : documentaire, le `_` des `match` la couvre
+pub const METADATA_KEEP: &str = "keep";
+/// `EncodeJob::metadata_mode` : aucun tag global.
+pub const METADATA_CLEAR: &str = "clear";
+/// `EncodeJob::metadata_mode` : aucun tag global, sauf le titre de la source.
+pub const METADATA_TITLE_ONLY: &str = "title_only";
+
+/// `EncodeJob::attachments_mode` : aucune pièce jointe mappée (défaut = comportement historique).
+#[allow(dead_code)] // valeur par défaut : documentaire, le `_` des `match` la couvre
+pub const ATTACHMENTS_REMOVE: &str = "remove";
+/// `EncodeJob::attachments_mode` : pièces jointes de la source reprises (`-map 0:t?`).
+pub const ATTACHMENTS_KEEP: &str = "keep";
+
+/// Arguments `-map_metadata` des tags GLOBAUX du fichier de sortie.
+///
+/// - `keep` (et toute valeur inconnue) → `-map_metadata 0` : tags de la source reportés
+///   (commande historique, inchangée) ;
+/// - `clear` / `title_only` → `-map_metadata:g -1` : aucun tag global reporté.
+///
+/// ⚠ Le suffixe `:g` est indispensable : un `-map_metadata -1` nu supprime AUSSI les tags de
+/// piste (langue, titres) et ceux des pièces jointes (`filename` / `mimetype`) — sans eux,
+/// FFmpeg refuse d'écrire une pièce jointe MKV (« Attachment stream has no filename tag »).
+/// Vérifié sur FFmpeg 6.1 : avec `:g`, langues et pièces jointes sont conservées.
+pub fn metadata_map_args(mode: &str) -> Vec<String> {
+    match mode {
+        METADATA_CLEAR | METADATA_TITLE_ONLY => vec!["-map_metadata:g".into(), "-1".into()],
+        _ => vec!["-map_metadata".into(), "0".into()],
+    }
+}
+
+/// Titre de la source à réécrire en mode `title_only` (`-metadata title=…`).
+///
+/// Vide si le mode n'est pas `title_only` ou si la source n'a pas de titre. L'appelant ne
+/// l'ajoute que si `title_metadata_args` n'a rien écrit : « clear » / « cleaned » sont un choix
+/// explicite de titre de sortie et l'emportent (deux `-metadata title=` seraient ambigus).
+pub fn kept_source_title_args(metadata_mode: &str, source_title: &str) -> Vec<String> {
+    if metadata_mode != METADATA_TITLE_ONLY {
+        return Vec::new();
+    }
+    let t = sanitize_metadata_text(source_title);
+    if t.is_empty() {
+        Vec::new()
+    } else {
+        vec!["-metadata".into(), format!("title={t}")]
+    }
+}
+
+/// `-map 0:t?` : reprend les pièces jointes de la source (polices ASS, jaquette).
+///
+/// - `remove` (et toute valeur inconnue) → rien : FFmpeg ne reprend pas les pièces jointes
+///   avec des `-map` explicites (comportement historique) ;
+/// - `keep` → `-map 0:t?` (le `?` rend le flux optionnel : source sans pièce jointe = pas d'erreur) ;
+/// - MP4 → rien dans tous les cas : le muxer MP4 ne sait pas écrire de flux « attachment »
+///   (FFmpeg échouerait), la demande est donc ignorée.
+pub fn attachments_map_args(mode: &str, container: &str) -> Vec<String> {
+    if mode == ATTACHMENTS_KEEP && container != "mp4" {
+        vec!["-map".into(), "0:t?".into()]
+    } else {
+        Vec::new()
+    }
+}
+
 /// Profondeur de bits d'une piste vidéo : `bits_per_raw_sample` si présent,
 /// sinon déduite du `pix_fmt` (ex: `yuv420p10le` → 10, `p010le` → 10).
 /// `bits_per_raw_sample` est souvent absent pour AV1/VP9 : le pix_fmt fait foi.
@@ -712,6 +777,10 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
 
     if !sub_mapped { cmd_args.push("-sn".into()); }
 
+    // Pièces jointes de la source (polices ASS, jaquette) : mappées en DERNIER pour ne pas
+    // décaler l'ordre des autres flux. Défaut « remove » → aucun argument ajouté.
+    cmd_args.extend(attachments_map_args(&job.attachments_mode, &job.container));
+
     // ── Codec vidéo : copie ou réencodage NVENC ───────────────────────
     if job.video_mode == "copy" {
         // Remuxage pur : le flux vidéo est copié bit-à-bit, aucune dégradation.
@@ -796,13 +865,19 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
 
     // Conteneur de sortie : MKV (matroska) ou MP4
     let container_fmt = if job.container == "mp4" { "mp4" } else { "matroska" };
+    cmd_args.extend(metadata_map_args(&job.metadata_mode));
     cmd_args.extend([
-        "-map_metadata".into(), "0".into(),
         "-map_chapters".into(), chapters_map_value(&job.chapters_mode).into(),
     ]);
     // Métadonnées globales du fichier (après `-map_metadata 0` : elles écrasent les valeurs
     // reportées de la source). Défauts « keep » / « ffmpeg » → aucun argument ajouté.
-    cmd_args.extend(title_metadata_args(&job.title_mode, &job.cleaned_title));
+    let title_args = title_metadata_args(&job.title_mode, &job.cleaned_title);
+    if title_args.is_empty() {
+        // Aucun titre de sortie choisi : en mode « titre seul », on réécrit celui de la source.
+        cmd_args.extend(kept_source_title_args(&job.metadata_mode, &job.source_title));
+    } else {
+        cmd_args.extend(title_args);
+    }
     cmd_args.extend(encoder_format_args(&job.encoder_tag));
     cmd_args.extend([
         "-f".into(), container_fmt.into(),

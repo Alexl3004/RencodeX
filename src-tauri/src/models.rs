@@ -375,6 +375,21 @@ pub struct EncodeJob {
     /// (`-map_chapters -1`). Toute autre valeur est traitée comme "keep".
     #[serde(default = "default_chapters_mode")]
     pub chapters_mode: String,
+    /// Tags globaux du fichier de sortie :
+    ///   "keep"       → tags de la source reportés (`-map_metadata 0`, défaut historique)
+    ///   "clear"      → aucun tag global (`-map_metadata:g -1`)
+    ///   "title_only" → aucun tag global sauf le titre de la source (`source_title`)
+    /// Les tags de PISTE (langue, titre…) ne sont pas concernés. Toute autre valeur = "keep".
+    #[serde(default = "default_metadata_mode")]
+    pub metadata_mode: String,
+    /// Titre global de la SOURCE, lu à l'analyse (`format.tags.title`). Utilisé uniquement par
+    /// `metadata_mode == "title_only"` ; vide = la source n'a pas de titre.
+    #[serde(default)]
+    pub source_title: String,
+    /// Pièces jointes (polices ASS, jaquette…) : "remove" (défaut = comportement historique :
+    /// aucune pièce jointe mappée) | "keep" (`-map 0:t?`, ignoré en MP4 qui ne les supporte pas).
+    #[serde(default = "default_attachments_mode")]
+    pub attachments_mode: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -588,6 +603,12 @@ pub struct EncodingPrefs {
     /// Chapitres : "keep" (défaut) | "remove" (voir `EncodeJob::chapters_mode`).
     #[serde(default = "default_chapters_mode")]
     pub chapters_mode: String,
+    /// Tags globaux : "keep" (défaut) | "clear" | "title_only" (voir `EncodeJob::metadata_mode`).
+    #[serde(default = "default_metadata_mode")]
+    pub metadata_mode: String,
+    /// Pièces jointes : "remove" (défaut) | "keep" (voir `EncodeJob::attachments_mode`).
+    #[serde(default = "default_attachments_mode")]
+    pub attachments_mode: String,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -692,6 +713,8 @@ fn default_title_mode() -> String { "keep".to_string() }
 fn default_encoder_tag() -> String { "ffmpeg".to_string() }
 fn default_track_title_mode() -> String { "keep".to_string() }
 fn default_chapters_mode() -> String { "keep".to_string() }
+fn default_metadata_mode() -> String { "keep".to_string() }
+fn default_attachments_mode() -> String { "remove".to_string() }
 fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
@@ -732,6 +755,8 @@ impl Default for EncodingPrefs {
             encoder_tag: default_encoder_tag(),
             track_title_mode: default_track_title_mode(),
             chapters_mode: default_chapters_mode(),
+            metadata_mode: default_metadata_mode(),
+            attachments_mode: default_attachments_mode(),
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),

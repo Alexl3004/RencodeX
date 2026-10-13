@@ -1,18 +1,24 @@
 // outputMetadata.ts
-// Métadonnées du fichier de sortie : titre + mention « encodeur » + titres des pistes audio + chapitres.
+// Métadonnées du fichier de sortie : titre + mention « encodeur » + titres des pistes audio + chapitres
+// + tags globaux + pièces jointes.
 // Pur (aucune dépendance Svelte / Tauri) → testable seul.
 // Utilisé par : l'onglet Conteneur, la comparaison de préréglages, la validation
 // des préférences et des préréglages (valeurs inconnues → défaut sûr).
 //
 // ⚠ Pendant Rust : `title_metadata_args` / `encoder_*_args` dans `services/media.rs`.
-//   `audio_title_args` / `chapters_map_value` pour les titres de pistes et les chapitres.
+//   `audio_title_args` / `chapters_map_value` pour les titres de pistes et les chapitres,
+//   `metadata_map_args` / `kept_source_title_args` / `attachments_map_args` pour les tags globaux et les pièces jointes.
 //   Les valeurs de `TitleMode` / `EncoderTagMode` / `TrackTitleMode` / `ChaptersMode` sont celles du contrat `EncodeJob`.
 
 import {
+  ATTACHMENTS_MODES,
+  METADATA_MODES,
   CHAPTERS_MODES,
   ENCODER_TAG_MODES,
   TITLE_MODES,
   TRACK_TITLE_MODES,
+  type AttachmentsMode,
+  type MetadataMode,
   type ChaptersMode,
   type EncoderTagMode,
   type TitleMode,
@@ -24,6 +30,9 @@ export const DEFAULT_TITLE_MODE: TitleMode = "keep";
 export const DEFAULT_ENCODER_TAG: EncoderTagMode = "ffmpeg";
 export const DEFAULT_TRACK_TITLE_MODE: TrackTitleMode = "keep";
 export const DEFAULT_CHAPTERS_MODE: ChaptersMode = "keep";
+export const DEFAULT_METADATA_MODE: MetadataMode = "keep";
+/** « remove » = comportement historique : `build_ffmpeg_args` ne mappait aucune pièce jointe. */
+export const DEFAULT_ATTACHMENTS_MODE: AttachmentsMode = "remove";
 
 /** Texte écrit dans le tag `encoder` des pistes encodées (mode « rencodex »). */
 export const ENCODER_BRAND = "RenCodeX";
@@ -43,6 +52,22 @@ export function isTrackTitleMode(v: unknown): v is TrackTitleMode {
 
 export function isChaptersMode(v: unknown): v is ChaptersMode {
   return typeof v === "string" && (CHAPTERS_MODES as readonly string[]).includes(v);
+}
+
+export function isMetadataMode(v: unknown): v is MetadataMode {
+  return typeof v === "string" && (METADATA_MODES as readonly string[]).includes(v);
+}
+
+export function isAttachmentsMode(v: unknown): v is AttachmentsMode {
+  return typeof v === "string" && (ATTACHMENTS_MODES as readonly string[]).includes(v);
+}
+
+export function sanitizeMetadataMode(v: unknown): MetadataMode {
+  return isMetadataMode(v) ? v : DEFAULT_METADATA_MODE;
+}
+
+export function sanitizeAttachmentsMode(v: unknown): AttachmentsMode {
+  return isAttachmentsMode(v) ? v : DEFAULT_ATTACHMENTS_MODE;
 }
 
 export function sanitizeTitleMode(v: unknown): TitleMode {
@@ -145,6 +170,43 @@ export const CHAPTERS_OPTIONS: readonly MetadataOption<ChaptersMode>[] = [
   },
 ];
 
+export const METADATA_OPTIONS: readonly MetadataOption<MetadataMode>[] = [
+  {
+    id: "keep",
+    label: "Tout conserver",
+    badge: "Par défaut",
+    desc: "Les tags globaux de la source (titre, date de création, commentaire…) sont repris.",
+  },
+  {
+    id: "clear",
+    label: "Tout effacer",
+    desc: "Aucun tag global dans le fichier de sortie. Les langues et titres des pistes sont conservés.",
+  },
+  {
+    id: "title_only",
+    label: "Garder le titre seul",
+    desc:
+      "Seul le titre de la source est repris, les autres tags globaux sont effacés. " +
+      "Sans titre dans la source, aucun tag n'est écrit.",
+  },
+];
+
+export const ATTACHMENTS_OPTIONS: readonly MetadataOption<AttachmentsMode>[] = [
+  {
+    id: "remove",
+    label: "Supprimer",
+    badge: "Par défaut",
+    desc: "Les pièces jointes de la source (polices des sous-titres ASS, jaquette) ne sont pas reprises.",
+  },
+  {
+    id: "keep",
+    label: "Conserver",
+    desc:
+      "Polices des sous-titres ASS et jaquette sont reprises dans le fichier de sortie. " +
+      "Sans effet en MP4, qui ne gère pas les pièces jointes.",
+  },
+];
+
 const TITLE_SHORT: Record<TitleMode, string> = {
   keep: "Titre conservé",
   clear: "Titre vidé",
@@ -168,6 +230,25 @@ const CHAPTERS_SHORT: Record<ChaptersMode, string> = {
   remove: "Chapitres supprimés",
 };
 
+const METADATA_SHORT: Record<MetadataMode, string> = {
+  keep: "Tags conservés",
+  clear: "Tags effacés",
+  title_only: "Titre seul",
+};
+
+const ATTACHMENTS_SHORT: Record<AttachmentsMode, string> = {
+  keep: "Pièces jointes conservées",
+  remove: "Pièces jointes supprimées",
+};
+
+export function metadataModeLabel(m: MetadataMode): string {
+  return METADATA_SHORT[m];
+}
+
+export function attachmentsModeLabel(m: AttachmentsMode): string {
+  return ATTACHMENTS_SHORT[m];
+}
+
 export function trackTitleModeLabel(m: TrackTitleMode): string {
   return TRACK_TITLE_SHORT[m];
 }
@@ -188,18 +269,21 @@ export function encoderTagLabel(m: EncoderTagMode): string {
  * Résumé court des métadonnées d'un préréglage, pour la comparaison et les badges.
  * Les réglages sont embarqués ensemble ; tous absents → « Inchangé ».
  *
- * Titres de pistes et chapitres ne sont ajoutés que s'ils sont embarqués : un préréglage
- * enregistré avant ces réglages garde exactement son ancien résumé.
+ * Titres de pistes, chapitres, tags globaux et pièces jointes ne sont ajoutés que s'ils sont
+ * embarqués : un préréglage enregistré avant ces réglages garde exactement son ancien résumé.
  */
 export function metadataSummary(
   titleMode?: TitleMode,
   encoderTag?: EncoderTagMode,
   trackTitleMode?: TrackTitleMode,
   chaptersMode?: ChaptersMode,
+  metadataMode?: MetadataMode,
+  attachmentsMode?: AttachmentsMode,
 ): string {
   if (
     titleMode === undefined && encoderTag === undefined &&
-    trackTitleMode === undefined && chaptersMode === undefined
+    trackTitleMode === undefined && chaptersMode === undefined &&
+    metadataMode === undefined && attachmentsMode === undefined
   ) {
     return "Inchangé";
   }
@@ -209,6 +293,8 @@ export function metadataSummary(
   ];
   if (trackTitleMode !== undefined) parts.push(trackTitleModeLabel(trackTitleMode));
   if (chaptersMode !== undefined) parts.push(chaptersModeLabel(chaptersMode));
+  if (metadataMode !== undefined) parts.push(metadataModeLabel(metadataMode));
+  if (attachmentsMode !== undefined) parts.push(attachmentsModeLabel(attachmentsMode));
   return parts.join(" · ");
 }
 
@@ -218,11 +304,25 @@ export function hasMetadataSettings(p: {
   encoderTag?: EncoderTagMode;
   trackTitleMode?: TrackTitleMode;
   chaptersMode?: ChaptersMode;
+  metadataMode?: MetadataMode;
+  attachmentsMode?: AttachmentsMode;
 }): boolean {
   return (
     p.titleMode !== undefined || p.encoderTag !== undefined ||
-    p.trackTitleMode !== undefined || p.chaptersMode !== undefined
+    p.trackTitleMode !== undefined || p.chaptersMode !== undefined ||
+    p.metadataMode !== undefined || p.attachmentsMode !== undefined
   );
+}
+
+/**
+ * Titre global de la source (tag `title` du conteneur, clé insensible à la casse : « title »
+ * en MP4, « TITLE » selon les muxers), nettoyé comme le titre nettoyé. Vide si absent.
+ * Envoyé dans `source_title` ; Rust ne s'en sert qu'en mode `title_only`.
+ */
+export function sourceTitleOf(tags: Record<string, string> | undefined | null): string {
+  if (!tags) return "";
+  const key = Object.keys(tags).find((k) => k.toLowerCase() === "title");
+  return key === undefined ? "" : cleanedTitleOf(tags[key]);
 }
 
 /**

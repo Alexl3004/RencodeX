@@ -15,6 +15,7 @@ const base: EncodeSettings = {
   multipass: "disabled", container: "mkv", defaultSubLang: "fre",
   defaultAudioRules: { enabled: false, rules: [], ifNone: "first" } as unknown as EncodeSettings["defaultAudioRules"],
   titleMode: "keep", encoderTag: "ffmpeg", trackTitleMode: "keep", chaptersMode: "keep",
+  metadataMode: "keep", attachmentsMode: "remove",
 };
 
 const archive: EncodePreset = {
@@ -74,6 +75,27 @@ describe("overlayPreset — titres des pistes audio et chapitres", () => {
     const g = { ...base };
     overlayPreset(g, { ...archive, trackTitleMode: "clear", chaptersMode: "remove" });
     expect(g).toMatchObject({ trackTitleMode: "keep", chaptersMode: "keep" });
+  });
+});
+
+describe("overlayPreset — tags globaux et pièces jointes", () => {
+  it("ancien préréglage (sans ces réglages) : les réglages globaux s'appliquent", () => {
+    const g = { ...base, metadataMode: "clear", attachmentsMode: "keep" } as EncodeSettings;
+    expect(overlayPreset(g, archive)).toMatchObject({ metadataMode: "clear", attachmentsMode: "keep" });
+  });
+
+  it("préréglage qui les embarque : ils remplacent les réglages globaux, champ par champ", () => {
+    expect(overlayPreset(base, { ...archive, metadataMode: "title_only", attachmentsMode: "keep" }))
+      .toMatchObject({ metadataMode: "title_only", attachmentsMode: "keep" });
+    const g = { ...base, metadataMode: "clear", attachmentsMode: "keep" } as EncodeSettings;
+    expect(overlayPreset(g, { ...archive, attachmentsMode: "remove" }))
+      .toMatchObject({ metadataMode: "clear", attachmentsMode: "remove" });
+  });
+
+  it("ne modifie pas les réglages globaux", () => {
+    const g = { ...base };
+    overlayPreset(g, { ...archive, metadataMode: "clear", attachmentsMode: "keep" });
+    expect(g).toMatchObject({ metadataMode: "keep", attachmentsMode: "remove" });
   });
 });
 

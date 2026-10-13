@@ -30,7 +30,14 @@ vi.mock("@tauri-apps/api/event", () => ({
 const { encodingStore } = await import("../encoding/encoding.store.svelte");
 const { filesStore } = await import("../files/files.store.svelte");
 const { prefs } = await import("../prefs/prefs.store.svelte");
-import { CHAPTERS_MODES, ENCODER_TAG_MODES, TITLE_MODES, TRACK_TITLE_MODES } from "../types";
+import {
+  ATTACHMENTS_MODES,
+  CHAPTERS_MODES,
+  ENCODER_TAG_MODES,
+  METADATA_MODES,
+  TITLE_MODES,
+  TRACK_TITLE_MODES,
+} from "../types";
 
 import type { AppFile } from "../types";
 
@@ -68,6 +75,8 @@ function makeFile(): AppFile {
     external_subs: [
       { path: "D:\\in\\Film.eng.ass", language: "eng", title: "English", codec: "ass" },
     ],
+    // Clé en casse « MP4 / MKV » variable : `sourceTitleOf` doit la retrouver.
+    format_tags: { Title: "Film (source)", encoder: "Lavf60.16.100" },
   } as AppFile;
 }
 
@@ -89,6 +98,8 @@ beforeEach(() => {
   prefs.setEncoderTag("ffmpeg");
   prefs.setTrackTitleMode("keep");
   prefs.setChaptersMode("keep");
+  prefs.setMetadataMode("keep");
+  prefs.setAttachmentsMode("remove");
 });
 
 describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.json", () => {
@@ -276,6 +287,65 @@ describe("titres des pistes audio et chapitres dans le job", () => {
     const without = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
     expect(without.track_title_mode).toBe("keep");
     expect(without.chapters_mode).toBe("keep");
+
+    prefs.deleteEncodePreset(preset.id);
+  });
+});
+
+describe("tags globaux et pièces jointes dans le job", () => {
+  it("la fixture n'utilise que des valeurs valides côté front", () => {
+    expect(METADATA_MODES).toContain(contract.metadata_mode);
+    expect(ATTACHMENTS_MODES).toContain(contract.attachments_mode);
+    expect(typeof contract.source_title).toBe("string");
+  });
+
+  it("la fixture exerce des valeurs NON par défaut (un champ renommé ne passerait pas inaperçu)", () => {
+    expect(contract.metadata_mode).not.toBe("keep");
+    expect(contract.attachments_mode).not.toBe("remove");
+    expect(contract.source_title).not.toBe("");
+  });
+
+  it("par défaut : comportement historique (tags conservés, pièces jointes non reprises)", async () => {
+    const job = await wireJob();
+    expect(job.metadata_mode).toBe("keep");
+    expect(job.attachments_mode).toBe("remove");
+  });
+
+  it("transmet les réglages globaux", async () => {
+    prefs.setMetadataMode("title_only");
+    prefs.setAttachmentsMode("keep");
+    const job = await wireJob();
+    expect(job.metadata_mode).toBe("title_only");
+    expect(job.attachments_mode).toBe("keep");
+  });
+
+  it("source_title = tag « title » de la source (clé insensible à la casse), vide sans tag", async () => {
+    expect((await wireJob()).source_title).toBe("Film (source)");
+
+    invokeMock.mockResolvedValue({ command: "", multiline: "", warning: null });
+    await encodingStore.previewCommand({ ...makeFile(), format_tags: undefined } as AppFile, "D:\\out");
+    const job = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
+    expect(job.source_title).toBe("");
+  });
+
+  it("un préréglage propre au fichier qui embarque les métadonnées l'emporte sur les réglages globaux", async () => {
+    prefs.setMetadataMode("clear");
+    prefs.setAttachmentsMode("keep");
+    const preset = prefs.saveEncodePreset("Tags contrat", { includeMetadata: true })!;
+
+    prefs.setMetadataMode("keep");
+    prefs.setAttachmentsMode("remove");
+
+    invokeMock.mockResolvedValue({ command: "", multiline: "", warning: null });
+    await encodingStore.previewCommand({ ...makeFile(), preset_id: preset.id } as AppFile, "D:\\out");
+    const withPreset = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
+    expect(withPreset.metadata_mode).toBe("clear");
+    expect(withPreset.attachments_mode).toBe("keep");
+
+    await encodingStore.previewCommand(makeFile(), "D:\\out");
+    const without = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
+    expect(without.metadata_mode).toBe("keep");
+    expect(without.attachments_mode).toBe("remove");
 
     prefs.deleteEncodePreset(preset.id);
   });

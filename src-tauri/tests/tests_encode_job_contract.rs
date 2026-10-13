@@ -109,6 +109,11 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     // Titres des pistes audio et chapitres : valeurs NON par défaut (défauts = "keep" / "keep").
     assert_eq!(j.track_title_mode, "normalize");
     assert_eq!(j.chapters_mode, "remove");
+
+    // Tags globaux et pièces jointes : valeurs NON par défaut (défauts = "keep" / "" / "remove").
+    assert_eq!(j.metadata_mode, "title_only");
+    assert_eq!(j.source_title, "Film (source)");
+    assert_eq!(j.attachments_mode, "keep");
     assert_eq!(j.streams[1].channels, Some(2));
     assert_eq!(j.streams[2].channels, Some(6));
 
@@ -140,7 +145,7 @@ fn legacy_job_without_metadata_fields_gets_the_historical_behaviour() {
     // rester valide et produire EXACTEMENT la commande d'avant : titre conservé, FFmpeg
     // libre d'écrire sa mention.
     let mut v = fixture_value();
-    for field in ["title_mode", "cleaned_title", "encoder_tag", "track_title_mode", "chapters_mode"] {
+    for field in ["title_mode", "cleaned_title", "encoder_tag", "track_title_mode", "chapters_mode", "metadata_mode", "source_title", "attachments_mode"] {
         v.as_object_mut().unwrap().remove(field);
     }
     let j: EncodeJob = serde_json::from_value(v).expect("les champs métadonnées sont optionnels");
@@ -150,6 +155,9 @@ fn legacy_job_without_metadata_fields_gets_the_historical_behaviour() {
     assert_eq!(j.encoder_tag, "ffmpeg");
     assert_eq!(j.track_title_mode, "keep");
     assert_eq!(j.chapters_mode, "keep");
+    assert_eq!(j.metadata_mode, "keep");
+    assert_eq!(j.source_title, "");
+    assert_eq!(j.attachments_mode, "remove");
 
     let (a, _) = build_ffmpeg_args(&j);
     // Aucune métadonnée de niveau FICHIER (`-metadata` nu ; les `-metadata:s:…` des pistes,
@@ -160,6 +168,9 @@ fn legacy_job_without_metadata_fields_gets_the_historical_behaviour() {
     // Ni titre de piste audio, ni suppression des chapitres.
     assert!(!a.iter().any(|x| x.starts_with("title=") && x != "title=English"), "{a:?}");
     assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
+    // Ni suppression des tags globaux, ni pièces jointes : la commande d'avant.
+    assert!(has_pair(&a, "-map_metadata", "0"), "{a:?}");
+    assert!(!a.iter().any(|x| x == "0:t?"), "{a:?}");
 }
 
 #[test]
@@ -194,7 +205,7 @@ fn fixture_job_produces_the_expected_ffmpeg_command() {
     // Pistes : vidéo, 2 audio, 2 ST internes, puis les 2 ST externes (inputs 1 et 2).
     assert_eq!(
         maps(&a),
-        vec!["0:v:0", "0:1", "0:2", "0:3", "0:4", "1:s:0", "2:s:0"],
+        vec!["0:v:0", "0:1", "0:2", "0:3", "0:4", "1:s:0", "2:s:0", "0:t?"],
         "{a:?}"
     );
 
@@ -247,7 +258,12 @@ fn fixture_job_produces_the_expected_ffmpeg_command() {
     assert!(has_pair(&a, "-metadata:s:a:0", "title=Japonais 2.0"), "{a:?}");
     assert!(has_pair(&a, "-metadata:s:a:1", "title=Français 5.1"), "{a:?}");
     assert!(has_pair(&a, "-map_chapters", "-1"), "{a:?}");
-    assert!(has_pair(&a, "-map_metadata", "0"), "{a:?}");
+
+    // Tags globaux « titre seul » : rien reporté ; le titre nettoyé (choix explicite) l'emporte
+    // sur le titre de la source, qui n'est donc pas réécrit. Pièces jointes reprises (MKV).
+    assert!(has_pair(&a, "-map_metadata:g", "-1"), "{a:?}");
+    assert!(!has_pair(&a, "-metadata", "title=Film (source)"), "{a:?}");
+    assert!(has_pair(&a, "-map", "0:t?"), "{a:?}");
 
     assert!(has_pair(&a, "-f", "matroska"));
     assert_eq!(a.last().unwrap(), "D:\\out\\Film (2020).mkv");
