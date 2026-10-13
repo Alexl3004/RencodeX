@@ -324,7 +324,10 @@
     white-space: nowrap;
     padding-top: 3px;
     padding-bottom: 3px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+    transition: background calc(0.12s * var(--motion-scale, 1));
   }
+  :global(tbody) tr:last-child td { border-bottom-color: transparent; }
 
   /* ── Réordonnancement (pointer events, pas de drag&drop natif) ──
      Aucune icône : toute la ligne est saisissable après DRAG_THRESHOLD px. */
@@ -378,8 +381,14 @@
   .row-encoding.row-selected td {
     background: color-mix(in srgb, var(--color-accent) 14%, transparent) !important;
   }
+  .row-encoding td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
   .row-selected td {
-    background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  }
+  .row-selected td:first-child {
+    box-shadow: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);
   }
   .row-clickable {
     cursor: pointer;
@@ -454,16 +463,18 @@
   .cell-lang-tag {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
-    font-weight: 700;
-    padding: 1px 4px;
-    border-radius: 3px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 1px 5px;
+    border-radius: var(--radius-xs, 4px);
     border: 1px solid transparent;
     line-height: 1.4;
     white-space: nowrap;
   }
   .cell-lang-tag--off {
     color: var(--color-subtext2);
-    opacity: 0.45;
+    background: color-mix(in srgb, var(--color-border) 35%, transparent);
+    opacity: 0.55;
   }
   .cell-lang-tag--on {
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
@@ -481,21 +492,22 @@
     align-items: center;
     gap: 3px;
     max-width: 100%;
-    padding: 1px 6px;
-    border: 1px solid transparent;
-    border-radius: 3px;
+    padding: 1px 7px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-border) 25%, transparent);
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     line-height: 1.4;
     white-space: nowrap;
-    color: var(--color-subtext2);
+    color: var(--color-subtext);
   }
   .preset-pill-text {
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .preset-pill--own {
-    font-weight: 700;
+    font-weight: 600;
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
@@ -541,22 +553,24 @@
     font-family: var(--font-mono), monospace;
     font-variant-numeric: tabular-nums;
     font-size: var(--fs-xs);
+    font-weight: 600;
     color: var(--color-success);
   }
   .copy-done-badge {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     line-height: 1.4;
-    padding: 0 5px;
+    padding: 0 6px;
     border-radius: 999px;
     border: 1px solid var(--color-border);
+    background: var(--color-panel);
     color: var(--color-subtext);
     white-space: nowrap;
     cursor: help;
   }
   .prog-bar-wrap {
-    width: 52px;
-    height: 3px;
+    width: 64px;
+    height: 4px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-accent) 20%, transparent);
     overflow: hidden;

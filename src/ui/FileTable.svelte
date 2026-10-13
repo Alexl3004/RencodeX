@@ -13,7 +13,7 @@
   import FileRow from "$components/fileTable/FileRow.svelte";
   import EmptyState from "$components/fileTable/EmptyState.svelte";
   import { onMount, onDestroy } from "svelte";
-  import { X, Search, Trash2, Upload, ListFilter, Check } from "@lucide/svelte";
+  import { X, Search, ListChecks, Upload, ListFilter, Check } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
     nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
@@ -559,10 +559,7 @@
   {/if}
 
   <!-- Barre de filtres -->
-    <div
-      class="flex items-center gap-1.5 px-2 py-1.5 shrink-0 flex-wrap"
-      style="border-bottom: 1px solid var(--color-border); background: var(--color-surface);"
-    >
+    <div class="table-bar">
       <!-- Vider le tableau -->
       <button
         onclick={() => {
@@ -589,27 +586,12 @@
         <X class="w-3 h-3" />
       </button>
 
-      <!-- Supprimer la sélection -->
-      <button
-        onclick={() => {
-          if (encoder.selectedForEncoding.size > 0) {
-            deleteFiles([...encoder.selectedForEncoding]);
-          }
-        }}
-        title={encoder.selectedForEncoding.size > 0 ? withShortcut(`Supprimer les ${encoder.selectedForEncoding.size} fichiers sélectionnés`, "delete-selected") : "Aucun fichier sélectionné"}
-        aria-label="Supprimer les fichiers sélectionnés"
-        class="delete-sel-btn"
-        disabled={encoder.selectedForEncoding.size === 0 || encoder.encoding || encoder.extractingSubs}
-      >
-        <Trash2 class="w-3 h-3" />
-      </button>
+
+      <div class="bar-sep" aria-hidden="true"></div>
 
       <!-- Recherche -->
-      <div class="relative flex items-center">
-        <Search
-          class="absolute left-2 w-3 h-3 pointer-events-none"
-          style="color: var(--color-subtext);"
-        />
+      <div class="search-field">
+        <Search class="search-icon" />
         <input
           type="text"
           bind:this={searchInput}
@@ -622,20 +604,21 @@
             else searchInput?.blur();
           }}
           placeholder="Rechercher…"
-          class="font-mono text-[length:var(--fs-xs)] pl-6 pr-2 py-1 rounded-[var(--radius-sm)] w-36 outline-none"
-          style="background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-text);"
+          aria-label="Rechercher dans la liste"
+          class="search-input"
         />
         {#if filterText}
           <button
             onclick={() => (filterText = "")}
-            class="absolute right-1.5"
-            style="color: var(--color-subtext);"
+            class="search-clear"
             aria-label="Effacer la recherche"
           >
             <X class="w-3 h-3" />
           </button>
         {/if}
       </div>
+
+      <div class="bar-sep" aria-hidden="true"></div>
 
       <!-- Filtres par statut -->
       <!-- Badge fusionné Tous + Prêt -->
@@ -746,65 +729,56 @@
           encoder.showExtractButton &&
           encoder.files.some((f) => f.sub_langs.length > 0)}
 
-        <div class="sel-group">
-          <label
-            class="sel-toggle"
+        <div class="sel-group" class:sel-group--on={selMode}>
+          <button
+            type="button"
+            class="sel-main"
+            aria-pressed={selMode}
             title="Mode sélection : cliquer sur les lignes pour les sélectionner"
+            onclick={() => {
+              const next = !selMode;
+              encoder.setEncodeSelectionMode(next);
+              if (hasExtract) encoder.setExtractSelectionMode(next);
+            }}
           >
-            <span class="sel-toggle-label">
-              <span class="sel-count">
-                {#if selMode && selEncCount > 0}
-                  ({selEncCount})
-                {/if}
-              </span>
-              Sélection
-            </span>
+            <ListChecks class="w-3 h-3" />
+            <span>Sélection</span>
+            {#if selMode && selEncCount > 0}
+              <span class="sel-count">{selEncCount}</span>
+            {/if}
+          </button>
+          {#if selMode}
             <button
               type="button"
-              role="switch"
-              aria-checked={selMode}
-              aria-label={selMode
-                ? "Désactiver le mode sélection"
-                : "Activer le mode sélection"}
+              class="sel-tool"
               onclick={() => {
-                const next = !selMode;
-                encoder.setEncodeSelectionMode(next);
-                if (hasExtract) encoder.setExtractSelectionMode(next);
-              }}
-              class="toggle {selMode ? 'on' : ''}"
-            ></button>
-          </label>
-          <button
-            type="button"
-            onclick={() => {
-              encoder.clearEncodeSelection();
-              if (hasExtract) encoder.clearExtractSelection();
-            }}
-            disabled={!selMode || (selEncCount === 0 && selExtCount === 0)}
-            title={withShortcut("Tout désélectionner", "deselect-all")}
-            class="micro-btn">Aucun</button
-          >
-          <button
-            type="button"
-            onclick={() => {
-              encoder.setEncodeSelection(
-                encoder.files
-                  .filter((f) => f.status === "ready")
-                  .map((f) => f.path),
-              );
-              if (hasExtract)
-                encoder.setExtractSelection(
+                encoder.setEncodeSelection(
                   encoder.files
-                    .filter(
-                      (f) => f.status === "ready" && f.sub_langs.length > 0,
-                    )
+                    .filter((f) => f.status === "ready")
                     .map((f) => f.path),
                 );
-            }}
-            disabled={!selMode}
-            title={withShortcut("Tout sélectionner", "select-all")}
-            class="micro-btn">Tout</button
-          >
+                if (hasExtract)
+                  encoder.setExtractSelection(
+                    encoder.files
+                      .filter(
+                        (f) => f.status === "ready" && f.sub_langs.length > 0,
+                      )
+                      .map((f) => f.path),
+                  );
+              }}
+              title={withShortcut("Tout sélectionner", "select-all")}
+            >Tout</button>
+            <button
+              type="button"
+              class="sel-tool"
+              onclick={() => {
+                encoder.clearEncodeSelection();
+                if (hasExtract) encoder.clearExtractSelection();
+              }}
+              disabled={selEncCount === 0 && selExtCount === 0}
+              title={withShortcut("Tout désélectionner", "deselect-all")}
+            >Aucun</button>
+          {/if}
         </div>
       {/if}
     </div>
@@ -874,56 +848,49 @@
 </div>
 
 <style>
-  .clear-all-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition:
-      background calc(0.1s * var(--motion-scale, 1)),
-      color calc(0.1s * var(--motion-scale, 1)),
-      border-color calc(0.1s * var(--motion-scale, 1));
-    flex-shrink: 0;
+  /* ── Barre au-dessus du tableau ── */
+  .table-bar {
+    display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 8px;
+    padding: 8px 12px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
   }
-  .clear-all-btn:hover {
-    background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel));
-    border-color: var(--color-danger);
-    color: var(--color-danger);
-  }
+  .bar-sep { width: 1px; height: 18px; flex-shrink: 0; background: var(--color-border); }
 
-  .delete-sel-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 7px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), opacity calc(0.1s * var(--motion-scale, 1));
+  /* « Vider la liste » : bouton icône carré. */
+  .clear-all-btn {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 28px; height: 28px; padding: 0; cursor: pointer;
+    color: var(--color-subtext); background: var(--color-field, var(--color-panel));
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
-  .delete-sel-btn:not(:disabled) {
-    border-color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel));
-    color: var(--color-danger);
+  .clear-all-btn:hover { background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel)); border-color: var(--color-danger); color: var(--color-danger); }
+
+  /* Recherche. */
+  .search-field { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 130px; }
+  .search-field :global(.search-icon) {
+    position: absolute; left: 9px; width: 13px; height: 13px; pointer-events: none; color: var(--color-subtext2);
+    transition: color calc(0.12s * var(--motion-scale, 1));
   }
-  .delete-sel-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-danger) 22%, var(--color-panel));
+  .search-input {
+    width: 100%; height: 28px; padding: 0 28px 0 28px; outline: none;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-text);
+    background: var(--color-field, var(--color-panel)); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), box-shadow calc(0.12s * var(--motion-scale, 1));
   }
-  .delete-sel-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
+  .search-input::placeholder { color: var(--color-subtext2); }
+  .search-input:hover { border-color: var(--color-subtext2); }
+  .search-input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent); }
+  .search-field:focus-within :global(.search-icon) { color: var(--color-accent); }
+  .search-clear {
+    position: absolute; right: 5px; display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border: none; border-radius: 50%; cursor: pointer;
+    background: transparent; color: var(--color-subtext);
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
+  .search-clear:hover { background: var(--color-border); color: var(--color-text); }
+
   :global(.facet-btn) {
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
@@ -989,57 +956,26 @@
   }
 
   /* Groupes de sélection dans la barre de filtres */
-  .sel-group {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+  /* Sélection : mêmes boutons que « Filtres » (.facet-btn). Tout / Aucun n'apparaissent qu'en mode sélection. */
+  .sel-group { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .sel-main, .sel-tool {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap;
+    border-radius: var(--radius-sm); border: 1px solid var(--color-border);
+    background: var(--color-panel); color: var(--color-subtext); cursor: pointer;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
-  .sel-toggle {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    cursor: pointer;
-    user-select: none;
-  }
-  .sel-toggle-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext);
-    white-space: nowrap;
-  }
-  .sel-count {
-    display: inline-block;
-    min-width: 26px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
+  .sel-main:hover, .sel-tool:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-text); }
+  .sel-main:focus-visible, .sel-tool:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .sel-group--on .sel-main {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
     color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
   }
-  .micro-btn {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 2px 7px;
-    border-radius: var(--radius-xs, 4px);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition:
-      background calc(0.1s * var(--motion-scale, 1)),
-      color calc(0.1s * var(--motion-scale, 1));
-    width: 38px;
-    text-align: center;
-  }
-  .micro-btn:hover:not(:disabled) {
-    background: var(--color-border);
-    color: var(--color-text);
-  }
-  .micro-btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
+  .sel-tool:disabled { opacity: 0.4; cursor: not-allowed; }
+  .sel-count {
+    min-width: 14px; height: 14px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-2xs); font-weight: 600;
   }
   /* ── Drop overlay ─────────────────────────────────────────────────────── */
   .drop-overlay {

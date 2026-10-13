@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Columns3, Check } from "@lucide/svelte";
+  import { Columns3, Check, ArrowUp, ArrowDown, ChevronsUpDown } from "@lucide/svelte";
   import { OPT_COLS, type OptCol } from "$lib/fileTable/columns";
   import type { SortKey, SortDir } from "$lib/fileTable/sortFilter";
 
@@ -52,13 +52,17 @@
 
 {#snippet sortIcon(key: SortKey)}
   <span class="sort-icon" class:sort-active={sortKey === key} aria-hidden="true">
-    {#if sortKey === key}{sortDir === "asc" ? "↑" : "↓"}{:else}↕{/if}
+    {#if sortKey === key}
+      {#if sortDir === "asc"}<ArrowUp class="w-3 h-3" />{:else}<ArrowDown class="w-3 h-3" />{/if}
+    {:else}
+      <ChevronsUpDown class="w-3 h-3" />
+    {/if}
   </span>
 {/snippet}
 
-<thead class="sticky top-0 z-10" style="background: var(--color-surface);">
+<thead class="sticky top-0 z-10 file-thead">
   <tr>
-    <th class="text-left th-resizable">
+    <th class="text-left th-resizable" class:th-sorted={sortKey === "name"} aria-sort={sortKey === "name" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
       <button class="th-sort-btn" onclick={() => ontoggleSort("name")} aria-label="Trier par nom">
         Fichier de sortie
         {@render sortIcon("name")}
@@ -73,7 +77,7 @@
       ></div>
     </th>
     {#if showSize}
-      <th class="text-right">
+      <th class="text-right" class:th-sorted={sortKey === "size"} aria-sort={sortKey === "size" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
         <button class="th-sort-btn th-sort-right" onclick={() => ontoggleSort("size")} aria-label="Trier par taille">
           Taille
           {@render sortIcon("size")}
@@ -83,7 +87,7 @@
     {#if showAudio}<th class="text-center">Audio</th>{/if}
     {#if showSubs}<th class="text-center">Sous-titres</th>{/if}
     {#if showTime}
-      <th class="text-right">
+      <th class="text-right" class:th-sorted={sortKey === "duration"} aria-sort={sortKey === "duration" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
         <button class="th-sort-btn th-sort-right" onclick={() => ontoggleSort("duration")} aria-label="Trier par durée">
           Durée
           {@render sortIcon("duration")}
@@ -91,14 +95,14 @@
       </th>
     {/if}
     {#if showPreset}
-      <th class="text-center">
+      <th class="text-center" class:th-sorted={sortKey === "preset"} aria-sort={sortKey === "preset" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
         <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("preset")} aria-label="Trier par préréglage">
           Préréglage
           {@render sortIcon("preset")}
         </button>
       </th>
     {/if}
-    <th class="text-center th-last">
+    <th class="text-center th-last" class:th-sorted={sortKey === "status"} aria-sort={sortKey === "status" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
       <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("status")} aria-label="Trier par statut">
         Statut
         {@render sortIcon("status")}
@@ -115,6 +119,7 @@
         ><Columns3 class="w-3 h-3" aria-hidden="true" /></button>
         {#if colMenuOpen}
           <div class="col-menu" role="menu">
+            <div class="col-menu-title">Colonnes affichées</div>
             {#each OPT_COLS as c}
               <button
                 type="button"
@@ -123,7 +128,7 @@
                 class="col-menu-item"
                 onclick={(e) => { e.stopPropagation(); ontogglecol(c.key); }}
               >
-                <span class="col-menu-check">{#if !hiddenCols.includes(c.key)}<Check class="w-3 h-3" aria-hidden="true" />{/if}</span>
+                <span class="col-menu-check" class:col-menu-check--on={!hiddenCols.includes(c.key)}>{#if !hiddenCols.includes(c.key)}<Check class="w-3 h-3" aria-hidden="true" />{/if}</span>
                 {c.label}
               </button>
             {/each}
@@ -135,93 +140,125 @@
 </thead>
 
 <style>
-  /* ── Colonne redimensionnable ── */
-  .th-resizable {
-    position: relative;
+  /* ── Barre d'en-tête ── */
+  .file-thead { background: var(--color-panel, var(--color-surface)); }
+  thead th {
+    padding: 9px 8px;
+    font-family: var(--font-ui), sans-serif;
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--color-subtext);
+    white-space: nowrap;
+    box-shadow: inset 0 -1px 0 var(--color-border2, var(--color-border));
+    transition: color calc(0.12s * var(--motion-scale, 1));
   }
+  /* Colonne actuellement triée : texte plus marqué + filet d'accent sous l'en-tête. */
+  thead th.th-sorted {
+    color: var(--color-text);
+    box-shadow: inset 0 -2px 0 var(--color-accent);
+  }
+
+  /* ── Colonne redimensionnable : fin séparateur, poignée plus large au survol ── */
+  .th-resizable { position: relative; }
   .col-resize-handle {
     position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: 6px;
+    right: -3px;
+    top: 25%;
+    bottom: 25%;
+    width: 7px;
     cursor: col-resize;
-    background: transparent;
-    transition: background calc(0.1s * var(--motion-scale, 1));
     z-index: 1;
+    background: transparent;
   }
-  .col-resize-handle:hover,
-  .col-resize-handle:active {
+  .col-resize-handle::after {
+    content: "";
+    position: absolute;
+    left: 3px; top: 0; bottom: 0;
+    width: 1px;
+    background: var(--color-border2, var(--color-border));
+    transition: background calc(0.1s * var(--motion-scale, 1)), width calc(0.1s * var(--motion-scale, 1)), left calc(0.1s * var(--motion-scale, 1));
+  }
+  .col-resize-handle:hover::after,
+  .col-resize-handle:active::after {
+    left: 2px;
+    width: 3px;
+    border-radius: 2px;
     background: var(--color-accent);
-    opacity: 0.5;
   }
 
   /* ── En-têtes triables ── */
   .th-sort-btn {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 5px;
     background: transparent;
     border: none;
     cursor: pointer;
-    font-family: var(--font-mono), monospace;
+    font-family: inherit;
     font-size: inherit;
     font-weight: inherit;
-    color: var(--color-subtext);
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
     padding: 0;
     white-space: nowrap;
     transition: color calc(0.1s * var(--motion-scale, 1));
   }
-  .th-sort-btn:hover {
-    color: var(--color-text);
-  }
-  .th-sort-right {
-    margin-left: auto;
-  }
-  .th-sort-center {
-    margin: 0 auto;
-  }
+  .th-sort-btn:hover { color: var(--color-text); }
+  .th-sort-right { margin-left: auto; }
+  .th-sort-center { margin: 0 auto; }
   .sort-icon {
-    font-size: var(--fs-2xs);
-    opacity: 0.45;
+    display: inline-flex;
     line-height: 1;
+    opacity: 0;
+    transition: opacity calc(0.1s * var(--motion-scale, 1));
   }
-  thead th {
-    padding: 5px 8px;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    box-shadow: inset 0 -1px 0 var(--color-border);
-  }
-  .th-sort-btn .sort-icon { opacity: 0; transition: opacity calc(0.1s * var(--motion-scale, 1)); }
-  .th-sort-btn:hover .sort-icon { opacity: 0.5; }
-  .th-sort-btn .sort-icon.sort-active { opacity: 0.9; color: var(--color-accent); }
+  .th-sort-btn:hover .sort-icon { opacity: 0.55; }
+  .th-sort-btn .sort-icon.sort-active { opacity: 1; color: var(--color-accent); }
 
   /* ── Menu des colonnes ── */
   .th-last { position: relative; }
-  .col-menu-wrap { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+  .col-menu-wrap { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
   .col-menu-btn {
     display: inline-flex; align-items: center; justify-content: center;
-    padding: 3px; border: none; border-radius: var(--radius-xs, 4px);
+    padding: 4px; border: 1px solid transparent; border-radius: var(--radius-sm);
     background: transparent; color: var(--color-subtext2); cursor: pointer;
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
-  .col-menu-btn:hover, .col-menu-btn[aria-expanded="true"] { background: var(--color-border); color: var(--color-text); }
+  .col-menu-btn:hover, .col-menu-btn[aria-expanded="true"] {
+    background: var(--color-surface); border-color: var(--color-border); color: var(--color-text);
+  }
   .col-menu {
-    position: absolute; right: 0; top: calc(100% + 4px); z-index: 40;
-    min-width: 140px; padding: 4px;
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 40;
+    min-width: 176px; padding: 6px;
     background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-    text-transform: none; letter-spacing: 0;
+    border: 1px solid var(--color-border2, var(--color-border));
+    border-radius: var(--radius-md);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    text-transform: none; letter-spacing: 0; font-weight: 400; white-space: nowrap;
+  }
+  .col-menu-title {
+    padding: 4px 8px 6px; margin-bottom: 2px;
+    font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
+    color: var(--color-subtext2);
+    border-bottom: 1px solid var(--color-border);
   }
   .col-menu-item {
-    display: flex; align-items: center; gap: 6px; width: 100%;
-    padding: 4px 6px; border: none; border-radius: 4px;
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 6px 8px; border: none; border-radius: var(--radius-sm);
     background: transparent; color: var(--color-text);
-    font-size: var(--fs-xs); text-align: left; cursor: pointer;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); text-align: left; cursor: pointer;
+    transition: background calc(0.1s * var(--motion-scale, 1));
   }
-  .col-menu-item:hover { background: var(--color-border); }
-  .col-menu-check { display: inline-flex; width: 12px; color: var(--color-accent); }
+  .col-menu-item:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+  /* Case à cocher dessinée : carré arrondi, rempli d'accent quand la colonne est visible. */
+  .col-menu-check {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 14px; height: 14px; flex-shrink: 0;
+    border: 1px solid var(--color-border2, var(--color-border)); border-radius: 3px;
+    color: var(--color-on-accent, #fff);
+  }
+  .col-menu-check--on { background: var(--color-accent); border-color: var(--color-accent); }
 </style>
