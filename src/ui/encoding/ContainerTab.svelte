@@ -2,9 +2,12 @@
   import { encoder } from "$lib/stores/encoder.svelte";
 
   import type { OutputExistsPolicy } from "$lib/stores/types";
+  import { TITLE_OPTIONS, ENCODER_OPTIONS } from "$lib/stores/encoding/outputMetadata";
 
   let container = $derived(encoder.container);
   let onExists = $derived(encoder.onOutputExists);
+  let titleMode = $derived(encoder.titleMode);
+  let encoderTag = $derived(encoder.encoderTag);
 
   const EXISTS_OPTIONS: { id: OutputExistsPolicy; label: string; desc: string; badge?: string }[] = [
     {
@@ -75,6 +78,69 @@
       Les sous-titres ASS avancés seront convertis en mov_text — certains styles peuvent être perdus.
     </div>
   {/if}
+
+  <!-- Titre du fichier -->
+  <div class="exists-block">
+    <h3 class="exists-title">Titre du fichier</h3>
+    <p class="exists-desc">
+      La métadonnée « titre » du fichier de sortie, affichée par certains lecteurs à la place du nom.
+    </p>
+
+    <div class="exists-list" role="radiogroup" aria-label="Titre du fichier">
+      {#each TITLE_OPTIONS as opt (opt.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={titleMode === opt.id}
+          class="exists-opt {titleMode === opt.id ? 'exists-opt--active' : ''}"
+          onclick={() => encoder.setTitleMode(opt.id)}
+        >
+          <span class="exists-radio" aria-hidden="true"></span>
+          <span class="exists-text">
+            <span class="exists-label">
+              {opt.label}
+              {#if opt.badge}<span class="cc-badge">{opt.badge}</span>{/if}
+            </span>
+            <span class="exists-opt-desc">{opt.desc}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <!-- Mention « encodeur » -->
+  <div class="exists-block">
+    <h3 class="exists-title">Mention de l'encodeur</h3>
+    <p class="exists-desc">
+      Ce que le fichier de sortie indique sur le logiciel qui l'a produit.
+    </p>
+
+    <div class="exists-list" role="radiogroup" aria-label="Mention de l'encodeur">
+      {#each ENCODER_OPTIONS as opt (opt.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={encoderTag === opt.id}
+          class="exists-opt {encoderTag === opt.id ? 'exists-opt--active' : ''}"
+          onclick={() => encoder.setEncoderTag(opt.id)}
+        >
+          <span class="exists-radio" aria-hidden="true"></span>
+          <span class="exists-text">
+            <span class="exists-label">
+              {opt.label}
+              {#if opt.badge}<span class="cc-badge">{opt.badge}</span>{/if}
+            </span>
+            <span class="exists-opt-desc">{opt.desc}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+
+    <div class="callout">
+      Ces deux réglages peuvent aussi être mémorisés par préréglage
+      (Préréglages › Options avancées › Métadonnées de sortie).
+    </div>
+  </div>
 
   <!-- Sortie déjà existante -->
   <div class="exists-block">

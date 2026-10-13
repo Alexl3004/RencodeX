@@ -23,6 +23,21 @@ describe("comparePresets", () => {
     expect(get(r, "audio").diff).toBe(false);
   });
 
+  it("compare les métadonnées de sortie (« Inchangé » tant que le préréglage n'en embarque pas)", () => {
+    const r = comparePresets(base, { ...base, titleMode: "clear", encoderTag: "rencodex" });
+    expect(get(r, "metadata")).toMatchObject({
+      a: "Inchangé",
+      b: "Titre vidé · Encodeur RenCodeX",
+      diff: true,
+    });
+    // identiques → pas de différence
+    expect(get(comparePresets(base, { ...base, id: "y" }), "metadata").diff).toBe(false);
+    const both = { ...base, titleMode: "keep", encoderTag: "ffmpeg" } as EncodePreset;
+    expect(get(comparePresets(both, { ...both, id: "z" }), "metadata").diff).toBe(false);
+    // « Inchangé » ≠ « conserver explicitement » : l'un laisse les réglages globaux décider.
+    expect(get(comparePresets(base, both), "metadata").diff).toBe(true);
+  });
+
   it("en mode copie, les réglages vidéo valent « — »", () => {
     const r = comparePresets(base, { ...base, videoMode: "copy" });
     expect(get(r, "mode").diff).toBe(true);

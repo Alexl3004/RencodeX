@@ -14,6 +14,7 @@ const base: EncodeSettings = {
   audioBitrate: 192, spatialAq: false, temporalAq: false, aqStrength: 8,
   multipass: "disabled", container: "mkv", defaultSubLang: "fre",
   defaultAudioRules: { enabled: false, rules: [], ifNone: "first" } as unknown as EncodeSettings["defaultAudioRules"],
+  titleMode: "keep", encoderTag: "ffmpeg",
 };
 
 const archive: EncodePreset = {
@@ -21,6 +22,30 @@ const archive: EncodePreset = {
   audioCodecRules: { eac3: { action: "reencode", targetCodec: "opus" } },
   audioBitrate: 320, spatialAq: true, temporalAq: true, aqStrength: 10, multipass: "fullres",
 };
+
+describe("overlayPreset — métadonnées de sortie", () => {
+  it("préréglage sans métadonnées : conserve le titre et l'encodeur globaux", () => {
+    const r = overlayPreset({ ...base, titleMode: "cleaned", encoderTag: "none" }, archive);
+    expect(r).toMatchObject({ titleMode: "cleaned", encoderTag: "none" });
+  });
+
+  it("préréglage avec métadonnées : elles remplacent les réglages globaux", () => {
+    const r = overlayPreset(base, { ...archive, titleMode: "clear", encoderTag: "rencodex" });
+    expect(r).toMatchObject({ titleMode: "clear", encoderTag: "rencodex" });
+  });
+
+  it("chaque champ se surcharge indépendamment", () => {
+    const g = { ...base, titleMode: "cleaned", encoderTag: "none" } as EncodeSettings;
+    expect(overlayPreset(g, { ...archive, titleMode: "keep" })).toMatchObject({ titleMode: "keep", encoderTag: "none" });
+    expect(overlayPreset(g, { ...archive, encoderTag: "ffmpeg" })).toMatchObject({ titleMode: "cleaned", encoderTag: "ffmpeg" });
+  });
+
+  it("ne modifie pas les réglages globaux", () => {
+    const g = { ...base };
+    overlayPreset(g, { ...archive, titleMode: "clear", encoderTag: "none" });
+    expect(g).toMatchObject({ titleMode: "keep", encoderTag: "ffmpeg" });
+  });
+});
 
 describe("overlayPreset", () => {
   it("sans préréglage : renvoie les réglages globaux inchangés", () => {

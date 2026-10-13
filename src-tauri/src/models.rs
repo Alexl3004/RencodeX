@@ -341,6 +341,25 @@ pub struct EncodeJob {
     /// Règles de la piste audio « par défaut » de la sortie.
     #[serde(default)]
     pub default_audio: DefaultAudioRules,
+    /// Titre du fichier de sortie (métadonnée globale `title`) :
+    ///   "keep"    → titre de la source conservé (comportement historique, défaut)
+    ///   "clear"   → titre supprimé (`-metadata title=`)
+    ///   "cleaned" → `cleaned_title` écrit comme titre
+    /// Toute autre valeur est traitée comme "keep" (jamais d'écriture surprise).
+    #[serde(default = "default_title_mode")]
+    pub title_mode: String,
+    /// Nom nettoyé du fichier (sans extension), utilisé quand `title_mode == "cleaned"`.
+    /// Envoyé par le front plutôt que déduit de `output_path`, qui peut porter un suffixe
+    /// « (1) » quand la politique « sortie existante » numérote.
+    #[serde(default)]
+    pub cleaned_title: String,
+    /// Mention « encodeur » écrite dans le fichier de sortie :
+    ///   "ffmpeg"   → laisse FFmpeg (défaut, comportement historique)
+    ///   "rencodex" → pistes encodées marquées « RenCodeX » (tag `encoder` par piste)
+    ///   "none"     → `-fflags +bitexact` : plus aucun numéro de version FFmpeg
+    /// Toute autre valeur est traitée comme "ffmpeg".
+    #[serde(default = "default_encoder_tag")]
+    pub encoder_tag: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -542,6 +561,12 @@ pub struct EncodingPrefs {
     pub multipass: String,
     #[serde(default = "default_container")]
     pub container: String,
+    /// Titre du fichier de sortie : "keep" (défaut) | "clear" | "cleaned" (voir `EncodeJob::title_mode`).
+    #[serde(default = "default_title_mode")]
+    pub title_mode: String,
+    /// Mention « encodeur » : "ffmpeg" (défaut) | "rencodex" | "none" (voir `EncodeJob::encoder_tag`).
+    #[serde(default = "default_encoder_tag")]
+    pub encoder_tag: String,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -642,6 +667,8 @@ fn default_audio_bitrate() -> u32 { 192 }
 fn default_aq_strength() -> u32 { 8 }
 fn default_multipass() -> String { "disabled".to_string() }
 fn default_container() -> String { "mkv".to_string() }
+fn default_title_mode() -> String { "keep".to_string() }
+fn default_encoder_tag() -> String { "ffmpeg".to_string() }
 fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
@@ -678,6 +705,8 @@ impl Default for EncodingPrefs {
             aq_strength: default_aq_strength(),
             multipass: default_multipass(),
             container: default_container(),
+            title_mode: default_title_mode(),
+            encoder_tag: default_encoder_tag(),
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),

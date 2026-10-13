@@ -50,5 +50,8 @@
       { "id": "any-fre",   "enabled": true, "when": {},                  "pick": { "lang": "fre", "region": "FR" } }
     ],
     "ifNone": "first"
-  }
+  },
+  "title_mode": "cleaned",
+  "cleaned_title": "Film (2020)",
+  "encoder_tag": "rencodex"
 }

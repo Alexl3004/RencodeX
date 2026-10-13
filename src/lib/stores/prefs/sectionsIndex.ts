@@ -50,6 +50,8 @@ export const ENCODING_INDEX: EncodingEntry[] = [
 
   // ── Profil › Conteneur ─────────────────────────────────────────────────
   { tab: "container", label: "Conteneur de sortie", section: `${P} › Conteneur`, anchor: "Conteneur", keywords: "mkv mp4 matroska mpeg-4 format" },
+  { tab: "container", label: "Titre du fichier", section: `${P} › Conteneur`, anchor: "Titre du fichier", keywords: "titre title métadonnées metadata nom nettoyé vider conserver supprimer" },
+  { tab: "container", label: "Mention de l'encodeur", section: `${P} › Conteneur`, anchor: "Mention de l'encodeur", keywords: "encodeur encoder lavf lavc ffmpeg rencodex bitexact version tag métadonnées" },
   { tab: "container", label: "Si la sortie existe déjà", section: `${P} › Conteneur`, anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà" },
 
   // ── Pistes › Sous-titres ───────────────────────────────────────────────

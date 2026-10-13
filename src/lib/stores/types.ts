@@ -124,6 +124,26 @@ export type AudioCodecRules = Record<string, AudioCodecRule>;
 export type MultipassMode = "disabled" | "qres" | "fullres";
 export type ContainerFormat = "mkv" | "mp4";
 
+// ─── Métadonnées du fichier de sortie ────────────────────────────────────────
+
+/**
+ * Titre du fichier de sortie (métadonnée globale `title`) :
+ *  - `keep`    : le titre de la source est conservé (comportement historique) ;
+ *  - `clear`   : titre supprimé (`-metadata title=`) ;
+ *  - `cleaned` : le nom nettoyé du fichier devient le titre.
+ */
+export type TitleMode = "keep" | "clear" | "cleaned";
+export const TITLE_MODES: readonly TitleMode[] = ["keep", "clear", "cleaned"];
+
+/**
+ * Mention « encodeur » écrite dans la sortie :
+ *  - `ffmpeg`   : laissée à FFmpeg (comportement historique) ;
+ *  - `rencodex` : pistes encodées marquées « RenCodeX » (tag `encoder` par piste) ;
+ *  - `none`     : `-fflags +bitexact`, sans numéro de version.
+ */
+export type EncoderTagMode = "ffmpeg" | "rencodex" | "none";
+export const ENCODER_TAG_MODES: readonly EncoderTagMode[] = ["ffmpeg", "rencodex", "none"];
+
 // ─── Piste de sous-titres externe ────────────────────────────────────────────
 
 export interface ExternalSubtitleTrack {
@@ -194,6 +214,12 @@ export interface EncodeJob {
   media_kind: MediaKind;
   /** Règles de la piste audio « par défaut » de la sortie (voir `defaultAudio.ts`). */
   default_audio: DefaultAudioRules;
+  /** Titre du fichier de sortie : conservé / vidé / nom nettoyé (voir `TitleMode`). */
+  title_mode: TitleMode;
+  /** Nom nettoyé (sans extension), écrit comme titre quand `title_mode === "cleaned"`. */
+  cleaned_title: string;
+  /** Mention « encodeur » de la sortie (voir `EncoderTagMode`). */
+  encoder_tag: EncoderTagMode;
 }
 
 export interface ProgressEvent {
@@ -398,6 +424,12 @@ export interface EncodePreset {
   multipass:       MultipassMode;
   /** Conteneur de sortie. Optionnel pour compat. ascendante (défaut : conservé tel quel). */
   container?:      ContainerFormat;
+  /**
+   * Métadonnées de sortie embarquées dans le préréglage (les deux vont ensemble).
+   * Absents = les réglages globaux s'appliquent (onglet Encodage › Conteneur).
+   */
+  titleMode?:      TitleMode;
+  encoderTag?:     EncoderTagMode;
   /**
    * Langues audio/sous-titres à conserver par défaut quand ce préréglage est
    * appliqué — permet un préréglage du type "copie mais on retire telle piste".

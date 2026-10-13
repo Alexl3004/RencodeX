@@ -29,6 +29,8 @@ vi.mock("@tauri-apps/api/event", () => ({
 
 const { encodingStore } = await import("../encoding/encoding.store.svelte");
 const { filesStore } = await import("../files/files.store.svelte");
+const { prefs } = await import("../prefs/prefs.store.svelte");
+import { ENCODER_TAG_MODES, TITLE_MODES } from "../types";
 
 import type { AppFile } from "../types";
 
@@ -82,6 +84,9 @@ async function wireJob(): Promise<Json> {
 beforeEach(() => {
   invokeMock.mockReset();
   filesStore.clearAll();
+  // Les réglages sont globaux : on repart toujours du comportement historique.
+  prefs.setTitleMode("keep");
+  prefs.setEncoderTag("ffmpeg");
 });
 
 describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.json", () => {
@@ -145,5 +150,70 @@ describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.j
     const job = await wireJob();
     expect(job.input_path).toBe("D:\\in\\Film (2020).mkv");
     expect(job.output_path).toBe("D:\\out\\Film (2020).mkv");
+  });
+});
+
+describe("métadonnées de sortie (titre + mention encodeur) dans le job", () => {
+  it("la fixture n'utilise que des valeurs valides côté front", () => {
+    expect(TITLE_MODES).toContain(contract.title_mode);
+    expect(ENCODER_TAG_MODES).toContain(contract.encoder_tag);
+    expect(typeof contract.cleaned_title).toBe("string");
+  });
+
+  it("par défaut : comportement historique (titre conservé, encodeur laissé à FFmpeg)", async () => {
+    const job = await wireJob();
+    expect(job.title_mode).toBe("keep");
+    expect(job.encoder_tag).toBe("ffmpeg");
+  });
+
+  it("transmet les réglages globaux", async () => {
+    prefs.setTitleMode("clear");
+    prefs.setEncoderTag("none");
+    const job = await wireJob();
+    expect(job.title_mode).toBe("clear");
+    expect(job.encoder_tag).toBe("none");
+  });
+
+  it("envoie le nom nettoyé du fichier (sans extension) pour le mode « cleaned »", async () => {
+    prefs.setTitleMode("cleaned");
+    const job = await wireJob();
+    expect(job.title_mode).toBe("cleaned");
+    expect(job.cleaned_title).toBe("Film (2020)");
+    // le chemin de sortie porte l'extension, pas le titre
+    expect(job.output_path).toBe("D:\\out\\Film (2020).mkv");
+  });
+
+  it("le titre suit le nom de sortie modifié (renommage manuel) et est assaini", async () => {
+    invokeMock.mockResolvedValue({ command: "", multiline: "", warning: null });
+    prefs.setTitleMode("cleaned");
+    const f = { ...makeFile(), output_name: "  Mon\nFilm FRENCH 1080p " } as AppFile;
+    await encodingStore.previewCommand(f, "D:\\out");
+
+    const call = invokeMock.mock.calls.find((c) => c[0] === "preview_ffmpeg_command")!;
+    const job = (call[1] as { job: Json }).job;
+    expect(job.cleaned_title).toBe("MonFilm FRENCH 1080p");
+  });
+
+  it("un préréglage propre au fichier qui embarque les métadonnées l'emporte sur les réglages globaux", async () => {
+    prefs.setTitleMode("clear");
+    prefs.setEncoderTag("rencodex");
+    const preset = prefs.saveEncodePreset("Meta contrat", { includeMetadata: true })!;
+
+    prefs.setTitleMode("keep");
+    prefs.setEncoderTag("ffmpeg");
+
+    invokeMock.mockResolvedValue({ command: "", multiline: "", warning: null });
+    await encodingStore.previewCommand({ ...makeFile(), preset_id: preset.id } as AppFile, "D:\\out");
+    const withPreset = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
+    expect(withPreset.title_mode).toBe("clear");
+    expect(withPreset.encoder_tag).toBe("rencodex");
+
+    // Même fichier sans préréglage propre : réglages globaux.
+    await encodingStore.previewCommand(makeFile(), "D:\\out");
+    const without = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
+    expect(without.title_mode).toBe("keep");
+    expect(without.encoder_tag).toBe("ffmpeg");
+
+    prefs.deleteEncodePreset(preset.id);
   });
 });

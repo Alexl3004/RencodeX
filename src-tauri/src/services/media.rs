@@ -127,6 +127,81 @@ pub fn subtitle_disposition_args(tracks: &[(String, String)], wanted: &str) -> V
     args
 }
 
+// ─── Métadonnées de sortie : titre du fichier et mention « encodeur » ───────
+
+/// `EncodeJob::title_mode` : le titre de la source est conservé (défaut).
+pub const TITLE_KEEP: &str = "keep";
+/// `EncodeJob::title_mode` : le titre est supprimé.
+pub const TITLE_CLEAR: &str = "clear";
+/// `EncodeJob::title_mode` : le nom nettoyé devient le titre.
+pub const TITLE_CLEANED: &str = "cleaned";
+
+/// `EncodeJob::encoder_tag` : FFmpeg écrit sa mention habituelle (défaut).
+pub const ENCODER_FFMPEG: &str = "ffmpeg";
+/// `EncodeJob::encoder_tag` : les pistes encodées sont marquées « RenCodeX ».
+pub const ENCODER_RENCODEX: &str = "rencodex";
+/// `EncodeJob::encoder_tag` : mention minimale, sans numéro de version (`-fflags +bitexact`).
+pub const ENCODER_NONE: &str = "none";
+
+/// Valeur écrite dans le tag `encoder` des pistes quand `encoder_tag == "rencodex"`.
+pub const ENCODER_BRAND: &str = "RenCodeX";
+
+/// Texte sûr pour une valeur de métadonnée : sans caractères de contrôle
+/// (retours à la ligne, tabulations…), sans espaces de bord.
+pub fn sanitize_metadata_text(raw: &str) -> String {
+    raw.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_string()
+}
+
+/// Arguments FFmpeg du titre global du fichier de sortie.
+///
+/// - `keep` (et toute valeur inconnue) → rien : `-map_metadata 0` reporte le titre de la source ;
+/// - `clear` → `-metadata title=` (une valeur vide SUPPRIME le tag, vérifié sur FFmpeg 6.1) ;
+/// - `cleaned` → `-metadata title=<nom nettoyé>` ; un nom vide après nettoyage n'écrit rien
+///   (on ne vide jamais un titre par accident).
+pub fn title_metadata_args(mode: &str, cleaned_title: &str) -> Vec<String> {
+    match mode {
+        TITLE_CLEAR => vec!["-metadata".into(), "title=".into()],
+        TITLE_CLEANED => {
+            let t = sanitize_metadata_text(cleaned_title);
+            if t.is_empty() {
+                Vec::new()
+            } else {
+                vec!["-metadata".into(), format!("title={t}")]
+            }
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Arguments globaux (niveau fichier) de la mention « encodeur ».
+///
+/// Seul `none` ajoute quelque chose : `-fflags +bitexact` supprime les numéros de version
+/// (« Lavf60.16.100 » → « Lavf » en MKV ; tag `encoder` du fichier absent en MP4).
+///
+/// ⚠ Le tag `encoder` du FICHIER ne peut pas être personnalisé : le muxer FFmpeg le réécrit
+/// systématiquement (`-metadata encoder=RenCodeX` est ignoré en MKV comme en MP4, vérifié sur
+/// FFmpeg 6.1). C'est pourquoi « rencodex » passe par les tags de PISTE (`encoder_stream_args`).
+pub fn encoder_format_args(encoder_tag: &str) -> Vec<String> {
+    if encoder_tag == ENCODER_NONE {
+        vec!["-fflags".into(), "+bitexact".into()]
+    } else {
+        Vec::new()
+    }
+}
+
+/// `-metadata:s:<spec> encoder=RenCodeX` pour une piste de sortie ENCODÉE (`spec` : `v:0`, `a:1`,
+/// `s:0`, ou `a` pour toutes les pistes audio). Vide hors mode « rencodex ».
+///
+/// Seules les pistes que FFmpeg encode reçoivent la marque (celles qu'il marque lui-même
+/// « Lavc… ») : une piste copiée garde le tag de sa source.
+pub fn encoder_stream_args(encoder_tag: &str, spec: &str) -> Vec<String> {
+    if encoder_tag == ENCODER_RENCODEX {
+        vec![format!("-metadata:s:{spec}"), format!("encoder={ENCODER_BRAND}")]
+    } else {
+        Vec::new()
+    }
+}
+
 /// Profondeur de bits d'une piste vidéo : `bits_per_raw_sample` si présent,
 /// sinon déduite du `pix_fmt` (ex: `yuv420p10le` → 10, `p010le` → 10).
 /// `bits_per_raw_sample` est souvent absent pour AV1/VP9 : le pix_fmt fait foi.
@@ -336,6 +411,8 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
 
     let audio_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "audio").collect();
     let mut audio_codec_args: Vec<String> = Vec::new();
+    // Tags `encoder` par piste (mode « rencodex ») : uniquement les pistes ré-encodées.
+    let mut encoder_meta: Vec<String> = Vec::new();
     let mut audio_index = 0usize;
     // Chaque piste audio de SORTIE, dans l'ordre (langue, titre, région) → flag « par défaut »
     let mut out_audios: Vec<crate::services::default_audio::OutAudio> = Vec::new();
@@ -381,6 +458,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
                     format!("-b:a:{}", audio_index), format!("{}k", job.audio_bitrate),
                     format!("-metadata:s:a:{}", audio_index), format!("language={}", eff_lang),
                 ]);
+                encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("a:{}", audio_index)));
             }
             audio_index += 1;
         }
@@ -416,6 +494,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
                 _      => "aac",
             };
             audio_codec_args.extend(["-c:a".into(), codec.into(), "-b:a".into(), format!("{}k", job.audio_bitrate)]);
+            encoder_meta.extend(encoder_stream_args(&job.encoder_tag, "a"));
         }
     }
 
@@ -496,6 +575,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
                 sub_codec_args.extend([
                     format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
                 ]);
+                encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("s:{}", sub_index)));
             }
 
             sub_index += 1;
@@ -525,6 +605,8 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
         sub_codec_args.extend([
             format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
         ]);
+        // Un sous-titre externe est toujours encodé (srt/ass) → marqué comme tel.
+        encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("s:{}", sub_index)));
         out_subs.push((ext.language.clone(), ext.title.clone()));
 
         sub_index += 1;
@@ -552,6 +634,8 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
             "-preset".into(), job.preset.clone(),
             "-cq".into(), job.crf.to_string(),
         ]);
+        // Seule la vidéo ré-encodée (NVENC) est marquée ; en copie le tag source est conservé.
+        encoder_meta.extend(encoder_stream_args(&job.encoder_tag, "v:0"));
 
         // Préservation des métadonnées de couleur HDR
         // Si les champs sont remplis (source HDR), on les copie explicitement.
@@ -613,11 +697,20 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
         cmd_args.extend(sub_disposition_args);
     }
 
+    // Mention « encodeur » des pistes encodées (mode « rencodex »).
+    cmd_args.extend(encoder_meta);
+
     // Conteneur de sortie : MKV (matroska) ou MP4
     let container_fmt = if job.container == "mp4" { "mp4" } else { "matroska" };
     cmd_args.extend([
         "-map_metadata".into(), "0".into(),
         "-map_chapters".into(), "0".into(),
+    ]);
+    // Métadonnées globales du fichier (après `-map_metadata 0` : elles écrasent les valeurs
+    // reportées de la source). Défauts « keep » / « ffmpeg » → aucun argument ajouté.
+    cmd_args.extend(title_metadata_args(&job.title_mode, &job.cleaned_title));
+    cmd_args.extend(encoder_format_args(&job.encoder_tag));
+    cmd_args.extend([
         "-f".into(), container_fmt.into(),
         "-progress".into(), "pipe:1".into(),
         "-nostats".into(),

@@ -68,6 +68,9 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         default_sub_lang: String::new(),
         media_kind: String::new(),
         default_audio: DefaultAudioRules::default(),
+        title_mode: "keep".to_string(),
+        cleaned_title: String::new(),
+        encoder_tag: "ffmpeg".to_string(),
     }
 }
 

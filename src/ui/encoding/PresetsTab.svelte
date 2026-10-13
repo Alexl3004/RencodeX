@@ -15,6 +15,7 @@
   import PresetCompare from "./PresetCompare.svelte";
   import AutoAssignment from "./AutoAssignment.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
+  import { metadataSummary } from "$lib/stores/encoding/outputMetadata";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
   const PRESET_META: Record<string, { desc: string; tags: string[] }> = {
@@ -130,6 +131,7 @@
 
   // ── Options additionnelles embarquées dans le préréglage ─────────────────
   let includeContainer = $state(false);
+  let includeMetadata = $state(false);
   let includeLangs = $state(false);
   let includeNaming = $state(false);
 
@@ -172,6 +174,7 @@
   function extraTags(p: EncodePreset): string[] {
     const tags: string[] = [];
     if (p.container !== undefined) tags.push(`→ ${p.container.toUpperCase()}`);
+    if (p.titleMode !== undefined || p.encoderTag !== undefined) tags.push("Métadonnées");
     if (p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined) tags.push("Langues");
     if (p.useTemplate !== undefined || p.namingTemplates !== undefined) tags.push("Nommage");
     return tags;
@@ -224,6 +227,7 @@
     nameInput = "";
     confirmDelete = null;
     includeContainer = false;
+    includeMetadata = false;
     includeLangs = false;
     includeNaming = false;
     editorOpen = true;
@@ -236,6 +240,7 @@
     nameInput = p.label;
     confirmDelete = null;
     includeContainer = p.container !== undefined;
+    includeMetadata = p.titleMode !== undefined || p.encoderTag !== undefined;
     includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
     editorOpen = true;
@@ -250,7 +255,7 @@
   }
 
   function currentExtraOpts() {
-    return { includeContainer, includeLangs, includeNaming };
+    return { includeContainer, includeMetadata, includeLangs, includeNaming };
   }
 
   function saveAsNew() {
@@ -771,6 +776,17 @@
           <span class="toggle-card-name">Conteneur de sortie</span>
           <span class="toggle-card-hint"
             >Mémorise {encoder.container.toUpperCase()} avec ce préréglage</span
+          >
+        </button>
+        <button
+          type="button"
+          class="toggle-card {includeMetadata ? 'toggle-card--active' : ''}"
+          aria-pressed={includeMetadata}
+          onclick={() => (includeMetadata = !includeMetadata)}
+        >
+          <span class="toggle-card-name">Métadonnées de sortie</span>
+          <span class="toggle-card-hint"
+            >{metadataSummary(encoder.titleMode, encoder.encoderTag)}</span
           >
         </button>
         <button

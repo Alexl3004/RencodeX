@@ -13,6 +13,7 @@ import { formatDuration, formatMb } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
+import { cleanedTitleOf } from "./outputMetadata";
 import { preflightDiskSpace } from "./diskSpace";
 import { formatFailureLog } from "./errorExplain";
 import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
@@ -346,6 +347,10 @@ function createEncodingStore() {
       media_kind:              detectAudioContentKind(f),
       default_audio:           cloneDefaultAudioRules(eff.defaultAudioRules),
       external_subs:           f.external_subs   ?? [],
+      // Métadonnées de sortie (globales, surchargées par le préréglage du fichier).
+      title_mode:              eff.titleMode,
+      cleaned_title:           cleanedTitleOf(f.output_name),
+      encoder_tag:             eff.encoderTag,
     };
   }
 

@@ -16,9 +16,12 @@ use std::collections::HashMap;
 
 use rencodex::models::{
     DefaultAudioPick, DefaultAudioRule, DefaultAudioRules, DefaultAudioWhen, EncodeJob,
-    ExternalSubtitleTrack, StreamAudioRule, StreamInfo, StreamSubtitleRule,
+    EncodingPrefs, ExternalSubtitleTrack, StreamAudioRule, StreamInfo, StreamSubtitleRule,
 };
-use rencodex::services::media::build_ffmpeg_args;
+use rencodex::services::media::{
+    build_ffmpeg_args, encoder_format_args, encoder_stream_args, sanitize_metadata_text,
+    title_metadata_args,
+};
 
 // ─── Fabriques ───────────────────────────────────────────────────────────────
 
@@ -85,6 +88,9 @@ fn base_job() -> EncodeJob {
         default_sub_lang: String::new(),
         media_kind: String::new(),
         default_audio: DefaultAudioRules::default(), // enabled = false
+        title_mode: "keep".to_string(),
+        cleaned_title: String::new(),
+        encoder_tag: "ffmpeg".to_string(),
     }
 }
 
@@ -676,6 +682,316 @@ fn default_subtitle_can_target_an_external_track() {
     let a = args_of(&job);
 
     assert!(has_pair(&a, "-disposition:s:0", "+default"), "{a:?}");
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Métadonnées de sortie : titre du fichier + mention « encodeur »
+// ═════════════════════════════════════════════════════════════════════════════
+//
+// Comportements vérifiés sur FFmpeg 6.1 (voir la doc de `encoder_format_args`) :
+//   - `-metadata title=` (vide) supprime le titre, `-metadata title=X` le remplace ;
+//   - `-metadata encoder=…` au niveau FICHIER est réécrit par le muxer → la marque
+//     « RenCodeX » passe par les tags de PISTE (`-metadata:s:<piste> encoder=RenCodeX`) ;
+//   - `-fflags +bitexact` (option de SORTIE, donc après les `-i`) retire les numéros de version.
+
+fn pos(a: &[String], flag: &str) -> usize {
+    a.iter().position(|x| x == flag).unwrap_or_else(|| panic!("{flag} absent : {a:?}"))
+}
+
+/// Le tag `encoder` apparaît-il, sous quelque forme que ce soit, dans les métadonnées ?
+fn mentions_encoder_tag(a: &[String]) -> bool {
+    a.iter().any(|x| x.starts_with("encoder="))
+}
+
+fn rencodex_job() -> EncodeJob {
+    let mut job = base_job();
+    job.encoder_tag = s("rencodex");
+    job
+}
+
+// ── Rétrocompatibilité : les défauts ne changent RIEN à la commande ──────────
+
+#[test]
+fn default_metadata_settings_leave_the_historical_command_untouched() {
+    let a = args_of(&base_job());
+
+    assert!(has_pair(&a, "-map_metadata", "0"), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
+    assert!(!a.iter().any(|x| x.starts_with("title=")), "titre inattendu : {a:?}");
+    assert!(!mentions_encoder_tag(&a), "tag encodeur inattendu : {a:?}");
+    assert!(!has(&a, "-fflags"), "{a:?}");
+}
+
+#[test]
+fn unknown_metadata_modes_fall_back_to_the_defaults() {
+    // Une valeur inconnue (ancienne config, fichier importé abîmé) ne doit jamais
+    // écrire ou effacer quoi que ce soit.
+    let mut job = base_job();
+    job.title_mode = s("n'importe quoi");
+    job.cleaned_title = s("Ne doit pas apparaître");
+    job.encoder_tag = s("");
+    let a = args_of(&job);
+
+    assert!(!a.iter().any(|x| x.starts_with("title=")), "{a:?}");
+    assert!(!mentions_encoder_tag(&a), "{a:?}");
+    assert!(!has(&a, "-fflags"), "{a:?}");
+}
+
+// ── Titre ────────────────────────────────────────────────────────────────────
+
+#[test]
+fn title_keep_adds_no_title_argument() {
+    let mut job = base_job();
+    job.title_mode = s("keep");
+    job.cleaned_title = s("Movie (2020)");
+    let a = args_of(&job);
+
+    assert!(!a.iter().any(|x| x.starts_with("title=")), "{a:?}");
+}
+
+#[test]
+fn title_clear_removes_the_title_with_an_empty_value() {
+    let mut job = base_job();
+    job.title_mode = s("clear");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata", "title="), "{a:?}");
+    // Écrase la valeur reportée par `-map_metadata 0` → doit venir APRÈS.
+    let meta = a.windows(2).position(|w| w[0] == "-metadata" && w[1] == "title=").unwrap();
+    assert!(meta > pos(&a, "-map_metadata"), "{a:?}");
+}
+
+#[test]
+fn title_cleaned_writes_the_cleaned_name() {
+    let mut job = base_job();
+    job.title_mode = s("cleaned");
+    job.cleaned_title = s("Movie (2020) FRENCH 1080p");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata", "title=Movie (2020) FRENCH 1080p"), "{a:?}");
+}
+
+#[test]
+fn title_cleaned_ignores_the_numbered_suffix_of_the_output_path() {
+    // Politique « numéroter » : le chemin devient « Movie (1).mkv », le titre reste propre.
+    let mut job = base_job();
+    job.output_path = s("/out/Movie (1).mkv");
+    job.title_mode = s("cleaned");
+    job.cleaned_title = s("Movie");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata", "title=Movie"), "{a:?}");
+    assert_eq!(a.last().unwrap(), "/out/Movie (1).mkv");
+}
+
+#[test]
+fn title_cleaned_with_an_empty_name_never_clears_the_title() {
+    for blank in ["", "   ", "\n\t"] {
+        let mut job = base_job();
+        job.title_mode = s("cleaned");
+        job.cleaned_title = s(blank);
+        let a = args_of(&job);
+        assert!(!a.iter().any(|x| x.starts_with("title=")), "{blank:?} → {a:?}");
+    }
+}
+
+#[test]
+fn title_cleaned_strips_control_characters() {
+    let mut job = base_job();
+    job.title_mode = s("cleaned");
+    job.cleaned_title = s("  Movie\n (2020)\t \r ");
+    let a = args_of(&job);
+
+    // contrôles retirés, espaces de bord rognés, espace interne conservé
+    assert!(has_pair(&a, "-metadata", "title=Movie (2020)"), "{a:?}");
+}
+
+#[test]
+fn title_modes_apply_to_mp4_and_to_video_copy() {
+    for container in ["mkv", "mp4"] {
+        for video_mode in ["encode", "copy"] {
+            let mut job = base_job();
+            job.container = s(container);
+            job.video_mode = s(video_mode);
+            job.title_mode = s("cleaned");
+            job.cleaned_title = s("Film");
+            let a = args_of(&job);
+            assert!(has_pair(&a, "-metadata", "title=Film"), "{container}/{video_mode} : {a:?}");
+        }
+    }
+}
+
+// ── Mention « encodeur » ─────────────────────────────────────────────────────
+
+#[test]
+fn encoder_ffmpeg_adds_nothing() {
+    let mut job = base_job();
+    job.encoder_tag = s("ffmpeg");
+    let a = args_of(&job);
+
+    assert!(!mentions_encoder_tag(&a) && !has(&a, "-fflags"), "{a:?}");
+}
+
+#[test]
+fn encoder_none_enables_bitexact_as_an_output_option() {
+    let mut job = base_job();
+    job.encoder_tag = s("none");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-fflags", "+bitexact"), "{a:?}");
+    // Placé avant le `-i` il s'appliquerait à l'ENTRÉE et ne ferait rien en sortie.
+    let last_input = a.iter().rposition(|x| x == "-i").unwrap();
+    assert!(pos(&a, "-fflags") > last_input, "-fflags avant le dernier -i : {a:?}");
+    assert!(pos(&a, "-fflags") < pos(&a, "-f"), "{a:?}");
+    // « none » ne marque rien du tout.
+    assert!(!mentions_encoder_tag(&a), "{a:?}");
+}
+
+#[test]
+fn encoder_rencodex_brands_every_encoded_track_and_nothing_else() {
+    let a = args_of(&rencodex_job());
+
+    // vidéo ré-encodée + 2 pistes audio ré-encodées (règle par défaut : aac)
+    assert!(has_pair(&a, "-metadata:s:v:0", "encoder=RenCodeX"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:0", "encoder=RenCodeX"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "encoder=RenCodeX"), "{a:?}");
+    assert_eq!(a.iter().filter(|x| x.as_str() == "encoder=RenCodeX").count(), 3, "{a:?}");
+
+    // Le tag du FICHIER est réécrit par le muxer : on ne l'envoie pas (argument inerte).
+    assert!(!has_pair(&a, "-metadata", "encoder=RenCodeX"), "{a:?}");
+    assert!(!has(&a, "-fflags"), "{a:?}");
+}
+
+#[test]
+fn encoder_rencodex_leaves_copied_tracks_alone() {
+    let mut job = rencodex_job();
+    job.video_mode = s("copy");
+    job.stream_audio_rules.insert(s("1"), audio_rule("copy", "aac"));      // jpn : copie
+    job.stream_audio_rules.insert(s("2"), audio_rule("reencode", "opus")); // fre : ré-encodé
+    let a = args_of(&job);
+
+    assert!(!has_pair(&a, "-metadata:s:v:0", "encoder=RenCodeX"), "vidéo copiée : {a:?}");
+    assert!(!has_pair(&a, "-metadata:s:a:0", "encoder=RenCodeX"), "audio copié : {a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "encoder=RenCodeX"), "{a:?}");
+    // Les `language=` existants des pistes sont toujours là.
+    assert!(has_pair(&a, "-metadata:s:a:0", "language=jpn"), "{a:?}");
+}
+
+#[test]
+fn encoder_rencodex_uses_the_all_audio_selector_in_the_fallback() {
+    // Aucune piste ne correspond aux langues → repli `-map 0:a` + `-c:a` global.
+    let mut job = rencodex_job();
+    job.audio_langs = vec![s("ger")];
+    let (a, warning) = build_ffmpeg_args(&job);
+
+    assert!(warning.is_some());
+    assert!(has_pair(&a, "-metadata:s:a", "encoder=RenCodeX"), "{a:?}");
+}
+
+#[test]
+fn encoder_rencodex_brands_converted_and_external_subtitles_only() {
+    let mut job = rencodex_job();
+    job.sub_langs = vec![s("fre"), s("eng")];
+    job.stream_subtitle_rules.insert(s("4"), sub_rule("copy", "srt"));    // s:0 copié
+    job.stream_subtitle_rules.insert(s("5"), sub_rule("convert", "srt")); // s:1 converti
+    job.external_subs = vec![ext_sub("/in/Movie.ger.srt", "ger", "", "subrip")]; // s:2 externe
+    let a = args_of(&job);
+
+    assert!(!has_pair(&a, "-metadata:s:s:0", "encoder=RenCodeX"), "ST copié : {a:?}");
+    assert!(has_pair(&a, "-metadata:s:s:1", "encoder=RenCodeX"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:s:2", "encoder=RenCodeX"), "{a:?}");
+}
+
+#[test]
+fn metadata_arguments_stay_before_the_output_options_and_the_output_path() {
+    let mut job = rencodex_job();
+    job.title_mode = s("cleaned");
+    job.cleaned_title = s("Film");
+    job.encoder_tag = s("none");
+    let a = args_of(&job);
+
+    assert_eq!(a.last().unwrap(), "/out/Movie.mkv");
+    assert_eq!(a[a.len() - 2], "-y");
+    assert!(has_pair(&a, "-fflags", "+bitexact"), "{a:?}");
+    assert!(has_pair(&a, "-metadata", "title=Film"), "{a:?}");
+    assert!(pos(&a, "-fflags") < pos(&a, "-f") && pos(&a, "-f") < pos(&a, "-progress"), "{a:?}");
+}
+
+#[test]
+fn metadata_settings_do_not_disturb_the_track_selection() {
+    let mut job = rencodex_job();
+    job.title_mode = s("clear");
+    let with = args_of(&job);
+    let without = args_of(&base_job());
+
+    assert_eq!(maps(&with), maps(&without));
+}
+
+// ── Fonctions pures ──────────────────────────────────────────────────────────
+
+#[test]
+fn title_metadata_args_table() {
+    let cases: [(&str, &str, Vec<&str>); 7] = [
+        ("keep", "Film", vec![]),
+        ("clear", "Film", vec!["-metadata", "title="]),
+        ("cleaned", "Film", vec!["-metadata", "title=Film"]),
+        ("cleaned", "", vec![]),
+        ("cleaned", "  Film  ", vec!["-metadata", "title=Film"]),
+        ("", "Film", vec![]),
+        ("CLEAR", "Film", vec![]), // sensible à la casse : une valeur hors contrat ne fait rien
+    ];
+    for (mode, title, expected) in cases {
+        assert_eq!(title_metadata_args(mode, title), expected, "{mode:?} / {title:?}");
+    }
+}
+
+#[test]
+fn title_with_equals_sign_and_quotes_is_a_single_argument() {
+    // Aucun shell : la valeur est un argument unique, `=` et guillemets compris.
+    let v = title_metadata_args("cleaned", "A=B \"C\" 'D'");
+    assert_eq!(v, vec!["-metadata".to_string(), "title=A=B \"C\" 'D'".to_string()]);
+}
+
+#[test]
+fn encoder_helpers_table() {
+    assert!(encoder_format_args("ffmpeg").is_empty());
+    assert!(encoder_format_args("rencodex").is_empty());
+    assert!(encoder_format_args("").is_empty());
+    assert_eq!(encoder_format_args("none"), vec!["-fflags", "+bitexact"]);
+
+    assert!(encoder_stream_args("ffmpeg", "v:0").is_empty());
+    assert!(encoder_stream_args("none", "v:0").is_empty());
+    assert_eq!(
+        encoder_stream_args("rencodex", "a:1"),
+        vec!["-metadata:s:a:1", "encoder=RenCodeX"]
+    );
+}
+
+#[test]
+fn sanitize_metadata_text_keeps_unicode_and_inner_spaces() {
+    assert_eq!(sanitize_metadata_text("  Amélie — 2001 \u{1F3AC}\n"), "Amélie — 2001 \u{1F3AC}");
+    assert_eq!(sanitize_metadata_text("a\u{0}b"), "ab");
+    assert_eq!(sanitize_metadata_text(""), "");
+}
+
+// ── Persistance / rétrocompatibilité des anciens JSON ────────────────────────
+
+#[test]
+fn legacy_encoding_prefs_load_with_the_historical_defaults() {
+    let p: EncodingPrefs = serde_json::from_str("{}").unwrap();
+    assert_eq!(p.title_mode, "keep");
+    assert_eq!(p.encoder_tag, "ffmpeg");
+    assert_eq!(EncodingPrefs::default().title_mode, "keep");
+    assert_eq!(EncodingPrefs::default().encoder_tag, "ffmpeg");
+}
+
+#[test]
+fn encoding_prefs_round_trip_the_metadata_settings() {
+    let p: EncodingPrefs =
+        serde_json::from_str(r#"{"title_mode":"cleaned","encoder_tag":"rencodex"}"#).unwrap();
+    let back: EncodingPrefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+    assert_eq!(back.title_mode, "cleaned");
+    assert_eq!(back.encoder_tag, "rencodex");
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

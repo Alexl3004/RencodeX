@@ -17,6 +17,8 @@ import type {
   AudioCodecRules,
   MultipassMode,
   ContainerFormat,
+  TitleMode,
+  EncoderTagMode,
   SubExtractFormat,
   SubExtractNaming,
   SubExtractPathMode,
@@ -51,6 +53,14 @@ import {
   type DefaultAudioRules,
 } from "../encoding/defaultAudio";
 import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
+import {
+  DEFAULT_ENCODER_TAG,
+  DEFAULT_TITLE_MODE,
+  isEncoderTagMode,
+  isTitleMode,
+  sanitizeEncoderTag,
+  sanitizeTitleMode,
+} from "../encoding/outputMetadata";
 import {
   defaultAutoRules,
   sanitizeAutoRules,
@@ -306,6 +316,8 @@ function _sanitizePresetPatch(p: any): Partial<EncodePreset> {
   if (typeof p.aqStrength === "number") out.aqStrength = p.aqStrength;
   if (VALID_MULTIPASS.has(p.multipass)) out.multipass = p.multipass;
   if (p.container === "mkv" || p.container === "mp4") out.container = p.container;
+  if (isTitleMode(p.titleMode)) out.titleMode = p.titleMode;
+  if (isEncoderTagMode(p.encoderTag)) out.encoderTag = p.encoderTag;
   if (Array.isArray(p.defaultAudioLangs))
     out.defaultAudioLangs = p.defaultAudioLangs.filter((l: unknown) => typeof l === "string");
   if (Array.isArray(p.defaultSubLangs))
@@ -390,6 +402,8 @@ function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
       aqStrength:      typeof p.aqStrength === "number" ? p.aqStrength : 8,
       multipass:       VALID_MULTIPASS.has(p.multipass) ? p.multipass : "disabled",
       container:       p.container === "mp4" || p.container === "mkv" ? p.container : undefined,
+      titleMode:       isTitleMode(p.titleMode) ? p.titleMode : undefined,
+      encoderTag:      isEncoderTagMode(p.encoderTag) ? p.encoderTag : undefined,
       defaultAudioLangs: Array.isArray(p.defaultAudioLangs)
         ? p.defaultAudioLangs.filter((l: unknown) => typeof l === "string")
         : undefined,
@@ -540,6 +554,9 @@ function createPrefsStore() {
   let aqStrength      = $state(8);
   let multipass       = $state<MultipassMode>("disabled");
   let container       = $state<ContainerFormat>("mkv");
+  // Métadonnées de sortie (Encodage › Conteneur). Défauts = comportement historique.
+  let titleMode       = $state<TitleMode>(DEFAULT_TITLE_MODE);
+  let encoderTag      = $state<EncoderTagMode>(DEFAULT_ENCODER_TAG);
 
   // Préréglages d'encodage créés par l'utilisateur (localStorage)
   let customPresets = $state<EncodePreset[]>(
@@ -610,6 +627,8 @@ function createPrefsStore() {
       aq_strength:             aqStrength,
       multipass,
       container,
+      title_mode:              titleMode,
+      encoder_tag:             encoderTag,
       sub_extract_format:      subExtractFormat,
       sub_extract_naming:      subExtractNaming,
       sub_extract_path_mode:   subExtractPathMode,
@@ -670,6 +689,8 @@ function createPrefsStore() {
         aq_strength: number;
         multipass: string;
         container: string;
+        title_mode?: string;
+        encoder_tag?: string;
         sub_extract_format?: string;
         sub_extract_naming?: string;
         sub_extract_path_mode?: string;
@@ -817,6 +838,9 @@ function createPrefsStore() {
       )
         multipass = p.multipass;
       if (p.container === "mkv" || p.container === "mp4") container = p.container;
+      // Absent (ancienne config) ou inconnu → comportement historique.
+      titleMode  = sanitizeTitleMode(p.title_mode);
+      encoderTag = sanitizeEncoderTag(p.encoder_tag);
       if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
         subExtractFormat = p.sub_extract_format;
       if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")
@@ -897,6 +921,8 @@ function createPrefsStore() {
   /** Options additionnelles embarquées dans un préréglage lors de sa création/mise à jour. */
   interface PresetExtraOptions {
     includeContainer?: boolean;
+    /** Titre + mention « encodeur » de la sortie (les deux vont ensemble). */
+    includeMetadata?:  boolean;
     includeLangs?:     boolean;
     includeNaming?:    boolean;
   }
@@ -904,6 +930,8 @@ function createPrefsStore() {
   function _extraFields(opts?: PresetExtraOptions) {
     return {
       container:         opts?.includeContainer ? container : undefined,
+      titleMode:         opts?.includeMetadata ? titleMode : undefined,
+      encoderTag:        opts?.includeMetadata ? encoderTag : undefined,
       defaultAudioLangs: opts?.includeLangs ? [...defaultAudioLangs] : undefined,
       defaultSubLangs:   opts?.includeLangs ? [...defaultSubLangs] : undefined,
       defaultSubLang:    opts?.includeLangs ? defaultSubLang : undefined,
@@ -944,6 +972,7 @@ function createPrefsStore() {
     if (!existing) return;
     const resolvedOpts = opts ?? {
       includeContainer: existing.container !== undefined,
+      includeMetadata: existing.titleMode !== undefined || existing.encoderTag !== undefined,
       includeLangs: existing.defaultAudioLangs !== undefined || existing.defaultSubLangs !== undefined || existing.defaultSubLang !== undefined || existing.defaultAudioRules !== undefined,
       includeNaming: existing.useTemplate !== undefined || existing.namingTemplates !== undefined,
     };
@@ -1139,6 +1168,7 @@ function createPrefsStore() {
       spatialAq, temporalAq, aqStrength, multipass,
       container, defaultSubLang,
       defaultAudioRules: defaultAudio,
+      titleMode, encoderTag,
     };
   }
 
@@ -1170,6 +1200,8 @@ function createPrefsStore() {
 
     // ── Champs optionnels : n'appliqués que si le préréglage les embarque ────
     if (p.container !== undefined) container = p.container;
+    if (p.titleMode  !== undefined) titleMode  = p.titleMode;
+    if (p.encoderTag !== undefined) encoderTag = p.encoderTag;
     if (p.defaultAudioLangs !== undefined) defaultAudioLangs = [...p.defaultAudioLangs];
     if (p.defaultSubLangs   !== undefined) defaultSubLangs   = [...p.defaultSubLangs];
     if (p.defaultSubLang    !== undefined) defaultSubLang    = p.defaultSubLang;
@@ -1270,6 +1302,16 @@ function createPrefsStore() {
   function setAqStrength(v: number)         { aqStrength = v;       _markCustom(); schedule(); }
   function setMultipass(v: MultipassMode)   { multipass = v;        _markCustom(); schedule(); }
   function setContainer(v: ContainerFormat) { container = v;        schedule(); }
+  function setTitleMode(v: TitleMode) {
+    if (!isTitleMode(v)) return;
+    titleMode = v;
+    schedule();
+  }
+  function setEncoderTag(v: EncoderTagMode) {
+    if (!isEncoderTagMode(v)) return;
+    encoderTag = v;
+    schedule();
+  }
 
   function setSubExtractFormat(v: SubExtractFormat)    { subExtractFormat = v;     schedule(); }
   function setSubExtractNaming(v: SubExtractNaming)    { subExtractNaming = v;     schedule(); }
@@ -1417,6 +1459,8 @@ function createPrefsStore() {
     aqStrength         = base.aqStrength;
     multipass          = base.multipass;
     container          = base.container ?? "mkv";
+    titleMode          = base.titleMode  ?? DEFAULT_TITLE_MODE;
+    encoderTag         = base.encoderTag ?? DEFAULT_ENCODER_TAG;
 
     seasonEpisodeFormat  = "S01E01";
     episodeFormat        = "EP1180";
@@ -1517,6 +1561,8 @@ function createPrefsStore() {
     get aqStrength()           { return aqStrength; },
     get multipass()            { return multipass; },
     get container()            { return container; },
+    get titleMode()            { return titleMode; },
+    get encoderTag()           { return encoderTag; },
     get subExtractFormat()     { return subExtractFormat; },
     get subExtractNaming()     { return subExtractNaming; },
     get subExtractPathMode()   { return subExtractPathMode; },
@@ -1602,6 +1648,8 @@ function createPrefsStore() {
     setAqStrength,
     setMultipass,
     setContainer,
+    setTitleMode,
+    setEncoderTag,
     setSubExtractFormat,
     setSubExtractNaming,
     setSubExtractPathMode,

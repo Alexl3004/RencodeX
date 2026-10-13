@@ -5,14 +5,16 @@
 // Écriture : prefs.settingsFor() · lecture : buildJob, noms de sortie, estimations, UI.
 //
 // Périmètre : seuls les réglages qui décident COMMENT un fichier est encodé sont
-// surchargés (vidéo, audio, conteneur, piste par défaut). Les langues à garder
+// surchargés (vidéo, audio, conteneur, métadonnées de sortie, piste par défaut). Les langues à garder
 // (déjà par fichier) et le nommage (global) ne sont jamais touchés.
 
 import type {
   AudioCodecRules,
   ContainerFormat,
   EncodePreset,
+  EncoderTagMode,
   MultipassMode,
+  TitleMode,
   VideoMode,
 } from "../types";
 import { cloneDefaultAudioRules, type DefaultAudioRules } from "./defaultAudio";
@@ -31,6 +33,10 @@ export interface EncodeSettings {
   container:         ContainerFormat;
   defaultSubLang:    string;
   defaultAudioRules: DefaultAudioRules;
+  /** Titre du fichier de sortie (conservé / vidé / nom nettoyé). */
+  titleMode:         TitleMode;
+  /** Mention « encodeur » de la sortie (FFmpeg / RenCodeX / supprimée). */
+  encoderTag:        EncoderTagMode;
 }
 
 /** Applique `p` sur `base` ; les champs optionnels absents du préréglage sont conservés. */
@@ -52,6 +58,8 @@ export function overlayPreset(base: EncodeSettings, p: EncodePreset | null | und
       p.defaultAudioRules !== undefined
         ? cloneDefaultAudioRules(p.defaultAudioRules)
         : base.defaultAudioRules,
+    titleMode:       p.titleMode  ?? base.titleMode,
+    encoderTag:      p.encoderTag ?? base.encoderTag,
   };
 }
 

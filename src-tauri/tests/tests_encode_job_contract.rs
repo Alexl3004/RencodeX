@@ -101,6 +101,11 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     assert_eq!(j.default_sub_lang, "fre");
     assert_eq!(j.media_kind, "movie");
 
+    // Métadonnées de sortie : valeurs NON par défaut (défauts = "keep" / "" / "ffmpeg").
+    assert_eq!(j.title_mode, "cleaned");
+    assert_eq!(j.cleaned_title, "Film (2020)");
+    assert_eq!(j.encoder_tag, "rencodex");
+
     assert_eq!(j.external_subs.len(), 2);
     assert_eq!(j.external_subs[0].language, "eng");
     assert_eq!(j.external_subs[0].title, "English");
@@ -121,6 +126,29 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     assert_eq!(j.stream_subtitle_rules["4"].target_codec, "srt");
 
     assert_eq!(j.streams[2].region.as_deref(), Some("FR"));
+}
+
+#[test]
+fn legacy_job_without_metadata_fields_gets_the_historical_behaviour() {
+    // Un job sérialisé avant ce réglage (file d'attente persistée, ancien front) doit
+    // rester valide et produire EXACTEMENT la commande d'avant : titre conservé, FFmpeg
+    // libre d'écrire sa mention.
+    let mut v = fixture_value();
+    for field in ["title_mode", "cleaned_title", "encoder_tag"] {
+        v.as_object_mut().unwrap().remove(field);
+    }
+    let j: EncodeJob = serde_json::from_value(v).expect("les champs métadonnées sont optionnels");
+
+    assert_eq!(j.title_mode, "keep");
+    assert_eq!(j.cleaned_title, "");
+    assert_eq!(j.encoder_tag, "ffmpeg");
+
+    let (a, _) = build_ffmpeg_args(&j);
+    // Aucune métadonnée de niveau FICHIER (`-metadata` nu ; les `-metadata:s:…` des pistes,
+    // comme le titre du ST externe, sont normaux) et aucun tag `encoder`.
+    assert!(!a.iter().any(|x| x == "-metadata"), "{a:?}");
+    assert!(!a.iter().any(|x| x.starts_with("encoder=")), "{a:?}");
+    assert!(!a.iter().any(|x| x == "-fflags"), "{a:?}");
 }
 
 #[test]
@@ -192,6 +220,17 @@ fn fixture_job_produces_the_expected_ffmpeg_command() {
     // ST par défaut « fre » : seule piste fre = la forcée (index 0) → repli.
     assert!(has_pair(&a, "-disposition:s:0", "+default"));
     assert!(has_pair(&a, "-disposition:s:1", "-default"));
+
+    // Métadonnées de sortie : titre nettoyé + marque « RenCodeX » sur les pistes ENCODÉES
+    // (vidéo, audio #2 ré-encodé en opus, ST #4 converti, 2 ST externes) — pas sur les copies.
+    assert!(has_pair(&a, "-metadata", "title=Film (2020)"));
+    assert!(has_pair(&a, "-metadata:s:v:0", "encoder=RenCodeX"));
+    assert!(!has_pair(&a, "-metadata:s:a:0", "encoder=RenCodeX"), "audio copié");
+    assert!(has_pair(&a, "-metadata:s:a:1", "encoder=RenCodeX"));
+    assert!(!has_pair(&a, "-metadata:s:s:0", "encoder=RenCodeX"), "ST copié");
+    assert!(has_pair(&a, "-metadata:s:s:1", "encoder=RenCodeX"));
+    assert!(has_pair(&a, "-metadata:s:s:2", "encoder=RenCodeX"));
+    assert!(has_pair(&a, "-metadata:s:s:3", "encoder=RenCodeX"));
 
     assert!(has_pair(&a, "-f", "matroska"));
     assert_eq!(a.last().unwrap(), "D:\\out\\Film (2020).mkv");
