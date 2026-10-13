@@ -19,6 +19,8 @@ import type {
   ContainerFormat,
   TitleMode,
   EncoderTagMode,
+  TrackTitleMode,
+  ChaptersMode,
   SubExtractFormat,
   SubExtractNaming,
   SubExtractPathMode,
@@ -54,12 +56,19 @@ import {
 } from "../encoding/defaultAudio";
 import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 import {
+  DEFAULT_CHAPTERS_MODE,
   DEFAULT_ENCODER_TAG,
   DEFAULT_TITLE_MODE,
+  DEFAULT_TRACK_TITLE_MODE,
+  hasMetadataSettings,
+  isChaptersMode,
   isEncoderTagMode,
   isTitleMode,
+  isTrackTitleMode,
+  sanitizeChaptersMode,
   sanitizeEncoderTag,
   sanitizeTitleMode,
+  sanitizeTrackTitleMode,
 } from "../encoding/outputMetadata";
 import {
   defaultAutoRules,
@@ -318,6 +327,8 @@ function _sanitizePresetPatch(p: any): Partial<EncodePreset> {
   if (p.container === "mkv" || p.container === "mp4") out.container = p.container;
   if (isTitleMode(p.titleMode)) out.titleMode = p.titleMode;
   if (isEncoderTagMode(p.encoderTag)) out.encoderTag = p.encoderTag;
+  if (isTrackTitleMode(p.trackTitleMode)) out.trackTitleMode = p.trackTitleMode;
+  if (isChaptersMode(p.chaptersMode)) out.chaptersMode = p.chaptersMode;
   if (Array.isArray(p.defaultAudioLangs))
     out.defaultAudioLangs = p.defaultAudioLangs.filter((l: unknown) => typeof l === "string");
   if (Array.isArray(p.defaultSubLangs))
@@ -404,6 +415,8 @@ function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
       container:       p.container === "mp4" || p.container === "mkv" ? p.container : undefined,
       titleMode:       isTitleMode(p.titleMode) ? p.titleMode : undefined,
       encoderTag:      isEncoderTagMode(p.encoderTag) ? p.encoderTag : undefined,
+      trackTitleMode:  isTrackTitleMode(p.trackTitleMode) ? p.trackTitleMode : undefined,
+      chaptersMode:    isChaptersMode(p.chaptersMode) ? p.chaptersMode : undefined,
       defaultAudioLangs: Array.isArray(p.defaultAudioLangs)
         ? p.defaultAudioLangs.filter((l: unknown) => typeof l === "string")
         : undefined,
@@ -557,6 +570,8 @@ function createPrefsStore() {
   // Métadonnées de sortie (Encodage › Conteneur). Défauts = comportement historique.
   let titleMode       = $state<TitleMode>(DEFAULT_TITLE_MODE);
   let encoderTag      = $state<EncoderTagMode>(DEFAULT_ENCODER_TAG);
+  let trackTitleMode  = $state<TrackTitleMode>(DEFAULT_TRACK_TITLE_MODE);
+  let chaptersMode    = $state<ChaptersMode>(DEFAULT_CHAPTERS_MODE);
 
   // Préréglages d'encodage créés par l'utilisateur (localStorage)
   let customPresets = $state<EncodePreset[]>(
@@ -629,6 +644,8 @@ function createPrefsStore() {
       container,
       title_mode:              titleMode,
       encoder_tag:             encoderTag,
+      track_title_mode:        trackTitleMode,
+      chapters_mode:           chaptersMode,
       sub_extract_format:      subExtractFormat,
       sub_extract_naming:      subExtractNaming,
       sub_extract_path_mode:   subExtractPathMode,
@@ -691,6 +708,8 @@ function createPrefsStore() {
         container: string;
         title_mode?: string;
         encoder_tag?: string;
+        track_title_mode?: string;
+        chapters_mode?: string;
         sub_extract_format?: string;
         sub_extract_naming?: string;
         sub_extract_path_mode?: string;
@@ -841,6 +860,8 @@ function createPrefsStore() {
       // Absent (ancienne config) ou inconnu → comportement historique.
       titleMode  = sanitizeTitleMode(p.title_mode);
       encoderTag = sanitizeEncoderTag(p.encoder_tag);
+      trackTitleMode = sanitizeTrackTitleMode(p.track_title_mode);
+      chaptersMode   = sanitizeChaptersMode(p.chapters_mode);
       if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
         subExtractFormat = p.sub_extract_format;
       if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")
@@ -932,6 +953,8 @@ function createPrefsStore() {
       container:         opts?.includeContainer ? container : undefined,
       titleMode:         opts?.includeMetadata ? titleMode : undefined,
       encoderTag:        opts?.includeMetadata ? encoderTag : undefined,
+      trackTitleMode:    opts?.includeMetadata ? trackTitleMode : undefined,
+      chaptersMode:      opts?.includeMetadata ? chaptersMode : undefined,
       defaultAudioLangs: opts?.includeLangs ? [...defaultAudioLangs] : undefined,
       defaultSubLangs:   opts?.includeLangs ? [...defaultSubLangs] : undefined,
       defaultSubLang:    opts?.includeLangs ? defaultSubLang : undefined,
@@ -972,7 +995,7 @@ function createPrefsStore() {
     if (!existing) return;
     const resolvedOpts = opts ?? {
       includeContainer: existing.container !== undefined,
-      includeMetadata: existing.titleMode !== undefined || existing.encoderTag !== undefined,
+      includeMetadata: hasMetadataSettings(existing),
       includeLangs: existing.defaultAudioLangs !== undefined || existing.defaultSubLangs !== undefined || existing.defaultSubLang !== undefined || existing.defaultAudioRules !== undefined,
       includeNaming: existing.useTemplate !== undefined || existing.namingTemplates !== undefined,
     };
@@ -1168,7 +1191,7 @@ function createPrefsStore() {
       spatialAq, temporalAq, aqStrength, multipass,
       container, defaultSubLang,
       defaultAudioRules: defaultAudio,
-      titleMode, encoderTag,
+      titleMode, encoderTag, trackTitleMode, chaptersMode,
     };
   }
 
@@ -1202,6 +1225,8 @@ function createPrefsStore() {
     if (p.container !== undefined) container = p.container;
     if (p.titleMode  !== undefined) titleMode  = p.titleMode;
     if (p.encoderTag !== undefined) encoderTag = p.encoderTag;
+    if (p.trackTitleMode !== undefined) trackTitleMode = p.trackTitleMode;
+    if (p.chaptersMode   !== undefined) chaptersMode   = p.chaptersMode;
     if (p.defaultAudioLangs !== undefined) defaultAudioLangs = [...p.defaultAudioLangs];
     if (p.defaultSubLangs   !== undefined) defaultSubLangs   = [...p.defaultSubLangs];
     if (p.defaultSubLang    !== undefined) defaultSubLang    = p.defaultSubLang;
@@ -1310,6 +1335,16 @@ function createPrefsStore() {
   function setEncoderTag(v: EncoderTagMode) {
     if (!isEncoderTagMode(v)) return;
     encoderTag = v;
+    schedule();
+  }
+  function setTrackTitleMode(v: TrackTitleMode) {
+    if (!isTrackTitleMode(v)) return;
+    trackTitleMode = v;
+    schedule();
+  }
+  function setChaptersMode(v: ChaptersMode) {
+    if (!isChaptersMode(v)) return;
+    chaptersMode = v;
     schedule();
   }
 
@@ -1461,6 +1496,8 @@ function createPrefsStore() {
     container          = base.container ?? "mkv";
     titleMode          = base.titleMode  ?? DEFAULT_TITLE_MODE;
     encoderTag         = base.encoderTag ?? DEFAULT_ENCODER_TAG;
+    trackTitleMode     = base.trackTitleMode ?? DEFAULT_TRACK_TITLE_MODE;
+    chaptersMode       = base.chaptersMode   ?? DEFAULT_CHAPTERS_MODE;
 
     seasonEpisodeFormat  = "S01E01";
     episodeFormat        = "EP1180";
@@ -1563,6 +1600,8 @@ function createPrefsStore() {
     get container()            { return container; },
     get titleMode()            { return titleMode; },
     get encoderTag()           { return encoderTag; },
+    get trackTitleMode()       { return trackTitleMode; },
+    get chaptersMode()         { return chaptersMode; },
     get subExtractFormat()     { return subExtractFormat; },
     get subExtractNaming()     { return subExtractNaming; },
     get subExtractPathMode()   { return subExtractPathMode; },
@@ -1650,6 +1689,8 @@ function createPrefsStore() {
     setContainer,
     setTitleMode,
     setEncoderTag,
+    setTrackTitleMode,
+    setChaptersMode,
     setSubExtractFormat,
     setSubExtractNaming,
     setSubExtractPathMode,

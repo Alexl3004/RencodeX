@@ -1258,7 +1258,7 @@ mod tests_lang_tags {
         let s = rencodex::models::StreamInfo {
             index: 1, codec_type: "audio".into(), codec_name: "aac".into(),
             language: "fre".into(), width: None, height: None, title: String::new(),
-            region: Some("CA".into()),
+            region: Some("CA".into()), channels: None,
         };
         assert_eq!(s.language, "fre");
     }

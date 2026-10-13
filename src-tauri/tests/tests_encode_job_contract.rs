@@ -106,6 +106,12 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     assert_eq!(j.cleaned_title, "Film (2020)");
     assert_eq!(j.encoder_tag, "rencodex");
 
+    // Titres des pistes audio et chapitres : valeurs NON par défaut (défauts = "keep" / "keep").
+    assert_eq!(j.track_title_mode, "normalize");
+    assert_eq!(j.chapters_mode, "remove");
+    assert_eq!(j.streams[1].channels, Some(2));
+    assert_eq!(j.streams[2].channels, Some(6));
+
     assert_eq!(j.external_subs.len(), 2);
     assert_eq!(j.external_subs[0].language, "eng");
     assert_eq!(j.external_subs[0].title, "English");
@@ -134,7 +140,7 @@ fn legacy_job_without_metadata_fields_gets_the_historical_behaviour() {
     // rester valide et produire EXACTEMENT la commande d'avant : titre conservé, FFmpeg
     // libre d'écrire sa mention.
     let mut v = fixture_value();
-    for field in ["title_mode", "cleaned_title", "encoder_tag"] {
+    for field in ["title_mode", "cleaned_title", "encoder_tag", "track_title_mode", "chapters_mode"] {
         v.as_object_mut().unwrap().remove(field);
     }
     let j: EncodeJob = serde_json::from_value(v).expect("les champs métadonnées sont optionnels");
@@ -142,6 +148,8 @@ fn legacy_job_without_metadata_fields_gets_the_historical_behaviour() {
     assert_eq!(j.title_mode, "keep");
     assert_eq!(j.cleaned_title, "");
     assert_eq!(j.encoder_tag, "ffmpeg");
+    assert_eq!(j.track_title_mode, "keep");
+    assert_eq!(j.chapters_mode, "keep");
 
     let (a, _) = build_ffmpeg_args(&j);
     // Aucune métadonnée de niveau FICHIER (`-metadata` nu ; les `-metadata:s:…` des pistes,
@@ -149,6 +157,9 @@ fn legacy_job_without_metadata_fields_gets_the_historical_behaviour() {
     assert!(!a.iter().any(|x| x == "-metadata"), "{a:?}");
     assert!(!a.iter().any(|x| x.starts_with("encoder=")), "{a:?}");
     assert!(!a.iter().any(|x| x == "-fflags"), "{a:?}");
+    // Ni titre de piste audio, ni suppression des chapitres.
+    assert!(!a.iter().any(|x| x.starts_with("title=") && x != "title=English"), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
 }
 
 #[test]
@@ -231,6 +242,12 @@ fn fixture_job_produces_the_expected_ffmpeg_command() {
     assert!(has_pair(&a, "-metadata:s:s:1", "encoder=RenCodeX"));
     assert!(has_pair(&a, "-metadata:s:s:2", "encoder=RenCodeX"));
     assert!(has_pair(&a, "-metadata:s:s:3", "encoder=RenCodeX"));
+
+    // Titres des pistes audio normalisés (langue + canaux) et chapitres supprimés.
+    assert!(has_pair(&a, "-metadata:s:a:0", "title=Japonais 2.0"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "title=Français 5.1"), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "-1"), "{a:?}");
+    assert!(has_pair(&a, "-map_metadata", "0"), "{a:?}");
 
     assert!(has_pair(&a, "-f", "matroska"));
     assert_eq!(a.last().unwrap(), "D:\\out\\Film (2020).mkv");

@@ -38,6 +38,17 @@ describe("comparePresets", () => {
     expect(get(comparePresets(base, both), "metadata").diff).toBe(true);
   });
 
+  it("compare aussi les titres de pistes et les chapitres quand ils sont embarqués", () => {
+    const withTracks = { ...base, titleMode: "keep", encoderTag: "ffmpeg", trackTitleMode: "normalize", chaptersMode: "remove" } as EncodePreset;
+    const legacy = { ...base, titleMode: "keep", encoderTag: "ffmpeg" } as EncodePreset;
+    const r = comparePresets(legacy, withTracks);
+    expect(get(r, "metadata")).toMatchObject({
+      a: "Titre conservé · Encodeur FFmpeg",
+      b: "Titre conservé · Encodeur FFmpeg · Titres pistes normalisés · Chapitres supprimés",
+      diff: true,
+    });
+  });
+
   it("en mode copie, les réglages vidéo valent « — »", () => {
     const r = comparePresets(base, { ...base, videoMode: "copy" });
     expect(get(r, "mode").diff).toBe(true);

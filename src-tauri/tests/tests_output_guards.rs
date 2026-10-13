@@ -55,6 +55,8 @@ fn job(id: &str, input: &str, output: &str) -> EncodeJob {
         title_mode: "keep".to_string(),
         cleaned_title: String::new(),
         encoder_tag: "ffmpeg".to_string(),
+        track_title_mode: "keep".to_string(),
+        chapters_mode: "keep".to_string(),
     }
 }
 

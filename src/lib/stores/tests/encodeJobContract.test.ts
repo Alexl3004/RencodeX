@@ -30,7 +30,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 const { encodingStore } = await import("../encoding/encoding.store.svelte");
 const { filesStore } = await import("../files/files.store.svelte");
 const { prefs } = await import("../prefs/prefs.store.svelte");
-import { ENCODER_TAG_MODES, TITLE_MODES } from "../types";
+import { CHAPTERS_MODES, ENCODER_TAG_MODES, TITLE_MODES, TRACK_TITLE_MODES } from "../types";
 
 import type { AppFile } from "../types";
 
@@ -52,8 +52,8 @@ function makeFile(): AppFile {
     sub_langs: ["fre", "eng"],
     streams: [
       { index: 0, codec_type: "video", codec_name: "hevc", language: "und", width: 3840, height: 2160, title: "" },
-      { index: 1, codec_type: "audio", codec_name: "eac3", language: "jpn", title: "Japonais" },
-      { index: 2, codec_type: "audio", codec_name: "ac3", language: "fre", title: "Français (VFF)", region: "FR" },
+      { index: 1, codec_type: "audio", codec_name: "eac3", language: "jpn", title: "Japonais", channels: 2 },
+      { index: 2, codec_type: "audio", codec_name: "ac3", language: "fre", title: "Français (VFF)", region: "FR", channels: 6 },
       { index: 3, codec_type: "subtitle", codec_name: "subrip", language: "fre", title: "Forced" },
       { index: 4, codec_type: "subtitle", codec_name: "ass", language: "eng", title: "" },
     ],
@@ -87,6 +87,8 @@ beforeEach(() => {
   // Les réglages sont globaux : on repart toujours du comportement historique.
   prefs.setTitleMode("keep");
   prefs.setEncoderTag("ffmpeg");
+  prefs.setTrackTitleMode("keep");
+  prefs.setChaptersMode("keep");
 });
 
 describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.json", () => {
@@ -213,6 +215,67 @@ describe("métadonnées de sortie (titre + mention encodeur) dans le job", () =>
     const without = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
     expect(without.title_mode).toBe("keep");
     expect(without.encoder_tag).toBe("ffmpeg");
+
+    prefs.deleteEncodePreset(preset.id);
+  });
+});
+
+describe("titres des pistes audio et chapitres dans le job", () => {
+  it("la fixture n'utilise que des valeurs valides côté front", () => {
+    expect(TRACK_TITLE_MODES).toContain(contract.track_title_mode);
+    expect(CHAPTERS_MODES).toContain(contract.chapters_mode);
+  });
+
+  it("la fixture exerce des valeurs NON par défaut (un champ renommé ne passerait pas inaperçu)", () => {
+    expect(contract.track_title_mode).not.toBe("keep");
+    expect(contract.chapters_mode).not.toBe("keep");
+  });
+
+  it("les pistes audio de la fixture portent le nombre de canaux (titre « normalisé »)", () => {
+    const audio = contract.streams.filter((s) => s.codec_type === "audio");
+    expect(audio.length).toBeGreaterThan(0);
+    for (const s of audio) expect(typeof (s as { channels?: number }).channels).toBe("number");
+  });
+
+  it("par défaut : comportement historique (titres conservés, chapitres conservés)", async () => {
+    const job = await wireJob();
+    expect(job.track_title_mode).toBe("keep");
+    expect(job.chapters_mode).toBe("keep");
+  });
+
+  it("transmet les réglages globaux", async () => {
+    prefs.setTrackTitleMode("normalize");
+    prefs.setChaptersMode("remove");
+    const job = await wireJob();
+    expect(job.track_title_mode).toBe("normalize");
+    expect(job.chapters_mode).toBe("remove");
+  });
+
+  it("transmet le nombre de canaux des pistes audio tel que reçu de l'analyse", async () => {
+    const job = await wireJob();
+    const streams = job.streams as Json[];
+    expect(streams.find((s) => s.index === 1)!.channels).toBe(2);
+    expect(streams.find((s) => s.index === 2)!.channels).toBe(6);
+  });
+
+  it("un préréglage propre au fichier qui embarque les métadonnées l'emporte sur les réglages globaux", async () => {
+    prefs.setTrackTitleMode("clear");
+    prefs.setChaptersMode("remove");
+    const preset = prefs.saveEncodePreset("Pistes contrat", { includeMetadata: true })!;
+
+    prefs.setTrackTitleMode("keep");
+    prefs.setChaptersMode("keep");
+
+    invokeMock.mockResolvedValue({ command: "", multiline: "", warning: null });
+    await encodingStore.previewCommand({ ...makeFile(), preset_id: preset.id } as AppFile, "D:\\out");
+    const withPreset = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
+    expect(withPreset.track_title_mode).toBe("clear");
+    expect(withPreset.chapters_mode).toBe("remove");
+
+    await encodingStore.previewCommand(makeFile(), "D:\\out");
+    const without = (invokeMock.mock.calls.at(-1)![1] as { job: Json }).job;
+    expect(without.track_title_mode).toBe("keep");
+    expect(without.chapters_mode).toBe("keep");
 
     prefs.deleteEncodePreset(preset.id);
   });

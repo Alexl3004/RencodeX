@@ -1,22 +1,29 @@
 // outputMetadata.ts
-// Métadonnées du fichier de sortie : titre + mention « encodeur ».
+// Métadonnées du fichier de sortie : titre + mention « encodeur » + titres des pistes audio + chapitres.
 // Pur (aucune dépendance Svelte / Tauri) → testable seul.
 // Utilisé par : l'onglet Conteneur, la comparaison de préréglages, la validation
 // des préférences et des préréglages (valeurs inconnues → défaut sûr).
 //
 // ⚠ Pendant Rust : `title_metadata_args` / `encoder_*_args` dans `services/media.rs`.
-//   Les valeurs de `TitleMode` / `EncoderTagMode` sont celles du contrat `EncodeJob`.
+//   `audio_title_args` / `chapters_map_value` pour les titres de pistes et les chapitres.
+//   Les valeurs de `TitleMode` / `EncoderTagMode` / `TrackTitleMode` / `ChaptersMode` sont celles du contrat `EncodeJob`.
 
 import {
+  CHAPTERS_MODES,
   ENCODER_TAG_MODES,
   TITLE_MODES,
+  TRACK_TITLE_MODES,
+  type ChaptersMode,
   type EncoderTagMode,
   type TitleMode,
+  type TrackTitleMode,
 } from "../types";
 
 /** Défauts = comportement historique de l'application (rétrocompatibilité). */
 export const DEFAULT_TITLE_MODE: TitleMode = "keep";
 export const DEFAULT_ENCODER_TAG: EncoderTagMode = "ffmpeg";
+export const DEFAULT_TRACK_TITLE_MODE: TrackTitleMode = "keep";
+export const DEFAULT_CHAPTERS_MODE: ChaptersMode = "keep";
 
 /** Texte écrit dans le tag `encoder` des pistes encodées (mode « rencodex »). */
 export const ENCODER_BRAND = "RenCodeX";
@@ -30,12 +37,28 @@ export function isEncoderTagMode(v: unknown): v is EncoderTagMode {
 }
 
 /** Valeur valide ou défaut sûr (anciennes configs, fichier importé abîmé). */
+export function isTrackTitleMode(v: unknown): v is TrackTitleMode {
+  return typeof v === "string" && (TRACK_TITLE_MODES as readonly string[]).includes(v);
+}
+
+export function isChaptersMode(v: unknown): v is ChaptersMode {
+  return typeof v === "string" && (CHAPTERS_MODES as readonly string[]).includes(v);
+}
+
 export function sanitizeTitleMode(v: unknown): TitleMode {
   return isTitleMode(v) ? v : DEFAULT_TITLE_MODE;
 }
 
 export function sanitizeEncoderTag(v: unknown): EncoderTagMode {
   return isEncoderTagMode(v) ? v : DEFAULT_ENCODER_TAG;
+}
+
+export function sanitizeTrackTitleMode(v: unknown): TrackTitleMode {
+  return isTrackTitleMode(v) ? v : DEFAULT_TRACK_TITLE_MODE;
+}
+
+export function sanitizeChaptersMode(v: unknown): ChaptersMode {
+  return isChaptersMode(v) ? v : DEFAULT_CHAPTERS_MODE;
 }
 
 export interface MetadataOption<T extends string> {
@@ -87,6 +110,41 @@ export const ENCODER_OPTIONS: readonly MetadataOption<EncoderTagMode>[] = [
   },
 ];
 
+export const TRACK_TITLE_OPTIONS: readonly MetadataOption<TrackTitleMode>[] = [
+  {
+    id: "keep",
+    label: "Conserver",
+    badge: "Par défaut",
+    desc: "Les titres des pistes audio de la source sont repris tels quels.",
+  },
+  {
+    id: "clear",
+    label: "Effacer",
+    desc: "Aucun titre sur les pistes audio : les lecteurs affichent la langue.",
+  },
+  {
+    id: "normalize",
+    label: "Normaliser",
+    desc:
+      "Titre uniforme « Langue + canaux » : « Français 5.1 », « Anglais 2.0 »… " +
+      "Une piste de langue inconnue garde son titre d'origine.",
+  },
+];
+
+export const CHAPTERS_OPTIONS: readonly MetadataOption<ChaptersMode>[] = [
+  {
+    id: "keep",
+    label: "Conserver",
+    badge: "Par défaut",
+    desc: "Les chapitres de la source sont repris dans le fichier de sortie.",
+  },
+  {
+    id: "remove",
+    label: "Supprimer",
+    desc: "Aucun chapitre dans le fichier de sortie.",
+  },
+];
+
 const TITLE_SHORT: Record<TitleMode, string> = {
   keep: "Titre conservé",
   clear: "Titre vidé",
@@ -99,6 +157,25 @@ const ENCODER_SHORT: Record<EncoderTagMode, string> = {
   none: "Encodeur sans version",
 };
 
+const TRACK_TITLE_SHORT: Record<TrackTitleMode, string> = {
+  keep: "Titres pistes conservés",
+  clear: "Titres pistes effacés",
+  normalize: "Titres pistes normalisés",
+};
+
+const CHAPTERS_SHORT: Record<ChaptersMode, string> = {
+  keep: "Chapitres conservés",
+  remove: "Chapitres supprimés",
+};
+
+export function trackTitleModeLabel(m: TrackTitleMode): string {
+  return TRACK_TITLE_SHORT[m];
+}
+
+export function chaptersModeLabel(m: ChaptersMode): string {
+  return CHAPTERS_SHORT[m];
+}
+
 export function titleModeLabel(m: TitleMode): string {
   return TITLE_SHORT[m];
 }
@@ -109,14 +186,43 @@ export function encoderTagLabel(m: EncoderTagMode): string {
 
 /**
  * Résumé court des métadonnées d'un préréglage, pour la comparaison et les badges.
- * Les deux réglages sont embarqués ensemble ; tous deux absents → « Inchangé ».
+ * Les réglages sont embarqués ensemble ; tous absents → « Inchangé ».
+ *
+ * Titres de pistes et chapitres ne sont ajoutés que s'ils sont embarqués : un préréglage
+ * enregistré avant ces réglages garde exactement son ancien résumé.
  */
-export function metadataSummary(titleMode?: TitleMode, encoderTag?: EncoderTagMode): string {
-  if (titleMode === undefined && encoderTag === undefined) return "Inchangé";
-  return [
+export function metadataSummary(
+  titleMode?: TitleMode,
+  encoderTag?: EncoderTagMode,
+  trackTitleMode?: TrackTitleMode,
+  chaptersMode?: ChaptersMode,
+): string {
+  if (
+    titleMode === undefined && encoderTag === undefined &&
+    trackTitleMode === undefined && chaptersMode === undefined
+  ) {
+    return "Inchangé";
+  }
+  const parts = [
     titleModeLabel(titleMode ?? DEFAULT_TITLE_MODE),
     encoderTagLabel(encoderTag ?? DEFAULT_ENCODER_TAG),
-  ].join(" · ");
+  ];
+  if (trackTitleMode !== undefined) parts.push(trackTitleModeLabel(trackTitleMode));
+  if (chaptersMode !== undefined) parts.push(chaptersModeLabel(chaptersMode));
+  return parts.join(" · ");
+}
+
+/** Ce préréglage embarque-t-il au moins un réglage de métadonnées de sortie ? */
+export function hasMetadataSettings(p: {
+  titleMode?: TitleMode;
+  encoderTag?: EncoderTagMode;
+  trackTitleMode?: TrackTitleMode;
+  chaptersMode?: ChaptersMode;
+}): boolean {
+  return (
+    p.titleMode !== undefined || p.encoderTag !== undefined ||
+    p.trackTitleMode !== undefined || p.chaptersMode !== undefined
+  );
 }
 
 /**

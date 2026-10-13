@@ -19,7 +19,8 @@ use rencodex::models::{
     EncodingPrefs, ExternalSubtitleTrack, StreamAudioRule, StreamInfo, StreamSubtitleRule,
 };
 use rencodex::services::media::{
-    build_ffmpeg_args, encoder_format_args, encoder_stream_args, sanitize_metadata_text,
+    audio_title_args, build_ffmpeg_args, channel_layout_label, chapters_map_value,
+    encoder_format_args, encoder_stream_args, normalized_audio_title, sanitize_metadata_text,
     title_metadata_args,
 };
 
@@ -39,6 +40,7 @@ fn stream(index: u32, kind: &str, codec: &str, lang: &str, title: &str) -> Strea
         height: None,
         title: s(title),
         region: None,
+        channels: None,
     }
 }
 
@@ -91,6 +93,8 @@ fn base_job() -> EncodeJob {
         title_mode: "keep".to_string(),
         cleaned_title: String::new(),
         encoder_tag: "ffmpeg".to_string(),
+        track_title_mode: "keep".to_string(),
+        chapters_mode: "keep".to_string(),
     }
 }
 
@@ -992,6 +996,401 @@ fn encoding_prefs_round_trip_the_metadata_settings() {
     let back: EncodingPrefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
     assert_eq!(back.title_mode, "cleaned");
     assert_eq!(back.encoder_tag, "rencodex");
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Titres des pistes audio et chapitres
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// Piste audio avec nombre de canaux (pour « Normaliser »).
+fn audio_ch(index: u32, codec: &str, lang: &str, title: &str, channels: Option<u32>) -> StreamInfo {
+    let mut st = stream(index, "audio", codec, lang, title);
+    st.channels = channels;
+    st
+}
+
+/// 0 vidéo · 1 audio jpn stéréo « Japanese Stereo » · 2 audio fre 5.1 « VFF 5.1 »
+fn channel_streams() -> Vec<StreamInfo> {
+    vec![
+        stream(0, "video", "hevc", "und", ""),
+        audio_ch(1, "eac3", "jpn", "Japanese Stereo", Some(2)),
+        audio_ch(2, "ac3", "fre", "VFF 5.1", Some(6)),
+    ]
+}
+
+fn title_job(mode: &str) -> EncodeJob {
+    let mut job = base_job();
+    job.streams = channel_streams();
+    job.track_title_mode = s(mode);
+    job
+}
+
+/// Valeurs `title=…` des pistes AUDIO (`-metadata:s:a:N`), dans l'ordre d'apparition.
+fn audio_titles(a: &[String]) -> Vec<(String, String)> {
+    a.windows(2)
+        .filter(|w| w[0].starts_with("-metadata:s:a") && w[1].starts_with("title="))
+        .map(|w| (w[0].clone(), w[1].clone()))
+        .collect()
+}
+
+// ── Rétrocompatibilité ───────────────────────────────────────────────────────
+
+#[test]
+fn default_track_title_and_chapters_settings_leave_the_command_untouched() {
+    let a = args_of(&base_job());
+
+    assert!(audio_titles(&a).is_empty(), "titre de piste inattendu : {a:?}");
+    assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
+    assert_eq!(count(&a, "-map_chapters"), 1, "{a:?}");
+}
+
+#[test]
+fn unknown_track_title_and_chapters_modes_fall_back_to_the_defaults() {
+    // Valeur hors contrat (ancienne config, fichier importé abîmé) : ni effacement, ni
+    // réécriture, ni suppression des chapitres.
+    let mut job = title_job("n'importe quoi");
+    job.chapters_mode = s("REMOVE"); // sensible à la casse
+    let a = args_of(&job);
+
+    assert!(audio_titles(&a).is_empty(), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
+}
+
+// ── Titres des pistes : Conserver ────────────────────────────────────────────
+
+#[test]
+fn track_title_keep_adds_no_title_argument() {
+    let a = args_of(&title_job("keep"));
+
+    assert!(audio_titles(&a).is_empty(), "{a:?}");
+}
+
+// ── Titres des pistes : Effacer ──────────────────────────────────────────────
+
+#[test]
+fn track_title_clear_empties_the_title_of_every_output_audio_track() {
+    let a = args_of(&title_job("clear"));
+
+    // Valeur vide = tag supprimé (même mécanisme que le titre du fichier).
+    assert!(has_pair(&a, "-metadata:s:a:0", "title="), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "title="), "{a:?}");
+    assert_eq!(audio_titles(&a).len(), 2, "{a:?}");
+    // Les langues restent écrites.
+    assert!(has_pair(&a, "-metadata:s:a:0", "language=jpn"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "language=fre"), "{a:?}");
+}
+
+#[test]
+fn track_title_clear_only_targets_the_selected_audio_tracks() {
+    // Seule la piste fre est gardée : un seul `-metadata:s:a:0`, jamais d'index orphelin.
+    let mut job = title_job("clear");
+    job.audio_langs = vec![s("fre")];
+    let a = args_of(&job);
+
+    assert_eq!(audio_titles(&a), vec![(s("-metadata:s:a:0"), s("title="))], "{a:?}");
+}
+
+#[test]
+fn track_title_clear_never_touches_subtitle_titles() {
+    let mut job = title_job("clear");
+    job.streams.push(stream(3, "subtitle", "subrip", "fre", "Forced"));
+    job.sub_langs = vec![s("fre")];
+    job.external_subs = vec![ext_sub("/in/Movie.eng.ass", "eng", "English", "ass")];
+    let a = args_of(&job);
+
+    // Seuls les `-metadata:s:a:` sont concernés ; le titre du ST externe est conservé.
+    assert!(a.windows(2).all(|w| !(w[0].starts_with("-metadata:s:s") && w[1] == "title=")), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:s:1", "title=English"), "{a:?}");
+}
+
+// ── Titres des pistes : Normaliser ───────────────────────────────────────────
+
+#[test]
+fn track_title_normalize_writes_language_and_channel_layout() {
+    let a = args_of(&title_job("normalize"));
+
+    assert!(has_pair(&a, "-metadata:s:a:0", "title=Japonais 2.0"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "title=Français 5.1"), "{a:?}");
+    assert_eq!(audio_titles(&a).len(), 2, "{a:?}");
+}
+
+#[test]
+fn track_title_normalize_uses_the_effective_language_after_override() {
+    // Piste « und » rattachée à « eng » par l'utilisateur → le titre suit la langue effective.
+    let mut job = title_job("normalize");
+    job.streams[2] = audio_ch(2, "ac3", "und", "Track 2", Some(6));
+    job.audio_overrides.insert(s("2"), s("eng"));
+    job.audio_langs = vec![s("jpn"), s("eng")];
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata:s:a:1", "language=eng"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "title=Anglais 5.1"), "{a:?}");
+}
+
+#[test]
+fn track_title_normalize_without_channel_count_writes_the_language_only() {
+    // Analyse ancienne (file d'attente persistée) : pas de `channels`.
+    let mut job = title_job("normalize");
+    job.streams[2].channels = None;
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata:s:a:1", "title=Français"), "{a:?}");
+}
+
+#[test]
+fn track_title_normalize_keeps_the_source_title_when_the_language_is_unknown() {
+    // « und » sans surcharge : on n'invente pas de libellé, aucun argument n'est écrit.
+    let mut job = title_job("normalize");
+    job.streams[1] = audio_ch(1, "eac3", "und", "Original title", Some(2));
+    job.audio_langs = vec![s("und"), s("fre")];
+    let a = args_of(&job);
+
+    assert!(!has_pair(&a, "-metadata:s:a:0", "title=Inconnu 2.0"), "{a:?}");
+    assert_eq!(audio_titles(&a), vec![(s("-metadata:s:a:1"), s("title=Français 5.1"))], "{a:?}");
+}
+
+#[test]
+fn track_titles_apply_to_copied_and_reencoded_tracks_in_mkv_and_mp4() {
+    for container in ["mkv", "mp4"] {
+        let mut job = title_job("normalize");
+        job.container = s(container);
+        job.stream_audio_rules.insert(s("1"), audio_rule("copy", "aac"));
+        job.stream_audio_rules.insert(s("2"), audio_rule("reencode", "opus"));
+        let a = args_of(&job);
+
+        assert!(has_pair(&a, "-metadata:s:a:0", "title=Japonais 2.0"), "{container} : {a:?}");
+        assert!(has_pair(&a, "-metadata:s:a:1", "title=Français 5.1"), "{container} : {a:?}");
+    }
+}
+
+#[test]
+fn track_titles_apply_with_video_copy() {
+    let mut job = title_job("clear");
+    job.video_mode = s("copy");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata:s:a:0", "title="), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "title="), "{a:?}");
+}
+
+#[test]
+fn track_titles_in_the_fallback_follow_the_source_audio_order() {
+    // Aucune piste ne correspond (ger) → `-map 0:a` : TOUTES les pistes audio sont mappées,
+    // dans l'ordre de la source, donc leur rang de sortie est connu.
+    let mut job = title_job("normalize");
+    job.audio_langs = vec![s("ger")];
+    let (a, warning) = build_ffmpeg_args(&job);
+
+    assert!(warning.is_some());
+    assert!(has_pair(&a, "-metadata:s:a:0", "title=Japonais 2.0"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "title=Français 5.1"), "{a:?}");
+
+    let mut job = title_job("clear");
+    job.audio_langs = vec![s("ger")];
+    let (a, _) = build_ffmpeg_args(&job);
+    assert_eq!(audio_titles(&a).len(), 2, "{a:?}");
+}
+
+#[test]
+fn track_titles_do_not_disturb_the_track_selection_nor_the_default_audio_flag() {
+    let mut keep = title_job("keep");
+    keep.default_audio = default_audio_pick("fre");
+    let mut clear = title_job("normalize");
+    clear.default_audio = default_audio_pick("fre");
+    let (k, c) = (args_of(&keep), args_of(&clear));
+
+    assert_eq!(maps(&k), maps(&c));
+    // La règle « audio par défaut » juge la piste sur son titre D'ORIGINE, pas sur le titre réécrit.
+    assert!(has_pair(&c, "-disposition:a:0", "-default"), "{c:?}");
+    assert!(has_pair(&c, "-disposition:a:1", "+default"), "{c:?}");
+    assert_eq!(
+        k.iter().filter(|x| x.starts_with("-disposition:a:")).count(),
+        c.iter().filter(|x| x.starts_with("-disposition:a:")).count()
+    );
+}
+
+#[test]
+fn track_titles_stay_before_the_output_options_and_the_output_path() {
+    let a = args_of(&title_job("normalize"));
+
+    assert_eq!(a.last().unwrap(), "/out/Movie.mkv");
+    let first_title = a.iter().position(|x| x == "title=Japonais 2.0").unwrap();
+    let last_input = a.iter().rposition(|x| x == "-i").unwrap();
+    assert!(first_title > last_input, "{a:?}");
+    assert!(first_title < pos(&a, "-f"), "{a:?}");
+}
+
+#[test]
+fn track_title_with_non_ascii_text_is_a_single_argument() {
+    let a = args_of(&title_job("normalize"));
+
+    assert!(a.contains(&s("title=Français 5.1")), "{a:?}");
+}
+
+// ── Chapitres ────────────────────────────────────────────────────────────────
+
+#[test]
+fn chapters_keep_maps_the_source_chapters() {
+    let mut job = base_job();
+    job.chapters_mode = s("keep");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
+}
+
+#[test]
+fn chapters_remove_drops_every_chapter_but_keeps_the_other_metadata() {
+    let mut job = base_job();
+    job.chapters_mode = s("remove");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-map_chapters", "-1"), "{a:?}");
+    assert!(!has_pair(&a, "-map_chapters", "0"), "{a:?}");
+    assert_eq!(count(&a, "-map_chapters"), 1, "{a:?}");
+    // Les métadonnées globales restent reportées.
+    assert!(has_pair(&a, "-map_metadata", "0"), "{a:?}");
+}
+
+#[test]
+fn chapters_remove_applies_to_mp4_and_to_video_copy() {
+    for container in ["mkv", "mp4"] {
+        for video_mode in ["encode", "copy"] {
+            let mut job = base_job();
+            job.container = s(container);
+            job.video_mode = s(video_mode);
+            job.chapters_mode = s("remove");
+            let a = args_of(&job);
+            assert!(has_pair(&a, "-map_chapters", "-1"), "{container}/{video_mode} : {a:?}");
+        }
+    }
+}
+
+#[test]
+fn chapters_remove_does_not_disturb_the_track_selection() {
+    let mut removed = base_job();
+    removed.chapters_mode = s("remove");
+
+    assert_eq!(maps(&args_of(&removed)), maps(&args_of(&base_job())));
+}
+
+#[test]
+fn chapters_flag_is_an_output_option_after_the_inputs() {
+    let mut job = base_job();
+    job.chapters_mode = s("remove");
+    let a = args_of(&job);
+
+    let last_input = a.iter().rposition(|x| x == "-i").unwrap();
+    assert!(pos(&a, "-map_chapters") > last_input, "{a:?}");
+    assert!(pos(&a, "-map_chapters") < pos(&a, "-f"), "{a:?}");
+}
+
+#[test]
+fn track_titles_and_chapters_combine_with_the_file_title_and_encoder_settings() {
+    let mut job = title_job("normalize");
+    job.chapters_mode = s("remove");
+    job.title_mode = s("cleaned");
+    job.cleaned_title = s("Film");
+    job.encoder_tag = s("rencodex");
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata", "title=Film"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:0", "title=Japonais 2.0"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:0", "encoder=RenCodeX"), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "-1"), "{a:?}");
+}
+
+// ── Fonctions pures ──────────────────────────────────────────────────────────
+
+#[test]
+fn channel_layout_label_table() {
+    let cases: [(u32, Option<&str>); 11] = [
+        (0, None), (1, Some("1.0")), (2, Some("2.0")), (3, Some("2.1")), (4, Some("4.0")),
+        (5, Some("5.0")), (6, Some("5.1")), (7, Some("6.1")), (8, Some("7.1")),
+        (9, None), (24, None),
+    ];
+    for (ch, expected) in cases {
+        assert_eq!(channel_layout_label(ch), expected, "{ch} canaux");
+    }
+}
+
+#[test]
+fn normalized_audio_title_table() {
+    let cases: [(&str, Option<u32>, Option<&str>); 9] = [
+        ("fre", Some(6), Some("Français 5.1")),
+        ("eng", Some(2), Some("Anglais 2.0")),
+        ("jpn", Some(8), Some("Japonais 7.1")),
+        ("fre", None, Some("Français")),
+        ("fre", Some(0), Some("Français")),
+        ("fre", Some(12), Some("Français")),
+        ("und", Some(6), None),
+        ("swe", Some(2), None), // hors table : jamais « Inconnu »
+        ("", Some(2), None),
+    ];
+    for (lang, ch, expected) in cases {
+        assert_eq!(normalized_audio_title(lang, ch).as_deref(), expected, "{lang:?} / {ch:?}");
+    }
+}
+
+#[test]
+fn audio_title_args_table() {
+    let none: Vec<String> = vec![];
+    assert_eq!(audio_title_args("keep", "a:0", "fre", Some(6)), none);
+    assert_eq!(audio_title_args("", "a:0", "fre", Some(6)), none);
+    assert_eq!(audio_title_args("NORMALIZE", "a:0", "fre", Some(6)), none); // sensible à la casse
+    assert_eq!(audio_title_args("clear", "a:2", "fre", Some(6)), vec!["-metadata:s:a:2", "title="]);
+    assert_eq!(
+        audio_title_args("normalize", "a:1", "fre", Some(6)),
+        vec!["-metadata:s:a:1", "title=Français 5.1"]
+    );
+    assert_eq!(audio_title_args("normalize", "a:1", "und", Some(6)), none);
+    // Le sélecteur « a » (toutes les pistes audio) est accepté tel quel.
+    assert_eq!(audio_title_args("clear", "a", "fre", None), vec!["-metadata:s:a", "title="]);
+}
+
+#[test]
+fn chapters_map_value_table() {
+    assert_eq!(chapters_map_value("keep"), "0");
+    assert_eq!(chapters_map_value("remove"), "-1");
+    assert_eq!(chapters_map_value(""), "0");
+    assert_eq!(chapters_map_value("Remove"), "0");
+    assert_eq!(chapters_map_value("none"), "0");
+}
+
+// ── Persistance / rétrocompatibilité des anciens JSON ────────────────────────
+
+#[test]
+fn legacy_encoding_prefs_load_with_the_historical_track_title_and_chapter_defaults() {
+    let p: EncodingPrefs = serde_json::from_str("{}").unwrap();
+    assert_eq!(p.track_title_mode, "keep");
+    assert_eq!(p.chapters_mode, "keep");
+    assert_eq!(EncodingPrefs::default().track_title_mode, "keep");
+    assert_eq!(EncodingPrefs::default().chapters_mode, "keep");
+}
+
+#[test]
+fn encoding_prefs_round_trip_the_track_title_and_chapter_settings() {
+    let p: EncodingPrefs =
+        serde_json::from_str(r#"{"track_title_mode":"normalize","chapters_mode":"remove"}"#).unwrap();
+    let back: EncodingPrefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+    assert_eq!(back.track_title_mode, "normalize");
+    assert_eq!(back.chapters_mode, "remove");
+}
+
+#[test]
+fn stream_info_channels_is_optional_and_not_serialized_when_absent() {
+    let old: StreamInfo = serde_json::from_str(
+        r#"{"index":1,"codec_type":"audio","codec_name":"ac3","language":"fre","width":null,"height":null}"#,
+    )
+    .unwrap();
+    assert_eq!(old.channels, None);
+    assert!(serde_json::to_value(&old).unwrap().get("channels").is_none());
+
+    let with: StreamInfo = serde_json::from_str(
+        r#"{"index":1,"codec_type":"audio","codec_name":"ac3","language":"fre","channels":6}"#,
+    )
+    .unwrap();
+    assert_eq!(with.channels, Some(6));
+    assert_eq!(serde_json::to_value(&with).unwrap()["channels"], 6);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

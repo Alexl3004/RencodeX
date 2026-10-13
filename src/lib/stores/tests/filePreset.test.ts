@@ -14,7 +14,7 @@ const base: EncodeSettings = {
   audioBitrate: 192, spatialAq: false, temporalAq: false, aqStrength: 8,
   multipass: "disabled", container: "mkv", defaultSubLang: "fre",
   defaultAudioRules: { enabled: false, rules: [], ifNone: "first" } as unknown as EncodeSettings["defaultAudioRules"],
-  titleMode: "keep", encoderTag: "ffmpeg",
+  titleMode: "keep", encoderTag: "ffmpeg", trackTitleMode: "keep", chaptersMode: "keep",
 };
 
 const archive: EncodePreset = {
@@ -44,6 +44,36 @@ describe("overlayPreset — métadonnées de sortie", () => {
     const g = { ...base };
     overlayPreset(g, { ...archive, titleMode: "clear", encoderTag: "none" });
     expect(g).toMatchObject({ titleMode: "keep", encoderTag: "ffmpeg" });
+  });
+});
+
+describe("overlayPreset — titres des pistes audio et chapitres", () => {
+  it("préréglage sans ces réglages (ancien préréglage) : les réglages globaux s'appliquent", () => {
+    const g = { ...base, trackTitleMode: "normalize", chaptersMode: "remove" } as EncodeSettings;
+    // Un ancien préréglage « métadonnées » n'embarque que titre + encodeur.
+    const legacy: EncodePreset = { ...archive, titleMode: "clear", encoderTag: "none" };
+    expect(overlayPreset(g, legacy)).toMatchObject({
+      titleMode: "clear", encoderTag: "none", trackTitleMode: "normalize", chaptersMode: "remove",
+    });
+  });
+
+  it("préréglage qui les embarque : ils remplacent les réglages globaux", () => {
+    const r = overlayPreset(base, { ...archive, trackTitleMode: "clear", chaptersMode: "remove" });
+    expect(r).toMatchObject({ trackTitleMode: "clear", chaptersMode: "remove" });
+  });
+
+  it("chaque champ se surcharge indépendamment", () => {
+    const g = { ...base, trackTitleMode: "normalize", chaptersMode: "remove" } as EncodeSettings;
+    expect(overlayPreset(g, { ...archive, trackTitleMode: "keep" }))
+      .toMatchObject({ trackTitleMode: "keep", chaptersMode: "remove" });
+    expect(overlayPreset(g, { ...archive, chaptersMode: "keep" }))
+      .toMatchObject({ trackTitleMode: "normalize", chaptersMode: "keep" });
+  });
+
+  it("ne modifie pas les réglages globaux", () => {
+    const g = { ...base };
+    overlayPreset(g, { ...archive, trackTitleMode: "clear", chaptersMode: "remove" });
+    expect(g).toMatchObject({ trackTitleMode: "keep", chaptersMode: "keep" });
   });
 });
 

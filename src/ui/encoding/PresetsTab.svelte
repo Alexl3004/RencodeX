@@ -15,7 +15,7 @@
   import PresetCompare from "./PresetCompare.svelte";
   import AutoAssignment from "./AutoAssignment.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
-  import { metadataSummary } from "$lib/stores/encoding/outputMetadata";
+  import { hasMetadataSettings, metadataSummary } from "$lib/stores/encoding/outputMetadata";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
   const PRESET_META: Record<string, { desc: string; tags: string[] }> = {
@@ -174,7 +174,7 @@
   function extraTags(p: EncodePreset): string[] {
     const tags: string[] = [];
     if (p.container !== undefined) tags.push(`→ ${p.container.toUpperCase()}`);
-    if (p.titleMode !== undefined || p.encoderTag !== undefined) tags.push("Métadonnées");
+    if (hasMetadataSettings(p)) tags.push("Métadonnées");
     if (p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined) tags.push("Langues");
     if (p.useTemplate !== undefined || p.namingTemplates !== undefined) tags.push("Nommage");
     return tags;
@@ -240,7 +240,7 @@
     nameInput = p.label;
     confirmDelete = null;
     includeContainer = p.container !== undefined;
-    includeMetadata = p.titleMode !== undefined || p.encoderTag !== undefined;
+    includeMetadata = hasMetadataSettings(p);
     includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
     editorOpen = true;
@@ -786,7 +786,7 @@
         >
           <span class="toggle-card-name">Métadonnées de sortie</span>
           <span class="toggle-card-hint"
-            >{metadataSummary(encoder.titleMode, encoder.encoderTag)}</span
+            >{metadataSummary(encoder.titleMode, encoder.encoderTag, encoder.trackTitleMode, encoder.chaptersMode)}</span
           >
         </button>
         <button

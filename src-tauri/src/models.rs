@@ -31,6 +31,10 @@ pub struct StreamInfo {
     /// Sert uniquement au nom de fichier : `language` reste un code ISO à 3 lettres.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<String>,
+    /// Nombre de canaux (pistes audio uniquement) : sert à « Normaliser » le titre
+    /// (« Français 5.1 »). Absent (ancienne analyse, piste non audio) → titre sans suffixe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channels: Option<u32>,
 }
 
 /// Détails techniques d'une piste (ffprobe), affichés dans la modale d'infos.
@@ -360,6 +364,17 @@ pub struct EncodeJob {
     /// Toute autre valeur est traitée comme "ffmpeg".
     #[serde(default = "default_encoder_tag")]
     pub encoder_tag: String,
+    /// Titres des pistes AUDIO du fichier de sortie :
+    ///   "keep"      → titres de la source conservés (comportement historique, défaut)
+    ///   "clear"     → titres supprimés (`-metadata:s:a:N title=`)
+    ///   "normalize" → « <Langue> <canaux> » (ex. « Français 5.1 »)
+    /// Toute autre valeur est traitée comme "keep" (jamais d'écriture surprise).
+    #[serde(default = "default_track_title_mode")]
+    pub track_title_mode: String,
+    /// Chapitres du fichier de sortie : "keep" (défaut, `-map_chapters 0`) | "remove"
+    /// (`-map_chapters -1`). Toute autre valeur est traitée comme "keep".
+    #[serde(default = "default_chapters_mode")]
+    pub chapters_mode: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -567,6 +582,12 @@ pub struct EncodingPrefs {
     /// Mention « encodeur » : "ffmpeg" (défaut) | "rencodex" | "none" (voir `EncodeJob::encoder_tag`).
     #[serde(default = "default_encoder_tag")]
     pub encoder_tag: String,
+    /// Titres des pistes audio : "keep" (défaut) | "clear" | "normalize" (voir `EncodeJob::track_title_mode`).
+    #[serde(default = "default_track_title_mode")]
+    pub track_title_mode: String,
+    /// Chapitres : "keep" (défaut) | "remove" (voir `EncodeJob::chapters_mode`).
+    #[serde(default = "default_chapters_mode")]
+    pub chapters_mode: String,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -669,6 +690,8 @@ fn default_multipass() -> String { "disabled".to_string() }
 fn default_container() -> String { "mkv".to_string() }
 fn default_title_mode() -> String { "keep".to_string() }
 fn default_encoder_tag() -> String { "ffmpeg".to_string() }
+fn default_track_title_mode() -> String { "keep".to_string() }
+fn default_chapters_mode() -> String { "keep".to_string() }
 fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
@@ -707,6 +730,8 @@ impl Default for EncodingPrefs {
             container: default_container(),
             title_mode: default_title_mode(),
             encoder_tag: default_encoder_tag(),
+            track_title_mode: default_track_title_mode(),
+            chapters_mode: default_chapters_mode(),
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),

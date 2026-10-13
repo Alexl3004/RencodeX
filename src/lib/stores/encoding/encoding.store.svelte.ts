@@ -351,6 +351,8 @@ function createEncodingStore() {
       title_mode:              eff.titleMode,
       cleaned_title:           cleanedTitleOf(f.output_name),
       encoder_tag:             eff.encoderTag,
+      track_title_mode:        eff.trackTitleMode,
+      chapters_mode:           eff.chaptersMode,
     };
   }
 

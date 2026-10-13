@@ -87,7 +87,7 @@ export function comparePresets(a: EncodePreset, b: EncodePreset): CompareRow[] {
     row("multipass", "Multipass",     onlyEnc(a, MULTIPASS_LABELS[a.multipass] ?? a.multipass), onlyEnc(b, MULTIPASS_LABELS[b.multipass] ?? b.multipass)),
     row("audio",     "Audio",         audioSummary(a.audioCodecRules, a.audioBitrate), audioSummary(b.audioCodecRules, b.audioBitrate)),
     row("container", "Conteneur",     a.container ? a.container.toUpperCase() : "Inchangé", b.container ? b.container.toUpperCase() : "Inchangé"),
-    row("metadata",  "Métadonnées",   metadataSummary(a.titleMode, a.encoderTag), metadataSummary(b.titleMode, b.encoderTag)),
+    row("metadata",  "Métadonnées",   metadataSummary(a.titleMode, a.encoderTag, a.trackTitleMode, a.chaptersMode), metadataSummary(b.titleMode, b.encoderTag, b.trackTitleMode, b.chaptersMode)),
     row("langs",     "Langues",       langsSummary(a), langsSummary(b)),
     row("naming",    "Nommage",       namingSummary(a), namingSummary(b)),
   ];

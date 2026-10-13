@@ -8,8 +8,8 @@
   "sub_overrides": {},
   "streams": [
     { "index": 0, "codec_type": "video",    "codec_name": "hevc",   "language": "und", "width": 3840, "height": 2160, "title": "" },
-    { "index": 1, "codec_type": "audio",    "codec_name": "eac3",   "language": "jpn", "width": null, "height": null, "title": "Japonais" },
-    { "index": 2, "codec_type": "audio",    "codec_name": "ac3",    "language": "fre", "width": null, "height": null, "title": "Français (VFF)", "region": "FR" },
+    { "index": 1, "codec_type": "audio",    "codec_name": "eac3",   "language": "jpn", "width": null, "height": null, "title": "Japonais", "channels": 2 },
+    { "index": 2, "codec_type": "audio",    "codec_name": "ac3",    "language": "fre", "width": null, "height": null, "title": "Français (VFF)", "region": "FR", "channels": 6 },
     { "index": 3, "codec_type": "subtitle", "codec_name": "subrip", "language": "fre", "width": null, "height": null, "title": "Forced" },
     { "index": 4, "codec_type": "subtitle", "codec_name": "ass",    "language": "eng", "width": null, "height": null, "title": "" }
   ],
@@ -53,5 +53,7 @@
   },
   "title_mode": "cleaned",
   "cleaned_title": "Film (2020)",
-  "encoder_tag": "rencodex"
+  "encoder_tag": "rencodex",
+  "track_title_mode": "normalize",
+  "chapters_mode": "remove"
 }

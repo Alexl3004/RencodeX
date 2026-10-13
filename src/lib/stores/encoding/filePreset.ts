@@ -10,11 +10,13 @@
 
 import type {
   AudioCodecRules,
+  ChaptersMode,
   ContainerFormat,
   EncodePreset,
   EncoderTagMode,
   MultipassMode,
   TitleMode,
+  TrackTitleMode,
   VideoMode,
 } from "../types";
 import { cloneDefaultAudioRules, type DefaultAudioRules } from "./defaultAudio";
@@ -37,6 +39,10 @@ export interface EncodeSettings {
   titleMode:         TitleMode;
   /** Mention « encodeur » de la sortie (FFmpeg / RenCodeX / supprimée). */
   encoderTag:        EncoderTagMode;
+  /** Titres des pistes audio (conservés / effacés / normalisés). */
+  trackTitleMode:    TrackTitleMode;
+  /** Chapitres (conservés / supprimés). */
+  chaptersMode:      ChaptersMode;
 }
 
 /** Applique `p` sur `base` ; les champs optionnels absents du préréglage sont conservés. */
@@ -60,6 +66,8 @@ export function overlayPreset(base: EncodeSettings, p: EncodePreset | null | und
         : base.defaultAudioRules,
     titleMode:       p.titleMode  ?? base.titleMode,
     encoderTag:      p.encoderTag ?? base.encoderTag,
+    trackTitleMode:  p.trackTitleMode ?? base.trackTitleMode,
+    chaptersMode:    p.chaptersMode   ?? base.chaptersMode,
   };
 }
 

@@ -202,6 +202,78 @@ pub fn encoder_stream_args(encoder_tag: &str, spec: &str) -> Vec<String> {
     }
 }
 
+// ─── Métadonnées de sortie : titres des pistes audio et chapitres ───────────
+
+/// `EncodeJob::track_title_mode` : titres des pistes audio de la source conservés (défaut).
+pub const TRACK_TITLE_KEEP: &str = "keep";
+/// `EncodeJob::track_title_mode` : titres des pistes audio supprimés.
+pub const TRACK_TITLE_CLEAR: &str = "clear";
+/// `EncodeJob::track_title_mode` : titres réécrits « <Langue> <canaux> » (ex. « Français 5.1 »).
+pub const TRACK_TITLE_NORMALIZE: &str = "normalize";
+
+/// `EncodeJob::chapters_mode` : chapitres de la source conservés (défaut).
+pub const CHAPTERS_KEEP: &str = "keep";
+/// `EncodeJob::chapters_mode` : aucun chapitre dans la sortie.
+pub const CHAPTERS_REMOVE: &str = "remove";
+
+/// Disposition « usuelle » d'un nombre de canaux (`6` → `5.1`), ou `None` si inconnu / 0.
+///
+/// Le nombre de canaux (ffprobe `channels`) suffit : on ne se fie pas à `channel_layout`,
+/// dont les variantes (`5.1(side)`, `5.1(back)`…) désignent toutes un 5.1.
+pub fn channel_layout_label(channels: u32) -> Option<&'static str> {
+    match channels {
+        1 => Some("1.0"),
+        2 => Some("2.0"),
+        3 => Some("2.1"),
+        4 => Some("4.0"),
+        5 => Some("5.0"),
+        6 => Some("5.1"),
+        7 => Some("6.1"),
+        8 => Some("7.1"),
+        _ => None,
+    }
+}
+
+/// Titre normalisé d'une piste audio : « Français 5.1 », « Anglais 2.0 »…
+///
+/// - langue inconnue (`und`, code hors table) → `None` : on ne remplace pas un titre par
+///   un libellé inventé, le titre de la source est alors conservé ;
+/// - nombre de canaux inconnu (analyse ancienne) ou sans disposition usuelle → la langue seule.
+pub fn normalized_audio_title(lang: &str, channels: Option<u32>) -> Option<String> {
+    let name = crate::utils::lang_display_name(lang);
+    if name == "Inconnu" {
+        return None;
+    }
+    Some(match channels.and_then(channel_layout_label) {
+        Some(layout) => format!("{name} {layout}"),
+        None => name.to_string(),
+    })
+}
+
+/// `-metadata:s:<spec> title=…` d'une piste audio de sortie (`spec` : `a:0`, `a:1`…).
+///
+/// - `keep` (et toute valeur inconnue) → rien : le titre de la source est reporté ;
+/// - `clear` → `title=` (valeur vide = tag SUPPRIMÉ, même mécanisme que le titre du fichier) ;
+/// - `normalize` → `title=<Langue> <canaux>` ; langue inconnue → rien (voir `normalized_audio_title`).
+///
+/// `lang` est la langue EFFECTIVE de la piste (surcharges « und » déjà appliquées).
+pub fn audio_title_args(mode: &str, spec: &str, lang: &str, channels: Option<u32>) -> Vec<String> {
+    match mode {
+        TRACK_TITLE_CLEAR => vec![format!("-metadata:s:{spec}"), "title=".into()],
+        TRACK_TITLE_NORMALIZE => match normalized_audio_title(lang, channels) {
+            Some(t) => vec![format!("-metadata:s:{spec}"), format!("title={t}")],
+            None => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+/// Valeur de `-map_chapters` : `0` (chapitres de l'entrée 0, défaut) ou `-1` (aucun chapitre).
+/// Toute valeur inconnue conserve les chapitres : on ne supprime jamais par accident.
+pub fn chapters_map_value(mode: &str) -> &'static str {
+    if mode == CHAPTERS_REMOVE { "-1" } else { "0" }
+}
+
 /// Profondeur de bits d'une piste vidéo : `bits_per_raw_sample` si présent,
 /// sinon déduite du `pix_fmt` (ex: `yuv420p10le` → 10, `p010le` → 10).
 /// `bits_per_raw_sample` est souvent absent pour AV1/VP9 : le pix_fmt fait foi.
@@ -327,7 +399,9 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
             "subtitle" => { if !sub_langs.contains(&language) { sub_langs.push(language.clone()); } }
             _ => {}
         }
-        streams.push(crate::models::StreamInfo { index, codec_type, codec_name, language, width, height, title, region });
+        // Nombre de canaux : audio uniquement (titre « normalisé » des pistes).
+        let channels = if codec_type == "audio" { s["channels"].as_u64().map(|c| c as u32) } else { None };
+        streams.push(crate::models::StreamInfo { index, codec_type, codec_name, language, width, height, title, region, channels });
     }
 
     let order = ["fre", "eng", "jpn", "kor", "ger", "spa", "ita", "por", "rus", "chi", "und"];
@@ -460,6 +534,13 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
                 ]);
                 encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("a:{}", audio_index)));
             }
+            // Titre de la piste (copiée ou ré-encodée) : conservé / effacé / normalisé.
+            audio_codec_args.extend(audio_title_args(
+                &job.track_title_mode,
+                &format!("a:{}", audio_index),
+                &eff_lang,
+                stream.channels,
+            ));
             audio_index += 1;
         }
     }
@@ -495,6 +576,19 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
             };
             audio_codec_args.extend(["-c:a".into(), codec.into(), "-b:a".into(), format!("{}k", job.audio_bitrate)]);
             encoder_meta.extend(encoder_stream_args(&job.encoder_tag, "a"));
+        }
+        // `-map 0:a` reprend TOUTES les pistes audio, dans l'ordre de la source : leur rang de
+        // sortie est donc connu, ce qui permet d'effacer / normaliser les titres piste par piste.
+        for (i, stream) in audio_streams.iter().enumerate() {
+            let raw_lang = normalize_lang(&stream.language);
+            let eff_lang = job.audio_overrides.get(&stream.index.to_string())
+                .map(|s| s.as_str()).unwrap_or(&raw_lang).to_string();
+            audio_codec_args.extend(audio_title_args(
+                &job.track_title_mode,
+                &format!("a:{i}"),
+                &eff_lang,
+                stream.channels,
+            ));
         }
     }
 
@@ -704,7 +798,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     let container_fmt = if job.container == "mp4" { "mp4" } else { "matroska" };
     cmd_args.extend([
         "-map_metadata".into(), "0".into(),
-        "-map_chapters".into(), "0".into(),
+        "-map_chapters".into(), chapters_map_value(&job.chapters_mode).into(),
     ]);
     // Métadonnées globales du fichier (après `-map_metadata 0` : elles écrasent les valeurs
     // reportées de la source). Défauts « keep » / « ffmpeg » → aucun argument ajouté.

@@ -12,6 +12,8 @@ export interface StreamInfo {
   title?: string;
   /** Région de la piste ("FR", "CA"…), détectée par le backend. N'affecte jamais `language`. */
   region?: string;
+  /** Nombre de canaux (pistes audio) — sert au titre « normalisé » (« Français 5.1 »). */
+  channels?: number;
 }
 
 /** Détails techniques d'une piste (ffprobe) — affichés dans la modale d'infos. */
@@ -144,6 +146,23 @@ export const TITLE_MODES: readonly TitleMode[] = ["keep", "clear", "cleaned"];
 export type EncoderTagMode = "ffmpeg" | "rencodex" | "none";
 export const ENCODER_TAG_MODES: readonly EncoderTagMode[] = ["ffmpeg", "rencodex", "none"];
 
+/**
+ * Titres des pistes AUDIO de la sortie (`-metadata:s:a:N title=…`) :
+ *  - `keep`      : titres de la source conservés (comportement historique) ;
+ *  - `clear`     : titres supprimés ;
+ *  - `normalize` : « <Langue> <canaux> », ex. « Français 5.1 ».
+ */
+export type TrackTitleMode = "keep" | "clear" | "normalize";
+export const TRACK_TITLE_MODES: readonly TrackTitleMode[] = ["keep", "clear", "normalize"];
+
+/**
+ * Chapitres de la sortie (`-map_chapters`) :
+ *  - `keep`   : chapitres de la source conservés (`0`, comportement historique) ;
+ *  - `remove` : aucun chapitre (`-1`).
+ */
+export type ChaptersMode = "keep" | "remove";
+export const CHAPTERS_MODES: readonly ChaptersMode[] = ["keep", "remove"];
+
 // ─── Piste de sous-titres externe ────────────────────────────────────────────
 
 export interface ExternalSubtitleTrack {
@@ -220,6 +239,10 @@ export interface EncodeJob {
   cleaned_title: string;
   /** Mention « encodeur » de la sortie (voir `EncoderTagMode`). */
   encoder_tag: EncoderTagMode;
+  /** Titres des pistes audio : conservés / effacés / normalisés (voir `TrackTitleMode`). */
+  track_title_mode: TrackTitleMode;
+  /** Chapitres : conservés / supprimés (voir `ChaptersMode`). */
+  chapters_mode: ChaptersMode;
 }
 
 export interface ProgressEvent {
@@ -430,6 +453,9 @@ export interface EncodePreset {
    */
   titleMode?:      TitleMode;
   encoderTag?:     EncoderTagMode;
+  /** Titres des pistes audio et chapitres : mémorisés avec les deux ci-dessus (« Métadonnées de sortie »). */
+  trackTitleMode?: TrackTitleMode;
+  chaptersMode?:   ChaptersMode;
   /**
    * Langues audio/sous-titres à conserver par défaut quand ce préréglage est
    * appliqué — permet un préréglage du type "copie mais on retire telle piste".

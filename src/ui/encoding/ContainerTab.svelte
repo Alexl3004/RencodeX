@@ -2,12 +2,19 @@
   import { encoder } from "$lib/stores/encoder.svelte";
 
   import type { OutputExistsPolicy } from "$lib/stores/types";
-  import { TITLE_OPTIONS, ENCODER_OPTIONS } from "$lib/stores/encoding/outputMetadata";
+  import {
+    TITLE_OPTIONS,
+    ENCODER_OPTIONS,
+    TRACK_TITLE_OPTIONS,
+    CHAPTERS_OPTIONS,
+  } from "$lib/stores/encoding/outputMetadata";
 
   let container = $derived(encoder.container);
   let onExists = $derived(encoder.onOutputExists);
   let titleMode = $derived(encoder.titleMode);
   let encoderTag = $derived(encoder.encoderTag);
+  let trackTitleMode = $derived(encoder.trackTitleMode);
+  let chaptersMode = $derived(encoder.chaptersMode);
 
   const EXISTS_OPTIONS: { id: OutputExistsPolicy; label: string; desc: string; badge?: string }[] = [
     {
@@ -135,11 +142,82 @@
         </button>
       {/each}
     </div>
+  </div>
 
-    <div class="callout">
-      Ces deux réglages peuvent aussi être mémorisés par préréglage
-      (Préréglages › Options avancées › Métadonnées de sortie).
+  <!-- Titres des pistes audio -->
+  <div class="exists-block">
+    <h3 class="exists-title">Titres des pistes audio</h3>
+    <p class="exists-desc">
+      Le titre de chaque piste audio du fichier de sortie, affiché par les lecteurs dans leur menu de langues. Les sous-titres ne sont jamais modifiés.
+    </p>
+
+    <div class="exists-list" role="radiogroup" aria-label="Titres des pistes audio">
+      {#each TRACK_TITLE_OPTIONS as opt (opt.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={trackTitleMode === opt.id}
+          class="exists-opt {trackTitleMode === opt.id ? 'exists-opt--active' : ''}"
+          onclick={() => encoder.setTrackTitleMode(opt.id)}
+        >
+          <span class="exists-radio" aria-hidden="true"></span>
+          <span class="exists-text">
+            <span class="exists-label">
+              {opt.label}
+              {#if opt.badge}<span class="cc-badge">{opt.badge}</span>{/if}
+            </span>
+            <span class="exists-opt-desc">{opt.desc}</span>
+          </span>
+        </button>
+      {/each}
     </div>
+
+    {#if trackTitleMode === "normalize"}
+      <div class="callout">
+        Exemple : « Français 5.1 », « Anglais 2.0 ». Le nom de la langue suit la langue retenue pour la piste
+        (y compris une langue « und » corrigée à la main). Si la langue reste inconnue, le titre d'origine est gardé.
+      </div>
+    {/if}
+  </div>
+
+  <!-- Chapitres -->
+  <div class="exists-block">
+    <h3 class="exists-title">Chapitres</h3>
+    <p class="exists-desc">
+      Les marqueurs de chapitres du fichier source (navigation dans le film).
+    </p>
+
+    <div class="exists-list" role="radiogroup" aria-label="Chapitres">
+      {#each CHAPTERS_OPTIONS as opt (opt.id)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={chaptersMode === opt.id}
+          class="exists-opt {chaptersMode === opt.id ? 'exists-opt--active' : ''}"
+          onclick={() => encoder.setChaptersMode(opt.id)}
+        >
+          <span class="exists-radio" aria-hidden="true"></span>
+          <span class="exists-text">
+            <span class="exists-label">
+              {opt.label}
+              {#if opt.badge}<span class="cc-badge">{opt.badge}</span>{/if}
+            </span>
+            <span class="exists-opt-desc">{opt.desc}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+
+    {#if chaptersMode === "remove"}
+      <div class="callout callout--warn">
+        Les chapitres ne sont pas repris dans le fichier de sortie. Le fichier source n'est pas modifié.
+      </div>
+    {/if}
+  </div>
+
+  <div class="callout exists-block-note">
+    Titre du fichier, mention de l'encodeur, titres des pistes audio et chapitres peuvent aussi être
+    mémorisés par préréglage (Préréglages › Options avancées › Métadonnées de sortie).
   </div>
 
   <!-- Sortie déjà existante -->
@@ -372,6 +450,9 @@
     line-height: 1.5;
     border: 1px solid var(--color-border);
     background: var(--color-surface);
+  }
+  .exists-block-note {
+    margin-top: 24px;
   }
   .callout--warn {
     background: color-mix(in srgb, var(--color-warning) 5%, var(--color-surface));
