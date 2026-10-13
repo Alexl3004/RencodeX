@@ -7,22 +7,17 @@
   import SettingsSearch from "$components/setting/SettingsSearch.svelte";
   import { searchEncoding, type EncodingEntry } from "$lib/stores/prefs/sectionsIndex";
   import { highlight } from "$lib/searchHighlight";
-  import { Zap, Volume2, Box, Subtitles, Languages, Headphones, MessageSquare } from "@lucide/svelte";
+  import { Zap, Volume2, Box, Subtitles, ListMusic } from "@lucide/svelte";
 
   import PresetsTab   from "./PresetsTab.svelte";
   import AudioTab     from "./AudioTab.svelte";
   import ContainerTab from "./ContainerTab.svelte";
   import SubtitlesTab from "./SubtitlesTab.svelte";
-  import LanguagesTab from "./LanguagesTab.svelte";
-  import DefaultAudioTab from "./DefaultAudioTab.svelte";
-  import DefaultSubsTab  from "./DefaultSubsTab.svelte";
+  import PistesTab    from "./PistesTab.svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
-  type SectionId =
-    | "presets" | "audio" | "container"
-    | "subtitles" | "languages"
-    | "defaultAudio" | "defaultSubs";
+  type SectionId = "presets" | "audio" | "container" | "subtitles" | "tracks";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -37,17 +32,10 @@
       ],
     },
     {
-      label: "Pistes",
+      label: "Pistes & sous-titres",
       tabs: [
-        { id: "subtitles", label: "Sous-titres", icon: Subtitles, desc: "Extraction"         },
-        { id: "languages", label: "Langues",     icon: Languages, desc: "Ordre de priorité"  },
-      ],
-    },
-    {
-      label: "Par défaut",
-      tabs: [
-        { id: "defaultAudio", label: "Audio",       icon: Headphones,    desc: "Piste lue d'office"     },
-        { id: "defaultSubs",  label: "Sous-titres", icon: MessageSquare, desc: "Piste affichée d'office" },
+        { id: "subtitles", label: "Sous-titres", icon: Subtitles, desc: "Extraction"                },
+        { id: "tracks",    label: "Pistes",      icon: ListMusic, desc: "Langues & pistes par défaut" },
       ],
     },
   ];
@@ -60,6 +48,7 @@
 
   async function goToEntry(e: EncodingEntry) {
     activeSection = e.tab;
+    if (e.sub) navMemory.encodingTracks = e.sub;
     await tick();
     highlight(() => contentEl, e.anchor ?? e.label);
   }
@@ -126,12 +115,8 @@
       <ContainerTab />
     {:else if activeSection === "subtitles"}
       <SubtitlesTab />
-    {:else if activeSection === "languages"}
-      <LanguagesTab />
-    {:else if activeSection === "defaultAudio"}
-      <DefaultAudioTab />
-    {:else if activeSection === "defaultSubs"}
-      <DefaultSubsTab />
+    {:else if activeSection === "tracks"}
+      <PistesTab />
     {/if}
     </div>
   </div>

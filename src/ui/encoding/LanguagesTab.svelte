@@ -45,7 +45,7 @@
   <header class="head">
     <h2 class="title">Langues sélectionnées</h2>
     <p class="desc">
-      Langues cochées automatiquement à l'ouverture d'un fichier. La piste lue d'office se règle dans « Par défaut ».
+      Langues cochées automatiquement à l'ouverture d'un fichier. La piste lue d'office se règle dans « Audio par défaut » et « Sous-titres par défaut ».
     </p>
   </header>
 

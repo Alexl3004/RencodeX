@@ -42,4 +42,20 @@ describe("restoreNav", () => {
   it("conserve l'onglet Paramètres › Animations", () => {
     expect(restoreNav(JSON.stringify({ settings: "animations" })).settings).toBe("animations");
   });
+
+  it("ancien onglet Encodage « defaultAudio » → Pistes › Audio par défaut", () => {
+    const r = restoreNav(JSON.stringify({ encoding: "defaultAudio" }));
+    expect(r.encoding).toBe("tracks");
+    expect(r.encodingTracks).toBe("defaultAudio");
+  });
+
+  it("anciens onglets « languages » et « defaultSubs » migrés vers Pistes", () => {
+    expect(restoreNav(JSON.stringify({ encoding: "languages" }))).toMatchObject({ encoding: "tracks", encodingTracks: "languages" });
+    expect(restoreNav(JSON.stringify({ encoding: "defaultSubs" }))).toMatchObject({ encoding: "tracks", encodingTracks: "defaultSubs" });
+  });
+
+  it("restaure Pistes et son sous-onglet", () => {
+    expect(restoreNav(JSON.stringify({ encoding: "tracks", encodingTracks: "defaultSubs" })))
+      .toMatchObject({ encoding: "tracks", encodingTracks: "defaultSubs" });
+  });
 });

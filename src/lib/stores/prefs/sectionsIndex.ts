@@ -8,10 +8,8 @@
 
 import { searchEntries, type SearchableEntry } from "./settingsIndex";
 
-export type EncodingSectionId =
-  | "presets" | "audio" | "container"
-  | "subtitles" | "languages"
-  | "defaultAudio" | "defaultSubs";
+export type EncodingSectionId = "presets" | "audio" | "container" | "subtitles" | "tracks";
+export type EncodingTrackSubId = "languages" | "defaultAudio" | "defaultSubs";
 
 export type RenamingSectionId =
   | "tags" | "langtags" | "template" | "format" | "team" | "groups" | "preview";
@@ -21,12 +19,12 @@ export interface SectionEntry<T extends string> extends SearchableEntry {
   anchor?: string;
 }
 
-export type EncodingEntry = SectionEntry<EncodingSectionId>;
+/** `sub` : sous-onglet à ouvrir dans l'onglet « Pistes ». */
+export type EncodingEntry = SectionEntry<EncodingSectionId> & { sub?: EncodingTrackSubId };
 export type RenamingEntry = SectionEntry<RenamingSectionId>;
 
 const P  = "Profil";
 const PI = "Pistes";
-const DF = "Par défaut";
 
 export const ENCODING_INDEX: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
@@ -59,17 +57,17 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   { tab: "subtitles", label: "Nommage des sous-titres",  section: `${PI} › Sous-titres`, anchor: "Nommage", keywords: "nom fichier langue" },
   { tab: "subtitles", label: "Dossier de destination des sous-titres", section: `${PI} › Sous-titres`, anchor: "Dossier de destination", keywords: "chemin parcourir" },
 
-  // ── Pistes › Langues ───────────────────────────────────────────────────
-  { tab: "languages", label: "Langues sélectionnées", section: `${PI} › Langues`, keywords: "audio sous-titres priorité ordre conserver fre eng jpn" },
+  // ── Pistes › Langues conservées ───────────────────────────────────────────────────
+  { tab: "tracks", sub: "languages", label: "Langues sélectionnées", section: `${PI} › Langues conservées`, keywords: "audio sous-titres priorité ordre conserver fre eng jpn" },
 
-  // ── Par défaut › Audio ─────────────────────────────────────────────────
-  { tab: "defaultAudio", label: "Piste audio par défaut", section: `${DF} › Audio`, anchor: "Audio par défaut", keywords: "lue d'office disposition flag" },
-  { tab: "defaultAudio", label: "Règles de la piste audio par défaut", section: `${DF} › Audio`, anchor: "Règles", keywords: "conditions type contenu langue réordonner" },
-  { tab: "defaultAudio", label: "Aperçu en direct (audio par défaut)", section: `${DF} › Audio`, anchor: "Aperçu en direct", keywords: "simulation pistes" },
-  { tab: "defaultAudio", label: "Si aucune règle ne désigne de piste", section: `${DF} › Audio`, keywords: "comportement repli source" },
+  // ── Pistes › Audio par défaut ─────────────────────────────────────────────────
+  { tab: "tracks", sub: "defaultAudio", label: "Piste audio par défaut", section: `${PI} › Audio par défaut`, anchor: "Audio par défaut", keywords: "lue d'office disposition flag" },
+  { tab: "tracks", sub: "defaultAudio", label: "Règles de la piste audio par défaut", section: `${PI} › Audio par défaut`, anchor: "Règles", keywords: "conditions type contenu langue réordonner" },
+  { tab: "tracks", sub: "defaultAudio", label: "Aperçu en direct (audio par défaut)", section: `${PI} › Audio par défaut`, anchor: "Aperçu en direct", keywords: "simulation pistes" },
+  { tab: "tracks", sub: "defaultAudio", label: "Si aucune règle ne désigne de piste", section: `${PI} › Audio par défaut`, keywords: "comportement repli source" },
 
-  // ── Par défaut › Sous-titres ───────────────────────────────────────────
-  { tab: "defaultSubs", label: "Sous-titres par défaut", section: `${DF} › Sous-titres`, keywords: "forcés piste affichée d'office aucun" },
+  // ── Pistes › Sous-titres par défaut ───────────────────────────────────────────
+  { tab: "tracks", sub: "defaultSubs", label: "Sous-titres par défaut", section: `${PI} › Sous-titres par défaut`, keywords: "forcés piste affichée d'office aucun" },
 ];
 
 const R  = "Règles";

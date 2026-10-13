@@ -5,7 +5,7 @@ import {
 } from "../prefs/sectionsIndex";
 
 const ENCODING_TABS: EncodingSectionId[] = [
-  "presets", "audio", "container", "subtitles", "languages", "defaultAudio", "defaultSubs",
+  "presets", "audio", "container", "subtitles", "tracks",
 ];
 const RENAMING_TABS: RenamingSectionId[] = [
   "tags", "langtags", "template", "format", "team", "groups", "preview",
@@ -23,6 +23,12 @@ describe("index Encodage", () => {
   });
   it("renvoie [] pour une requête vide", () => {
     expect(searchEncoding("  ")).toEqual([]);
+  });
+  it("les réglages de pistes pointent vers le bon sous-onglet", () => {
+    const tracks = ENCODING_INDEX.filter((e) => e.tab === "tracks");
+    for (const e of tracks) expect(["languages", "defaultAudio", "defaultSubs"]).toContain(e.sub);
+    for (const s of ["languages", "defaultAudio", "defaultSubs"]) expect(tracks.some((e) => e.sub === s)).toBe(true);
+    expect(searchEncoding("lue d'office")[0].sub).toBe("defaultAudio");
   });
 });
 
