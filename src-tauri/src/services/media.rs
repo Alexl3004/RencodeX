@@ -130,6 +130,7 @@ pub fn subtitle_disposition_args(tracks: &[(String, String)], wanted: &str) -> V
 // ─── Métadonnées de sortie : titre du fichier et mention « encodeur » ───────
 
 /// `EncodeJob::title_mode` : le titre de la source est conservé (défaut).
+#[allow(dead_code)] // valeur par défaut : documentaire, le `_` des `match` la couvre
 pub const TITLE_KEEP: &str = "keep";
 /// `EncodeJob::title_mode` : le titre est supprimé.
 pub const TITLE_CLEAR: &str = "clear";
@@ -137,6 +138,7 @@ pub const TITLE_CLEAR: &str = "clear";
 pub const TITLE_CLEANED: &str = "cleaned";
 
 /// `EncodeJob::encoder_tag` : FFmpeg écrit sa mention habituelle (défaut).
+#[allow(dead_code)] // valeur par défaut : documentaire, le `_` des `match` la couvre
 pub const ENCODER_FFMPEG: &str = "ffmpeg";
 /// `EncodeJob::encoder_tag` : les pistes encodées sont marquées « RenCodeX ».
 pub const ENCODER_RENCODEX: &str = "rencodex";
@@ -205,6 +207,7 @@ pub fn encoder_stream_args(encoder_tag: &str, spec: &str) -> Vec<String> {
 // ─── Métadonnées de sortie : titres des pistes audio et chapitres ───────────
 
 /// `EncodeJob::track_title_mode` : titres des pistes audio de la source conservés (défaut).
+#[allow(dead_code)] // valeur par défaut : documentaire, le `_` des `match` la couvre
 pub const TRACK_TITLE_KEEP: &str = "keep";
 /// `EncodeJob::track_title_mode` : titres des pistes audio supprimés.
 pub const TRACK_TITLE_CLEAR: &str = "clear";
@@ -212,6 +215,7 @@ pub const TRACK_TITLE_CLEAR: &str = "clear";
 pub const TRACK_TITLE_NORMALIZE: &str = "normalize";
 
 /// `EncodeJob::chapters_mode` : chapitres de la source conservés (défaut).
+#[allow(dead_code)] // valeur par défaut : documentaire, le `_` des `match` la couvre
 pub const CHAPTERS_KEEP: &str = "keep";
 /// `EncodeJob::chapters_mode` : aucun chapitre dans la sortie.
 pub const CHAPTERS_REMOVE: &str = "remove";
