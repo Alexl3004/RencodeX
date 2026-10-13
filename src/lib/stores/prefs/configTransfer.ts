@@ -15,7 +15,8 @@
 //       extraction: { existsPolicy, includeTitle, includeUnd, imageMode },
 //       hidden_columns, sidebar_collapsed,
 //       active_preset_id   // id du préréglage sélectionné, ou "custom"
-//     }
+//     },
+//     exported_sections  // optionnel : sections choisies à l'export (absent = export complet)
 //   }
 // Les fichiers v1 portaient `audio_presets` / `encode_presets` à la racine : lus ici
 // pour rester compatibles.
@@ -405,7 +406,92 @@ export function buildSectionPreviews(
     }
   };
 
-  return SECTIONS.map((def) => ({ ...def, ...info(def.id) }));
+  // Export partiel : une section non choisie à l'export est grisée à l'import,
+  // même si une valeur par défaut subsiste dans le fichier (config / encoding_prefs).
+  const exported = readExportedSections(parsed);
+
+  return SECTIONS.map((def) => {
+    const base = info(def.id);
+    if (exported && !exported.has(def.id)) return { ...def, available: false, summary: "non incluse dans l'export" };
+    return { ...def, ...base };
+  });
+}
+
+/** Sections choisies à l'export, ou `null` pour un export complet / ancien fichier. */
+export function readExportedSections(parsed: Record<string, any>): Set<SectionId> | null {
+  const list = parsed?.exported_sections;
+  if (!Array.isArray(list)) return null;
+  const known = new Set<string>(SECTIONS.map((s) => s.id));
+  return new Set(list.filter((x): x is SectionId => typeof x === "string" && known.has(x)));
+}
+
+// ── Export partiel ──────────────────────────────────────────────────────────
+
+/** Champs de `app_config` propres à chaque section (miroir de `merge_app_config`, Rust). */
+const APP_CONFIG_FIELDS: Partial<Record<SectionId, readonly string[]>> = {
+  paths: ["ffmpeg_path", "output_dir_presets", "output_dir_history", "default_output_dir"],
+  discord: [
+    "discord_log_channel_id", "discord_cmd_channel_id", "discord_enabled", "discord_notify_start",
+    "discord_notify_file_done", "discord_notify_summary", "discord_notify_error",
+    "discord_notify_progress", "discord_progress_interval", "discord_fields",
+    "discord_custom_notes", "allowed_user_ids", "restrict_access",
+  ],
+  interface: ["dark_mode", "nav_layout", "inner_nav_layout"],
+};
+
+/** Clés racine du fichier propres à chaque section (listes, `#[serde(default)]` côté Rust). */
+const ROOT_KEYS: Partial<Record<SectionId, readonly string[]>> = {
+  groups: ["custom_groups"],
+  tech_tags: ["custom_tech_tags", "disabled_tech_tags"],
+  providers: ["custom_providers", "disabled_providers"],
+  sources: ["custom_sources", "disabled_sources", "source_aliases"],
+};
+
+/** Clés du bloc `ui` propres à chaque section. */
+const UI_KEYS: Partial<Record<SectionId, readonly string[]>> = {
+  encode_presets: ["encode_presets", "builtin_hidden", "builtin_overrides", "default_preset_id"],
+  shortcuts: ["shortcuts"],
+  appearance: ["theme", "appearance"],
+  workspace: ["extraction", "hidden_columns", "sidebar_collapsed"],
+};
+
+/**
+ * Retire d'un export complet tout ce qui n'est pas dans `keep`, et note les sections
+ * retenues dans `exported_sections`.
+ *
+ * - Les champs retirés de `app_config` retombent sur leur défaut à la relecture
+ *   (`#[serde(default)]` sur la structure) ; les listes racine aussi.
+ * - `app_config` et `encoding_prefs` restent toujours présents (le fichier doit rester
+ *   un export valide). Les sections « naming_encoding » / « languages » ne vivent que dans
+ *   `encoding_prefs` : décochées, leurs valeurs restent dans le fichier mais sont ignorées
+ *   à l'import (voir `exported_sections`).
+ * - Le token Discord n'est jamais exporté, quelle que soit la sélection.
+ */
+export function filterExport(full: Record<string, any>, keep: ReadonlySet<SectionId>): Record<string, any> {
+  const out: Record<string, any> = JSON.parse(JSON.stringify(full));
+
+  for (const [section, fields] of Object.entries(APP_CONFIG_FIELDS) as [SectionId, readonly string[]][]) {
+    if (keep.has(section) || !isObj(out.app_config)) continue;
+    for (const f of fields) delete out.app_config[f];
+  }
+  for (const [section, keys] of Object.entries(ROOT_KEYS) as [SectionId, readonly string[]][]) {
+    if (keep.has(section)) continue;
+    for (const k of keys) delete out[k];
+  }
+
+  const ui: Record<string, any> = isObj(out.ui) ? out.ui : {};
+  for (const [section, keys] of Object.entries(UI_KEYS) as [SectionId, readonly string[]][]) {
+    if (keep.has(section)) continue;
+    for (const k of keys) delete ui[k];
+  }
+  if (!keep.has("naming_encoding")) delete ui.active_preset_id; // suit les réglages d'encodage
+  out.ui = ui;
+
+  if (!keep.has("audio_presets") && isObj(out.encoding_prefs)) out.encoding_prefs.audio_presets = [];
+
+  if (isObj(out.app_config)) out.app_config.discord_bot_token = "";
+  out.exported_sections = SECTIONS.map((s) => s.id).filter((id) => keep.has(id));
+  return out;
 }
 
 /** État initial des cases : cochées si par défaut ET disponibles. */

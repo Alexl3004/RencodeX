@@ -17,7 +17,7 @@
   import {
     SCHEMA_VERSION, STRATEGIES,
     checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection,
-    isBackendSection,
+    isBackendSection, filterExport,
     type ConflictStrategy, type SectionId, type SectionPreview,
   } from "$lib/stores/prefs/configTransfer";
 
@@ -42,6 +42,12 @@
   let previews   = $state<SectionPreview[]>([]);
   let selected   = $state<Record<string, boolean>>({});
   let strategy   = $state<ConflictStrategy>("rename");
+
+  // Export : aperçu des sections avant écriture du fichier
+  let exportFull      = $state<Record<string, any> | null>(null);
+  let exportPreviews  = $state<SectionPreview[]>([]);
+  let exportSelected  = $state<Record<string, boolean>>({});
+  const exportCount   = $derived(exportPreviews.filter((p) => exportSelected[p.id]).length);
 
   const SHORTCUT_IDS = new Set<string>(SHORTCUT_DEFAULTS.map((d) => d.id));
 
@@ -84,11 +90,40 @@
 
   // ── Export ─────────────────────────────────────────────────────────────────
 
+  /** Étape 1 : construit l'export complet et ouvre la sélection des sections. */
   async function handleExport() {
     exportStatus = "loading";
     try {
       // Même construction que les sauvegardes automatiques (cf. backup.ts).
-      const json = await buildExportJson();
+      const full = JSON.parse(await buildExportJson());
+      exportPreviews = buildSectionPreviews(full, { audioPresets: [], encodePresets: [] }, SHORTCUT_IDS);
+      exportSelected = defaultSelection(exportPreviews);
+      exportFull = full;
+      exportStatus = "idle";
+    } catch (e) {
+      flashStatus("export", "error", `Erreur export : ${e}`);
+      encoder.log(`Erreur export config : ${e}`, "error");
+    }
+  }
+
+  function cancelExport() {
+    exportFull = null;
+    exportPreviews = [];
+    exportSelected = {};
+    exportStatus = "idle";
+  }
+
+  function setAllExport(value: boolean) {
+    for (const p of exportPreviews) if (p.available) exportSelected[p.id] = value;
+  }
+
+  /** Étape 2 : écrit le fichier avec uniquement les sections cochées. */
+  async function confirmExport() {
+    if (!exportFull || exportCount === 0) return;
+    exportStatus = "loading";
+    try {
+      const keep = new Set(exportPreviews.filter((p) => exportSelected[p.id]).map((p) => p.id as SectionId));
+      const json = JSON.stringify(filterExport(exportFull, keep), null, 2);
 
       // Dialogue de sauvegarde natif
       const filePath = await save({
@@ -102,8 +137,9 @@
       }
 
       await writeTextFile(filePath, json);
+      cancelExport();
       flashStatus("export", "ok", "Configuration exportée avec succès !");
-      encoder.log(`Config exportée → ${filePath}`, "success");
+      encoder.log(`Config exportée (${keep.size} section(s)) → ${filePath}`, "success");
     } catch (e) {
       flashStatus("export", "error", `Erreur export : ${e}`);
       encoder.log(`Erreur export config : ${e}`, "error");
@@ -279,35 +315,96 @@
       Crée un fichier JSON transportable : presets audio et d'encodage, réglages de nommage,
       langues, raccourcis, thème et apparence, options d'extraction, colonnes
       masquées, barre latérale, préréglage actif, sources, providers, tags techniques, groupes,
-      réglages Discord. Le token Discord n'est jamais inclus.
+      réglages Discord. Vous choisissez, section par section, ce qui est exporté. Le token Discord
+      n'est jamais inclus.
     </span>
   </div>
 
-  <div class="action-row">
-    <button
-      class="transfer-btn transfer-btn--export"
-      onclick={handleExport}
-      disabled={exportStatus === "loading"}
-    >
-      {#if exportStatus === "loading"}
-        <span class="spinner" aria-hidden="true"></span>
-        Export en cours…
-      {:else}
-        <Download class="w-3.5 h-3.5" />
-        Exporter config
-      {/if}
-    </button>
+  {#if !exportFull}
+    <div class="action-row">
+      <button
+        class="transfer-btn transfer-btn--export"
+        onclick={handleExport}
+        disabled={exportStatus === "loading"}
+      >
+        {#if exportStatus === "loading"}
+          <span class="spinner" aria-hidden="true"></span>
+          Préparation…
+        {:else}
+          <Download class="w-3.5 h-3.5" />
+          Exporter config…
+        {/if}
+      </button>
 
-    {#if exportStatus === "ok"}
-      <span class="status-badge status-badge--ok">
-        <CheckCircle class="w-3 h-3" /> {statusMsg}
-      </span>
-    {:else if exportStatus === "error"}
-      <span class="status-badge status-badge--error">
-        <XCircle class="w-3 h-3" /> {statusMsg}
-      </span>
-    {/if}
-  </div>
+      {#if exportStatus === "ok"}
+        <span class="status-badge status-badge--ok">
+          <CheckCircle class="w-3 h-3" /> {statusMsg}
+        </span>
+      {:else if exportStatus === "error"}
+        <span class="status-badge status-badge--error">
+          <XCircle class="w-3 h-3" /> {statusMsg}
+        </span>
+      {/if}
+    </div>
+  {:else}
+    <div class="preview-card">
+      <div class="preview-header">
+        <span class="preview-label">Contenu de l'export</span>
+        <button type="button" class="link-btn" onclick={() => setAllExport(true)}>Tout cocher</button>
+        <button type="button" class="link-btn" onclick={() => setAllExport(false)}>Tout décocher</button>
+      </div>
+
+      <ul class="section-list">
+        {#each exportPreviews as p (p.id)}
+          <li class="section-item" class:section-item--off={!p.available}>
+            <label class="section-check">
+              <input type="checkbox" bind:checked={exportSelected[p.id]} disabled={!p.available} />
+              <span class="section-name">{p.label}</span>
+              <span class="section-summary" class:field-empty={!p.available}>{p.summary}</span>
+            </label>
+            {#if p.hint && p.available}
+              <span class="section-hint">{p.hint}</span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+
+      {#if exportSelected["paths"]}
+        <p class="preview-warning">
+          <TriangleAlert class="w-3 h-3 inline-block" />
+          Les chemins locaux (FFmpeg, dossiers de sortie) sont propres à cet ordinateur : évitez de les
+          inclure si vous partagez le fichier.
+        </p>
+      {/if}
+
+      <p class="preview-meta">
+        {exportCount} section{exportCount > 1 ? "s" : ""} sélectionnée{exportCount > 1 ? "s" : ""}.
+        Le token Discord n'est jamais inclus.
+      </p>
+
+      <div class="preview-actions">
+        <button
+          class="confirm-btn"
+          onclick={confirmExport}
+          disabled={exportStatus === "loading" || exportCount === 0}
+        >
+          {#if exportStatus === "loading"}
+            <span class="spinner" aria-hidden="true"></span>
+            Export en cours…
+          {:else}
+            <Download class="w-3.5 h-3.5" />
+            Exporter la sélection
+          {/if}
+        </button>
+        <button class="cancel-btn" onclick={cancelExport}>Annuler</button>
+        {#if exportStatus === "error"}
+          <span class="status-badge status-badge--error">
+            <XCircle class="w-3 h-3" /> {statusMsg}
+          </span>
+        {/if}
+      </div>
+    </div>
+  {/if}
 </section>
 
 <!-- ── Import ──────────────────────────────────────────────────────────────── -->
@@ -591,6 +688,19 @@
     font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
+
+  .link-btn {
+    margin-left: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-family: var(--font-ui), sans-serif;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext);
+  }
+  .link-btn + .link-btn { margin-left: 0; }
+  .link-btn:hover { color: var(--color-accent); }
 
   .field-empty {
     color: var(--color-subtext2);

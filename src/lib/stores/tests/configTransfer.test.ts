@@ -4,7 +4,8 @@ import {
   checkExportFile, hasPlainToken, readUiData,
   uniqueName, countConflicts, mergePresets,
   sanitizeShortcutOverrides, buildSectionPreviews, defaultSelection,
-  isBackendSection,
+  isBackendSection, filterExport, readExportedSections,
+  type SectionId,
 } from "../prefs/configTransfer";
 
 const IDS = new Set(["add-files", "scan-folder", "focus-search"]);
@@ -227,5 +228,57 @@ describe("espace de travail (extraction, colonnes, barre latérale, préréglage
   it("le préréglage actif est signalé dans la section encodage", () => {
     const s = buildSectionPreviews(v2({ ui }), NONE, IDS).find((x) => x.id === "naming_encoding")!;
     expect(s.summary).toContain("préréglage actif inclus");
+  });
+});
+
+
+describe("filterExport (export partiel)", () => {
+  const full = (): Record<string, any> => v2({
+    custom_groups: ["GRP"],
+    custom_providers: ["PRV"],
+    ui: { shortcuts: { "add-files": { key: "a" } }, hidden_columns: ["size"], active_preset_id: "p1" },
+  });
+  const keep = (...ids: SectionId[]): Set<SectionId> => new Set(ids);
+
+  it("retire les sections non cochées et note les sections retenues", () => {
+    const out = filterExport(full(), keep("groups", "naming_encoding"));
+    expect(out.custom_groups).toEqual(["GRP"]);
+    expect("custom_providers" in out).toBe(false);
+    expect("shortcuts" in out.ui).toBe(false);
+    expect("hidden_columns" in out.ui).toBe(false);
+    expect("ffmpeg_path" in out.app_config).toBe(false);
+    expect(out.ui.active_preset_id).toBe("p1");
+    expect(out.exported_sections).toEqual(["naming_encoding", "groups"]);
+  });
+
+  it("reste un export valide et ne modifie pas l'original", () => {
+    const f = full();
+    const out = filterExport(f, keep());
+    expect(checkExportFile(out).ok).toBe(true);
+    expect(f.custom_groups).toEqual(["GRP"]);
+  });
+
+  it("garde les chemins quand « paths » est coché, vide le token dans tous les cas", () => {
+    const f = full();
+    f.app_config.discord_bot_token = "secret";
+    const out = filterExport(f, keep("paths"));
+    expect(out.app_config.ffmpeg_path).toBe("C:/ff.exe");
+    expect(out.app_config.discord_bot_token).toBe("");
+  });
+
+  it("grise à l'import les sections non exportées", () => {
+    const out = filterExport(full(), keep("groups"));
+    const previews = buildSectionPreviews(out, NONE, IDS);
+    const by = (id: string) => previews.find((p) => p.id === id)!;
+    expect(by("groups").available).toBe(true);
+    expect(by("naming_encoding").available).toBe(false);
+    expect(by("paths").available).toBe(false);
+    expect(readExportedSections(out)?.has("groups")).toBe(true);
+  });
+
+  it("un export complet sans exported_sections reste intégralement disponible", () => {
+    expect(readExportedSections(full())).toBeNull();
+    const previews = buildSectionPreviews(full(), NONE, IDS);
+    expect(previews.find((p) => p.id === "naming_encoding")!.available).toBe(true);
   });
 });
