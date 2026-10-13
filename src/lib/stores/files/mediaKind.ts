@@ -19,6 +19,10 @@ export interface KindInput {
   cleaned?: { season_episode?: string } | undefined;
   /** Type forcé par l'utilisateur : prioritaire sur toute détection. */
   content_kind_override?: MediaKind | null;
+  /** Chemin complet du fichier (les dossiers parents servent d'indice « animation »). */
+  path?: string;
+  /** Animation forcée par l'utilisateur (true = animation, false = prise de vue réelle). */
+  animation_override?: boolean | null;
 }
 
 export const MEDIA_KIND_VALUES: readonly MediaKind[] = ["anime", "series", "movie"];
@@ -104,4 +108,93 @@ export function detectContentKindAuto(file: KindInput): MediaKind {
 /** Type de contenu effectif : la correction manuelle de l'utilisateur, sinon la détection automatique. */
 export function detectContentKind(file: KindInput): MediaKind {
   return isMediaKind(file.content_kind_override) ? file.content_kind_override : detectContentKindAuto(file);
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Animation (hors animé japonais) : film d'animation / série d'animation
+//
+// Aucune donnée technique ne dit « ceci est un dessin animé » : on additionne des indices,
+// comme pour `scoreAnime`. Cette détection ne sert QU'À choisir un profil de préréglage
+// (voir `detectProfileKey` dans contentProfiles.ts) ; elle ne modifie ni le nommage ni la
+// piste audio par défaut, qui continuent de s'appuyer sur `detectContentKind`.
+// Film ou série reste décidé par `detectContentKind` (marqueur d'épisode).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Score minimal pour classer un fichier en « animation ». */
+export const ANIMATION_THRESHOLD = 3;
+
+const WORD = String.raw`[^\p{L}\p{N}]`;
+/** Mot-clé dans le nom du fichier : « Animation », « animated », « cartoon », « dessin animé ». */
+const ANIMATION_KEYWORD_RE = new RegExp(
+  `(?:^|${WORD})(animation|animated|cartoons?|dessins?${WORD}+anim[eé]s?)(?:$|${WORD})`,
+  "iu",
+);
+/** Nom de dossier explicite : « Animation », « Films d'animation », « Séries animation », « Cartoons »… */
+const ANIMATION_FOLDER_RE = new RegExp(
+  `^(?:animations?|animated|cartoons?|dessins?${WORD}*anim[eé]s?|(?:films?|s[eé]ries?)${WORD}*(?:d${WORD}*)?animations?)$`,
+  "iu",
+);
+/** Studios d'animation occidentaux : indice faible, insuffisant seul. */
+const ANIMATION_STUDIO_RE = new RegExp(
+  `(?:^|${WORD})(pixar|dreamworks|illumination|aardman|laika|blue${WORD}*sky|cartoon${WORD}*network|nickelodeon)(?:$|${WORD})`,
+  "iu",
+);
+/** Année « 1999 » / « (2019) » dans un nom (hors « 1920x1080 », « 2160p »). */
+const YEAR_RE = /(?<!\d)(?:19|20)\d{2}(?![\dxX×pPiIkK])/;
+
+/** Durée d'un épisode d'animation sans numérotation : ni court-métrage (< 15 min) ni long-métrage (> 50 min). */
+const SERIES_FALLBACK_MIN_SECS = 15 * 60;
+const SERIES_FALLBACK_MAX_SECS = 50 * 60;
+
+/** Dossiers parents d'un chemin (sans le nom du fichier), séparateurs Windows ou POSIX. */
+function parentFolders(path: string): string[] {
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  parts.pop();
+  return parts;
+}
+
+export interface AnimationScore {
+  score: number;
+  reasons: string[];
+}
+
+export function scoreAnimation(file: KindInput): AnimationScore {
+  const reasons: string[] = [];
+  let score = 0;
+  const add = (pts: number, why: string) => {
+    score += pts;
+    reasons.push(`${pts > 0 ? "+" : ""}${pts} ${why}`);
+  };
+
+  const folder = parentFolders(file.path ?? "").find((d) => ANIMATION_FOLDER_RE.test(d.trim()));
+  if (folder) add(4, `dossier « ${folder} »`);
+
+  const filename = file.filename ?? "";
+  if (ANIMATION_KEYWORD_RE.test(filename)) add(3, "mention « animation » dans le nom");
+  if (ANIMATION_STUDIO_RE.test(filename)) add(2, "studio d'animation dans le nom");
+
+  return { score, reasons };
+}
+
+/** Animation effective : la correction manuelle, sinon le score. */
+export function isAnimationContent(file: KindInput): boolean {
+  if (typeof file.animation_override === "boolean") return file.animation_override;
+  return scoreAnimation(file).score >= ANIMATION_THRESHOLD;
+}
+
+/** Détection automatique seule (sans correction manuelle). */
+export function detectAnimationAuto(file: KindInput): boolean {
+  return scoreAnimation(file).score >= ANIMATION_THRESHOLD;
+}
+
+/**
+ * Épisode probable malgré l'absence de marqueur (« Mon épisode.mkv ») : durée d'épisode,
+ * et pas d'année dans le nom (un film en porte souvent une).
+ */
+export function looksLikeEpisode(file: KindInput): boolean {
+  if (file.cleaned?.season_episode) return true;
+  const secs = file.duration_secs ?? 0;
+  if (secs < SERIES_FALLBACK_MIN_SECS || secs > SERIES_FALLBACK_MAX_SECS) return false;
+  return !YEAR_RE.test(file.filename ?? "");
 }

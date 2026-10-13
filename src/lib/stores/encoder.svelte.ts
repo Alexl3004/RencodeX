@@ -398,6 +398,7 @@ function createEncoder() {
     // Type de contenu (film / série / animé) : correction manuelle de la détection
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
+    setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
     filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
     reorderFiles:              filesStore.reorderFiles,
@@ -499,7 +500,7 @@ function createEncoder() {
     get contentProfiles()        { return prefs.contentProfiles; },
     setContentProfilesEnabled: (v: boolean) => { prefs.setContentProfilesEnabled(v); filesStore.reapplyAutoPresets(); },
     setContentProfilesFirst:   (v: boolean) => prefs.setContentProfilesFirst(v),
-    setContentProfile:         (k: import("./types").MediaKind, id: string | null) => { prefs.setContentProfile(k, id); filesStore.reapplyAutoPresets(); },
+    setContentProfile:         (k: import("./encoding/contentProfiles").ProfileKey, id: string | null) => { prefs.setContentProfile(k, id); filesStore.reapplyAutoPresets(); },
     resetContentProfiles:      () => { prefs.resetContentProfiles(); filesStore.reapplyAutoPresets(); },
     // Mode d'attribution choisi dans le sélecteur « Préréglage » de la barre d'outils :
     // "profiles" = suivre les profils par type de contenu, "rules" = suivre les règles selon la source,

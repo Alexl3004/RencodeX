@@ -271,6 +271,12 @@ export interface AppFile {
    * automatique se trompe. Absent / null = détection automatique. Persisté avec la session.
    */
   content_kind_override?: MediaKind | null;
+  /**
+   * Animation (hors animé japonais) forcée par l'utilisateur : true = animation, false = prise de vue
+   * réelle. Absent / null = détection automatique. Ne sert qu'au choix du profil de préréglage.
+   * Persisté avec la session.
+   */
+  animation_override?: boolean | null;
 }
 
 export interface SubExtractProgress {

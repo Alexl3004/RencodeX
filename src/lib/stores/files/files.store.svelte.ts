@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry, MediaKind } from "../types";
-import { detectContentKind } from "./mediaKind";
+import { detectProfileKey } from "../encoding/contentProfiles";
 import { collapseByLang } from "./langTags";
 import {
   computeTag,
@@ -356,12 +356,14 @@ function createFilesStore() {
           // Jamais appliqué si le fichier en a déjà un (choix manuel / session restaurée).
           // Le type de contenu (film / série / animé) fait aussi partie des critères : il vient
           // de l'analyse + du nom nettoyé, ou de la correction manuelle déjà posée sur le fichier.
-          const contentKind = detectContentKind({
+          const contentKind = detectProfileKey({
             audio_langs:           analysis.audio_langs,
             filename:              analysis.filename,
+            path:                  files[idx].path,
             duration_secs:         analysis.duration_secs,
             cleaned:               cleanedWithHdr,
             content_kind_override: files[idx].content_kind_override,
+            animation_override:    files[idx].animation_override,
           });
           const autoPresetId = files[idx].preset_id ? null : prefs.autoPresetFor(analysis.streams, contentKind);
           const own      = prefs.settingsFor(autoPresetId ?? files[idx].preset_id);
@@ -557,8 +559,44 @@ function createFilesStore() {
 
       // Rejoue les règles automatiques avec le nouveau type effectif.
       if (!out.preset_id || out.preset_auto) {
-        const effective = detectContentKind(out);
+        const effective = detectProfileKey(out);
         const newId = prefs.autoPresetFor(out.streams, effective);
+        if ((newId ?? null) !== (out.preset_id ?? null)) presetChanged++;
+        const { preset_id: _p, preset_auto: _a, ...rest } = out;
+        out = newId ? { ...rest, preset_id: newId, preset_auto: true } : rest;
+      }
+      return out;
+    });
+
+    if (changed > 0) refreshOutputNames();
+    return { changed, presetChanged };
+  }
+
+  /**
+   * Force « animation » (true) ou « prise de vue réelle » (false) pour `paths`, ou rétablit la détection
+   * automatique (null). Ne change que le profil de préréglage : le nommage et l'audio par défaut gardent
+   * le type film / série / animé. Un préréglage choisi à la main n'est jamais touché.
+   * Retourne le nombre de fichiers modifiés et dont le préréglage a changé.
+   */
+  function setAnimation(
+    paths: string[],
+    value: boolean | null,
+  ): { changed: number; presetChanged: number } {
+    const wanted = new Set(paths);
+    const next = value ?? null;
+    let changed = 0;
+    let presetChanged = 0;
+
+    files = files.map((f) => {
+      if (!wanted.has(f.path) || !canSetContentKind(f)) return f;
+      if ((f.animation_override ?? null) === next) return f;
+      changed++;
+
+      const { animation_override: _o, ...base } = f;
+      let out: AppFile = next === null ? base : { ...base, animation_override: next };
+
+      if (!out.preset_id || out.preset_auto) {
+        const newId = prefs.autoPresetFor(out.streams, detectProfileKey(out));
         if ((newId ?? null) !== (out.preset_id ?? null)) presetChanged++;
         const { preset_id: _p, preset_auto: _a, ...rest } = out;
         out = newId ? { ...rest, preset_id: newId, preset_auto: true } : rest;
@@ -581,7 +619,7 @@ function createFilesStore() {
     files = files.map((f) => {
       if (!canSetContentKind(f) || !f.streams?.length) return f;
       if (f.preset_id && !f.preset_auto) return f;
-      const newId = prefs.autoPresetFor(f.streams, detectContentKind(f));
+      const newId = prefs.autoPresetFor(f.streams, detectProfileKey(f));
       if ((newId ?? null) === (f.preset_id ?? null)) return f;
       changed++;
       const { preset_id: _p, preset_auto: _a, ...rest } = f;
@@ -1034,6 +1072,7 @@ function createFilesStore() {
     setFilePreset,
     canSetContentKind,
     setContentKind,
+    setAnimation,
     reapplyAutoPresets,
     clearPresetRefs,
     clearFileLangSel,

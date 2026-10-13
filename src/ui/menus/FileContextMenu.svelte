@@ -3,7 +3,11 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
   import type { AppFile, StreamInfo, MediaKind } from "$lib/stores/types";
-  import { detectContentKind, detectContentKindAuto, scoreAnime, ANIME_THRESHOLD } from "$lib/stores/files/mediaKind";
+  import {
+    detectContentKind, detectContentKindAuto, scoreAnime, ANIME_THRESHOLD,
+    scoreAnimation, detectAnimationAuto, ANIMATION_THRESHOLD,
+  } from "$lib/stores/files/mediaKind";
+  import { detectProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS, MEDIA_KINDS } from "$lib/stores/encoding/defaultAudio";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetSummary } from "$lib/stores/encoding/filePreset";
@@ -526,13 +530,25 @@
     const kind: MediaKind = detectContentKind(f);
     const forced = !!f.content_kind_override;
     const { score, reasons } = scoreAnime(f);
+    const profile = detectProfileKey(f);
+    const anim = scoreAnimation(f);
+    const animForced = typeof f.animation_override === "boolean";
     const tip = [
       forced
         ? `${MEDIA_KIND_LABELS[kind]} — type corrigé manuellement (détection automatique : ${MEDIA_KIND_LABELS[detectContentKindAuto(f)]})`
         : `${MEDIA_KIND_LABELS[kind]} — score animé ${score} (seuil ${ANIME_THRESHOLD})`,
       ...(reasons.length ? reasons : ["aucun indice d'animation"]),
+      ...(kind !== "anime"
+        ? [
+            animForced
+              ? `Animation : ${f.animation_override ? "forcée" : "écartée"} manuellement`
+              : `Animation (hors animé) : score ${anim.score} (seuil ${ANIMATION_THRESHOLD})`,
+            ...anim.reasons,
+            `Profil de préréglage : ${PROFILE_LABELS[profile]}`,
+          ]
+        : []),
     ].join("\n");
-    return { kind, label: MEDIA_KIND_LABELS[kind], tip, forced };
+    return { kind, label: PROFILE_LABELS[profile], tip, forced: forced || animForced };
   });
   let hasUnd = $derived(
     menu
@@ -637,6 +653,44 @@
       ? MEDIA_KIND_LABELS[detectContentKindAuto(kindEligible[0])]
       : "",
   );
+
+  /** Animation (hors animé japonais) : même logique que le type, sur les mêmes fichiers. */
+  let allAutoAnim = $derived(kindEligible.every((f) => typeof f.animation_override !== "boolean"));
+  let sharedForcedAnim = $derived.by<boolean | null>(() => {
+    if (kindEligible.length === 0) return null;
+    const first = kindEligible[0].animation_override;
+    return typeof first === "boolean" && kindEligible.every((f) => f.animation_override === first) ? first : null;
+  });
+  let autoAnimText = $derived(
+    !isBatchMode && menu && kindEligible.length === 1
+      ? detectAnimationAuto(kindEligible[0]) ? "Animation" : "Prise de vue réelle"
+      : "",
+  );
+
+  function chooseAnimation(value: boolean | null) {
+    if (!menu || !canChooseKind) return;
+    const paths = kindEligible.map((f) => f.path);
+    const { changed, presetChanged } = encoder.setAnimation(paths, value);
+    const n = paths.length;
+    const plural = n > 1 ? "s" : "";
+    onclose();
+    if (changed === 0) {
+      encoder.log("Animation : déjà appliqué", "info");
+      return;
+    }
+    encoder.log(
+      value === null
+        ? `Détection automatique de l'animation rétablie sur ${n} fichier${plural}`
+        : `${value ? "Animation" : "Prise de vue réelle"} appliqué à ${n} fichier${plural}`,
+      "success",
+    );
+    if (presetChanged > 0) {
+      encoder.log(
+        `  Règles automatiques rejouées : préréglage mis à jour sur ${presetChanged} fichier${presetChanged > 1 ? "s" : ""}`,
+        "info",
+      );
+    }
+  }
 
   function chooseKind(kind: MediaKind | null) {
     if (!menu || !canChooseKind) return;
@@ -1092,6 +1146,43 @@
             {#if sharedForcedKind === k}<CircleCheck class="w-3 h-3" />{/if}
           </span>
           <span class="ctx-preset-name">{MEDIA_KIND_LABELS[k]}</span>
+        </button>
+      {/each}
+
+      <!-- Animation (hors animé japonais) : choisit le profil « film / série d'animation » -->
+      <div class="ctx-sep"></div>
+      <span class="ctx-lang-label" title="Animation occidentale ou autre : sert au profil de préréglage, pas au nommage">
+        Animation (hors animé)
+      </span>
+
+      <button
+        type="button"
+        class="ctx-preset-row {allAutoAnim ? 'ctx-preset-row--on' : ''}"
+        role="menuitemradio"
+        aria-checked={allAutoAnim}
+        tabindex="-1"
+        title="Détecte l'animation d'après le nom du fichier et ses dossiers"
+        onclick={() => chooseAnimation(null)}
+      >
+        <span class="ctx-preset-check" aria-hidden="true">
+          {#if allAutoAnim}<CircleCheck class="w-3 h-3" />{/if}
+        </span>
+        <span class="ctx-preset-name">Détection automatique</span>
+        <span class="ctx-preset-meta">{autoAnimText}</span>
+      </button>
+      {#each [true, false] as v (v)}
+        <button
+          type="button"
+          class="ctx-preset-row {sharedForcedAnim === v ? 'ctx-preset-row--on' : ''}"
+          role="menuitemradio"
+          aria-checked={sharedForcedAnim === v}
+          tabindex="-1"
+          onclick={() => chooseAnimation(v)}
+        >
+          <span class="ctx-preset-check" aria-hidden="true">
+            {#if sharedForcedAnim === v}<CircleCheck class="w-3 h-3" />{/if}
+          </span>
+          <span class="ctx-preset-name">{v ? "Animation" : "Prise de vue réelle"}</span>
         </button>
       {/each}
     {/if}

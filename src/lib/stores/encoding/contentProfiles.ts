@@ -9,6 +9,7 @@
 
 import type { EncodePreset, MediaKind, StreamInfo } from "../types";
 import { pickAutoPreset, type AutoPresetRule } from "./autoPreset";
+import { detectContentKind, isAnimationContent, isMediaKind, looksLikeEpisode, type KindInput } from "../files/mediaKind";
 
 export const CONTENT_KINDS: readonly MediaKind[] = ["movie", "series", "anime"];
 
@@ -18,10 +19,46 @@ export const CONTENT_KIND_LABELS: Record<MediaKind, string> = {
   anime: "Animé",
 };
 
-/** Préréglage par type. Type absent = pas de profil (les règles source / réglages globaux s'appliquent). */
-export type ContentProfiles = Partial<Record<MediaKind, string>>;
+/**
+ * Clé de profil : les trois types de contenu + deux profils d'animation (hors animé japonais).
+ * Elle ne sert qu'au choix du préréglage : le nommage et l'audio par défaut gardent `MediaKind`.
+ */
+export type ProfileKey = MediaKind | "animation_movie" | "animation_series";
+
+export const PROFILE_KEYS: readonly ProfileKey[] = ["movie", "series", "anime", "animation_movie", "animation_series"];
+
+export const PROFILE_LABELS: Record<ProfileKey, string> = {
+  ...CONTENT_KIND_LABELS,
+  animation_movie: "Film d'animation",
+  animation_series: "Série d'animation",
+};
+
+/** Profil de repli : sans profil d'animation, on reprend celui du film / de la série. */
+export const PROFILE_FALLBACK: Partial<Record<ProfileKey, ProfileKey>> = {
+  animation_movie: "movie",
+  animation_series: "series",
+};
+
+/** Préréglage par profil. Clé absente = pas de profil (les règles source / réglages globaux s'appliquent). */
+export type ContentProfiles = Partial<Record<ProfileKey, string>>;
 
 export const isContentKind = (v: unknown): v is MediaKind => v === "movie" || v === "series" || v === "anime";
+export const isProfileKey = (v: unknown): v is ProfileKey => PROFILE_KEYS.includes(v as ProfileKey);
+
+/**
+ * Clé de profil d'un fichier. Film / série / animé viennent de `detectContentKind` (marqueur
+ * d'épisode, langue, nom) ; l'animation s'y ajoute par un score d'indices ou une correction
+ * manuelle. Un animé japonais garde son profil « Animé ».
+ * Sans marqueur d'épisode, un fichier d'animation de durée d'épisode et sans année est rangé
+ * en série (sauf type corrigé à la main).
+ */
+export function detectProfileKey(file: KindInput): ProfileKey {
+  const kind = detectContentKind(file);
+  if (kind === "anime") return "anime";
+  if (!isAnimationContent(file)) return kind;
+  const series = kind === "series" || (!isMediaKind(file.content_kind_override) && looksLikeEpisode(file));
+  return series ? "animation_series" : "animation_movie";
+}
 
 export function defaultContentProfiles(): ContentProfiles {
   return {};
@@ -32,7 +69,7 @@ export function sanitizeContentProfiles(raw: unknown): ContentProfiles | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const out: ContentProfiles = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (isContentKind(k) && typeof v === "string" && v) out[k] = v;
+    if (isProfileKey(k) && typeof v === "string" && v) out[k] = v;
   }
   return out;
 }
@@ -70,20 +107,25 @@ export function stripLegacyKindRules(raw: unknown): unknown {
   });
 }
 
-/** Préréglage du profil du type donné, ou null (pas de profil, ou préréglage supprimé depuis). */
+/**
+ * Préréglage du profil donné, ou null (pas de profil, ou préréglage supprimé depuis).
+ * Un profil d'animation absent ou invalide retombe sur celui du film / de la série.
+ */
 export function pickContentProfile(
-  kind: MediaKind | null,
+  kind: ProfileKey | null,
   profiles: ContentProfiles,
   presets: readonly Pick<EncodePreset, "id">[],
 ): string | null {
-  if (!kind) return null;
-  const id = profiles[kind];
-  return id && presets.some((p) => p.id === id) ? id : null;
+  for (let k: ProfileKey | undefined = kind ?? undefined; k; k = PROFILE_FALLBACK[k]) {
+    const id = profiles[k];
+    if (id && presets.some((p) => p.id === id)) return id;
+  }
+  return null;
 }
 
 export interface PickPresetInput {
   streams: readonly StreamInfo[];
-  kind: MediaKind | null;
+  kind: ProfileKey | null;
   presets: readonly Pick<EncodePreset, "id">[];
   /** Règles automatiques basées sur la source. */
   rules: readonly AutoPresetRule[];

@@ -602,6 +602,15 @@ Le type est détecté par `mediaKind.ts` (pistes japonaises, numérotation d'ép
 | Persistance               | Session : `content_kind_override`, `preset_auto`. Préférences : `content_profiles`, `content_profiles_enabled`, `content_profiles_first` (nouveaux champs de `EncodingPrefs`) |
 | Migration                 | Les règles « type » de la première version sont converties en profils (règles à une seule condition) ; celles combinées avec un autre critère sont supprimées   |
 
+#### Film d'animation / série d'animation
+
+Deux profils supplémentaires (hors animé japonais, qui garde le profil « Animé ») : **Film d'animation** et **Série d'animation**. Sans profil d'animation, le profil du film (resp. de la série) s'applique : une configuration existante se comporte donc comme avant.
+
+- **Film ou série** : marqueur d'épisode (`S01E03`, `E12`, `1x03`) → série, sinon film. Pour un fichier d'animation sans marqueur, repli sur la durée (15 à 50 min) et l'absence d'année dans le nom → série (jamais si le type a été corrigé à la main).
+- **Animation** : score d'indices (`scoreAnimation`, seuil 3) — dossier parent « Animation », « Dessins animés », « Films d'animation », « Séries d'animation », « Cartoons » (+4) ; mot-clé `animation` / `animated` / `cartoon` / `dessin animé` dans le nom (+3) ; studio connu dans le nom (+2, insuffisant seul).
+- **Correction** : clic droit → Type de contenu → **Animation (hors animé)** → Détection automatique / Animation / Prise de vue réelle (champ `animation_override`, persisté avec la session). L'infobulle du badge de type détaille le score et le profil retenu.
+- **Portée** : la détection d'animation ne sert qu'au choix du préréglage (`detectProfileKey`) ; le nommage et la piste audio par défaut gardent `MediaKind`. Les préférences `content_profiles` acceptent les clés `animation_movie` et `animation_series`.
+
 Presets **personnalisés** : enregistrer l'état courant, écraser, renommer, dupliquer, supprimer, définir un preset par défaut, masquer ou surcharger un preset intégré, tout restaurer. Une modification manuelle repasse en mode « personnalisé ». `Ctrl+P` passe au preset suivant. Les presets sont stockés dans le `localStorage` du webview (voir [Stockage](#stockage--configuration)) et inclus dans l'export de config.
 
 ---

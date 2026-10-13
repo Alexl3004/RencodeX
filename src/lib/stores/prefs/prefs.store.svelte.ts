@@ -63,6 +63,7 @@ import {
   stripLegacyKindRules,
   defaultContentProfiles,
   type ContentProfiles,
+  type ProfileKey,
 } from "../encoding/contentProfiles";
 
 // ─── Persistance localStorage ─────────────────────────────────────────────────
@@ -1286,7 +1287,7 @@ function createPrefsStore() {
   function setContentProfilesEnabled(v: boolean)       { contentProfilesEnabled = v; if (v) autoPresetEnabled = false; schedule(); }
   function setContentProfilesFirst(v: boolean)         { contentProfilesFirst = v;   schedule(); }
   /** Définit (ou retire, avec `presetId` null) le profil d'un type de contenu. */
-  function setContentProfile(kind: MediaKind, presetId: string | null) {
+  function setContentProfile(kind: ProfileKey, presetId: string | null) {
     const next = { ...contentProfiles };
     if (presetId) next[kind] = presetId; else delete next[kind];
     contentProfiles = next;
@@ -1300,7 +1301,7 @@ function createPrefsStore() {
    */
   function autoPresetFor(
     streams: import("../types").StreamInfo[],
-    contentKind: MediaKind | null = null,
+    contentKind: ProfileKey | null = null,
   ): string | null {
     return pickPreset({
       streams,
