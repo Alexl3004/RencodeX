@@ -45,7 +45,7 @@
   </div>
 
   <!-- Navigation -->
-  <div class="group group--ruled">
+  <div class="group">
     <h3 class="group-title">Navigation</h3>
     <div class="group-body">
   <!-- Navigation globale -->
@@ -342,115 +342,72 @@
   <AppearanceSection />
 
   <!-- Remise à zéro : par parties, ou totale (redémarre l'application) -->
-  <ResetPanel onDone={onResetPartDone} />
+  <div class="group group--danger">
+    <h3 class="group-title">Réinitialisation</h3>
+    <ResetPanel onDone={onResetPartDone} />
 
-  <button
-    onclick={onReset}
-    disabled={encoder.encoding || encoder.extractingSubs || resetting}
-    class="w-full btn font-mono text-[length:var(--fs-xs)] justify-center gap-1.5"
-    class:btn-danger={confirmReset}
-    aria-label={confirmReset
-      ? "Confirmer la remise à zéro complète"
-      : "Remettre toute l'application à zéro"}
-  >
-    <RotateCcw class="w-3.5 h-3.5 shrink-0" />
-    {#if resetting}
-      REMISE À ZÉRO…
-    {:else if confirmReset}
-      CONFIRMER : TOUT REMETTRE À ZÉRO ET REDÉMARRER ?
-    {:else}
-      TOUT RÉINITIALISER
-    {/if}
-  </button>
-  <p class="reset-full-note">
-    Remet toute l'application à zéro (réglages, presets, raccourcis, apparence, Discord y compris
-    le token, listes de nommage, chemins) puis la redémarre. L'historique et les statistiques sont conservés.
-  </p>
+    <button
+      onclick={onReset}
+      disabled={encoder.encoding || encoder.extractingSubs || resetting}
+      class="btn reset-all justify-center gap-1.5"
+      class:btn-danger={confirmReset}
+      aria-label={confirmReset
+        ? "Confirmer la remise à zéro complète"
+        : "Remettre toute l'application à zéro"}
+    >
+      <RotateCcw class="w-3.5 h-3.5 shrink-0" />
+      {#if resetting}
+        Remise à zéro…
+      {:else if confirmReset}
+        Confirmer : tout remettre à zéro et redémarrer ?
+      {:else}
+        Tout réinitialiser
+      {/if}
+    </button>
+    <p class="reset-full-note">
+      Remet toute l'application à zéro (réglages, presets, raccourcis, apparence, Discord y compris
+      le token, listes de nommage, chemins) puis la redémarre. L'historique et les statistiques sont conservés.
+    </p>
+  </div>
 </section>
 
 <style>
-  .reset-full-note {
-    margin: 0;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-    line-height: 1.4;
-  }
-  .field-label {
-    display: block;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    margin-bottom: 4px;
-  }
-  .field-hint {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    margin: 2px 0 6px;
-    opacity: 0.7;
-  }
+  .content-section { padding: 28px 32px; display: flex; flex-direction: column; gap: 16px; }
+  .section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 4px; padding-bottom: 20px; border-bottom: 1px solid var(--color-border); }
+  .section-title { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); letter-spacing: -0.02em; margin: 0 0 6px; }
+  .section-desc { font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.6; max-width: 380px; margin: 0; }
 
-  .content-section {
-    padding: 28px 32px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-  .section-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 4px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
-  }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 380px;
-    margin: 0;
-  }
+  /* Cartes de groupe, comme les blocs de l'onglet Encodage. */
+  .group { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+  .group-title { display: flex; align-items: center; gap: 9px; margin: 0; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--color-text); }
+  .group-title::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--color-accent); }
+  .group-desc { margin: 0 0 6px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .group--danger .group-title::before { background: var(--color-danger); }
+  .group-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-top: 6px; }
 
+  .field-label { display: block; margin-bottom: 4px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }
+  .field-hint { margin: 0 0 10px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+
+  /* Choix de disposition : vignettes cliquables avec coche sur l'option active. */
   .layout-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-subtext);
-    cursor: pointer;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    transition:
-      border-color calc(0.15s * var(--motion-scale, 1)),
-      color calc(0.15s * var(--motion-scale, 1)),
-      background calc(0.15s * var(--motion-scale, 1));
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 96px; padding: 12px 14px;
+    border-radius: var(--radius-sm); border: 1px solid var(--color-border);
+    background: var(--color-field, var(--color-surface)); color: var(--color-subtext); cursor: pointer;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
-  .layout-btn:hover {
+  .layout-btn svg { width: 56px; height: 44px; }
+  .layout-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
+  .layout-btn--active, .layout-btn--active:hover {
     border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface));
     color: var(--color-text);
   }
-  .layout-btn--active {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    color: var(--color-accent);
+  .layout-btn--active svg { color: var(--color-accent); }
+  .layout-btn--active::after {
+    content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent);
   }
 
-  .group { display: flex; flex-direction: column; gap: 10px; }
-  .group--ruled { padding-top: 20px; border-top: 1px solid var(--color-border); }
-  .group-body { display: flex; flex-direction: column; gap: 20px; }
-  .group-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .group-desc { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .reset-all { width: 100%; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500; }
+  .reset-full-note { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
 </style>

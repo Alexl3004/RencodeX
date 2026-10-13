@@ -61,13 +61,13 @@
 <div class="reset-parts">
   <button
     type="button"
-    class="btn reset-toggle"
+    class="btn btn-secondary reset-toggle"
     aria-expanded={open}
     aria-controls="reset-parts-body"
     onclick={() => (open = !open)}
   >
     {#if open}<ChevronDown class="w-3.5 h-3.5 shrink-0" />{:else}<ChevronRight class="w-3.5 h-3.5 shrink-0" />{/if}
-    RÉINITIALISER UNE PARTIE…
+    Réinitialiser une partie…
   </button>
 
   {#if open}
@@ -99,18 +99,18 @@
       <div class="reset-actions">
         <button
           type="button"
-          class="btn font-mono justify-center gap-1.5"
+          class="btn justify-center gap-1.5 reset-run"
           class:btn-danger={confirm}
           onclick={run}
           disabled={count === 0 || locked}
         >
           <RotateCcw class="w-3.5 h-3.5 shrink-0" />
           {#if busy}
-            RÉINITIALISATION…
+            Réinitialisation…
           {:else if confirm}
-            CONFIRMER : REMETTRE À ZÉRO ({count}) ?
+            Confirmer : remettre à zéro ({count}) ?
           {:else}
-            RÉINITIALISER LA SÉLECTION ({count})
+            Réinitialiser la sélection ({count})
           {/if}
         </button>
 
@@ -134,17 +134,19 @@
     width: 100%;
     justify-content: center;
     gap: 6px;
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
+    font-weight: 500;
   }
+  .reset-run { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500; }
   .reset-body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 12px 14px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+    background: var(--color-field, var(--color-surface));
   }
   .reset-intro {
     margin: 0;
@@ -170,11 +172,12 @@
     grid-template-columns: auto minmax(150px, 230px) 1fr;
     align-items: start;
     gap: 10px;
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     color: var(--color-text);
     cursor: pointer;
   }
+  .reset-check input { accent-color: var(--color-accent); margin-top: 2px; }
   .reset-name { font-weight: 500; }
   .reset-desc { color: var(--color-subtext); line-height: 1.4; }
   .reset-hint {

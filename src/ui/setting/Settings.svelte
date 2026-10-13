@@ -1006,6 +1006,9 @@
 
   .transfer-wrapper {
     padding: 28px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
 
   .transfer-page-header {
@@ -1015,18 +1018,18 @@
   }
 
   .transfer-page-title {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-lg);
     font-weight: 600;
+    letter-spacing: -0.02em;
     color: var(--color-text);
-    margin: 0 0 4px;
+    margin: 0 0 6px;
   }
 
   .transfer-page-desc {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
     margin: 0;
+    max-width: 420px;
     line-height: 1.6;
   }
 

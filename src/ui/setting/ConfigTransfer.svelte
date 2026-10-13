@@ -310,8 +310,6 @@
   </div>
 </section>
 
-<div class="divider"></div>
-
 <!-- ── Import ──────────────────────────────────────────────────────────────── -->
 <section class="transfer-section">
   <div class="section-header">
@@ -443,8 +441,6 @@
   {/if}
 </section>
 
-<div class="divider"></div>
-
 <!-- ── Sauvegardes ─────────────────────────────────────────────────────────── -->
 <BackupsPanel onRestore={prepareImport} />
 
@@ -454,36 +450,39 @@
   .transfer-section {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 20px 0;
+    gap: 14px;
+    padding: 18px 20px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
   }
 
-  .divider {
-    height: 1px;
-    background: var(--color-border);
-    margin: 0;
-  }
 
   /* ── Section header ───────────────────────────────────────────────────────── */
 
   .section-header {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
   }
 
   .section-title {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: var(--fs-md);
     font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--color-text);
   }
+  .section-title::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--color-accent); }
 
   .section-desc {
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
-    line-height: 1.5;
+    line-height: 1.55;
+    max-width: 560px;
   }
 
   /* ── Action row ───────────────────────────────────────────────────────────── */
@@ -501,9 +500,9 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 14px;
+    padding: 7px 16px;
     border-radius: var(--radius-sm);
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
@@ -542,7 +541,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 500;
     padding: 4px 8px;
@@ -564,7 +563,7 @@
   /* ── Preview card ─────────────────────────────────────────────────────────── */
 
   .preview-card {
-    background: var(--color-panel);
+    background: var(--color-field, var(--color-panel));
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md, 8px);
     padding: 14px 16px;
@@ -581,7 +580,7 @@
   }
 
   .preview-label {
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-text);
@@ -601,7 +600,7 @@
   /* ── Warning ──────────────────────────────────────────────────────────────── */
 
   .preview-warning {
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     color: var(--color-warning);
     background: color-mix(in srgb, var(--color-warning) 8%, transparent);
@@ -622,9 +621,9 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 14px;
+    padding: 7px 16px;
     border-radius: var(--radius-sm);
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
@@ -646,9 +645,9 @@
   .cancel-btn {
     display: inline-flex;
     align-items: center;
-    padding: 7px 14px;
+    padding: 7px 16px;
     border-radius: var(--radius-sm);
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     cursor: pointer;
     border: 1px solid var(--color-border);
@@ -677,20 +676,21 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 5px 6px;
+    padding: 7px 8px;
     border-radius: var(--radius-sm);
   }
   .section-item:hover:not(.section-item--off) {
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
   }
   .section-item--off { opacity: 0.55; }
+  .section-check input, .strategy-opt input { accent-color: var(--color-accent); }
 
   .section-check {
     display: grid;
     grid-template-columns: auto minmax(150px, 220px) 1fr;
     align-items: center;
     gap: 10px;
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     color: var(--color-text);
     cursor: pointer;
@@ -702,7 +702,7 @@
 
   .section-hint {
     margin-left: 26px;
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     line-height: 1.4;
@@ -718,7 +718,7 @@
     gap: 6px;
   }
   .strategy legend {
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-text);
@@ -729,7 +729,7 @@
     grid-template-columns: auto minmax(130px, 160px) 1fr;
     align-items: baseline;
     gap: 8px;
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     cursor: pointer;
   }
@@ -737,7 +737,7 @@
   .strategy-desc  { color: var(--color-subtext); }
 
   .preview-note {
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin: 0;

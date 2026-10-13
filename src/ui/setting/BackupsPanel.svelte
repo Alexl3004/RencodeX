@@ -137,14 +137,18 @@
   </div>
 
   <div class="settings-row">
-    <label class="check">
-      <input
-        type="checkbox"
-        checked={settings.enabled}
+    <label class="sw-row">
+      <span class="sw-text">Sauvegarde automatique</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={settings.enabled}
+        aria-label="Sauvegarde automatique"
+        class="toggle"
+        class:on={settings.enabled}
         disabled={loading}
-        onchange={(e) => saveSettings({ ...settings, enabled: e.currentTarget.checked })}
-      />
-      Sauvegarde automatique
+        onclick={() => saveSettings({ ...settings, enabled: !settings.enabled })}
+      ></button>
     </label>
     <select
       class="freq"
@@ -212,25 +216,28 @@
 </section>
 
 <style>
-  .transfer-section { display: flex; flex-direction: column; gap: 12px; padding: 20px 0; }
-  .section-header { display: flex; flex-direction: column; gap: 4px; }
-  .section-title { font-family: var(--font-mono), monospace; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-  .section-desc { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
+  .transfer-section { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+  .section-header { display: flex; flex-direction: column; gap: 6px; }
+  .section-title { display: flex; align-items: center; gap: 9px; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--color-text); }
+  .section-title::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--color-accent); }
+  .section-desc { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.55; max-width: 560px; }
 
   .settings-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .check { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); cursor: pointer; }
+  .sw-row { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
+  .sw-text { font-family: var(--font-ui), sans-serif; font-size: var(--fs-sm); color: var(--color-text); }
+  .toggle:disabled { opacity: 0.5; cursor: not-allowed; }
   .freq {
     padding: 6px 10px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text);
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
+    border: 1px solid var(--color-border); background: var(--color-field, var(--color-surface)); color: var(--color-text);
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
   }
   .freq:disabled { opacity: 0.5; }
-  .hint { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .hint { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .action-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .transfer-btn {
     display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
-    border-radius: var(--radius-sm); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 500;
+    border-radius: var(--radius-sm); font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500;
     cursor: pointer; border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent); color: var(--color-accent);
   }
@@ -245,14 +252,14 @@
   .transfer-btn--danger { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
   .transfer-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--color-danger) 14%, transparent); border-color: var(--color-danger); color: var(--color-danger); }
 
-  .status-badge { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); }
+  .status-badge { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); }
   .status-badge--ok { color: var(--color-success, #4ade80); }
   .status-badge--error { color: var(--color-danger); }
 
-  .empty { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .empty { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 16px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--color-surface); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; background: var(--color-field, var(--color-surface)); }
   .row + .row { border-top: 1px solid var(--color-border); }
   .row-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
   .row-date { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }

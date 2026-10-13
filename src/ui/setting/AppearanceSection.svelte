@@ -104,10 +104,11 @@
         oninput={(e) => appearance.setSidebarWidth(+(e.currentTarget as HTMLInputElement).value)} />
       <span class="slider-val">{appearance.sidebarWidth} px</span>
     </div>
-    <label class="check">
-      <input type="checkbox" checked={appearance.showNavDesc}
-        onchange={(e) => appearance.setShowNavDesc((e.currentTarget as HTMLInputElement).checked)} />
-      Afficher la description sous chaque onglet
+    <label class="sw-row">
+      <span class="sw-text">Afficher la description sous chaque onglet</span>
+      <button type="button" role="switch" aria-checked={appearance.showNavDesc} aria-label="Afficher la description sous chaque onglet"
+        class="toggle" class:on={appearance.showNavDesc}
+        onclick={() => appearance.setShowNavDesc(!appearance.showNavDesc)}></button>
     </label>
   </div>
 
@@ -159,33 +160,36 @@
 </div>
 
 <style>
-  .ap { display: flex; flex-direction: column; gap: 20px; padding-top: 20px; border-top: 1px solid var(--color-border); }
-  .ap-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .ap-label { display: block; margin-bottom: 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ap-hint  { margin: 6px 0 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); opacity: 0.8; }
+  /* Carte, comme les blocs de l'onglet Encodage ; chaque réglage est séparé par un filet. */
+  .ap { display: flex; flex-direction: column; padding: 18px 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+  .ap > * + * { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+  .ap-title { display: flex; align-items: center; gap: 9px; margin: 0 0 16px; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--color-text); }
+  .ap-title::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--color-accent); }
+  .ap > .ap-title + * { margin-top: 0; padding-top: 0; border-top: 0; }
+  .ap-label { display: block; margin-bottom: 8px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }
+  .ap-hint  { margin: 8px 0 0; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
-  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
   .seg-btn {
-    padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
-    color: var(--color-subtext); background: var(--color-surface);
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
+    padding: 5px 12px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500; white-space: nowrap;
+    color: var(--color-subtext); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer;
+    transition: color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
-  .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
-  .seg-btn--on { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
-  .seg-hint { margin-left: 4px; opacity: 0.6; }
+  .seg-btn:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
+  .seg-btn--on, .seg-btn--on:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface)); border-color: color-mix(in srgb, var(--color-accent) 45%, transparent); }
+  .seg-hint { margin-left: 4px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); opacity: 0.6; }
 
-  .slider-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .slider-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
   .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }
-  .slider-val { min-width: 44px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); text-align: right; }
+  .slider-val { min-width: 48px; padding: 2px 8px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); text-align: center; background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
   .radius-sample { width: 28px; height: 28px; flex-shrink: 0; background: var(--color-accent); border-radius: var(--radius-md); opacity: 0.85; }
 
-  .check { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; }
-  .check input { accent-color: var(--color-accent); }
+  .sw-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; cursor: pointer; }
+  .sw-text { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .ap-input {
-    min-width: 0; padding: 6px 8px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
-    color: var(--color-text); background: var(--color-surface);
+    min-width: 0; padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
+    color: var(--color-text); background: var(--color-field, var(--color-surface));
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none;
     transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
@@ -195,22 +199,22 @@
   .font-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--color-subtext); }
   @media (max-width: 560px) { .font-grid { grid-template-columns: minmax(0, 1fr); } }
 
-  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
-  .status-item { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; }
+  .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .status-item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; font-size: var(--fs-xs); color: var(--color-text); cursor: pointer; background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--radius-full); }
   .swatch {
-    position: relative; width: 26px; height: 26px; overflow: hidden; flex-shrink: 0;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    position: relative; width: 20px; height: 20px; overflow: hidden; flex-shrink: 0;
+    border: 1px solid var(--color-border2); border-radius: 50%;
   }
   .swatch input { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; cursor: pointer; border: none; padding: 0; }
 
   .act, .ghost {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
+    padding: 6px 12px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500;
     color: var(--color-subtext); background: transparent;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    white-space: nowrap; transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
+    white-space: nowrap; transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
-  .act:hover:not(:disabled), .ghost:hover { border-color: var(--color-accent); color: var(--color-text); }
+  .act:hover:not(:disabled), .ghost:hover { border-color: var(--color-accent); color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 7%, transparent); }
   .act:disabled { opacity: 0.4; cursor: default; }
   .act--wide { width: 100%; white-space: normal; }
   .ghost { border-color: transparent; }
