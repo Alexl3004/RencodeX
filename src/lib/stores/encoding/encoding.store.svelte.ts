@@ -342,7 +342,7 @@ function createEncodingStore() {
       color_transfer:          f.color_transfer  ?? "",
       color_space:             f.color_space     ?? "",
       hdr_tag:                 f.hdr_format      ?? "",
-      preserve_dv:             prefs.preserveDv,
+      preserve_dv:             eff.preserveDv,
       default_sub_lang:        eff.defaultSubLang,
       media_kind:              detectAudioContentKind(f),
       default_audio:           cloneDefaultAudioRules(eff.defaultAudioRules),

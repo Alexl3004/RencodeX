@@ -469,6 +469,11 @@ export interface EncodePreset {
   temporalAq:      boolean;
   aqStrength:      number;
   multipass:       MultipassMode;
+  /**
+   * Préserver la couche Dolby Vision au réencodage NVENC. Optionnel pour compat. ascendante
+   * (absent = le réglage global en cours n'est pas touché).
+   */
+  preserveDv?:     boolean;
   /** Conteneur de sortie. Optionnel pour compat. ascendante (défaut : conservé tel quel). */
   container?:      ContainerFormat;
   /**

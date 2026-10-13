@@ -12,7 +12,7 @@ const base: EncodeSettings = {
   crf: 28, preset: "p5", videoMode: "encode",
   audioCodecRules: { aac: { action: "copy", targetCodec: "aac" } },
   audioBitrate: 192, spatialAq: false, temporalAq: false, aqStrength: 8,
-  multipass: "disabled", container: "mkv", defaultSubLang: "fre",
+  multipass: "disabled", preserveDv: false, container: "mkv", defaultSubLang: "fre",
   defaultAudioRules: { enabled: false, rules: [], ifNone: "first" } as unknown as EncodeSettings["defaultAudioRules"],
   titleMode: "keep", encoderTag: "ffmpeg", trackTitleMode: "keep", chaptersMode: "keep",
   metadataMode: "keep", attachmentsMode: "remove",
@@ -171,5 +171,16 @@ describe("presetSummary / filePresetCell", () => {
 
     const miss = filePresetCell({ kind: "missing", id: "x" }, "Custom");
     expect(miss).toMatchObject({ text: "Custom", own: false, missing: true });
+  });
+});
+
+
+describe("overlayPreset — Dolby Vision", () => {
+  it("préréglage sans preserveDv : conserve le réglage global", () => {
+    expect(overlayPreset({ ...base, preserveDv: true }, archive).preserveDv).toBe(true);
+  });
+  it("préréglage avec preserveDv : prime sur le réglage global", () => {
+    expect(overlayPreset({ ...base, preserveDv: false }, { ...archive, preserveDv: true }).preserveDv).toBe(true);
+    expect(overlayPreset({ ...base, preserveDv: true }, { ...archive, preserveDv: false }).preserveDv).toBe(false);
   });
 });

@@ -34,6 +34,8 @@ export interface EncodeSettings {
   temporalAq:        boolean;
   aqStrength:        number;
   multipass:         MultipassMode;
+  /** Préserver Dolby Vision au réencodage. */
+  preserveDv:        boolean;
   container:         ContainerFormat;
   defaultSubLang:    string;
   defaultAudioRules: DefaultAudioRules;
@@ -64,6 +66,7 @@ export function overlayPreset(base: EncodeSettings, p: EncodePreset | null | und
     temporalAq:      p.temporalAq,
     aqStrength:      p.aqStrength,
     multipass:       p.multipass,
+    preserveDv:      p.preserveDv ?? base.preserveDv,
     container:       p.container ?? base.container,
     defaultSubLang:  p.defaultSubLang ?? base.defaultSubLang,
     defaultAudioRules:

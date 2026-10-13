@@ -66,6 +66,12 @@ function namingSummary(p: EncodePreset): string {
   return "Inchangé";
 }
 
+/** « Préservé » / « Non préservé » / « Inchangé » (préréglage ancien, sans le réglage). */
+function dvLabel(p: EncodePreset): string {
+  if (p.preserveDv === undefined) return "Inchangé";
+  return p.preserveDv ? "Préservé" : "Non préservé";
+}
+
 function row(id: string, label: string, a: string, b: string): CompareRow {
   return { id, label, a, b, diff: a !== b };
 }
@@ -85,6 +91,7 @@ export function comparePresets(a: EncodePreset, b: EncodePreset): CompareRow[] {
     row("speed",     "Vitesse",       onlyEnc(a, `${a.preset.toUpperCase()} · ${SPEED_LABELS[a.preset] ?? a.preset}`), onlyEnc(b, `${b.preset.toUpperCase()} · ${SPEED_LABELS[b.preset] ?? b.preset}`)),
     row("aq",        "AQ",            onlyEnc(a, aq(a)), onlyEnc(b, aq(b))),
     row("multipass", "Multipass",     onlyEnc(a, MULTIPASS_LABELS[a.multipass] ?? a.multipass), onlyEnc(b, MULTIPASS_LABELS[b.multipass] ?? b.multipass)),
+    row("dv",        "Dolby Vision",  dvLabel(a), dvLabel(b)),
     row("audio",     "Audio",         audioSummary(a.audioCodecRules, a.audioBitrate), audioSummary(b.audioCodecRules, b.audioBitrate)),
     row("container", "Conteneur",     a.container ? a.container.toUpperCase() : "Inchangé", b.container ? b.container.toUpperCase() : "Inchangé"),
     row("metadata",  "Métadonnées",   metadataSummary(a.titleMode, a.encoderTag, a.trackTitleMode, a.chaptersMode, a.metadataMode, a.attachmentsMode), metadataSummary(b.titleMode, b.encoderTag, b.trackTitleMode, b.chaptersMode, b.metadataMode, b.attachmentsMode)),

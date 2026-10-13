@@ -117,6 +117,11 @@
 
   // ── Comparaison de deux préréglages ──────────────────────────────────────
   let compareOpen = $state(false);
+  // Dolby Vision : détection dans les fichiers chargés (information, ne bloque rien)
+  let hasDvFiles = $derived(
+    encoder.files.some((f) => f.hdr_format?.includes("DV") || f.hdr_format?.includes("Dolby")),
+  );
+
   let builtinsOpen = $state(false);
   let compareA = $state<string | null>(null);
   let compareB = $state<string | null>(null);
@@ -159,6 +164,7 @@
     spatialAq: boolean;
     temporalAq: boolean;
     multipass: string;
+    preserveDv?: boolean;
     audioCodecRules?: AudioCodecRules;
     audioBitrate?: number;
   }): string[] {
@@ -167,6 +173,7 @@
     const tags = [`CRF ${p.crf}`, p.preset.toUpperCase()];
     if (p.spatialAq || p.temporalAq) tags.push("AQ");
     if (p.multipass !== "disabled") tags.push("Multipass");
+    if (p.preserveDv) tags.push("DV");
     return tags;
   }
 
@@ -193,6 +200,7 @@
       spatialAq: encoder.spatialAq,
       temporalAq: encoder.temporalAq,
       multipass: encoder.multipass,
+      preserveDv: encoder.preserveDv,
       audioCodecRules: encoder.audioCodecRules,
       audioBitrate: encoder.audioBitrate,
     }),
@@ -587,6 +595,27 @@
             réencodé (ex. vidéo copiée + audio réencodé en AAC).
           </p>
         {/if}
+
+        <!-- Dolby Vision : mémorisé avec le préréglage -->
+        <button
+          type="button"
+          class="toggle-card {encoder.preserveDv ? 'toggle-card--active' : ''}"
+          aria-pressed={encoder.preserveDv}
+          onclick={() => encoder.setPreserveDv(!encoder.preserveDv)}
+        >
+          <span class="toggle-card-name">
+            Préserver Dolby Vision
+            {#if hasDvFiles}<span class="dv-pill">DV détecté</span>{/if}
+          </span>
+          <span class="toggle-card-hint">
+            {#if encoder.videoMode === "copy"}
+              Mode copie : les métadonnées Dolby Vision sont conservées nativement.
+            {:else}
+              Réencodage NVENC : ajoute <code>-dolbyvision_profile 8 -strict experimental</code>.
+              Certains pilotes ou versions de FFmpeg ne le supportent pas — en cas d'erreur, désactivez-le.
+            {/if}
+          </span>
+        </button>
       </div>
 
       <!-- 2b. Audio : copie ou réencodage (indépendant du mode vidéo) -->
@@ -1557,5 +1586,16 @@
     .row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .editor-actions .spacer { flex-basis: 100%; height: 0; }
     .editor-actions .btn { flex: 1 1 auto; justify-content: center; }
+  }
+
+  .dv-pill {
+    margin-left: 8px;
+    padding: 0 6px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 500;
+    color: var(--color-accent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
+    border-radius: 999px;
   }
 </style>

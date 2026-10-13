@@ -21,7 +21,7 @@ export type NavState = typeof NAV_DEFAULTS;
 /** Identifiants valides par clé. À mettre à jour si un sous-onglet est ajouté. */
 export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
   renaming: ["tags", "langtags", "template", "format", "team", "groups", "preview"],
-  encoding: ["presets", "video", "audio", "container", "subtitles", "languages", "defaultAudio", "defaultSubs"],
+  encoding: ["presets", "audio", "container", "subtitles", "languages", "defaultAudio", "defaultSubs"],
   dashboard: ["encodage", "historique", "fichiers", "extraction"],
   dashboardPeriod: ["7d", "30d", "all"],
   settings: ["interface", "notifications", "animations", "ffmpeg", "presets", "discord", "env", "transfer", "shortcuts", "about"],

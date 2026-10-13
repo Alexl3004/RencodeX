@@ -5,7 +5,7 @@ import {
 } from "../prefs/sectionsIndex";
 
 const ENCODING_TABS: EncodingSectionId[] = [
-  "presets", "video", "audio", "container", "subtitles", "languages", "defaultAudio", "defaultSubs",
+  "presets", "audio", "container", "subtitles", "languages", "defaultAudio", "defaultSubs",
 ];
 const RENAMING_TABS: RenamingSectionId[] = [
   "tags", "langtags", "template", "format", "team", "groups", "preview",
@@ -18,7 +18,7 @@ describe("index Encodage", () => {
   });
   it("trouve un réglage sans tenir compte des accents", () => {
     expect(searchEncoding("quantification")[0].tab).toBe("presets");
-    expect(searchEncoding("dolby")[0].tab).toBe("video");
+    expect(searchEncoding("dolby")[0].tab).toBe("presets");
     expect(searchEncoding("mkv")[0].tab).toBe("container");
   });
   it("renvoie [] pour une requête vide", () => {

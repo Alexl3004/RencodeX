@@ -9,7 +9,7 @@
 import { searchEntries, type SearchableEntry } from "./settingsIndex";
 
 export type EncodingSectionId =
-  | "presets" | "video" | "audio" | "container"
+  | "presets" | "audio" | "container"
   | "subtitles" | "languages"
   | "defaultAudio" | "defaultSubs";
 
@@ -32,17 +32,14 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
   { tab: "presets", label: "Préréglages intégrés",   section: `${P} › Préréglages`, keywords: "profils qualité vitesse presets" },
   { tab: "presets", label: "Créer un préréglage",    section: `${P} › Préréglages`, anchor: "Préréglages", keywords: "nouveau dupliquer supprimer éditeur nom" },
-  { tab: "presets", label: "Mode vidéo du préréglage", section: `${P} › Préréglages`, anchor: "Mode vidéo", keywords: "encoder copier remux" },
+  { tab: "presets", label: "Mode vidéo du préréglage", section: `${P} › Préréglages`, anchor: "Mode vidéo", keywords: "encoder copier remux h265 hevc nvenc réencodage" },
+  { tab: "presets", label: "Préserver Dolby Vision",   section: `${P} › Préréglages`, anchor: "Dolby Vision", keywords: "dv hdr hdr10 métadonnées" },
   { tab: "presets", label: "Bitrate audio (réencodage)", section: `${P} › Préréglages`, keywords: "débit kbps aac" },
   { tab: "presets", label: "Qualité vidéo (CRF)",    section: `${P} › Préréglages`, anchor: "Qualité vidéo", keywords: "crf cq constant quality" },
   { tab: "presets", label: "Vitesse d'encodage",     section: `${P} › Préréglages`, keywords: "preset p1 p7 lent rapide nvenc" },
   { tab: "presets", label: "Quantification adaptative (AQ)", section: `${P} › Préréglages`, keywords: "aq spatiale temporelle force" },
   { tab: "presets", label: "Multipass",              section: `${P} › Préréglages`, keywords: "deux passes qualité" },
   { tab: "presets", label: "Options avancées",       section: `${P} › Préréglages`, keywords: "conteneur langues conserver renommage en masse" },
-
-  // ── Profil › Vidéo ─────────────────────────────────────────────────────
-  { tab: "video", label: "Vidéo : encoder ou copier", section: `${P} › Vidéo`, anchor: "Vidéo", keywords: "remux h265 hevc nvenc copie réencodage" },
-  { tab: "video", label: "Préserver Dolby Vision",    section: `${P} › Vidéo`, keywords: "dv hdr hdr10 métadonnées" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
   { tab: "audio", label: "Préréglages audio",       section: `${P} › Audio`, anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },

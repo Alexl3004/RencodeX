@@ -7,10 +7,9 @@
   import SettingsSearch from "$components/setting/SettingsSearch.svelte";
   import { searchEncoding, type EncodingEntry } from "$lib/stores/prefs/sectionsIndex";
   import { highlight } from "$lib/searchHighlight";
-  import { Zap, Video, Volume2, Box, Subtitles, Languages, Headphones, MessageSquare } from "@lucide/svelte";
+  import { Zap, Volume2, Box, Subtitles, Languages, Headphones, MessageSquare } from "@lucide/svelte";
 
   import PresetsTab   from "./PresetsTab.svelte";
-  import VideoTab     from "./VideoTab.svelte";
   import AudioTab     from "./AudioTab.svelte";
   import ContainerTab from "./ContainerTab.svelte";
   import SubtitlesTab from "./SubtitlesTab.svelte";
@@ -21,7 +20,7 @@
   let { onClose }: { onClose?: () => void } = $props();
 
   type SectionId =
-    | "presets" | "video" | "audio" | "container"
+    | "presets" | "audio" | "container"
     | "subtitles" | "languages"
     | "defaultAudio" | "defaultSubs";
 
@@ -32,8 +31,7 @@
     {
       label: "Profil",
       tabs: [
-        { id: "presets",   label: "Préréglages", icon: Zap,       desc: "Qualité & vitesse"  },
-        { id: "video",     label: "Vidéo",       icon: Video,     desc: "Encodage / copie"   },
+        { id: "presets",   label: "Préréglages", icon: Zap,       desc: "Vidéo, qualité & vitesse" },
         { id: "audio",     label: "Audio",       icon: Volume2,   desc: "Codec & débit"      },
         { id: "container", label: "Conteneur",   icon: Box,       desc: "MKV / MP4"          },
       ],
@@ -122,8 +120,6 @@
     <div class="content" bind:this={contentEl}>
     {#if activeSection === "presets"}
       <PresetsTab />
-    {:else if activeSection === "video"}
-      <VideoTab />
     {:else if activeSection === "audio"}
       <AudioTab />
     {:else if activeSection === "container"}

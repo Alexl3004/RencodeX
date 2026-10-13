@@ -73,3 +73,12 @@ describe("helpers", () => {
     expect(audioSummary(undefined, 192)).toBe("Audio copy");
   });
 });
+
+
+describe("comparePresets — Dolby Vision", () => {
+  it("distingue préservé, non préservé et inchangé", () => {
+    const r = comparePresets({ ...base, preserveDv: true }, { ...base, preserveDv: false });
+    expect(get(r, "dv")).toMatchObject({ a: "Préservé", b: "Non préservé", diff: true });
+    expect(get(comparePresets(base, base), "dv")).toMatchObject({ a: "Inchangé", b: "Inchangé", diff: false });
+  });
+});

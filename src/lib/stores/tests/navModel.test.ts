@@ -14,10 +14,15 @@ describe("restoreNav", () => {
   });
 
   it("identifiant inconnu → défaut pour cette clé seulement", () => {
-    const raw = JSON.stringify({ settings: "disparu", encoding: "video" });
+    const raw = JSON.stringify({ settings: "disparu", encoding: "audio" });
     const r = restoreNav(raw);
     expect(r.settings).toBe(NAV_DEFAULTS.settings);
-    expect(r.encoding).toBe("video");
+    expect(r.encoding).toBe("audio");
+  });
+
+  it("ancien onglet « video » (supprimé) → onglet par défaut", () => {
+    const r = restoreNav(JSON.stringify({ encoding: "video" }));
+    expect(r.encoding).toBe(NAV_DEFAULTS.encoding);
   });
 
   it("JSON corrompu ou type inattendu → défauts", () => {

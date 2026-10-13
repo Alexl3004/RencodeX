@@ -227,12 +227,11 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
   {
     title: "Encodage",
     items: [
-      { key: "video",      label: "Vidéo",       where: "Encodage › Vidéo",       desc: "CQ, preset NVENC, AQ, multipass, mode copie, Dolby Vision." },
       { key: "audio",      label: "Audio",       where: "Encodage › Audio",       desc: "Règles par codec source (copie / AAC, AC3, Opus) et débit." },
       { key: "container",  label: "Conteneur",   where: "Encodage › Conteneur",   desc: "MKV ou MP4." },
       { key: "subs",       label: "Sous-titres", where: "Encodage › Sous-titres", desc: "Règles par codec (copie / SRT, ASS, mov_text) et extraction." },
       { key: "defaults",   label: "Pistes par défaut", where: "Encodage › Par défaut", desc: "Règles ordonnées pour la piste audio et la piste de sous-titres par défaut." },
-      { key: "presets",    label: "Préréglages perso", where: "Encodage › Préréglages", desc: "Créer, dupliquer, comparer et masquer des préréglages." },
+      { key: "presets",    label: "Préréglages perso", where: "Encodage › Préréglages", desc: "Vidéo (CQ, preset NVENC, AQ, multipass, mode copie, Dolby Vision) ; créer, dupliquer, comparer et masquer des préréglages." },
     ],
   },
   {

@@ -332,6 +332,7 @@ function _sanitizePresetPatch(p: any): Partial<EncodePreset> {
   if (typeof p.temporalAq === "boolean") out.temporalAq = p.temporalAq;
   if (typeof p.aqStrength === "number") out.aqStrength = p.aqStrength;
   if (VALID_MULTIPASS.has(p.multipass)) out.multipass = p.multipass;
+  if (typeof p.preserveDv === "boolean") out.preserveDv = p.preserveDv;
   if (p.container === "mkv" || p.container === "mp4") out.container = p.container;
   if (isTitleMode(p.titleMode)) out.titleMode = p.titleMode;
   if (isEncoderTagMode(p.encoderTag)) out.encoderTag = p.encoderTag;
@@ -422,6 +423,7 @@ function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
       temporalAq:      !!p.temporalAq,
       aqStrength:      typeof p.aqStrength === "number" ? p.aqStrength : 8,
       multipass:       VALID_MULTIPASS.has(p.multipass) ? p.multipass : "disabled",
+      preserveDv:      typeof p.preserveDv === "boolean" ? p.preserveDv : undefined,
       container:       p.container === "mp4" || p.container === "mkv" ? p.container : undefined,
       titleMode:       isTitleMode(p.titleMode) ? p.titleMode : undefined,
       encoderTag:      isEncoderTagMode(p.encoderTag) ? p.encoderTag : undefined,
@@ -1002,6 +1004,7 @@ function createPrefsStore() {
       temporalAq,
       aqStrength,
       multipass,
+      preserveDv,
       ..._extraFields(opts),
     };
     customPresets = [...customPresets, newPreset];
@@ -1024,7 +1027,7 @@ function createPrefsStore() {
     const patch = {
       crf, preset, videoMode,
       audioCodecRules: { ...audioCodecRules },
-      audioBitrate, spatialAq, temporalAq, aqStrength, multipass,
+      audioBitrate, spatialAq, temporalAq, aqStrength, multipass, preserveDv,
       ..._extraFields(resolvedOpts),
     };
     if (customPresets.some((p) => p.id === id)) {
@@ -1210,7 +1213,7 @@ function createPrefsStore() {
     return {
       crf, preset, videoMode,
       audioCodecRules, audioBitrate,
-      spatialAq, temporalAq, aqStrength, multipass,
+      spatialAq, temporalAq, aqStrength, multipass, preserveDv,
       container, defaultSubLang,
       defaultAudioRules: defaultAudio,
       titleMode, encoderTag, trackTitleMode, chaptersMode,
@@ -1243,6 +1246,7 @@ function createPrefsStore() {
     temporalAq      = p.temporalAq;
     aqStrength      = p.aqStrength;
     multipass       = p.multipass;
+    if (p.preserveDv !== undefined) preserveDv = p.preserveDv;
 
     // ── Champs optionnels : n'appliqués que si le préréglage les embarque ────
     if (p.container !== undefined) container = p.container;
@@ -1462,7 +1466,7 @@ function createPrefsStore() {
     _namingChanged();
   }
   function setUseTemplate(v: boolean) { useTemplate = v; _namingChanged(); }
-  function setPreserveDv(v: boolean)             { preserveDv = v;       schedule(); }
+  function setPreserveDv(v: boolean)             { preserveDv = v;       _markCustom(); schedule(); }
   function setOnOutputExists(v: OutputExistsPolicy) {
     if (!OUTPUT_EXISTS_POLICIES.includes(v)) return;
     onOutputExists = v;
