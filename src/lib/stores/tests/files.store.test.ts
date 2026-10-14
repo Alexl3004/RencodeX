@@ -326,6 +326,22 @@ describe("sous-titres externes", () => {
     expect(filesStore.files[0].external_subs[0].title).toBe("Français (forcé)");
   });
 
+  it("updateExternalSubOffset règle le décalage d'une piste précise (ms)", () => {
+    const other: ExternalSubtitleTrack = { path: "C:\\subs\\film.en.srt", language: "eng", codec: "subrip" };
+    filesStore.files = [makeFile({ path: "a", external_subs: [track, other] })];
+    filesStore.updateExternalSubOffset("a", track.path, -1500);
+    expect(filesStore.files[0].external_subs[0].offset_ms).toBe(-1500);
+    expect(filesStore.files[0].external_subs[1].offset_ms).toBeUndefined();
+  });
+
+  it("updateExternalSubOffset arrondit à la milliseconde et ignore les valeurs non finies", () => {
+    filesStore.files = [makeFile({ path: "a", external_subs: [track] })];
+    filesStore.updateExternalSubOffset("a", track.path, 250.6);
+    expect(filesStore.files[0].external_subs[0].offset_ms).toBe(251);
+    filesStore.updateExternalSubOffset("a", track.path, NaN);
+    expect(filesStore.files[0].external_subs[0].offset_ms).toBe(0);
+  });
+
   it("removeExternalSub retire la piste ciblée uniquement", () => {
     const other: ExternalSubtitleTrack = { path: "C:\\subs\\film.en.srt", language: "eng", codec: "subrip" };
     filesStore.files = [makeFile({ path: "a", external_subs: [track, other] })];

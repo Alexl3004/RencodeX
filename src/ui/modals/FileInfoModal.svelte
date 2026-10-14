@@ -516,6 +516,11 @@
               <Captions class="w-3 h-3 shrink-0 opacity-60" />
               <span class="info-stream-codec">{ext.codec === "ass" ? "ASS" : "SRT"}</span>
               <span class="info-stream-lang">{langLabel(ext.language)}</span>
+              {#if ext.offset_ms}
+                <span class="info-stream-codec" title="Décalage de synchronisation">
+                  {ext.offset_ms > 0 ? "+" : ""}{ext.offset_ms / 1000} s
+                </span>
+              {/if}
               <span class="info-stream-title truncate" title={ext.path}>
                 {ext.path.split(/[\\/]/).pop()}
               </span>

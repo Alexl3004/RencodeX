@@ -23,7 +23,7 @@ use rencodex::services::media::{
     audio_title_args, build_ffmpeg_args, channel_layout_label, chapters_map_value,
     attachments_map_args, encoder_format_args, encoder_stream_args, kept_source_title_args,
     merge_dispositions, metadata_map_args, normalized_audio_title, order_streams,
-    sanitize_metadata_text, title_metadata_args, track_title_edit_args,
+    format_offset_secs, sanitize_metadata_text, title_metadata_args, track_title_edit_args,
 };
 
 // ─── Fabriques ───────────────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ fn sub_rule(action: &str, codec: &str) -> StreamSubtitleRule {
 }
 
 fn ext_sub(path: &str, lang: &str, title: &str, codec: &str) -> ExternalSubtitleTrack {
-    ExternalSubtitleTrack { path: s(path), language: s(lang), title: s(title), codec: s(codec) }
+    ExternalSubtitleTrack { path: s(path), language: s(lang), title: s(title), codec: s(codec), offset_ms: 0 }
 }
 
 /// Règles « audio par défaut » : une seule règle sans condition qui vise `lang`.
@@ -634,6 +634,90 @@ fn external_subtitles_alone_do_not_trigger_sn() {
     assert_eq!(maps(&a), vec!["0:v:0", "0:1", "1:s:0"]);
     assert!(has_pair(&a, "-metadata:s:s:0", "language=eng"));
     assert!(has_pair(&a, "-c:s:0", "subrip"));
+}
+
+// ─── Décalage de synchronisation (-itsoffset) ────────────────────────────────
+
+fn ext_sub_offset(path: &str, offset_ms: i64) -> ExternalSubtitleTrack {
+    let mut e = ext_sub(path, "eng", "", "subrip");
+    e.offset_ms = offset_ms;
+    e
+}
+
+#[test]
+fn format_offset_secs_uses_exact_decimal_seconds() {
+    assert_eq!(format_offset_secs(1500), "1.500");
+    assert_eq!(format_offset_secs(-250), "-0.250");
+    assert_eq!(format_offset_secs(5), "0.005");
+    assert_eq!(format_offset_secs(-5), "-0.005");
+    assert_eq!(format_offset_secs(60_000), "60.000");
+    assert_eq!(format_offset_secs(-3_723_456), "-3723.456");
+    assert_eq!(format_offset_secs(i64::MIN), "-9223372036854775.808");
+}
+
+#[test]
+fn no_offset_means_no_itsoffset() {
+    let mut job = base_job();
+    job.external_subs = vec![ext_sub("/in/Movie.eng.srt", "eng", "", "subrip")];
+    let a = args_of(&job);
+    assert!(!has(&a, "-itsoffset"), "{a:?}");
+}
+
+#[test]
+fn offset_is_placed_right_before_its_own_input() {
+    let mut job = base_job();
+    job.external_subs = vec![ext_sub_offset("/in/Movie.eng.srt", 1500)];
+    let a = args_of(&job);
+
+    // Option d'entrée : `-itsoffset 1.500 -i <sous-titre>` contigus.
+    let pos = a.iter().position(|x| x == "-itsoffset").expect("-itsoffset absent");
+    assert_eq!(a[pos + 1], "1.500");
+    assert_eq!(a[pos + 2], "-i");
+    assert_eq!(a[pos + 3], "/in/Movie.eng.srt");
+    assert_eq!(count(&a, "-itsoffset"), 1, "{a:?}");
+
+    // Le fichier principal n'est jamais décalé : il reste le premier `-i`.
+    assert_eq!(a[0], "-i");
+    assert_eq!(a[1], job.input_path);
+
+    // Et il précède tous les -map (sinon FFmpeg l'interprète comme option de sortie).
+    let first_map = a.iter().position(|x| x == "-map").unwrap();
+    assert!(pos + 3 < first_map, "{a:?}");
+}
+
+#[test]
+fn negative_offset_is_passed_as_is() {
+    let mut job = base_job();
+    job.external_subs = vec![ext_sub_offset("/in/Movie.eng.srt", -2250)];
+    let a = args_of(&job);
+    assert!(has_pair(&a, "-itsoffset", "-2.250"), "{a:?}");
+}
+
+#[test]
+fn offsets_are_applied_per_track_and_do_not_shift_input_indexes() {
+    let mut job = base_job();
+    job.audio_langs = vec![s("jpn")];
+    job.external_subs = vec![
+        ext_sub_offset("/in/Movie.eng.srt", 0),   // input 1 : pas de décalage
+        ext_sub_offset("/in/Movie.ger.srt", 800), // input 2 : décalée
+    ];
+    let a = args_of(&job);
+
+    assert_eq!(count(&a, "-itsoffset"), 1, "{a:?}");
+    let pos = a.iter().position(|x| x == "-itsoffset").unwrap();
+    assert_eq!(a[pos + 3], "/in/Movie.ger.srt", "{a:?}");
+    assert_eq!(inputs(&a), vec!["/in/Movie.mkv", "/in/Movie.eng.srt", "/in/Movie.ger.srt"]);
+    // Les index d'input (donc les -map) restent ceux de l'ordre des -i.
+    assert_eq!(maps(&a), vec!["0:v:0", "0:1", "1:s:0", "2:s:0"], "{a:?}");
+}
+
+#[test]
+fn offset_defaults_to_zero_when_absent_from_json() {
+    let t: ExternalSubtitleTrack = serde_json::from_str(
+        r#"{ "path": "/in/a.srt", "language": "fre", "codec": "subrip" }"#,
+    )
+    .unwrap();
+    assert_eq!(t.offset_ms, 0);
 }
 
 // ─── Disposition « par défaut » des sous-titres ──────────────────────────────
@@ -1603,6 +1687,7 @@ fn attachments_keep_does_not_shift_the_other_maps() {
         language: s("eng"),
         title: s("English"),
         codec: s("subrip"),
+        offset_ms: 0,
     }];
     let without = args_of(&job);
     job.attachments_mode = s("keep");

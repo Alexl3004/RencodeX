@@ -352,7 +352,7 @@ function createEncodingStore() {
       default_sub_lang:        eff.defaultSubLang,
       media_kind:              detectAudioContentKind(f),
       default_audio:           cloneDefaultAudioRules(eff.defaultAudioRules),
-      external_subs:           f.external_subs   ?? [],
+      external_subs:           (f.external_subs ?? []).map((s) => ({ ...s, offset_ms: s.offset_ms ?? 0 })),
       // Métadonnées de sortie (globales, surchargées par le préréglage du fichier).
       title_mode:              eff.titleMode,
       cleaned_title:           cleanedTitleOf(f.output_name),

@@ -2,6 +2,7 @@
   import ShortcutKbd from "$components/ShortcutKbd.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
+  import { secondsToOffsetMs } from "$lib/stores/files/externalSub";
   import type { AppFile, StreamInfo, MediaKind } from "$lib/stores/types";
   import {
     detectContentKind, detectContentKindAuto, scoreAnime, ANIME_THRESHOLD,
@@ -62,6 +63,8 @@
     onerror: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileTracksModal (ordre, titres, drapeaux « défaut » / « forcé ») */
     ontracks: (file: AppFile) => void;
+    /** Un fichier .srt / .ass vient d'être choisi : ouvre la fenêtre de vérification (langue, titre, décalage). */
+    onaddsub: (file: AppFile, subPath: string) => void;
     /** « Mettre en premier » / « en dernier » : déplace le fichier dans la file. */
     onmovefirst: (file: AppFile) => void;
     onmovelast: (file: AppFile) => void;
@@ -71,7 +74,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, ontracks,
+    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, ontracks, onaddsub,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast,
   }: Props = $props();
 
@@ -444,17 +447,8 @@
       filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }],
       multiple: false,
     });
-    if (selected && typeof selected === "string") {
-      const { filesStore } = await import("$lib/stores/files/files.store.svelte");
-      const codec = selected.toLowerCase().endsWith(".ass") ? "ass" : "subrip";
-      const defaultLang = "fre";
-      filesStore.addExternalSub(file.path, {
-        path: selected,
-        language: defaultLang,
-        title: LANG_NAMES[defaultLang] ?? "",
-        codec,
-      });
-    }
+    // L'ajout lui-même se fait dans la fenêtre de vérification (langue, titre, décalage).
+    if (selected && typeof selected === "string") onaddsub(file, selected);
   }
 
   /**
@@ -989,7 +983,10 @@
     >
       <Captions class="w-3.5 h-3.5 shrink-0" />
       Changer les pistes
-      <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
+      {#if menu.file.external_subs?.length > 0}
+        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
+      {/if}
+      <ChevronRight class="w-3 h-3 shrink-0 {menu.file.external_subs?.length > 0 ? 'ml-1' : 'ml-auto'}" />
     </button>
 
     <!-- ── Assigner une langue aux pistes UND ── -->
@@ -1034,26 +1031,6 @@
             ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
             : "Extraire les sous-titres…"}
         <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
-      </button>
-    {/if}
-
-    <!-- ── Ajouter des sous-titres externes ── -->
-    {#if !encoder.encoding}
-      {#if menu.file.sub_langs.length === 0}
-        <div class="ctx-sep"></div>
-      {/if}
-      <button
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        tabindex="-1"
-        onclick={() => addSub(menu!.file)}
-      >
-        <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
-        Ajouter des sous-titres
-        {#if menu.file.external_subs?.length > 0}
-          <span class="ctx-ext-sub-count">{menu.file.external_subs.length}</span>
-        {/if}
       </button>
     {/if}
 
@@ -1269,12 +1246,12 @@
           <p class="ctx-lang-empty">Aucune piste détectée</p>
         {/if}
 
-        <!-- Pistes externes -->
-        {#if menu.file.external_subs?.length > 0}
+        <!-- Pistes externes : liste, langue, décalage de synchro et ajout au même endroit -->
+        {#if menu.file.external_subs?.length > 0 || (!encoder.encoding && !isBatchMode)}
           <div class="ctx-lang-group">
             <span class="ctx-lang-label">
               <FilePlus2 class="w-3 h-3 opacity-60" />
-              Pistes ajoutées ({menu.file.external_subs.length})
+              Sous-titres externes ({menu.file.external_subs?.length ?? 0})
             </span>
             <div class="ctx-ext-tracks">
               {#each menu.file.external_subs as ext}
@@ -1309,6 +1286,25 @@
                       <option value={code}>{code.toUpperCase()}</option>
                     {/each}
                   </select>
+                  <input
+                    type="number"
+                    class="ctx-ext-track-offset"
+                    step="0.1"
+                    min="-600"
+                    max="600"
+                    placeholder="0"
+                    title="Décalage de synchronisation en secondes (positif = sous-titres plus tard, négatif = plus tôt)"
+                    aria-label="Décalage en secondes"
+                    value={(ext.offset_ms ?? 0) / 1000}
+                    onchange={async (e) => {
+                      const { filesStore } = await import("$lib/stores/files/files.store.svelte");
+                      const input = e.target as HTMLInputElement;
+                      // Champ vidé / invalide → 0 ; plage bornée à ±10 min.
+                      const ms = secondsToOffsetMs(input.valueAsNumber);
+                      filesStore.updateExternalSubOffset(menu!.file.path, ext.path, ms);
+                      input.value = String(ms / 1000);
+                    }}
+                  />
                   <button
                     type="button"
                     class="ctx-ext-track-remove"
@@ -1322,6 +1318,17 @@
                   </button>
                 </div>
               {/each}
+              {#if !encoder.encoding && !isBatchMode}
+                <button
+                  type="button"
+                  class="ctx-action-btn ctx-ext-track-add"
+                  title="Ajouter un fichier .srt / .ass à ce fichier"
+                  onclick={() => addSub(menu!.file)}
+                >
+                  <FilePlus2 class="w-3 h-3" />
+                  Ajouter des sous-titres
+                </button>
+              {/if}
             </div>
           </div>
         {/if}
@@ -1718,6 +1725,22 @@
     max-width: 52px;
   }
   .ctx-ext-track-lang:hover, .ctx-ext-track-lang:focus { border-color: var(--color-accent); color: var(--color-text); }
+  .ctx-ext-track-offset {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    width: 46px;
+    padding: 1px 3px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-subtext2);
+    flex-shrink: 0;
+    outline: none;
+    text-align: right;
+    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
+  }
+  .ctx-ext-track-offset:hover, .ctx-ext-track-offset:focus { border-color: var(--color-accent); color: var(--color-text); }
   .ctx-ext-track-remove {
     display: inline-flex;
     align-items: center;
@@ -1771,6 +1794,7 @@
     border: 1px solid color-mix(in srgb, var(--color-success) 25%, transparent);
     color: var(--color-success);
   }
+  .ctx-ext-track-add { align-self: flex-start; margin-top: 2px; }
   .ctx-ext-sub-count {
     margin-left: auto;
     font-family: var(--font-mono), monospace;

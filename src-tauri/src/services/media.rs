@@ -85,6 +85,14 @@ pub fn is_forced_or_sdh_title(title: &str) -> bool {
         })
 }
 
+/// Millisecondes → secondes décimales pour `-itsoffset` (ex. 1500 → "1.500", -250 → "-0.250").
+/// Arithmétique entière : pas d'erreur d'arrondi flottant.
+pub fn format_offset_secs(ms: i64) -> String {
+    let sign = if ms < 0 { "-" } else { "" };
+    let abs = ms.unsigned_abs();
+    format!("{sign}{}.{:03}", abs / 1000, abs % 1000)
+}
+
 /// Choisit l'index (dans la liste des pistes de sortie) de la piste à marquer « par défaut ».
 /// `tracks` = (langue, titre). Préfère une piste complète à une piste forcée/SDH de la
 /// même langue ; à défaut, prend la première piste de cette langue.
@@ -619,7 +627,11 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     ];
 
     // Inputs externes sous-titres (index 1, 2, … dans la liste FFmpeg)
+    // `-itsoffset` est une option d'entrée : il doit précéder immédiatement son `-i`.
     for ext in &job.external_subs {
+        if ext.offset_ms != 0 {
+            cmd_args.extend(["-itsoffset".into(), format_offset_secs(ext.offset_ms)]);
+        }
         cmd_args.extend(["-i".into(), ext.path.clone()]);
     }
 

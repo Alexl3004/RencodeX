@@ -122,6 +122,9 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     assert_eq!(j.external_subs[0].title, "English");
     assert_eq!(j.external_subs[0].codec, "ass");
     assert_eq!(j.external_subs[1].codec, "subrip");
+    // Décalage : valeurs NON nulles, positive et négative (défaut = 0).
+    assert_eq!(j.external_subs[0].offset_ms, 1500);
+    assert_eq!(j.external_subs[1].offset_ms, -250);
 
     assert!(j.default_audio.enabled);
     assert_eq!(j.default_audio.if_none, "first"); // clé JSON : "ifNone"
@@ -208,6 +211,10 @@ fn fixture_job_produces_the_expected_ffmpeg_command() {
         vec!["0:v:0", "0:1", "0:2", "0:3", "0:4", "1:s:0", "2:s:0", "0:t?"],
         "{a:?}"
     );
+
+    // Décalages des ST externes : un `-itsoffset` juste avant chaque `-i` concerné.
+    assert!(has_pair(&a, "-itsoffset", "1.500"), "{a:?}");
+    assert!(has_pair(&a, "-itsoffset", "-0.250"), "{a:?}");
 
     // Vidéo ré-encodée + HDR + DV.
     assert!(has_pair(&a, "-c:v", "hevc_nvenc"), "{a:?}");

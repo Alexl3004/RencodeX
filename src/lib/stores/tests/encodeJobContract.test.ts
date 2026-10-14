@@ -136,6 +136,8 @@ describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.j
     const ext = job.external_subs as Json[];
     expect(ext).toHaveLength(1);
     expect(keys(ext[0])).toEqual(keys(contract.external_subs[0]));
+    // Le décalage est toujours envoyé (0 par défaut) : jamais de clé absente.
+    expect(ext[0].offset_ms).toBe(0);
   });
 
   it("les règles d'audio par défaut ont la forme attendue (enabled / rules / ifNone)", async () => {

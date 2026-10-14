@@ -5,6 +5,8 @@
   // touchée ici, la règle automatique s'applique (rien n'est figé « au cas où »).
   import { untrack } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { filesStore } from "$lib/stores/files/files.store.svelte";
+  import { secondsToOffsetMs } from "$lib/stores/files/externalSub";
   import { langName } from "$lib/stores/naming";
   import type { AppFile, FileTrackEdits, StreamInfo } from "$lib/stores/types";
   import {
@@ -29,6 +31,7 @@
     ArrowUp,
     ArrowDown,
     ListOrdered,
+    Trash2,
   } from "@lucide/svelte";
   import { draggable } from "$lib/actions/draggable";
 
@@ -71,7 +74,33 @@
     file.streams.filter((s) => s.codec_type === "subtitle").length - subIncluded.size,
   );
 
-  let editedCount = $derived(trackEditCount(draft));
+  // ── Sous-titres externes ─────────────────────────────────────────────────
+  // Même principe que le reste du panneau : brouillon local (décalage, retrait),
+  // écrit dans le store seulement au « Appliquer ».
+  type ExtDraft = { offset_ms: number; removed: boolean };
+  let extDraft = $state<Record<string, ExtDraft>>(
+    untrack(() =>
+      Object.fromEntries(
+        (file.external_subs ?? []).map((s) => [s.path, { offset_ms: s.offset_ms ?? 0, removed: false }]),
+      ),
+    ),
+  );
+  let extRows = $derived((file.external_subs ?? []).filter((s) => !extDraft[s.path]?.removed));
+  function extChanged(path: string, stored: number | undefined): boolean {
+    const d = extDraft[path];
+    return !!d && (d.removed || d.offset_ms !== (stored ?? 0));
+  }
+  let extChangeCount = $derived(
+    (file.external_subs ?? []).filter((s) => extChanged(s.path, s.offset_ms)).length,
+  );
+  function setExtOffset(path: string, secs: number) {
+    extDraft[path] = { ...extDraft[path], offset_ms: secondsToOffsetMs(secs) };
+  }
+  function removeExt(path: string) {
+    extDraft[path] = { ...extDraft[path], removed: true };
+  }
+
+  let editedCount = $derived(trackEditCount(draft) + extChangeCount);
   let hasStored = $derived(!isEmptyTrackEdits(encoder.trackEdits[file.path]));
 
   /** Langue effective d'une piste (surcharge « und » appliquée). */
@@ -139,6 +168,12 @@
     const clean = normalizeTrackEdits(draft, file.streams);
     if (isEmptyTrackEdits(clean)) encoder.clearFileTrackEdits(file.path);
     else encoder.setFileTrackEdits(file.path, clean);
+    for (const s of file.external_subs ?? []) {
+      const d = extDraft[s.path];
+      if (!d) continue;
+      if (d.removed) filesStore.removeExternalSub(file.path, s.path);
+      else if (d.offset_ms !== (s.offset_ms ?? 0)) filesStore.updateExternalSubOffset(file.path, s.path, d.offset_ms);
+    }
     onclose();
   }
 </script>
@@ -240,7 +275,7 @@
           {group.label}
         </span>
 
-        {#if group.rows.length === 0}
+        {#if group.rows.length === 0 && !(group.kind === "subtitle" && extRows.length > 0)}
           <p class="empty">
             {group.kind === "audio" ? "Aucune piste audio dans la sortie" : "Aucun sous-titre dans la sortie"}
           </p>
@@ -321,6 +356,58 @@
                 </div>
               </li>
             {/each}
+
+            {#if group.kind === "subtitle"}
+              {#each extRows as ext (ext.path)}
+                <li class="row row--ext {extChanged(ext.path, ext.offset_ms) ? 'row--edited' : ''}">
+                  <div class="order-col">
+                    <span class="rank" aria-hidden="true">+</span>
+                  </div>
+
+                  <div class="meta-col">
+                    <span class="lang">{langName(ext.language)}</span>
+                    <span class="tech">{ext.codec === "ass" ? "ASS" : "SRT"} · externe</span>
+                  </div>
+
+                  <div class="title-col">
+                    <span class="ext-name" title={ext.path}>{ext.path.split(/[\\/]/).pop()}</span>
+                  </div>
+
+                  <div class="flags-col">
+                    <label
+                      class="ext-offset"
+                      title="Décalage de synchronisation en secondes (positif = sous-titres plus tard, négatif = plus tôt)"
+                    >
+                      <input
+                        type="number"
+                        class="offset-input"
+                        step="0.1"
+                        min="-600"
+                        max="600"
+                        placeholder="0"
+                        aria-label="Décalage de {ext.path.split(/[\\/]/).pop()} en secondes"
+                        value={(extDraft[ext.path]?.offset_ms ?? 0) / 1000}
+                        onchange={(e) => {
+                          const input = e.target as HTMLInputElement;
+                          setExtOffset(ext.path, input.valueAsNumber);
+                          input.value = String((extDraft[ext.path]?.offset_ms ?? 0) / 1000);
+                        }}
+                      />
+                      <span>s</span>
+                    </label>
+                    <button
+                      type="button"
+                      class="mini-btn"
+                      onclick={() => removeExt(ext.path)}
+                      aria-label="Retirer ce sous-titre externe"
+                      title="Retirer ce sous-titre externe"
+                    >
+                      <Trash2 class="w-3 h-3" />
+                    </button>
+                  </div>
+                </li>
+              {/each}
+            {/if}
           </ol>
         {/if}
 
@@ -333,10 +420,10 @@
       </section>
     {/each}
 
-    {#if file.external_subs?.length}
+    {#if extRows.length}
       <p class="hint">
-        Les {file.external_subs.length} sous-titre{file.external_subs.length > 1 ? "s" : ""} externe{file.external_subs.length > 1 ? "s" : ""}
-        restent toujours à la suite des sous-titres internes.
+        Les sous-titres externes restent toujours à la suite des sous-titres internes et ne sont
+        pas filtrés par langue.
       </p>
     {/if}
   </div>
@@ -409,6 +496,40 @@
   }
   .row--edited {
     border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+  }
+
+  .ext-name {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-subtext);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ext-offset {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext2);
+  }
+  .offset-input {
+    width: 58px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    text-align: right;
+    padding: 3px 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    outline: none;
+  }
+  .offset-input:focus {
+    border-color: var(--color-accent);
   }
 
   .order-col {

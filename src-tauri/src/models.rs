@@ -163,6 +163,10 @@ pub struct ExternalSubtitleTrack {
     #[serde(default)]
     pub title: String,
     pub codec: String,  // "subrip" | "ass"
+    /// Décalage de synchronisation en millisecondes (positif = sous-titres plus tard,
+    /// négatif = plus tôt). 0 = aucun décalage (pas de `-itsoffset`).
+    #[serde(default)]
+    pub offset_ms: i64,
 }
 
 /// Conditions d'une règle « audio par défaut ». Tous les critères renseignés doivent être

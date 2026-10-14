@@ -829,6 +829,21 @@ function createFilesStore() {
     );
   }
 
+  /** Décalage de synchronisation d'une piste externe, en ms (arrondi ; non fini → 0). */
+  function updateExternalSubOffset(filePath: string, trackPath: string, offsetMs: number) {
+    const offset_ms = Number.isFinite(offsetMs) ? Math.round(offsetMs) : 0;
+    files = files.map((f) =>
+      f.path === filePath
+        ? {
+            ...f,
+            external_subs: f.external_subs.map((s) =>
+              s.path === trackPath ? { ...s, offset_ms } : s,
+            ),
+          }
+        : f,
+    );
+  }
+
   function removeExternalSub(filePath: string, trackPath: string) {
     files = files.map((f) =>
       f.path === filePath
@@ -1132,6 +1147,7 @@ function createFilesStore() {
     addExternalSub,
     updateExternalSubLang,
     updateExternalSubTitle,
+    updateExternalSubOffset,
     removeExternalSub,
   };
 }

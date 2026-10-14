@@ -9,6 +9,7 @@
   import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "$components/modals/FileErrorModal.svelte";
   import FileTracksModal from "$components/modals/FileTracksModal.svelte";
+  import ExternalSubModal from "$components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import FileTableHeader from "$components/fileTable/FileTableHeader.svelte";
   import FileRow from "$components/fileTable/FileRow.svelte";
@@ -454,6 +455,11 @@
   let tracksPath = $state<string | null>(null);
   let tracksFile = $derived(byPath(tracksPath));
 
+  // Fenêtre « Ajouter un sous-titre » : ouverte juste après le choix du fichier .srt / .ass.
+  let addSubPath = $state<string | null>(null);
+  let addSubSource = $state<string | null>(null);
+  let addSubFile = $derived(byPath(addSubPath));
+
   let errorPath = $state<string | null>(null);
   let errorPosition = $state<Pos | null>(null);
   let errorFile = $derived(byPath(errorPath));
@@ -502,6 +508,14 @@
   />
 {/if}
 
+{#if addSubFile && addSubSource}
+  <ExternalSubModal
+    file={addSubFile}
+    subPath={addSubSource}
+    onclose={() => { addSubPath = null; addSubSource = null; }}
+  />
+{/if}
+
 {#if renameFile && renamePosition}
   <FileRenameModal
     file={renameFile}
@@ -519,6 +533,7 @@
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
   ontracks={(file) => { tracksPath = file.path; }}
+  onaddsub={(file, subPath) => { addSubPath = file.path; addSubSource = subPath; }}
   onthumbnail={(file, x, y) => {
     thumbPath       = file.path;
     thumbOutputPath = file.status === "done" ? (file.result?.path ?? null) : null;

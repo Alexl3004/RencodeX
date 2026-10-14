@@ -215,6 +215,8 @@ export interface ExternalSubtitleTrack {
   language: string;   // code ISO-639-2 (ex: "fre", "eng")
   title?: string;     // label affiché dans le MKV
   codec: "subrip" | "ass"; // détecté depuis l'extension
+  /** Décalage de synchronisation en ms (positif = plus tard). Absent / 0 = aucun (`-itsoffset`). */
+  offset_ms?: number;
 }
 
 export type SubExtractFormat = "srt" | "ass";

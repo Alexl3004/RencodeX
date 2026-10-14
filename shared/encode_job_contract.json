@@ -38,8 +38,8 @@
   "hdr_tag": "HDR10",
   "preserve_dv": true,
   "external_subs": [
-    { "path": "D:\\in\\Film.eng.ass", "language": "eng", "title": "English", "codec": "ass" },
-    { "path": "D:\\in\\Film.ger.srt", "language": "ger", "title": "",        "codec": "subrip" }
+    { "path": "D:\\in\\Film.eng.ass", "language": "eng", "title": "English", "codec": "ass", "offset_ms": 1500 },
+    { "path": "D:\\in\\Film.ger.srt", "language": "ger", "title": "",        "codec": "subrip", "offset_ms": -250 }
   ],
   "default_sub_lang": "fre",
   "media_kind": "movie",
