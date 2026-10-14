@@ -186,7 +186,7 @@
 
 <!-- Backdrop -->
 <div
-  class="fixed inset-0 z-[9980] bg-black/40"
+  class="fixed inset-0 z-[9980]"
   role="presentation"
   onclick={onclose}
   oncontextmenu={(e) => {
@@ -197,7 +197,7 @@
 
 <!-- Modal -->
 <div
-  class="fixed left-1/2 top-1/2 z-[9981] w-[640px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)]
+  class="fixed left-1/2 top-1/2 z-[9981] w-[560px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)]
          -translate-x-1/2 -translate-y-1/2
          rounded-[var(--radius-lg)] shadow-[0_20px_60px_rgba(0,0,0,0.5)]
          flex flex-col overflow-hidden"
@@ -209,12 +209,12 @@
   use:draggable={{
     handle: ".modal-drag-handle",
     ignoreFrom: "button, input",
-    resizable: { minWidth: 460, minHeight: 280 },
+    resizable: { minWidth: 420, minHeight: 180 },
   }}
 >
   <!-- En-tête -->
   <div
-    class="modal-drag-handle flex items-center justify-between px-4 py-2.5 shrink-0"
+    class="modal-drag-handle flex items-center justify-between px-3 py-1.5 shrink-0"
     style="border-bottom: 1px solid var(--color-border);"
   >
     <div class="flex items-center gap-2 min-w-0">
@@ -225,7 +225,7 @@
           Pistes du fichier
         </span>
         <span
-          class="font-mono text-[length:var(--fs-xs)] truncate max-w-[420px]"
+          class="font-mono text-[length:var(--fs-xs)] truncate max-w-[360px]"
           style="color: var(--color-subtext);"
           title={file.filename}>{file.filename}</span
         >
@@ -255,17 +255,16 @@
   </div>
 
   <!-- Corps -->
-  <div class="flex-1 overflow-y-auto min-h-0 px-4 py-3 flex flex-col gap-4">
+  <div class="flex-1 overflow-y-auto min-h-0 px-3 py-2 flex flex-col gap-2.5">
     <p class="hint">
-      Les règles automatiques restent actives pour tout ce que vous ne touchez pas. Désigner une piste
-      « défaut » en fait la seule de son type.
+      Ce que vous ne touchez pas suit les règles automatiques. Une piste « défaut » est la seule de son type.
     </p>
 
     {#each [
       { kind: "audio" as TrackKind, label: "Pistes audio", rows: audioRows, excluded: audioExcluded },
       { kind: "subtitle" as TrackKind, label: "Sous-titres", rows: subRows, excluded: subExcluded },
     ] as group (group.kind)}
-      <section class="flex flex-col gap-2">
+      <section class="flex flex-col gap-1.5">
         <span class="flex items-center gap-1.5 section-label">
           {#if group.kind === "audio"}
             <Headphones class="w-3.5 h-3.5 opacity-70" />
@@ -280,7 +279,7 @@
             {group.kind === "audio" ? "Aucune piste audio dans la sortie" : "Aucun sous-titre dans la sortie"}
           </p>
         {:else}
-          <ol class="flex flex-col gap-1.5" aria-label={group.label}>
+          <ol class="flex flex-col gap-1" aria-label={group.label}>
             {#each group.rows as s, i (s.index)}
               <li class="row {isEdited(s) ? 'row--edited' : ''}">
                 <div class="order-col">
@@ -421,16 +420,13 @@
     {/each}
 
     {#if extRows.length}
-      <p class="hint">
-        Les sous-titres externes restent toujours à la suite des sous-titres internes et ne sont
-        pas filtrés par langue.
-      </p>
+      <p class="hint">Les sous-titres externes suivent les internes et ne sont pas filtrés par langue.</p>
     {/if}
   </div>
 
   <!-- Pied -->
   <div
-    class="flex items-center justify-end gap-2 px-4 py-2.5 shrink-0"
+    class="flex items-center justify-end gap-2 px-3 py-1.5 shrink-0"
     style="border-top: 1px solid var(--color-border);"
   >
     <button type="button" class="btn btn-secondary" onclick={onclose}>Annuler</button>
@@ -440,8 +436,8 @@
 
 <style>
   .icon-btn {
-    width: 26px;
-    height: 26px;
+    width: var(--modal-close-size);
+    height: var(--modal-close-size);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -476,7 +472,7 @@
   .empty {
     margin: 0;
     font-size: var(--fs-xs);
-    line-height: 1.5;
+    line-height: 1.4;
     color: var(--color-subtext2);
   }
   .empty {
@@ -488,8 +484,8 @@
     display: grid;
     grid-template-columns: auto minmax(96px, 0.8fr) minmax(120px, 1.6fr) auto;
     align-items: center;
-    gap: 10px;
-    padding: 6px 10px;
+    gap: 8px;
+    padding: 3px 8px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
     background: var(--color-panel2);
@@ -614,7 +610,7 @@
     gap: 4px;
   }
   .flag-btn {
-    padding: 3px 9px;
+    padding: 2px 8px;
     border-radius: var(--radius-full);
     border: 1px solid var(--color-border);
     background: var(--color-surface);

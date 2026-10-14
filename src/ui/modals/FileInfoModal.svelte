@@ -320,7 +320,7 @@
   use:draggable={{
     handle: ".titlebar",
     ignoreFrom: "button",
-    resizable: { minWidth: 340, minHeight: 320 },
+    resizable: { minWidth: 320, minHeight: 200 },
   }}
 >
   <!-- Barre de titre -->
@@ -580,7 +580,7 @@
     z-index: 9969;
     width: 380px;
     max-width: 92vw;
-    height: 520px;
+    height: 440px;
     max-height: 82vh;
     background: var(--color-panel);
     border: 1px solid var(--color-border);
@@ -604,8 +604,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 40px;
-    padding: 0 6px 0 12px;
+    height: var(--modal-titlebar-h);
+    padding: 0 5px 0 10px;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
     flex-shrink: 0;
@@ -621,8 +621,8 @@
     flex: 1;
   }
   .win-icon {
-    width: 24px;
-    height: 24px;
+    width: var(--modal-icon-size);
+    height: var(--modal-icon-size);
     border-radius: var(--radius-xs);
     background: color-mix(in srgb, var(--color-accent) 14%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
@@ -641,8 +641,8 @@
     text-overflow: ellipsis;
   }
   .win-btn {
-    width: 28px;
-    height: 28px;
+    width: var(--modal-close-size);
+    height: var(--modal-close-size);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -661,11 +661,11 @@
   .win-body {
     flex: 1;
     min-height: 0;
-    padding: 12px;
+    padding: 8px 10px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 8px;
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) transparent;
   }
@@ -673,8 +673,8 @@
   .info-section {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    padding-bottom: 12px;
+    gap: 5px;
+    padding-bottom: 8px;
     border-bottom: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
   }
   .info-section:last-child {
@@ -695,8 +695,8 @@
   .codec-banner {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 10px 12px;
+    gap: 8px;
+    padding: 7px 10px;
     border-radius: var(--radius-sm);
     font-size: var(--fs-xs);
     color: var(--color-text);

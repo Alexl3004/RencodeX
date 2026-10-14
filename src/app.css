@@ -403,6 +403,10 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
    ══════════════════════════════════════════════════════════════════════════ */
 :root {
   --motion-scale: 1;
+  /* Gabarit commun des en-têtes de modales / fenêtres (hauteur, icône, bouton fermer). */
+  --modal-titlebar-h: 34px;
+  --modal-icon-size: 22px;
+  --modal-close-size: 24px;
   /* Classes Tailwind `transition-*` (durée par défaut de 150 ms). */
   --default-transition-duration: calc(150ms * var(--motion-scale, 1));
 }

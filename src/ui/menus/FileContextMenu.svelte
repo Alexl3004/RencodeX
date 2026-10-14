@@ -564,6 +564,17 @@
       : false
   );
 
+  // Réglages propres à ce fichier (écartés des réglages globaux) : un seul badge « modifié »
+  // dans l'en-tête, le détail est dans son infobulle.
+  let modifiedReasons = $derived.by<string[]>(() => {
+    if (!menu) return [];
+    const reasons: string[] = [];
+    if (hasOverride) reasons.push("Pistes audio / sous-titres choisies pour ce fichier");
+    if (encoder.trackEdits[menu.file.path]) reasons.push("Ordre, titres ou drapeaux des pistes corrigés");
+    if (mediaInfo?.forced) reasons.push("Type de contenu corrigé manuellement");
+    return reasons;
+  });
+
   // Vrai quand le fichier courant fait partie d'une sélection multi-fichiers
   let isBatchMode = $derived(
     menu
@@ -748,8 +759,8 @@
       {#if fileSE}
         <span class="se-badge" style="margin-left:4px;flex-shrink:0;">{fileSE}</span>
       {/if}
-      {#if hasOverride}
-        <span class="ctx-badge">override</span>
+      {#if modifiedReasons.length > 0}
+        <span class="ctx-badge" title={modifiedReasons.join("\n")}>modifié</span>
       {/if}
     </div>
 
@@ -765,7 +776,6 @@
           {/if}
           {mediaInfo.label}
         </span>
-        {#if mediaInfo.forced}<span class="ctx-badge" title="Type corrigé manuellement">corrigé</span>{/if}
       </div>
     {/if}
 
@@ -890,9 +900,6 @@
     >
       <ListOrdered class="w-3.5 h-3.5 shrink-0" />
       Organiser les pistes…
-      {#if encoder.trackEdits[menu.file.path]}
-        <span class="ctx-badge" title="Pistes corrigées à la main">corrigées</span>
-      {/if}
     </button>
 
     <!-- ── Assigner une langue aux pistes UND ── -->
@@ -956,6 +963,7 @@
           : extractTargets.length > 1
             ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
             : "Extraire les sous-titres…"}
+        <ShortcutKbd id="extract-subs" />
         <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
       </button>
     {/if}
@@ -1227,9 +1235,9 @@
         {/if}
 
         {#if effAudio.length > 0}
-          <div class="ctx-lang-group">
-            <span class="ctx-lang-label">
-              <Headphones class="w-3 h-3 opacity-60" /> Audio
+          <div class="ctx-lang-group ctx-lang-group--inline">
+            <span class="ctx-lang-label" title="Audio" aria-label="Audio">
+              <Headphones class="w-3.5 h-3.5 opacity-70" />
             </span>
             <div class="ctx-lang-chips">
               {#each effAudio as lang}
@@ -1250,9 +1258,9 @@
         {/if}
 
         {#if effSubs.length > 0}
-          <div class="ctx-lang-group">
-            <span class="ctx-lang-label">
-              <MessageSquare class="w-3 h-3 opacity-60" /> Sous-titres
+          <div class="ctx-lang-group ctx-lang-group--inline">
+            <span class="ctx-lang-label" title="Sous-titres" aria-label="Sous-titres">
+              <MessageSquare class="w-3.5 h-3.5 opacity-70" />
             </span>
             <div class="ctx-lang-chips">
               {#each effSubs as lang}
@@ -1455,7 +1463,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     min-width: 200px;
-    max-width: 260px;
+    max-width: 290px;
     /* Ne dépasse jamais l'écran : défile si le contenu (sous-menus ouverts) est trop haut. */
     max-height: calc(100vh - 12px);
     max-height: calc(100dvh - 12px);
@@ -1606,6 +1614,9 @@
     color: var(--color-subtext);
   }
   .ctx-lang-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ctx-lang-group--inline { flex-direction: row; align-items: flex-start; gap: 6px; }
+  .ctx-lang-group--inline .ctx-lang-label { flex-shrink: 0; padding-top: 4px; }
+  .ctx-lang-group--inline .ctx-lang-chips { flex: 1; min-width: 0; }
   .ctx-chip {
     display: inline-flex;
     align-items: center;
@@ -1682,7 +1693,7 @@
     color: var(--color-accent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
   }
-  .ctx-und-row { display: flex; flex-direction: column; gap: 4px; padding: 5px 0 3px; }
+  .ctx-und-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
   .ctx-und-name {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
@@ -1690,10 +1701,12 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 196px;
+    flex: 1;
+    min-width: 0;
   }
   .ctx-und-select {
-    width: 100%;
+    width: 124px;
+    flex-shrink: 0;
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     padding: 4px 7px;
@@ -1813,7 +1826,7 @@
 
   /* ── Badges extraction / sous-titres externes ────────────────────── */
   .ctx-extract-fmt {
-    margin-left: auto;
+    margin-left: 6px;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     font-weight: 700;

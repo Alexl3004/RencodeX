@@ -153,7 +153,7 @@
   use:draggable={{
     handle: ".popover-header",
     ignoreFrom: "button",
-    resizable: { minWidth: 380, minHeight: 220 },
+    resizable: { minWidth: 320, minHeight: 150 },
   }}
 >
   <!-- ── Header ── -->
@@ -257,7 +257,7 @@
   .popover {
     position: fixed;
     z-index: 9999;
-    width: 480px;
+    width: 440px;
     max-width: 92vw;
     background: var(--color-panel);
     border: 1px solid var(--color-border);
@@ -274,8 +274,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 10px 14px;
+    gap: 10px;
+    padding: 6px 10px 6px 12px;
     border-bottom: 1px solid var(--color-border);
     flex-shrink: 0;
     background: var(--color-surface);
@@ -283,12 +283,12 @@
   .header-left {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
   }
   .file-icon {
-    width: 28px;
-    height: 28px;
+    width: var(--modal-icon-size);
+    height: var(--modal-icon-size);
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
@@ -316,11 +316,11 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 300px;
+    max-width: 260px;
   }
   .close-btn {
-    width: 26px;
-    height: 26px;
+    width: var(--modal-close-size);
+    height: var(--modal-close-size);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -344,24 +344,24 @@
   /* Body */
   .popover-body {
     flex: 1;
-    padding: 14px 16px;
+    padding: 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 8px;
     overflow-y: auto;
   }
 
   .current-name-block {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
   }
   .current-name {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
     word-break: break-all;
-    padding: 6px 10px;
+    padding: 4px 8px;
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -376,7 +376,7 @@
   .section {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 3px;
   }
   .input-header {
     display: flex;
@@ -386,7 +386,7 @@
 
   .name-input {
     width: 100%;
-    padding: 7px 10px;
+    padding: 5px 8px;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-sm);
     color: var(--color-text);
@@ -433,7 +433,7 @@
     gap: 6px;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
-    padding: 6px 10px;
+    padding: 4px 8px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
@@ -472,7 +472,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    padding: 10px 16px;
+    padding: 6px 12px;
     border-top: 1px solid var(--color-border);
     flex-shrink: 0;
     background: var(--color-surface);
@@ -481,7 +481,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 14px;
+    padding: 4px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     font-family: var(--font-mono), monospace;

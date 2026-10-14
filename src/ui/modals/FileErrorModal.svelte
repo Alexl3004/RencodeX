@@ -84,7 +84,7 @@
   use:draggable={{
     handle: ".titlebar",
     ignoreFrom: "button",
-    resizable: { minWidth: 380, minHeight: 240 },
+    resizable: { minWidth: 340, minHeight: 160 },
   }}
 >
   <div class="titlebar">
@@ -141,9 +141,9 @@
   .win {
     position: fixed;
     z-index: 9969;
-    width: 560px;
+    width: 480px;
     max-width: 92vw;
-    height: 340px;
+    height: 300px;
     max-height: 82vh;
     background: var(--color-panel);
     border: 1px solid var(--color-border);
@@ -165,8 +165,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 40px;
-    padding: 0 6px 0 12px;
+    height: var(--modal-titlebar-h);
+    padding: 0 5px 0 10px;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
     flex-shrink: 0;
@@ -176,8 +176,8 @@
   .titlebar:active { cursor: grabbing; }
   .titlebar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
   .win-icon {
-    width: 24px;
-    height: 24px;
+    width: var(--modal-icon-size);
+    height: var(--modal-icon-size);
     border-radius: var(--radius-xs);
     background: color-mix(in srgb, var(--color-danger) 14%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
@@ -196,8 +196,8 @@
     text-overflow: ellipsis;
   }
   .win-btn {
-    width: 28px;
-    height: 28px;
+    width: var(--modal-close-size);
+    height: var(--modal-close-size);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -215,11 +215,11 @@
   .win-body {
     flex: 1;
     min-height: 0;
-    padding: 12px;
+    padding: 8px 10px;
     overflow: auto;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) transparent;
   }
@@ -229,7 +229,7 @@
     color: var(--color-subtext);
     opacity: 0.7;
     text-align: center;
-    padding: 20px 0;
+    padding: 12px 0;
   }
   .cause {
     display: flex;
@@ -246,7 +246,7 @@
   }
   .err {
     margin: 0;
-    padding: 10px 12px;
+    padding: 8px 10px;
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -268,7 +268,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 5px 10px;
     border-top: 1px solid var(--color-border);
     background: var(--color-surface);
     flex-shrink: 0;

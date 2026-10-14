@@ -421,7 +421,7 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 7px 12px;
+    padding: 4px 12px;
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-sm);
     background: transparent;

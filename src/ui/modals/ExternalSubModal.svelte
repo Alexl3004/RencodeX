@@ -101,7 +101,7 @@
 
 <!-- Backdrop -->
 <div
-  class="fixed inset-0 z-[9980] bg-black/40"
+  class="fixed inset-0 z-[9980]"
   role="presentation"
   onclick={onclose}
   oncontextmenu={(e) => {
@@ -112,7 +112,7 @@
 
 <!-- Modal -->
 <div
-  class="fixed left-1/2 top-1/2 z-[9981] w-[480px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)]
+  class="fixed left-1/2 top-1/2 z-[9981] w-[440px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)]
          -translate-x-1/2 -translate-y-1/2
          rounded-[var(--radius-lg)] shadow-[0_20px_60px_rgba(0,0,0,0.5)]
          flex flex-col overflow-hidden"
@@ -125,7 +125,7 @@
 >
   <!-- En-tête -->
   <div
-    class="modal-drag-handle flex items-center justify-between px-4 py-2.5 shrink-0"
+    class="modal-drag-handle flex items-center justify-between px-3 py-1.5 shrink-0"
     style="border-bottom: 1px solid var(--color-border);"
   >
     <div class="flex items-center gap-2 min-w-0">
@@ -144,7 +144,7 @@
   </div>
 
   <!-- Corps -->
-  <div class="flex-1 overflow-y-auto min-h-0 px-4 py-3 flex flex-col gap-3">
+  <div class="flex-1 overflow-y-auto min-h-0 px-3 py-2 flex flex-col gap-2">
     <div class="src">
       <span class="badge">{codec === "ass" ? "ASS" : "SRT"}</span>
       <span class="src-name" title={subPath}>{fileName}</span>
@@ -173,32 +173,31 @@
       </select>
     </label>
 
-    <label class="field">
-      <span class="field-label">Titre de la piste</span>
-      <input
-        type="text"
-        class="input"
-        bind:value={title}
-        oninput={() => (titleTouched = true)}
-        placeholder="Sans titre"
-      />
-    </label>
+    <div class="row">
+      <label class="field field--grow">
+        <span class="field-label">Titre de la piste</span>
+        <input
+          type="text"
+          class="input"
+          bind:value={title}
+          oninput={() => (titleTouched = true)}
+          placeholder="Sans titre"
+        />
+      </label>
 
-    <label class="field">
-      <span class="field-label">
-        Décalage (secondes)
-        <span class="hint-inline">positif = plus tard · négatif = plus tôt</span>
-      </span>
-      <input
-        type="number"
-        class="input input--short"
-        step="0.1"
-        min="-600"
-        max="600"
-        placeholder="0"
-        bind:value={offsetInput}
-      />
-    </label>
+      <label class="field" title="Décalage de synchronisation : positif = sous-titres plus tard, négatif = plus tôt">
+        <span class="field-label">Décalage (s)</span>
+        <input
+          type="number"
+          class="input input--short"
+          step="0.1"
+          min="-600"
+          max="600"
+          placeholder="0"
+          bind:value={offsetInput}
+        />
+      </label>
+    </div>
 
     <label class="check">
       <input type="checkbox" bind:checked={activate} />
@@ -235,7 +234,7 @@
 
   <!-- Pied -->
   <div
-    class="flex items-center justify-end gap-2 px-4 py-2.5 shrink-0"
+    class="flex items-center justify-end gap-2 px-3 py-1.5 shrink-0"
     style="border-top: 1px solid var(--color-border);"
   >
     <button type="button" class="btn btn-secondary" onclick={onclose}>Annuler</button>
@@ -245,8 +244,8 @@
 
 <style>
   .icon-btn {
-    width: 26px;
-    height: 26px;
+    width: var(--modal-close-size);
+    height: var(--modal-close-size);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -348,8 +347,10 @@
     flex-direction: column;
     gap: 2px;
   }
+  .row { display: flex; gap: 8px; align-items: flex-end; }
+  .field--grow { flex: 1; min-width: 0; }
   .input--short {
-    width: 120px;
+    width: 84px;
     font-family: var(--font-mono), monospace;
   }
   .input:focus {
@@ -365,7 +366,7 @@
     background: var(--color-panel2);
     font-size: var(--fs-xs);
     color: var(--color-text);
-    max-height: 150px;
+    max-height: 110px;
     overflow-y: auto;
   }
   .preview--muted {

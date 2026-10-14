@@ -144,7 +144,7 @@
 <style>
   .backdrop {
     position: fixed; inset: 0; z-index: 9970;
-    background: rgba(0, 0, 0, 0.5);
+    background: transparent;
   }
   .win {
     position: fixed; z-index: 9971;

@@ -168,7 +168,7 @@
 
 <!-- Backdrop -->
 <div
-  class="fixed inset-0 z-[9980] bg-black/40"
+  class="fixed inset-0 z-[9980]"
   role="presentation"
   onclick={onclose}
 ></div>
