@@ -75,6 +75,12 @@ pub struct StreamExtra {
     /// Fréquence d'échantillonnage audio en Hz.
     #[serde(default)]
     pub sample_rate: Option<u32>,
+    /// Drapeau « par défaut » de la piste dans la source (ffprobe `disposition.default`).
+    #[serde(default)]
+    pub default_flag: bool,
+    /// Drapeau « forcé » de la piste dans la source (ffprobe `disposition.forced`).
+    #[serde(default)]
+    pub forced_flag: bool,
 }
 
 /// Configuration Dolby Vision lue dans le `side_data_list` du flux vidéo
@@ -294,6 +300,21 @@ impl Default for DefaultAudioRules {
     }
 }
 
+/// Correction manuelle d'UNE piste de sortie (panneau « Pistes » du fichier).
+/// Chaque champ absent = « ne rien changer » : les règles automatiques restent maîtres.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct TrackEdit {
+    /// Titre de la piste : `Some("")` l'efface, `Some(t)` l'impose, `None` = règle automatique.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Drapeau « par défaut » imposé (`None` = règle automatique).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<bool>,
+    /// Drapeau « forcé » imposé (`None` = flag de la source conservé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forced: Option<bool>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct EncodeJob {
     pub job_id: String,
@@ -390,6 +411,17 @@ pub struct EncodeJob {
     /// aucune pièce jointe mappée) | "keep" (`-map 0:t?`, ignoré en MP4 qui ne les supporte pas).
     #[serde(default = "default_attachments_mode")]
     pub attachments_mode: String,
+    /// Corrections manuelles par piste, clé = index du flux SOURCE (chaîne). Elles passent
+    /// APRÈS les règles automatiques (titres, piste par défaut) et les remplacent piste par piste.
+    #[serde(default)]
+    pub track_edits: HashMap<String, TrackEdit>,
+    /// Ordre de sortie des pistes AUDIO (index de flux source). Les pistes absentes de la liste
+    /// suivent, dans l'ordre de la source. Vide = ordre de la source.
+    #[serde(default)]
+    pub audio_order: Vec<u32>,
+    /// Idem pour les sous-titres internes. Les sous-titres externes restent toujours à la suite.
+    #[serde(default)]
+    pub sub_order: Vec<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

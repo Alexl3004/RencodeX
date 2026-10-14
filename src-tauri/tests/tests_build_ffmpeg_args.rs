@@ -17,11 +17,13 @@ use std::collections::HashMap;
 use rencodex::models::{
     DefaultAudioPick, DefaultAudioRule, DefaultAudioRules, DefaultAudioWhen, EncodeJob,
     EncodingPrefs, ExternalSubtitleTrack, StreamAudioRule, StreamInfo, StreamSubtitleRule,
+    TrackEdit,
 };
 use rencodex::services::media::{
     audio_title_args, build_ffmpeg_args, channel_layout_label, chapters_map_value,
     attachments_map_args, encoder_format_args, encoder_stream_args, kept_source_title_args,
-    metadata_map_args, normalized_audio_title, sanitize_metadata_text, title_metadata_args,
+    merge_dispositions, metadata_map_args, normalized_audio_title, order_streams,
+    sanitize_metadata_text, title_metadata_args, track_title_edit_args,
 };
 
 // ─── Fabriques ───────────────────────────────────────────────────────────────
@@ -98,6 +100,9 @@ fn base_job() -> EncodeJob {
         metadata_mode: "keep".to_string(),
         source_title: String::new(),
         attachments_mode: "remove".to_string(),
+        track_edits: Default::default(),
+        audio_order: Vec::new(),
+        sub_order: Vec::new(),
     }
 }
 
@@ -1657,4 +1662,259 @@ fn encoding_prefs_round_trip_the_metadata_and_attachment_settings() {
     let back: EncodingPrefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
     assert_eq!(back.metadata_mode, "title_only");
     assert_eq!(back.attachments_mode, "keep");
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Panneau « Pistes » : ordre, titres, drapeaux « défaut » / « forcé » par piste
+// ═════════════════════════════════════════════════════════════════════════════
+//
+// Les règles automatiques restent maîtres tant que rien n'est corrigé à la main : un job sans
+// `track_edits` ni ordre doit produire EXACTEMENT la commande d'avant. Les corrections manuelles
+// passent ensuite après les règles, piste par piste.
+
+fn edit(title: Option<&str>, default: Option<bool>, forced: Option<bool>) -> TrackEdit {
+    TrackEdit { title: title.map(s), default, forced }
+}
+
+/// 0 vidéo · audio 1 jpn, 2 fre, 3 eng (commentaire) · ST 4 eng, 5 fre, 6 fre « Forced ».
+fn tracks_job() -> EncodeJob {
+    let mut job = base_job();
+    job.streams = vec![
+        stream(0, "video", "hevc", "und", ""),
+        stream(1, "audio", "eac3", "jpn", ""),
+        stream(2, "audio", "ac3", "fre", ""),
+        stream(3, "audio", "aac", "eng", "Commentary"),
+        stream(4, "subtitle", "subrip", "eng", ""),
+        stream(5, "subtitle", "subrip", "fre", ""),
+        stream(6, "subtitle", "subrip", "fre", "Forced"),
+    ];
+    job.audio_langs = vec![s("jpn"), s("fre"), s("eng")];
+    job.sub_langs = vec![s("eng"), s("fre")];
+    job
+}
+
+#[test]
+fn without_track_edits_the_command_is_unchanged() {
+    let plain = args_of(&tracks_job());
+    let mut explicit = tracks_job();
+    explicit.track_edits = HashMap::new();
+    explicit.audio_order = vec![];
+    explicit.sub_order = vec![];
+    assert_eq!(plain, args_of(&explicit));
+    assert_eq!(&maps(&plain)[1..], ["0:1", "0:2", "0:3", "0:4", "0:5", "0:6"]);
+    assert!(!plain.iter().any(|x| x.starts_with("-disposition")), "{plain:?}");
+}
+
+#[test]
+fn order_streams_puts_listed_tracks_first_then_the_rest_in_source_order() {
+    let st = [
+        stream(1, "audio", "ac3", "jpn", ""),
+        stream(2, "audio", "ac3", "fre", ""),
+        stream(3, "audio", "ac3", "eng", ""),
+    ];
+    let refs: Vec<&StreamInfo> = st.iter().collect();
+    let idx = |v: Vec<&StreamInfo>| v.iter().map(|x| x.index).collect::<Vec<_>>();
+
+    assert_eq!(idx(order_streams(refs.clone(), &[])), vec![1, 2, 3]);
+    assert_eq!(idx(order_streams(refs.clone(), &[3, 1])), vec![3, 1, 2]);
+    // index inconnu et doublon ignorés
+    assert_eq!(idx(order_streams(refs.clone(), &[9, 2, 2])), vec![2, 1, 3]);
+}
+
+#[test]
+fn audio_order_changes_the_map_order_and_the_output_rank_of_titles() {
+    let mut job = tracks_job();
+    job.audio_order = vec![2, 1]; // fre avant jpn
+    job.track_title_mode = s("normalize");
+    job.stream_audio_rules.insert(s("2"), audio_rule("copy", "aac"));
+    job.stream_audio_rules.insert(s("1"), audio_rule("copy", "aac"));
+    let a = args_of(&job);
+
+    assert_eq!(&maps(&a)[1..4], ["0:2", "0:1", "0:3"]);
+    // a:0 est désormais la piste française, a:1 la japonaise : les titres suivent le rang de sortie.
+    assert!(has_pair(&a, "-metadata:s:a:0", "language=fre"), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:a:1", "language=jpn"), "{a:?}");
+}
+
+#[test]
+fn sub_order_changes_the_map_order_and_external_subs_stay_last() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn")];
+    job.sub_order = vec![6, 5];
+    job.external_subs = vec![ext_sub("/in/Movie.ger.srt", "ger", "Deutsch", "subrip")];
+    let a = args_of(&job);
+
+    assert_eq!(&maps(&a)[2..], ["0:6", "0:5", "0:4", "1:s:0"], "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:s:0", "language=fre"));
+    assert!(has_pair(&a, "-metadata:s:s:3", "language=ger"));
+}
+
+#[test]
+fn audio_order_ignores_tracks_that_are_not_selected() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn"), s("fre")]; // eng (3) non inclus
+    job.audio_order = vec![3, 2, 1];
+    let a = args_of(&job);
+    assert_eq!(&maps(&a)[1..3], ["0:2", "0:1"], "{a:?}");
+    assert!(!maps(&a).contains(&"0:3"));
+}
+
+#[test]
+fn manual_audio_title_overrides_the_automatic_track_title_mode() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn"), s("fre")];
+    job.track_title_mode = s("normalize");
+    job.track_edits.insert(s("2"), edit(Some("  VFF\n(5.1) "), None, None));
+    let a = args_of(&job);
+
+    // piste 2 = a:1 : titre manuel (nettoyé), et UNE seule écriture de titre pour cette piste
+    assert!(has_pair(&a, "-metadata:s:a:1", "title=VFF(5.1)"), "{a:?}");
+    assert_eq!(a.iter().filter(|x| x.starts_with("title=") && x.as_str() != "title=VFF(5.1)").count(), 1);
+    // piste 1 = a:0 : toujours normalisée par la règle automatique
+    assert!(has_pair(&a, "-metadata:s:a:0", "title=Japonais"), "{a:?}");
+}
+
+#[test]
+fn manual_empty_title_removes_the_tag() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("eng")];
+    job.sub_langs = vec![s("fre")];
+    job.track_edits.insert(s("3"), edit(Some(""), None, None));
+    job.track_edits.insert(s("6"), edit(Some(""), None, None));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata:s:a:0", "title="), "{a:?}");
+    assert!(has_pair(&a, "-metadata:s:s:1", "title="), "{a:?}");
+}
+
+#[test]
+fn manual_subtitle_title_is_written_on_the_output_rank() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn")];
+    job.sub_order = vec![5];
+    job.track_edits.insert(s("5"), edit(Some("Français complet"), None, None));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-metadata:s:s:0", "title=Français complet"), "{a:?}");
+}
+
+#[test]
+fn manual_default_audio_is_the_only_default_even_against_the_auto_rules() {
+    let mut job = tracks_job();
+    job.default_audio = default_audio_pick("fre"); // règle auto : fre (rang 1)
+    job.track_edits.insert(s("1"), edit(None, Some(true), None)); // l'utilisateur veut jpn
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-disposition:a:0", "+default"), "{a:?}");
+    assert!(has_pair(&a, "-disposition:a:1", "-default"), "{a:?}");
+    assert!(has_pair(&a, "-disposition:a:2", "-default"), "{a:?}");
+}
+
+#[test]
+fn manual_audio_flags_work_without_any_automatic_rule() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn"), s("fre")];
+    job.track_edits.insert(s("2"), edit(None, Some(true), Some(false)));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-disposition:a:1", "+default-forced"), "{a:?}");
+    // une piste « défaut » désignée → l'autre perd le sien
+    assert!(has_pair(&a, "-disposition:a:0", "-default"), "{a:?}");
+}
+
+#[test]
+fn manual_default_follows_the_output_rank_after_reordering() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn"), s("fre")];
+    job.audio_order = vec![2, 1];
+    job.track_edits.insert(s("2"), edit(None, Some(true), None));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-disposition:a:0", "+default"), "{a:?}"); // fre est maintenant a:0
+    assert!(has_pair(&a, "-disposition:a:1", "-default"), "{a:?}");
+}
+
+#[test]
+fn manual_forced_subtitle_leaves_the_automatic_default_alone() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn")];
+    job.default_sub_lang = s("fre"); // auto : fre complet (s:1, la forcée est évitée)
+    job.track_edits.insert(s("4"), edit(None, None, Some(true)));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-disposition:s:0", "-default+forced"), "{a:?}");
+    assert!(has_pair(&a, "-disposition:s:1", "+default"), "{a:?}");
+    assert!(has_pair(&a, "-disposition:s:2", "-default"), "{a:?}");
+}
+
+#[test]
+fn manual_subtitle_default_beats_the_automatic_pick_and_clears_external_defaults() {
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn")];
+    job.default_sub_lang = s("ger"); // auto : l'externe allemand
+    job.external_subs = vec![ext_sub("/in/Movie.ger.srt", "ger", "Deutsch", "subrip")];
+    job.track_edits.insert(s("4"), edit(None, Some(true), None));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-disposition:s:0", "+default"), "{a:?}");
+    assert!(has_pair(&a, "-disposition:s:3", "-default"), "{a:?}"); // l'externe perd le défaut auto
+}
+
+#[test]
+fn manual_title_is_what_the_forced_or_sdh_heuristic_sees() {
+    // « Forced » corrigé en « Complet » : la piste redevient candidate à « par défaut ».
+    let mut job = tracks_job();
+    job.audio_langs = vec![s("jpn")];
+    job.sub_langs = vec![s("fre")];
+    job.sub_order = vec![6, 5]; // la « Forced » passe devant
+    job.default_sub_lang = s("fre");
+    job.track_edits.insert(s("6"), edit(Some("Complet"), None, None));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-disposition:s:0", "+default"), "{a:?}");
+    assert!(has_pair(&a, "-disposition:s:1", "-default"), "{a:?}");
+}
+
+#[test]
+fn merge_dispositions_without_manual_choice_returns_auto_untouched() {
+    let auto = vec![s("-disposition:a:0"), s("+default"), s("-disposition:a:1"), s("-default")];
+    assert_eq!(merge_dispositions(&auto, 'a', &[(None, None), (None, None)]), auto);
+    assert_eq!(merge_dispositions(&auto, 'a', &[]), auto);
+    assert!(merge_dispositions(&[], 's', &[(None, None)]).is_empty());
+}
+
+#[test]
+fn merge_dispositions_never_emits_empty_values() {
+    let out = merge_dispositions(&[], 's', &[(None, None), (None, Some(true))]);
+    assert_eq!(out, vec![s("-disposition:s:1"), s("+forced")]);
+}
+
+#[test]
+fn track_title_edit_args_builds_the_per_stream_metadata_pair() {
+    assert_eq!(track_title_edit_args("a:2", "VFF"), vec![s("-metadata:s:a:2"), s("title=VFF")]);
+    assert_eq!(track_title_edit_args("s:0", ""), vec![s("-metadata:s:s:0"), s("title=")]);
+}
+
+#[test]
+fn track_edit_json_roundtrip_keeps_absent_fields_absent() {
+    let job: EncodeJob = {
+        let mut j = serde_json::to_value(tracks_job()).unwrap();
+        j["track_edits"] = serde_json::json!({ "2": { "title": "VFF", "forced": true } });
+        j["audio_order"] = serde_json::json!([2, 1]);
+        serde_json::from_value(j).unwrap()
+    };
+    let e = &job.track_edits["2"];
+    assert_eq!(e.title.as_deref(), Some("VFF"));
+    assert_eq!(e.default, None);
+    assert_eq!(e.forced, Some(true));
+    assert_eq!(job.audio_order, vec![2, 1]);
+
+    // un job d'avant ce panneau (sans les 3 clés) se désérialise avec des valeurs neutres
+    let mut old = serde_json::to_value(tracks_job()).unwrap();
+    let o = old.as_object_mut().unwrap();
+    o.remove("track_edits");
+    o.remove("audio_order");
+    o.remove("sub_order");
+    let legacy: EncodeJob = serde_json::from_value(old).unwrap();
+    assert!(legacy.track_edits.is_empty() && legacy.audio_order.is_empty() && legacy.sub_order.is_empty());
 }

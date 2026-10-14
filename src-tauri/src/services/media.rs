@@ -127,6 +127,77 @@ pub fn subtitle_disposition_args(tracks: &[(String, String)], wanted: &str) -> V
     args
 }
 
+// ─── Corrections manuelles par piste (panneau « Pistes » d'un fichier) ──────
+
+/// Réordonne des pistes selon `order` (index de flux SOURCE) : les pistes citées d'abord, dans
+/// l'ordre cité, puis les autres dans l'ordre d'origine. Index inconnus ou répétés ignorés.
+/// `order` vide → ordre d'origine inchangé.
+pub fn order_streams<'a>(streams: Vec<&'a StreamInfo>, order: &[u32]) -> Vec<&'a StreamInfo> {
+    let mut rest = streams;
+    let mut out: Vec<&'a StreamInfo> = Vec::with_capacity(rest.len());
+    for idx in order {
+        if let Some(pos) = rest.iter().position(|s| s.index == *idx) {
+            out.push(rest.remove(pos));
+        }
+    }
+    out.extend(rest);
+    out
+}
+
+/// `-metadata:s:<spec> title=…` imposé à la main (`spec` : `a:0`, `s:1`…). Un titre vide
+/// SUPPRIME le tag (même mécanisme que `audio_title_args` en mode « clear »).
+pub fn track_title_edit_args(spec: &str, title: &str) -> Vec<String> {
+    vec![format!("-metadata:s:{spec}"), format!("title={title}")]
+}
+
+/// Fusionne les `-disposition:<kind>:N` AUTOMATIQUES (piste par défaut) et les choix MANUELS.
+///
+/// `kind` : `'a'` (audio) ou `'s'` (sous-titres) ; `manual[i]` = (défaut, forcé) de la piste de
+/// SORTIE `i` (les pistes sans choix portent `(None, None)`).
+///
+/// - aucun choix manuel → `auto` repris tel quel (comportement historique inchangé) ;
+/// - une piste « par défaut » désignée à la main → c'est la SEULE : toutes les autres perdent
+///   `default`, y compris celles que les règles auto avaient choisies ;
+/// - sinon, `default` retombe sur la règle auto pour les pistes sans choix ;
+/// - `forced` n'est écrit que si l'utilisateur l'a demandé : sinon le flag de la source est conservé.
+pub fn merge_dispositions(
+    auto: &[String],
+    kind: char,
+    manual: &[(Option<bool>, Option<bool>)],
+) -> Vec<String> {
+    if manual.iter().all(|m| m.0.is_none() && m.1.is_none()) {
+        return auto.to_vec();
+    }
+    let prefix = format!("-disposition:{kind}:");
+    let mut auto_default: std::collections::HashMap<usize, bool> = std::collections::HashMap::new();
+    for pair in auto.chunks(2) {
+        if let [flag, val] = pair {
+            if let Some(n) = flag.strip_prefix(prefix.as_str()).and_then(|n| n.parse::<usize>().ok()) {
+                auto_default.insert(n, val.starts_with('+'));
+            }
+        }
+    }
+    let manual_pick = manual.iter().any(|m| m.0 == Some(true));
+    let count = manual.len().max(auto_default.keys().max().map_or(0, |m| m + 1));
+    let fl = |on: bool, name: &str| format!("{}{}", if on { '+' } else { '-' }, name);
+
+    let mut args = Vec::new();
+    for i in 0..count {
+        let (m_def, m_forced) = manual.get(i).copied().unwrap_or((None, None));
+        let def = m_def.or_else(|| {
+            if manual_pick { Some(false) } else { auto_default.get(&i).copied() }
+        });
+        let mut val = String::new();
+        if let Some(d) = def { val.push_str(&fl(d, "default")); }
+        if let Some(f) = m_forced { val.push_str(&fl(f, "forced")); }
+        if !val.is_empty() {
+            args.push(format!("{prefix}{i}"));
+            args.push(val);
+        }
+    }
+    args
+}
+
 // ─── Métadonnées de sortie : titre du fichier et mention « encodeur » ───────
 
 /// `EncodeJob::title_mode` : le titre de la source est conservé (défaut).
@@ -392,6 +463,8 @@ pub fn stream_extra_from(s: &serde_json::Value) -> crate::models::StreamExtra {
         channels: s["channels"].as_u64().map(|c| c as u32),
         channel_layout: s["channel_layout"].as_str().unwrap_or("").to_string(),
         sample_rate: json_u64(&s["sample_rate"]).map(|r| r as u32),
+        default_flag: s["disposition"]["default"].as_i64().unwrap_or(0) == 1,
+        forced_flag: s["disposition"]["forced"].as_i64().unwrap_or(0) == 1,
     }
 }
 
@@ -559,7 +632,12 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     let mut audio_index = 0usize;
     // Chaque piste audio de SORTIE, dans l'ordre (langue, titre, région) → flag « par défaut »
     let mut out_audios: Vec<crate::services::default_audio::OutAudio> = Vec::new();
-    for stream in &audio_streams {
+    // Ordre de sortie voulu (panneau « Pistes ») : appliqué AVANT la boucle, donc avant tout
+    // rang `a:N` (titres, flags, piste par défaut). Vide → ordre de la source.
+    let ordered_audio = order_streams(audio_streams.clone(), &job.audio_order);
+    // (défaut, forcé) manuels de chaque piste audio de SORTIE, dans l'ordre.
+    let mut audio_manual: Vec<(Option<bool>, Option<bool>)> = Vec::new();
+    for stream in &ordered_audio {
         let raw_lang = normalize_lang(&stream.language);
         let eff_lang = job.audio_overrides.get(&stream.index.to_string())
             .map(|s| s.as_str()).unwrap_or(&raw_lang).to_string();
@@ -570,9 +648,14 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
         if include {
             cmd_args.push("-map".into());
             cmd_args.push(format!("0:{}", stream.index));
+            let edit = job.track_edits.get(&stream.index.to_string());
+            let edit_title = edit.and_then(|e| e.title.as_deref()).map(sanitize_metadata_text);
+            // Les règles « audio par défaut » voient le titre corrigé à la main.
+            let eff_title = edit_title.clone().unwrap_or_else(|| stream.title.clone());
+            audio_manual.push((edit.and_then(|e| e.default), edit.and_then(|e| e.forced)));
             out_audios.push(crate::services::default_audio::OutAudio::new(
                 &eff_lang,
-                &stream.title,
+                &eff_title,
                 stream.region.as_deref().unwrap_or(""),
             ));
 
@@ -603,13 +686,17 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
                 ]);
                 encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("a:{}", audio_index)));
             }
-            // Titre de la piste (copiée ou ré-encodée) : conservé / effacé / normalisé.
-            audio_codec_args.extend(audio_title_args(
-                &job.track_title_mode,
-                &format!("a:{}", audio_index),
-                &eff_lang,
-                stream.channels,
-            ));
+            // Titre de la piste (copiée ou ré-encodée) : conservé / effacé / normalisé, sauf titre
+            // corrigé à la main, qui l'emporte (une seule écriture : pas de `-metadata` en double).
+            match &edit_title {
+                Some(t) => audio_codec_args.extend(track_title_edit_args(&format!("a:{}", audio_index), t)),
+                None => audio_codec_args.extend(audio_title_args(
+                    &job.track_title_mode,
+                    &format!("a:{}", audio_index),
+                    &eff_lang,
+                    stream.channels,
+                )),
+            }
             audio_index += 1;
         }
     }
@@ -665,7 +752,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     // correspondent ET dont la piste visée existe ; sinon `ifNone` (1re piste ou source inchangée).
     // Pas appliqué dans le repli « toutes les pistes » (audio_index == 0) : les pistes de
     // sortie ne sont alors pas connues une à une.
-    let audio_disposition_args = if job.default_audio.enabled && audio_index > 0 {
+    let audio_auto_disposition = if job.default_audio.enabled && audio_index > 0 {
         // Langues des sous-titres de SORTIE (mêmes critères d'inclusion que plus bas) → conditions « ST ».
         let mut out_sub_langs: Vec<String> = job.streams.iter()
             .filter(|s| s.codec_type == "subtitle")
@@ -685,6 +772,8 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     } else {
         Vec::new()
     };
+    // Choix manuels « défaut » / « forcé » : passent après les règles auto, piste par piste.
+    let audio_disposition_args = merge_dispositions(&audio_auto_disposition, 'a', &audio_manual);
 
     let sub_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "subtitle").collect();
     let mut sub_mapped = false;
@@ -702,7 +791,10 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
         StreamSubtitleRule { action: "copy".to_string(), target_codec: "srt".to_string() }
     };
 
-    for stream in &sub_streams {
+    // Même principe que l'audio : ordre voulu, puis choix manuels par piste de SORTIE.
+    let ordered_subs = order_streams(sub_streams.clone(), &job.sub_order);
+    let mut sub_manual: Vec<(Option<bool>, Option<bool>)> = Vec::new();
+    for stream in &ordered_subs {
         let raw_lang = normalize_lang(&stream.language);
         let eff_lang = job.sub_overrides.get(&stream.index.to_string())
             .map(|s| s.as_str()).unwrap_or(&raw_lang).to_string();
@@ -712,7 +804,14 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
             sub_meta.extend([
                 format!("-metadata:s:s:{}", sub_index), format!("language={}", eff_lang),
             ]);
-            out_subs.push((eff_lang.clone(), stream.title.clone()));
+            let edit = job.track_edits.get(&stream.index.to_string());
+            let edit_title = edit.and_then(|e| e.title.as_deref()).map(sanitize_metadata_text);
+            if let Some(t) = &edit_title {
+                sub_meta.extend(track_title_edit_args(&format!("s:{}", sub_index), t));
+            }
+            // Le choix de la piste par défaut (évite « forcé »/SDH) voit le titre corrigé.
+            out_subs.push((eff_lang.clone(), edit_title.unwrap_or_else(|| stream.title.clone())));
+            sub_manual.push((edit.and_then(|e| e.default), edit.and_then(|e| e.forced)));
 
             // Résoudre la règle pour ce stream (par codec source, puis __default__)
             let src_codec = stream.codec_name.to_lowercase();
@@ -771,13 +870,18 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
         // Un sous-titre externe est toujours encodé (srt/ass) → marqué comme tel.
         encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("s:{}", sub_index)));
         out_subs.push((ext.language.clone(), ext.title.clone()));
+        sub_manual.push((None, None)); // un sous-titre externe n'est pas éditable : rang aligné
 
         sub_index += 1;
         sub_mapped = true;
     }
 
     // Flag « par défaut » : la piste choisie est lue directement par les lecteurs.
-    let sub_disposition_args = subtitle_disposition_args(&out_subs, &job.default_sub_lang);
+    let sub_disposition_args = merge_dispositions(
+        &subtitle_disposition_args(&out_subs, &job.default_sub_lang),
+        's',
+        &sub_manual,
+    );
 
     if !sub_mapped { cmd_args.push("-sn".into()); }
 

@@ -58,5 +58,8 @@
   "chapters_mode": "remove",
   "metadata_mode": "title_only",
   "source_title": "Film (source)",
-  "attachments_mode": "keep"
+  "attachments_mode": "keep",
+  "track_edits": {},
+  "audio_order": [],
+  "sub_order": []
 }

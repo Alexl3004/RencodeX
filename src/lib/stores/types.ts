@@ -38,6 +38,33 @@ export interface StreamExtra {
   channels?: number | null;
   channel_layout?: string;
   sample_rate?: number | null;
+  /** Drapeau « par défaut » de la piste dans la source (absent : analyse ancienne). */
+  default_flag?: boolean;
+  /** Drapeau « forcé » de la piste dans la source (absent : analyse ancienne). */
+  forced_flag?: boolean;
+}
+
+/**
+ * Correction manuelle d'UNE piste de sortie (panneau « Pistes » du fichier).
+ * Champ absent = « ne rien changer » : les règles automatiques restent maîtres.
+ * Miroir de `TrackEdit` côté Rust.
+ */
+export interface TrackEdit {
+  /** `""` efface le titre ; absent = règle automatique (conserver / effacer / normaliser). */
+  title?: string;
+  /** Drapeau « par défaut » imposé ; absent = règle automatique. */
+  default?: boolean;
+  /** Drapeau « forcé » imposé ; absent = flag de la source conservé. */
+  forced?: boolean;
+}
+
+/** Corrections manuelles d'un fichier : par piste (clé = index du flux source) + ordre de sortie. */
+export interface FileTrackEdits {
+  edits: Record<string, TrackEdit>;
+  /** Index de flux source des pistes audio, dans l'ordre de sortie voulu ([] = ordre de la source). */
+  audio_order: number[];
+  /** Idem pour les sous-titres internes. */
+  sub_order: number[];
 }
 
 /** Configuration Dolby Vision lue dans les métadonnées ffprobe. */
@@ -267,6 +294,12 @@ export interface EncodeJob {
   source_title: string;
   /** Pièces jointes : conservées / supprimées (voir `AttachmentsMode`). */
   attachments_mode: AttachmentsMode;
+  /** Corrections manuelles par piste (clé = index du flux source) — voir `TrackEdit`. */
+  track_edits: Record<string, TrackEdit>;
+  /** Ordre de sortie des pistes audio (index de flux source) ; [] = ordre de la source. */
+  audio_order: number[];
+  /** Ordre de sortie des sous-titres internes ; [] = ordre de la source. */
+  sub_order: number[];
 }
 
 export interface ProgressEvent {

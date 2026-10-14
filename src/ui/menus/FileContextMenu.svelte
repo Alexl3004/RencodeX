@@ -38,6 +38,7 @@
     ArrowUpToLine,
     ArrowDownToLine,
     SlidersHorizontal,
+    ListOrdered,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -59,6 +60,8 @@
     onffmpeg: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileErrorModal (stderr FFmpeg complet d'un échec) */
     onerror: (file: AppFile, x: number, y: number) => void;
+    /** Appelé pour ouvrir la FileTracksModal (ordre, titres, drapeaux « défaut » / « forcé ») */
+    ontracks: (file: AppFile) => void;
     /** « Mettre en premier » / « en dernier » : déplace le fichier dans la file. */
     onmovefirst: (file: AppFile) => void;
     onmovelast: (file: AppFile) => void;
@@ -68,7 +71,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror,
+    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, ontracks,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast,
   }: Props = $props();
 
@@ -856,6 +859,25 @@
       <Terminal class="w-3.5 h-3.5 shrink-0" />
       Commande FFmpeg
       <ShortcutKbd id="file-ffmpeg" />
+    </button>
+
+    <!-- Pistes : ordre, titres, drapeaux défaut / forcé (correction manuelle, par fichier) -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={menu.file.status !== "ready" || !menu.file.streams?.length}
+      title={menu.file.status !== "ready"
+        ? "Disponible pour les fichiers prêts, avant leur mise en file"
+        : "Réordonner les pistes, corriger les titres, basculer « défaut » et « forcé » pour ce fichier"}
+      onclick={() => { ontracks(menu!.file); onclose(); }}
+    >
+      <ListOrdered class="w-3.5 h-3.5 shrink-0" />
+      Pistes…
+      {#if encoder.trackEdits[menu.file.path]}
+        <span class="ctx-badge" title="Pistes corrigées à la main">corrigées</span>
+      {/if}
     </button>
 
     <!-- Renommer -->

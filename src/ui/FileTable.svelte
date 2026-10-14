@@ -8,6 +8,7 @@
   import ThumbnailModal from "$components/modals/ThumbnailModal.svelte";
   import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "$components/modals/FileErrorModal.svelte";
+  import FileTracksModal from "$components/modals/FileTracksModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import FileTableHeader from "$components/fileTable/FileTableHeader.svelte";
   import FileRow from "$components/fileTable/FileRow.svelte";
@@ -449,6 +450,10 @@
   let ffmpegPosition = $state<Pos | null>(null);
   let ffmpegFile = $derived(byPath(ffmpegPath));
 
+  // Panneau « Pistes » (ordre, titres, drapeaux) — centré, sans position d'ancrage.
+  let tracksPath = $state<string | null>(null);
+  let tracksFile = $derived(byPath(tracksPath));
+
   let errorPath = $state<string | null>(null);
   let errorPosition = $state<Pos | null>(null);
   let errorFile = $derived(byPath(errorPath));
@@ -490,6 +495,13 @@
   />
 {/if}
 
+{#if tracksFile}
+  <FileTracksModal
+    file={tracksFile}
+    onclose={() => { tracksPath = null; }}
+  />
+{/if}
+
 {#if renameFile && renamePosition}
   <FileRenameModal
     file={renameFile}
@@ -506,6 +518,7 @@
   onrename={(file, x, y) => { renamePath = file.path; renamePosition = { x, y }; }}
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
+  ontracks={(file) => { tracksPath = file.path; }}
   onthumbnail={(file, x, y) => {
     thumbPath       = file.path;
     thumbOutputPath = file.status === "done" ? (file.result?.path ?? null) : null;

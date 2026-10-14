@@ -60,6 +60,9 @@ fn job(id: &str, input: &str, output: &str) -> EncodeJob {
         metadata_mode: "keep".to_string(),
         source_title: String::new(),
         attachments_mode: "remove".to_string(),
+        track_edits: Default::default(),
+        audio_order: Vec::new(),
+        sub_order: Vec::new(),
     }
 }
 

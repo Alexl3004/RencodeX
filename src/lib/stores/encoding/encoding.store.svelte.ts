@@ -14,6 +14,7 @@ import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
 import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
+import { cloneTrackEdits } from "./trackEdits";
 import { preflightDiskSpace } from "./diskSpace";
 import { formatFailureLog } from "./errorExplain";
 import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
@@ -288,6 +289,11 @@ function createEncodingStore() {
 
   // ─── Construction d'un job (partagée : encodage réel + aperçu de commande) ──
 
+  /** Corrections de pistes d'un fichier (copie : le job ne partage rien avec le store). */
+  function trackEditsOf(path: string) {
+    return cloneTrackEdits(filesStore.trackEdits[path]);
+  }
+
   function buildJob(f: AppFile, id: string, outputDir: string): EncodeJob {
     // Réglages effectifs : globaux, surchargés par le préréglage propre au fichier.
     const eff    = prefs.settingsFor(f.preset_id);
@@ -356,6 +362,10 @@ function createEncodingStore() {
       metadata_mode:           eff.metadataMode,
       source_title:            sourceTitleOf(f.format_tags),
       attachments_mode:        eff.attachmentsMode,
+      // Corrections manuelles du panneau « Pistes » (vides = règles automatiques seules).
+      track_edits:             trackEditsOf(f.path).edits,
+      audio_order:             trackEditsOf(f.path).audio_order,
+      sub_order:               trackEditsOf(f.path).sub_order,
     };
   }
 

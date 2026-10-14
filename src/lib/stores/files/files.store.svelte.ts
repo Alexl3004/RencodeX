@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry, MediaKind } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry, MediaKind, FileTrackEdits } from "../types";
+import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { collapseByLang } from "./langTags";
 import {
@@ -42,6 +43,9 @@ function createFilesStore() {
   // alors que la région n'influence jamais que le NOM de fichier.
   let regionOverrides     = $state<Record<string, Record<string, string>>>({});
   let globalCodecOverride = $state<Record<string, string>>({});
+  // Corrections manuelles par fichier (panneau « Pistes ») : ordre de sortie, titres, drapeaux
+  // « défaut » / « forcé ». Absent = le fichier suit les règles automatiques.
+  let trackEdits = $state<Record<string, FileTrackEdits>>({});
 
   // Sélection extraction
   let selectedForExtraction = $state<Set<string>>(new Set());
@@ -697,6 +701,29 @@ function createFilesStore() {
     refreshOutputNames();
   }
 
+  // ─── Corrections manuelles de pistes (panneau « Pistes ») ─────────────────
+
+  /**
+   * Remplace les corrections de pistes d'un fichier (ordre, titres, drapeaux).
+   * Une valeur vide (rien de corrigé) retire l'entrée : le fichier retombe sur les règles auto.
+   * N'affecte pas le nom de sortie : pas de `refreshOutputNames`.
+   */
+  function setFileTrackEdits(filePath: string, edits: FileTrackEdits) {
+    if (isEmptyTrackEdits(edits)) {
+      clearFileTrackEdits(filePath);
+      return;
+    }
+    trackEdits = { ...trackEdits, [filePath]: cloneTrackEdits(edits) };
+    const name = files.find((f) => f.path === filePath)?.filename ?? filePath;
+    _log(`Pistes corrigées à la main sur ${name}`, "info");
+  }
+
+  function clearFileTrackEdits(filePath: string) {
+    if (!(filePath in trackEdits)) return;
+    const { [filePath]: _removed, ...rest } = trackEdits;
+    trackEdits = rest;
+  }
+
   function setSubOverride(filePath: string, streamIndex: number, newLang: string) {
     subOverrides = {
       ...subOverrides,
@@ -845,6 +872,7 @@ function createFilesStore() {
       audioOverrides:      $state.snapshot(audioOverrides),
       subOverrides:        $state.snapshot(subOverrides),
       regionOverrides:     $state.snapshot(regionOverrides),
+      trackEdits:          $state.snapshot(trackEdits),
       globalCodecOverride: $state.snapshot(globalCodecOverride),
     };
   }
@@ -936,6 +964,7 @@ function createFilesStore() {
     audioOverrides      = data.audioOverrides      ?? {};
     subOverrides        = data.subOverrides        ?? {};
     regionOverrides     = data.regionOverrides     ?? {};
+    trackEdits          = data.trackEdits          ?? {};
     globalCodecOverride = data.globalCodecOverride ?? {};
     // Nettoyage des overrides orphelins (fichiers disparus)
     const prune = <T,>(o: Record<string, T>) =>
@@ -943,6 +972,7 @@ function createFilesStore() {
     audioOverrides  = prune(audioOverrides);
     subOverrides    = prune(subOverrides);
     regionOverrides = prune(regionOverrides);
+    trackEdits      = prune(trackEdits);
     fileSelAudio    = new Map([...fileSelAudio].filter(([p]) => keep.has(p)));
     fileSelSubs     = new Map([...fileSelSubs].filter(([p]) => keep.has(p)));
 
@@ -968,6 +998,7 @@ function createFilesStore() {
     audioOverrides        = {};
     subOverrides          = {};
     regionOverrides       = {};
+    trackEdits            = {};
     globalCodecOverride   = {};
     selectedForExtraction = new Set();
     selectedForEncoding   = new Set();
@@ -982,6 +1013,7 @@ function createFilesStore() {
     audioOverrides        = {};
     subOverrides          = {};
     regionOverrides       = {};
+    trackEdits            = {};
     globalCodecOverride   = {};
     selectedForExtraction = new Set();
     extractSelectionMode  = false;
@@ -1006,6 +1038,7 @@ function createFilesStore() {
       audioOverrides:        $state.snapshot(audioOverrides),
       subOverrides:          $state.snapshot(subOverrides),
       regionOverrides:       $state.snapshot(regionOverrides),
+      trackEdits:            $state.snapshot(trackEdits),
       globalCodecOverride:   $state.snapshot(globalCodecOverride),
       selectedForExtraction: new Set(selectedForExtraction),
       selectedForEncoding:   new Set(selectedForEncoding),
@@ -1024,6 +1057,7 @@ function createFilesStore() {
     audioOverrides        = s.audioOverrides;
     subOverrides          = s.subOverrides;
     regionOverrides       = s.regionOverrides;
+    trackEdits            = s.trackEdits ?? {};
     globalCodecOverride   = s.globalCodecOverride;
     selectedForExtraction = new Set(s.selectedForExtraction);
     selectedForEncoding   = new Set(s.selectedForEncoding);
@@ -1043,6 +1077,7 @@ function createFilesStore() {
     get audioOverrides() { return audioOverrides; },
     get subOverrides()   { return subOverrides; },
     get regionOverrides() { return regionOverrides; },
+    get trackEdits()      { return trackEdits; },
     get globalCodecOverride() { return globalCodecOverride; },
 
     get selectedForExtraction() { return selectedForExtraction; },
@@ -1081,6 +1116,8 @@ function createFilesStore() {
     setRegionOverride,
     clearRegionOverride,
     clearRegionOverrides,
+    setFileTrackEdits,
+    clearFileTrackEdits,
     setGlobalCodecOverride,
     renameFile,
     reorderFiles,
