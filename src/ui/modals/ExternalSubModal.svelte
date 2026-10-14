@@ -35,6 +35,9 @@
   let title = $state(untrack(() => defaultSubTitle(guess.lang ?? "fre", guess)));
   let titleTouched = $state(false);
   let offsetInput = $state("0");
+  // Coche la langue du sous-titre dans les sous-titres retenus du fichier, pour qu'il soit
+  // actif tout de suite (sans passer par « Changer les pistes »).
+  let activate = $state(true);
 
   let alreadyAdded = $derived(file.external_subs?.some((s) => s.path === subPath) ?? false);
 
@@ -68,6 +71,13 @@
     }
   });
 
+  /** Ajoute `code` aux sous-titres retenus de CE fichier (sans toucher aux autres fichiers). */
+  function activateLang(code: string) {
+    const current = filesStore.fileSelSubs.get(file.path) ?? filesStore.selSubs;
+    if (current.has(code)) return; // déjà actif (réglage global ou propre au fichier)
+    filesStore.setFileLangSel(file.path, null, new Set([...current, code]));
+  }
+
   function confirm() {
     if (alreadyAdded) return;
     filesStore.addExternalSub(file.path, {
@@ -77,6 +87,7 @@
       codec,
       offset_ms: offsetMs(),
     });
+    if (activate) activateLang(lang);
     onclose();
   }
 </script>
@@ -187,6 +198,16 @@
         placeholder="0"
         bind:value={offsetInput}
       />
+    </label>
+
+    <label class="check">
+      <input type="checkbox" bind:checked={activate} />
+      <span class="check-text">
+        Activer la piste directement
+        <span class="hint-inline">
+          coche « {lang.toUpperCase()} » dans les sous-titres de ce fichier, sans passer par « Changer les pistes »
+        </span>
+      </span>
     </label>
 
     <div class="field">
@@ -308,6 +329,24 @@
     background: var(--color-surface);
     color: var(--color-text);
     outline: none;
+  }
+  .check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    cursor: pointer;
+    font-size: var(--fs-sm);
+    color: var(--color-text);
+  }
+  .check input {
+    margin-top: 2px;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+  }
+  .check-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .input--short {
     width: 120px;

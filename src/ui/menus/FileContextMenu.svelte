@@ -18,6 +18,7 @@
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import {
     Tag,
+    Pencil,
     Captions,
     Languages,
     Headphones,
@@ -855,6 +856,26 @@
       <ShortcutKbd id="file-ffmpeg" />
     </button>
 
+    <div class="ctx-sep"></div>
+
+    <!-- ── Changer les pistes ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--section"
+      role="menuitem"
+      tabindex="-1"
+      aria-expanded={submenu === "lang"}
+      data-sub="lang"
+      onclick={() => toggleFly("lang")}
+    >
+      <Captions class="w-3.5 h-3.5 shrink-0" />
+      Changer les pistes
+      {#if menu.file.external_subs?.length > 0}
+        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
+      {/if}
+      <ChevronRight class="w-3 h-3 shrink-0 {menu.file.external_subs?.length > 0 ? 'ml-1' : 'ml-auto'}" />
+    </button>
+
     <!-- Pistes : ordre, titres, drapeaux défaut / forcé (correction manuelle, par fichier) -->
     <button
       type="button"
@@ -868,64 +889,76 @@
       onclick={() => { ontracks(menu!.file); onclose(); }}
     >
       <ListOrdered class="w-3.5 h-3.5 shrink-0" />
-      Pistes…
+      Organiser les pistes…
       {#if encoder.trackEdits[menu.file.path]}
         <span class="ctx-badge" title="Pistes corrigées à la main">corrigées</span>
       {/if}
     </button>
 
-    <!-- Renommer -->
+    <!-- ── Assigner une langue aux pistes UND ── -->
+    {#if hasUnd}
+      <button
+        type="button"
+        class="ctx-item ctx-item--section"
+        role="menuitem"
+        tabindex="-1"
+        aria-expanded={submenu === "und"}
+        data-sub="und"
+        onclick={() => toggleFly("und")}
+      >
+        <Languages class="w-3.5 h-3.5 shrink-0" />
+        Assigner une langue
+        {#if undOverrideCount > 0}
+          <span class="ctx-und-count">{undOverrideCount}</span>
+        {/if}
+        <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
+      </button>
+
+    {/if}
+
+    <!-- ── Ajouter un sous-titre externe (.srt / .ass) ── -->
     <button
       type="button"
       class="ctx-item"
       role="menuitem"
       tabindex="-1"
-      onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
+      disabled={encoder.encoding || isBatchMode}
+      title={encoder.encoding
+        ? "Indisponible pendant un encodage"
+        : isBatchMode
+          ? "Disponible pour un seul fichier à la fois (désélectionnez les autres)"
+          : "Ajouter un fichier .srt / .ass à ce fichier"}
+      onclick={() => addSub(menu!.file)}
     >
-      <Tag class="w-3.5 h-3.5 shrink-0" />
-      Renommer
-      <ShortcutKbd id="file-rename" />
+      <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
+      Ajouter un sous-titre…
+      {#if menu.file.external_subs?.length > 0}
+        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
+      {/if}
     </button>
 
-    <!-- Recalculer le nom (re-nettoyage avec les groupes actuels) -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      disabled={!isBatchMode && !menu.file.cleaned}
-      title="Relance le nettoyage du nom d'origine avec les groupes de release actuels"
-      onclick={recomputeNames}
-    >
-      <RefreshCw class="w-3.5 h-3.5 shrink-0" />
-      Recalculer {isBatchMode ? `les noms (${encoder.selectedForEncoding.size})` : "le nom"}
-    </button>
-
-    <div class="ctx-sep"></div>
-
-    <!-- Ordre de la file -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      disabled={!canMoveFirst(menu.file)}
-      onclick={() => { onmovefirst(menu!.file); onclose(); }}
-    >
-      <ArrowUpToLine class="w-3.5 h-3.5 shrink-0" />
-      Mettre en premier
-    </button>
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      disabled={!canMoveLast(menu.file)}
-      onclick={() => { onmovelast(menu!.file); onclose(); }}
-    >
-      <ArrowDownToLine class="w-3.5 h-3.5 shrink-0" />
-      Mettre en dernier
-    </button>
+    <!-- ── Extraire les sous-titres ── -->
+    {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        onclick={extractSubs}
+      >
+        {#if encoder.extractingSubs}
+          <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
+        {:else}
+          <FileDown class="w-3.5 h-3.5 shrink-0" />
+        {/if}
+        {encoder.extractingSubs
+          ? "Extraction en cours…"
+          : extractTargets.length > 1
+            ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
+            : "Extraire les sous-titres…"}
+        <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
+      </button>
+    {/if}
 
     <div class="ctx-sep"></div>
 
@@ -971,68 +1004,62 @@
       <ChevronRight class="w-3 h-3 shrink-0" />
     </button>
 
-    <!-- ── Changer les pistes ── -->
+    <div class="ctx-sep"></div>
+
+    <!-- Renommer -->
     <button
       type="button"
-      class="ctx-item ctx-item--section"
+      class="ctx-item"
       role="menuitem"
       tabindex="-1"
-      aria-expanded={submenu === "lang"}
-      data-sub="lang"
-      onclick={() => toggleFly("lang")}
+      onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
     >
-      <Captions class="w-3.5 h-3.5 shrink-0" />
-      Changer les pistes
-      {#if menu.file.external_subs?.length > 0}
-        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
-      {/if}
-      <ChevronRight class="w-3 h-3 shrink-0 {menu.file.external_subs?.length > 0 ? 'ml-1' : 'ml-auto'}" />
+      <Pencil class="w-3.5 h-3.5 shrink-0" />
+      Renommer
+      <ShortcutKbd id="file-rename" />
     </button>
 
-    <!-- ── Assigner une langue aux pistes UND ── -->
-    {#if hasUnd}
-      <button
-        type="button"
-        class="ctx-item ctx-item--section"
-        role="menuitem"
-        tabindex="-1"
-        aria-expanded={submenu === "und"}
-        data-sub="und"
-        onclick={() => toggleFly("und")}
-      >
-        <Languages class="w-3.5 h-3.5 shrink-0" />
-        Assigner une langue
-        {#if undOverrideCount > 0}
-          <span class="ctx-und-count">{undOverrideCount}</span>
-        {/if}
-        <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
-      </button>
+    <!-- Recalculer le nom (re-nettoyage avec les groupes actuels) -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={!isBatchMode && !menu.file.cleaned}
+      title="Relance le nettoyage du nom d'origine avec les groupes de release actuels"
+      onclick={recomputeNames}
+    >
+      <RefreshCw class="w-3.5 h-3.5 shrink-0" />
+      Recalculer {isBatchMode ? `les noms (${encoder.selectedForEncoding.size})` : "le nom"}
+    </button>
 
-    {/if}
-
-    <!-- ── Extraire les sous-titres ── -->
-    {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
-      <div class="ctx-sep"></div>
+    <!-- Ordre de la file : les deux actions côte à côte pour gagner une ligne -->
+    <div class="ctx-row">
       <button
         type="button"
         class="ctx-item"
         role="menuitem"
         tabindex="-1"
-        onclick={extractSubs}
+        disabled={!canMoveFirst(menu.file)}
+        title="Mettre ce fichier en premier dans la file"
+        onclick={() => { onmovefirst(menu!.file); onclose(); }}
       >
-        {#if encoder.extractingSubs}
-          <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
-        {:else}
-          <FileDown class="w-3.5 h-3.5 shrink-0" />
-        {/if}
-        {encoder.extractingSubs
-          ? "Extraction en cours…"
-          : extractTargets.length > 1
-            ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
-            : "Extraire les sous-titres…"}
-        <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
+        <ArrowUpToLine class="w-3.5 h-3.5 shrink-0" />
+        En premier
       </button>
-    {/if}
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        disabled={!canMoveLast(menu.file)}
+        title="Mettre ce fichier en dernier dans la file"
+        onclick={() => { onmovelast(menu!.file); onclose(); }}
+      >
+        <ArrowDownToLine class="w-3.5 h-3.5 shrink-0" />
+        En dernier
+      </button>
+    </div>
 
     <div class="ctx-sep"></div>
 
@@ -1057,6 +1084,7 @@
     <div
       bind:this={flyEl}
       class="ctx-fly"
+      class:ctx-fly--list={submenu === "preset" || submenu === "kind"}
       data-surface="menu"
       style="left:0; top:0; visibility:hidden;"
       role="group"
@@ -1169,21 +1197,23 @@
         <span class="ctx-preset-name">Détection automatique</span>
         <span class="ctx-preset-meta">{autoAnimText}</span>
       </button>
-      {#each [true, false] as v (v)}
-        <button
-          type="button"
-          class="ctx-preset-row {sharedForcedAnim === v ? 'ctx-preset-row--on' : ''}"
-          role="menuitemradio"
-          aria-checked={sharedForcedAnim === v}
-          tabindex="-1"
-          onclick={() => chooseAnimation(v)}
-        >
-          <span class="ctx-preset-check" aria-hidden="true">
-            {#if sharedForcedAnim === v}<CircleCheck class="w-3 h-3" />{/if}
-          </span>
-          <span class="ctx-preset-name">{v ? "Animation" : "Prise de vue réelle"}</span>
-        </button>
-      {/each}
+      <div class="ctx-preset-pair">
+        {#each [true, false] as v (v)}
+          <button
+            type="button"
+            class="ctx-preset-row {sharedForcedAnim === v ? 'ctx-preset-row--on' : ''}"
+            role="menuitemradio"
+            aria-checked={sharedForcedAnim === v}
+            tabindex="-1"
+            onclick={() => chooseAnimation(v)}
+          >
+            <span class="ctx-preset-check" aria-hidden="true">
+              {#if sharedForcedAnim === v}<CircleCheck class="w-3 h-3" />{/if}
+            </span>
+            <span class="ctx-preset-name">{v ? "Animation" : "Prise de vue réelle"}</span>
+          </button>
+        {/each}
+      </div>
     {/if}
 
     {#if submenu === "lang"}
@@ -1246,8 +1276,8 @@
           <p class="ctx-lang-empty">Aucune piste détectée</p>
         {/if}
 
-        <!-- Pistes externes : liste, langue, décalage de synchro et ajout au même endroit -->
-        {#if menu.file.external_subs?.length > 0 || (!encoder.encoding && !isBatchMode)}
+        <!-- Pistes externes : liste, langue et décalage de synchro (l'ajout se fait depuis le menu principal) -->
+        {#if menu.file.external_subs?.length > 0}
           <div class="ctx-lang-group">
             <span class="ctx-lang-label">
               <FilePlus2 class="w-3 h-3 opacity-60" />
@@ -1318,17 +1348,6 @@
                   </button>
                 </div>
               {/each}
-              {#if !encoder.encoding && !isBatchMode}
-                <button
-                  type="button"
-                  class="ctx-action-btn ctx-ext-track-add"
-                  title="Ajouter un fichier .srt / .ass à ce fichier"
-                  onclick={() => addSub(menu!.file)}
-                >
-                  <FilePlus2 class="w-3 h-3" />
-                  Ajouter des sous-titres
-                </button>
-              {/if}
             </div>
           </div>
         {/if}
@@ -1458,13 +1477,13 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 12px 6px;
+    padding: 6px 12px 4px;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     color: var(--color-subtext);
     overflow: hidden;
   }
-  .ctx-kind-row { padding: 0 12px 8px; display: flex; align-items: center; gap: 6px; }
+  .ctx-kind-row { padding: 0 12px 5px; display: flex; align-items: center; gap: 6px; }
   .ctx-kind-row .ctx-badge { margin-left: 0; }
   .kind-pill {
     display: inline-flex;
@@ -1497,7 +1516,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 12px;
+    padding: 4px 12px;
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-sm);
     background: transparent;
@@ -1508,9 +1527,12 @@
     width: 100%;
     transition: background calc(0.08s * var(--motion-scale, 1)), color calc(0.08s * var(--motion-scale, 1));
   }
-  .ctx-item:hover,
+  .ctx-item:hover:not(:disabled),
   .ctx-item:focus { background: var(--color-panel2); color: var(--color-accent); outline: none; }
+  .ctx-item:disabled { opacity: 0.4; cursor: not-allowed; }
   .ctx-item--section { font-weight: 500; }
+  .ctx-row { display: flex; }
+  .ctx-row .ctx-item { flex: 1 1 0; min-width: 0; width: auto; white-space: nowrap; }
   .ctx-item--danger  { color: var(--color-danger); }
   .ctx-item--danger:hover {
     background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel2));
@@ -1521,7 +1543,7 @@
   .ctx-sep {
     height: 1px;
     background: var(--color-border);
-    margin: 2px 0;
+    margin: 3px 0;
     opacity: 0.6;
   }
   .ctx-badge {
@@ -1559,6 +1581,13 @@
     animation: ctx-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) both;
   }
   .ctx-fly > :global(*) { flex-shrink: 0; }
+  /* Listes de choix (préréglage, type de contenu) : lignes serrées */
+  .ctx-fly--list { gap: 1px; padding: 4px; }
+  .ctx-fly--list :global(.ctx-sep) { margin: 3px 0; }
+  .ctx-fly--list .ctx-lang-label { padding: 2px 6px 0; }
+  .ctx-fly--list .ctx-batch-notice { margin-bottom: 3px; }
+  .ctx-preset-pair { display: flex; gap: 1px; }
+  .ctx-preset-pair .ctx-preset-row { flex: 1 1 0; min-width: 0; }
   .ctx-fly button:focus-visible,
   .ctx-fly select:focus-visible {
     outline: 2px solid var(--color-accent);
@@ -1794,7 +1823,6 @@
     border: 1px solid color-mix(in srgb, var(--color-success) 25%, transparent);
     color: var(--color-success);
   }
-  .ctx-ext-track-add { align-self: flex-start; margin-top: 2px; }
   .ctx-ext-sub-count {
     margin-left: auto;
     font-family: var(--font-mono), monospace;
@@ -1825,7 +1853,7 @@
     align-items: center;
     gap: 6px;
     width: 100%;
-    padding: 5px 6px;
+    padding: 3px 6px;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     background: transparent;
