@@ -508,6 +508,7 @@ function createEncoder() {
     get subExtractPathMode()   { return prefs.subExtractPathMode; },
     get subExtractCustomPath() { return prefs.subExtractCustomPath; },
     get showExtractButton()    { return prefs.showExtractButton; },
+    get batchSummaryAuto()     { return prefs.batchSummaryAuto; },
     get autoPresetEnabled()    { return prefs.autoPresetEnabled; },
     get autoPresetRules()      { return prefs.autoPresetRules; },
     // Chaque changement d'attribution est rejoué sur les fichiers déjà listés (le tableau se met à jour).
@@ -621,6 +622,7 @@ function createEncoder() {
     setSubExtractPathMode:   prefs.setSubExtractPathMode,
     setSubExtractCustomPath: prefs.setSubExtractCustomPath,
     setShowExtractButton:    prefs.setShowExtractButton,
+    setBatchSummaryAuto:     prefs.setBatchSummaryAuto,
     resetFormatOptions,
 
     // Nommage

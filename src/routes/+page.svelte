@@ -27,6 +27,8 @@
   import OnboardingModal from "$components/modals/OnboardingModal.svelte";
   import VerifyReportModal from "$components/modals/VerifyReportModal.svelte";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
+  import BatchSummaryModal from "$components/modals/BatchSummaryModal.svelte";
+  import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "$components/TourOverlay.svelte";
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
   import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
@@ -259,6 +261,9 @@
 <ToastNotif />
 <FfmpegSetupModal />
 <OnboardingModal />
+{#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
+  <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
+{/if}
 {#if verifyReportUi.path && encoder.files.find((f) => f.path === verifyReportUi.path)?.result?.verify}
   <VerifyReportModal path={verifyReportUi.path} onclose={() => verifyReportUi.close()} />
 {/if}

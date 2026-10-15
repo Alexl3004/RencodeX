@@ -45,6 +45,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "interface", label: "Polices",                 section: I, keywords: "font typographie texte monospace code" },
   { tab: "interface", label: "Couleurs d'état",         section: I, keywords: "succès erreur avertissement vert rouge orange danger warning" },
   { tab: "interface", label: "Mes thèmes",              section: I, keywords: "personnalisé enregistrer exporter importer partager thème" },
+  { tab: "notifications", label: "Synthèse de fin de lot : ouverture automatique", section: N, anchor: "Synthèse de fin de lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
   { tab: "notifications", label: "Notifications : position",            section: N, anchor: "Notifications", keywords: "toast bulle alerte coin haut bas gauche droite centre emplacement" },
   { tab: "notifications", label: "Notifications : durée d'affichage",    section: N, anchor: "Durée d'affichage", keywords: "toast temps secondes disparition persistant" },
   { tab: "notifications", label: "Notifications : largeur et nombre",    section: N, anchor: "Largeur", keywords: "toast taille empilement maximum visibles compact large" },

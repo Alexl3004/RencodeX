@@ -648,6 +648,8 @@ function createPrefsStore() {
   let subExtractPathMode   = $state<SubExtractPathMode>("source");
   let subExtractCustomPath = $state<string>("");
   let showExtractButton    = $state(true);
+  // Synthèse de fin de lot : s'ouvre seule (lots de plusieurs fichiers) ou seulement à la demande.
+  let batchSummaryAuto     = $state(true);
 
   // Règles automatiques de préréglage (attribuées à l'ajout d'un fichier)
   let autoPresetEnabled    = $state(true);
@@ -722,6 +724,7 @@ function createPrefsStore() {
       sub_extract_path_mode:   subExtractPathMode,
       sub_extract_custom_path: subExtractCustomPath,
       show_extract_button:     showExtractButton,
+      batch_summary_auto:      batchSummaryAuto,
       auto_preset_enabled:     autoPresetEnabled,
       auto_preset_rules:       autoPresetRules.map((r) => ({ ...r })),
       content_profiles_enabled: contentProfilesEnabled,
@@ -799,6 +802,7 @@ function createPrefsStore() {
         sub_extract_path_mode?: string;
         sub_extract_custom_path?: string;
         show_extract_button?: boolean;
+        batch_summary_auto?: boolean;
         auto_preset_enabled?: boolean;
         auto_preset_rules?: unknown;
         content_profiles_enabled?: boolean;
@@ -973,6 +977,8 @@ function createPrefsStore() {
         subExtractCustomPath = p.sub_extract_custom_path;
       if (typeof p.show_extract_button === "boolean")
         showExtractButton = p.show_extract_button;
+      if (typeof p.batch_summary_auto === "boolean")
+        batchSummaryAuto = p.batch_summary_auto;
       if (typeof p.auto_preset_enabled === "boolean")
         autoPresetEnabled = p.auto_preset_enabled;
       {
@@ -1541,6 +1547,7 @@ function createPrefsStore() {
   function setSubExtractPathMode(v: SubExtractPathMode){ subExtractPathMode = v;   schedule(); }
   function setSubExtractCustomPath(v: string)          { subExtractCustomPath = v; schedule(); }
   function setShowExtractButton(v: boolean)            { showExtractButton = v;    schedule(); }
+  function setBatchSummaryAuto(v: boolean)             { batchSummaryAuto = v;     schedule(); }
 
   function setAutoPresetEnabled(v: boolean)            { autoPresetEnabled = v; if (v) contentProfilesEnabled = false; schedule(); }
   function setAutoPresetRules(rules: AutoPresetRule[]) {
@@ -1713,6 +1720,7 @@ function createPrefsStore() {
     subExtractPathMode   = "source";
     subExtractCustomPath = "";
     showExtractButton    = true;
+    batchSummaryAuto     = true;
     autoPresetEnabled    = true;
     autoPresetRules      = defaultAutoRules();
     contentProfilesEnabled = false;
@@ -1821,6 +1829,7 @@ function createPrefsStore() {
     get subExtractPathMode()   { return subExtractPathMode; },
     get subExtractCustomPath() { return subExtractCustomPath; },
     get showExtractButton()    { return showExtractButton; },
+    get batchSummaryAuto()     { return batchSummaryAuto; },
     get autoPresetEnabled()    { return autoPresetEnabled; },
     get autoPresetRules()      { return autoPresetRules; },
     get contentProfilesEnabled() { return contentProfilesEnabled; },
@@ -1925,6 +1934,7 @@ function createPrefsStore() {
     setSubExtractPathMode,
     setSubExtractCustomPath,
     setShowExtractButton,
+    setBatchSummaryAuto,
     resetFormatOptions,
     resetToDefault,
     resetEncodePresets,

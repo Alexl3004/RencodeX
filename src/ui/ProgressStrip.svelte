@@ -11,6 +11,7 @@
   import { summarizeQuality } from "$lib/stores/encoding/qualityMetric";
   import { summarizeVerify, filesWithReport } from "$lib/stores/encoding/verify";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
+  import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
   import {
     computeExtractPercent,
     computeTotalPercent,
@@ -26,6 +27,7 @@
     ChevronRight,
     CircleCheck,
     Clock,
+    ListChecks,
     PanelRightOpen,
     PauseCircle,
     Subtitles,
@@ -272,6 +274,17 @@
         <Clock class="ico-sm muted" aria-hidden="true" />
         <b>{formatTime(s.total_secs)}</b>
       </span>
+      <span class="sep" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="details-btn recap-btn"
+        onclick={() => batchSummaryUi.open()}
+        title="Ouvrir la synthèse du lot"
+        aria-label="Ouvrir la synthèse du lot"
+      >
+        <ListChecks class="ico-sm" aria-hidden="true" />
+        <span class="opt-wide">Synthèse</span>
+      </button>
       {#if summarizeVerify(s.files).total > 0}
         <span class="sep" aria-hidden="true"></span>
         <VerifySummary
@@ -425,6 +438,7 @@
     border: 1px solid var(--color-border); background: var(--color-surface);
     color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 600;
   }
+  .recap-btn { margin-left: 0; }
   .details-btn:hover { color: var(--color-text); border-color: var(--color-subtext2); }
   .details-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .strip--paused .bar-fill { background: var(--color-warning); }

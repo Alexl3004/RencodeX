@@ -19,6 +19,7 @@ import { preflightDiskSpace } from "./diskSpace";
 import { formatFailureLog } from "./errorExplain";
 import { sizeGuardSkipReason } from "./sizeGuard";
 import { sourceActionFeedback } from "./sourceAction";
+import { batchSummaryUi } from "./batchSummaryUi.svelte";
 import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
@@ -422,6 +423,7 @@ function createEncodingStore() {
     encoding = true;
     currentCommand = null;
     summary  = null;
+    batchSummaryUi.close();   // une synthèse ouverte appartient au lot précédent
     manuallyCancelled = false;
 
     const readyFiles  = files.filter((f) => f.status === "ready");
@@ -514,21 +516,28 @@ function createEncodingStore() {
       );
 
       if (!manuallyCancelled) {
+        // Les toasts proposent d'ouvrir la synthèse de lot (elle reste aussi accessible depuis le footer).
+        const recap = { label: "Récapitulatif", onClick: () => batchSummaryUi.open() };
         if (errors > 0 && ok === 0)
-          toasts.error(`Batch échoué — ${errors}/${jobs.length} erreurs`);
+          toasts.error(`Batch échoué — ${errors}/${jobs.length} erreurs`, { action: recap });
         else if (errors > 0 || cancelled > 0 || skipped > 0)
           toasts.warn(
             `${ok}/${jobs.length} réussis` +
               (gain ? ` · −${gain}%` : "") +
               (errors > 0 ? ` · ${errors} erreur${errors > 1 ? "s" : ""}` : "") +
               (skipped > 0 ? ` · ${skipped} ignoré${skipped > 1 ? "s" : ""}` : ""),
+            { action: recap },
           );
         else
           toasts.success(
             `${ok} fichier${ok > 1 ? "s" : ""} encodé${ok > 1 ? "s" : ""}` +
               (gain ? ` · −${gain}% (${formatMb(savedMb)})` : "") +
               (dur  ? ` · ${dur}` : ""),
+            { action: recap },
           );
+        // Un lot de plusieurs fichiers ouvre la synthèse seul (réglable : Paramètres › Notifications) ;
+        // un fichier isolé garde le simple toast.
+        if (jobs.length > 1 && prefs.batchSummaryAuto) batchSummaryUi.open();
       }
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error");
@@ -870,6 +879,7 @@ function createEncodingStore() {
 
   function clearSummary() {
     summary  = null;
+    batchSummaryUi.close();
     progress = null;
     currentCommand = null;
   }

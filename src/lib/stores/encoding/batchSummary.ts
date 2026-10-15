@@ -1,0 +1,121 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// batchSummary.ts — synthèse de fin de lot (logique pure, sans Svelte ni Tauri).
+// Alimente BatchSummaryModal ; testée seule (voir tests/batchSummary.test.ts).
+// ─────────────────────────────────────────────────────────────────────────────
+import type { EncodeSummary, FileResult } from "../types";
+import { VERIFY_CHECK_LABEL } from "./verify";
+
+/**
+ * Catégorie d'un fichier dans la synthèse.
+ * - ok       : encodé, vérification OK (ou désactivée)
+ * - warning  : encodé, vérification avec avertissement(s)
+ * - error    : échec d'encodage, ou fichier produit mais vérification en échec
+ * - skipped / cancelled : non encodés (garde-fou taille, sortie existante, annulation)
+ */
+export type BatchRowKind = "ok" | "warning" | "error" | "skipped" | "cancelled";
+
+export interface BatchRow {
+  path: string;
+  name: string;
+  kind: BatchRowKind;
+  /** Raison lisible (critères en avertissement, message d'erreur…). Vide pour un fichier OK. */
+  detail: string;
+  /** Mo gagnés sur ce fichier (0 si non encodé ; négatif si la sortie est plus lourde). */
+  savedMb: number;
+  /** Un rapport de vérification existe : la ligne peut ouvrir le rapport détaillé. */
+  hasReport: boolean;
+}
+
+export interface BatchSummaryView {
+  total: number;
+  okCount: number;
+  warningCount: number;
+  errorCount: number;
+  skippedCount: number;
+  cancelledCount: number;
+  /** Mo économisés sur le lot (négatif si le lot a grossi). */
+  savedMb: number;
+  /** % de réduction du lot ; null si la taille d'origine est inconnue. */
+  gainPct: number | null;
+  totalSecs: number;
+  /** Triées par gravité : erreurs, avertissements, ignorés, annulés, puis OK. */
+  rows: BatchRow[];
+}
+
+const ORDER: Record<BatchRowKind, number> = { error: 0, warning: 1, skipped: 2, cancelled: 3, ok: 4 };
+
+/** Première ligne d'un message d'erreur (les sorties FFmpeg font souvent plusieurs lignes). */
+export function firstLine(msg: string | undefined | null): string {
+  if (!msg) return "";
+  return msg.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) ?? "";
+}
+
+function checkLabels(r: FileResult, status: "warning" | "failed"): string {
+  const labels = (r.verify?.checks ?? [])
+    .filter((c) => c.status === status)
+    .map((c) => VERIFY_CHECK_LABEL[c.id] ?? c.id);
+  return labels.join(", ");
+}
+
+export function classifyResult(r: FileResult): { kind: BatchRowKind; detail: string } {
+  switch (r.status) {
+    case "ok": {
+      const v = r.verify?.status;
+      if (v === "warning") return { kind: "warning", detail: checkLabels(r, "warning") || "Avertissement de vérification" };
+      if (v === "failed") {
+        const labels = checkLabels(r, "failed");
+        return { kind: "error", detail: labels ? `Vérification échouée : ${labels}` : "Vérification échouée" };
+      }
+      return { kind: "ok", detail: "" };
+    }
+    case "error":
+      return { kind: "error", detail: firstLine(r.error_msg) || "Erreur d'encodage" };
+    case "skipped":
+      return { kind: "skipped", detail: firstLine(r.error_msg) };
+    default:
+      return { kind: "cancelled", detail: "" };
+  }
+}
+
+/**
+ * Construit la vue du récapitulatif. `nameOf` permet d'afficher le nom de sortie
+ * courant (celui du tableau) plutôt que le nom brut renvoyé par le backend.
+ */
+export function buildBatchSummary(
+  s: EncodeSummary,
+  nameOf: (r: FileResult) => string = (r) => r.name,
+): BatchSummaryView {
+  const rows: BatchRow[] = s.files.map((r) => {
+    const { kind, detail } = classifyResult(r);
+    return {
+      path: r.path,
+      name: nameOf(r),
+      kind,
+      detail,
+      savedMb: r.status === "ok" ? r.original_mb - r.encoded_mb : 0,
+      hasReport: !!r.verify,
+    };
+  });
+  // Tri stable : à gravité égale, l'ordre de la file est conservé.
+  const sorted = rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => ORDER[a.row.kind] - ORDER[b.row.kind] || a.i - b.i)
+    .map((x) => x.row);
+
+  const count = (k: BatchRowKind) => rows.filter((r) => r.kind === k).length;
+  return {
+    total: rows.length,
+    okCount: count("ok"),
+    warningCount: count("warning"),
+    errorCount: count("error"),
+    skippedCount: count("skipped"),
+    cancelledCount: count("cancelled"),
+    savedMb: s.total_original_mb - s.total_encoded_mb,
+    gainPct:
+      s.total_original_mb > 0
+        ? ((s.total_original_mb - s.total_encoded_mb) / s.total_original_mb) * 100
+        : null,
+    totalSecs: s.total_secs,
+    rows: sorted,
+  };
+}
