@@ -61,7 +61,10 @@ impl QualityMetric {
     }
 }
 
+<<<<<<< HEAD
 #[allow(dead_code)]
+=======
+>>>>>>> 7b67f2831d4e9201b78373ac24d1d65bfcc5f309
 /// Normalise une valeur brute vers la forme canonique du contrat (`"none"` si inconnue).
 pub fn normalize_metric(raw: Option<&str>) -> &'static str {
     QualityMetric::parse(raw).as_str()
