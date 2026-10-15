@@ -1704,7 +1704,7 @@ pub async fn start_encoding(
         // réellement encodé. ffprobe est bloquant → hors du runtime async. Un résultat
         // `None` (vérification off, ou tâche avortée) n'affiche aucun badge : elle ne doit
         // jamais faire échouer l'encodage lui-même.
-        let verify_report = if ok && job.verify_enabled {
+        let mut verify_report = if ok && job.verify_enabled {
             let job_for_verify = job.clone();
             let probe = ffprobe_path();
             tokio::task::spawn_blocking(move || {
@@ -1713,6 +1713,100 @@ pub async fn start_encoding(
             .await
             .ok()
         } else { None };
+        // Volume audio de la sortie (désactivé par défaut) : piste muette, écrêtage. Il faut
+        // décoder l'audio, donc FFmpeg, bloquant → hors du runtime async. Ne fait JAMAIS échouer
+        // l'encodage ; le résultat est un critère du rapport (avertissement au pire).
+        let audio_check: Option<crate::models::VerifyCheck> = if ok && job.audio_check_enabled {
+            let job_for_audio = job.clone();
+            let ffmpeg_for_audio = ffmpeg.clone();
+            tokio::task::spawn_blocking(move || {
+                let count = crate::services::verify::expected_tracks(&job_for_audio).audio as usize;
+                let langs: Vec<String> = crate::services::verify::output_plan(&job_for_audio)
+                    .audio
+                    .iter()
+                    .map(|t| t.lang.clone())
+                    .collect();
+                crate::services::audio_levels::analyze_output(
+                    &ffmpeg_for_audio,
+                    &job_for_audio.output_path,
+                    count,
+                    &langs,
+                )
+            })
+            .await
+            .ok()
+            .flatten()
+        } else { None };
+
+        // Score de qualité optionnel (VMAF / SSIM) : sortie comparée à la source, seulement
+        // pour un ré-encodage vidéo réussi. Désactivé par défaut. Ne fait JAMAIS échouer
+        // l'encodage : en cas de problème, pas de score et un avertissement.
+        // Calculé AVANT l'action sur la source : la comparaison lit la source (elle ne doit pas
+        // avoir été déplacée / mise à la corbeille) et le seuil (ci-dessous) doit pouvoir
+        // bloquer cette action.
+        let quality_metric = crate::services::quality::QualityMetric::parse(job.quality_metric.as_deref());
+        let mut quality_score: Option<f32> = None;
+        if ok
+            && quality_metric.is_enabled()
+            && job.video_mode == "encode"
+            && !same_path(&job.input_path, &job.output_path)
+        {
+            let _ = app.emit("encode-quality-start", serde_json::json!({
+                "job_id": job.job_id,
+                "metric": quality_metric.as_str(),
+            }));
+            match crate::services::quality::compute_quality_score(
+                &ffmpeg, quality_metric, &job.output_path, &job.input_path,
+            ).await {
+                Ok(score) => quality_score = Some(score),
+                Err(msg) => {
+                    eprintln!("[WARN][quality] {} : {msg}", job.output_path);
+                    let _ = app.emit("encode-warning", serde_json::json!({
+                        "job_id":  job.job_id,
+                        "file":    job.input_path,
+                        "message": format!("{file_name} : score {} non calculé — {msg}", quality_metric.as_str().to_uppercase()),
+                    }));
+                }
+            }
+            let _ = app.emit("encode-quality-done", serde_json::json!({
+                "job_id": job.job_id,
+                "metric": quality_metric.as_str(),
+                "score":  quality_score,
+            }));
+        }
+        let quality_metric_out: Option<String> = quality_score
+            .map(|_| quality_metric.as_str().to_string());
+
+        // Seuil de qualité + volume audio : deviennent des critères du rapport de vérification,
+        // dont le statut global décide ensuite de l'action sur la source (`Ok` exigé). Sans
+        // rapport (vérification désactivée) il n'y a pas de badge où les afficher : un résultat
+        // qui n'est pas OK est alors signalé par un avertissement.
+        let quality_check = crate::services::quality::threshold_check(
+            quality_metric,
+            quality_score,
+            job.quality_threshold,
+            crate::services::quality::ThresholdMode::parse(&job.quality_threshold_mode),
+            job.crf,
+            original_mb,
+            encoded_mb,
+        );
+        let extra_checks: Vec<crate::models::VerifyCheck> =
+            audio_check.into_iter().chain(quality_check).collect();
+        if !extra_checks.is_empty() {
+            match verify_report.as_mut() {
+                Some(r) => crate::services::verify::append_checks(r, extra_checks),
+                None => {
+                    for c in extra_checks.iter().filter(|c| c.status != crate::models::VerifyStatus::Ok) {
+                        let _ = app.emit("encode-warning", serde_json::json!({
+                            "job_id":  job.job_id,
+                            "file":    job.input_path,
+                            "message": format!("{file_name} : {}", c.message),
+                        }));
+                    }
+                }
+            }
+        }
+
         if let Some(r) = &verify_report {
             if r.status != crate::models::VerifyStatus::Ok {
                 let details: Vec<String> = r.checks.iter()
@@ -1762,42 +1856,6 @@ pub async fn start_encoding(
         if let Some(r) = &source_action_result {
             eprintln!("[source-action] {} : {} ({})", job.input_path, r.outcome, r.message);
         }
-
-        // Score de qualité optionnel (VMAF / SSIM) : sortie comparée à la source, seulement
-        // pour un ré-encodage vidéo réussi. Désactivé par défaut. Ne fait JAMAIS échouer
-        // l'encodage : en cas de problème, pas de score et un avertissement.
-        let quality_metric = crate::services::quality::QualityMetric::parse(job.quality_metric.as_deref());
-        let mut quality_score: Option<f32> = None;
-        if ok
-            && quality_metric.is_enabled()
-            && job.video_mode == "encode"
-            && !same_path(&job.input_path, &job.output_path)
-        {
-            let _ = app.emit("encode-quality-start", serde_json::json!({
-                "job_id": job.job_id,
-                "metric": quality_metric.as_str(),
-            }));
-            match crate::services::quality::compute_quality_score(
-                &ffmpeg, quality_metric, &job.output_path, &job.input_path,
-            ).await {
-                Ok(score) => quality_score = Some(score),
-                Err(msg) => {
-                    eprintln!("[WARN][quality] {} : {msg}", job.output_path);
-                    let _ = app.emit("encode-warning", serde_json::json!({
-                        "job_id":  job.job_id,
-                        "file":    job.input_path,
-                        "message": format!("{file_name} : score {} non calculé — {msg}", quality_metric.as_str().to_uppercase()),
-                    }));
-                }
-            }
-            let _ = app.emit("encode-quality-done", serde_json::json!({
-                "job_id": job.job_id,
-                "metric": quality_metric.as_str(),
-                "score":  quality_score,
-            }));
-        }
-        let quality_metric_out: Option<String> = quality_score
-            .map(|_| quality_metric.as_str().to_string());
 
         // Historique par fichier + réglages : base de l'estimation de taille à
         // réglages identiques. Une erreur SQLite ne doit jamais faire échouer l'encodage.

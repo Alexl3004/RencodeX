@@ -18,6 +18,14 @@
 //! Désactivé par défaut (`quality_metric` absent / `"none"`) : aucun effet sur le comportement
 //! historique. Un échec du calcul n'échoue jamais l'encodage (score `None` + avertissement).
 //!
+//! # Seuil
+//! `quality_threshold_mode` (`"off"` par défaut | `"warn"` | `"fail"`) compare le score à un seuil
+//! (`quality_threshold`, à défaut VMAF ≥ 93 / SSIM ≥ 0,98) et produit un critère `quality` du
+//! rapport de vérification : `warn` → avertissement, `fail` → échec. Comme `source_action` ne
+//! touche la source que si le rapport est `Ok`, un score trop bas protège aussi l'original.
+//! Le message propose un CRF plus bas, sauf si la taille estimée dépasserait celle de la source
+//! (voir `retry_suggestion`, cohérent avec `services::size_guard`).
+//!
 //! `build_quality_args` et `parse_quality_score` sont des fonctions pures (testables sans FFmpeg).
 
 use std::process::Stdio;
@@ -27,6 +35,7 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
+use crate::models::{VerifyCheck, VerifyStatus};
 use crate::state::{CANCEL, CHILD_PID, SKIP};
 
 /// Métrique de qualité demandée. Toute valeur inconnue est traitée comme `None`
@@ -158,6 +167,161 @@ pub fn mean_score(scores: &[f32]) -> Option<f32> {
         return None;
     }
     Some(scores.iter().sum::<f32>() / scores.len() as f32)
+}
+
+// ─── Seuil de qualité ───────────────────────────────────────────────────────
+
+/// Que faire quand le score est sous le seuil.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThresholdMode {
+    /// Aucun contrôle (défaut = comportement historique : le score n'est qu'affiché).
+    Off,
+    /// Critère `quality` en avertissement.
+    Warn,
+    /// Critère `quality` en échec.
+    Fail,
+}
+
+impl ThresholdMode {
+    /// Valeur inconnue ou vide → `Off` : un job ancien / corrompu garde le comportement historique.
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "warn" => Self::Warn,
+            "fail" => Self::Fail,
+            _ => Self::Off,
+        }
+    }
+}
+
+/// Seuil par défaut d'une métrique : VMAF ≥ 93 (« indiscernable » pour la plupart des
+/// spectateurs à distance de visionnage normale), SSIM ≥ 0,98.
+pub fn default_threshold(metric: QualityMetric) -> Option<f64> {
+    match metric {
+        QualityMetric::None => None,
+        QualityMetric::Vmaf => Some(93.0),
+        QualityMetric::Ssim => Some(0.98),
+    }
+}
+
+/// Seuil effectif : celui du job s'il est fini et dans la plage de la métrique
+/// (VMAF `0..=100`, SSIM `0..=1`), sinon le défaut. Évite qu'un réglage corrompu
+/// (négatif, NaN, « 93 » saisi pour du SSIM) ne fasse tout échouer ou tout passer.
+pub fn effective_threshold(metric: QualityMetric, configured: Option<f64>) -> Option<f64> {
+    let max = match metric {
+        QualityMetric::None => return None,
+        QualityMetric::Vmaf => 100.0,
+        QualityMetric::Ssim => 1.0,
+    };
+    configured
+        .filter(|t| t.is_finite() && *t > 0.0 && *t <= max)
+        .or_else(|| default_threshold(metric))
+}
+
+/// Pas de CRF proposé à la relance.
+pub const RETRY_CRF_STEP: u32 = 2;
+/// Croissance de taille estimée par point de CRF en moins : la règle usuelle « 6 points de CRF ≈
+/// ×2 de débit » donne 2^(1/6) ≈ 1,12. Simple estimation, pas une garantie.
+const SIZE_GROWTH_PER_CRF: f64 = 1.122;
+
+/// Proposition de relance après un score trop bas.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RetrySuggestion {
+    pub new_crf: u32,
+    /// Taille estimée de la nouvelle sortie (Mo), `None` si les tailles sont inconnues.
+    pub estimated_mb: Option<f64>,
+    /// `false` si la taille estimée atteindrait celle de la source (le garde-fou « sortie ≥
+    /// source » se déclencherait) : mieux vaut alors ne pas relancer tel quel.
+    pub fits_size_guard: bool,
+}
+
+/// CRF à proposer après un score sous le seuil. `None` si le CRF est déjà au minimum.
+/// Combine le seuil avec le garde-fou de taille : on estime la taille avec le CRF plus bas.
+pub fn retry_suggestion(crf: u32, original_mb: f64, encoded_mb: f64) -> Option<RetrySuggestion> {
+    if crf == 0 {
+        return None;
+    }
+    let new_crf = crf.saturating_sub(RETRY_CRF_STEP);
+    let known = |v: f64| v.is_finite() && v > 0.0;
+    if !known(original_mb) || !known(encoded_mb) {
+        return Some(RetrySuggestion { new_crf, estimated_mb: None, fits_size_guard: true });
+    }
+    let steps = (crf - new_crf) as i32;
+    let estimated = encoded_mb * SIZE_GROWTH_PER_CRF.powi(steps);
+    Some(RetrySuggestion {
+        new_crf,
+        estimated_mb: Some(estimated),
+        fits_size_guard: estimated < original_mb,
+    })
+}
+
+fn fmt_score(metric: QualityMetric, v: f64) -> String {
+    match metric {
+        QualityMetric::Ssim => format!("{v:.4}"),
+        _ => format!("{v:.1}"),
+    }
+}
+
+/// Critère `quality` du rapport de vérification. Pur.
+///
+/// `None` si le contrôle est désactivé, si la métrique l'est, ou si le score est absent
+/// (calcul en échec : l'avertissement « score non calculé » a déjà été émis, on ne décide pas
+/// sur du vide).
+pub fn threshold_check(
+    metric: QualityMetric,
+    score: Option<f32>,
+    configured_threshold: Option<f64>,
+    mode: ThresholdMode,
+    crf: u32,
+    original_mb: f64,
+    encoded_mb: f64,
+) -> Option<VerifyCheck> {
+    if mode == ThresholdMode::Off || !metric.is_enabled() {
+        return None;
+    }
+    let score = f64::from(score.filter(|s| s.is_finite())?);
+    let threshold = effective_threshold(metric, configured_threshold)?;
+    let name = metric.as_str().to_uppercase();
+    let expected = format!("{name} ≥ {}", fmt_score(metric, threshold));
+    let actual = fmt_score(metric, score);
+
+    if score >= threshold {
+        return Some(VerifyCheck {
+            id: "quality".into(),
+            status: VerifyStatus::Ok,
+            expected,
+            actual,
+            message: format!("Score {name} de {} (seuil {})", fmt_score(metric, score), fmt_score(metric, threshold)),
+        });
+    }
+
+    let mut message = format!(
+        "Score {name} de {} sous le seuil de {}.",
+        fmt_score(metric, score),
+        fmt_score(metric, threshold)
+    );
+    match retry_suggestion(crf, original_mb, encoded_mb) {
+        Some(r) if r.fits_size_guard => {
+            message.push_str(&format!(" Relancez avec un CRF plus bas (CRF {crf} → {})", r.new_crf));
+            if let Some(mb) = r.estimated_mb {
+                message.push_str(&format!(", taille estimée ≈ {mb:.1} Mo pour {original_mb:.1} Mo à la source"));
+            }
+            message.push('.');
+        }
+        Some(r) => message.push_str(&format!(
+            " Un CRF plus bas ({crf} → {}) donnerait ≈ {:.1} Mo, au moins autant que la source ({original_mb:.1} Mo) : \
+             le réencodage ne serait plus avantageux. Conservez la source ou choisissez un autre préréglage.",
+            r.new_crf,
+            r.estimated_mb.unwrap_or(0.0)
+        )),
+        None => message.push_str(" Le CRF est déjà au minimum."),
+    }
+    Some(VerifyCheck {
+        id: "quality".into(),
+        status: if mode == ThresholdMode::Fail { VerifyStatus::Failed } else { VerifyStatus::Warning },
+        expected,
+        actual,
+        message,
+    })
 }
 
 /// Lance FFmpeg et renvoie le score. Annulable : `CANCEL` / `SKIP` tuent le process

@@ -316,6 +316,12 @@ export interface EncodeJob {
   source_move_dir: string;
   /** Score de qualité calculé après l'encodage : `"none"` (défaut) | `"vmaf"` | `"ssim"`. */
   quality_metric: QualityMetric;
+  /** Seuil du score de qualité (VMAF 0–100, SSIM 0–1). `0` = seuil par défaut de la métrique (VMAF ≥ 93, SSIM ≥ 0,98). */
+  quality_threshold: number;
+  /** Réaction à un score sous le seuil : `"off"` (défaut) | `"warn"` | `"fail"`. */
+  quality_threshold_mode: QualityThresholdMode;
+  /** Contrôle du volume de chaque piste audio de sortie (muette, écrêtage). `false` (défaut) = aucun contrôle. */
+  audio_check_enabled: boolean;
 }
 
 export interface ProgressEvent {
@@ -353,7 +359,10 @@ export type VerifyCheckId =
   | "sub_default"
   | "track_titles"
   | "title"
-  | "chapters";
+  | "chapters"
+  | "av_sync"
+  | "audio_levels"
+  | "quality";
 
 /** Un critère vérifié (miroir de `VerifyCheck` côté Rust). */
 export interface VerifyCheck {
@@ -399,6 +408,11 @@ export type QualityMetric = "none" | "vmaf" | "ssim";
 export type ScoredQualityMetric = Exclude<QualityMetric, "none">;
 export const QUALITY_METRICS: readonly QualityMetric[] = ["none", "vmaf", "ssim"];
 export const DEFAULT_QUALITY_METRIC: QualityMetric = "none";
+
+/** Réaction à un score sous le seuil : off = score affiché seulement · warn = avertissement · fail = échec. */
+export type QualityThresholdMode = "off" | "warn" | "fail";
+export const QUALITY_THRESHOLD_MODES: readonly QualityThresholdMode[] = ["off", "warn", "fail"];
+export const DEFAULT_QUALITY_THRESHOLD_MODE: QualityThresholdMode = "off";
 
 /** moved / trashed = faite · kept = volontairement non faite (vérification pas OK…) · failed = tentée, impossible. */
 export type SourceActionOutcome = "moved" | "trashed" | "kept" | "failed";

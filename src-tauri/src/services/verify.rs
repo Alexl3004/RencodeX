@@ -13,7 +13,12 @@
 //!   - `video_bitrate`   : débit vidéo plausible pour le CRF visé (encodage seulement) ;
 //!   - `audio_languages` / `sub_languages` : langues ET ordre des pistes de sortie ;
 //!   - `audio_default` / `sub_default`     : drapeaux « par défaut » / « forcé » demandés ;
-//!   - `track_titles` / `title` / `chapters` : modes de titres et de chapitres appliqués.
+//!   - `track_titles` / `title` / `chapters` : modes de titres et de chapitres appliqués ;
+//!   - `av_sync`         : décalage de départ (`start_time`) et durée de chaque piste audio
+//!                         comparés à ceux de la vidéo (voir `av_sync_check`) ;
+//!   - `audio_levels`    : piste muette / écrêtage (ajouté par `services::audio_levels`, car il
+//!                         faut décoder l'audio : ce n'est pas un critère ffprobe) ;
+//!   - `quality`         : seuil sur le score VMAF / SSIM (ajouté par `services::quality`).
 //!
 //! Règles de sévérité :
 //!   - fichier illisible, flux absents, durée illisible ou hors tolérance → `Failed` ;
@@ -58,6 +63,10 @@ pub struct VideoProbe {
     pub bit_rate: Option<u64>,
     /// Side data « DOVI configuration record » présente (RPU Dolby Vision conservé).
     pub has_dovi: bool,
+    /// `start_time` du flux en secondes (peut être négatif), `None` si absent (`N/A`).
+    pub start_secs: Option<f64>,
+    /// Durée du flux en secondes : champ `duration`, à défaut tag MKV `DURATION`.
+    pub duration_secs: Option<f64>,
 }
 
 /// Une piste audio ou de sous-titres du fichier produit.
@@ -70,6 +79,10 @@ pub struct TrackProbe {
     pub default: bool,
     pub forced: bool,
     pub bit_rate: Option<u64>,
+    /// `start_time` du flux en secondes (peut être négatif), `None` si absent (`N/A`).
+    pub start_secs: Option<f64>,
+    /// Durée du flux en secondes : champ `duration`, à défaut tag MKV `DURATION`.
+    pub duration_secs: Option<f64>,
 }
 
 /// Ce que ffprobe a relevé dans le fichier produit.
@@ -171,8 +184,35 @@ fn flag(s: &Value, name: &str) -> bool {
     s.pointer(&format!("/disposition/{name}")).and_then(Value::as_i64).unwrap_or(0) == 1
 }
 
+/// Secondes d'un champ ffprobe (chaîne `"0.007000"` ou nombre) ; `N/A`, illisible ou non fini → `None`.
+fn secs_field(s: &Value, key: &str) -> Option<f64> {
+    let v = s.get(key)?;
+    v.as_f64()
+        .or_else(|| v.as_str().and_then(|t| t.trim().parse::<f64>().ok()))
+        .filter(|f| f.is_finite())
+}
+
+/// Tag MKV `DURATION` (`"01:30:05.123000000"`) → secondes. Absent ou illisible → `None`.
+fn tag_duration_secs(s: &Value) -> Option<f64> {
+    let raw = tag(s, "DURATION")?.trim();
+    let mut total = 0.0_f64;
+    let mut parts = 0;
+    for part in raw.split(':') {
+        total = total * 60.0 + part.trim().parse::<f64>().ok()?;
+        parts += 1;
+    }
+    (parts == 3 && total.is_finite() && total >= 0.0).then_some(total)
+}
+
+/// Durée d'un flux : champ `duration`, sinon tag `DURATION` (le MKV n'écrit souvent que lui).
+fn stream_duration_secs(s: &Value) -> Option<f64> {
+    secs_field(s, "duration").filter(|d| *d >= 0.0).or_else(|| tag_duration_secs(s))
+}
+
 fn track_probe(s: &Value) -> TrackProbe {
     TrackProbe {
+        start_secs: secs_field(s, "start_time"),
+        duration_secs: stream_duration_secs(s),
         language: tag(s, "language").unwrap_or("").to_string(),
         title: tag(s, "title").unwrap_or("").to_string(),
         default: flag(s, "default"),
@@ -184,6 +224,8 @@ fn track_probe(s: &Value) -> TrackProbe {
 fn video_probe(s: &Value) -> VideoProbe {
     let text = |k: &str| s.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     VideoProbe {
+        start_secs: secs_field(s, "start_time"),
+        duration_secs: stream_duration_secs(s),
         codec_name: text("codec_name"),
         profile: text("profile"),
         pix_fmt: text("pix_fmt"),
@@ -849,6 +891,128 @@ fn chapters_check(job: &EncodeJob, actual: u32) -> VerifyCheck {
     }
 }
 
+// ─── Synchronisation audio / vidéo ──────────────────────────────────────────
+
+/// Décalage de départ audio/vidéo (ms) au-delà duquel on avertit. Ordre de grandeur : la
+/// désynchronisation devient perceptible vers +45 ms (son en avance) / −125 ms (son en retard)
+/// (ITU-R BT.1359) ; 100 ms laisse la marge d'arrondi des paquets AAC / Opus.
+const SYNC_OFFSET_WARN_MS: f64 = 100.0;
+/// Au-delà, la lecture est franchement désynchronisée : `Failed`.
+const SYNC_OFFSET_FAIL_MS: f64 = 500.0;
+/// Écart de durée piste audio ↔ vidéo : avertissement au-delà de la plus LARGE de ces deux valeurs…
+const SYNC_DURATION_WARN: (f64, f64) = (1.0, 0.5); // (secondes, % de la durée vidéo)
+/// … et échec au-delà de celles-ci (piste tronquée, ou très en retard / en avance).
+const SYNC_DURATION_FAIL: (f64, f64) = (5.0, 2.0);
+
+fn sync_tol(limits: (f64, f64), reference: f64) -> f64 {
+    limits.0.max(reference * limits.1 / 100.0)
+}
+
+/// Compare chaque piste audio à la vidéo : décalage de `start_time` et écart de durée.
+///
+/// - Seules les pistes audio sont comparées : les sous-titres sont épars, leur durée n'a pas de sens.
+/// - Référence de durée : durée du flux vidéo, à défaut celle du conteneur.
+/// - Une valeur absente (`N/A`) n'est pas comparée ; aucune valeur mesurable → pas de critère.
+/// - Une piste audio légitimement plus courte (commentaire qui s'arrête avant le générique)
+///   donne un avertissement, jamais un échec tant que l'écart reste sous `SYNC_DURATION_FAIL`.
+fn av_sync_check(p: &ProbeData) -> Option<VerifyCheck> {
+    let v = p.video_stream.as_ref()?;
+    if p.audio_streams.is_empty() {
+        return None;
+    }
+    let reference = v.duration_secs.or(p.duration_secs).filter(|d| *d > 0.0);
+    let (dur_warn, dur_fail) = match reference {
+        Some(r) => (sync_tol(SYNC_DURATION_WARN, r), sync_tol(SYNC_DURATION_FAIL, r)),
+        None => (SYNC_DURATION_WARN.0, SYNC_DURATION_FAIL.0),
+    };
+
+    let mut worst = VerifyStatus::Ok;
+    let mut problems: Vec<String> = Vec::new();
+    let mut max_offset_ms: Option<f64> = None;
+    let mut max_dur_gap: Option<f64> = None;
+    let mut measured = false;
+
+    for (i, a) in p.audio_streams.iter().enumerate() {
+        let label = if a.language.is_empty() {
+            format!("Audio n°{}", i + 1)
+        } else {
+            format!("Audio n°{} ({})", i + 1, a.language)
+        };
+
+        if let (Some(av), Some(vs)) = (a.start_secs, v.start_secs) {
+            measured = true;
+            let off_ms = (av - vs) * 1000.0;
+            if max_offset_ms.map_or(true, |m| off_ms.abs() > m.abs()) {
+                max_offset_ms = Some(off_ms);
+            }
+            let st = if off_ms.abs() > SYNC_OFFSET_FAIL_MS {
+                VerifyStatus::Failed
+            } else if off_ms.abs() > SYNC_OFFSET_WARN_MS {
+                VerifyStatus::Warning
+            } else {
+                VerifyStatus::Ok
+            };
+            if st != VerifyStatus::Ok {
+                problems.push(format!(
+                    "{label} : départ {:+.0} ms par rapport à la vidéo ({})",
+                    off_ms,
+                    if off_ms > 0.0 { "son en retard" } else { "son en avance" }
+                ));
+            }
+            worst = worst.max(st);
+        }
+
+        if let (Some(ad), Some(r)) = (a.duration_secs, reference) {
+            measured = true;
+            let gap = ad - r;
+            if max_dur_gap.map_or(true, |m| gap.abs() > m.abs()) {
+                max_dur_gap = Some(gap);
+            }
+            let st = if gap.abs() > dur_fail {
+                VerifyStatus::Failed
+            } else if gap.abs() > dur_warn {
+                VerifyStatus::Warning
+            } else {
+                VerifyStatus::Ok
+            };
+            if st != VerifyStatus::Ok {
+                problems.push(format!(
+                    "{label} : {} de {:.1} s que la vidéo",
+                    if gap < 0.0 { "plus courte" } else { "plus longue" },
+                    gap.abs()
+                ));
+            }
+            worst = worst.max(st);
+        }
+    }
+    if !measured {
+        return None;
+    }
+
+    let expected = format!("départ ≤ {:.0} ms, durée ± {}", SYNC_OFFSET_WARN_MS, fmt_secs(dur_warn));
+    let actual = format!(
+        "départ {}, durée {}",
+        max_offset_ms.map_or("—".to_string(), |m| format!("{m:+.0} ms")),
+        max_dur_gap.map_or("—".to_string(), |g| format!("{g:+.1} s")),
+    );
+    let message = if problems.is_empty() {
+        format!(
+            "Départ et durée de {} piste(s) audio alignés sur la vidéo",
+            p.audio_streams.len()
+        )
+    } else {
+        problems.join(" ; ")
+    };
+    Some(check("av_sync", worst, expected, actual, message))
+}
+
+/// Ajoute des critères calculés HORS de ffprobe (volume, qualité…) à un rapport existant et
+/// recalcule le statut global (le pire l'emporte). Pur.
+pub fn append_checks(report: &mut VerifyReport, extra: impl IntoIterator<Item = VerifyCheck>) {
+    report.checks.extend(extra);
+    report.status = report.checks.iter().map(|c| c.status).max().unwrap_or(VerifyStatus::Ok);
+}
+
 /// Évalue le résultat d'un `probe_file` par rapport au job. Pur : pas d'E/S.
 pub fn evaluate(job: &EncodeJob, probe: Result<ProbeData, String>) -> VerifyReport {
     let mut checks = Vec::new();
@@ -895,6 +1059,7 @@ pub fn evaluate(job: &EncodeJob, probe: Result<ProbeData, String>) -> VerifyRepo
                 checks.extend(dolby_vision_check(job, v));
                 checks.extend(video_bitrate_check(job, &p, v));
             }
+            checks.extend(av_sync_check(&p));
 
             // Pistes et métadonnées : ce que le job a demandé, relu dans le fichier produit.
             let plan = output_plan(job);
@@ -935,7 +1100,7 @@ mod tests {
     }
 
     fn track(lang: &str, title: &str, default: bool) -> TrackProbe {
-        TrackProbe { language: lang.into(), title: title.into(), default, forced: false, bit_rate: None }
+        TrackProbe { language: lang.into(), title: title.into(), default, forced: false, bit_rate: None, ..Default::default() }
     }
 
     /// Le fichier PARFAIT que produit la fixture : HEVC Main 10 4K HDR10, audio jpn (2.0) puis
@@ -960,6 +1125,7 @@ mod tests {
                 color_space: "bt2020nc".into(),
                 bit_rate: Some(22_000_000),
                 has_dovi: false,
+                ..Default::default()
             }),
             audio_streams: vec![track("jpn", "Japonais 2.0", false), track("fre", "Français 5.1", true)],
             subtitle_streams: vec![
@@ -1655,6 +1821,7 @@ mod tests {
         assert!(v.has_dovi);
         assert_eq!(p.audio_streams, vec![TrackProbe {
             language: "fre".into(), title: "Français 5.1".into(), default: true, forced: false, bit_rate: Some(160_000),
+            ..Default::default()
         }]);
         assert!(p.subtitle_streams[0].forced && !p.subtitle_streams[0].default);
         assert_eq!(p.subtitle_streams[0].bit_rate, Some(123)); // tag BPS en repli
@@ -1674,6 +1841,137 @@ mod tests {
         let p = parse_probe(br#"{"streams":[{"codec_type":"video","disposition":{"attached_pic":1}},{"codec_type":"audio"}],"format":{}}"#, String::new()).unwrap();
         assert!(p.video_stream.is_none());
         assert_eq!(p.audio_streams[0], TrackProbe::default());
+    }
+}
+
+#[cfg(test)]
+mod av_sync_tests {
+    use super::*;
+
+    fn job() -> EncodeJob {
+        serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../shared/encode_job_contract.json"
+        )))
+        .expect("fixture EncodeJob")
+    }
+
+    fn probe(v_start: Option<f64>, audios: &[(Option<f64>, Option<f64>)]) -> ProbeData {
+        ProbeData {
+            duration_secs: Some(7200.0),
+            video: 1,
+            audio: audios.len() as u32,
+            video_stream: Some(VideoProbe {
+                start_secs: v_start,
+                duration_secs: Some(7200.0),
+                ..Default::default()
+            }),
+            audio_streams: audios
+                .iter()
+                .map(|(s, d)| TrackProbe { language: "fre".into(), start_secs: *s, duration_secs: *d, ..Default::default() })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn aligned_tracks_are_ok() {
+        let c = av_sync_check(&probe(Some(0.0), &[(Some(0.012), Some(7199.9)), (Some(0.0), Some(7200.4))])).unwrap();
+        assert_eq!(c.id, "av_sync");
+        assert_eq!(c.status, VerifyStatus::Ok, "{}", c.message);
+    }
+
+    #[test]
+    fn start_offset_warns_then_fails() {
+        let w = av_sync_check(&probe(Some(0.0), &[(Some(0.2), Some(7200.0))])).unwrap();
+        assert_eq!(w.status, VerifyStatus::Warning);
+        assert!(w.message.contains("+200 ms") && w.message.contains("son en retard"), "{}", w.message);
+        let f = av_sync_check(&probe(Some(0.0), &[(Some(-0.8), Some(7200.0))])).unwrap();
+        assert_eq!(f.status, VerifyStatus::Failed);
+        assert!(f.message.contains("son en avance"), "{}", f.message);
+    }
+
+    #[test]
+    fn offset_is_relative_to_the_video_start() {
+        // Les deux flux démarrent à 1,4 s (MKV issu d'un remux) : aucun décalage entre eux.
+        let c = av_sync_check(&probe(Some(1.4), &[(Some(1.4), Some(7200.0))])).unwrap();
+        assert_eq!(c.status, VerifyStatus::Ok, "{}", c.message);
+    }
+
+    #[test]
+    fn short_audio_track_warns_then_fails() {
+        // Tolérance : max(1 s, 0,5 % de 7200 s) = 36 s en avertissement ; max(5 s, 2 %) = 144 s en échec.
+        let ok = av_sync_check(&probe(Some(0.0), &[(Some(0.0), Some(7180.0))])).unwrap();
+        assert_eq!(ok.status, VerifyStatus::Ok, "{}", ok.message);
+        let w = av_sync_check(&probe(Some(0.0), &[(Some(0.0), Some(7100.0))])).unwrap();
+        assert_eq!(w.status, VerifyStatus::Warning);
+        assert!(w.message.contains("plus courte"), "{}", w.message);
+        let f = av_sync_check(&probe(Some(0.0), &[(Some(0.0), Some(6000.0))])).unwrap();
+        assert_eq!(f.status, VerifyStatus::Failed);
+    }
+
+    #[test]
+    fn worst_track_wins() {
+        let c = av_sync_check(&probe(Some(0.0), &[(Some(0.0), Some(7200.0)), (Some(0.9), Some(7200.0))])).unwrap();
+        assert_eq!(c.status, VerifyStatus::Failed);
+        assert!(c.message.contains("Audio n°2"), "{}", c.message);
+    }
+
+    #[test]
+    fn nothing_measurable_means_no_check() {
+        assert!(av_sync_check(&probe(Some(0.0), &[(None, None)])).is_none());
+        assert!(av_sync_check(&probe(Some(0.0), &[])).is_none());
+        let mut no_video = probe(Some(0.0), &[(Some(0.0), Some(1.0))]);
+        no_video.video_stream = None;
+        assert!(av_sync_check(&no_video).is_none());
+    }
+
+    #[test]
+    fn container_duration_is_the_fallback_reference() {
+        let mut p = probe(Some(0.0), &[(None, Some(6000.0))]);
+        p.video_stream.as_mut().unwrap().duration_secs = None;
+        assert_eq!(av_sync_check(&p).unwrap().status, VerifyStatus::Failed);
+    }
+
+    #[test]
+    fn evaluate_includes_the_check_and_aggregates_it() {
+        let p = probe(Some(0.0), &[(Some(0.9), Some(7200.0))]);
+        let r = evaluate(&job(), Ok(p));
+        let c = r.checks.iter().find(|c| c.id == "av_sync").expect("critère av_sync");
+        assert_eq!(c.status, VerifyStatus::Failed);
+        assert_eq!(r.status, VerifyStatus::Failed);
+    }
+
+    #[test]
+    fn parse_probe_reads_start_time_and_duration() {
+        let json = r#"{
+          "streams":[
+            {"codec_type":"video","codec_name":"hevc","start_time":"0.000000","duration":"7200.000000"},
+            {"codec_type":"audio","start_time":"0.007000","tags":{"language":"fre","DURATION":"01:59:59.950000000"}},
+            {"codec_type":"audio","start_time":"N/A"}
+          ],
+          "format":{"duration":"7200.000000"}
+        }"#;
+        let p = parse_probe(json.as_bytes(), String::new()).unwrap();
+        let v = p.video_stream.as_ref().unwrap();
+        assert_eq!((v.start_secs, v.duration_secs), (Some(0.0), Some(7200.0)));
+        assert_eq!(p.audio_streams[0].start_secs, Some(0.007));
+        // Durée absente du flux : repli sur le tag MKV DURATION (1 h 59 min 59,95 s).
+        assert!((p.audio_streams[0].duration_secs.unwrap() - 7199.95).abs() < 1e-6);
+        // « N/A » n'est pas un nombre.
+        assert_eq!(p.audio_streams[1].start_secs, None);
+        assert_eq!(p.audio_streams[1].duration_secs, None);
+    }
+
+    #[test]
+    fn append_checks_recomputes_the_global_status() {
+        let mut r = VerifyReport { status: VerifyStatus::Ok, checks: vec![] };
+        append_checks(&mut r, [check("x", VerifyStatus::Warning, "".into(), "".into(), "".into())]);
+        assert_eq!(r.status, VerifyStatus::Warning);
+        append_checks(&mut r, [check("y", VerifyStatus::Ok, "".into(), "".into(), "".into())]);
+        assert_eq!(r.status, VerifyStatus::Warning);
+        append_checks(&mut r, [check("z", VerifyStatus::Failed, "".into(), "".into(), "".into())]);
+        assert_eq!((r.status, r.checks.len()), (VerifyStatus::Failed, 3));
     }
 }
 

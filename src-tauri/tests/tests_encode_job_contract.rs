@@ -154,6 +154,28 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
 
     // Métrique de qualité : valeur NON par défaut (défaut = None).
     assert_eq!(j.quality_metric.as_deref(), Some("vmaf"));
+
+    // Seuil de qualité et contrôle du volume audio : valeurs NON par défaut
+    // (défauts = None / "off" / false).
+    assert_eq!(j.quality_threshold, Some(94.0));
+    assert_eq!(j.quality_threshold_mode, "warn");
+    assert!(j.audio_check_enabled);
+}
+
+#[test]
+fn legacy_job_without_threshold_or_audio_check_changes_nothing() {
+    // File d'attente persistée / ancien front : sans ces champs, aucun contrôle supplémentaire.
+    let mut v = fixture_value();
+    let o = v.as_object_mut().unwrap();
+    o.remove("quality_threshold");
+    o.remove("quality_threshold_mode");
+    o.remove("audio_check_enabled");
+    let j: EncodeJob = serde_json::from_value(v).expect("champs optionnels");
+    assert_eq!(j.quality_threshold, None);
+    assert_eq!(j.quality_threshold_mode, "off");
+    assert!(!j.audio_check_enabled);
+    // La commande d'encodage n'est jamais modifiée par ces réglages.
+    assert_eq!(build_ffmpeg_args(&fixture_job()).0, build_ffmpeg_args(&j).0);
 }
 
 #[test]

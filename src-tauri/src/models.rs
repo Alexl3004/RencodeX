@@ -459,6 +459,20 @@ pub struct EncodeJob {
     /// dans `FileResult::quality_score` et persisté (`encoded_files.quality_score`).
     #[serde(default)]
     pub quality_metric: Option<String>,
+    /// Seuil du score de qualité (VMAF 0–100, SSIM 0–1). `None` = seuil par défaut de la métrique
+    /// (VMAF ≥ 93, SSIM ≥ 0,98). Une valeur hors plage est ignorée (voir `quality::effective_threshold`).
+    /// N'a d'effet que si `quality_threshold_mode` n'est pas `"off"`.
+    #[serde(default)]
+    pub quality_threshold: Option<f64>,
+    /// Réaction à un score sous le seuil : `"off"` (défaut = le score n'est qu'affiché) | `"warn"`
+    /// (critère `quality` en avertissement) | `"fail"` (en échec). Toute autre valeur = `"off"`.
+    /// Le critère entre dans le rapport de vérification : il n'existe donc que si `verify_enabled`.
+    #[serde(default = "default_quality_threshold_mode")]
+    pub quality_threshold_mode: String,
+    /// Contrôle du volume de chaque piste audio de sortie (muette, écrêtage ; voir
+    /// `services::audio_levels`). `false` (défaut) = aucun décodage supplémentaire.
+    #[serde(default)]
+    pub audio_check_enabled: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -784,6 +798,15 @@ pub struct EncodingPrefs {
     /// Score de qualité après encodage : "none" (défaut) | "vmaf" | "ssim" (voir `EncodeJob::quality_metric`).
     #[serde(default = "default_quality_metric")]
     pub quality_metric: String,
+    /// Seuil du score de qualité : `None` = défaut de la métrique (voir `EncodeJob::quality_threshold`).
+    #[serde(default)]
+    pub quality_threshold: Option<f64>,
+    /// Réaction à un score sous le seuil : "off" (défaut) | "warn" | "fail" (voir `EncodeJob::quality_threshold_mode`).
+    #[serde(default = "default_quality_threshold_mode")]
+    pub quality_threshold_mode: String,
+    /// Contrôle du volume audio de sortie (voir `EncodeJob::audio_check_enabled`).
+    #[serde(default)]
+    pub audio_check_enabled: bool,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -896,6 +919,7 @@ fn default_size_guard_mode() -> String { "off".to_string() }
 fn default_source_action() -> String { "keep".to_string() }
 fn default_source_move_dir() -> String { "_originals".to_string() }
 fn default_quality_metric() -> String { "none".to_string() }
+fn default_quality_threshold_mode() -> String { "off".to_string() }
 fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
@@ -945,6 +969,9 @@ impl Default for EncodingPrefs {
             source_action: default_source_action(),
             source_move_dir: default_source_move_dir(),
             quality_metric: default_quality_metric(),
+            quality_threshold: None,
+            quality_threshold_mode: default_quality_threshold_mode(),
+            audio_check_enabled: false,
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),

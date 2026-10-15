@@ -67,6 +67,7 @@ describe("VERIFY_CHECK_LABEL", () => {
     "probe", "duration", "video_tracks", "audio_tracks", "subtitle_tracks",
     "video_codec", "video_pixfmt", "video_resolution", "video_fps", "hdr", "dolby_vision", "video_bitrate",
     "audio_languages", "sub_languages", "audio_default", "sub_default", "track_titles", "title", "chapters",
+    "av_sync", "audio_levels", "quality",
   ];
 
   it("a un libellé distinct et non vide pour chaque critère", () => {

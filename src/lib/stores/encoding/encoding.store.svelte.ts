@@ -399,6 +399,10 @@ function createEncodingStore() {
       source_move_dir:         prefs.sourceMoveDir.trim(),
       // Score de qualité (VMAF / SSIM) après encodage : réglage global, "none" par défaut.
       quality_metric:          prefs.qualityMetric,
+      // Seuil sur le score (off par défaut ; 0 = défaut de la métrique) et contrôle du volume audio.
+      quality_threshold_mode:  prefs.qualityThresholdMode,
+      quality_threshold:       prefs.qualityThreshold,
+      audio_check_enabled:     prefs.audioCheckEnabled,
     };
   }
 

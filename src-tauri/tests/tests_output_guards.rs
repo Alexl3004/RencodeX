@@ -70,6 +70,9 @@ fn job(id: &str, input: &str, output: &str) -> EncodeJob {
         source_action: "keep".to_string(),
         source_move_dir: "_originals".to_string(),
         quality_metric: Default::default(),
+        quality_threshold: None,
+        quality_threshold_mode: "off".to_string(),
+        audio_check_enabled: false,
     }
 }
 

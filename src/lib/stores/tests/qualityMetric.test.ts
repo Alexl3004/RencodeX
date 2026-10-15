@@ -7,6 +7,13 @@ import {
   formatQualityScoreExact,
   isQualityMetric,
   sanitizeQualityMetric,
+  DEFAULT_QUALITY_THRESHOLD_MODE,
+  QUALITY_THRESHOLD_OPTIONS,
+  defaultQualityThreshold,
+  isQualityThresholdMode,
+  parseQualityThreshold,
+  sanitizeQualityThreshold,
+  sanitizeQualityThresholdMode,
   summarizeQuality,
 } from "../encoding/qualityMetric";
 import { QUALITY_METRICS } from "../types";
@@ -82,5 +89,51 @@ describe("summarizeQuality", () => {
 
   it("métrique inconnue ignorée", () => {
     expect(summarizeQuality([{ quality_metric: "psnr", quality_score: 40 }])).toBeNull();
+  });
+});
+
+describe("seuil de qualité", () => {
+  it("le défaut est « off » : le score n'est qu'affiché", () => {
+    expect(DEFAULT_QUALITY_THRESHOLD_MODE).toBe("off");
+    expect(sanitizeQualityThresholdMode(undefined)).toBe("off");
+    expect(sanitizeQualityThresholdMode("abort")).toBe("off");
+    expect(sanitizeQualityThresholdMode("warn")).toBe("warn");
+    expect(sanitizeQualityThresholdMode("fail")).toBe("fail");
+    expect(isQualityThresholdMode("FAIL")).toBe(false);
+  });
+
+  it("propose un libellé distinct par mode", () => {
+    const ids = QUALITY_THRESHOLD_OPTIONS.map((o) => o.id);
+    expect(ids).toEqual(["off", "warn", "fail"]);
+    expect(new Set(QUALITY_THRESHOLD_OPTIONS.map((o) => o.label)).size).toBe(3);
+  });
+
+  it("seuils par défaut : VMAF ≥ 93, SSIM ≥ 0,98 (miroir de quality::default_threshold)", () => {
+    expect(defaultQualityThreshold("vmaf")).toBe(93);
+    expect(defaultQualityThreshold("ssim")).toBe(0.98);
+    expect(defaultQualityThreshold("none")).toBeNull();
+  });
+
+  it("sanitizeQualityThreshold : réel fini positif, sinon 0 (= défaut)", () => {
+    expect(sanitizeQualityThreshold(95)).toBe(95);
+    expect(sanitizeQualityThreshold(0.97)).toBe(0.97);
+    expect(sanitizeQualityThreshold(0)).toBe(0);
+    expect(sanitizeQualityThreshold(-1)).toBe(0);
+    expect(sanitizeQualityThreshold(Number.NaN)).toBe(0);
+    expect(sanitizeQualityThreshold(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(sanitizeQualityThreshold("93")).toBe(0);
+    expect(sanitizeQualityThreshold(undefined)).toBe(0);
+  });
+
+  it("parseQualityThreshold : vide = défaut, hors plage de la métrique = ignoré", () => {
+    expect(parseQualityThreshold("", "vmaf")).toBe(0);
+    expect(parseQualityThreshold("  ", "ssim")).toBe(0);
+    expect(parseQualityThreshold("94.5", "vmaf")).toBe(94.5);
+    expect(parseQualityThreshold("0,985", "ssim")).toBe(0.985); // virgule décimale française
+    expect(parseQualityThreshold("93", "ssim")).toBeNull(); // « 93 » saisi pour du SSIM
+    expect(parseQualityThreshold("101", "vmaf")).toBeNull();
+    expect(parseQualityThreshold("-5", "vmaf")).toBeNull();
+    expect(parseQualityThreshold("0", "vmaf")).toBeNull();
+    expect(parseQualityThreshold("abc", "vmaf")).toBeNull();
   });
 });

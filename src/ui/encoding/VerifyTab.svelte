@@ -5,7 +5,10 @@
   import {
     SOURCE_ACTION_OPTIONS, DEFAULT_SOURCE_MOVE_DIR, isSourceActionEffective,
   } from "$lib/stores/encoding/sourceAction";
-  import { QUALITY_OPTIONS, QUALITY_COST_WARNING } from "$lib/stores/encoding/qualityMetric";
+  import {
+    QUALITY_OPTIONS, QUALITY_COST_WARNING, QUALITY_THRESHOLD_OPTIONS,
+    defaultQualityThreshold, parseQualityThreshold,
+  } from "$lib/stores/encoding/qualityMetric";
   import { Info, FolderOpen, TriangleAlert } from "@lucide/svelte";
 
   let enabled = $derived(encoder.verifyEnabled);
@@ -15,6 +18,12 @@
   let sizeGuardDesc = $derived(SIZE_GUARD_OPTIONS.find((o) => o.id === sizeGuard)?.desc ?? "");
   let quality = $derived(encoder.qualityMetric);
   let qualityDesc = $derived(QUALITY_OPTIONS.find((o) => o.id === quality)?.desc ?? "");
+  let thresholdMode = $derived(encoder.qualityThresholdMode);
+  let thresholdDesc = $derived(QUALITY_THRESHOLD_OPTIONS.find((o) => o.id === thresholdMode)?.desc ?? "");
+  let threshold = $derived(encoder.qualityThreshold);
+  /** Seuil appliqué quand le champ est vide : celui de la métrique choisie. */
+  let thresholdDefault = $derived(defaultQualityThreshold(quality));
+  let audioCheck = $derived(encoder.audioCheckEnabled);
   let sourceAction = $derived(encoder.sourceAction);
   let sourceMoveDir = $derived(encoder.sourceMoveDir);
   let sourceActionDesc = $derived(SOURCE_ACTION_OPTIONS.find((o) => o.id === sourceAction)?.desc ?? "");
@@ -54,6 +63,8 @@
       { label: "Langues", desc: "celles demandées (un ordre différent = avertissement)", severity: "failed" },
       { label: "Piste par défaut", desc: "audio et sous-titres, comme demandé (MP4 : avertissement)", severity: "failed" },
       { label: "Piste forcée", desc: "uniquement si vous l'avez imposée à la main", severity: "warning" },
+      { label: "Synchro audio / vidéo", desc: "départ (start_time) et durée de chaque piste audio proches de la vidéo (départ > 100 ms ou durée très différente : avertissement ; > 500 ms ou > 2 % : échec)", severity: "failed" },
+      { label: "Volume audio", desc: "piste entièrement muette ou écrêtée (si activé plus bas)", severity: "warning" },
     ] },
     { title: "Titres et chapitres", rows: [
       { label: "Titres des pistes audio", desc: "garder, effacer ou normaliser, selon le mode choisi", severity: "warning" },
@@ -61,6 +72,14 @@
       { label: "Chapitres", desc: "supprimés si demandé", severity: "warning" },
     ] },
   ];
+
+  /** Saisie du seuil : vide = défaut de la métrique ; hors plage = ignorée, valeur courante remise. */
+  function commitThreshold(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const v = parseQualityThreshold(input.value, quality);
+    if (v === null) input.value = threshold === 0 ? "" : String(threshold);
+    else encoder.setQualityThreshold(v);
+  }
 
   /** Saisie invalide (vide, négative…) : on ignore et on remet la valeur courante dans le champ. */
   function commit(e: Event, apply: (v: number) => void, current: number) {
@@ -230,6 +249,79 @@
           Indépendant de la vérification ci-dessus. Le score s'affiche à côté du badge de chaque fichier et
           en moyenne dans le résumé de fin d'encodage. S'il ne peut pas être calculé (FFmpeg sans libvmaf, par
           exemple), l'encodage n'est jamais affecté : un avertissement est affiché.
+        </span>
+      </p>
+    </div>
+
+    <fieldset class="field" disabled={quality === "none"}>
+      <div class="field-head">
+        <span class="field-title" id="quality-threshold-title">Seuil de qualité</span>
+        <span class="field-hint">Que faire d'un score trop bas</span>
+      </div>
+      <div class="seg" role="radiogroup" aria-labelledby="quality-threshold-title">
+        {#each QUALITY_THRESHOLD_OPTIONS as o (o.id)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={thresholdMode === o.id}
+            class="seg-btn"
+            class:seg-btn--on={thresholdMode === o.id}
+            title={o.desc}
+            onclick={() => encoder.setQualityThresholdMode(o.id)}>{o.label}</button
+          >
+        {/each}
+      </div>
+      <p class="current">{thresholdDesc}</p>
+      <div class="tol">
+        <label class="tol-item">
+          <span>Score minimal</span>
+          <input
+            class="field-input num"
+            type="number" min="0" step={quality === "ssim" ? 0.01 : 0.5} inputmode="decimal"
+            aria-label="Score minimal accepté"
+            disabled={thresholdMode === "off"}
+            placeholder={thresholdDefault === null ? "" : String(thresholdDefault)}
+            value={threshold === 0 ? "" : threshold}
+            onchange={commitThreshold}
+          />
+        </label>
+        <span class="or">
+          {thresholdDefault === null ? "choisissez d'abord une métrique" : `vide = ${quality === "vmaf" ? "VMAF ≥ 93" : "SSIM ≥ 0,98"}`}
+        </span>
+      </div>
+      <p class="note">
+        <Info class="w-3 h-3" />
+        <span>
+          Le résultat devient un critère du rapport de vérification : il doit donc être activé en haut de cette
+          page pour afficher un badge (sinon seul un avertissement est émis). Avec une source à « déplacer » ou
+          à « mettre à la corbeille », un score sous le seuil empêche l'action : la source est conservée.
+          Le détail propose un CRF plus bas, sauf si la taille estimée dépasserait celle de la source.
+        </span>
+      </p>
+    </fieldset>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label class="sw-row">
+        <span class="field-title">Contrôler le volume audio</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={audioCheck}
+          aria-label="Contrôler le volume audio de chaque piste"
+          class="toggle"
+          class:on={audioCheck}
+          onclick={() => encoder.setAudioCheckEnabled(!audioCheck)}
+        ></button>
+      </label>
+      <span class="field-hint">Désactivé par défaut. Détecte une piste entièrement muette ou écrêtée.</span>
+      <p class="note">
+        <Info class="w-3 h-3" />
+        <span>
+          Décode l'audio de chaque piste de sortie après l'encodage (quelques secondes à quelques dizaines de
+          secondes par piste). Un défaut donne un avertissement, jamais un échec : une piste de commentaire muette
+          dans la source n'est pas une erreur d'encodage. N'affecte jamais l'encodage lui-même.
         </span>
       </p>
     </div>

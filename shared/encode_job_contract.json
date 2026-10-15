@@ -68,5 +68,8 @@
   "size_guard_mode": "discard",
   "source_action": "move",
   "source_move_dir": "_done",
-  "quality_metric": "vmaf"
+  "quality_metric": "vmaf",
+  "quality_threshold": 94,
+  "quality_threshold_mode": "warn",
+  "audio_check_enabled": true
 }

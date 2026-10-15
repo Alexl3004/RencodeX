@@ -32,6 +32,7 @@ const { filesStore } = await import("../files/files.store.svelte");
 const { prefs } = await import("../prefs/prefs.store.svelte");
 import {
   QUALITY_METRICS,
+  QUALITY_THRESHOLD_MODES,
   ATTACHMENTS_MODES,
   SIZE_GUARD_MODES,
   SOURCE_ACTIONS,
@@ -109,6 +110,10 @@ beforeEach(() => {
   prefs.setSizeGuardMode("off");
   prefs.setSourceAction("keep");
   prefs.setSourceMoveDir("_originals");
+  prefs.setQualityMetric("none");
+  prefs.setQualityThresholdMode("off");
+  prefs.setQualityThreshold(0);
+  prefs.setAudioCheckEnabled(false);
 });
 
 describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.json", () => {
@@ -508,5 +513,44 @@ describe("score de qualité dans le job", () => {
     const job = await wireJob();
     expect(job.quality_metric).toBe("vmaf");
     expect(job.verify_enabled).toBe(false);
+  });
+});
+
+describe("seuil de qualité et volume audio dans le job", () => {
+  it("la fixture n'utilise que des valeurs valides, NON par défaut", () => {
+    expect(QUALITY_THRESHOLD_MODES).toContain(contract.quality_threshold_mode);
+    expect(contract.quality_threshold_mode).not.toBe("off");
+    expect(contract.quality_threshold).toBeGreaterThan(0);
+    expect(contract.audio_check_enabled).toBe(true);
+  });
+
+  it("par défaut : comportement historique (aucun contrôle)", async () => {
+    const job = await wireJob();
+    expect(job.quality_threshold_mode).toBe("off");
+    expect(job.quality_threshold).toBe(0);
+    expect(job.audio_check_enabled).toBe(false);
+  });
+
+  it("transmet le mode, le seuil et le contrôle audio tels quels", async () => {
+    prefs.setQualityThresholdMode("fail");
+    prefs.setQualityThreshold(95.5);
+    prefs.setAudioCheckEnabled(true);
+    const job = await wireJob();
+    expect(job.quality_threshold_mode).toBe("fail");
+    expect(job.quality_threshold).toBe(95.5);
+    expect(job.audio_check_enabled).toBe(true);
+  });
+
+  it("un mode inconnu est ignoré : le mode courant est conservé", async () => {
+    prefs.setQualityThresholdMode("warn");
+    prefs.setQualityThresholdMode("abort" as never);
+    expect((await wireJob()).quality_threshold_mode).toBe("warn");
+  });
+
+  it("un seuil négatif ou non fini est ramené à 0 (= seuil par défaut de la métrique)", async () => {
+    prefs.setQualityThreshold(-3);
+    expect((await wireJob()).quality_threshold).toBe(0);
+    prefs.setQualityThreshold(Number.NaN);
+    expect((await wireJob()).quality_threshold).toBe(0);
   });
 });

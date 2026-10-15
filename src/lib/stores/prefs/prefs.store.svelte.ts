@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric } from "../types";
+import type { VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric, QualityThresholdMode } from "../types";
 import { OUTPUT_EXISTS_POLICIES } from "../types";
 import type {
   YearFormat,
@@ -63,7 +63,10 @@ import {
   sanitizeTolerance,
 } from "../encoding/verify";
 import { DEFAULT_SIZE_GUARD_MODE, isSizeGuardMode, sanitizeSizeGuardMode } from "../encoding/sizeGuard";
-import { DEFAULT_QUALITY_METRIC, sanitizeQualityMetric, isQualityMetric } from "../encoding/qualityMetric";
+import {
+  DEFAULT_QUALITY_METRIC, sanitizeQualityMetric, isQualityMetric,
+  DEFAULT_QUALITY_THRESHOLD_MODE, sanitizeQualityThresholdMode, isQualityThresholdMode, sanitizeQualityThreshold,
+} from "../encoding/qualityMetric";
 import {
   DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR,
   isSourceAction, sanitizeSourceAction, sanitizeSourceMoveDir,
@@ -611,6 +614,11 @@ function createPrefsStore() {
   let sourceMoveDir          = $state(DEFAULT_SOURCE_MOVE_DIR);
   // Score de qualité (VMAF / SSIM) après encodage (global, hors préréglages). "none" = comportement historique.
   let qualityMetric          = $state<QualityMetric>(DEFAULT_QUALITY_METRIC);
+  // Seuil sur le score (global, hors préréglages). "off" = le score n'est qu'affiché ; 0 = seuil par défaut de la métrique.
+  let qualityThresholdMode   = $state<QualityThresholdMode>(DEFAULT_QUALITY_THRESHOLD_MODE);
+  let qualityThreshold       = $state(0);
+  // Contrôle du volume audio de sortie (muette, écrêtage). Désactivé par défaut : décode tout l'audio.
+  let audioCheckEnabled      = $state(false);
 
   // Préréglages d'encodage créés par l'utilisateur (localStorage)
   let customPresets = $state<EncodePreset[]>(
@@ -694,6 +702,9 @@ function createPrefsStore() {
       source_action:           sourceAction,
       source_move_dir:         sourceMoveDir,
       quality_metric:          qualityMetric,
+      quality_threshold_mode:  qualityThresholdMode,
+      quality_threshold:       qualityThreshold,
+      audio_check_enabled:     audioCheckEnabled,
       sub_extract_format:      subExtractFormat,
       sub_extract_naming:      subExtractNaming,
       sub_extract_path_mode:   subExtractPathMode,
@@ -767,6 +778,9 @@ function createPrefsStore() {
         source_action?: string;
         source_move_dir?: string;
         quality_metric?: string;
+        quality_threshold_mode?: string;
+        quality_threshold?: number;
+        audio_check_enabled?: boolean;
         sub_extract_format?: string;
         sub_extract_naming?: string;
         sub_extract_path_mode?: string;
@@ -928,6 +942,9 @@ function createPrefsStore() {
       sourceAction          = sanitizeSourceAction(p.source_action);
       sourceMoveDir         = sanitizeSourceMoveDir(p.source_move_dir);
       qualityMetric         = sanitizeQualityMetric(p.quality_metric);
+      qualityThresholdMode  = sanitizeQualityThresholdMode(p.quality_threshold_mode);
+      qualityThreshold      = sanitizeQualityThreshold(p.quality_threshold);
+      audioCheckEnabled     = p.audio_check_enabled === true;
       if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
         subExtractFormat = p.sub_extract_format;
       if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")
@@ -1451,6 +1468,21 @@ function createPrefsStore() {
     qualityMetric = v;
     schedule();
   }
+  /** Valeur inconnue ignorée : le mode courant est conservé. */
+  function setQualityThresholdMode(v: QualityThresholdMode) {
+    if (!isQualityThresholdMode(v)) return;
+    qualityThresholdMode = v;
+    schedule();
+  }
+  /** `0` = seuil par défaut de la métrique. Toute valeur non finie / négative est ramenée à 0. */
+  function setQualityThreshold(v: number) {
+    qualityThreshold = sanitizeQualityThreshold(v);
+    schedule();
+  }
+  function setAudioCheckEnabled(v: boolean) {
+    audioCheckEnabled = v === true;
+    schedule();
+  }
   function setSizeGuardMode(v: SizeGuardMode) {
     if (!isSizeGuardMode(v)) return;
     sizeGuardMode = v;
@@ -1628,6 +1660,9 @@ function createPrefsStore() {
     sourceAction          = DEFAULT_SOURCE_ACTION;
     sourceMoveDir         = DEFAULT_SOURCE_MOVE_DIR;
     qualityMetric         = DEFAULT_QUALITY_METRIC;
+    qualityThresholdMode  = DEFAULT_QUALITY_THRESHOLD_MODE;
+    qualityThreshold      = 0;
+    audioCheckEnabled     = false;
 
     seasonEpisodeFormat  = "S01E01";
     episodeFormat        = "EP1180";
@@ -1741,6 +1776,9 @@ function createPrefsStore() {
     get sourceAction()           { return sourceAction; },
     get sourceMoveDir()          { return sourceMoveDir; },
     get qualityMetric()          { return qualityMetric; },
+    get qualityThresholdMode()   { return qualityThresholdMode; },
+    get qualityThreshold()       { return qualityThreshold; },
+    get audioCheckEnabled()      { return audioCheckEnabled; },
     get subExtractFormat()     { return subExtractFormat; },
     get subExtractNaming()     { return subExtractNaming; },
     get subExtractPathMode()   { return subExtractPathMode; },
@@ -1837,6 +1875,9 @@ function createPrefsStore() {
     setVerifyDurationTolPct,
     setSizeGuardMode,
     setQualityMetric,
+    setQualityThresholdMode,
+    setQualityThreshold,
+    setAudioCheckEnabled,
     setSourceAction,
     setSourceMoveDir,
     setSubExtractFormat,

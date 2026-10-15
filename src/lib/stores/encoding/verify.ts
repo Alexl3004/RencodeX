@@ -34,6 +34,9 @@ export const VERIFY_CHECK_LABEL: Record<VerifyCheckId, string> = {
   track_titles: "Titres des pistes",
   title: "Titre du fichier",
   chapters: "Chapitres",
+  av_sync: "Synchro audio / vidéo",
+  audio_levels: "Volume audio",
+  quality: "Score de qualité",
 };
 
 export interface VerifyCounts {

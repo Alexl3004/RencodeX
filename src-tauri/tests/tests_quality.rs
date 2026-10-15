@@ -353,3 +353,102 @@ async fn stores_the_session_average_score() {
     assert_eq!((rows[0].quality_metric.as_deref(), rows[0].quality_score), (Some("vmaf"), Some(95.0)));
     assert_eq!((rows[1].quality_metric.clone(), rows[1].quality_score), (None, None));
 }
+
+// ─── Seuil de qualité ────────────────────────────────────────────────────────
+
+mod threshold {
+    use rencodex::models::VerifyStatus;
+    use rencodex::services::quality::{
+        default_threshold, effective_threshold, retry_suggestion, threshold_check, QualityMetric,
+        ThresholdMode,
+    };
+
+    #[test]
+    fn mode_parsing_defaults_to_off() {
+        assert_eq!(ThresholdMode::parse("warn"), ThresholdMode::Warn);
+        assert_eq!(ThresholdMode::parse(" FAIL "), ThresholdMode::Fail);
+        assert_eq!(ThresholdMode::parse(""), ThresholdMode::Off);
+        assert_eq!(ThresholdMode::parse("off"), ThresholdMode::Off);
+        assert_eq!(ThresholdMode::parse("abort"), ThresholdMode::Off);
+    }
+
+    #[test]
+    fn default_and_effective_thresholds() {
+        assert_eq!(default_threshold(QualityMetric::Vmaf), Some(93.0));
+        assert_eq!(default_threshold(QualityMetric::Ssim), Some(0.98));
+        assert_eq!(default_threshold(QualityMetric::None), None);
+        assert_eq!(effective_threshold(QualityMetric::Vmaf, Some(95.0)), Some(95.0));
+        assert_eq!(effective_threshold(QualityMetric::Vmaf, None), Some(93.0));
+        // Hors plage / corrompu → défaut (ex. « 93 » saisi pour du SSIM).
+        assert_eq!(effective_threshold(QualityMetric::Ssim, Some(93.0)), Some(0.98));
+        assert_eq!(effective_threshold(QualityMetric::Vmaf, Some(-1.0)), Some(93.0));
+        assert_eq!(effective_threshold(QualityMetric::Vmaf, Some(f64::NAN)), Some(93.0));
+        assert_eq!(effective_threshold(QualityMetric::None, Some(90.0)), None);
+    }
+
+    #[test]
+    fn off_or_missing_score_makes_no_check() {
+        let c = |mode, score| threshold_check(QualityMetric::Vmaf, score, None, mode, 20, 100.0, 40.0);
+        assert!(c(ThresholdMode::Off, Some(50.0)).is_none());
+        assert!(c(ThresholdMode::Warn, None).is_none());
+        assert!(c(ThresholdMode::Warn, Some(f32::NAN)).is_none());
+        assert!(threshold_check(QualityMetric::None, Some(50.0), None, ThresholdMode::Fail, 20, 100.0, 40.0).is_none());
+    }
+
+    #[test]
+    fn score_at_or_above_threshold_is_ok() {
+        let c = threshold_check(QualityMetric::Vmaf, Some(93.0), None, ThresholdMode::Fail, 20, 100.0, 40.0).unwrap();
+        assert_eq!((c.id.as_str(), c.status), ("quality", VerifyStatus::Ok));
+        let s = threshold_check(QualityMetric::Ssim, Some(0.99), None, ThresholdMode::Warn, 20, 100.0, 40.0).unwrap();
+        assert_eq!(s.status, VerifyStatus::Ok);
+    }
+
+    #[test]
+    fn below_threshold_warns_or_fails_by_mode() {
+        let w = threshold_check(QualityMetric::Vmaf, Some(91.4), None, ThresholdMode::Warn, 20, 100.0, 40.0).unwrap();
+        assert_eq!(w.status, VerifyStatus::Warning);
+        assert_eq!((w.expected.as_str(), w.actual.as_str()), ("VMAF ≥ 93.0", "91.4"));
+        let f = threshold_check(QualityMetric::Vmaf, Some(91.4), None, ThresholdMode::Fail, 20, 100.0, 40.0).unwrap();
+        assert_eq!(f.status, VerifyStatus::Failed);
+        let s = threshold_check(QualityMetric::Ssim, Some(0.9712), None, ThresholdMode::Fail, 20, 100.0, 40.0).unwrap();
+        assert_eq!((s.status, s.expected.as_str(), s.actual.as_str()), (VerifyStatus::Failed, "SSIM ≥ 0.9800", "0.9712"));
+    }
+
+    #[test]
+    fn custom_threshold_is_used() {
+        let c = threshold_check(QualityMetric::Vmaf, Some(94.0), Some(96.0), ThresholdMode::Warn, 20, 100.0, 40.0).unwrap();
+        assert_eq!(c.status, VerifyStatus::Warning);
+    }
+
+    #[test]
+    fn retry_suggestion_lowers_crf_when_size_allows() {
+        // 40 Mo × 1,122² ≈ 50,4 Mo < 100 Mo : on peut proposer CRF 20 → 18.
+        let r = retry_suggestion(20, 100.0, 40.0).unwrap();
+        assert_eq!(r.new_crf, 18);
+        assert!(r.fits_size_guard);
+        assert!((r.estimated_mb.unwrap() - 50.4).abs() < 0.2, "{:?}", r.estimated_mb);
+        let c = threshold_check(QualityMetric::Vmaf, Some(90.0), None, ThresholdMode::Warn, 20, 100.0, 40.0).unwrap();
+        assert!(c.message.contains("CRF 20 → 18"), "{}", c.message);
+    }
+
+    #[test]
+    fn retry_suggestion_is_withheld_when_it_would_trip_the_size_guard() {
+        // 85 Mo × 1,26 ≈ 107 Mo ≥ 100 Mo : le garde-fou « sortie ≥ source » se déclencherait.
+        let r = retry_suggestion(20, 100.0, 85.0).unwrap();
+        assert!(!r.fits_size_guard);
+        let c = threshold_check(QualityMetric::Vmaf, Some(90.0), None, ThresholdMode::Warn, 20, 100.0, 85.0).unwrap();
+        assert!(c.message.contains("au moins autant que la source"), "{}", c.message);
+        assert!(!c.message.contains("Relancez"), "{}", c.message);
+    }
+
+    #[test]
+    fn retry_suggestion_edge_cases() {
+        assert!(retry_suggestion(0, 100.0, 40.0).is_none());
+        assert_eq!(retry_suggestion(1, 100.0, 40.0).unwrap().new_crf, 0);
+        // Tailles inconnues : on propose quand même, sans estimation.
+        let r = retry_suggestion(22, 0.0, 40.0).unwrap();
+        assert_eq!((r.new_crf, r.estimated_mb, r.fits_size_guard), (20, None, true));
+        let c = threshold_check(QualityMetric::Vmaf, Some(90.0), None, ThresholdMode::Warn, 0, 100.0, 40.0).unwrap();
+        assert!(c.message.contains("déjà au minimum"), "{}", c.message);
+    }
+}

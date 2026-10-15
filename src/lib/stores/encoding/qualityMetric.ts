@@ -1,9 +1,12 @@
 // Score de qualité post-encodage (helpers purs, sans store ni Tauri).
 // Miroir de `services::quality` côté Rust : mêmes valeurs, même défaut ("none").
-import type { QualityMetric, ScoredQualityMetric } from "../types";
-import { DEFAULT_QUALITY_METRIC, QUALITY_METRICS } from "../types";
+import type { QualityMetric, QualityThresholdMode, ScoredQualityMetric } from "../types";
+import {
+  DEFAULT_QUALITY_METRIC, QUALITY_METRICS,
+  DEFAULT_QUALITY_THRESHOLD_MODE, QUALITY_THRESHOLD_MODES,
+} from "../types";
 
-export { DEFAULT_QUALITY_METRIC };
+export { DEFAULT_QUALITY_METRIC, DEFAULT_QUALITY_THRESHOLD_MODE };
 
 export function isQualityMetric(v: unknown): v is QualityMetric {
   return typeof v === "string" && (QUALITY_METRICS as readonly string[]).includes(v);
@@ -82,4 +85,60 @@ export function summarizeQuality(results: readonly Scored[]): QualitySummaryData
     min: Math.min(...scores),
     max: Math.max(...scores),
   };
+}
+
+// ─── Seuil de qualité (miroir de `quality::ThresholdMode` / `effective_threshold`) ───
+
+export function isQualityThresholdMode(v: unknown): v is QualityThresholdMode {
+  return typeof v === "string" && (QUALITY_THRESHOLD_MODES as readonly string[]).includes(v);
+}
+
+/** Valeur lue d'une config (absente / inconnue → défaut = aucun contrôle). */
+export function sanitizeQualityThresholdMode(v: unknown): QualityThresholdMode {
+  return isQualityThresholdMode(v) ? v : DEFAULT_QUALITY_THRESHOLD_MODE;
+}
+
+export interface QualityThresholdOption {
+  id: QualityThresholdMode;
+  label: string;
+  desc: string;
+}
+
+export const QUALITY_THRESHOLD_OPTIONS: readonly QualityThresholdOption[] = [
+  { id: "off",  label: "Aucun",         desc: "Le score est seulement affiché (comportement actuel)." },
+  { id: "warn", label: "Avertissement", desc: "Un score sous le seuil passe la vérification en avertissement : la source n'est pas touchée." },
+  { id: "fail", label: "Échec",         desc: "Un score sous le seuil fait échouer la vérification : la source n'est pas touchée." },
+];
+
+/** Seuil par défaut d'une métrique : VMAF ≥ 93, SSIM ≥ 0,98 (`null` si pas de métrique). */
+export function defaultQualityThreshold(metric: QualityMetric): number | null {
+  if (metric === "vmaf") return 93;
+  if (metric === "ssim") return 0.98;
+  return null;
+}
+
+/** Plage valide d'un seuil : VMAF `]0, 100]`, SSIM `]0, 1]`. */
+export function qualityThresholdMax(metric: QualityMetric): number | null {
+  if (metric === "vmaf") return 100;
+  if (metric === "ssim") return 1;
+  return null;
+}
+
+/**
+ * Seuil lu d'une config ou d'un champ de saisie. Réel fini et positif, sinon `0`
+ * (= « seuil par défaut de la métrique », choisi par Rust). Jamais NaN / négatif : un réglage
+ * corrompu ne doit pas faire tout échouer ou tout passer.
+ */
+export function sanitizeQualityThreshold(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
+}
+
+/** Saisie du champ : vide → 0 (défaut) ; invalide ou hors plage de la métrique → `null` (ignorée). */
+export function parseQualityThreshold(raw: string, metric: QualityMetric): number | null {
+  const t = raw.trim().replace(",", ".");
+  if (t === "") return 0;
+  const n = Number(t);
+  const max = qualityThresholdMax(metric);
+  if (!Number.isFinite(n) || n <= 0 || (max !== null && n > max)) return null;
+  return n;
 }
