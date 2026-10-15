@@ -22,6 +22,7 @@ import { sourceActionFeedback } from "./sourceAction";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
 import type { AudioCodec, SubtitleTargetCodec, AppFile, OutputExistsPolicy } from "../types";
 import { clampCrf, reencodeBlockedReason } from "./reencode";
+import { canEncodeOnly } from "$lib/fileTable/contextActions";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
 
@@ -617,6 +618,35 @@ function createEncodingStore() {
     filesStore.selectedForEncoding = prevSel.paths;
   }
 
+  // ─── Lancer UN fichier seul (menu clic droit) ───────────────────────────────
+
+  /**
+   * Encode uniquement `path` : fichier prêt, annulé ou passé à la main. Il est remis « prêt » puis
+   * le lot est restreint à lui seul. Si le lot ne démarre pas, l'état d'avant est rétabli.
+   */
+  async function encodeOnly(outputDir: string, path: string): Promise<boolean> {
+    if (encoding) return false;
+    const f = filesStore.files.find((x) => x.path === path);
+    if (!f || !canEncodeOnly(f)) return false;
+
+    const prev = { ...f };
+    const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
+    filesStore.files = filesStore.files.map((x) =>
+      x.path === path ? { ...x, status: "ready" as const, error_msg: undefined, skip_reason: undefined } : x,
+    );
+    filesStore.encodeSelectionMode = true;
+    filesStore.selectedForEncoding = new Set([path]);
+
+    log(`▶ ${f.status === "ready" ? "Encodage" : "Relance"} d'un seul fichier — ${f.filename}`, "info");
+    const started = await startEncoding(outputDir);
+    if (started) return true;
+
+    filesStore.files = filesStore.files.map((x) => (x.path === path ? prev : x));
+    filesStore.encodeSelectionMode = prevSel.mode;
+    filesStore.selectedForEncoding = prevSel.paths;
+    return false;
+  }
+
   // ─── Ré-encodage ciblé depuis le rapport de vérification ──────────────────
 
   /**
@@ -961,6 +991,7 @@ function createEncodingStore() {
     startEncoding,
     retryFailed,
     reencodeFile,
+    encodeOnly,
     previewCommand,
     cancelEncoding,
     reorderQueue,

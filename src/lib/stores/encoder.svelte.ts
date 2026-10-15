@@ -436,6 +436,8 @@ function createEncoder() {
     },
     startEncoding:            () => { selectedDetailPath = null; return encodingStore.startEncoding(outputDir); },
     retryFailed:              (paths?: string[]) => { selectedDetailPath = null; return encodingStore.retryFailed(outputDir, paths); },
+    /** Encode ce seul fichier (prêt, annulé ou passé à la main). */
+    encodeOnly:               (path: string) => { selectedDetailPath = null; return encodingStore.encodeOnly(outputDir, path); },
     /** Ré-encode un fichier déjà encodé avec un autre CRF / préréglage (rapport de vérification). */
     reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeFile(outputDir, path, opts),
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),

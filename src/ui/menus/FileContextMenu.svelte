@@ -16,7 +16,8 @@
   import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
+  import { fileStateActions, type StateActionId } from "$lib/fileTable/contextActions";
+  import { invoke } from "@tauri-apps/api/core";
   import {
     Tag,
     Pencil,
@@ -43,6 +44,11 @@
     SlidersHorizontal,
     ListOrdered,
     ShieldCheck,
+    Play,
+    Pause,
+    SkipForward,
+    OctagonX,
+    FolderOpen,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -482,31 +488,73 @@
     void extraction.openFor(paths);
   }
 
-  // ── Fichier en échec d'encodage ───────────────────────────────────────────
-  // `error_msg` défini (même vide) = échec d'encodage ; absent = erreur d'analyse (rien à relancer).
+  // ── Actions propres à l'état du fichier ───────────────────────────────────
+  // La liste vient de `fileStateActions` (pure, testée) ; ici : icônes et exécution.
 
-  let isEncodeFailure = $derived(
-    menu ? menu.file.status === "error" && menu.file.error_msg !== undefined : false,
+  let stateActions = $derived(
+    menu
+      ? fileStateActions(menu.file, {
+          encoding: encoder.encoding,
+          paused: encoder.paused,
+          canMoveFirst: canMoveFirst(menu.file),
+        })
+      : [],
   );
-  // Ignoré parce que la sortie existait déjà : relançable (une fois la sortie supprimée),
-  // mais il n'y a pas d'erreur FFmpeg à afficher ni à copier.
-  let isSkippedExisting = $derived(
-    menu ? menu.file.status === "skipped" && menu.file.skip_reason !== undefined : false,
-  );
-  let canRetryFile = $derived(menu ? isRetryable(menu.file) : false);
 
-  function retryThisFile() {
-    if (!menu || encoder.encoding) return;
-    const path = menu.file.path;
-    onclose();
-    encoder.retryFailed([path]);
+  const STATE_ICONS: Record<StateActionId, typeof Play> = {
+    encode: Play,
+    retry: RotateCcw,
+    "move-first": ArrowUpToLine,
+    pause: Pause,
+    resume: Play,
+    "skip-current": SkipForward,
+    "cancel-all": OctagonX,
+    "open-output": FolderOpen,
+    "copy-output-path": Copy,
+    report: ShieldCheck,
+    reencode: RotateCcw,
+    "error-view": CircleX,
+    "error-copy": Copy,
+  };
+
+  async function copyOutputPath(path: string) {
+    try {
+      await navigator.clipboard.writeText(path);
+      toasts.success("Chemin copié");
+    } catch {
+      toasts.warn("Impossible d'accéder au presse-papiers");
+    }
   }
 
-  async function copyError() {
+  function runStateAction(id: StateActionId) {
     if (!menu) return;
-    const raw = (menu.file.error_msg ?? "").replace(/\r\n?/g, "\n").trim();
-    const text = raw || summarizeFfmpegError(raw);
+    const file = menu.file;
+    const { x, y } = menu;
     onclose();
+    switch (id) {
+      case "encode":       void encoder.encodeOnly(file.path); break;
+      case "retry":        if (!encoder.encoding) void encoder.retryFailed([file.path]); break;
+      case "move-first":   onmovefirst(file); break;
+      case "pause":        void encoder.pauseEncoding(); break;
+      case "resume":       void encoder.resumeEncoding(); break;
+      case "skip-current": void encoder.skipEncoding(); break;
+      case "cancel-all":   void encoder.cancelEncoding(); break;
+      case "report":
+      case "reencode":     onverify(file); break;
+      case "error-view":   onerror(file, x, y + 8); break;
+      case "error-copy":   void copyError(file); break;
+      case "open-output": {
+        const out = file.result?.path;
+        if (out) invoke("reveal_in_explorer", { path: out }).catch((e) => console.error("reveal_in_explorer", e));
+        break;
+      }
+      case "copy-output-path": if (file.result?.path) void copyOutputPath(file.result.path); break;
+    }
+  }
+
+  async function copyError(file: AppFile) {
+    const raw = (file.error_msg ?? "").replace(/\r\n?/g, "\n").trim();
+    const text = raw || summarizeFfmpegError(raw);
     if (!text) {
       toasts.warn("Aucun message d'erreur à copier");
       return;
@@ -783,62 +831,25 @@
       </div>
     {/if}
 
-    {#if menu?.file.result?.verify}
+    <!-- Actions propres à l'état du fichier (terminé, annulé, en cours, en échec…) -->
+    {#if stateActions.length > 0}
       <div class="ctx-sep"></div>
-      <button
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        tabindex="-1"
-        onclick={() => { onverify(menu!.file); onclose(); }}
-      >
-        <ShieldCheck class="w-3.5 h-3.5 shrink-0" />
-        Voir le rapport de vérification
-      </button>
-    {/if}
-
-    {#if canRetryFile}
-      <div class="ctx-sep"></div>
-
-      <!-- Échec d'encodage ou sortie déjà existante : relance ciblée ; erreur complète et copie pour les échecs -->
-      <button
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        tabindex="-1"
-        disabled={encoder.encoding}
-        title={encoder.encoding
-          ? "Indisponible pendant un encodage"
-          : isSkippedExisting
-            ? "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Encodage › Conteneur)"
-            : "Relance l'encodage de ce fichier uniquement"}
-        onclick={retryThisFile}
-      >
-        <RotateCcw class="w-3.5 h-3.5 shrink-0" />
-        Réessayer ce fichier
-      </button>
-      {#if isEncodeFailure}
-      <button
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        tabindex="-1"
-        onclick={() => { onerror(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
-      >
-        <CircleX class="w-3.5 h-3.5 shrink-0" />
-        Voir l'erreur FFmpeg complète
-      </button>
-      <button
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        tabindex="-1"
-        onclick={copyError}
-      >
-        <Copy class="w-3.5 h-3.5 shrink-0" />
-        Copier l'erreur
-      </button>
-      {/if}
+      {#each stateActions as a (a.id)}
+        {@const Icon = STATE_ICONS[a.id]}
+        <button
+          type="button"
+          class="ctx-item"
+          class:ctx-item--danger={a.danger}
+          role="menuitem"
+          tabindex="-1"
+          disabled={!!a.disabled}
+          title={a.disabled ?? a.hint}
+          onclick={() => runStateAction(a.id)}
+        >
+          <Icon class="w-3.5 h-3.5 shrink-0" />
+          {a.label}
+        </button>
+      {/each}
     {/if}
 
     <div class="ctx-sep"></div>

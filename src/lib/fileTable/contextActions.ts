@@ -1,0 +1,109 @@
+// Actions du menu clic droit qui dépendent de l'ÉTAT du fichier (pures, sans store ni Tauri).
+// Le menu affiche en tête les actions utiles à ce moment précis : relancer un fichier annulé,
+// ouvrir la destination d'un fichier terminé, mettre en pause un fichier en cours, etc.
+import type { AppFile } from "$lib/stores/types";
+import { reencodeAdvice } from "$lib/stores/encoding/reencode";
+
+export type StateActionId =
+  | "encode"        // ready / annulé / passé à la main : lancer CE fichier seul
+  | "retry"         // échec d'encodage ou sortie déjà existante
+  | "move-first"    // en file : passer en tête
+  | "pause" | "resume" | "skip-current" | "cancel-all"   // fichier en cours
+  | "open-output"   // terminé : ouvrir le dossier de destination
+  | "copy-output-path"
+  | "report"        // terminé avec rapport de vérification
+  | "reencode"      // terminé mais en défaut : rapport (bloc « Ré-encoder »)
+  | "error-view" | "error-copy";
+
+export interface StateAction {
+  id: StateActionId;
+  label: string;
+  /** Infobulle. */
+  hint?: string;
+  /** Raison d'indisponibilité ; absent = utilisable. */
+  disabled?: string;
+  danger?: boolean;
+}
+
+export interface StateActionCtx {
+  /** Un lot est en cours. */
+  encoding: boolean;
+  paused: boolean;
+  /** Le fichier peut passer en tête de la file. */
+  canMoveFirst: boolean;
+}
+
+const BUSY = "Indisponible pendant un encodage";
+
+/** Le fichier peut-il être lancé seul (sans passer par « Encoder » du lot) ? */
+export function canEncodeOnly(f: Pick<AppFile, "status" | "skip_reason">): boolean {
+  return f.status === "ready" || f.status === "cancelled" || (f.status === "skipped" && f.skip_reason === undefined);
+}
+
+/** Actions propres à l'état du fichier, dans l'ordre d'affichage. Vide = rien de spécifique. */
+export function fileStateActions(
+  f: Pick<AppFile, "status" | "error_msg" | "skip_reason" | "result" | "video_copy">,
+  ctx: StateActionCtx,
+): StateAction[] {
+  const busy = ctx.encoding ? BUSY : undefined;
+  switch (f.status) {
+    case "ready":
+      return [{ id: "encode", label: "Encoder ce fichier", hint: "Lance uniquement ce fichier", disabled: busy }];
+
+    case "cancelled":
+      return [{ id: "encode", label: "Relancer ce fichier", hint: "Annulé : le remet en file et le relance", disabled: busy }];
+
+    case "queued":
+      return ctx.canMoveFirst ? [{ id: "move-first", label: "Passer en tête de file" }] : [];
+
+    case "encoding":
+      return [
+        ctx.paused
+          ? { id: "resume", label: "Reprendre l'encodage" }
+          : { id: "pause", label: "Mettre en pause" },
+        {
+          id: "skip-current", label: "Passer ce fichier",
+          hint: "Abandonne ce fichier et passe au suivant",
+          disabled: ctx.paused ? "Reprenez d'abord l'encodage" : undefined,
+        },
+        { id: "cancel-all", label: "Annuler l'encodage", hint: "Arrête tout le lot en cours", danger: true },
+      ];
+
+    case "done": {
+      const out: StateAction[] = [];
+      const path = f.result?.path;
+      if (path) out.push({ id: "open-output", label: "Ouvrir le dossier de destination" });
+      if (f.result?.verify) {
+        out.push({ id: "report", label: "Voir le rapport de vérification" });
+        if (reencodeAdvice(f, f.result)) {
+          out.push({ id: "reencode", label: "Ré-encoder avec d'autres réglages…", hint: "Ouvre le rapport : CRF plus bas / plus haut, autre préréglage" });
+        }
+      }
+      if (path) out.push({ id: "copy-output-path", label: "Copier le chemin du fichier encodé" });
+      return out;
+    }
+
+    case "error":
+      // Pas de message FFmpeg = erreur d'analyse : rien à relancer ni à afficher.
+      if (f.error_msg === undefined) return [];
+      return [
+        { id: "retry", label: "Réessayer ce fichier", hint: "Relance l'encodage de ce fichier uniquement", disabled: busy },
+        { id: "error-view", label: "Voir l'erreur FFmpeg complète" },
+        { id: "error-copy", label: "Copier l'erreur" },
+      ];
+
+    case "skipped":
+      if (f.skip_reason !== undefined) {
+        return [{
+          id: "retry", label: "Réessayer ce fichier",
+          hint: "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Encodage › Conteneur)",
+          disabled: busy,
+        }];
+      }
+      // Passé à la main : on peut le remettre en jeu.
+      return [{ id: "encode", label: "Encoder ce fichier", hint: "Ignoré : le remet en file et le lance", disabled: busy }];
+
+    default:
+      return [];
+  }
+}
