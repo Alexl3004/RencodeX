@@ -334,7 +334,26 @@ export interface ProgressEvent {
 export type VerifyStatus = "ok" | "warning" | "failed";
 export const VERIFY_STATUSES: readonly VerifyStatus[] = ["ok", "warning", "failed"];
 
-export type VerifyCheckId = "probe" | "duration" | "video_tracks" | "audio_tracks" | "subtitle_tracks";
+export type VerifyCheckId =
+  | "probe"
+  | "duration"
+  | "video_tracks"
+  | "audio_tracks"
+  | "subtitle_tracks"
+  | "video_codec"
+  | "video_pixfmt"
+  | "video_resolution"
+  | "video_fps"
+  | "hdr"
+  | "dolby_vision"
+  | "video_bitrate"
+  | "audio_languages"
+  | "sub_languages"
+  | "audio_default"
+  | "sub_default"
+  | "track_titles"
+  | "title"
+  | "chapters";
 
 /** Un critère vérifié (miroir de `VerifyCheck` côté Rust). */
 export interface VerifyCheck {

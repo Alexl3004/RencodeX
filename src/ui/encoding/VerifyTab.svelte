@@ -44,8 +44,9 @@
   <header class="head">
     <h2 class="title">Vérification</h2>
     <p class="desc">
-      Contrôle chaque fichier produit : durée, nombre de pistes (vidéo, audio, sous-titres) et
-      lecture par ffprobe sans erreur.
+      Contrôle chaque fichier produit : lecture par ffprobe, durée, nombre de pistes, codec et profil
+      vidéo (HEVC Main 10), résolution, images par seconde, métadonnées HDR, langues et drapeaux
+      « par défaut » des pistes, titres, chapitres et débit vidéo.
     </p>
   </header>
 
@@ -240,9 +241,14 @@
   <p class="note">
     <Info class="w-3 h-3" />
     <span>
-      Échec : fichier illisible, durée hors tolérance ou piste manquante. Avertissement : piste en trop,
-      durée source inconnue ou ffprobe qui signale un souci mineur. La vérification n'affecte jamais
-      l'encodage lui-même.
+      Échec : fichier illisible, durée hors tolérance, piste manquante, vidéo qui n'est pas en HEVC
+      Main 10 (ou pas du codec de la source en copie), résolution ou images par seconde modifiées,
+      métadonnées HDR perdues, langue de piste ou piste « par défaut » différente de la demande.
+      Avertissement : piste en trop, ordre des pistes différent, titres ou chapitres non appliqués,
+      débit vidéo très bas ou très haut pour le CRF visé, durée source inconnue ou ffprobe qui signale
+      un souci mineur. Seuls les réglages que vous avez demandés sont contrôlés. En MP4, les titres de
+      piste ne sont contrôlés que lorsqu'ils doivent être effacés, et un drapeau « par défaut » faux
+      n'est qu'un avertissement. La vérification n'affecte jamais l'encodage lui-même.
     </span>
   </p>
 </section>

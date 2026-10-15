@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { parseTolerance, sanitizeTolerance, summarizeVerify, verifyTooltip } from "../encoding/verify";
-import type { VerifyReport } from "../types";
+import { VERIFY_CHECK_LABEL, parseTolerance, sanitizeTolerance, summarizeVerify, verifyTooltip } from "../encoding/verify";
+import type { VerifyCheckId, VerifyReport } from "../types";
 
 const rep = (status: VerifyReport["status"]): VerifyReport => ({
   status,
@@ -58,5 +58,29 @@ describe("sanitizeTolerance", () => {
     expect(sanitizeTolerance(-1, 2)).toBe(2);
     expect(sanitizeTolerance(NaN, 1)).toBe(1);
     expect(sanitizeTolerance("3", 1)).toBe(1);
+  });
+});
+
+describe("VERIFY_CHECK_LABEL", () => {
+  // Miroir de `VerifyCheck.id` côté Rust : un critère sans libellé afficherait son identifiant brut.
+  const IDS: VerifyCheckId[] = [
+    "probe", "duration", "video_tracks", "audio_tracks", "subtitle_tracks",
+    "video_codec", "video_pixfmt", "video_resolution", "video_fps", "hdr", "dolby_vision", "video_bitrate",
+    "audio_languages", "sub_languages", "audio_default", "sub_default", "track_titles", "title", "chapters",
+  ];
+
+  it("a un libellé distinct et non vide pour chaque critère", () => {
+    const labels = IDS.map((id) => VERIFY_CHECK_LABEL[id]);
+    expect(labels.every((l) => typeof l === "string" && l.length > 0)).toBe(true);
+    expect(new Set(labels).size).toBe(IDS.length);
+    expect(Object.keys(VERIFY_CHECK_LABEL).sort()).toEqual([...IDS].sort());
+  });
+
+  it("l'infobulle affiche le libellé d'un nouveau critère", () => {
+    const r: VerifyReport = {
+      status: "failed",
+      checks: [{ id: "video_codec", status: "failed", expected: "hevc · Main 10", actual: "h264 · High", message: "Codec h264 au lieu de HEVC" }],
+    };
+    expect(verifyTooltip(r).split("\n")[1]).toBe("✕ Codec vidéo — Codec h264 au lieu de HEVC");
   });
 });
