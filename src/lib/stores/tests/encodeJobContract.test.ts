@@ -31,6 +31,7 @@ const { encodingStore } = await import("../encoding/encoding.store.svelte");
 const { filesStore } = await import("../files/files.store.svelte");
 const { prefs } = await import("../prefs/prefs.store.svelte");
 import {
+  QUALITY_METRICS,
   ATTACHMENTS_MODES,
   SIZE_GUARD_MODES,
   SOURCE_ACTIONS,
@@ -466,5 +467,46 @@ describe("action sur la source dans le job", () => {
     const job = await wireJob();
     expect(job.source_action).toBe("trash");
     expect(job.verify_enabled).toBe(false); // c'est Rust qui refuse d'agir sans vérification
+  });
+});
+
+describe("score de qualité dans le job", () => {
+  it("la fixture n'utilise qu'une valeur valide, NON par défaut", () => {
+    expect(QUALITY_METRICS).toContain(contract.quality_metric);
+    expect(contract.quality_metric).not.toBe("none");
+  });
+
+  it("par défaut : comportement historique (aucun calcul)", async () => {
+    expect((await wireJob()).quality_metric).toBe("none");
+  });
+
+  it("transmet la métrique choisie (vmaf)", async () => {
+    prefs.setQualityMetric("vmaf");
+    expect((await wireJob()).quality_metric).toBe("vmaf");
+  });
+
+  it("transmet la métrique choisie (ssim)", async () => {
+    prefs.setQualityMetric("ssim");
+    expect((await wireJob()).quality_metric).toBe("ssim");
+  });
+
+  it("revenir sur « none » désactive le calcul", async () => {
+    prefs.setQualityMetric("vmaf");
+    prefs.setQualityMetric("none");
+    expect((await wireJob()).quality_metric).toBe("none");
+  });
+
+  it("une valeur inconnue est ignorée : la métrique courante est conservée", async () => {
+    prefs.setQualityMetric("ssim");
+    prefs.setQualityMetric("psnr" as never);
+    expect((await wireJob()).quality_metric).toBe("ssim");
+  });
+
+  it("est indépendant de la vérification : le job transporte les deux tels quels", async () => {
+    prefs.setQualityMetric("vmaf");
+    prefs.setVerifyEnabled(false);
+    const job = await wireJob();
+    expect(job.quality_metric).toBe("vmaf");
+    expect(job.verify_enabled).toBe(false);
   });
 });

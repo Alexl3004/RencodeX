@@ -61,3 +61,8 @@ mod tests_power;
 // temporaire, corbeille simulée (rien n'est envoyé à la vraie corbeille). Aucun global.
 #[path = "tests_source_action.rs"]
 mod tests_source_action;
+
+// Score de qualité VMAF / SSIM : parsing, commande, persistance sur SQLite en mémoire
+// (connexion explicite : aucun global du crate).
+#[path = "tests_quality.rs"]
+mod tests_quality;

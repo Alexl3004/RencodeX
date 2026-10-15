@@ -151,6 +151,23 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     // Action sur la source : valeurs NON par défaut (défauts = "keep" / "_originals").
     assert_eq!(j.source_action, "move");
     assert_eq!(j.source_move_dir, "_done");
+
+    // Métrique de qualité : valeur NON par défaut (défaut = None).
+    assert_eq!(j.quality_metric.as_deref(), Some("vmaf"));
+}
+
+#[test]
+fn legacy_job_without_quality_metric_computes_nothing() {
+    // File d'attente persistée / ancien front : sans `quality_metric`, aucun calcul de score.
+    let mut v = fixture_value();
+    v.as_object_mut().unwrap().remove("quality_metric");
+    let j: EncodeJob = serde_json::from_value(v).expect("quality_metric est optionnel");
+    assert_eq!(j.quality_metric, None);
+    assert!(!rencodex::services::quality::QualityMetric::parse(j.quality_metric.as_deref()).is_enabled());
+    // La commande d'encodage elle-même n'est jamais modifiée par la métrique.
+    let with = build_ffmpeg_args(&fixture_job()).0;
+    let without = build_ffmpeg_args(&j).0;
+    assert_eq!(with, without);
 }
 
 #[test]

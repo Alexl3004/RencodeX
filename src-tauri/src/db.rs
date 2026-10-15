@@ -98,26 +98,44 @@ pub async fn init() -> Result<(), String> {
         }
     };
 
-    // Migrations DDL via fichier SQL embarqué.
-    // Le ALTER TABLE pour encode_secs est isolé et géré séparément (idempotent).
-    let sql = include_str!("migrations/m20240101_000001_init.sql");
-    for statement in sql.split(';').map(str::trim).filter(|s: &&str| !s.is_empty()) {
-        let is_alter_col = statement.contains("ALTER TABLE") && statement.contains("ADD COLUMN");
-        let result = sea_orm::ConnectionTrait::execute_unprepared(&db, statement).await;
-        if let Err(e) = result {
-            // ALTER TABLE échoue si la colonne existe déjà (base déjà migrée) :
-            // on ignore cette erreur précise, on panique sur tout le reste.
-            if is_alter_col && e.to_string().contains("duplicate column") {
-                // Colonne déjà présente → rien à faire.
-            } else {
-                return Err(format!("Erreur lors de la migration de la base de données : {e}"));
-            }
-        }
-    }
+    apply_migrations(&db).await?;
 
     DB.set(db).map_err(|_| "Base de données déjà initialisée".to_string())?;
 
     migrate_from_json().await;
+    Ok(())
+}
+
+/// Migrations DDL embarquées, appliquées dans l'ordre à chaque démarrage.
+/// Toutes sont idempotentes (`CREATE … IF NOT EXISTS`, `ALTER … ADD COLUMN` ignoré si présent).
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/m20240101_000001_init.sql"),
+    include_str!("migrations/m20240101_000002_quality_metric.sql"),
+];
+
+/// Applique `MIGRATIONS` sur `db` (publique : les tests l'appliquent sur une base en mémoire).
+pub async fn apply_migrations(db: &DatabaseConnection) -> Result<(), String> {
+    for sql in MIGRATIONS {
+        // Les lignes de commentaire sont retirées AVANT le découpage sur `;` : un `;` dans un
+        // commentaire casserait sinon l'instruction.
+        let cleaned: String = sql
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("--"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for statement in cleaned.split(';').map(str::trim).filter(|s: &&str| !s.is_empty()) {
+            let is_alter_col = statement.contains("ALTER TABLE") && statement.contains("ADD COLUMN");
+            let result = sea_orm::ConnectionTrait::execute_unprepared(db, statement).await;
+            if let Err(e) = result {
+                // ALTER TABLE échoue si la colonne existe déjà (base déjà migrée) :
+                // on ignore cette erreur précise, on échoue sur tout le reste.
+                if is_alter_col && e.to_string().contains("duplicate column") {
+                    continue;
+                }
+                return Err(format!("Erreur lors de la migration de la base de données : {e}"));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -288,6 +306,8 @@ pub async fn load_stats_from_db() -> Result<Stats, sea_orm::DbErr> {
                 ratio_pct:  s.ratio_pct,
                 saved_mb:   s.saved_mb,
                 encode_secs: s.encode_secs,
+                quality_metric: s.quality_metric,
+                quality_score:  s.quality_score,
             })
             .collect(),
         extract_sessions: extract_rows
@@ -343,6 +363,8 @@ pub async fn save_stats_to_db(s: &Stats) -> Result<(), sea_orm::DbErr> {
                 ratio_pct: Set(session.ratio_pct),
                 saved_mb: Set(session.saved_mb),
                 encode_secs: Set(session.encode_secs),
+                quality_metric: Set(session.quality_metric.clone()),
+                quality_score: Set(session.quality_score),
                 ..Default::default()
             }
             .insert(conn())
@@ -434,6 +456,7 @@ pub async fn reset_stats_in_db() -> Result<(), sea_orm::DbErr> {
 /// un crash ou une annulation ultérieure ne fait pas perdre l'historique.
 /// Alimente l'estimation de taille « à réglages identiques » (`commands::disk`).
 /// Sans effet si la base n'est pas initialisée ou si les tailles sont inexploitables.
+#[allow(dead_code)]
 #[allow(clippy::too_many_arguments)]
 pub async fn record_encoded_file(
     name: &str,
@@ -446,6 +469,50 @@ pub async fn record_encoded_file(
     video_mode: &str,
 ) -> Result<(), sea_orm::DbErr> {
     let Some(db) = DB.get() else { return Ok(()) };
+    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, None, None).await
+}
+
+/// Variante avec score de qualité (`metric` : `"vmaf"` | `"ssim"`, `score` : valeur obtenue).
+/// Un score sans métrique valide, ou non fini, est ignoré (jamais de valeur incohérente en base).
+#[allow(clippy::too_many_arguments)]
+pub async fn record_encoded_file_with_quality(
+    name: &str,
+    original_mb: f64,
+    encoded_mb: f64,
+    duration_s: f64,
+    encode_secs: f64,
+    crf: u32,
+    preset: &str,
+    video_mode: &str,
+    metric: Option<&str>,
+    score: Option<f32>,
+) -> Result<(), sea_orm::DbErr> {
+    let Some(db) = DB.get() else { return Ok(()) };
+    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, metric, score).await
+}
+
+/// Cœur de l'insertion, sur une connexion explicite (utilisable avec une base de test).
+#[allow(clippy::too_many_arguments)]
+pub async fn insert_encoded_file(
+    db: &DatabaseConnection,
+    name: &str,
+    original_mb: f64,
+    encoded_mb: f64,
+    duration_s: f64,
+    encode_secs: f64,
+    crf: u32,
+    preset: &str,
+    video_mode: &str,
+    metric: Option<&str>,
+    score: Option<f32>,
+) -> Result<(), sea_orm::DbErr> {
+    // Métrique canonique ; le score n'est conservé que s'il l'accompagne et est fini.
+    let metric = match crate::services::quality::QualityMetric::parse(metric) {
+        crate::services::quality::QualityMetric::None => None,
+        m => Some(m.as_str().to_string()),
+    };
+    let score = score.filter(|s| s.is_finite());
+    let (metric, score) = if metric.is_some() && score.is_some() { (metric, score) } else { (metric, None) };
     if !(original_mb.is_finite() && original_mb > 0.0 && encoded_mb.is_finite() && encoded_mb > 0.0) {
         return Ok(());
     }
@@ -462,6 +529,8 @@ pub async fn record_encoded_file(
         crf: Set(crf as i32),
         preset: Set(preset.to_string()),
         video_mode: Set(video_mode.to_string()),
+        quality_metric: Set(metric),
+        quality_score: Set(score),
         ..Default::default()
     }
     .insert(db)
@@ -491,6 +560,8 @@ pub async fn load_encoded_files_from_db(limit: u64) -> Result<Vec<EncodedFileRow
             crf: r.crf,
             preset: r.preset,
             video_mode: r.video_mode,
+            quality_metric: r.quality_metric,
+            quality_score: r.quality_score,
         })
         .collect())
 }

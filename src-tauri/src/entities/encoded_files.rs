@@ -16,6 +16,8 @@ pub struct Model {
     pub crf: i32,
     pub preset: String,
     pub video_mode: String,
+    pub quality_metric: Option<String>,
+    pub quality_score: Option<f32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

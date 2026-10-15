@@ -17,6 +17,9 @@ interface EncodeSession {
   ratio_pct:   number;
   saved_mb:    number;
   encode_secs: number;
+  /** Score de qualité moyen de la session ; absents si aucun fichier n'a été noté. */
+  quality_metric?: "vmaf" | "ssim";
+  quality_score?:  number;
 }
 
 // ── Session d'extraction ───────────────────────────────────────────────────
@@ -190,6 +193,10 @@ function createStats() {
         ratio_pct:   sessionRatio,
         saved_mb:    Math.max(0, sessionOriginalMb - sessionEncodedMb),
         encode_secs: summary.total_secs,
+        // Clés ajoutées seulement si un score existe : la session reste identique à avant sinon.
+        ...(summary.quality_metric && typeof summary.quality_score === "number"
+          ? { quality_metric: summary.quality_metric, quality_score: summary.quality_score }
+          : {}),
       };
       encodeSessions = [newSession, ...encodeSessions].slice(0, MAX_SESSIONS);
     }

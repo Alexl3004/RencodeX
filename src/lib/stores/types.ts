@@ -314,6 +314,8 @@ export interface EncodeJob {
   source_action: SourceAction;
   /** Dossier de déplacement (`source_action === "move"`) : relatif = à côté de la source, absolu = tel quel, vide = `_originals`. */
   source_move_dir: string;
+  /** Score de qualité calculé après l'encodage : `"none"` (défaut) | `"vmaf"` | `"ssim"`. */
+  quality_metric: QualityMetric;
 }
 
 export interface ProgressEvent {
@@ -372,6 +374,13 @@ export interface SizeGuardHit {
 export type SourceAction = "keep" | "move" | "trash";
 export const SOURCE_ACTIONS: readonly SourceAction[] = ["keep", "move", "trash"];
 
+/** Métrique de qualité post-encodage (comparaison sortie / source). `"none"` = désactivée. */
+export type QualityMetric = "none" | "vmaf" | "ssim";
+/** Métrique effectivement rapportée dans un résultat (jamais `"none"` : pas de score = champ absent). */
+export type ScoredQualityMetric = Exclude<QualityMetric, "none">;
+export const QUALITY_METRICS: readonly QualityMetric[] = ["none", "vmaf", "ssim"];
+export const DEFAULT_QUALITY_METRIC: QualityMetric = "none";
+
 /** moved / trashed = faite · kept = volontairement non faite (vérification pas OK…) · failed = tentée, impossible. */
 export type SourceActionOutcome = "moved" | "trashed" | "kept" | "failed";
 
@@ -402,6 +411,10 @@ export interface FileResult {
   size_guard?: SizeGuardHit;
   /** Action sur la source ; absent = aucune action configurée (défaut), vérification désactivée ou fichier non encodé. */
   source_action?: SourceActionResult;
+  /** Métrique du score ci-dessous (`"vmaf"` | `"ssim"`) ; absent = calcul non demandé (défaut). */
+  quality_metric?: ScoredQualityMetric;
+  /** Score obtenu (VMAF 0–100, SSIM 0–1) ; absent = non demandé, non calculable ou en échec. */
+  quality_score?: number;
 }
 
 export interface EncodeSummary {
@@ -409,6 +422,9 @@ export interface EncodeSummary {
   total_original_mb: number;
   total_encoded_mb: number;
   total_secs: number;
+  /** Métrique de la session et score MOYEN des fichiers notés ; absents si aucun score. */
+  quality_metric?: ScoredQualityMetric;
+  quality_score?: number;
 }
 
 export interface CleanedName {

@@ -49,7 +49,9 @@ mod db_reset {
             files       INTEGER NOT NULL DEFAULT 0,
             ratio_pct   REAL    NOT NULL DEFAULT 0.0,
             saved_mb    REAL    NOT NULL DEFAULT 0.0,
-            encode_secs REAL    NOT NULL DEFAULT 0.0
+            encode_secs REAL    NOT NULL DEFAULT 0.0,
+            quality_metric TEXT,
+            quality_score  REAL
         );
         CREATE TABLE IF NOT EXISTS extract_sessions (
             id     INTEGER PRIMARY KEY AUTOINCREMENT,

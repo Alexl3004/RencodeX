@@ -383,6 +383,8 @@ fn file_result_payload_is_unchanged_when_no_action_is_configured() {
         verify: None,
         size_guard: None,
         source_action: None,
+        quality_metric: None,
+        quality_score: None,
     };
     let v = serde_json::to_value(&fr).unwrap();
     assert!(v.get("source_action").is_none());

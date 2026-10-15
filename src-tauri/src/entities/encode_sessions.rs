@@ -10,6 +10,8 @@ pub struct Model {
     pub ratio_pct: f64,
     pub saved_mb: f64,
     pub encode_secs: f64,
+    pub quality_metric: Option<String>,
+    pub quality_score: Option<f32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

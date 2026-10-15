@@ -7,6 +7,8 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatTime, gainPct } from "$lib/utils";
   import VerifySummary from "$components/verify/VerifySummary.svelte";
+  import QualitySummary from "$components/verify/QualitySummary.svelte";
+  import { summarizeQuality } from "$lib/stores/encoding/qualityMetric";
   import { summarizeVerify } from "$lib/stores/encoding/verify";
   import {
     computeExtractPercent,
@@ -272,6 +274,10 @@
       {#if summarizeVerify(s.files).total > 0}
         <span class="sep" aria-hidden="true"></span>
         <VerifySummary results={s.files} />
+      {/if}
+      {#if summarizeQuality(s.files)}
+        <span class="sep" aria-hidden="true"></span>
+        <QualitySummary results={s.files} />
       {/if}
       {#if view.failed.length > 0 || view.allOk}
       <span class="sep" aria-hidden="true"></span>

@@ -13,6 +13,8 @@ export interface EncodedFileRow {
   crf:         number;   // 0 sur les anciennes lignes
   preset:      string;   // "" sur les anciennes lignes
   video_mode:  string;   // "encode" | "copy" | "" (anciennes lignes)
+  quality_metric?: string | null; // "vmaf" | "ssim" | null (non calculé / anciennes lignes)
+  quality_score?:  number | null; // VMAF 0–100, SSIM 0–1 ; null si non calculé
 }
 
 export type ModeFilter = "all" | "encode" | "copy";
