@@ -3,6 +3,7 @@
   durée totale. Actions : « Réessayer les échecs » (retry par fichier existant) et
   « Retirer les terminés » (annulable depuis la notification).
   S'ouvre à la fin d'un lot de plusieurs fichiers, depuis le toast « Terminé » ou le footer.
+  « Rapport » exporte la vérification de tout le lot (CSV / JSON / HTML).
   Un clic sur une ligne qui a un rapport ouvre le rapport de vérification détaillé.
 -->
 <script lang="ts">
@@ -15,7 +16,10 @@
   import { outputName } from "$lib/stores/encoding/progressView";
   import { formatSize, formatTime } from "$lib/utils";
   import { draggable } from "$lib/actions/draggable";
-  import { X, ListChecks, RotateCcw, Eraser } from "@lucide/svelte";
+  import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "$lib/stores/encoding/verifyExport";
+  import { saveVerifyExport } from "$lib/stores/encoding/verifyExportSave";
+  import type { FileResult } from "$lib/stores/types";
+  import { X, ListChecks, RotateCcw, Eraser, Download } from "@lucide/svelte";
 
   type Props = { onclose: () => void };
   let { onclose }: Props = $props();
@@ -26,14 +30,22 @@
   };
 
   let summary = $derived(encoder.summary);
-  let view = $derived(
-    summary
-      ? buildBatchSummary(summary, (r) => {
-          const f = encoder.files.find((x) => x.path === r.path || x.filename === r.name);
-          return f ? outputName(f) : r.name;
-        })
-      : null,
-  );
+  // Nom de sortie courant (celui du tableau) plutôt que le nom brut du backend.
+  function nameOf(r: FileResult): string {
+    const f = encoder.files.find((x) => x.path === r.path || x.filename === r.name);
+    return f ? outputName(f) : r.name;
+  }
+  let view = $derived(summary ? buildBatchSummary(summary, nameOf) : null);
+
+  // Export du rapport de vérification du lot (CSV / JSON / HTML).
+  let exportable = $derived(summary ? hasAnyReport(summary) : false);
+  let exporting = $state<VerifyExportFormat | null>(null);
+  async function exportReport(format: VerifyExportFormat) {
+    if (!summary || exporting) return;
+    exporting = format;
+    try { await saveVerifyExport(format, summary, nameOf); }
+    finally { exporting = null; }
+  }
 
   let showOk = $state(false);
   let problemRows = $derived(view?.rows.filter((r) => r.kind !== "ok") ?? []);
@@ -202,7 +214,15 @@
   </div>
 
   <div class="actions">
-    <span class="hint">Échap pour fermer</span>
+    <div class="export-grp" role="group" aria-label="Exporter le rapport de vérification du lot">
+      <span class="export-lbl"><Download class="w-3 h-3" /> Rapport</span>
+      {#each VERIFY_EXPORT_FORMATS as f}
+        <button type="button" class="act-btn" onclick={() => exportReport(f)} disabled={!exportable || exporting !== null}
+          title={exportable ? `Exporter le rapport de vérification du lot en ${VERIFY_EXPORT_MIME_LABEL[f]}` : "Aucun rapport : la vérification était désactivée pour ce lot"}>
+          {exporting === f ? "…" : VERIFY_EXPORT_MIME_LABEL[f]}
+        </button>
+      {/each}
+    </div>
     <div class="actions-right">
       <button type="button" class="act-btn" onclick={clearDone} disabled={doneCount === 0 || busy}
         title="Retire de la liste les fichiers terminés (annulable)">
@@ -292,7 +312,8 @@
   .more:hover { color: var(--color-accent); border-color: var(--color-accent); }
 
   .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--color-border); background: var(--color-surface); flex-shrink: 0; }
-  .hint { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext); opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .export-grp { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .export-lbl { display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
   .actions-right { display: flex; align-items: center; gap: 6px; }
   .act-btn { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext); cursor: pointer; white-space: nowrap; }
   .act-btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
@@ -302,14 +323,14 @@
   @container bs (max-width: 460px) {
     .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .win-body { padding: 8px; gap: 8px; }
-    .hint { display: none; }
-    .actions { justify-content: flex-end; }
+    .actions { flex-wrap: wrap; justify-content: flex-end; }
+    .export-grp { width: 100%; }
+    .export-grp .act-btn { flex: 1; justify-content: center; }
     .actions-right { width: 100%; }
     .act-btn { flex: 1; justify-content: center; }
   }
   @media (max-height: 520px) {
     .win-body { gap: 6px; padding: 6px 8px; }
-    .hint { display: none; }
   }
   :is(.more, .act-btn, .win-btn, .mini):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 </style>
