@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { VideoMode, OutputExistsPolicy } from "../types";
+import type { VideoMode, OutputExistsPolicy, SizeGuardMode } from "../types";
 import { OUTPUT_EXISTS_POLICIES } from "../types";
 import type {
   YearFormat,
@@ -62,6 +62,7 @@ import {
   DEFAULT_VERIFY_TOL_SECS,
   sanitizeTolerance,
 } from "../encoding/verify";
+import { DEFAULT_SIZE_GUARD_MODE, isSizeGuardMode, sanitizeSizeGuardMode } from "../encoding/sizeGuard";
 import {
   DEFAULT_CHAPTERS_MODE,
   DEFAULT_METADATA_MODE,
@@ -598,6 +599,8 @@ function createPrefsStore() {
   let verifyEnabled          = $state(false);
   let verifyDurationTolSecs  = $state(DEFAULT_VERIFY_TOL_SECS);
   let verifyDurationTolPct   = $state(DEFAULT_VERIFY_TOL_PCT);
+  // Garde-fou « sortie ≥ source » (global, hors préréglages). "off" = comportement historique.
+  let sizeGuardMode          = $state<SizeGuardMode>(DEFAULT_SIZE_GUARD_MODE);
 
   // Préréglages d'encodage créés par l'utilisateur (localStorage)
   let customPresets = $state<EncodePreset[]>(
@@ -677,6 +680,7 @@ function createPrefsStore() {
       verify_enabled:          verifyEnabled,
       verify_duration_tol_secs: verifyDurationTolSecs,
       verify_duration_tol_pct:  verifyDurationTolPct,
+      size_guard_mode:         sizeGuardMode,
       sub_extract_format:      subExtractFormat,
       sub_extract_naming:      subExtractNaming,
       sub_extract_path_mode:   subExtractPathMode,
@@ -746,6 +750,7 @@ function createPrefsStore() {
         verify_enabled?: boolean;
         verify_duration_tol_secs?: number;
         verify_duration_tol_pct?: number;
+        size_guard_mode?: string;
         sub_extract_format?: string;
         sub_extract_naming?: string;
         sub_extract_path_mode?: string;
@@ -903,6 +908,7 @@ function createPrefsStore() {
       verifyEnabled         = p.verify_enabled === true;
       verifyDurationTolSecs = sanitizeTolerance(p.verify_duration_tol_secs, DEFAULT_VERIFY_TOL_SECS);
       verifyDurationTolPct  = sanitizeTolerance(p.verify_duration_tol_pct, DEFAULT_VERIFY_TOL_PCT);
+      sizeGuardMode         = sanitizeSizeGuardMode(p.size_guard_mode);
       if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
         subExtractFormat = p.sub_extract_format;
       if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")
@@ -1420,6 +1426,12 @@ function createPrefsStore() {
     verifyDurationTolPct = v;
     schedule();
   }
+  /** Valeur inconnue ignorée : le mode courant est conservé. */
+  function setSizeGuardMode(v: SizeGuardMode) {
+    if (!isSizeGuardMode(v)) return;
+    sizeGuardMode = v;
+    schedule();
+  }
 
   function setSubExtractFormat(v: SubExtractFormat)    { subExtractFormat = v;     schedule(); }
   function setSubExtractNaming(v: SubExtractNaming)    { subExtractNaming = v;     schedule(); }
@@ -1576,6 +1588,7 @@ function createPrefsStore() {
     verifyEnabled         = false;
     verifyDurationTolSecs = DEFAULT_VERIFY_TOL_SECS;
     verifyDurationTolPct  = DEFAULT_VERIFY_TOL_PCT;
+    sizeGuardMode         = DEFAULT_SIZE_GUARD_MODE;
 
     seasonEpisodeFormat  = "S01E01";
     episodeFormat        = "EP1180";
@@ -1685,6 +1698,7 @@ function createPrefsStore() {
     get verifyEnabled()          { return verifyEnabled; },
     get verifyDurationTolSecs()  { return verifyDurationTolSecs; },
     get verifyDurationTolPct()   { return verifyDurationTolPct; },
+    get sizeGuardMode()          { return sizeGuardMode; },
     get subExtractFormat()     { return subExtractFormat; },
     get subExtractNaming()     { return subExtractNaming; },
     get subExtractPathMode()   { return subExtractPathMode; },
@@ -1779,6 +1793,7 @@ function createPrefsStore() {
     setVerifyEnabled,
     setVerifyDurationTolSecs,
     setVerifyDurationTolPct,
+    setSizeGuardMode,
     setSubExtractFormat,
     setSubExtractNaming,
     setSubExtractPathMode,

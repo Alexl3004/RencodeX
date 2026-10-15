@@ -1255,6 +1255,7 @@ pub async fn start_encoding(
                 status: "cancelled".to_string(),
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0, error_msg: None,
                 verify: None,
+                size_guard: None,
             });
             idx += 1;
             continue;
@@ -1330,6 +1331,7 @@ pub async fn start_encoding(
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0,
                 error_msg: if only_exists { None } else { Some(reason.to_string()) },
                 verify: None,
+                size_guard: None,
             });
             idx += 1;
             continue;
@@ -1380,6 +1382,7 @@ pub async fn start_encoding(
                     duration_secs: 0.0, encode_secs: 0.0,
                     error_msg: Some(e.to_string()),
                     verify: None,
+                    size_guard: None,
                 });
                 continue;
             }
@@ -1413,6 +1416,7 @@ pub async fn start_encoding(
                 duration_secs: 0.0, encode_secs: 0.0,
                 error_msg: None,
                 verify: None,
+                size_guard: None,
             });
             continue;
         }
@@ -1643,6 +1647,47 @@ pub async fn start_encoding(
                 .unwrap_or(0.0)
         } else { 0.0 };
 
+        // Garde-fou « sortie ≥ source » (désactivé par défaut). Placé AVANT la vérification :
+        // une sortie supprimée n'a plus rien à vérifier. Seule la SORTIE peut être supprimée,
+        // jamais la source (et jamais si les deux chemins désignent le même fichier).
+        let mut size_hit = if ok {
+            crate::services::size_guard::evaluate(&job.size_guard_mode, &job.video_mode, original_mb, encoded_mb)
+        } else { None };
+        if let Some(hit) = size_hit.as_mut() {
+            let mut warn_msg: Option<String> = None;
+            if hit.discarded {
+                let can_delete = !same_path(&job.input_path, &job.output_path);
+                if can_delete && delete_partial_output(&job.output_path) {
+                    let _ = app.emit("partial-file-deleted", serde_json::json!({
+                        "path": job.output_path,
+                        "name": filename_of(&job.output_path),
+                    }));
+                } else {
+                    // Suppression impossible (fichier verrouillé…) : on garde la sortie et on prévient.
+                    hit.discarded = false;
+                    warn_msg = Some(format!(
+                        "{} Suppression impossible : la sortie est conservée.",
+                        crate::services::size_guard::message(&file_name, hit)
+                    ));
+                }
+            } else {
+                warn_msg = Some(crate::services::size_guard::message(&file_name, hit));
+            }
+            if let Some(message) = warn_msg {
+                let _ = app.emit("encode-warning", serde_json::json!({
+                    "job_id":  job.job_id,
+                    "file":    job.input_path,
+                    "message": message,
+                }));
+            }
+        }
+        let guard_discarded = size_hit.as_ref().map_or(false, |h| h.discarded);
+        // Une sortie supprimée n'est ni un succès ni une erreur : le fichier est « ignoré »,
+        // sans historique, sans notification d'échec, et ne compte pas dans les totaux.
+        let ok = ok && !guard_discarded;
+        let skipped = skipped || guard_discarded;
+        let encoded_mb = if guard_discarded { 0.0 } else { encoded_mb };
+
         // Vérification post-encodage (désactivée par défaut) : seulement pour un fichier
         // réellement encodé. ffprobe est bloquant → hors du runtime async. Un résultat
         // `None` (vérification off, ou tâche avortée) n'affiche aucun badge : elle ne doit
@@ -1741,6 +1786,12 @@ pub async fn start_encoding(
                     file_name, gain, original_mb, encoded_mb,
                 ))
                 .show();
+        } else if guard_discarded {
+            let _ = app.notification()
+                .builder()
+                .title("↩ Sortie supprimée")
+                .body(&format!("{} — pas plus légère que la source, source conservée", file_name))
+                .show();
         } else if cancelled {
             let _ = app.notification()
                 .builder()
@@ -1772,6 +1823,7 @@ pub async fn start_encoding(
             original_mb, encoded_mb, duration_secs: file_duration, encode_secs: elapsed,
             error_msg: if ok || cancelled || skipped { None } else { ffmpeg_stderr.clone() },
             verify: verify_report.clone(),
+            size_guard: size_hit.clone(),
         });
 
         let _ = app.emit("encode-file-done", serde_json::json!({
@@ -1786,6 +1838,7 @@ pub async fn start_encoding(
             "encoded_mb":  encoded_mb,
             "encode_secs": elapsed,
             "verify":      verify_report,
+            "size_guard":  size_hit,
             "error_msg":   if ok || cancelled || skipped { serde_json::Value::Null }
                            else { serde_json::Value::String(
                                ffmpeg_stderr.clone().unwrap_or_default()
@@ -1800,8 +1853,10 @@ pub async fn start_encoding(
 
     // Résumé global
     let success_count = results.iter().filter(|r| r.status == "ok").count();
-    let total_original: f64 = results.iter().map(|r| r.original_mb).sum();
-    let total_encoded: f64 = results.iter().map(|r| r.encoded_mb).sum();
+    // Un fichier dont la sortie a été supprimée (garde-fou taille) ne doit pas gonfler le gain.
+    let counted = |r: &&FileResult| !r.size_guard.as_ref().map_or(false, |h| h.discarded);
+    let total_original: f64 = results.iter().filter(counted).map(|r| r.original_mb).sum();
+    let total_encoded: f64 = results.iter().filter(counted).map(|r| r.encoded_mb).sum();
     let gain_pct = if total_original > 0.0 {
         100.0 * (total_original - total_encoded) / total_original
     } else { 0.0 };

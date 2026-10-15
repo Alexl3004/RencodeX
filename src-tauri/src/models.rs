@@ -437,6 +437,11 @@ pub struct EncodeJob {
     /// Tolérance d'écart de durée, en % de la durée source (voir ci-dessus).
     #[serde(default = "default_verify_tol_pct")]
     pub verify_duration_tol_pct: f64,
+    /// Garde-fou « sortie ≥ source » : `"off"` (défaut = comportement historique) | `"warn"`
+    /// (garde la sortie, avertit) | `"discard"` (supprime la sortie, la source n'est jamais touchée).
+    /// Ne s'applique qu'au réencodage vidéo (voir `services::size_guard`).
+    #[serde(default = "default_size_guard_mode")]
+    pub size_guard_mode: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -500,6 +505,18 @@ pub struct FileResult {
     /// encodé (ignoré / annulé / en erreur) : aucun badge n'est alors affiché.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verify: Option<VerifyReport>,
+    /// Garde-fou « sortie ≥ source » déclenché pour ce fichier. `None` = non déclenché (défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_guard: Option<SizeGuardHit>,
+}
+
+/// Le garde-fou « sortie ≥ source » s'est déclenché.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct SizeGuardHit {
+    /// `true` = sortie supprimée (mode `discard`) ; `false` = conservée avec avertissement (`warn`).
+    pub discarded: bool,
+    pub original_mb: f64,
+    pub encoded_mb: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -703,6 +720,9 @@ pub struct EncodingPrefs {
     /// Tolérance de durée en % de la durée source (voir `EncodeJob::verify_duration_tol_pct`).
     #[serde(default = "default_verify_tol_pct")]
     pub verify_duration_tol_pct: f64,
+    /// Garde-fou taille de sortie : "off" (défaut) | "warn" | "discard" (voir `EncodeJob::size_guard_mode`).
+    #[serde(default = "default_size_guard_mode")]
+    pub size_guard_mode: String,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -811,6 +831,7 @@ fn default_metadata_mode() -> String { "keep".to_string() }
 fn default_attachments_mode() -> String { "remove".to_string() }
 fn default_verify_tol_secs() -> f64 { 2.0 }
 fn default_verify_tol_pct() -> f64 { 1.0 }
+fn default_size_guard_mode() -> String { "off".to_string() }
 fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
@@ -856,6 +877,7 @@ impl Default for EncodingPrefs {
             verify_enabled: false,
             verify_duration_tol_secs: default_verify_tol_secs(),
             verify_duration_tol_pct: default_verify_tol_pct(),
+            size_guard_mode: default_size_guard_mode(),
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),

@@ -42,7 +42,7 @@
     {
       label: "Contrôle",
       tabs: [
-        { id: "verify",    label: "Vérification", icon: ShieldCheck, desc: "Durée, pistes & lecture" },
+        { id: "verify",    label: "Vérification", icon: ShieldCheck, desc: "Fichier produit & taille" },
       ],
     },
   ];

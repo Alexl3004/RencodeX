@@ -64,5 +64,6 @@
   "sub_order": [],
   "verify_enabled": true,
   "verify_duration_tol_secs": 5,
-  "verify_duration_tol_pct": 0.5
+  "verify_duration_tol_pct": 0.5,
+  "size_guard_mode": "discard"
 }

@@ -17,6 +17,7 @@ import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
 import { cloneTrackEdits } from "./trackEdits";
 import { preflightDiskSpace } from "./diskSpace";
 import { formatFailureLog } from "./errorExplain";
+import { sizeGuardSkipReason } from "./sizeGuard";
 import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
@@ -146,7 +147,12 @@ function createEncodingStore() {
         // Garde le message FFmpeg sur la ligne (sinon il faut passer par les logs).
         // Défini même s'il est vide : c'est ce qui rend l'échec « rejouable ».
         updated.error_msg = newStatus === "error" ? String(p.error_msg ?? "") : undefined;
-        updated.skip_reason = undefined;
+        // Garde-fou taille (mode « supprimer ») : la raison rend le fichier « rejouable »
+        // (voir failedFiles) et s'affiche sur la ligne ; sinon pas de raison.
+        updated.skip_reason =
+          p.status === "skipped" && p.size_guard?.discarded
+            ? sizeGuardSkipReason(p.size_guard)
+            : undefined;
         updated.video_copy = p.status === "ok" && copyJobIds.has(p.job_id) ? true : undefined;
         return updated;
       });
@@ -173,7 +179,12 @@ function createEncodingStore() {
           "success",
         );
       } else if (p.status === "skipped") {
-        log(`⏭ ${p.name} — ignoré`, "warn");
+        log(
+          p.size_guard?.discarded
+            ? `↩ ${p.name} — ${sizeGuardSkipReason(p.size_guard)}`
+            : `⏭ ${p.name} — ignoré`,
+          "warn",
+        );
       } else {
         // Une ligne de résumé ; le stderr complet reste consultable en le dépliant.
         const failure = formatFailureLog(p.name, p.error_msg);
@@ -370,6 +381,8 @@ function createEncodingStore() {
       verify_enabled:          prefs.verifyEnabled,
       verify_duration_tol_secs: prefs.verifyDurationTolSecs,
       verify_duration_tol_pct:  prefs.verifyDurationTolPct,
+      // Garde-fou « sortie ≥ source » : réglage global (hors préréglages), "off" par défaut.
+      size_guard_mode:         prefs.sizeGuardMode,
     };
   }
 

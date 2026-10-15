@@ -32,6 +32,7 @@ const { filesStore } = await import("../files/files.store.svelte");
 const { prefs } = await import("../prefs/prefs.store.svelte");
 import {
   ATTACHMENTS_MODES,
+  SIZE_GUARD_MODES,
   CHAPTERS_MODES,
   ENCODER_TAG_MODES,
   METADATA_MODES,
@@ -103,6 +104,7 @@ beforeEach(() => {
   prefs.setVerifyEnabled(false);
   prefs.setVerifyDurationTolSecs(2);
   prefs.setVerifyDurationTolPct(1);
+  prefs.setSizeGuardMode("off");
 });
 
 describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.json", () => {
@@ -386,5 +388,33 @@ describe("vérification post-encodage dans le job", () => {
     expect(job.verify_enabled).toBe(true);
     expect(job.verify_duration_tol_secs).toBe(5);
     expect(job.verify_duration_tol_pct).toBe(0.5);
+  });
+});
+
+describe("garde-fou taille de sortie dans le job", () => {
+  it("la fixture n'utilise qu'une valeur valide, NON par défaut", () => {
+    expect(SIZE_GUARD_MODES).toContain(contract.size_guard_mode);
+    expect(contract.size_guard_mode).not.toBe("off");
+  });
+
+  it("par défaut : comportement historique (aucun garde-fou)", async () => {
+    const job = await wireJob();
+    expect(job.size_guard_mode).toBe("off");
+  });
+
+  it("transmet le réglage global (discard)", async () => {
+    prefs.setSizeGuardMode("discard");
+    expect((await wireJob()).size_guard_mode).toBe("discard");
+  });
+
+  it("transmet le réglage global (warn)", async () => {
+    prefs.setSizeGuardMode("warn");
+    expect((await wireJob()).size_guard_mode).toBe("warn");
+  });
+
+  it("une valeur inconnue est ignorée : le mode courant est conservé", async () => {
+    prefs.setSizeGuardMode("warn");
+    prefs.setSizeGuardMode("delete" as never);
+    expect((await wireJob()).size_guard_mode).toBe("warn");
   });
 });

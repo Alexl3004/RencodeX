@@ -10,3 +10,4 @@ pub mod disk_space;
 pub mod default_audio;
 pub mod power;
 pub mod verify;
+pub mod size_guard;

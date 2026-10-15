@@ -49,4 +49,8 @@ describe("index Encodage › Vérification", () => {
     expect(searchEncoding("ffprobe").some((e) => e.tab === "verify")).toBe(true);
     expect(searchEncoding("tolerance duree").some((e) => e.tab === "verify")).toBe(true);
   });
+  it("trouve le garde-fou de taille (poids, plus lourd…)", () => {
+    expect(searchEncoding("plus lourd").some((e) => e.tab === "verify" && e.label.includes("taille"))).toBe(true);
+    expect(searchEncoding("garde-fou").some((e) => e.tab === "verify")).toBe(true);
+  });
 });

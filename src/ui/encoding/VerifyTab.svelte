@@ -1,11 +1,14 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
   import { parseTolerance } from "$lib/stores/encoding/verify";
+  import { SIZE_GUARD_OPTIONS } from "$lib/stores/encoding/sizeGuard";
   import { Info } from "@lucide/svelte";
 
   let enabled = $derived(encoder.verifyEnabled);
   let tolSecs = $derived(encoder.verifyDurationTolSecs);
   let tolPct  = $derived(encoder.verifyDurationTolPct);
+  let sizeGuard = $derived(encoder.sizeGuardMode);
+  let sizeGuardDesc = $derived(SIZE_GUARD_OPTIONS.find((o) => o.id === sizeGuard)?.desc ?? "");
 
   /** Saisie invalide (vide, négative…) : on ignore et on remet la valeur courante dans le champ. */
   function commit(e: Event, apply: (v: number) => void, current: number) {
@@ -76,6 +79,37 @@
     </fieldset>
   </div>
 
+  <div class="card">
+    <div class="field">
+      <div class="field-head">
+        <span class="field-title" id="size-guard-title">Taille de la sortie</span>
+        <span class="field-hint">Garde-fou « sortie ≥ source »</span>
+      </div>
+      <div class="seg" role="radiogroup" aria-labelledby="size-guard-title">
+        {#each SIZE_GUARD_OPTIONS as o (o.id)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={sizeGuard === o.id}
+            class="seg-btn"
+            class:seg-btn--on={sizeGuard === o.id}
+            class:seg-btn--danger={sizeGuard === o.id && o.id === "discard"}
+            onclick={() => encoder.setSizeGuardMode(o.id)}>{o.label}</button
+          >
+        {/each}
+      </div>
+      <p class="current">{sizeGuardDesc}</p>
+      <p class="note">
+        <Info class="w-3 h-3" />
+        <span>
+          Ne s'applique qu'au réencodage vidéo : une copie (remux) donne une taille voisine de la source,
+          sans que ce soit un échec. Seule la sortie peut être supprimée, jamais la source ; un fichier
+          supprimé est marqué « ignoré » et peut être relancé avec « Réessayer ».
+        </span>
+      </p>
+    </div>
+  </div>
+
   <p class="note">
     <Info class="w-3 h-3" />
     <span>
@@ -107,6 +141,21 @@
 
   .note { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
   .note :global(svg) { flex-shrink: 0; margin-top: 3px; }
+
+  .field-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; }
+  .seg { display: flex; width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-panel); }
+  .seg-btn {
+    flex: 1 1 0; min-width: 0; padding: 5px 10px; border: none; background: transparent; cursor: pointer;
+    color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
+  }
+  .seg-btn + .seg-btn { border-left: 1px solid var(--color-border); }
+  .seg-btn:hover:not(.seg-btn--on) { color: var(--color-text); background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+  .seg-btn--on { color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel)); }
+  .seg-btn--on.seg-btn--danger { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel)); }
+  .current { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .seg-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+  @media (max-width: 560px) { .seg { flex-wrap: wrap; } .seg-btn { flex: 1 1 40%; } }
 
   :is(.toggle, .num):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>

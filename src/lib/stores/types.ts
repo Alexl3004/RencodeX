@@ -308,6 +308,8 @@ export interface EncodeJob {
   verify_duration_tol_secs: number;
   /** Tolérance d'écart de durée en % de la durée source. */
   verify_duration_tol_pct: number;
+  /** Garde-fou « sortie ≥ source ». `"off"` (défaut) = comportement historique. */
+  size_guard_mode: SizeGuardMode;
 }
 
 export interface ProgressEvent {
@@ -346,6 +348,20 @@ export interface VerifyReport {
   checks: VerifyCheck[];
 }
 
+// ─── Garde-fou taille de sortie ──────────────────────────────────────────────
+
+/** off = rien · warn = garde la sortie et avertit · discard = supprime la sortie (jamais la source). */
+export type SizeGuardMode = "off" | "warn" | "discard";
+export const SIZE_GUARD_MODES: readonly SizeGuardMode[] = ["off", "warn", "discard"];
+
+/** Le garde-fou s'est déclenché pour un fichier (miroir de `SizeGuardHit` côté Rust). */
+export interface SizeGuardHit {
+  /** true = sortie supprimée (fichier « ignoré ») ; false = sortie conservée avec avertissement. */
+  discarded: boolean;
+  original_mb: number;
+  encoded_mb: number;
+}
+
 export interface FileResult {
   job_id: string;
   path: string;
@@ -359,6 +375,8 @@ export interface FileResult {
   error_msg?: string;
   /** Vérification post-encodage ; absent = désactivée ou fichier non encodé (pas de badge). */
   verify?: VerifyReport;
+  /** Garde-fou taille déclenché ; absent = non déclenché (ou désactivé). */
+  size_guard?: SizeGuardHit;
 }
 
 export interface EncodeSummary {

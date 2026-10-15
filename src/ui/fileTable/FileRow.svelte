@@ -16,6 +16,7 @@
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import StatusPill from "./StatusPill.svelte";
   import VerifyBadge from "$components/verify/VerifyBadge.svelte";
+  import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
   import { AlertTriangle, CircleCheck, SlidersHorizontal } from "@lucide/svelte";
   import { dotPulse } from "ldrs";
@@ -251,13 +252,12 @@
       >
         <StatusPill tone="success">{statusLabel}</StatusPill>
         <span class="status-gain">
-          -{(
-            ((file.result.original_mb - file.result.encoded_mb) /
-              file.result.original_mb) *
-            100
-          ).toFixed(1)}%
+          {sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
         </span>
         <VerifyBadge report={file.result.verify} compact />
+        {#if file.result.size_guard}
+          <span class="size-guard-badge" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</span>
+        {/if}
         {#if file.video_copy}
           <span
             class="copy-done-badge"
@@ -277,7 +277,12 @@
     {/if}
 
     {#if file.status === "skipped" && file.skip_reason}
-      <div class="fail-summary fail-summary--note" title="Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Encodage › Conteneur.">
+      <div
+        class="fail-summary fail-summary--note"
+        title={file.skip_reason.startsWith("Sortie plus lourde")
+          ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CRF) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification."
+          : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Encodage › Conteneur."}
+      >
         <span class="fail-text">{file.skip_reason}</span>
       </div>
     {/if}
@@ -567,6 +572,18 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);
+    white-space: nowrap;
+    cursor: help;
+  }
+  .size-guard-badge {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.4;
+    padding: 0 6px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
+    background: color-mix(in srgb, var(--color-warning) 10%, var(--color-panel));
+    color: var(--color-warning);
     white-space: nowrap;
     cursor: help;
   }

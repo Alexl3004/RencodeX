@@ -140,6 +140,23 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     assert_eq!(j.stream_subtitle_rules["4"].target_codec, "srt");
 
     assert_eq!(j.streams[2].region.as_deref(), Some("FR"));
+
+    // Vérification post-encodage et garde-fou taille : valeurs NON par défaut
+    // (défauts = false / 2.0 / 1.0 / "off").
+    assert!(j.verify_enabled);
+    assert_eq!(j.verify_duration_tol_secs, 5.0);
+    assert_eq!(j.verify_duration_tol_pct, 0.5);
+    assert_eq!(j.size_guard_mode, "discard");
+}
+
+#[test]
+fn legacy_job_without_size_guard_keeps_the_historical_behaviour() {
+    // File d'attente persistée / ancien front : sans `size_guard_mode`, aucun garde-fou.
+    let mut v = fixture_value();
+    v.as_object_mut().unwrap().remove("size_guard_mode");
+    let j: EncodeJob = serde_json::from_value(v).expect("size_guard_mode est optionnel");
+    assert_eq!(j.size_guard_mode, "off");
+    assert!(rencodex::services::size_guard::evaluate(&j.size_guard_mode, &j.video_mode, 100.0, 500.0).is_none());
 }
 
 #[test]
