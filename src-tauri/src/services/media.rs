@@ -1807,6 +1807,13 @@ pub async fn start_encoding(
             }
         }
 
+        // Réglages par critère (ignorer / plafonner à l'avertissement / exiger l'échec) : appliqués au
+        // rapport complet (ffprobe + volume audio + qualité) AVANT l'action sur la source, qui se
+        // base sur le statut global résultant.
+        if let Some(r) = verify_report.as_mut() {
+            crate::services::verify::apply_overrides(r, &job.verify_check_overrides);
+        }
+
         if let Some(r) = &verify_report {
             if r.status != crate::models::VerifyStatus::Ok {
                 let details: Vec<String> = r.checks.iter()

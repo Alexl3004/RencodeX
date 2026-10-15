@@ -1,6 +1,6 @@
 // Helpers de la vérification post-encodage (purs, sans store ni Tauri).
 // Emplacement suggéré : src/lib/stores/encoding/verify.ts (importe ../types).
-import type { VerifyCheckId, VerifyReport, VerifyStatus } from "../types";
+import type { VerifyCheck, VerifyCheckId, VerifyCheckOverride, VerifyCheckOverrides, VerifyReport, VerifyStatus } from "../types";
 
 export const VERIFY_STATUS_LABEL: Record<VerifyStatus, string> = {
   ok: "OK",
@@ -83,4 +83,161 @@ export function sanitizeTolerance(v: unknown, fallback: number): number {
 export function parseTolerance(raw: string): number | null {
   const n = Number(raw.replace(",", ".").trim());
   return raw.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+// ── Rapport détaillé : regroupement par thème ─────────────────────────────────
+
+
+export type VerifyGroupId = "file" | "video" | "tracks" | "metadata" | "quality";
+
+export const VERIFY_GROUP_LABEL: Record<VerifyGroupId, string> = {
+  file: "Fichier",
+  video: "Vidéo",
+  tracks: "Pistes audio et sous-titres",
+  metadata: "Titres et chapitres",
+  quality: "Qualité",
+};
+
+/** Thème de chaque critère (même découpage que l'onglet Vérification des réglages). */
+export const VERIFY_CHECK_GROUP: Record<VerifyCheckId, VerifyGroupId> = {
+  probe: "file",
+  duration: "file",
+  video_tracks: "video",
+  video_codec: "video",
+  video_pixfmt: "video",
+  video_resolution: "video",
+  video_fps: "video",
+  hdr: "video",
+  dolby_vision: "video",
+  video_bitrate: "video",
+  audio_tracks: "tracks",
+  subtitle_tracks: "tracks",
+  audio_languages: "tracks",
+  sub_languages: "tracks",
+  audio_default: "tracks",
+  sub_default: "tracks",
+  av_sync: "tracks",
+  audio_levels: "tracks",
+  track_titles: "metadata",
+  title: "metadata",
+  chapters: "metadata",
+  quality: "quality",
+};
+
+const GROUP_ORDER: readonly VerifyGroupId[] = ["file", "video", "tracks", "metadata", "quality"];
+const SEVERITY: Record<VerifyStatus, number> = { ok: 0, warning: 1, failed: 2 };
+
+export interface VerifyGroup {
+  id: VerifyGroupId;
+  label: string;
+  checks: VerifyCheck[];
+  /** Pire statut des critères du thème. */
+  worst: VerifyStatus;
+}
+
+export function worstStatus(statuses: readonly VerifyStatus[]): VerifyStatus {
+  let w: VerifyStatus = "ok";
+  for (const s of statuses) if (SEVERITY[s] > SEVERITY[w]) w = s;
+  return w;
+}
+
+/** Critères du rapport par thème (ordre fixe, thèmes vides omis, ordre d'origine conservé dans un thème). */
+export function groupVerifyChecks(report: VerifyReport): VerifyGroup[] {
+  const buckets = new Map<VerifyGroupId, VerifyCheck[]>();
+  for (const c of report.checks) {
+    const id = VERIFY_CHECK_GROUP[c.id] ?? "file";
+    const list = buckets.get(id);
+    if (list) list.push(c);
+    else buckets.set(id, [c]);
+  }
+  return GROUP_ORDER.filter((id) => buckets.has(id)).map((id) => {
+    const checks = buckets.get(id)!;
+    return { id, label: VERIFY_GROUP_LABEL[id], checks, worst: worstStatus(checks.map((c) => c.status)) };
+  });
+}
+
+/** Nombre de critères par statut dans un rapport. */
+export function countChecks(report: VerifyReport): { ok: number; warning: number; failed: number } {
+  const c = { ok: 0, warning: 0, failed: 0 };
+  for (const k of report.checks) c[k.status] += 1;
+  return c;
+}
+
+/** Phrase de synthèse d'un rapport (« 2 échecs, 1 avertissement » / « Tous les contrôles sont OK »). */
+export function verifyHeadline(report: VerifyReport): string {
+  const { warning, failed } = countChecks(report);
+  if (failed === 0 && warning === 0) return "Tous les contrôles sont OK";
+  const parts: string[] = [];
+  if (failed > 0) parts.push(`${failed} échec${failed > 1 ? "s" : ""}`);
+  if (warning > 0) parts.push(`${warning} avertissement${warning > 1 ? "s" : ""}`);
+  return parts.join(", ");
+}
+
+export type VerifyFilter = "all" | "warning" | "failed";
+
+/** Fichiers ayant un rapport, restreints au filtre (`warning` = à contrôler, `failed` = défectueux). */
+export function filesWithReport<T extends { result?: { verify?: VerifyReport | null } | null }>(
+  files: readonly T[],
+  filter: VerifyFilter = "all",
+): T[] {
+  return files.filter((f) => {
+    const s = f.result?.verify?.status;
+    if (!s) return false;
+    return filter === "all" ? true : s === filter;
+  });
+}
+
+/** Rapport en texte brut (copie dans le presse-papiers, collage dans un ticket). */
+export function formatVerifyReport(name: string, report: VerifyReport): string {
+  const lines = [`${name}`, `Vérification : ${VERIFY_STATUS_LABEL[report.status]} — ${verifyHeadline(report)}`, ""];
+  for (const g of groupVerifyChecks(report)) {
+    lines.push(`[${g.label}]`);
+    for (const c of g.checks) {
+      const label = VERIFY_CHECK_LABEL[c.id] ?? c.id;
+      lines.push(`${VERIFY_STATUS_ICON[c.status]} ${label} — ${c.message}`);
+      if (c.status !== "ok" && (c.expected || c.actual)) {
+        lines.push(`    attendu : ${c.expected || "—"}   constaté : ${c.actual || "—"}`);
+      }
+    }
+    lines.push("");
+  }
+  return lines.join("\n").trimEnd();
+}
+
+
+// ── Réglage par critère (ignorer / plafonner / exiger) ───────────────────────
+
+export const VERIFY_OVERRIDE_VALUES: readonly VerifyCheckOverride[] = ["off", "warning", "failed"];
+
+export const VERIFY_OVERRIDE_LABEL: Record<VerifyCheckOverride, string> = {
+  off: "Ignorer",
+  warning: "Avertissement",
+  failed: "Échec",
+};
+
+/** Nettoie ce qui vient du fichier de préférences : ids inconnus et valeurs invalides écartés. */
+export function sanitizeCheckOverrides(raw: unknown): VerifyCheckOverrides {
+  const out: VerifyCheckOverrides = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(id in VERIFY_CHECK_GROUP)) continue;
+    if (typeof v === "string" && (VERIFY_OVERRIDE_VALUES as readonly string[]).includes(v)) {
+      out[id as VerifyCheckId] = v as VerifyCheckOverride;
+    }
+  }
+  return out;
+}
+
+/** Copie des réglages avec `mode` appliqué à `ids` (`null` = retour au défaut : l'entrée disparaît). */
+export function withCheckOverride(
+  current: VerifyCheckOverrides,
+  ids: readonly VerifyCheckId[],
+  mode: VerifyCheckOverride | null,
+): VerifyCheckOverrides {
+  const next: VerifyCheckOverrides = { ...current };
+  for (const id of ids) {
+    if (mode === null) delete next[id];
+    else next[id] = mode;
+  }
+  return next;
 }

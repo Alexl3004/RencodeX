@@ -16,6 +16,7 @@
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import StatusPill from "./StatusPill.svelte";
   import VerifyBadge from "$components/verify/VerifyBadge.svelte";
+  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
   import QualityBadge from "$components/verify/QualityBadge.svelte";
   import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
@@ -255,7 +256,7 @@
         <span class="status-gain">
           {sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
         </span>
-        <VerifyBadge report={file.result.verify} compact />
+        <VerifyBadge report={file.result.verify} compact onopen={() => verifyReportUi.open(file.path)} />
         <QualityBadge metric={file.result.quality_metric} score={file.result.quality_score} />
         {#if file.result.size_guard}
           <span class="size-guard-badge" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</span>

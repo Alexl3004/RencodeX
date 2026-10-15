@@ -41,6 +41,7 @@
     ArrowDownToLine,
     SlidersHorizontal,
     ListOrdered,
+    ShieldCheck,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -62,6 +63,8 @@
     onffmpeg: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileErrorModal (stderr FFmpeg complet d'un échec) */
     onerror: (file: AppFile, x: number, y: number) => void;
+    /** Appel pour ouvrir le rapport de vérification détaillé (fichier encodé avec rapport). */
+    onverify: (file: AppFile) => void;
     /** Appelé pour ouvrir la FileTracksModal (ordre, titres, drapeaux « défaut » / « forcé ») */
     ontracks: (file: AppFile) => void;
     /** Un fichier .srt / .ass vient d'être choisi : ouvre la fenêtre de vérification (langue, titre, décalage). */
@@ -75,7 +78,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, ontracks, onaddsub,
+    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, onverify, ontracks, onaddsub,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast,
   }: Props = $props();
 
@@ -777,6 +780,20 @@
           {mediaInfo.label}
         </span>
       </div>
+    {/if}
+
+    {#if menu?.file.result?.verify}
+      <div class="ctx-sep"></div>
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        onclick={() => { onverify(menu!.file); onclose(); }}
+      >
+        <ShieldCheck class="w-3.5 h-3.5 shrink-0" />
+        Voir le rapport de vérification
+      </button>
     {/if}
 
     {#if canRetryFile}

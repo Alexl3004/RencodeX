@@ -11,20 +11,36 @@
     report?: VerifyReport | null;
     /** true = icône seule (cellule de table) ; le libellé reste dans l'infobulle et aria-label. */
     compact?: boolean;
+    /** Fourni = le badge devient un bouton qui ouvre le rapport détaillé. */
+    onopen?: () => void;
   }
-  let { report = null, compact = false }: Props = $props();
+  let { report = null, compact = false, onopen }: Props = $props();
 </script>
 
 {#if report}
-  <span
-    class="vbadge vbadge--{report.status}"
-    title={verifyTooltip(report)}
-    role="img"
-    aria-label={`Vérification : ${VERIFY_STATUS_LABEL[report.status]}`}
-  >
-    <span class="icon" aria-hidden="true">{VERIFY_STATUS_ICON[report.status]}</span>
-    {#if !compact}<span>{VERIFY_STATUS_LABEL[report.status]}</span>{/if}
-  </span>
+  {#if onopen}
+    <button
+      type="button"
+      class="vbadge vbadge--{report.status} vbadge--btn"
+      title={`${verifyTooltip(report)}\n\nCliquer pour ouvrir le rapport détaillé`}
+      aria-label={`Vérification : ${VERIFY_STATUS_LABEL[report.status]} — ouvrir le rapport`}
+      onclick={(e) => { e.stopPropagation(); onopen(); }}
+      ondblclick={(e) => e.stopPropagation()}
+    >
+      <span class="icon" aria-hidden="true">{VERIFY_STATUS_ICON[report.status]}</span>
+      {#if !compact}<span>{VERIFY_STATUS_LABEL[report.status]}</span>{/if}
+    </button>
+  {:else}
+    <span
+      class="vbadge vbadge--{report.status}"
+      title={verifyTooltip(report)}
+      role="img"
+      aria-label={`Vérification : ${VERIFY_STATUS_LABEL[report.status]}`}
+    >
+      <span class="icon" aria-hidden="true">{VERIFY_STATUS_ICON[report.status]}</span>
+      {#if !compact}<span>{VERIFY_STATUS_LABEL[report.status]}</span>{/if}
+    </span>
+  {/if}
 {/if}
 
 <style>
@@ -42,6 +58,9 @@
     white-space: nowrap;
     cursor: default;
   }
+  .vbadge--btn { cursor: pointer; font: inherit; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1; transition: filter calc(0.1s * var(--motion-scale, 1)); }
+  .vbadge--btn:hover { filter: brightness(1.25); }
+  .vbadge--btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .icon { font-weight: 700; }
   .vbadge--ok      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 11%, transparent); border-color: color-mix(in srgb, var(--color-success) 25%, transparent); }
   .vbadge--warning { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }

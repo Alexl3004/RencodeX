@@ -9,7 +9,8 @@
   import VerifySummary from "$components/verify/VerifySummary.svelte";
   import QualitySummary from "$components/verify/QualitySummary.svelte";
   import { summarizeQuality } from "$lib/stores/encoding/qualityMetric";
-  import { summarizeVerify } from "$lib/stores/encoding/verify";
+  import { summarizeVerify, filesWithReport } from "$lib/stores/encoding/verify";
+  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
   import {
     computeExtractPercent,
     computeTotalPercent,
@@ -273,7 +274,14 @@
       </span>
       {#if summarizeVerify(s.files).total > 0}
         <span class="sep" aria-hidden="true"></span>
-        <VerifySummary results={s.files} />
+        <VerifySummary
+          results={s.files}
+          onopen={(st) => {
+            const first = filesWithReport(encoder.files, st === "ok" ? "all" : st)
+              .find((f) => st !== "ok" || f.result?.verify?.status === "ok");
+            if (first) verifyReportUi.open(first.path);
+          }}
+        />
       {/if}
       {#if summarizeQuality(s.files)}
         <span class="sep" aria-hidden="true"></span>

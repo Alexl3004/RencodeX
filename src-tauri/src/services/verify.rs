@@ -1006,6 +1006,53 @@ fn av_sync_check(p: &ProbeData) -> Option<VerifyCheck> {
     Some(check("av_sync", worst, expected, actual, message))
 }
 
+/// Réglage d'un critère de vérification par l'utilisateur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckOverride {
+    /// Critère ignoré : retiré du rapport.
+    Off,
+    /// Une anomalie ne dépasse jamais l'avertissement.
+    Warning,
+    /// Une anomalie compte comme un échec.
+    Failed,
+}
+
+impl CheckOverride {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "off" => Some(Self::Off),
+            "warning" => Some(Self::Warning),
+            "failed" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
+
+/// Applique les réglages par critère à un rapport et recalcule le statut global. Pur.
+///
+/// - `off` : le critère disparaît du rapport (même s'il était en échec).
+/// - `warning` : une anomalie (avertissement ou échec) est ramenée à l'avertissement.
+/// - `failed` : une anomalie (avertissement ou échec) est élevée à l'échec.
+/// Un critère `Ok` reste `Ok` dans tous les cas. Valeurs inconnues et ids absents : ignorés.
+/// Appelé après l'ajout des critères volume audio et qualité, donc avant l'action sur la source.
+pub fn apply_overrides(report: &mut VerifyReport, overrides: &std::collections::HashMap<String, String>) {
+    if overrides.is_empty() {
+        return;
+    }
+    let mut kept = Vec::with_capacity(report.checks.len());
+    for mut c in report.checks.drain(..) {
+        match overrides.get(c.id.as_str()).and_then(|v| CheckOverride::parse(v)) {
+            Some(CheckOverride::Off) => continue,
+            Some(CheckOverride::Warning) if c.status != VerifyStatus::Ok => c.status = VerifyStatus::Warning,
+            Some(CheckOverride::Failed) if c.status != VerifyStatus::Ok => c.status = VerifyStatus::Failed,
+            _ => {}
+        }
+        kept.push(c);
+    }
+    report.checks = kept;
+    report.status = report.checks.iter().map(|c| c.status).max().unwrap_or(VerifyStatus::Ok);
+}
+
 /// Ajoute des critères calculés HORS de ffprobe (volume, qualité…) à un rapport existant et
 /// recalcule le statut global (le pire l'emporte). Pur.
 pub fn append_checks(report: &mut VerifyReport, extra: impl IntoIterator<Item = VerifyCheck>) {
@@ -1153,6 +1200,69 @@ mod tests {
 
     fn status_of(r: &VerifyReport, id: &str) -> VerifyStatus {
         r.checks.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("critère {id}")).status
+    }
+
+    #[test]
+    fn overrides_off_removes_check_and_recomputes_status() {
+        let mut r = VerifyReport {
+            status: VerifyStatus::Failed,
+            checks: vec![
+                check("duration", VerifyStatus::Failed, "a".into(), "b".into(), "x".into()),
+                check("probe", VerifyStatus::Ok, "".into(), "".into(), "ok".into()),
+            ],
+        };
+        let o = std::collections::HashMap::from([("duration".to_string(), "off".to_string())]);
+        apply_overrides(&mut r, &o);
+        assert_eq!(r.checks.len(), 1);
+        assert_eq!(r.status, VerifyStatus::Ok);
+    }
+
+    #[test]
+    fn overrides_cap_and_raise_severity_but_never_touch_ok_checks() {
+        let mk = || VerifyReport {
+            status: VerifyStatus::Failed,
+            checks: vec![
+                check("duration", VerifyStatus::Failed, "".into(), "".into(), "".into()),
+                check("video_bitrate", VerifyStatus::Warning, "".into(), "".into(), "".into()),
+                check("chapters", VerifyStatus::Ok, "".into(), "".into(), "".into()),
+            ],
+        };
+        let mut r = mk();
+        let o = std::collections::HashMap::from([
+            ("duration".to_string(), "warning".to_string()),
+            ("video_bitrate".to_string(), "failed".to_string()),
+            ("chapters".to_string(), "failed".to_string()),
+        ]);
+        apply_overrides(&mut r, &o);
+        let st = |id: &str| r.checks.iter().find(|c| c.id == id).unwrap().status;
+        assert_eq!(st("duration"), VerifyStatus::Warning);
+        assert_eq!(st("video_bitrate"), VerifyStatus::Failed);
+        assert_eq!(st("chapters"), VerifyStatus::Ok);
+        assert_eq!(r.status, VerifyStatus::Failed);
+
+        // Plus aucun échec une fois la durée ramenée et le débit ignoré : avertissement seulement.
+        let mut r2 = mk();
+        let o2 = std::collections::HashMap::from([
+            ("duration".to_string(), "warning".to_string()),
+            ("video_bitrate".to_string(), "off".to_string()),
+        ]);
+        apply_overrides(&mut r2, &o2);
+        assert_eq!(r2.status, VerifyStatus::Warning);
+    }
+
+    #[test]
+    fn overrides_ignore_unknown_values_and_ids() {
+        let mut r = VerifyReport {
+            status: VerifyStatus::Failed,
+            checks: vec![check("duration", VerifyStatus::Failed, "".into(), "".into(), "".into())],
+        };
+        let o = std::collections::HashMap::from([
+            ("duration".to_string(), "banana".to_string()),
+            ("nope".to_string(), "off".to_string()),
+        ]);
+        apply_overrides(&mut r, &o);
+        assert_eq!(r.status, VerifyStatus::Failed);
+        assert_eq!(r.checks.len(), 1);
     }
 
     #[test]

@@ -391,6 +391,7 @@ function createEncodingStore() {
       verify_enabled:          prefs.verifyEnabled,
       verify_duration_tol_secs: prefs.verifyDurationTolSecs,
       verify_duration_tol_pct:  prefs.verifyDurationTolPct,
+      verify_check_overrides:   $state.snapshot(prefs.verifyCheckOverrides),
       // Garde-fou « sortie ≥ source » : réglage global (hors préréglages), "off" par défaut.
       size_guard_mode:         prefs.sizeGuardMode,
       // Action sur la source après vérification OK : réglage global, "keep" par défaut. Le dossier est

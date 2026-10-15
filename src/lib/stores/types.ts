@@ -308,6 +308,8 @@ export interface EncodeJob {
   verify_duration_tol_secs: number;
   /** Tolérance d'écart de durée en % de la durée source. */
   verify_duration_tol_pct: number;
+  /** Réglage par critère de vérification (id -> off | warning | failed). Absent = comportement d'origine. */
+  verify_check_overrides: VerifyCheckOverrides;
   /** Garde-fou « sortie ≥ source ». `"off"` (défaut) = comportement historique. */
   size_guard_mode: SizeGuardMode;
   /** Action sur la SOURCE une fois la sortie vérifiée OK. `"keep"` (défaut) = comportement historique. */
@@ -339,6 +341,10 @@ export interface ProgressEvent {
 /** Résultat d'un critère ou d'un fichier : OK / avertissement / échec. */
 export type VerifyStatus = "ok" | "warning" | "failed";
 export const VERIFY_STATUSES: readonly VerifyStatus[] = ["ok", "warning", "failed"];
+
+/** Réglage utilisateur d'un critère : ignoré, plafonné à l'avertissement, ou élevé à l'échec. Absent = défaut. */
+export type VerifyCheckOverride = "off" | "warning" | "failed";
+export type VerifyCheckOverrides = Partial<Record<VerifyCheckId, VerifyCheckOverride>>;
 
 export type VerifyCheckId =
   | "probe"

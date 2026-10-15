@@ -25,6 +25,8 @@
   import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
   import FfmpegSetupModal from "$components/modals/FfmpegSetupModal.svelte";
   import OnboardingModal from "$components/modals/OnboardingModal.svelte";
+  import VerifyReportModal from "$components/modals/VerifyReportModal.svelte";
+  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
   import TourOverlay from "$components/TourOverlay.svelte";
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
   import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
@@ -257,6 +259,9 @@
 <ToastNotif />
 <FfmpegSetupModal />
 <OnboardingModal />
+{#if verifyReportUi.path && encoder.files.find((f) => f.path === verifyReportUi.path)?.result?.verify}
+  <VerifyReportModal path={verifyReportUi.path} onclose={() => verifyReportUi.close()} />
+{/if}
 <TourOverlay goHome={() => { if (topbar) topbar.activeTab = "home"; }} />
 
 <style>

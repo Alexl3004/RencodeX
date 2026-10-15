@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric, QualityThresholdMode } from "../types";
+import type { VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric, QualityThresholdMode, VerifyCheckId, VerifyCheckOverride, VerifyCheckOverrides } from "../types";
 import { OUTPUT_EXISTS_POLICIES } from "../types";
 import type {
   YearFormat,
@@ -61,6 +61,8 @@ import {
   DEFAULT_VERIFY_TOL_PCT,
   DEFAULT_VERIFY_TOL_SECS,
   sanitizeTolerance,
+  sanitizeCheckOverrides,
+  withCheckOverride,
 } from "../encoding/verify";
 import { DEFAULT_SIZE_GUARD_MODE, isSizeGuardMode, sanitizeSizeGuardMode } from "../encoding/sizeGuard";
 import {
@@ -607,6 +609,8 @@ function createPrefsStore() {
   let verifyEnabled          = $state(false);
   let verifyDurationTolSecs  = $state(DEFAULT_VERIFY_TOL_SECS);
   let verifyDurationTolPct   = $state(DEFAULT_VERIFY_TOL_PCT);
+  // Réglage par critère (ignorer / avertissement / échec). Vide = comportement d'origine.
+  let verifyCheckOverrides   = $state<VerifyCheckOverrides>({});
   // Garde-fou « sortie ≥ source » (global, hors préréglages). "off" = comportement historique.
   let sizeGuardMode          = $state<SizeGuardMode>(DEFAULT_SIZE_GUARD_MODE);
   // Action sur la SOURCE après vérification OK (globale, hors préréglages). "keep" = comportement historique.
@@ -698,6 +702,7 @@ function createPrefsStore() {
       verify_enabled:          verifyEnabled,
       verify_duration_tol_secs: verifyDurationTolSecs,
       verify_duration_tol_pct:  verifyDurationTolPct,
+      verify_check_overrides:  $state.snapshot(verifyCheckOverrides),
       size_guard_mode:         sizeGuardMode,
       source_action:           sourceAction,
       source_move_dir:         sourceMoveDir,
@@ -774,6 +779,7 @@ function createPrefsStore() {
         verify_enabled?: boolean;
         verify_duration_tol_secs?: number;
         verify_duration_tol_pct?: number;
+        verify_check_overrides?: unknown;
         size_guard_mode?: string;
         source_action?: string;
         source_move_dir?: string;
@@ -938,6 +944,7 @@ function createPrefsStore() {
       verifyEnabled         = p.verify_enabled === true;
       verifyDurationTolSecs = sanitizeTolerance(p.verify_duration_tol_secs, DEFAULT_VERIFY_TOL_SECS);
       verifyDurationTolPct  = sanitizeTolerance(p.verify_duration_tol_pct, DEFAULT_VERIFY_TOL_PCT);
+      verifyCheckOverrides  = sanitizeCheckOverrides(p.verify_check_overrides);
       sizeGuardMode         = sanitizeSizeGuardMode(p.size_guard_mode);
       sourceAction          = sanitizeSourceAction(p.source_action);
       sourceMoveDir         = sanitizeSourceMoveDir(p.source_move_dir);
@@ -1447,6 +1454,15 @@ function createPrefsStore() {
     attachmentsMode = v;
     schedule();
   }
+  /** Applique `mode` à tous les `ids` (`null` = retour au défaut). */
+  function setVerifyCheckOverride(ids: readonly VerifyCheckId[], mode: VerifyCheckOverride | null) {
+    verifyCheckOverrides = withCheckOverride(verifyCheckOverrides, ids, mode);
+    schedule();
+  }
+  function resetVerifyCheckOverrides() {
+    verifyCheckOverrides = {};
+    schedule();
+  }
   function setVerifyEnabled(v: boolean) {
     verifyEnabled = v === true;
     schedule();
@@ -1656,6 +1672,7 @@ function createPrefsStore() {
     verifyEnabled         = false;
     verifyDurationTolSecs = DEFAULT_VERIFY_TOL_SECS;
     verifyDurationTolPct  = DEFAULT_VERIFY_TOL_PCT;
+    verifyCheckOverrides  = {};
     sizeGuardMode         = DEFAULT_SIZE_GUARD_MODE;
     sourceAction          = DEFAULT_SOURCE_ACTION;
     sourceMoveDir         = DEFAULT_SOURCE_MOVE_DIR;
@@ -1772,6 +1789,7 @@ function createPrefsStore() {
     get verifyEnabled()          { return verifyEnabled; },
     get verifyDurationTolSecs()  { return verifyDurationTolSecs; },
     get verifyDurationTolPct()   { return verifyDurationTolPct; },
+    get verifyCheckOverrides()   { return verifyCheckOverrides; },
     get sizeGuardMode()          { return sizeGuardMode; },
     get sourceAction()           { return sourceAction; },
     get sourceMoveDir()          { return sourceMoveDir; },
@@ -1873,6 +1891,8 @@ function createPrefsStore() {
     setVerifyEnabled,
     setVerifyDurationTolSecs,
     setVerifyDurationTolPct,
+    setVerifyCheckOverride,
+    resetVerifyCheckOverrides,
     setSizeGuardMode,
     setQualityMetric,
     setQualityThresholdMode,

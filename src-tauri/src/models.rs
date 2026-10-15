@@ -437,6 +437,11 @@ pub struct EncodeJob {
     /// Tolérance d'écart de durée, en % de la durée source (voir ci-dessus).
     #[serde(default = "default_verify_tol_pct")]
     pub verify_duration_tol_pct: f64,
+    /// Réglage par critère de vérification : id du critère -> `"off"` (ignoré, absent du rapport) |
+    /// `"warning"` (une anomalie ne dépasse jamais l'avertissement) | `"failed"` (une anomalie
+    /// compte comme un échec). Critère absent = comportement d'origine. Voir `services::verify::apply_overrides`.
+    #[serde(default)]
+    pub verify_check_overrides: HashMap<String, String>,
     /// Garde-fou « sortie ≥ source » : `"off"` (défaut = comportement historique) | `"warn"`
     /// (garde la sortie, avertit) | `"discard"` (supprime la sortie, la source n'est jamais touchée).
     /// Ne s'applique qu'au réencodage vidéo (voir `services::size_guard`).
@@ -785,6 +790,9 @@ pub struct EncodingPrefs {
     /// Tolérance de durée en % de la durée source (voir `EncodeJob::verify_duration_tol_pct`).
     #[serde(default = "default_verify_tol_pct")]
     pub verify_duration_tol_pct: f64,
+    /// Réglage par critère de vérification (voir `EncodeJob::verify_check_overrides`).
+    #[serde(default)]
+    pub verify_check_overrides: HashMap<String, String>,
     /// Garde-fou taille de sortie : "off" (défaut) | "warn" | "discard" (voir `EncodeJob::size_guard_mode`).
     #[serde(default = "default_size_guard_mode")]
     pub size_guard_mode: String,
@@ -965,6 +973,7 @@ impl Default for EncodingPrefs {
             verify_enabled: false,
             verify_duration_tol_secs: default_verify_tol_secs(),
             verify_duration_tol_pct: default_verify_tol_pct(),
+            verify_check_overrides: HashMap::new(),
             size_guard_mode: default_size_guard_mode(),
             source_action: default_source_action(),
             source_move_dir: default_source_move_dir(),
