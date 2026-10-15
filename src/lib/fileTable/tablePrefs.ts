@@ -1,40 +1,52 @@
-// tablePrefs.ts — mémorise le tri et la largeur de la colonne « Fichier de sortie »
+// tablePrefs.ts — mémorise le tri et les largeurs de colonnes du tableau
 // (localStorage, valeurs validées : une valeur corrompue retombe sur le défaut).
+//
+// Les filtres (statut, codec, résolution, préréglage, recherche) ne sont volontairement
+// PAS mémorisés : la liste de fichiers restaurée au lancement n'est pas forcément
+// celle qui correspondait au filtre, et un filtre oublié ressemble à une liste vide.
 
 import type { SortKey, SortState } from "./sortFilter";
+import {
+  defaultColWidths, sanitizeColWidths, widthsFromLegacyName, type ColWidths,
+} from "./columnWidths";
 
 const KEY = "rencodex.fileTable.v1";
 const SORT_KEYS: readonly SortKey[] = ["name", "size", "duration", "status", "preset"];
 
-export const DEFAULT_NAME_WIDTH = 37; // %
-export const MIN_NAME_WIDTH = 20;
-export const MAX_NAME_WIDTH = 70;
-
 export interface TablePrefs {
   sort: SortState;
-  colNameWidth: number;
+  colWidths: ColWidths;
 }
+
+type ReadStorage = Pick<Storage, "getItem">;
+type WriteStorage = Pick<Storage, "setItem">;
+
+const browserStorage = (): Storage | null => (typeof localStorage !== "undefined" ? localStorage : null);
 
 export function defaultTablePrefs(): TablePrefs {
-  return { sort: { key: null, dir: "asc" }, colNameWidth: DEFAULT_NAME_WIDTH };
+  return { sort: { key: null, dir: "asc" }, colWidths: defaultColWidths() };
 }
 
-export function loadTablePrefs(): TablePrefs {
+export function loadTablePrefs(storage: ReadStorage | null = browserStorage()): TablePrefs {
   const out = defaultTablePrefs();
   try {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(KEY) : null;
+    const raw = storage?.getItem(KEY);
     if (!raw) return out;
     const o = JSON.parse(raw);
     if (o?.sort && SORT_KEYS.includes(o.sort.key)) {
       out.sort = { key: o.sort.key, dir: o.sort.dir === "desc" ? "desc" : "asc" };
     }
-    if (typeof o?.colNameWidth === "number" && Number.isFinite(o.colNameWidth)) {
-      out.colNameWidth = Math.min(MAX_NAME_WIDTH, Math.max(MIN_NAME_WIDTH, o.colNameWidth));
+    if (o?.colWidths && typeof o.colWidths === "object") {
+      out.colWidths = sanitizeColWidths(o.colWidths);
+    } else if (typeof o?.colNameWidth === "number" && Number.isFinite(o.colNameWidth)) {
+      out.colWidths = widthsFromLegacyName(o.colNameWidth); // format antérieur
     }
   } catch { /* stockage indisponible ou JSON invalide : défauts */ }
   return out;
 }
 
-export function saveTablePrefs(p: TablePrefs): void {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* stockage indisponible */ }
+export function saveTablePrefs(p: TablePrefs, storage: WriteStorage | null = browserStorage()): void {
+  try { storage?.setItem(KEY, JSON.stringify(p)); } catch { /* stockage indisponible */ }
 }
+
+export const TABLE_PREFS_KEY = KEY;

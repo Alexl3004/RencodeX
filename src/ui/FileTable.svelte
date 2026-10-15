@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { loadTablePrefs, saveTablePrefs } from "$lib/fileTable/tablePrefs";
+  import { loadTablePrefs, saveTablePrefs, defaultTablePrefs } from "$lib/fileTable/tablePrefs";
+  import {
+    COL_ORDER, effectiveWidths, isDefaultWidths, type ColWidths,
+  } from "$lib/fileTable/columnWidths";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { toasts } from "$lib/stores/app/toasts.svelte";
@@ -39,15 +42,16 @@
   let filterText = $state("");
   let searchInput = $state<HTMLInputElement | null>(null);
   let filterStatus = $state<StatusFilter>("all");
-  // Tri et largeur de la colonne Nom : restaurés depuis la session précédente.
+  // Tri et largeurs de colonnes : restaurés depuis la session précédente.
+  // Les filtres (statut, codec, résolution, préréglage, recherche) repartent volontairement à « Tous ».
   const savedTable = loadTablePrefs();
   let sort = $state<SortState>(savedTable.sort);
   function toggleSort(key: SortKey) { sort = nextSort(sort, key); }
 
-  let colNameWidth = $state(savedTable.colNameWidth); // %
+  let colWidths = $state<ColWidths>(savedTable.colWidths); // %
   // Sauvegarde (différée : le redimensionnement à la souris change la valeur en continu).
   $effect(() => {
-    const snapshot = { sort: { ...sort }, colNameWidth };
+    const snapshot = { sort: { ...sort }, colWidths: { ...colWidths } };
     const t = setTimeout(() => saveTablePrefs(snapshot), 250);
     return () => clearTimeout(t);
   });
@@ -58,6 +62,11 @@
   let showSubs  = $derived(!hiddenCols.includes("subs"));
   let showTime  = $derived(!hiddenCols.includes("time"));
   let showPreset = $derived(!hiddenCols.includes("preset"));
+  // Colonnes affichées, dans l'ordre : « Fichier de sortie » et « Statut » sont toujours là.
+  let visibleCols = $derived(
+    COL_ORDER.filter((k) => k === "name" || k === "status" || !hiddenCols.includes(k as OptCol)),
+  );
+  let effWidths = $derived(effectiveWidths(colWidths, visibleCols));
 
   // Fichiers « prêts » déjà dans la file. Le Set est réutilisé tant que son contenu
   // ne change pas : sans ça, chaque tick de progression relancerait filtre + tri.
@@ -144,6 +153,27 @@
     filterPreset = FACET_ALL;
   }
 
+  // ── Réinitialiser l'affichage ─────────────────────────────────────────────
+  // Tri, largeurs, colonnes masquées et filtres : tout revient à l'état d'usine.
+  let isDefaultView = $derived(
+    sort.key === null &&
+      hiddenCols.length === 0 &&
+      isDefaultWidths(colWidths, visibleCols) &&
+      filterText === "" &&
+      filterStatus === "all" &&
+      !facetFilterActive,
+  );
+  function resetView() {
+    const d = defaultTablePrefs();
+    sort = d.sort;
+    colWidths = d.colWidths;
+    columnsStore.set([]);
+    filterText = "";
+    filterStatus = "all";
+    resetFacetFilters();
+    toasts.info("Affichage réinitialisé", { duration: 3000 });
+  }
+
   let statusCounts = $derived(computeStatusCounts(encoder.files, pendingPaths));
   /** Retire de la liste les fichiers terminés (annulable depuis la notification). */
   function clearDone() {
@@ -176,7 +206,6 @@
   );
 
   let tableBody = $state<HTMLTableSectionElement | null>(null);
-  let tableContainer = $state<HTMLDivElement | null>(null);
 
   // ── Renommage inline (F2 / double-clic sur le nom) ────────────────────────
   let editingPath = $state<string | null>(null);
@@ -579,7 +608,6 @@
 -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-  bind:this={tableContainer}
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
   class="flex flex-col rounded-[var(--radius-md)] h-full overflow-hidden relative"
@@ -853,13 +881,7 @@
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <table class="w-full text-[length:var(--fs-xs)] file-table" onclick={(e) => e.stopPropagation()}>
         <colgroup>
-          <col style="width: {colNameWidth}%;" />   <!-- Fichier de sortie (redimensionnable) -->
-          {#if showSize}<col style="width: 8%;" />{/if}
-          {#if showAudio}<col style="width: 11%;" />{/if}
-          {#if showSubs}<col style="width: 11%;" />{/if}
-          {#if showTime}<col style="width: 8%;" />{/if}
-          {#if showPreset}<col style="width: 11%;" />{/if}
-          <col style="width: 14%;" />   <!-- Statut -->
+          {#each visibleCols as k (k)}<col style="width: {effWidths[k]}%;" />{/each}
         </colgroup>
         <FileTableHeader
           sortKey={sort.key}
@@ -867,8 +889,10 @@
           ontoggleSort={toggleSort}
           {hiddenCols}
           ontogglecol={toggleCol}
-          bind:colNameWidth
-          containerEl={tableContainer}
+          bind:colWidths
+          visible={visibleCols}
+          onreset={resetView}
+          canReset={!isDefaultView}
         />
         <tbody bind:this={tableBody}>
           {#each filteredFiles as file (file.path)}
