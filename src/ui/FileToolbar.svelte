@@ -157,6 +157,18 @@
   );
   let encodeLabel = $derived(`Encoder (${encodeTargetCount})`);
 
+  // Pourquoi « Encoder » est grisé (infobulle).
+  let encodeDisabledReason = $derived.by(() => {
+    if (encoder.encoding) return "Encodage en cours";
+    const files = encoder.files;
+    if (files.length === 0) return "Aucun fichier : ajoutez des fichiers ou un dossier";
+    if (files.some((f) => f.status === "analysing")) return "Analyse des fichiers en cours…";
+    if (encoder.encodeSelectionMode && encoder.selectedForEncoding.size === 0 && readyCount > 0)
+      return "Aucun fichier sélectionné pour l'encodage";
+    if (files.every((f) => f.status === "done")) return "Tous les fichiers sont déjà encodés";
+    return "Aucun fichier prêt à encoder";
+  });
+
   // « Suivant » n'a de sens que s'il reste d'autres fichiers dans le lot.
   let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
 
@@ -513,7 +525,7 @@
           class="tb-btn tb-wide tb-btn--primary"
           title={canEncode
             ? withShortcut(encodeLabel, "start-encoding")
-            : "Aucun fichier prêt"}
+            : encodeDisabledReason}
         >
           <Play class="tb-icon" fill="currentColor" stroke="none" />
           <span>{encodeLabel}</span>

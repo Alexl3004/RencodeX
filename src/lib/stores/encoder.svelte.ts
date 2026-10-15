@@ -552,6 +552,7 @@ function createEncoder() {
                                filesStore.refreshOutputNames();   // des fichiers peuvent utiliser ce préréglage
                              },
     renameEncodePreset:      (id: string, label: string) => prefs.renameEncodePreset(id, label),
+    setEncodePresetIcon:     (id: string, icon: string | null) => prefs.setEncodePresetIcon(id, icon),
     deleteEncodePreset:      (id: string) => {
                                prefs.deleteEncodePreset(id);
                                filesStore.clearPresetRefs(id);    // les fichiers qui l'utilisaient repassent en global

@@ -674,6 +674,8 @@ export interface EncodePreset {
   namingTemplates?:  NamingTemplate;
   /** Courte description libre affichée dans le sélecteur rapide. */
   description?:    string;
+  /** Clé d'icône (voir presetIcons.ts) affichée dans la colonne « Préréglage ». Absent = aucune. */
+  icon?:           string;
 }
 
 // ─── Préréglage audio custom (persisté en localStorage) ──────────────────────

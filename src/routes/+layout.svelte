@@ -5,6 +5,7 @@
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { installNativeGuard } from "$lib/nativeGuard";
   import GlobalContextMenu from "$components/menus/GlobalContextMenu.svelte";
+  import GlobalTooltip from "$components/GlobalTooltip.svelte";
 
   let { children } = $props();
 
@@ -23,3 +24,4 @@
 
 {@render children()}
 <GlobalContextMenu />
+<GlobalTooltip />

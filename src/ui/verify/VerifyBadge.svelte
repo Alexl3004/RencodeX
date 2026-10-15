@@ -9,7 +9,7 @@
 
   interface Props {
     report?: VerifyReport | null;
-    /** true = icône seule (cellule de table) ; le libellé reste dans l'infobulle et aria-label. */
+    /** true = icône seule (ligne de table, sans mot « Rapport ») ; le libellé reste dans l'infobulle et aria-label. */
     compact?: boolean;
     /** Fourni = le badge devient un bouton qui ouvre le rapport détaillé. */
     onopen?: () => void;
@@ -30,7 +30,7 @@
       <span class="icon" aria-hidden="true">{VERIFY_STATUS_ICON[report.status]}</span>
       {#if !compact}<span>{VERIFY_STATUS_LABEL[report.status]}</span>{/if}
       <!-- Indice de découvrabilité : sans lui, ce n'est qu'une pastille ✓ rien n'indique qu'elle ouvre un rapport. -->
-      <span class="open-hint">Rapport</span>
+      {#if !compact}<span class="open-hint">Rapport</span>{/if}
     </button>
   {:else}
     <span

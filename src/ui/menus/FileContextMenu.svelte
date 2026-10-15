@@ -12,6 +12,7 @@
   import { MEDIA_KIND_LABELS, MEDIA_KINDS } from "$lib/stores/encoding/defaultAudio";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetSummary } from "$lib/stores/encoding/filePreset";
+  import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
@@ -1137,6 +1138,7 @@
           <span class="ctx-preset-check" aria-hidden="true">
             {#if sharedPresetId === null}<CircleCheck class="w-3 h-3" />{/if}
           </span>
+          <span class="ctx-preset-icon" aria-hidden="true"></span>
           <span class="ctx-preset-name">Réglages globaux</span>
           <span class="ctx-preset-meta">{globalPresetLabel}</span>
         </button>
@@ -1153,6 +1155,12 @@
           >
             <span class="ctx-preset-check" aria-hidden="true">
               {#if sharedPresetId === p.id}<CircleCheck class="w-3 h-3" />{/if}
+            </span>
+            <span class="ctx-preset-icon" aria-hidden="true">
+              {#if presetIconByKey(p.icon)}
+                {@const PIcon = presetIconByKey(p.icon)!.component}
+                <PIcon class="w-3 h-3" />
+              {/if}
             </span>
             <span class="ctx-preset-name">{p.label}</span>
             <span class="ctx-preset-meta">{presetSummary(p)}</span>
@@ -1910,6 +1918,14 @@
     flex-shrink: 0;
     color: var(--color-accent);
   }
+  /* Emplacement fixe : les noms restent alignés que le préréglage ait une icône ou non. */
+  .ctx-preset-icon {
+    display: inline-flex;
+    width: 12px;
+    flex-shrink: 0;
+    color: var(--color-subtext);
+  }
+  .ctx-preset-row--on .ctx-preset-icon { color: var(--color-accent); }
   .ctx-preset-name {
     flex: 1;
     min-width: 0;

@@ -169,6 +169,10 @@ describe("presetSummary / filePresetCell", () => {
     const glob = filePresetCell({ kind: "global" }, "Équilibré");
     expect(glob).toMatchObject({ text: "Équilibré", own: false, missing: false });
 
+    expect(own.icon).toBeNull();
+    expect(filePresetCell({ kind: "preset", preset: { ...archive, icon: "gem" } }, "Équilibré").icon).toBe("gem");
+    expect(filePresetCell({ kind: "global" }, "Équilibré", "zap").icon).toBe("zap");
+
     const miss = filePresetCell({ kind: "missing", id: "x" }, "Custom");
     expect(miss).toMatchObject({ text: "Custom", own: false, missing: true });
   });

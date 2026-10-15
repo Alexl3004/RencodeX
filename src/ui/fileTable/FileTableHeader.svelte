@@ -77,8 +77,8 @@
       ></div>
     </th>
     {#if showSize}
-      <th class="text-right" class:th-sorted={sortKey === "size"} aria-sort={sortKey === "size" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-        <button class="th-sort-btn th-sort-right" onclick={() => ontoggleSort("size")} aria-label="Trier par taille">
+      <th class="text-center" class:th-sorted={sortKey === "size"} aria-sort={sortKey === "size" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+        <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("size")} aria-label="Trier par taille">
           Taille
           {@render sortIcon("size")}
         </button>
@@ -87,8 +87,8 @@
     {#if showAudio}<th class="text-center">Audio</th>{/if}
     {#if showSubs}<th class="text-center">Sous-titres</th>{/if}
     {#if showTime}
-      <th class="text-right" class:th-sorted={sortKey === "duration"} aria-sort={sortKey === "duration" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-        <button class="th-sort-btn th-sort-right" onclick={() => ontoggleSort("duration")} aria-label="Trier par durée">
+      <th class="text-center" class:th-sorted={sortKey === "duration"} aria-sort={sortKey === "duration" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+        <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("duration")} aria-label="Trier par durée">
           Durée
           {@render sortIcon("duration")}
         </button>
@@ -207,8 +207,17 @@
     transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .th-sort-btn:hover { color: var(--color-text); }
-  .th-sort-right { margin-left: auto; }
-  .th-sort-center { margin: 0 auto; }
+  /* `.file-table th { text-align: left }` (app.css) l'emporte sur la classe utilitaire
+     `.text-center` : on recentre explicitement. */
+  thead th.text-center { text-align: center; }
+  /* Titre réellement centré : l'icône de tri sort du flux (sinon, même invisible, elle décale le texte). */
+  .th-sort-center { position: relative; }
+  .th-sort-center .sort-icon {
+    position: absolute;
+    left: calc(100% + 4px);
+    top: 50%;
+    transform: translateY(-50%);
+  }
   .sort-icon {
     display: inline-flex;
     line-height: 1;

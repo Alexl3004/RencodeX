@@ -13,6 +13,7 @@
     Copy,
     GitCompareArrows, ChevronDown } from "@lucide/svelte";
   import PresetCompare from "./PresetCompare.svelte";
+  import { PRESET_ICONS, presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import AutoAssignment from "./AutoAssignment.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
   import { hasMetadataSettings, metadataSummary } from "$lib/stores/encoding/outputMetadata";
@@ -109,6 +110,7 @@
   let editorOpen = $state(encoder.activePresetId === null);
   let editTargetId = $state<string | null>(null); // préréglage en cours de modification
   let nameInput = $state("");
+  let iconInput = $state<string | null>(null); // icône choisie dans l'éditeur (null = aucune)
   let confirmDelete = $state<string | null>(null);
 
   let editTarget = $derived(
@@ -233,6 +235,7 @@
     if (activeId !== null) encoder.markCustom();
     editTargetId = null;
     nameInput = "";
+    iconInput = null;
     confirmDelete = null;
     includeContainer = false;
     includeMetadata = false;
@@ -246,6 +249,7 @@
     encoder.applyPreset(p.id);
     editTargetId = p.id;
     nameInput = p.label;
+    iconInput = p.icon ?? null;
     confirmDelete = null;
     includeContainer = p.container !== undefined;
     includeMetadata = hasMetadataSettings(p);
@@ -268,7 +272,9 @@
 
   function saveAsNew() {
     if (!canSave) return;
-    encoder.saveEncodePreset(trimmedName, currentExtraOpts());
+    const created = encoder.saveEncodePreset(trimmedName, currentExtraOpts());
+    if (created && iconInput) encoder.setEncodePresetIcon(created.id, iconInput);
+    iconInput = null;
     editorOpen = false;
     editTargetId = null;
     nameInput = "";
@@ -277,6 +283,7 @@
   function saveChanges() {
     if (!canSave || !editTargetId) return;
     encoder.renameEncodePreset(editTargetId, trimmedName);
+    encoder.setEncodePresetIcon(editTargetId, iconInput);
     encoder.overwriteEncodePreset(editTargetId, currentExtraOpts());
     editorOpen = false;
     editTargetId = null;
@@ -368,7 +375,12 @@
         onclick={() => applyPreset(p.id)}
       >
         <div class="preset-top">
-          <span class="preset-name">{p.label}</span>
+          <span class="preset-name">
+            {#if presetIconByKey(p.icon)}
+              {@const PIcon = presetIconByKey(p.icon)!.component}
+              <PIcon size={12} class="preset-name-icon" aria-hidden="true" />
+            {/if}{p.label}
+          </span>
           <span class="preset-top-badges">
             {#if p.id === "balanced"}<span class="badge badge--ok">REC</span>{/if}
             {#if isDefault}<span class="badge badge--default"><Star size={9} /> Défaut</span>{/if}
@@ -563,6 +575,35 @@
         {#if nameTaken}
           <span class="field-error">Un préréglage porte déjà ce nom.</span>
         {/if}
+      </div>
+
+      <!-- 1 bis. Icône (colonne « Préréglage » du tableau) -->
+      <div class="group">
+        <span class="group-title" id="preset-icon-label">Icône</span>
+        <div class="icon-grid" role="radiogroup" aria-labelledby="preset-icon-label">
+          <button
+            type="button"
+            class="icon-choice icon-choice--none"
+            class:icon-choice--on={iconInput === null}
+            role="radio"
+            aria-checked={iconInput === null}
+            title="Aucune icône"
+            onclick={() => (iconInput = null)}
+          ><X size={13} aria-hidden="true" /></button>
+          {#each PRESET_ICONS as ic (ic.key)}
+            {@const Ico = ic.component}
+            <button
+              type="button"
+              class="icon-choice"
+              class:icon-choice--on={iconInput === ic.key}
+              role="radio"
+              aria-checked={iconInput === ic.key}
+              aria-label={ic.label}
+              title={ic.label}
+              onclick={() => (iconInput = ic.key)}
+            ><Ico size={14} aria-hidden="true" /></button>
+          {/each}
+        </div>
       </div>
 
       <!-- 2. Mode vidéo -->
@@ -1334,6 +1375,24 @@
     padding: 16px 18px;
     border-bottom: 1px solid var(--color-border);
   }
+  .icon-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .icon-choice {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; padding: 0; cursor: pointer;
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
+    background: transparent; color: var(--color-subtext);
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
+  }
+  .icon-choice:hover { background: color-mix(in srgb, var(--color-accent) 8%, transparent); color: var(--color-text); }
+  .icon-choice:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .icon-choice--on {
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  }
+  .icon-choice--none { opacity: 0.7; }
+  .preset-name :global(.preset-name-icon) { display: inline-block; vertical-align: -1px; margin-right: 4px; opacity: 0.85; }
+
   .group-title {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);

@@ -1,0 +1,165 @@
+<!--
+  Infobulle globale : remplace les infobulles natives (`title="…"`), dont le délai (~1 s) est
+  imposé par le système. Délégation d'événements sur le document → aucun changement requis sur
+  les ~280 `title=` existants.
+  - Survol : l'infobulle apparaît après SHOW_DELAY ms ; si une infobulle vient d'être affichée,
+    la suivante est immédiate (on balaie une barre d'icônes sans attendre à chaque fois).
+  - Pendant le survol, `title` est mis de côté (`data-tip`) pour supprimer l'infobulle native,
+    puis restauré à la sortie.
+  - Masquée au clic, au scroll, à la frappe et à la sortie de l'élément.
+-->
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+
+  const SHOW_DELAY = 150;   // ms avant la 1re infobulle
+  const WARM_WINDOW = 500;  // ms pendant lesquelles la suivante s'affiche sans délai
+  const MARGIN = 8;         // marge min. avec le bord de la fenêtre
+  const GAP = 8;            // écart avec l'élément survolé
+
+  let text = $state("");
+  let visible = $state(false);
+  let x = $state(0);
+  let y = $state(0);
+  let tipEl = $state<HTMLDivElement | null>(null);
+
+  let current: HTMLElement | null = null;
+  let showTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastHiddenAt = 0;
+  // Élément dont l'infobulle a été fermée par un clic / une touche / un scroll : pas de réaffichage
+  // tant que la souris ne l'a pas quitté (sinon le moindre mouvement la ferait revenir).
+  let dismissed: HTMLElement | null = null;
+
+  function restore(el: HTMLElement | null) {
+    if (!el) return;
+    const t = el.getAttribute("data-tip");
+    if (t !== null) {
+      if (!el.hasAttribute("title")) el.setAttribute("title", t);
+      el.removeAttribute("data-tip");
+    }
+  }
+
+  function hide() {
+    clearTimeout(showTimer);
+    if (visible) lastHiddenAt = Date.now();
+    visible = false;
+    restore(current);
+    current = null;
+  }
+
+  function dismiss() {
+    dismissed = current;
+    hide();
+  }
+
+  async function place(el: HTMLElement) {
+    // Le texte est déjà posé : on attend le rendu, on mesure (l'élément est masqué mais a une
+    // taille), on positionne, PUIS on affiche → pas d'éclair à l'ancienne position.
+    await tick();
+    if (current !== el || !tipEl) return;
+    const r = el.getBoundingClientRect();
+    const tw = tipEl.offsetWidth;
+    const th = tipEl.offsetHeight;
+    let left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(MARGIN, Math.min(left, window.innerWidth - tw - MARGIN));
+    let top = r.bottom + GAP;
+    if (top + th > window.innerHeight - MARGIN) top = Math.max(MARGIN, r.top - th - GAP);
+    x = left;
+    y = top;
+    await tick();
+    if (current === el) visible = true;
+  }
+
+  /** Les éléments `disabled` ne reçoivent pas d'événements souris : on retrouve la cible par position. */
+  function onMove(e: MouseEvent) {
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const el = under?.closest<HTMLElement>("[title], [data-tip]") ?? null;
+    if (el === current || el === dismissed) return;
+    if (!el) { dismissed = null; if (current) hide(); return; }
+    show(el);
+  }
+
+  function onOver(e: MouseEvent) {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const el = target.closest<HTMLElement>("[title], [data-tip]");
+    if (el) show(el);
+  }
+
+  function show(el: HTMLElement) {
+    if (el === current || el === dismissed) return;
+    dismissed = null;
+    hide();
+    const t = el.getAttribute("title") ?? el.getAttribute("data-tip") ?? "";
+    if (!t.trim()) return;
+    // Met le titre natif de côté pour éviter la double infobulle.
+    el.setAttribute("data-tip", t);
+    el.removeAttribute("title");
+    current = el;
+    text = t;
+    const warm = Date.now() - lastHiddenAt < WARM_WINDOW;
+    showTimer = setTimeout(() => { if (current === el) place(el); }, warm ? 0 : SHOW_DELAY);
+  }
+
+  function onOut(e: MouseEvent) {
+    if (dismissed && !(e.relatedTarget instanceof Node && dismissed.contains(e.relatedTarget))) dismissed = null;
+    if (!current) return;
+    const to = e.relatedTarget;
+    if (to instanceof Node && current.contains(to)) return;
+    hide();
+  }
+
+  onMount(() => {
+    document.addEventListener("mouseover", onOver, true);
+    document.addEventListener("mousemove", onMove, true);
+    document.addEventListener("mouseout", onOut, true);
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("keydown", dismiss, true);
+    document.addEventListener("scroll", dismiss, true);
+    window.addEventListener("blur", hide);
+    return () => {
+      document.removeEventListener("mouseover", onOver, true);
+      document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mouseout", onOut, true);
+      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("keydown", dismiss, true);
+      document.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("blur", hide);
+      hide();
+    };
+  });
+</script>
+
+<div
+  bind:this={tipEl}
+  class="g-tip"
+  class:g-tip--on={visible}
+  style="left: {x}px; top: {y}px;"
+  role="tooltip"
+  aria-hidden="true"
+>{text}</div>
+
+<style>
+  .g-tip {
+    position: fixed;
+    z-index: 10000;
+    max-width: 320px;
+    padding: 5px 9px;
+    border-radius: var(--radius-sm, 6px);
+    border: 1px solid var(--color-border);
+    background: var(--color-panel);
+    color: var(--color-text);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.28);
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+    white-space: pre-line;   /* respecte les \n des infobulles existantes */
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+  .g-tip--on {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity calc(0.08s * var(--motion-scale, 1)) ease-out;
+  }
+</style>

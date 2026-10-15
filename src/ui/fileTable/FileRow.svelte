@@ -2,7 +2,7 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import type { AppFile } from "$lib/stores/types";
   import { formatDuration } from "$lib/stores/naming";
-  import { formatSize } from "$lib/utils";
+  import { formatSize, formatTime } from "$lib/utils";
   import { effectiveLangs } from "$lib/fileTable/langs";
   import { isExtractEligible } from "$lib/fileTable/selection";
   import {
@@ -20,7 +20,10 @@
   import QualityBadge from "$components/verify/QualityBadge.svelte";
   import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
-  import { AlertTriangle, CircleCheck, SlidersHorizontal } from "@lucide/svelte";
+  import { AlertTriangle, CircleCheck, SlidersHorizontal, FolderOpen, RotateCcw } from "@lucide/svelte";
+  import { invoke } from "@tauri-apps/api/core";
+  import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
+  import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { dotPulse } from "ldrs";
   dotPulse.register();
 
@@ -64,9 +67,37 @@
     filePresetCell(
       encoder.filePresetState(file),
       presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom",
+      encoder.allEncodePresets().find((p) => p.id === encoder.activePresetId)?.icon ?? null,
     ),
   );
+  let presetIcon = $derived(presetIconByKey(presetCell.icon));
   let subStatus = $derived(getSubExtractStatus(file));
+  /** Durée compacte pour colonne étroite : « 4m12 », « 1h05 », « 42s » (la version complète est dans l'infobulle). */
+  function shortDuration(secs: number): string {
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = Math.floor(secs % 60);
+    if (h > 0) return `${h}h${String(m).padStart(2, "0")}`;
+    if (m > 0) return `${m}m${String(s).padStart(2, "0")}`;
+    return `${s}s`;
+  }
+  // ── Actions au survol (fin du nom) ──────────────────────────────────────────
+  let canReveal = $derived(file.status === "done" && !!file.result?.path);
+  let canRetry = $derived(isRetryable(file));
+  let showRowActions = $derived(!editing && (canReveal || canRetry));
+  async function revealOutput(e: MouseEvent) {
+    e.stopPropagation();
+    const out = file.result?.path;
+    if (!out) return;
+    try { await invoke("reveal_in_explorer", { path: out }); }
+    catch (err) { console.error("reveal_in_explorer", err); }
+  }
+  function retryThis(e: MouseEvent) {
+    e.stopPropagation();
+    if (encoder.encoding) return;
+    encoder.retryFailed([file.path]);
+  }
+
   let durSecs = $derived(file.result?.duration_secs ?? file.duration_secs ?? 0);
 
   let isEncodeEligible = $derived(file.status === "ready");
@@ -167,6 +198,30 @@
             <span class="override-dot" title="Pistes personnalisées"></span>
           {/if}
         </span>
+        <!-- Rapport de vérification : à droite du nom (1 seule ligne, ne gonfle pas la colonne Statut). -->
+        {#if file.status === "done" && file.result?.verify}
+          <span class="name-verify">
+            <VerifyBadge report={file.result.verify} compact onopen={() => verifyReportUi.open(file.path)} />
+          </span>
+        {/if}
+        <!-- Actions rapides, visibles au survol de la ligne (ou au focus clavier). -->
+        {#if showRowActions}
+          <span class="row-actions">
+            {#if canReveal}
+              <button type="button" class="row-act" title="Afficher dans l'explorateur" aria-label="Afficher le fichier encodé dans l'explorateur"
+                onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={revealOutput}>
+                <FolderOpen class="w-3 h-3" aria-hidden="true" />
+              </button>
+            {/if}
+            {#if canRetry}
+              <button type="button" class="row-act" disabled={encoder.encoding}
+                title={encoder.encoding ? "Indisponible pendant un encodage" : "Réessayer ce fichier"} aria-label="Réessayer ce fichier"
+                onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={retryThis}>
+                <RotateCcw class="w-3 h-3" aria-hidden="true" />
+              </button>
+            {/if}
+          </span>
+        {/if}
       {/if}
     </div>
   </td>
@@ -218,29 +273,42 @@
   <!-- Préréglage d'encodage (propre au fichier, sinon préréglage global) -->
   {#if showPreset}
     <td class="text-center">
+      <!-- Conteneur de requête : sous ~72 px, une pastille avec icône se réduit à l'icône (nom complet au survol). -->
+      <div class="preset-cell">
       <span
         class="preset-pill"
         class:preset-pill--own={presetCell.own}
         class:preset-pill--missing={presetCell.missing}
-        title={presetCell.title}
+        class:preset-pill--icon={presetIcon !== null}
+        title={`${presetCell.text} — ${presetCell.title}`}
       >
-        {#if presetCell.own}<SlidersHorizontal class="w-2.5 h-2.5 shrink-0" aria-hidden="true" />{/if}
+        {#if presetIcon}
+          {@const PIcon = presetIcon.component}
+          <PIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
+        {:else if presetCell.own}<SlidersHorizontal class="w-2.5 h-2.5 shrink-0" aria-hidden="true" />{/if}
         {#if presetCell.missing}<span aria-hidden="true">⚠</span>{/if}
         <span class="preset-pill-text">{presetCell.text}</span>
         {#if presetCell.own}<span class="sr-only">(préréglage propre à ce fichier)</span>{/if}
       </span>
+      </div>
     </td>
   {/if}
 
   <!-- Statut -->
   <td class="text-center td-status">
     {#if isCurrentEncoding && encoder.progress}
-      <div class="status-stack">
-        <StatusPill tone="accent" spinner="line">{statusLabel}</StatusPill>
+      {@const pg = encoder.progress!}
+      <div class="status-cell"><div class="status-stack">
+        <StatusPill tone="accent" spinner="line">
+          <span class="sr-only">{statusLabel} </span>{Math.round(pg.percent)}%
+          {#if pg.speed > 0 && pg.remaining_file > 0}
+            <span class="status-eta" title={`Temps restant : ${formatTime(pg.remaining_file)}`}><span aria-hidden="true">·</span> {shortDuration(pg.remaining_file)}</span>
+          {/if}
+        </StatusPill>
         <div class="prog-bar-wrap">
           <div class="prog-bar-fill" style="width: {encoder.progress.percent}%"></div>
         </div>
-      </div>
+      </div></div>
     {:else if file.status === "analysing"}
       <StatusPill tone="accent" spinner="line" spinnerSpeed={1.4}>{statusLabel}</StatusPill>
     {:else if file.sub_extract_status === "paused"}
@@ -248,15 +316,20 @@
     {:else if file.sub_extract_status === "extracting"}
       <StatusPill tone="accent" spinner="ring" spinnerSpeed={0.9}>Extraction…</StatusPill>
     {:else if file.status === "done" && file.result}
+      {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
+      <div class="status-cell">
       <span
         class="status-inline"
-        title={file.result.encode_secs > 0 ? `Temps d'encodage : ${formatDuration(file.result.encode_secs)}` : ""}
+        title={file.result.encode_secs > 0 ? `${statusLabel} — temps d'encodage : ${formatDuration(file.result.encode_secs)}` : statusLabel}
       >
-        <StatusPill tone="success">{statusLabel}</StatusPill>
-        <span class="status-gain">
-          {sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
-        </span>
-        <VerifyBadge report={file.result.verify} compact onopen={() => verifyReportUi.open(file.path)} />
+        <!-- Une seule pastille « ✓ -75.8% » ; « Terminé » reste dans l'infobulle et pour les lecteurs d'écran. -->
+        <StatusPill tone="success">
+          <CircleCheck class="status-check w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+          {#if gain === "—"}{statusLabel}{:else}<span class="sr-only">{statusLabel} </span>{gain}{/if}
+          {#if file.result.encode_secs > 0}
+            <span class="status-time"><span aria-hidden="true">·</span> <span class="sr-only">temps d'encodage </span><span class="time-full">{formatDuration(file.result.encode_secs)}</span><span class="time-short" aria-hidden="true">{shortDuration(file.result.encode_secs)}</span></span>
+          {/if}
+        </StatusPill>
         <QualityBadge metric={file.result.quality_metric} score={file.result.quality_score} />
         {#if file.result.size_guard}
           <span class="size-guard-badge" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</span>
@@ -268,6 +341,7 @@
           >copie</span>
         {/if}
       </span>
+      </div>
     {:else}
       <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
     {/if}
@@ -369,6 +443,21 @@
     flex: 1 1 auto;
     min-width: 0;
   }
+  .name-verify { flex: 0 0 auto; display: inline-flex; }
+  /* Actions rapides : n'occupent de place qu'au survol / focus de la ligne. */
+  .row-actions { display: none; flex: 0 0 auto; align-items: center; gap: 2px; margin-left: 2px; }
+  :global(tbody) tr:hover .row-actions,
+  :global(tbody) tr:focus-within .row-actions { display: inline-flex; }
+  .row-act {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; padding: 0; cursor: pointer;
+    border: 1px solid transparent; border-radius: var(--radius-sm, 6px);
+    background: transparent; color: var(--color-subtext);
+    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
+  }
+  .row-act:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 14%, transparent); color: var(--color-accent); }
+  .row-act:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .row-act:disabled { opacity: 0.4; cursor: not-allowed; }
   .override-dot {
     display: inline-block;
     width: 5px;
@@ -454,7 +543,7 @@
 
   /* ── Cellules ── */
   .num {
-    text-align: right;
+    text-align: center;
     font-family: var(--font-mono), monospace;
     font-variant-numeric: tabular-nums;
     color: var(--color-subtext);
@@ -516,6 +605,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .preset-cell { container-type: inline-size; display: flex; justify-content: center; min-width: 0; }
+  @container (max-width: 72px) {
+    .preset-pill--icon .preset-pill-text { display: none; }
+    .preset-pill--icon { padding: 2px 5px; }
+  }
   .preset-pill--own {
     font-weight: 600;
     color: var(--color-accent);
@@ -558,7 +652,7 @@
     white-space: nowrap;
   }
   .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  /* Les badges (gain, vérif., score, « plus lourd », « copie ») passent à la ligne quand la
+  /* Les badges (gain, score, « plus lourd », « copie ») passent à la ligne quand la
      colonne Statut est étroite (fenêtre réduite) au lieu d'être rognés par `td { overflow: hidden }`. */
   .status-inline {
     display: inline-flex;
@@ -568,13 +662,19 @@
     gap: 3px 6px;
     max-width: 100%;
   }
-  .status-gain {
-    font-family: var(--font-mono), monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--color-success);
+  /* Temps d'encodage dans la pastille : même ligne que le gain, un ton plus discret. */
+  /* Colonne Statut étroite : le temps passe en format court (« 4m12 »), puis la pastille perd son ✓. */
+  .status-cell { container-type: inline-size; }
+  .time-short { display: none; }
+  @container (max-width: 130px) {
+    .time-full { display: none; }
+    .time-short { display: inline; }
+    .status-time { font-size: 0.92em; }
   }
+  @container (max-width: 80px) {
+    .status-cell :global(.status-check) { display: none; }
+  }
+  .status-time { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   .copy-done-badge {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
@@ -599,8 +699,10 @@
     white-space: nowrap;
     cursor: help;
   }
+  .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
+  @container (max-width: 90px) { .status-eta { display: none; } }
   .prog-bar-wrap {
-    width: 64px;
+    width: min(100%, 110px);
     height: 4px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-accent) 20%, transparent);

@@ -136,6 +136,19 @@
   }
 
   let statusCounts = $derived(computeStatusCounts(encoder.files, pendingPaths));
+  /** Retire de la liste les fichiers terminés (annulable depuis la notification). */
+  function clearDone() {
+    const paths = encoder.files.filter((f) => f.status === "done").map((f) => f.path);
+    if (paths.length === 0) return;
+    const n = paths.length;
+    encoder.removeFiles(paths);
+    if (filterStatus === "done") filterStatus = "all";
+    toasts.info(`${n} fichier${n > 1 ? "s" : ""} terminé${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, {
+      duration: 5000,
+      action: { label: "Annuler", onClick: () => encoder.undoLastDelete() },
+    });
+  }
+
   let filteredFiles = $derived(
     filterAndSortFiles(encoder.files, {
       status: filterStatus, text: filterText, sort, pending: pendingPaths,
@@ -668,7 +681,9 @@
       {#each [{ key: "queued", label: "En file", count: statusCounts.queued }, { key: "encoding", label: "En cours", count: statusCounts.encoding }, { key: "done", label: "Terminé", count: statusCounts.done }, { key: "skipped", label: "Ignoré", count: statusCounts.skipped }, { key: "cancelled", label: "Annulé", count: statusCounts.cancelled }, { key: "error", label: "Erreur", count: statusCounts.error }] as btn}
         {#if btn.count > 0}
           <button
-            onclick={() => (filterStatus = btn.key as typeof filterStatus)}
+            onclick={() => (filterStatus = filterStatus === btn.key ? "all" : (btn.key as typeof filterStatus))}
+            oncontextmenu={btn.key === "done" ? (e) => { e.preventDefault(); e.stopPropagation(); clearDone(); } : undefined}
+            title={btn.key === "done" ? "Clic : filtrer · Clic droit : retirer les terminés de la liste" : undefined}
             class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
             style={filterStatus === btn.key
               ? "background: var(--color-accent); color: var(--color-on-accent);"

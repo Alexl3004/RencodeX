@@ -109,7 +109,8 @@ export function presetSummary(p: Pick<EncodePreset, "crf" | "preset" | "videoMod
 export function filePresetCell(
   state: FilePresetState,
   globalLabel: string,
-): { text: string; title: string; own: boolean; missing: boolean } {
+  globalIcon?: string | null,
+): { text: string; title: string; own: boolean; missing: boolean; icon: string | null } {
   switch (state.kind) {
     case "preset":
       return {
@@ -117,6 +118,7 @@ export function filePresetCell(
         title: `Préréglage propre à ce fichier — ${presetSummary(state.preset)}`,
         own: true,
         missing: false,
+        icon: state.preset.icon ?? null,
       };
     case "missing":
       return {
@@ -124,6 +126,7 @@ export function filePresetCell(
         title: "Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.",
         own: false,
         missing: true,
+        icon: globalIcon ?? null,
       };
     default:
       return {
@@ -131,6 +134,7 @@ export function filePresetCell(
         title: "Réglages globaux (préréglage actif)",
         own: false,
         missing: false,
+        icon: globalIcon ?? null,
       };
   }
 }

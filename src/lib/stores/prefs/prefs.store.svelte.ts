@@ -366,6 +366,7 @@ function _sanitizePresetPatch(p: any): Partial<EncodePreset> {
   if (typeof p.useTemplate === "boolean") out.useTemplate = p.useTemplate;
   if (p.namingTemplates && typeof p.namingTemplates === "object") out.namingTemplates = { ...p.namingTemplates };
   if (typeof p.description === "string") out.description = p.description.slice(0, 160);
+  if (isPresetIconKey(p.icon)) out.icon = p.icon;
   return out;
 }
 
@@ -409,6 +410,11 @@ function saveBuiltinOverrides(overrides: Record<string, Partial<EncodePreset>>):
   try {
     localStorage.setItem(BUILTIN_OVERRIDES_KEY, JSON.stringify(overrides));
   } catch { /* storage indisponible */ }
+}
+
+/** Clé d'icône de préréglage (voir presetIcons.ts) : simple slug ; une clé inconnue est ignorée à l'affichage. */
+function isPresetIconKey(v: unknown): v is string {
+  return typeof v === "string" && /^[a-z0-9-]{1,24}$/.test(v);
 }
 
 /** Ne garde que les entrées qui ressemblent à un EncodePreset valide (et les normalise). */
@@ -462,6 +468,7 @@ function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
         ? { ...p.namingTemplates }
         : undefined,
       description:     typeof p.description === "string" ? p.description.slice(0, 160) : undefined,
+      icon:            isPresetIconKey(p.icon) ? p.icon : undefined,
     });
   }
   return out;
@@ -1131,6 +1138,18 @@ function createPrefsStore() {
       saveCustomEncodePresets(customPresets);
     } else if (BUILTIN_PRESETS.some((b) => b.id === id)) {
       builtinOverrides = { ...builtinOverrides, [id]: { ...(builtinOverrides[id] ?? {}), label: name } };
+      saveBuiltinOverrides(builtinOverrides);
+    }
+  }
+
+  /** Attribue (ou retire, `null`) l'icône d'un préréglage intégré ou créé. */
+  function setEncodePresetIcon(id: string, icon: string | null) {
+    const value = icon ?? undefined;
+    if (customPresets.some((p) => p.id === id)) {
+      customPresets = customPresets.map((p) => (p.id === id ? { ...p, icon: value } : p));
+      saveCustomEncodePresets(customPresets);
+    } else if (BUILTIN_PRESETS.some((b) => b.id === id)) {
+      builtinOverrides = { ...builtinOverrides, [id]: { ...(builtinOverrides[id] ?? {}), icon: value } };
       saveBuiltinOverrides(builtinOverrides);
     }
   }
@@ -1829,6 +1848,7 @@ function createPrefsStore() {
     saveEncodePreset,
     overwriteEncodePreset,
     renameEncodePreset,
+    setEncodePresetIcon,
     deleteEncodePreset,
     duplicateEncodePreset,
     restoreBuiltinPresets,
