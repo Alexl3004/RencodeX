@@ -6,6 +6,7 @@
   Placée sous la FileToolbar. Remplace les modes « détail fichier », « prêt » et « vide » de ProgressPanel.
 -->
 <script lang="ts">
+  import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatTime, formatSize, gainPct } from "$lib/utils";
   import {
@@ -96,9 +97,12 @@
   let ownPresetCount = $derived(
     activeFiles.filter((f) => f.status === "ready" && f.preset_id).length,
   );
+  let activePresetIcon = $derived(
+    presetIconByKey(encoder.allEncodePresets().find((p) => p.id === encoder.activePresetId)?.icon),
+  );
   let settings = $derived([
     {
-      icon: Zap,
+      icon: activePresetIcon?.component ?? Zap,
       label: "Préréglage",
       val:
         (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom") +
@@ -195,12 +199,12 @@
     type="button"
     class="settings"
     onclick={() => onOpenEncoding?.()}
-    title="Réglages d'encodage — ouvrir l'onglet Encodage"
+    title={`Réglages d'encodage — ouvrir l'onglet Encodage\n${settings.map((x) => `${x.label} : ${x.val}`).join("\n")}`}
     aria-label="Réglages d'encodage : {settings.map((x) => `${x.label} ${x.val}`).join(', ')}. Ouvrir l'onglet Encodage"
   >
     {#each settings as st, i}
       {#if i > 0}<span class="sep" class:opt-set={i >= 3} aria-hidden="true"></span>{/if}
-      <span class="setting" class:opt-set={i >= 3}>
+      <span class="setting" class:opt-set={i >= 3} class:setting--keep={i === 0}>
         <st.icon class="ico" aria-hidden="true" />
         <span class="setting-label">{st.label}</span>
         <span class="setting-val">{st.val}</span>
@@ -307,5 +311,10 @@
     .opt-sub, .item.dim, .chips { display: none; }
   }
   @container (max-width: 760px) { .opt-set { display: none; } }
-  @container (max-width: 560px) { .settings { display: none; } }
+  /* Très étroit : seul le préréglage actif reste (icône + nom court), puis l'icône seule. */
+  @container (max-width: 560px) {
+    .setting:not(.setting--keep), .settings .sep { display: none; }
+    .setting--keep .setting-val { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+  }
+  @container (max-width: 380px) { .setting--keep .setting-val { display: none; } }
 </style>

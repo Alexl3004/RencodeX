@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -30,6 +31,12 @@
   // ── Préréglages d'encodage : accès rapide ──────────────────────────────────
   let allPresets = $derived(encoder.allEncodePresets());
   let assignMode = $derived(encoder.assignMode);
+  // Icône choisie pour le préréglage fixe actif (aucune en mode automatique : l'icône du mode prime).
+  let activePresetIcon = $derived(
+    assignMode === "none"
+      ? presetIconByKey(allPresets.find((p) => p.id === encoder.activePresetId)?.icon)
+      : null,
+  );
   let activePresetLabel = $derived.by(() => {
     if (assignMode === "profiles") return "Profils par type de contenu";
     if (assignMode === "rules") return "Règles selon la source";
@@ -229,11 +236,11 @@
         <Popover positioning={{ placement: "bottom-start" }}>
           <Popover.Trigger
             disabled={encoder.encoding}
-            class="preset-trigger"
-            title={withShortcut(
+            class="preset-trigger {activePresetIcon ? 'preset-trigger--icon' : ''}"
+            title={`${activePresetLabel} — ${withShortcut(
               "Changer de préréglage d'encodage",
               "cycle-preset",
-            )}
+            )}`}
           >
             {#if assignMode === "profiles"}<Clapperboard
                 class="preset-mode-icon"
@@ -241,6 +248,9 @@
             {:else if assignMode === "rules"}<ListFilter
                 class="preset-mode-icon"
               />
+            {:else if activePresetIcon}
+              {@const PIcon = activePresetIcon.component}
+              <PIcon class="preset-mode-icon" />
             {:else}<SlidersHorizontal class="preset-mode-icon" />{/if}
             <span class="preset-trigger-label">{activePresetLabel}</span>
             {#if assignMode !== "none"}<span class="preset-auto-tag">Auto</span
@@ -305,7 +315,12 @@
                       : ''}"
                     title={p.label}
                   >
-                    <SlidersHorizontal class="preset-item-icon" />
+                    {#if presetIconByKey(p.icon)}
+                      {@const ItemIcon = presetIconByKey(p.icon)!.component}
+                      <ItemIcon class="preset-item-icon" />
+                    {:else}
+                      <SlidersHorizontal class="preset-item-icon" />
+                    {/if}
                     <span class="preset-item-text">
                       <span class="preset-item-label">{p.label}</span>
                       <span class="preset-item-hint"
@@ -735,6 +750,13 @@
   :global(.preset-trigger:disabled) {
     opacity: 0.35;
     cursor: not-allowed;
+  }
+  /* Champ étroit + icône personnalisée : l'icône suffit (le nom est dans l'infobulle). */
+  .preset-wrap { container-type: inline-size; }
+  @container (max-width: 96px) {
+    :global(.preset-trigger--icon) .preset-trigger-label,
+    :global(.preset-trigger--icon) .preset-auto-tag { display: none; }
+    :global(.preset-trigger--icon) { justify-content: center; }
   }
   .preset-trigger-label {
     overflow: hidden;

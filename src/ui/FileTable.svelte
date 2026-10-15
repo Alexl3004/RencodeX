@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadTablePrefs, saveTablePrefs } from "$lib/fileTable/tablePrefs";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { toasts } from "$lib/stores/app/toasts.svelte";
@@ -38,10 +39,18 @@
   let filterText = $state("");
   let searchInput = $state<HTMLInputElement | null>(null);
   let filterStatus = $state<StatusFilter>("all");
-  let sort = $state<SortState>({ key: null, dir: "asc" });
+  // Tri et largeur de la colonne Nom : restaurés depuis la session précédente.
+  const savedTable = loadTablePrefs();
+  let sort = $state<SortState>(savedTable.sort);
   function toggleSort(key: SortKey) { sort = nextSort(sort, key); }
 
-  let colNameWidth = $state(37); // % initial
+  let colNameWidth = $state(savedTable.colNameWidth); // %
+  // Sauvegarde (différée : le redimensionnement à la souris change la valeur en continu).
+  $effect(() => {
+    const snapshot = { sort: { ...sort }, colNameWidth };
+    const t = setTimeout(() => saveTablePrefs(snapshot), 250);
+    return () => clearTimeout(t);
+  });
   let hiddenCols = $derived(columnsStore.hidden);
   function toggleCol(k: OptCol) { columnsStore.toggle(k); }
   let showSize  = $derived(!hiddenCols.includes("size"));
