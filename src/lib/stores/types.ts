@@ -536,6 +536,11 @@ export interface AppFile {
    */
   preset_auto?: boolean;
   /**
+   * CRF propre à ce fichier, posé par « Ré-encoder » dans le rapport de vérification : prime sur le
+   * CRF du préréglage / des réglages globaux, uniquement pour ce fichier. Absent = aucun.
+   */
+  crf_override?: number;
+  /**
    * Type de contenu forcé par l'utilisateur (clic droit › Type de contenu) quand la détection
    * automatique se trompe. Absent / null = détection automatique. Persisté avec la session.
    */

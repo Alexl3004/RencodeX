@@ -20,7 +20,8 @@ import { formatFailureLog } from "./errorExplain";
 import { sizeGuardSkipReason } from "./sizeGuard";
 import { sourceActionFeedback } from "./sourceAction";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
-import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
+import type { AudioCodec, SubtitleTargetCodec, AppFile, OutputExistsPolicy } from "../types";
+import { clampCrf, reencodeBlockedReason } from "./reencode";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
 
@@ -357,7 +358,7 @@ function createEncodingStore() {
       stream_subtitle_rules: streamSubtitleRules,
       duration_secs:      f.duration_secs,
       fps:                     f.fps ?? 25,
-      crf:                     eff.crf,
+      crf:                     f.crf_override ?? eff.crf,   // CRF propre au fichier (ré-encodage depuis le rapport)
       preset:                  eff.preset,
       video_mode:              eff.videoMode,
       audio_bitrate:           eff.audioBitrate,
@@ -417,7 +418,7 @@ function createEncodingStore() {
   }
 
   /** Renvoie `true` si un lot a réellement démarré, `false` sinon. */
-  async function startEncoding(outputDir: string): Promise<boolean> {
+  async function startEncoding(outputDir: string, opts?: { onExists?: OutputExistsPolicy }): Promise<boolean> {
     const files = filesStore.files;
     if (!files.length || encoding) return false;
     encoding = true;
@@ -485,7 +486,8 @@ function createEncodingStore() {
       summary = await invoke<EncodeSummary>("start_encoding", {
         jobs,
         // Politique « sortie déjà existante » (ignorer / écraser / numéroter).
-        onExists: prefs.onOutputExists,
+        // (`opts.onExists` : un ré-encodage depuis le rapport doit remplacer la sortie précédente.)
+        onExists: opts?.onExists ?? prefs.onOutputExists,
       });
       await stats.recordSummary(summary);
 
@@ -613,6 +615,65 @@ function createEncodingStore() {
     });
     filesStore.encodeSelectionMode = prevSel.mode;
     filesStore.selectedForEncoding = prevSel.paths;
+  }
+
+  // ─── Ré-encodage ciblé depuis le rapport de vérification ──────────────────
+
+  /**
+   * Relance UN fichier déjà encodé avec d'autres réglages (CRF et/ou préréglage propres à ce
+   * fichier), en remplaçant sa sortie. Les réglages globaux ne sont jamais modifiés.
+   * Renvoie `true` si le lot a démarré. Le refus (lot en cours, source partie…) est signalé par toast.
+   */
+  async function reencodeFile(
+    outputDir: string,
+    path: string,
+    opts: { crf?: number; presetId?: string | null },
+  ): Promise<boolean> {
+    if (encoding) return false;
+    const f = filesStore.files.find((x) => x.path === path);
+    if (!f || !f.result) return false;
+    const blocked = reencodeBlockedReason(f.result, encoding);
+    if (blocked) { toasts.warn(blocked); return false; }
+
+    const crf = opts.crf === undefined ? undefined : clampCrf(opts.crf);
+    if (opts.crf !== undefined && crf === null) { toasts.warn("CRF invalide."); return false; }
+
+    const prev = { ...f };
+    const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
+
+    filesStore.files = filesStore.files.map((x) => {
+      if (x.path !== path) return x;
+      const { result: _r, error_msg: _e, skip_reason: _s, ...rest } = x;
+      const next: AppFile = { ...rest, status: "ready" };
+      if (crf !== undefined && crf !== null) next.crf_override = crf;
+      // Autre préréglage : choix manuel → le fichier sort du pilotage automatique (comme setFilePreset).
+      if (opts.presetId !== undefined) {
+        delete next.preset_auto;
+        if (opts.presetId) next.preset_id = opts.presetId; else delete next.preset_id;
+      }
+      return next;
+    });
+    // Le nom de sortie dépend du préréglage (codec, conteneur) : on le recalcule avant de lancer.
+    if (opts.presetId !== undefined) filesStore.refreshOutputNames();
+
+    filesStore.encodeSelectionMode = true;
+    filesStore.selectedForEncoding = new Set([path]);
+
+    log(
+      `↻ Ré-encodage — ${f.filename}` +
+        (crf !== undefined && crf !== null ? ` (CRF ${crf})` : "") +
+        (opts.presetId ? " avec un autre préréglage" : ""),
+      "info",
+    );
+    const started = await startEncoding(outputDir, { onExists: "overwrite" });
+    if (started) return true;
+
+    // Lot non démarré (espace disque refusé…) : on rétablit le fichier tel qu'il était.
+    filesStore.files = filesStore.files.map((x) => (x.path === path ? prev : x));
+    filesStore.refreshOutputNames();
+    filesStore.encodeSelectionMode = prevSel.mode;
+    filesStore.selectedForEncoding = prevSel.paths;
+    return false;
   }
 
   // ─── Réordonnancement de la file en cours d'encodage ───────────────────────
@@ -899,6 +960,7 @@ function createEncodingStore() {
     listenEvents,
     startEncoding,
     retryFailed,
+    reencodeFile,
     previewCommand,
     cancelEncoding,
     reorderQueue,

@@ -3,6 +3,8 @@
   face à la valeur constatée, score de qualité, garde-fou taille, sort de la source.
   Navigation entre les fichiers vérifiés (filtre Tous / Avertissements / Échecs).
   Depuis le rapport : déplacer / mettre à la corbeille la source après coup (sans réencoder).
+  Fichier en défaut (qualité sous le seuil, sortie plus lourde que la source) : relancer l'encodage
+  de CE fichier avec un autre CRF ou un autre préréglage, sans toucher aux réglages globaux.
   Mise en page adaptée aux petites fenêtres (container queries sur la largeur du panneau).
 -->
 <script lang="ts">
@@ -21,10 +23,15 @@
     type LaterSourceAction,
   } from "$lib/stores/encoding/sourceAction";
   import { applySourceActionLater } from "$lib/stores/encoding/sourceActionLater";
+  import {
+    CRF_MAX, CRF_MIN, REENCODE_REASON_LABEL, canMoveCrf, clampCrf, crfShift, reencodeAdvice,
+    reencodeBlockedReason, suggestCrf,
+  } from "$lib/stores/encoding/reencode";
+  import { presetSummary } from "$lib/stores/encoding/filePreset";
   import { formatSize } from "$lib/utils";
   import { draggable } from "$lib/actions/draggable";
   import {
-    X, ShieldCheck, ShieldAlert, ShieldX, Copy, Check, FolderOpen, FolderInput, Trash2, ChevronLeft, ChevronRight,
+    X, ShieldCheck, ShieldAlert, ShieldX, Copy, Check, FolderOpen, FolderInput, Trash2, ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal,
   } from "@lucide/svelte";
 
   type Props = { path: string; onclose: () => void };
@@ -38,6 +45,11 @@
   // Action sur la source : « pending » = en attente de confirmation, « busy » = appel en cours.
   let pending = $state<LaterSourceAction | null>(null);
   let busy = $state(false);
+  // Ré-encodage : sélecteur ouvert ? réglages choisis en attente de confirmation ?
+  let pickerOpen = $state(false);
+  let pickCrf = $state("");
+  let pickPresetId = $state("");     // "" = garder le préréglage actuel du fichier
+  let reencodePending = $state<{ crf: number | undefined; presetId: string | undefined } | null>(null);
 
   let allWithReport = $derived(filesWithReport(encoder.files, "all"));
   let counts = $derived({
@@ -88,7 +100,12 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") { if (pending && !busy) pending = null; else onclose(); }
+    if (e.key === "Escape") {
+      if (reencodePending) reencodePending = null;
+      else if (pickerOpen) pickerOpen = false;
+      else if (pending && !busy) pending = null;
+      else onclose();
+    }
     else if (busy) return;
     else if (e.key === "ArrowLeft" && !(e.target instanceof HTMLInputElement)) go(-1);
     else if (e.key === "ArrowRight" && !(e.target instanceof HTMLInputElement)) go(1);
@@ -114,7 +131,59 @@
   let moveDir = $derived(moveDirLabel(encoder.sourceMoveDir));
 
   // Changer de fichier annule une confirmation en attente : elle ne doit jamais viser le suivant.
-  $effect(() => { void path; pending = null; });
+  $effect(() => { void path; pending = null; pickerOpen = false; reencodePending = null; });
+
+  // ── Ré-encodage ciblé ────────────────────────────────────────────────────────
+  let advice = $derived(reencodeAdvice(file, result));
+  let reencodeBlocked = $derived(reencodeBlockedReason(result, encoder.encoding));
+  // CRF en vigueur pour ce fichier : celui du ré-encodage précédent, sinon préréglage / réglages globaux.
+  let currentCrf = $derived(file ? (file.crf_override ?? encoder.settingsFor(file.preset_id).crf) : 0);
+  let quickCrf = $derived(advice ? suggestCrf(currentCrf, advice.direction) : currentCrf);
+  let quickPossible = $derived(!!advice && canMoveCrf(currentCrf, advice.direction));
+  // Préréglages proposables : ceux qui réencodent la vidéo (un « copie vidéo » ne change rien au CRF).
+  let presetChoices = $derived(encoder.allEncodePresets().filter((p) => p.videoMode !== "copy"));
+  let pickedCrf = $derived(clampCrf(Number(String(pickCrf).replace(",", ".")))); // null = saisie invalide
+  let presetChanged = $derived(pickPresetId !== "" && pickPresetId !== (file?.preset_id ?? ""));
+  // Rien à relancer si on ne change ni le CRF ni le préréglage.
+  let pickChanges = $derived((pickedCrf !== null && pickedCrf !== currentCrf) || presetChanged);
+
+  function openPicker() {
+    pickCrf = String(quickPossible ? quickCrf : currentCrf);
+    pickPresetId = "";
+    reencodePending = null;
+    pickerOpen = true;
+  }
+  function askQuick() {
+    if (!quickPossible) return;
+    pickerOpen = false;
+    reencodePending = { crf: quickCrf, presetId: undefined };
+  }
+  function askPicked() {
+    if (!pickChanges) return;
+    reencodePending = {
+      crf: pickedCrf !== null && pickedCrf !== currentCrf ? pickedCrf : undefined,
+      presetId: presetChanged ? pickPresetId : undefined,
+    };
+  }
+  function pendingText(p: NonNullable<typeof reencodePending>): string {
+    const parts: string[] = [];
+    if (p.crf !== undefined) parts.push(crfShift(currentCrf, p.crf));
+    if (p.presetId !== undefined) {
+      const pr = presetChoices.find((x) => x.id === p.presetId);
+      parts.push(pr ? `préréglage « ${pr.label} » (${presetSummary(pr)})` : "autre préréglage");
+    }
+    return `Ré-encoder ce fichier (${parts.join(", ")}) ? La sortie actuelle sera remplacée ; la source n'est pas touchée.`;
+  }
+  function confirmReencode() {
+    if (!reencodePending || !file || encoder.encoding) return;
+    const { crf, presetId } = reencodePending;
+    reencodePending = null;
+    pickerOpen = false;
+    // Le lot tourne jusqu'à la fin du fichier : on ne l'attend pas, on rend la main à la table
+    // (progression, statut) et on referme le rapport, devenu caduc (la sortie est en cours de remplacement).
+    void encoder.reencodeFile(file.path, { crf, presetId });
+    onclose();
+  }
 
   async function confirmLater() {
     if (!pending || !file || busy) return;
@@ -229,6 +298,69 @@
           {/if}
         </div>
       </div>
+
+      <!-- Ré-encodage ciblé : uniquement si un critère de qualité / taille est en défaut -->
+      {#if advice}
+        <div class="fix" role="group" aria-label="Ré-encoder ce fichier">
+          <div class="fix-head">
+            <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" />
+            <strong>Ré-encoder ce fichier</strong>
+            <span class="fix-why">{advice.reasons.map((r) => REENCODE_REASON_LABEL[r]).join(" · ")}</span>
+          </div>
+
+          {#if reencodePending}
+            <div class="fix-row">
+              <span class="confirm-q">{pendingText(reencodePending)}</span>
+              <button type="button" class="mini mini--go" onclick={confirmReencode} disabled={!!reencodeBlocked}>Confirmer</button>
+              <button type="button" class="mini" onclick={() => (reencodePending = null)}>Annuler</button>
+            </div>
+          {:else}
+            <div class="fix-row">
+              <button type="button" class="mini mini--fix" onclick={askQuick}
+                disabled={!!reencodeBlocked || !quickPossible}
+                title={reencodeBlocked
+                  ?? (quickPossible
+                    ? (advice.direction < 0
+                        ? "Un CRF plus bas donne plus de débit, donc une meilleure qualité."
+                        : "Un CRF plus haut donne moins de débit, donc un fichier plus léger.")
+                    : `CRF déjà à la limite (${advice.direction < 0 ? CRF_MIN : CRF_MAX}) : choisissez un autre préréglage.`)}>
+                <RotateCcw class="w-3 h-3" />
+                {advice.direction < 0 ? "CRF plus bas" : "CRF plus haut"}{quickPossible ? ` (${crfShift(currentCrf, quickCrf)})` : ""}
+              </button>
+              <button type="button" class="mini" onclick={() => (pickerOpen ? (pickerOpen = false) : openPicker())}
+                aria-expanded={pickerOpen} disabled={!!reencodeBlocked} title={reencodeBlocked ?? "Choisir un CRF ou un autre préréglage"}>
+                <SlidersHorizontal class="w-3 h-3" /> Autre préréglage…
+              </button>
+            </div>
+            {#if advice.reasons.length > 1}
+              <p class="fix-note">Qualité et taille tirent le CRF en sens inverse : la suggestion rapide suit la qualité.</p>
+            {/if}
+          {/if}
+
+          {#if pickerOpen && !reencodePending}
+            <div class="picker">
+              <label class="picker-f">
+                <span class="cmp-k">CRF</span>
+                <input class="picker-in" type="number" min={CRF_MIN} max={CRF_MAX} step="1" inputmode="numeric" bind:value={pickCrf} />
+                <span class="picker-hint">actuel {currentCrf}</span>
+              </label>
+              <label class="picker-f">
+                <span class="cmp-k">Préréglage</span>
+                <select class="picker-in picker-in--wide" bind:value={pickPresetId}>
+                  <option value="">Actuel du fichier</option>
+                  {#each presetChoices as p (p.id)}
+                    <option value={p.id}>{p.label} — {presetSummary(p)}</option>
+                  {/each}
+                </select>
+              </label>
+              <button type="button" class="mini mini--fix" onclick={askPicked} disabled={!pickChanges}
+                title={pickChanges ? "Ré-encoder avec ces réglages" : "Aucun changement : modifiez le CRF ou le préréglage"}>
+                Ré-encoder…
+              </button>
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       <!-- Critères par thème -->
       {#each groups as g (g.id)}
@@ -367,6 +499,19 @@
   .mini--go { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 45%, transparent); }
   .mini--go:hover:not(:disabled) { border-color: var(--color-warning); color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
 
+  .fix { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border)); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface)); }
+  .fix-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-xs); color: var(--color-text); }
+  .fix-why { margin-left: auto; font-size: var(--fs-2xs); color: var(--color-subtext); }
+  .fix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .fix-note { margin: 0; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .mini--fix { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 45%, transparent); }
+  .mini--fix:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+  .picker { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--color-border); }
+  .picker-f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .picker-in { padding: 3px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-panel); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); width: 4.5rem; }
+  .picker-in--wide { width: auto; min-width: 9rem; max-width: 100%; }
+  .picker-hint { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+
   .group { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
   .group-title { display: flex; align-items: center; gap: 7px; margin: 0; padding: 7px 10px; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); border-bottom: 1px solid var(--color-border); }
   .group-n { margin-left: auto; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 500; color: var(--color-subtext2); }
@@ -426,5 +571,5 @@
     .hint { display: none; }
     .actions { padding: 4px 8px; }
   }
-  :is(.seg-btn, .more, .act-btn, .win-btn, .mini):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+  :is(.seg-btn, .more, .act-btn, .win-btn, .mini, .picker-in):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 </style>
