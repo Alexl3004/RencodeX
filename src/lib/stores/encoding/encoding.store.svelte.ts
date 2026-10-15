@@ -18,6 +18,7 @@ import { cloneTrackEdits } from "./trackEdits";
 import { preflightDiskSpace } from "./diskSpace";
 import { formatFailureLog } from "./errorExplain";
 import { sizeGuardSkipReason } from "./sizeGuard";
+import { sourceActionFeedback } from "./sourceAction";
 import type { AudioCodec, SubtitleTargetCodec, AppFile } from "../types";
 
 // ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
@@ -189,6 +190,15 @@ function createEncodingStore() {
         // Une ligne de résumé ; le stderr complet reste consultable en le dépliant.
         const failure = formatFailureLog(p.name, p.error_msg);
         log(failure.msg, "error", failure.detail);
+      }
+
+      // Action sur la source (déplacée / corbeille / non faite) : une ligne de journal + un toast,
+      // à la suite de la ligne du fichier. Absent = aucune action configurée → rien à dire.
+      if (p.source_action) {
+        const fb = sourceActionFeedback(p.source_action);
+        log(fb.log, fb.level);
+        if (fb.level === "success") toasts.success(fb.toast);
+        else toasts.warn(fb.toast);
       }
     });
     const u3 = await listen<boolean>("encode-paused", (e) => {
@@ -383,6 +393,10 @@ function createEncodingStore() {
       verify_duration_tol_pct:  prefs.verifyDurationTolPct,
       // Garde-fou « sortie ≥ source » : réglage global (hors préréglages), "off" par défaut.
       size_guard_mode:         prefs.sizeGuardMode,
+      // Action sur la source après vérification OK : réglage global, "keep" par défaut. Le dossier est
+      // rogné ici (pas à la saisie) ; vide = Rust retombe sur « _originals ».
+      source_action:           prefs.sourceAction,
+      source_move_dir:         prefs.sourceMoveDir.trim(),
     };
   }
 

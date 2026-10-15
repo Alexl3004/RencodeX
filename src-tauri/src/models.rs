@@ -442,6 +442,16 @@ pub struct EncodeJob {
     /// Ne s'applique qu'au réencodage vidéo (voir `services::size_guard`).
     #[serde(default = "default_size_guard_mode")]
     pub size_guard_mode: String,
+    /// Action sur le fichier SOURCE une fois la sortie vérifiée OK : `"keep"` (défaut =
+    /// comportement historique, la source n'est pas touchée) | `"move"` (déplacée vers
+    /// `source_move_dir`) | `"trash"` (corbeille Windows, pas de suppression définitive).
+    /// N'agit que si `verify_enabled` ET que le rapport est `Ok` (voir `services::source_action`).
+    #[serde(default = "default_source_action")]
+    pub source_action: String,
+    /// Dossier de destination de `source_action == "move"`. Relatif = à l'intérieur du dossier de
+    /// la source ; absolu = tel quel ; vide = `_originals`.
+    #[serde(default = "default_source_move_dir")]
+    pub source_move_dir: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -508,6 +518,25 @@ pub struct FileResult {
     /// Garde-fou « sortie ≥ source » déclenché pour ce fichier. `None` = non déclenché (défaut).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_guard: Option<SizeGuardHit>,
+    /// Action sur la source (déplacement / corbeille). `None` = aucune action configurée (défaut),
+    /// vérification désactivée, ou fichier non encodé : rien à signaler.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_action: Option<SourceActionResult>,
+}
+
+/// Ce qu'est devenue la SOURCE d'un fichier encodé quand une action (`move` / `trash`) est configurée.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct SourceActionResult {
+    /// Action configurée : `"move"` | `"trash"`.
+    pub action: String,
+    /// `"moved"` | `"trashed"` (faite) · `"kept"` (volontairement non faite : vérification
+    /// pas OK…) · `"failed"` (tentée, impossible). Dans les deux derniers cas la source est intacte.
+    pub outcome: String,
+    /// Chemin final de la source après un déplacement (`"moved"`) ; sinon `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    /// Phrase lisible (français) pour le journal et la notification.
+    pub message: String,
 }
 
 /// Le garde-fou « sortie ≥ source » s'est déclenché.
@@ -723,6 +752,13 @@ pub struct EncodingPrefs {
     /// Garde-fou taille de sortie : "off" (défaut) | "warn" | "discard" (voir `EncodeJob::size_guard_mode`).
     #[serde(default = "default_size_guard_mode")]
     pub size_guard_mode: String,
+    /// Action sur la source après vérification OK : "keep" (défaut) | "move" | "trash"
+    /// (voir `EncodeJob::source_action`).
+    #[serde(default = "default_source_action")]
+    pub source_action: String,
+    /// Dossier de déplacement de la source (voir `EncodeJob::source_move_dir`).
+    #[serde(default = "default_source_move_dir")]
+    pub source_move_dir: String,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -832,6 +868,8 @@ fn default_attachments_mode() -> String { "remove".to_string() }
 fn default_verify_tol_secs() -> f64 { 2.0 }
 fn default_verify_tol_pct() -> f64 { 1.0 }
 fn default_size_guard_mode() -> String { "off".to_string() }
+fn default_source_action() -> String { "keep".to_string() }
+fn default_source_move_dir() -> String { "_originals".to_string() }
 fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
@@ -878,6 +916,8 @@ impl Default for EncodingPrefs {
             verify_duration_tol_secs: default_verify_tol_secs(),
             verify_duration_tol_pct: default_verify_tol_pct(),
             size_guard_mode: default_size_guard_mode(),
+            source_action: default_source_action(),
+            source_move_dir: default_source_move_dir(),
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),

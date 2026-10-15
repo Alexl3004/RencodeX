@@ -2,13 +2,31 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import { parseTolerance } from "$lib/stores/encoding/verify";
   import { SIZE_GUARD_OPTIONS } from "$lib/stores/encoding/sizeGuard";
-  import { Info } from "@lucide/svelte";
+  import {
+    SOURCE_ACTION_OPTIONS, DEFAULT_SOURCE_MOVE_DIR, isSourceActionEffective,
+  } from "$lib/stores/encoding/sourceAction";
+  import { Info, FolderOpen, TriangleAlert } from "@lucide/svelte";
 
   let enabled = $derived(encoder.verifyEnabled);
   let tolSecs = $derived(encoder.verifyDurationTolSecs);
   let tolPct  = $derived(encoder.verifyDurationTolPct);
   let sizeGuard = $derived(encoder.sizeGuardMode);
   let sizeGuardDesc = $derived(SIZE_GUARD_OPTIONS.find((o) => o.id === sizeGuard)?.desc ?? "");
+  let sourceAction = $derived(encoder.sourceAction);
+  let sourceMoveDir = $derived(encoder.sourceMoveDir);
+  let sourceActionDesc = $derived(SOURCE_ACTION_OPTIONS.find((o) => o.id === sourceAction)?.desc ?? "");
+  /** Vrai si l'action peut réellement s'exécuter (elle exige la vérification). */
+  let sourceActionLive = $derived(isSourceActionEffective(enabled, sourceAction));
+
+  async function browseMoveDir() {
+    try {
+      const dialog = await import("@tauri-apps/plugin-dialog");
+      const selected = await dialog.open({ directory: true });
+      if (selected && typeof selected === "string") encoder.setSourceMoveDir(selected);
+    } catch (e) {
+      console.error("Plugin dialog non disponible", e);
+    }
+  }
 
   /** Saisie invalide (vide, négative…) : on ignore et on remet la valeur courante dans le champ. */
   function commit(e: Event, apply: (v: number) => void, current: number) {
@@ -110,6 +128,77 @@
     </div>
   </div>
 
+  <div class="card">
+    <fieldset class="field" disabled={!enabled}>
+      <div class="field-head">
+        <span class="field-title" id="source-action-title">Fichier source</span>
+        <span class="field-hint">Action une fois la vérification OK</span>
+      </div>
+      <div class="seg" role="radiogroup" aria-labelledby="source-action-title">
+        {#each SOURCE_ACTION_OPTIONS as o (o.id)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={sourceAction === o.id}
+            class="seg-btn"
+            class:seg-btn--on={sourceAction === o.id}
+            onclick={() => encoder.setSourceAction(o.id)}>{o.label}</button
+          >
+        {/each}
+      </div>
+      <p class="current">{sourceActionDesc}</p>
+
+      {#if sourceAction === "move"}
+        <div class="path">
+          <input
+            type="text"
+            class="path-input"
+            value={sourceMoveDir}
+            placeholder={DEFAULT_SOURCE_MOVE_DIR}
+            aria-label="Dossier de déplacement des fichiers source"
+            spellcheck="false"
+            oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)}
+          />
+          <button type="button" class="browse" aria-label="Parcourir" title="Parcourir" onclick={browseMoveDir}>
+            <FolderOpen size={14} />
+          </button>
+        </div>
+        <p class="note">
+          <Info class="w-3 h-3" />
+          <span>
+            Chemin relatif (ex. <code>{DEFAULT_SOURCE_MOVE_DIR}</code>) : dossier créé à côté de chaque
+            source. Chemin absolu : un seul dossier pour tous les fichiers. Un fichier du même nom n'est
+            jamais écrasé (un numéro est ajouté).
+          </span>
+        </p>
+      {:else if sourceAction === "trash"}
+        <p class="note note--warn">
+          <TriangleAlert class="w-3 h-3" />
+          <span>
+            Limite de Windows : un fichier plus gros que la capacité de la corbeille du disque, ou sur un
+            disque sans corbeille (réseau, amovible), peut être supprimé définitivement.
+          </span>
+        </p>
+      {/if}
+    </fieldset>
+    <div class="field field--note">
+      <p class="note">
+        <Info class="w-3 h-3" />
+        <span>
+          {#if !enabled}
+            Nécessite la vérification : activez-la ci-dessus, sinon la source n'est jamais touchée.
+          {:else if sourceActionLive}
+            N'agit que si la vérification est OK. En avertissement ou en échec, la source est conservée.
+            Seule la source est concernée, jamais la sortie ; les sous-titres externes restent en place.
+          {:else}
+            Par défaut la source est conservée. Choisissez une action pour la ranger automatiquement
+            après une vérification OK.
+          {/if}
+        </span>
+      </p>
+    </div>
+  </div>
+
   <p class="note">
     <Info class="w-3 h-3" />
     <span>
@@ -156,6 +245,17 @@
   .current { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .seg-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
   @media (max-width: 560px) { .seg { flex-wrap: wrap; } .seg-btn { flex: 1 1 40%; } }
+
+  .note--warn { color: var(--color-warning, var(--color-subtext)); }
+  .field--note { padding-top: 9px; padding-bottom: 9px; }
+  .note code { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); }
+
+  .path { display: flex; gap: 6px; }
+  .path-input { flex: 1; min-width: 0; padding: 5px 9px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none; }
+  .path-input:focus { border-color: var(--color-accent); }
+  .browse { display: inline-flex; align-items: center; justify-content: center; width: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel); color: var(--color-subtext); cursor: pointer; }
+  .browse:hover { color: var(--color-accent); border-color: var(--color-accent); }
+  .browse:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   :is(.toggle, .num):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>

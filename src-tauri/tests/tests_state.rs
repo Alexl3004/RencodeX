@@ -83,6 +83,8 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         verify_duration_tol_secs: 2.0,
         verify_duration_tol_pct: 1.0,
         size_guard_mode: "off".to_string(),
+        source_action: "keep".to_string(),
+        source_move_dir: "_originals".to_string(),
     }
 }
 

@@ -34,6 +34,8 @@ sea-orm                   = { version = "1", features = ["sqlx-sqlite", "runtime
 sea-orm-migration         = "1"
 # Espace disque libre (pré-vérification avant un lot d'encodage)
 fs4                       = "0.8"
+# Corbeille système (action « mettre la source à la corbeille » après vérification OK)
+trash                     = "5"
 windows                   = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_System_Threading",

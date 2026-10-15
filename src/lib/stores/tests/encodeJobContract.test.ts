@@ -33,6 +33,7 @@ const { prefs } = await import("../prefs/prefs.store.svelte");
 import {
   ATTACHMENTS_MODES,
   SIZE_GUARD_MODES,
+  SOURCE_ACTIONS,
   CHAPTERS_MODES,
   ENCODER_TAG_MODES,
   METADATA_MODES,
@@ -105,6 +106,8 @@ beforeEach(() => {
   prefs.setVerifyDurationTolSecs(2);
   prefs.setVerifyDurationTolPct(1);
   prefs.setSizeGuardMode("off");
+  prefs.setSourceAction("keep");
+  prefs.setSourceMoveDir("_originals");
 });
 
 describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.json", () => {
@@ -416,5 +419,52 @@ describe("garde-fou taille de sortie dans le job", () => {
     prefs.setSizeGuardMode("warn");
     prefs.setSizeGuardMode("delete" as never);
     expect((await wireJob()).size_guard_mode).toBe("warn");
+  });
+});
+
+describe("action sur la source dans le job", () => {
+  it("la fixture n'utilise que des valeurs valides, NON par défaut", () => {
+    expect(SOURCE_ACTIONS).toContain(contract.source_action);
+    expect(contract.source_action).not.toBe("keep");
+    expect(contract.source_move_dir).not.toBe("_originals");
+  });
+
+  it("par défaut : comportement historique (source conservée), dossier _originals", async () => {
+    const job = await wireJob();
+    expect(job.source_action).toBe("keep");
+    expect(job.source_move_dir).toBe("_originals");
+  });
+
+  it("transmet l'action et le dossier choisis", async () => {
+    prefs.setSourceAction("move");
+    prefs.setSourceMoveDir("D:\\Archives\\Originaux");
+    const job = await wireJob();
+    expect(job.source_action).toBe("move");
+    expect(job.source_move_dir).toBe("D:\\Archives\\Originaux");
+  });
+
+  it("transmet la corbeille", async () => {
+    prefs.setSourceAction("trash");
+    expect((await wireJob()).source_action).toBe("trash");
+  });
+
+  it("une action inconnue est ignorée : l'action courante est conservée", async () => {
+    prefs.setSourceAction("move");
+    prefs.setSourceAction("delete" as never);
+    expect((await wireJob()).source_action).toBe("move");
+  });
+
+  it("le dossier est rogné dans le job (pas à la saisie)", async () => {
+    prefs.setSourceMoveDir("  _done  ");
+    expect(prefs.sourceMoveDir).toBe("  _done  ");
+    expect((await wireJob()).source_move_dir).toBe("_done");
+  });
+
+  it("l'action est indépendante de la vérification : le job transporte les deux tels quels", async () => {
+    prefs.setSourceAction("trash");
+    prefs.setVerifyEnabled(false);
+    const job = await wireJob();
+    expect(job.source_action).toBe("trash");
+    expect(job.verify_enabled).toBe(false); // c'est Rust qui refuse d'agir sans vérification
   });
 });

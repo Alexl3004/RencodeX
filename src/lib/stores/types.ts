@@ -310,6 +310,10 @@ export interface EncodeJob {
   verify_duration_tol_pct: number;
   /** Garde-fou « sortie ≥ source ». `"off"` (défaut) = comportement historique. */
   size_guard_mode: SizeGuardMode;
+  /** Action sur la SOURCE une fois la sortie vérifiée OK. `"keep"` (défaut) = comportement historique. */
+  source_action: SourceAction;
+  /** Dossier de déplacement (`source_action === "move"`) : relatif = à côté de la source, absolu = tel quel, vide = `_originals`. */
+  source_move_dir: string;
 }
 
 export interface ProgressEvent {
@@ -362,6 +366,25 @@ export interface SizeGuardHit {
   encoded_mb: number;
 }
 
+// ─── Action sur la source (après vérification OK) ────────────────────────────
+
+/** keep = rien · move = déplace vers un dossier · trash = corbeille Windows. */
+export type SourceAction = "keep" | "move" | "trash";
+export const SOURCE_ACTIONS: readonly SourceAction[] = ["keep", "move", "trash"];
+
+/** moved / trashed = faite · kept = volontairement non faite (vérification pas OK…) · failed = tentée, impossible. */
+export type SourceActionOutcome = "moved" | "trashed" | "kept" | "failed";
+
+/** Ce qu'est devenue la source d'un fichier (miroir de `SourceActionResult` côté Rust). */
+export interface SourceActionResult {
+  action: "move" | "trash";
+  outcome: SourceActionOutcome;
+  /** Chemin final après un déplacement ; absent sinon. */
+  target?: string;
+  /** Phrase lisible (français), prête pour le journal et la notification. */
+  message: string;
+}
+
 export interface FileResult {
   job_id: string;
   path: string;
@@ -377,6 +400,8 @@ export interface FileResult {
   verify?: VerifyReport;
   /** Garde-fou taille déclenché ; absent = non déclenché (ou désactivé). */
   size_guard?: SizeGuardHit;
+  /** Action sur la source ; absent = aucune action configurée (défaut), vérification désactivée ou fichier non encodé. */
+  source_action?: SourceActionResult;
 }
 
 export interface EncodeSummary {

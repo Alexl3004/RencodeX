@@ -60,6 +60,7 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   // ── Contrôle › Vérification ────────────────────────────────────────────
   { tab: "verify", label: "Vérifier chaque fichier après l'encodage", section: "Contrôle › Vérification", anchor: "Vérifier chaque fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
   { tab: "verify", label: "Garde-fou taille de la sortie", section: "Contrôle › Vérification", anchor: "Taille de la sortie", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
+  { tab: "verify", label: "Action sur le fichier source", section: "Contrôle › Vérification", anchor: "Fichier source", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
   { tab: "verify", label: "Tolérance sur la durée", section: "Contrôle › Vérification", anchor: "Tolérance sur la durée", keywords: "durée écart secondes pourcentage source sortie tronqué" },
 
   // ── Pistes › Langues conservées ───────────────────────────────────────────────────

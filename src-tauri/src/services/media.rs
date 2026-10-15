@@ -1256,6 +1256,7 @@ pub async fn start_encoding(
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0, error_msg: None,
                 verify: None,
                 size_guard: None,
+                source_action: None,
             });
             idx += 1;
             continue;
@@ -1332,6 +1333,7 @@ pub async fn start_encoding(
                 error_msg: if only_exists { None } else { Some(reason.to_string()) },
                 verify: None,
                 size_guard: None,
+                source_action: None,
             });
             idx += 1;
             continue;
@@ -1383,6 +1385,7 @@ pub async fn start_encoding(
                     error_msg: Some(e.to_string()),
                     verify: None,
                     size_guard: None,
+                    source_action: None,
                 });
                 continue;
             }
@@ -1417,6 +1420,7 @@ pub async fn start_encoding(
                 error_msg: None,
                 verify: None,
                 size_guard: None,
+                source_action: None,
             });
             continue;
         }
@@ -1711,6 +1715,46 @@ pub async fn start_encoding(
             }
         }
 
+        // Action sur la SOURCE (déplacer / corbeille ; défaut « keep » = rien). Après la vérification
+        // et seulement si elle est OK (voir `services::source_action::plan`). Une erreur n'affecte
+        // jamais l'encodage : la sortie est bonne, la source reste en place et on le dit.
+        let source_action_result = if ok {
+            use crate::services::source_action as sa;
+            let output_has_data = std::fs::metadata(&job.output_path)
+                .map(|m| m.is_file() && m.len() > 0)
+                .unwrap_or(false);
+            let plan = sa::plan(
+                &job.source_action,
+                job.verify_enabled,
+                verify_report.as_ref().map(|r| r.status),
+                same_path(&job.input_path, &job.output_path),
+                output_has_data,
+            );
+            match plan {
+                sa::Plan::Nothing => None,
+                sa::Plan::Kept(action, reason) => Some(sa::kept(action, &file_name, &reason)),
+                sa::Plan::Run(action) => {
+                    let (src, dir, name) = (
+                        job.input_path.clone(),
+                        job.source_move_dir.clone(),
+                        file_name.clone(),
+                    );
+                    // Déplacement inter-volumes = copie complète : bloquant, hors runtime async.
+                    let res = tokio::task::spawn_blocking(move || {
+                        sa::run(action, std::path::Path::new(&src), &dir, &name, &sa::system_trash)
+                    })
+                    .await
+                    .unwrap_or_else(|_| {
+                        sa::failed(action, &file_name, "tâche interrompue")
+                    });
+                    Some(res)
+                }
+            }
+        } else { None };
+        if let Some(r) = &source_action_result {
+            eprintln!("[source-action] {} : {} ({})", job.input_path, r.outcome, r.message);
+        }
+
         // Historique par fichier + réglages : base de l'estimation de taille à
         // réglages identiques. Une erreur SQLite ne doit jamais faire échouer l'encodage.
         if ok {
@@ -1824,6 +1868,7 @@ pub async fn start_encoding(
             error_msg: if ok || cancelled || skipped { None } else { ffmpeg_stderr.clone() },
             verify: verify_report.clone(),
             size_guard: size_hit.clone(),
+            source_action: source_action_result.clone(),
         });
 
         let _ = app.emit("encode-file-done", serde_json::json!({
@@ -1839,6 +1884,7 @@ pub async fn start_encoding(
             "encode_secs": elapsed,
             "verify":      verify_report,
             "size_guard":  size_hit,
+            "source_action": source_action_result,
             "error_msg":   if ok || cancelled || skipped { serde_json::Value::Null }
                            else { serde_json::Value::String(
                                ffmpeg_stderr.clone().unwrap_or_default()

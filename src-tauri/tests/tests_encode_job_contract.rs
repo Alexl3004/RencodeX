@@ -147,6 +147,27 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     assert_eq!(j.verify_duration_tol_secs, 5.0);
     assert_eq!(j.verify_duration_tol_pct, 0.5);
     assert_eq!(j.size_guard_mode, "discard");
+
+    // Action sur la source : valeurs NON par défaut (défauts = "keep" / "_originals").
+    assert_eq!(j.source_action, "move");
+    assert_eq!(j.source_move_dir, "_done");
+}
+
+#[test]
+fn legacy_job_without_source_action_never_touches_the_source() {
+    // File d'attente persistée / ancien front : sans `source_action`, la source est conservée.
+    let mut v = fixture_value();
+    for field in ["source_action", "source_move_dir"] {
+        v.as_object_mut().unwrap().remove(field);
+    }
+    let j: EncodeJob = serde_json::from_value(v).expect("source_action est optionnel");
+    assert_eq!(j.source_action, "keep");
+    assert_eq!(j.source_move_dir, "_originals");
+    // Même avec une vérification activée et OK, « keep » ne déclenche rien.
+    let plan = rencodex::services::source_action::plan(
+        &j.source_action, true, Some(rencodex::models::VerifyStatus::Ok), false, true,
+    );
+    assert_eq!(plan, rencodex::services::source_action::Plan::Nothing);
 }
 
 #[test]

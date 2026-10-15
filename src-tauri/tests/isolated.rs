@@ -56,3 +56,8 @@ mod tests_resolve_config;
 // Blocage de la mise en veille : faux backend + instance locale, aucun global.
 #[path = "tests_power.rs"]
 mod tests_power;
+
+// Action sur la source après vérification OK : décision pure + disque dans un dossier
+// temporaire, corbeille simulée (rien n'est envoyé à la vraie corbeille). Aucun global.
+#[path = "tests_source_action.rs"]
+mod tests_source_action;

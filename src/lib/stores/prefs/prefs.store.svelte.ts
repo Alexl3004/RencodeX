@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { VideoMode, OutputExistsPolicy, SizeGuardMode } from "../types";
+import type { VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction } from "../types";
 import { OUTPUT_EXISTS_POLICIES } from "../types";
 import type {
   YearFormat,
@@ -63,6 +63,10 @@ import {
   sanitizeTolerance,
 } from "../encoding/verify";
 import { DEFAULT_SIZE_GUARD_MODE, isSizeGuardMode, sanitizeSizeGuardMode } from "../encoding/sizeGuard";
+import {
+  DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR,
+  isSourceAction, sanitizeSourceAction, sanitizeSourceMoveDir,
+} from "../encoding/sourceAction";
 import {
   DEFAULT_CHAPTERS_MODE,
   DEFAULT_METADATA_MODE,
@@ -601,6 +605,9 @@ function createPrefsStore() {
   let verifyDurationTolPct   = $state(DEFAULT_VERIFY_TOL_PCT);
   // Garde-fou « sortie ≥ source » (global, hors préréglages). "off" = comportement historique.
   let sizeGuardMode          = $state<SizeGuardMode>(DEFAULT_SIZE_GUARD_MODE);
+  // Action sur la SOURCE après vérification OK (globale, hors préréglages). "keep" = comportement historique.
+  let sourceAction           = $state<SourceAction>(DEFAULT_SOURCE_ACTION);
+  let sourceMoveDir          = $state(DEFAULT_SOURCE_MOVE_DIR);
 
   // Préréglages d'encodage créés par l'utilisateur (localStorage)
   let customPresets = $state<EncodePreset[]>(
@@ -681,6 +688,8 @@ function createPrefsStore() {
       verify_duration_tol_secs: verifyDurationTolSecs,
       verify_duration_tol_pct:  verifyDurationTolPct,
       size_guard_mode:         sizeGuardMode,
+      source_action:           sourceAction,
+      source_move_dir:         sourceMoveDir,
       sub_extract_format:      subExtractFormat,
       sub_extract_naming:      subExtractNaming,
       sub_extract_path_mode:   subExtractPathMode,
@@ -751,6 +760,8 @@ function createPrefsStore() {
         verify_duration_tol_secs?: number;
         verify_duration_tol_pct?: number;
         size_guard_mode?: string;
+        source_action?: string;
+        source_move_dir?: string;
         sub_extract_format?: string;
         sub_extract_naming?: string;
         sub_extract_path_mode?: string;
@@ -909,6 +920,8 @@ function createPrefsStore() {
       verifyDurationTolSecs = sanitizeTolerance(p.verify_duration_tol_secs, DEFAULT_VERIFY_TOL_SECS);
       verifyDurationTolPct  = sanitizeTolerance(p.verify_duration_tol_pct, DEFAULT_VERIFY_TOL_PCT);
       sizeGuardMode         = sanitizeSizeGuardMode(p.size_guard_mode);
+      sourceAction          = sanitizeSourceAction(p.source_action);
+      sourceMoveDir         = sanitizeSourceMoveDir(p.source_move_dir);
       if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
         subExtractFormat = p.sub_extract_format;
       if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")
@@ -1432,6 +1445,18 @@ function createPrefsStore() {
     sizeGuardMode = v;
     schedule();
   }
+  /** Valeur inconnue ignorée : l'action courante est conservée. */
+  function setSourceAction(v: SourceAction) {
+    if (!isSourceAction(v)) return;
+    sourceAction = v;
+    schedule();
+  }
+  /** Mis à jour à chaque frappe : pas de trim ici (voir `sanitizeSourceMoveDir`). Non-chaîne ignorée. */
+  function setSourceMoveDir(v: string) {
+    if (typeof v !== "string") return;
+    sourceMoveDir = v;
+    schedule();
+  }
 
   function setSubExtractFormat(v: SubExtractFormat)    { subExtractFormat = v;     schedule(); }
   function setSubExtractNaming(v: SubExtractNaming)    { subExtractNaming = v;     schedule(); }
@@ -1589,6 +1614,8 @@ function createPrefsStore() {
     verifyDurationTolSecs = DEFAULT_VERIFY_TOL_SECS;
     verifyDurationTolPct  = DEFAULT_VERIFY_TOL_PCT;
     sizeGuardMode         = DEFAULT_SIZE_GUARD_MODE;
+    sourceAction          = DEFAULT_SOURCE_ACTION;
+    sourceMoveDir         = DEFAULT_SOURCE_MOVE_DIR;
 
     seasonEpisodeFormat  = "S01E01";
     episodeFormat        = "EP1180";
@@ -1699,6 +1726,8 @@ function createPrefsStore() {
     get verifyDurationTolSecs()  { return verifyDurationTolSecs; },
     get verifyDurationTolPct()   { return verifyDurationTolPct; },
     get sizeGuardMode()          { return sizeGuardMode; },
+    get sourceAction()           { return sourceAction; },
+    get sourceMoveDir()          { return sourceMoveDir; },
     get subExtractFormat()     { return subExtractFormat; },
     get subExtractNaming()     { return subExtractNaming; },
     get subExtractPathMode()   { return subExtractPathMode; },
@@ -1794,6 +1823,8 @@ function createPrefsStore() {
     setVerifyDurationTolSecs,
     setVerifyDurationTolPct,
     setSizeGuardMode,
+    setSourceAction,
+    setSourceMoveDir,
     setSubExtractFormat,
     setSubExtractNaming,
     setSubExtractPathMode,
