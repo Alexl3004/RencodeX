@@ -426,6 +426,17 @@ pub struct EncodeJob {
     /// Idem pour les sous-titres internes. Les sous-titres externes restent toujours à la suite.
     #[serde(default)]
     pub sub_order: Vec<u32>,
+    /// Vérification post-encodage du fichier produit (durée, nombre de pistes, lecture ffprobe).
+    /// `false` (défaut) = comportement historique : aucune vérification.
+    #[serde(default)]
+    pub verify_enabled: bool,
+    /// Tolérance d'écart de durée source/sortie, en secondes. La tolérance effective est la plus
+    /// LARGE de `verify_duration_tol_secs` et de `verify_duration_tol_pct` % de la durée source.
+    #[serde(default = "default_verify_tol_secs")]
+    pub verify_duration_tol_secs: f64,
+    /// Tolérance d'écart de durée, en % de la durée source (voir ci-dessus).
+    #[serde(default = "default_verify_tol_pct")]
+    pub verify_duration_tol_pct: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -437,6 +448,40 @@ pub struct ProgressEvent {
     pub speed: f64,
     pub remaining_file: f64,
     pub remaining_total: f64,
+}
+
+/// Résultat d'un critère de vérification post-encodage. L'ordre des variantes sert à
+/// agréger : le pire résultat l'emporte (`Ok` < `Warning` < `Failed`).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
+pub enum VerifyStatus {
+    Ok,
+    Warning,
+    Failed,
+}
+
+/// Un critère vérifié. `id` : `"probe"` | `"duration"` | `"video_tracks"` |
+/// `"audio_tracks"` | `"subtitle_tracks"`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct VerifyCheck {
+    pub id: String,
+    pub status: VerifyStatus,
+    /// Valeur attendue, déjà formatée pour l'affichage (« 4 », « 7200.5 s ± 72.0 s »…).
+    #[serde(default)]
+    pub expected: String,
+    /// Valeur constatée dans le fichier produit.
+    #[serde(default)]
+    pub actual: String,
+    /// Explication lisible (français).
+    #[serde(default)]
+    pub message: String,
+}
+
+/// Rapport de vérification d'un fichier encodé : statut global = pire des critères.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct VerifyReport {
+    pub status: VerifyStatus,
+    pub checks: Vec<VerifyCheck>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -451,6 +496,10 @@ pub struct FileResult {
     /// Durée réelle de l'encodage FFmpeg (secondes horloge).
     pub encode_secs: f64,
     pub error_msg: Option<String>,
+    /// Vérification post-encodage. `None` = vérification désactivée (défaut) ou fichier non
+    /// encodé (ignoré / annulé / en erreur) : aucun badge n'est alors affiché.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verify: Option<VerifyReport>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -645,6 +694,15 @@ pub struct EncodingPrefs {
     /// Pièces jointes : "remove" (défaut) | "keep" (voir `EncodeJob::attachments_mode`).
     #[serde(default = "default_attachments_mode")]
     pub attachments_mode: String,
+    /// Vérification post-encodage : `false` (défaut) = désactivée (voir `EncodeJob::verify_enabled`).
+    #[serde(default)]
+    pub verify_enabled: bool,
+    /// Tolérance de durée en secondes (voir `EncodeJob::verify_duration_tol_secs`).
+    #[serde(default = "default_verify_tol_secs")]
+    pub verify_duration_tol_secs: f64,
+    /// Tolérance de durée en % de la durée source (voir `EncodeJob::verify_duration_tol_pct`).
+    #[serde(default = "default_verify_tol_pct")]
+    pub verify_duration_tol_pct: f64,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -751,6 +809,8 @@ fn default_track_title_mode() -> String { "keep".to_string() }
 fn default_chapters_mode() -> String { "keep".to_string() }
 fn default_metadata_mode() -> String { "keep".to_string() }
 fn default_attachments_mode() -> String { "remove".to_string() }
+fn default_verify_tol_secs() -> f64 { 2.0 }
+fn default_verify_tol_pct() -> f64 { 1.0 }
 fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
@@ -793,6 +853,9 @@ impl Default for EncodingPrefs {
             chapters_mode: default_chapters_mode(),
             metadata_mode: default_metadata_mode(),
             attachments_mode: default_attachments_mode(),
+            verify_enabled: false,
+            verify_duration_tol_secs: default_verify_tol_secs(),
+            verify_duration_tol_pct: default_verify_tol_pct(),
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),

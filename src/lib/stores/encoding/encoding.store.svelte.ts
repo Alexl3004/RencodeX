@@ -366,6 +366,10 @@ function createEncodingStore() {
       track_edits:             trackEditsOf(f.path).edits,
       audio_order:             trackEditsOf(f.path).audio_order,
       sub_order:               trackEditsOf(f.path).sub_order,
+      // Vérification post-encodage : réglage global (hors préréglages), désactivé par défaut.
+      verify_enabled:          prefs.verifyEnabled,
+      verify_duration_tol_secs: prefs.verifyDurationTolSecs,
+      verify_duration_tol_pct:  prefs.verifyDurationTolPct,
     };
   }
 

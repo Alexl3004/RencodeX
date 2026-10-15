@@ -6,6 +6,8 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatTime, gainPct } from "$lib/utils";
+  import VerifySummary from "$components/verify/VerifySummary.svelte";
+  import { summarizeVerify } from "$lib/stores/encoding/verify";
   import {
     computeExtractPercent,
     computeTotalPercent,
@@ -267,6 +269,10 @@
         <Clock class="ico-sm muted" aria-hidden="true" />
         <b>{formatTime(s.total_secs)}</b>
       </span>
+      {#if summarizeVerify(s.files).total > 0}
+        <span class="sep" aria-hidden="true"></span>
+        <VerifySummary results={s.files} />
+      {/if}
       {#if view.failed.length > 0 || view.allOk}
       <span class="sep" aria-hidden="true"></span>
         {#if view.failed.length > 0}

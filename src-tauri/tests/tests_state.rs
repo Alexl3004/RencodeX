@@ -79,6 +79,9 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         track_edits: Default::default(),
         audio_order: Vec::new(),
         sub_order: Vec::new(),
+        verify_enabled: false,
+        verify_duration_tol_secs: 2.0,
+        verify_duration_tol_pct: 1.0,
     }
 }
 

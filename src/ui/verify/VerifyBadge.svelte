@@ -1,0 +1,49 @@
+<!--
+  Badge OK / avertissement / échec d'un fichier encodé (table + résumé).
+  Rien n'est rendu quand la vérification est désactivée (pas de rapport).
+  Usage dans la table : <VerifyBadge report={file.result?.verify} compact />
+-->
+<script lang="ts">
+  import type { VerifyReport } from "$lib/stores/types";
+  import { VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, verifyTooltip } from "$lib/stores/encoding/verify";
+
+  interface Props {
+    report?: VerifyReport | null;
+    /** true = icône seule (cellule de table) ; le libellé reste dans l'infobulle et aria-label. */
+    compact?: boolean;
+  }
+  let { report = null, compact = false }: Props = $props();
+</script>
+
+{#if report}
+  <span
+    class="vbadge vbadge--{report.status}"
+    title={verifyTooltip(report)}
+    role="img"
+    aria-label={`Vérification : ${VERIFY_STATUS_LABEL[report.status]}`}
+  >
+    <span class="icon" aria-hidden="true">{VERIFY_STATUS_ICON[report.status]}</span>
+    {#if !compact}<span>{VERIFY_STATUS_LABEL[report.status]}</span>{/if}
+  </span>
+{/if}
+
+<style>
+  .vbadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: var(--radius-full, 999px);
+    border: 1px solid transparent;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: default;
+  }
+  .icon { font-weight: 700; }
+  .vbadge--ok      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 11%, transparent); border-color: color-mix(in srgb, var(--color-success) 25%, transparent); }
+  .vbadge--warning { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
+  .vbadge--failed  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 11%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 25%, transparent); }
+</style>

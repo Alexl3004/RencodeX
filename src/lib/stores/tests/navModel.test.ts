@@ -59,3 +59,9 @@ describe("restoreNav", () => {
       .toMatchObject({ encoding: "tracks", encodingTracks: "defaultSubs" });
   });
 });
+
+describe("restoreNav › onglet Vérification", () => {
+  it("restaure l'onglet « verify » de l'Encodage", () => {
+    expect(restoreNav(JSON.stringify({ encoding: "verify" })).encoding).toBe("verify");
+  });
+});

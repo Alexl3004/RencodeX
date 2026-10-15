@@ -58,6 +58,11 @@ import {
 } from "../encoding/defaultAudio";
 import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 import {
+  DEFAULT_VERIFY_TOL_PCT,
+  DEFAULT_VERIFY_TOL_SECS,
+  sanitizeTolerance,
+} from "../encoding/verify";
+import {
   DEFAULT_CHAPTERS_MODE,
   DEFAULT_METADATA_MODE,
   DEFAULT_ATTACHMENTS_MODE,
@@ -589,6 +594,11 @@ function createPrefsStore() {
   let metadataMode    = $state<MetadataMode>(DEFAULT_METADATA_MODE);
   let attachmentsMode = $state<AttachmentsMode>(DEFAULT_ATTACHMENTS_MODE);
 
+  // Vérification post-encodage (globale, hors préréglages). Désactivée par défaut = comportement historique.
+  let verifyEnabled          = $state(false);
+  let verifyDurationTolSecs  = $state(DEFAULT_VERIFY_TOL_SECS);
+  let verifyDurationTolPct   = $state(DEFAULT_VERIFY_TOL_PCT);
+
   // Préréglages d'encodage créés par l'utilisateur (localStorage)
   let customPresets = $state<EncodePreset[]>(
     typeof localStorage !== "undefined" ? loadCustomEncodePresets() : [],
@@ -664,6 +674,9 @@ function createPrefsStore() {
       chapters_mode:           chaptersMode,
       metadata_mode:           metadataMode,
       attachments_mode:        attachmentsMode,
+      verify_enabled:          verifyEnabled,
+      verify_duration_tol_secs: verifyDurationTolSecs,
+      verify_duration_tol_pct:  verifyDurationTolPct,
       sub_extract_format:      subExtractFormat,
       sub_extract_naming:      subExtractNaming,
       sub_extract_path_mode:   subExtractPathMode,
@@ -730,6 +743,9 @@ function createPrefsStore() {
         chapters_mode?: string;
         metadata_mode?: string;
         attachments_mode?: string;
+        verify_enabled?: boolean;
+        verify_duration_tol_secs?: number;
+        verify_duration_tol_pct?: number;
         sub_extract_format?: string;
         sub_extract_naming?: string;
         sub_extract_path_mode?: string;
@@ -884,6 +900,9 @@ function createPrefsStore() {
       chaptersMode   = sanitizeChaptersMode(p.chapters_mode);
       metadataMode    = sanitizeMetadataMode(p.metadata_mode);
       attachmentsMode = sanitizeAttachmentsMode(p.attachments_mode);
+      verifyEnabled         = p.verify_enabled === true;
+      verifyDurationTolSecs = sanitizeTolerance(p.verify_duration_tol_secs, DEFAULT_VERIFY_TOL_SECS);
+      verifyDurationTolPct  = sanitizeTolerance(p.verify_duration_tol_pct, DEFAULT_VERIFY_TOL_PCT);
       if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
         subExtractFormat = p.sub_extract_format;
       if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")
@@ -1386,6 +1405,21 @@ function createPrefsStore() {
     attachmentsMode = v;
     schedule();
   }
+  function setVerifyEnabled(v: boolean) {
+    verifyEnabled = v === true;
+    schedule();
+  }
+  /** Valeur invalide (négative, NaN…) ignorée : l'ancienne tolérance est conservée. */
+  function setVerifyDurationTolSecs(v: number) {
+    if (sanitizeTolerance(v, -1) < 0) return;
+    verifyDurationTolSecs = v;
+    schedule();
+  }
+  function setVerifyDurationTolPct(v: number) {
+    if (sanitizeTolerance(v, -1) < 0) return;
+    verifyDurationTolPct = v;
+    schedule();
+  }
 
   function setSubExtractFormat(v: SubExtractFormat)    { subExtractFormat = v;     schedule(); }
   function setSubExtractNaming(v: SubExtractNaming)    { subExtractNaming = v;     schedule(); }
@@ -1539,6 +1573,9 @@ function createPrefsStore() {
     chaptersMode       = base.chaptersMode   ?? DEFAULT_CHAPTERS_MODE;
     metadataMode       = base.metadataMode    ?? DEFAULT_METADATA_MODE;
     attachmentsMode    = base.attachmentsMode ?? DEFAULT_ATTACHMENTS_MODE;
+    verifyEnabled         = false;
+    verifyDurationTolSecs = DEFAULT_VERIFY_TOL_SECS;
+    verifyDurationTolPct  = DEFAULT_VERIFY_TOL_PCT;
 
     seasonEpisodeFormat  = "S01E01";
     episodeFormat        = "EP1180";
@@ -1645,6 +1682,9 @@ function createPrefsStore() {
     get chaptersMode()         { return chaptersMode; },
     get metadataMode()         { return metadataMode; },
     get attachmentsMode()      { return attachmentsMode; },
+    get verifyEnabled()          { return verifyEnabled; },
+    get verifyDurationTolSecs()  { return verifyDurationTolSecs; },
+    get verifyDurationTolPct()   { return verifyDurationTolPct; },
     get subExtractFormat()     { return subExtractFormat; },
     get subExtractNaming()     { return subExtractNaming; },
     get subExtractPathMode()   { return subExtractPathMode; },
@@ -1736,6 +1776,9 @@ function createPrefsStore() {
     setChaptersMode,
     setMetadataMode,
     setAttachmentsMode,
+    setVerifyEnabled,
+    setVerifyDurationTolSecs,
+    setVerifyDurationTolPct,
     setSubExtractFormat,
     setSubExtractNaming,
     setSubExtractPathMode,

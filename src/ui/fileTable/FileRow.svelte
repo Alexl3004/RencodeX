@@ -15,6 +15,7 @@
   import { summarizeFailure } from "$lib/stores/encoding/errorExplain";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import StatusPill from "./StatusPill.svelte";
+  import VerifyBadge from "$components/verify/VerifyBadge.svelte";
   import InlineRename from "./InlineRename.svelte";
   import { AlertTriangle, CircleCheck, SlidersHorizontal } from "@lucide/svelte";
   import { dotPulse } from "ldrs";
@@ -256,6 +257,7 @@
             100
           ).toFixed(1)}%
         </span>
+        <VerifyBadge report={file.result.verify} compact />
         {#if file.video_copy}
           <span
             class="copy-done-badge"

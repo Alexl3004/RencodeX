@@ -61,5 +61,8 @@
   "attachments_mode": "keep",
   "track_edits": {},
   "audio_order": [],
-  "sub_order": []
+  "sub_order": [],
+  "verify_enabled": true,
+  "verify_duration_tol_secs": 5,
+  "verify_duration_tol_pct": 0.5
 }

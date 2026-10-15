@@ -302,6 +302,12 @@ export interface EncodeJob {
   audio_order: number[];
   /** Ordre de sortie des sous-titres internes ; [] = ordre de la source. */
   sub_order: number[];
+  /** Vérification post-encodage du fichier produit. `false` (défaut) = comportement historique. */
+  verify_enabled: boolean;
+  /** Tolérance d'écart de durée en secondes. La tolérance effective est la plus large des deux. */
+  verify_duration_tol_secs: number;
+  /** Tolérance d'écart de durée en % de la durée source. */
+  verify_duration_tol_pct: number;
 }
 
 export interface ProgressEvent {
@@ -312,6 +318,32 @@ export interface ProgressEvent {
   speed: number;
   remaining_file: number;
   remaining_total: number;
+}
+
+// ─── Vérification post-encodage ──────────────────────────────────────────────
+
+/** Résultat d'un critère ou d'un fichier : OK / avertissement / échec. */
+export type VerifyStatus = "ok" | "warning" | "failed";
+export const VERIFY_STATUSES: readonly VerifyStatus[] = ["ok", "warning", "failed"];
+
+export type VerifyCheckId = "probe" | "duration" | "video_tracks" | "audio_tracks" | "subtitle_tracks";
+
+/** Un critère vérifié (miroir de `VerifyCheck` côté Rust). */
+export interface VerifyCheck {
+  id: VerifyCheckId;
+  status: VerifyStatus;
+  /** Valeur attendue, déjà formatée pour l'affichage. */
+  expected: string;
+  /** Valeur constatée dans le fichier produit. */
+  actual: string;
+  /** Explication lisible. */
+  message: string;
+}
+
+/** Rapport d'un fichier : `status` = pire des critères (miroir de `VerifyReport`). */
+export interface VerifyReport {
+  status: VerifyStatus;
+  checks: VerifyCheck[];
 }
 
 export interface FileResult {
@@ -325,6 +357,8 @@ export interface FileResult {
   /** Durée réelle de l'encodage FFmpeg en secondes horloge. */
   encode_secs: number;
   error_msg?: string;
+  /** Vérification post-encodage ; absent = désactivée ou fichier non encodé (pas de badge). */
+  verify?: VerifyReport;
 }
 
 export interface EncodeSummary {

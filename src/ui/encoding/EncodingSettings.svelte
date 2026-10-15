@@ -7,17 +7,18 @@
   import SettingsSearch from "$components/setting/SettingsSearch.svelte";
   import { searchEncoding, type EncodingEntry } from "$lib/stores/prefs/sectionsIndex";
   import { highlight } from "$lib/searchHighlight";
-  import { Zap, Volume2, Box, Subtitles, ListMusic } from "@lucide/svelte";
+  import { Zap, Volume2, Box, Subtitles, ListMusic, ShieldCheck } from "@lucide/svelte";
 
   import PresetsTab   from "./PresetsTab.svelte";
   import AudioTab     from "./AudioTab.svelte";
   import ContainerTab from "./ContainerTab.svelte";
   import SubtitlesTab from "./SubtitlesTab.svelte";
   import PistesTab    from "./PistesTab.svelte";
+  import VerifyTab    from "./VerifyTab.svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
-  type SectionId = "presets" | "audio" | "container" | "subtitles" | "tracks";
+  type SectionId = "presets" | "audio" | "container" | "subtitles" | "tracks" | "verify";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -36,6 +37,12 @@
       tabs: [
         { id: "subtitles", label: "Sous-titres", icon: Subtitles, desc: "Extraction"                },
         { id: "tracks",    label: "Pistes",      icon: ListMusic, desc: "Langues & pistes par défaut" },
+      ],
+    },
+    {
+      label: "Contrôle",
+      tabs: [
+        { id: "verify",    label: "Vérification", icon: ShieldCheck, desc: "Durée, pistes & lecture" },
       ],
     },
   ];
@@ -117,6 +124,8 @@
       <SubtitlesTab />
     {:else if activeSection === "tracks"}
       <PistesTab />
+    {:else if activeSection === "verify"}
+      <VerifyTab />
     {/if}
     </div>
   </div>

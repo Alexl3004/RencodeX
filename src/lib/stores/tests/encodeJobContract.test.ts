@@ -100,6 +100,9 @@ beforeEach(() => {
   prefs.setChaptersMode("keep");
   prefs.setMetadataMode("keep");
   prefs.setAttachmentsMode("remove");
+  prefs.setVerifyEnabled(false);
+  prefs.setVerifyDurationTolSecs(2);
+  prefs.setVerifyDurationTolPct(1);
 });
 
 describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.json", () => {
@@ -350,5 +353,38 @@ describe("tags globaux et pièces jointes dans le job", () => {
     expect(without.attachments_mode).toBe("remove");
 
     prefs.deleteEncodePreset(preset.id);
+  });
+});
+
+describe("vérification post-encodage dans le job", () => {
+  it("la fixture n'utilise que des valeurs valides", () => {
+    expect(typeof contract.verify_enabled).toBe("boolean");
+    expect(Number.isFinite(contract.verify_duration_tol_secs)).toBe(true);
+    expect(Number.isFinite(contract.verify_duration_tol_pct)).toBe(true);
+    expect(contract.verify_duration_tol_secs).toBeGreaterThanOrEqual(0);
+    expect(contract.verify_duration_tol_pct).toBeGreaterThanOrEqual(0);
+  });
+
+  it("la fixture exerce des valeurs NON par défaut (un champ renommé ne passerait pas inaperçu)", () => {
+    expect(contract.verify_enabled).toBe(true);
+    expect(contract.verify_duration_tol_secs).not.toBe(2);
+    expect(contract.verify_duration_tol_pct).not.toBe(1);
+  });
+
+  it("par défaut : comportement historique (vérification désactivée, tolérance ±2 s / ±1 %)", async () => {
+    const job = await wireJob();
+    expect(job.verify_enabled).toBe(false);
+    expect(job.verify_duration_tol_secs).toBe(2);
+    expect(job.verify_duration_tol_pct).toBe(1);
+  });
+
+  it("transmet les réglages globaux", async () => {
+    prefs.setVerifyEnabled(true);
+    prefs.setVerifyDurationTolSecs(5);
+    prefs.setVerifyDurationTolPct(0.5);
+    const job = await wireJob();
+    expect(job.verify_enabled).toBe(true);
+    expect(job.verify_duration_tol_secs).toBe(5);
+    expect(job.verify_duration_tol_pct).toBe(0.5);
   });
 });

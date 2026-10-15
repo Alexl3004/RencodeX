@@ -5,7 +5,7 @@ import {
 } from "../prefs/sectionsIndex";
 
 const ENCODING_TABS: EncodingSectionId[] = [
-  "presets", "audio", "container", "subtitles", "tracks",
+  "presets", "audio", "container", "subtitles", "tracks", "verify",
 ];
 const RENAMING_TABS: RenamingSectionId[] = [
   "tags", "langtags", "template", "format", "team", "groups", "preview",
@@ -41,5 +41,12 @@ describe("index Renommage", () => {
     expect(searchRenaming("template")[0].tab).toBe("template");
     expect(searchRenaming("vostfr")[0].tab).toBe("langtags");
     expect(searchRenaming("exclusions")[0].tab).toBe("groups");
+  });
+});
+
+describe("index Encodage › Vérification", () => {
+  it("trouve la section par ses mots-clés (activation, tolérance)", () => {
+    expect(searchEncoding("ffprobe").some((e) => e.tab === "verify")).toBe(true);
+    expect(searchEncoding("tolerance duree").some((e) => e.tab === "verify")).toBe(true);
   });
 });

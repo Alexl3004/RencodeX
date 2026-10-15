@@ -1254,6 +1254,7 @@ pub async fn start_encoding(
                 name: filename_of(&job.input_path),
                 status: "cancelled".to_string(),
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0, error_msg: None,
+                verify: None,
             });
             idx += 1;
             continue;
@@ -1328,6 +1329,7 @@ pub async fn start_encoding(
                 status: (if only_exists { "skipped" } else { "error" }).to_string(),
                 original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0,
                 error_msg: if only_exists { None } else { Some(reason.to_string()) },
+                verify: None,
             });
             idx += 1;
             continue;
@@ -1377,6 +1379,7 @@ pub async fn start_encoding(
                     original_mb, encoded_mb: 0.0,
                     duration_secs: 0.0, encode_secs: 0.0,
                     error_msg: Some(e.to_string()),
+                    verify: None,
                 });
                 continue;
             }
@@ -1409,6 +1412,7 @@ pub async fn start_encoding(
                 original_mb, encoded_mb: 0.0,
                 duration_secs: 0.0, encode_secs: 0.0,
                 error_msg: None,
+                verify: None,
             });
             continue;
         }
@@ -1639,6 +1643,29 @@ pub async fn start_encoding(
                 .unwrap_or(0.0)
         } else { 0.0 };
 
+        // Vérification post-encodage (désactivée par défaut) : seulement pour un fichier
+        // réellement encodé. ffprobe est bloquant → hors du runtime async. Un résultat
+        // `None` (vérification off, ou tâche avortée) n'affiche aucun badge : elle ne doit
+        // jamais faire échouer l'encodage lui-même.
+        let verify_report = if ok && job.verify_enabled {
+            let job_for_verify = job.clone();
+            let probe = ffprobe_path();
+            tokio::task::spawn_blocking(move || {
+                crate::services::verify::verify_output(&job_for_verify, std::path::Path::new(&probe))
+            })
+            .await
+            .ok()
+        } else { None };
+        if let Some(r) = &verify_report {
+            if r.status != crate::models::VerifyStatus::Ok {
+                let details: Vec<String> = r.checks.iter()
+                    .filter(|c| c.status != crate::models::VerifyStatus::Ok)
+                    .map(|c| c.message.clone())
+                    .collect();
+                eprintln!("[WARN][verify] {} : {:?} — {}", job.output_path, r.status, details.join(" ; "));
+            }
+        }
+
         // Historique par fichier + réglages : base de l'estimation de taille à
         // réglages identiques. Une erreur SQLite ne doit jamais faire échouer l'encodage.
         if ok {
@@ -1744,6 +1771,7 @@ pub async fn start_encoding(
                     else            { "error".to_string() },
             original_mb, encoded_mb, duration_secs: file_duration, encode_secs: elapsed,
             error_msg: if ok || cancelled || skipped { None } else { ffmpeg_stderr.clone() },
+            verify: verify_report.clone(),
         });
 
         let _ = app.emit("encode-file-done", serde_json::json!({
@@ -1757,6 +1785,7 @@ pub async fn start_encoding(
             "original_mb": original_mb,
             "encoded_mb":  encoded_mb,
             "encode_secs": elapsed,
+            "verify":      verify_report,
             "error_msg":   if ok || cancelled || skipped { serde_json::Value::Null }
                            else { serde_json::Value::String(
                                ffmpeg_stderr.clone().unwrap_or_default()

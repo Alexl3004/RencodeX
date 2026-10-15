@@ -8,7 +8,7 @@
 
 import { searchEntries, type SearchableEntry } from "./settingsIndex";
 
-export type EncodingSectionId = "presets" | "audio" | "container" | "subtitles" | "tracks";
+export type EncodingSectionId = "presets" | "audio" | "container" | "subtitles" | "tracks" | "verify";
 export type EncodingTrackSubId = "languages" | "defaultAudio" | "defaultSubs";
 
 export type RenamingSectionId =
@@ -56,6 +56,10 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   { tab: "subtitles", label: "Format de sortie des sous-titres", section: `${PI} › Sous-titres`, anchor: "Format de sortie", keywords: "srt ass vtt extension" },
   { tab: "subtitles", label: "Nommage des sous-titres",  section: `${PI} › Sous-titres`, anchor: "Nommage", keywords: "nom fichier langue" },
   { tab: "subtitles", label: "Dossier de destination des sous-titres", section: `${PI} › Sous-titres`, anchor: "Dossier de destination", keywords: "chemin parcourir" },
+
+  // ── Contrôle › Vérification ────────────────────────────────────────────
+  { tab: "verify", label: "Vérifier chaque fichier après l'encodage", section: "Contrôle › Vérification", anchor: "Vérifier chaque fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
+  { tab: "verify", label: "Tolérance sur la durée", section: "Contrôle › Vérification", anchor: "Tolérance sur la durée", keywords: "durée écart secondes pourcentage source sortie tronqué" },
 
   // ── Pistes › Langues conservées ───────────────────────────────────────────────────
   { tab: "tracks", sub: "languages", label: "Langues sélectionnées", section: `${PI} › Langues conservées`, keywords: "audio sous-titres priorité ordre conserver fre eng jpn" },
