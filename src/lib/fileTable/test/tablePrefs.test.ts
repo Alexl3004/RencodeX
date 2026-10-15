@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loadTablePrefs, saveTablePrefs, defaultTablePrefs, TABLE_PREFS_KEY } from "../tablePrefs";
+import { loadTablePrefs, saveTablePrefs, defaultTablePrefs, sanitizeTablePrefs, TABLE_PREFS_KEY } from "../tablePrefs";
 import { DEFAULT_COL_WIDTHS, MIN_COL_WIDTHS, resizeColumn } from "../columnWidths";
 
 const fakeStorage = (initial?: string) => {
@@ -37,6 +37,11 @@ describe("tablePrefs", () => {
     expect(p.sort.key).toBeNull();
     expect(p.colWidths.name).toBe(DEFAULT_COL_WIDTHS.name);
     expect(p.colWidths.size).toBe(MIN_COL_WIDTHS.size);
+  });
+  it("sanitizeTablePrefs : tolère n'importe quoi", () => {
+    expect(sanitizeTablePrefs(null)).toEqual(defaultTablePrefs());
+    expect(sanitizeTablePrefs("x")).toEqual(defaultTablePrefs());
+    expect(sanitizeTablePrefs({ sort: { key: "preset", dir: "desc" } }).sort).toEqual({ key: "preset", dir: "desc" });
   });
   it("ne mémorise pas les filtres", () => {
     const s = fakeStorage();

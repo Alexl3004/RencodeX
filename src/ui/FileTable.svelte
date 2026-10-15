@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { loadTablePrefs, saveTablePrefs, defaultTablePrefs } from "$lib/fileTable/tablePrefs";
+  import { tableView } from "$lib/fileTable/tableView.store.svelte";
+  import { saveTablePrefs } from "$lib/fileTable/tablePrefs";
   import {
-    COL_ORDER, effectiveWidths, isDefaultWidths, type ColWidths,
+    COL_ORDER, effectiveWidths, isDefaultWidths,
   } from "$lib/fileTable/columnWidths";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -25,7 +26,7 @@
   import {
     nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
     computeFacets, FACET_ALL, PRESET_GLOBAL,
-    type SortKey, type SortState, type StatusFilter,
+    type SortKey, type StatusFilter,
   } from "$lib/fileTable/sortFilter";
   import { CODEC_LABELS, RESOLUTION_LABELS } from "$lib/stores/encoding/autoPreset";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
@@ -42,16 +43,15 @@
   let filterText = $state("");
   let searchInput = $state<HTMLInputElement | null>(null);
   let filterStatus = $state<StatusFilter>("all");
-  // Tri et largeurs de colonnes : restaurés depuis la session précédente.
-  // Les filtres (statut, codec, résolution, préréglage, recherche) repartent volontairement à « Tous ».
-  const savedTable = loadTablePrefs();
-  let sort = $state<SortState>(savedTable.sort);
-  function toggleSort(key: SortKey) { sort = nextSort(sort, key); }
-
-  let colWidths = $state<ColWidths>(savedTable.colWidths); // %
+  // Tri et largeurs de colonnes : restaurés depuis la session précédente (tableView.store,
+  // aussi utilisé par l'import de configuration). Les filtres (statut, codec, résolution,
+  // préréglage, recherche) repartent volontairement à « Tous ».
+  let sort = $derived(tableView.sort);
+  let colWidths = $derived(tableView.colWidths); // %
+  function toggleSort(key: SortKey) { tableView.sort = nextSort(tableView.sort, key); }
   // Sauvegarde (différée : le redimensionnement à la souris change la valeur en continu).
   $effect(() => {
-    const snapshot = { sort: { ...sort }, colWidths: { ...colWidths } };
+    const snapshot = tableView.snapshot();
     const t = setTimeout(() => saveTablePrefs(snapshot), 250);
     return () => clearTimeout(t);
   });
@@ -164,9 +164,7 @@
       !facetFilterActive,
   );
   function resetView() {
-    const d = defaultTablePrefs();
-    sort = d.sort;
-    colWidths = d.colWidths;
+    tableView.reset();
     columnsStore.set([]);
     filterText = "";
     filterStatus = "all";
@@ -889,7 +887,7 @@
           ontoggleSort={toggleSort}
           {hiddenCols}
           ontogglecol={toggleCol}
-          bind:colWidths
+          bind:colWidths={tableView.colWidths}
           visible={visibleCols}
           onreset={resetView}
           canReset={!isDefaultView}

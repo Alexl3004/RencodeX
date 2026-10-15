@@ -690,7 +690,7 @@ Connexion : reconnexion automatique avec backoff (5 s doublées jusqu'à 300 s) 
 | `rencodeX:audioPresets`                                                                             | Ancien stockage des presets audio (migré)                 |
 | `rencodex.shortcuts.v1`                                                                             | Raccourcis personnalisés                                  |
 | `rencodex.session.v1`                                                                               | Session de fichiers (sauvegarde différée de 400 ms)       |
-| `rencodex.fileTable.v1`                                                                             | Tri et largeurs des colonnes du tableau (filtres non mémorisés ; « Réinitialiser l'affichage » dans le menu Colonnes) |
+| `rencodex.fileTable.v1`                                                                             | Tri et largeurs des colonnes du tableau (filtres non mémorisés ; « Réinitialiser l'affichage » dans le menu Colonnes). Inclus dans l'export (`ui.table_view`, section _Extraction & espace de travail_) et remis à zéro avec elle |
 | `rencodex.activeTab` · `rencodex.navMemory` · `rencodex.sidebar.collapsed` · `filetable.hiddenCols` | État de navigation et du tableau                          |
 | `rencodex:bot:status` · `rencodex:bot:name` · `rencodex:bot:since`                                  | Cache d'affichage du bot (la vérité est `get_bot_status`) |
 

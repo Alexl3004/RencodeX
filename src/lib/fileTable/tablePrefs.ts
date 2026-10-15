@@ -27,12 +27,14 @@ export function defaultTablePrefs(): TablePrefs {
   return { sort: { key: null, dir: "asc" }, colWidths: defaultColWidths() };
 }
 
-export function loadTablePrefs(storage: ReadStorage | null = browserStorage()): TablePrefs {
+/**
+ * Valide des préférences lues du stockage ou d'un fichier d'import : toute valeur
+ * invalide retombe sur le défaut. Accepte l'ancien format (`colNameWidth` seul).
+ */
+export function sanitizeTablePrefs(o: any): TablePrefs {
   const out = defaultTablePrefs();
-  try {
-    const raw = storage?.getItem(KEY);
-    if (!raw) return out;
-    const o = JSON.parse(raw);
+  if (!o || typeof o !== "object") return out;
+  {
     if (o?.sort && SORT_KEYS.includes(o.sort.key)) {
       out.sort = { key: o.sort.key, dir: o.sort.dir === "desc" ? "desc" : "asc" };
     }
@@ -41,8 +43,17 @@ export function loadTablePrefs(storage: ReadStorage | null = browserStorage()): 
     } else if (typeof o?.colNameWidth === "number" && Number.isFinite(o.colNameWidth)) {
       out.colWidths = widthsFromLegacyName(o.colNameWidth); // format antérieur
     }
-  } catch { /* stockage indisponible ou JSON invalide : défauts */ }
+  }
   return out;
+}
+
+export function loadTablePrefs(storage: ReadStorage | null = browserStorage()): TablePrefs {
+  try {
+    const raw = storage?.getItem(KEY);
+    return raw ? sanitizeTablePrefs(JSON.parse(raw)) : defaultTablePrefs();
+  } catch {
+    return defaultTablePrefs(); // stockage indisponible ou JSON invalide
+  }
 }
 
 export function saveTablePrefs(p: TablePrefs, storage: WriteStorage | null = browserStorage()): void {

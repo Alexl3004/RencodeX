@@ -29,7 +29,7 @@ export const RESET_SECTIONS: readonly ResetSectionDef[] = [
   { id: "shortcuts",       label: "Raccourcis clavier",
     desc: "Tous les raccourcis modifiés reviennent à leur valeur d'origine.", defaultChecked: false },
   { id: "workspace",       label: "Extraction & espace de travail",
-    desc: "Options d'extraction, colonnes masquées de la table, barre latérale.", defaultChecked: false },
+    desc: "Options d'extraction, colonnes masquées, tri et largeurs de la table, barre latérale.", defaultChecked: false },
   { id: "naming_encoding", label: "Réglages d'encodage, nommage & langues",
     desc: "CRF, preset, audio, sous-titres, format de nommage, ordre des langues, gabarits, règles automatiques.", defaultChecked: false },
   { id: "encode_presets",  label: "Presets d'encodage",

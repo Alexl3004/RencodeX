@@ -16,6 +16,7 @@ import { theme, DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
 import { appearance } from "$lib/stores/appearance/appearance.svelte";
 import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
 import { columnsStore } from "$lib/fileTable/columns.store.svelte";
+import { tableView } from "$lib/fileTable/tableView.store.svelte";
 import { sidebar } from "$lib/stores/app/sidebar.svelte";
 import { splitResetSelection, fullResetIds } from "./resetModel";
 
@@ -61,6 +62,7 @@ export async function resetSections(ids: readonly string[]): Promise<void> {
   if (has("workspace")) {
     extraction.resetOptions();
     columnsStore.set([]);
+    tableView.reset();
     sidebar.set(false);
   }
 

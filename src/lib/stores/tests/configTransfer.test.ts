@@ -192,6 +192,7 @@ describe("espace de travail (extraction, colonnes, barre latérale, préréglage
   const ui = {
     extraction: { existsPolicy: "number", includeTitle: true, includeUnd: false, imageMode: "copy" },
     hidden_columns: ["size", "bogus", "size", "time"],
+    table_view: { sort: { key: "size", dir: "desc" }, colWidths: { name: 45, size: "x" } },
     sidebar_collapsed: true,
     active_preset_id: "balanced",
   };
@@ -202,6 +203,23 @@ describe("espace de travail (extraction, colonnes, barre latérale, préréglage
     expect(d.hiddenColumns).toEqual(["size", "time"]);
     expect(d.sidebarCollapsed).toBe(true);
     expect(d.activePresetId).toBe("balanced");
+  });
+
+  it("readUiData lit le tri et les largeurs (valeurs invalides → défauts)", () => {
+    const d = readUiData(v2({ ui }));
+    expect(d.tableView?.sort).toEqual({ key: "size", dir: "desc" });
+    expect(d.tableView?.colWidths.name).toBe(45);
+    expect(d.tableView?.colWidths.size).toBe(8); // « x » invalide → défaut
+    const bad = readUiData(v2({ ui: { table_view: { sort: { key: "bogus" }, colWidths: 3 } } }));
+    expect(bad.tableView?.sort.key).toBeNull();
+    expect(readUiData(v2({ ui: { table_view: "x" } })).tableView).toBeUndefined();
+    expect(readUiData(v2()).tableView).toBeUndefined();
+  });
+
+  it("table_view dépend de la section workspace (export partiel)", () => {
+    const full = v2({ ui });
+    expect(filterExport(full, new Set<SectionId>(["workspace"])).ui.table_view).toBeDefined();
+    expect(filterExport(full, new Set<SectionId>(["shortcuts"])).ui.table_view).toBeUndefined();
   });
 
   it("valeurs invalides → défauts ; \"custom\" → null ; absent → undefined", () => {
@@ -222,6 +240,7 @@ describe("espace de travail (extraction, colonnes, barre latérale, préréglage
     expect(p.available).toBe(true);
     expect(p.summary).toContain("options d'extraction");
     expect(p.summary).toContain("2 colonnes masquées");
+    expect(p.summary).toContain("tableau trié (size, décroissant) et largeurs");
     expect(p.summary).toContain("barre latérale réduite");
   });
 

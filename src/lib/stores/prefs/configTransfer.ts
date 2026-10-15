@@ -14,6 +14,7 @@
 //       // optionnels, ajoutés sans changer le schéma (absents des anciens fichiers) :
 //       extraction: { existsPolicy, includeTitle, includeUnd, imageMode },
 //       hidden_columns, sidebar_collapsed,
+//       table_view: { sort: { key, dir }, colWidths }   // tri + largeurs des colonnes du tableau
 //       active_preset_id   // id du préréglage sélectionné, ou "custom"
 //     },
 //     exported_sections  // optionnel : sections choisies à l'export (absent = export complet)
@@ -24,6 +25,7 @@
 import { sanitizeExtractionOpts, type ExtractionOptions } from "../extraction/extractionModel";
 import { sanitizeHiddenCols } from "../../fileTable/columns";
 import type { OptCol } from "../../fileTable/columns";
+import { sanitizeTablePrefs, type TablePrefs } from "../../fileTable/tablePrefs";
 
 export const SCHEMA_VERSION = 2;
 export const MIN_SCHEMA_VERSION = 1;
@@ -124,6 +126,8 @@ export interface UiData {
   appearance?: unknown;
   extraction?: ExtractionOptions;
   hiddenColumns?: OptCol[];
+  /** Tri et largeurs de colonnes du tableau de fichiers (valeurs invalides → défauts). */
+  tableView?: TablePrefs;
   sidebarCollapsed?: boolean;
   /** Préréglage actif : un id, ou `null` pour « personnalisé ». Absent du fichier = undefined. */
   activePresetId?: string | null;
@@ -160,6 +164,7 @@ export function readUiData(parsed: Record<string, any>): UiData {
 
   if (isObj(ui.extraction)) out.extraction = sanitizeExtractionOpts(ui.extraction);
   if (Array.isArray(ui.hidden_columns)) out.hiddenColumns = sanitizeHiddenCols(ui.hidden_columns);
+  if (isObj(ui.table_view)) out.tableView = sanitizeTablePrefs(ui.table_view);
   if (typeof ui.sidebar_collapsed === "boolean") out.sidebarCollapsed = ui.sidebar_collapsed;
   if (typeof ui.active_preset_id === "string" && ui.active_preset_id.length > 0) {
     out.activePresetId = ui.active_preset_id === "custom" ? null : ui.active_preset_id;
@@ -357,12 +362,15 @@ export function buildSectionPreviews(
         return { available: true, summary: parts.join(" · ") };
       }
       case "workspace": {
-        if (!ui.extraction && !ui.hiddenColumns && ui.sidebarCollapsed === undefined)
+        if (!ui.extraction && !ui.hiddenColumns && !ui.tableView && ui.sidebarCollapsed === undefined)
           return { available: false, summary: "absent du fichier" };
         const parts: string[] = [];
         if (ui.extraction) parts.push("options d'extraction");
         if (ui.hiddenColumns) parts.push(ui.hiddenColumns.length
           ? plural(ui.hiddenColumns.length, "colonne masquée", "colonnes masquées") : "toutes les colonnes visibles");
+        if (ui.tableView) parts.push(ui.tableView.sort.key
+          ? `tableau trié (${ui.tableView.sort.key}, ${ui.tableView.sort.dir === "desc" ? "décroissant" : "croissant"}) et largeurs`
+          : "largeurs des colonnes");
         if (ui.sidebarCollapsed !== undefined) parts.push(ui.sidebarCollapsed ? "barre latérale réduite" : "barre latérale dépliée");
         return { available: true, summary: parts.join(" · ") };
       }
@@ -452,7 +460,7 @@ const UI_KEYS: Partial<Record<SectionId, readonly string[]>> = {
   encode_presets: ["encode_presets", "builtin_hidden", "builtin_overrides", "default_preset_id"],
   shortcuts: ["shortcuts"],
   appearance: ["theme", "appearance"],
-  workspace: ["extraction", "hidden_columns", "sidebar_collapsed"],
+  workspace: ["extraction", "hidden_columns", "table_view", "sidebar_collapsed"],
 };
 
 /**

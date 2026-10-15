@@ -11,6 +11,7 @@
   import { appearance }          from "$lib/stores/appearance/appearance.svelte";
   import { extraction }          from "$lib/stores/extraction/extraction.store.svelte";
   import { columnsStore }        from "$lib/fileTable/columns.store.svelte";
+  import { tableView }           from "$lib/fileTable/tableView.store.svelte";
   import { sidebar }             from "$lib/stores/app/sidebar.svelte";
   import { buildExportJson, createBackup, getBackupsDir } from "$lib/stores/prefs/backup";
   import BackupsPanel from "./BackupsPanel.svelte";
@@ -269,10 +270,11 @@
         if (ui.theme) theme.applyCombo({ id: "imported", label: "Importé", ...ui.theme });
       }
 
-      // 5) Espace de travail : options d'extraction, colonnes masquées, barre latérale
+      // 5) Espace de travail : options d'extraction, colonnes masquées, tri et largeurs, barre latérale
       if (ids.includes("workspace")) {
         if (ui.extraction) extraction.importOptions(ui.extraction);
         if (ui.hiddenColumns) columnsStore.set(ui.hiddenColumns);
+        if (ui.tableView) tableView.set(ui.tableView);
         if (ui.sidebarCollapsed !== undefined) sidebar.set(ui.sidebarCollapsed);
       }
 
@@ -312,10 +314,10 @@
   <div class="section-header">
     <span class="section-title">Exporter la configuration</span>
     <span class="section-desc">
-      Crée un fichier JSON transportable : presets audio et d'encodage, réglages de nommage,
-      langues, raccourcis, thème et apparence, options d'extraction, colonnes
-      masquées, barre latérale, préréglage actif, sources, providers, tags techniques, groupes,
-      réglages Discord. Vous choisissez, section par section, ce qui est exporté. Le token Discord
+      Crée un fichier JSON transportable : presets audio et d'encodage (avec leurs icônes),
+      réglages de nommage, langues, raccourcis, thème et apparence, options d'extraction,
+      colonnes masquées, tri et largeurs des colonnes du tableau, barre latérale, préréglage
+      actif, sources, providers, tags techniques, groupes, réglages Discord. Vous choisissez, section par section, ce qui est exporté. Le token Discord
       n'est jamais inclus.
     </span>
   </div>
