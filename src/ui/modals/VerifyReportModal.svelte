@@ -2,6 +2,8 @@
   Rapport de vérification d'un fichier encodé : critères regroupés par thème, valeur attendue
   face à la valeur constatée, score de qualité, garde-fou taille, sort de la source.
   Navigation entre les fichiers vérifiés (filtre Tous / Avertissements / Échecs).
+  Depuis le rapport : déplacer / mettre à la corbeille la source après coup (sans réencoder).
+  Mise en page adaptée aux petites fenêtres (container queries sur la largeur du panneau).
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
@@ -14,10 +16,15 @@
   } from "$lib/stores/encoding/verify";
   import { formatQualityScoreExact } from "$lib/stores/encoding/qualityMetric";
   import { sizeDeltaText } from "$lib/stores/encoding/sizeGuard";
+  import {
+    canApplySourceLater, isSourceGone, laterConfirmText, moveDirLabel, sourceLaterBlockedReason,
+    type LaterSourceAction,
+  } from "$lib/stores/encoding/sourceAction";
+  import { applySourceActionLater } from "$lib/stores/encoding/sourceActionLater";
   import { formatSize } from "$lib/utils";
   import { draggable } from "$lib/actions/draggable";
   import {
-    X, ShieldCheck, ShieldAlert, ShieldX, Copy, Check, FolderOpen, ChevronLeft, ChevronRight,
+    X, ShieldCheck, ShieldAlert, ShieldX, Copy, Check, FolderOpen, FolderInput, Trash2, ChevronLeft, ChevronRight,
   } from "@lucide/svelte";
 
   type Props = { path: string; onclose: () => void };
@@ -28,6 +35,9 @@
   let filter = $state<VerifyFilter>("all");
   let showOk = $state(false);
   let copied = $state(false);
+  // Action sur la source : « pending » = en attente de confirmation, « busy » = appel en cours.
+  let pending = $state<LaterSourceAction | null>(null);
+  let busy = $state(false);
 
   let allWithReport = $derived(filesWithReport(encoder.files, "all"));
   let counts = $derived({
@@ -78,21 +88,41 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") onclose();
+    if (e.key === "Escape") { if (pending && !busy) pending = null; else onclose(); }
+    else if (busy) return;
     else if (e.key === "ArrowLeft" && !(e.target instanceof HTMLInputElement)) go(-1);
     else if (e.key === "ArrowRight" && !(e.target instanceof HTMLInputElement)) go(1);
   }
 
   // Position initiale : centrée, puis libre (draggable).
-  const W = 580, H = 560;
+  // Taille initiale bornée à la fenêtre de l'app (petite fenêtre : le panneau la remplit presque).
+  const W = 580, H = 560, MARGIN = 8;
+  const winW = Math.max(280, Math.min(W, window.innerWidth - 2 * MARGIN));
+  const winH = Math.max(240, Math.min(H, window.innerHeight - 2 * MARGIN));
   let panelEl = $state<HTMLDivElement | null>(null);
   const startPos = {
-    x: Math.max(12, (window.innerWidth - W) / 2),
-    y: Math.max(12, (window.innerHeight - Math.min(H, window.innerHeight * 0.82)) / 2),
+    x: Math.max(MARGIN, (window.innerWidth - winW) / 2),
+    y: Math.max(MARGIN, (window.innerHeight - winH) / 2),
   };
 
   let status = $derived(report?.status ?? "ok");
   let result = $derived(file?.result ?? null);
+
+  let canLater = $derived(canApplySourceLater(result));
+  let sourceGone = $derived(isSourceGone(result));
+  let laterBlocked = $derived(sourceLaterBlockedReason(result));
+  let moveDir = $derived(moveDirLabel(encoder.sourceMoveDir));
+
+  // Changer de fichier annule une confirmation en attente : elle ne doit jamais viser le suivant.
+  $effect(() => { void path; pending = null; });
+
+  async function confirmLater() {
+    if (!pending || !file || busy) return;
+    const action = pending;
+    busy = true;
+    try { await applySourceActionLater(file.path, action, encoder.sourceMoveDir); }
+    finally { busy = false; pending = null; }
+  }
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -102,12 +132,12 @@
 <div
   bind:this={panelEl}
   class="win"
-  style="left:{startPos.x}px; top:{startPos.y}px;"
+  style="left:{startPos.x}px; top:{startPos.y}px; width:{winW}px; height:{winH}px;"
   role="dialog"
   aria-modal="true"
   aria-label="Rapport de vérification {file?.filename ?? ''}"
   data-surface="modal"
-  use:draggable={{ handle: ".titlebar", ignoreFrom: "button", resizable: { minWidth: 420, minHeight: 280 } }}
+  use:draggable={{ handle: ".titlebar", ignoreFrom: "button", resizable: { minWidth: Math.min(420, winW), minHeight: Math.min(280, winH) } }}
 >
   <div class="titlebar">
     <div class="titlebar-left">
@@ -170,14 +200,32 @@
             <span class="tile-s">Réglage « Score de qualité »</span>
           {/if}
         </div>
-        <div class="tile">
+        <div class="tile tile--source">
           <span class="tile-k">Source</span>
           {#if result.source_action}
             <span class="tile-v">{SOURCE_OUTCOME_LABEL[result.source_action.outcome]}</span>
-            <span class="tile-s" title={result.source_action.message}>{result.source_action.message}</span>
+            <span class="tile-s" title={result.source_action.target ?? result.source_action.message}>{result.source_action.message}</span>
           {:else}
             <span class="tile-v tile-v--muted">Conservée</span>
             <span class="tile-s">Aucune action configurée</span>
+          {/if}
+          {#if !sourceGone}
+            <div class="tile-actions" role="group" aria-label="Action sur la source">
+              {#if pending}
+                <span class="confirm-q">{laterConfirmText(pending, encoder.sourceMoveDir)}</span>
+                <button type="button" class="mini mini--go" onclick={confirmLater} disabled={busy}>{busy ? "…" : "Confirmer"}</button>
+                <button type="button" class="mini" onclick={() => (pending = null)} disabled={busy}>Annuler</button>
+              {:else}
+                <button type="button" class="mini" onclick={() => (pending = "move")} disabled={!canLater}
+                  title={laterBlocked ?? `Déplacer la source vers « ${moveDir} » (sans réencoder)`}>
+                  <FolderInput class="w-3 h-3" /> Déplacer
+                </button>
+                <button type="button" class="mini" onclick={() => (pending = "trash")} disabled={!canLater}
+                  title={laterBlocked ?? "Mettre la source à la corbeille Windows (sans réencoder). Un fichier plus gros que la corbeille du disque, ou sur un disque réseau / amovible, peut être supprimé définitivement par Windows."}>
+                  <Trash2 class="w-3 h-3" /> Corbeille
+                </button>
+              {/if}
+            </div>
           {/if}
         </div>
       </div>
@@ -236,10 +284,10 @@
     <span class="hint">← → pour changer de fichier</span>
     <div class="actions-right">
       <button type="button" class="act-btn" onclick={copyReport} disabled={!report}>
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier le rapport{/if}
+        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier<span class="opt">&nbsp;le rapport</span>{/if}
       </button>
       <button type="button" class="act-btn" onclick={reveal} disabled={!result?.path} title="Afficher le fichier encodé dans l'explorateur">
-        <FolderOpen class="w-3 h-3" /> Ouvrir le dossier
+        <FolderOpen class="w-3 h-3" /> <span class="opt">Ouvrir le&nbsp;</span>dossier
       </button>
     </div>
   </div>
@@ -248,7 +296,8 @@
 <style>
   .backdrop { position: fixed; inset: 0; z-index: 9968; background: color-mix(in srgb, #000 28%, transparent); }
   .win {
-    position: fixed; z-index: 9969; width: 580px; max-width: 94vw; height: 560px; max-height: 82vh;
+    position: fixed; z-index: 9969; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
+    container: vr / inline-size;
     background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-md);
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.04);
     display: flex; flex-direction: column; overflow: hidden;
@@ -282,6 +331,7 @@
   .pager { display: inline-flex; align-items: center; gap: 2px; }
   .pager-n { min-width: 3.2rem; text-align: center; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext); }
 
+  .win-body > * { flex-shrink: 0; } /* sans ça, les blocs (overflow:hidden) sont écrasés au lieu de défiler */
   .win-body { flex: 1; min-height: 0; padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
   .state-msg { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); opacity: 0.7; text-align: center; padding: 16px 0; margin: 0; }
 
@@ -304,12 +354,18 @@
   .t--zero { opacity: 0.35; }
 
   .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  @media (max-width: 520px) { .tiles { grid-template-columns: 1fr; } }
   .tile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); }
   .tile-k { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-subtext2); }
   .tile-v { font-family: var(--font-mono), monospace; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile-v--muted { color: var(--color-subtext); font-weight: 500; }
   .tile-s { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+  .confirm-q { flex: 1 1 100%; font-size: var(--fs-2xs); color: var(--color-text); }
+  .mini { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: var(--radius-xs); border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext); font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .mini:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+  .mini:disabled { opacity: 0.4; cursor: not-allowed; }
+  .mini--go { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 45%, transparent); }
+  .mini--go:hover:not(:disabled) { border-color: var(--color-warning); color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
 
   .group { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
   .group-title { display: flex; align-items: center; gap: 7px; margin: 0; padding: 7px 10px; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); border-bottom: 1px solid var(--color-border); }
@@ -341,5 +397,34 @@
   .act-btn { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext); cursor: pointer; white-space: nowrap; }
   .act-btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
   .act-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  :is(.seg-btn, .more, .act-btn, .win-btn):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+   /* ── Petites fenêtres : on suit la largeur réelle du panneau (redimensionnable) ── */
+  @container vr (max-width: 540px) {
+    .tiles { grid-template-columns: 1fr; gap: 6px; }
+    .tile { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); column-gap: 8px; align-items: baseline; padding: 6px 9px; }
+    .tile-k { grid-row: 1 / span 2; }
+    .tile > :not(.tile-k) { grid-column: 2; }
+    .tile-actions { margin-top: 2px; }
+    .hero { gap: 9px; padding: 8px 10px; }
+    .hero-icon { width: 24px; height: 24px; }
+  }
+  @container vr (max-width: 440px) {
+    .nav { padding: 5px 8px; gap: 6px; }
+    .seg-btn { padding: 3px 7px; }
+    .pager-n { min-width: 2.6rem; }
+    .win-body { padding: 8px; gap: 8px; }
+    .hero { flex-wrap: wrap; }
+    .tally { margin-left: 34px; }
+    .row { padding: 6px 8px; gap: 7px; }
+    .hint, .opt { display: none; }
+    .actions { justify-content: flex-end; }
+    .actions-right { width: 100%; }
+    .act-btn { flex: 1; justify-content: center; }
+  }
+  @media (max-height: 520px) {
+    .win-body { gap: 6px; padding: 6px 8px; }
+    .hero { padding: 6px 10px; }
+    .hint { display: none; }
+    .actions { padding: 4px 8px; }
+  }
+  :is(.seg-btn, .more, .act-btn, .win-btn, .mini):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 </style>

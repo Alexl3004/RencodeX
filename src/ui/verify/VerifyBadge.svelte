@@ -29,6 +29,8 @@
     >
       <span class="icon" aria-hidden="true">{VERIFY_STATUS_ICON[report.status]}</span>
       {#if !compact}<span>{VERIFY_STATUS_LABEL[report.status]}</span>{/if}
+      <!-- Indice de découvrabilité : sans lui, ce n'est qu'une pastille ✓ rien n'indique qu'elle ouvre un rapport. -->
+      <span class="open-hint">Rapport</span>
     </button>
   {:else}
     <span
@@ -62,6 +64,8 @@
   .vbadge--btn:hover { filter: brightness(1.25); }
   .vbadge--btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .icon { font-weight: 700; }
+  .open-hint { font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+  .vbadge--btn:hover .open-hint { text-decoration-color: currentColor; }
   .vbadge--ok      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 11%, transparent); border-color: color-mix(in srgb, var(--color-success) 25%, transparent); }
   .vbadge--warning { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
   .vbadge--failed  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 11%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 25%, transparent); }

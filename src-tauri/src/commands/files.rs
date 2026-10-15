@@ -403,3 +403,38 @@ pub async fn recover_from_crash() -> Option<crate::utils::CrashRecovery> {
         .await
         .unwrap_or(None)
 }
+/// Applique APRÈS COUP l'action « déplacer » / « corbeille » sur la source d'un fichier déjà
+/// encodé, depuis le rapport de vérification (aucun réencodage).
+///
+/// `verify_status` : statut du rapport affiché (`"ok"` | `"warning"` | `"failed"`). Le service
+/// refuse tout sauf `"ok"` : la source n'est jamais touchée sur la foi d'un fichier non contrôlé.
+#[tauri::command]
+pub async fn apply_source_action(
+    source_path: String,
+    output_path: String,
+    action: String,
+    move_dir: String,
+    verify_status: String,
+) -> Result<crate::models::SourceActionResult, String> {
+    use crate::models::VerifyStatus;
+    use crate::services::source_action as sa;
+
+    let verify = match verify_status.as_str() {
+        "ok" => Some(VerifyStatus::Ok),
+        "warning" => Some(VerifyStatus::Warning),
+        "failed" => Some(VerifyStatus::Failed),
+        _ => None,
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        sa::apply_later(
+            &action,
+            verify,
+            std::path::Path::new(&source_path),
+            std::path::Path::new(&output_path),
+            &move_dir,
+            &sa::system_trash,
+        )
+    })
+    .await
+    .map_err(|_| "tâche interrompue".to_string())?
+}

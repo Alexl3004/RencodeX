@@ -243,6 +243,42 @@ pub fn copy_then_remove(source: &Path, target: &Path) -> Result<(), String> {
         .map_err(|e| cleanup(format!("copie faite mais source non supprimable : {e}")))
 }
 
+/// Applique l'action sur la source APRÈS COUP, depuis le rapport de vérification (l'encodage
+/// est déjà fini : rien n'est relancé).
+///
+/// Mêmes garde-fous qu'en fin d'encodage, parce que la décision passe par `plan` : rapport `Ok`
+/// obligatoire, source ≠ sortie, sortie présente et non vide. Seules `move` et `trash` sont
+/// acceptées (`keep` n'a rien à faire après coup : erreur).
+///
+/// * `Err(..)`  : demande invalide, rien n'a été tenté ;
+/// * `Ok(kept)` : garde-fou refusé (rapport pas OK, sortie manquante…), source intacte ;
+/// * `Ok(..)`   : action exécutée (`moved` / `trashed`) ou tentée et impossible (`failed`).
+pub fn apply_later(
+    action: &str,
+    verify: Option<VerifyStatus>,
+    source: &Path,
+    output: &Path,
+    configured_move_dir: &str,
+    trasher: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<SourceActionResult, String> {
+    let name = source
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| source.to_string_lossy().into_owned());
+    let same_file = crate::services::media::same_path(
+        &source.to_string_lossy(),
+        &output.to_string_lossy(),
+    );
+    let output_has_data = std::fs::metadata(output)
+        .map(|m| m.is_file() && m.len() > 0)
+        .unwrap_or(false);
+    match plan(action, true, verify, same_file, output_has_data) {
+        Plan::Nothing => Err("aucune action à appliquer (choisir « move » ou « trash »)".into()),
+        Plan::Kept(a, reason) => Ok(kept(a, &name, &reason)),
+        Plan::Run(a) => Ok(run(a, source, configured_move_dir, &name, trasher)),
+    }
+}
+
 /// Corbeille du système (Windows : Corbeille ; l'API `trash` gère aussi les autres plateformes).
 ///
 /// ATTENTION, limite de Windows et non de ce code : un fichier plus gros que la capacité de la
@@ -250,4 +286,112 @@ pub fn copy_then_remove(source: &Path, target: &Path) -> Result<(), String> {
 /// définitivement par le système sans passer par elle. L'interface le mentionne.
 pub fn system_trash(path: &Path) -> Result<(), String> {
     trash::delete(path).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod apply_later_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("rencodex_sa_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn no_trash(_: &Path) -> Result<(), String> {
+        panic!("la corbeille ne devait pas être appelée")
+    }
+
+    #[test]
+    fn keep_ou_inconnu_est_refuse() {
+        let d = scratch("keep");
+        let (src, out) = (d.join("a.mkv"), d.join("b.mkv"));
+        std::fs::write(&src, b"src").unwrap();
+        std::fs::write(&out, b"out").unwrap();
+        for a in ["keep", "delete", ""] {
+            let r = apply_later(a, Some(VerifyStatus::Ok), &src, &out, "", &no_trash);
+            assert!(r.is_err(), "{a}");
+        }
+        assert!(src.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn rapport_pas_ok_garde_la_source() {
+        let d = scratch("warn");
+        let (src, out) = (d.join("a.mkv"), d.join("b.mkv"));
+        std::fs::write(&src, b"src").unwrap();
+        std::fs::write(&out, b"out").unwrap();
+        for v in [Some(VerifyStatus::Warning), Some(VerifyStatus::Failed), None] {
+            let r = apply_later("trash", v, &src, &out, "", &no_trash).unwrap();
+            assert_eq!(r.outcome, "kept");
+        }
+        assert!(src.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn sortie_absente_ou_vide_garde_la_source() {
+        let d = scratch("noout");
+        let (src, out) = (d.join("a.mkv"), d.join("b.mkv"));
+        std::fs::write(&src, b"src").unwrap();
+        let r = apply_later("move", Some(VerifyStatus::Ok), &src, &out, "", &no_trash).unwrap();
+        assert_eq!(r.outcome, "kept");
+        std::fs::write(&out, b"").unwrap();
+        let r = apply_later("move", Some(VerifyStatus::Ok), &src, &out, "", &no_trash).unwrap();
+        assert_eq!(r.outcome, "kept");
+        assert!(src.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn source_et_sortie_identiques_gardent_la_source() {
+        let d = scratch("same");
+        let f = d.join("a.mkv");
+        std::fs::write(&f, b"x").unwrap();
+        let r = apply_later("trash", Some(VerifyStatus::Ok), &f, &f, "", &no_trash).unwrap();
+        assert_eq!(r.outcome, "kept");
+        assert!(f.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn deplacement_apres_coup() {
+        let d = scratch("move");
+        let (src, out) = (d.join("a.mkv"), d.join("b.mkv"));
+        std::fs::write(&src, b"src").unwrap();
+        std::fs::write(&out, b"out").unwrap();
+        let r = apply_later("move", Some(VerifyStatus::Ok), &src, &out, "_orig", &no_trash).unwrap();
+        assert_eq!(r.outcome, "moved");
+        assert!(!src.exists());
+        assert!(d.join("_orig").join("a.mkv").exists());
+        assert!(out.exists(), "la sortie ne bouge jamais");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn corbeille_apres_coup_passe_par_le_trasher_injecte() {
+        let d = scratch("trash");
+        let (src, out) = (d.join("a.mkv"), d.join("b.mkv"));
+        std::fs::write(&src, b"src").unwrap();
+        std::fs::write(&out, b"out").unwrap();
+        let called = Cell::new(false);
+        let fake = |_: &Path| -> Result<(), String> { called.set(true); Ok(()) };
+        let r = apply_later("trash", Some(VerifyStatus::Ok), &src, &out, "", &fake).unwrap();
+        assert!(called.get());
+        assert_eq!(r.outcome, "trashed");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn source_deja_partie_donne_failed() {
+        let d = scratch("gone");
+        let (src, out) = (d.join("a.mkv"), d.join("b.mkv"));
+        std::fs::write(&out, b"out").unwrap();
+        let r = apply_later("trash", Some(VerifyStatus::Ok), &src, &out, "", &no_trash).unwrap();
+        assert_eq!(r.outcome, "failed");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

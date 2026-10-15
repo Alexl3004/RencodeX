@@ -2,10 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR, SOURCE_ACTION_OPTIONS,
   isSourceAction, isSourceActionEffective, sanitizeSourceAction, sanitizeSourceMoveDir,
-  sourceActionFeedback,
+  sourceActionFeedback, canApplySourceLater, isSourceGone, sourceLaterBlockedReason,
+  moveDirLabel, laterConfirmText,
 } from "../encoding/sourceAction";
 import { SOURCE_ACTIONS } from "../types";
-import type { SourceActionResult } from "../types";
+import type { FileResult, SourceActionResult, VerifyReport } from "../types";
 import { searchEncoding } from "../prefs/sectionsIndex";
 
 describe("valeurs par défaut = comportement actuel", () => {
@@ -94,5 +95,71 @@ describe("recherche dans les réglages", () => {
     for (const q of ["corbeille", "_originals", "déplacer source", "ranger"]) {
       expect(searchEncoding(q).some((e) => e.tab === "verify" && e.anchor === "Fichier source"), q).toBe(true);
     }
+  });
+});
+
+// ─── Action après coup depuis le rapport ─────────────────────────────────────
+
+function fileResult(over: Partial<FileResult> = {}, verify: "ok" | "warning" | "failed" | null = "ok"): FileResult {
+  return {
+    job_id: "j", path: "C:/out/a.mkv", name: "a.mkv", status: "ok",
+    original_mb: 100, encoded_mb: 40, duration_secs: 60, encode_secs: 10,
+    ...(verify ? { verify: { status: verify, checks: [] } as unknown as VerifyReport } : {}),
+    ...over,
+  };
+}
+const done = (outcome: SourceActionResult["outcome"]): SourceActionResult =>
+  ({ action: "move", outcome, message: "m" });
+
+describe("canApplySourceLater", () => {
+  it("propose l'action quand le rapport est OK et la source encore là", () => {
+    expect(canApplySourceLater(fileResult())).toBe(true);
+    expect(canApplySourceLater(fileResult({ source_action: done("kept") }))).toBe(true);
+    expect(canApplySourceLater(fileResult({ source_action: done("failed") }))).toBe(true); // nouvel essai
+  });
+  it("jamais sur un rapport en avertissement, en échec ou absent", () => {
+    expect(canApplySourceLater(fileResult({}, "warning"))).toBe(false);
+    expect(canApplySourceLater(fileResult({}, "failed"))).toBe(false);
+    expect(canApplySourceLater(fileResult({}, null))).toBe(false);
+  });
+  it("plus rien à proposer une fois la source déplacée ou à la corbeille", () => {
+    expect(canApplySourceLater(fileResult({ source_action: done("moved") }))).toBe(false);
+    expect(canApplySourceLater(fileResult({ source_action: done("trashed") }))).toBe(false);
+  });
+  it("refuse sans sortie connue, sur un fichier non encodé, ou sans résultat", () => {
+    expect(canApplySourceLater(fileResult({ path: "" }))).toBe(false);
+    expect(canApplySourceLater(fileResult({ status: "error" }))).toBe(false);
+    expect(canApplySourceLater(null)).toBe(false);
+    expect(canApplySourceLater(undefined)).toBe(false);
+  });
+});
+
+describe("isSourceGone / sourceLaterBlockedReason", () => {
+  it("la source n'est partie que pour moved et trashed", () => {
+    expect(isSourceGone(fileResult({ source_action: done("moved") }))).toBe(true);
+    expect(isSourceGone(fileResult({ source_action: done("trashed") }))).toBe(true);
+    expect(isSourceGone(fileResult({ source_action: done("kept") }))).toBe(false);
+    expect(isSourceGone(fileResult({ source_action: done("failed") }))).toBe(false);
+    expect(isSourceGone(fileResult())).toBe(false);
+    expect(isSourceGone(null)).toBe(false);
+  });
+  it("explique le blocage seulement quand le rapport n'est pas OK", () => {
+    expect(sourceLaterBlockedReason(fileResult())).toBeNull();
+    expect(sourceLaterBlockedReason(fileResult({}, "warning"))).toMatch(/vérification est OK/);
+    expect(sourceLaterBlockedReason(fileResult({}, "failed"))).toMatch(/vérification est OK/);
+    expect(sourceLaterBlockedReason(fileResult({ source_action: done("moved") }, "warning"))).toBeNull();
+  });
+});
+
+describe("moveDirLabel / laterConfirmText", () => {
+  it("vide ou guillemets seuls → _originals ; guillemets de « Copier le chemin » retirés", () => {
+    expect(moveDirLabel("")).toBe("_originals");
+    expect(moveDirLabel('  ""  ')).toBe("_originals");
+    expect(moveDirLabel('"D:\\Originaux"')).toBe("D:\\Originaux");
+  });
+  it("la confirmation nomme la destination, ou la corbeille", () => {
+    expect(laterConfirmText("trash", "peu importe")).toMatch(/corbeille/);
+    expect(laterConfirmText("move", "")).toContain("_originals");
+    expect(laterConfirmText("move", "D:\\Old")).toContain("D:\\Old");
   });
 });

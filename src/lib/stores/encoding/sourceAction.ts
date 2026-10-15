@@ -1,7 +1,7 @@
 // Action sur la SOURCE après vérification OK (helpers purs, sans store ni Tauri).
 // Miroir de `services::source_action` côté Rust : mêmes valeurs, mêmes défauts
 // (action « keep », dossier « _originals »).
-import type { SourceAction, SourceActionResult } from "../types";
+import type { FileResult, SourceAction, SourceActionResult } from "../types";
 import { SOURCE_ACTIONS } from "../types";
 
 /** Défaut = comportement historique : la source n'est pas touchée. */
@@ -66,4 +66,46 @@ export function sourceActionFeedback(r: SourceActionResult): SourceActionFeedbac
   const done = r.outcome === "moved" || r.outcome === "trashed";
   const icon = r.outcome === "moved" ? "📁" : r.outcome === "trashed" ? "🗑" : "⚠";
   return { level: done ? "success" : "warn", log: `${icon} ${r.message}`, toast: r.message };
+}
+
+// ─── Action APRÈS COUP, depuis le rapport de vérification ─────────────────────
+
+/** Actions proposables après coup (« keep » n'a rien à faire une fois l'encodage fini). */
+export type LaterSourceAction = Exclude<SourceAction, "keep">;
+
+/** La source est déjà partie (déplacée / corbeille) : plus rien à proposer. */
+export function isSourceGone(r: Pick<FileResult, "source_action"> | null | undefined): boolean {
+  const o = r?.source_action?.outcome;
+  return o === "moved" || o === "trashed";
+}
+
+/**
+ * Le rapport propose-t-il de déplacer / mettre à la corbeille la source ?
+ * Même règle de sûreté que pendant l'encodage : uniquement si le rapport est OK, la sortie
+ * connue, et la source pas déjà partie. Le backend la revérifie (`services::source_action::plan`).
+ */
+export function canApplySourceLater(r: FileResult | null | undefined): boolean {
+  return !!r && r.status === "ok" && r.verify?.status === "ok" && !!r.path && !isSourceGone(r);
+}
+
+/** Pourquoi les boutons sont indisponibles (infobulle) ; `null` = disponibles ou sans objet. */
+export function sourceLaterBlockedReason(r: FileResult | null | undefined): string | null {
+  if (!r || isSourceGone(r)) return null;
+  if (r.verify?.status !== "ok") {
+    return "Disponible uniquement quand la vérification est OK : la source n'est jamais touchée sur un fichier non contrôlé.";
+  }
+  return null;
+}
+
+/** Libellé du dossier de destination affiché sur le bouton « Déplacer » (vide → `_originals`). */
+export function moveDirLabel(configured: string): string {
+  const raw = configured.trim().replace(/^"+|"+$/g, "").trim();
+  return raw === "" ? DEFAULT_SOURCE_MOVE_DIR : raw;
+}
+
+/** Texte de confirmation (une action sur un fichier se défait mal : on demande avant). */
+export function laterConfirmText(action: LaterSourceAction, configuredDir: string): string {
+  return action === "trash"
+    ? "Mettre la source à la corbeille ?"
+    : `Déplacer la source vers « ${moveDirLabel(configuredDir)} » ?`;
 }
