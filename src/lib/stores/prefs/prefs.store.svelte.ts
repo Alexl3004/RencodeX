@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction } from "../types";
+import type { VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric } from "../types";
 import { OUTPUT_EXISTS_POLICIES } from "../types";
 import type {
   YearFormat,
@@ -63,6 +63,7 @@ import {
   sanitizeTolerance,
 } from "../encoding/verify";
 import { DEFAULT_SIZE_GUARD_MODE, isSizeGuardMode, sanitizeSizeGuardMode } from "../encoding/sizeGuard";
+import { DEFAULT_QUALITY_METRIC, sanitizeQualityMetric, isQualityMetric } from "../encoding/qualityMetric";
 import {
   DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR,
   isSourceAction, sanitizeSourceAction, sanitizeSourceMoveDir,
@@ -608,6 +609,8 @@ function createPrefsStore() {
   // Action sur la SOURCE après vérification OK (globale, hors préréglages). "keep" = comportement historique.
   let sourceAction           = $state<SourceAction>(DEFAULT_SOURCE_ACTION);
   let sourceMoveDir          = $state(DEFAULT_SOURCE_MOVE_DIR);
+  // Score de qualité (VMAF / SSIM) après encodage (global, hors préréglages). "none" = comportement historique.
+  let qualityMetric          = $state<QualityMetric>(DEFAULT_QUALITY_METRIC);
 
   // Préréglages d'encodage créés par l'utilisateur (localStorage)
   let customPresets = $state<EncodePreset[]>(
@@ -690,6 +693,7 @@ function createPrefsStore() {
       size_guard_mode:         sizeGuardMode,
       source_action:           sourceAction,
       source_move_dir:         sourceMoveDir,
+      quality_metric:          qualityMetric,
       sub_extract_format:      subExtractFormat,
       sub_extract_naming:      subExtractNaming,
       sub_extract_path_mode:   subExtractPathMode,
@@ -762,6 +766,7 @@ function createPrefsStore() {
         size_guard_mode?: string;
         source_action?: string;
         source_move_dir?: string;
+        quality_metric?: string;
         sub_extract_format?: string;
         sub_extract_naming?: string;
         sub_extract_path_mode?: string;
@@ -922,6 +927,7 @@ function createPrefsStore() {
       sizeGuardMode         = sanitizeSizeGuardMode(p.size_guard_mode);
       sourceAction          = sanitizeSourceAction(p.source_action);
       sourceMoveDir         = sanitizeSourceMoveDir(p.source_move_dir);
+      qualityMetric         = sanitizeQualityMetric(p.quality_metric);
       if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
         subExtractFormat = p.sub_extract_format;
       if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")
@@ -1440,6 +1446,11 @@ function createPrefsStore() {
     schedule();
   }
   /** Valeur inconnue ignorée : le mode courant est conservé. */
+  function setQualityMetric(v: QualityMetric) {
+    if (!isQualityMetric(v)) return;
+    qualityMetric = v;
+    schedule();
+  }
   function setSizeGuardMode(v: SizeGuardMode) {
     if (!isSizeGuardMode(v)) return;
     sizeGuardMode = v;
@@ -1616,6 +1627,7 @@ function createPrefsStore() {
     sizeGuardMode         = DEFAULT_SIZE_GUARD_MODE;
     sourceAction          = DEFAULT_SOURCE_ACTION;
     sourceMoveDir         = DEFAULT_SOURCE_MOVE_DIR;
+    qualityMetric         = DEFAULT_QUALITY_METRIC;
 
     seasonEpisodeFormat  = "S01E01";
     episodeFormat        = "EP1180";
@@ -1728,6 +1740,7 @@ function createPrefsStore() {
     get sizeGuardMode()          { return sizeGuardMode; },
     get sourceAction()           { return sourceAction; },
     get sourceMoveDir()          { return sourceMoveDir; },
+    get qualityMetric()          { return qualityMetric; },
     get subExtractFormat()     { return subExtractFormat; },
     get subExtractNaming()     { return subExtractNaming; },
     get subExtractPathMode()   { return subExtractPathMode; },
@@ -1823,6 +1836,7 @@ function createPrefsStore() {
     setVerifyDurationTolSecs,
     setVerifyDurationTolPct,
     setSizeGuardMode,
+    setQualityMetric,
     setSourceAction,
     setSourceMoveDir,
     setSubExtractFormat,

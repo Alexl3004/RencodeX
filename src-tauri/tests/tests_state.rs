@@ -85,6 +85,7 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         size_guard_mode: "off".to_string(),
         source_action: "keep".to_string(),
         source_move_dir: "_originals".to_string(),
+        quality_metric: Default::default(),
     }
 }
 

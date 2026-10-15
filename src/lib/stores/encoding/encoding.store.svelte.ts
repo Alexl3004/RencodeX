@@ -397,6 +397,8 @@ function createEncodingStore() {
       // rogné ici (pas à la saisie) ; vide = Rust retombe sur « _originals ».
       source_action:           prefs.sourceAction,
       source_move_dir:         prefs.sourceMoveDir.trim(),
+      // Score de qualité (VMAF / SSIM) après encodage : réglage global, "none" par défaut.
+      quality_metric:          prefs.qualityMetric,
     };
   }
 

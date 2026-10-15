@@ -67,5 +67,6 @@
   "verify_duration_tol_pct": 0.5,
   "size_guard_mode": "discard",
   "source_action": "move",
-  "source_move_dir": "_done"
+  "source_move_dir": "_done",
+  "quality_metric": "vmaf"
 }

@@ -1257,6 +1257,8 @@ pub async fn start_encoding(
                 verify: None,
                 size_guard: None,
                 source_action: None,
+                quality_metric: None,
+                quality_score: None,
             });
             idx += 1;
             continue;
@@ -1334,6 +1336,8 @@ pub async fn start_encoding(
                 verify: None,
                 size_guard: None,
                 source_action: None,
+                quality_metric: None,
+                quality_score: None,
             });
             idx += 1;
             continue;
@@ -1386,6 +1390,8 @@ pub async fn start_encoding(
                     verify: None,
                     size_guard: None,
                     source_action: None,
+                    quality_metric: None,
+                    quality_score: None,
                 });
                 continue;
             }
@@ -1421,6 +1427,8 @@ pub async fn start_encoding(
                 verify: None,
                 size_guard: None,
                 source_action: None,
+                quality_metric: None,
+                quality_score: None,
             });
             continue;
         }
@@ -1755,12 +1763,49 @@ pub async fn start_encoding(
             eprintln!("[source-action] {} : {} ({})", job.input_path, r.outcome, r.message);
         }
 
+        // Score de qualité optionnel (VMAF / SSIM) : sortie comparée à la source, seulement
+        // pour un ré-encodage vidéo réussi. Désactivé par défaut. Ne fait JAMAIS échouer
+        // l'encodage : en cas de problème, pas de score et un avertissement.
+        let quality_metric = crate::services::quality::QualityMetric::parse(job.quality_metric.as_deref());
+        let mut quality_score: Option<f32> = None;
+        if ok
+            && quality_metric.is_enabled()
+            && job.video_mode == "encode"
+            && !same_path(&job.input_path, &job.output_path)
+        {
+            let _ = app.emit("encode-quality-start", serde_json::json!({
+                "job_id": job.job_id,
+                "metric": quality_metric.as_str(),
+            }));
+            match crate::services::quality::compute_quality_score(
+                &ffmpeg, quality_metric, &job.output_path, &job.input_path,
+            ).await {
+                Ok(score) => quality_score = Some(score),
+                Err(msg) => {
+                    eprintln!("[WARN][quality] {} : {msg}", job.output_path);
+                    let _ = app.emit("encode-warning", serde_json::json!({
+                        "job_id":  job.job_id,
+                        "file":    job.input_path,
+                        "message": format!("{file_name} : score {} non calculé — {msg}", quality_metric.as_str().to_uppercase()),
+                    }));
+                }
+            }
+            let _ = app.emit("encode-quality-done", serde_json::json!({
+                "job_id": job.job_id,
+                "metric": quality_metric.as_str(),
+                "score":  quality_score,
+            }));
+        }
+        let quality_metric_out: Option<String> = quality_score
+            .map(|_| quality_metric.as_str().to_string());
+
         // Historique par fichier + réglages : base de l'estimation de taille à
         // réglages identiques. Une erreur SQLite ne doit jamais faire échouer l'encodage.
         if ok {
-            if let Err(e) = crate::db::record_encoded_file(
+            if let Err(e) = crate::db::record_encoded_file_with_quality(
                 &file_name, original_mb, encoded_mb, file_duration, elapsed,
                 job.crf, &job.preset, &job.video_mode,
+                quality_metric_out.as_deref(), quality_score,
             ).await {
                 eprintln!("[db] Enregistrement du fichier encodé impossible : {e}");
             }
@@ -1869,6 +1914,8 @@ pub async fn start_encoding(
             verify: verify_report.clone(),
             size_guard: size_hit.clone(),
             source_action: source_action_result.clone(),
+            quality_metric: quality_metric_out.clone(),
+            quality_score,
         });
 
         let _ = app.emit("encode-file-done", serde_json::json!({
@@ -1885,6 +1932,8 @@ pub async fn start_encoding(
             "verify":      verify_report,
             "size_guard":  size_hit,
             "source_action": source_action_result,
+            "quality_metric": quality_metric_out,
+            "quality_score":  quality_score,
             "error_msg":   if ok || cancelled || skipped { serde_json::Value::Null }
                            else { serde_json::Value::String(
                                ffmpeg_stderr.clone().unwrap_or_default()
@@ -1918,11 +1967,18 @@ pub async fn start_encoding(
         ))
         .show();
 
+    let scores: Vec<f32> = results.iter().filter_map(|r| r.quality_score).collect();
+    let session_quality_score = crate::services::quality::mean_score(&scores);
+    let session_quality_metric = results.iter().find_map(|r| {
+        r.quality_score.and(r.quality_metric.clone())
+    });
     let summary = EncodeSummary {
         files: results,
         total_original_mb: total_original,
         total_encoded_mb: total_encoded,
         total_secs: start_all.elapsed().as_secs_f64(),
+        quality_metric: session_quality_metric,
+        quality_score: session_quality_score,
     };
 
     // Teardown de session — même ordre que l'init : ENCODING=false en dernier.

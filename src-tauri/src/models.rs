@@ -452,6 +452,13 @@ pub struct EncodeJob {
     /// la source ; absolu = tel quel ; vide = `_originals`.
     #[serde(default = "default_source_move_dir")]
     pub source_move_dir: String,
+    /// Score de qualité calculé après l'encodage (sortie comparée à la source) :
+    /// `None` / `"none"` (défaut = comportement historique, aucun calcul) | `"vmaf"` | `"ssim"`.
+    /// Toute autre valeur est traitée comme `"none"`. N'agit que sur un ré-encodage vidéo
+    /// (voir `services::quality`). Le SCORE obtenu n'est pas un champ du job : il est rendu
+    /// dans `FileResult::quality_score` et persisté (`encoded_files.quality_score`).
+    #[serde(default)]
+    pub quality_metric: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -522,6 +529,12 @@ pub struct FileResult {
     /// vérification désactivée, ou fichier non encodé : rien à signaler.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_action: Option<SourceActionResult>,
+    /// Métrique de qualité effectivement demandée (`"vmaf"` | `"ssim"`). `None` = désactivée (défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality_metric: Option<String>,
+    /// Score obtenu (VMAF 0–100, SSIM 0–1). `None` = non demandé, non calculable ou en échec.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality_score: Option<f32>,
 }
 
 /// Ce qu'est devenue la SOURCE d'un fichier encodé quand une action (`move` / `trash`) est configurée.
@@ -554,6 +567,12 @@ pub struct EncodeSummary {
     pub total_original_mb: f64,
     pub total_encoded_mb: f64,
     pub total_secs: f64,
+    /// Métrique de qualité de la session (celle des fichiers notés), `None` si aucune.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality_metric: Option<String>,
+    /// Score moyen des fichiers notés de la session, `None` si aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality_score: Option<f32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -759,6 +778,9 @@ pub struct EncodingPrefs {
     /// Dossier de déplacement de la source (voir `EncodeJob::source_move_dir`).
     #[serde(default = "default_source_move_dir")]
     pub source_move_dir: String,
+    /// Score de qualité après encodage : "none" (défaut) | "vmaf" | "ssim" (voir `EncodeJob::quality_metric`).
+    #[serde(default = "default_quality_metric")]
+    pub quality_metric: String,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -870,6 +892,7 @@ fn default_verify_tol_pct() -> f64 { 1.0 }
 fn default_size_guard_mode() -> String { "off".to_string() }
 fn default_source_action() -> String { "keep".to_string() }
 fn default_source_move_dir() -> String { "_originals".to_string() }
+fn default_quality_metric() -> String { "none".to_string() }
 fn default_sub_extract_format() -> String { "srt".to_string() }
 fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
@@ -918,6 +941,7 @@ impl Default for EncodingPrefs {
             size_guard_mode: default_size_guard_mode(),
             source_action: default_source_action(),
             source_move_dir: default_source_move_dir(),
+            quality_metric: default_quality_metric(),
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),
@@ -982,6 +1006,10 @@ pub struct EncodeSession {
     #[serde(default)] pub ratio_pct: f64,
     #[serde(default)] pub saved_mb:  f64,
     #[serde(default)] pub encode_secs: f64,
+    /// Métrique de qualité de la session (`"vmaf"` | `"ssim"`), `None` = non calculée.
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub quality_metric: Option<String>,
+    /// Score moyen de la session, `None` = non calculé.
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub quality_score: Option<f32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -1006,6 +1034,11 @@ pub struct EncodedFileRow {
     pub crf: i32,
     pub preset: String,
     pub video_mode: String,
+    /// `None` pour les fichiers encodés sans calcul de qualité (ou avant l'ajout de la colonne).
+    #[serde(default)]
+    pub quality_metric: Option<String>,
+    #[serde(default)]
+    pub quality_score: Option<f32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

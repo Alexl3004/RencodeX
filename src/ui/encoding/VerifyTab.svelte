@@ -5,6 +5,7 @@
   import {
     SOURCE_ACTION_OPTIONS, DEFAULT_SOURCE_MOVE_DIR, isSourceActionEffective,
   } from "$lib/stores/encoding/sourceAction";
+  import { QUALITY_OPTIONS, QUALITY_COST_WARNING } from "$lib/stores/encoding/qualityMetric";
   import { Info, FolderOpen, TriangleAlert } from "@lucide/svelte";
 
   let enabled = $derived(encoder.verifyEnabled);
@@ -12,6 +13,8 @@
   let tolPct  = $derived(encoder.verifyDurationTolPct);
   let sizeGuard = $derived(encoder.sizeGuardMode);
   let sizeGuardDesc = $derived(SIZE_GUARD_OPTIONS.find((o) => o.id === sizeGuard)?.desc ?? "");
+  let quality = $derived(encoder.qualityMetric);
+  let qualityDesc = $derived(QUALITY_OPTIONS.find((o) => o.id === quality)?.desc ?? "");
   let sourceAction = $derived(encoder.sourceAction);
   let sourceMoveDir = $derived(encoder.sourceMoveDir);
   let sourceActionDesc = $derived(SOURCE_ACTION_OPTIONS.find((o) => o.id === sourceAction)?.desc ?? "");
@@ -123,6 +126,41 @@
           Ne s'applique qu'au réencodage vidéo : une copie (remux) donne une taille voisine de la source,
           sans que ce soit un échec. Seule la sortie peut être supprimée, jamais la source ; un fichier
           supprimé est marqué « ignoré » et peut être relancé avec « Réessayer ».
+        </span>
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <div class="field-head">
+        <span class="field-title" id="quality-title">Score de qualité</span>
+        <span class="field-hint">Sortie comparée à la source</span>
+      </div>
+      <div class="seg" role="radiogroup" aria-labelledby="quality-title" aria-describedby="quality-warning">
+        {#each QUALITY_OPTIONS as o (o.id)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={quality === o.id}
+            class="seg-btn"
+            class:seg-btn--on={quality === o.id}
+            title={o.id === "none" ? o.desc : `${o.desc} ${QUALITY_COST_WARNING}`}
+            onclick={() => encoder.setQualityMetric(o.id)}>{o.label}</button
+          >
+        {/each}
+      </div>
+      <p class="current">{qualityDesc}</p>
+      <p id="quality-warning" class="note" class:note--warn={quality !== "none"}>
+        <TriangleAlert class="w-3 h-3" />
+        <span>{QUALITY_COST_WARNING}</span>
+      </p>
+      <p class="note">
+        <Info class="w-3 h-3" />
+        <span>
+          Indépendant de la vérification ci-dessus. Le score s'affiche à côté du badge de chaque fichier et
+          en moyenne dans le résumé de fin d'encodage. S'il ne peut pas être calculé (FFmpeg sans libvmaf, par
+          exemple), l'encodage n'est jamais affecté : un avertissement est affiché.
         </span>
       </p>
     </div>
