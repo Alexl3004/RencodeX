@@ -482,8 +482,11 @@ pub enum VerifyStatus {
     Failed,
 }
 
-/// Un critère vérifié. `id` : `"probe"` | `"duration"` | `"video_tracks"` |
-/// `"audio_tracks"` | `"subtitle_tracks"`.
+/// Un critère vérifié. `id` : `"probe"` | `"duration"` | `"video_tracks"` | `"audio_tracks"` |
+/// `"subtitle_tracks"` | `"video_codec"` | `"video_pixfmt"` | `"video_resolution"` | `"video_fps"` |
+/// `"hdr"` | `"dolby_vision"` | `"video_bitrate"` | `"audio_languages"` | `"sub_languages"` |
+/// `"audio_default"` | `"sub_default"` | `"track_titles"` | `"title"` | `"chapters"`
+/// (miroir de `VerifyCheckId` côté front ; voir `services::verify`).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct VerifyCheck {
     pub id: String,

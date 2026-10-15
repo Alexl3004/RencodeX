@@ -20,6 +20,20 @@ export const VERIFY_CHECK_LABEL: Record<VerifyCheckId, string> = {
   video_tracks: "Pistes vidéo",
   audio_tracks: "Pistes audio",
   subtitle_tracks: "Sous-titres",
+  video_codec: "Codec vidéo",
+  video_pixfmt: "Espace pixel",
+  video_resolution: "Résolution",
+  video_fps: "Images par seconde",
+  hdr: "Métadonnées HDR",
+  dolby_vision: "Dolby Vision",
+  video_bitrate: "Débit vidéo",
+  audio_languages: "Langues audio",
+  sub_languages: "Langues des sous-titres",
+  audio_default: "Audio par défaut",
+  sub_default: "Sous-titres par défaut",
+  track_titles: "Titres des pistes",
+  title: "Titre du fichier",
+  chapters: "Chapitres",
 };
 
 export interface VerifyCounts {

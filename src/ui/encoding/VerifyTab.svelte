@@ -31,6 +31,37 @@
     }
   }
 
+  type Severity = "failed" | "warning";
+  interface CheckRow { label: string; desc: string; severity: Severity }
+  interface CheckGroup { title: string; rows: CheckRow[] }
+
+  /** Ce que la vérification contrôle, par thème (miroir de `services::verify`). */
+  const CHECK_GROUPS: CheckGroup[] = [
+    { title: "Fichier", rows: [
+      { label: "Lecture", desc: "ffprobe lit le fichier sans erreur", severity: "failed" },
+      { label: "Durée", desc: "proche de celle de la source (tolérance ci-dessus)", severity: "failed" },
+    ] },
+    { title: "Vidéo", rows: [
+      { label: "Codec et profil", desc: "HEVC Main 10 en encodage ; codec de la source en copie", severity: "failed" },
+      { label: "Espace pixel", desc: "4:2:0 10 bits (encodage seulement)", severity: "failed" },
+      { label: "Résolution et images/s", desc: "identiques à la source", severity: "failed" },
+      { label: "HDR", desc: "primaires, transfert et espace colorimétrique conservés (source HDR)", severity: "failed" },
+      { label: "Dolby Vision", desc: "données RPU présentes si « préserver DV » est activé", severity: "warning" },
+      { label: "Débit", desc: "ni très bas ni très haut pour le CRF choisi (encodage seulement)", severity: "warning" },
+    ] },
+    { title: "Pistes audio et sous-titres", rows: [
+      { label: "Nombre de pistes", desc: "aucune piste manquante (une piste en trop = avertissement)", severity: "failed" },
+      { label: "Langues", desc: "celles demandées (un ordre différent = avertissement)", severity: "failed" },
+      { label: "Piste par défaut", desc: "audio et sous-titres, comme demandé (MP4 : avertissement)", severity: "failed" },
+      { label: "Piste forcée", desc: "uniquement si vous l'avez imposée à la main", severity: "warning" },
+    ] },
+    { title: "Titres et chapitres", rows: [
+      { label: "Titres des pistes audio", desc: "garder, effacer ou normaliser, selon le mode choisi", severity: "warning" },
+      { label: "Titre du fichier", desc: "conforme au mode choisi", severity: "warning" },
+      { label: "Chapitres", desc: "supprimés si demandé", severity: "warning" },
+    ] },
+  ];
+
   /** Saisie invalide (vide, négative…) : on ignore et on remet la valeur courante dans le champ. */
   function commit(e: Event, apply: (v: number) => void, current: number) {
     const input = e.currentTarget as HTMLInputElement;
@@ -44,11 +75,12 @@
   <header class="head">
     <h2 class="title">Vérification</h2>
     <p class="desc">
-      Contrôle chaque fichier produit : durée, nombre de pistes (vidéo, audio, sous-titres) et
-      lecture par ffprobe sans erreur.
+      Après chaque encodage, le fichier produit est relu avec ffprobe et comparé à ce que vous aviez
+      demandé. Un badge indique le résultat : OK, avertissement ou échec.
     </p>
   </header>
 
+  <h3 class="section">Contrôle du fichier produit</h3>
   <div class="card">
     <div class="field">
       <label class="sw-row">
@@ -63,7 +95,7 @@
           onclick={() => encoder.setVerifyEnabled(!enabled)}
         ></button>
       </label>
-      <span class="field-hint">Désactivée par défaut. Un badge OK / avertissement / échec s'affiche sur chaque fichier.</span>
+      <span class="field-hint">Désactivé par défaut. N'affecte jamais l'encodage lui-même.</span>
     </div>
 
     <fieldset class="field" disabled={!enabled}>
@@ -99,6 +131,40 @@
       </p>
     </fieldset>
   </div>
+
+  <details class="card checks">
+    <summary class="checks-sum">
+      <span class="field-title">Ce qui est contrôlé</span>
+      <span class="field-hint">Afficher le détail</span>
+    </summary>
+    <div class="legend">
+      <span class="pill pill--failed">Échec</span><span>contenu différent de ce qui était demandé</span>
+      <span class="pill pill--warning">Avertissement</span><span>anomalie à vérifier, sans perte de contenu</span>
+    </div>
+    {#each CHECK_GROUPS as g (g.title)}
+      <div class="group">
+        <h4 class="group-title">{g.title}</h4>
+        <ul class="rows">
+          {#each g.rows as r (r.label)}
+            <li class="row">
+              <span class="pill pill--{r.severity}">{r.severity === "failed" ? "Échec" : "Avert."}</span>
+              <span class="row-main"><strong>{r.label}</strong> — {r.desc}</span>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/each}
+    <p class="note note--pad">
+      <Info class="w-3 h-3" />
+      <span>
+        Seuls les réglages que vous avez demandés sont contrôlés : ce que le fichier source portait et
+        que vous n'avez pas modifié n'est pas comparé. En MP4, les titres de piste ne sont contrôlés que
+        lorsqu'ils doivent être effacés.
+      </span>
+    </p>
+  </details>
+
+  <h3 class="section">Autres garde-fous</h3>
 
   <div class="card">
     <div class="field">
@@ -166,6 +232,7 @@
     </div>
   </div>
 
+  <h3 class="section">Après la vérification</h3>
   <div class="card">
     <fieldset class="field" disabled={!enabled}>
       <div class="field-head">
@@ -236,15 +303,6 @@
       </p>
     </div>
   </div>
-
-  <p class="note">
-    <Info class="w-3 h-3" />
-    <span>
-      Échec : fichier illisible, durée hors tolérance ou piste manquante. Avertissement : piste en trop,
-      durée source inconnue ou ffprobe qui signale un souci mineur. La vérification n'affecte jamais
-      l'encodage lui-même.
-    </span>
-  </p>
 </section>
 
 <style>
@@ -253,6 +311,7 @@
   .title { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: 600; letter-spacing: -0.02em; color: var(--color-text); }
   .desc { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 
+  .section { margin: 6px 0 -10px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-subtext2); }
   .card { display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
   .field { display: flex; flex-direction: column; gap: 7px; padding: 11px 14px; margin: 0; border: 0; min-width: 0; }
   .field + .field { border-top: 1px solid var(--color-border); }
@@ -294,6 +353,23 @@
   .browse { display: inline-flex; align-items: center; justify-content: center; width: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel); color: var(--color-subtext); cursor: pointer; }
   .browse:hover { color: var(--color-accent); border-color: var(--color-accent); }
   .browse:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+  .checks > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 11px 14px; }
+  .checks > summary::-webkit-details-marker { display: none; }
+  .checks[open] > summary { border-bottom: 1px solid var(--color-border); }
+  .checks[open] .field-hint { display: none; }
+  .checks > summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+  .legend { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; padding: 10px 14px; font-size: var(--fs-xs); color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
+  .group { padding: 10px 14px; }
+  .group + .group { border-top: 1px solid var(--color-border); }
+  .group-title { margin: 0 0 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  .row { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-xs); line-height: 1.45; color: var(--color-subtext); }
+  .row-main strong { color: var(--color-text); font-weight: 600; }
+  .pill { flex-shrink: 0; min-width: 4.6rem; text-align: center; padding: 2px 7px; border-radius: var(--radius-full, 999px); border: 1px solid transparent; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1.3; }
+  .pill--failed  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 11%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 25%, transparent); }
+  .pill--warning { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
+  .note--pad { padding: 10px 14px; border-top: 1px solid var(--color-border); }
 
   :is(.toggle, .num):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>
