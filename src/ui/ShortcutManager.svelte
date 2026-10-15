@@ -88,6 +88,27 @@
     window.dispatchEvent(new CustomEvent(`shortcut:${name}`));
   }
 
+  // Focus sur un contrôle qui gère lui-même Entrée / Espace (bouton, lien, liste, entrée de menu…).
+  function isControlFocused(): boolean {
+    const el = document.activeElement as HTMLElement | null;
+    return !!el?.closest(
+      'button, a[href], select, summary, [role="button"], [role="menuitem"], [role="menuitemradio"], ' +
+      '[role="option"], [role="tab"], [role="checkbox"], [role="switch"]',
+    );
+  }
+
+  // Actions d'ÉTAT du fichier focalisé (encoder, réessayer, ouvrir la destination) : exécutées par
+  // FileTable, qui répond via `detail.handled`. Contrairement aux autres, ces touches (Entrée en tête)
+  // sont courantes ailleurs : on ne les consomme que si une action a réellement été lancée, jamais
+  // quand un bouton a le focus ou qu'une fenêtre modale est ouverte.
+  function stateFileAction(id: ShortcutId): boolean | void {
+    if (!topbar || topbar.activeTab !== "home") return false;
+    if (isControlFocused() || document.querySelector('[aria-modal="true"]')) return false;
+    const detail = { id, handled: false };
+    window.dispatchEvent(new CustomEvent("shortcut:file-state", { detail }));
+    return detail.handled ? undefined : false;
+  }
+
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
     "toggle-modal":   () => { showShortcuts = !showShortcuts; },
     "toggle-sidebar": () => {
@@ -174,6 +195,9 @@
     "file-ffmpeg":    () => fileAction("file-ffmpeg"),
     "file-rename":    () => fileAction("file-rename"),
     "file-menu":      () => fileAction("file-menu"),
+    "file-encode":      () => stateFileAction("file-encode"),
+    "file-retry":       () => stateFileAction("file-retry"),
+    "file-open-output": () => stateFileAction("file-open-output"),
     "delete-selected": () => {
       if (!topbar || topbar.activeTab !== "home") return false;
       window.dispatchEvent(new CustomEvent("shortcut:delete-selected"));

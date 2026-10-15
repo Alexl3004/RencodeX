@@ -1,7 +1,10 @@
 // Actions du menu clic droit qui dépendent de l'ÉTAT du fichier (pures, sans store ni Tauri).
 // Le menu affiche en tête les actions utiles à ce moment précis : relancer un fichier annulé,
 // ouvrir la destination d'un fichier terminé, mettre en pause un fichier en cours, etc.
+// Quand le fichier fait partie d'une sélection multiple, « Encoder / Réessayer / Ouvrir la destination »
+// portent sur toute la sélection, avec le nombre de fichiers dans le libellé.
 import type { AppFile } from "$lib/stores/types";
+import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
 import { reencodeAdvice } from "$lib/stores/encoding/reencode";
 
 export type StateActionId =
@@ -23,7 +26,12 @@ export interface StateAction {
   /** Raison d'indisponibilité ; absent = utilisable. */
   disabled?: string;
   danger?: boolean;
+  /** Fichiers visés quand l'action porte sur la sélection multiple ; absent = le fichier seul. */
+  paths?: string[];
 }
+
+/** Ce que les actions de lot lisent d'un fichier. */
+export type BatchFile = Pick<AppFile, "path" | "status" | "error_msg" | "skip_reason" | "result" | "video_copy">;
 
 export interface StateActionCtx {
   /** Un lot est en cours. */
@@ -31,6 +39,24 @@ export interface StateActionCtx {
   paused: boolean;
   /** Le fichier peut passer en tête de la file. */
   canMoveFirst: boolean;
+  /** Fichiers de la sélection multiple (le fichier visé inclus). Moins de 2 = pas de sélection multiple. */
+  batch?: readonly BatchFile[];
+}
+
+/** Actions qui savent porter sur plusieurs fichiers (les autres restent propres au fichier visé). */
+export const BATCHABLE_ACTIONS: readonly StateActionId[] = ["encode", "retry", "open-output"];
+
+/** Raccourci configurable de chaque action d'état (affiché dans le menu, déclenché au clavier). */
+export const STATE_ACTION_SHORTCUT: Partial<Record<StateActionId, ShortcutId>> = {
+  encode: "file-encode",
+  retry: "file-retry",
+  "open-output": "file-open-output",
+};
+
+/** Action d'état qu'un raccourci déclenche, ou null. */
+export function stateActionOfShortcut(id: ShortcutId): StateActionId | null {
+  for (const [action, sc] of Object.entries(STATE_ACTION_SHORTCUT)) if (sc === id) return action as StateActionId;
+  return null;
 }
 
 const BUSY = "Indisponible pendant un encodage";
@@ -40,11 +66,10 @@ export function canEncodeOnly(f: Pick<AppFile, "status" | "skip_reason">): boole
   return f.status === "ready" || f.status === "cancelled" || (f.status === "skipped" && f.skip_reason === undefined);
 }
 
-/** Actions propres à l'état du fichier, dans l'ordre d'affichage. Vide = rien de spécifique. */
-export function fileStateActions(
-  f: Pick<AppFile, "status" | "error_msg" | "skip_reason" | "result" | "video_copy">,
-  ctx: StateActionCtx,
-): StateAction[] {
+type StateFile = Pick<AppFile, "status" | "error_msg" | "skip_reason" | "result" | "video_copy">;
+
+/** Actions du fichier seul, dans l'ordre d'affichage. */
+function singleStateActions(f: StateFile, ctx: StateActionCtx): StateAction[] {
   const busy = ctx.encoding ? BUSY : undefined;
   switch (f.status) {
     case "ready":
@@ -106,4 +131,94 @@ export function fileStateActions(
     default:
       return [];
   }
+}
+
+// ─── Sélection multiple ─────────────────────────────────────────────────────
+
+/** Actions de lot, une par catégorie de fichiers présente dans la sélection (ordre : encoder, réessayer, ouvrir). */
+export function batchStateActions(batch: readonly BatchFile[], ctx: StateActionCtx): StateAction[] {
+  const busy = ctx.encoding ? BUSY : undefined;
+  const alone = { ...ctx, batch: undefined };
+  const having = (id: StateActionId) => batch.filter((f) => singleStateActions(f, alone).some((a) => a.id === id));
+  const out: StateAction[] = [];
+
+  const enc = having("encode");
+  if (enc.length > 0) {
+    const ready = enc.filter((f) => f.status === "ready").length;
+    const verb = ready === enc.length ? "Encoder" : ready === 0 ? "Relancer" : "Encoder / relancer";
+    out.push({
+      id: "encode", label: `${verb} (${enc.length})`, disabled: busy,
+      hint: "Lance uniquement ces fichiers : prêts, annulés ou passés à la main",
+      paths: enc.map((f) => f.path),
+    });
+  }
+
+  const retry = having("retry");
+  if (retry.length > 0) {
+    out.push({
+      id: "retry", label: `Réessayer (${retry.length})`, disabled: busy,
+      hint: "Relance l'encodage de ces fichiers uniquement",
+      paths: retry.map((f) => f.path),
+    });
+  }
+
+  const opened = having("open-output");
+  if (opened.length > 0) {
+    out.push({
+      id: "open-output", label: `Ouvrir la destination (${opened.length})`,
+      hint: "Ouvre le dossier de chaque fichier encodé, une seule fois par dossier",
+      paths: opened.map((f) => f.path),
+    });
+  }
+  return out;
+}
+
+/**
+ * Actions propres à l'état du fichier, dans l'ordre d'affichage. Vide = rien de spécifique.
+ * Avec une sélection multiple (`ctx.batch`), les actions de lot passent en tête et remplacent
+ * leurs équivalents « ce fichier » ; les autres (pause, rapport, copie…) restent celles du fichier visé.
+ */
+export function fileStateActions(f: StateFile, ctx: StateActionCtx): StateAction[] {
+  const single = singleStateActions(f, ctx);
+  if (!ctx.batch || ctx.batch.length < 2) return single;
+  return [
+    ...batchStateActions(ctx.batch, ctx),
+    ...single.filter((a) => !BATCHABLE_ACTIONS.includes(a.id)),
+  ];
+}
+
+/**
+ * Fichiers visés par une action de la liste : la sélection multiple (réunion des ensembles
+ * donnés) si le fichier visé en fait partie, sinon aucun lot (tableau vide = le fichier seul).
+ */
+export function batchOf<T extends { path: string }>(
+  file: T,
+  files: readonly T[],
+  ...selections: ReadonlySet<string>[]
+): T[] {
+  const paths = new Set<string>();
+  for (const sel of selections) for (const p of sel) paths.add(p);
+  if (!paths.has(file.path)) return [];
+  const list = files.filter((x) => paths.has(x.path));
+  return list.length >= 2 ? list : [];
+}
+
+/** Nombre maximal de fenêtres d'explorateur ouvertes d'un coup. */
+export const REVEAL_MAX_FOLDERS = 5;
+
+/**
+ * Chemins à révéler dans l'explorateur : un seul fichier par dossier de destination (même dossier =
+ * une fenêtre), plafonné à `max`. `skipped` = dossiers non ouverts à cause du plafond.
+ */
+export function revealTargets(paths: readonly string[], max = REVEAL_MAX_FOLDERS): { targets: string[]; skipped: number } {
+  const seen = new Set<string>();
+  const targets: string[] = [];
+  let skipped = 0;
+  for (const p of paths) {
+    const folder = p.replace(/[\\/][^\\/]*$/, "").replace(/\//g, "\\").toLowerCase();
+    if (seen.has(folder)) continue;
+    seen.add(folder);
+    if (targets.length < max) targets.push(p); else skipped++;
+  }
+  return { targets, skipped };
 }

@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { selectionRange, mergeSelection, nextFocusIndex, planRowClick, type RowClickInput } from "../selection";
+import {
+  selectionRange, mergeSelection, nextFocusIndex, planRowClick, isStateSelectable, stateSelectionRange,
+  type RowClickInput,
+} from "../selection";
 import { files, makeFile } from "./helpers";
 
 describe("selectionRange", () => {
@@ -101,5 +104,56 @@ describe("planRowClick", () => {
   it("clic en mode sélection sur un fichier non prêt → rien à basculer", () => {
     const p = planRowClick(base({ file: list[3], encodeSelectionMode: true }));
     expect(p.toggleEncode).toBe(false);
+  });
+});
+
+describe("isStateSelectable / stateSelectionRange", () => {
+  const list = files(["a"], ["b", "error"], ["c", "done"], ["d", "cancelled"], ["e", "skipped"], ["f", "queued"]);
+  it("échec, annulé, ignoré et terminé seulement", () => {
+    expect(list.map((f) => isStateSelectable(f))).toEqual([false, true, true, true, true, false]);
+  });
+  it("plage : les fichiers « état » entre deux lignes, dans les deux sens", () => {
+    expect(stateSelectionRange(list, "a", "e")).toEqual(["b", "c", "d", "e"]);
+    expect(stateSelectionRange(list, "e", "c")).toEqual(["c", "d", "e"]);
+    expect(stateSelectionRange(list, "zzz", "c")).toEqual([]);
+  });
+});
+
+describe("planRowClick — fichiers non prêts", () => {
+  const list = files(["a"], ["b", "error"], ["c", "done"], ["d"], ["q", "queued"]);
+  const base = (over: Partial<RowClickInput> = {}): RowClickInput => ({
+    file: list[1], files: list, shiftKey: false, ctrlKey: false, anchorPath: null,
+    encodeSelectionMode: false, extractSelectionMode: false,
+    selectedForEncoding: new Set(), selectedForState: new Set(),
+    ...over,
+  });
+
+  it("clic simple hors mode sélection : détail, pas de sélection", () => {
+    expect(planRowClick(base())).toMatchObject({ openDetail: true, toggleState: false, toggleEncode: false });
+  });
+  it("Ctrl+clic sur un échec : active le mode, bascule la sélection « état », jamais celle d'encodage", () => {
+    const p = planRowClick(base({ ctrlKey: true }));
+    expect(p).toMatchObject({ enableEncodeMode: true, toggleState: true, toggleEncode: false, newAnchor: "b", openDetail: false });
+  });
+  it("clic en mode sélection sur un fichier terminé : bascule « état »", () => {
+    const p = planRowClick(base({ file: list[2], encodeSelectionMode: true }));
+    expect(p).toMatchObject({ toggleState: true, toggleEncode: false, openDetail: false });
+  });
+  it("fichier en file : jamais sélectionnable", () => {
+    const p = planRowClick(base({ file: list[4], encodeSelectionMode: true }));
+    expect(p).toMatchObject({ toggleState: false, toggleEncode: false });
+  });
+  it("Shift+clic : prêts → sélection d'encodage, non prêts → sélection « état »", () => {
+    const p = planRowClick(base({
+      file: list[3], shiftKey: true, anchorPath: "a", selectedForState: new Set(["z"]),
+    }));
+    expect(p.setEncodeSelection).toEqual(["a", "d"]);
+    expect(p.setStateSelection).toEqual(["z", "b", "c"]);
+    expect(p.enableEncodeMode).toBe(true);
+    expect(p.newAnchor).toBeNull();
+  });
+  it("Shift+clic sans fichier « état » dans la plage : sélection « état » inchangée", () => {
+    const p = planRowClick(base({ file: list[3], shiftKey: true, anchorPath: "d" }));
+    expect(p.setStateSelection).toBeNull();
   });
 });

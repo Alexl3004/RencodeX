@@ -389,8 +389,19 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `F`                                     | Commande FFmpeg                                                  |
 |                             | `R`                                     | Renommer (fenêtre)                                               |
 |                             | `M`                                     | Menu contextuel                                                  |
+|                             | `Entrée`                                | Encoder / relancer le fichier focalisé (ou la sélection)         |
+|                             | `Maj+R`                                 | Réessayer le fichier en échec (ou la sélection)                  |
+|                             | `O`                                     | Ouvrir le dossier de destination (fichier terminé ou sélection)  |
 | Interface                   | `Ctrl+B`                                | Réduire / déplier le menu latéral (navigation interne verticale) |
 |                             | `Ctrl+:`                                | Afficher / masquer la liste des raccourcis                       |
+
+### Actions d'état et sélection multiple
+
+L'en-tête du menu clic droit propose les actions utiles à l'**état** du fichier (encoder / relancer, réessayer, ouvrir la destination, pause, rapport de vérification, erreur FFmpeg…). `Entrée`, `Maj+R` et `O` déclenchent les trois premières depuis le clavier ; leur raccourci est affiché dans le menu et se change dans Paramètres → Raccourcis. (`R` étant déjà « Renommer », « Réessayer » prend `Maj+R`.) Ces touches n'agissent que si l'action existe pour l'état du fichier focalisé : sinon `Entrée` garde son rôle normal, comme quand un bouton a le focus ou qu'une fenêtre modale est ouverte.
+
+En mode sélection (bouton **Sélection**, `Ctrl+clic` ou `Maj+clic`), les fichiers **non prêts** (en échec, annulés, ignorés, terminés) peuvent aussi être cochés. Ils n'entrent jamais dans « Encoder (N) » : ils servent aux actions groupées du menu, avec le compteur dans le libellé — **Encoder / Relancer (N)**, **Réessayer (N)**, **Ouvrir la destination (N)** (un seul explorateur par dossier, 5 fenêtres au plus). Les coches se vident avec « Aucun », en quittant le mode sélection ou au lancement d'un lot.
+
+« Organiser les pistes » (Plus d'actions) n'est affiché que pour un fichier prêt : il est masqué, plus grisé, dès qu'il n'y a plus rien à y régler.
 
 ---
 

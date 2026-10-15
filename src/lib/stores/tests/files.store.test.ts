@@ -372,6 +372,53 @@ describe("clearAll / clearSession", () => {
   });
 });
 
+describe("sélection des fichiers non prêts (actions groupées)", () => {
+  beforeEach(() => {
+    filesStore.clearAll();
+    filesStore.setEncodeSelectionMode(false);
+    filesStore.files = [
+      makeFile({ path: "a", status: "ready" }),
+      makeFile({ path: "b", status: "error" }),
+      makeFile({ path: "c", status: "done" }),
+    ];
+  });
+
+  it("bascule un fichier sans toucher à la sélection d'encodage", () => {
+    filesStore.toggleStateSelection("b");
+    filesStore.toggleStateSelection("c");
+    expect([...filesStore.selectedForState]).toEqual(["b", "c"]);
+    expect(filesStore.selectedForEncoding.size).toBe(0);
+    filesStore.toggleStateSelection("b");
+    expect([...filesStore.selectedForState]).toEqual(["c"]);
+  });
+
+  it("se vide avec « Aucun » et en quittant le mode sélection", () => {
+    filesStore.setStateSelection(["b", "c"]);
+    filesStore.clearEncodeSelection();
+    expect(filesStore.selectedForState.size).toBe(0);
+
+    filesStore.setEncodeSelectionMode(true);
+    filesStore.setStateSelection(["b"]);
+    filesStore.setEncodeSelectionMode(false);
+    expect(filesStore.selectedForState.size).toBe(0);
+  });
+
+  it("retire un fichier supprimé de la liste", () => {
+    filesStore.setStateSelection(["b", "c"]);
+    filesStore.removeFile("b");
+    expect([...filesStore.selectedForState]).toEqual(["c"]);
+  });
+
+  it("clearSession la vide ; l'instantané la restitue", () => {
+    filesStore.setStateSelection(["b"]);
+    const snap = filesStore.takeSnapshot();
+    filesStore.clearSession();
+    expect(filesStore.selectedForState.size).toBe(0);
+    filesStore.applySnapshot(snap);
+    expect([...filesStore.selectedForState]).toEqual(["b"]);
+  });
+});
+
 // ─── Pipeline de nommage complet ───────────────────────────────────────────────
 
 describe("refreshOutputNames — pipeline complet", () => {

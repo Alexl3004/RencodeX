@@ -23,6 +23,7 @@
   import { AlertTriangle, CircleCheck, SlidersHorizontal, FolderOpen, RotateCcw } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
+  import { isStateSelectable } from "$lib/fileTable/selection";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { dotPulse } from "ldrs";
   dotPulse.register();
@@ -101,7 +102,12 @@
   let durSecs = $derived(file.result?.duration_secs ?? file.duration_secs ?? 0);
 
   let isEncodeEligible = $derived(file.status === "ready");
-  let isEncodeSelected = $derived(encoder.selectedForEncoding.has(file.path));
+  // Fichier non prêt (échec, annulé, ignoré, terminé) : cochable pour les actions groupées du menu
+  // (Réessayer, Relancer, Ouvrir la destination), sans entrer dans « Encoder (N) ».
+  let isStateEligible = $derived(isStateSelectable(file));
+  let isStateChecked = $derived(encoder.selectedForState.has(file.path));
+  let isSelectable = $derived(isEncodeEligible || isStateEligible);
+  let isEncodeSelected = $derived(encoder.selectedForEncoding.has(file.path) || isStateChecked);
   let isExtractSelected = $derived(encoder.selectedForExtraction.has(file.path));
   let inExtractMode = $derived(encoder.extractSelectionMode);
   // En mode sélection unifié les deux modes sont actifs en même temps
@@ -136,10 +142,10 @@
 
   let rowTitle = $derived(
     inSelMode
-      ? isEncodeEligible
+      ? isSelectable
         ? isEncodeSelected ? "Désélectionner" : "Sélectionner"
         : "Fichier non prêt"
-      : isEncodeEligible ? "Ctrl+Clic pour sélectionner" : "",
+      : isSelectable ? "Ctrl+Clic pour sélectionner" : "",
   );
 </script>
 
@@ -147,9 +153,9 @@
   class="group transition-colors
     {isCurrentEncoding ? 'row-encoding' : ''}
     {isSelected ? 'row-selected' : ''}
-    {inSelMode && isEncodeEligible ? 'row-sel-mode' : ''}
+    {inSelMode && isSelectable ? 'row-sel-mode' : ''}
     {!inSelMode ? 'row-clickable' : ''}
-    {inSelMode && !isEncodeEligible ? 'row-sel-disabled' : ''}
+    {inSelMode && !isSelectable ? 'row-sel-disabled' : ''}
     {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
     {copyWarn ? 'row-copy-warn' : ''}
     {isFocused ? 'row-focused' : ''}

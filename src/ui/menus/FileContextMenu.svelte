@@ -16,8 +16,10 @@
   import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import { fileStateActions, type StateActionId } from "$lib/fileTable/contextActions";
-  import { invoke } from "@tauri-apps/api/core";
+  import {
+    fileStateActions, batchOf, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
+  } from "$lib/fileTable/contextActions";
+  import { runStateAction as runBatchable, isRunnable } from "$lib/fileTable/stateRunner";
   import {
     Tag,
     Pencil,
@@ -493,12 +495,19 @@
   // ── Actions propres à l'état du fichier ───────────────────────────────────
   // La liste vient de `fileStateActions` (pure, testée) ; ici : icônes et exécution.
 
+  // Sélection multiple (fichiers prêts + non prêts cochés) dont le fichier cliqué fait partie :
+  // « Encoder / Réessayer / Ouvrir la destination » portent alors sur tout le lot, avec le compteur.
+  let stateBatch = $derived(
+    menu ? batchOf(menu.file, encoder.files, encoder.selectedForEncoding, encoder.selectedForState) : [],
+  );
+
   let stateActions = $derived(
     menu
       ? fileStateActions(menu.file, {
           encoding: encoder.encoding,
           paused: encoder.paused,
           canMoveFirst: canMoveFirst(menu.file),
+          batch: stateBatch,
         })
       : [],
   );
@@ -528,14 +537,16 @@
     }
   }
 
-  function runStateAction(id: StateActionId) {
+  function runStateAction(action: StateAction) {
     if (!menu) return;
     const file = menu.file;
     const { x, y } = menu;
+    const id = action.id;
     onclose();
+    // Encoder / Réessayer / Ouvrir la destination : même exécution que les raccourcis clavier,
+    // sur le lot (`action.paths`) ou sur le fichier seul.
+    if (isRunnable(id)) { runBatchable(id, action.paths ?? [file.path]); return; }
     switch (id) {
-      case "encode":       void encoder.encodeOnly(file.path); break;
-      case "retry":        if (!encoder.encoding) void encoder.retryFailed([file.path]); break;
       case "move-first":   onmovefirst(file); break;
       case "pause":        void encoder.pauseEncoding(); break;
       case "resume":       void encoder.resumeEncoding(); break;
@@ -545,11 +556,6 @@
       case "reencode":     onverify(file); break;
       case "error-view":   onerror(file, x, y + 8); break;
       case "error-copy":   void copyError(file); break;
-      case "open-output": {
-        const out = file.result?.path;
-        if (out) invoke("reveal_in_explorer", { path: out }).catch((e) => console.error("reveal_in_explorer", e));
-        break;
-      }
       case "copy-output-path": if (file.result?.path) void copyOutputPath(file.result.path); break;
     }
   }
@@ -846,10 +852,13 @@
           tabindex="-1"
           disabled={!!a.disabled}
           title={a.disabled ?? a.hint}
-          onclick={() => runStateAction(a.id)}
+          onclick={() => runStateAction(a)}
         >
           <Icon class="w-3.5 h-3.5 shrink-0" />
           {a.label}
+          {#if STATE_ACTION_SHORTCUT[a.id]}
+            <ShortcutKbd id={STATE_ACTION_SHORTCUT[a.id]!} />
+          {/if}
         </button>
       {/each}
     {/if}
@@ -1046,21 +1055,21 @@
       <ShortcutKbd id="file-ffmpeg" />
     </button>
 
-    <!-- Pistes : ordre, titres, drapeaux défaut / forcé (correction manuelle, par fichier) -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      disabled={menu.file.status !== "ready" || !menu.file.streams?.length}
-      title={menu.file.status !== "ready"
-        ? "Disponible pour les fichiers prêts, avant leur mise en file"
-        : "Réordonner les pistes, corriger les titres, basculer « défaut » et « forcé » pour ce fichier"}
-      onclick={() => { ontracks(menu!.file); onclose(); }}
-    >
-      <ListOrdered class="w-3.5 h-3.5 shrink-0" />
-      Organiser les pistes…
-    </button>
+    <!-- Pistes : ordre, titres, drapeaux défaut / forcé (correction manuelle, par fichier).
+         Masqué dès que le fichier n'est plus prêt : il n'y a plus rien à y régler. -->
+    {#if menu.file.status === "ready" && menu.file.streams?.length}
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        title="Réordonner les pistes, corriger les titres, basculer « défaut » et « forcé » pour ce fichier"
+        onclick={() => { ontracks(menu!.file); onclose(); }}
+      >
+        <ListOrdered class="w-3.5 h-3.5 shrink-0" />
+        Organiser les pistes…
+      </button>
+    {/if}
 
 
       <div class="ctx-sep"></div>

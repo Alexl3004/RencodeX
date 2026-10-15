@@ -378,6 +378,7 @@ function createEncoder() {
     get extractSelectionMode()  { return filesStore.extractSelectionMode; },
     get encodeSelectionMode()   { return filesStore.encodeSelectionMode; },
     get selectedForEncoding()   { return filesStore.selectedForEncoding; },
+    get selectedForState()      { return filesStore.selectedForState; },
     addFiles:                  (paths: string[]) => filesStore.addFiles(paths),
     removeFile:                (path: string)    => filesStore.removeFile(path),
     removeFiles,
@@ -418,6 +419,9 @@ function createEncoder() {
     toggleEncodeSelection:     filesStore.toggleEncodeSelection,
     setEncodeSelection:        filesStore.setEncodeSelection,
     clearEncodeSelection:      filesStore.clearEncodeSelection,
+    toggleStateSelection:      filesStore.toggleStateSelection,
+    setStateSelection:         filesStore.setStateSelection,
+    clearStateSelection:       filesStore.clearStateSelection,
 
     // Encodage
     get encoding()           { return encodingStore.encoding; },
@@ -438,6 +442,7 @@ function createEncoder() {
     retryFailed:              (paths?: string[]) => { selectedDetailPath = null; return encodingStore.retryFailed(outputDir, paths); },
     /** Encode ce seul fichier (prêt, annulé ou passé à la main). */
     encodeOnly:               (path: string) => { selectedDetailPath = null; return encodingStore.encodeOnly(outputDir, path); },
+    encodeMany:               (paths: string[]) => { selectedDetailPath = null; return encodingStore.encodeMany(outputDir, paths); },
     /** Ré-encode un fichier déjà encodé avec un autre CRF / préréglage (rapport de vérification). */
     reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeFile(outputDir, path, opts),
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),

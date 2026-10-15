@@ -33,7 +33,10 @@ export type ShortcutId =
   | "file-thumbnail"
   | "file-ffmpeg"
   | "file-rename"
-  | "file-menu";
+  | "file-menu"
+  | "file-encode"
+  | "file-retry"
+  | "file-open-output";
 
 export type ShortcutDef = {
   id: ShortcutId;
@@ -72,6 +75,12 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-ffmpeg",    group: "Sélection clavier (liste de fichiers)", description: "Afficher la commande FFmpeg",          binding: { key: "f" } },
   { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer le fichier (fenêtre)",         binding: { key: "r" } },
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
+  // Actions d'ÉTAT : les mêmes que l'en-tête du menu clic droit, sur le fichier focalisé — ou sur
+  // toute la sélection s'il en fait partie. Sans effet quand l'action n'existe pas pour son état.
+  // « R » étant déjà « Renommer », « Réessayer » prend Maj+R.
+  { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder / relancer le fichier (ou la sélection)",       binding: { key: "Enter" } },
+  { id: "file-retry",       group: "Sélection clavier (liste de fichiers)", description: "Réessayer le fichier en échec (ou la sélection)",       binding: { shift: true, key: "r" } },
+  { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
   { id: "toggle-sidebar",  group: "Interface",  description: "Réduire / déplier le menu latéral",          binding: { ctrl: true, key: "b" } },
   { id: "toggle-modal",    group: "Interface",  description: "Afficher / masquer la liste des raccourcis", binding: { ctrl: true, key: ":" } },
 ];

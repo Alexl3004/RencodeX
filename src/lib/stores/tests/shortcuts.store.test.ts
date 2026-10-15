@@ -177,6 +177,21 @@ describe("raccourcis du fichier focalisé et de la session", () => {
     expect(byId("file-ffmpeg").binding).toEqual({ key: "f" });
   });
 
+  it("actions d'état du fichier : Entrée, Maj+R (R = Renommer) et O, affichées et reconfigurables", () => {
+    expect(byId("file-encode").binding).toEqual({ key: "Enter" });
+    expect(byId("file-retry").binding).toEqual({ shift: true, key: "r" });
+    expect(byId("file-open-output").binding).toEqual({ key: "o" });
+    shortcutsStore.reset();
+    expect(shortcutLabel("file-encode")).toBe("Entrée");
+    expect(shortcutLabel("file-retry")).toBe("Maj+R");
+    expect(withShortcut("Réessayer", "file-retry")).toBe("Réessayer (Maj+R)");
+    // Reconfigurable comme les autres : le libellé suit.
+    shortcutsStore.set("file-retry", { key: "t" });
+    expect(shortcutLabel("file-retry")).toBe("T");
+    expect(shortcutsStore.conflict({ key: "t" }, "file-open-output")?.id).toBe("file-retry");
+    shortcutsStore.reset();
+  });
+
   it("définit un raccourci pour vider la session (Ctrl+Maj+Suppr)", () => {
     expect(byId("clear-session").binding).toEqual({ ctrl: true, shift: true, key: "Delete" });
     shortcutsStore.reset();

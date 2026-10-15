@@ -554,6 +554,7 @@ function createEncodingStore() {
       pathToJobId           = new Map();
       copyJobIds            = new Set();
       filesStore.selectedForEncoding = new Set();
+      filesStore.clearStateSelection();
       filesStore.encodeSelectionMode = false;
     }
     return true;
@@ -618,33 +619,46 @@ function createEncodingStore() {
     filesStore.selectedForEncoding = prevSel.paths;
   }
 
-  // ─── Lancer UN fichier seul (menu clic droit) ───────────────────────────────
+  // ─── Lancer UN fichier seul, ou une sélection (menu clic droit / raccourci) ──
 
   /**
-   * Encode uniquement `path` : fichier prêt, annulé ou passé à la main. Il est remis « prêt » puis
-   * le lot est restreint à lui seul. Si le lot ne démarre pas, l'état d'avant est rétabli.
+   * Encode uniquement `paths` : fichiers prêts, annulés ou passés à la main (les autres sont ignorés).
+   * Ils sont remis « prêts » puis le lot est restreint à eux seuls. Si le lot ne démarre pas, l'état
+   * d'avant est rétabli. Renvoie `true` si le lot a démarré.
    */
-  async function encodeOnly(outputDir: string, path: string): Promise<boolean> {
+  async function encodeMany(outputDir: string, paths: string[]): Promise<boolean> {
     if (encoding) return false;
-    const f = filesStore.files.find((x) => x.path === path);
-    if (!f || !canEncodeOnly(f)) return false;
+    const wanted  = new Set(paths);
+    const targets = filesStore.files.filter((x) => wanted.has(x.path) && canEncodeOnly(x));
+    if (targets.length === 0) return false;
 
-    const prev = { ...f };
+    const prev = new Map(targets.map((f) => [f.path, { ...f }] as const));
     const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
     filesStore.files = filesStore.files.map((x) =>
-      x.path === path ? { ...x, status: "ready" as const, error_msg: undefined, skip_reason: undefined } : x,
+      prev.has(x.path) ? { ...x, status: "ready" as const, error_msg: undefined, skip_reason: undefined } : x,
     );
     filesStore.encodeSelectionMode = true;
-    filesStore.selectedForEncoding = new Set([path]);
+    filesStore.selectedForEncoding = new Set(prev.keys());
 
-    log(`▶ ${f.status === "ready" ? "Encodage" : "Relance"} d'un seul fichier — ${f.filename}`, "info");
+    const allReady = targets.every((f) => f.status === "ready");
+    log(
+      targets.length === 1
+        ? `▶ ${allReady ? "Encodage" : "Relance"} d'un seul fichier — ${targets[0].filename}`
+        : `▶ ${allReady ? "Encodage" : "Relance"} de ${targets.length} fichiers sélectionnés`,
+      "info",
+    );
     const started = await startEncoding(outputDir);
     if (started) return true;
 
-    filesStore.files = filesStore.files.map((x) => (x.path === path ? prev : x));
+    filesStore.files = filesStore.files.map((x) => prev.get(x.path) ?? x);
     filesStore.encodeSelectionMode = prevSel.mode;
     filesStore.selectedForEncoding = prevSel.paths;
     return false;
+  }
+
+  /** Encode uniquement `path` (voir `encodeMany`). */
+  function encodeOnly(outputDir: string, path: string): Promise<boolean> {
+    return encodeMany(outputDir, [path]);
   }
 
   // ─── Ré-encodage ciblé depuis le rapport de vérification ──────────────────
@@ -992,6 +1006,7 @@ function createEncodingStore() {
     retryFailed,
     reencodeFile,
     encodeOnly,
+    encodeMany,
     previewCommand,
     cancelEncoding,
     reorderQueue,

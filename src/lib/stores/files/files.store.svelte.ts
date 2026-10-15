@@ -54,6 +54,10 @@ function createFilesStore() {
   // Sélection encodage
   let encodeSelectionMode  = $state(false);
   let selectedForEncoding  = $state<Set<string>>(new Set());
+  // Fichiers NON prêts (échec, annulé, ignoré, terminé) cochés dans le même mode sélection : ils ne
+  // comptent pas dans « Encoder (N) » mais servent aux actions groupées du menu (Réessayer, Relancer,
+  // Ouvrir la destination). Vidée avec le mode sélection.
+  let selectedForState     = $state<Set<string>>(new Set());
 
   // ─── Log callback (injecté par la façade) ────────────────────────────────
 
@@ -442,6 +446,8 @@ function createFilesStore() {
     selectedForExtraction = es;
     const cs = new Set(selectedForEncoding);   cs.delete(path);
     selectedForEncoding = cs;
+    const ss = new Set(selectedForState);      ss.delete(path);
+    selectedForState = ss;
     rebuildLangs();
   }
 
@@ -777,7 +783,7 @@ function createFilesStore() {
 
   function setEncodeSelectionMode(value: boolean) {
     encodeSelectionMode = value;
-    if (!value) selectedForEncoding = new Set();
+    if (!value) { selectedForEncoding = new Set(); selectedForState = new Set(); }
   }
   function toggleEncodeSelection(path: string) {
     const s = new Set(selectedForEncoding);
@@ -785,7 +791,18 @@ function createFilesStore() {
     selectedForEncoding = s;
   }
   function setEncodeSelection(paths: string[])   { selectedForEncoding = new Set(paths); }
-  function clearEncodeSelection()                { selectedForEncoding = new Set(); }
+  // « Aucun » / désélectionner tout vide aussi les fichiers non prêts cochés.
+  function clearEncodeSelection()                { selectedForEncoding = new Set(); selectedForState = new Set(); }
+
+  // ─── Sélection des fichiers non prêts (actions groupées) ──────────────────
+
+  function toggleStateSelection(path: string) {
+    const s = new Set(selectedForState);
+    s.has(path) ? s.delete(path) : s.add(path);
+    selectedForState = s;
+  }
+  function setStateSelection(paths: string[])    { selectedForState = new Set(paths); }
+  function clearStateSelection()                 { selectedForState = new Set(); }
 
   // ─── Sous-titres externes ─────────────────────────────────────────────────
 
@@ -1017,6 +1034,7 @@ function createFilesStore() {
     globalCodecOverride   = {};
     selectedForExtraction = new Set();
     selectedForEncoding   = new Set();
+    selectedForState      = new Set();
   }
 
   function clearSession() {
@@ -1033,6 +1051,7 @@ function createFilesStore() {
     selectedForExtraction = new Set();
     extractSelectionMode  = false;
     selectedForEncoding   = new Set();
+    selectedForState      = new Set();
     encodeSelectionMode   = false;
   }
 
@@ -1057,6 +1076,7 @@ function createFilesStore() {
       globalCodecOverride:   $state.snapshot(globalCodecOverride),
       selectedForExtraction: new Set(selectedForExtraction),
       selectedForEncoding:   new Set(selectedForEncoding),
+      selectedForState:      new Set(selectedForState),
     };
   }
   type SessionSnapshot = ReturnType<typeof takeSnapshot>;
@@ -1076,6 +1096,7 @@ function createFilesStore() {
     globalCodecOverride   = s.globalCodecOverride;
     selectedForExtraction = new Set(s.selectedForExtraction);
     selectedForEncoding   = new Set(s.selectedForEncoding);
+    selectedForState      = new Set(s.selectedForState ?? []);
   }
 
   // ─── Exports ──────────────────────────────────────────────────────────────
@@ -1100,6 +1121,7 @@ function createFilesStore() {
     get encodeSelectionMode()   { return encodeSelectionMode; },
     get selectedForEncoding()   { return selectedForEncoding; },
     set selectedForEncoding(v)  { selectedForEncoding = v; },
+    get selectedForState()      { return selectedForState; },
     set encodeSelectionMode(v)  { encodeSelectionMode = v; },
 
     setLogger,
@@ -1144,6 +1166,9 @@ function createFilesStore() {
     toggleEncodeSelection,
     setEncodeSelection,
     clearEncodeSelection,
+    toggleStateSelection,
+    setStateSelection,
+    clearStateSelection,
     addExternalSub,
     updateExternalSubLang,
     updateExternalSubTitle,

@@ -31,7 +31,10 @@
   import { CODEC_LABELS, RESOLUTION_LABELS } from "$lib/stores/encoding/autoPreset";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "$lib/stores/encoding/progressView";
-  import { planRowClick, nextFocusIndex } from "$lib/fileTable/selection";
+  import { planRowClick, nextFocusIndex, isStateSelectable } from "$lib/fileTable/selection";
+  import { batchOf, fileStateActions, stateActionOfShortcut } from "$lib/fileTable/contextActions";
+  import { runStateAction, isRunnable } from "$lib/fileTable/stateRunner";
+  import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
   import type { OptCol } from "$lib/fileTable/columns";
   import { columnsStore } from "$lib/fileTable/columns.store.svelte";
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
@@ -271,6 +274,7 @@
       encodeSelectionMode: encoder.encodeSelectionMode,
       extractSelectionMode: encoder.extractSelectionMode,
       selectedForEncoding: encoder.selectedForEncoding,
+      selectedForState: encoder.selectedForState,
     });
 
     focusedPath = plan.focusPath;
@@ -278,6 +282,8 @@
     if (plan.setEncodeSelection) encoder.setEncodeSelection(plan.setEncodeSelection);
     if (plan.toggleEncode) encoder.toggleEncodeSelection(file.path);
     if (plan.toggleExtract) encoder.toggleExtractSelection(file.path);
+    if (plan.setStateSelection) encoder.setStateSelection(plan.setStateSelection);
+    if (plan.toggleState) encoder.toggleStateSelection(file.path);
     if (plan.newAnchor) lastSelectedPath = plan.newAnchor;
     if (plan.openDetail) encoder.setDetailFile(file.path);
   }
@@ -434,6 +440,25 @@
     };
   }
 
+  // Actions d'ÉTAT au clavier (Entrée / Maj+R / O par défaut) : les mêmes que l'en-tête du menu clic droit,
+  // sur le fichier focalisé ou sur toute la sélection s'il en fait partie. Le gestionnaire global
+  // (ShortcutManager) fournit `detail.handled` : on y répond `true` seulement si une action a vraiment
+  // été lancée, sinon la touche (Entrée, surtout) garde son comportement normal.
+  function onStateShortcut(e: Event) {
+    const detail = (e as CustomEvent<{ id: ShortcutId; handled: boolean }>).detail;
+    const actionId = detail && stateActionOfShortcut(detail.id);
+    if (!actionId || !isRunnable(actionId)) return;
+    const t = focusedRow();
+    if (!t) return;
+    const batch = batchOf(t.file, encoder.files, encoder.selectedForEncoding, encoder.selectedForState);
+    const action = fileStateActions(t.file, {
+      encoding: encoder.encoding, paused: encoder.paused, canMoveFirst: false, batch,
+    }).find((a) => a.id === actionId);
+    if (!action || action.disabled) return;
+    detail.handled = true;
+    runStateAction(actionId, action.paths ?? [t.file.path]);
+  }
+
   function scrollToFocused(index: number) {
     if (!tableBody) return;
     const row = tableBody.querySelectorAll("tr")[index] as HTMLElement | undefined;
@@ -452,6 +477,7 @@
       "shortcut:file-ffmpeg": openFfmpegFocused,
       "shortcut:file-rename": openRenameFocused,
       "shortcut:file-menu": openMenuFocused,
+      "shortcut:file-state": onStateShortcut,
     };
     const onKeyNav = (e: KeyboardEvent) => handleKeyboardNav(e);
     for (const [name, h] of Object.entries(handlers)) window.addEventListener(name, h);
@@ -800,10 +826,10 @@
       <div class="flex-1"></div>
 
       <!-- ── Groupe sélection unifié (encodage + extraction) ────────────── -->
-      {#if encoder.files.some((f) => f.status === "ready")}
+      {#if encoder.files.some((f) => f.status === "ready" || isStateSelectable(f))}
         {@const selMode =
           encoder.encodeSelectionMode || encoder.extractSelectionMode}
-        {@const selEncCount = encoder.selectedForEncoding.size}
+        {@const selEncCount = encoder.selectedForEncoding.size + encoder.selectedForState.size}
         {@const selExtCount = encoder.selectedForExtraction.size}
         {@const hasExtract =
           encoder.showExtractButton &&
