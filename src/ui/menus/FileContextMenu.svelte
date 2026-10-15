@@ -49,6 +49,7 @@
     SkipForward,
     OctagonX,
     FolderOpen,
+    Ellipsis,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -91,7 +92,7 @@
 
   // ── État interne ──────────────────────────────────────────────────────────
 
-  let submenu = $state<"lang" | "und" | "preset" | "kind" | null>(null);
+  let submenu = $state<"lang" | "und" | "preset" | "kind" | "more" | null>(null);
   let ctxAudio = $state<Set<string>>(new Set());
   let ctxSubs  = $state<Set<string>>(new Set());
   let ctxUndAudioOverrides = $state<Record<number, string>>({});
@@ -110,7 +111,7 @@
   // Sous-menu : ↑/↓/Début/Fin/Tab parcourent ses contrôles ; ← ou Échap revient à
   // l'entrée parente. Les listes déroulantes gardent leurs touches natives (↑/↓).
 
-  type SubName = "lang" | "und" | "preset" | "kind";
+  type SubName = "lang" | "und" | "preset" | "kind" | "more";
 
   let flyEl = $state<HTMLDivElement | null>(null);
   let flyFocusPending = false;
@@ -120,6 +121,7 @@
     kind:   "Type de contenu",
     lang:   "Changer les pistes",
     und:    "Assigner une langue",
+    more:   "Plus d'actions",
   };
   let flyLabel = $derived(submenu ? FLY_LABELS[submenu] : "");
 
@@ -880,21 +882,6 @@
       <ShortcutKbd id="file-thumbnail" />
     </button>
 
-    <!-- Commande FFmpeg -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      disabled={["pending", "analysing", "error"].includes(menu.file.status)}
-      title="Affiche la commande FFmpeg correspondant aux réglages actuels"
-      onclick={() => { onffmpeg(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
-    >
-      <Terminal class="w-3.5 h-3.5 shrink-0" />
-      Commande FFmpeg
-      <ShortcutKbd id="file-ffmpeg" />
-    </button>
-
     <div class="ctx-sep"></div>
 
     <!-- ── Changer les pistes ── -->
@@ -913,22 +900,6 @@
         <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
       {/if}
       <ChevronRight class="w-3 h-3 shrink-0 {menu.file.external_subs?.length > 0 ? 'ml-1' : 'ml-auto'}" />
-    </button>
-
-    <!-- Pistes : ordre, titres, drapeaux défaut / forcé (correction manuelle, par fichier) -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      disabled={menu.file.status !== "ready" || !menu.file.streams?.length}
-      title={menu.file.status !== "ready"
-        ? "Disponible pour les fichiers prêts, avant leur mise en file"
-        : "Réordonner les pistes, corriger les titres, basculer « défaut » et « forcé » pour ce fichier"}
-      onclick={() => { ontracks(menu!.file); onclose(); }}
-    >
-      <ListOrdered class="w-3.5 h-3.5 shrink-0" />
-      Organiser les pistes…
     </button>
 
     <!-- ── Assigner une langue aux pistes UND ── -->
@@ -950,51 +921,6 @@
         <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
       </button>
 
-    {/if}
-
-    <!-- ── Ajouter un sous-titre externe (.srt / .ass) ── -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      disabled={encoder.encoding || isBatchMode}
-      title={encoder.encoding
-        ? "Indisponible pendant un encodage"
-        : isBatchMode
-          ? "Disponible pour un seul fichier à la fois (désélectionnez les autres)"
-          : "Ajouter un fichier .srt / .ass à ce fichier"}
-      onclick={() => addSub(menu!.file)}
-    >
-      <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
-      Ajouter un sous-titre…
-      {#if menu.file.external_subs?.length > 0}
-        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
-      {/if}
-    </button>
-
-    <!-- ── Extraire les sous-titres ── -->
-    {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
-      <button
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        tabindex="-1"
-        onclick={extractSubs}
-      >
-        {#if encoder.extractingSubs}
-          <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
-        {:else}
-          <FileDown class="w-3.5 h-3.5 shrink-0" />
-        {/if}
-        {encoder.extractingSubs
-          ? "Extraction en cours…"
-          : extractTargets.length > 1
-            ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
-            : "Extraire les sous-titres…"}
-        <ShortcutKbd id="extract-subs" />
-        <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
-      </button>
     {/if}
 
     <div class="ctx-sep"></div>
@@ -1056,6 +982,137 @@
       <ShortcutKbd id="file-rename" />
     </button>
 
+
+    <!-- ── Actions plus rares, regroupées dans un sous-menu ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--section"
+      role="menuitem"
+      tabindex="-1"
+      aria-expanded={submenu === "more"}
+      data-sub="more"
+      onclick={() => toggleFly("more")}
+    >
+      <Ellipsis class="w-3.5 h-3.5 shrink-0" />
+      Plus d'actions
+      <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
+    </button>
+
+    <div class="ctx-sep"></div>
+
+    <!-- ── Supprimer ── -->
+    <button
+      type="button"
+      class="ctx-item ctx-item--danger"
+      role="menuitem"
+      tabindex="-1"
+      disabled={encoder.encoding || encoder.extractingSubs}
+      onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}
+    >
+      <Trash2 class="w-3.5 h-3.5 shrink-0" />
+      Supprimer
+      <ShortcutKbd id="delete-selected" />
+    </button>
+  </div>
+
+  <!-- Sous-menu latéral : hors du menu principal (qui défile / rogne), ancré à son entrée -->
+  {#if submenu}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      bind:this={flyEl}
+      class="ctx-fly"
+      class:ctx-fly--list={submenu === "preset" || submenu === "kind" || submenu === "more"}
+      data-surface="menu"
+      style="left:0; top:0; visibility:hidden;"
+      role="group"
+      aria-label={flyLabel}
+      tabindex="-1"
+      onkeydown={handleFlyKeydown}
+      oncontextmenu={(e) => e.preventDefault()}
+    >
+    {#if submenu === "more"}
+    <!-- Commande FFmpeg -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={["pending", "analysing", "error"].includes(menu.file.status)}
+      title="Affiche la commande FFmpeg correspondant aux réglages actuels"
+      onclick={() => { onffmpeg(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
+    >
+      <Terminal class="w-3.5 h-3.5 shrink-0" />
+      Commande FFmpeg
+      <ShortcutKbd id="file-ffmpeg" />
+    </button>
+
+    <!-- Pistes : ordre, titres, drapeaux défaut / forcé (correction manuelle, par fichier) -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={menu.file.status !== "ready" || !menu.file.streams?.length}
+      title={menu.file.status !== "ready"
+        ? "Disponible pour les fichiers prêts, avant leur mise en file"
+        : "Réordonner les pistes, corriger les titres, basculer « défaut » et « forcé » pour ce fichier"}
+      onclick={() => { ontracks(menu!.file); onclose(); }}
+    >
+      <ListOrdered class="w-3.5 h-3.5 shrink-0" />
+      Organiser les pistes…
+    </button>
+
+
+      <div class="ctx-sep"></div>
+
+    <!-- ── Ajouter un sous-titre externe (.srt / .ass) ── -->
+    <button
+      type="button"
+      class="ctx-item"
+      role="menuitem"
+      tabindex="-1"
+      disabled={encoder.encoding || isBatchMode}
+      title={encoder.encoding
+        ? "Indisponible pendant un encodage"
+        : isBatchMode
+          ? "Disponible pour un seul fichier à la fois (désélectionnez les autres)"
+          : "Ajouter un fichier .srt / .ass à ce fichier"}
+      onclick={() => addSub(menu!.file)}
+    >
+      <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
+      Ajouter un sous-titre…
+      {#if menu.file.external_subs?.length > 0}
+        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
+      {/if}
+    </button>
+
+    <!-- ── Extraire les sous-titres ── -->
+    {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        tabindex="-1"
+        onclick={extractSubs}
+      >
+        {#if encoder.extractingSubs}
+          <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
+        {:else}
+          <FileDown class="w-3.5 h-3.5 shrink-0" />
+        {/if}
+        {encoder.extractingSubs
+          ? "Extraction en cours…"
+          : extractTargets.length > 1
+            ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
+            : "Extraire les sous-titres…"}
+        <ShortcutKbd id="extract-subs" />
+        <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
+      </button>
+    {/if}
+
+
+      <div class="ctx-sep"></div>
+
     <!-- Recalculer le nom (re-nettoyage avec les groupes actuels) -->
     <button
       type="button"
@@ -1098,38 +1155,8 @@
       </button>
     </div>
 
-    <div class="ctx-sep"></div>
+    {/if}
 
-    <!-- ── Supprimer ── -->
-    <button
-      type="button"
-      class="ctx-item ctx-item--danger"
-      role="menuitem"
-      tabindex="-1"
-      disabled={encoder.encoding || encoder.extractingSubs}
-      onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}
-    >
-      <Trash2 class="w-3.5 h-3.5 shrink-0" />
-      Supprimer
-      <ShortcutKbd id="delete-selected" />
-    </button>
-  </div>
-
-  <!-- Sous-menu latéral : hors du menu principal (qui défile / rogne), ancré à son entrée -->
-  {#if submenu}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div
-      bind:this={flyEl}
-      class="ctx-fly"
-      class:ctx-fly--list={submenu === "preset" || submenu === "kind"}
-      data-surface="menu"
-      style="left:0; top:0; visibility:hidden;"
-      role="group"
-      aria-label={flyLabel}
-      tabindex="-1"
-      onkeydown={handleFlyKeydown}
-      oncontextmenu={(e) => e.preventDefault()}
-    >
     {#if submenu === "preset"}
               {#if isBatchMode}
           <div class="ctx-batch-notice">
