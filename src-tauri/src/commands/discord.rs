@@ -21,11 +21,15 @@ fn resolve_discord_creds(
     Ok((token, chan))
 }
 
+/// Champs à afficher pour un type de notification : ceux de la config (normalisés au
+/// catalogue actuel), ou les défauts du catalogue si l'utilisateur n'a rien configuré.
+/// Une liste enregistrée vide signifie « aucun champ » (et non « tous »).
 pub fn fields_for(cfg: &AppConfig, notif_type: &str) -> Vec<String> {
-    cfg.discord_fields
-        .get(notif_type)
-        .cloned()
-        .unwrap_or_else(|| crate::services::discord_fields::default_fields(notif_type))
+    use crate::services::discord_fields::{default_fields, normalize_fields};
+    match cfg.discord_fields.get(notif_type) {
+        Some(ids) => normalize_fields(notif_type, ids),
+        None => default_fields(notif_type),
+    }
 }
 
 fn note_for(cfg: &AppConfig, notif_type: &str) -> String {
@@ -133,6 +137,42 @@ pub async fn send_discord_stats_notification(
     discord_notify_stats(&token, &chan, total_files, total_original_mb, total_encoded_mb, total_duration_secs).await;
     Ok(())
 }
+/// Aperçu fidèle d'une notification : le message EXACT que Discord recevrait, construit avec
+/// des données d'exemple et les champs / la note passés (même si non encore sauvegardés).
+#[tauri::command]
+pub fn preview_discord_embed(notif_type: String, fields: Vec<String>, note: String) -> Result<serde_json::Value, String> {
+    let fields = crate::services::discord_fields::normalize_fields(&notif_type, &fields);
+    crate::services::discord_embed::sample_payload(&notif_type, &fields, &note)
+        .ok_or_else(|| format!("Type de notification inconnu : « {notif_type} »"))
+}
+
+/// Envoie dans le salon de logs un exemple d'un type de notification, avec la configuration
+/// actuellement affichée (non sauvegardée comprise). Contrairement aux envois automatiques,
+/// l'échec Discord (token, permissions, salon) est renvoyé tel quel à l'interface.
+#[tauri::command]
+pub async fn send_discord_test_notification(
+    bot_token: String,
+    log_channel_id: String,
+    notif_type: String,
+    fields: Vec<String>,
+    note: String,
+) -> Result<(), String> {
+    let token = test_token(bot_token)?;
+    let channel = if log_channel_id.trim().is_empty() {
+        crate::utils::resolve_config(load_config()).discord_log_channel_id
+    } else {
+        log_channel_id
+    };
+    let channel = parse_channel(&channel).map_err(|e| format!("Salon de logs : {e}"))?.to_string();
+
+    let fields = crate::services::discord_fields::normalize_fields(&notif_type, &fields);
+    let mut payload = crate::services::discord_embed::sample_payload(&notif_type, &fields, &note)
+        .ok_or_else(|| format!("Type de notification inconnu : « {notif_type} »"))?;
+    payload["content"] = serde_json::json!("🧪 Exemple de notification — données fictives, aucun encodage en cours.");
+
+    crate::services::notify::send_message_checked(&token, &channel, &payload).await
+}
+
 /// Résout des IDs Discord en pseudos pour l'affichage de la whitelist.
 /// Utilise le token sauvegardé ; les IDs introuvables sont simplement omis
 /// (la clé et la valeur sont des chaînes : un snowflake dépasse 2^53 côté JS).

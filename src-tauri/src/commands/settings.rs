@@ -30,6 +30,8 @@ pub fn load_config() -> AppConfig {
         // est renvoyée telle quelle par decrypt_secret.
         cfg.discord_bot_token = crate::crypto::decrypt_secret(&cfg.discord_bot_token);
         cfg.normalize_access();
+        // Migre d'anciens identifiants de champs Discord vers le catalogue actuel.
+        crate::services::discord_fields::normalize_all(&mut cfg.discord_fields);
         cfg
     } else {
         AppConfig::default()

@@ -44,7 +44,7 @@
   type TabId = "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts" | "about";
   type DiscordSubTab = "bot" | "notifs";
 
-  type FieldDef = { id: string; label: string };
+  type FieldDef = { id: string; label: string; default?: boolean };
 
   type EffectiveConfig = {
     ffmpeg_path: string;
@@ -194,6 +194,7 @@
   let saving = $state(false);
   let testing = $state(false);
   let testResult = $state<"ok" | "error" | null>(null);
+  let testMessage = $state<string | null>(null);
   let effective = $state<EffectiveConfig | null>(null);
   let confirmReset = $state(false);
   let catalog = $state<Record<string, FieldDef[]>>({});
@@ -318,12 +319,12 @@
           g("inner_nav_layout", "innerNavLayout") ?? form.inner_nav_layout,
       };
 
-      // Rétrocompat : initialiser discord_fields pour les types manquants
+      // Types jamais configurés : champs par défaut du catalogue (mêmes que ceux du backend).
       for (const row of NOTIF_ROWS) {
         if (!form.discord_fields[row.notifType]) {
-          form.discord_fields[row.notifType] = (cat[row.notifType] ?? []).map(
-            (f) => f.id,
-          );
+          form.discord_fields[row.notifType] = (cat[row.notifType] ?? [])
+            .filter((f) => f.default !== false)
+            .map((f) => f.id);
         }
       }
       form.discord_fields = { ...form.discord_fields };
@@ -417,24 +418,30 @@
 
   // ── Test Discord ───────────────────────────────────────────────────────────
 
+  /** Envoie un exemple de chaque type de notification activé, avec la configuration affichée. */
   async function testDiscord() {
     testing = true;
     testResult = null;
+    testMessage = null;
+    const types = NOTIF_ROWS.filter((r) => form[r.key] as boolean).map((r) => r.notifType);
+    let sent = 0;
     try {
-      await invoke("send_discord_notification", {
-        botToken: form.discord_bot_token,
-        logChannelId: form.discord_log_channel_id,
-        summary: {
-          files: [],
-          total_original_mb: 10.0,
-          total_encoded_mb: 6.2,
-          total_secs: 42.0,
-        },
-      });
+      for (const notifType of types) {
+        await invoke("send_discord_test_notification", {
+          botToken: form.discord_bot_token,
+          logChannelId: form.discord_log_channel_id,
+          notifType,
+          fields: form.discord_fields[notifType] ?? [],
+          note: form.discord_custom_notes[notifType] ?? "",
+        });
+        sent++;
+      }
       testResult = "ok";
-      encoder.log("Test Discord envoyé", "success");
+      testMessage = `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""} dans le salon de logs.`;
+      encoder.log(`Test Discord : ${testMessage}`, "success");
     } catch (e) {
       testResult = "error";
+      testMessage = sent > 0 ? `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""}, puis : ${e}` : String(e);
       encoder.log(`Erreur Discord : ${e}`, "error");
     } finally {
       testing = false;
@@ -688,6 +695,7 @@
               {catalog}
               {testing}
               {testResult}
+              {testMessage}
               onTestDiscord={testDiscord}
               onToggleField={toggleField}
               onToggleAllFields={toggleAllFields}

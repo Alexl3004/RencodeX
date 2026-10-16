@@ -66,3 +66,7 @@ mod tests_source_action;
 // (connexion explicite : aucun global du crate).
 #[path = "tests_quality.rs"]
 mod tests_quality;
+
+// Embeds Discord + catalogue de champs : fonctions pures (aucun réseau, aucun global).
+#[path = "tests_discord_embed.rs"]
+mod tests_discord_embed;

@@ -174,7 +174,7 @@ pub async fn scan_folder(
     scan_id: String,
 ) -> Result<Vec<String>, String> {
     let exts: Vec<String> = extensions.iter().map(|e| e.to_lowercase()).collect();
-    let move_dir = resolve_config(load_config()).source_move_dir;
+    let move_dir = super::settings::load_encoding_prefs().source_move_dir;
     tauri::async_runtime::spawn_blocking(move || {
         scan_dir_blocking(&app, &scan_id, &folder, &exts, &move_dir)
     })
@@ -194,7 +194,7 @@ pub async fn expand_dropped_paths(
     extensions: Vec<String>,
 ) -> Result<Vec<String>, String> {
     let exts: Vec<String> = extensions.iter().map(|e| e.to_lowercase()).collect();
-    let move_dir = resolve_config(load_config()).source_move_dir;
+    let move_dir = super::settings::load_encoding_prefs().source_move_dir;
     tauri::async_runtime::spawn_blocking(move || {
         let mut seen = std::collections::HashSet::new();
         let mut out = Vec::new();

@@ -274,6 +274,8 @@ fn main() {
 
             // discord
             commands::discord::send_discord_notification,
+            commands::discord::send_discord_test_notification,
+            commands::discord::preview_discord_embed,
             commands::discord::send_discord_start_notification,
             commands::discord::send_discord_file_done_notification,
             commands::discord::send_discord_error_notification,

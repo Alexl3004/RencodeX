@@ -4,6 +4,7 @@ pub mod media;
 pub mod probe;
 pub mod eta;
 pub mod notify;
+pub mod discord_embed;
 pub mod discord_bot;
 pub mod discord_fields;
 pub mod disk_space;
