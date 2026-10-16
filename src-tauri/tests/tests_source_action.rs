@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use rencodex::models::{EncodingPrefs, FileResult, VerifyStatus};
 use rencodex::services::source_action::{
-    copy_then_remove, hold_if_interrupted, kept, move_into, plan, resolve_move_dir, run, Plan,
+    copy_then_remove, hold_if_interrupted, is_move_dir, kept, move_into, plan, resolve_move_dir, run, Plan,
     SourceAction, DEFAULT_MOVE_DIR,
 };
 
@@ -446,4 +446,46 @@ fn interrupted_check_end_to_end_keeps_the_source_and_never_calls_the_trash() {
         Plan::Nothing => panic!("décision inattendue"),
     }
     assert!(calls.borrow().is_empty(), "la corbeille ne doit pas être appelée");
+}
+
+// ─── Dossier de déplacement exclu du scan ────────────────────────────────────
+
+#[test]
+fn default_move_dir_is_skipped_by_scan() {
+    for cfg in ["", "   ", "_originals", "\"_originals\""] {
+        assert!(is_move_dir(Path::new("in/_originals"), cfg), "{cfg:?}");
+        assert!(is_move_dir(Path::new("in/sub/_originals"), cfg), "{cfg:?}");
+    }
+    // Insensible à la casse (Windows).
+    assert!(is_move_dir(Path::new("in/_ORIGINALS"), "_originals"));
+}
+
+#[test]
+fn other_folders_are_not_skipped() {
+    assert!(!is_move_dir(Path::new("in/Films"), ""));
+    assert!(!is_move_dir(Path::new("in/_originals_old"), ""));
+    assert!(!is_move_dir(Path::new("in/my_originals"), "_originals"));
+    assert!(!is_move_dir(Path::new(""), ""));
+}
+
+#[test]
+fn custom_relative_move_dir_is_skipped() {
+    assert!(is_move_dir(Path::new("in/Anciens"), "Anciens"));
+    assert!(!is_move_dir(Path::new("in/_originals"), "Anciens"));
+    // Relatif à plusieurs niveaux : le chemin doit se terminer par tous les niveaux.
+    assert!(is_move_dir(Path::new("in/old/done"), "old/done"));
+    assert!(!is_move_dir(Path::new("in/done"), "old/done"));
+    // Un relatif qui remonte ne se reconnaît pas par son nom : jamais exclu.
+    assert!(!is_move_dir(Path::new("in/backup"), "../backup"));
+}
+
+#[test]
+fn absolute_move_dir_is_skipped_only_at_that_exact_path() {
+    let abs = std::env::temp_dir().join("archive_originaux");
+    let abs_s = abs.to_string_lossy().to_string();
+    assert!(is_move_dir(&abs, &abs_s));
+    assert!(!is_move_dir(&abs.join("sub"), &abs_s));
+    assert!(!is_move_dir(&std::env::temp_dir().join("autre"), &abs_s));
+    // Un dossier du même nom ailleurs n'est pas exclu.
+    assert!(!is_move_dir(Path::new("in/archive_originaux"), &abs_s));
 }

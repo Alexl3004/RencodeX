@@ -153,6 +153,38 @@ pub fn resolve_move_dir(source: &Path, configured: &str) -> PathBuf {
     }
 }
 
+/// `true` si `dir` est le dossier de déplacement configuré, à ne pas rescanner (sinon les originaux
+/// déplacés reviennent dans la file, avec un risque de ré-encodage). Fonction pure.
+///
+/// Même normalisation que `resolve_move_dir` (vide → `_originals`, guillemets retirés).
+/// Relatif → tout dossier dont le chemin se termine par ce nom (le dossier est créé à côté de
+/// chaque source) ; absolu → ce dossier exactement. Comparaison insensible à la casse (Windows).
+/// Un relatif qui remonte (`..`) ne peut pas être reconnu par son nom : jamais exclu.
+pub fn is_move_dir(dir: &Path, configured: &str) -> bool {
+    use std::path::Component;
+    fn comps(p: &Path) -> Vec<String> {
+        p.components()
+            .filter(|c| !matches!(c, Component::CurDir))
+            .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+            .collect()
+    }
+    let raw = configured.trim().trim_matches('"').trim();
+    let raw = if raw.is_empty() { DEFAULT_MOVE_DIR } else { raw };
+    let cfg = Path::new(raw);
+    if cfg.components().any(|c| matches!(c, Component::ParentDir)) && !cfg.is_absolute() {
+        return false;
+    }
+    let (have, want) = (comps(dir), comps(cfg));
+    if want.is_empty() {
+        return false;
+    }
+    if cfg.is_absolute() {
+        have == want
+    } else {
+        have.ends_with(&want)
+    }
+}
+
 /// Exécute l'action. Ne panique jamais ; toute erreur devient un `SourceActionResult` « failed ».
 ///
 /// `trasher` : envoie un fichier à la corbeille (`system_trash` en production, un faux en test).

@@ -387,12 +387,25 @@ mod threshold {
     }
 
     #[test]
-    fn off_or_missing_score_makes_no_check() {
+    fn off_mode_or_disabled_metric_makes_no_check() {
         let c = |mode, score| threshold_check(QualityMetric::Vmaf, score, None, mode, 20, 100.0, 40.0);
         assert!(c(ThresholdMode::Off, Some(50.0)).is_none());
-        assert!(c(ThresholdMode::Warn, None).is_none());
-        assert!(c(ThresholdMode::Warn, Some(f32::NAN)).is_none());
+        assert!(c(ThresholdMode::Off, None).is_none());
         assert!(threshold_check(QualityMetric::None, Some(50.0), None, ThresholdMode::Fail, 20, 100.0, 40.0).is_none());
+        assert!(threshold_check(QualityMetric::None, None, None, ThresholdMode::Fail, 20, 100.0, 40.0).is_none());
+    }
+
+    #[test]
+    fn missing_score_warns_so_source_is_kept() {
+        // Fail-closed : sans score, le critère existe (avertissement) et le rapport ne reste pas `Ok`.
+        for mode in [ThresholdMode::Warn, ThresholdMode::Fail] {
+            for score in [None, Some(f32::NAN), Some(f32::INFINITY)] {
+                let c = threshold_check(QualityMetric::Vmaf, score, None, mode, 20, 100.0, 40.0).unwrap();
+                assert_eq!(c.id, "quality");
+                assert_eq!(c.status, VerifyStatus::Warning);
+                assert!(c.message.contains("source conservée"));
+            }
+        }
     }
 
     #[test]
