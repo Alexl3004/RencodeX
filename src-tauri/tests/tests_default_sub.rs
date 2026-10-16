@@ -1,4 +1,4 @@
-//! Tests — piste de sous-titres « par défaut » (services/media.rs).
+//! Tests — piste de sous-titres « par défaut » (services/media/ffmpeg_args.rs).
 //!
 //! Fonctions pures : aucun état global, aucun FFmpeg requis.
 

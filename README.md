@@ -159,7 +159,12 @@ RencodeX/
 │       ├── commands_lang_tags.rs # set_lang_tag_mapping
 │       ├── commands/             # settings · encoding · files · disk · discord · groups · tech_tags · providers · sources · window · changelog
 │       ├── services/
-│       │   ├── media.rs          # ffprobe, construction des arguments FFmpeg, boucle d'encodage, collisions
+│       │   ├── media/            # analyse, arguments FFmpeg, boucle d'encodage (`media::…` ré-exporte tout)
+│       │   │   ├── mod.rs            # start_encoding : file, progression, notifications
+│       │   │   ├── analyze.rs        # ffprobe → FileAnalysis (pistes, HDR / Dolby Vision, chapitres)
+│       │   │   ├── ffmpeg_args.rs    # build_ffmpeg_args, pistes par défaut, affichage de la commande
+│       │   │   ├── metadata_args.rs  # titres, tags globaux, chapitres, pièces jointes, mention « encodeur »
+│       │   │   └── collisions.rs     # collisions de sortie, « si le fichier existe », numérotation
 │       │   ├── eta.rs            # Estimateur de vitesse / temps restant (pur)
 │       │   ├── disk_space.rs     # Estimation taille/durée, espace libre (logique pure)
 │       │   ├── default_audio.rs  # Choix de la piste audio par défaut (pur)

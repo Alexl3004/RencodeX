@@ -1500,7 +1500,7 @@ fn stream_info_channels_is_optional_and_not_serialized_when_absent() {
 // Écart connu
 // ═════════════════════════════════════════════════════════════════════════════
 
-/// `media.rs` (l.409-413) documente « copier, ou convertir selon le container si
+/// `media/ffmpeg_args.rs` (`default_subtitle_rule`) documente « copier, ou convertir selon le container si
 /// non spécifié » et prépare `mov_text` pour le MP4, mais l'action est codée en
 /// dur à `"copy"` : `target_codec` n'est donc jamais utilisé. Sans règle
 /// explicite, un ST subrip/ass serait copié tel quel dans un MP4.

@@ -1,0 +1,115 @@
+//! Collisions de fichiers de sortie : détection avant encodage, politique « si le fichier
+//! existe », numérotation `nom (N).ext` et nettoyage des sorties partielles.
+//!
+//! Fonctions pures : le disque est injecté (`exists`, `taken`) pour rester testable.
+
+use crate::models::EncodeJob;
+
+/// Collision détectée pour un job avant de lancer FFmpeg (qui tourne avec `-y`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputCollision {
+    pub job_id: String,
+    /// Un job précédent de la même file vise déjà ce `output_path`.
+    pub duplicate: bool,
+    /// Le fichier de sortie existe déjà (run précédent, fichier source, etc.).
+    pub already_exists: bool,
+}
+
+/// Détecte, avant tout encodage, les jobs dont la sortie en écraserait une autre.
+///
+/// Fonction pure : `exists` est injecté pour ne pas dépendre du disque.
+/// - `duplicate` : le job n'est pas le premier de la file à viser ce `output_path`
+///   (le premier est conservé, les suivants sont refusés).
+/// - `already_exists` : `exists(output_path)` — couvre aussi le cas où la sortie
+///   est le fichier source lui-même.
+///
+/// Ne retourne que les jobs en collision, dans l'ordre de la file.
+pub fn find_collisions(jobs: &[EncodeJob], exists: impl Fn(&str) -> bool) -> Vec<OutputCollision> {
+    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for job in jobs {
+        let duplicate = !seen.insert(job.output_path.as_str());
+        let already_exists = exists(&job.output_path);
+        if duplicate || already_exists {
+            out.push(OutputCollision { job_id: job.job_id.clone(), duplicate, already_exists });
+        }
+    }
+    out
+}
+
+/// Politique appliquée quand le fichier de sortie existe déjà.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnExists {
+    /// Le job est ignoré, rien n'est écrasé (défaut).
+    Skip,
+    /// FFmpeg écrase la sortie existante (sauf si c'est le fichier source).
+    Overwrite,
+    /// La sortie est écrite sous « nom (1).ext », « nom (2).ext »…
+    Number,
+}
+
+impl OnExists {
+    /// Valeur inconnue ou absente → `Skip` : on ne perd jamais de données par défaut.
+    pub fn parse(s: Option<&str>) -> Self {
+        match s.map(str::trim) {
+            Some("overwrite") => OnExists::Overwrite,
+            Some("number") => OnExists::Number,
+            _ => OnExists::Skip,
+        }
+    }
+}
+
+fn normalize_path_for_compare(p: &str) -> String {
+    p.replace('/', "\\").to_lowercase()
+}
+
+/// Deux chemins désignent-ils le même fichier (séparateurs et casse ignorés) ?
+pub fn same_path(a: &str, b: &str) -> bool {
+    normalize_path_for_compare(a) == normalize_path_for_compare(b)
+}
+
+/// Premier chemin libre de la forme `dossier/nom (N).ext` (N à partir de 1).
+///
+/// Fonction pure : `taken` est injecté. Le séparateur d'origine est conservé.
+/// `None` si aucun numéro n'est libre (jamais en pratique) : l'appelant ne doit
+/// alors surtout pas retomber sur le chemin d'origine pour l'écraser.
+pub fn numbered_output_path(path: &str, taken: impl Fn(&str) -> bool) -> Option<String> {
+    let cut = path.rfind(|c: char| c == '\\' || c == '/').map(|i| i + 1).unwrap_or(0);
+    let (dir, file) = path.split_at(cut);
+    let (stem, ext) = match file.rfind('.') {
+        Some(i) if i > 0 => file.split_at(i),
+        _ => (file, ""),
+    };
+    (1..10_000u32)
+        .map(|n| format!("{dir}{stem} ({n}){ext}"))
+        .find(|candidate| !taken(candidate))
+}
+
+/// Collision réellement bloquante pour un job, selon la politique choisie.
+///
+/// - `Skip` : toute collision détectée bloque (ignoré ou erreur).
+/// - `Number` : rien ne bloque, les doublons sont numérotés à la volée.
+/// - `Overwrite` : écraser une sortie existante est permis, mais deux jobs du
+///   même lot visant le même fichier restent refusés, et une sortie identique
+///   au fichier source l'est aussi (FFmpeg lirait et écrirait le même fichier).
+pub fn effective_collision(
+    policy: OnExists,
+    found: Option<&OutputCollision>,
+    output_is_source: bool,
+) -> Option<OutputCollision> {
+    let c = found?;
+    match policy {
+        OnExists::Skip => Some(c.clone()),
+        OnExists::Number => None,
+        OnExists::Overwrite => (c.duplicate || output_is_source).then(|| c.clone()),
+    }
+}
+
+/// Faut-il supprimer le fichier de sortie après la fin d'un job ?
+///
+/// Oui pour un échec ou un « skip » ; jamais pour un succès, ni pour une
+/// annulation (gérée par le nettoyage différé de `cancel_encoding_and_cleanup`).
+/// `skipped` implique `!ok` par construction (voir `ok` dans `start_encoding`).
+pub fn should_delete_partial(ok: bool, cancelled: bool, _skipped: bool) -> bool {
+    !ok && !cancelled
+}

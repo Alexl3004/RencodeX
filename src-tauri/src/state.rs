@@ -114,7 +114,7 @@ pub static CANCEL: AtomicBool = AtomicBool::new(false);
 /// Distinct de `CANCEL` : la boucle `for` continue vers le fichier suivant,
 /// le statut émis est `"skipped"` (ni erreur, ni annulation globale), et
 /// aucune notification d'erreur Discord n'est envoyée.
-/// Reset à `false` au début de chaque fichier par `media.rs`.
+/// Reset à `false` au début de chaque fichier par `media/mod.rs`.
 /// Ordering : `Release` à l'écriture, `Relaxed` en lecture (même raisonnement que `CANCEL`).
 pub static SKIP: AtomicBool = AtomicBool::new(false);
 
@@ -650,7 +650,7 @@ pub fn skip_ffmpeg_process() -> bool {
 
     // Marque le fichier courant comme "ignoré volontairement".
     // Pas de CANCEL.store(true) → la boucle for continue vers le fichier suivant.
-    // `media.rs` remet SKIP à false en tête de chaque nouveau fichier.
+    // `media/mod.rs` remet SKIP à false en tête de chaque nouveau fichier.
     //
     // Si l'encodage était en pause, on remet PAUSE à false : le process FFmpeg
     // vient d'être tué, il n'existe plus de process à reprendre. Sans ce reset,
