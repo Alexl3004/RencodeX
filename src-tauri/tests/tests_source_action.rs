@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use rencodex::models::{EncodingPrefs, FileResult, VerifyStatus};
 use rencodex::services::source_action::{
-    copy_then_remove, kept, move_into, plan, resolve_move_dir, run, Plan, SourceAction,
-    DEFAULT_MOVE_DIR,
+    copy_then_remove, hold_if_interrupted, kept, move_into, plan, resolve_move_dir, run, Plan,
+    SourceAction, DEFAULT_MOVE_DIR,
 };
 
 const STATUSES: [Option<VerifyStatus>; 4] = [
@@ -394,4 +394,56 @@ fn file_result_payload_is_unchanged_when_no_action_is_configured() {
     assert_eq!(v["source_action"]["outcome"], "kept");
     assert_eq!(v["source_action"]["action"], "move");
     assert!(v["source_action"].get("target").is_none());
+}
+
+// ─── Annulation / skip pendant les contrôles post-encodage ───────────────────
+
+#[test]
+fn an_interrupted_check_never_lets_the_source_go() {
+    // Régression : annuler pendant VMAF/SSIM interrompait le calcul sans critère `quality` ;
+    // le rapport restait `Ok` et la source partait quand même (corbeille / `_originals`).
+    for action in [SourceAction::Move, SourceAction::Trash] {
+        match hold_if_interrupted(Plan::Run(action), true) {
+            Plan::Kept(a, reason) => {
+                assert_eq!(a, action);
+                assert!(!reason.is_empty());
+            }
+            other => panic!("la source aurait dû être conservée, obtenu {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn without_interruption_the_decision_is_unchanged() {
+    for action in [SourceAction::Move, SourceAction::Trash] {
+        assert_eq!(hold_if_interrupted(Plan::Run(action), false), Plan::Run(action));
+    }
+}
+
+#[test]
+fn interruption_leaves_the_other_decisions_untouched() {
+    for interrupted in [false, true] {
+        assert_eq!(hold_if_interrupted(Plan::Nothing, interrupted), Plan::Nothing);
+        let kept_plan = Plan::Kept(SourceAction::Trash, "la vérification a échoué".into());
+        assert_eq!(hold_if_interrupted(kept_plan.clone(), interrupted), kept_plan);
+    }
+}
+
+#[test]
+fn interrupted_check_end_to_end_keeps_the_source_and_never_calls_the_trash() {
+    // Chaîne complète comme dans `start_encoding` : rapport Ok + sortie présente → `Run`,
+    // puis l'interruption le transforme en « conservée » : la corbeille n'est jamais appelée.
+    let calls = RefCell::new(Vec::new());
+    let decision = plan("trash", true, Some(VerifyStatus::Ok), false, true);
+    assert_eq!(decision, Plan::Run(SourceAction::Trash), "précondition");
+
+    match hold_if_interrupted(decision, true) {
+        Plan::Run(a) => {
+            let _ = run(a, Path::new("jamais.mkv"), "", "jamais.mkv", &fake_trash_ok(&calls));
+            panic!("la décision aurait dû être neutralisée");
+        }
+        Plan::Kept(a, _) => assert_eq!(a, SourceAction::Trash),
+        Plan::Nothing => panic!("décision inattendue"),
+    }
+    assert!(calls.borrow().is_empty(), "la corbeille ne doit pas être appelée");
 }

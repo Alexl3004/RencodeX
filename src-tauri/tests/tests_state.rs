@@ -18,7 +18,8 @@ use std::time::{Duration, Instant};
 use rencodex::models::{DefaultAudioRules, EncodeJob};
 use rencodex::state::{
     kill_ffmpeg_process, load_f64, lock_meta, pause_ffmpeg_process, pending_durations_sum,
-    pop_next_job, reorder_pending_queue, reset_encoder_state, resume_ffmpeg_process,
+    pop_next_job, release_current_output, reorder_pending_queue, reset_encoder_state,
+    resume_ffmpeg_process,
     set_pending_queue, skip_ffmpeg_process, snapshot, store_f64, CANCEL, CHILD_PID, ENCODING,
     FILE_INDEX, FILE_TOTAL, PAUSE, PERCENT, REMAINING, SKIP, SPEED,
 };
@@ -343,6 +344,58 @@ fn kill_without_child_sets_cancel_and_returns_the_partial_output_path() {
     // Idempotent : un double appel (fermeture de fenêtre + bouton) est sans danger.
     assert_eq!(kill_ffmpeg_process().as_deref(), Some("/out/partial.mkv"));
     assert!(CANCEL.load(Ordering::Acquire));
+}
+
+#[test]
+fn cancel_after_a_finished_encode_does_not_target_the_completed_output() {
+    // Régression : `current_out` restait posé pendant les contrôles post-encodage (VMAF/SSIM,
+    // vérification…). Annuler à ce moment-là renvoyait la sortie COMPLÈTE à
+    // `cancel_encoding_and_cleanup`, qui la supprimait comme si elle était partielle.
+    let _g = fresh();
+    ENCODING.store(true, Ordering::Release);
+    lock_meta().current_out = Some("/out/done.mkv".to_string());
+
+    // Ce que fait la boucle d'encodage dès que FFmpeg a fini avec succès.
+    release_current_output();
+
+    assert_eq!(
+        kill_ffmpeg_process(),
+        None,
+        "une sortie terminée ne doit plus être proposée au nettoyage des partiels"
+    );
+    assert!(
+        CANCEL.load(Ordering::Acquire),
+        "l'annulation doit quand même être prise en compte (file interrompue)"
+    );
+}
+
+#[test]
+fn release_current_output_is_idempotent_and_keeps_other_metadata() {
+    let _g = fresh();
+    {
+        let mut m = lock_meta();
+        m.current_file = "film.mkv".to_string();
+        m.current_out = Some("/out/film.mkv".to_string());
+        m.queue_names = names(&["film.mkv", "next.mkv"]);
+    }
+
+    release_current_output();
+    release_current_output();
+
+    let s = snapshot();
+    assert_eq!(s.current_out, None);
+    assert_eq!(s.current_file, "film.mkv");
+    assert_eq!(s.queue_names, names(&["film.mkv", "next.mkv"]));
+}
+
+#[test]
+fn cancel_during_an_encode_still_returns_the_partial_output() {
+    // Garde-fou inverse : tant que FFmpeg tourne, le partiel DOIT rester ciblé par l'annulation.
+    let _g = fresh();
+    ENCODING.store(true, Ordering::Release);
+    lock_meta().current_out = Some("/out/partial.mkv".to_string());
+
+    assert_eq!(kill_ffmpeg_process().as_deref(), Some("/out/partial.mkv"));
 }
 
 #[test]

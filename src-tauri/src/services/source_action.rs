@@ -100,6 +100,20 @@ pub fn plan(
     Plan::Run(action)
 }
 
+/// Neutralise une décision `Run` quand l'utilisateur a annulé / ignoré le fichier PENDANT les
+/// contrôles qui suivent l'encodage (VMAF/SSIM, volume audio…). Un contrôle interrompu n'a pas
+/// abouti : le rapport (`Ok` par défaut, faute de critère) ne prouve rien, la source reste donc
+/// en place. Les autres décisions (`Nothing`, `Kept`) passent inchangées. Fonction pure.
+pub fn hold_if_interrupted(plan: Plan, interrupted: bool) -> Plan {
+    match plan {
+        Plan::Run(action) if interrupted => Plan::Kept(
+            action,
+            "l'encodage a été annulé ou ignoré pendant les contrôles".into(),
+        ),
+        other => other,
+    }
+}
+
 /// Résultat « non exécutée » : la source reste en place.
 pub fn kept(action: SourceAction, name: &str, reason: &str) -> SourceActionResult {
     SourceActionResult {

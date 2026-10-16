@@ -474,6 +474,17 @@ pub fn kill_ffmpeg_process() -> Option<String> {
     lock_meta().current_out.clone()
 }
 
+/// Libère le chemin de sortie du fichier courant dès que FFmpeg a TERMINÉ avec succès.
+///
+/// `current_out` sert uniquement à `kill_ffmpeg_process` / `cancel_encoding_and_cleanup` pour
+/// supprimer un fichier PARTIEL. Une fois l'encodage réussi, la sortie est complète : les étapes
+/// qui suivent (garde de taille, vérification, volume audio, VMAF/SSIM, action sur la source)
+/// peuvent durer longtemps, et une annulation pendant cette phase ne doit jamais supprimer le
+/// résultat. Idempotent ; ne touche pas aux autres métadonnées (nom du fichier, file d'attente).
+pub fn release_current_output() {
+    lock_meta().current_out = None;
+}
+
 /// Demande l'annulation de l'extraction de sous-titres en cours.
 ///
 /// Positionne `CANCEL_EXTRACTION` à `true`. Le process FFmpeg d'extraction

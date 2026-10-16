@@ -1629,6 +1629,10 @@ pub async fn start_encoding(
         // Fichier terminé avec succès : on retire le marqueur tout de suite, pour
         // qu'un crash juste après ne fasse jamais supprimer un fichier complet.
         if ok { crate::utils::clear_encode_marker(); }
+        // Même raison : la sortie est complète, elle ne doit plus être visée par le nettoyage
+        // d'une annulation. Sans cela, annuler pendant les contrôles (VMAF/SSIM peut durer aussi
+        // longtemps que l'encodage) supprimait la sortie terminée via `cancel_encoding_and_cleanup`.
+        if ok { crate::state::release_current_output(); }
 
         // BUG-02 : un fichier "skipped" (via !skip Discord ou le bouton UI)
         // laissait son fichier de sortie partiel sur le disque — seule
@@ -1761,11 +1765,16 @@ pub async fn start_encoding(
                 Ok(score) => quality_score = Some(score),
                 Err(msg) => {
                     eprintln!("[WARN][quality] {} : {msg}", job.output_path);
-                    let _ = app.emit("encode-warning", serde_json::json!({
-                        "job_id":  job.job_id,
-                        "file":    job.input_path,
-                        "message": format!("{file_name} : score {} non calculé — {msg}", quality_metric.as_str().to_uppercase()),
-                    }));
+                    // Calcul interrompu par l'utilisateur (annuler / ignorer) : ce n'est pas une
+                    // anomalie à signaler, la source est de toute façon protégée plus bas.
+                    let user_interrupted = CANCEL.load(Ordering::Acquire) || SKIP.load(Ordering::Acquire);
+                    if !user_interrupted {
+                        let _ = app.emit("encode-warning", serde_json::json!({
+                            "job_id":  job.job_id,
+                            "file":    job.input_path,
+                            "message": format!("{file_name} : score {} non calculé — {msg}", quality_metric.as_str().to_uppercase()),
+                        }));
+                    }
                 }
             }
             let _ = app.emit("encode-quality-done", serde_json::json!({
@@ -1839,6 +1848,12 @@ pub async fn start_encoding(
                 same_path(&job.input_path, &job.output_path),
                 output_has_data,
             );
+            // Annulation / skip pendant les contrôles : lus ICI, après VMAF/SSIM et volume audio
+            // (et non une fois pour toutes juste après FFmpeg). Un contrôle interrompu n'a produit
+            // aucun critère, le rapport resterait `Ok` : sans ce garde, la source partait quand
+            // même à la corbeille / dans `_originals` alors que l'utilisateur venait d'annuler.
+            let interrupted = CANCEL.load(Ordering::Acquire) || SKIP.load(Ordering::Acquire);
+            let plan = sa::hold_if_interrupted(plan, interrupted);
             match plan {
                 sa::Plan::Nothing => None,
                 sa::Plan::Kept(action, reason) => Some(sa::kept(action, &file_name, &reason)),
