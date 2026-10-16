@@ -122,16 +122,3 @@ fn shared_corpus_matches_expected() {
     let problems: Vec<String> = cases.iter().flat_map(|cs| check_case(cs, &forbidden)).collect();
     assert!(problems.is_empty(), "\n{} écart(s) :\n{}", problems.len(), problems.join("\n"));
 }
-
-/// Bugs probables identifiés par lecture du code (année prise dans le titre).
-/// Lancer avec : cargo test --test tests_naming_codecs -- --ignored
-#[test]
-#[ignore = "bugs connus : un nombre type année dans le titre (2049, 1984) est pris pour l'année"]
-fn shared_corpus_pending() {
-    let doc: Value = serde_json::from_str(CASES_JSON).unwrap();
-    let forbidden = load_forbidden(&doc);
-    let pending = doc["pending"].as_array().expect("pending manquant");
-
-    let problems: Vec<String> = pending.iter().flat_map(|cs| check_case(cs, &forbidden)).collect();
-    assert!(problems.is_empty(), "\n{} écart(s) :\n{}", problems.len(), problems.join("\n"));
-}

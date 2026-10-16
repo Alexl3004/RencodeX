@@ -66,6 +66,53 @@ fn try_strip_trail_group(base: &mut String) {
     }
 }
 
+// ── Choix de l'année ──────────────────────────────────────────────────────
+
+/// Le texte qui suit l'année ressemble-t-il à des tags techniques
+/// (résolution, source, langue) ? Condition unique, partagée par les
+/// Phases 4 et 10 pour qu'elles restent cohérentes.
+fn looks_technical(after: &str) -> bool {
+    if regex::RESOLUTION.is_match(after) || regex::has_source_hint(after) {
+        return true;
+    }
+    let up = after.to_uppercase();
+    up.contains("SUBFRENCH") || up.contains("VOSTFR")
+        || up.contains("FRENCH") || up.contains("MULTI")
+}
+
+/// Choisit l'année de sortie parmi tous les nombres 19xx/20xx du nom.
+/// Un titre peut en contenir un (« Blade Runner 2049 », « Wonder Woman 1984 »),
+/// donc on ne prend pas aveuglément le premier :
+///   1. une année entre parenthèses l'emporte (dernière si plusieurs) ;
+///   2. sinon, la dernière année suivie de tags techniques ;
+///   3. sinon, la première (comportement historique).
+/// Retourne (année, offset de fin dans `base_raw_sp`).
+fn pick_year(base_raw: &str, base_raw_sp: &str) -> Option<(String, usize)> {
+    if let Some(c) = regex::YEAR_PAREN.captures_iter(base_raw).last() {
+        let m = c.get(0).unwrap();
+        let digits = m.as_str().trim_matches(|ch| ch == '(' || ch == ')');
+        return Some((digits.to_string(), m.end()));
+    }
+    let all: Vec<(String, usize)> = regex::YEAR
+        .captures_iter(base_raw_sp)
+        .map(|c| (c[1].to_string(), c.get(0).unwrap().end()))
+        .collect();
+    all.iter()
+        .rev()
+        .find(|(_, end)| looks_technical(base_raw_sp[*end..].trim()))
+        .or_else(|| all.first())
+        .cloned()
+}
+
+/// Retire de `base` uniquement l'occurrence de l'année choisie (la dernière
+/// de même valeur), sans toucher aux nombres du titre.
+fn remove_year(base: &str, year: &str) -> String {
+    match regex::YEAR.find_iter(base).filter(|m| m.as_str() == year).last() {
+        Some(m) => format!("{} {}", &base[..m.start()], &base[m.end()..]),
+        None => base.to_string(),
+    }
+}
+
 // ── Fonction principale ───────────────────────────────────────────────────
 
 /// Analyse un nom de fichier vidéo brut et retourne ses composantes structurées
@@ -108,9 +155,9 @@ pub fn clean_filename(
     let provider = regex::detect_provider(&base_raw);
 
     // L'année est dans le groupe 1 du nouveau pattern (le contexte avant n'est pas capturé)
-    let year = regex::YEAR.captures(&base_raw)
-        .map(|c| c[1].to_string())
+    let (year, year_end) = pick_year(&base_raw, &base_raw_sp)
         .unwrap_or_default();
+    let after_year_raw = base_raw_sp.get(year_end..).unwrap_or("").trim();
 
     // Détection explicite année entre parenthèses (film) — priorité sur l'heuristique
     let year_in_paren = regex::YEAR_PAREN.is_match(&base_raw);
@@ -191,38 +238,14 @@ pub fn clean_filename(
 
     // Indice « film » : calculé une fois, utilisé pour interdire l'invention
     // d'un épisode (Phase 5c). Même condition que Phase 4 et Phase 10.
-    let movie_hint = !year.is_empty() && (year_in_paren || {
-        let after = regex::YEAR.find(&base_raw_sp)
-            .map(|m| base_raw_sp[m.end()..].trim())
-            .unwrap_or("");
-        regex::RESOLUTION.is_match(after)
-            || regex::has_source_hint(after)
-            || {
-                let up = after.to_uppercase();
-                up.contains("SUBFRENCH") || up.contains("VOSTFR")
-                    || up.contains("FRENCH") || up.contains("MULTI")
-            }
-    });
+    let movie_hint = !year.is_empty() && (year_in_paren || looks_technical(after_year_raw));
 
     // ── Phase 4 : Année ──────────────────────────────────────────────────────
     // Suppression de l'année uniquement si c'est clairement un film.
     // Si ce qui suit l'année dans le nom brut contient des tags techniques,
     // c'est un millésime de série (ex: "HEROINES 2026 SUBFRENCH") — on garde.
-    if !year.is_empty() {
-        let after_year_raw = regex::YEAR.find(&base_raw_sp)
-            .map(|m| base_raw_sp[m.end()..].trim())
-            .unwrap_or("");
-        let looks_technical = regex::RESOLUTION.is_match(after_year_raw)
-            || regex::has_source_hint(after_year_raw)
-            || {
-                let up = after_year_raw.to_uppercase();
-                up.contains("SUBFRENCH") || up.contains("VOSTFR")
-                || up.contains("FRENCH") || up.contains("MULTI")
-            };
-        if year_in_paren || looks_technical {
-            base = regex::YEAR_CTX.replace_all(&base, "$1 $3").to_string();
-            base = regex::YEAR.replace_all(&base, " ").to_string();
-        }
+    if !year.is_empty() && (year_in_paren || looks_technical(after_year_raw)) {
+        base = remove_year(&base, &year);
     }
 
     // ── Phase 5 : Saison / Épisode ──────────────────────────────────────
@@ -384,23 +407,8 @@ pub fn clean_filename(
     // de la rajouter en suffixe « (année) », la faisant disparaître du nom
     // suggéré. Les deux phases doivent utiliser exactement la même
     // condition pour rester cohérentes entre elles.
-    let is_movie = season_episode.is_empty() && !year.is_empty() && {
-        if year_in_paren {
-            // Année entre parenthèses → film, sans ambiguïté.
-            true
-        } else {
-            let after_year = regex::YEAR.find(&base_raw_sp)
-                .map(|m| base_raw_sp[m.end()..].trim())
-                .unwrap_or("");
-            let looks_technical = regex::RESOLUTION.is_match(after_year)
-                || regex::has_source_hint(after_year)
-                || after_year.to_uppercase().contains("SUBFRENCH")
-                || after_year.to_uppercase().contains("VOSTFR")
-                || after_year.to_uppercase().contains("FRENCH")
-                || after_year.to_uppercase().contains("MULTI");
-            looks_technical
-        }
-    };
+    let is_movie = season_episode.is_empty() && !year.is_empty()
+        && (year_in_paren || looks_technical(after_year_raw));
 
     let mut parts: Vec<String> = Vec::new();
     if !base.is_empty()  { parts.push(base.clone()); }
