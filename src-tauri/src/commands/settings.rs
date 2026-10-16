@@ -41,7 +41,10 @@ pub fn load_config() -> AppConfig {
 #[tauri::command]
 pub fn save_config(config: AppConfig, app: tauri::AppHandle) -> Result<(), String> {
     let path = config_path();
-    std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| format!("Chemin de configuration invalide (pas de dossier parent) : {}", path.display()))?;
+    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
 
     // S1 : on ne sérialise jamais le token en clair. On chiffre une copie
     // juste avant écriture ; `config` (en mémoire, utilisée par le reste
@@ -162,7 +165,7 @@ pub fn get_bot_status() -> serde_json::Value {
  #[tauri::command]
  pub fn stop_bot() {
      eprintln!("[Discord bot] Arrêt manuel demandé depuis l'UI.");
-     let mut guard = crate::state::bot_token_slot().lock().unwrap();
+     let mut guard = crate::state::bot_token_slot().lock().unwrap_or_else(|e| e.into_inner());
      if let Some(old) = guard.take() {
          old.cancel();
      }

@@ -381,7 +381,30 @@ pub async fn start_encoding(
         }
 
         // Lecture progression
-        let stdout = child.stdout.take().unwrap();
+        let stdout = match child.stdout.take() {
+            Some(s) => s,
+            None => {
+                // Ne devrait jamais arriver (Stdio::piped() est positionné),
+                // mais on évite de paniquer : on tue le process et on remonte l'erreur.
+                let _ = child.kill().await;
+                CHILD_PID.store(u32::MAX, Ordering::Release);
+                results.push(FileResult {
+                    job_id: job.job_id.clone(),
+                    path: job.input_path.clone(),
+                    name: filename_of(&job.input_path),
+                    status: "error".to_string(),
+                    original_mb, encoded_mb: 0.0,
+                    duration_secs: 0.0, encode_secs: 0.0,
+                    error_msg: Some("Impossible de lire la sortie de ffmpeg (stdout indisponible)".to_string()),
+                    verify: None,
+                    size_guard: None,
+                    source_action: None,
+                    quality_metric: None,
+                    quality_score: None,
+                });
+                continue;
+            }
+        };
         let mut reader = BufReader::new(stdout);
         let mut line = String::new();
 

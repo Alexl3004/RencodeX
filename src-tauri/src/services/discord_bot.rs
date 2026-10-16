@@ -34,7 +34,7 @@ const RATE_LIMIT_WINDOW_SECS: u64 = 10;
 type RateLimitMap = Mutex<HashMap<u64, Vec<Instant>>>;
 
 fn check_rate_limit(map: &RateLimitMap, user_id: u64) -> bool {
-    let mut guard = map.lock().unwrap();
+    let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
     let now = Instant::now();
     let window = std::time::Duration::from_secs(RATE_LIMIT_WINDOW_SECS);
     let timestamps = guard.entry(user_id).or_default();
