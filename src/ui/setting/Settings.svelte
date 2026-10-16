@@ -8,6 +8,7 @@
   import { resetEverything } from "$lib/stores/prefs/resetApp";
   import { navMemory } from "$lib/stores/app/nav.svelte";
   import { Check } from "@lucide/svelte";
+  import { ask } from "@tauri-apps/plugin-dialog";
   import {
     Monitor,
     Cpu,
@@ -533,10 +534,36 @@
 
   // ── Init ───────────────────────────────────────────────────────────────────
 
+  // ── Garde-fou : modifications du bot non sauvegardées ───────────────────────
+  // BotTab se démonte quand on change d'onglet ; ses champs seraient perdus.
+  let botDirty = $state(false);
+
+  /** true = on peut quitter l'onglet Bot (rien à perdre, ou l'utilisateur a confirmé). */
+  async function canLeaveBot(): Promise<boolean> {
+    if (!botDirty || activeTab !== "discord" || discordSubTab !== "bot") return true;
+    return ask("Des modifications du bot Discord ne sont pas sauvegardées. Quitter quand même ?", {
+      title: "Modifications non sauvegardées",
+      kind: "warning",
+      okLabel: "Quitter",
+      cancelLabel: "Rester",
+    });
+  }
+
+  async function selectTab(id: TabId) {
+    if (id !== activeTab && !(await canLeaveBot())) return;
+    activeTab = id;
+  }
+
+  async function selectDiscordSub(id: DiscordSubTab) {
+    if (id !== discordSubTab && !(await canLeaveBot())) return;
+    discordSubTab = id;
+  }
+
   // ── Recherche globale : navigation + surlignage ─────────────────────────────
   let contentEl = $state<HTMLDivElement | null>(null);
 
   async function goToEntry(e: SettingsEntry) {
+    if ((e.tab !== activeTab || (e.sub && e.sub !== discordSubTab)) && !(await canLeaveBot())) return;
     activeTab = e.tab;
     if (e.sub) discordSubTab = e.sub;
     await tick();
@@ -570,7 +597,7 @@
         {#each group.tabs as tab}
           <button
             type="button"
-            onclick={() => (activeTab = tab.id)}
+            onclick={() => selectTab(tab.id)}
             class="nav-item {activeTab === tab.id ? 'nav-item--active' : ''}"
             aria-label={tab.label}
             title={sidebarCollapsed(encoder.innerNavLayout) ? tab.label : undefined}
@@ -624,7 +651,7 @@
             <button
               type="button"
               class="discord-subtab {discordSubTab === sub.id ? 'discord-subtab--active' : ''}"
-              onclick={() => (discordSubTab = sub.id)}
+              onclick={() => selectDiscordSub(sub.id)}
             >
               <sub.icon class="w-3 h-3" />
               {sub.label}
@@ -641,6 +668,7 @@
               discordBotStopped={form.discord_bot_stopped}
               allowedUserIds={form.allowed_user_ids}
               restrictAccess={form.restrict_access}
+              onDirtyChange={(d) => (botDirty = d)}
               onAccessChange={(ids, restrict) => {
                 form.allowed_user_ids = ids;
                 form.restrict_access = restrict;
