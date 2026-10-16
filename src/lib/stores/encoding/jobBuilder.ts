@@ -1,0 +1,140 @@
+// jobBuilder.ts — construction d'un `EncodeJob` à partir d'un fichier, des réglages
+// effectifs et des sélections. Fonction pure : le store lui fournit des valeurs déjà
+// lues (réglages, sélections), elle ne touche ni aux stores ni à Tauri.
+
+import type {
+  AppFile,
+  AudioCodec,
+  EncodeJob,
+  FileTrackEdits,
+  SubtitleCodecRules,
+  SubtitleTargetCodec,
+} from "../types";
+import type { EncodeSettings } from "./filePreset";
+import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
+import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
+import { cloneTrackEdits } from "./trackEdits";
+
+/** Identifiant de job (UUID v4, sans dépendance externe). */
+export function newJobId(): string {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+type AudioRule = { action: "copy" | "reencode"; targetCodec: AudioCodec };
+type SubRule = { action: "copy" | "convert"; targetCodec: SubtitleTargetCodec };
+
+/** Règle audio de chaque piste audio, d'après son codec source (règle `__default__` sinon). */
+export function resolveAudioRules(
+  streams: AppFile["streams"],
+  rules: EncodeSettings["audioCodecRules"],
+): Record<string, AudioRule> {
+  const out: Record<string, AudioRule> = {};
+  for (const s of streams) {
+    if (s.codec_type !== "audio") continue;
+    const src = s.codec_name.toLowerCase();
+    out[s.index.toString()] =
+      (rules as any)[src] ?? (rules as any)["__default__"] ?? { action: "reencode", targetCodec: "aac" };
+  }
+  return out;
+}
+
+/** Règle sous-titre de chaque piste, d'après son codec source (règle `__default__` sinon). */
+export function resolveSubtitleRules(
+  streams: AppFile["streams"],
+  rules: SubtitleCodecRules,
+): Record<string, SubRule> {
+  const out: Record<string, SubRule> = {};
+  for (const s of streams) {
+    if (s.codec_type !== "subtitle") continue;
+    const src = s.codec_name.toLowerCase();
+    out[s.index.toString()] =
+      (rules as any)[src] ?? (rules as any)["__default__"] ?? { action: "copy", targetCodec: "srt" as SubtitleTargetCodec };
+  }
+  return out;
+}
+
+/** Réglages globaux (hors préréglages) recopiés tels quels dans chaque job. */
+export type GlobalJobSettings = Pick<
+  EncodeJob,
+  | "verify_enabled" | "verify_duration_tol_secs" | "verify_duration_tol_pct" | "verify_check_overrides"
+  | "size_guard_mode" | "source_action" | "source_move_dir"
+  | "quality_metric" | "quality_threshold_mode" | "quality_threshold" | "audio_check_enabled"
+>;
+
+/** Sélections propres au fichier (langues cochées, overrides, corrections de pistes). */
+export interface JobSelections {
+  audioLangs: string[];
+  subLangs: string[];
+  audioOverrides: Record<string, string>;
+  subOverrides: Record<string, string>;
+  trackEdits: FileTrackEdits | undefined;
+}
+
+export interface JobInput {
+  file: AppFile;
+  jobId: string;
+  outputDir: string;
+  /** Réglages effectifs : globaux, surchargés par le préréglage du fichier. */
+  eff: EncodeSettings;
+  subtitleCodecRules: SubtitleCodecRules;
+  selections: JobSelections;
+  global: GlobalJobSettings;
+}
+
+export function buildEncodeJob(i: JobInput): EncodeJob {
+  const { file: f, eff, selections: sel } = i;
+  const outExt = eff.container === "mp4" ? ".mp4" : ".mkv";
+  const dir    = i.outputDir.replace(/[\\\/]+$/, "");
+  // Copie : le job ne partage rien avec le store.
+  const edits  = cloneTrackEdits(sel.trackEdits);
+
+  return {
+    job_id:             i.jobId,
+    input_path:         f.path,
+    output_path:        `${dir}\\${f.output_name}${outExt}`,
+    audio_langs:        sel.audioLangs,
+    sub_langs:          sel.subLangs,
+    audio_overrides:    sel.audioOverrides,
+    sub_overrides:      sel.subOverrides,
+    streams:            f.streams,
+    stream_audio_rules:    resolveAudioRules(f.streams, eff.audioCodecRules),
+    stream_subtitle_rules: resolveSubtitleRules(f.streams, i.subtitleCodecRules),
+    duration_secs:      f.duration_secs,
+    fps:                     f.fps ?? 25,
+    crf:                     f.crf_override ?? eff.crf,   // CRF propre au fichier (ré-encodage depuis le rapport)
+    preset:                  eff.preset,
+    video_mode:              eff.videoMode,
+    audio_bitrate:           eff.audioBitrate,
+    spatial_aq:              eff.spatialAq,
+    temporal_aq:             eff.temporalAq,
+    aq_strength:             eff.aqStrength,
+    multipass:               eff.multipass,
+    container:               eff.container,
+    color_primaries:         f.color_primaries ?? "",
+    color_transfer:          f.color_transfer  ?? "",
+    color_space:             f.color_space     ?? "",
+    hdr_tag:                 f.hdr_format      ?? "",
+    preserve_dv:             eff.preserveDv,
+    default_sub_lang:        eff.defaultSubLang,
+    media_kind:              detectAudioContentKind(f),
+    default_audio:           cloneDefaultAudioRules(eff.defaultAudioRules),
+    external_subs:           (f.external_subs ?? []).map((s) => ({ ...s, offset_ms: s.offset_ms ?? 0 })),
+    // Métadonnées de sortie (globales, surchargées par le préréglage du fichier).
+    title_mode:              eff.titleMode,
+    cleaned_title:           cleanedTitleOf(f.output_name),
+    encoder_tag:             eff.encoderTag,
+    track_title_mode:        eff.trackTitleMode,
+    chapters_mode:           eff.chaptersMode,
+    metadata_mode:           eff.metadataMode,
+    source_title:            sourceTitleOf(f.format_tags),
+    attachments_mode:        eff.attachmentsMode,
+    // Corrections manuelles du panneau « Pistes » (vides = règles automatiques seules).
+    track_edits:             edits.edits,
+    audio_order:             edits.audio_order,
+    sub_order:               edits.sub_order,
+    ...i.global,
+  };
+}
