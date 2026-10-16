@@ -1,21 +1,45 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, StreamInfo, ExternalSubtitleTrack, LangEntry, MediaKind, FileTrackEdits } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
 import { detectProfileKey } from "../encoding/contentProfiles";
-import { collapseByLang } from "./langTags";
-import {
-  computeTag,
-  computeAudioTag,
-  computeVideoCodecTag,
-  buildOutputName,
-  formatDuration,
-  formatMb,
-  langName,
-  sortedLangs,
-} from "../naming";
+import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
+import { analysisConcurrency, runWithConcurrency } from "./concurrency";
+import { computeFileOutputName, isNameLocked } from "./outputName";
+import {
+  assignFilePreset,
+  assignContentKind,
+  assignAnimation,
+  reapplyAuto,
+  dropPresetRefs,
+  canSetFilePreset,
+  canSetContentKind,
+} from "./presetAssign";
+import {
+  SESSION_KEY,
+  SAVE_DEBOUNCE_MS,
+  serializeSession,
+  parseSession,
+  planRestore,
+  objToMap,
+  cloneSetMap,
+  pruneRecord,
+  pruneSetMap,
+  type SessionState,
+} from "./sessionModel";
+import {
+  toggled,
+  without,
+  mapFile,
+  reorder,
+  patchExternalSub,
+  normalizeOffsetMs,
+  baseName,
+} from "./fileOps";
 
 // ─── Store fichiers ───────────────────────────────────────────────────────────
+// Façade réactive ($state) : la logique pure vit dans les modules voisins
+// (outputName, presetAssign, sessionModel, fileOps, concurrency).
 
 function createFilesStore() {
   let files      = $state<AppFile[]>([]);
@@ -70,47 +94,24 @@ function createFilesStore() {
 
   // ─── Helpers internes ────────────────────────────────────────────────────
 
-  function _buildOptions() {
+  /** Entrée du calcul du nom : langues cochées (par fichier sinon globales) et overrides. */
+  function _nameInput(f: AppFile) {
     return {
-      disabledTags:    prefs.disabledTags,
-      resolutionCase:  prefs.resolutionCase,
-      titleCase:       prefs.titleCase,
-      codecFormat:     prefs.codecFormat,
-      sourceCase:      prefs.sourceCase,
-      yearFormat:      prefs.yearFormat,
-      webSourceFormat: prefs.webSourceFormat,
-      tagSeparator:    prefs.tagSeparator,
-      providerCase:    prefs.providerCase,
-      keepJapaneseVer: prefs.keepJapaneseVer,
-      videoMode:       prefs.videoMode,
-      langTagMapping:  prefs.langTagMapping,
+      cleaned:         f.cleaned!,
+      streams:         f.streams,
+      presetId:        f.preset_id,
+      hdrFormat:       f.hdr_format,
+      selAudio:        fileSelAudio.get(f.path) ?? getSelAudio(),
+      selSubs:         fileSelSubs.get(f.path)  ?? getSelSubs(),
+      audioOverrides:  audioOverrides[f.path],
+      subOverrides:    subOverrides[f.path],
+      regionOverrides: regionOverrides[f.path],
     };
   }
 
-  // Langues (et régions) réellement en vigueur pour un jeu de streams, en tenant
-  // compte des overrides de langue (context menu / FileLangModal) et de région.
-  // Sans ça, le tag audio du nom de sortie (VF/VFQ/VOSTFR/MULTI…) reste calculé
-  // sur les valeurs brutes ffprobe et ignore les réassignations manuelles.
-  // Une entrée par langue (pas de doublon) ; la région n'est conservée que si
-  // toutes les pistes de la langue qui en déclarent une sont d'accord.
-  function effectiveLangs(
-    streams: StreamInfo[],
-    overridesForFile: Record<string, string> | undefined,
-    codecType: "audio" | "subtitle",
-    regionOverridesForFile?: Record<string, string>,
-  ): LangEntry[] {
-    const overrides = overridesForFile ?? {};
-    const regions   = regionOverridesForFile ?? {};
-    const items: LangEntry[] = [];
-    for (const s of streams) {
-      if (s.codec_type !== codecType) continue;
-      const lang   = overrides[s.index] || s.language;
-      const region = (s.index in regions ? regions[s.index] : s.region) || undefined;
-      items.push({ lang, region });
-    }
-    const collapsed = collapseByLang(items);
-    return sortedLangs(collapsed.map((c) => c.lang), prefs.langOrder)
-      .map((l) => collapsed.find((c) => c.lang === l)!);
+  /** Nom de sortie d'un fichier d'après son `cleaned` et les réglages courants. */
+  function _nameFor(f: AppFile): string {
+    return computeFileOutputName(prefs, _nameInput(f));
   }
 
   function rebuildLangs() {
@@ -127,90 +128,13 @@ function createFilesStore() {
   // ─── Rafraîchissement des noms ────────────────────────────────────────────
 
   function refreshOutputNames() {
-    const _tagOrder     = prefs.tagOrder;
-    const _disabled     = prefs.disabledTags;
-    const _resCase      = prefs.resolutionCase;
-    const _titleCase    = prefs.titleCase;
-    const _codecFmt     = prefs.codecFormat;
-    const _srcCase      = prefs.sourceCase;
-    const _yearParen    = prefs.yearFormat;
-    const _webFmt       = prefs.webSourceFormat;
-    const _tagSep       = prefs.tagSeparator;
-    const _provCase     = prefs.providerCase;
-    const _seFormat     = prefs.seasonEpisodeFormat;
-    const _team         = prefs.team;
-    const _selAudio     = getSelAudio();
-    const _selSubs      = getSelSubs();
-    const _fileSelAudio = fileSelAudio;
-    const _fileSelSubs  = fileSelSubs;
-    const _keepJapVer   = prefs.keepJapaneseVer;
-    const _audioCodecRules = prefs.audioCodecRules;
-    const _videoMode    = prefs.videoMode;
-    const _langMapping  = prefs.langTagMapping;
-
     files = files.map((f) => {
-      if (!f.cleaned || f.status === "encoding" || f.status === "done") return f;
-      const effAudio = _fileSelAudio.get(f.path) ?? _selAudio;
-      const effSubs  = _fileSelSubs.get(f.path)  ?? _selSubs;
-      const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio", regionOverrides[f.path]);
-      const effSubLangs   = effectiveLangs(f.streams, subOverrides[f.path],   "subtitle");
-      // Préréglage propre au fichier : mode vidéo et règles audio effectifs.
-      const own      = f.preset_id ? prefs.settingsFor(f.preset_id) : null;
-      const fileVideoMode  = own?.videoMode       ?? _videoMode;
-      const fileAudioRules = own?.audioCodecRules ?? _audioCodecRules;
-      const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs, _langMapping);
-      const audioTag = computeAudioTag(f.streams, effAudio, fileAudioRules);
-      const codecTag = computeVideoCodecTag(f.streams, fileVideoMode, _codecFmt);
-      const name     = buildOutputName(
-        f.cleaned,
-        tag,
-        _seFormat,
-        audioTag,
-        _tagOrder,
-        _team,
-        {
-          disabledTags:    _disabled,
-          resolutionCase:  _resCase,
-          titleCase:       _titleCase,
-          codecFormat:     codecTag as import("../types").CodecFormat,
-          sourceCase:      _srcCase,
-          yearFormat:      _yearParen,
-          webSourceFormat: _webFmt,
-          tagSeparator:    _tagSep,
-          providerCase:    _provCase,
-          keepJapaneseVer: _keepJapVer,
-          videoMode:       fileVideoMode,
-        },
-        f.hdr_format,
-      );
-      return { ...f, output_name: name };
+      if (!f.cleaned || isNameLocked(f)) return f;
+      return { ...f, output_name: _nameFor(f) };
     });
   }
 
   // ─── Recalcul ciblé des noms (re-nettoyage) ───────────────────────────────
-
-  /** Calcule le nom de sortie d'un fichier à partir de son `cleaned` et des
-   * réglages courants (langues par fichier et overrides inclus). */
-  function _nameFor(f: AppFile): string {
-    const effAudio = fileSelAudio.get(f.path) ?? getSelAudio();
-    const effSubs  = fileSelSubs.get(f.path)  ?? getSelSubs();
-    const effAudioLangs = effectiveLangs(f.streams, audioOverrides[f.path], "audio", regionOverrides[f.path]);
-    const effSubLangs   = effectiveLangs(f.streams, subOverrides[f.path],   "subtitle");
-    const own      = prefs.settingsFor(f.preset_id);   // = réglages globaux si le fichier n'a pas de préréglage
-    const tag      = computeTag(effAudioLangs, effSubLangs, effAudio, effSubs, prefs.langTagMapping);
-    const audioTag = computeAudioTag(f.streams, effAudio, own.audioCodecRules);
-    const codecTag = computeVideoCodecTag(f.streams, own.videoMode, prefs.codecFormat);
-    return buildOutputName(
-      f.cleaned!,
-      tag,
-      prefs.seasonEpisodeFormat,
-      audioTag,
-      prefs.tagOrder,
-      prefs.team,
-      { ..._buildOptions(), codecFormat: codecTag as import("../types").CodecFormat, videoMode: own.videoMode },
-      f.hdr_format,
-    );
-  }
 
   /**
    * Relance `clean_filename` (backend) sur le nom d'origine des fichiers
@@ -225,11 +149,7 @@ function createFilesStore() {
   ): Promise<{ total: number; changed: number }> {
     const wanted = new Set(paths);
     const targets = files.filter(
-      (f) =>
-        wanted.has(f.path) &&
-        f.cleaned &&
-        f.status !== "encoding" &&
-        f.status !== "done",
+      (f) => wanted.has(f.path) && f.cleaned && !isNameLocked(f),
     );
     if (targets.length === 0) return { total: 0, changed: 0 };
 
@@ -255,7 +175,7 @@ function createFilesStore() {
       const cleaned = results.get(f.path);
       if (!cleaned) return f;
       // Le fichier a pu passer en "encoding"/"done" pendant l'attente
-      if (f.status === "encoding" || f.status === "done") return f;
+      if (isNameLocked(f)) return f;
       const next = { ...f, cleaned };
       const name = _nameFor(next);
       if (name !== f.output_name) changed++;
@@ -265,46 +185,14 @@ function createFilesStore() {
     return { total: results.size, changed };
   }
 
-  // ─── Pool de concurrence ────────────────────────────────────────────────
-  // Limite le nombre d'analyses ffprobe lancées en parallèle. Sans ça,
-  // ajouter 200 fichiers d'un coup spawn 200 process ffprobe quasi
-  // simultanément → pic CPU/E-S disque, en particulier sur disque mécanique
-  // ou dossier réseau. Bornes : au moins 2, au plus 8, sinon le nombre de
-  // cœurs logiques dispo.
-  // `navigator` n'existe pas en Node < 21 (CI, tests, SSR) : on le teste
-  // avant usage, car ce code s'exécute dès l'import du module.
-  const logicalCores =
-    (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4;
-  const MAX_CONCURRENT_ANALYSIS = Math.max(2, Math.min(logicalCores, 8));
-
-  /** Exécute `worker` sur chaque item de `items`, avec au plus `limit` en vol
-   * simultanément. `worker` ne doit jamais rejeter (catcher ses propres
-   * erreurs) sous peine d'interrompre son "runner". */
-  async function runWithConcurrency<T>(
-    items: T[],
-    limit: number,
-    worker: (item: T) => Promise<void>,
-  ): Promise<void> {
-    let cursor = 0;
-    async function runNext(): Promise<void> {
-      const i = cursor++;
-      if (i >= items.length) return;
-      await worker(items[i]);
-      return runNext();
-    }
-    const runners = Array.from(
-      { length: Math.min(limit, items.length) },
-      () => runNext(),
-    );
-    await Promise.allSettled(runners);
-  }
-
   // ─── Ajout de fichiers ────────────────────────────────────────────────────
+
+  const MAX_CONCURRENT_ANALYSIS = analysisConcurrency();
 
   async function addFiles(paths: string[]) {
     const ignored = paths.filter((p) => !/\.(mp4|mkv|avi|mov|flv)$/i.test(p));
     ignored.forEach((p) => {
-      _log(`Ignoré : ${p.split(/[\\\/]/).pop() ?? p} (format non supporté)`, "warn");
+      _log(`Ignoré : ${baseName(p)} (format non supporté)`, "warn");
     });
     const valid = paths.filter(
       (p) =>
@@ -312,7 +200,7 @@ function createFilesStore() {
     );
     if (valid.length === 0) return;
     if (valid.length === 1)
-      _log(`Ajout : ${valid[0].split(/[\\\/]/).pop()}`, "info");
+      _log(`Ajout : ${baseName(valid[0])}`, "info");
     else
       _log(`Ajout de ${valid.length} fichiers…`, "info");
 
@@ -320,7 +208,7 @@ function createFilesStore() {
     for (const path of valid) {
       const placeholder: AppFile = {
         path,
-        filename: path.split(/[\\\/]/).pop() ?? path,
+        filename: baseName(path),
         size_mb: 0,
         duration_secs: 0,
         fps: 25,
@@ -328,7 +216,7 @@ function createFilesStore() {
         sub_langs: [],
         streams: [],
         status: "analysing",
-        output_name: path.split(/[\\\/]/).pop()?.replace(/\.[^.]+$/, "") ?? "",
+        output_name: baseName(path).replace(/\.[^.]+$/, ""),
         output_ext: ".mkv",
         sub_extract_status: "none",
         external_subs: [],
@@ -339,7 +227,7 @@ function createFilesStore() {
     // Analyser tous les fichiers, avec au plus MAX_CONCURRENT_ANALYSIS
     // analyses ffprobe en vol simultanément (voir runWithConcurrency).
     await runWithConcurrency(valid, MAX_CONCURRENT_ANALYSIS, async (path) => {
-        const name = path.split(/[\\\/]/).pop() ?? path;
+        const name = baseName(path);
         try {
           const analysis = await invoke<FileAnalysis>("analyze_file", { path });
           const idx = files.findIndex((f) => f.path === path);
@@ -349,17 +237,13 @@ function createFilesStore() {
             raw: analysis.filename,
             audioLangs: analysis.audio_langs,
             subLangs: analysis.sub_langs,
-            
           });
-          
 
           // Si cleaned.hdr est vide (nom de fichier sans tag HDR) mais analysis.hdr_format
           // est rempli (vraies métadonnées ffprobe), on utilise la valeur ffprobe.
           const hdrTag = analysis.hdr_format || cleaned.hdr || "";
           const cleanedWithHdr = { ...cleaned, hdr: hdrTag };
 
-          const effAudioLangs = effectiveLangs(analysis.streams, audioOverrides[path], "audio", regionOverrides[path]);
-          const effSubLangs   = effectiveLangs(analysis.streams, subOverrides[path],   "subtitle");
           // Règles automatiques : préréglage attribué d'après la source (résolution, codec).
           // Jamais appliqué si le fichier en a déjà un (choix manuel / session restaurée).
           // Le type de contenu (film / série / animé) fait aussi partie des critères : il vient
@@ -374,19 +258,18 @@ function createFilesStore() {
             animation_override:    files[idx].animation_override,
           });
           const autoPresetId = files[idx].preset_id ? null : prefs.autoPresetFor(analysis.streams, contentKind);
-          const own      = prefs.settingsFor(autoPresetId ?? files[idx].preset_id);
-          const tag      = computeTag(effAudioLangs, effSubLangs, getSelAudio(), getSelSubs(), prefs.langTagMapping);
-          const audioTag = computeAudioTag(analysis.streams, getSelAudio(), own.audioCodecRules);
-          const codecTag = computeVideoCodecTag(analysis.streams, own.videoMode, prefs.codecFormat);
-          const outName  = buildOutputName(
-            cleanedWithHdr,
-            tag,
-            prefs.seasonEpisodeFormat,
-            audioTag,
-            prefs.tagOrder,
-            prefs.team,
-            { ..._buildOptions(), codecFormat: codecTag as import("../types").CodecFormat, videoMode: own.videoMode },
-          );
+          // Comme avant : pas de `hdrFormat` ici (le HDR vient de `cleanedWithHdr`) et les
+          // langues cochées sont les globales (aucune sélection par fichier à ce stade).
+          const outName = computeFileOutputName(prefs, {
+            cleaned:         cleanedWithHdr,
+            streams:         analysis.streams,
+            presetId:        autoPresetId ?? files[idx].preset_id,
+            selAudio:        getSelAudio(),
+            selSubs:         getSelSubs(),
+            audioOverrides:  audioOverrides[path],
+            subOverrides:    subOverrides[path],
+            regionOverrides: regionOverrides[path],
+          });
 
           const updated: AppFile = {
             ...files[idx],
@@ -442,28 +325,23 @@ function createFilesStore() {
     if (f) _log(`Retiré : ${f.filename}`, "info");
     files = files.filter((f) => f.path !== path);
 
-    const es = new Set(selectedForExtraction); es.delete(path);
-    selectedForExtraction = es;
-    const cs = new Set(selectedForEncoding);   cs.delete(path);
-    selectedForEncoding = cs;
-    const ss = new Set(selectedForState);      ss.delete(path);
-    selectedForState = ss;
+    selectedForExtraction = without(selectedForExtraction, path);
+    selectedForEncoding   = without(selectedForEncoding, path);
+    selectedForState      = without(selectedForState, path);
     rebuildLangs();
   }
 
   // ─── Sélection de langues globales ───────────────────────────────────────
 
   function toggleAudioLang(lang: string) {
-    const s = new Set(getSelAudio());
-    s.has(lang) ? s.delete(lang) : s.add(lang);
+    const s = toggled(getSelAudio(), lang);
     selAudioOverride = s;
     refreshOutputNames();
     _log(`Piste audio : ${langName(lang)} ${s.has(lang) ? "activée" : "désactivée"}`, "info");
   }
 
   function toggleSubLang(lang: string) {
-    const s = new Set(getSelSubs());
-    s.has(lang) ? s.delete(lang) : s.add(lang);
+    const s = toggled(getSelSubs(), lang);
     selSubsOverride = s;
     refreshOutputNames();
     _log(`Sous-titres : ${langName(lang)} ${s.has(lang) ? "activés" : "désactivés"}`, "info");
@@ -472,17 +350,7 @@ function createFilesStore() {
   // ─── Sélection de langues par fichier ─────────────────────────────────────
 
   function setFileLangSel(path: string, audio: Set<string> | null, subs: Set<string> | null) {
-    if (audio !== null) {
-      const m = new Map(fileSelAudio);
-      if (audio.size === 0) m.delete(path); else m.set(path, audio);
-      fileSelAudio = m;
-    }
-    if (subs !== null) {
-      const m = new Map(fileSelSubs);
-      if (subs.size === 0) m.delete(path); else m.set(path, subs);
-      fileSelSubs = m;
-    }
-    refreshOutputNames();
+    setBatchFileLangSel([path], audio, subs);
   }
 
   function setBatchFileLangSel(
@@ -509,38 +377,22 @@ function createFilesStore() {
 
   // ─── Préréglage d'encodage par fichier ────────────────────────────────────
 
-  /** Un préréglage ne peut plus changer une fois le fichier en file, en cours ou terminé. */
-  function canSetFilePreset(f: AppFile): boolean {
-    return f.status !== "encoding" && f.status !== "queued" && f.status !== "done";
-  }
-
   /**
    * Attribue le préréglage `presetId` (null = réglages globaux) aux fichiers
    * `paths`. Les fichiers non éligibles sont ignorés. Retourne le nombre de
    * fichiers réellement modifiés.
    */
   function setFilePreset(paths: string[], presetId: string | null): number {
-    const wanted = new Set(paths);
-    const next = presetId || null;
-    let changed = 0;
-    files = files.map((f) => {
-      if (!wanted.has(f.path) || !canSetFilePreset(f)) return f;
-      if ((f.preset_id ?? null) === next) return f;
-      changed++;
-      // Choix manuel : le fichier sort du pilotage automatique (plus recalculé si son type change).
-      const { preset_id: _drop, preset_auto: _auto, ...rest } = f;
-      return next ? { ...rest, preset_id: next } : rest;
-    });
-    if (changed > 0) refreshOutputNames();
-    return changed;
+    const r = assignFilePreset(files, paths, presetId);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
   }
 
   // ─── Type de contenu (film / série / animé) ──────────────────────────────
 
-  /** Le type ne peut plus être corrigé une fois le fichier en file / en cours / terminé, ni avant analyse. */
-  function canSetContentKind(f: AppFile): boolean {
-    return canSetFilePreset(f) && f.status !== "pending" && f.status !== "analysing";
-  }
+  const autoPresetFor = (streams: AppFile["streams"], kind: Parameters<typeof prefs.autoPresetFor>[1]) =>
+    prefs.autoPresetFor(streams, kind);
 
   /**
    * Force le type de contenu de `paths` (null = retour à la détection automatique).
@@ -554,32 +406,10 @@ function createFilesStore() {
     paths: string[],
     kind: MediaKind | null,
   ): { changed: number; presetChanged: number } {
-    const wanted = new Set(paths);
-    const next = kind ?? null;
-    let changed = 0;
-    let presetChanged = 0;
-
-    files = files.map((f) => {
-      if (!wanted.has(f.path) || !canSetContentKind(f)) return f;
-      if ((f.content_kind_override ?? null) === next) return f;
-      changed++;
-
-      const { content_kind_override: _k, ...base } = f;
-      let out: AppFile = next ? { ...base, content_kind_override: next } : base;
-
-      // Rejoue les règles automatiques avec le nouveau type effectif.
-      if (!out.preset_id || out.preset_auto) {
-        const effective = detectProfileKey(out);
-        const newId = prefs.autoPresetFor(out.streams, effective);
-        if ((newId ?? null) !== (out.preset_id ?? null)) presetChanged++;
-        const { preset_id: _p, preset_auto: _a, ...rest } = out;
-        out = newId ? { ...rest, preset_id: newId, preset_auto: true } : rest;
-      }
-      return out;
-    });
-
-    if (changed > 0) refreshOutputNames();
-    return { changed, presetChanged };
+    const r = assignContentKind(files, paths, kind ?? null, autoPresetFor);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return { changed: r.changed, presetChanged: r.presetChanged };
   }
 
   /**
@@ -592,30 +422,10 @@ function createFilesStore() {
     paths: string[],
     value: boolean | null,
   ): { changed: number; presetChanged: number } {
-    const wanted = new Set(paths);
-    const next = value ?? null;
-    let changed = 0;
-    let presetChanged = 0;
-
-    files = files.map((f) => {
-      if (!wanted.has(f.path) || !canSetContentKind(f)) return f;
-      if ((f.animation_override ?? null) === next) return f;
-      changed++;
-
-      const { animation_override: _o, ...base } = f;
-      let out: AppFile = next === null ? base : { ...base, animation_override: next };
-
-      if (!out.preset_id || out.preset_auto) {
-        const newId = prefs.autoPresetFor(out.streams, detectProfileKey(out));
-        if ((newId ?? null) !== (out.preset_id ?? null)) presetChanged++;
-        const { preset_id: _p, preset_auto: _a, ...rest } = out;
-        out = newId ? { ...rest, preset_id: newId, preset_auto: true } : rest;
-      }
-      return out;
-    });
-
-    if (changed > 0) refreshOutputNames();
-    return { changed, presetChanged };
+    const r = assignAnimation(files, paths, value ?? null, autoPresetFor);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return { changed: r.changed, presetChanged: r.presetChanged };
   }
 
   /**
@@ -625,31 +435,18 @@ function createFilesStore() {
    * fichiers en file / en cours / terminés. Retourne le nombre de fichiers dont le préréglage a changé.
    */
   function reapplyAutoPresets(): number {
-    let changed = 0;
-    files = files.map((f) => {
-      if (!canSetContentKind(f) || !f.streams?.length) return f;
-      if (f.preset_id && !f.preset_auto) return f;
-      const newId = prefs.autoPresetFor(f.streams, detectProfileKey(f));
-      if ((newId ?? null) === (f.preset_id ?? null)) return f;
-      changed++;
-      const { preset_id: _p, preset_auto: _a, ...rest } = f;
-      return newId ? { ...rest, preset_id: newId, preset_auto: true } : rest;
-    });
-    if (changed > 0) refreshOutputNames();
-    return changed;
+    const r = reapplyAuto(files, autoPresetFor);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
   }
 
   /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */
   function clearPresetRefs(presetId: string): number {
-    let changed = 0;
-    files = files.map((f) => {
-      if (f.preset_id !== presetId) return f;
-      changed++;
-      const { preset_id: _drop, preset_auto: _auto, ...rest } = f;
-      return rest;
-    });
-    if (changed > 0) refreshOutputNames();
-    return changed;
+    const r = dropPresetRefs(files, presetId);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
   }
 
   function clearFileLangSel(path: string) {
@@ -750,19 +547,14 @@ function createFilesStore() {
   function renameFile(path: string, newName: string) {
     const f = files.find((f) => f.path === path);
     if (f) _log(`Renommé : ${f.output_name} → ${newName}`, "info");
-    files = files.map((f) => (f.path === path ? { ...f, output_name: newName } : f));
+    files = mapFile(files, path, (f) => ({ ...f, output_name: newName }));
   }
 
   // ─── Réordonnancement manuel (drag & drop des lignes) ──────────────────────
 
   function reorderFiles(fromPath: string, toPath: string) {
-    const arr = [...files];
-    const fromIdx = arr.findIndex((f) => f.path === fromPath);
-    const toIdx = arr.findIndex((f) => f.path === toPath);
-    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
-    const [moved] = arr.splice(fromIdx, 1);
-    arr.splice(toIdx, 0, moved);
-    files = arr;
+    const next = reorder(files, fromPath, toPath);
+    if (next !== files) files = next;
   }
 
   // ─── Sélections extraction ────────────────────────────────────────────────
@@ -771,11 +563,7 @@ function createFilesStore() {
     extractSelectionMode = value;
     if (!value) selectedForExtraction = new Set();
   }
-  function toggleExtractSelection(path: string) {
-    const s = new Set(selectedForExtraction);
-    s.has(path) ? s.delete(path) : s.add(path);
-    selectedForExtraction = s;
-  }
+  function toggleExtractSelection(path: string) { selectedForExtraction = toggled(selectedForExtraction, path); }
   function setExtractSelection(paths: string[])  { selectedForExtraction = new Set(paths); }
   function clearExtractSelection()               { selectedForExtraction = new Set(); }
 
@@ -785,22 +573,14 @@ function createFilesStore() {
     encodeSelectionMode = value;
     if (!value) { selectedForEncoding = new Set(); selectedForState = new Set(); }
   }
-  function toggleEncodeSelection(path: string) {
-    const s = new Set(selectedForEncoding);
-    s.has(path) ? s.delete(path) : s.add(path);
-    selectedForEncoding = s;
-  }
+  function toggleEncodeSelection(path: string) { selectedForEncoding = toggled(selectedForEncoding, path); }
   function setEncodeSelection(paths: string[])   { selectedForEncoding = new Set(paths); }
   // « Aucun » / désélectionner tout vide aussi les fichiers non prêts cochés.
   function clearEncodeSelection()                { selectedForEncoding = new Set(); selectedForState = new Set(); }
 
   // ─── Sélection des fichiers non prêts (actions groupées) ──────────────────
 
-  function toggleStateSelection(path: string) {
-    const s = new Set(selectedForState);
-    s.has(path) ? s.delete(path) : s.add(path);
-    selectedForState = s;
-  }
+  function toggleStateSelection(path: string) { selectedForState = toggled(selectedForState, path); }
   function setStateSelection(paths: string[])    { selectedForState = new Set(paths); }
   function clearStateSelection()                 { selectedForState = new Set(); }
 
@@ -811,102 +591,54 @@ function createFilesStore() {
     if (!file) return;
     // Éviter les doublons (même chemin de fichier)
     if (file.external_subs.some((s) => s.path === track.path)) return;
-    files = files.map((f) =>
-      f.path === filePath
-        ? { ...f, external_subs: [...f.external_subs, track] }
-        : f,
-    );
-    const name = track.path.split(/[\\\/]/).pop() ?? track.path;
-    _log(`Sous-titre externe ajouté : ${name} (${track.language.toUpperCase()}) sur ${file.filename}`, "info");
+    files = mapFile(files, filePath, (f) => ({ ...f, external_subs: [...f.external_subs, track] }));
+    _log(`Sous-titre externe ajouté : ${baseName(track.path)} (${track.language.toUpperCase()}) sur ${file.filename}`, "info");
   }
 
   function updateExternalSubLang(filePath: string, trackPath: string, lang: string) {
-    files = files.map((f) =>
-      f.path === filePath
-        ? {
-            ...f,
-            external_subs: f.external_subs.map((s) =>
-              s.path === trackPath ? { ...s, language: lang } : s,
-            ),
-          }
-        : f,
-    );
+    files = patchExternalSub(files, filePath, trackPath, { language: lang });
   }
 
   function updateExternalSubTitle(filePath: string, trackPath: string, title: string) {
-    files = files.map((f) =>
-      f.path === filePath
-        ? {
-            ...f,
-            external_subs: f.external_subs.map((s) =>
-              s.path === trackPath ? { ...s, title } : s,
-            ),
-          }
-        : f,
-    );
+    files = patchExternalSub(files, filePath, trackPath, { title });
   }
 
   /** Décalage de synchronisation d'une piste externe, en ms (arrondi ; non fini → 0). */
   function updateExternalSubOffset(filePath: string, trackPath: string, offsetMs: number) {
-    const offset_ms = Number.isFinite(offsetMs) ? Math.round(offsetMs) : 0;
-    files = files.map((f) =>
-      f.path === filePath
-        ? {
-            ...f,
-            external_subs: f.external_subs.map((s) =>
-              s.path === trackPath ? { ...s, offset_ms } : s,
-            ),
-          }
-        : f,
-    );
+    files = patchExternalSub(files, filePath, trackPath, { offset_ms: normalizeOffsetMs(offsetMs) });
   }
 
   function removeExternalSub(filePath: string, trackPath: string) {
-    files = files.map((f) =>
-      f.path === filePath
-        ? { ...f, external_subs: f.external_subs.filter((s) => s.path !== trackPath) }
-        : f,
-    );
-    const name = trackPath.split(/[\\\/]/).pop() ?? trackPath;
+    files = mapFile(files, filePath, (f) => ({
+      ...f,
+      external_subs: f.external_subs.filter((s) => s.path !== trackPath),
+    }));
     const file = files.find((f) => f.path === filePath);
-    _log(`Sous-titre externe retiré : ${name}${file ? ` de ${file.filename}` : ""}`, "info");
+    _log(`Sous-titre externe retiré : ${baseName(trackPath)}${file ? ` de ${file.filename}` : ""}`, "info");
   }
 
   // ─── Persistance de la session ────────────────────────────────────────────
   // La liste de fichiers (avec analyses ffprobe, noms de sortie, overrides…)
   // est sauvegardée automatiquement dans localStorage et restaurée au
-  // démarrage. Les statuts transitoires (en file, en cours d'encodage…) sont
-  // ramenés à "ready" : l'app a été fermée, plus rien ne tourne.
-
-  const SESSION_KEY = "rencodex.session.v1";
-  const SESSION_VERSION = 1;
-  const SAVE_DEBOUNCE_MS = 400;
+  // démarrage (format et tri des fichiers : cf. sessionModel).
 
   let _saveTimer: ReturnType<typeof setTimeout> | undefined;
   let _pendingJson: string | null = null;
   let _stopAutoSave: (() => void) | null = null;
 
-  const _mapToObj = (m: Map<string, Set<string>>) =>
-    Object.fromEntries([...m].map(([k, v]) => [k, [...v]]));
-  const _objToMap = (o: Record<string, string[]> | undefined) =>
-    new Map<string, Set<string>>(
-      Object.entries(o ?? {}).map(([k, v]) => [k, new Set(v)]),
-    );
-
   function _snapshot() {
-    return {
-      v: SESSION_VERSION,
-      files:               $state.snapshot(files),
-      selAudioOverride:    selAudioOverride ? [...selAudioOverride] : null,
-      selSubsOverride:     selSubsOverride  ? [...selSubsOverride]  : null,
-      fileSelAudio:        _mapToObj(fileSelAudio),
-      fileSelSubs:         _mapToObj(fileSelSubs),
+    return serializeSession({
+      files:               $state.snapshot(files) as AppFile[],
+      selAudioOverride,
+      selSubsOverride,
+      fileSelAudio,
+      fileSelSubs,
       audioOverrides:      $state.snapshot(audioOverrides),
       subOverrides:        $state.snapshot(subOverrides),
       regionOverrides:     $state.snapshot(regionOverrides),
       trackEdits:          $state.snapshot(trackEdits),
       globalCodecOverride: $state.snapshot(globalCodecOverride),
-    };
+    });
   }
 
   function _writeSession(json: string) {
@@ -949,17 +681,14 @@ function createFilesStore() {
     const none = { restored: 0, missing: 0 };
     if (typeof localStorage === "undefined") return none;
 
-    let data: any;
+    let raw: string | null;
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return none;
-      data = JSON.parse(raw);
+      raw = localStorage.getItem(SESSION_KEY);
     } catch {
       return none;
     }
-    if (data?.v !== SESSION_VERSION || !Array.isArray(data.files) || data.files.length === 0) {
-      return none;
-    }
+    const data = parseSession(raw);
+    if (!data) return none;
 
     const saved: AppFile[] = data.files;
 
@@ -972,41 +701,24 @@ function createFilesStore() {
       existing = new Set(saved.map((f) => f.path));
     }
 
-    const present = saved.filter((f) => existing.has(f.path));
-    const missing = saved.length - present.length;
-
-    // Analyse interrompue → pas de métadonnées, on relance l'analyse plus bas
-    const interrupted = present.filter((f) => f.status === "analysing" || f.status === "pending");
-    const usable = present
-      .filter((f) => f.status !== "analysing" && f.status !== "pending")
-      .filter((f) => !files.some((cur) => cur.path === f.path)) // pas de doublon si déjà ajouté
-      .map((f): AppFile => ({
-        ...f,
-        status: ["queued", "encoding", "cancelled"].includes(f.status) ? "ready" : f.status,
-        sub_extract_status: f.sub_extract_status === "extracting" || f.sub_extract_status === "paused" ? "none" : f.sub_extract_status,
-        external_subs: f.external_subs ?? [],
-      }));
+    const { usable, interrupted, missing } = planRestore(
+      saved,
+      existing,
+      new Set(files.map((f) => f.path)), // pas de doublon si déjà ajouté
+    );
     const keep = new Set(usable.map((f) => f.path));
 
     files               = [...files, ...usable];
     selAudioOverride    = data.selAudioOverride ? new Set(data.selAudioOverride) : null;
     selSubsOverride     = data.selSubsOverride  ? new Set(data.selSubsOverride)  : null;
-    fileSelAudio        = _objToMap(data.fileSelAudio);
-    fileSelSubs         = _objToMap(data.fileSelSubs);
-    audioOverrides      = data.audioOverrides      ?? {};
-    subOverrides        = data.subOverrides        ?? {};
-    regionOverrides     = data.regionOverrides     ?? {};
-    trackEdits          = data.trackEdits          ?? {};
-    globalCodecOverride = data.globalCodecOverride ?? {};
     // Nettoyage des overrides orphelins (fichiers disparus)
-    const prune = <T,>(o: Record<string, T>) =>
-      Object.fromEntries(Object.entries(o).filter(([p]) => keep.has(p)));
-    audioOverrides  = prune(audioOverrides);
-    subOverrides    = prune(subOverrides);
-    regionOverrides = prune(regionOverrides);
-    trackEdits      = prune(trackEdits);
-    fileSelAudio    = new Map([...fileSelAudio].filter(([p]) => keep.has(p)));
-    fileSelSubs     = new Map([...fileSelSubs].filter(([p]) => keep.has(p)));
+    fileSelAudio        = pruneSetMap(objToMap(data.fileSelAudio), keep);
+    fileSelSubs         = pruneSetMap(objToMap(data.fileSelSubs),  keep);
+    audioOverrides      = pruneRecord(data.audioOverrides  ?? {}, keep);
+    subOverrides        = pruneRecord(data.subOverrides    ?? {}, keep);
+    regionOverrides     = pruneRecord(data.regionOverrides ?? {}, keep);
+    trackEdits          = pruneRecord(data.trackEdits      ?? {}, keep);
+    globalCodecOverride = data.globalCodecOverride ?? {};
 
     rebuildLangs();
 
@@ -1021,7 +733,7 @@ function createFilesStore() {
 
   // ─── Reset ────────────────────────────────────────────────────────────────
 
-  function clearAll() {
+  function _resetState() {
     files                 = [];
     audioLangs            = new Set();
     subLangs              = new Set();
@@ -1037,38 +749,30 @@ function createFilesStore() {
     selectedForState      = new Set();
   }
 
+  /** Vide les données ; les modes de sélection restent. */
+  function clearAll() {
+    _resetState();
+  }
+
+  /** Vide les données ET sort des modes de sélection. */
   function clearSession() {
-    files                 = [];
-    audioLangs            = new Set();
-    subLangs              = new Set();
-    selAudioOverride      = null;
-    selSubsOverride       = null;
-    audioOverrides        = {};
-    subOverrides          = {};
-    regionOverrides       = {};
-    trackEdits            = {};
-    globalCodecOverride   = {};
-    selectedForExtraction = new Set();
-    extractSelectionMode  = false;
-    selectedForEncoding   = new Set();
-    selectedForState      = new Set();
-    encodeSelectionMode   = false;
+    _resetState();
+    extractSelectionMode = false;
+    encodeSelectionMode  = false;
   }
 
   // ─── Instantané de session (annulation de « Vider la session ») ────────────
 
   /** Copie indépendante de tout l'état de la liste de fichiers. */
-  function takeSnapshot() {
-    const cloneMapSet = (m: Map<string, Set<string>>) =>
-      new Map([...m].map(([k, v]) => [k, new Set(v)] as [string, Set<string>]));
+  function takeSnapshot(): SessionState {
     return {
       files:                 $state.snapshot(files) as AppFile[],
       audioLangs:            new Set(audioLangs),
       subLangs:              new Set(subLangs),
       selAudioOverride:      selAudioOverride ? new Set(selAudioOverride) : null,
       selSubsOverride:       selSubsOverride  ? new Set(selSubsOverride)  : null,
-      fileSelAudio:          cloneMapSet(fileSelAudio),
-      fileSelSubs:           cloneMapSet(fileSelSubs),
+      fileSelAudio:          cloneSetMap(fileSelAudio),
+      fileSelSubs:           cloneSetMap(fileSelSubs),
       audioOverrides:        $state.snapshot(audioOverrides),
       subOverrides:          $state.snapshot(subOverrides),
       regionOverrides:       $state.snapshot(regionOverrides),
@@ -1079,9 +783,8 @@ function createFilesStore() {
       selectedForState:      new Set(selectedForState),
     };
   }
-  type SessionSnapshot = ReturnType<typeof takeSnapshot>;
 
-  function applySnapshot(s: SessionSnapshot) {
+  function applySnapshot(s: SessionState) {
     files                 = s.files;
     audioLangs            = new Set(s.audioLangs);
     subLangs              = new Set(s.subLangs);
