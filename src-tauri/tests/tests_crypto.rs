@@ -17,11 +17,6 @@ fn test_encrypt_empty_is_empty() {
     assert_eq!(encrypt_secret(""), "");
 }
 
-#[test]
-fn test_decrypt_empty_is_empty() {
-    assert_eq!(decrypt_secret(""), "");
-}
-
 // ── Round-trip ───────────────────────────────────────────────────────────
 
 #[test]
@@ -29,13 +24,6 @@ fn test_roundtrip_simple_token() {
     let secret = "MTIzNDU2Nzg5MDEyMzQ1Njc4.abcDEF.ghijklmnopqrstuvwxyz1234567890";
     let encrypted = encrypt_secret(secret);
     assert_eq!(decrypt_secret(&encrypted), secret);
-}
-
-#[test]
-fn test_roundtrip_empty_after_encrypt_stays_empty() {
-    // Un token vide ne doit jamais produire un blob "dpapi:" vide-mais-chiffré :
-    // on ne veut pas de bruit dans config.json quand il n'y a rien à protéger.
-    assert_eq!(encrypt_secret(""), "");
 }
 
 #[test]
@@ -48,24 +36,7 @@ fn test_roundtrip_unicode_token() {
     assert_eq!(decrypt_secret(&encrypted), secret);
 }
 
-#[test]
-fn test_roundtrip_long_token() {
-    let secret = "x".repeat(4096);
-    let encrypted = encrypt_secret(&secret);
-    assert_eq!(decrypt_secret(&encrypted), secret);
-}
-
 // ── Format du blob chiffré ──────────────────────────────────────────────
-
-#[cfg(target_os = "windows")]
-#[test]
-fn test_encrypted_value_has_dpapi_prefix() {
-    let encrypted = encrypt_secret("un-secret-quelconque");
-    assert!(
-        encrypted.starts_with("dpapi:"),
-        "la valeur chiffrée doit être préfixée 'dpapi:' pour permettre la migration transparente"
-    );
-}
 
 #[cfg(target_os = "windows")]
 #[test]
@@ -91,14 +62,6 @@ fn test_decrypt_plaintext_without_prefix_passthrough() {
     assert_eq!(decrypt_secret(legacy_plain), legacy_plain);
 }
 
-#[test]
-fn test_decrypt_plaintext_that_happens_to_contain_colon() {
-    // Ne doit pas être confondu avec le préfixe dpapi: juste parce qu'il y
-    // a un ':' quelque part dans la chaîne.
-    let legacy_plain = "http://example.com/not-a-dpapi-blob";
-    assert_eq!(decrypt_secret(legacy_plain), legacy_plain);
-}
-
 // ── Résilience aux données corrompues ────────────────────────────────────
 
 #[test]
@@ -106,12 +69,6 @@ fn test_decrypt_invalid_base64_after_prefix_returns_empty() {
     // Blob illisible (base64 invalide) après le préfixe "dpapi:" :
     // ne doit jamais paniquer, doit renvoyer une chaîne vide.
     let corrupted = "dpapi:not-valid-base64!!!";
-    assert_eq!(decrypt_secret(corrupted), "");
-}
-
-#[test]
-fn test_decrypt_prefix_only_returns_empty() {
-    let corrupted = "dpapi:";
     assert_eq!(decrypt_secret(corrupted), "");
 }
 

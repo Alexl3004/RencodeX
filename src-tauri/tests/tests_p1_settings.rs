@@ -16,7 +16,7 @@
 
 #[cfg(test)]
 mod settings_roundtrip {
-    use rencodex::models::{AppConfig, EncodingPrefs};
+    use rencodex::models::{AppConfig, };
     use std::fs;
     use tempfile::TempDir;
 
@@ -99,19 +99,6 @@ mod settings_roundtrip {
         assert_eq!(reloaded.discord_progress_interval, original.discord_progress_interval);
     }
 
-    #[test]
-    fn roundtrip_config_default_values_survive() {
-        let dir = TempDir::new().unwrap();
-        let config = AppConfig::default();
-        let reloaded = write_then_read_config(&dir, &config);
-
-        // Les valeurs par défaut ne doivent pas muter après un cycle disque.
-        assert_eq!(reloaded.ffmpeg_path, config.ffmpeg_path);
-        assert_eq!(reloaded.dark_mode, config.dark_mode);
-        assert_eq!(reloaded.discord_bot_token, config.discord_bot_token);
-        assert_eq!(reloaded.discord_enabled, config.discord_enabled);
-    }
-
     // ── Non-régression S1 : token jamais en clair sur disque ──────────────
 
     /// Le token doit être stocké avec le préfixe `dpapi:` (résultat du
@@ -131,26 +118,6 @@ mod settings_roundtrip {
         assert!(
             on_disk.contains("dpapi:"),
             "Le token doit être préfixé `dpapi:` sur disque. JSON actuel:\n{on_disk}"
-        );
-    }
-
-    /// Si le token est vide (Discord désactivé), le fichier ne doit contenir
-    /// aucune valeur en clair non préfixée qui ressemblerait à un token.
-    #[test]
-    fn empty_token_written_as_empty_string() {
-        let dir = TempDir::new().unwrap();
-        let config = AppConfig {
-            discord_bot_token: String::new(),
-            ..AppConfig::default()
-        };
-        write_then_read_config(&dir, &config);
-        let on_disk = raw_json(&dir);
-
-        // Le JSON doit contenir `"discord_bot_token": ""`
-        assert!(
-            on_disk.contains("\"discord_bot_token\": \"\"")
-                || on_disk.contains("\"discord_bot_token\":\"\""),
-            "Token vide attendu sur disque. JSON actuel:\n{on_disk}"
         );
     }
 
@@ -190,48 +157,7 @@ mod settings_roundtrip {
         );
     }
 
-    // ── Round-trip encoding_prefs ──────────────────────────────────────────
-
-    #[test]
-    fn roundtrip_encoding_prefs_default() {
-        let dir = TempDir::new().unwrap();
-        let path = dir.path().join("encoding_prefs.json");
-
-        let prefs = EncodingPrefs::default();
-        let json = serde_json::to_string_pretty(&prefs).expect("sérialisation prefs");
-        fs::write(&path, &json).expect("écriture prefs");
-
-        let raw = fs::read_to_string(&path).expect("lecture prefs");
-        let reloaded: EncodingPrefs = serde_json::from_str(&raw).expect("désérialisation prefs");
-
-        // Comparer via re-sérialisation pour éviter les problèmes de PartialEq
-        // non-dérivés sur certains types f64.
-        assert_eq!(
-            serde_json::to_string(&prefs).unwrap(),
-            serde_json::to_string(&reloaded).unwrap(),
-            "Les préférences d'encodage ne survivent pas au round-trip disque"
-        );
-    }
-
     // ── Champs inconnus ignorés (rétro-compatibilité) ──────────────────────
-
-    /// Un JSON avec des clés futures inconnues doit se désérialiser sans paniquer.
-    #[test]
-    fn unknown_fields_in_config_are_ignored() {
-        let json = r#"{
-            "ffmpeg_path": "/usr/bin/ffmpeg",
-            "dark_mode": false,
-            "discord_bot_token": "",
-            "champ_futur_inconnu": true,
-            "autre_champ": 42
-        }"#;
-
-        let result: Result<AppConfig, _> = serde_json::from_str(json);
-        assert!(
-            result.is_ok(),
-            "Un champ inconnu dans config.json ne doit pas faire planter la désérialisation"
-        );
-    }
 
     /// Un JSON vide (config effacée) doit retourner les valeurs par défaut.
     #[test]

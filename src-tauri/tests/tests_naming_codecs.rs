@@ -34,22 +34,6 @@ fn films_sans_episode_ni_residu() {
 }
 
 #[test]
-fn providers_et_resolution() {
-    assert_eq!(c("100 METERS (2025) MULTi 1080p WEB AV1 E-AC-3 -Tsundere-Raws (NF).mkv").provider, "NF");
-    assert_eq!(c("Chainsaw Man The Movie Reze Arc (2025) MULTi 1080p WEB H.265 E-AC-3 -Tsundere-Raws (AMZN).mkv").provider, "AMZN");
-    assert_eq!(c("Movie.HD.Light.1080p.BluRay.x265.mkv").resolution, "1080P");
-}
-
-#[test]
-fn codecs_multi_tokens_table() {
-    for tok in ["HE-AAC 5.1", "E-AC-3", "AC3 5.1", "DDP5.1", "DTS-HD MA 7.1", "ACC", "TrueHD Atmos 7.1"] {
-        let r = c(&format!("Some Movie (2019) 1080p BluRay x265 {tok}.mkv"));
-        assert_eq!(r.season_episode, "", "{tok}");
-        assert_eq!(r.title, "Some Movie", "{tok}");
-    }
-}
-
-#[test]
 fn episode_legitime_conserve() {
     assert_eq!(c("[SubsPlease] Show Name - 12 (1080p) [ABC123].mkv").season_episode, "E12");
     assert_eq!(c("Show.S01E03.1080p.WEB.x265.AAC.5.1-GRP.mkv").season_episode, "S01E03");

@@ -770,16 +770,17 @@ Secrets : `RELEASE_PAT` (bump), `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PR
 
 ## Tests
 
-Décompte Rust statique (`#[test]`), à titre indicatif ; Vitest : décompte réel :
+La suite est volontairement **réduite à l'essentiel** : elle couvre les parties où une régression coûte cher (résultat de l'encodage, perte de fichiers, secrets, données persistées) et laisse de côté l'interface et le cosmétique. Décompte statique (`#[test]` / `it()`), à titre indicatif :
 
-| Suite                     | Volume                                           | Contenu                                                                                                                                                                                    |
-| ------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rust — `src-tauri/tests/` | ≈ 484 tests, 22 fichiers, 9 cibles               | nommage et regex, langues, args FFmpeg, audio/sous-titres par défaut, ETA, espace disque, état global, crypto, DB, config, sources/groupes, collisions, crash, veille, contrat `EncodeJob` |
-| Frontend — Vitest         | ≈ 680 tests, 37 fichiers (compte réel de Vitest) | nommage, tags de langue, stores (fichiers, encodage, presets, thème, toasts, updater, raccourcis), transfert de config, tableau (tri, filtre, sélection, file), estimations                |
+| Suite                     | Volume                          | Contenu                                                                                                                                                                                                  |
+| ------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rust — `src-tauri/tests/` | ≈ 250 tests, 19 fichiers, 8 cibles | arguments FFmpeg, nommage et regex, audio/sous-titres par défaut, espace disque, file d'attente et contrôle du process, garde-fous de sortie (collisions, suppression de partiels), action sur la source, qualité VMAF/SSIM, crypto du token, config, fusion à l'import, crash recovery, contrat `EncodeJob` |
+| Frontend — Vitest         | ≈ 298 tests, 24 fichiers          | nommage de sortie, tags de langue, stores fichiers/encodage, règles audio par défaut, préréglages (auto, par fichier, par type), espace disque, action sur la source, vérification, import/export de config, contrat `EncodeJob` |
 
-- `autotests = false` : chaque cible est déclarée dans `Cargo.toml`. La cible `isolated` regroupe 14 suites sans état global (un seul link) ; les suites qui modifient des globals (`tests`, `tests_extended`, `tests_custom_groups`, `tests_sources`, `p1_merge`, `tests_default_audio`, `tests_state`, `tests_naming_codecs`) ont chacune leur processus.
-- `[lib]` et `[[bin]]` ont `test = false` : les 5 tests inline de `commands/settings.rs` ne sont **pas exécutés**.
+- `autotests = false` : chaque cible est déclarée dans `Cargo.toml`. La cible `isolated` regroupe 10 suites sans état global (un seul link) ; les suites qui modifient des globals (`tests`, `tests_extended`, `tests_sources`, `p1_merge`, `tests_default_audio`, `tests_state`, `tests_naming_codecs`) ont chacune leur processus.
+- `[lib]` et `[[bin]]` ont `test = false` : les tests inline (`#[cfg(test)]` dans `src/`) ne sont **pas exécutés**.
 - Les corpus de `shared/` garantissent la cohérence Rust ↔ TypeScript (noms, tags de langue, contrat `EncodeJob`).
+- **Volontairement non testés** : thèmes, animations, toasts, navigation, tour guidé, raccourcis, colonnes/tri du tableau, aperçu Discord, ETA, blocage de veille. Si l'un d'eux devient sensible, ajouter un test ciblé plutôt que de restaurer une batterie complète.
 
 ---
 

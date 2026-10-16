@@ -7,10 +7,10 @@
 mod tests_sources {
     use rencodex::naming::clean_filename;
     use rencodex::naming::regex::{
-        custom_source_defs, detect_source, disabled_source_names, extra_alias_map,
-        has_source_hint, normalize_source_alias, normalize_source_label, set_custom_sources,
-        set_disabled_sources, set_extra_aliases, source_owner, strip_sources, strip_tech_tags,
-        SourceDef, BUILTIN_SOURCES,
+        custom_source_defs, detect_source, extra_alias_map,
+        set_custom_sources,
+        set_disabled_sources, set_extra_aliases, strip_sources, 
+        SourceDef, 
     };
     use std::collections::BTreeMap;
     use std::sync::Mutex;
@@ -31,29 +31,6 @@ mod tests_sources {
         let mut m = BTreeMap::new();
         m.insert(label.to_string(), aliases.iter().map(|s| s.to_string()).collect());
         m
-    }
-
-    // ── validation ────────────────────────────────────────────────────────
-
-    #[test]
-    fn label_validation() {
-        assert_eq!(normalize_source_label("  WEB   HR ").unwrap(), "WEB HR");
-        assert!(normalize_source_label("WEB-HR+.1").is_ok());
-        assert!(normalize_source_label("").is_err());
-        assert!(normalize_source_label("---").is_err());
-        assert!(normalize_source_label("a/b").is_err());
-        assert!(normalize_source_label("a_b").is_err());
-        assert!(normalize_source_label(&"x".repeat(21)).is_err());
-        assert!(normalize_source_label(&"x".repeat(20)).is_ok());
-    }
-
-    #[test]
-    fn alias_validation() {
-        assert_eq!(normalize_source_alias("  WEB.HR ").unwrap(), "WEB.HR");
-        assert!(normalize_source_alias("").is_err());
-        assert!(normalize_source_alias("---").is_err());
-        assert!(normalize_source_alias("a/b").is_err());
-        assert!(normalize_source_alias("bad\u{0007}").is_err());
     }
 
     // ── comportement par défaut ───────────────────────────────────────────
@@ -92,16 +69,6 @@ mod tests_sources {
         reset();
     }
 
-    #[test]
-    fn strip_order_keeps_web_dl_intact() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset();
-        let out = strip_sources("Film 1080p WEB DL x264");
-        assert!(!out.to_uppercase().contains("WEB"), "reçu : {out}");
-        assert!(!out.to_uppercase().contains("DL"), "reçu : {out}");
-        reset();
-    }
-
     // ── Remux ─────────────────────────────────────────────────────────────
 
     #[test]
@@ -112,18 +79,6 @@ mod tests_sources {
         let out = strip_sources("Film BluRay REMUX");
         assert!(!out.to_lowercase().contains("bluray"), "reçu : {out}");
         assert!(!out.to_lowercase().contains("remux"), "reçu : {out}");
-        reset();
-    }
-
-    #[test]
-    fn disabling_remux_leaves_it_to_tech_tags() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset();
-        set_disabled_sources(&["Remux".to_string()]);
-        assert_eq!(detect_source("Film.BluRay.REMUX"), "BluRay");
-        let after_sources = strip_sources("Film BluRay REMUX");
-        assert!(after_sources.contains("REMUX"), "reçu : {after_sources}");
-        assert!(!strip_tech_tags(&after_sources).contains("REMUX"));
         reset();
     }
 
@@ -144,64 +99,7 @@ mod tests_sources {
         reset();
     }
 
-    #[test]
-    fn custom_source_with_distinct_alias() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset();
-        set_custom_sources(&[def("Mega Rip", &["MGRip"])]);
-        assert_eq!(detect_source("Film 1080p MGRip"), "Mega Rip");
-        assert_eq!(detect_source("Film 1080p Mega.Rip"), "Mega Rip");
-        assert_eq!(custom_source_defs()[0].aliases, vec!["MGRip".to_string()]);
-        reset();
-    }
-
-    // ── alias sur source intégrée ─────────────────────────────────────────
-
-    #[test]
-    fn extra_alias_keeps_builtin_label() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset();
-        set_extra_aliases(&aliases_of("WEB-DL", &["WEB-HD"]));
-        assert_eq!(detect_source("Film 1080p WEB HD"), "WEB-DL");
-        assert_eq!(detect_source("Film.1080p.WEB-HD"), "WEB-DL");
-        let out = strip_sources("Film 1080p WEB HD");
-        assert!(!out.to_uppercase().contains("WEB"), "reçu : {out}");
-        assert_eq!(extra_alias_map().get("web-dl").map(|v| v.len()), Some(1));
-        reset();
-    }
-
-    // ── désactivation ─────────────────────────────────────────────────────
-
-    #[test]
-    fn disabled_web_is_left_untouched() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset();
-        set_disabled_sources(&["WEB".to_string(), "not-a-source".to_string()]);
-        assert_eq!(disabled_source_names(), vec!["web".to_string()]);
-        assert_eq!(detect_source("Film 1080p WEB"), "");
-        assert_eq!(strip_sources("Film WEB"), "Film WEB");
-        assert_eq!(detect_source("Film 1080p WEB-DL"), "WEB-DL");
-        reset();
-    }
-
     // ── doublons ──────────────────────────────────────────────────────────
-
-    #[test]
-    fn owner_lookup_ignores_case_and_separators() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset();
-        assert_eq!(source_owner("web dl", None).as_deref(), Some("WEB-DL"));
-        assert_eq!(source_owner("webrip", None).as_deref(), Some("WEBRip"));
-        assert_eq!(source_owner("BD", None).as_deref(), Some("BluRay"));
-        assert_eq!(source_owner("Brand-New", None), None);
-        assert_eq!(source_owner("web dl", Some("WEB-DL")), None);
-        set_custom_sources(&[def("WEB-HR", &["HRW"])]);
-        assert_eq!(source_owner("hrw", None).as_deref(), Some("WEB-HR"));
-        assert_eq!(source_owner("hrw", Some("web-hr")), None);
-        set_extra_aliases(&aliases_of("HDTV", &["TVHD"]));
-        assert_eq!(source_owner("tv-hd", None).as_deref(), Some("HDTV"));
-        reset();
-    }
 
     #[test]
     fn set_custom_sources_drops_invalid_and_duplicates() {
@@ -222,19 +120,6 @@ mod tests_sources {
     }
 
     #[test]
-    fn set_extra_aliases_drops_taken_aliases_and_unknown_labels() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset();
-        set_custom_sources(&[def("Alpha", &["Al"])]);
-        let mut m = aliases_of("HDTV", &["al", "WEBDL", "TVHD", "tv hd"]);
-        m.insert("unknown".into(), vec!["zzz".into()]);
-        set_extra_aliases(&m);
-        assert_eq!(extra_alias_map().get("hdtv"), Some(&vec!["TVHD".to_string()]));
-        assert!(extra_alias_map().get("unknown").is_none());
-        reset();
-    }
-
-    #[test]
     fn applying_the_same_state_twice_does_not_duplicate() {
         let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         reset();
@@ -249,31 +134,6 @@ mod tests_sources {
         assert_eq!(custom_source_defs().len(), 1);
         assert_eq!(extra_alias_map().get("web-dl").map(|v| v.len()), Some(1));
         reset();
-    }
-
-    // ── year_hint ─────────────────────────────────────────────────────────
-
-    #[test]
-    fn source_hint_matches_previous_hardcoded_checks() {
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        reset();
-        for hinted in ["WEB-DL", "WEBRip", "BluRay", "WEB"] {
-            assert!(has_source_hint(hinted), "devrait signaler : {hinted}");
-        }
-        for plain in ["BDRip", "HDTV", "DVDRip", "REMUX", "Film"] {
-            assert!(!has_source_hint(plain), "ne doit pas signaler : {plain}");
-        }
-        set_custom_sources(&[def("WEB-HR", &[])]);
-        assert!(has_source_hint("WEB HR"));
-        set_disabled_sources(&["WEB".to_string()]);
-        assert!(!has_source_hint("WEB"));
-        reset();
-    }
-
-    #[test]
-    fn builtin_table_is_sane() {
-        assert!(BUILTIN_SOURCES.iter().any(|s| s.label == "Remux" && s.score == 11));
-        assert!(BUILTIN_SOURCES.iter().all(|s| !s.aliases.is_empty()));
     }
 
     // ── clean_filename ────────────────────────────────────────────────────

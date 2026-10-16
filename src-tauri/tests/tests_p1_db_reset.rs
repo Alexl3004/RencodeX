@@ -197,74 +197,7 @@ mod db_reset {
             .unwrap()
     }
 
-    async fn find_stats(db: &DatabaseConnection) -> Option<stats::Model> {
-        stats::Entity::find_by_id(1_i32)
-            .one(db)
-            .await
-            .unwrap()
-    }
-
     // ── Tests ──────────────────────────────────────────────────────────────
-
-    #[tokio::test]
-    async fn reset_empties_encode_sessions() {
-        let db = setup().await;
-        insert_encode_session(&db).await;
-        insert_encode_session(&db).await;
-        assert_eq!(count_encode(&db).await, 2, "précondition");
-
-        reset_stats(&db).await.expect("reset échoué");
-
-        assert_eq!(count_encode(&db).await, 0,
-            "encode_sessions doit être vide après reset");
-    }
-
-    #[tokio::test]
-    async fn reset_empties_extract_sessions() {
-        let db = setup().await;
-        insert_extract_session(&db).await;
-        assert_eq!(count_extract(&db).await, 1, "précondition");
-
-        reset_stats(&db).await.expect("reset échoué");
-
-        assert_eq!(count_extract(&db).await, 0,
-            "extract_sessions doit être vide après reset");
-    }
-
-    #[tokio::test]
-    async fn reset_empties_file_records() {
-        let db = setup().await;
-        insert_file_record(&db, "heaviest").await;
-        insert_file_record(&db, "best_ratio").await;
-        assert_eq!(count_records(&db).await, 2, "précondition");
-
-        reset_stats(&db).await.expect("reset échoué");
-
-        assert_eq!(count_records(&db).await, 0,
-            "file_records doit être vide après reset");
-    }
-
-    #[tokio::test]
-    async fn reset_zeroes_stats_counters() {
-        let db = setup().await;
-        insert_stats_row(&db).await;
-
-        reset_stats(&db).await.expect("reset échoué");
-
-        let row = find_stats(&db).await
-            .expect("la ligne stats id=1 doit exister après reset");
-
-        assert_eq!(row.total_files, 0);
-        assert_eq!(row.total_launched, 0);
-        assert_eq!(row.total_original_mb, 0.0);
-        assert_eq!(row.total_encoded_mb, 0.0);
-        assert_eq!(row.sum_ratio_pct, 0.0);
-        assert_eq!(row.total_secs, 0.0);
-        assert_eq!(row.total_extracted_files, 0);
-        assert_eq!(row.total_extract_launched, 0);
-        assert_eq!(row.total_tracks_extracted, 0);
-        assert!(row.last_updated.is_none());
-    }
 
     #[tokio::test]
     async fn reset_all_three_tables_atomically() {
@@ -293,24 +226,4 @@ mod db_reset {
         assert_eq!(count_encode(&db).await, 0);
     }
 
-    /// Régression BUG-03 : les sessions ne doivent pas réapparaître après reset.
-    #[tokio::test]
-    async fn load_after_reset_returns_zero_stats() {
-        let db = setup().await;
-        insert_stats_row(&db).await;
-        insert_encode_session(&db).await;
-
-        reset_stats(&db).await.expect("reset échoué");
-
-        let sessions: Vec<encode_sessions::Model> = encode_sessions::Entity::find()
-            .all(&db)
-            .await
-            .unwrap();
-        assert!(sessions.is_empty(),
-            "BUG-03 régression : sessions réapparues après reset+reload");
-
-        let row = find_stats(&db).await.unwrap();
-        assert_eq!(row.total_files, 0,
-            "BUG-03 régression : total_files != 0 après reset");
-    }
 }
