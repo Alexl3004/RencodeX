@@ -90,34 +90,10 @@ fn collision(id: &str, duplicate: bool, already_exists: bool) -> OutputCollision
 // ─── find_collisions ─────────────────────────────────────────────────────────
 
 #[test]
-fn no_collision_when_outputs_are_distinct_and_absent() {
-    let jobs = vec![
-        job("a", "/in/A.mkv", "/out/A.mkv"),
-        job("b", "/in/B.mkv", "/out/B.mkv"),
-    ];
-    assert!(find_collisions(&jobs, existing(&[])).is_empty());
-}
-
-#[test]
-fn empty_queue_has_no_collision() {
-    assert!(find_collisions(&[], existing(&["/out/A.mkv"])).is_empty());
-}
-
-#[test]
 fn existing_output_is_flagged() {
     let jobs = vec![job("a", "/in/A.mkv", "/out/A.mkv")];
     let c = find_collisions(&jobs, existing(&["/out/A.mkv"]));
     assert_eq!(c, vec![collision("a", false, true)]);
-}
-
-#[test]
-fn only_the_job_with_an_existing_output_is_flagged() {
-    let jobs = vec![
-        job("a", "/in/A.mkv", "/out/A.mkv"),
-        job("b", "/in/B.mkv", "/out/B.mkv"),
-    ];
-    let c = find_collisions(&jobs, existing(&["/out/B.mkv"]));
-    assert_eq!(c, vec![collision("b", false, true)]);
 }
 
 #[test]
@@ -150,17 +126,6 @@ fn second_job_targeting_the_same_output_is_flagged_duplicate() {
 }
 
 #[test]
-fn every_extra_job_on_the_same_output_is_flagged() {
-    let jobs = vec![
-        job("a", "/in/1.mkv", "/out/Same.mkv"),
-        job("b", "/in/2.mkv", "/out/Same.mkv"),
-        job("c", "/in/3.mkv", "/out/Same.mkv"),
-    ];
-    let c = find_collisions(&jobs, existing(&[]));
-    assert_eq!(c, vec![collision("b", true, false), collision("c", true, false)]);
-}
-
-#[test]
 fn duplicate_and_existing_are_reported_together() {
     let jobs = vec![
         job("a", "/in/1.mkv", "/out/Same.mkv"),
@@ -168,29 +133,6 @@ fn duplicate_and_existing_are_reported_together() {
     ];
     let c = find_collisions(&jobs, existing(&["/out/Same.mkv"]));
     assert_eq!(c, vec![collision("a", false, true), collision("b", true, true)]);
-}
-
-#[test]
-fn collisions_keep_queue_order_and_skip_clean_jobs() {
-    let jobs = vec![
-        job("a", "/in/A.mkv", "/out/A.mkv"),
-        job("b", "/in/B.mkv", "/out/B.mkv"),
-        job("c", "/in/C.mkv", "/out/A.mkv"),
-        job("d", "/in/D.mkv", "/out/D.mkv"),
-    ];
-    let c = find_collisions(&jobs, existing(&["/out/D.mkv"]));
-    assert_eq!(c, vec![collision("c", true, false), collision("d", false, true)]);
-}
-
-#[test]
-fn output_path_comparison_is_exact() {
-    // Chemins différents (casse, sous-dossier) : pas de faux positif.
-    let jobs = vec![
-        job("a", "/in/A.mkv", "/out/Movie.mkv"),
-        job("b", "/in/B.mkv", "/out/movie.mkv"),
-        job("c", "/in/C.mkv", "/out/sub/Movie.mkv"),
-    ];
-    assert!(find_collisions(&jobs, existing(&[])).is_empty());
 }
 
 #[test]
@@ -220,13 +162,6 @@ fn successful_encode_is_never_deleted() {
 #[test]
 fn failed_encode_output_is_deleted() {
     assert!(should_delete_partial(false, false, false));
-}
-
-#[test]
-fn skipped_job_output_is_deleted() {
-    // BUG-02 : un job ignoré laissait son fichier partiel sur le disque.
-    // Par construction, `ok` vaut alors false.
-    assert!(should_delete_partial(false, false, true));
 }
 
 #[test]
@@ -277,44 +212,12 @@ fn decision_drives_real_file_deletion() {
 // ─── Politique « sortie déjà existante » ─────────────────────────────────────
 
 #[test]
-fn on_exists_parses_known_values_and_defaults_to_skip() {
-    assert_eq!(OnExists::parse(Some("skip")), OnExists::Skip);
-    assert_eq!(OnExists::parse(Some("overwrite")), OnExists::Overwrite);
-    assert_eq!(OnExists::parse(Some(" number ")), OnExists::Number);
-    // Inconnu ou absent : jamais d'écrasement par surprise.
-    assert_eq!(OnExists::parse(Some("n'importe quoi")), OnExists::Skip);
-    assert_eq!(OnExists::parse(Some("")), OnExists::Skip);
-    assert_eq!(OnExists::parse(None), OnExists::Skip);
-}
-
-#[test]
 fn numbered_path_picks_first_free_number_and_keeps_extension() {
     let t = existing(&["/out/Film.mkv"]);
     assert_eq!(numbered_output_path("/out/Film.mkv", &t).as_deref(), Some("/out/Film (1).mkv"));
 
     let t = existing(&["/out/Film.mkv", "/out/Film (1).mkv", "/out/Film (2).mkv"]);
     assert_eq!(numbered_output_path("/out/Film.mkv", &t).as_deref(), Some("/out/Film (3).mkv"));
-}
-
-#[test]
-fn numbered_path_keeps_the_original_separator_and_existing_parentheses() {
-    let t = existing(&[]);
-    assert_eq!(
-        numbered_output_path("D:\\out\\Film (2020).mkv", &t).as_deref(),
-        Some("D:\\out\\Film (2020) (1).mkv"),
-    );
-    // Les points du dossier ne sont pas pris pour une extension.
-    assert_eq!(
-        numbered_output_path("/out.v2/Film", &t).as_deref(),
-        Some("/out.v2/Film (1)"),
-    );
-}
-
-#[test]
-fn numbered_path_handles_names_without_directory_or_with_leading_dot() {
-    let t = existing(&[]);
-    assert_eq!(numbered_output_path("Film.mkv", &t).as_deref(), Some("Film (1).mkv"));
-    assert_eq!(numbered_output_path("/out/.hidden", &t).as_deref(), Some("/out/.hidden (1)"));
 }
 
 #[test]

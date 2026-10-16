@@ -28,7 +28,7 @@ fn bot_token_slot() -> &'static Mutex<Option<CancellationToken>> {
 
 fn spawn_bot_supervisor(token: String, channel_id: u64, app: tauri::AppHandle) {
     let cancel = CancellationToken::new();
-    let mut guard = bot_token_slot().lock().unwrap();
+    let mut guard = bot_token_slot().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(old) = guard.take() {
         old.cancel();
     }
@@ -274,6 +274,8 @@ fn main() {
 
             // discord
             commands::discord::send_discord_notification,
+            commands::discord::send_discord_test_notification,
+            commands::discord::preview_discord_embed,
             commands::discord::send_discord_start_notification,
             commands::discord::send_discord_file_done_notification,
             commands::discord::send_discord_error_notification,
@@ -317,7 +319,7 @@ fn main() {
                 tauri::async_runtime::spawn(async move {
                     let cfg = resolve_config(load_config());
                     if cfg.discord_bot_stopped {
-                        let mut guard = bot_token_slot().lock().unwrap();
+                        let mut guard = bot_token_slot().lock().unwrap_or_else(|e| e.into_inner());
                         if let Some(old) = guard.take() {
                             eprintln!("[Discord bot] Arrêt demandé (discord_bot_stopped), supervision stoppée.");
                             old.cancel();
@@ -330,7 +332,7 @@ fn main() {
                             spawn_bot_supervisor(cfg.discord_bot_token, id, app2);
                         }
                     } else {
-                        let mut guard = bot_token_slot().lock().unwrap();
+                        let mut guard = bot_token_slot().lock().unwrap_or_else(|e| e.into_inner());
                         if let Some(old) = guard.take() {
                             eprintln!("[Discord bot] Config mise à jour, arrêt du bot…");
                             old.cancel();

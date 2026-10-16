@@ -333,9 +333,7 @@
         "provider": "",
         "source": "WEB"
       }
-    }
-  ],
-  "pending": [
+    },
     {
       "name": "BUG PROBABLE — titre contenant un nombre ressemblant à une année (2049)",
       "raw": "Blade Runner 2049 (2017) MULTi 1080p BluRay x265.mkv",

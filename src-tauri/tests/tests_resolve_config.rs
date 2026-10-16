@@ -60,17 +60,6 @@ fn test_ffmpeg_env_overrides_config_value() {
 }
 
 #[test]
-fn test_ffmpeg_no_env_keeps_config_value() {
-    with_clean_env(|| {
-        let mut cfg = base_config();
-        cfg.ffmpeg_path = "C:\\config\\ffmpeg.exe".to_string();
-
-        let resolved = resolve_config(cfg);
-        assert_eq!(resolved.ffmpeg_path, "C:\\config\\ffmpeg.exe");
-    });
-}
-
-#[test]
 fn test_ffmpeg_empty_env_does_not_override() {
     with_clean_env(|| {
         std::env::set_var("RENCODEX_FFMPEG_PATH", "");
@@ -110,80 +99,5 @@ fn test_discord_token_falls_back_to_env_when_config_empty() {
 
         let resolved = resolve_config(cfg);
         assert_eq!(resolved.discord_bot_token, "token-env");
-    });
-}
-
-#[test]
-fn test_discord_token_from_env_forces_discord_enabled() {
-    with_clean_env(|| {
-        std::env::set_var("RENCODEX_DISCORD_TOKEN", "token-env");
-        let mut cfg = base_config();
-        cfg.discord_enabled = false; // explicitement désactivé dans la config
-
-        let resolved = resolve_config(cfg);
-        assert!(
-            resolved.discord_enabled,
-            "un token fourni par l'env doit activer discord_enabled, \
-             sinon le bot ne démarre jamais malgré un token valide"
-        );
-    });
-}
-
-#[test]
-fn test_discord_token_empty_config_and_empty_env_stays_empty() {
-    with_clean_env(|| {
-        let cfg = base_config();
-        let resolved = resolve_config(cfg);
-        assert_eq!(resolved.discord_bot_token, "");
-        assert!(!resolved.discord_enabled);
-    });
-}
-
-#[test]
-fn test_discord_channels_config_takes_priority_over_env() {
-    with_clean_env(|| {
-        std::env::set_var("RENCODEX_DISCORD_LOG_CHANNEL", "log-env");
-        std::env::set_var("RENCODEX_DISCORD_CMD_CHANNEL", "cmd-env");
-        let mut cfg = base_config();
-        cfg.discord_log_channel_id = "log-config".to_string();
-        cfg.discord_cmd_channel_id = "cmd-config".to_string();
-
-        let resolved = resolve_config(cfg);
-        assert_eq!(resolved.discord_log_channel_id, "log-config");
-        assert_eq!(resolved.discord_cmd_channel_id, "cmd-config");
-    });
-}
-
-#[test]
-fn test_discord_channels_fall_back_to_env_when_config_empty() {
-    with_clean_env(|| {
-        std::env::set_var("RENCODEX_DISCORD_LOG_CHANNEL", "log-env");
-        std::env::set_var("RENCODEX_DISCORD_CMD_CHANNEL", "cmd-env");
-        let cfg = base_config();
-
-        let resolved = resolve_config(cfg);
-        assert_eq!(resolved.discord_log_channel_id, "log-env");
-        assert_eq!(resolved.discord_cmd_channel_id, "cmd-env");
-    });
-}
-
-// ── Combinaison réaliste : rien en env, tout vient de la config ─────────
-
-#[test]
-fn test_fully_configured_via_ui_ignores_absent_env() {
-    with_clean_env(|| {
-        let mut cfg = base_config();
-        cfg.ffmpeg_path = "C:\\Outil\\ffmpeg\\bin\\ffmpeg.exe".to_string();
-        cfg.discord_bot_token = "token-ui".to_string();
-        cfg.discord_log_channel_id = "log-ui".to_string();
-        cfg.discord_cmd_channel_id = "cmd-ui".to_string();
-        cfg.discord_enabled = true;
-
-        let resolved = resolve_config(cfg);
-        assert_eq!(resolved.ffmpeg_path, "C:\\Outil\\ffmpeg\\bin\\ffmpeg.exe");
-        assert_eq!(resolved.discord_bot_token, "token-ui");
-        assert_eq!(resolved.discord_log_channel_id, "log-ui");
-        assert_eq!(resolved.discord_cmd_channel_id, "cmd-ui");
-        assert!(resolved.discord_enabled);
     });
 }

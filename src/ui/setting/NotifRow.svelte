@@ -1,15 +1,28 @@
 <script lang="ts">
-  import { Check } from "@lucide/svelte";
+  import { Check, Send, X, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert, StickyNote, Film } from "@lucide/svelte";
+  import { invoke } from "@tauri-apps/api/core";
+  import {
+    renderDiscordMarkdown, embedColorHex, previewTimeLabel, layoutFields,
+    type DiscordPayload,
+  } from "$lib/stores/prefs/discordPreview";
 
-  type FieldDef = { id: string; label: string };
+  type FieldDef = { id: string; label: string; default?: boolean };
 
   type NotifRowDef = {
     key: string;
     notifType: string;
     label: string;
     desc: string;
-    icon: string;
+    icon?: unknown;
     embedTitle: string;
+  };
+
+  const NOTIF_ICONS: Record<string, typeof Check> = {
+    start: Clapperboard,
+    file_done: CircleCheck,
+    progress: TrendingUp,
+    summary: Flag,
+    error: TriangleAlert,
   };
 
   const NOTIF_VARS: Record<string, string[]> = {
@@ -17,11 +30,12 @@
       "{files}",
       "{success}",
       "{errors}",
+      "{cancelled}",
       "{gain}",
       "{saved}",
       "{duration}",
     ],
-    start: ["{files}", "{size}", "{crf}", "{preset}"],
+    start: ["{files}", "{size}", "{crf}", "{preset}", "{audio}"],
     file_done: [
       "{file}",
       "{size_before}",
@@ -55,6 +69,8 @@
     onToggleAllFields,
     onInsertVariable,
     onProgressIntervalChange,
+    canTest,
+    onTest,
     textareaRef = $bindable(),
   }: {
     row: NotifRowDef;
@@ -68,32 +84,94 @@
     onToggleAllFields: (notifType: string, enable: boolean) => void;
     onInsertVariable: (notifType: string, variable: string) => void;
     onProgressIntervalChange: (val: number) => void;
+    /** Token + salon de logs disponibles : l'envoi d'un exemple est possible. */
+    canTest: boolean;
+    /** Envoie un exemple de ce type ; rejette avec le message d'erreur de Discord. */
+    onTest: (notifType: string) => Promise<void>;
     textareaRef?: HTMLTextAreaElement;
   } = $props();
 
+  /** Champs actifs : ceux enregistrés, ou les défauts du catalogue si rien n'est configuré. */
+  function currentFields(notifType: string): string[] {
+    return (
+      discordFields[notifType] ??
+      (catalog[notifType] ?? []).filter((f) => f.default !== false).map((f) => f.id)
+    );
+  }
+
   function isFieldEnabled(notifType: string, fieldId: string): boolean {
-    return discordFields[notifType]?.includes(fieldId) ?? true;
+    return currentFields(notifType).includes(fieldId);
   }
 
   function activeFieldCount(notifType: string): number {
-    return discordFields[notifType]?.length ?? 0;
+    return currentFields(notifType).length;
   }
 
   function totalFieldCount(notifType: string): number {
     return catalog[notifType]?.length ?? 0;
   }
 
+  let Icon = $derived(NOTIF_ICONS[row.notifType]);
   let hasFields = $derived((catalog[row.notifType] ?? []).length > 0);
   let active = $derived(activeFieldCount(row.notifType));
   let total = $derived(totalFieldCount(row.notifType));
   let note = $derived(discordCustomNotes[row.notifType] ?? "");
+
+  // ── Aperçu : le message exact que Discord recevrait (construit côté Rust) ──
+  let preview = $state<DiscordPayload | null>(null);
+
+  $effect(() => {
+    const type = row.notifType;
+    const fields = [...currentFields(type)];
+    const text = note;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      try {
+        const p = await invoke<DiscordPayload>("preview_discord_embed", { notifType: type, fields, note: text });
+        if (!stale) preview = p;
+      } catch {
+        if (!stale) preview = null;
+      }
+    }, 150);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  });
+
+  // ── Envoi d'un exemple dans le salon de logs ───────────────────────────────
+  let testState = $state<"idle" | "sending" | "ok" | "error">("idle");
+  let testError = $state("");
+  let resetTimer: ReturnType<typeof setTimeout> | undefined;
+
+  async function runTest() {
+    testState = "sending";
+    testError = "";
+    try {
+      await onTest(row.notifType);
+      testState = "ok";
+    } catch (e) {
+      testState = "error";
+      testError = String(e);
+    }
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      if (testState !== "sending") testState = "idle";
+    }, 4000);
+  }
+
+  $effect(() => () => clearTimeout(resetTimer));
+
+  const clampInterval = (n: number) => (Number.isFinite(n) ? Math.min(300, Math.max(10, Math.round(n))) : 30);
 </script>
 
 <div class="discord-card" class:discord-card--off={!isOn}>
   <!-- En-tête -->
   <div class="discord-card-header">
     <div class="discord-card-header-main">
-      <span class="discord-card-icon" aria-hidden="true">{row.icon}</span>
+      <span class="discord-card-icon" aria-hidden="true">
+        {#if Icon}<Icon class="w-4 h-4" />{/if}
+      </span>
       <div class="min-w-0">
         <span class="discord-card-title">{row.label}</span>
         <p class="discord-card-desc">{row.desc}</p>
@@ -125,7 +203,7 @@
   {#if row.key === "discord_notify_progress" && isOn}
     <div class="discord-card-subfield">
       <label for="discord-progress-interval" class="field-label"
-        >Intervalle (secondes)</label
+        >Intervalle entre deux messages (secondes)</label
       >
       <input
         id="discord-progress-interval"
@@ -135,11 +213,18 @@
           onProgressIntervalChange(
             Number((e.currentTarget as HTMLInputElement).value),
           )}
+        onchange={(e) => {
+          const el = e.currentTarget as HTMLInputElement;
+          const v = clampInterval(Number(el.value));
+          el.value = String(v);
+          onProgressIntervalChange(v);
+        }}
         min="10"
         max="300"
         placeholder="30"
         class="field-input w-full px-3 py-2"
       />
+      <p class="field-hint">Entre 10 et 300 s. Un nouveau message est posté à chaque intervalle pendant l'encodage.</p>
     </div>
   {/if}
 
@@ -149,7 +234,7 @@
       <div class="fields-panel-header">
         <span
           class="font-mono text-[length:var(--fs-2xs)] "
-          style="color: var(--color-subtext);">Champs inclus dans l'embed</span
+          style="color: var(--color-subtext);">Champs affichés dans le message</span
         >
         <div class="flex gap-2">
           <button
@@ -194,14 +279,14 @@
           style="color: var(--color-subtext);"
           for="custom-note-{row.notifType}"
         >
-          📝 Note personnalisée
+          <StickyNote class="w-3 h-3 inline-block align-[-2px] mr-1" aria-hidden="true" />Note personnalisée
         </label>
         <textarea
           id="custom-note-{row.notifType}"
           bind:this={textareaRef}
           rows="2"
           maxlength="500"
-          placeholder="Texte libre affiché en bas de l'embed (optionnel)…"
+          placeholder="Texte libre ajouté en dernier champ du message (optionnel)…"
           class="custom-note-textarea"
           value={note}
           oninput={(e) => {
@@ -228,50 +313,78 @@
         </div>
       </div>
 
-      <!-- Aperçu embed Discord -->
-      <div class="embed-preview" aria-label="Aperçu de l'embed Discord">
-        <div class="embed-preview-label">Aperçu embed</div>
-        <div class="embed-mock">
-          <div class="embed-mock-bar"></div>
-          <div class="embed-mock-body">
-            <div class="embed-mock-meta">
-              <span class="embed-mock-avatar" aria-hidden="true">🤖</span>
-              <span class="embed-mock-botname">CleanEncode</span>
-              <span class="embed-mock-bot-tag">BOT</span>
-              <span class="embed-mock-timestamp">aujourd'hui à 14:32</span>
-            </div>
-            <div class="embed-mock-title">{row.embedTitle}</div>
-            <div class="embed-mock-fields">
-              {#each catalog[row.notifType] ?? [] as field}
-                {#if isFieldEnabled(row.notifType, field.id)}
-                  <div class="embed-mock-field">
-                    <div class="embed-mock-field-name">{field.label}</div>
-                    <div class="embed-mock-field-value">—</div>
-                  </div>
-                {/if}
-              {/each}
-              {#if active === 0}
-                <span
-                  class="font-mono text-[length:var(--fs-2xs)]"
-                  style="color: var(--color-subtext);"
-                >
-                  Aucun champ — embed vide
-                </span>
-              {/if}
-              {#if note.trim()}
-                <div class="embed-mock-field" style="grid-column: 1 / -1;">
-                  <div class="embed-mock-field-name">📝 Note</div>
-                  <div
-                    class="embed-mock-field-value"
-                    style="white-space: pre-wrap; word-break: break-word;"
-                  >
-                    {note}
-                  </div>
-                </div>
-              {/if}
-            </div>
-          </div>
+      <!-- Aperçu : message exact (données d'exemple) + envoi d'un exemple -->
+      <div class="embed-preview" aria-label="Aperçu de la notification Discord">
+        <div class="embed-preview-head">
+          <span class="embed-preview-label">Aperçu <span class="embed-preview-hint">· données d'exemple</span></span>
+          <button
+            type="button"
+            class="micro-btn test-row-btn"
+            class:test-row-btn--ok={testState === "ok"}
+            class:test-row-btn--err={testState === "error"}
+            disabled={testState === "sending" || !canTest}
+            title={canTest
+              ? "Poste cet exemple dans le salon de logs"
+              : "Renseignez un token et un salon de logs (onglet Bot)"}
+            onclick={runTest}
+          >
+            {#if testState === "sending"}
+              Envoi…
+            {:else if testState === "ok"}
+              <Check class="w-2.5 h-2.5" aria-hidden="true" /> Envoyé
+            {:else if testState === "error"}
+              <X class="w-2.5 h-2.5" aria-hidden="true" /> Échec
+            {:else}
+              <Send class="w-2.5 h-2.5" aria-hidden="true" /> Envoyer cet exemple
+            {/if}
+          </button>
         </div>
+
+        {#if testError}
+          <p class="test-error" role="alert">{testError}</p>
+        {/if}
+
+        {#if preview}
+          <div class="embed-mock-wrap">
+            <div class="embed-mock-meta">
+              <span class="embed-mock-avatar" aria-hidden="true"><Film class="w-2.5 h-2.5" color="#fff" /></span>
+              <span class="embed-mock-botname">RenCodeX</span>
+              <span class="embed-mock-bot-tag">BOT</span>
+              <span class="embed-mock-timestamp">{previewTimeLabel(preview.embeds?.[0]?.timestamp)}</span>
+            </div>
+            {#if preview.content}
+              <div class="embed-mock-content">{@html renderDiscordMarkdown(preview.content)}</div>
+            {/if}
+            {#each preview.embeds ?? [] as e}
+              <div class="embed-mock">
+                <div class="embed-mock-bar" style="background: {embedColorHex(e.color)}"></div>
+                <div class="embed-mock-body">
+                  {#if e.title}
+                    <div class="embed-mock-title">{e.title}</div>
+                  {/if}
+                  {#each layoutFields(e.fields ?? []) as fieldRow}
+                    <div class="embed-mock-row" class:embed-mock-row--inline={fieldRow[0].inline}>
+                      {#each fieldRow as f}
+                        <div class="embed-mock-field">
+                          <div class="embed-mock-field-name">{f.name}</div>
+                          <div class="embed-mock-field-value">{@html renderDiscordMarkdown(f.value)}</div>
+                        </div>
+                      {/each}
+                    </div>
+                  {/each}
+                  {#if (e.fields ?? []).length === 0}
+                    <div class="embed-mock-empty">Aucun champ sélectionné : seuls le titre et le pied de page seront envoyés.</div>
+                  {/if}
+                  {#if e.footer?.text}
+                    <div class="embed-mock-footer">{e.footer.text}</div>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {:else}
+          <p class="embed-mock-empty">Aperçu indisponible.</p>
+        {/if}
       </div>
     </div>
   {/if}
@@ -305,6 +418,8 @@
     min-width: 0;
   }
   .discord-card-icon {
+    display: inline-flex;
+    color: var(--color-accent);
     font-size: var(--fs-md);
     line-height: 1;
     flex-shrink: 0;
@@ -495,96 +610,192 @@
   .embed-preview {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
+  }
+  .embed-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .embed-preview-label {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
+    color: var(--color-text);
+  }
+  .embed-preview-hint {
     color: var(--color-subtext);
+  }
+  .test-row-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .test-row-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .test-row-btn--ok {
+    color: var(--color-success, var(--color-accent));
+    border-color: color-mix(in srgb, var(--color-success, var(--color-accent)) 45%, transparent);
+  }
+  .test-row-btn--err {
+    color: var(--color-danger);
+    border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+  }
+  .test-error {
+    margin: 0;
+    padding: 6px 8px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.5;
+    color: var(--color-danger);
+    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
+    border-radius: var(--radius-sm);
+    word-break: break-word;
+  }
+
+  /* Maquette fidèle du thème sombre de Discord (couleurs fixes : c'est Discord qui affiche). */
+  .embed-mock-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px 10px;
+    border-radius: 6px;
+    background: #313338;
+    border: 1px solid #1e1f22;
+    max-width: 520px;
+  }
+  .embed-mock-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .embed-mock-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #5865f2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+  .embed-mock-botname {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: #f2f3f5;
+  }
+  .embed-mock-bot-tag {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: #5865f2;
+    color: #fff;
+    line-height: 1.5;
+  }
+  .embed-mock-timestamp {
+    font-size: var(--fs-2xs);
+    color: #949ba4;
+    white-space: nowrap;
+  }
+  .embed-mock-content {
+    font-size: var(--fs-xs);
+    color: #dbdee1;
+    line-height: 1.4;
+    padding-left: 23px;
   }
   .embed-mock {
     display: flex;
     border-radius: 4px;
     overflow: hidden;
     background: #2b2d31;
-    border: 1px solid #1e1f22;
+    margin-left: 23px;
   }
   .embed-mock-bar {
     width: 4px;
-    background: var(--color-accent);
     flex-shrink: 0;
   }
   .embed-mock-body {
-    padding: 5px 7px;
+    padding: 8px 10px 8px 12px;
     flex: 1;
     min-width: 0;
-  }
-  .embed-mock-meta {
     display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-bottom: 4px;
-  }
-  .embed-mock-avatar {
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--color-accent) 30%, #1e1f22);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--fs-2xs);
-    flex-shrink: 0;
-  }
-  .embed-mock-botname {
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    color: #f2f3f5;
-  }
-  .embed-mock-bot-tag {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    padding: 0px 2px;
-    border-radius: 2px;
-    background: var(--color-accent);
-    color: #1e1f22;
-    letter-spacing: 0.02em;
-    line-height: 1.4;
-  }
-  .embed-mock-timestamp {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: #949ba4;
-    margin-left: auto;
-    white-space: nowrap;
+    flex-direction: column;
+    gap: 6px;
   }
   .embed-mock-title {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: #f2f3f5;
-    margin-bottom: 4px;
   }
-  .embed-mock-fields {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 8px;
+  .embed-mock-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px 12px;
+  }
+  .embed-mock-row--inline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .embed-mock-field {
     display: flex;
     flex-direction: column;
     gap: 1px;
+    min-width: 0;
   }
   .embed-mock-field-name {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
-    font-weight: 600;
-    color: #b5bac1;
+    font-weight: 700;
+    color: #f2f3f5;
   }
   .embed-mock-field-value {
+    font-size: var(--fs-2xs);
+    color: #dbdee1;
+    line-height: 1.45;
+    word-break: break-word;
+  }
+  .embed-mock-field-value :global(.dc-code),
+  .embed-mock-content :global(.dc-code) {
+    font-family: var(--font-mono), monospace;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: #1e1f22;
+  }
+  .embed-mock-field-value :global(.dc-pre) {
+    margin: 2px 0 0;
+    padding: 6px 8px;
+    font-family: var(--font-mono), monospace;
+    white-space: pre-wrap;
+    border-radius: 4px;
+    background: #1e1f22;
+    border: 1px solid #1a1b1e;
+  }
+  .embed-mock-field-value :global(.dc-time) {
+    color: #c9cdfb;
+    background: rgba(88, 101, 242, 0.3);
+    padding: 0 3px;
+    border-radius: 3px;
+  }
+  .embed-mock-footer {
+    font-size: 9px;
+    color: #949ba4;
+    padding-top: 2px;
+  }
+  .embed-mock-empty {
+    margin: 0;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
-    color: #5c6370;
+    color: var(--color-subtext);
+  }
+  .field-hint {
+    margin: 4px 0 0;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext2, var(--color-subtext));
+    line-height: 1.5;
   }
 
   .field-label {

@@ -2,8 +2,7 @@
 //!
 //! Module volontairement **pur** (aucune I/O, aucune horloge interne, aucun
 //! état global) : l'appelant fournit le temps mur en secondes. Cela rend
-//! l'estimateur entièrement testable de façon déterministe
-//! (voir `tests/tests_eta.rs`).
+//! l'estimateur entièrement testable de façon déterministe.
 //!
 //! # Pourquoi ne pas utiliser le champ `speed=` de ffmpeg ?
 //!

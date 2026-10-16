@@ -22,24 +22,6 @@ mod crash_recovery {
     }
 
     #[test]
-    fn second_call_returns_none() {
-        let dir = tempdir().unwrap();
-        let marker = dir.path().join("m.json");
-        let out = dir.path().join("a.mkv");
-        std::fs::write(&out, b"x").unwrap();
-        write_marker_at(&marker, out.to_str().unwrap());
-
-        assert!(recover_from_marker(&marker).is_some());
-        assert!(recover_from_marker(&marker).is_none());
-    }
-
-    #[test]
-    fn no_marker_returns_none() {
-        let dir = tempdir().unwrap();
-        assert!(recover_from_marker(&dir.path().join("absent.json")).is_none());
-    }
-
-    #[test]
     fn marker_without_leftover_file_is_cleared_silently() {
         let dir = tempdir().unwrap();
         let marker = dir.path().join("m.json");

@@ -8,6 +8,7 @@
   import { resetEverything } from "$lib/stores/prefs/resetApp";
   import { navMemory } from "$lib/stores/app/nav.svelte";
   import { Check } from "@lucide/svelte";
+  import { ask } from "@tauri-apps/plugin-dialog";
   import {
     Monitor,
     Cpu,
@@ -43,7 +44,7 @@
   type TabId = "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts" | "about";
   type DiscordSubTab = "bot" | "notifs";
 
-  type FieldDef = { id: string; label: string };
+  type FieldDef = { id: string; label: string; default?: boolean };
 
   type EffectiveConfig = {
     ffmpeg_path: string;
@@ -193,6 +194,7 @@
   let saving = $state(false);
   let testing = $state(false);
   let testResult = $state<"ok" | "error" | null>(null);
+  let testMessage = $state<string | null>(null);
   let effective = $state<EffectiveConfig | null>(null);
   let confirmReset = $state(false);
   let catalog = $state<Record<string, FieldDef[]>>({});
@@ -317,12 +319,12 @@
           g("inner_nav_layout", "innerNavLayout") ?? form.inner_nav_layout,
       };
 
-      // Rétrocompat : initialiser discord_fields pour les types manquants
+      // Types jamais configurés : champs par défaut du catalogue (mêmes que ceux du backend).
       for (const row of NOTIF_ROWS) {
         if (!form.discord_fields[row.notifType]) {
-          form.discord_fields[row.notifType] = (cat[row.notifType] ?? []).map(
-            (f) => f.id,
-          );
+          form.discord_fields[row.notifType] = (cat[row.notifType] ?? [])
+            .filter((f) => f.default !== false)
+            .map((f) => f.id);
         }
       }
       form.discord_fields = { ...form.discord_fields };
@@ -416,24 +418,30 @@
 
   // ── Test Discord ───────────────────────────────────────────────────────────
 
+  /** Envoie un exemple de chaque type de notification activé, avec la configuration affichée. */
   async function testDiscord() {
     testing = true;
     testResult = null;
+    testMessage = null;
+    const types = NOTIF_ROWS.filter((r) => form[r.key] as boolean).map((r) => r.notifType);
+    let sent = 0;
     try {
-      await invoke("send_discord_notification", {
-        botToken: form.discord_bot_token,
-        logChannelId: form.discord_log_channel_id,
-        summary: {
-          files: [],
-          total_original_mb: 10.0,
-          total_encoded_mb: 6.2,
-          total_secs: 42.0,
-        },
-      });
+      for (const notifType of types) {
+        await invoke("send_discord_test_notification", {
+          botToken: form.discord_bot_token,
+          logChannelId: form.discord_log_channel_id,
+          notifType,
+          fields: form.discord_fields[notifType] ?? [],
+          note: form.discord_custom_notes[notifType] ?? "",
+        });
+        sent++;
+      }
       testResult = "ok";
-      encoder.log("Test Discord envoyé", "success");
+      testMessage = `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""} dans le salon de logs.`;
+      encoder.log(`Test Discord : ${testMessage}`, "success");
     } catch (e) {
       testResult = "error";
+      testMessage = sent > 0 ? `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""}, puis : ${e}` : String(e);
       encoder.log(`Erreur Discord : ${e}`, "error");
     } finally {
       testing = false;
@@ -533,10 +541,36 @@
 
   // ── Init ───────────────────────────────────────────────────────────────────
 
+  // ── Garde-fou : modifications du bot non sauvegardées ───────────────────────
+  // BotTab se démonte quand on change d'onglet ; ses champs seraient perdus.
+  let botDirty = $state(false);
+
+  /** true = on peut quitter l'onglet Bot (rien à perdre, ou l'utilisateur a confirmé). */
+  async function canLeaveBot(): Promise<boolean> {
+    if (!botDirty || activeTab !== "discord" || discordSubTab !== "bot") return true;
+    return ask("Des modifications du bot Discord ne sont pas sauvegardées. Quitter quand même ?", {
+      title: "Modifications non sauvegardées",
+      kind: "warning",
+      okLabel: "Quitter",
+      cancelLabel: "Rester",
+    });
+  }
+
+  async function selectTab(id: TabId) {
+    if (id !== activeTab && !(await canLeaveBot())) return;
+    activeTab = id;
+  }
+
+  async function selectDiscordSub(id: DiscordSubTab) {
+    if (id !== discordSubTab && !(await canLeaveBot())) return;
+    discordSubTab = id;
+  }
+
   // ── Recherche globale : navigation + surlignage ─────────────────────────────
   let contentEl = $state<HTMLDivElement | null>(null);
 
   async function goToEntry(e: SettingsEntry) {
+    if ((e.tab !== activeTab || (e.sub && e.sub !== discordSubTab)) && !(await canLeaveBot())) return;
     activeTab = e.tab;
     if (e.sub) discordSubTab = e.sub;
     await tick();
@@ -570,7 +604,7 @@
         {#each group.tabs as tab}
           <button
             type="button"
-            onclick={() => (activeTab = tab.id)}
+            onclick={() => selectTab(tab.id)}
             class="nav-item {activeTab === tab.id ? 'nav-item--active' : ''}"
             aria-label={tab.label}
             title={sidebarCollapsed(encoder.innerNavLayout) ? tab.label : undefined}
@@ -624,7 +658,7 @@
             <button
               type="button"
               class="discord-subtab {discordSubTab === sub.id ? 'discord-subtab--active' : ''}"
-              onclick={() => (discordSubTab = sub.id)}
+              onclick={() => selectDiscordSub(sub.id)}
             >
               <sub.icon class="w-3 h-3" />
               {sub.label}
@@ -641,6 +675,7 @@
               discordBotStopped={form.discord_bot_stopped}
               allowedUserIds={form.allowed_user_ids}
               restrictAccess={form.restrict_access}
+              onDirtyChange={(d) => (botDirty = d)}
               onAccessChange={(ids, restrict) => {
                 form.allowed_user_ids = ids;
                 form.restrict_access = restrict;
@@ -660,6 +695,7 @@
               {catalog}
               {testing}
               {testResult}
+              {testMessage}
               onTestDiscord={testDiscord}
               onToggleField={toggleField}
               onToggleAllFields={toggleAllFields}

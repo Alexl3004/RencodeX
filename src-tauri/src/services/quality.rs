@@ -263,9 +263,12 @@ fn fmt_score(metric: QualityMetric, v: f64) -> String {
 
 /// Critère `quality` du rapport de vérification. Pur.
 ///
-/// `None` si le contrôle est désactivé, si la métrique l'est, ou si le score est absent
-/// (calcul en échec : l'avertissement « score non calculé » a déjà été émis, on ne décide pas
-/// sur du vide).
+/// `None` si le contrôle ou la métrique est désactivé.
+///
+/// Score absent ou non fini (libvmaf absent du build, erreur FFmpeg, interruption) : on ne décide
+/// pas sur du vide, mais on ne laisse pas non plus le rapport `Ok` — sinon un seuil en mode
+/// « Échec » serait « ouvert en cas d'échec » et l'action sur la source (qui exige `Ok`)
+/// s'exécuterait quand même. Un critère `quality` en avertissement suffit à la bloquer.
 pub fn threshold_check(
     metric: QualityMetric,
     score: Option<f32>,
@@ -278,9 +281,17 @@ pub fn threshold_check(
     if mode == ThresholdMode::Off || !metric.is_enabled() {
         return None;
     }
-    let score = f64::from(score.filter(|s| s.is_finite())?);
     let threshold = effective_threshold(metric, configured_threshold)?;
     let name = metric.as_str().to_uppercase();
+    let Some(score) = score.filter(|s| s.is_finite()).map(f64::from) else {
+        return Some(VerifyCheck {
+            id: "quality".into(),
+            status: VerifyStatus::Warning,
+            expected: format!("{name} ≥ {}", fmt_score(metric, threshold)),
+            actual: "indisponible".into(),
+            message: format!("Score {name} indisponible, source conservée."),
+        });
+    };
     let expected = format!("{name} ≥ {}", fmt_score(metric, threshold));
     let actual = fmt_score(metric, score);
 

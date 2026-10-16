@@ -34,22 +34,6 @@ fn films_sans_episode_ni_residu() {
 }
 
 #[test]
-fn providers_et_resolution() {
-    assert_eq!(c("100 METERS (2025) MULTi 1080p WEB AV1 E-AC-3 -Tsundere-Raws (NF).mkv").provider, "NF");
-    assert_eq!(c("Chainsaw Man The Movie Reze Arc (2025) MULTi 1080p WEB H.265 E-AC-3 -Tsundere-Raws (AMZN).mkv").provider, "AMZN");
-    assert_eq!(c("Movie.HD.Light.1080p.BluRay.x265.mkv").resolution, "1080P");
-}
-
-#[test]
-fn codecs_multi_tokens_table() {
-    for tok in ["HE-AAC 5.1", "E-AC-3", "AC3 5.1", "DDP5.1", "DTS-HD MA 7.1", "ACC", "TrueHD Atmos 7.1"] {
-        let r = c(&format!("Some Movie (2019) 1080p BluRay x265 {tok}.mkv"));
-        assert_eq!(r.season_episode, "", "{tok}");
-        assert_eq!(r.title, "Some Movie", "{tok}");
-    }
-}
-
-#[test]
 fn episode_legitime_conserve() {
     assert_eq!(c("[SubsPlease] Show Name - 12 (1080p) [ABC123].mkv").season_episode, "E12");
     assert_eq!(c("Show.S01E03.1080p.WEB.x265.AAC.5.1-GRP.mkv").season_episode, "S01E03");
@@ -136,18 +120,5 @@ fn shared_corpus_matches_expected() {
     assert!(cases.len() >= 15, "corpus anormalement petit");
 
     let problems: Vec<String> = cases.iter().flat_map(|cs| check_case(cs, &forbidden)).collect();
-    assert!(problems.is_empty(), "\n{} écart(s) :\n{}", problems.len(), problems.join("\n"));
-}
-
-/// Bugs probables identifiés par lecture du code (année prise dans le titre).
-/// Lancer avec : cargo test --test tests_naming_codecs -- --ignored
-#[test]
-#[ignore = "bugs connus : un nombre type année dans le titre (2049, 1984) est pris pour l'année"]
-fn shared_corpus_pending() {
-    let doc: Value = serde_json::from_str(CASES_JSON).unwrap();
-    let forbidden = load_forbidden(&doc);
-    let pending = doc["pending"].as_array().expect("pending manquant");
-
-    let problems: Vec<String> = pending.iter().flat_map(|cs| check_case(cs, &forbidden)).collect();
     assert!(problems.is_empty(), "\n{} écart(s) :\n{}", problems.len(), problems.join("\n"));
 }

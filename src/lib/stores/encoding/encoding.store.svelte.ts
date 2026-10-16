@@ -9,29 +9,33 @@ import type {
   SubExtractProgress,
   EncodeJob,
 } from "../types";
-import { formatDuration, formatMb } from "../naming";
+import { formatMb } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
-import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
-import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
-import { cloneTrackEdits } from "./trackEdits";
 import { preflightDiskSpace } from "./diskSpace";
-import { formatFailureLog } from "./errorExplain";
-import { sizeGuardSkipReason } from "./sizeGuard";
 import { sourceActionFeedback } from "./sourceAction";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
-import type { AudioCodec, SubtitleTargetCodec, AppFile, OutputExistsPolicy } from "../types";
+import type { AppFile, OutputExistsPolicy } from "../types";
 import { clampCrf, reencodeBlockedReason } from "./reencode";
 import { canEncodeOnly } from "$lib/fileTable/contextActions";
+import { buildEncodeJob, newJobId } from "./jobBuilder";
+import { fileDoneLog, summarizeBatch, type FileDonePayload } from "./batchOutcome";
+import {
+  applyProgress,
+  applyFileDone,
+  applyOutputCollision,
+  applyOutputRenamed,
+  settlePending,
+  markQueued,
+  isRetryable,
+  resetToReady,
+  restoreRetryState,
+  prepareReencode,
+} from "./fileEvents";
+import { sourceDir, trimDir, subtitleBaseName, uniqueSubtitlePath } from "./subExtractModel";
 
-// ─── Génère un UUID v4 simple sans dépendance externe ────────────────────────
-
-function uuid(): string {
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
+// Réexporté : la barre d'outils et le menu contextuel l'importent d'ici.
+export { isRetryable };
 
 // ─── Journal ──────────────────────────────────────────────────────────────────
 
@@ -44,17 +48,6 @@ export interface LogEntry {
   level: LogLevel;
   /** Détail volumineux affiché à la demande (stderr FFmpeg complet…). */
   detail?: string;
-}
-
-/**
- * Un fichier peut-il être relancé par « Réessayer » ? Échec d'encodage, ou
- * ignoré parce que la sortie existait déjà. Partagé avec la barre d'outils et le menu.
- */
-export function isRetryable(f: Pick<AppFile, "status" | "error_msg" | "skip_reason">): boolean {
-  return (
-    (f.status === "error" && f.error_msg !== undefined) ||
-    (f.status === "skipped" && f.skip_reason !== undefined)
-  );
 }
 
 // ─── Store encodage ───────────────────────────────────────────────────────────
@@ -113,16 +106,10 @@ function createEncodingStore() {
   async function listenEvents() {
     const u1 = await listen<ProgressEvent>("encode-progress", (e) => {
       progress = e.payload;
-      const activePath = encodingFilePaths[e.payload.file_index];
-      filesStore.files = filesStore.files.map((f) => {
-        if (f.status === "queued" || f.status === "encoding") {
-          return { ...f, status: f.path === activePath ? "encoding" : "queued" };
-        }
-        return f;
-      });
+      filesStore.files = applyProgress(filesStore.files, encodingFilePaths[e.payload.file_index]);
     });
 
-    const u2 = await listen<any>("encode-file-done", (e) => {
+    const u2 = await listen<FileDonePayload>("encode-file-done", (e) => {
       const p = e.payload;
 
       // Si l'annulation vient de l'UI, cancelEncoding() a déjà mis tous les
@@ -139,61 +126,11 @@ function createEncodingStore() {
         return;
       }
 
-      filesStore.files = filesStore.files.map((f) => {
-        if (f.path !== targetPath) return f;
-        const newStatus =
-          p.status === "ok"        ? "done" :
-          p.status === "skipped"   ? "skipped" :
-          p.status === "cancelled" ? "cancelled" :
-                                     "error";
-        const updated = { ...f, status: newStatus } as typeof f;
-        if (p.status === "ok") updated.result = p;
-        // Garde le message FFmpeg sur la ligne (sinon il faut passer par les logs).
-        // Défini même s'il est vide : c'est ce qui rend l'échec « rejouable ».
-        updated.error_msg = newStatus === "error" ? String(p.error_msg ?? "") : undefined;
-        // Garde-fou taille (mode « supprimer ») : la raison rend le fichier « rejouable »
-        // (voir failedFiles) et s'affiche sur la ligne ; sinon pas de raison.
-        updated.skip_reason =
-          p.status === "skipped" && p.size_guard?.discarded
-            ? sizeGuardSkipReason(p.size_guard)
-            : undefined;
-        updated.video_copy = p.status === "ok" && copyJobIds.has(p.job_id) ? true : undefined;
-        return updated;
-      });
+      const isCopy = copyJobIds.has(p.job_id);
+      filesStore.files = applyFileDone(filesStore.files, targetPath, p, isCopy);
 
-      if (p.status === "ok") {
-        const gain =
-          p.original_mb > 0
-            ? (((p.original_mb - p.encoded_mb) / p.original_mb) * 100).toFixed(1)
-            : null;
-        const dur = formatDuration(p.duration_secs);
-        const isCopy = copyJobIds.has(p.job_id);
-        // Copie vidéo : on le dit, et on n'affiche le gain que s'il est réel
-        // (pistes audio/sous-titres retirées…) plutôt qu'un « gain 0.0% » trompeur.
-        const gainTxt = isCopy
-          ? " — copie vidéo, pas de réencodage" +
-            (gain && Math.abs(Number(gain)) >= 0.05 ? `, gain ${gain}%` : "")
-          : gain ? ` — gain ${gain}%` : "";
-        log(
-          `✓ ${p.name}` +
-            gainTxt +
-            ` (${formatMb(p.encoded_mb)}` +
-            (dur ? `, ${dur}` : "") +
-            `)`,
-          "success",
-        );
-      } else if (p.status === "skipped") {
-        log(
-          p.size_guard?.discarded
-            ? `↩ ${p.name} — ${sizeGuardSkipReason(p.size_guard)}`
-            : `⏭ ${p.name} — ignoré`,
-          "warn",
-        );
-      } else {
-        // Une ligne de résumé ; le stderr complet reste consultable en le dépliant.
-        const failure = formatFailureLog(p.name, p.error_msg);
-        log(failure.msg, "error", failure.detail);
-      }
+      const line = fileDoneLog(p, isCopy);
+      log(line.msg, line.level, line.detail);
 
       // Action sur la source (déplacée / corbeille / non faite) : une ligne de journal + un toast,
       // à la suite de la ligne du fichier. Absent = aucune action configurée → rien à dire.
@@ -221,11 +158,7 @@ function createEncodingStore() {
         progress = null;
         // Remettre les fichiers bloqués en "ready" pour qu'un nouveau batch
         // puisse être lancé — ce chemin était absent du handler Discord.
-        filesStore.files = filesStore.files.map((f) =>
-          f.status === "queued" || f.status === "encoding"
-            ? { ...f, status: "ready" as const }
-            : f,
-        );
+        filesStore.files = settlePending(filesStore.files, "ready");
         log("Encodage annulé depuis Discord", "warn");
         toasts.warn("Encodage annulé via Discord");
     });
@@ -272,12 +205,7 @@ function createEncodingStore() {
         }
         const targetPath = jobIdToPath.get(e.payload.job_id);
         if (targetPath) {
-          filesStore.files = filesStore.files.map((f) => {
-            if (f.path !== targetPath) return f;
-            return onlyExists
-              ? { ...f, status: "skipped" as const, error_msg: undefined, skip_reason: "Sortie déjà existante" }
-              : { ...f, status: "error" as const, error_msg: e.payload.message };
-          });
+          filesStore.files = applyOutputCollision(filesStore.files, targetPath, onlyExists, e.payload.message);
         }
       },
     );
@@ -298,11 +226,7 @@ function createEncodingStore() {
         log(`↳ ${from_name} existe déjà — sortie écrite sous « ${name} »`, "info");
         const targetPath = jobIdToPath.get(job_id);
         if (!targetPath) return;
-        // Le tableau affiche le nom réellement utilisé (sans extension, comme output_name).
-        const stem = name.replace(/\.[^./\\]+$/, "");
-        filesStore.files = filesStore.files.map((f) =>
-          f.path === targetPath ? { ...f, output_name: stem } : f,
-        );
+        filesStore.files = applyOutputRenamed(filesStore.files, targetPath, name);
       },
     );
 
@@ -313,101 +237,41 @@ function createEncodingStore() {
 
   // ─── Construction d'un job (partagée : encodage réel + aperçu de commande) ──
 
-  /** Corrections de pistes d'un fichier (copie : le job ne partage rien avec le store). */
-  function trackEditsOf(path: string) {
-    return cloneTrackEdits(filesStore.trackEdits[path]);
-  }
-
   function buildJob(f: AppFile, id: string, outputDir: string): EncodeJob {
-    // Réglages effectifs : globaux, surchargés par le préréglage propre au fichier.
-    const eff    = prefs.settingsFor(f.preset_id);
-    const outExt = eff.container === "mp4" ? ".mp4" : ".mkv";
-    const dir    = outputDir.replace(/[\\\/]+$/, "");
-
-    // Résoudre la règle audio pour chaque stream selon son codec source
-    const rules = eff.audioCodecRules;
-    const streamAudioRules: Record<string, { action: "copy" | "reencode"; targetCodec: AudioCodec }> = {};
-    f.streams
-      .filter((s) => s.codec_type === "audio")
-      .forEach((s) => {
-        const srcCodec = s.codec_name.toLowerCase();
-        const rule = rules[srcCodec] ?? rules["__default__"] ?? { action: "reencode", targetCodec: "aac" };
-        streamAudioRules[s.index.toString()] = rule;
-      });
-
-    // Résoudre la règle sous-titre pour chaque stream selon son codec source
-    const subRules = prefs.subtitleCodecRules;
-    const streamSubtitleRules: Record<string, { action: "copy" | "convert"; targetCodec: SubtitleTargetCodec }> = {};
-    f.streams
-      .filter((s) => s.codec_type === "subtitle")
-      .forEach((s) => {
-        const srcCodec = s.codec_name.toLowerCase();
-        const rule = subRules[srcCodec] ?? subRules["__default__"] ?? { action: "copy", targetCodec: "srt" as SubtitleTargetCodec };
-        streamSubtitleRules[s.index.toString()] = rule;
-      });
-
-    return {
-      job_id:             id,
-      input_path:         f.path,
-      output_path:        `${dir}\\${f.output_name}${outExt}`,
-      audio_langs:        [...(filesStore.fileSelAudio.get(f.path) ?? filesStore.selAudio)],
-      sub_langs:          [...(filesStore.fileSelSubs.get(f.path)  ?? filesStore.selSubs)],
-      audio_overrides:    filesStore.audioOverrides[f.path] ?? {},
-      sub_overrides:      filesStore.subOverrides[f.path]   ?? {},
-      streams:            f.streams,
-      stream_audio_rules:    streamAudioRules,
-      stream_subtitle_rules: streamSubtitleRules,
-      duration_secs:      f.duration_secs,
-      fps:                     f.fps ?? 25,
-      crf:                     f.crf_override ?? eff.crf,   // CRF propre au fichier (ré-encodage depuis le rapport)
-      preset:                  eff.preset,
-      video_mode:              eff.videoMode,
-      audio_bitrate:           eff.audioBitrate,
-      spatial_aq:              eff.spatialAq,
-      temporal_aq:             eff.temporalAq,
-      aq_strength:             eff.aqStrength,
-      multipass:               eff.multipass,
-      container:               eff.container,
-      color_primaries:         f.color_primaries ?? "",
-      color_transfer:          f.color_transfer  ?? "",
-      color_space:             f.color_space     ?? "",
-      hdr_tag:                 f.hdr_format      ?? "",
-      preserve_dv:             eff.preserveDv,
-      default_sub_lang:        eff.defaultSubLang,
-      media_kind:              detectAudioContentKind(f),
-      default_audio:           cloneDefaultAudioRules(eff.defaultAudioRules),
-      external_subs:           (f.external_subs ?? []).map((s) => ({ ...s, offset_ms: s.offset_ms ?? 0 })),
-      // Métadonnées de sortie (globales, surchargées par le préréglage du fichier).
-      title_mode:              eff.titleMode,
-      cleaned_title:           cleanedTitleOf(f.output_name),
-      encoder_tag:             eff.encoderTag,
-      track_title_mode:        eff.trackTitleMode,
-      chapters_mode:           eff.chaptersMode,
-      metadata_mode:           eff.metadataMode,
-      source_title:            sourceTitleOf(f.format_tags),
-      attachments_mode:        eff.attachmentsMode,
-      // Corrections manuelles du panneau « Pistes » (vides = règles automatiques seules).
-      track_edits:             trackEditsOf(f.path).edits,
-      audio_order:             trackEditsOf(f.path).audio_order,
-      sub_order:               trackEditsOf(f.path).sub_order,
-      // Vérification post-encodage : réglage global (hors préréglages), désactivé par défaut.
-      verify_enabled:          prefs.verifyEnabled,
-      verify_duration_tol_secs: prefs.verifyDurationTolSecs,
-      verify_duration_tol_pct:  prefs.verifyDurationTolPct,
-      verify_check_overrides:   $state.snapshot(prefs.verifyCheckOverrides),
-      // Garde-fou « sortie ≥ source » : réglage global (hors préréglages), "off" par défaut.
-      size_guard_mode:         prefs.sizeGuardMode,
-      // Action sur la source après vérification OK : réglage global, "keep" par défaut. Le dossier est
-      // rogné ici (pas à la saisie) ; vide = Rust retombe sur « _originals ».
-      source_action:           prefs.sourceAction,
-      source_move_dir:         prefs.sourceMoveDir.trim(),
-      // Score de qualité (VMAF / SSIM) après encodage : réglage global, "none" par défaut.
-      quality_metric:          prefs.qualityMetric,
-      // Seuil sur le score (off par défaut ; 0 = défaut de la métrique) et contrôle du volume audio.
-      quality_threshold_mode:  prefs.qualityThresholdMode,
-      quality_threshold:       prefs.qualityThreshold,
-      audio_check_enabled:     prefs.audioCheckEnabled,
-    };
+    return buildEncodeJob({
+      file: f,
+      jobId: id,
+      outputDir,
+      // Réglages effectifs : globaux, surchargés par le préréglage propre au fichier.
+      eff: prefs.settingsFor(f.preset_id),
+      subtitleCodecRules: prefs.subtitleCodecRules,
+      selections: {
+        audioLangs:     [...(filesStore.fileSelAudio.get(f.path) ?? filesStore.selAudio)],
+        subLangs:       [...(filesStore.fileSelSubs.get(f.path)  ?? filesStore.selSubs)],
+        audioOverrides: filesStore.audioOverrides[f.path] ?? {},
+        subOverrides:   filesStore.subOverrides[f.path]   ?? {},
+        trackEdits:     filesStore.trackEdits[f.path],
+      },
+      global: {
+        // Vérification post-encodage : réglage global (hors préréglages), désactivé par défaut.
+        verify_enabled:           prefs.verifyEnabled,
+        verify_duration_tol_secs: prefs.verifyDurationTolSecs,
+        verify_duration_tol_pct:  prefs.verifyDurationTolPct,
+        verify_check_overrides:   $state.snapshot(prefs.verifyCheckOverrides),
+        // Garde-fou « sortie ≥ source » : réglage global (hors préréglages), "off" par défaut.
+        size_guard_mode:          prefs.sizeGuardMode,
+        // Action sur la source après vérification OK : réglage global, "keep" par défaut. Le dossier est
+        // rogné ici (pas à la saisie) ; vide = Rust retombe sur « _originals ».
+        source_action:            prefs.sourceAction,
+        source_move_dir:          prefs.sourceMoveDir.trim(),
+        // Score de qualité (VMAF / SSIM) après encodage : réglage global, "none" par défaut.
+        quality_metric:           prefs.qualityMetric,
+        // Seuil sur le score (off par défaut ; 0 = défaut de la métrique) et contrôle du volume audio.
+        quality_threshold_mode:   prefs.qualityThresholdMode,
+        quality_threshold:        prefs.qualityThreshold,
+        audio_check_enabled:      prefs.audioCheckEnabled,
+      },
+    });
   }
 
   /** Aperçu de la commande FFmpeg d'un fichier, d'après les réglages actuels. */
@@ -415,7 +279,7 @@ function createEncodingStore() {
     f: AppFile,
     outputDir: string,
   ): Promise<{ command: string; multiline: string; warning: string | null }> {
-    return invoke("preview_ffmpeg_command", { job: buildJob(f, uuid(), outputDir) });
+    return invoke("preview_ffmpeg_command", { job: buildJob(f, newJobId(), outputDir) });
   }
 
   /** Renvoie `true` si un lot a réellement démarré, `false` sinon. */
@@ -445,7 +309,7 @@ function createEncodingStore() {
     copyJobIds  = new Set();
 
     const jobs: EncodeJob[] = targetFiles.map((f) => {
-      const id = uuid();
+      const id = newJobId();
       jobIdToPath.set(id, f.path);          // enregistrement dans la map
       pathToJobId.set(f.path, id);
       const job = buildJob(f, id, outputDir);
@@ -471,11 +335,7 @@ function createEncodingStore() {
       "info",
     );
 
-    filesStore.files = filesStore.files.map((f) =>
-      targetFiles.some((t) => t.path === f.path) && f.status === "ready"
-        ? { ...f, status: "queued" }
-        : f,
-    );
+    filesStore.files = markQueued(filesStore.files, new Set(targetFiles.map((f) => f.path)));
     jobs.forEach((j, i) => {
       const name = j.input_path.split(/[\\\/]/).pop() ?? j.input_path;
       log(`  [${i + 1}/${jobs.length}] En file : ${name}`, "info");
@@ -492,52 +352,15 @@ function createEncodingStore() {
       });
       await stats.recordSummary(summary);
 
-      const ok        = summary.files.filter((f) => f.status === "ok").length;
-      const errors    = summary.files.filter((f) => f.status === "error").length;
-      const cancelled = summary.files.filter((f) => f.status === "cancelled").length;
-      const skipped   = summary.files.filter((f) => f.status === "skipped").length;
-      const gain      =
-        summary.total_original_mb > 0
-          ? (
-              ((summary.total_original_mb - summary.total_encoded_mb) /
-                summary.total_original_mb) *
-              100
-            ).toFixed(1)
-          : null;
-      const savedMb = summary.total_original_mb - summary.total_encoded_mb;
-      const dur     = formatDuration(summary.total_secs);
-
-      log(
-        `── Encodage terminé — ${ok}/${jobs.length} réussi${ok > 1 ? "s" : ""}` +
-          (errors    > 0 ? `, ${errors} erreur${errors > 1 ? "s" : ""}`          : "") +
-          (cancelled > 0 ? `, ${cancelled} annulé${cancelled > 1 ? "s" : ""}`   : "") +
-          (skipped   > 0 ? `, ${skipped} ignoré${skipped > 1 ? "s" : ""}`       : "") +
-          (gain ? ` — gain global ${gain}%` : "") +
-          (dur  ? ` — durée ${dur}` : "") +
-          ` ──`,
-        errors > 0 && ok === 0 ? "error" : ok === 0 && skipped > 0 ? "warn" : "success",
-      );
+      const out = summarizeBatch(summary, jobs.length);
+      log(out.logMsg, out.logLevel);
 
       if (!manuallyCancelled) {
         // Les toasts proposent d'ouvrir la synthèse de lot (elle reste aussi accessible depuis le footer).
         const recap = { label: "Récapitulatif", onClick: () => batchSummaryUi.open() };
-        if (errors > 0 && ok === 0)
-          toasts.error(`Batch échoué — ${errors}/${jobs.length} erreurs`, { action: recap });
-        else if (errors > 0 || cancelled > 0 || skipped > 0)
-          toasts.warn(
-            `${ok}/${jobs.length} réussis` +
-              (gain ? ` · −${gain}%` : "") +
-              (errors > 0 ? ` · ${errors} erreur${errors > 1 ? "s" : ""}` : "") +
-              (skipped > 0 ? ` · ${skipped} ignoré${skipped > 1 ? "s" : ""}` : ""),
-            { action: recap },
-          );
-        else
-          toasts.success(
-            `${ok} fichier${ok > 1 ? "s" : ""} encodé${ok > 1 ? "s" : ""}` +
-              (gain ? ` · −${gain}% (${formatMb(savedMb)})` : "") +
-              (dur  ? ` · ${dur}` : ""),
-            { action: recap },
-          );
+        if (out.toast.kind === "error")      toasts.error(out.toast.msg, { action: recap });
+        else if (out.toast.kind === "warn")  toasts.warn(out.toast.msg, { action: recap });
+        else                                 toasts.success(out.toast.msg, { action: recap });
         // Un lot de plusieurs fichiers ouvre la synthèse seul (réglable : Paramètres › Notifications) ;
         // un fichier isolé garde le simple toast.
         if (jobs.length > 1 && prefs.batchSummaryAuto) batchSummaryUi.open();
@@ -588,11 +411,7 @@ function createEncodingStore() {
     );
     const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
 
-    filesStore.files = filesStore.files.map((f) =>
-      saved.has(f.path)
-        ? { ...f, status: "ready" as const, error_msg: undefined, skip_reason: undefined }
-        : f,
-    );
+    filesStore.files = resetToReady(filesStore.files, new Set(saved.keys()));
     // startEncoding ne traite que les « ready » : on restreint le lot aux échecs.
     filesStore.encodeSelectionMode = true;
     filesStore.selectedForEncoding = new Set(saved.keys());
@@ -609,12 +428,7 @@ function createEncodingStore() {
     if (started) return;
 
     // Lot non démarré (espace disque refusé…) : on rétablit l'état d'avant.
-    filesStore.files = filesStore.files.map((f) => {
-      const prev = saved.get(f.path);
-      return prev && f.status === "ready"
-        ? { ...f, status: prev.status, error_msg: prev.error_msg, skip_reason: prev.skip_reason }
-        : f;
-    });
+    filesStore.files = restoreRetryState(filesStore.files, saved);
     filesStore.encodeSelectionMode = prevSel.mode;
     filesStore.selectedForEncoding = prevSel.paths;
   }
@@ -634,9 +448,7 @@ function createEncodingStore() {
 
     const prev = new Map(targets.map((f) => [f.path, { ...f }] as const));
     const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
-    filesStore.files = filesStore.files.map((x) =>
-      prev.has(x.path) ? { ...x, status: "ready" as const, error_msg: undefined, skip_reason: undefined } : x,
-    );
+    filesStore.files = resetToReady(filesStore.files, new Set(prev.keys()));
     filesStore.encodeSelectionMode = true;
     filesStore.selectedForEncoding = new Set(prev.keys());
 
@@ -685,18 +497,9 @@ function createEncodingStore() {
     const prev = { ...f };
     const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
 
-    filesStore.files = filesStore.files.map((x) => {
-      if (x.path !== path) return x;
-      const { result: _r, error_msg: _e, skip_reason: _s, ...rest } = x;
-      const next: AppFile = { ...rest, status: "ready" };
-      if (crf !== undefined && crf !== null) next.crf_override = crf;
-      // Autre préréglage : choix manuel → le fichier sort du pilotage automatique (comme setFilePreset).
-      if (opts.presetId !== undefined) {
-        delete next.preset_auto;
-        if (opts.presetId) next.preset_id = opts.presetId; else delete next.preset_id;
-      }
-      return next;
-    });
+    filesStore.files = filesStore.files.map((x) =>
+      x.path === path ? prepareReencode(x, { crf, presetId: opts.presetId }) : x,
+    );
     // Le nom de sortie dépend du préréglage (codec, conteneur) : on le recalcule avant de lancer.
     if (opts.presetId !== undefined) filesStore.refreshOutputNames();
 
@@ -761,11 +564,7 @@ function createEncodingStore() {
     paused   = false;
     encoding = false;
     // Marquer les fichiers encore en attente / en cours comme "cancelled" (pas "error")
-    filesStore.files = filesStore.files.map((f) =>
-      f.status === "queued" || f.status === "encoding"
-        ? { ...f, status: "cancelled" as const }
-        : f,
-    );
+    filesStore.files = settlePending(filesStore.files, "cancelled");
     log("Encodage annulé par l'utilisateur", "warn");
     toasts.warn("Encodage annulé");
   }
@@ -877,7 +676,7 @@ function createEncodingStore() {
 
           let dir = "";
           if (prefs.subExtractPathMode === "source") {
-            dir = file.path.split(/[\\\/]/).slice(0, -1).join("\\");
+            dir = sourceDir(file.path);
           } else if (prefs.subExtractPathMode === "downloads") {
             try {
               const pathApi = await import("@tauri-apps/api/path");
@@ -888,20 +687,9 @@ function createEncodingStore() {
           } else {
             dir = prefs.subExtractCustomPath || outputDir;
           }
-          dir = dir.replace(/[\\\/]+$/, "");
+          dir = trimDir(dir);
 
-          let baseName = "";
-          if (prefs.subExtractNaming === "source") {
-            baseName =
-              file.path.split(/[\\\/]/).pop()?.replace(/\.[^.]+$/, "") ?? "subtitles";
-          } else {
-            baseName =
-              file.cleaned?.title
-                ? `${file.cleaned.title} ${file.cleaned.season_episode} ${file.cleaned.source}`
-                    .replace(/\s+/g, " ")
-                    .trim()
-                : file.path.split(/[\\\/]/).pop()?.replace(/\.[^.]+$/, "") ?? "subtitles";
-          }
+          const baseName = subtitleBaseName(file, prefs.subExtractNaming);
 
           const activeSubs = filesStore.fileSelSubs.get(file.path) ?? selSubs;
           const extracted: string[] = [];
@@ -915,11 +703,7 @@ function createEncodingStore() {
             }
             if (!activeSubs.has(track.language)) continue;
             // Première piste : `nom.fre.srt` ; suivantes de même langue : `nom.fre.2.srt`, `nom.fre.3.srt`…
-            let outputPath = `${dir}\\${baseName}.${track.language}.${prefs.subExtractFormat}`;
-            for (let n = 2; usedOutputs.has(outputPath.toLowerCase()); n++) {
-              outputPath = `${dir}\\${baseName}.${track.language}.${n}.${prefs.subExtractFormat}`;
-            }
-            usedOutputs.add(outputPath.toLowerCase());
+            const outputPath = uniqueSubtitlePath(usedOutputs, dir, baseName, track.language, prefs.subExtractFormat);
             try {
               await invoke("extract_subtitles", {
                 sourcePath: file.path,

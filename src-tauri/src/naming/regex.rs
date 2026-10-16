@@ -608,13 +608,6 @@ pub static YEAR_PAREN: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"\((19[0-9]{2}|20[0-9]{2})\)").unwrap()
 );
 
-/// Année dans un contexte séparateur (ctx_avant)(année)(ctx_après) — sans lookahead.
-/// groupe 1 = séparateur avant, groupe 2 = année, groupe 3 = séparateur après.
-/// Permet replace_all en restituant "$1$3" pour supprimer l'année sans le contexte.
-pub static YEAR_CTX: Lazy<InnerRegex> = Lazy::new(||
-    InnerRegex::new(r"([\s._\(\[\-])(19[0-9]{2}|20[0-9]{2})([\s._\)\]\-])").unwrap()
-);
-
 // ── Fournisseurs de streaming ─────────────────────────────────────────────
 
 /// Identifiants connus des plateformes de streaming (sigles)

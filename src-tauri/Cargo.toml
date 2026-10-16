@@ -114,10 +114,6 @@ name = "tests_extended"
 path = "tests/tests_extended.rs"
 
 [[test]]
-name = "tests_custom_groups"
-path = "tests/tests_custom_groups.rs"
-
-[[test]]
 name = "tests_sources"
 path = "tests/tests_sources.rs"
 

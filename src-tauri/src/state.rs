@@ -114,7 +114,7 @@ pub static CANCEL: AtomicBool = AtomicBool::new(false);
 /// Distinct de `CANCEL` : la boucle `for` continue vers le fichier suivant,
 /// le statut émis est `"skipped"` (ni erreur, ni annulation globale), et
 /// aucune notification d'erreur Discord n'est envoyée.
-/// Reset à `false` au début de chaque fichier par `media.rs`.
+/// Reset à `false` au début de chaque fichier par `media/mod.rs`.
 /// Ordering : `Release` à l'écriture, `Relaxed` en lecture (même raisonnement que `CANCEL`).
 pub static SKIP: AtomicBool = AtomicBool::new(false);
 
@@ -474,6 +474,17 @@ pub fn kill_ffmpeg_process() -> Option<String> {
     lock_meta().current_out.clone()
 }
 
+/// Libère le chemin de sortie du fichier courant dès que FFmpeg a TERMINÉ avec succès.
+///
+/// `current_out` sert uniquement à `kill_ffmpeg_process` / `cancel_encoding_and_cleanup` pour
+/// supprimer un fichier PARTIEL. Une fois l'encodage réussi, la sortie est complète : les étapes
+/// qui suivent (garde de taille, vérification, volume audio, VMAF/SSIM, action sur la source)
+/// peuvent durer longtemps, et une annulation pendant cette phase ne doit jamais supprimer le
+/// résultat. Idempotent ; ne touche pas aux autres métadonnées (nom du fichier, file d'attente).
+pub fn release_current_output() {
+    lock_meta().current_out = None;
+}
+
 /// Demande l'annulation de l'extraction de sous-titres en cours.
 ///
 /// Positionne `CANCEL_EXTRACTION` à `true`. Le process FFmpeg d'extraction
@@ -639,7 +650,7 @@ pub fn skip_ffmpeg_process() -> bool {
 
     // Marque le fichier courant comme "ignoré volontairement".
     // Pas de CANCEL.store(true) → la boucle for continue vers le fichier suivant.
-    // `media.rs` remet SKIP à false en tête de chaque nouveau fichier.
+    // `media/mod.rs` remet SKIP à false en tête de chaque nouveau fichier.
     //
     // Si l'encodage était en pause, on remet PAUSE à false : le process FFmpeg
     // vient d'être tué, il n'existe plus de process à reprendre. Sans ce reset,

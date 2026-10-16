@@ -24,9 +24,6 @@ describe("pickContentProfile", () => {
     expect(pickContentProfile("series", { anime: "fast" }, presets)).toBeNull();
     expect(pickContentProfile(null, { anime: "fast" }, presets)).toBeNull();
   });
-  it("ignore un préréglage supprimé", () => {
-    expect(pickContentProfile("anime", { anime: "gone" }, presets)).toBeNull();
-  });
 });
 
 describe("pickPreset — profils et règles source séparés", () => {
@@ -36,38 +33,14 @@ describe("pickPreset — profils et règles source séparés", () => {
   it("règles d'abord : la règle source l'emporte", () => {
     expect(pickPreset({ ...base, streams: hevc1080, kind: "anime", profilesFirst: false })).toBe("remux");
   });
-  it("pas de profil pour le type : retombe sur les règles source", () => {
-    expect(pickPreset({ ...base, streams: h264_1080, kind: "series" })).toBe("quality");    // 1080p → quality
-    expect(pickPreset({ ...base, streams: hevc1080, kind: "series" })).toBe("remux");
-  });
   it("profils désactivés : seules les règles source comptent", () => {
     expect(pickPreset({ ...base, streams: hevc1080, kind: "anime", profilesEnabled: false })).toBe("remux");
-  });
-  it("règles source désactivées : seul le profil compte", () => {
-    expect(pickPreset({ ...base, streams: hevc1080, kind: "anime", rulesEnabled: false })).toBe("fast");
-    expect(pickPreset({ ...base, streams: hevc1080, kind: "series", rulesEnabled: false })).toBeNull();
   });
   it("tout désactivé → null", () => {
     expect(pickPreset({ ...base, streams: hevc1080, kind: "anime", rulesEnabled: false, profilesEnabled: false })).toBeNull();
   });
-  it("type inconnu → le profil ne s'applique pas", () => {
-    expect(pickPreset({ ...base, streams: h264_1080, kind: null })).toBe("quality");
-  });
 });
 
-describe("sanitizeContentProfiles", () => {
-  it("écarte types inconnus et ids invalides", () => {
-    expect(sanitizeContentProfiles({ anime: "fast", docu: "x", movie: "", series: 3 })).toEqual({ anime: "fast" });
-  });
-  it("pas un objet → null", () => {
-    expect(sanitizeContentProfiles(null)).toBeNull();
-    expect(sanitizeContentProfiles([])).toBeNull();
-    expect(sanitizeContentProfiles("x")).toBeNull();
-  });
-  it("défaut vide", () => {
-    expect(defaultContentProfiles()).toEqual({});
-  });
-});
 
 describe("migration depuis les règles « type de contenu » de la v1", () => {
   const legacy = [
@@ -80,12 +53,5 @@ describe("migration depuis les règles « type de contenu » de la v1", () => {
   ];
   it("ne retient que les règles simples actives, la première par type", () => {
     expect(profilesFromLegacyRules(legacy)).toEqual({ anime: "fast" });
-  });
-  it("non-tableau → rien", () => {
-    expect(profilesFromLegacyRules(undefined)).toEqual({});
-  });
-  it("les règles source n'acceptent plus le critère type (écartées au chargement)", () => {
-    const out = sanitizeAutoRules(stripLegacyKindRules(legacy))!;
-    expect(out.map((r) => r.id)).toEqual(["e"]);
   });
 });

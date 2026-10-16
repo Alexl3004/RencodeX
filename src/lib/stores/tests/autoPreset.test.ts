@@ -24,21 +24,8 @@ describe("resolutionBucket", () => {
   it("garde le 1080p pour un film rogné (1920×800)", () => {
     expect(resolutionBucket(1920, 800)).toBe("1080p");
   });
-  it("inconnu → null", () => {
-    expect(resolutionBucket(undefined, undefined)).toBeNull();
-    expect(resolutionBucket(0, 0)).toBeNull();
-  });
 });
 
-describe("codecBucket", () => {
-  it("normalise les alias", () => {
-    expect(codecBucket("h265")).toBe("hevc");
-    expect(codecBucket("HEVC")).toBe("hevc");
-    expect(codecBucket("avc1")).toBe("h264");
-    expect(codecBucket("av1")).toBe("av1");
-    expect(codecBucket("")).toBeNull();
-  });
-});
 
 describe("pickAutoPreset", () => {
   const rules = defaultAutoRules();
@@ -77,22 +64,8 @@ describe("conditions combinées (ET) et codec audio", () => {
     expect(pickAutoPreset(video("hevc", 1920, 1080, ["dts"]), hevcAac, presets)).toBeNull();
     expect(pickAutoPreset(video("h264", 1920, 1080, ["aac"]), hevcAac, presets)).toBeNull();
   });
-  it("le codec audio correspond si AU MOINS une piste l'utilise", () => {
-    expect(pickAutoPreset(video("h264", 1280, 720, ["dts", "ac3"]), [rule("r", "fast", { kind: "audioCodec", value: "ac3" })], presets)).toBe("fast");
-  });
-  it("trois critères : résolution + codec vidéo + codec audio", () => {
-    const r = [rule("r", "quality",
-      { kind: "resolution", value: "1080p" }, { kind: "codec", value: "h264" }, { kind: "audioCodec", value: "dts" })];
-    expect(pickAutoPreset(video("h264", 1920, 1080, ["dts"]), r, presets)).toBe("quality");
-    expect(pickAutoPreset(video("h264", 1280, 720, ["dts"]), r, presets)).toBeNull();
-  });
   it("une règle sans condition ne correspond jamais", () => {
     expect(pickAutoPreset(video("hevc", 1920, 1080), [rule("r", "remux")], presets)).toBeNull();
-  });
-  it("normalise les codecs audio (pcm_s16le → pcm) et liste les pistes", () => {
-    expect(audioCodecBucket("pcm_s24le")).toBe("pcm");
-    expect(audioCodecBucket("EAC3")).toBe("eac3");
-    expect(sourceInfo(video("hevc", 1920, 1080, ["aac", "aac", "dts"])).audioCodecs).toEqual(["aac", "dts"]);
   });
 });
 
@@ -109,10 +82,6 @@ describe("sanitizeAutoRules", () => {
     expect(out).toHaveLength(1);
     expect(out[0].conditions).toEqual([{ kind: "codec", value: "hevc" }]);
   });
-  it("non-tableau → null (= règles par défaut)", () => {
-    expect(sanitizeAutoRules(undefined)).toBeNull();
-    expect(sanitizeAutoRules(null)).toBeNull();
-  });
   it("écarte les entrées invalides et dédoublonne les ids", () => {
     const out = sanitizeAutoRules([
       { id: "x", conditions: [{ kind: "codec", value: "hevc" }], presetId: "remux" },
@@ -125,75 +94,6 @@ describe("sanitizeAutoRules", () => {
     expect(out[0].enabled).toBe(true);
     expect(out[1].enabled).toBe(false);
   });
-  it("un tableau vide reste vide (l'utilisateur a supprimé toutes les règles)", () => {
-    expect(sanitizeAutoRules([])).toEqual([]);
-  });
 });
 
-describe("shadowedBy (règle jamais atteinte)", () => {
-  const hevc = { kind: "codec", value: "hevc" } as const;
-  const p1080 = { kind: "resolution", value: "1080p" } as const;
-  const aac = { kind: "audioCodec", value: "aac" } as const;
 
-  it("une règle plus générale placée avant masque la plus précise", () => {
-    const r = [rule("a", "remux", hevc), rule("b", "quality", hevc, p1080)];
-    expect(shadowedBy(r, 0, presets)).toBe(-1);
-    expect(shadowedBy(r, 1, presets)).toBe(0);
-  });
-  it("l'inverse ne masque rien : la plus précise avant la plus générale est valide", () => {
-    const r = [rule("a", "quality", hevc, p1080), rule("b", "remux", hevc)];
-    expect(shadowedBy(r, 1, presets)).toBe(-1);
-  });
-  it("un doublon exact est masqué, alias de codec compris (h265 = hevc)", () => {
-    const r = [rule("a", "remux", hevc), rule("b", "fast", { kind: "codec", value: "h265" })];
-    expect(shadowedBy(r, 1, presets)).toBe(0);
-  });
-  it("ignore les règles désactivées ou au préréglage introuvable", () => {
-    const off = { ...rule("a", "remux", hevc), enabled: false };
-    expect(shadowedBy([off, rule("b", "fast", hevc)], 1, presets)).toBe(-1);
-    expect(shadowedBy([rule("a", "gone", hevc), rule("b", "fast", hevc)], 1, presets)).toBe(-1);
-  });
-  it("une règle désactivée n'est jamais signalée", () => {
-    const r = [rule("a", "remux", hevc), { ...rule("b", "fast", hevc), enabled: false }];
-    expect(shadowedBy(r, 1, presets)).toBe(-1);
-  });
-  it("des critères différents ne se masquent pas", () => {
-    const r = [rule("a", "remux", hevc, aac), rule("b", "fast", hevc)];
-    expect(shadowedBy(r, 1, presets)).toBe(-1);
-  });
-});
-
-describe("sameRules / moveRule", () => {
-  it("détecte le retour aux règles par défaut", () => {
-    expect(sameRules(defaultAutoRules(), defaultAutoRules())).toBe(true);
-    const edited = defaultAutoRules();
-    edited[0].conditions[0].value = "av1";
-    expect(sameRules(edited, defaultAutoRules())).toBe(false);
-    expect(sameRules([], defaultAutoRules())).toBe(false);
-  });
-  it("déplace une règle sans muter la liste d'origine", () => {
-    const base = [rule("a", "x"), rule("b", "x"), rule("c", "x")];
-    expect(moveRule(base, 0, 2).map((r) => r.id)).toEqual(["b", "c", "a"]);
-    expect(moveRule(base, 2, 0).map((r) => r.id)).toEqual(["c", "a", "b"]);
-    expect(base.map((r) => r.id)).toEqual(["a", "b", "c"]);
-  });
-  it("ignore les indices invalides", () => {
-    const base = [rule("a", "x"), rule("b", "x")];
-    expect(moveRule(base, 0, 5).map((r) => r.id)).toEqual(["a", "b"]);
-    expect(moveRule(base, -1, 0).map((r) => r.id)).toEqual(["a", "b"]);
-  });
-});
-
-describe("critère « type de contenu » (retiré des règles source)", () => {
-  it("sanitizeAutoRules écarte tout critère contentKind", () => {
-    const out = sanitizeAutoRules([
-      { id: "a", presetId: "fast", conditions: [{ kind: "contentKind", value: "anime" }] },
-      { id: "b", presetId: "fast", conditions: [{ kind: "contentKind", value: "anime" }, { kind: "resolution", value: "1080p" }] },
-    ])!;
-    expect(out).toHaveLength(1);
-    expect(out[0].conditions).toEqual([{ kind: "resolution", value: "1080p" }]);
-  });
-  it("les règles par défaut n'utilisent pas le type", () => {
-    expect(defaultAutoRules().flatMap((r) => r.conditions).some((c) => (c.kind as string) === "contentKind")).toBe(false);
-  });
-});

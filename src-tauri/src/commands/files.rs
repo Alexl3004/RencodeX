@@ -84,9 +84,15 @@ fn scan_dir_blocking(
     scan_id: &str,
     dir: &str,
     exts: &[String],
+    move_dir: &str,
 ) -> Vec<String> {
     use jwalk::WalkDir;
     use std::time::Instant;
+
+    // Le dossier de déplacement des originaux (« Déplacer » après vérification) est ignoré : sinon
+    // un rescan remet les originaux dans la file. Filtré sur les enfants, donc la racine scannée
+    // elle-même reste scannée si l'utilisateur la choisit explicitement.
+    let skip_dir = move_dir.to_string();
 
     let mut results = Vec::new();
     let mut last_emit = Instant::now();
@@ -94,6 +100,15 @@ fn scan_dir_blocking(
     for entry in WalkDir::new(dir)
         .max_depth(MAX_SCAN_DEPTH)
         .skip_hidden(false)
+        .process_read_dir(move |_depth, _path, _state, children| {
+            children.retain(|child| match child {
+                Ok(e) => {
+                    !(e.file_type().is_dir()
+                        && crate::services::source_action::is_move_dir(&e.path(), &skip_dir))
+                }
+                Err(_) => true,
+            });
+        })
         .into_iter()
         .flatten()
     {
@@ -159,8 +174,9 @@ pub async fn scan_folder(
     scan_id: String,
 ) -> Result<Vec<String>, String> {
     let exts: Vec<String> = extensions.iter().map(|e| e.to_lowercase()).collect();
+    let move_dir = super::settings::load_encoding_prefs().source_move_dir;
     tauri::async_runtime::spawn_blocking(move || {
-        scan_dir_blocking(&app, &scan_id, &folder, &exts)
+        scan_dir_blocking(&app, &scan_id, &folder, &exts, &move_dir)
     })
     .await
     .map_err(|e| format!("Erreur interne du scan : {}", e))
@@ -178,12 +194,13 @@ pub async fn expand_dropped_paths(
     extensions: Vec<String>,
 ) -> Result<Vec<String>, String> {
     let exts: Vec<String> = extensions.iter().map(|e| e.to_lowercase()).collect();
+    let move_dir = super::settings::load_encoding_prefs().source_move_dir;
     tauri::async_runtime::spawn_blocking(move || {
         let mut seen = std::collections::HashSet::new();
         let mut out = Vec::new();
         for p in paths {
             let expanded = if std::path::Path::new(&p).is_dir() {
-                scan_dir_blocking(&app, "drop", &p, &exts)
+                scan_dir_blocking(&app, "drop", &p, &exts, &move_dir)
             } else {
                 vec![p]
             };

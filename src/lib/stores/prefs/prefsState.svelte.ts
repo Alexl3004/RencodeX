@@ -1,0 +1,228 @@
+// prefsState.svelte.ts — état réactif des préférences.
+//
+// Tout l'état vit dans UN objet `$state`, passé en paramètre aux modules de méthodes
+// (encodePresets, audioPresets, setters, reset, serialization). Les modules lisent et
+// modifient `s.xxx` directement : la réactivité Svelte suit les propriétés de cet objet,
+// exactement comme elle suivait les anciennes variables locales du store.
+
+import type {
+  VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
+  QualityThresholdMode, VerifyCheckOverrides,
+  YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode,
+  CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
+  MultipassMode, ContainerFormat, TitleMode, EncoderTagMode, TrackTitleMode, ChaptersMode,
+  MetadataMode, AttachmentsMode, SubExtractFormat, SubExtractNaming, SubExtractPathMode,
+  EncodePreset, AudioPreset, SubtitleCodecRules, NamingTemplate, LangTagMapping,
+} from "../types";
+import { defaultLangTagMapping } from "../files/langTags";
+import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
+import { defaultAudioRules as makeDefaultAudioRules, type DefaultAudioRules } from "../encoding/defaultAudio";
+import { DEFAULT_VERIFY_TOL_PCT, DEFAULT_VERIFY_TOL_SECS } from "../encoding/verify";
+import { DEFAULT_SIZE_GUARD_MODE } from "../encoding/sizeGuard";
+import { DEFAULT_QUALITY_METRIC, DEFAULT_QUALITY_THRESHOLD_MODE } from "../encoding/qualityMetric";
+import { DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR } from "../encoding/sourceAction";
+import {
+  DEFAULT_CHAPTERS_MODE, DEFAULT_METADATA_MODE, DEFAULT_ATTACHMENTS_MODE,
+  DEFAULT_ENCODER_TAG, DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
+} from "../encoding/outputMetadata";
+import { defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
+import { defaultContentProfiles, type ContentProfiles } from "../encoding/contentProfiles";
+import { AUDIO_RULES_SMART, SUB_RULES_DEFAULT } from "./builtinPresets";
+import {
+  loadBuiltinOverrides, loadCustomEncodePresets, loadHiddenBuiltinIds,
+  readActivePresetId, readDefaultPresetId,
+} from "./persistence";
+
+export interface PrefsState {
+  // Encodage
+  crf: number;
+  preset: string;
+  /** Préréglage point de départ (nouvelle session, « Réinitialiser »). */
+  defaultPresetId: string;
+  /** Ids des préréglages intégrés masqués ("supprimés"). */
+  hiddenBuiltinIds: Set<string>;
+  /** Patchs appliqués aux préréglages intégrés ("modifiés"). */
+  builtinOverrides: Record<string, Partial<EncodePreset>>;
+  /** Préréglage actif (null = paramètres personnalisés). */
+  activePresetId: string | null;
+
+  // Nommage
+  seasonEpisodeFormat: SeasonEpisodeFormat;
+  episodeFormat: EpisodeOnlyFormat;
+  tagOrder: TagId[];
+  disabledTags: Set<TagId>;
+  resolutionCase: ResolutionCase;
+  titleCase: TitleCaseMode;
+  codecFormat: CodecFormat;
+  sourceCase: SourceCase;
+  yearFormat: YearFormat;
+  webSourceFormat: WebSourceFormat;
+  tagSeparator: TagSeparator;
+  providerCase: ProviderCase;
+  team: string;
+  keepJapaneseVer: boolean;
+  preserveDv: boolean;
+  onOutputExists: OutputExistsPolicy;
+  langOrder: string[];
+  defaultAudioLangs: string[];
+  defaultSubLangs: string[];
+  /** "" = inchangé, "__none__" = aucune, ou code langue. */
+  defaultSubLang: string;
+  defaultAudio: DefaultAudioRules;
+  langTagMapping: LangTagMapping;
+  namingTemplates: NamingTemplate;
+  useTemplate: boolean;
+
+  // Audio / vidéo
+  videoMode: VideoMode;
+  audioCodecRules: AudioCodecRules;
+  subtitleCodecRules: SubtitleCodecRules;
+  audioBitrate: number;
+  spatialAq: boolean;
+  temporalAq: boolean;
+  aqStrength: number;
+  multipass: MultipassMode;
+  container: ContainerFormat;
+  titleMode: TitleMode;
+  encoderTag: EncoderTagMode;
+  trackTitleMode: TrackTitleMode;
+  chaptersMode: ChaptersMode;
+  metadataMode: MetadataMode;
+  attachmentsMode: AttachmentsMode;
+
+  // Vérification / garde-fous (globaux, hors préréglages)
+  verifyEnabled: boolean;
+  verifyDurationTolSecs: number;
+  verifyDurationTolPct: number;
+  verifyCheckOverrides: VerifyCheckOverrides;
+  sizeGuardMode: SizeGuardMode;
+  sourceAction: SourceAction;
+  sourceMoveDir: string;
+  qualityMetric: QualityMetric;
+  qualityThresholdMode: QualityThresholdMode;
+  qualityThreshold: number;
+  audioCheckEnabled: boolean;
+
+  // Préréglages créés par l'utilisateur
+  customPresets: EncodePreset[];
+  customAudioPresets: AudioPreset[];
+  /**
+   * Faux tant que `load()` n'a pas lu (ou migré) la valeur du backend : d'ici là on
+   * envoie `null` pour ne rien écraser.
+   */
+  audioPresetsReady: boolean;
+
+  // Extraction sous-titres
+  subExtractFormat: SubExtractFormat;
+  subExtractNaming: SubExtractNaming;
+  subExtractPathMode: SubExtractPathMode;
+  subExtractCustomPath: string;
+  showExtractButton: boolean;
+  batchSummaryAuto: boolean;
+
+  // Attribution automatique des préréglages
+  autoPresetEnabled: boolean;
+  autoPresetRules: AutoPresetRule[];
+  contentProfilesEnabled: boolean;
+  contentProfilesFirst: boolean;
+  contentProfiles: ContentProfiles;
+}
+
+/** Crée l'état réactif avec les valeurs de départ (préférences localStorage déjà relues). */
+export function createPrefsState(): PrefsState {
+  const initialDefaultPresetId = readDefaultPresetId();
+
+  const s = $state<PrefsState>({
+    crf: 28,
+    preset: "p5",
+    defaultPresetId: initialDefaultPresetId,
+    hiddenBuiltinIds: loadHiddenBuiltinIds(),
+    builtinOverrides: loadBuiltinOverrides(),
+    // Valeur stockée : absente = jamais choisi (préréglage par défaut), "custom" = paramètres
+    // avancés, sinon id d'un préréglage.
+    activePresetId: readActivePresetId(initialDefaultPresetId),
+
+    seasonEpisodeFormat: "S01E01",
+    // Format des épisodes SANS saison détectée (ex: "One Piece EP1180").
+    episodeFormat: "EP1180",
+    tagOrder: [...DEFAULT_TAG_ORDER],
+    disabledTags: new Set<TagId>(),
+    resolutionCase: "upper",
+    titleCase: "original",
+    codecFormat: "H265",
+    sourceCase: "original",
+    yearFormat: "parentheses",
+    webSourceFormat: "WEB-DL",
+    tagSeparator: " ",
+    providerCase: "original",
+    team: "",
+    keepJapaneseVer: false,
+    preserveDv: false,
+    // Sortie déjà existante : ignorer (défaut) | écraser | numéroter « nom (1).mkv ».
+    onOutputExists: "skip",
+    langOrder: [...LANG_ORDER],
+    defaultAudioLangs: ["fre", "eng", "jpn"],
+    defaultSubLangs: ["fre"],
+    defaultSubLang: "",
+    // Piste audio marquée « par défaut » dans la sortie, selon le type de contenu.
+    defaultAudio: makeDefaultAudioRules(),
+    // Tags de langue personnalisables (VF/VFQ/VOSTFR/MULTI…) : règles + alias de région.
+    langTagMapping: defaultLangTagMapping(),
+    // Template de nommage libre (remplace tagOrder/disabledTags quand activé).
+    namingTemplates: { ...DEFAULT_TEMPLATES },
+    useTemplate: false,
+
+    videoMode: "encode",
+    audioCodecRules: { ...AUDIO_RULES_SMART },
+    subtitleCodecRules: { ...SUB_RULES_DEFAULT },
+    audioBitrate: 192,
+    spatialAq: false,
+    temporalAq: false,
+    aqStrength: 8,
+    multipass: "disabled",
+    container: "mkv",
+    // Métadonnées de sortie : défauts = comportement historique.
+    titleMode: DEFAULT_TITLE_MODE,
+    encoderTag: DEFAULT_ENCODER_TAG,
+    trackTitleMode: DEFAULT_TRACK_TITLE_MODE,
+    chaptersMode: DEFAULT_CHAPTERS_MODE,
+    metadataMode: DEFAULT_METADATA_MODE,
+    attachmentsMode: DEFAULT_ATTACHMENTS_MODE,
+
+    // Désactivée par défaut = comportement historique.
+    verifyEnabled: false,
+    verifyDurationTolSecs: DEFAULT_VERIFY_TOL_SECS,
+    verifyDurationTolPct: DEFAULT_VERIFY_TOL_PCT,
+    // Réglage par critère (ignorer / avertissement / échec). Vide = comportement d'origine.
+    verifyCheckOverrides: {},
+    sizeGuardMode: DEFAULT_SIZE_GUARD_MODE,
+    sourceAction: DEFAULT_SOURCE_ACTION,
+    sourceMoveDir: DEFAULT_SOURCE_MOVE_DIR,
+    qualityMetric: DEFAULT_QUALITY_METRIC,
+    // "off" = le score n'est qu'affiché ; 0 = seuil par défaut de la métrique.
+    qualityThresholdMode: DEFAULT_QUALITY_THRESHOLD_MODE,
+    qualityThreshold: 0,
+    // Contrôle du volume audio de sortie. Désactivé par défaut : décode tout l'audio.
+    audioCheckEnabled: false,
+
+    customPresets: typeof localStorage !== "undefined" ? loadCustomEncodePresets() : [],
+    customAudioPresets: [],
+    audioPresetsReady: false,
+
+    subExtractFormat: "srt",
+    subExtractNaming: "source",
+    subExtractPathMode: "source",
+    subExtractCustomPath: "",
+    showExtractButton: true,
+    // Synthèse de fin de lot : s'ouvre seule (lots de plusieurs fichiers) ou à la demande.
+    batchSummaryAuto: true,
+
+    autoPresetEnabled: true,
+    autoPresetRules: defaultAutoRules(),
+    // Profils par type de contenu : mécanisme séparé des règles source ci-dessus.
+    contentProfilesEnabled: false,
+    contentProfilesFirst: true,
+    contentProfiles: defaultContentProfiles(),
+  });
+  return s;
+}

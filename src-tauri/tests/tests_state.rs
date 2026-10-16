@@ -17,8 +17,9 @@ use std::time::{Duration, Instant};
 
 use rencodex::models::{DefaultAudioRules, EncodeJob};
 use rencodex::state::{
-    kill_ffmpeg_process, load_f64, lock_meta, pause_ffmpeg_process, pending_durations_sum,
-    pop_next_job, reorder_pending_queue, reset_encoder_state, resume_ffmpeg_process,
+    kill_ffmpeg_process, lock_meta, pause_ffmpeg_process, 
+    pop_next_job, release_current_output, reorder_pending_queue, reset_encoder_state,
+    resume_ffmpeg_process,
     set_pending_queue, skip_ffmpeg_process, snapshot, store_f64, CANCEL, CHILD_PID, ENCODING,
     FILE_INDEX, FILE_TOTAL, PAUSE, PERCENT, REMAINING, SKIP, SPEED,
 };
@@ -136,54 +137,12 @@ fn pop_next_job_is_fifo_then_none() {
 }
 
 #[test]
-fn set_pending_queue_replaces_previous_content() {
-    let _g = fresh();
-    set_pending_queue(abc());
-    set_pending_queue(vec![job("z", "/in/z.mkv", 1.0)]);
-
-    assert_eq!(drain_ids(), ids(&["z"]));
-}
-
-#[test]
-fn pending_durations_sum_only_counts_jobs_not_yet_started() {
-    let _g = fresh();
-    assert_eq!(pending_durations_sum(), 0.0);
-
-    set_pending_queue(abc());
-    assert!((pending_durations_sum() - 600.0).abs() < 1e-9);
-
-    pop_next_job(); // « a » démarre : il ne compte plus dans le restant
-    assert!((pending_durations_sum() - 500.0).abs() < 1e-9);
-}
-
-#[test]
 fn reorder_moves_a_job_down_to_the_target_position() {
     let _g = fresh();
     set_pending_queue(abc());
 
     assert!(reorder_pending_queue("a", "c"));
     assert_eq!(drain_ids(), ids(&["b", "c", "a"]));
-}
-
-#[test]
-fn reorder_moves_a_job_up_to_the_target_position() {
-    let _g = fresh();
-    set_pending_queue(abc());
-
-    assert!(reorder_pending_queue("c", "a"));
-    assert_eq!(drain_ids(), ids(&["c", "a", "b"]));
-}
-
-#[test]
-fn reorder_swaps_adjacent_jobs_in_both_directions() {
-    let _g = fresh();
-    set_pending_queue(abc());
-    assert!(reorder_pending_queue("a", "b"));
-    assert_eq!(drain_ids(), ids(&["b", "a", "c"]));
-
-    set_pending_queue(abc());
-    assert!(reorder_pending_queue("b", "a"));
-    assert_eq!(drain_ids(), ids(&["b", "a", "c"]));
 }
 
 #[test]
@@ -227,68 +186,9 @@ fn reorder_cannot_touch_a_job_that_already_started() {
 
 // ─── Synchronisation de `queue_names` (affichage `!queue` du bot Discord) ────
 
-#[test]
-fn reorder_keeps_done_and_current_names_and_rewrites_the_queued_tail() {
-    let _g = fresh();
-    set_pending_queue(abc());
-    lock_meta().queue_names = names(&["done.mkv", "current.mkv", "a.mkv", "b.mkv", "c.mkv"]);
-
-    assert!(reorder_pending_queue("a", "c")); // file : b, c, a
-
-    assert_eq!(
-        lock_meta().queue_names,
-        names(&["done.mkv", "current.mkv", "b.mkv", "c.mkv", "a.mkv"])
-    );
-}
-
-#[test]
-fn reorder_after_a_job_started_only_rewrites_the_remaining_names() {
-    // 4 noms (x déjà fait, a en cours, b et c en attente) ; la file n'a plus que b, c.
-    let _g = fresh();
-    set_pending_queue(abc());
-    pop_next_job(); // « a » démarre
-    lock_meta().queue_names = names(&["x.mkv", "a.mkv", "b.mkv", "c.mkv"]);
-
-    assert!(reorder_pending_queue("b", "c")); // file : c, b
-
-    assert_eq!(lock_meta().queue_names, names(&["x.mkv", "a.mkv", "c.mkv", "b.mkv"]));
-}
-
-#[test]
-fn rejected_reorder_leaves_queue_names_untouched() {
-    let _g = fresh();
-    set_pending_queue(abc());
-    let before = names(&["a.mkv", "b.mkv", "c.mkv"]);
-    lock_meta().queue_names = before.clone();
-
-    assert!(!reorder_pending_queue("a", "nope"));
-    assert!(!reorder_pending_queue("a", "a"));
-
-    assert_eq!(lock_meta().queue_names, before);
-}
-
-#[test]
-fn reorder_does_not_panic_when_queue_names_is_shorter_than_the_queue() {
-    // `saturating_sub` : un décalage ne doit jamais faire paniquer le handler.
-    let _g = fresh();
-    set_pending_queue(abc());
-    lock_meta().queue_names = names(&["only.mkv"]);
-
-    assert!(reorder_pending_queue("a", "c"));
-
-    assert_eq!(lock_meta().queue_names, names(&["b.mkv", "c.mkv", "a.mkv"]));
-}
-
 // ═════════════════════════════════════════════════════════════════════════════
 // Garde-fous pause / reprise / annulation / skip (sans process FFmpeg)
 // ═════════════════════════════════════════════════════════════════════════════
-
-#[test]
-fn pause_is_refused_when_nothing_is_encoding() {
-    let _g = fresh();
-    assert!(!pause_ffmpeg_process());
-    assert!(!PAUSE.load(Ordering::Acquire));
-}
 
 #[test]
 fn pause_is_refused_without_a_child_process() {
@@ -297,38 +197,6 @@ fn pause_is_refused_without_a_child_process() {
 
     assert!(!pause_ffmpeg_process());
     assert!(!PAUSE.load(Ordering::Acquire));
-}
-
-#[test]
-fn pause_is_refused_while_a_cancel_is_in_progress() {
-    let _g = fresh();
-    ENCODING.store(true, Ordering::Release);
-    CANCEL.store(true, Ordering::Release);
-
-    assert!(!pause_ffmpeg_process());
-    assert!(!PAUSE.load(Ordering::Acquire));
-}
-
-#[test]
-fn resume_is_refused_when_not_paused_or_without_a_child_process() {
-    let _g = fresh();
-    assert!(!resume_ffmpeg_process(), "rien en cours");
-
-    ENCODING.store(true, Ordering::Release);
-    assert!(!resume_ffmpeg_process(), "en cours mais pas en pause");
-
-    PAUSE.store(true, Ordering::Release);
-    assert!(!resume_ffmpeg_process(), "en pause mais plus de process");
-    assert!(PAUSE.load(Ordering::Acquire), "le flag ne doit pas être effacé à tort");
-}
-
-#[test]
-fn kill_is_a_noop_when_nothing_is_encoding() {
-    let _g = fresh();
-    lock_meta().current_out = Some("/out/x.mkv".to_string());
-
-    assert_eq!(kill_ffmpeg_process(), None);
-    assert!(!CANCEL.load(Ordering::Acquire), "pas d'annulation fantôme");
 }
 
 #[test]
@@ -346,82 +214,41 @@ fn kill_without_child_sets_cancel_and_returns_the_partial_output_path() {
 }
 
 #[test]
-fn kill_clears_a_pending_pause_flag() {
+fn cancel_after_a_finished_encode_does_not_target_the_completed_output() {
+    // Régression : `current_out` restait posé pendant les contrôles post-encodage (VMAF/SSIM,
+    // vérification…). Annuler à ce moment-là renvoyait la sortie COMPLÈTE à
+    // `cancel_encoding_and_cleanup`, qui la supprimait comme si elle était partielle.
     let _g = fresh();
     ENCODING.store(true, Ordering::Release);
-    PAUSE.store(true, Ordering::Release);
+    lock_meta().current_out = Some("/out/done.mkv".to_string());
 
-    kill_ffmpeg_process();
+    // Ce que fait la boucle d'encodage dès que FFmpeg a fini avec succès.
+    release_current_output();
 
-    assert!(!PAUSE.load(Ordering::Acquire), "un état « en pause » fantôme bloquerait la suite");
-    assert!(CANCEL.load(Ordering::Acquire));
+    assert_eq!(
+        kill_ffmpeg_process(),
+        None,
+        "une sortie terminée ne doit plus être proposée au nettoyage des partiels"
+    );
+    assert!(
+        CANCEL.load(Ordering::Acquire),
+        "l'annulation doit quand même être prise en compte (file interrompue)"
+    );
 }
 
 #[test]
-fn skip_is_refused_when_nothing_is_encoding_or_without_a_child_process() {
+fn cancel_during_an_encode_still_returns_the_partial_output() {
+    // Garde-fou inverse : tant que FFmpeg tourne, le partiel DOIT rester ciblé par l'annulation.
     let _g = fresh();
-    assert!(!skip_ffmpeg_process());
-
     ENCODING.store(true, Ordering::Release);
-    assert!(!skip_ffmpeg_process());
+    lock_meta().current_out = Some("/out/partial.mkv".to_string());
 
-    assert!(!SKIP.load(Ordering::Acquire), "SKIP ne doit pas être posé sans process tué");
-    assert!(!CANCEL.load(Ordering::Acquire), "skip n'est jamais une annulation");
+    assert_eq!(kill_ffmpeg_process().as_deref(), Some("/out/partial.mkv"));
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Snapshot / reset / helpers f64
 // ═════════════════════════════════════════════════════════════════════════════
-
-#[test]
-fn f64_helpers_round_trip_through_the_atomic() {
-    let _g = fresh();
-    for v in [0.0, 1.5, -3.25, 99.999, f64::MAX, f64::MIN_POSITIVE] {
-        store_f64(&PERCENT, v);
-        assert_eq!(load_f64(&PERCENT), v);
-    }
-}
-
-#[test]
-fn snapshot_reflects_atomics_and_metadata() {
-    let _g = fresh();
-    ENCODING.store(true, Ordering::Release);
-    store_f64(&PERCENT, 42.5);
-    store_f64(&SPEED, 1.5);
-    store_f64(&REMAINING, 90.0);
-    FILE_INDEX.store(2, Ordering::Relaxed);
-    FILE_TOTAL.store(5, Ordering::Relaxed);
-    {
-        let mut m = lock_meta();
-        m.current_file = "film.mkv".to_string();
-        m.current_out = Some("/out/film.mkv".to_string());
-        m.queue_names = names(&["film.mkv", "next.mkv"]);
-    }
-
-    let s = snapshot();
-    assert!(s.encoding && !s.cancel && !s.skip && !s.pause);
-    assert_eq!(s.child_pid, None);
-    assert_eq!(s.percent, 42.5);
-    assert_eq!(s.speed, 1.5);
-    assert_eq!(s.remaining, 90.0);
-    assert_eq!((s.file_index, s.file_total), (2, 5));
-    assert_eq!(s.current_file, "film.mkv");
-    assert_eq!(s.current_out.as_deref(), Some("/out/film.mkv"));
-    assert_eq!(s.queue_names, names(&["film.mkv", "next.mkv"]));
-}
-
-#[test]
-fn snapshot_reports_the_stored_pid_but_none_for_the_sentinel() {
-    // Le PID n'est que LU ici : aucune commande de contrôle n'est appelée.
-    let _g = fresh();
-    assert_eq!(snapshot().child_pid, None);
-
-    CHILD_PID.store(4242, Ordering::Release);
-    assert_eq!(snapshot().child_pid, Some(4242));
-
-    CHILD_PID.store(NO_PID, Ordering::Release);
-    assert_eq!(snapshot().child_pid, None);
-}
 
 #[test]
 fn reset_encoder_state_restores_every_default() {

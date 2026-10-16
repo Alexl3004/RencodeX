@@ -1,12 +1,13 @@
-<svelte:head>
-  <script type="module" src="https://cdn.jsdelivr.net/npm/ldrs/dist/auto/dot-wave.js"></script>
-</svelte:head>
-
 <script lang="ts">
-  import { Check, X, Send, ToggleLeft, ToggleRight, ChevronDown, Settings2 } from "@lucide/svelte";
+  import { Check, X, Send, ToggleLeft, ToggleRight, ChevronDown, Settings2, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert } from "@lucide/svelte";
+  import { invoke } from "@tauri-apps/api/core";
+  // Spinner : paquet npm `ldrs` (fonctionne hors ligne, contrairement au CDN jsdelivr).
+  import { dotWave } from "ldrs";
   import NotifRow from "./NotifRow.svelte";
 
-  type FieldDef = { id: string; label: string };
+  dotWave.register();
+
+  type FieldDef = { id: string; label: string; default?: boolean };
 
   type SavedConfig = {
     discord_bot_token: string;
@@ -34,14 +35,14 @@
     notifType: string;
     label: string;
     desc: string;
-    icon: string;
+    icon: typeof Check;
     embedTitle: string;
   }> = [
-    { key: "discord_notify_start",     notifType: "start",     label: "Démarrage",   desc: "Au lancement",          icon: "🎬", embedTitle: "🎬 Encodage démarré"  },
-    { key: "discord_notify_file_done", notifType: "file_done", label: "Fichier",     desc: "Après chaque fichier",  icon: "✅", embedTitle: "✅ Fichier encodé"    },
-    { key: "discord_notify_progress",  notifType: "progress",  label: "Progression", desc: "Mise à jour périodique",icon: "📈", embedTitle: "📈 Encodage en cours" },
-    { key: "discord_notify_summary",   notifType: "summary",   label: "Résumé",      desc: "Bilan de session",      icon: "🏁", embedTitle: "✅ Encodage terminé"  },
-    { key: "discord_notify_error",     notifType: "error",     label: "Erreur",      desc: "En cas d'échec",        icon: "⚠️", embedTitle: "❌ Erreur d'encodage" },
+    { key: "discord_notify_start",     notifType: "start",     label: "Démarrage",   desc: "Au lancement",          icon: Clapperboard, embedTitle: "Encodage démarré"  },
+    { key: "discord_notify_file_done", notifType: "file_done", label: "Fichier",     desc: "Après chaque fichier",  icon: CircleCheck, embedTitle: "Fichier encodé"    },
+    { key: "discord_notify_progress",  notifType: "progress",  label: "Progression", desc: "Mise à jour périodique",icon: TrendingUp, embedTitle: "Encodage en cours" },
+    { key: "discord_notify_summary",   notifType: "summary",   label: "Résumé",      desc: "Bilan de session",      icon: Flag, embedTitle: "Encodage terminé"  },
+    { key: "discord_notify_error",     notifType: "error",     label: "Erreur",      desc: "En cas d'échec",        icon: TriangleAlert, embedTitle: "Erreur d'encodage" },
   ];
 
   let {
@@ -50,6 +51,7 @@
     catalog,
     testing,
     testResult,
+    testMessage = null,
     onTestDiscord,
     onToggleField,
     onToggleAllFields,
@@ -61,6 +63,8 @@
     catalog: Record<string, FieldDef[]>;
     testing: boolean;
     testResult: "ok" | "error" | null;
+    /** Détail du dernier test global (nombre d'exemples envoyés, ou erreur renvoyée par Discord). */
+    testMessage?: string | null;
     onTestDiscord: () => void;
     onToggleField: (notifType: string, fieldId: string) => void;
     onToggleAllFields: (notifType: string, enable: boolean) => void;
@@ -74,13 +78,28 @@
     !!effective?.discord_token_set && !form.discord_bot_token.trim()
   );
 
+  // L'envoi d'un exemple exige un token ET un salon de logs (saisis, ou fournis par l'environnement).
   let canTest = $derived(
-    !form.discord_bot_token.trim() ? !!effective?.discord_token_set : true
+    (!!form.discord_bot_token.trim() || !!effective?.discord_token_set) &&
+      (!!form.discord_log_channel_id.trim() || !!effective?.discord_log_channel_id)
   );
 
   let activeCount = $derived(
     NOTIF_ROWS.filter(r => (form as any)[r.key] as boolean).length
   );
+
+  /** Envoie dans le salon de logs un exemple du type demandé, avec la config affichée (même non sauvegardée). */
+  async function sendExample(notifType: string): Promise<void> {
+    await invoke("send_discord_test_notification", {
+      botToken: form.discord_bot_token,
+      logChannelId: form.discord_log_channel_id,
+      notifType,
+      fields:
+        form.discord_fields[notifType] ??
+        (catalog[notifType] ?? []).filter((f) => f.default !== false).map((f) => f.id),
+      note: form.discord_custom_notes[notifType] ?? "",
+    });
+  }
 
   let openRow = $state<string | null>(null);
 
@@ -154,7 +173,7 @@
               onclick={() => toggleRow(row.notifType)}
               aria-expanded={isOpen}
             >
-              <span class="row-icon">{row.icon}</span>
+              <span class="row-icon"><row.icon class="w-4 h-4" /></span>
               <span class="row-label" class:label-on={isOn}>{row.label}</span>
               <span class="row-desc">{row.desc}</span>
               <Settings2 class="w-3 h-3 row-settings-icon {isOpen ? 'settings-open' : ''}" />
@@ -178,6 +197,8 @@
                 {onToggleAllFields}
                 {onInsertVariable}
                 onProgressIntervalChange={(val) => { form.discord_progress_interval = val; }}
+                {canTest}
+                onTest={sendExample}
                 bind:textareaRef={textareaRefs[row.notifType]}
               />
             </div>
@@ -194,7 +215,10 @@
   {:else}
     <button
       onclick={onTestDiscord}
-      disabled={testing || !canTest}
+      disabled={testing || !canTest || activeCount === 0}
+      title={activeCount === 0
+        ? "Activez au moins un type de notification"
+        : "Poste dans le salon de logs un exemple de chaque notification activée"}
       class="test-btn"
       class:btn-ok={testResult === "ok"}
       class:btn-err={testResult === "error"}
@@ -207,9 +231,12 @@
       {:else if testResult === "error"}
         <X class="w-3.5 h-3.5" /><span>ÉCHEC</span>
       {:else}
-        <Send class="w-3.5 h-3.5" /><span>TESTER LA NOTIFICATION</span>
+        <Send class="w-3.5 h-3.5" /><span>TESTER LES NOTIFICATIONS ACTIVES</span>
       {/if}
     </button>
+    {#if testMessage}
+      <p class="test-message" class:test-message--err={testResult === "error"} role="status">{testMessage}</p>
+    {/if}
   {/if}
 
 </section>
@@ -386,6 +413,8 @@
   }
 
   .row-icon {
+    display: inline-flex;
+    color: var(--color-accent);
     font-size: var(--fs-md);
     line-height: 1;
     flex-shrink: 0;
@@ -523,4 +552,14 @@
   .skel-badge { width: 48px; height: 20px; border-radius: 999px; }
   .skel-row   { height: 38px; }
   .skel-btn   { height: 36px; }
+
+  .test-message {
+    margin: -4px 0 0;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.5;
+    color: var(--color-subtext);
+    word-break: break-word;
+  }
+  .test-message--err { color: var(--color-danger); }
 </style>

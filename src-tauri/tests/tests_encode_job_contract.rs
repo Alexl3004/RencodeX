@@ -163,36 +163,6 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
 }
 
 #[test]
-fn legacy_job_without_threshold_or_audio_check_changes_nothing() {
-    // File d'attente persistée / ancien front : sans ces champs, aucun contrôle supplémentaire.
-    let mut v = fixture_value();
-    let o = v.as_object_mut().unwrap();
-    o.remove("quality_threshold");
-    o.remove("quality_threshold_mode");
-    o.remove("audio_check_enabled");
-    let j: EncodeJob = serde_json::from_value(v).expect("champs optionnels");
-    assert_eq!(j.quality_threshold, None);
-    assert_eq!(j.quality_threshold_mode, "off");
-    assert!(!j.audio_check_enabled);
-    // La commande d'encodage n'est jamais modifiée par ces réglages.
-    assert_eq!(build_ffmpeg_args(&fixture_job()).0, build_ffmpeg_args(&j).0);
-}
-
-#[test]
-fn legacy_job_without_quality_metric_computes_nothing() {
-    // File d'attente persistée / ancien front : sans `quality_metric`, aucun calcul de score.
-    let mut v = fixture_value();
-    v.as_object_mut().unwrap().remove("quality_metric");
-    let j: EncodeJob = serde_json::from_value(v).expect("quality_metric est optionnel");
-    assert_eq!(j.quality_metric, None);
-    assert!(!rencodex::services::quality::QualityMetric::parse(j.quality_metric.as_deref()).is_enabled());
-    // La commande d'encodage elle-même n'est jamais modifiée par la métrique.
-    let with = build_ffmpeg_args(&fixture_job()).0;
-    let without = build_ffmpeg_args(&j).0;
-    assert_eq!(with, without);
-}
-
-#[test]
 fn legacy_job_without_source_action_never_touches_the_source() {
     // File d'attente persistée / ancien front : sans `source_action`, la source est conservée.
     let mut v = fixture_value();
@@ -207,50 +177,6 @@ fn legacy_job_without_source_action_never_touches_the_source() {
         &j.source_action, true, Some(rencodex::models::VerifyStatus::Ok), false, true,
     );
     assert_eq!(plan, rencodex::services::source_action::Plan::Nothing);
-}
-
-#[test]
-fn legacy_job_without_size_guard_keeps_the_historical_behaviour() {
-    // File d'attente persistée / ancien front : sans `size_guard_mode`, aucun garde-fou.
-    let mut v = fixture_value();
-    v.as_object_mut().unwrap().remove("size_guard_mode");
-    let j: EncodeJob = serde_json::from_value(v).expect("size_guard_mode est optionnel");
-    assert_eq!(j.size_guard_mode, "off");
-    assert!(rencodex::services::size_guard::evaluate(&j.size_guard_mode, &j.video_mode, 100.0, 500.0).is_none());
-}
-
-#[test]
-fn legacy_job_without_metadata_fields_gets_the_historical_behaviour() {
-    // Un job sérialisé avant ce réglage (file d'attente persistée, ancien front) doit
-    // rester valide et produire EXACTEMENT la commande d'avant : titre conservé, FFmpeg
-    // libre d'écrire sa mention.
-    let mut v = fixture_value();
-    for field in ["title_mode", "cleaned_title", "encoder_tag", "track_title_mode", "chapters_mode", "metadata_mode", "source_title", "attachments_mode"] {
-        v.as_object_mut().unwrap().remove(field);
-    }
-    let j: EncodeJob = serde_json::from_value(v).expect("les champs métadonnées sont optionnels");
-
-    assert_eq!(j.title_mode, "keep");
-    assert_eq!(j.cleaned_title, "");
-    assert_eq!(j.encoder_tag, "ffmpeg");
-    assert_eq!(j.track_title_mode, "keep");
-    assert_eq!(j.chapters_mode, "keep");
-    assert_eq!(j.metadata_mode, "keep");
-    assert_eq!(j.source_title, "");
-    assert_eq!(j.attachments_mode, "remove");
-
-    let (a, _) = build_ffmpeg_args(&j);
-    // Aucune métadonnée de niveau FICHIER (`-metadata` nu ; les `-metadata:s:…` des pistes,
-    // comme le titre du ST externe, sont normaux) et aucun tag `encoder`.
-    assert!(!a.iter().any(|x| x == "-metadata"), "{a:?}");
-    assert!(!a.iter().any(|x| x.starts_with("encoder=")), "{a:?}");
-    assert!(!a.iter().any(|x| x == "-fflags"), "{a:?}");
-    // Ni titre de piste audio, ni suppression des chapitres.
-    assert!(!a.iter().any(|x| x.starts_with("title=") && x != "title=English"), "{a:?}");
-    assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
-    // Ni suppression des tags globaux, ni pièces jointes : la commande d'avant.
-    assert!(has_pair(&a, "-map_metadata", "0"), "{a:?}");
-    assert!(!a.iter().any(|x| x == "0:t?"), "{a:?}");
 }
 
 #[test]

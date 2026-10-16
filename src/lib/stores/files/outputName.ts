@@ -1,0 +1,132 @@
+// outputName.ts — calcul du nom de sortie d'un fichier (langues effectives, tags,
+// préréglage propre au fichier). Fonctions pures : les réglages sont passés en
+// paramètre (`NamingPrefs`, satisfait tel quel par le store `prefs`), jamais lus
+// depuis un store. Regroupe ce qui était dupliqué entre l'ajout de fichiers, le
+// rafraîchissement global et le re-nettoyage.
+
+import type { AppFile, CleanedName, LangEntry, StreamInfo } from "../types";
+import type { EncodeSettings } from "../encoding/filePreset";
+import {
+  computeTag,
+  computeAudioTag,
+  computeVideoCodecTag,
+  buildOutputName,
+  sortedLangs,
+} from "../naming";
+import { collapseByLang } from "./langTags";
+
+type BuildArgs = Parameters<typeof buildOutputName>;
+type NamingOptions = NonNullable<BuildArgs[6]>;
+
+/** Réglages de nommage lus par le calcul (sous-ensemble de `prefs`). */
+export interface NamingPrefs {
+  tagOrder: NonNullable<BuildArgs[4]>;
+  seasonEpisodeFormat: NonNullable<BuildArgs[2]>;
+  team: string;
+  langOrder: Parameters<typeof sortedLangs>[1];
+  langTagMapping: Parameters<typeof computeTag>[4];
+  disabledTags: NamingOptions["disabledTags"];
+  resolutionCase: NamingOptions["resolutionCase"];
+  titleCase: NamingOptions["titleCase"];
+  codecFormat: NonNullable<NamingOptions["codecFormat"]>;
+  sourceCase: NamingOptions["sourceCase"];
+  yearFormat: NamingOptions["yearFormat"];
+  webSourceFormat: NamingOptions["webSourceFormat"];
+  tagSeparator: NamingOptions["tagSeparator"];
+  providerCase: NamingOptions["providerCase"];
+  keepJapaneseVer: NamingOptions["keepJapaneseVer"];
+  videoMode: NamingOptions["videoMode"];
+  /** Réglages effectifs d'un préréglage (= globaux si id vide ou inconnu). */
+  settingsFor(presetId?: string | null): EncodeSettings;
+}
+
+/** Options de nommage issues des réglages globaux. */
+export function buildNamingOptions(p: NamingPrefs): NamingOptions {
+  return {
+    disabledTags:    p.disabledTags,
+    resolutionCase:  p.resolutionCase,
+    titleCase:       p.titleCase,
+    codecFormat:     p.codecFormat,
+    sourceCase:      p.sourceCase,
+    yearFormat:      p.yearFormat,
+    webSourceFormat: p.webSourceFormat,
+    tagSeparator:    p.tagSeparator,
+    providerCase:    p.providerCase,
+    keepJapaneseVer: p.keepJapaneseVer,
+    videoMode:       p.videoMode,
+    langTagMapping:  p.langTagMapping,
+  };
+}
+
+/**
+ * Langues (et régions) réellement en vigueur pour un jeu de streams, en tenant
+ * compte des overrides de langue (menu contextuel / FileLangModal) et de région.
+ * Sans ça, le tag audio du nom de sortie (VF/VFQ/VOSTFR/MULTI…) resterait calculé
+ * sur les valeurs brutes ffprobe et ignorerait les réassignations manuelles.
+ * Une entrée par langue (pas de doublon) ; la région n'est conservée que si
+ * toutes les pistes de la langue qui en déclarent une sont d'accord.
+ */
+export function effectiveLangs(
+  streams: StreamInfo[],
+  overridesForFile: Record<string, string> | undefined,
+  codecType: "audio" | "subtitle",
+  regionOverridesForFile: Record<string, string> | undefined,
+  langOrder: NamingPrefs["langOrder"],
+): LangEntry[] {
+  const overrides = overridesForFile ?? {};
+  const regions   = regionOverridesForFile ?? {};
+  const items: LangEntry[] = [];
+  for (const s of streams) {
+    if (s.codec_type !== codecType) continue;
+    const lang   = overrides[s.index] || s.language;
+    const region = (s.index in regions ? regions[s.index] : s.region) || undefined;
+    items.push({ lang, region });
+  }
+  const collapsed = collapseByLang(items);
+  return sortedLangs(collapsed.map((c) => c.lang), langOrder)
+    .map((l) => collapsed.find((c) => c.lang === l)!);
+}
+
+/** Ce qui varie d'un fichier à l'autre dans le calcul du nom. */
+export interface FileNameInput {
+  cleaned: CleanedName;
+  streams: StreamInfo[];
+  presetId?: string | null;
+  /** Format HDR transmis à `buildOutputName` (absent = celui de `cleaned`). */
+  hdrFormat?: string;
+  /** Langues audio / sous-titres cochées (par fichier, sinon globales). */
+  selAudio: Set<string>;
+  selSubs: Set<string>;
+  audioOverrides?: Record<string, string>;
+  subOverrides?: Record<string, string>;
+  regionOverrides?: Record<string, string>;
+}
+
+/** Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre. */
+export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string {
+  const effAudioLangs = effectiveLangs(f.streams, f.audioOverrides, "audio",    f.regionOverrides, p.langOrder);
+  const effSubLangs   = effectiveLangs(f.streams, f.subOverrides,   "subtitle", undefined,         p.langOrder);
+  const own      = p.settingsFor(f.presetId);   // = réglages globaux si pas de préréglage
+  const tag      = computeTag(effAudioLangs, effSubLangs, f.selAudio, f.selSubs, p.langTagMapping);
+  const audioTag = computeAudioTag(f.streams, f.selAudio, own.audioCodecRules);
+  const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat);
+  return buildOutputName(
+    f.cleaned,
+    tag,
+    p.seasonEpisodeFormat,
+    audioTag,
+    p.tagOrder,
+    p.team,
+    {
+      ...buildNamingOptions(p),
+      codecFormat: codecTag as NamingOptions["codecFormat"],
+      videoMode:   own.videoMode,
+    },
+    f.hdrFormat,
+  );
+}
+
+/** Un fichier dont le nom ne doit plus changer (encodage en cours ou terminé). */
+export function isNameLocked(f: Pick<AppFile, "status">): boolean {
+  return f.status === "encoding" || f.status === "done";
+}
