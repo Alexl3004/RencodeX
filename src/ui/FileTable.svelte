@@ -46,12 +46,15 @@
   import { scrollBehavior } from "$lib/motion";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
-  let filterText = $state("");
+  // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
+  // au changement d'onglet, ils ne doivent pas revenir à « Tous ». Recopiés dans le store dès
+  // qu'ils changent (cf. $effect plus bas) ; en mémoire seulement, ils repartent à zéro au
+  // lancement suivant.
+  let filterText = $state(tableView.filters.text);
   let searchInput = $state<HTMLInputElement | null>(null);
-  let filterStatus = $state<StatusFilter>("all");
+  let filterStatus = $state<StatusFilter>(tableView.filters.status);
   // Tri et largeurs de colonnes : restaurés depuis la session précédente (tableView.store,
-  // aussi utilisé par l'import de configuration). Les filtres (statut, codec, résolution,
-  // préréglage, recherche) repartent volontairement à « Tous ».
+  // aussi utilisé par l'import de configuration).
   let sort = $derived(tableView.sort);
   let colWidths = $derived(tableView.colWidths); // %
   function toggleSort(key: SortKey) { tableView.sort = nextSort(tableView.sort, key); }
@@ -96,9 +99,20 @@
   });
 
   // ── Filtres codec / résolution / préréglage ───────────────────────────────
-  let filterCodec = $state<string>(FACET_ALL);
-  let filterResolution = $state<string>(FACET_ALL);
-  let filterPreset = $state<string>(FACET_ALL);
+  let filterCodec = $state<string>(tableView.filters.codec);
+  let filterResolution = $state<string>(tableView.filters.resolution);
+  let filterPreset = $state<string>(tableView.filters.preset);
+
+  // Mémorise les filtres pour le prochain montage du tableau (changement d'onglet).
+  $effect(() => {
+    tableView.filters = {
+      text: filterText,
+      status: filterStatus,
+      codec: filterCodec,
+      resolution: filterResolution,
+      preset: filterPreset,
+    };
+  });
 
   let allPresets = $derived(encoder.allEncodePresets());
   let knownPresetIds = $derived(new Set(allPresets.map((p) => p.id)));
