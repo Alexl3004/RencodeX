@@ -56,13 +56,14 @@
   import { profileRecap, profileRecapLine } from "$lib/stores/encoding/profileRecap";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { audioOutputFormat, videoOutputLines } from "$lib/stores/encoding/trackViews";
+  import { trackWarnings, type TrackWarning, type WarnTrack } from "$lib/stores/encoding/trackWarnings";
   import TrackSourceView from "./TrackSourceView.svelte";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { resolveAudioRules, resolveSubtitleRules } from "$lib/stores/encoding/jobBuilder";
   import {
     Film, Headphones, MessageSquare, RotateCcw, Trash2,
-    ChevronDown, Check, SlidersHorizontal,
+    ChevronDown, Check, SlidersHorizontal, TriangleAlert,
   } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { onDestroy } from "svelte";
@@ -185,6 +186,36 @@
     { kind: "audio" as TrackKind, label: "Audio", rows: audioRows, incl: audioIncluded, auto: audioAuto },
     { kind: "subtitle" as TrackKind, label: "Sous-titres", rows: subRows, incl: subIncluded, auto: subAuto },
   ]);
+
+  // ── Avertissements (informatifs, ne bloquent rien) ────────────────────────
+  // Calculés sur ce qui PART dans la sortie : drapeaux et titres effectifs, langues corrigées comprises.
+  let warnings = $derived.by<Record<TrackKind, TrackWarning[]>>(() => {
+    const build = (g: (typeof groups)[number]): TrackWarning[] => {
+      const tracks: WarnTrack[] = g.rows
+        .filter((s) => g.incl.has(s.index))
+        .map((s) => ({
+          index: s.index,
+          lang: langOf(s),
+          title: titleOf(s),
+          isDefault: flagOf(s, "default"),
+          isForced: flagOf(s, "forced"),
+        }));
+      return trackWarnings(g.kind, tracks, langName, {
+        // Règle « piste audio par défaut » active : c'est le backend qui désigne la piste.
+        defaultIsAutomatic: g.kind === "audio" && settings.defaultAudioRules?.enabled === true,
+      });
+    };
+    return { audio: build(groups[0]), subtitle: build(groups[1]) };
+  });
+  /** La vidéo est toujours incluse : sa langue « Indéfini » est signalée aussi. */
+  let videoWarning = $derived<TrackWarning | null>(
+    video && videoLang.trim().toLowerCase() in { und: 1, "": 1 }
+      ? { code: "undefined_language", indexes: [video.index], message: "La piste vidéo a la langue « Indéfini » : attribuez-lui une langue." }
+      : null,
+  );
+  let warnedIndexes = $derived(
+    new Set(Object.values(warnings).flatMap((l) => l.flatMap((w) => w.indexes))),
+  );
 
   // ── Écriture directe dans le store ────────────────────────────────────────
   function commit(next: FileTrackEdits) {
@@ -882,6 +913,12 @@
         <span class="cell cell--id">{video.index}</span>
         <span></span>
       </li>
+      {#if videoWarning}
+        <li class="note note--warn" role="status" data-warn={videoWarning.code}>
+          <TriangleAlert class="w-3 h-3 shrink-0" aria-hidden="true" />
+          <span>{videoWarning.message}</span>
+        </li>
+      {/if}
     {/if}
 
     {#each groups as group (group.kind)}
@@ -919,6 +956,7 @@
           <li
             class="row {isEdited(s) ? 'row--edited' : ''} {on ? '' : 'row--off'} {dropClass(s, group.rows, i)}"
             class:row--selected={rowSelected(s)}
+            class:row--warn={on && warnedIndexes.has(s.index)}
             class:row--dragging={drag.active && drag.draggedPath === tkey(s)}
             class:row--draggable={!readonly}
             data-track-key={tkey(s)}
@@ -1028,12 +1066,12 @@
                   class="title-text"
                   class:title-text--auto={edits.edits[String(s.index)]?.title === undefined && autoTitleOf(s) !== (s.title ?? "")}
                   class:title-text--empty={titleOf(s) === ""}
-                  class:title-text--off={readonly || !on}
+                  class:title-text--off={readonly}
                   role="button"
-                  tabindex={readonly || !on ? -1 : 0}
-                  title="{titleHint(s)}{readonly || !on ? '' : ' — double-clic pour modifier'}"
-                  ondblclick={() => startEdit(s, !readonly && on)}
-                  onkeydown={(e) => { if (e.key === "Enter" || e.key === "F2") startEdit(s, !readonly && on); }}
+                  tabindex={readonly ? -1 : 0}
+                  title="{titleHint(s)}{readonly ? '' : ' — double-clic pour modifier'}"
+                  ondblclick={() => startEdit(s, !readonly)}
+                  onkeydown={(e) => { if (e.key === "Enter" || e.key === "F2") startEdit(s, !readonly); }}
                 >{titleOf(s) || "Sans titre"}</span>
               {/if}
               {#if edits.edits[String(s.index)]?.title !== undefined && !readonly}
@@ -1080,6 +1118,12 @@
         {#if group.kind === "audio" && audioFallback}
           <li class="note">Aucune langue ne correspond : toutes les pistes audio seront incluses. Cochez-en pour choisir.</li>
         {/if}
+        {#each warnings[group.kind] as w (w.code + w.indexes.join(","))}
+          <li class="note note--warn" role="status" data-warn={w.code}>
+            <TriangleAlert class="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>{w.message}</span>
+          </li>
+        {/each}
       {/if}
     {/each}
 
@@ -1501,47 +1545,53 @@
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 4px 8px 6px 4px;
+    gap: 5px;
+    padding: 6px 8px 7px 6px;
     background: color-mix(in srgb, var(--color-panel2) 70%, transparent);
-    border-left: 2px solid var(--color-accent);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
     cursor: default;
+    font-variant-numeric: tabular-nums;
   }
   .panel--ro .row { opacity: 0.8; }
 
   /* Vue séparée : liste des pistes à gauche, détail de la piste cliquée à droite. */
   .split {
     display: grid;
-    /* Toujours deux colonnes, même en fenêtre réduite : le volet rétrécit (jusqu'à 200 px). */
-    grid-template-columns: minmax(0, 1fr) minmax(200px, 320px);
-    gap: 8px;
+    /* Toujours deux colonnes, même en fenêtre réduite : le volet rétrécit (jusqu'à 150 px). */
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 230px);
+    gap: 6px;
     align-items: start;
   }
   /* Si la fenêtre est vraiment très étroite, la liste défile plutôt que de passer sous le volet. */
   .list-col { min-width: 0; overflow-x: auto; }
 
-  .panel-head { display: flex; align-items: center; gap: 8px; }
+  .panel-head {
+    display: flex; align-items: center; gap: 8px;
+    padding-bottom: 5px; margin-bottom: 1px;
+    border-bottom: 1px solid var(--color-border);
+  }
   .panel-title {
     font-size: var(--fs-2xs);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--color-subtext2);
+    color: var(--color-subtext);
   }
   .spacer { flex: 1; }
 
   /* Onglets Avant / Après. */
   .tabs { display: inline-flex; border-radius: var(--radius-full); border: 1px solid var(--color-border); overflow: hidden; }
   .tab {
-    padding: 0 10px; border: none; background: var(--color-surface); color: var(--color-subtext);
+    padding: 1px 11px; border: none; background: var(--color-surface); color: var(--color-subtext);
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); cursor: pointer;
   }
   .tab + .tab { border-left: 1px solid var(--color-border); }
   .tab:hover:not(.tab--on) { color: var(--color-text); }
   .tab:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
   .tab--on {
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    color: var(--color-accent); font-weight: 600;
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
+    color: var(--color-text); font-weight: 600;
   }
   .ro-note { font-size: var(--fs-2xs); font-style: italic; color: var(--color-subtext2); }
 
@@ -1556,19 +1606,19 @@
   }
 
   .list {
-    list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px;
+    list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px;
     /* Colonnes COMMUNES aux lignes et aux en-têtes (largeurs indépendantes du contenu → alignées) :
        case · icône · Codec · Langue · Titre · Défaut · Forcé · Délai · ID · action. */
-    --tp-cols: 16px 16px minmax(88px, 132px) minmax(76px, 104px) minmax(60px, 1fr) 34px 34px 72px 28px 20px;
-    min-width: 560px;
+    --tp-cols: 14px 14px minmax(62px, 92px) minmax(48px, 72px) minmax(44px, 170px) 28px 28px 50px 22px 14px minmax(0, 1fr);
+    min-width: 400px;
   }
 
   /* En-tête de colonnes, au-dessus de chaque groupe (comme l'arbre de MKVToolNix). */
   .cols-head {
-    display: grid; grid-template-columns: var(--tp-cols); gap: 6px; align-items: center;
-    padding: 0 7px 1px; margin-bottom: 1px;
-    border-bottom: 1px solid var(--color-border);
-    font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    display: grid; grid-template-columns: var(--tp-cols); gap: 4px; align-items: center;
+    padding: 0 5px 3px; margin-bottom: 2px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+    font-size: 9px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
     color: var(--color-subtext2); user-select: none; white-space: nowrap;
   }
   .cols-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1577,13 +1627,18 @@
 
   .group-head {
     display: flex; align-items: center; justify-content: space-between;
-    margin-top: 3px; padding: 0 2px;
+    margin-top: 8px; padding: 0 2px 2px;
   }
+  .group-head:first-child { margin-top: 0; }
   .group-label {
     display: inline-flex; align-items: center; gap: 5px;
-    font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext);
+    font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.02em; color: var(--color-text);
   }
-  .count { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .count {
+    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext);
+    padding: 0 6px; border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-text) 7%, transparent);
+  }
   .group-tools { display: inline-flex; gap: 10px; }
 
   .link-btn {
@@ -1601,10 +1656,11 @@
     align-items: center;
     /* Ctrl/Maj + clic : pas de sélection de texte du navigateur. */
     user-select: none;
-    gap: 6px;
-    padding: 1px 6px;
+    gap: 4px;
+    padding: 2px 5px;
+    min-height: 24px;
     border-radius: var(--radius-sm);
-    border: 1px solid transparent;
+    border: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
     background: var(--color-panel2);
   }
   /* Vidéo : le préréglage et son récapitulatif occupent les colonnes Titre → Délai. */
@@ -1620,20 +1676,18 @@
   }
   /* Ligne sélectionnée : barre d'accent à gauche, fond teinté, texte renforcé — liée au volet de droite. */
   .row--selected {
-    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-panel2));
-    box-shadow: inset 3px 0 0 var(--color-accent);
+    border-color: color-mix(in srgb, var(--color-text) 28%, var(--color-border));
+    background: color-mix(in srgb, var(--color-text) 11%, var(--color-panel2));
   }
-  .row--selected .lang { font-weight: 600; }
-  .row--selected .kind-ico { color: var(--color-accent); }
+  .row--selected .kind-ico { color: var(--color-text); }
   .row--selected.row--off { opacity: 0.85; }
 
   /* Glisser-déposer : repères de dépôt. */
   .row--dragging { opacity: 0.45; }
   .row--drop-before { box-shadow: 0 -2px 0 var(--color-accent); }
   .row--drop-after { box-shadow: 0 2px 0 var(--color-accent); }
-  .row--selected.row--drop-before { box-shadow: inset 3px 0 0 var(--color-accent), 0 -2px 0 var(--color-accent); }
-  .row--selected.row--drop-after { box-shadow: inset 3px 0 0 var(--color-accent), 0 2px 0 var(--color-accent); }
+  .row--selected.row--drop-before { box-shadow: 0 -2px 0 var(--color-accent); }
+  .row--selected.row--drop-after { box-shadow: 0 2px 0 var(--color-accent); }
   .row--off { opacity: 0.55; }
   .row--off:hover { opacity: 0.8; }
 
@@ -1769,11 +1823,11 @@
 
   /* Défaut / Forcé : une case par colonne (✓ = activé), comme dans MKVToolNix. */
   .flag-btn {
-    width: 18px; height: 18px; padding: 0; flex: 0 0 auto;
+    width: 16px; height: 16px; padding: 0; flex: 0 0 auto;
     display: inline-flex; align-items: center; justify-content: center;
     border-radius: var(--radius-xs);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface); color: var(--color-subtext);
+    border: 1px solid var(--color-border2);
+    background: var(--color-field); color: var(--color-subtext);
     cursor: pointer; user-select: none;
     transition:
       background calc(0.1s * var(--motion-scale, 1)),
@@ -1784,9 +1838,9 @@
   .flag-btn:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
   .flag-btn:disabled { cursor: default; opacity: 0.5; }
   .flag-btn--on {
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
-    color: var(--color-accent);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
   }
 
   .order-col { display: flex; align-items: center; gap: 3px; }
@@ -1811,17 +1865,22 @@
     scrollbar-gutter: stable;
     box-sizing: border-box;
     display: flex; flex-direction: column; gap: 4px;
-    padding: 4px 7px;
-    border-radius: var(--radius-sm);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+    padding: 6px 9px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border2);
     background: var(--color-panel2);
     min-width: 0;
   }
   .detail-head .kind-ico { color: var(--color-accent); }
-  .detail-head { display: flex; align-items: center; gap: 6px; line-height: 1.2; }
+  .detail-head {
+    display: flex; align-items: center; gap: 6px; line-height: 1.2;
+    padding-bottom: 4px; margin-bottom: 1px;
+    border-bottom: 1px solid var(--color-border);
+  }
   .detail-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .detail-empty { margin: 0; font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); }
-  .detail-sec { display: flex; flex-direction: column; gap: 2px; }
+  .detail-sec { display: flex; flex-direction: column; gap: 3px; }
+  .detail-sec + .detail-sec { padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
   .detail-h {
     margin: 0;
     font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
@@ -1866,6 +1925,18 @@
   .sel:focus { border-color: var(--color-accent); }
 
   .detail .note { font-size: var(--fs-2xs); line-height: 1.3; padding: 0; }
+  .row--warn { border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border)); }
+  .note--warn {
+    display: flex; align-items: flex-start; gap: 6px;
+    font-style: normal; line-height: 1.35;
+    color: color-mix(in srgb, var(--color-warning) 55%, var(--color-text));
+    padding: 3px 8px; margin: 1px 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+  }
+  .note--warn :global(svg) { color: var(--color-warning); }
+  .note--warn :global(svg) { margin-top: 2px; }
   .note { font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); padding: 2px 4px; }
 
   /* Menu contextuel : fixe, au-dessus du reste (le menu des fichiers est à 9962). */
