@@ -1652,7 +1652,7 @@ mod tests {
         j.audio_langs = vec!["fre".into(), "eng".into()];
         j.track_edits.insert(
             "2".into(),
-            crate::models::TrackEdit { title: Some("VFF".into()), default: Some(true), forced: Some(true) },
+            crate::models::TrackEdit { title: Some("VFF".into()), default: Some(true), forced: Some(true), ..Default::default() },
         );
         let plan = output_plan(&j);
         assert_eq!(names(&plan.audio), ["fre", "eng"]); // ordre demandé, langue surchargée
@@ -1790,7 +1790,7 @@ mod tests {
         let mut forced = job();
         forced.track_edits.insert(
             "4".into(),
-            crate::models::TrackEdit { title: None, default: None, forced: Some(true) },
+            crate::models::TrackEdit { forced: Some(true), ..Default::default() },
         );
         let c = report_of(&forced, good(), "sub_default");
         assert_eq!(c.status, VerifyStatus::Warning);

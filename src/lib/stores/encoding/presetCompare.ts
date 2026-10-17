@@ -15,12 +15,12 @@ export interface CompareRow {
   diff:  boolean;
 }
 
-const SPEED_LABELS: Record<string, string> = {
+export const SPEED_LABELS: Record<string, string> = {
   p1: "Ultra rapide", p2: "Très rapide", p3: "Rapide", p4: "Normal+",
   p5: "Normal",       p6: "Lent",        p7: "Très lent",
 };
 
-const MULTIPASS_LABELS: Record<string, string> = {
+export const MULTIPASS_LABELS: Record<string, string> = {
   disabled: "Désactivé", qres: "¼ résolution", fullres: "Pleine résolution",
 };
 

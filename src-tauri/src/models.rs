@@ -317,6 +317,10 @@ pub struct TrackEdit {
     /// Drapeau « forcé » imposé (`None` = flag de la source conservé).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forced: Option<bool>,
+    /// Inclusion de la piste dans la sortie, imposée à la main (case à cocher du panneau).
+    /// `None` = règle automatique (langues cochées) ; `Some(b)` l'emporte sur la langue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub included: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

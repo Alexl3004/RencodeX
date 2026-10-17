@@ -150,6 +150,71 @@ pub fn audio_title_args(mode: &str, spec: &str, lang: &str, channels: Option<u32
     }
 }
 
+/// Noms sous lesquels un codec source apparaît dans un titre de piste, du plus long au plus court
+/// (« DTS-HD MA » avant « DTS »). Vide = codec non reconnu : le titre n'est jamais touché.
+fn codec_title_aliases(codec: &str) -> &'static [&'static str] {
+    match codec.to_ascii_lowercase().as_str() {
+        "flac" => &["FLAC"],
+        "ac3" => &["Dolby Digital", "AC-3", "AC3", "DD"],
+        "eac3" => &["Dolby Digital Plus", "E-AC-3", "E-AC3", "EAC3", "DD+", "DDP"],
+        "dts" => &["DTS-HD MA", "DTS-HD.MA", "DTS-HD", "DTS-ES", "DTS"],
+        "truehd" => &["Dolby TrueHD", "TrueHD"],
+        "aac" => &["AAC"],
+        "opus" => &["Opus"],
+        "mp3" => &["MP3"],
+        "vorbis" => &["Vorbis"],
+        "subrip" | "srt" => &["SubRip", "SRT"],
+        "ass" | "ssa" => &["ASS", "SSA"],
+        c if c.starts_with("pcm") => &["LPCM", "PCM"],
+        _ => &[],
+    }
+}
+
+/// Libellé d'un codec CIBLE tel qu'on l'écrit dans un titre. `None` = pas de libellé usuel
+/// (ex. `mov_text`) : le titre n'est pas réécrit.
+fn codec_title_label(target: &str) -> Option<&'static str> {
+    match target.to_ascii_lowercase().as_str() {
+        "aac" => Some("AAC"),
+        "ac3" => Some("AC3"),
+        "opus" => Some("Opus"),
+        "srt" => Some("SRT"),
+        "ass" => Some("ASS"),
+        _ => None,
+    }
+}
+
+/// Met à jour le codec cité dans le titre d'une piste RÉ-ENCODÉE / CONVERTIE :
+/// « JP FLAC 2.0 » + FLAC → AAC = « JP AAC 2.0 ».
+///
+/// Renvoie `None` quand il n'y a rien à changer : codec source absent du titre, codec cible
+/// sans libellé usuel, ou titre déjà au bon codec. Seul un mot entier est remplacé
+/// (« DTS » dans « DTSX » n'est pas touché) et seule la première occurrence l'est.
+pub fn refresh_codec_in_title(title: &str, source_codec: &str, target_codec: &str) -> Option<String> {
+    let label = codec_title_label(target_codec)?;
+    // Minuscules ASCII : même longueur en octets que `title`, donc mêmes indices.
+    let lower = title.to_ascii_lowercase();
+    let bytes = title.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric();
+    for alias in codec_title_aliases(source_codec) {
+        let needle = alias.to_ascii_lowercase();
+        let mut from = 0usize;
+        while let Some(pos) = lower[from..].find(&needle) {
+            let start = from + pos;
+            let end = start + needle.len();
+            let before_ok = start == 0 || !is_word(bytes[start - 1]);
+            let after_ok = end >= bytes.len() || !is_word(bytes[end]);
+            if before_ok && after_ok {
+                if &title[start..end] == label {
+                    return None;
+                }
+                return Some(format!("{}{}{}", &title[..start], label, &title[end..]));
+            }
+            from = start + 1; // le motif commence par un caractère ASCII : frontière valide
+        }
+    }
+    None
+}
+
 /// `-metadata:s:<spec> title=…` imposé à la main (`spec` : `a:0`, `s:1`…). Un titre vide
 /// SUPPRIME le tag (même mécanisme que `audio_title_args` en mode « clear »).
 pub fn track_title_edit_args(spec: &str, title: &str) -> Vec<String> {
@@ -224,5 +289,41 @@ pub fn attachments_map_args(mode: &str, container: &str) -> Vec<String> {
         vec!["-map".into(), "0:t?".into()]
     } else {
         Vec::new()
+    }
+}
+
+
+#[cfg(test)]
+mod refresh_codec_tests {
+    use super::refresh_codec_in_title as r;
+
+    #[test]
+    fn flac_to_aac() {
+        assert_eq!(r("JP FLAC 2.0", "flac", "aac").as_deref(), Some("JP AAC 2.0"));
+    }
+    #[test]
+    fn case_insensitive_and_long_alias_first() {
+        assert_eq!(r("EN dts-hd ma 7.1", "dts", "ac3").as_deref(), Some("EN AC3 7.1"));
+    }
+    #[test]
+    fn eac3_plus() {
+        assert_eq!(r("FR DD+ 5.1", "eac3", "aac").as_deref(), Some("FR AAC 5.1"));
+    }
+    #[test]
+    fn subtitles_ass_to_srt() {
+        assert_eq!(r("FR ASS", "ass", "srt").as_deref(), Some("FR SRT"));
+    }
+    #[test]
+    fn untouched_cases() {
+        assert_eq!(r("JP AAC 2.0", "aac", "aac"), None); // déjà au bon codec
+        assert_eq!(r("Français 5.1", "flac", "aac"), None); // codec absent du titre
+        assert_eq!(r("JP FLAC 2.0", "flac", "mov_text"), None); // pas de libellé cible
+        assert_eq!(r("JP DTSX 2.0", "dts", "aac"), None); // mot entier seulement
+        assert_eq!(r("", "flac", "aac"), None);
+        assert_eq!(r("JP FLAC", "unknowncodec", "aac"), None);
+    }
+    #[test]
+    fn non_ascii_titles_keep_their_text() {
+        assert_eq!(r("Français FLAC 2.0", "flac", "opus").as_deref(), Some("Français Opus 2.0"));
     }
 }

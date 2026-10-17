@@ -10,6 +10,9 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 
 const {
+  autoIncludedIndexes,
+  clearIncluded,
+  setIncluded,
   cloneTrackEdits,
   includedIndexes,
   isEmptyTrackEdits,
@@ -189,5 +192,56 @@ describe("buildJob — corrections de pistes", () => {
     filesStore.setFileTrackEdits("autre", { edits: { "2": { forced: true } }, audio_order: [], sub_order: [] });
     const job = await sentJob(makeFile());
     expect(job.track_edits).toEqual({});
+  });
+});
+
+// ─── Inclusion manuelle (cases à cocher du panneau déplié) ────────────────────
+describe("inclusion manuelle des pistes", () => {
+  const streams = [
+    { index: 1, codec_type: "audio", codec_name: "ac3", language: "fre" },
+    { index: 2, codec_type: "audio", codec_name: "dts", language: "eng" },
+    { index: 3, codec_type: "subtitle", codec_name: "srt", language: "eng" },
+  ] as StreamInfo[];
+  const empty = (): FileTrackEdits => ({ edits: {}, audio_order: [], sub_order: [] });
+  const sel = new Set(["fre"]);
+
+  it("sans correction : la règle de langue décide", () => {
+    expect([...includedIndexes(streams, "audio", sel, undefined)]).toEqual([1]);
+    expect([...autoIncludedIndexes(streams, "audio", sel, undefined)]).toEqual([1]);
+  });
+
+  it("une case cochée à la main l'emporte sur la langue", () => {
+    const t = setIncluded(empty(), 2, true, autoIncludedIndexes(streams, "audio", sel, undefined));
+    expect(t.edits["2"]).toEqual({ included: true });
+    expect([...includedIndexes(streams, "audio", sel, undefined, t)].sort()).toEqual([1, 2]);
+  });
+
+  it("décocher une piste retenue par la langue la retire de la sortie", () => {
+    const t = setIncluded(empty(), 1, false, autoIncludedIndexes(streams, "audio", sel, undefined));
+    expect([...includedIndexes(streams, "audio", sel, undefined, t)]).toEqual([]);
+  });
+
+  it("revenir à la valeur automatique retire la correction", () => {
+    const auto = autoIncludedIndexes(streams, "audio", sel, undefined);
+    let t = setIncluded(empty(), 2, true, auto);
+    t = setIncluded(t, 2, false, auto);
+    expect(t.edits["2"]).toBeUndefined();
+    expect(isEmptyTrackEdits(t)).toBe(true);
+  });
+
+  it("clearIncluded rend les cases d'un type à la règle automatique", () => {
+    const auto = autoIncludedIndexes(streams, "audio", sel, undefined);
+    let t = setIncluded(empty(), 2, true, auto);
+    t = patchEdit(t, 1, { title: "VFF" });
+    t = clearIncluded(t, streams, "audio");
+    expect(t.edits["2"]).toBeUndefined();
+    expect(t.edits["1"]).toEqual({ title: "VFF" });
+  });
+
+  it("l'inclusion compte comme une correction", () => {
+    const t = setIncluded(empty(), 2, true, new Set<number>());
+    expect(isEmptyTrackEdits(t)).toBe(false);
+    expect(trackEditCount(t)).toBe(1);
+    expect(normalizeTrackEdits(t, streams).edits["2"]).toEqual({ included: true });
   });
 });

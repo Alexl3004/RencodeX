@@ -1,0 +1,37 @@
+import { describe, it, expect } from "vitest";
+import { profileRecap, profileRecapLine } from "../encoding/profileRecap";
+import type { EncodeSettings } from "../encoding/filePreset";
+
+const base = {
+  crf: 23, preset: "p5", videoMode: "encode",
+  audioCodecRules: { __default__: { action: "reencode", targetCodec: "aac" } },
+  audioBitrate: 192, spatialAq: true, temporalAq: false, aqStrength: 8, multipass: "qres",
+  preserveDv: true, container: "mkv", trackTitleMode: "keep",
+} as unknown as EncodeSettings;
+
+describe("profileRecap", () => {
+  it("encodage : vidéo, vitesse, AQ, multipass, DV, audio, conteneur, titres", () => {
+    const r = Object.fromEntries(profileRecap(base).map((i) => [i.label, i.value]));
+    expect(r["Vidéo"]).toContain("CRF 23");
+    expect(r["Vitesse"]).toContain("P5");
+    expect(r["AQ"]).toBe("spatiale · force 8");
+    expect(r["Multipass"]).toBe("¼ résolution");
+    expect(r["Dolby Vision"]).toBe("Préservé");
+    expect(r["Audio"]).toBe("AAC 192k");
+    expect(r["Conteneur"]).toBe("MKV");
+    expect(r["Titres pistes"]).toBe("conservés");
+  });
+  it("copie vidéo : pas de réglages d'encodage", () => {
+    const labels = profileRecap({ ...base, videoMode: "copy" } as EncodeSettings).map((i) => i.label);
+    expect(labels).toEqual(["Vidéo", "Audio", "Conteneur", "Titres pistes"]);
+  });
+});
+
+describe("profileRecapLine", () => {
+  it("encodage : une seule ligne compacte", () => {
+    expect(profileRecapLine(base)).toBe("CRF 23 · P5 · AQ spatiale · ¼ résolution · DV · AAC 192k · MKV");
+  });
+  it("copie vidéo", () => {
+    expect(profileRecapLine({ ...base, videoMode: "copy" } as EncodeSettings)).toBe("Copie vidéo · AAC 192k · MKV");
+  });
+});

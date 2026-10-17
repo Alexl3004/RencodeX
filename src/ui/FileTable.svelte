@@ -14,7 +14,8 @@
   import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "$components/modals/FileErrorModal.svelte";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import FileTracksModal from "$components/modals/FileTracksModal.svelte";
+  import TrackPanel from "$components/fileTable/TrackPanel.svelte";
+  import { toggleExpanded, pruneExpanded } from "$lib/fileTable/expandedRows";
   import ExternalSubModal from "$components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import FileTableHeader from "$components/fileTable/FileTableHeader.svelte";
@@ -386,7 +387,7 @@
     if (!focusedPath) return null;
     const file = filteredFiles[focusedIndex];
     if (!file) return null;
-    const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
+    const row = tableBody?.querySelectorAll("tr[data-file-path]")[focusedIndex] as HTMLElement | undefined;
     return { file, rect: row?.getBoundingClientRect() };
   }
 
@@ -461,7 +462,7 @@
 
   function scrollToFocused(index: number) {
     if (!tableBody) return;
-    const row = tableBody.querySelectorAll("tr")[index] as HTMLElement | undefined;
+    const row = tableBody.querySelectorAll("tr[data-file-path]")[index] as HTMLElement | undefined;
     row?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }
 
@@ -527,9 +528,19 @@
   let ffmpegPosition = $state<Pos | null>(null);
   let ffmpegFile = $derived(byPath(ffmpegPath));
 
-  // Panneau « Pistes » (ordre, titres, drapeaux) — centré, sans position d'ancrage.
-  let tracksPath = $state<string | null>(null);
-  let tracksFile = $derived(byPath(tracksPath));
+  // Lignes dépliées (panneau de pistes sous la ligne). Le nombre maximal de lignes ouvertes en
+  // même temps se règle dans `lib/fileTable/expandedRows.ts` (MAX_EXPANDED_ROWS).
+  let expandedPaths = $state<Set<string>>(new Set());
+  function toggleRowExpand(file: AppFile) {
+    expandedPaths = toggleExpanded(expandedPaths, file.path);
+  }
+  // Un fichier retiré de la liste ne doit pas laisser de ligne dépliée orpheline.
+  $effect(() => {
+    const alive = new Set(encoder.files.map((f) => f.path));
+    if ([...expandedPaths].some((p) => !alive.has(p))) expandedPaths = pruneExpanded(expandedPaths, alive);
+  });
+  /** Modifiable seulement quand le fichier est prêt (comme l'ancienne modale). */
+  const tracksEditable = (f: AppFile) => f.status === "ready";
 
   // Fenêtre « Ajouter un sous-titre » : ouverte juste après le choix du fichier .srt / .ass.
   let addSubPath = $state<string | null>(null);
@@ -577,13 +588,6 @@
   />
 {/if}
 
-{#if tracksFile}
-  <FileTracksModal
-    file={tracksFile}
-    onclose={() => { tracksPath = null; }}
-  />
-{/if}
-
 {#if addSubFile && addSubSource}
   <ExternalSubModal
     file={addSubFile}
@@ -609,7 +613,6 @@
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
   onverify={(file) => verifyReportUi.open(file.path)}
-  ontracks={(file) => { tracksPath = file.path; }}
   onaddsub={(file, subPath) => { addSubPath = file.path; addSubSource = subPath; }}
   onthumbnail={(file, x, y) => {
     thumbPath       = file.path;
@@ -929,6 +932,8 @@
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={sort.key === null}
               editing={editingPath === file.path}
+              expanded={expandedPaths.has(file.path)}
+              ontoggleexpand={toggleRowExpand}
               {showSize}
               {showAudio}
               {showSubs}
@@ -942,6 +947,13 @@
               oncommitrename={commitInlineRename}
               oncancelrename={cancelInlineRename}
             />
+            {#if expandedPaths.has(file.path)}
+              <tr class="track-detail-row">
+                <td colspan={visibleCols.length}>
+                  <TrackPanel {file} readonly={!tracksEditable(file)} />
+                </td>
+              </tr>
+            {/if}
           {/each}
         </tbody>
       </table>
@@ -957,6 +969,8 @@
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
   }
+  /* Ligne de détail (panneau de pistes) : sans bordure propre, collée à sa ligne de fichier. */
+  .track-detail-row > td { padding: 0; border-bottom: 1px solid var(--color-border); }
   .bar-sep { width: 1px; height: 18px; flex-shrink: 0; background: var(--color-border); }
 
   /* « Vider la liste » : bouton icône carré. */

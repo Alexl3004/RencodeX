@@ -3,7 +3,7 @@
   import type { AppFile } from "$lib/stores/types";
   import { formatDuration } from "$lib/stores/naming";
   import { formatSize, formatTime } from "$lib/utils";
-  import { effectiveLangs } from "$lib/fileTable/langs";
+  import { effectiveLangs, activeLangs } from "$lib/fileTable/langs";
   import { isExtractEligible } from "$lib/fileTable/selection";
   import {
     getStatusLabel,
@@ -20,7 +20,7 @@
   import QualityBadge from "$components/verify/QualityBadge.svelte";
   import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
-  import { AlertTriangle, CircleCheck, SlidersHorizontal, FolderOpen, RotateCcw } from "@lucide/svelte";
+  import { AlertTriangle, CircleCheck, SlidersHorizontal, FolderOpen, RotateCcw, ChevronRight } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { isStateSelectable } from "$lib/fileTable/selection";
@@ -41,6 +41,9 @@
     reorderable: boolean;
     /** Renommage inline en cours sur cette ligne. */
     editing: boolean;
+    /** Panneau de pistes déplié sous cette ligne. */
+    expanded: boolean;
+    ontoggleexpand: (file: AppFile) => void;
     showSize: boolean;
     showAudio: boolean;
     showSubs: boolean;
@@ -56,7 +59,7 @@
   };
   let {
     file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
-    reorderable, editing, showSize, showAudio, showSubs, showTime, showPreset,
+    reorderable, editing, expanded, ontoggleexpand, showSize, showAudio, showSubs, showTime, showPreset,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
@@ -133,12 +136,19 @@
   );
   let audioSel = $derived(encoder.fileSelAudio.get(file.path) ?? encoder.selAudio);
   let hasAudioOverride = $derived(encoder.fileSelAudio.has(file.path));
+  // Langues réellement dans la sortie (cases cochées à la main comprises) : les autres sont grisées.
+  let audioActive = $derived(
+    activeLangs(file, "audio", audioSel, encoder.audioOverrides[file.path], encoder.trackEdits[file.path]),
+  );
 
   let subLangs = $derived(
     effectiveLangs(file, "subtitle", encoder.audioOverrides, encoder.subOverrides),
   );
   let subSel = $derived(encoder.fileSelSubs.get(file.path) ?? encoder.selSubs);
   let hasSubOverride = $derived(encoder.fileSelSubs.has(file.path));
+  let subActive = $derived(
+    activeLangs(file, "subtitle", subSel, encoder.subOverrides[file.path], encoder.trackEdits[file.path]),
+  );
 
   let rowTitle = $derived(
     inSelMode
@@ -182,6 +192,23 @@
     }}
   >
     <div class="td-name-inner">
+      <!-- Chevron : déplie le panneau de pistes sous la ligne (sans lancer le glisser-déposer). -->
+      {#if file.streams.length > 0}
+        <button
+          type="button"
+          class="chevron {expanded ? 'chevron--open' : ''}"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Replier les pistes" : "Déplier les pistes"}
+          title={expanded ? "Replier les pistes" : "Pistes du fichier"}
+          onpointerdown={(e) => e.stopPropagation()}
+          onclick={(e) => { e.stopPropagation(); ontoggleexpand(file); }}
+          ondblclick={(e) => e.stopPropagation()}
+        >
+          <ChevronRight class="w-3.5 h-3.5" />
+        </button>
+      {:else}
+        <span class="chevron-spacer" aria-hidden="true"></span>
+      {/if}
       {#if editing}
         <InlineRename
           initialValue={file.output_name}
@@ -246,7 +273,7 @@
       {:else}
         <span class="cell-lang-grid" title={hasAudioOverride ? "Pistes personnalisées" : ""}>
           {#each audioLangs as lang}
-            <span class="cell-lang-tag {audioSel.has(lang) ? 'cell-lang-tag--on' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
+            <span class="cell-lang-tag {audioActive.has(lang) ? 'cell-lang-tag--on' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
           {/each}
           {#if audioLangs.length === 0}<span>—</span>{/if}
           {#if hasAudioOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
@@ -260,7 +287,7 @@
     <td class="text-center font-mono" style="color: var(--color-subtext);">
       <span class="cell-lang-grid" title={hasSubOverride ? "Pistes personnalisées" : ""}>
         {#each subLangs as lang}
-          <span class="cell-lang-tag {subSel.has(lang) ? 'cell-lang-tag--sub' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
+          <span class="cell-lang-tag {subActive.has(lang) ? 'cell-lang-tag--sub' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
         {/each}
         {#if subLangs.length === 0}<span>—</span>{/if}
         {#if hasSubOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
@@ -450,6 +477,16 @@
     min-width: 0;
   }
   .name-verify { flex: 0 0 auto; display: inline-flex; }
+  /* Chevron de dépliage du panneau de pistes. */
+  .chevron, .chevron-spacer { flex: 0 0 auto; width: 18px; height: 18px; }
+  .chevron {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; border: none; border-radius: var(--radius-xs);
+    background: transparent; color: var(--color-subtext2); cursor: pointer;
+    transition: transform calc(0.12s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
+  }
+  .chevron:hover { color: var(--color-text); background: var(--color-panel2); }
+  .chevron--open { transform: rotate(90deg); color: var(--color-accent); }
   /* Actions rapides : n'occupent de place qu'au survol / focus de la ligne. */
   .row-actions { display: none; flex: 0 0 auto; align-items: center; gap: 2px; margin-left: 2px; }
   :global(tbody) tr:hover .row-actions,

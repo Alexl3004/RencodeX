@@ -6,7 +6,8 @@
 //   `services/media.rs`. Même sémantique des deux côtés :
 //   - l'ordre cite des index de flux SOURCE ; les pistes non citées suivent, dans l'ordre de la source ;
 //   - un champ absent d'une correction = « ne rien changer » (les règles automatiques restent maîtres) ;
-//   - une piste « par défaut » désignée à la main est la SEULE du type (audio / sous-titres).
+//   - une piste « par défaut » désignée à la main est la SEULE du type (audio / sous-titres) ;
+//   - `included` (case à cocher) l'emporte sur la règle de langue ; absent = règle de langue.
 
 import type { FileTrackEdits, StreamInfo, StreamExtra, TrackEdit } from "../types";
 
@@ -28,11 +29,14 @@ export function cloneTrackEdits(t: FileTrackEdits | undefined | null): FileTrack
   };
 }
 
+const hasField = (e: TrackEdit): boolean =>
+  e.title !== undefined || e.default !== undefined || e.forced !== undefined || e.included !== undefined;
+
 /** Un fichier sans aucune correction ? (les clés ne portant que des champs vides comptent pour rien) */
 export function isEmptyTrackEdits(t: FileTrackEdits | undefined | null): boolean {
   if (!t) return true;
   const hasEdit = Object.values(t.edits).some(
-    (e) => e.title !== undefined || e.default !== undefined || e.forced !== undefined,
+    hasField,
   );
   return !hasEdit && t.audio_order.length === 0 && t.sub_order.length === 0;
 }
@@ -41,7 +45,7 @@ export function isEmptyTrackEdits(t: FileTrackEdits | undefined | null): boolean
 export function trackEditCount(t: FileTrackEdits | undefined | null): number {
   if (!t) return 0;
   const touched = Object.values(t.edits).filter(
-    (e) => e.title !== undefined || e.default !== undefined || e.forced !== undefined,
+    hasField,
   ).length;
   return touched + (t.audio_order.length ? 1 : 0) + (t.sub_order.length ? 1 : 0);
 }
@@ -81,6 +85,7 @@ export function pruneEdit(e: TrackEdit): TrackEdit | null {
   if (e.title !== undefined) out.title = e.title;
   if (e.default !== undefined) out.default = e.default;
   if (e.forced !== undefined) out.forced = e.forced;
+  if (e.included !== undefined) out.included = e.included;
   return Object.keys(out).length ? out : null;
 }
 
@@ -136,8 +141,8 @@ export function normalizeTrackEdits(t: FileTrackEdits, streams: readonly StreamI
   return { edits, audio_order, sub_order };
 }
 
-/** Pistes d'un fichier actuellement dans la sortie (langue effective cochée), index de flux. */
-export function includedIndexes(
+/** Pistes d'un type retenues par la seule règle de langue (sans les cases cochées à la main). */
+export function autoIncludedIndexes(
   streams: readonly StreamInfo[],
   kind: TrackKind,
   selected: ReadonlySet<string>,
@@ -150,6 +155,51 @@ export function includedIndexes(
     if (selected.has(lang)) out.add(s.index);
   }
   return out;
+}
+
+/**
+ * Pistes d'un fichier actuellement dans la sortie, index de flux : la case cochée à la main
+ * (`edits`) l'emporte, sinon la langue effective doit être cochée. Miroir de `manual_include`.
+ */
+export function includedIndexes(
+  streams: readonly StreamInfo[],
+  kind: TrackKind,
+  selected: ReadonlySet<string>,
+  langOverrides: Readonly<Record<string, string>> | undefined,
+  edits?: FileTrackEdits | null,
+): Set<number> {
+  const out = autoIncludedIndexes(streams, kind, selected, langOverrides);
+  for (const s of streams) {
+    if (s.codec_type !== kind) continue;
+    const manual = edits?.edits[String(s.index)]?.included;
+    if (manual === true) out.add(s.index);
+    else if (manual === false) out.delete(s.index);
+  }
+  return out;
+}
+
+/**
+ * Coche / décoche une piste. Revenir à ce que la règle de langue donnerait retire la
+ * correction (la règle automatique reprend la main) ; sinon le choix est figé.
+ */
+export function setIncluded(
+  t: FileTrackEdits,
+  index: number,
+  on: boolean,
+  auto: ReadonlySet<number>,
+): FileTrackEdits {
+  return patchEdit(t, index, { included: on === auto.has(index) ? undefined : on });
+}
+
+/** Rend toutes les cases d'un type à la règle automatique. */
+export function clearIncluded(t: FileTrackEdits, streams: readonly StreamInfo[], kind: TrackKind): FileTrackEdits {
+  let next = t;
+  for (const s of streams) {
+    if (s.codec_type === kind && next.edits[String(s.index)]?.included !== undefined) {
+      next = patchEdit(next, s.index, { included: undefined });
+    }
+  }
+  return next;
 }
 
 /** Drapeaux de la source pour une piste ; `undefined` si l'analyse ne les contient pas. */

@@ -11,8 +11,8 @@ use crate::utils::normalize_lang;
 
 use super::metadata_args::{
     attachments_map_args, audio_title_args, chapters_map_value, encoder_format_args,
-    encoder_stream_args, kept_source_title_args, metadata_map_args, sanitize_metadata_text,
-    title_metadata_args, track_title_edit_args,
+    encoder_stream_args, kept_source_title_args, metadata_map_args, refresh_codec_in_title,
+    sanitize_metadata_text, title_metadata_args, track_title_edit_args,
 };
 
 // ─── Affichage de la commande ───────────────────────────────────────────────
@@ -278,6 +278,16 @@ fn manual_flags(job: &EncodeJob, stream: &StreamInfo) -> (Option<bool>, Option<b
     (edit.and_then(|e| e.default), edit.and_then(|e| e.forced))
 }
 
+/// Inclusion manuelle d'une piste (case à cocher) : `Some(b)` l'emporte sur la règle de langue.
+fn manual_include(job: &EncodeJob, stream: &StreamInfo) -> Option<bool> {
+    job.track_edits.get(&stream.index.to_string()).and_then(|e| e.included)
+}
+
+/// Au moins une piste de la liste a un choix d'inclusion manuel ?
+fn has_manual_include(job: &EncodeJob, streams: &[&StreamInfo]) -> bool {
+    streams.iter().any(|s| manual_include(job, s).is_some())
+}
+
 // ── Audio ───────────────────────────────────────────────────────────────────
 
 /// Résultat de la section audio.
@@ -333,8 +343,10 @@ fn build_audio_section(job: &EncodeJob) -> AudioSection {
     for stream in &ordered_audio {
         let eff_lang = effective_lang(&job.audio_overrides, stream);
 
-        let include = job.audio_langs.contains(&eff_lang)
-            || (eff_lang == "und" && job.audio_langs.contains(&"und".to_string()));
+        let include = manual_include(job, stream).unwrap_or_else(|| {
+            job.audio_langs.contains(&eff_lang)
+                || (eff_lang == "und" && job.audio_langs.contains(&"und".to_string()))
+        });
         if !include { continue; }
 
         sec.maps.push("-map".into());
@@ -353,7 +365,9 @@ fn build_audio_section(job: &EncodeJob) -> AudioSection {
         audio_index += 1;
     }
 
-    if audio_index == 0 {
+    // Repli « toutes les pistes » seulement si l'utilisateur n'a rien décidé à la main :
+    // décocher volontairement toutes les pistes audio doit donner une sortie sans audio.
+    if audio_index == 0 && !has_manual_include(job, &audio_streams) {
         push_audio_fallback(&mut sec, job, &audio_streams);
     }
 
@@ -404,12 +418,18 @@ fn push_audio_track_args(
     // corrigé à la main, qui l'emporte (une seule écriture : pas de `-metadata` en double).
     match edit_title {
         Some(t) => sec.codec_args.extend(track_title_edit_args(&format!("a:{}", audio_index), t)),
-        None => sec.codec_args.extend(audio_title_args(
-            &job.track_title_mode,
-            &format!("a:{}", audio_index),
-            eff_lang,
-            stream.channels,
-        )),
+        None => {
+            let spec = format!("a:{}", audio_index);
+            let mut args = audio_title_args(&job.track_title_mode, &spec, eff_lang, stream.channels);
+            // Le titre de la source est reporté tel quel (aucun argument ci-dessus) : si la piste
+            // est ré-encodée, le codec qu'il cite (« JP FLAC 2.0 ») est mis à jour (« JP AAC 2.0 »).
+            if args.is_empty() && rule.action != "copy" {
+                if let Some(t) = refresh_codec_in_title(&stream.title, &stream.codec_name, &rule.target_codec) {
+                    args = track_title_edit_args(&spec, &sanitize_metadata_text(&t));
+                }
+            }
+            sec.codec_args.extend(args);
+        }
     }
 }
 
@@ -520,7 +540,9 @@ fn build_subtitle_section(job: &EncodeJob) -> SubtitleSection {
 
     for stream in &ordered_subs {
         let eff_lang = effective_lang(&job.sub_overrides, stream);
-        if !job.sub_langs.contains(&eff_lang) { continue; }
+        let include = manual_include(job, stream)
+            .unwrap_or_else(|| job.sub_langs.contains(&eff_lang));
+        if !include { continue; }
 
         let sub_index = sec.count;
         sec.maps.push("-map".into());
@@ -529,6 +551,7 @@ fn build_subtitle_section(job: &EncodeJob) -> SubtitleSection {
             format!("-metadata:s:s:{}", sub_index), format!("language={}", eff_lang),
         ]);
         let edit_title = edited_title(job, stream);
+        let has_edit_title = edit_title.is_some();
         if let Some(t) = &edit_title {
             sec.meta.extend(track_title_edit_args(&format!("s:{}", sub_index), t));
         }
@@ -561,6 +584,13 @@ fn build_subtitle_section(job: &EncodeJob) -> SubtitleSection {
                 format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
             ]);
             sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("s:{}", sub_index)));
+            // Piste convertie : le format cité dans le titre (« FR ASS ») suit le nouveau codec
+            // (« FR SRT »), sauf titre corrigé à la main (déjà écrit plus haut).
+            if !has_edit_title {
+                if let Some(t) = refresh_codec_in_title(&stream.title, &stream.codec_name, &rule.target_codec) {
+                    sec.meta.extend(track_title_edit_args(&format!("s:{}", sub_index), &sanitize_metadata_text(&t)));
+                }
+            }
         }
 
         sec.count += 1;

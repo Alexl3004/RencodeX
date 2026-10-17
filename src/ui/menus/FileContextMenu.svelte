@@ -50,8 +50,6 @@
     onerror: (file: AppFile, x: number, y: number) => void;
     /** Appel pour ouvrir le rapport de vérification détaillé (fichier encodé avec rapport). */
     onverify: (file: AppFile) => void;
-    /** Appelé pour ouvrir la FileTracksModal (ordre, titres, drapeaux « défaut » / « forcé ») */
-    ontracks: (file: AppFile) => void;
     /** Un fichier .srt / .ass vient d'être choisi : ouvre la fenêtre de vérification (langue, titre, décalage). */
     onaddsub: (file: AppFile, subPath: string) => void;
     /** « Mettre en premier » / « en dernier » : déplace le fichier dans la file. */
@@ -63,7 +61,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, onverify, ontracks, onaddsub,
+    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, onverify, onaddsub,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast,
   }: Props = $props();
 
@@ -751,7 +749,7 @@
     {#if submenu === "more"}
       <MoreSubmenu
         {menu} {isBatchMode} {onclose}
-        {onffmpeg} {ontracks} {onaddsub}
+        {onffmpeg} {onaddsub}
         {onmovefirst} {onmovelast} {canMoveFirst} {canMoveLast}
       />
     {:else if submenu === "preset"}

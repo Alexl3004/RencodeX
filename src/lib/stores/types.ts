@@ -56,6 +56,8 @@ export interface TrackEdit {
   default?: boolean;
   /** Drapeau « forcé » imposé ; absent = flag de la source conservé. */
   forced?: boolean;
+  /** Inclusion imposée (case à cocher) ; absent = règle automatique (langues cochées). */
+  included?: boolean;
 }
 
 /** Corrections manuelles d'un fichier : par piste (clé = index du flux source) + ordre de sortie. */
