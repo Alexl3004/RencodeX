@@ -331,6 +331,10 @@ pub struct TrackEdit {
     /// Piste AUDIO : décalage de synchronisation en ms (positif = plus tard). `None` / 0 = aucun.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_delay_ms: Option<i64>,
+    /// Piste de SOUS-TITRES interne : décalage de synchronisation en ms (positif = plus tard).
+    /// `None` / 0 = aucun. Même mécanisme que `audio_delay_ms` (entrée supplémentaire `-itsoffset`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_delay_ms: Option<i64>,
     /// Piste AUDIO : normalisation du volume (EBU R128, `loudnorm`). Oblige à ré-encoder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normalize: Option<bool>,

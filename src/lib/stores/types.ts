@@ -64,6 +64,8 @@ export interface TrackEdit {
   audio_codec?: AudioCodec;
   /** Piste audio : décalage de synchronisation en ms (positif = plus tard) ; absent = aucun. */
   audio_delay_ms?: number;
+  /** Piste de sous-titres interne : décalage de synchronisation en ms (positif = plus tard) ; absent = aucun. */
+  sub_delay_ms?: number;
   /** Piste audio : normalisation du volume (EBU R128) ; force le ré-encodage. */
   normalize?: boolean;
 }

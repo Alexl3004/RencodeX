@@ -203,12 +203,17 @@ pub fn format_offset_secs(ms: i64) -> String {
 /// repli audio (aucune piste ne correspond aux langues demandées).
 pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     let audio = build_audio_section(job);
-    let subs = build_subtitle_section(job);
+    // Les entrées « décalées » des sous-titres internes viennent APRÈS celles de l'audio :
+    // leur premier index = 0 (principal) + sous-titres externes + entrées audio décalées.
+    let subs = build_subtitle_section(job, 1 + job.external_subs.len() + audio.extra_inputs.len());
     let video = build_video_section(job);
 
     // ⚠️ Ordre critique : tous les -i doivent précéder les -map.
-    // Input 0 = fichier principal, inputs 1..N = sous-titres externes.
-    let mut cmd_args = input_args(job, &audio.extra_inputs);
+    // Input 0 = fichier principal, inputs 1..N = sous-titres externes, puis le fichier principal
+    // relu une fois par piste audio décalée, puis une fois par sous-titre interne décalé.
+    let mut extra_offsets = audio.extra_inputs.clone();
+    extra_offsets.extend(subs.extra_inputs.iter().copied());
+    let mut cmd_args = input_args(job, &extra_offsets);
 
     // Ordre des flux de sortie : vidéo, audio, sous-titres, pièces jointes.
     cmd_args.extend(["-map".into(), "0:v:0".into()]);
@@ -244,10 +249,11 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
 }
 
 /// `-i` du fichier principal (input 0), des sous-titres externes (inputs 1..N), puis du même
-/// fichier principal une fois par piste audio décalée (inputs N+1..).
+/// fichier principal une fois par piste décalée (inputs N+1..) : d'abord les pistes audio, puis
+/// les sous-titres internes.
 ///
 /// `-itsoffset` est une option d'entrée : il doit précéder immédiatement son `-i`.
-fn input_args(job: &EncodeJob, audio_offsets: &[i64]) -> Vec<String> {
+fn input_args(job: &EncodeJob, extra_offsets: &[i64]) -> Vec<String> {
     let mut args: Vec<String> = vec!["-i".into(), job.input_path.clone()];
     for ext in &job.external_subs {
         if ext.offset_ms != 0 {
@@ -255,7 +261,7 @@ fn input_args(job: &EncodeJob, audio_offsets: &[i64]) -> Vec<String> {
         }
         args.extend(["-i".into(), ext.path.clone()]);
     }
-    for &offset_ms in audio_offsets {
+    for &offset_ms in extra_offsets {
         args.extend(["-itsoffset".into(), format_offset_secs(offset_ms), "-i".into(), job.input_path.clone()]);
     }
     args
@@ -266,6 +272,14 @@ fn audio_delay_ms(job: &EncodeJob, stream: &StreamInfo) -> i64 {
     job.track_edits
         .get(&stream.index.to_string())
         .and_then(|e| e.audio_delay_ms)
+        .unwrap_or(0)
+}
+
+/// Décalage de synchronisation (ms) imposé à un sous-titre INTERNE ; 0 = aucun.
+fn sub_delay_ms(job: &EncodeJob, stream: &StreamInfo) -> i64 {
+    job.track_edits
+        .get(&stream.index.to_string())
+        .and_then(|e| e.sub_delay_ms)
         .unwrap_or(0)
 }
 
@@ -557,6 +571,9 @@ struct SubtitleSection {
     disposition_args: Vec<String>,
     /// Nombre de pistes de sortie (= rang du prochain `s:N`).
     count: usize,
+    /// Décalages (ms) des entrées SUPPLÉMENTAIRES du fichier principal, une par sous-titre interne
+    /// décalé. L'entrée `k` (0-based dans cette liste) porte l'index `input_base + k`.
+    extra_inputs: Vec<i64>,
 }
 
 /// Règle par défaut : copier, ou convertir selon le container si non spécifié.
@@ -568,7 +585,9 @@ fn default_subtitle_rule(container: &str) -> StreamSubtitleRule {
     }
 }
 
-fn build_subtitle_section(job: &EncodeJob) -> SubtitleSection {
+/// `input_base` = index FFmpeg de la première entrée « décalée » disponible pour les sous-titres
+/// (après le fichier principal, les sous-titres externes et les entrées audio décalées).
+fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection {
     let mut sec = SubtitleSection {
         maps: Vec::new(),
         meta: Vec::new(),
@@ -576,6 +595,7 @@ fn build_subtitle_section(job: &EncodeJob) -> SubtitleSection {
         encoder_meta: Vec::new(),
         disposition_args: Vec::new(),
         count: 0,
+        extra_inputs: Vec::new(),
     };
     // (langue, titre) de chaque piste de sous-titres de SORTIE, dans l'ordre → flag « par défaut »
     let mut out_subs: Vec<(String, String)> = Vec::new();
@@ -594,7 +614,16 @@ fn build_subtitle_section(job: &EncodeJob) -> SubtitleSection {
 
         let sub_index = sec.count;
         sec.maps.push("-map".into());
-        sec.maps.push(format!("0:{}", stream.index));
+        // Sous-titre décalé : lu depuis une entrée supplémentaire du même fichier, précédée de
+        // `-itsoffset` (marche aussi en copie).
+        let delay_ms = sub_delay_ms(job, stream);
+        if delay_ms != 0 {
+            let input_index = input_base + sec.extra_inputs.len();
+            sec.extra_inputs.push(delay_ms);
+            sec.maps.push(format!("{}:{}", input_index, stream.index));
+        } else {
+            sec.maps.push(format!("0:{}", stream.index));
+        }
         sec.meta.extend([
             format!("-metadata:s:s:{}", sub_index), format!("language={}", eff_lang),
         ]);

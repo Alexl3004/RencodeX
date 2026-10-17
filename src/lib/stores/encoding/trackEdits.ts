@@ -37,6 +37,7 @@ const hasField = (e: TrackEdit): boolean =>
   e.audio_action !== undefined ||
   e.audio_codec !== undefined ||
   e.audio_delay_ms !== undefined ||
+  e.sub_delay_ms !== undefined ||
   e.normalize !== undefined;
 
 /** Un fichier sans aucune correction ? (les clés ne portant que des champs vides comptent pour rien) */
@@ -97,6 +98,7 @@ export function pruneEdit(e: TrackEdit): TrackEdit | null {
   if (e.audio_codec !== undefined) out.audio_codec = e.audio_codec;
   // Un décalage nul ne change rien : on ne le stocke pas.
   if (e.audio_delay_ms !== undefined && e.audio_delay_ms !== 0) out.audio_delay_ms = e.audio_delay_ms;
+  if (e.sub_delay_ms !== undefined && e.sub_delay_ms !== 0) out.sub_delay_ms = e.sub_delay_ms;
   if (e.normalize !== undefined) out.normalize = e.normalize;
   return Object.keys(out).length ? out : null;
 }
@@ -265,6 +267,43 @@ export function secondsToDelayMs(secs: number): number {
   return Math.max(-MAX_AUDIO_DELAY_MS, Math.min(MAX_AUDIO_DELAY_MS, ms));
 }
 
+/** Décalage saisi en millisecondes → entier borné (±MAX_AUDIO_DELAY_MS) ; NaN → 0. */
+export function clampDelayMs(ms: number): number {
+  if (!Number.isFinite(ms)) return 0;
+  return Math.max(-MAX_AUDIO_DELAY_MS, Math.min(MAX_AUDIO_DELAY_MS, Math.round(ms)));
+}
+
+/**
+ * Champ de `TrackEdit` qui porte le décalage d'une piste (audio ou sous-titre interne).
+ * ⚠ Pendant Rust : `audio_delay_ms` / `sub_delay_ms` dans `services/media/ffmpeg_args.rs`
+ *   (entrée supplémentaire du même fichier, précédée de `-itsoffset`).
+ */
+export function delayField(codecType: string): "audio_delay_ms" | "sub_delay_ms" | null {
+  if (codecType === "audio") return "audio_delay_ms";
+  if (codecType === "subtitle") return "sub_delay_ms";
+  return null;
+}
+
+/** Décalage (ms) imposé à une piste ; 0 = aucun. */
+export function trackDelayMs(edit: TrackEdit | undefined, codecType: string): number {
+  const f = delayField(codecType);
+  return (f && edit?.[f]) || 0;
+}
+
+/** Impose un décalage (ms) à une piste ; 0 retire la correction. Sans effet sur une piste vidéo. */
+export function setTrackDelay(t: FileTrackEdits, index: number, codecType: string, ms: number): FileTrackEdits {
+  const f = delayField(codecType);
+  if (!f) return t;
+  const v = clampDelayMs(ms);
+  return patchEdit(t, index, { [f]: v === 0 ? undefined : v });
+}
+
+/** « +1500 ms » / « -250 ms » ; chaîne vide si aucun décalage. */
+export function formatDelayMs(ms: number): string {
+  if (!ms) return "";
+  return `${ms > 0 ? "+" : ""}${ms} ms`;
+}
+
 export interface EffectiveAudio {
   action: "copy" | "reencode";
   targetCodec: AudioCodec;
@@ -308,6 +347,68 @@ export function clearAudioSettings(t: FileTrackEdits, index: number): FileTrackE
     audio_delay_ms: undefined,
     normalize: undefined,
   });
+}
+
+// ── Actions groupées (sélection multiple) ────────────────────────────────────
+// Chaque fonction applique la MÊME règle que son équivalent « une piste » : la valeur qui
+// retombe sur l'automatique / la source retire la correction.
+
+/** Coche / décoche plusieurs pistes d'un MÊME type (`auto` = règle de langue de ce type). */
+export function setIncludedMany(
+  t: FileTrackEdits,
+  indexes: readonly number[],
+  on: boolean,
+  auto: ReadonlySet<number>,
+): FileTrackEdits {
+  let next = t;
+  for (const i of indexes) next = setIncluded(next, i, on, auto);
+  return next;
+}
+
+/** Impose / retire le drapeau « forcé » de plusieurs pistes (retombe sur la source si identique). */
+export function setForcedMany(
+  t: FileTrackEdits,
+  indexes: readonly number[],
+  on: boolean,
+  extras: readonly StreamExtra[] | undefined,
+): FileTrackEdits {
+  let next = t;
+  for (const i of indexes) {
+    const src = sourceFlags(extras, i).forced ?? false;
+    next = patchEdit(next, i, { forced: on === src ? undefined : on });
+  }
+  return next;
+}
+
+/** Retire le drapeau « par défaut » de plusieurs pistes (« non » explicite, comme une piste seule). */
+export function clearDefaultMany(t: FileTrackEdits, indexes: readonly number[]): FileTrackEdits {
+  let next = t;
+  for (const i of indexes) next = patchEdit(next, i, { default: false });
+  return next;
+}
+
+/** Impose le même décalage (ms) à plusieurs pistes audio / sous-titres. */
+export function setDelayMany(
+  t: FileTrackEdits,
+  targets: readonly { index: number; codec_type: string }[],
+  ms: number,
+): FileTrackEdits {
+  let next = t;
+  for (const s of targets) next = setTrackDelay(next, s.index, s.codec_type, ms);
+  return next;
+}
+
+/** Index des pistes d'un type dont la langue EFFECTIVE est `lang` (ordre de la source). */
+export function indexesWithLang(
+  streams: readonly StreamInfo[],
+  kind: TrackKind,
+  lang: string,
+  langOverrides: Readonly<Record<string, string>> | undefined,
+): number[] {
+  return streams
+    .filter((s) => s.codec_type === kind)
+    .filter((s) => (langOverrides?.[s.index] ?? langOverrides?.[String(s.index)] ?? s.language) === lang)
+    .map((s) => s.index);
 }
 
 // ── Détails techniques (stream_extras) ───────────────────────────────────────

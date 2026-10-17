@@ -1,24 +1,32 @@
 <script lang="ts">
   // Panneau de pistes d'un fichier, affiché SOUS sa ligne du tableau (ligne dépliée).
-  // Façon MKVToolNix : toutes les pistes du fichier, une case « inclure » par piste, et le
-  // réglage de chacune (ordre, titre, drapeaux « défaut » / « forcé ») au même endroit.
+  // Façon MKVToolNix : toutes les pistes du fichier en colonnes alignées (Codec, Langue, Titre,
+  // Défaut, Forcé, Délai, ID), une case « inclure » par piste, et le réglage de chacune (ordre,
+  // titre, drapeaux, décalage) au même endroit. Ctrl/Maj+clic sélectionne plusieurs pistes : le
+  // volet de droite propose alors des actions groupées, et le clic droit ouvre un menu rapide.
   //
   // Application DIRECTE : chaque clic écrit tout de suite dans le store (aucun brouillon, aucun
   // bouton « Appliquer »). Tant qu'une valeur n'est pas touchée, la règle automatique s'applique ;
   // revenir à la valeur automatique retire la correction (cf. `trackEdits.ts`).
   import { encoder } from "$lib/stores/encoder.svelte";
   import { filesStore } from "$lib/stores/files/files.store.svelte";
-  import { secondsToOffsetMs } from "$lib/stores/files/externalSub";
   import { LANG_NAMES, LANG_ORDER, langName } from "$lib/stores/naming";
   import type { AppFile, AudioCodec, FileTrackEdits, StreamInfo } from "$lib/stores/types";
   import {
     EMPTY_TRACK_EDITS,
     autoIncludedIndexes,
     clearAudioSettings,
+    clearDefaultMany,
     clearIncluded,
     effectiveAudio,
+    formatDelayMs,
     hasAudioSettings,
-    secondsToDelayMs,
+    indexesWithLang,
+    setDelayMany,
+    setForcedMany,
+    setIncludedMany,
+    setTrackDelay,
+    trackDelayMs,
     type DetailLine,
     includedIndexes,
     keepIncludedOnLangChange,
@@ -33,6 +41,12 @@
     trackEditCount,
     type TrackKind,
   } from "$lib/stores/encoding/trackEdits";
+  import {
+    EMPTY_SELECTION,
+    clickSelection,
+    pruneSelection,
+    type TrackSelection,
+  } from "$lib/stores/encoding/trackSelection";
   import { autoTrackTitle, CHANNELS } from "$lib/stores/encoding/trackTitles";
   import { profileRecap, profileRecapLine } from "$lib/stores/encoding/profileRecap";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
@@ -366,35 +380,85 @@
   }
 
   // ── Sous-titres externes ──────────────────────────────────────────────────
-  function setExtOffset(path: string, secs: number) {
-    filesStore.updateExternalSubOffset(file.path, path, secondsToOffsetMs(secs));
+  /** Le store arrondit et borne la valeur (millisecondes). */
+  function setExtOffset(path: string, ms: number) {
+    filesStore.updateExternalSubOffset(file.path, path, Number.isFinite(ms) ? ms : 0);
   }
   function removeExt(path: string) {
     filesStore.removeExternalSub(file.path, path);
   }
   const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
-  // ── Piste sélectionnée (volet de droite) ──────────────────────────────────
+  // ── Piste sélectionnée (volet de droite) + sélection multiple ──────────────
   // Un clic sur une ligne affiche, à droite, les détails techniques de la piste et — pour
-  // l'audio — ses réglages propres (traitement, codec, décalage, normalisation).
+  // l'audio / les sous-titres — ses réglages propres (traitement, codec, décalage…).
+  // Ctrl/Cmd+clic ajoute ou retire une piste, Maj+clic prend la plage depuis la dernière piste
+  // cliquée : dès que 2 pistes (ou plus) sont sélectionnées, le volet de droite devient la barre
+  // d'actions groupées (langue, drapeaux, inclure / exclure, décalage).
   let selectedIndex = $state<number | null>(null);
+  let selection = $state<TrackSelection>(EMPTY_SELECTION);
   // Par défaut (aucun clic, ou piste disparue), le volet montre la vidéo.
   let selected = $derived(
     (selectedIndex === null ? undefined : file.streams.find((s) => s.index === selectedIndex)) ?? video ?? null,
   );
 
+  /** Pistes sélectionnables (audio puis sous-titres), dans l'ordre d'AFFICHAGE. */
+  let displayRows = $derived<StreamInfo[]>([...audioRows, ...subRows]);
+  let displayOrder = $derived(displayRows.map((s) => s.index));
+  /** Pistes de la sélection multiple, dans l'ordre d'affichage (les pistes disparues sont ignorées). */
+  let bulkTargets = $derived<StreamInfo[]>(
+    pruneSelection(selection, displayOrder)
+      .map((i) => file.streams.find((s) => s.index === i))
+      .filter((s): s is StreamInfo => !!s),
+  );
+  let bulk = $derived(bulkTargets.length >= 2);
+  const isPicked = (s: StreamInfo) => bulkTargets.some((b) => b.index === s.index);
+  /** Ligne mise en évidence : toute la sélection multiple, sinon la piste active. */
+  const rowSelected = (s: StreamInfo) => (bulk ? isPicked(s) : selected?.index === s.index);
+
+  function selectOnly(s: StreamInfo) {
+    selectedIndex = s.index;
+    selection = displayOrder.includes(s.index) ? { picked: [s.index], anchor: s.index } : EMPTY_SELECTION;
+  }
+
   /** Un clic sur un contrôle de la ligne (case, bouton, champ) ne change pas la sélection. */
   function onRowClick(e: MouseEvent, s: StreamInfo) {
     if (drag.consumeSuppressedClick()) return;
     if ((e.target as HTMLElement).closest("button, input, label, textarea, select")) return;
+    pickRow(s, e.ctrlKey || e.metaKey, e.shiftKey);
+  }
+  function pickRow(s: StreamInfo, ctrl: boolean, shift: boolean) {
+    if (!displayOrder.includes(s.index)) return selectOnly(s); // vidéo : jamais en sélection multiple
+    selection = clickSelection(selection, displayOrder, s.index, { ctrl, shift }, selected?.index ?? null);
     selectedIndex = s.index;
   }
   function onRowKey(e: KeyboardEvent, s: StreamInfo) {
     if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      selectedIndex = s.index;
+      pickRow(s, e.ctrlKey || e.metaKey, e.shiftKey);
+    } else if (e.key === "Escape" && bulk) {
+      e.preventDefault();
+      selectOnly(s);
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && displayOrder.includes(s.index)) {
+      // Ctrl+A : toutes les pistes du même type que la piste ciblée.
+      e.preventDefault();
+      selectKind(s.codec_type === "audio" ? "audio" : "subtitle", s.index);
     }
+  }
+  function selectKind(kind: TrackKind, focus?: number) {
+    const rows = kind === "audio" ? audioRows : subRows;
+    selection = { picked: rows.map((r) => r.index), anchor: focus ?? rows[0]?.index ?? null };
+    if (focus !== undefined) selectedIndex = focus;
+  }
+  /** « Tout sélectionner en FR » : les pistes du même type et de la même langue effective. */
+  function selectSameLang(s: StreamInfo) {
+    const kind: TrackKind = s.codec_type === "audio" ? "audio" : "subtitle";
+    const ov = kind === "audio" ? encoder.audioOverrides[file.path] : encoder.subOverrides[file.path];
+    const idx = indexesWithLang(file.streams, kind, langOf(s), ov);
+    const ordered = displayOrder.filter((i) => idx.includes(i));
+    selection = { picked: ordered, anchor: s.index };
+    selectedIndex = s.index;
   }
 
   let selEdit = $derived(selected ? edits.edits[String(selected.index)] : undefined);
@@ -428,6 +492,8 @@
     lines.push({ label: "Titre", value: titleOf(sel) || "Sans titre" });
     lines.push({ label: "Défaut", value: flagOf(sel, "default") ? "oui" : "non" });
     lines.push({ label: "Forcé", value: flagOf(sel, "forced") ? "oui" : "non" });
+    const delay = delayOf(sel);
+    if (delay) lines.push({ label: "Décalage", value: formatDelayMs(delay) });
     return lines;
   });
 
@@ -454,29 +520,199 @@
   function setNormalize(s: StreamInfo, on: boolean) {
     commit(patchEdit(edits, s.index, { normalize: on ? true : undefined }));
   }
-  function setDelay(s: StreamInfo, secs: number) {
-    const ms = secondsToDelayMs(secs);
-    commit(patchEdit(edits, s.index, { audio_delay_ms: ms === 0 ? undefined : ms }));
+  /** Décalage de synchronisation (ms) d'une piste audio ou d'un sous-titre interne. */
+  function setDelay(s: StreamInfo, ms: number) {
+    commit(setTrackDelay(edits, s.index, s.codec_type, ms));
   }
-  function delaySecs(s: StreamInfo): number {
-    return (edits.edits[String(s.index)]?.audio_delay_ms ?? 0) / 1000;
+  function delayOf(s: StreamInfo): number {
+    return trackDelayMs(edits.edits[String(s.index)], s.codec_type);
+  }
+  /** Normalisation du volume demandée sur cette piste (petite pastille dans la colonne Codec). */
+  function isNormalized(s: StreamInfo): boolean {
+    return s.codec_type === "audio" && edits.edits[String(s.index)]?.normalize === true;
   }
 
-  function fmtDelay(ms: number): string {
-    return `${ms > 0 ? "+" : ""}${(ms / 1000).toString().replace(".", ",")} s`;
+  // ── Actions groupées (sélection multiple) ─────────────────────────────────
+  // Chaque action reprend la règle de son équivalent « une piste » et n'écrit qu'UNE fois dans
+  // le store (un seul `commit`, donc un seul recalcul / une seule entrée d'historique).
+  const kindOf = (s: StreamInfo): TrackKind => (s.codec_type === "audio" ? "audio" : "subtitle");
+  const targetsOf = (kind: TrackKind, from: StreamInfo[] = bulkTargets) => from.filter((s) => kindOf(s) === kind);
+  const idxOf = (list: StreamInfo[]) => list.map((s) => s.index);
+
+  function bulkInclude(on: boolean, from: StreamInfo[] = bulkTargets) {
+    if (readonly) return;
+    let next = edits;
+    for (const g of groups) next = setIncludedMany(next, idxOf(targetsOf(g.kind, from)), on, g.auto);
+    commit(next);
   }
-  /** Pastilles de la ligne : réglages audio propres à la piste (rien si aucun). */
-  function audioBadges(s: StreamInfo): string[] {
-    const e = edits.edits[String(s.index)];
-    const rule = audioRules[String(s.index)];
-    if (!rule || !hasAudioSettings(e)) return [];
-    // Le codec de sortie est déjà affiché à côté du numéro de piste : pas de pastille en double.
-    const out: string[] = [];
-    if (e?.normalize) out.push("Norm.");
-    if (e?.audio_delay_ms) out.push(fmtDelay(e.audio_delay_ms));
-    return out;
+  /** Seules les pistes de la sortie portent des drapeaux (même règle que les boutons de ligne). */
+  const flaggable = (from: StreamInfo[]) =>
+    from.filter((s) => (kindOf(s) === "audio" ? audioIncluded : subIncluded).has(s.index));
+  function bulkForced(on: boolean, from: StreamInfo[] = bulkTargets) {
+    if (readonly) return;
+    commit(setForcedMany(edits, idxOf(flaggable(from)), on, file.stream_extras));
+  }
+  function bulkDefaultOff(from: StreamInfo[] = bulkTargets) {
+    if (readonly) return;
+    commit(clearDefaultMany(edits, idxOf(flaggable(from))));
+  }
+  /** Une seule piste « par défaut » par type : possible si chaque type n'a qu'une piste visée. */
+  function canBulkDefault(from: StreamInfo[] = bulkTargets): boolean {
+    const f = flaggable(from);
+    return f.length > 0 && f.length === from.length && groups.every((g) => targetsOf(g.kind, f).length <= 1);
+  }
+  function bulkDefaultOn(from: StreamInfo[] = bulkTargets) {
+    if (readonly || !canBulkDefault(from)) return;
+    let next = edits;
+    for (const g of groups) {
+      const pick = targetsOf(g.kind, from)[0];
+      if (!pick) continue;
+      const siblings = g.rows.filter((r) => g.incl.has(r.index)).map((r) => r.index);
+      next = setDefaultFlag(next, pick.index, true, siblings);
+    }
+    commit(next);
+  }
+  function bulkLang(lang: string, from: StreamInfo[] = bulkTargets) {
+    if (readonly) return;
+    let next = edits;
+    for (const s of from) {
+      if (lang === langOf(s)) continue;
+      const kind = kindOf(s);
+      const ov = kind === "audio" ? encoder.audioOverrides[file.path] : encoder.subOverrides[file.path];
+      const wasIncluded = (kind === "audio" ? audioIncluded : subIncluded).has(s.index);
+      // Même règle qu'une piste seule : ce qui part dans la sortie ne bouge pas tout seul ;
+      // une piste « und » qui reçoit une langue est incluse.
+      const keep = s.language === "und" && lang !== "und" ? true : wasIncluded;
+      next = keepIncludedOnLangChange(next, file.streams, kind, s.index, keep, kind === "audio" ? audioSel : subSel, ov, lang);
+      if (kind === "audio") encoder.setAudioOverride(file.path, s.index, lang);
+      else encoder.setSubOverride(file.path, s.index, lang);
+    }
+    if (JSON.stringify(next) !== JSON.stringify(edits)) commit(next);
+  }
+  function bulkDelay(ms: number, from: StreamInfo[] = bulkTargets) {
+    if (readonly) return;
+    commit(setDelayMany(edits, from, ms));
+  }
+
+  /** Décalage commun de la sélection (null = valeurs différentes) — pour pré-remplir le champ. */
+  let bulkDelayShared = $derived.by<number | null>(() => {
+    const vals = bulkTargets.map((s) => delayOf(s));
+    return vals.length > 0 && vals.every((v) => v === vals[0]) ? vals[0] : null;
+  });
+  /** Langue commune de la sélection (null = langues différentes). */
+  let bulkLangShared = $derived.by<string | null>(() => {
+    const langs = bulkTargets.map((s) => langOf(s));
+    return langs.length > 0 && langs.every((l) => l === langs[0]) ? langs[0] : null;
+  });
+  let bulkSummary = $derived.by(() => {
+    const a = targetsOf("audio").length;
+    const s = targetsOf("subtitle").length;
+    return [a ? `${a} audio` : "", s ? `${s} sous-titre${s > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+  });
+
+  // ── Menu contextuel (clic droit sur une piste) ────────────────────────────
+  // Agit sur la sélection : clic droit sur une piste hors sélection → elle devient la sélection.
+  let ctx = $state<{ x: number; y: number; index: number } | null>(null);
+  // (openCtx fait toujours de la piste visée une partie de la sélection.)
+  let ctxTargets = $derived<StreamInfo[]>(
+    !ctx ? [] : bulk ? bulkTargets : file.streams.filter((s) => s.index === ctx!.index),
+  );
+  let ctxTrack = $derived(ctx ? (file.streams.find((s) => s.index === ctx!.index) ?? null) : null);
+
+  function openCtx(e: MouseEvent, s: StreamInfo) {
+    if (readonly) return;
+    e.preventDefault();
+    if (!isPicked(s) || !bulk) selectOnly(s);
+    // Menu ouvert au clavier (touche « menu » / Maj+F10) : pas de coordonnées → sous la ligne.
+    const keyboard = e.clientX === 0 && e.clientY === 0;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const MENU_W = 230, MENU_H = 270;
+    const x = keyboard ? r.left + 24 : e.clientX;
+    const y = keyboard ? r.bottom : e.clientY;
+    ctx = {
+      x: Math.max(4, Math.min(x, window.innerWidth - MENU_W - 4)),
+      y: Math.max(4, Math.min(y, window.innerHeight - MENU_H - 4)),
+      index: s.index,
+    };
+  }
+  /** Exécute une action du menu puis le ferme. */
+  function ctxDo(fn: () => void) { fn(); ctx = null; }
+  // Le menu est dans un portail : on le ferme sur clic ailleurs, Échap, défilement ou redimensionnement.
+  $effect(() => {
+    if (!ctx) return;
+    const onDown = (e: Event) => { if (!(e.target as HTMLElement | null)?.closest?.(".tp-ctx")) ctx = null; };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ctx = null; };
+    const close = () => { ctx = null; };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  });
+  function focusFirst(node: HTMLElement) {
+    node.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+  }
+  function onCtxKey(e: KeyboardEvent) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button:not(:disabled)")];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
   }
 </script>
+
+<!-- En-tête des colonnes (au-dessus de chaque groupe de pistes) : même grille que les lignes. -->
+{#snippet colsHead()}
+  <li class="cols-head" aria-hidden="true">
+    <span></span>
+    <span></span>
+    <span>Codec</span>
+    <span>Langue</span>
+    <span>Titre</span>
+    <span class="ch-c">Défaut</span>
+    <span class="ch-c">Forcé</span>
+    <span class="ch-r">Délai</span>
+    <span class="ch-r">ID</span>
+    <span></span>
+  </li>
+{/snippet}
+
+<!-- Champ « Décalage » (ms) d'une piste audio ou d'un sous-titre interne. -->
+{#snippet delayField(sel: StreamInfo)}
+  <div class="field">
+    <label class="field-label" for="trk-delay">Décalage</label>
+    <span
+      class="ext-offset"
+      title="Décalage de synchronisation en millisecondes : positif = plus tard, négatif = plus tôt. La piste reste copiée (aucun ré-encodage)."
+    >
+      <input
+        id="trk-delay"
+        type="number"
+        class="offset-input offset-input--ms"
+        step="50"
+        min="-600000"
+        max="600000"
+        placeholder="0"
+        disabled={readonly}
+        value={delayOf(sel)}
+        onchange={(e) => {
+          const input = e.currentTarget as HTMLInputElement;
+          setDelay(sel, input.valueAsNumber);
+          // Valeur réellement retenue (bornée / arrondie).
+          input.value = String(delayOf(sel));
+        }}
+      />
+      <span>ms</span>
+    </span>
+  </div>
+{/snippet}
 
 <div class="panel" class:panel--ro={readonly} aria-label="Pistes — {file.filename}">
   <div class="panel-head">
@@ -502,6 +738,11 @@
       </span>
     {/if}
     <span class="spacer"></span>
+    {#if tab === "after" && !readonly && !bulk && displayRows.length > 1}
+      <span class="ro-note" title="Ctrl/Cmd + clic : ajouter ou retirer une piste · Maj + clic : plage · Ctrl + A : tout le type · clic droit : menu">
+        Ctrl / Maj + clic : sélection multiple
+      </span>
+    {/if}
     {#if tab === "before"}
       <span class="ro-note">Fichier source — lecture seule</span>
     {:else if readonly}
@@ -524,7 +765,7 @@
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
       <li
         class="row row--video"
-        class:row--selected={selected?.index === video.index}
+        class:row--selected={rowSelected(video)}
         tabindex="0"
         aria-label="Détails de la piste vidéo"
         onclick={(e) => onRowClick(e, video)}
@@ -532,12 +773,12 @@
       >
         <input type="checkbox" class="chk" checked disabled aria-label="Vidéo (toujours incluse)" />
         <span class="kind-ico" title="Vidéo"><Film class="w-3.5 h-3.5" /></span>
-        <div class="meta-col">
-          <span class="lang">Vidéo</span>
-          <span class="tech">
-            {video.codec_name.toUpperCase()}{video.width && video.height ? ` · ${video.width}×${video.height}` : ""} · #{video.index}
+        <div class="cell cell--codec">
+          <span class="tech" title={video.codec_name.toUpperCase()}>
+            {video.codec_name.toUpperCase()}{video.width && video.height ? ` · ${video.width}×${video.height}` : ""}
           </span>
         </div>
+        <div class="cell cell--lang"><span class="lang">Vidéo</span></div>
         <div class="recap">
           {#if canPickPreset}
             <!-- Même sélecteur que la toolbar, appliqué à CE fichier uniquement -->
@@ -593,6 +834,8 @@
           {/if}
           <span class="recap-line" title={recapTitle}>{recapLine}</span>
         </div>
+        <span class="cell cell--id">{video.index}</span>
+        <span></span>
       </li>
     {/if}
 
@@ -622,6 +865,7 @@
             </span>
           {/if}
         </li>
+        {@render colsHead()}
 
         {#each group.rows as s, i (s.index)}
           {@const on = group.incl.has(s.index)}
@@ -629,14 +873,15 @@
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
           <li
             class="row {isEdited(s) ? 'row--edited' : ''} {on ? '' : 'row--off'} {dropClass(s, group.rows, i)}"
-            class:row--selected={selected?.index === s.index}
+            class:row--selected={rowSelected(s)}
             class:row--dragging={drag.active && drag.draggedPath === tkey(s)}
             class:row--draggable={!readonly}
             data-track-key={tkey(s)}
             tabindex="0"
-            aria-label="Détails de la piste #{s.index}{readonly ? '' : ' — Alt + flèches pour réordonner'}"
-            aria-current={selected?.index === s.index ? "true" : undefined}
+            aria-label="Détails de la piste #{s.index}{readonly ? '' : ' — Alt + flèches pour réordonner, Ctrl ou Maj + clic pour sélectionner plusieurs pistes'}"
+            aria-current={rowSelected(s) ? "true" : undefined}
             onclick={(e) => onRowClick(e, s)}
+            oncontextmenu={(e) => openCtx(e, s)}
             onkeydown={(e) => onTrackKey(e, s, group.kind, group.rows, i)}
             onpointerdown={(e) => { if (!readonly) drag.arm(e, tkey(s)); }}
           >
@@ -654,7 +899,14 @@
               {#if group.kind === "audio"}<Headphones class="w-3.5 h-3.5" />{:else}<MessageSquare class="w-3.5 h-3.5" />{/if}
             </span>
 
-            <div class="meta-col">
+            <div class="cell cell--codec">
+              <span class="tech" class:tech--new={out.changed} title={out.title}>{out.text}</span>
+              {#if isNormalized(s)}
+                <span class="chip" title="Volume normalisé (EBU R128) — la piste est ré-encodée">Norm.</span>
+              {/if}
+            </div>
+
+            <div class="cell cell--lang">
               {#if langEditIndex === s.index}
                 <Popover
                   open={true}
@@ -708,10 +960,6 @@
                   onkeydown={(e) => { if (e.key === "Enter" || e.key === "F2") startLangEdit(s); }}
                 >{langName(langOf(s))}</span>
               {/if}
-              <span class="tech" class:tech--new={out.changed} title={out.title}>{out.text} · #{s.index}</span>
-              {#each audioBadges(s) as badge (badge)}
-                <span class="chip" title="Réglage propre à cette piste">{badge}</span>
-              {/each}
             </div>
 
             <div class="title-col">
@@ -750,24 +998,36 @@
               {/if}
             </div>
 
-            <div class="flags-col">
+            <div class="cell cell--flag">
               <button
                 type="button"
                 class="flag-btn {flagOf(s, 'default') && on ? 'flag-btn--on' : ''}"
                 aria-pressed={flagOf(s, "default")}
+                aria-label="Défaut — piste {group.label.toLowerCase()} #{s.index}"
                 disabled={readonly || !on}
                 onclick={() => toggleDefault(s, group.incl, group.rows)}
                 title="Piste lue par défaut par les lecteurs"
-              >Défaut</button>
+              >{#if flagOf(s, "default") && on}<Check class="w-3 h-3" />{/if}</button>
+            </div>
+            <div class="cell cell--flag">
               <button
                 type="button"
                 class="flag-btn {flagOf(s, 'forced') && on ? 'flag-btn--on' : ''}"
                 aria-pressed={flagOf(s, "forced")}
+                aria-label="Forcé — piste {group.label.toLowerCase()} #{s.index}"
                 disabled={readonly || !on}
                 onclick={() => toggleForced(s)}
                 title="Piste forcée (affichée même sans sous-titres activés)"
-              >Forcé</button>
+              >{#if flagOf(s, "forced") && on}<Check class="w-3 h-3" />{/if}</button>
             </div>
+
+            <span
+              class="cell cell--delay"
+              class:cell--delay-on={delayOf(s) !== 0}
+              title={delayOf(s) ? `Décalage de synchronisation : ${formatDelayMs(delayOf(s))}` : ""}
+            >{formatDelayMs(delayOf(s))}</span>
+            <span class="cell cell--id">{s.index}</span>
+            <span></span>
 
           </li>
         {/each}
@@ -779,40 +1039,50 @@
     {/each}
 
     <!-- Sous-titres externes (hors filtre de langue) -->
+    {#if extRows.length > 0}
+      <li class="group-head">
+        <span class="group-label">
+          <MessageSquare class="w-3 h-3 opacity-70" />
+          Sous-titres externes
+          <span class="count">{extRows.length}</span>
+        </span>
+      </li>
+      {@render colsHead()}
+    {/if}
     {#each extRows as ext (ext.path)}
       <li class="row row--ext">
         <input type="checkbox" class="chk" checked disabled aria-label="Sous-titre externe (toujours inclus)" />
         <span class="kind-ico" title="Sous-titre externe"><MessageSquare class="w-3.5 h-3.5" /></span>
-        <div class="meta-col">
-          <span class="lang">{langName(ext.language)}</span>
+        <div class="cell cell--codec">
           <span class="tech">{ext.codec === "ass" ? "ASS" : "SRT"} · externe</span>
         </div>
+        <div class="cell cell--lang"><span class="lang">{langName(ext.language)}</span></div>
         <div class="title-col">
           <span class="ext-name" title={ext.path}>{baseName(ext.path)}</span>
         </div>
-        <div class="flags-col">
-          <label class="ext-offset" title="Décalage de synchronisation en secondes (positif = plus tard, négatif = plus tôt)">
-            <input
-              type="number"
-              class="offset-input"
-              step="0.1"
-              min="-600"
-              max="600"
-              placeholder="0"
-              disabled={readonly}
-              aria-label="Décalage de {baseName(ext.path)} en secondes"
-              value={(ext.offset_ms ?? 0) / 1000}
-              onchange={(e) => {
-                const input = e.target as HTMLInputElement;
-                setExtOffset(ext.path, input.valueAsNumber);
-                // Valeur réellement retenue (bornée / arrondie par le store).
-                const stored = file.external_subs?.find((x) => x.path === ext.path)?.offset_ms ?? 0;
-                input.value = String(stored / 1000);
-              }}
-            />
-            <span>s</span>
-          </label>
-        </div>
+        <span class="cell cell--flag cell--na" title="Drapeaux non modifiables pour un sous-titre externe">–</span>
+        <span class="cell cell--flag cell--na" title="Drapeaux non modifiables pour un sous-titre externe">–</span>
+        <label class="cell cell--delay-input" title="Décalage de synchronisation en millisecondes (positif = plus tard, négatif = plus tôt)">
+          <input
+            type="number"
+            class="offset-input offset-input--cell"
+            step="50"
+            min="-600000"
+            max="600000"
+            placeholder="0"
+            disabled={readonly}
+            aria-label="Décalage de {baseName(ext.path)} en millisecondes"
+            value={ext.offset_ms ?? 0}
+            onchange={(e) => {
+              const input = e.target as HTMLInputElement;
+              setExtOffset(ext.path, input.valueAsNumber);
+              // Valeur réellement retenue (bornée / arrondie par le store).
+              const stored = file.external_subs?.find((x) => x.path === ext.path)?.offset_ms ?? 0;
+              input.value = String(stored);
+            }}
+          />
+        </label>
+        <span class="cell cell--id">ext</span>
         <div class="order-col">
           <button type="button" class="mini-btn" disabled={readonly} onclick={() => removeExt(ext.path)} aria-label="Retirer ce sous-titre externe" title="Retirer ce sous-titre externe">
             <Trash2 class="w-3 h-3" />
@@ -827,8 +1097,133 @@
   </ul>
   </div>
 
-  <aside class="detail" aria-label="Détails de la piste sélectionnée">
-    {#if selected}
+  <aside class="detail" aria-label={bulk ? "Actions sur les pistes sélectionnées" : "Détails de la piste sélectionnée"}>
+    {#if bulk}
+      <div class="detail-head">
+        <span class="detail-title">{bulkTargets.length} pistes sélectionnées</span>
+        <span class="tech" title={bulkSummary}>{bulkSummary}</span>
+        <span class="spacer"></span>
+        <button type="button" class="link-btn" onclick={() => selectOnly(bulkTargets[bulkTargets.length - 1])} title="Revenir à une seule piste (Échap)">
+          Désélectionner
+        </button>
+      </div>
+
+      {#if readonly}
+        <p class="note">Lecture seule : le fichier n'est pas prêt.</p>
+      {:else}
+        <section class="detail-sec">
+          <h4 class="detail-h">Actions groupées</h4>
+
+          <div class="field">
+            <span class="field-label">Sortie</span>
+            <div class="seg" role="group" aria-label="Inclure ou exclure les pistes sélectionnées">
+              <button type="button" class="seg-btn" onclick={() => bulkInclude(true)} title="Inclure les pistes sélectionnées dans la sortie">Activer</button>
+              <button type="button" class="seg-btn" onclick={() => bulkInclude(false)} title="Exclure les pistes sélectionnées de la sortie">Désactiver</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Langue</span>
+            <Popover positioning={{ placement: "bottom-start" }}>
+              <Popover.Trigger
+                class="tp-preset-pick"
+                title="Définir la langue des {bulkTargets.length} pistes"
+                aria-label="Langue des pistes sélectionnées : {bulkLangShared ? langName(bulkLangShared) : 'mixte'}"
+              >
+                <span class="tp-preset-label">{bulkLangShared ? langName(bulkLangShared) : "Mixte"}</span>
+                <ChevronDown class="tp-preset-chev" />
+              </Popover.Trigger>
+              <Portal>
+                <Popover.Positioner>
+                  <Popover.Content class="history-popover tp-popover tp-lang-popover">
+                    <p class="history-header tp-head-wide">Langue de {bulkTargets.length} pistes</p>
+                    {#each ASSIGNABLE_LANGS as [code, name] (code)}
+                      {@const current = code === bulkLangShared}
+                      <Popover.CloseTrigger
+                        onclick={() => bulkLang(code)}
+                        class="history-item tp-item {current ? 'history-item--active' : ''}"
+                      >
+                        <span class="tp-lang-code">{code.toUpperCase()}</span>
+                        <span class="tp-item-label">{name}</span>
+                        {#if current}<Check class="history-check" />{/if}
+                      </Popover.CloseTrigger>
+                    {/each}
+                  </Popover.Content>
+                </Popover.Positioner>
+              </Portal>
+            </Popover>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Défaut</span>
+            <div class="seg" role="group" aria-label="Drapeau « par défaut » des pistes sélectionnées">
+              <button
+                type="button"
+                class="seg-btn"
+                disabled={!canBulkDefault()}
+                onclick={() => bulkDefaultOn()}
+                title={canBulkDefault()
+                  ? "Définir la piste sélectionnée comme piste par défaut de son type"
+                  : "Une seule piste « par défaut » par type : sélectionnez au plus une piste audio et une piste de sous-titres, incluses dans la sortie"}
+              >Définir</button>
+              <button
+                type="button"
+                class="seg-btn"
+                disabled={flaggable(bulkTargets).length === 0}
+                onclick={() => bulkDefaultOff()}
+                title="Retirer le drapeau « par défaut » des pistes sélectionnées"
+              >Retirer</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Forcé</span>
+            <div class="seg" role="group" aria-label="Drapeau « forcé » des pistes sélectionnées">
+              <button
+                type="button"
+                class="seg-btn"
+                disabled={flaggable(bulkTargets).length === 0}
+                onclick={() => bulkForced(true)}
+                title="Marquer les pistes sélectionnées comme forcées"
+              >Oui</button>
+              <button
+                type="button"
+                class="seg-btn"
+                disabled={flaggable(bulkTargets).length === 0}
+                onclick={() => bulkForced(false)}
+                title="Retirer le drapeau « forcé » des pistes sélectionnées"
+              >Non</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="trk-bulk-delay">Décalage</label>
+            <span
+              class="ext-offset"
+              title="Même décalage (ms) pour toutes les pistes sélectionnées : positif = plus tard, négatif = plus tôt. Les pistes restent copiées."
+            >
+              <input
+                id="trk-bulk-delay"
+                type="number"
+                class="offset-input offset-input--ms"
+                step="50"
+                min="-600000"
+                max="600000"
+                placeholder={bulkDelayShared === null ? "mixte" : "0"}
+                value={bulkDelayShared ?? ""}
+                onchange={(e) => {
+                  const input = e.currentTarget as HTMLInputElement;
+                  if (input.value === "") { input.value = bulkDelayShared === null ? "" : String(bulkDelayShared); return; }
+                  bulkDelay(input.valueAsNumber);
+                  input.value = bulkDelayShared === null ? "" : String(bulkDelayShared);
+                }}
+              />
+              <span>ms</span>
+            </span>
+          </div>
+        </section>
+      {/if}
+    {:else if selected}
       {@const sel = selected}
       <div class="detail-head">
         <span class="kind-ico">
@@ -909,29 +1304,7 @@
             </div>
           {/if}
 
-          <div class="field">
-            <label class="field-label" for="trk-delay">Décalage</label>
-            <span class="ext-offset" title="Décalage de synchronisation : positif = plus tard. Conserve la copie.">
-              <input
-                id="trk-delay"
-                type="number"
-                class="offset-input"
-                step="0.1"
-                min="-600"
-                max="600"
-                placeholder="0"
-                disabled={readonly}
-                value={delaySecs(sel)}
-                onchange={(e) => {
-                  const input = e.currentTarget as HTMLInputElement;
-                  setDelay(sel, input.valueAsNumber);
-                  // Valeur réellement retenue (bornée / arrondie).
-                  input.value = String(delaySecs(sel));
-                }}
-              />
-              <span>s</span>
-            </span>
-          </div>
+          {@render delayField(sel)}
 
           <div class="field">
             <label class="check-line" title="EBU R128, −16 LUFS (une passe) — ré-encode la piste">
@@ -957,6 +1330,20 @@
             <span class="hint">(règle du profil)</span>
           </p>
         </section>
+        <section class="detail-sec">
+          <div class="detail-h-row">
+            <h4 class="detail-h">Réglages de la piste</h4>
+            {#if !readonly && delayOf(sel) !== 0}
+              <button type="button" class="link-btn" onclick={() => setDelay(sel, 0)} title="Supprimer le décalage de cette piste">
+                <RotateCcw class="w-3 h-3" /> Réinitialiser
+              </button>
+            {/if}
+          </div>
+          {#if !selIncluded}
+            <p class="note">Piste exclue de la sortie : ces réglages n'auront aucun effet.</p>
+          {/if}
+          {@render delayField(sel)}
+        </section>
       {/if}
     {:else}
       <p class="detail-empty">Cliquez sur une piste pour voir son résultat en sortie{readonly ? "" : " et régler son traitement"}.</p>
@@ -965,6 +1352,63 @@
   </div>
   {/if}
 </div>
+
+<!-- Menu contextuel des pistes (portail : il échappe au défilement / au rognage du panneau). -->
+{#if ctx && ctxTrack}
+  {@const track = ctxTrack}
+  {@const many = ctxTargets.length > 1}
+  {@const canDefault = canBulkDefault(ctxTargets)}
+  {@const canFlag = flaggable(ctxTargets).length > 0}
+  <Portal>
+    <div
+      class="history-popover tp-popover tp-ctx"
+      role="menu"
+      tabindex="-1"
+      aria-label="Actions sur {many ? `${ctxTargets.length} pistes` : `la piste #${track.index}`}"
+      style="left: {ctx.x}px; top: {ctx.y}px;"
+      use:focusFirst
+      onkeydown={onCtxKey}
+    >
+      <p class="history-header">
+        {many ? `${ctxTargets.length} pistes sélectionnées` : `Piste #${track.index} · ${langName(langOf(track))}`}
+      </p>
+      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => selectSameLang(track))}>
+        <span class="tp-item-label">Tout sélectionner en {langName(langOf(track))}</span>
+        <span class="tp-lang-code">{langOf(track)}</span>
+      </button>
+      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => selectKind(kindOf(track), track.index))}>
+        <span class="tp-item-label">Tout sélectionner ({kindOf(track) === "audio" ? "audio" : "sous-titres"})</span>
+      </button>
+      <div class="tp-sep" role="separator"></div>
+      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => bulkInclude(true, ctxTargets))} title="Inclure dans la sortie">
+        <span class="tp-item-label">Activer</span>
+      </button>
+      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => bulkInclude(false, ctxTargets))} title="Exclure de la sortie">
+        <span class="tp-item-label">Désactiver</span>
+      </button>
+      <div class="tp-sep" role="separator"></div>
+      <button
+        type="button"
+        role="menuitem"
+        class="history-item tp-item"
+        disabled={!canDefault}
+        onclick={() => ctxDo(() => bulkDefaultOn(ctxTargets))}
+        title={canDefault ? "" : "Une seule piste « par défaut » par type, et incluse dans la sortie"}
+      >
+        <span class="tp-item-label">Définir par défaut</span>
+      </button>
+      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkDefaultOff(ctxTargets))}>
+        <span class="tp-item-label">Retirer « par défaut »</span>
+      </button>
+      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(true, ctxTargets))}>
+        <span class="tp-item-label">Marquer comme forcé</span>
+      </button>
+      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(false, ctxTargets))}>
+        <span class="tp-item-label">Retirer « forcé »</span>
+      </button>
+    </div>
+  </Portal>
+{/if}
 
 <style>
   .panel {
@@ -1024,7 +1468,25 @@
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
   }
 
-  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+  .list {
+    list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px;
+    /* Colonnes COMMUNES aux lignes et aux en-têtes (largeurs indépendantes du contenu → alignées) :
+       case · icône · Codec · Langue · Titre · Défaut · Forcé · Délai · ID · action. */
+    --tp-cols: 16px 16px minmax(88px, 132px) minmax(76px, 104px) minmax(60px, 1fr) 34px 34px 72px 28px 20px;
+    min-width: 560px;
+  }
+
+  /* En-tête de colonnes, au-dessus de chaque groupe (comme l'arbre de MKVToolNix). */
+  .cols-head {
+    display: grid; grid-template-columns: var(--tp-cols); gap: 6px; align-items: center;
+    padding: 0 7px 1px; margin-bottom: 1px;
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--color-subtext2); user-select: none; white-space: nowrap;
+  }
+  .cols-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ch-c { text-align: center; }
+  .ch-r { text-align: right; }
 
   .group-head {
     display: flex; align-items: center; justify-content: space-between;
@@ -1048,17 +1510,18 @@
 
   .row {
     display: grid;
-    /* case · icône · langue · titre · drapeaux */
-    grid-template-columns: auto auto minmax(130px, 1fr) minmax(60px, 150px) auto;
+    grid-template-columns: var(--tp-cols);
     align-items: center;
+    /* Ctrl/Maj + clic : pas de sélection de texte du navigateur. */
+    user-select: none;
     gap: 6px;
     padding: 1px 6px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     background: var(--color-panel2);
   }
-  .row--video { grid-template-columns: auto auto auto 1fr; }
-  .row--ext { grid-template-columns: auto auto minmax(130px, 1fr) minmax(60px, 150px) auto auto; }
+  /* Vidéo : le préréglage et son récapitulatif occupent les colonnes Titre → Délai. */
+  .row--video .recap { grid-column: 5 / 9; }
   .row--edited { border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border)); }
   .row { cursor: pointer; }
   .row--video { cursor: pointer; }
@@ -1102,7 +1565,19 @@
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2);
   }
 
-  .meta-col { display: flex; flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
+  /* Cellules de colonnes (Codec, Langue, Défaut, Forcé, Délai, ID). */
+  .cell { min-width: 0; overflow: hidden; }
+  .cell--codec { display: flex; align-items: baseline; gap: 5px; }
+  /* Langue / drapeaux : pas de rognage (sinon le contour de focus est coupé) ; le texte s'abrège lui-même. */
+  .cell--lang { display: flex; align-items: center; overflow: visible; }
+  .cell--flag { display: flex; align-items: center; justify-content: center; overflow: visible; }
+  .cell--na { color: var(--color-subtext2); opacity: 0.5; font-size: var(--fs-xs); }
+  .cell--delay, .cell--id {
+    text-align: right; white-space: nowrap; text-overflow: ellipsis;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2);
+  }
+  .cell--delay-on { color: var(--color-accent); }
+  .cell--delay-input { display: flex; align-items: center; }
   .chip {
     flex: 0 0 auto;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
@@ -1112,7 +1587,7 @@
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
   }
   /* La langue ne rétrécit jamais (sinon « J… ») : c'est le détail technique qui s'abrège. */
-  .lang { flex: 0 0 auto; font-size: var(--fs-xs); color: var(--color-text); white-space: nowrap; }
+  .lang { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-text); white-space: nowrap; }
   .lang--editable { cursor: default; border-radius: var(--radius-xs); }
   .lang--editable:hover { text-decoration: underline dotted; text-underline-offset: 2px; }
   .lang--editable:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
@@ -1202,13 +1677,16 @@
     background: var(--color-surface); color: var(--color-text); outline: none;
   }
   .offset-input:focus { border-color: var(--color-accent); }
+  .offset-input--ms { width: 76px; }
+  .offset-input--cell { width: 100%; min-width: 0; padding: 0 4px; }
 
-  .flags-col { display: flex; gap: 4px; }
+  /* Défaut / Forcé : une case par colonne (✓ = activé), comme dans MKVToolNix. */
   .flag-btn {
-    padding: 0 7px; border-radius: var(--radius-full);
+    width: 18px; height: 18px; padding: 0; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-xs);
     border: 1px solid var(--color-border);
     background: var(--color-surface); color: var(--color-subtext);
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
     cursor: pointer; user-select: none;
     transition:
       background calc(0.1s * var(--motion-scale, 1)),
@@ -1216,11 +1694,12 @@
       color calc(0.1s * var(--motion-scale, 1));
   }
   .flag-btn:hover:not(:disabled) { border-color: var(--color-subtext2); color: var(--color-text); }
-  .flag-btn:disabled { cursor: default; opacity: 0.6; }
+  .flag-btn:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
+  .flag-btn:disabled { cursor: default; opacity: 0.5; }
   .flag-btn--on {
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
-    color: var(--color-accent); font-weight: 500;
+    border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
+    color: var(--color-accent);
   }
 
   .order-col { display: flex; align-items: center; gap: 3px; }
@@ -1301,4 +1780,10 @@
 
   .detail .note { font-size: var(--fs-2xs); line-height: 1.3; padding: 0; }
   .note { font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); padding: 2px 4px; }
+
+  /* Menu contextuel : fixe, au-dessus du reste (le menu des fichiers est à 9962). */
+  .tp-ctx { position: fixed; z-index: 9970; min-width: 210px; max-width: 280px; max-height: none; overflow: visible; }
+  .tp-ctx :global(.tp-item[disabled]) { opacity: 0.4; cursor: default; }
+  .tp-ctx :global(.tp-item[disabled]:hover) { background: transparent; }
+  .tp-sep { height: 1px; margin: 3px 0; background: var(--color-border); }
 </style>

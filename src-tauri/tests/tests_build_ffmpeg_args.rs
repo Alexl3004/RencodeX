@@ -880,3 +880,65 @@ fn verify_plan_still_counts_a_delayed_audio_track() {
 
     assert_eq!(plan.audio.len(), 3);
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Décalage des sous-titres INTERNES (panneau « Pistes »)
+// ═════════════════════════════════════════════════════════════════════════════
+
+#[test]
+fn subtitle_delay_reads_the_track_from_an_extra_offset_input_and_keeps_copy() {
+    let mut job = tracks_job();
+    job.track_edits.insert(s("5"), audio_edit(|e| e.sub_delay_ms = Some(-250)));
+    let a = args_of(&job);
+
+    // Entrée 1 = le même fichier décalé de -0,250 s ; le sous-titre 5 est lu depuis elle.
+    assert_eq!(inputs(&a), ["/in/Movie.mkv", "/in/Movie.mkv"], "{a:?}");
+    assert!(
+        a.windows(4).any(|w| w[0] == "-itsoffset" && w[1] == "-0.250" && w[2] == "-i" && w[3] == "/in/Movie.mkv"),
+        "{a:?}"
+    );
+    assert_eq!(&maps(&a)[4..], ["0:4", "1:5", "0:6"], "{a:?}");
+    // Le décalage n'oblige pas à convertir : la piste reste copiée.
+    assert!(has_pair(&a, "-c:s:1", "copy"), "{a:?}");
+}
+
+#[test]
+fn subtitle_delay_inputs_come_after_external_subtitle_and_audio_delay_inputs() {
+    let mut job = tracks_job();
+    job.external_subs = vec![ext_sub("/in/Movie.fre.srt", "fre", "", "subrip")];
+    job.track_edits.insert(s("1"), audio_edit(|e| e.audio_delay_ms = Some(1500)));
+    job.track_edits.insert(s("4"), audio_edit(|e| e.sub_delay_ms = Some(300)));
+    let a = args_of(&job);
+
+    // 0 = principal, 1 = ST externe, 2 = audio décalé, 3 = sous-titre interne décalé.
+    assert_eq!(
+        inputs(&a),
+        ["/in/Movie.mkv", "/in/Movie.fre.srt", "/in/Movie.mkv", "/in/Movie.mkv"],
+        "{a:?}"
+    );
+    assert!(maps(&a).contains(&"1:s:0"), "{a:?}");
+    assert!(maps(&a).contains(&"2:1"), "{a:?}");
+    assert!(maps(&a).contains(&"3:4"), "{a:?}");
+    assert!(has_pair(&a, "-itsoffset", "1.500"), "{a:?}");
+    assert!(has_pair(&a, "-itsoffset", "0.300"), "{a:?}");
+}
+
+#[test]
+fn zero_or_missing_subtitle_delay_does_not_change_the_command() {
+    let plain = tracks_job();
+    let mut with_zero = plain.clone();
+    with_zero.track_edits.insert(s("5"), audio_edit(|e| e.sub_delay_ms = Some(0)));
+
+    assert_eq!(args_of(&plain), args_of(&with_zero));
+}
+
+#[test]
+fn verify_plan_still_counts_a_delayed_subtitle_track() {
+    // Une piste lue depuis l'entrée « décalée » (`1:5`) doit compter dans le plan de vérification.
+    let mut job = tracks_job();
+    job.track_edits.insert(s("5"), audio_edit(|e| e.sub_delay_ms = Some(500)));
+    let plan = rencodex::services::verify::output_plan(&job);
+
+    assert_eq!(plan.subs.len(), 3);
+    assert_eq!(plan.audio.len(), 3);
+}
