@@ -64,7 +64,7 @@
   import { profileRecap, profileRecapLine } from "$lib/stores/encoding/profileRecap";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { audioOutputFormat, videoOutputLines } from "$lib/stores/encoding/trackViews";
-  import { trackWarnings, type TrackWarning, type WarnTrack } from "$lib/stores/encoding/trackWarnings";
+  import { trackWarnings, subDefaultIsAutomatic, type TrackWarning, type WarnTrack } from "$lib/stores/encoding/trackWarnings";
   import TrackSourceView from "./TrackSourceView.svelte";
   import ChapterTitleEdit from "./ChapterTitleEdit.svelte";
   import ChapterTimeEdit from "./ChapterTimeEdit.svelte";
@@ -391,10 +391,18 @@
           title: titleOf(s),
           isDefault: flagOf(s, "default"),
           isForced: flagOf(s, "forced"),
+          // « Par défaut » posé à la main : le backend en fait alors la seule piste par défaut.
+          defaultManual: edits.edits[String(s.index)]?.default === true,
+          isHearingImpaired: attrOf(s, "hearing_impaired"),
+          isVisualImpaired: attrOf(s, "visual_impaired"),
+          isCommentary: attrOf(s, "commentary"),
         }));
       return trackWarnings(g.kind, tracks, langName, {
-        // Règle « piste audio par défaut » active : c'est le backend qui désigne la piste.
-        defaultIsAutomatic: g.kind === "audio" && settings.defaultAudioRules?.enabled === true,
+        // Audio : règle « piste par défaut » active. Sous-titres : langue par défaut présente en
+        // sortie (ou « aucun »). Dans les deux cas c'est le backend qui désigne / retire le flag.
+        defaultIsAutomatic: g.kind === "audio"
+          ? settings.defaultAudioRules?.enabled === true
+          : subDefaultIsAutomatic(settings.defaultSubLang, [...tracks.map((t) => t.lang), ...extRows.map((e) => e.language)]),
       });
     };
     return { audio: build(groups[0]), subtitle: build(groups[1]) };
