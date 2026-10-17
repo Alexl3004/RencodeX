@@ -1545,8 +1545,8 @@
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    padding: 6px 8px 7px 6px;
+    gap: 3px;
+    padding: 3px 6px 4px 3px;
     background: color-mix(in srgb, var(--color-panel2) 70%, transparent);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
@@ -1616,9 +1616,9 @@
   /* En-tête de colonnes, au-dessus de chaque groupe (comme l'arbre de MKVToolNix). */
   .cols-head {
     display: grid; grid-template-columns: var(--tp-cols); gap: 4px; align-items: center;
-    padding: 0 5px 3px; margin-bottom: 2px;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
-    font-size: 9px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
+    padding: 0 5px 1px; margin-bottom: 1px;
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--color-subtext2); user-select: none; white-space: nowrap;
   }
   .cols-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1657,8 +1657,7 @@
     /* Ctrl/Maj + clic : pas de sélection de texte du navigateur. */
     user-select: none;
     gap: 4px;
-    padding: 2px 5px;
-    min-height: 24px;
+    padding: 0 5px;
     border-radius: var(--radius-sm);
     border: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
     background: var(--color-panel2);
@@ -1925,17 +1924,11 @@
   .sel:focus { border-color: var(--color-accent); }
 
   .detail .note { font-size: var(--fs-2xs); line-height: 1.3; padding: 0; }
-  .row--warn { border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border)); }
+  .row--warn { box-shadow: inset 2px 0 0 var(--color-warning); }
   .note--warn {
     display: flex; align-items: flex-start; gap: 6px;
-    font-style: normal; line-height: 1.35;
-    color: color-mix(in srgb, var(--color-warning) 55%, var(--color-text));
-    padding: 3px 8px; margin: 1px 0;
-    border-radius: var(--radius-sm);
-    border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    font-style: normal; color: var(--color-warning);
   }
-  .note--warn :global(svg) { color: var(--color-warning); }
   .note--warn :global(svg) { margin-top: 2px; }
   .note { font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); padding: 2px 4px; }
 
