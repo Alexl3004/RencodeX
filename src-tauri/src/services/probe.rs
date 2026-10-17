@@ -201,6 +201,22 @@ pub fn format_tags_from(json: &Value) -> BTreeMap<String, String> {
     out
 }
 
+/// Titre d'un chapitre : tag `title` quelle que soit la casse (`title`, `TITLE`, `Title`…),
+/// premier non vide ; chaîne vide si absent.
+fn chapter_title(chapter: &Value) -> String {
+    chapter["tags"]
+        .as_object()
+        .and_then(|tags| {
+            tags.iter()
+                .filter(|(k, _)| k.eq_ignore_ascii_case("title"))
+                .filter_map(|(_, v)| v.as_str())
+                .map(str::trim)
+                .find(|t| !t.is_empty())
+        })
+        .unwrap_or("")
+        .to_string()
+}
+
 /// Chapitres (`-show_chapters`), triés par début ; titre vide si absent.
 pub fn chapters_from(json: &Value) -> Vec<ChapterInfo> {
     let mut out: Vec<ChapterInfo> = json["chapters"]
@@ -217,12 +233,7 @@ pub fn chapters_from(json: &Value) -> Vec<ChapterInfo> {
                         .as_str()
                         .and_then(|s| s.parse::<f64>().ok())
                         .unwrap_or(start);
-                    let title = c["tags"]["title"]
-                        .as_str()
-                        .or_else(|| c["tags"]["TITLE"].as_str())
-                        .unwrap_or("")
-                        .trim()
-                        .to_string();
+                    let title = chapter_title(c);
                     Some(ChapterInfo { start_secs: start, end_secs: end.max(start), title })
                 })
                 .collect()
@@ -397,6 +408,17 @@ mod tests {
         assert_eq!(c[1].end_secs, 1200.5);
         assert_eq!(c[2].title, "");
         assert!(chapters_from(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn chapter_title_ignores_tag_case() {
+        let j = json!({"chapters":[
+            {"start_time":"0.0","end_time":"10","tags":{"Title":"  Générique  "}},
+            {"start_time":"10.0","end_time":"20","tags":{"TITLE":"Épisode"}}
+        ]});
+        let c = chapters_from(&j);
+        assert_eq!(c[0].title, "Générique");
+        assert_eq!(c[1].title, "Épisode");
     }
 
     #[test]

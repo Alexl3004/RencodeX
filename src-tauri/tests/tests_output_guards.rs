@@ -57,6 +57,7 @@ fn job(id: &str, input: &str, output: &str) -> EncodeJob {
         encoder_tag: "ffmpeg".to_string(),
         track_title_mode: "keep".to_string(),
         chapters_mode: "keep".to_string(),
+        custom_chapters: None,
         metadata_mode: "keep".to_string(),
         source_title: String::new(),
         attachments_mode: "remove".to_string(),

@@ -190,11 +190,26 @@
       if (encoder.encoding || encoder.extractingSubs) return false;
       window.dispatchEvent(new CustomEvent("shortcut:clear-session"));
     },
+    "undo": () => {
+      // Sans effet (touche non consommée) quand il n'y a rien à annuler ou pendant un encodage.
+      const label = encoder.undo();
+      if (label === null) return false;
+      toasts.info(`Annulé : ${label}`, { duration: 3000, action: { label: "Rétablir", onClick: () => { encoder.redo(); } } });
+    },
+    "redo": () => {
+      const label = encoder.redo();
+      if (label === null) return false;
+      toasts.info(`Rétabli : ${label}`, { duration: 3000, action: { label: "Annuler", onClick: () => { encoder.undo(); } } });
+    },
     "file-info":      () => fileAction("file-info"),
     "file-thumbnail": () => fileAction("file-thumbnail"),
     "file-ffmpeg":    () => fileAction("file-ffmpeg"),
     "file-rename":    () => fileAction("file-rename"),
     "file-menu":      () => fileAction("file-menu"),
+    "file-expand":    () => fileAction("file-expand"),
+    "file-chapter-add":    () => fileAction("file-chapter-add"),
+    "file-chapter-import": () => fileAction("file-chapter-import"),
+    "file-chapter-export": () => fileAction("file-chapter-export"),
     "file-encode":      () => stateFileAction("file-encode"),
     "file-retry":       () => stateFileAction("file-retry"),
     "file-open-output": () => stateFileAction("file-open-output"),
@@ -227,6 +242,12 @@
     if (showShortcuts) return;
 
     // ── Non configurables ──────────────────────────────────────────────────
+    // Ctrl+Y : alias fixe de « Rétablir » (Windows)
+    if (ctrl && !shift && !e.altKey && e.key.toLowerCase() === "y") {
+      if (ACTIONS.redo() === false) return;
+      e.preventDefault();
+      return;
+    }
     // Backspace : alias fixe de « supprimer »
     if (!ctrl && !shift && e.key === "Backspace") {
       if (!topbar || topbar.activeTab !== "home") return;

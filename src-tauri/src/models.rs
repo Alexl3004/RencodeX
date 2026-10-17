@@ -81,6 +81,18 @@ pub struct StreamExtra {
     /// Drapeau « forcé » de la piste dans la source (ffprobe `disposition.forced`).
     #[serde(default)]
     pub forced_flag: bool,
+    /// Drapeau « sourds et malentendants » dans la source (ffprobe `disposition.hearing_impaired`).
+    #[serde(default)]
+    pub hearing_impaired_flag: bool,
+    /// Drapeau « audiodescription » dans la source (ffprobe `disposition.visual_impaired`).
+    #[serde(default)]
+    pub visual_impaired_flag: bool,
+    /// Drapeau « commentaire » dans la source (ffprobe `disposition.comment`).
+    #[serde(default)]
+    pub comment_flag: bool,
+    /// Drapeau « langue originale » dans la source (ffprobe `disposition.original`).
+    #[serde(default)]
+    pub original_flag: bool,
 }
 
 /// Configuration Dolby Vision lue dans le `side_data_list` du flux vidéo
@@ -317,6 +329,47 @@ pub struct TrackEdit {
     /// Drapeau « forcé » imposé (`None` = flag de la source conservé).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forced: Option<bool>,
+    /// Drapeau « sourds et malentendants » imposé (`None` = flag de la source conservé).
+    /// Écrit via `-disposition … hearing_impaired` (MKV : `FlagHearingImpaired`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hearing_impaired: Option<bool>,
+    /// Drapeau « audiodescription » imposé (`None` = flag de la source conservé).
+    /// Écrit via `-disposition … visual_impaired` (MKV : `FlagVisualImpaired`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual_impaired: Option<bool>,
+    /// Drapeau « commentaire » imposé (`None` = flag de la source conservé).
+    /// Écrit via `-disposition … comment` (MKV : `FlagCommentary`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commentary: Option<bool>,
+    /// Drapeau « langue originale » imposé (`None` = flag de la source conservé).
+    /// Écrit via `-disposition … original` (MKV : `FlagOriginal`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original: Option<bool>,
+    /// Inclusion de la piste dans la sortie, imposée à la main (case à cocher du panneau).
+    /// `None` = règle automatique (langues cochées) ; `Some(b)` l'emporte sur la langue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub included: Option<bool>,
+    /// Piste AUDIO : action imposée (`"copy"` | `"reencode"`). `None` = règle par codec du profil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_action: Option<String>,
+    /// Piste AUDIO : codec cible imposé quand elle est ré-encodée (`"aac"` | `"ac3"` | `"opus"`).
+    /// `None` = codec de la règle du profil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_codec: Option<String>,
+    /// Piste AUDIO : décalage de synchronisation en ms (positif = plus tard). `None` / 0 = aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_delay_ms: Option<i64>,
+    /// Piste de SOUS-TITRES interne : décalage de synchronisation en ms (positif = plus tard).
+    /// `None` / 0 = aucun. Même mécanisme que `audio_delay_ms` (entrée supplémentaire `-itsoffset`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_delay_ms: Option<i64>,
+    /// Piste AUDIO : normalisation du volume (EBU R128, `loudnorm`). Oblige à ré-encoder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalize: Option<bool>,
+    /// Piste VIDÉO : langue imposée (code ISO 639-2, ex. `"jpn"`, `"und"`). `None` = langue de la
+    /// source conservée. Audio et sous-titres passent par `audio_overrides` / `sub_overrides`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -400,6 +453,11 @@ pub struct EncodeJob {
     /// (`-map_chapters -1`). Toute autre valeur est traitée comme "keep".
     #[serde(default = "default_chapters_mode")]
     pub chapters_mode: String,
+    /// Chapitres édités à la main (renommés / supprimés / générés) : remplacent ceux de la source.
+    /// `None` = chapitres de la source, selon `chapters_mode`. `Some(vide)` = aucun chapitre.
+    /// Ignoré quand `chapters_mode == "remove"` (la suppression demandée l'emporte).
+    #[serde(default)]
+    pub custom_chapters: Option<Vec<ChapterInfo>>,
     /// Tags globaux du fichier de sortie :
     ///   "keep"       → tags de la source reportés (`-map_metadata 0`, défaut historique)
     ///   "clear"      → aucun tag global (`-map_metadata:g -1`)

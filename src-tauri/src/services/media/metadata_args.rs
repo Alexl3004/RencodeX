@@ -5,6 +5,8 @@
 //! décrivent les valeurs possibles des champs `*_mode` d'`EncodeJob` ; toute valeur inconnue
 //! retombe sur le comportement historique (« keep »).
 
+use crate::models::ChapterInfo;
+
 // ─── Métadonnées de sortie : titre du fichier et mention « encodeur » ───────
 
 /// `EncodeJob::title_mode` : le titre de la source est conservé (défaut).
@@ -132,6 +134,44 @@ pub fn normalized_audio_title(lang: &str, channels: Option<u32>) -> Option<Strin
     })
 }
 
+/// Résolution « usuelle » d'une vidéo (`1920×800` → `1080p`), ou `None` si les dimensions sont
+/// inconnues. La LARGEUR prime : les films en scope (1920×800) gardent leur classe (1080p).
+/// Miroir de `videoResolutionLabel` (`trackTitles.ts`).
+pub fn video_resolution_label(width: Option<u32>, height: Option<u32>) -> Option<String> {
+    let h = match (width, height) {
+        (Some(w), _) if w >= 3200 => 2160,
+        (Some(w), _) if w >= 2400 => 1440,
+        (Some(w), _) if w >= 1700 => 1080,
+        (Some(w), _) if w >= 1100 => 720,
+        (Some(w), h) if w >= 700 => if h.unwrap_or(0) > 500 { 576 } else { 480 },
+        (_, Some(h)) if h > 0 => h,
+        _ => return None,
+    };
+    Some(format!("{h}p"))
+}
+
+/// Libellé d'un codec vidéo dans un titre (`hevc` → `HEVC`, `h264` → `H.264`).
+pub fn video_codec_label(codec: &str) -> String {
+    match codec.to_ascii_lowercase().as_str() {
+        "hevc" | "h265" => "HEVC".into(),
+        "h264" | "avc" => "H.264".into(),
+        "av1" => "AV1".into(),
+        "vp9" => "VP9".into(),
+        "vc1" => "VC-1".into(),
+        "mpeg2video" => "MPEG-2".into(),
+        "mpeg4" => "MPEG-4".into(),
+        other => other.to_ascii_uppercase(),
+    }
+}
+
+/// Titre normalisé d'une piste vidéo : « 1080p HEVC ». `codec` = codec de la SORTIE (celui de la
+/// source en copie, `hevc` si la vidéo est ré-encodée). Dimensions inconnues → `None` : le titre
+/// de la source est alors conservé (on n'invente pas de libellé).
+pub fn normalized_video_title(width: Option<u32>, height: Option<u32>, codec: &str) -> Option<String> {
+    let res = video_resolution_label(width, height)?;
+    Some(format!("{res} {}", video_codec_label(codec)))
+}
+
 /// `-metadata:s:<spec> title=…` d'une piste audio de sortie (`spec` : `a:0`, `a:1`…).
 ///
 /// - `keep` (et toute valeur inconnue) → rien : le titre de la source est reporté ;
@@ -150,6 +190,71 @@ pub fn audio_title_args(mode: &str, spec: &str, lang: &str, channels: Option<u32
     }
 }
 
+/// Noms sous lesquels un codec source apparaît dans un titre de piste, du plus long au plus court
+/// (« DTS-HD MA » avant « DTS »). Vide = codec non reconnu : le titre n'est jamais touché.
+fn codec_title_aliases(codec: &str) -> &'static [&'static str] {
+    match codec.to_ascii_lowercase().as_str() {
+        "flac" => &["FLAC"],
+        "ac3" => &["Dolby Digital", "AC-3", "AC3", "DD"],
+        "eac3" => &["Dolby Digital Plus", "E-AC-3", "E-AC3", "EAC3", "DD+", "DDP"],
+        "dts" => &["DTS-HD MA", "DTS-HD.MA", "DTS-HD", "DTS-ES", "DTS"],
+        "truehd" => &["Dolby TrueHD", "TrueHD"],
+        "aac" => &["AAC"],
+        "opus" => &["Opus"],
+        "mp3" => &["MP3"],
+        "vorbis" => &["Vorbis"],
+        "subrip" | "srt" => &["SubRip", "SRT"],
+        "ass" | "ssa" => &["ASS", "SSA"],
+        c if c.starts_with("pcm") => &["LPCM", "PCM"],
+        _ => &[],
+    }
+}
+
+/// Libellé d'un codec CIBLE tel qu'on l'écrit dans un titre. `None` = pas de libellé usuel
+/// (ex. `mov_text`) : le titre n'est pas réécrit.
+fn codec_title_label(target: &str) -> Option<&'static str> {
+    match target.to_ascii_lowercase().as_str() {
+        "aac" => Some("AAC"),
+        "ac3" => Some("AC3"),
+        "opus" => Some("Opus"),
+        "srt" => Some("SRT"),
+        "ass" => Some("ASS"),
+        _ => None,
+    }
+}
+
+/// Met à jour le codec cité dans le titre d'une piste RÉ-ENCODÉE / CONVERTIE :
+/// « JP FLAC 2.0 » + FLAC → AAC = « JP AAC 2.0 ».
+///
+/// Renvoie `None` quand il n'y a rien à changer : codec source absent du titre, codec cible
+/// sans libellé usuel, ou titre déjà au bon codec. Seul un mot entier est remplacé
+/// (« DTS » dans « DTSX » n'est pas touché) et seule la première occurrence l'est.
+pub fn refresh_codec_in_title(title: &str, source_codec: &str, target_codec: &str) -> Option<String> {
+    let label = codec_title_label(target_codec)?;
+    // Minuscules ASCII : même longueur en octets que `title`, donc mêmes indices.
+    let lower = title.to_ascii_lowercase();
+    let bytes = title.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric();
+    for alias in codec_title_aliases(source_codec) {
+        let needle = alias.to_ascii_lowercase();
+        let mut from = 0usize;
+        while let Some(pos) = lower[from..].find(&needle) {
+            let start = from + pos;
+            let end = start + needle.len();
+            let before_ok = start == 0 || !is_word(bytes[start - 1]);
+            let after_ok = end >= bytes.len() || !is_word(bytes[end]);
+            if before_ok && after_ok {
+                if &title[start..end] == label {
+                    return None;
+                }
+                return Some(format!("{}{}{}", &title[..start], label, &title[end..]));
+            }
+            from = start + 1; // le motif commence par un caractère ASCII : frontière valide
+        }
+    }
+    None
+}
+
 /// `-metadata:s:<spec> title=…` imposé à la main (`spec` : `a:0`, `s:1`…). Un titre vide
 /// SUPPRIME le tag (même mécanisme que `audio_title_args` en mode « clear »).
 pub fn track_title_edit_args(spec: &str, title: &str) -> Vec<String> {
@@ -160,6 +265,102 @@ pub fn track_title_edit_args(spec: &str, title: &str) -> Vec<String> {
 /// Toute valeur inconnue conserve les chapitres : on ne supprime jamais par accident.
 pub fn chapters_map_value(mode: &str) -> &'static str {
     if mode == CHAPTERS_REMOVE { "-1" } else { "0" }
+}
+
+/// Chapitres édités à la main à écrire dans la sortie, ou `None` quand la source décide.
+///
+/// - mode « remove » : `None` — la suppression demandée l'emporte sur toute édition ;
+/// - liste vide : `None` — plus aucun chapitre (voir `chapters_map_arg`, `-1`) ;
+/// - liste non vide : `Some` — elle est écrite dans un fichier FFMETADATA relu en entrée.
+pub fn active_custom_chapters<'a>(
+    mode: &str,
+    custom: &'a Option<Vec<ChapterInfo>>,
+) -> Option<&'a [ChapterInfo]> {
+    if mode == CHAPTERS_REMOVE {
+        return None;
+    }
+    match custom {
+        Some(list) if !list.is_empty() => Some(list.as_slice()),
+        _ => None,
+    }
+}
+
+/// Valeur de `-map_chapters` en tenant compte des chapitres édités.
+///
+/// `chapters_input` : index de l'entrée FFmpeg portant le fichier FFMETADATA des chapitres.
+/// - mode « remove » → `-1` ;
+/// - liste éditée non vide → `chapters_input` ;
+/// - liste éditée vide (tout supprimé) → `-1` ;
+/// - pas d'édition → `chapters_map_value(mode)` (`0` ou `-1`).
+pub fn chapters_map_arg(mode: &str, custom: &Option<Vec<ChapterInfo>>, chapters_input: usize) -> String {
+    if mode == CHAPTERS_REMOVE {
+        return "-1".to_string();
+    }
+    match custom {
+        Some(list) if list.is_empty() => "-1".to_string(),
+        Some(_) => chapters_input.to_string(),
+        None => chapters_map_value(mode).to_string(),
+    }
+}
+
+/// Échappe une valeur FFMETADATA : `=`, `;`, `#`, `\` et le retour à la ligne sont précédés d'un `\`.
+fn ffmetadata_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        if matches!(c, '=' | ';' | '#' | '\\' | '\n') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Contenu d'un fichier FFMETADATA (`-f ffmetadata`) décrivant ces chapitres, au millième de seconde.
+///
+/// Les chapitres sont triés par début ; ceux dont le début est négatif ou non fini sont ignorés ;
+/// la fin est ramenée au début du chapitre suivant (pas de chevauchement) et reste strictement
+/// supérieure au début. Les titres passent par `sanitize_metadata_text` (aucun caractère de contrôle).
+pub fn chapters_ffmetadata(chapters: &[ChapterInfo]) -> String {
+    let mut list: Vec<&ChapterInfo> = chapters
+        .iter()
+        .filter(|c| c.start_secs.is_finite() && c.start_secs >= 0.0)
+        .collect();
+    list.sort_by(|a, b| a.start_secs.partial_cmp(&b.start_secs).unwrap_or(std::cmp::Ordering::Equal));
+
+    let ms = |secs: f64| -> i64 { (secs * 1000.0).round() as i64 };
+    let mut out = String::from(";FFMETADATA1\n");
+    for (i, c) in list.iter().enumerate() {
+        let start = ms(c.start_secs);
+        let next_start = list.get(i + 1).map(|n| ms(n.start_secs));
+        // Fin invalide (absente, non finie ou avant le début) : le chapitre court jusqu'au suivant.
+        let mut end = if c.end_secs.is_finite() && ms(c.end_secs) > start {
+            ms(c.end_secs)
+        } else {
+            next_start.unwrap_or(start + 1)
+        };
+        if let Some(next) = next_start {
+            end = end.min(next);
+        }
+        if end <= start {
+            end = start + 1;
+        }
+        out.push_str("[CHAPTER]\nTIMEBASE=1/1000\n");
+        out.push_str(&format!("START={start}\nEND={end}\n"));
+        let title = sanitize_metadata_text(&c.title);
+        if !title.is_empty() {
+            out.push_str(&format!("title={}\n", ffmetadata_escape(&title)));
+        }
+    }
+    out
+}
+
+/// Fichier temporaire FFMETADATA des chapitres d'un job (un fichier par `job_id`).
+pub fn chapters_meta_path(job_id: &str) -> std::path::PathBuf {
+    let safe: String = job_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' })
+        .collect();
+    std::env::temp_dir().join(format!("rencodex_chapters_{safe}.ffmeta"))
 }
 
 // ─── Métadonnées de sortie : tags globaux et pièces jointes ─────────────────
@@ -224,5 +425,126 @@ pub fn attachments_map_args(mode: &str, container: &str) -> Vec<String> {
         vec!["-map".into(), "0:t?".into()]
     } else {
         Vec::new()
+    }
+}
+
+
+#[cfg(test)]
+mod refresh_codec_tests {
+    use super::refresh_codec_in_title as r;
+
+    #[test]
+    fn flac_to_aac() {
+        assert_eq!(r("JP FLAC 2.0", "flac", "aac").as_deref(), Some("JP AAC 2.0"));
+    }
+    #[test]
+    fn case_insensitive_and_long_alias_first() {
+        assert_eq!(r("EN dts-hd ma 7.1", "dts", "ac3").as_deref(), Some("EN AC3 7.1"));
+    }
+    #[test]
+    fn eac3_plus() {
+        assert_eq!(r("FR DD+ 5.1", "eac3", "aac").as_deref(), Some("FR AAC 5.1"));
+    }
+    #[test]
+    fn subtitles_ass_to_srt() {
+        assert_eq!(r("FR ASS", "ass", "srt").as_deref(), Some("FR SRT"));
+    }
+    #[test]
+    fn untouched_cases() {
+        assert_eq!(r("JP AAC 2.0", "aac", "aac"), None); // déjà au bon codec
+        assert_eq!(r("Français 5.1", "flac", "aac"), None); // codec absent du titre
+        assert_eq!(r("JP FLAC 2.0", "flac", "mov_text"), None); // pas de libellé cible
+        assert_eq!(r("JP DTSX 2.0", "dts", "aac"), None); // mot entier seulement
+        assert_eq!(r("", "flac", "aac"), None);
+        assert_eq!(r("JP FLAC", "unknowncodec", "aac"), None);
+    }
+    #[test]
+    fn non_ascii_titles_keep_their_text() {
+        assert_eq!(r("Français FLAC 2.0", "flac", "opus").as_deref(), Some("Français Opus 2.0"));
+    }
+}
+
+#[cfg(test)]
+mod chapters_edit_tests {
+    use super::*;
+
+    fn c(start: f64, end: f64, title: &str) -> ChapterInfo {
+        ChapterInfo { start_secs: start, end_secs: end, title: title.into() }
+    }
+
+    #[test]
+    fn ffmetadata_lists_chapters_in_milliseconds() {
+        let out = chapters_ffmetadata(&[c(0.0, 90.5, "Intro"), c(90.5, 300.0, "Suite")]);
+        assert_eq!(
+            out,
+            ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=90500\ntitle=Intro\n\
+             [CHAPTER]\nTIMEBASE=1/1000\nSTART=90500\nEND=300000\ntitle=Suite\n"
+        );
+    }
+
+    #[test]
+    fn ffmetadata_sorts_clamps_overlaps_and_skips_invalid_starts() {
+        let out = chapters_ffmetadata(&[
+            c(100.0, 500.0, "B"), // chevauche C → fin ramenée à 200 s
+            c(0.0, 100.0, "A"),
+            c(200.0, 200.0, "C"), // fin <= début → +1 ms
+            c(-5.0, 10.0, "neg"),
+            c(f64::NAN, 10.0, "nan"),
+        ]);
+        assert!(!out.contains("neg") && !out.contains("nan"), "{out}");
+        assert!(out.find("title=A").unwrap() < out.find("title=B").unwrap());
+        assert!(out.contains("START=100000\nEND=200000\ntitle=B"), "{out}");
+        assert!(out.contains("START=200000\nEND=200001\ntitle=C"), "{out}");
+    }
+
+    #[test]
+    fn ffmetadata_extends_an_invalid_end_to_the_next_chapter() {
+        let out = chapters_ffmetadata(&[c(0.0, 0.0, "A"), c(30.0, f64::NAN, "B"), c(60.0, 90.0, "C")]);
+        assert!(out.contains("START=0\nEND=30000\ntitle=A"), "{out}");
+        assert!(out.contains("START=30000\nEND=60000\ntitle=B"), "{out}");
+        assert!(out.contains("START=60000\nEND=90000\ntitle=C"), "{out}");
+    }
+
+    #[test]
+    fn ffmetadata_escapes_special_characters_and_drops_control_chars() {
+        let out = chapters_ffmetadata(&[c(0.0, 1.0, "a=b;c#d\\e\nf")]);
+        // `\n` est un caractère de contrôle : retiré avant l'échappement.
+        assert!(out.contains("title=a\\=b\\;c\\#d\\\\ef\n"), "{out}");
+    }
+
+    #[test]
+    fn ffmetadata_omits_empty_titles() {
+        let out = chapters_ffmetadata(&[c(0.0, 1.0, "  ")]);
+        assert!(!out.contains("title="), "{out}");
+        assert!(out.contains("START=0\nEND=1000"), "{out}");
+    }
+
+    #[test]
+    fn map_chapters_value_follows_edits_and_mode() {
+        let some = Some(vec![c(0.0, 1.0, "A")]);
+        let empty: Option<Vec<ChapterInfo>> = Some(vec![]);
+        assert_eq!(chapters_map_arg("keep", &None, 3), "0");
+        assert_eq!(chapters_map_arg("remove", &None, 3), "-1");
+        assert_eq!(chapters_map_arg("keep", &some, 3), "3");
+        assert_eq!(chapters_map_arg("keep", &empty, 3), "-1");
+        assert_eq!(chapters_map_arg("remove", &some, 3), "-1");
+        assert_eq!(chapters_map_arg("n'importe quoi", &some, 2), "2");
+    }
+
+    #[test]
+    fn active_custom_chapters_ignores_removal_and_empty_lists() {
+        let some = Some(vec![c(0.0, 1.0, "A")]);
+        assert!(active_custom_chapters("keep", &some).is_some());
+        assert!(active_custom_chapters("remove", &some).is_none());
+        assert!(active_custom_chapters("keep", &Some(vec![])).is_none());
+        assert!(active_custom_chapters("keep", &None).is_none());
+    }
+
+    #[test]
+    fn meta_path_is_per_job_and_filesystem_safe() {
+        let p = chapters_meta_path("job/../x:1");
+        let name = p.file_name().unwrap().to_string_lossy().to_string();
+        assert_eq!(name, "rencodex_chapters_job____x_1.ffmeta");
+        assert_ne!(chapters_meta_path("a"), chapters_meta_path("b"));
     }
 }

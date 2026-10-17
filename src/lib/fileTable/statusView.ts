@@ -1,6 +1,7 @@
 // Libellés / tons / alertes affichés dans la colonne Statut — pur.
 import type { AppFile } from "$lib/stores/types";
-import { computeCopyHint } from "$lib/stores/files/copyHint";
+import { computeCopyAlert } from "$lib/stores/files/copyHint";
+import { DEFAULT_CODEC_ALERT_PREFS, type CodecAlertPrefs } from "$lib/stores/appearance/codecAlertPrefsModel";
 
 export type Tone = "accent" | "success" | "danger" | "warn" | "muted";
 
@@ -31,20 +32,26 @@ export function getStatusTone(status: AppFile["status"], paused: boolean, pendin
 /**
  * Alerte « pas en copie » : source déjà en AV1/HEVC mais le profil actif réencode.
  * Uniquement pour les fichiers pas encore traités. `null` = aucune alerte.
+ * `prefs` (Paramètres › Notifications) filtre les codecs / la portée et choisit l'affichage :
+ * `tint` = la ligne est aussi teintée, sinon seul le badge s'affiche.
  */
 export function getCopyWarning(
   file: AppFile,
   videoMode: string,
-): { label: string; title: string } | null {
+  prefs: CodecAlertPrefs = DEFAULT_CODEC_ALERT_PREFS,
+): { label: string; title: string; tint: boolean } | null {
+  if (prefs.row === "off") return null;
   if (videoMode === "copy") return null;
   if (file.status !== "ready" && file.status !== "queued") return null;
-  const hint = computeCopyHint(file);
+  const hint = computeCopyAlert(file, prefs);
   if (!hint.codec) return null;
+  const tint = prefs.row === "tint";
   return hint.suggest
-    ? { label: "Mode copie", title: `Copie conseillée — ${hint.reason}` }
+    ? { label: "Mode copie", title: `Copie conseillée — ${hint.reason}`, tint }
     : {
         label: `${hint.codec} hors copie`,
         title: `Source déjà en ${hint.codec} : le profil actuel réencode la vidéo.`,
+        tint,
       };
 }
 

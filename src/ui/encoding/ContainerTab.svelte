@@ -101,7 +101,7 @@
   let trackNote = $derived<Note>(
     trackTitleMode === "normalize"
       ? {
-          text: "Exemple : « Français 5.1 », « Anglais 2.0 ». La langue suit celle retenue pour la piste (« und » corrigée à la main incluse). Langue inconnue : titre d'origine gardé.",
+          text: "Exemple : « Français 5.1 », « Anglais 2.0 ». La langue suit celle retenue pour la piste (« und » corrigée à la main incluse). Langue inconnue : titre d'origine gardé. Vidéo : « 1080p HEVC » (résolution + codec de la sortie).",
           warn: false,
         }
       : null,
@@ -285,8 +285,8 @@
         (id) => encoder.setEncoderTag(id as EncoderTagMode),
       )}
       {@render field(
-        "Titres des pistes audio",
-        "Visibles dans le menu de langues. Sous-titres jamais modifiés.",
+        "Titres des pistes",
+        "Audio : visibles dans le menu de langues. Vidéo : effacés ou « 1080p HEVC ». Sous-titres jamais modifiés.",
         TRACK_TITLE_OPTIONS,
         trackTitleMode,
         (id) => encoder.setTrackTitleMode(id as TrackTitleMode),

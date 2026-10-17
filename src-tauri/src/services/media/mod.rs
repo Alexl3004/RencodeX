@@ -24,7 +24,7 @@ pub use analyze::{
 pub use ffmpeg_args::{
     DEFAULT_SUB_NONE, quote_arg, format_command_line, format_command_multiline,
     is_forced_or_sdh_title, format_offset_secs, pick_default_subtitle,
-    subtitle_disposition_args, order_streams, merge_dispositions, build_ffmpeg_args,
+    subtitle_disposition_args, order_streams, merge_dispositions, merge_dispositions_ext, ExtraFlags, build_ffmpeg_args,
 };
 
 #[allow(unused_imports)]
@@ -35,7 +35,8 @@ pub use metadata_args::{
     TRACK_TITLE_NORMALIZE, CHAPTERS_KEEP, CHAPTERS_REMOVE, channel_layout_label,
     normalized_audio_title, audio_title_args, chapters_map_value, METADATA_KEEP, METADATA_CLEAR,
     METADATA_TITLE_ONLY, ATTACHMENTS_REMOVE, ATTACHMENTS_KEEP, metadata_map_args,
-    kept_source_title_args, attachments_map_args,
+    kept_source_title_args, attachments_map_args, active_custom_chapters, chapters_map_arg,
+    chapters_ffmetadata, chapters_meta_path,
 };
 
 #[allow(unused_imports)]
@@ -43,6 +44,33 @@ pub use collisions::{
     OutputCollision, find_collisions, OnExists, same_path, numbered_output_path,
     effective_collision, should_delete_partial,
 };
+
+/// Fichier FFMETADATA temporaire des chapitres édités d'un job, supprimé à la destruction.
+///
+/// Créé juste avant le lancement de FFmpeg (qui le relit comme entrée, voir `build_ffmpeg_args`) ;
+/// le `Drop` le retire quelle que soit l'issue de l'encodage (succès, erreur, annulation, saut).
+/// Sans chapitres édités à écrire, ne crée rien.
+pub struct ChaptersFile(Option<std::path::PathBuf>);
+
+impl ChaptersFile {
+    pub fn create(job: &crate::models::EncodeJob) -> Result<Self, String> {
+        let Some(chapters) = active_custom_chapters(&job.chapters_mode, &job.custom_chapters) else {
+            return Ok(Self(None));
+        };
+        let path = chapters_meta_path(&job.job_id);
+        std::fs::write(&path, chapters_ffmetadata(chapters))
+            .map_err(|e| format!("Impossible d'écrire le fichier de chapitres ({}) : {e}", path.display()))?;
+        Ok(Self(Some(path)))
+    }
+}
+
+impl Drop for ChaptersFile {
+    fn drop(&mut self) {
+        if let Some(p) = self.0.take() {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
 
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -302,6 +330,30 @@ pub async fn start_encoding(
         // Marqueur anti-crash : si l'app plante pendant cet encodage, le fichier
         // partiel sera supprimé au prochain démarrage (voir recover_from_crash).
         crate::utils::write_encode_marker(&job.output_path);
+
+        // Chapitres édités : fichier FFMETADATA relu par FFmpeg, retiré à la fin de l'itération.
+        let _chapters_file = match ChaptersFile::create(job) {
+            Ok(f) => f,
+            Err(e) => {
+                results.push(FileResult {
+                    job_id: job.job_id.clone(),
+                    path: job.input_path.clone(),
+                    name: filename_of(&job.input_path),
+                    status: "error".to_string(),
+                    original_mb, encoded_mb: 0.0,
+                    duration_secs: 0.0, encode_secs: 0.0,
+                    error_msg: Some(e),
+                    verify: None,
+                    size_guard: None,
+                    source_action: None,
+                    quality_metric: None,
+                    quality_score: None,
+                });
+                crate::utils::clear_encode_marker();
+                idx += 1;
+                continue;
+            }
+        };
 
         // Build FFmpeg args (logique partagée avec l'aperçu de commande)
         let (cmd_args, audio_fallback_warning) = build_ffmpeg_args(job);

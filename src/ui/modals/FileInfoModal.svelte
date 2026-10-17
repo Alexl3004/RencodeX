@@ -4,7 +4,10 @@
   import { formatSize } from "$lib/utils";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { draggable } from "$lib/actions/draggable";
-  import { computeCopyHint } from "$lib/stores/files/copyHint";
+  import { computeCopyHint, computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
+  import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { effectiveChapters, hasChapterEdits, renameChapter, chapterLabel } from "$lib/stores/encoding/chapterEdits";
+  import ChapterTitleEdit from "../fileTable/ChapterTitleEdit.svelte";
   import {
     X,
     Info,
@@ -231,7 +234,12 @@
       .filter((t) => t.val),
   );
 
-  let chapterList = $derived(file.chapters ?? []);
+  // Chapitres effectifs : ceux édités à la main s'il y en a, sinon ceux de la source.
+  let chapterList = $derived(effectiveChapters(file));
+  let chaptersEdited = $derived(hasChapterEdits(file));
+  let canEditChapters = $derived(file.status === "ready");
+  const renameChap = (i: number, title: string) =>
+    encoder.setFileChapters(file.path, renameChapter(chapterList, i, title));
 
   /** « 1:02:03 » / « 12:03 » */
   function formatTimecode(secs: number): string {
@@ -244,8 +252,13 @@
     return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
   }
 
-  // Détection AV1 / HEVC : bandeau visible dans tous les modes.
+  // Détection AV1 / HEVC. `copyHint` : le codec détecté (pastille du titre, toujours affichée).
+  // `copyAlert` : le même indice filtré par les réglages (Paramètres › Notifications) — il pilote
+  // le bandeau ; il est vide si le codec est désactivé, hors portée « faible débit », ou bandeau coupé.
   let copyHint = $derived(computeCopyHint(file));
+  let copyAlert = $derived(
+    appearance.codecAlert.infoBanner ? computeCopyAlert(file, appearance.codecAlert) : NO_COPY_HINT,
+  );
 
   let containerLine = $derived(file.container ?? "");
   let globalBitrate = $derived(formatBitrate(file.bit_rate));
@@ -340,23 +353,23 @@
   <!-- Corps -->
   <div class="win-body">
     <!-- Bandeau codec efficace (AV1 / HEVC) : toujours visible, quel que soit le mode -->
-    {#if copyHint.codec}
+    {#if copyAlert.codec}
       {#if fileVideoMode === "copy"}
         <div class="codec-banner codec-banner--ok" role="status">
           <ShieldCheck class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">
-            <strong>{copyHint.codec} détecté — mode copie actif</strong>
+            <strong>{copyAlert.codec} détecté — mode copie actif</strong>
             <span>La vidéo est copiée telle quelle, sans recompression.</span>
           </div>
         </div>
-      {:else if copyHint.suggest}
+      {:else if copyAlert.suggest}
         <div class="codec-banner codec-banner--warn" role="alert">
           <TriangleAlert class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">
-            <strong>{copyHint.codec} à faible débit — copie recommandée</strong>
-            <span>{copyHint.reason}</span>
+            <strong>{copyAlert.codec} à faible débit — copie recommandée</strong>
+            <span>{copyAlert.reason}</span>
             <span class="codec-banner-sub">
-              {formatBitrate(copyHint.bitrate)}{copyHint.bpp != null ? ` · ${copyHint.bpp.toFixed(3)} bit/px` : ""}
+              {formatBitrate(copyAlert.bitrate)}{copyAlert.bpp != null ? ` · ${copyAlert.bpp.toFixed(3)} bit/px` : ""}
             </span>
           </div>
           <button type="button" class="codec-banner-btn" onclick={() => encoder.setVideoMode("copy")}>
@@ -367,7 +380,7 @@
         <div class="codec-banner codec-banner--info" role="status">
           <Info class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">
-            <strong>{copyHint.codec} détecté</strong>
+            <strong>{copyAlert.codec} détecté</strong>
             <span>Source déjà dans un codec moderne : le réencodage n'est utile que pour réduire la taille.</span>
           </div>
           <button type="button" class="codec-banner-btn" onclick={() => encoder.setVideoMode("copy")}>
@@ -534,18 +547,26 @@
     {#if chapterList.length}
       <section class="info-section">
         <span class="info-section-title">
-          <Bookmark class="w-3 h-3 opacity-60" /> Chapitres ({chapterList.length})
+          <Bookmark class="w-3 h-3 opacity-60" /> Chapitres ({chapterList.length}){chaptersEdited ? " · édités" : ""}
         </span>
-        <div class="info-chapters">
-          {#each chapterList as c, i (i)}
-            <div class="info-line info-chapter">
-              <span class="info-label info-chapter-time">{formatTimecode(c.start_secs)}</span>
-              <span class="info-val info-chapter-title" title={c.title || `Chapitre ${i + 1}`}>
-                {c.title || `Chapitre ${i + 1}`}
-              </span>
-            </div>
-          {/each}
-        </div>
+        {#if chapterList.length}
+          <div class="info-chapters">
+            {#each chapterList as c, i (i)}
+              <div class="info-line info-chapter">
+                <span class="info-label info-chapter-time">{formatTimecode(c.start_secs)}</span>
+                <ChapterTitleEdit
+                  title={c.title}
+                  placeholder={chapterLabel("", i)}
+                  editable={canEditChapters}
+                  onsave={(t) => renameChap(i, t)}
+                />
+              </div>
+            {/each}
+          </div>
+          {#if canEditChapters}
+            <span class="info-chapters-hint">Double-clic sur un titre pour le renommer</span>
+          {/if}
+        {/if}
       </section>
     {/if}
 
@@ -827,12 +848,15 @@
     overflow-y: auto;
     padding-right: 2px;
   }
+  .info-chapters-hint {
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext2);
+  }
   .info-chapter { justify-content: flex-start; }
   .info-chapter-time {
     min-width: 54px;
     font-variant-numeric: tabular-nums;
   }
-  .info-chapter-title { text-align: left; flex: 1; }
 
   /* Nommage */
   .info-name-block {

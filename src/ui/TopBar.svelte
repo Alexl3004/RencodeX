@@ -39,27 +39,25 @@
   export { activeTab, TABS };
 
   // ── Refresh ───────────────────────────────────────────────────────────────
+  // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
+  // bouton de la notification tant que rien d'autre n'a changé, puis par le raccourci.
   async function handleRefresh() {
     const count = encoder.files.length;
-    // Pas d'annulation possible en plein encodage : les fichiers en cours ne se « restaurent » pas.
-    const snap = count > 0 && !encoder.encoding ? encoder.snapshotSession() : null;
     const prevDir = encoder.outputDir;
+    // Pas d'annulation possible en plein encodage (recordHistory retourne alors null).
+    const entry = count > 0
+      ? encoder.recordHistory(`Session vidée (${count} fichier${count > 1 ? "s" : ""})`, () => { encoder.outputDir = prevDir; })
+      : null;
     encoder.clearSession();
     try {
       await encoder.resetOutputDirToDefault();
     } catch { /* silently ignore */ }
-    if (snap) {
+    if (entry !== null) {
       toasts.info(
         `Session vidée — ${count} fichier${count > 1 ? "s" : ""} retiré${count > 1 ? "s" : ""}`,
         {
           duration: 8000,
-          action: {
-            label: "Annuler",
-            onClick: () => {
-              encoder.restoreSnapshot(snap);
-              encoder.outputDir = prevDir;
-            },
-          },
+          action: { label: "Annuler", onClick: () => encoder.undoEntry(entry) },
         },
       );
     }

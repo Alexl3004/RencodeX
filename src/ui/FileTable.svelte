@@ -14,9 +14,14 @@
   import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "$components/modals/FileErrorModal.svelte";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import FileTracksModal from "$components/modals/FileTracksModal.svelte";
+  import TrackPanel from "$components/fileTable/TrackPanel.svelte";
+  import ResultSummary from "$components/fileTable/ResultSummary.svelte";
+  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
+  import { toggleExpanded, pruneExpanded } from "$lib/fileTable/expandedRows";
+  import { chapterActions, type ChapterAction } from "$lib/fileTable/chapterActions.svelte";
   import ExternalSubModal from "$components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
+  import SimilarApplyModal from "$components/modals/SimilarApplyModal.svelte";
   import FileTableHeader from "$components/fileTable/FileTableHeader.svelte";
   import FileRow from "$components/fileTable/FileRow.svelte";
   import EmptyState from "$components/fileTable/EmptyState.svelte";
@@ -43,12 +48,15 @@
   import { scrollBehavior } from "$lib/motion";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
-  let filterText = $state("");
+  // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
+  // au changement d'onglet, ils ne doivent pas revenir à « Tous ». Recopiés dans le store dès
+  // qu'ils changent (cf. $effect plus bas) ; en mémoire seulement, ils repartent à zéro au
+  // lancement suivant.
+  let filterText = $state(tableView.filters.text);
   let searchInput = $state<HTMLInputElement | null>(null);
-  let filterStatus = $state<StatusFilter>("all");
+  let filterStatus = $state<StatusFilter>(tableView.filters.status);
   // Tri et largeurs de colonnes : restaurés depuis la session précédente (tableView.store,
-  // aussi utilisé par l'import de configuration). Les filtres (statut, codec, résolution,
-  // préréglage, recherche) repartent volontairement à « Tous ».
+  // aussi utilisé par l'import de configuration).
   let sort = $derived(tableView.sort);
   let colWidths = $derived(tableView.colWidths); // %
   function toggleSort(key: SortKey) { tableView.sort = nextSort(tableView.sort, key); }
@@ -93,9 +101,20 @@
   });
 
   // ── Filtres codec / résolution / préréglage ───────────────────────────────
-  let filterCodec = $state<string>(FACET_ALL);
-  let filterResolution = $state<string>(FACET_ALL);
-  let filterPreset = $state<string>(FACET_ALL);
+  let filterCodec = $state<string>(tableView.filters.codec);
+  let filterResolution = $state<string>(tableView.filters.resolution);
+  let filterPreset = $state<string>(tableView.filters.preset);
+
+  // Mémorise les filtres pour le prochain montage du tableau (changement d'onglet).
+  $effect(() => {
+    tableView.filters = {
+      text: filterText,
+      status: filterStatus,
+      codec: filterCodec,
+      resolution: filterResolution,
+      preset: filterPreset,
+    };
+  });
 
   let allPresets = $derived(encoder.allEncodePresets());
   let knownPresetIds = $derived(new Set(allPresets.map((p) => p.id)));
@@ -386,7 +405,7 @@
     if (!focusedPath) return null;
     const file = filteredFiles[focusedIndex];
     if (!file) return null;
-    const row = tableBody?.querySelectorAll("tr")[focusedIndex] as HTMLElement | undefined;
+    const row = tableBody?.querySelectorAll("tr[data-file-path]")[focusedIndex] as HTMLElement | undefined;
     return { file, rect: row?.getBoundingClientRect() };
   }
 
@@ -430,6 +449,22 @@
     };
   }
 
+  // Déplie / replie le panneau de pistes de la ligne focalisée (comme le chevron).
+  function toggleExpandFocused() {
+    const t = focusedRow();
+    if (!t || t.file.streams.length === 0) return;
+    toggleRowExpand(t.file);
+  }
+
+  // Raccourcis chapitres : déplie la ligne focalisée (si besoin) puis demande l'action à son panneau.
+  // Sans panneau éditable (fichier terminé → résumé du résultat, ou sans piste), rien ne se passe.
+  function chapterActionFocused(action: ChapterAction) {
+    const t = focusedRow();
+    if (!t || t.file.streams.length === 0 || resultSummaryKind(t.file)) return;
+    if (!expandedPaths.has(t.file.path)) expandedPaths = toggleExpanded(expandedPaths, t.file.path);
+    chapterActions.request(t.file.path, action);
+  }
+
   function openMenuFocused() {
     const t = focusedRow();
     if (!t) return;
@@ -461,7 +496,7 @@
 
   function scrollToFocused(index: number) {
     if (!tableBody) return;
-    const row = tableBody.querySelectorAll("tr")[index] as HTMLElement | undefined;
+    const row = tableBody.querySelectorAll("tr[data-file-path]")[index] as HTMLElement | undefined;
     row?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }
 
@@ -477,6 +512,10 @@
       "shortcut:file-ffmpeg": openFfmpegFocused,
       "shortcut:file-rename": openRenameFocused,
       "shortcut:file-menu": openMenuFocused,
+      "shortcut:file-expand": toggleExpandFocused,
+      "shortcut:file-chapter-add": () => chapterActionFocused("add"),
+      "shortcut:file-chapter-import": () => chapterActionFocused("import"),
+      "shortcut:file-chapter-export": () => chapterActionFocused("export"),
       "shortcut:file-state": onStateShortcut,
     };
     const onKeyNav = (e: KeyboardEvent) => handleKeyboardNav(e);
@@ -527,9 +566,19 @@
   let ffmpegPosition = $state<Pos | null>(null);
   let ffmpegFile = $derived(byPath(ffmpegPath));
 
-  // Panneau « Pistes » (ordre, titres, drapeaux) — centré, sans position d'ancrage.
-  let tracksPath = $state<string | null>(null);
-  let tracksFile = $derived(byPath(tracksPath));
+  // Lignes dépliées (panneau de pistes sous la ligne). Le nombre maximal de lignes ouvertes en
+  // même temps se règle dans `lib/fileTable/expandedRows.ts` (MAX_EXPANDED_ROWS).
+  let expandedPaths = $state<Set<string>>(new Set());
+  function toggleRowExpand(file: AppFile) {
+    expandedPaths = toggleExpanded(expandedPaths, file.path);
+  }
+  // Un fichier retiré de la liste ne doit pas laisser de ligne dépliée orpheline.
+  $effect(() => {
+    const alive = new Set(encoder.files.map((f) => f.path));
+    if ([...expandedPaths].some((p) => !alive.has(p))) expandedPaths = pruneExpanded(expandedPaths, alive);
+  });
+  /** Modifiable seulement quand le fichier est prêt (comme l'ancienne modale). */
+  const tracksEditable = (f: AppFile) => f.status === "ready";
 
   // Fenêtre « Ajouter un sous-titre » : ouverte juste après le choix du fichier .srt / .ass.
   let addSubPath = $state<string | null>(null);
@@ -539,6 +588,11 @@
   let errorPath = $state<string | null>(null);
   let errorPosition = $state<Pos | null>(null);
   let errorFile = $derived(byPath(errorPath));
+
+  // Aperçu « appliquer aux fichiers de même structure » (ouvert depuis le menu clic droit)
+  let similarPath = $state<string | null>(null);
+  let similarPosition = $state<Pos | null>(null);
+  let similarFile = $derived(byPath(similarPath));
 
   // Menu clic droit — l'état interne est délégué à FileContextMenu
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
@@ -577,10 +631,11 @@
   />
 {/if}
 
-{#if tracksFile}
-  <FileTracksModal
-    file={tracksFile}
-    onclose={() => { tracksPath = null; }}
+{#if similarFile && similarPosition}
+  <SimilarApplyModal
+    file={similarFile}
+    position={similarPosition}
+    onclose={() => { similarPath = null; similarPosition = null; }}
   />
 {/if}
 
@@ -609,7 +664,7 @@
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
   onverify={(file) => verifyReportUi.open(file.path)}
-  ontracks={(file) => { tracksPath = file.path; }}
+  onsimilar={(file, x, y) => { similarPath = file.path; similarPosition = { x, y }; }}
   onaddsub={(file, subPath) => { addSubPath = file.path; addSubSource = subPath; }}
   onthumbnail={(file, x, y) => {
     thumbPath       = file.path;
@@ -929,6 +984,8 @@
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={sort.key === null}
               editing={editingPath === file.path}
+              expanded={expandedPaths.has(file.path)}
+              ontoggleexpand={toggleRowExpand}
               {showSize}
               {showAudio}
               {showSubs}
@@ -942,6 +999,18 @@
               oncommitrename={commitInlineRename}
               oncancelrename={cancelInlineRename}
             />
+            {#if expandedPaths.has(file.path)}
+              <tr class="track-detail-row">
+                <td colspan={visibleCols.length}>
+                  {#if resultSummaryKind(file)}
+                    <!-- Fichier terminé : résumé du résultat au lieu du panneau en lecture seule -->
+                    <ResultSummary {file} onopenerror={(x, y) => { errorPath = file.path; errorPosition = { x, y }; }} />
+                  {:else}
+                    <TrackPanel {file} readonly={!tracksEditable(file)} />
+                  {/if}
+                </td>
+              </tr>
+            {/if}
           {/each}
         </tbody>
       </table>
@@ -956,6 +1025,17 @@
     padding: 8px 12px;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
+  }
+  /* Ligne de détail (panneau de pistes) : sans bordure propre, collée à sa ligne de fichier. */
+  /* Zone de détail : fond en retrait (plus sombre en thème sombre, plus clair en thème clair) dans lequel
+     le panneau ressort comme une carte ; trait de fermeture plus marqué que les séparateurs de lignes. */
+  .track-detail-row > td {
+    padding: 5px 10px 9px 12px;
+    background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
+    border-bottom: 1px solid var(--color-border2);
+  }
+  .file-table .track-detail-row:hover > td {
+    background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
   }
   .bar-sep { width: 1px; height: 18px; flex-shrink: 0; background: var(--color-border); }
 

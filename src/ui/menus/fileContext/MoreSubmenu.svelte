@@ -4,7 +4,7 @@
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import type { AppFile } from "$lib/stores/types";
   import {
-    Terminal, ListOrdered, FilePlus2, FileDown, RefreshCw, ArrowUpToLine, ArrowDownToLine,
+    Terminal, FilePlus2, FileDown, RefreshCw, ArrowUpToLine, ArrowDownToLine,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -14,7 +14,6 @@
     isBatchMode: boolean;
     onclose: () => void;
     onffmpeg: (file: AppFile, x: number, y: number) => void;
-    ontracks: (file: AppFile) => void;
     onaddsub: (file: AppFile, subPath: string) => void;
     onmovefirst: (file: AppFile) => void;
     onmovelast: (file: AppFile) => void;
@@ -23,7 +22,7 @@
   };
 
   let {
-    menu, isBatchMode, onclose, onffmpeg, ontracks, onaddsub,
+    menu, isBatchMode, onclose, onffmpeg, onaddsub,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast,
   }: Props = $props();
 
@@ -93,23 +92,6 @@
   Commande FFmpeg
   <ShortcutKbd id="file-ffmpeg" />
 </button>
-
-<!-- Pistes : ordre, titres, drapeaux défaut / forcé (correction manuelle, par fichier).
-     Masqué dès que le fichier n'est plus prêt : il n'y a plus rien à y régler. -->
-{#if menu.file.status === "ready" && menu.file.streams?.length}
-  <button
-    type="button"
-    class="ctx-item"
-    role="menuitem"
-    tabindex="-1"
-    title="Réordonner les pistes, corriger les titres, basculer « défaut » et « forcé » pour ce fichier"
-    onclick={() => { ontracks(menu.file); onclose(); }}
-  >
-    <ListOrdered class="w-3.5 h-3.5 shrink-0" />
-    Organiser les pistes…
-  </button>
-{/if}
-
 
   <div class="ctx-sep"></div>
 

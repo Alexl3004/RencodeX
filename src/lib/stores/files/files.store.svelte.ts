@@ -1,6 +1,30 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
+import {
+  cloneChapters,
+  editedChapters,
+  transferChapters,
+  DEFAULT_CHAPTER_COPY_MODE,
+  type ChapterCopyMode,
+} from "../encoding/chapterEdits";
+import {
+  collectCorrections,
+  correctionLabels,
+  findSameStructure,
+  planSameStructure,
+  hasCorrections,
+  type FileCorrections,
+  type SimilarPlan,
+} from "./sameStructure";
+
+/** Réglages de « appliquer aux fichiers de même structure ». */
+export interface SimilarOptions {
+  /** Recopier les chapitres édités de la source (défaut : oui, s'il y en a). */
+  chapters?: boolean;
+  /** Comment replacer les chapitres sur des durées différentes (défaut : proportionnel). */
+  chapterMode?: ChapterCopyMode;
+}
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
@@ -527,6 +551,126 @@ function createFilesStore() {
     trackEdits = rest;
   }
 
+  // ─── Chapitres édités (fenêtre « Chapitres » de la fiche fichier) ─────────
+
+  /**
+   * Remplace les chapitres de SORTIE d'un fichier (renommés, supprimés ou générés).
+   * `null`, ou une liste identique à celle de la source, rétablit les chapitres d'origine.
+   * Stocké sur le fichier (donc persisté avec la session) ; sans effet sur le nom de sortie.
+   * Refusé hors statut « prêt » : un fichier en file ou en cours d'encodage ne doit plus bouger.
+   */
+  function setFileChapters(filePath: string, chapters: ChapterInfo[] | null): boolean {
+    const f = files.find((x) => x.path === filePath);
+    if (!f || f.status !== "ready") return false;
+    const next = chapters === null ? null : editedChapters(chapters, f.chapters, f.duration_secs);
+    if (next === null && f.custom_chapters == null) return true;
+    files = files.map((x) =>
+      x.path === filePath ? { ...x, custom_chapters: next === null ? undefined : cloneChapters(next) } : x,
+    );
+    _log(
+      next === null
+        ? `Chapitres d'origine rétablis sur ${f.filename}`
+        : `Chapitres édités sur ${f.filename} (${next.length})`,
+      "info",
+    );
+    return true;
+  }
+
+  // ─── Corrections recopiées sur les fichiers de même structure ─────────────
+
+  /** Corrections propres à un fichier (vide = il suit les réglages globaux). */
+  function correctionsOf(path: string): FileCorrections {
+    const f = files.find((x) => x.path === path);
+    if (!f) return {};
+    return collectCorrections(f, { fileSelAudio, fileSelSubs, audioOverrides, subOverrides, regionOverrides, trackEdits });
+  }
+
+  /** Fichiers que « appliquer aux fichiers de même structure » modifierait depuis `path`. */
+  function similarFiles(path: string): AppFile[] {
+    const src = files.find((x) => x.path === path);
+    return src ? findSameStructure(src, files, canSetContentKind) : [];
+  }
+
+  /** Aperçu de « appliquer aux fichiers de même structure » : cibles, fichiers ignorés (et pourquoi). */
+  function similarPlan(path: string): SimilarPlan {
+    const src = files.find((x) => x.path === path);
+    return src ? planSameStructure(src, files, canSetContentKind) : { targets: [], blocked: [], different: [] };
+  }
+
+  /**
+   * Recopie les corrections de `sourcePath` sur chaque fichier de même structure (mêmes pistes audio /
+   * sous-titres, mêmes index, mêmes codecs et langues), analysé et pas encore en file ni encodé.
+   * `onlyPaths` restreint la copie à ces fichiers (ceux que l'aperçu a laissés cochés).
+   *
+   * Seules les catégories corrigées sur la source sont recopiées : une catégorie intacte sur la
+   * source laisse celle des cibles telle quelle. Une catégorie recopiée REMPLACE celle de la cible.
+   *
+   * Chapitres : copiés par défaut quand la source en a d'édités ; `options.chapters === false` les laisse
+   * de côté. Leurs timecodes sont replacés sur la durée de chaque cible selon `options.chapterMode`
+   * (épisodes de durées différentes) ; un chapitre qui sortirait du fichier est écarté.
+   */
+  function applyCorrectionsToSimilar(
+    sourcePath: string,
+    onlyPaths?: readonly string[],
+    options: SimilarOptions = {},
+  ): {
+    targets: number;
+    labels: string[];
+    presetChanged: number;
+    chaptersDropped: number;
+  } {
+    const c = correctionsOf(sourcePath);
+    if (options.chapters === false) { delete c.chapters; delete c.chaptersDuration; }
+    const allowed = onlyPaths ? new Set(onlyPaths) : null;
+    const paths = similarFiles(sourcePath)
+      .filter((f) => !allowed || allowed.has(f.path))
+      .map((f) => f.path);
+    const labels = correctionLabels(c);
+    if (paths.length === 0 || !hasCorrections(c)) return { targets: 0, labels, presetChanged: 0, chaptersDropped: 0 };
+
+    const spread = <T>(rec: Record<string, T>, value: T | undefined, clone: (v: T) => T) =>
+      value === undefined ? rec : { ...rec, ...Object.fromEntries(paths.map((p) => [p, clone(value)])) };
+
+    if (c.audioOverrides) audioOverrides = spread(audioOverrides, c.audioOverrides, (v) => ({ ...v }));
+    if (c.subOverrides)   subOverrides   = spread(subOverrides,   c.subOverrides,   (v) => ({ ...v }));
+    if (c.regionOverrides) regionOverrides = spread(regionOverrides, c.regionOverrides, (v) => ({ ...v }));
+    if (c.trackEdits)     trackEdits     = spread(trackEdits,     c.trackEdits,     cloneTrackEdits);
+
+    if (c.selAudio || c.selSubs) {
+      const aud = c.selAudio ? new Map(fileSelAudio) : fileSelAudio;
+      const sub = c.selSubs ? new Map(fileSelSubs) : fileSelSubs;
+      for (const p of paths) {
+        if (c.selAudio) aud.set(p, new Set(c.selAudio));
+        if (c.selSubs) sub.set(p, new Set(c.selSubs));
+      }
+      fileSelAudio = aud;
+      fileSelSubs = sub;
+    }
+
+    let presetChanged = 0;
+    if (c.contentKind) presetChanged += setContentKind(paths, c.contentKind).presetChanged;
+    if (typeof c.animation === "boolean") presetChanged += setAnimation(paths, c.animation).presetChanged;
+
+    let chaptersDropped = 0;
+    if (c.chapters) {
+      const chapters = c.chapters;
+      const mode = options.chapterMode ?? DEFAULT_CHAPTER_COPY_MODE;
+      const srcDuration = c.chaptersDuration ?? 0;
+      const wanted = new Set(paths);
+      files = files.map((f) => {
+        if (!wanted.has(f.path)) return f;
+        const moved = transferChapters(chapters, srcDuration, f.duration_secs, mode);
+        chaptersDropped += moved.dropped;
+        // `editedChapters` renvoie null quand le résultat redonne les chapitres de la cible : rien d'édité.
+        const next = editedChapters(moved.chapters, f.chapters, f.duration_secs);
+        return { ...f, custom_chapters: next === null ? undefined : cloneChapters(next) };
+      });
+    }
+
+    refreshOutputNames();
+    return { targets: paths.length, labels, presetChanged, chaptersDropped };
+  }
+
   function setSubOverride(filePath: string, streamIndex: number, newLang: string) {
     subOverrides = {
       ...subOverrides,
@@ -858,6 +1002,11 @@ function createFilesStore() {
     clearRegionOverrides,
     setFileTrackEdits,
     clearFileTrackEdits,
+    setFileChapters,
+    correctionsOf,
+    similarFiles,
+    similarPlan,
+    applyCorrectionsToSimilar,
     setGlobalCodecOverride,
     renameFile,
     reorderFiles,

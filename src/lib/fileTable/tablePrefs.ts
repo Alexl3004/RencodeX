@@ -2,8 +2,10 @@
 // (localStorage, valeurs validées : une valeur corrompue retombe sur le défaut).
 //
 // Les filtres (statut, codec, résolution, préréglage, recherche) ne sont volontairement
-// PAS mémorisés : la liste de fichiers restaurée au lancement n'est pas forcément
+// PAS écrits ici : la liste de fichiers restaurée au lancement n'est pas forcément
 // celle qui correspondait au filtre, et un filtre oublié ressemble à une liste vide.
+// Ils sont seulement gardés en mémoire (`tableView.filters`) pour survivre au changement
+// d'onglet pendant la session.
 
 import type { SortKey, SortState } from "./sortFilter";
 import {

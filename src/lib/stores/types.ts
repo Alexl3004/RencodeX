@@ -42,6 +42,14 @@ export interface StreamExtra {
   default_flag?: boolean;
   /** Drapeau « forcé » de la piste dans la source (absent : analyse ancienne). */
   forced_flag?: boolean;
+  /** Drapeau « sourds et malentendants » de la source (absent : analyse ancienne). */
+  hearing_impaired_flag?: boolean;
+  /** Drapeau « audiodescription » de la source (absent : analyse ancienne). */
+  visual_impaired_flag?: boolean;
+  /** Drapeau « commentaire » de la source (absent : analyse ancienne). */
+  comment_flag?: boolean;
+  /** Drapeau « langue originale » de la source (absent : analyse ancienne). */
+  original_flag?: boolean;
 }
 
 /**
@@ -56,6 +64,28 @@ export interface TrackEdit {
   default?: boolean;
   /** Drapeau « forcé » imposé ; absent = flag de la source conservé. */
   forced?: boolean;
+  /** Drapeau « sourds et malentendants » (SDH) imposé ; absent = flag de la source conservé. */
+  hearing_impaired?: boolean;
+  /** Drapeau « audiodescription » imposé ; absent = flag de la source conservé. */
+  visual_impaired?: boolean;
+  /** Drapeau « commentaire » imposé ; absent = flag de la source conservé. */
+  commentary?: boolean;
+  /** Drapeau « langue originale » imposé ; absent = flag de la source conservé. */
+  original?: boolean;
+  /** Inclusion imposée (case à cocher) ; absent = règle automatique (langues cochées). */
+  included?: boolean;
+  /** Piste audio : action imposée ; absent = règle par codec du profil. */
+  audio_action?: "copy" | "reencode";
+  /** Piste audio : codec cible imposé (si ré-encodée) ; absent = codec de la règle du profil. */
+  audio_codec?: AudioCodec;
+  /** Piste audio : décalage de synchronisation en ms (positif = plus tard) ; absent = aucun. */
+  audio_delay_ms?: number;
+  /** Piste de sous-titres interne : décalage de synchronisation en ms (positif = plus tard) ; absent = aucun. */
+  sub_delay_ms?: number;
+  /** Piste audio : normalisation du volume (EBU R128) ; force le ré-encodage. */
+  normalize?: boolean;
+  /** Piste vidéo : langue imposée (ISO 639-2, ex. `"jpn"`) ; absent = langue de la source. */
+  language?: string;
 }
 
 /** Corrections manuelles d'un fichier : par piste (clé = index du flux source) + ordre de sortie. */
@@ -290,6 +320,12 @@ export interface EncodeJob {
   track_title_mode: TrackTitleMode;
   /** Chapitres : conservés / supprimés (voir `ChaptersMode`). */
   chapters_mode: ChaptersMode;
+  /**
+   * Chapitres édités à la main (renommés, supprimés, générés) : remplacent ceux de la source.
+   * `null` = chapitres de la source selon `chapters_mode` ; `[]` = aucun chapitre.
+   * Ignoré par le back quand `chapters_mode === "remove"`.
+   */
+  custom_chapters: ChapterInfo[] | null;
   /** Tags globaux : conservés / effacés / titre seul (voir `MetadataMode`). */
   metadata_mode: MetadataMode;
   /** Titre global de la source (`format_tags.title`), réécrit quand `metadata_mode === "title_only"`. */
@@ -523,6 +559,11 @@ export interface AppFile {
   dolby_vision?: DolbyVisionInfo | null;
   format_tags?: Record<string, string>;
   chapters?: ChapterInfo[];
+  /**
+   * Chapitres édités à la main (voir `chapterEdits.ts`) : remplacent `chapters` à l'encodage.
+   * Absent = chapitres de la source ; `[]` = tous supprimés. Persisté avec la session.
+   */
+  custom_chapters?: ChapterInfo[] | null;
   /** Pistes de sous-titres externes associées à ce fichier avant encodage */
   external_subs: ExternalSubtitleTrack[];
   /**

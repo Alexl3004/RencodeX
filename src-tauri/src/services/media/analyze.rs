@@ -56,6 +56,10 @@ pub fn stream_extra_from(s: &serde_json::Value) -> crate::models::StreamExtra {
         sample_rate: json_u64(&s["sample_rate"]).map(|r| r as u32),
         default_flag: s["disposition"]["default"].as_i64().unwrap_or(0) == 1,
         forced_flag: s["disposition"]["forced"].as_i64().unwrap_or(0) == 1,
+        hearing_impaired_flag: s["disposition"]["hearing_impaired"].as_i64().unwrap_or(0) == 1,
+        visual_impaired_flag: s["disposition"]["visual_impaired"].as_i64().unwrap_or(0) == 1,
+        comment_flag: s["disposition"]["comment"].as_i64().unwrap_or(0) == 1,
+        original_flag: s["disposition"]["original"].as_i64().unwrap_or(0) == 1,
     }
 }
 

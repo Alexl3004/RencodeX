@@ -49,6 +49,10 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "notifications", label: "Notifications : position",            section: N, anchor: "Notifications", keywords: "toast bulle alerte coin haut bas gauche droite centre emplacement" },
   { tab: "notifications", label: "Notifications : durée d'affichage",    section: N, anchor: "Durée d'affichage", keywords: "toast temps secondes disparition persistant" },
   { tab: "notifications", label: "Notifications : largeur et nombre",    section: N, anchor: "Largeur", keywords: "toast taille empilement maximum visibles compact large" },
+  { tab: "notifications", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 avertissement copie désactiver couper alerte source déjà encodée efficace" },
+  { tab: "notifications", label: "Alertes HEVC / AV1 : quand alerter",   section: N, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1" },
+  { tab: "notifications", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1" },
+  { tab: "notifications", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie" },
   { tab: "notifications", label: "Notifications : barre et survol",      section: N, anchor: "barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
 
   // ── Animations ─────────────────────────────────────────────────────────

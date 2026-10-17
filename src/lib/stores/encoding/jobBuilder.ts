@@ -14,6 +14,7 @@ import type { EncodeSettings } from "./filePreset";
 import { detectAudioContentKind, cloneDefaultAudioRules } from "./defaultAudio";
 import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
 import { cloneTrackEdits } from "./trackEdits";
+import { customChaptersFor } from "./chapterEdits";
 
 /** Identifiant de job (UUID v4, sans dépendance externe). */
 export function newJobId(): string {
@@ -128,6 +129,9 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     encoder_tag:             eff.encoderTag,
     track_title_mode:        eff.trackTitleMode,
     chapters_mode:           eff.chaptersMode,
+    // Chapitres édités à la main : copie (le job ne partage rien avec le store). « Supprimer les
+    // chapitres » (réglage global ou préréglage) l'emporte : aucune édition n'est alors envoyée.
+    custom_chapters:         customChaptersFor(f, eff.chaptersMode),
     metadata_mode:           eff.metadataMode,
     source_title:            sourceTitleOf(f.format_tags),
     attachments_mode:        eff.attachmentsMode,

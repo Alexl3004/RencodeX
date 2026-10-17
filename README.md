@@ -250,6 +250,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Ajout par dialogue, glisser-déposer (fichiers **et dossiers**), scan récursif (profondeur 32, `jwalk`) — extensions `mp4` `mkv` `avi` `mov` `flv` | ✅                                                       |
 | Analyse ffprobe concurrente (de 2 à 8 analyses selon les cœurs logiques)                                                                          | ✅                                                       |
 | Modale d'infos : détails par piste (profil, pix_fmt, profondeur, débit, canaux, ratio…), Dolby Vision (profil/niveau/RPU), chapitres et tags globaux du conteneur | ✅ |
+| Éditeur de chapitres (panneau de pistes) : renommer, supprimer, ajouter un chapitre à un timecode précis, décaler un début (double-clic sur le timecode), fusionner avec le suivant, importer / exporter en fichier texte (format OGM de MKVToolNix ; l'import lit aussi `0:00 Titre`), ou générer un chapitre toutes les N minutes quand il n'y en a pas ; relus par FFmpeg via un fichier FFMETADATA temporaire | ✅ |
 | Analyse ffprobe robuste : message d'erreur explicite (stderr), durée de repli (flux / tag `DURATION`), fps correct en VFR (`avg_frame_rate`) | ✅ |
 | Détection HDR10 / HDR10+ / HLG / Dolby Vision (nom de fichier d'abord ; sinon métadonnées ffprobe : `side_data_list`, profil DV, combinaisons `DV HDR10`, `DV HLG`…) | ✅ |
 | Encodage H265 NVENC (`-cq`, preset p1–p7, `main10`, `p010le`), AQ spatiale/temporelle, multipass                                                  | ✅                                                       |
@@ -291,7 +292,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Statut global dans la barre du haut (« 1 en cours · 2 en attente… »)                                                                              | ✅                                                       |
 | Toasts actionnables (erreurs expliquées avec piste d'action, dédoublonnage, bouton d'annulation)                                                  | ✅                                                       |
 | Annulation de « Vider la session » et de la dernière suppression de fichiers                                                                      | ✅                                                       |
-| Avertissement « source déjà AV1 / HEVC efficace » et suggestion du mode copie                                                                     | ✅                                                       |
+| Avertissement « source déjà AV1 / HEVC efficace » et suggestion du mode copie (configurable : codecs, portée, seuil, affichage)                   | ✅                                                       |
 | Recherche et filtre par niveau dans les logs                                                                                                      | ✅                                                       |
 | Menus latéraux réductibles (icônes seules)                                                                                                        | ✅                                                       |
 | Recherche globale dans les réglages (Paramètres, Encodage, Nommage)                                                                               | ✅                                                       |
@@ -397,6 +398,8 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Entrée`                                | Encoder / relancer le fichier focalisé (ou la sélection)         |
 |                             | `Maj+R`                                 | Réessayer le fichier en échec (ou la sélection)                  |
 |                             | `O`                                     | Ouvrir le dossier de destination (fichier terminé ou sélection)  |
+|                             | `C`                                     | Ajouter un chapitre (déplie la ligne, ouvre le formulaire)       |
+|                             | `Maj+I` / `Maj+E`                       | Importer / exporter les chapitres en fichier texte               |
 | Interface                   | `Ctrl+B`                                | Réduire / déplier le menu latéral (navigation interne verticale) |
 |                             | `Ctrl+:`                                | Afficher / masquer la liste des raccourcis                       |
 
@@ -406,7 +409,9 @@ L'en-tête du menu clic droit propose les actions utiles à l'**état** du fichi
 
 En mode sélection (bouton **Sélection**, `Ctrl+clic` ou `Maj+clic`), les fichiers **non prêts** (en échec, annulés, ignorés, terminés) peuvent aussi être cochés. Ils n'entrent jamais dans « Encoder (N) » : ils servent aux actions groupées du menu, avec le compteur dans le libellé — **Encoder / Relancer (N)**, **Réessayer (N)**, **Ouvrir la destination (N)** (un seul explorateur par dossier, 5 fenêtres au plus). Les coches se vident avec « Aucun », en quittant le mode sélection ou au lancement d'un lot.
 
-« Organiser les pistes » (Plus d'actions) n'est affiché que pour un fichier prêt : il est masqué, plus grisé, dès qu'il n'y a plus rien à y régler.
+**Panneau de pistes (ligne dépliée).** Le chevron ▶ au début du nom déplie, sous la ligne du fichier, la liste de **toutes** ses pistes, façon MKVToolNix : une case « inclure » par piste, puis ordre (↑↓), titre (double-clic pour le modifier ; Entrée valide, Échap annule), drapeaux Défaut / Forcé, et sous-titres externes avec décalage. Les modifications sont appliquées **directement** (pas de bouton « Appliquer »). Une case cochée à la main (`TrackEdit.included`) l'emporte sur la règle de langue ; revenir à ce que la règle donnerait retire la correction, et « Auto » rend toutes les cases d'un type à la règle de langue. Décocher volontairement toute les pistes audio donne une sortie sans audio (le repli « toutes les pistes » ne s'applique que si rien n'a été décidé à la main). Le nombre de lignes dépliées en même temps se règle dans `src/lib/fileTable/expandedRows.ts` (`MAX_EXPANDED_ROWS`, `1` par défaut, `Infinity` pour illimité). Le panneau est en lecture seule tant que le fichier n'est pas prêt. **Attributs de piste** : le détail d'une piste audio ou de sous-titres propose, en plus de Défaut / Forcé, les drapeaux MKVToolNix **sourds et malentendants** (sous-titres), **audiodescription** (audio), **commentaire** et **langue originale** (audio et sous-titres), aussi réglables sur une sélection multiple. Ils sont écrits via `-disposition` (`hearing_impaired`, `visual_impaired`, `comment`, `original`, dans la même valeur que défaut / forcé) : plus besoin de passer par le titre pour marquer un SDH. Sans correction, le drapeau de la source est conservé ; revenir à la valeur de la source retire la correction. Le MP4 ne conserve pas toujours ces drapeaux (le contrôle de fin d'encodage ne fait alors que prévenir) : préférer le MKV. Le titre affiché pour chaque piste est celui que la **sortie** aura (mode des titres du profil appliqué) ; la ligne vidéo résume le profil effectif du fichier (préréglage, CRF, vitesse, AQ, multipass, audio, conteneur…).
+
+**Codec cité dans le titre.** Quand une piste est ré-encodée (audio) ou convertie (sous-titres), le codec que son titre cite est mis à jour : « JP FLAC 2.0 » devient « JP AAC 2.0 », « FR ASS » devient « FR SRT ». Cela ne s'applique qu'aux titres reportés de la source (modes « conservés » ou « normalisés » avec langue inconnue) ; un titre corrigé à la main n'est jamais retouché (`refresh_codec_in_title` côté Rust, miroir dans `trackTitles.ts`).
 
 ---
 
@@ -628,6 +633,32 @@ Deux profils supplémentaires (hors animé japonais, qui garde le profil « Anim
 - **Film ou série** : marqueur d'épisode (`S01E03`, `E12`, `1x03`) → série, sinon film. Pour un fichier d'animation sans marqueur, repli sur la durée (15 à 50 min) et l'absence d'année dans le nom → série (jamais si le type a été corrigé à la main).
 - **Animation** : score d'indices (`scoreAnimation`, seuil 3) — dossier parent « Animation », « Dessins animés », « Films d'animation », « Séries d'animation », « Cartoons » (+4) ; mot-clé `animation` / `animated` / `cartoon` / `dessin animé` dans le nom (+3) ; studio connu dans le nom (+2, insuffisant seul).
 - **Correction** : clic droit → Type de contenu → **Animation (hors animé)** → Détection automatique / Animation / Prise de vue réelle (champ `animation_override`, persisté avec la session). L'infobulle du badge de type détaille le score et le profil retenu.
+
+### Alertes sur les sources déjà en HEVC / AV1
+
+Réencoder une source déjà en HEVC ou AV1 ajoute une seconde compression avec perte. L'application le signale à deux endroits : un **badge** sur la ligne du tableau (« Mode copie » si la copie est conseillée, « HEVC / AV1 hors copie » sinon, avec teinte et liseré de la ligne) et un **bandeau** dans la fenêtre d'infos du fichier avec un bouton « Passer en copie ». Ni l'un ni l'autre n'apparaît quand le profil du fichier est déjà en copie.
+
+Tout se règle dans **Paramètres › Notifications › Sources déjà en HEVC / AV1** (valeurs par défaut = comportement historique) :
+
+| Réglage | Valeurs | Effet |
+| --- | --- | --- |
+| Alerter pour HEVC / pour AV1 | oui / non (chacun) | Désactive les alertes d'un codec ; les deux coupés = plus aucune alerte. |
+| Quand alerter | Toutes les sources · Faible débit seulement | « Faible débit seulement » ne signale que les fichiers pour lesquels la copie est réellement conseillée. |
+| Seuil de faible débit | Strict 0,06 · Standard 0,10 · Large 0,15 bit/px | Sous ce débit (bits par pixel et par image), la source est jugée déjà bien compressée. 0,10 ≈ 5 Mb/s en 1080p24. |
+| Dans le tableau | Teinte + badge · Badge seul · Aucune | Aspect de l'alerte sur la ligne du fichier. |
+| Bandeau dans la fenêtre d'infos | oui / non | La pastille du codec dans la barre de titre reste affichée. |
+
+Ces réglages sont stockés avec l'apparence (`appearance.codecAlert`, modèle pur `codecAlertPrefsModel.ts`) : ils suivent l'export / import « Thème & apparence » et sa remise à zéro. Le filtrage est dans `computeCopyAlert` (`src/lib/stores/files/copyHint.ts`) et `getCopyWarning` (`src/lib/fileTable/statusView.ts`).
+
+### Appliquer les corrections à une saison entière
+
+Quand un fichier a été corrigé à la main (pistes audio / sous-titres cochées, langue assignée à une piste « und », ordre / titres / drapeaux / réglages des pistes, type de contenu, animation ou chapitres édités), son menu contextuel affiche **Appliquer ces corrections aux fichiers de même structure**, avec le nombre de fichiers concernés. L'entrée n'apparaît qu'en présence d'une correction, et pas en sélection multiple (les pistes y sont déjà appliquées à toute la sélection).
+
+- **Même structure** : mêmes pistes audio et sous-titres, aux mêmes index, avec les mêmes codecs et les mêmes langues (`streamSignature` dans `src/lib/stores/files/sameStructure.ts`). La vidéo, les titres de pistes et les pièces jointes ne comptent pas. Les corrections de pistes étant indexées par flux source, un fichier à la disposition différente n'est jamais touché.
+- **Chapitres** : si le fichier a des chapitres édités, la fenêtre d'aperçu propose **Copier les chapitres** (cochée par défaut) et le mode de placement, car les épisodes n'ont pas la même durée (`transferChapters` dans `src/lib/stores/encoding/chapterEdits.ts`) : *Proportionnel à la durée* (défaut, début × durée cible ÷ durée source), *Mêmes timecodes*, ou *Ancré au début / à la fin* (1ʳᵉ moitié depuis le début, 2ᵈᵉ moitié depuis la fin : intro / générique). Les titres sont conservés, les fins recalculées, et un chapitre qui sortirait du fichier cible est écarté (consigné dans le journal). Décochée, la case laisse les chapitres des cibles intacts.
+- **Fichiers visés** : tous les autres fichiers de la liste, analysés, ni en file ni encodés. Indisponible pendant un encodage.
+- **Ce qui est copié** : uniquement les catégories corrigées sur la source ; une catégorie recopiée **remplace** celle de la cible, une catégorie intacte sur la source laisse celle de la cible telle quelle. Les sous-titres externes et le préréglage choisi à la main ne sont pas copiés ; si le type de contenu change, les règles automatiques de préréglage sont rejouées comme pour une correction manuelle.
+- Le résultat est inscrit au journal (fichiers touchés, catégories copiées).
 - **Portée** : la détection d'animation ne sert qu'au choix du préréglage (`detectProfileKey`) ; le nommage et la piste audio par défaut gardent `MediaKind`. Les préférences `content_profiles` acceptent les clés `animation_movie` et `animation_series`.
 
 Presets **personnalisés** : enregistrer l'état courant, écraser, renommer, dupliquer, supprimer, définir un preset par défaut, masquer ou surcharger un preset intégré, tout restaurer. Une modification manuelle repasse en mode « personnalisé ». `Ctrl+P` passe au preset suivant. Les presets sont stockés dans le `localStorage` du webview (voir [Stockage](#stockage--configuration)) et inclus dans l'export de config.
