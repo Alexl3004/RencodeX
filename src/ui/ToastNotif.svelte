@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "$components/Loader.svelte";
   import { CircleCheck, CircleAlert, TriangleAlert, Info, LoaderCircle, X } from "@lucide/svelte";
   import { flip } from "svelte/animate";
   import { toasts, type Toast, type ToastType } from "$lib/stores/app/toasts.svelte";
@@ -99,7 +100,11 @@
     >
       <div class="toast-body">
         <span class="toast-icon" aria-hidden="true">
-          <cfg.Icon class="size-4 {toast.type === 'loading' ? 'animate-spin' : ''}" />
+          {#if toast.type === 'loading'}
+            <Loader size={16} stroke={2} />
+          {:else}
+            <cfg.Icon class="size-4" />
+          {/if}
         </span>
 
         <div class="toast-text">

@@ -1034,6 +1034,14 @@
     background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
     border-bottom: 1px solid var(--color-border2);
   }
+  /* Ouverture du panneau de pistes / résumé : le contenu se déploie en douceur. */
+  @keyframes detail-in {
+    from { opacity: 0; translate: 0 -6px; }
+    to   { opacity: 1; translate: 0 0; }
+  }
+  .track-detail-row > td > :global(*) {
+    animation: detail-in calc(0.22s * var(--motion-scale, 1)) cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
   .file-table .track-detail-row:hover > td {
     background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
   }

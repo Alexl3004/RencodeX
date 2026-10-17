@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "$components/Loader.svelte";
   import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { onMount, tick } from "svelte";
@@ -636,7 +637,7 @@
           : "Sauvegarder les paramètres"}
       >
         {#if saving}
-          <span class="spinner" aria-hidden="true"></span>
+          <Loader size={12} />
           <span class="collapsible-label">Sauvegarde…</span>
         {:else}
           <Check class="w-3.5 h-3.5" />
@@ -1020,23 +1021,8 @@
     width: 100%;
   }
 
-  /* ── Spinner ─────────────────────────────────────────────────────────────── */
 
-  .spinner {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent);
-    border-top-color: currentColor;
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-  }
 
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
 
   /* ── Transfer tab wrapper ────────────────────────────────────────────────── */
 

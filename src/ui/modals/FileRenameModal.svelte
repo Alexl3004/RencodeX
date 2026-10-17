@@ -1,9 +1,10 @@
 <script lang="ts">
+  import Loader from "$components/Loader.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { buildOutputName, computeTag, computeVideoCodecTag } from "$lib/stores/naming";
   import type { AppFile, CleanedName } from "$lib/stores/types";
-  import { Loader2, RefreshCw, CircleCheck, X, Pencil } from "@lucide/svelte";
+  import { RefreshCw, CircleCheck, X, Pencil } from "@lucide/svelte";
   import { draggable } from "$lib/actions/draggable";
 
   type Props = {
@@ -205,10 +206,7 @@
       <span class="field-label">Nom suggéré</span>
       {#if loading}
         <div class="loading-row">
-          <Loader2
-            class="w-3.5 h-3.5 animate-spin"
-            style="color: var(--color-subtext);"
-          />
+          <Loader size={14} />
           <span>Analyse en cours…</span>
         </div>
       {:else if suggestedName}

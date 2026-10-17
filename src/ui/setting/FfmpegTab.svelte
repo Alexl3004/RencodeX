@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "$components/Loader.svelte";
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
@@ -106,7 +107,7 @@
     <div id="ffmpeg-status" class="ffmpeg-status" aria-live="polite">
       {#if ffmpegChecking}
         <span class="ffmpeg-status--checking">
-          <span class="spinner spinner--xs" aria-hidden="true"></span>
+          <Loader size={10} />
           Vérification…
         </span>
       {:else if ffmpegCheck === null}
@@ -163,7 +164,7 @@
       onclick={testEncoder}
     >
       {#if encTesting}
-        <span class="spinner spinner--xs" aria-hidden="true"></span>
+        <Loader size={10} />
         Test en cours…
       {:else}
         <Cpu class="w-3.5 h-3.5" aria-hidden="true" />
@@ -195,7 +196,7 @@
   <div class="update-box" aria-live="polite">
     {#if ffmpegSetup.updateChecking}
       <span class="ffmpeg-status--checking">
-        <span class="spinner spinner--xs" aria-hidden="true"></span>
+        <Loader size={10} />
         Recherche de mise à jour…
       </span>
     {:else if ffmpegSetup.updateError}
@@ -398,18 +399,4 @@
   .changelog-ver:first-child { margin-top: 0; }
   .changelog ul { margin: 0; padding-left: 16px; color: var(--color-subtext); line-height: 1.5; }
 
-  .spinner--xs {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent);
-    border-top-color: currentColor;
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
 </style>

@@ -23,9 +23,7 @@
   import InlineRename from "./InlineRename.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { fileEditParts, fileEditTitle } from "$lib/stores/encoding/fileEdits";
-  import { AlertTriangle, CircleCheck, SlidersHorizontal, FolderOpen, RotateCcw, ChevronRight } from "@lucide/svelte";
-  import { invoke } from "@tauri-apps/api/core";
-  import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
+  import { AlertTriangle, CircleCheck, SlidersHorizontal, ChevronRight } from "@lucide/svelte";
   import { isStateSelectable } from "$lib/fileTable/selection";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { dotPulse } from "ldrs";
@@ -98,23 +96,6 @@
     if (m > 0) return `${m}m${String(s).padStart(2, "0")}`;
     return `${s}s`;
   }
-  // ── Actions au survol (fin du nom) ──────────────────────────────────────────
-  let canReveal = $derived(file.status === "done" && !!file.result?.path);
-  let canRetry = $derived(isRetryable(file));
-  let showRowActions = $derived(!editing && (canReveal || canRetry));
-  async function revealOutput(e: MouseEvent) {
-    e.stopPropagation();
-    const out = file.result?.path;
-    if (!out) return;
-    try { await invoke("reveal_in_explorer", { path: out }); }
-    catch (err) { console.error("reveal_in_explorer", err); }
-  }
-  function retryThis(e: MouseEvent) {
-    e.stopPropagation();
-    if (encoder.encoding) return;
-    encoder.retryFailed([file.path]);
-  }
-
   let durSecs = $derived(file.result?.duration_secs ?? file.duration_secs ?? 0);
 
   let isEncodeEligible = $derived(file.status === "ready");
@@ -249,24 +230,6 @@
         {#if file.status === "done" && file.result?.verify}
           <span class="name-verify">
             <VerifyBadge report={file.result.verify} compact onopen={() => verifyReportUi.open(file.path)} />
-          </span>
-        {/if}
-        <!-- Actions rapides, visibles au survol de la ligne (ou au focus clavier). -->
-        {#if showRowActions}
-          <span class="row-actions">
-            {#if canReveal}
-              <button type="button" class="row-act" title="Afficher dans l'explorateur" aria-label="Afficher le fichier encodé dans l'explorateur"
-                onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={revealOutput}>
-                <FolderOpen class="w-3 h-3" aria-hidden="true" />
-              </button>
-            {/if}
-            {#if canRetry}
-              <button type="button" class="row-act" disabled={encoder.encoding}
-                title={encoder.encoding ? "Indisponible pendant un encodage" : "Réessayer ce fichier"} aria-label="Réessayer ce fichier"
-                onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={retryThis}>
-                <RotateCcw class="w-3 h-3" aria-hidden="true" />
-              </button>
-            {/if}
           </span>
         {/if}
       {/if}
@@ -501,20 +464,6 @@
   }
   .chevron:hover { color: var(--color-text); background: var(--color-panel2); }
   .chevron--open { transform: rotate(90deg); color: var(--color-accent); }
-  /* Actions rapides : n'occupent de place qu'au survol / focus de la ligne. */
-  .row-actions { display: none; flex: 0 0 auto; align-items: center; gap: 2px; margin-left: 2px; }
-  :global(tbody) tr:hover .row-actions,
-  :global(tbody) tr:focus-within .row-actions { display: inline-flex; }
-  .row-act {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 20px; height: 20px; padding: 0; cursor: pointer;
-    border: 1px solid transparent; border-radius: var(--radius-sm, 6px);
-    background: transparent; color: var(--color-subtext);
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
-  }
-  .row-act:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 14%, transparent); color: var(--color-accent); }
-  .row-act:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-  .row-act:disabled { opacity: 0.4; cursor: not-allowed; }
   .override-dot {
     display: inline-block;
     width: 5px;

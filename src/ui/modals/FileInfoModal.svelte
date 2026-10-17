@@ -610,13 +610,15 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: info-in calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.2, 0, 0, 1.3) backwards;
+    transform-origin: 50% 0;
+    animation: info-in calc(0.22s * var(--motion-scale, 1)) cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   @keyframes info-in {
-    /* Opacité uniquement : toute animation de `transform`/`scale`/`translate` peut
-       entrer en conflit avec le déplacement/redimensionnement (draggable). */
-    from { opacity: 0; }
-    to   { opacity: 1; }
+    /* La fenêtre est positionnée par `left/top` (jamais par `transform`) : on anime donc les
+       propriétés individuelles `scale`/`translate`, qui reviennent à leur valeur initiale à la
+       fin (fill `backwards`) et ne gênent pas le glisser/redimensionner. */
+    from { opacity: 0; scale: 0.96; translate: 0 8px; }
+    to   { opacity: 1; scale: 1;    translate: 0 0; }
   }
 
   /* ── Barre de titre ───────────────────────────────────────────────── */

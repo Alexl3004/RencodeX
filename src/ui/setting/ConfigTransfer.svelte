@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "$components/Loader.svelte";
   import { tick }                from "svelte";
   import { invoke }              from "@tauri-apps/api/core";
   import { save, open }          from "@tauri-apps/plugin-dialog";
@@ -330,7 +331,7 @@
         disabled={exportStatus === "loading"}
       >
         {#if exportStatus === "loading"}
-          <span class="spinner" aria-hidden="true"></span>
+          <Loader size={11} />
           Préparation…
         {:else}
           <Download class="w-3.5 h-3.5" />
@@ -391,7 +392,7 @@
           disabled={exportStatus === "loading" || exportCount === 0}
         >
           {#if exportStatus === "loading"}
-            <span class="spinner" aria-hidden="true"></span>
+            <Loader size={11} />
             Export en cours…
           {:else}
             <Download class="w-3.5 h-3.5" />
@@ -426,7 +427,7 @@
         disabled={importStatus === "loading"}
       >
         {#if importStatus === "loading"}
-          <span class="spinner" aria-hidden="true"></span>
+          <Loader size={11} />
           Lecture…
         {:else}
           <Upload class="w-3.5 h-3.5" />
@@ -520,7 +521,7 @@
           disabled={importStatus === "loading" || selectedCount === 0}
         >
           {#if importStatus === "loading"}
-            <span class="spinner" aria-hidden="true"></span>
+            <Loader size={11} />
             Application…
           {:else}
             <CheckCircle class="w-3.5 h-3.5" />
@@ -856,19 +857,6 @@
     line-height: 1.5;
   }
 
-  /* ── Spinner ──────────────────────────────────────────────────────────────── */
 
-  .spinner {
-    display: inline-block;
-    width: 11px;
-    height: 11px;
-    border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent);
-    border-top-color: currentColor;
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-  }
 
-  @keyframes spin {
-    to { transform: rotate(360deg); }
-  }
 </style>

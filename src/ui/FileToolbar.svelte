@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "$components/Loader.svelte";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
@@ -14,7 +15,6 @@
     Clapperboard,
     ListFilter,
     SlidersHorizontal,
-    Loader2,
     Check,
     Play,
     Pause,
@@ -218,7 +218,7 @@
         aria-label="Scanner un dossier"
       >
         {#if scanning}
-          <Loader2 class="tb-icon animate-spin" />
+          <Loader size={14} />
           <span>Scan…{scanFound > 0 ? ` ${scanFound}` : ""}</span>
         {:else}
           <FolderOpen class="tb-icon" />

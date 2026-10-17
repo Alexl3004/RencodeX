@@ -287,6 +287,9 @@
   .tile-v--neg { color: var(--color-warning); }
   .tile-s { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  /* Les sections ont `overflow: hidden` : sans `flex-shrink: 0`, le flex les écrase à la hauteur
+     disponible (contenu coupé, non défilable) au lieu de laisser `.win-body` défiler. */
+  .win-body > * { flex-shrink: 0; }
   .group { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
   .group-title { display: flex; align-items: center; gap: 7px; margin: 0; padding: 7px 10px; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); border-bottom: 1px solid var(--color-border); }
   .group-n { margin-left: auto; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 500; color: var(--color-subtext2); }
