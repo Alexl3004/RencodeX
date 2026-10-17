@@ -66,6 +66,7 @@
   import { audioOutputFormat, videoOutputLines } from "$lib/stores/encoding/trackViews";
   import { trackWarnings, type TrackWarning, type WarnTrack } from "$lib/stores/encoding/trackWarnings";
   import TrackSourceView from "./TrackSourceView.svelte";
+  import ChapterTitleEdit from "./ChapterTitleEdit.svelte";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { resolveAudioRules, resolveSubtitleRules } from "$lib/stores/encoding/jobBuilder";
@@ -98,7 +99,7 @@
     (e.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   }
 
-  // Chapitres (lecture seule) : repliés par défaut, ceux édités à la main s'il y en a.
+  // Chapitres : repliés par défaut, ceux édités à la main s'il y en a.
   let chaptersOpen = $state(false);
   let chapterRows = $derived(effectiveChapters(file));
   let chaptersEdited = $derived(hasChapterEdits(file));
@@ -1256,9 +1257,9 @@
       </li>
     {/each}
 
-    <!-- Chapitres (repliés par défaut, éditables en place) -->
+    <!-- Chapitres (repliés par défaut ; double-clic sur un titre pour le renommer) -->
     {#if chapterRows.length > 0 || !readonly}
-      <li class="chap-block" class:chap-block--off={!chaptersKeep}>
+      <li class="chap-block" class:chap-block--off={!chaptersKeep} class:chap-block--open={chaptersOpen}>
         <div class="chap-head">
           <button
             type="button"
@@ -1268,8 +1269,8 @@
           >
             <ChevronDown class="w-3 h-3 chap-chevron {chaptersOpen ? '' : 'chap-chevron--closed'}" />
             <Bookmark class="w-3 h-3 opacity-70" />
-            Chapitres
-            <span class="count">{chapterRows.length}</span>
+            <span class="chap-name">Chapitres</span>
+            <span class="chap-count">{chapterRows.length}</span>
             {#if chaptersEdited}<span class="chap-edited">édités</span>{/if}
           </button>
           <span class="chap-spacer"></span>
@@ -1281,6 +1282,8 @@
           {#if !readonly}
             <label
               class="chap-switch"
+              class:chap-switch--on={chaptersKeep}
+              class:chap-switch--locked={chaptersLockedByPreset}
               title={chaptersLockedByPreset
                 ? "Réglage imposé par le préréglage de ce fichier"
                 : "Conserver les chapitres dans la sortie (même réglage que dans Métadonnées)"}
@@ -1288,11 +1291,13 @@
               <input
                 type="checkbox"
                 role="switch"
+                class="chap-switch-input"
                 checked={chaptersKeep}
                 disabled={chaptersLockedByPreset}
                 onchange={(e) => setChaptersKeep(e.currentTarget.checked)}
               />
-              <span>{chaptersKeep ? "Conservés" : "Supprimés"}</span>
+              <span class="chap-switch-track" aria-hidden="true"><span class="chap-switch-thumb"></span></span>
+              <span class="chap-switch-label">{chaptersKeep ? "Conservés" : "Supprimés"}</span>
             </label>
           {/if}
         </div>
@@ -1304,29 +1309,31 @@
             <ol class="chap-list">
               {#each chapterRows as c, i (i)}
                 <li class="chap-row">
+                  <span class="chap-idx">{i + 1}</span>
                   <span class="chap-time">{formatTimecode(c.start_secs)}</span>
-                  <input
-                    type="text"
-                    class="chap-input"
-                    value={c.title}
+                  <ChapterTitleEdit
+                    title={c.title}
                     placeholder={chapterLabel("", i)}
-                    disabled={!chaptersEditable}
-                    aria-label="Titre du chapitre {i + 1}"
-                    onchange={(e) => renameChap(i, e.currentTarget.value)}
+                    editable={chaptersEditable}
+                    onsave={(t) => renameChap(i, t)}
                   />
-                  <button
-                    type="button"
-                    class="mini-btn"
-                    disabled={!chaptersEditable}
-                    onclick={() => removeChap(i)}
-                    aria-label="Supprimer le chapitre {i + 1}"
-                    title="Supprimer ce chapitre (le précédent absorbe sa durée)"
-                  >
-                    <Trash2 class="w-3 h-3" />
-                  </button>
+                  {#if chaptersEditable}
+                    <button
+                      type="button"
+                      class="chap-del"
+                      onclick={() => removeChap(i)}
+                      aria-label="Supprimer le chapitre {i + 1}"
+                      title="Supprimer ce chapitre (le précédent absorbe sa durée)"
+                    >
+                      <Trash2 class="w-3 h-3" />
+                    </button>
+                  {/if}
                 </li>
               {/each}
             </ol>
+            {#if chaptersEditable}
+              <p class="chap-hint">Double-clic sur un titre pour le renommer</p>
+            {/if}
           {:else if chaptersEditable}
             <div class="chap-gen">
               <span>{chaptersEdited ? "Aucun chapitre." : "Aucun chapitre dans la source."} Un chapitre toutes les</span>
@@ -2135,39 +2142,86 @@
     font-style: normal; color: var(--color-warning);
   }
   .note--warn :global(svg) { margin-top: 2px; }
-  .chap-block { list-style: none; margin-top: 6px; }
-  .chap-block--off .chap-list { opacity: 0.5; }
-  .chap-head { display: flex; align-items: center; gap: 8px; }
-  .chap-spacer { flex: 1; }
-  .chap-switch { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-2xs); color: var(--color-subtext); cursor: pointer; }
-  .chap-switch input { accent-color: var(--color-accent); }
-  .chap-input {
-    min-width: 0; flex: 1; padding: 1px 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
-    color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border);
-    border-radius: var(--radius-xs); outline: none;
+  .chap-block {
+    list-style: none; margin-top: 8px; padding: 4px 8px 6px;
+    background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
   }
-  .chap-input:focus { border-color: var(--color-accent); }
-  .chap-gen { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .chap-num { width: 56px; padding: 1px 6px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-xs); }
+  .chap-block--off .chap-list { opacity: 0.45; }
+  .chap-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+  .chap-spacer { flex: 1; }
+  .chap-toggle {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; margin-left: -4px;
+    background: transparent; border: none; border-radius: var(--radius-xs); cursor: pointer;
+    font-size: var(--fs-xs); font-weight: 700; color: var(--color-subtext);
+  }
+  .chap-toggle:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+  .chap-toggle:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
+  .chap-name { letter-spacing: 0.01em; }
+  .chap-count {
+    min-width: 18px; padding: 0 6px; text-align: center; font-size: var(--fs-2xs); font-weight: 600; line-height: 16px;
+    font-variant-numeric: tabular-nums; color: var(--color-subtext);
+    background: color-mix(in srgb, var(--color-text) 8%, transparent); border-radius: 999px;
+  }
+  :global(.chap-chevron) { transition: transform calc(0.12s * var(--motion-scale, 1)); }
+  :global(.chap-chevron--closed) { transform: rotate(-90deg); }
+  .chap-edited {
+    padding: 0 6px; font-size: var(--fs-2xs); font-weight: 600; line-height: 16px; color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent); border-radius: 999px;
+  }
+
+  /* Interrupteur Conservés / Supprimés */
+  .chap-switch { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; position: relative; }
+  .chap-switch--locked { cursor: not-allowed; opacity: 0.55; }
+  .chap-switch-input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; }
+  .chap-switch-track {
+    position: relative; flex: none; width: 26px; height: 14px; border-radius: 999px;
+    background: color-mix(in srgb, var(--color-text) 22%, transparent);
+    transition: background calc(0.15s * var(--motion-scale, 1));
+  }
+  .chap-switch-thumb {
+    position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--color-surface, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    transition: transform calc(0.15s * var(--motion-scale, 1));
+  }
+  .chap-switch--on .chap-switch-track { background: var(--color-accent); }
+  .chap-switch--on .chap-switch-thumb { transform: translateX(12px); }
+  .chap-switch-input:focus-visible ~ .chap-switch-track { outline: 1px solid var(--color-accent); outline-offset: 2px; }
+  .chap-switch-label { min-width: 62px; font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext); }
+  .chap-switch--on .chap-switch-label { color: var(--color-text); }
+
   .chap-edit-btn {
-    display: inline-flex; align-items: center; gap: 4px; padding: 0 6px;
+    display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px;
     font-size: var(--fs-2xs); color: var(--color-accent); background: transparent; cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent); border-radius: var(--radius-xs);
   }
-  .chap-edit-btn:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
-  .chap-toggle {
-    display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px;
-    background: transparent; border: none; cursor: pointer;
-    font-size: var(--fs-xs); font-weight: 700; color: var(--color-subtext);
+  .chap-edit-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+  .chap-edit-btn:disabled { opacity: 0.45; cursor: default; }
+
+  /* Liste */
+  .chap-list {
+    margin: 6px 0 0; padding: 4px 0 0; max-height: 200px; overflow-y: auto; list-style: none;
+    display: flex; flex-direction: column; gap: 1px;
+    border-top: 1px solid var(--color-border);
   }
-  .chap-toggle:hover { color: var(--color-text); }
-  :global(.chap-chevron) { transition: transform calc(0.12s * var(--motion-scale, 1)); }
-  :global(.chap-chevron--closed) { transform: rotate(-90deg); }
-  .chap-edited { font-size: var(--fs-2xs); font-weight: 600; color: var(--color-accent); }
-  .chap-list { margin: 4px 0 0; padding: 0 0 0 4px; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; list-style: none; }
-  .chap-row { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .chap-time { min-width: 54px; font-variant-numeric: tabular-nums; }
-  .chap-title { min-width: 0; flex: 1; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chap-row {
+    display: flex; align-items: center; gap: 8px; padding: 1px 2px; border-radius: var(--radius-xs);
+    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .chap-row:hover { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+  .chap-idx { flex: none; min-width: 18px; text-align: right; font-size: var(--fs-2xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
+  .chap-time { flex: none; min-width: 50px; font-variant-numeric: tabular-nums; color: var(--color-accent); }
+  .chap-del {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+    color: var(--color-subtext2); background: transparent; border: none; border-radius: var(--radius-xs); cursor: pointer;
+    opacity: 0; transition: opacity calc(0.1s * var(--motion-scale, 1));
+  }
+  .chap-row:hover .chap-del, .chap-del:focus-visible { opacity: 1; }
+  .chap-del:hover { color: var(--color-error, #e5484d); background: color-mix(in srgb, var(--color-error, #e5484d) 12%, transparent); }
+  .chap-hint { margin: 4px 0 0; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+
+  .chap-gen { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .chap-num { width: 56px; padding: 1px 6px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-xs); }
   .note { font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); padding: 2px 4px; }
 
   /* Menu contextuel : fixe, au-dessus du reste (le menu des fichiers est à 9962). */

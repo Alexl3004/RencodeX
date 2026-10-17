@@ -151,6 +151,7 @@ pub type ExtraFlags = Vec<(&'static str, bool)>;
 ///   `default`, y compris celles que les règles auto avaient choisies ;
 /// - sinon, `default` retombe sur la règle auto pour les pistes sans choix ;
 /// - `forced` n'est écrit que si l'utilisateur l'a demandé : sinon le flag de la source est conservé.
+#[allow(dead_code)]
 pub fn merge_dispositions(
     auto: &[String],
     kind: char,
