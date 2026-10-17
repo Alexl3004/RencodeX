@@ -190,13 +190,16 @@
       if (encoder.encoding || encoder.extractingSubs) return false;
       window.dispatchEvent(new CustomEvent("shortcut:clear-session"));
     },
-    "undo-clear-session": () => {
-      // TopBar détient l'instantané : il répond `handled` seulement s'il y a bien quelque chose à
-      // restaurer (sinon la touche n'est pas consommée).
-      if (encoder.encoding) return false;
-      const detail = { handled: false };
-      window.dispatchEvent(new CustomEvent("shortcut:undo-clear-session", { detail }));
-      return detail.handled ? undefined : false;
+    "undo": () => {
+      // Sans effet (touche non consommée) quand il n'y a rien à annuler ou pendant un encodage.
+      const label = encoder.undo();
+      if (label === null) return false;
+      toasts.info(`Annulé : ${label}`, { duration: 3000, action: { label: "Rétablir", onClick: () => { encoder.redo(); } } });
+    },
+    "redo": () => {
+      const label = encoder.redo();
+      if (label === null) return false;
+      toasts.info(`Rétabli : ${label}`, { duration: 3000, action: { label: "Annuler", onClick: () => { encoder.undo(); } } });
     },
     "file-info":      () => fileAction("file-info"),
     "file-thumbnail": () => fileAction("file-thumbnail"),
@@ -236,6 +239,12 @@
     if (showShortcuts) return;
 
     // ── Non configurables ──────────────────────────────────────────────────
+    // Ctrl+Y : alias fixe de « Rétablir » (Windows)
+    if (ctrl && !shift && !e.altKey && e.key.toLowerCase() === "y") {
+      if (ACTIONS.redo() === false) return;
+      e.preventDefault();
+      return;
+    }
     // Backspace : alias fixe de « supprimer »
     if (!ctrl && !shift && e.key === "Backspace") {
       if (!topbar || topbar.activeTab !== "home") return;

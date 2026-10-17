@@ -543,9 +543,45 @@
     selection = clickSelection(selection, displayOrder, s.index, { ctrl, shift }, selected?.index ?? null);
     selectedIndex = s.index;
   }
+  /** ↑ / ↓ : focus (et sélection) de la piste voisine ; Maj + flèche étend la sélection. */
+  function moveRowFocus(el: HTMLElement, dir: 1 | -1, extend: boolean) {
+    const rows = [...(el.closest("ul")?.querySelectorAll<HTMLElement>(":scope > li.row") ?? [])];
+    const next = rows[rows.indexOf(el) + dir];
+    if (!next) return;
+    const target = file.streams.find((x) => String(x.index) === next.dataset.streamIndex);
+    if (target) {
+      if (extend && displayOrder.includes(target.index)) pickRow(target, false, true);
+      else selectOnly(target);
+    }
+    next.focus();
+    next.scrollIntoView({ block: "nearest" });
+  }
+  /** Espace : inclut / exclut la piste (ou toute la sélection multiple si la piste en fait partie). */
+  function toggleIncludeByKey(s: StreamInfo) {
+    if (readonly || s.codec_type === "video") return;
+    const g = groups.find((x) => x.kind === kindOf(s));
+    if (!g) return;
+    if (bulk && isPicked(s)) bulkInclude(!g.incl.has(s.index));
+    else toggleInclude(s, g.incl, g.auto);
+  }
   function onRowKey(e: KeyboardEvent, s: StreamInfo) {
     if (e.target !== e.currentTarget) return;
-    if (e.key === "Enter" || e.key === " ") {
+    // Les touches gérées ici ne doivent pas atteindre les raccourcis globaux (↑/↓ et Espace
+    // naviguent / cochent dans la liste de fichiers, F2 renomme le fichier).
+    const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
+    if (plain && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      e.stopPropagation();
+      moveRowFocus(e.currentTarget as HTMLElement, e.key === "ArrowDown" ? 1 : -1, e.shiftKey);
+    } else if (plain && !e.shiftKey && e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleIncludeByKey(s);
+    } else if (!e.shiftKey && e.key === "F2") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (s.codec_type !== "video") startEdit(s, !readonly);
+    } else if (e.key === "Enter") {
       e.preventDefault();
       pickRow(s, e.ctrlKey || e.metaKey, e.shiftKey);
     } else if (e.key === "Escape" && bulk) {
@@ -914,6 +950,7 @@
         class:row--edited={hasVideoSettings(videoEdit)}
         class:row--selected={rowSelected(video)}
         tabindex="0"
+        data-stream-index={video.index}
         aria-label="Détails de la piste vidéo"
         onclick={(e) => onRowClick(e, video)}
         onkeydown={(e) => onRowKey(e, video)}
@@ -1037,8 +1074,9 @@
             class:row--dragging={drag.active && drag.draggedPath === tkey(s)}
             class:row--draggable={!readonly}
             data-track-key={tkey(s)}
+            data-stream-index={s.index}
             tabindex="0"
-            aria-label="Détails de la piste #{s.index}{readonly ? '' : ' — Alt + flèches pour réordonner, Ctrl ou Maj + clic pour sélectionner plusieurs pistes'}"
+            aria-label="Détails de la piste #{s.index}{readonly ? '' : ' — ↑ ↓ pour naviguer, Espace pour inclure ou exclure, F2 pour renommer, Alt + flèches pour réordonner, Ctrl ou Maj + clic pour sélectionner plusieurs pistes'}"
             aria-current={rowSelected(s) ? "true" : undefined}
             onclick={(e) => onRowClick(e, s)}
             oncontextmenu={(e) => openCtx(e, s)}
@@ -1148,7 +1186,7 @@
                   tabindex={readonly ? -1 : 0}
                   title="{titleHint(s)}{readonly ? '' : ' — double-clic pour modifier'}"
                   ondblclick={() => startEdit(s, !readonly)}
-                  onkeydown={(e) => { if (e.key === "Enter" || e.key === "F2") startEdit(s, !readonly); }}
+                  onkeydown={(e) => { if (e.key === "Enter" || e.key === "F2") { e.stopPropagation(); startEdit(s, !readonly); } }}
                 >{titleOf(s) || "Sans titre"}</span>
               {/if}
               {#if edits.edits[String(s.index)]?.title !== undefined && !readonly}

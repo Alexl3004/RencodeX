@@ -9,6 +9,7 @@ import type { AppFile, NamingOptions, MediaKind } from "./types";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
 import { toasts } from "./app/toasts.svelte";
+import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/sessionHistory";
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
 // Colle les trois stores ensemble et expose l'API publique utilisée par les
@@ -294,21 +295,94 @@ function createEncoder() {
     filesStore.refreshOutputNames();
   }
 
-  // ─── Suppression batch avec annulation ────────────────────────────────────
+  // ─── Historique Annuler / Rétablir ────────────────────────────────────────
+  // Instantanés de la liste avant chaque modification annulable : suppression de fichiers,
+  // corrections de pistes (titres, langues, inclusion, ordre…), chapitres, session vidée.
+  // Vidé dès qu'on ajoute des fichiers ou lance un encodage / une extraction (les statuts
+  // changent : restaurer ferait revenir des fichiers en arrière). Logique pure : sessionHistory.ts.
 
-  let _deletedSnapshot: AppFile[] = [];
+  type SessionSnapshot = ReturnType<typeof filesStore.takeSnapshot>;
+  const history = new History<SessionSnapshot>(MAX_HISTORY);
+  let historyVersion = $state(0); // rend canUndo / canRedo / libellés réactifs
+  let _recordOpen = false;
+  let _lastDeleteId: number | null = null;
+
+  const canRecord = () =>
+    !encodingStore.encoding && !extraction.running && isHistoryIdle(filesStore.files.map((f) => f.status));
+
+  /**
+   * Empile l'état actuel AVANT une modification. Plusieurs appels dans le même tour (ex. une action
+   * qui écrit pour chaque piste) ne font qu'UNE entrée. Retourne l'id de l'entrée, ou null si
+   * l'historique est inactif (encodage / analyse en cours).
+   */
+  function recordHistory(label: string, onUndo?: () => void): number | null {
+    if (!canRecord()) return null;
+    if (_recordOpen) return history.undoId;
+    const id = history.push(label, filesStore.takeSnapshot(), onUndo);
+    _recordOpen = true;
+    queueMicrotask(() => { _recordOpen = false; });
+    historyVersion++;
+    return id;
+  }
+
+  function clearHistory() {
+    history.clear();
+    _lastDeleteId = null;
+    historyVersion++;
+  }
+
+  function afterRestore() {
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 10);
+    forceUpdate();
+    historyVersion++;
+  }
+
+  /** Annule la dernière modification ; retourne son libellé, ou null s'il n'y a rien à annuler. */
+  function undo(): string | null {
+    if (!history.canUndo || !canRecord()) return null;
+    const e = history.undo(filesStore.takeSnapshot());
+    if (!e) return null;
+    filesStore.applySnapshot(e.state);
+    e.onUndo?.();
+    encodingStore.log(`Annulé : ${e.label}`, "info");
+    afterRestore();
+    return e.label;
+  }
+
+  /** Rétablit la dernière modification annulée ; retourne son libellé, ou null. */
+  function redo(): string | null {
+    if (!history.canRedo || !canRecord()) return null;
+    const e = history.redo(filesStore.takeSnapshot());
+    if (!e) return null;
+    filesStore.applySnapshot(e.state);
+    encodingStore.log(`Rétabli : ${e.label}`, "info");
+    afterRestore();
+    return e.label;
+  }
+
+  /** Annule `id` seulement s'il est encore la dernière entrée (bouton « Annuler » d'une notification). */
+  function undoEntry(id: number | null): boolean {
+    if (id === null || history.undoId !== id) {
+      encodingStore.log("Annulation impossible : d'autres modifications ont eu lieu depuis (Ctrl+Z pour les défaire dans l'ordre)", "warn");
+      return false;
+    }
+    return undo() !== null;
+  }
+
+  /** Enveloppe une écriture du store : l'état d'avant est mis dans l'historique. */
+  function recorded<A extends unknown[], R>(label: string, fn: (...a: A) => R): (...a: A) => R {
+    return (...a: A): R => { recordHistory(label); return fn(...a); };
+  }
+
+  // ─── Suppression de fichiers (annulable) ──────────────────────────────────
 
   function removeFiles(paths: string[]) {
-    _deletedSnapshot = filesStore.files.filter((f) => paths.includes(f.path));
+    _lastDeleteId = recordHistory(`Retrait de ${filesLabel(paths.length)}`);
     for (const p of paths) filesStore.removeFile(p);
   }
 
-  function undoLastDelete() {
-    for (const f of _deletedSnapshot) {
-      filesStore.files = [...filesStore.files, f];
-    }
-    _deletedSnapshot = [];
-  }
+  /** Annule la dernière suppression si rien d'autre n'a été modifié depuis. */
+  function undoLastDelete() { return undoEntry(_lastDeleteId); }
 
   // ─── Reset global ─────────────────────────────────────────────────────────
 
@@ -380,25 +454,31 @@ function createEncoder() {
     get encodeSelectionMode()   { return filesStore.encodeSelectionMode; },
     get selectedForEncoding()   { return filesStore.selectedForEncoding; },
     get selectedForState()      { return filesStore.selectedForState; },
-    addFiles:                  (paths: string[]) => filesStore.addFiles(paths),
-    removeFile:                (path: string)    => filesStore.removeFile(path),
+    addFiles:                  (paths: string[]) => { clearHistory(); return filesStore.addFiles(paths); },
+    removeFile:                (path: string)    => { _lastDeleteId = recordHistory("Retrait d'un fichier"); filesStore.removeFile(path); },
     removeFiles,
     undoLastDelete,
+    // Historique Annuler / Rétablir
+    get canUndo()   { historyVersion; return history.canUndo && canRecord(); },
+    get canRedo()   { historyVersion; return history.canRedo && canRecord(); },
+    get undoLabel() { historyVersion; return history.undoLabel; },
+    get redoLabel() { historyVersion; return history.redoLabel; },
+    recordHistory, undo, redo, undoEntry, clearHistory,
     clearAll:                  ()               => filesStore.clearAll(),
     toggleAudioLang:           (l: string)      => filesStore.toggleAudioLang(l),
     toggleSubLang:             (l: string)      => filesStore.toggleSubLang(l),
-    setFileLangSel:            filesStore.setFileLangSel,
+    setFileLangSel:            recorded("Sélection de pistes", filesStore.setFileLangSel),
     setBatchFileLangSel:       filesStore.setBatchFileLangSel,
-    clearFileLangSel:          filesStore.clearFileLangSel,
-    setAudioOverride:          filesStore.setAudioOverride,
-    setSubOverride:            filesStore.setSubOverride,
-    setFileTrackEdits:         filesStore.setFileTrackEdits,
-    clearFileTrackEdits:       filesStore.clearFileTrackEdits,
-    setFileChapters:           filesStore.setFileChapters,
+    clearFileLangSel:          recorded("Sélection de pistes", filesStore.clearFileLangSel),
+    setAudioOverride:          recorded("Langue de piste", filesStore.setAudioOverride),
+    setSubOverride:            recorded("Langue de piste", filesStore.setSubOverride),
+    setFileTrackEdits:         recorded("Modification de pistes", filesStore.setFileTrackEdits),
+    clearFileTrackEdits:       recorded("Réinitialisation des pistes", filesStore.clearFileTrackEdits),
+    setFileChapters:           recorded("Modification des chapitres", filesStore.setFileChapters),
     // Corrections d'un fichier recopiées sur les fichiers de même structure (saison d'épisodes)
     correctionsOf:             (path: string) => filesStore.correctionsOf(path),
     similarFiles:              (path: string) => filesStore.similarFiles(path),
-    applyCorrectionsToSimilar: (path: string) => filesStore.applyCorrectionsToSimilar(path),
+    applyCorrectionsToSimilar: (path: string) => { recordHistory("Corrections copiées sur les fichiers similaires"); return filesStore.applyCorrectionsToSimilar(path); },
     setGlobalCodecOverride:    filesStore.setGlobalCodecOverride,
     renameFile:                filesStore.renameFile,
     recomputeNames:            filesStore.recomputeNames,
@@ -444,10 +524,10 @@ function createEncoder() {
       // Format attendu par ProgressStrip (SubExtractProgress).
       return { file_index: p.fileIndex, file_total: p.fileTotal, file_name: p.path.split(/[\\/]/).pop() ?? p.path, percent: p.percent };
     },
-    startEncoding:            () => { selectedDetailPath = null; return encodingStore.startEncoding(outputDir); },
-    retryFailed:              (paths?: string[]) => { selectedDetailPath = null; return encodingStore.retryFailed(outputDir, paths); },
+    startEncoding:            () => { clearHistory(); selectedDetailPath = null; return encodingStore.startEncoding(outputDir); },
+    retryFailed:              (paths?: string[]) => { clearHistory(); selectedDetailPath = null; return encodingStore.retryFailed(outputDir, paths); },
     /** Encode ce seul fichier (prêt, annulé ou passé à la main). */
-    encodeOnly:               (path: string) => { selectedDetailPath = null; return encodingStore.encodeOnly(outputDir, path); },
+    encodeOnly:               (path: string) => { clearHistory(); selectedDetailPath = null; return encodingStore.encodeOnly(outputDir, path); },
     encodeMany:               (paths: string[]) => { selectedDetailPath = null; return encodingStore.encodeMany(outputDir, paths); },
     /** Ré-encode un fichier déjà encodé avec un autre CRF / préréglage (rapport de vérification). */
     reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeFile(outputDir, path, opts),
@@ -457,7 +537,7 @@ function createEncoder() {
     resumeEncoding:           () => encodingStore.resumeEncoding(),
     skipEncoding:             () => encodingStore.skipEncoding(),
     // Ouvre le drawer d'extraction (plan + options) au lieu de lancer à l'aveugle.
-    startSubtitleExtraction:  () => extraction.openForSelection(),
+    startSubtitleExtraction:  () => { clearHistory(); return extraction.openForSelection(); },
     cancelSubtitleExtraction: () => extraction.cancel(),
     showExtractionPanel:      () => extraction.show(),
     pauseSubtitleExtraction:  () => extraction.pause(),

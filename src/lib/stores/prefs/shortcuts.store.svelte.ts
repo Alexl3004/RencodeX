@@ -29,7 +29,8 @@ export type ShortcutId =
   | "deselect-all"
   | "delete-selected"
   | "clear-session"
-  | "undo-clear-session"
+  | "undo"
+  | "redo"
   | "file-info"
   | "file-thumbnail"
   | "file-ffmpeg"
@@ -57,7 +58,8 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "focus-search",    group: "Fichiers",   description: "Rechercher / filtrer (champ de l'onglet actif)",  binding: { ctrl: true, key: "f" } },
   { id: "delete-selected", group: "Fichiers",   description: "Supprimer le(s) fichier(s) sélectionné(s)", binding: { key: "Delete" } },
   { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },
-  { id: "undo-clear-session", group: "Fichiers", description: "Annuler « Vider la session » (restaure la liste)", binding: { ctrl: true, key: "z" } },
+  { id: "undo",           group: "Fichiers",   description: "Annuler (suppression, pistes, chapitres, session vidée)", binding: { ctrl: true, key: "z" } },
+  { id: "redo",           group: "Fichiers",   description: "Rétablir (Ctrl+Y fonctionne aussi)",         binding: { ctrl: true, shift: true, key: "z" } },
   { id: "rename-file",     group: "Fichiers",   description: "Renommer le fichier focalisé (inline)",      binding: { key: "F2" } },
   { id: "select-all",      group: "Fichiers",   description: "Tout sélectionner (onglet Accueil)",         binding: { ctrl: true, key: "a" } },
   { id: "deselect-all",    group: "Fichiers",   description: "Tout désélectionner",                        binding: { ctrl: true, shift: true, key: "a" } },

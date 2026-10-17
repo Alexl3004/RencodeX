@@ -39,59 +39,35 @@
   export { activeTab, TABS };
 
   // ── Refresh ───────────────────────────────────────────────────────────────
-  // Dernier « Vider la session » annulable : bouton « Annuler » du toast OU raccourci (Ctrl+Z).
-  // Gardé tant que la liste reste vide : dès qu'un fichier est ajouté, il n'est plus restaurable.
-  type ClearedSession = { snap: ReturnType<typeof encoder.snapshotSession>; prevDir: string };
-  let lastCleared: ClearedSession | null = null;
-
-  function undoClear() {
-    const c = lastCleared;
-    if (!c) return;
-    lastCleared = null;
-    encoder.restoreSnapshot(c.snap);
-    encoder.outputDir = c.prevDir;
-  }
-
-  $effect(() => {
-    if (encoder.files.length > 0) lastCleared = null;
-  });
-
+  // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
+  // bouton de la notification tant que rien d'autre n'a changé, puis par le raccourci.
   async function handleRefresh() {
     const count = encoder.files.length;
-    // Pas d'annulation possible en plein encodage : les fichiers en cours ne se « restaurent » pas.
-    const snap = count > 0 && !encoder.encoding ? encoder.snapshotSession() : null;
     const prevDir = encoder.outputDir;
+    // Pas d'annulation possible en plein encodage (recordHistory retourne alors null).
+    const entry = count > 0
+      ? encoder.recordHistory(`Session vidée (${count} fichier${count > 1 ? "s" : ""})`, () => { encoder.outputDir = prevDir; })
+      : null;
     encoder.clearSession();
     try {
       await encoder.resetOutputDirToDefault();
     } catch { /* silently ignore */ }
-    if (snap) {
-      lastCleared = { snap, prevDir };
+    if (entry !== null) {
       toasts.info(
         `Session vidée — ${count} fichier${count > 1 ? "s" : ""} retiré${count > 1 ? "s" : ""}`,
         {
           duration: 8000,
-          action: { label: "Annuler", onClick: undoClear },
+          action: { label: "Annuler", onClick: () => encoder.undoEntry(entry) },
         },
       );
     }
   }
 
-  // Raccourcis « Vider la session » / « Annuler » (configurables) : dispatchés par ShortcutManager.
+  // Raccourci « Vider la session » (configurable) : dispatché par ShortcutManager.
   onMount(() => {
     const onClear = () => { handleRefresh(); };
-    const onUndo = (e: Event) => {
-      const detail = (e as CustomEvent<{ handled: boolean }>).detail;
-      if (!lastCleared || encoder.files.length > 0) return;
-      undoClear();
-      if (detail) detail.handled = true;
-    };
     window.addEventListener("shortcut:clear-session", onClear);
-    window.addEventListener("shortcut:undo-clear-session", onUndo);
-    return () => {
-      window.removeEventListener("shortcut:clear-session", onClear);
-      window.removeEventListener("shortcut:undo-clear-session", onUndo);
-    };
+    return () => window.removeEventListener("shortcut:clear-session", onClear);
   });
 
   // ── Métriques ─────────────────────────────────────────────────────────────
