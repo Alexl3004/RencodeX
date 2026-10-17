@@ -5,14 +5,15 @@
 
 use std::collections::HashMap;
 
-use crate::models::{EncodeJob, StreamInfo, StreamSubtitleRule};
+use crate::models::{EncodeJob, StreamInfo, StreamSubtitleRule, TrackEdit};
 use crate::services::default_audio::{audio_disposition_args, AudioContext, OutAudio};
 use crate::utils::normalize_lang;
 
 use super::metadata_args::{
     attachments_map_args, audio_title_args, chapters_map_value, encoder_format_args,
     encoder_stream_args, kept_source_title_args, metadata_map_args, refresh_codec_in_title,
-    sanitize_metadata_text, title_metadata_args, track_title_edit_args,
+    normalized_video_title, sanitize_metadata_text, title_metadata_args, track_title_edit_args,
+    TRACK_TITLE_CLEAR, TRACK_TITLE_NORMALIZE,
 };
 
 // ─── Affichage de la commande ───────────────────────────────────────────────
@@ -734,6 +735,50 @@ struct VideoSection {
     encoder_meta: Vec<String>,
 }
 
+/// Correction manuelle de la piste vidéo (celle que `-map 0:v:0` retient : le premier flux vidéo
+/// de la source), s'il y en a une.
+fn video_stream(job: &EncodeJob) -> Option<&StreamInfo> {
+    job.streams.iter().find(|s| s.codec_type == "video")
+}
+
+fn video_edit(job: &EncodeJob) -> Option<&TrackEdit> {
+    job.track_edits.get(&video_stream(job)?.index.to_string())
+}
+
+/// Langue imposée à la piste vidéo : code ISO 639-2 sur 3 lettres, ou rien. Une valeur
+/// inexploitable est ignorée (on n'écrit jamais un tag `language` invalide).
+fn video_language(edit: &TrackEdit) -> Option<String> {
+    let lang = normalize_lang(edit.language.as_deref()?.trim());
+    (lang.len() == 3 && lang.chars().all(|c| c.is_ascii_lowercase())).then_some(lang)
+}
+
+/// `-metadata:s:v:0 language=…` / `title=…` de la piste vidéo.
+///
+/// - langue : seulement si elle est imposée à la main (panneau « Pistes ») ;
+/// - titre : la correction manuelle l'emporte ; sinon il suit le mode des titres de pistes
+///   (`track_title_mode`) : `clear` → titre effacé ; `normalize` → « 1080p HEVC » (codec de la
+///   sortie ; dimensions inconnues → titre de la source) ; `keep` → titre de la source reporté.
+fn video_tag_args(job: &EncodeJob) -> Vec<String> {
+    let edit = video_edit(job);
+    let mut args: Vec<String> = Vec::new();
+    if let Some(lang) = edit.and_then(video_language) {
+        args.extend(["-metadata:s:v:0".into(), format!("language={lang}")]);
+    }
+    let title = match edit.and_then(|e| e.title.as_deref()) {
+        Some(t) => Some(sanitize_metadata_text(t)),
+        None if job.track_title_mode == TRACK_TITLE_CLEAR => Some(String::new()),
+        None if job.track_title_mode == TRACK_TITLE_NORMALIZE => video_stream(job).and_then(|s| {
+            let codec = if job.video_mode == "copy" { s.codec_name.as_str() } else { "hevc" };
+            normalized_video_title(s.width, s.height, codec)
+        }),
+        None => None,
+    };
+    if let Some(t) = title {
+        args.extend(track_title_edit_args("v:0", &t));
+    }
+    args
+}
+
 /// Codec vidéo : copie ou réencodage NVENC.
 fn build_video_section(job: &EncodeJob) -> VideoSection {
     let mut args: Vec<String> = Vec::new();
@@ -807,6 +852,9 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
         };
         args.extend(["-multipass".into(), multipass_val.into()]);
     }
+
+    // Titre et langue de la piste vidéo corrigés à la main (copie comme ré-encodage).
+    args.extend(video_tag_args(job));
 
     VideoSection { args, encoder_meta }
 }

@@ -12,6 +12,11 @@ vi.mock("@tauri-apps/api/event", () => ({
 const {
   autoIncludedIndexes,
   clearAudioSettings,
+  clearVideoSettings,
+  hasVideoSettings,
+  setVideoLanguage,
+  setVideoTitle,
+  videoLanguage,
   clearIncluded,
   effectiveAudio,
   formatBitrate,
@@ -33,6 +38,7 @@ const {
   sourceFlags,
   trackEditCount,
 } = await import("../encoding/trackEdits");
+const { autoTrackTitle } = await import("../encoding/trackTitles");
 const { filesStore } = await import("../files/files.store.svelte");
 const { encodingStore } = await import("../encoding/encoding.store.svelte");
 
@@ -359,5 +365,84 @@ describe("keepIncludedOnLangChange", () => {
     // piste 1 déjà corrigée en « fre » : seule la piste 3 change ici
     const next = keepIncludedOnLangChange(none(), STREAMS, "audio", 3, true, sel, { "1": "fre" }, "fre");
     expect(next.edits["3"]).toBeUndefined();
+  });
+});
+
+// ─── Piste vidéo : titre et langue ───────────────────────────────────────────
+
+describe("piste vidéo — titre et langue", () => {
+  const video = { index: 0, language: "und", title: "" };
+
+  it("la langue de la source est affichée tant qu'aucune correction n'existe", () => {
+    expect(videoLanguage(video, undefined)).toBe("und");
+    expect(videoLanguage({ language: "" }, undefined)).toBe("und");
+    expect(videoLanguage({ language: "jpn" }, undefined)).toBe("jpn");
+  });
+
+  it("impose une langue et un titre, et les compte comme une correction", () => {
+    let t = setVideoLanguage(none(), video, "jpn");
+    t = setVideoTitle(t, video, "Main video", "");
+    expect(t.edits["0"]).toEqual({ language: "jpn", title: "Main video" });
+    expect(videoLanguage(video, t.edits["0"])).toBe("jpn");
+    expect(hasVideoSettings(t.edits["0"])).toBe(true);
+    expect(isEmptyTrackEdits(t)).toBe(false);
+    expect(trackEditCount(t)).toBe(1);
+  });
+
+  it("revenir à la valeur de la source retire la correction", () => {
+    const withLang = setVideoLanguage(none(), video, "jpn");
+    expect(setVideoLanguage(withLang, video, "und").edits["0"]).toBeUndefined();
+
+    const src = { index: 0, language: "jpn", title: "Source" };
+    expect(setVideoTitle(none(), src, "Source", "Source").edits["0"]).toBeUndefined();
+    expect(setVideoLanguage(none(), src, "jpn").edits["0"]).toBeUndefined();
+  });
+
+  it("un titre vide est une correction (efface le titre de la source)", () => {
+    const src = { index: 0, language: "und", title: "Source" };
+    const t = setVideoTitle(none(), src, "", "Source");
+    expect(t.edits["0"]).toEqual({ title: "" });
+    expect(hasVideoSettings(t.edits["0"])).toBe(true);
+  });
+
+  it("clearVideoSettings ne retire que le titre et la langue", () => {
+    let t = setVideoLanguage(none(), video, "eng");
+    t = patchEdit(t, 0, { title: "X" });
+    expect(clearVideoSettings(t, 0).edits["0"]).toBeUndefined();
+  });
+
+  it("normalizeTrackEdits et cloneTrackEdits conservent la langue de la vidéo", () => {
+    const t = setVideoLanguage(none(), video, "fre");
+    expect(normalizeTrackEdits(t, STREAMS).edits["0"]).toEqual({ language: "fre" });
+    expect(cloneTrackEdits(t).edits["0"]).toEqual({ language: "fre" });
+  });
+});
+
+describe("piste vidéo — titre automatique selon le mode des titres de pistes", () => {
+  const vid: StreamInfo = { index: 0, codec_type: "video", codec_name: "hevc", language: "und", title: "Source" };
+  const ctx = (mode: "keep" | "clear" | "normalize") => ({ lang: "und", mode });
+
+  it("« effacer » vide le titre de la vidéo", () => {
+    expect(autoTrackTitle(vid, ctx("clear"))).toBe("");
+  });
+
+  it("« conserver » garde le titre de la source", () => {
+    expect(autoTrackTitle(vid, ctx("keep"))).toBe("Source");
+  });
+
+  it("« normaliser » donne résolution + codec de la sortie", () => {
+    const v = { ...vid, width: 1920, height: 1080 };
+    expect(autoTrackTitle(v, ctx("normalize"))).toBe("1080p HEVC");
+    expect(autoTrackTitle({ ...v, codec_name: "h264" }, { ...ctx("normalize"), videoMode: "copy" })).toBe("1080p H.264");
+    // Ré-encodage NVENC : la sortie est en HEVC quel que soit le codec source.
+    expect(autoTrackTitle({ ...v, codec_name: "h264" }, { ...ctx("normalize"), videoMode: "encode" })).toBe("1080p HEVC");
+    // Dimensions inconnues : titre de la source conservé.
+    expect(autoTrackTitle(vid, ctx("normalize"))).toBe("Source");
+  });
+
+  it("saisir le titre automatique retire la correction, un autre titre l'impose", () => {
+    const auto = autoTrackTitle(vid, ctx("clear"));
+    expect(setVideoTitle(none(), vid, auto, auto).edits["0"]).toBeUndefined();
+    expect(setVideoTitle(none(), vid, "Source", auto).edits["0"]).toEqual({ title: "Source" });
   });
 });

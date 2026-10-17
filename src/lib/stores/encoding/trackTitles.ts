@@ -28,6 +28,36 @@ export function normalizedAudioTitle(lang: string, channels?: number): string | 
   return layout ? `${name} ${layout}` : name;
 }
 
+/** « 1080p » : la LARGEUR prime (1920×800 reste du 1080p) ; `null` si les dimensions sont inconnues. */
+export function videoResolutionLabel(width?: number, height?: number): string | null {
+  const w = width ?? 0;
+  let h: number;
+  if (w >= 3200) h = 2160;
+  else if (w >= 2400) h = 1440;
+  else if (w >= 1700) h = 1080;
+  else if (w >= 1100) h = 720;
+  else if (w >= 700) h = (height ?? 0) > 500 ? 576 : 480;
+  else if (height && height > 0) h = height;
+  else return null;
+  return `${h}p`;
+}
+
+const VIDEO_CODEC_LABELS: Readonly<Record<string, string>> = {
+  hevc: "HEVC", h265: "HEVC", h264: "H.264", avc: "H.264", av1: "AV1", vp9: "VP9",
+  vc1: "VC-1", mpeg2video: "MPEG-2", mpeg4: "MPEG-4",
+};
+
+/**
+ * « 1080p HEVC » : résolution + codec de la SORTIE (celui de la source en copie, HEVC si la vidéo
+ * est ré-encodée). `null` si les dimensions sont inconnues (titre d'origine gardé).
+ */
+export function normalizedVideoTitle(s: StreamInfo, videoMode?: string): string | null {
+  const res = videoResolutionLabel(s.width, s.height);
+  if (!res) return null;
+  const codec = videoMode === "copy" ? s.codec_name.toLowerCase() : "hevc";
+  return `${res} ${VIDEO_CODEC_LABELS[codec] ?? codec.toUpperCase()}`;
+}
+
 /** Noms d'un codec source dans un titre, du plus long au plus court. */
 function aliasesOf(codec: string): readonly string[] {
   const c = codec.toLowerCase();
@@ -82,6 +112,8 @@ export interface TrackTitleContext {
   /** Langue EFFECTIVE de la piste (surcharge « und » appliquée). */
   lang: string;
   mode: TrackTitleMode;
+  /** Mode vidéo du fichier (`copy` | `encode`) : donne le codec du titre vidéo normalisé. */
+  videoMode?: string;
   audioRule?: AudioCodecRule;
   subtitleRule?: SubtitleCodecRule;
 }
@@ -90,6 +122,7 @@ export interface TrackTitleContext {
  * Titre de la piste dans la sortie SANS correction manuelle (celle-ci l'emporte, voir le panneau).
  * Audio : « effacer » → vide ; « normaliser » → « Langue canaux » (langue inconnue : titre source) ;
  * sinon titre source. Un titre source reporté voit son codec mis à jour si la piste est ré-encodée.
+ * Vidéo : « effacer » → vide ; « normaliser » → « 1080p HEVC » ; sinon titre source.
  * Sous-titres : titre source, codec mis à jour si la piste est convertie (jamais effacé / normalisé).
  */
 export function autoTrackTitle(s: StreamInfo, ctx: TrackTitleContext): string {
@@ -103,6 +136,12 @@ export function autoTrackTitle(s: StreamInfo, ctx: TrackTitleContext): string {
     if (ctx.audioRule && ctx.audioRule.action !== "copy") {
       return refreshCodecInTitle(source, s.codec_name, ctx.audioRule.targetCodec) ?? source;
     }
+    return source;
+  }
+  // Vidéo : « effacer » → vide ; « normaliser » → « 1080p HEVC » (dimensions inconnues : titre source).
+  if (s.codec_type === "video") {
+    if (ctx.mode === "clear") return "";
+    if (ctx.mode === "normalize") return normalizedVideoTitle(s, ctx.videoMode) ?? source;
     return source;
   }
   if (s.codec_type === "subtitle" && ctx.subtitleRule && ctx.subtitleRule.action !== "copy") {

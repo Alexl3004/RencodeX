@@ -132,6 +132,44 @@ pub fn normalized_audio_title(lang: &str, channels: Option<u32>) -> Option<Strin
     })
 }
 
+/// Résolution « usuelle » d'une vidéo (`1920×800` → `1080p`), ou `None` si les dimensions sont
+/// inconnues. La LARGEUR prime : les films en scope (1920×800) gardent leur classe (1080p).
+/// Miroir de `videoResolutionLabel` (`trackTitles.ts`).
+pub fn video_resolution_label(width: Option<u32>, height: Option<u32>) -> Option<String> {
+    let h = match (width, height) {
+        (Some(w), _) if w >= 3200 => 2160,
+        (Some(w), _) if w >= 2400 => 1440,
+        (Some(w), _) if w >= 1700 => 1080,
+        (Some(w), _) if w >= 1100 => 720,
+        (Some(w), h) if w >= 700 => if h.unwrap_or(0) > 500 { 576 } else { 480 },
+        (_, Some(h)) if h > 0 => h,
+        _ => return None,
+    };
+    Some(format!("{h}p"))
+}
+
+/// Libellé d'un codec vidéo dans un titre (`hevc` → `HEVC`, `h264` → `H.264`).
+pub fn video_codec_label(codec: &str) -> String {
+    match codec.to_ascii_lowercase().as_str() {
+        "hevc" | "h265" => "HEVC".into(),
+        "h264" | "avc" => "H.264".into(),
+        "av1" => "AV1".into(),
+        "vp9" => "VP9".into(),
+        "vc1" => "VC-1".into(),
+        "mpeg2video" => "MPEG-2".into(),
+        "mpeg4" => "MPEG-4".into(),
+        other => other.to_ascii_uppercase(),
+    }
+}
+
+/// Titre normalisé d'une piste vidéo : « 1080p HEVC ». `codec` = codec de la SORTIE (celui de la
+/// source en copie, `hevc` si la vidéo est ré-encodée). Dimensions inconnues → `None` : le titre
+/// de la source est alors conservé (on n'invente pas de libellé).
+pub fn normalized_video_title(width: Option<u32>, height: Option<u32>, codec: &str) -> Option<String> {
+    let res = video_resolution_label(width, height)?;
+    Some(format!("{res} {}", video_codec_label(codec)))
+}
+
 /// `-metadata:s:<spec> title=…` d'une piste audio de sortie (`spec` : `a:0`, `a:1`…).
 ///
 /// - `keep` (et toute valeur inconnue) → rien : le titre de la source est reporté ;

@@ -68,6 +68,8 @@ export interface TrackEdit {
   sub_delay_ms?: number;
   /** Piste audio : normalisation du volume (EBU R128) ; force le ré-encodage. */
   normalize?: boolean;
+  /** Piste vidéo : langue imposée (ISO 639-2, ex. `"jpn"`) ; absent = langue de la source. */
+  language?: string;
 }
 
 /** Corrections manuelles d'un fichier : par piste (clé = index du flux source) + ordre de sortie. */

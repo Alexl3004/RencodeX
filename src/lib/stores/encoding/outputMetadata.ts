@@ -152,7 +152,8 @@ export const TRACK_TITLE_OPTIONS: readonly MetadataOption<TrackTitleMode>[] = [
     label: "Normaliser",
     desc:
       "Titre uniforme « Langue + canaux » : « Français 5.1 », « Anglais 2.0 »… " +
-      "Une piste de langue inconnue garde son titre d'origine.",
+      "Une piste de langue inconnue garde son titre d'origine. " +
+      "La vidéo prend « Résolution + codec » : « 1080p HEVC ».",
   },
 ];
 

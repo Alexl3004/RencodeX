@@ -17,15 +17,20 @@
     autoIncludedIndexes,
     clearAudioSettings,
     clearDefaultMany,
+    clearVideoSettings,
     clearIncluded,
     effectiveAudio,
     formatDelayMs,
     hasAudioSettings,
+    hasVideoSettings,
     indexesWithLang,
     setDelayMany,
     setForcedMany,
     setIncludedMany,
     setTrackDelay,
+    setVideoLanguage,
+    setVideoTitle,
+    videoLanguage,
     trackDelayMs,
     type DetailLine,
     includedIndexes,
@@ -144,6 +149,19 @@
   let subRules = $derived(resolveSubtitleRules(file.streams, encoder.subtitleCodecRules));
 
   let video = $derived(file.streams.find((s) => s.codec_type === "video"));
+  // Titre et langue de la piste vidéo (corrigeables ; la vidéo reste toujours incluse).
+  let videoEdit = $derived(video ? edits.edits[String(video.index)] : undefined);
+  let videoLang = $derived(video ? videoLanguage(video, videoEdit) : "und");
+  let videoTitle = $derived(videoEdit?.title ?? (video ? autoTitleOf(video) : ""));
+  /** « und » d'abord, puis les langues habituelles ; la langue de la source est ajoutée si inconnue. */
+  let videoLangOptions = $derived.by<[string, string][]>(() => {
+    const list: [string, string][] = [["und", langName("und")], ...ASSIGNABLE_LANGS];
+    const known = new Set(list.map(([code]) => code));
+    for (const code of [video?.language, videoEdit?.language]) {
+      if (code && !known.has(code)) { list.push([code, langName(code)]); known.add(code); }
+    }
+    return list;
+  });
   let audioRows = $derived(rowsOf("audio", edits.audio_order));
   let subRows = $derived(rowsOf("subtitle", edits.sub_order));
 
@@ -317,6 +335,7 @@
     return autoTrackTitle(s, {
       lang: langOf(s),
       mode: settings.trackTitleMode,
+      videoMode: settings.videoMode,
       audioRule: audioRules[String(s.index)],
       subtitleRule: subRules[String(s.index)],
     });
@@ -373,6 +392,20 @@
 
   function isEdited(s: StreamInfo): boolean {
     return edits.edits[String(s.index)] !== undefined;
+  }
+
+  // ── Piste vidéo : titre et langue ─────────────────────────────────────────
+  function onVideoTitle(value: string) {
+    if (readonly || !video) return;
+    commit(setVideoTitle(edits, video, value.trim(), autoTitleOf(video)));
+  }
+  function onVideoLang(code: string) {
+    if (readonly || !video) return;
+    commit(setVideoLanguage(edits, video, code));
+  }
+  function resetVideo() {
+    if (readonly || !video) return;
+    commit(clearVideoSettings(edits, video.index));
   }
 
   function resetAll() {
@@ -479,7 +512,12 @@
   let selOutput = $derived.by<DetailLine[]>(() => {
     const sel = selected;
     if (!sel) return [];
-    if (sel.codec_type === "video") return videoOutputLines(settings, file.crf_override);
+    if (sel.codec_type === "video") {
+      const vlines = videoOutputLines(settings, file.crf_override);
+      if (videoEdit?.language !== undefined) vlines.push({ label: "Langue", value: langName(videoLang) });
+      if (videoEdit?.title !== undefined) vlines.push({ label: "Titre", value: videoTitle || "Sans titre" });
+      return vlines;
+    }
     const lines: DetailLine[] = [{ label: "Sortie", value: selIncluded ? "incluse" : "exclue" }];
     if (!selIncluded) return lines;
     if (sel.codec_type === "audio" && selAudio) {
@@ -760,11 +798,12 @@
   <div class="split">
   <div class="list-col">
   <ul class="list" aria-label="Pistes">
-    <!-- Vidéo : toujours conservée (non modifiable ici) -->
+    <!-- Vidéo : toujours conservée ; titre et langue réglables dans le volet de droite -->
     {#if video}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
       <li
         class="row row--video"
+        class:row--edited={hasVideoSettings(videoEdit)}
         class:row--selected={rowSelected(video)}
         tabindex="0"
         aria-label="Détails de la piste vidéo"
@@ -778,7 +817,13 @@
             {video.codec_name.toUpperCase()}{video.width && video.height ? ` · ${video.width}×${video.height}` : ""}
           </span>
         </div>
-        <div class="cell cell--lang"><span class="lang">Vidéo</span></div>
+        <div class="cell cell--lang">
+          <span
+            class="lang"
+            class:lang--over={videoEdit?.language !== undefined}
+            title={videoEdit?.language !== undefined ? `Langue de la vidéo : ${langName(videoLang)}` : ""}
+          >Vidéo</span>
+        </div>
         <div class="recap">
           {#if canPickPreset}
             <!-- Même sélecteur que la toolbar, appliqué à CE fichier uniquement -->
@@ -1321,6 +1366,48 @@
           {#if selAudio.forcedByNormalize}
             <p class="note">La copie est impossible avec la normalisation : la piste sera ré-encodée en {CODEC_LABEL[selAudio.targetCodec]}.</p>
           {/if}
+        </section>
+      {:else if sel.codec_type === "video"}
+        <section class="detail-sec">
+          <div class="detail-h-row">
+            <h4 class="detail-h">Réglages de la piste</h4>
+            {#if !readonly && hasVideoSettings(videoEdit)}
+              <button type="button" class="link-btn" onclick={resetVideo} title="Rétablir le titre et la langue de la source">
+                <RotateCcw class="w-3 h-3" /> Réinitialiser
+              </button>
+            {/if}
+          </div>
+          <div class="field">
+            <label class="field-label" for="trk-video-title">Titre</label>
+            <input
+              id="trk-video-title"
+              type="text"
+              class="title-input"
+              placeholder="Sans titre"
+              disabled={readonly}
+              value={videoTitle}
+              title={video ? titleHint(video) : ""}
+              onkeydown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }}
+              onchange={(e) => onVideoTitle((e.currentTarget as HTMLInputElement).value)}
+            />
+          </div>
+          <div class="field">
+            <label class="field-label" for="trk-video-lang">Langue</label>
+            <select
+              id="trk-video-lang"
+              class="sel"
+              disabled={readonly}
+              value={videoLang}
+              onchange={(e) => onVideoLang((e.currentTarget as HTMLSelectElement).value)}
+            >
+              {#each videoLangOptions as [code, name] (code)}
+                <option value={code}>{name} ({code})</option>
+              {/each}
+            </select>
+            {#if videoEdit?.language !== undefined}
+              <span class="hint">source : {langName(video?.language || "und")}</span>
+            {/if}
+          </div>
         </section>
       {:else if sel.codec_type === "subtitle" && selSubRule}
         <section class="detail-sec">

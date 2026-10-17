@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { autoTrackTitle, normalizedAudioTitle, refreshCodecInTitle } from "../encoding/trackTitles";
+import { autoTrackTitle, normalizedAudioTitle, refreshCodecInTitle, videoResolutionLabel } from "../encoding/trackTitles";
 import type { StreamInfo } from "../types";
 
 const audio = (title: string, codec = "flac", channels = 2): StreamInfo =>
@@ -52,5 +52,22 @@ describe("autoTrackTitle", () => {
   it("sous-titre copié ou titre vide : inchangé", () => {
     expect(autoTrackTitle(sub("FR ASS"), { lang: "fre", mode: "keep", subtitleRule: { action: "copy", targetCodec: "srt" } })).toBe("FR ASS");
     expect(autoTrackTitle(sub(""), { lang: "fre", mode: "keep" })).toBe("");
+  });
+});
+
+describe("videoResolutionLabel (miroir de video_resolution_label)", () => {
+  it("la largeur prime : un film en scope garde sa classe", () => {
+    expect(videoResolutionLabel(1920, 800)).toBe("1080p");
+    expect(videoResolutionLabel(3840, 1600)).toBe("2160p");
+    expect(videoResolutionLabel(1280, 536)).toBe("720p");
+    expect(videoResolutionLabel(2560, 1440)).toBe("1440p");
+  });
+  it("SD : 576p (PAL) ou 480p", () => {
+    expect(videoResolutionLabel(720, 576)).toBe("576p");
+    expect(videoResolutionLabel(720, 480)).toBe("480p");
+  });
+  it("largeur inconnue → hauteur ; rien → null", () => {
+    expect(videoResolutionLabel(undefined, 360)).toBe("360p");
+    expect(videoResolutionLabel(undefined, undefined)).toBeNull();
   });
 });

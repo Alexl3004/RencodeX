@@ -38,7 +38,8 @@ const hasField = (e: TrackEdit): boolean =>
   e.audio_codec !== undefined ||
   e.audio_delay_ms !== undefined ||
   e.sub_delay_ms !== undefined ||
-  e.normalize !== undefined;
+  e.normalize !== undefined ||
+  e.language !== undefined;
 
 /** Un fichier sans aucune correction ? (les clés ne portant que des champs vides comptent pour rien) */
 export function isEmptyTrackEdits(t: FileTrackEdits | undefined | null): boolean {
@@ -100,6 +101,7 @@ export function pruneEdit(e: TrackEdit): TrackEdit | null {
   if (e.audio_delay_ms !== undefined && e.audio_delay_ms !== 0) out.audio_delay_ms = e.audio_delay_ms;
   if (e.sub_delay_ms !== undefined && e.sub_delay_ms !== 0) out.sub_delay_ms = e.sub_delay_ms;
   if (e.normalize !== undefined) out.normalize = e.normalize;
+  if (e.language !== undefined) out.language = e.language;
   return Object.keys(out).length ? out : null;
 }
 
@@ -457,4 +459,45 @@ export function technicalDetails(stream: StreamInfo, extra: StreamExtra | undefi
   if (extra?.default_flag !== undefined) add("Défaut (source)", extra.default_flag ? "oui" : "non");
   if (extra?.forced_flag !== undefined) add("Forcé (source)", extra.forced_flag ? "oui" : "non");
   return out;
+}
+
+// ── Piste vidéo : titre et langue ─────────────────────────────────────────────
+// Miroir de `video_tag_args` côté Rust (`-metadata:s:v:0 title=… / language=…`). La vidéo reste
+// toujours incluse ; seuls ses tags sont corrigeables. Absent = tags de la source conservés.
+
+/** La correction porte-t-elle un titre ou une langue de piste vidéo ? */
+export function hasVideoSettings(edit: TrackEdit | undefined): boolean {
+  return !!edit && (edit.title !== undefined || edit.language !== undefined);
+}
+
+/** Retire titre et langue imposés à la piste vidéo (les autres champs de la correction restent). */
+export function clearVideoSettings(t: FileTrackEdits, index: number): FileTrackEdits {
+  return patchEdit(t, index, { title: undefined, language: undefined });
+}
+
+/** Langue affichée de la piste vidéo : celle imposée, sinon celle de la source (`und` si vide). */
+export function videoLanguage(video: Pick<StreamInfo, "language">, edit: TrackEdit | undefined): string {
+  return edit?.language ?? (video.language || "und");
+}
+
+/** Impose la langue de la vidéo ; la langue de la source retire la correction. */
+export function setVideoLanguage(
+  t: FileTrackEdits,
+  video: Pick<StreamInfo, "index" | "language">,
+  lang: string,
+): FileTrackEdits {
+  return patchEdit(t, video.index, { language: lang === (video.language || "und") ? undefined : lang });
+}
+
+/**
+ * Impose le titre de la vidéo. `autoTitle` = titre que la sortie aurait sans correction (mode des
+ * titres de pistes appliqué, cf. `autoTrackTitle`) : le saisir retire la correction.
+ */
+export function setVideoTitle(
+  t: FileTrackEdits,
+  video: Pick<StreamInfo, "index">,
+  title: string,
+  autoTitle: string,
+): FileTrackEdits {
+  return patchEdit(t, video.index, { title: title === autoTitle ? undefined : title });
 }

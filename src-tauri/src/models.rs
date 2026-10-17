@@ -338,6 +338,10 @@ pub struct TrackEdit {
     /// Piste AUDIO : normalisation du volume (EBU R128, `loudnorm`). Oblige à ré-encoder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normalize: Option<bool>,
+    /// Piste VIDÉO : langue imposée (code ISO 639-2, ex. `"jpn"`, `"und"`). `None` = langue de la
+    /// source conservée. Audio et sous-titres passent par `audio_overrides` / `sub_overrides`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
