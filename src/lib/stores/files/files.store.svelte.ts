@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
+import { cloneChapters, editedChapters } from "../encoding/chapterEdits";
 import {
   collectCorrections,
   correctionLabels,
@@ -534,6 +535,31 @@ function createFilesStore() {
     trackEdits = rest;
   }
 
+  // ─── Chapitres édités (fenêtre « Chapitres » de la fiche fichier) ─────────
+
+  /**
+   * Remplace les chapitres de SORTIE d'un fichier (renommés, supprimés ou générés).
+   * `null`, ou une liste identique à celle de la source, rétablit les chapitres d'origine.
+   * Stocké sur le fichier (donc persisté avec la session) ; sans effet sur le nom de sortie.
+   * Refusé hors statut « prêt » : un fichier en file ou en cours d'encodage ne doit plus bouger.
+   */
+  function setFileChapters(filePath: string, chapters: ChapterInfo[] | null): boolean {
+    const f = files.find((x) => x.path === filePath);
+    if (!f || f.status !== "ready") return false;
+    const next = chapters === null ? null : editedChapters(chapters, f.chapters, f.duration_secs);
+    if (next === null && f.custom_chapters == null) return true;
+    files = files.map((x) =>
+      x.path === filePath ? { ...x, custom_chapters: next === null ? undefined : cloneChapters(next) } : x,
+    );
+    _log(
+      next === null
+        ? `Chapitres d'origine rétablis sur ${f.filename}`
+        : `Chapitres édités sur ${f.filename} (${next.length})`,
+      "info",
+    );
+    return true;
+  }
+
   // ─── Corrections recopiées sur les fichiers de même structure ─────────────
 
   /** Corrections propres à un fichier (vide = il suit les réglages globaux). */
@@ -924,6 +950,7 @@ function createFilesStore() {
     clearRegionOverrides,
     setFileTrackEdits,
     clearFileTrackEdits,
+    setFileChapters,
     correctionsOf,
     similarFiles,
     applyCorrectionsToSimilar,

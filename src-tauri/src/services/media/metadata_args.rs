@@ -5,6 +5,8 @@
 //! décrivent les valeurs possibles des champs `*_mode` d'`EncodeJob` ; toute valeur inconnue
 //! retombe sur le comportement historique (« keep »).
 
+use crate::models::ChapterInfo;
+
 // ─── Métadonnées de sortie : titre du fichier et mention « encodeur » ───────
 
 /// `EncodeJob::title_mode` : le titre de la source est conservé (défaut).
@@ -265,6 +267,102 @@ pub fn chapters_map_value(mode: &str) -> &'static str {
     if mode == CHAPTERS_REMOVE { "-1" } else { "0" }
 }
 
+/// Chapitres édités à la main à écrire dans la sortie, ou `None` quand la source décide.
+///
+/// - mode « remove » : `None` — la suppression demandée l'emporte sur toute édition ;
+/// - liste vide : `None` — plus aucun chapitre (voir `chapters_map_arg`, `-1`) ;
+/// - liste non vide : `Some` — elle est écrite dans un fichier FFMETADATA relu en entrée.
+pub fn active_custom_chapters<'a>(
+    mode: &str,
+    custom: &'a Option<Vec<ChapterInfo>>,
+) -> Option<&'a [ChapterInfo]> {
+    if mode == CHAPTERS_REMOVE {
+        return None;
+    }
+    match custom {
+        Some(list) if !list.is_empty() => Some(list.as_slice()),
+        _ => None,
+    }
+}
+
+/// Valeur de `-map_chapters` en tenant compte des chapitres édités.
+///
+/// `chapters_input` : index de l'entrée FFmpeg portant le fichier FFMETADATA des chapitres.
+/// - mode « remove » → `-1` ;
+/// - liste éditée non vide → `chapters_input` ;
+/// - liste éditée vide (tout supprimé) → `-1` ;
+/// - pas d'édition → `chapters_map_value(mode)` (`0` ou `-1`).
+pub fn chapters_map_arg(mode: &str, custom: &Option<Vec<ChapterInfo>>, chapters_input: usize) -> String {
+    if mode == CHAPTERS_REMOVE {
+        return "-1".to_string();
+    }
+    match custom {
+        Some(list) if list.is_empty() => "-1".to_string(),
+        Some(_) => chapters_input.to_string(),
+        None => chapters_map_value(mode).to_string(),
+    }
+}
+
+/// Échappe une valeur FFMETADATA : `=`, `;`, `#`, `\` et le retour à la ligne sont précédés d'un `\`.
+fn ffmetadata_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        if matches!(c, '=' | ';' | '#' | '\\' | '\n') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Contenu d'un fichier FFMETADATA (`-f ffmetadata`) décrivant ces chapitres, au millième de seconde.
+///
+/// Les chapitres sont triés par début ; ceux dont le début est négatif ou non fini sont ignorés ;
+/// la fin est ramenée au début du chapitre suivant (pas de chevauchement) et reste strictement
+/// supérieure au début. Les titres passent par `sanitize_metadata_text` (aucun caractère de contrôle).
+pub fn chapters_ffmetadata(chapters: &[ChapterInfo]) -> String {
+    let mut list: Vec<&ChapterInfo> = chapters
+        .iter()
+        .filter(|c| c.start_secs.is_finite() && c.start_secs >= 0.0)
+        .collect();
+    list.sort_by(|a, b| a.start_secs.partial_cmp(&b.start_secs).unwrap_or(std::cmp::Ordering::Equal));
+
+    let ms = |secs: f64| -> i64 { (secs * 1000.0).round() as i64 };
+    let mut out = String::from(";FFMETADATA1\n");
+    for (i, c) in list.iter().enumerate() {
+        let start = ms(c.start_secs);
+        let next_start = list.get(i + 1).map(|n| ms(n.start_secs));
+        // Fin invalide (absente, non finie ou avant le début) : le chapitre court jusqu'au suivant.
+        let mut end = if c.end_secs.is_finite() && ms(c.end_secs) > start {
+            ms(c.end_secs)
+        } else {
+            next_start.unwrap_or(start + 1)
+        };
+        if let Some(next) = next_start {
+            end = end.min(next);
+        }
+        if end <= start {
+            end = start + 1;
+        }
+        out.push_str("[CHAPTER]\nTIMEBASE=1/1000\n");
+        out.push_str(&format!("START={start}\nEND={end}\n"));
+        let title = sanitize_metadata_text(&c.title);
+        if !title.is_empty() {
+            out.push_str(&format!("title={}\n", ffmetadata_escape(&title)));
+        }
+    }
+    out
+}
+
+/// Fichier temporaire FFMETADATA des chapitres d'un job (un fichier par `job_id`).
+pub fn chapters_meta_path(job_id: &str) -> std::path::PathBuf {
+    let safe: String = job_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' })
+        .collect();
+    std::env::temp_dir().join(format!("rencodex_chapters_{safe}.ffmeta"))
+}
+
 // ─── Métadonnées de sortie : tags globaux et pièces jointes ─────────────────
 
 /// `EncodeJob::metadata_mode` : tags globaux de la source reportés (défaut).
@@ -363,5 +461,90 @@ mod refresh_codec_tests {
     #[test]
     fn non_ascii_titles_keep_their_text() {
         assert_eq!(r("Français FLAC 2.0", "flac", "opus").as_deref(), Some("Français Opus 2.0"));
+    }
+}
+
+#[cfg(test)]
+mod chapters_edit_tests {
+    use super::*;
+
+    fn c(start: f64, end: f64, title: &str) -> ChapterInfo {
+        ChapterInfo { start_secs: start, end_secs: end, title: title.into() }
+    }
+
+    #[test]
+    fn ffmetadata_lists_chapters_in_milliseconds() {
+        let out = chapters_ffmetadata(&[c(0.0, 90.5, "Intro"), c(90.5, 300.0, "Suite")]);
+        assert_eq!(
+            out,
+            ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=90500\ntitle=Intro\n\
+             [CHAPTER]\nTIMEBASE=1/1000\nSTART=90500\nEND=300000\ntitle=Suite\n"
+        );
+    }
+
+    #[test]
+    fn ffmetadata_sorts_clamps_overlaps_and_skips_invalid_starts() {
+        let out = chapters_ffmetadata(&[
+            c(100.0, 500.0, "B"), // chevauche C → fin ramenée à 200 s
+            c(0.0, 100.0, "A"),
+            c(200.0, 200.0, "C"), // fin <= début → +1 ms
+            c(-5.0, 10.0, "neg"),
+            c(f64::NAN, 10.0, "nan"),
+        ]);
+        assert!(!out.contains("neg") && !out.contains("nan"), "{out}");
+        assert!(out.find("title=A").unwrap() < out.find("title=B").unwrap());
+        assert!(out.contains("START=100000\nEND=200000\ntitle=B"), "{out}");
+        assert!(out.contains("START=200000\nEND=200001\ntitle=C"), "{out}");
+    }
+
+    #[test]
+    fn ffmetadata_extends_an_invalid_end_to_the_next_chapter() {
+        let out = chapters_ffmetadata(&[c(0.0, 0.0, "A"), c(30.0, f64::NAN, "B"), c(60.0, 90.0, "C")]);
+        assert!(out.contains("START=0\nEND=30000\ntitle=A"), "{out}");
+        assert!(out.contains("START=30000\nEND=60000\ntitle=B"), "{out}");
+        assert!(out.contains("START=60000\nEND=90000\ntitle=C"), "{out}");
+    }
+
+    #[test]
+    fn ffmetadata_escapes_special_characters_and_drops_control_chars() {
+        let out = chapters_ffmetadata(&[c(0.0, 1.0, "a=b;c#d\\e\nf")]);
+        // `\n` est un caractère de contrôle : retiré avant l'échappement.
+        assert!(out.contains("title=a\\=b\\;c\\#d\\\\ef\n"), "{out}");
+    }
+
+    #[test]
+    fn ffmetadata_omits_empty_titles() {
+        let out = chapters_ffmetadata(&[c(0.0, 1.0, "  ")]);
+        assert!(!out.contains("title="), "{out}");
+        assert!(out.contains("START=0\nEND=1000"), "{out}");
+    }
+
+    #[test]
+    fn map_chapters_value_follows_edits_and_mode() {
+        let some = Some(vec![c(0.0, 1.0, "A")]);
+        let empty: Option<Vec<ChapterInfo>> = Some(vec![]);
+        assert_eq!(chapters_map_arg("keep", &None, 3), "0");
+        assert_eq!(chapters_map_arg("remove", &None, 3), "-1");
+        assert_eq!(chapters_map_arg("keep", &some, 3), "3");
+        assert_eq!(chapters_map_arg("keep", &empty, 3), "-1");
+        assert_eq!(chapters_map_arg("remove", &some, 3), "-1");
+        assert_eq!(chapters_map_arg("n'importe quoi", &some, 2), "2");
+    }
+
+    #[test]
+    fn active_custom_chapters_ignores_removal_and_empty_lists() {
+        let some = Some(vec![c(0.0, 1.0, "A")]);
+        assert!(active_custom_chapters("keep", &some).is_some());
+        assert!(active_custom_chapters("remove", &some).is_none());
+        assert!(active_custom_chapters("keep", &Some(vec![])).is_none());
+        assert!(active_custom_chapters("keep", &None).is_none());
+    }
+
+    #[test]
+    fn meta_path_is_per_job_and_filesystem_safe() {
+        let p = chapters_meta_path("job/../x:1");
+        let name = p.file_name().unwrap().to_string_lossy().to_string();
+        assert_eq!(name, "rencodex_chapters_job____x_1.ffmeta");
+        assert_ne!(chapters_meta_path("a"), chapters_meta_path("b"));
     }
 }

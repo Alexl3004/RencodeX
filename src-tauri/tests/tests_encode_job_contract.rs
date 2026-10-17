@@ -331,3 +331,96 @@ fn manual_attribute_flags_reach_the_ffmpeg_command() {
     // Une piste sans correction n'est pas touchée (le flag de la source est conservé).
     assert!(values_of(&a, "-disposition:a:1").iter().all(|v| !v.contains("visual_impaired")), "{a:?}");
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Chapitres édités à la main : fichier FFMETADATA relu en dernière entrée
+// ═════════════════════════════════════════════════════════════════════════════
+
+fn chap(start: f64, end: f64, title: &str) -> rencodex::models::ChapterInfo {
+    rencodex::models::ChapterInfo { start_secs: start, end_secs: end, title: title.into() }
+}
+
+/// Index de l'entrée (`-i`) qui suit `-f ffmetadata`, et son chemin.
+fn chapters_input(a: &[String]) -> Option<(usize, String)> {
+    let mut idx = 0usize;
+    let mut i = 0usize;
+    while i < a.len() {
+        if a[i] == "-i" {
+            let after_meta = i >= 2 && a[i - 2] == "-f" && a[i - 1] == "ffmetadata";
+            if after_meta {
+                return Some((idx, a[i + 1].clone()));
+            }
+            idx += 1;
+        }
+        i += 1;
+    }
+    None
+}
+
+#[test]
+fn contract_fixture_has_no_custom_chapters() {
+    assert!(fixture_job().custom_chapters.is_none());
+}
+
+#[test]
+fn custom_chapters_are_read_from_a_last_ffmetadata_input() {
+    let mut job = fixture_job();
+    job.chapters_mode = "keep".into();
+    job.custom_chapters = Some(vec![chap(0.0, 600.0, "Intro"), chap(600.0, 7200.5, "Suite")]);
+    let (a, _) = build_ffmpeg_args(&job);
+
+    let (idx, path) = chapters_input(&a).expect("entrée ffmetadata attendue");
+    assert!(path.contains("rencodex_chapters_job-contract-1"), "{path}");
+    // 1 principal + 2 sous-titres externes (+ entrées décalées éventuelles) : l'entrée chapitres est la DERNIÈRE.
+    let inputs = a.iter().filter(|x| *x == "-i").count();
+    assert_eq!(idx, inputs - 1, "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", &idx.to_string()), "{a:?}");
+    // Tous les `-i` précèdent le premier `-map`.
+    let first_map = a.iter().position(|x| x == "-map").unwrap();
+    let last_input = a.iter().rposition(|x| x == "-i").unwrap();
+    assert!(last_input < first_map, "{a:?}");
+}
+
+#[test]
+fn custom_chapters_never_override_a_requested_removal() {
+    let mut job = fixture_job(); // chapters_mode = "remove"
+    job.custom_chapters = Some(vec![chap(0.0, 10.0, "A")]);
+    let (a, _) = build_ffmpeg_args(&job);
+    assert!(chapters_input(&a).is_none(), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "-1"), "{a:?}");
+}
+
+#[test]
+fn an_emptied_chapter_list_removes_all_chapters_without_extra_input() {
+    let mut job = fixture_job();
+    job.chapters_mode = "keep".into();
+    job.custom_chapters = Some(vec![]);
+    let (a, _) = build_ffmpeg_args(&job);
+    assert!(chapters_input(&a).is_none(), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "-1"), "{a:?}");
+}
+
+#[test]
+fn without_edits_chapters_follow_the_mode_as_before() {
+    let mut job = fixture_job();
+    job.chapters_mode = "keep".into();
+    job.custom_chapters = None;
+    let (a, _) = build_ffmpeg_args(&job);
+    assert!(chapters_input(&a).is_none(), "{a:?}");
+    assert!(has_pair(&a, "-map_chapters", "0"), "{a:?}");
+}
+
+#[test]
+fn custom_chapters_deserialize_from_the_job_json() {
+    let mut v = fixture_value();
+    v["chapters_mode"] = serde_json::json!("keep");
+    v["custom_chapters"] = serde_json::json!([
+        { "start_secs": 0.0, "end_secs": 90.5, "title": "Opening" },
+        { "start_secs": 90.5, "end_secs": 7200.0, "title": "" }
+    ]);
+    let j: EncodeJob = serde_json::from_value(v).unwrap();
+    let c = j.custom_chapters.expect("chapitres édités");
+    assert_eq!(c.len(), 2);
+    assert_eq!(c[0].title, "Opening");
+    assert_eq!(c[1].title, "");
+}

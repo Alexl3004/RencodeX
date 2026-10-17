@@ -320,6 +320,12 @@ export interface EncodeJob {
   track_title_mode: TrackTitleMode;
   /** Chapitres : conservés / supprimés (voir `ChaptersMode`). */
   chapters_mode: ChaptersMode;
+  /**
+   * Chapitres édités à la main (renommés, supprimés, générés) : remplacent ceux de la source.
+   * `null` = chapitres de la source selon `chapters_mode` ; `[]` = aucun chapitre.
+   * Ignoré par le back quand `chapters_mode === "remove"`.
+   */
+  custom_chapters: ChapterInfo[] | null;
   /** Tags globaux : conservés / effacés / titre seul (voir `MetadataMode`). */
   metadata_mode: MetadataMode;
   /** Titre global de la source (`format_tags.title`), réécrit quand `metadata_mode === "title_only"`. */
@@ -553,6 +559,11 @@ export interface AppFile {
   dolby_vision?: DolbyVisionInfo | null;
   format_tags?: Record<string, string>;
   chapters?: ChapterInfo[];
+  /**
+   * Chapitres édités à la main (voir `chapterEdits.ts`) : remplacent `chapters` à l'encodage.
+   * Absent = chapitres de la source ; `[]` = tous supprimés. Persisté avec la session.
+   */
+  custom_chapters?: ChapterInfo[] | null;
   /** Pistes de sous-titres externes associées à ce fichier avant encodage */
   external_subs: ExternalSubtitleTrack[];
   /**

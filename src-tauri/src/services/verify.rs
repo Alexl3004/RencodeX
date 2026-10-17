@@ -943,10 +943,20 @@ fn title_check(job: &EncodeJob, plan: &OutputPlan, actual: &Option<String>) -> O
     Some(check("title", status, shown(exp), shown(act), message))
 }
 
-/// Chapitres : « supprimer » doit donner 0 ; « garder » ne peut pas échouer (le nombre de
-/// chapitres de la source n'est pas connu du job) mais le nombre conservé est affiché.
+/// Chapitres : « supprimer » doit donner 0 ; une liste éditée à la main doit donner exactement son
+/// nombre de chapitres ; « garder » ne peut pas échouer (le nombre de chapitres de la source n'est
+/// pas connu du job) mais le nombre conservé est affiché.
 fn chapters_check(job: &EncodeJob, actual: u32) -> VerifyCheck {
-    if crate::services::media::chapters_map_value(&job.chapters_mode) == "-1" {
+    if let Some(custom) = crate::services::media::active_custom_chapters(&job.chapters_mode, &job.custom_chapters) {
+        let expected = custom.len() as u32;
+        let (status, message) = if actual == expected {
+            (VerifyStatus::Ok, format!("{actual} chapitre(s), comme édité(s)"))
+        } else {
+            (VerifyStatus::Warning, format!("{actual} chapitre(s) présent(s) au lieu des {expected} édité(s)"))
+        };
+        return check("chapters", status, expected.to_string(), actual.to_string(), message);
+    }
+    if crate::services::media::chapters_map_arg(&job.chapters_mode, &job.custom_chapters, 0) == "-1" {
         let (status, message) = if actual == 0 {
             (VerifyStatus::Ok, "Aucun chapitre, comme demandé".to_string())
         } else {
@@ -1992,6 +2002,32 @@ mod tests {
         assert_eq!(c.status, VerifyStatus::Ok);
         assert!(c.message.contains("12 chapitre"));
         assert_eq!(report_of(&j, good(), "chapters").status, VerifyStatus::Ok); // source sans chapitre : ne peut pas échouer
+    }
+
+    #[test]
+    fn edited_chapters_must_match_the_edited_count() {
+        use crate::models::ChapterInfo;
+        let ch = |t: &str| ChapterInfo { start_secs: 0.0, end_secs: 1.0, title: t.into() };
+        let mut j = job();
+        j.chapters_mode = "keep".into();
+        j.custom_chapters = Some(vec![ch("A"), ch("B"), ch("C")]);
+
+        let mut p = good();
+        p.chapters = 3;
+        assert_eq!(report_of(&j, p, "chapters").status, VerifyStatus::Ok);
+
+        let mut p = good();
+        p.chapters = 5;
+        let c = report_of(&j, p, "chapters");
+        assert_eq!(c.status, VerifyStatus::Warning);
+        assert!(c.message.contains('5') && c.message.contains('3'));
+
+        // Tout supprimé à la main : aucun chapitre attendu.
+        j.custom_chapters = Some(vec![]);
+        assert_eq!(report_of(&j, good(), "chapters").status, VerifyStatus::Ok);
+        let mut p = good();
+        p.chapters = 2;
+        assert_eq!(report_of(&j, p, "chapters").status, VerifyStatus::Warning);
     }
 
     #[test]

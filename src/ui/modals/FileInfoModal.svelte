@@ -6,6 +6,7 @@
   import { draggable } from "$lib/actions/draggable";
   import { computeCopyHint, computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { effectiveChapters, hasChapterEdits } from "$lib/stores/encoding/chapterEdits";
   import {
     X,
     Info,
@@ -25,15 +26,18 @@
     TriangleAlert,
     Bookmark,
     FileText,
+    Pencil,
   } from "@lucide/svelte";
 
   type Props = {
     file: AppFile;
     position: { x: number; y: number };
     onclose: () => void;
+    /** Ouvre l'éditeur de chapitres (la fiche se ferme : une seule fenêtre à la fois). */
+    onchapters?: (file: AppFile, x: number, y: number) => void;
   };
 
-  let { file, position, onclose }: Props = $props();
+  let { file, position, onclose, onchapters }: Props = $props();
 
   // Mode vidéo effectif de ce fichier (préréglage propre, sinon réglages globaux).
   let fileVideoMode = $derived(encoder.settingsFor(file.preset_id).videoMode);
@@ -232,7 +236,10 @@
       .filter((t) => t.val),
   );
 
-  let chapterList = $derived(file.chapters ?? []);
+  // Chapitres effectifs : ceux édités à la main s'il y en a, sinon ceux de la source.
+  let chapterList = $derived(effectiveChapters(file));
+  let chaptersEdited = $derived(hasChapterEdits(file));
+  let canEditChapters = $derived(!!onchapters && file.status === "ready");
 
   /** « 1:02:03 » / « 12:03 » */
   function formatTimecode(secs: number): string {
@@ -537,21 +544,32 @@
     </section>
 
     <!-- Chapitres -->
-    {#if chapterList.length}
+    {#if chapterList.length || canEditChapters}
       <section class="info-section">
         <span class="info-section-title">
-          <Bookmark class="w-3 h-3 opacity-60" /> Chapitres ({chapterList.length})
+          <Bookmark class="w-3 h-3 opacity-60" /> Chapitres ({chapterList.length}){chaptersEdited ? " · édités" : ""}
+          {#if canEditChapters}
+            <button
+              class="info-chapters-edit"
+              onclick={() => { onchapters?.(file, position.x, position.y); onclose(); }}
+              title="Renommer, supprimer ou générer des chapitres"
+            >
+              <Pencil class="w-3 h-3" /> Éditer
+            </button>
+          {/if}
         </span>
-        <div class="info-chapters">
-          {#each chapterList as c, i (i)}
-            <div class="info-line info-chapter">
-              <span class="info-label info-chapter-time">{formatTimecode(c.start_secs)}</span>
-              <span class="info-val info-chapter-title" title={c.title || `Chapitre ${i + 1}`}>
-                {c.title || `Chapitre ${i + 1}`}
-              </span>
-            </div>
-          {/each}
-        </div>
+        {#if chapterList.length}
+          <div class="info-chapters">
+            {#each chapterList as c, i (i)}
+              <div class="info-line info-chapter">
+                <span class="info-label info-chapter-time">{formatTimecode(c.start_secs)}</span>
+                <span class="info-val info-chapter-title" title={c.title || `Chapitre ${i + 1}`}>
+                  {c.title || `Chapitre ${i + 1}`}
+                </span>
+              </div>
+            {/each}
+          </div>
+        {/if}
       </section>
     {/if}
 
@@ -832,6 +850,23 @@
     max-height: 150px;
     overflow-y: auto;
     padding-right: 2px;
+  }
+  .info-chapters-edit {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 6px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    color: var(--color-accent);
+    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+  }
+  .info-chapters-edit:hover {
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   }
   .info-chapter { justify-content: flex-start; }
   .info-chapter-time {

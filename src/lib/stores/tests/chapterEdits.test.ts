@@ -1,0 +1,150 @@
+import { describe, it, expect } from "vitest";
+import type { ChapterInfo } from "../types";
+import {
+  MAX_CHAPTERS,
+  chapterLabel,
+  cloneChapters,
+  customChaptersFor,
+  editedChapters,
+  effectiveChapters,
+  formatTimecode,
+  generateChapters,
+  generatedCount,
+  hasChapterEdits,
+  isValidInterval,
+  relinkChapters,
+  removeChapter,
+  renameChapter,
+  sameChapters,
+} from "../encoding/chapterEdits";
+
+const ch = (start: number, end: number, title = ""): ChapterInfo => ({ start_secs: start, end_secs: end, title });
+
+describe("formatTimecode / chapterLabel", () => {
+  it("formate en m:ss puis h:mm:ss", () => {
+    expect(formatTimecode(0)).toBe("0:00");
+    expect(formatTimecode(65.9)).toBe("1:05");
+    expect(formatTimecode(3723)).toBe("1:02:03");
+    expect(formatTimecode(-4)).toBe("0:00");
+    expect(formatTimecode(NaN)).toBe("0:00");
+  });
+  it("nomme un chapitre sans titre « Chapitre N »", () => {
+    expect(chapterLabel("", 2)).toBe("Chapitre 3");
+    expect(chapterLabel("  ", 0)).toBe("Chapitre 1");
+    expect(chapterLabel("Intro", 0)).toBe("Intro");
+  });
+});
+
+describe("relinkChapters", () => {
+  it("trie, chaîne les fins et termine le dernier à la durée", () => {
+    const out = relinkChapters([ch(600, 0, "B"), ch(0, 0, "A"), ch(1200, 0, "C")], 1800);
+    expect(out.map((c) => c.title)).toEqual(["A", "B", "C"]);
+    expect(out.map((c) => c.end_secs)).toEqual([600, 1200, 1800]);
+  });
+  it("écarte les débuts négatifs / non finis et ne dépasse jamais le début", () => {
+    const out = relinkChapters([ch(-1, 5, "neg"), ch(NaN, 5, "nan"), ch(100, 0, "ok")], 50);
+    expect(out).toEqual([ch(100, 100, "ok")]);
+  });
+  it("plafonne à MAX_CHAPTERS", () => {
+    const many = Array.from({ length: MAX_CHAPTERS + 10 }, (_, i) => ch(i, 0));
+    expect(relinkChapters(many, 5000)).toHaveLength(MAX_CHAPTERS);
+  });
+  it("ne modifie pas l'entrée", () => {
+    const input = [ch(10, 20, "x")];
+    relinkChapters(input, 100);
+    expect(input).toEqual([ch(10, 20, "x")]);
+  });
+});
+
+describe("renameChapter / removeChapter", () => {
+  const base = [ch(0, 100, "A"), ch(100, 200, "B"), ch(200, 300, "C")];
+
+  it("renomme un seul chapitre sans toucher aux autres", () => {
+    const out = renameChapter(base, 1, "Milieu");
+    expect(out.map((c) => c.title)).toEqual(["A", "Milieu", "C"]);
+    expect(base[1].title).toBe("B");
+  });
+  it("supprime un chapitre : le précédent absorbe sa durée", () => {
+    const out = removeChapter(base, 1, 300);
+    expect(out.map((c) => c.title)).toEqual(["A", "C"]);
+    expect(out[0]).toMatchObject({ start_secs: 0, end_secs: 200 });
+  });
+  it("supprimer le dernier prolonge l'avant-dernier jusqu'à la fin", () => {
+    const out = removeChapter(base, 2, 300);
+    expect(out[1]).toMatchObject({ title: "B", end_secs: 300 });
+  });
+  it("supprimer le seul chapitre donne une liste vide ; index invalide = inchangé", () => {
+    expect(removeChapter([ch(0, 10, "A")], 0, 10)).toEqual([]);
+    expect(removeChapter(base, 9, 300)).toEqual(base);
+  });
+});
+
+describe("génération toutes les N minutes", () => {
+  it("compte les chapitres sans en créer un de durée nulle", () => {
+    expect(generatedCount(1500, 5)).toBe(5);
+    expect(generatedCount(1501, 5)).toBe(6);
+    expect(generatedCount(60, 5)).toBe(1);
+    expect(generatedCount(0, 5)).toBe(0);
+    expect(generatedCount(600, 0)).toBe(0);
+  });
+  it("génère 0:00, 5:00, 10:00… titrés Chapitre N, fins chaînées", () => {
+    const out = generateChapters(1000, 5);
+    expect(out.map((c) => c.start_secs)).toEqual([0, 300, 600, 900]);
+    expect(out.map((c) => c.title)).toEqual(["Chapitre 1", "Chapitre 2", "Chapitre 3", "Chapitre 4"]);
+    expect(out.map((c) => c.end_secs)).toEqual([300, 600, 900, 1000]);
+  });
+  it("refuse un intervalle invalide ou qui dépasserait le plafond", () => {
+    expect(generateChapters(1000, 0)).toEqual([]);
+    expect(generateChapters(1000, NaN)).toEqual([]);
+    expect(generateChapters(0, 5)).toEqual([]);
+    // 1 min sur 20 h = 1200 chapitres > MAX_CHAPTERS
+    expect(isValidInterval(20 * 3600, 1)).toBe(false);
+    expect(generateChapters(20 * 3600, 1)).toEqual([]);
+    expect(isValidInterval(2 * 3600, 1)).toBe(true);
+  });
+});
+
+describe("chapitres effectifs et valeur stockée", () => {
+  const source = [ch(0, 100, "A"), ch(100, 200, "B")];
+
+  it("effectiveChapters : édités > source > vide", () => {
+    expect(effectiveChapters({ chapters: source })).toEqual(source);
+    expect(effectiveChapters({ chapters: source, custom_chapters: [] })).toEqual([]);
+    expect(effectiveChapters({ chapters: source, custom_chapters: [ch(0, 5, "X")] })).toEqual([ch(0, 5, "X")]);
+    expect(effectiveChapters({})).toEqual([]);
+    expect(hasChapterEdits({ custom_chapters: [] })).toBe(true);
+    expect(hasChapterEdits({ custom_chapters: null })).toBe(false);
+    expect(hasChapterEdits({})).toBe(false);
+  });
+
+  it("editedChapters : un brouillon identique à la source n'est pas une édition", () => {
+    expect(editedChapters(cloneChapters(source), source, 200)).toBeNull();
+    expect(editedChapters([], undefined, 200)).toBeNull();
+  });
+  it("editedChapters : renommage, suppression totale et génération sont des éditions", () => {
+    expect(editedChapters(renameChapter(source, 0, "Intro"), source, 200)).toEqual([
+      ch(0, 100, "Intro"),
+      ch(100, 200, "B"),
+    ]);
+    expect(editedChapters([], source, 200)).toEqual([]);
+    expect(editedChapters(generateChapters(1000, 5), undefined, 1000)).toHaveLength(4);
+  });
+
+  it("sameChapters compare débuts, fins et titres (espaces de bord ignorés)", () => {
+    expect(sameChapters([ch(0, 1, "a ")], [ch(0, 1, "a")])).toBe(true);
+    expect(sameChapters([ch(0, 1, "a")], [ch(0, 2, "a")])).toBe(false);
+    expect(sameChapters([ch(0, 1, "a")], [])).toBe(false);
+  });
+
+  it("customChaptersFor : null sans édition, ou quand la suppression est demandée ; sinon une copie", () => {
+    const edited = [ch(0, 10, "X")];
+    expect(customChaptersFor({ custom_chapters: undefined }, "keep")).toBeNull();
+    expect(customChaptersFor({ custom_chapters: null }, "keep")).toBeNull();
+    expect(customChaptersFor({ custom_chapters: edited }, "remove")).toBeNull();
+    const out = customChaptersFor({ custom_chapters: edited }, "keep");
+    expect(out).toEqual(edited);
+    expect(out).not.toBe(edited);
+    expect(out![0]).not.toBe(edited[0]);
+    expect(customChaptersFor({ custom_chapters: [] }, "keep")).toEqual([]);
+  });
+});

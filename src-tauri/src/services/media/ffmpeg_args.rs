@@ -10,7 +10,8 @@ use crate::services::default_audio::{audio_disposition_args, AudioContext, OutAu
 use crate::utils::normalize_lang;
 
 use super::metadata_args::{
-    attachments_map_args, audio_title_args, chapters_map_value, encoder_format_args,
+    active_custom_chapters, attachments_map_args, audio_title_args, chapters_map_arg,
+    chapters_meta_path, encoder_format_args,
     encoder_stream_args, kept_source_title_args, metadata_map_args, refresh_codec_in_title,
     normalized_video_title, sanitize_metadata_text, title_metadata_args, track_title_edit_args,
     TRACK_TITLE_CLEAR, TRACK_TITLE_NORMALIZE,
@@ -243,6 +244,17 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     extra_offsets.extend(subs.extra_inputs.iter().copied());
     let mut cmd_args = input_args(job, &extra_offsets);
 
+    // Chapitres édités à la main : fichier FFMETADATA relu comme DERNIÈRE entrée (il ne décale donc
+    // aucun index de flux) ; `-map_chapters` le désigne en fin de commande. Le fichier est écrit par
+    // l'appelant avant le lancement (`ChaptersFile::create`).
+    let chapters_input = 1 + job.external_subs.len() + extra_offsets.len();
+    if active_custom_chapters(&job.chapters_mode, &job.custom_chapters).is_some() {
+        cmd_args.extend([
+            "-f".into(), "ffmetadata".into(),
+            "-i".into(), chapters_meta_path(&job.job_id).to_string_lossy().to_string(),
+        ]);
+    }
+
     // Ordre des flux de sortie : vidéo, audio, sous-titres, pièces jointes.
     cmd_args.extend(["-map".into(), "0:v:0".into()]);
     cmd_args.extend(audio.maps);
@@ -271,7 +283,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     cmd_args.extend(subs.encoder_meta);
     cmd_args.extend(video.encoder_meta);
 
-    cmd_args.extend(output_args(job));
+    cmd_args.extend(output_args(job, chapters_input));
 
     (cmd_args, audio.fallback_warning)
 }
@@ -911,14 +923,15 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
 // ── Conteneur, métadonnées globales et sortie ───────────────────────────────
 
 /// Fin de commande : métadonnées globales, chapitres, format, progression et fichier de sortie.
-fn output_args(job: &EncodeJob) -> Vec<String> {
+fn output_args(job: &EncodeJob, chapters_input: usize) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
 
     // Conteneur de sortie : MKV (matroska) ou MP4
     let container_fmt = if job.container == "mp4" { "mp4" } else { "matroska" };
     args.extend(metadata_map_args(&job.metadata_mode));
     args.extend([
-        "-map_chapters".into(), chapters_map_value(&job.chapters_mode).into(),
+        "-map_chapters".into(),
+        chapters_map_arg(&job.chapters_mode, &job.custom_chapters, chapters_input),
     ]);
     // Métadonnées globales du fichier (après `-map_metadata 0` : elles écrasent les valeurs
     // reportées de la source). Défauts « keep » / « ffmpeg » → aucun argument ajouté.

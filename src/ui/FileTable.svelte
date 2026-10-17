@@ -9,6 +9,7 @@
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import { type AppFile } from "$lib/stores/types";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
+  import ChapterEditorModal from "$components/modals/ChapterEditorModal.svelte";
   import FileInfoModal from "$components/modals/FileInfoModal.svelte";
   import ThumbnailModal from "$components/modals/ThumbnailModal.svelte";
   import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
@@ -540,6 +541,11 @@
     renamePath = null;
   }
 
+  // Éditeur de chapitres (ouvert depuis la fiche du fichier).
+  let chaptersPath = $state<string | null>(null);
+  let chaptersPosition = $state<Pos | null>(null);
+  let chaptersFile = $derived(byPath(chaptersPath));
+
   let ffmpegPath = $state<string | null>(null);
   let ffmpegPosition = $state<Pos | null>(null);
   let ffmpegFile = $derived(byPath(ffmpegPath));
@@ -576,6 +582,15 @@
     file={infoFile}
     position={infoPosition}
     onclose={() => { infoPath = null; infoPosition = null; }}
+    onchapters={(file, x, y) => { chaptersPath = file.path; chaptersPosition = { x, y }; }}
+  />
+{/if}
+
+{#if chaptersFile && chaptersPosition}
+  <ChapterEditorModal
+    file={chaptersFile}
+    position={chaptersPosition}
+    onclose={() => { chaptersPath = null; chaptersPosition = null; }}
   />
 {/if}
 

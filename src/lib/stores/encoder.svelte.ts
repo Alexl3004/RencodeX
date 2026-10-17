@@ -394,6 +394,7 @@ function createEncoder() {
     setSubOverride:            filesStore.setSubOverride,
     setFileTrackEdits:         filesStore.setFileTrackEdits,
     clearFileTrackEdits:       filesStore.clearFileTrackEdits,
+    setFileChapters:           filesStore.setFileChapters,
     // Corrections d'un fichier recopiées sur les fichiers de même structure (saison d'épisodes)
     correctionsOf:             (path: string) => filesStore.correctionsOf(path),
     similarFiles:              (path: string) => filesStore.similarFiles(path),

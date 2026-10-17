@@ -71,8 +71,12 @@
   import { resolveAudioRules, resolveSubtitleRules } from "$lib/stores/encoding/jobBuilder";
   import {
     Film, Headphones, MessageSquare, RotateCcw, Trash2,
-    ChevronDown, Check, SlidersHorizontal, TriangleAlert,
+    ChevronDown, Check, SlidersHorizontal, TriangleAlert, Bookmark,
   } from "@lucide/svelte";
+  import {
+    effectiveChapters, hasChapterEdits, formatTimecode, chapterLabel, renameChapter, removeChapter,
+    generateChapters, isValidInterval, generatedCount, DEFAULT_GENERATE_MINUTES, MIN_GENERATE_MINUTES,
+  } from "$lib/stores/encoding/chapterEdits";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { onDestroy } from "svelte";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
@@ -93,6 +97,31 @@
     tab = tab === "before" ? "after" : "before";
     (e.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   }
+
+  // Chapitres (lecture seule) : repliés par défaut, ceux édités à la main s'il y en a.
+  let chaptersOpen = $state(false);
+  let chapterRows = $derived(effectiveChapters(file));
+  let chaptersEdited = $derived(hasChapterEdits(file));
+  // Édition en place : écrit directement sur le fichier (le store ramène à « non édité » si le
+  // résultat redonne les chapitres de la source).
+  let chaptersEditable = $derived(!readonly && file.status === "ready");
+  let chapEvery = $state(DEFAULT_GENERATE_MINUTES);
+  const chapIntervalOk = $derived(isValidInterval(file.duration_secs, chapEvery));
+  // Mode effectif (préréglage du fichier, sinon réglage global) ; le commutateur pilote le réglage
+  // global, le même que le sélecteur « Chapitres » des paramètres de métadonnées.
+  let chaptersKeep = $derived(encoder.settingsFor(file.preset_id).chaptersMode !== "remove");
+  let chaptersLockedByPreset = $derived(encoder.settingsFor(file.preset_id).chaptersMode !== encoder.chaptersMode);
+  function setChaptersKeep(keep: boolean) {
+    encoder.setChaptersMode(keep ? "keep" : "remove");
+  }
+  const renameChap = (i: number, title: string) =>
+    encoder.setFileChapters(file.path, renameChapter(chapterRows, i, title));
+  const removeChap = (i: number) =>
+    encoder.setFileChapters(file.path, removeChapter(chapterRows, i, file.duration_secs));
+  const generateChap = () => {
+    if (chapIntervalOk) encoder.setFileChapters(file.path, generateChapters(file.duration_secs, chapEvery));
+  };
+  const restoreChaps = () => encoder.setFileChapters(file.path, null);
 
   // ── État lu depuis le store ────────────────────────────────────────────────
   let edits = $derived<FileTrackEdits>(encoder.trackEdits[file.path] ?? EMPTY_TRACK_EDITS);
@@ -1227,6 +1256,91 @@
       </li>
     {/each}
 
+    <!-- Chapitres (repliés par défaut, éditables en place) -->
+    {#if chapterRows.length > 0 || !readonly}
+      <li class="chap-block" class:chap-block--off={!chaptersKeep}>
+        <div class="chap-head">
+          <button
+            type="button"
+            class="chap-toggle"
+            aria-expanded={chaptersOpen}
+            onclick={() => (chaptersOpen = !chaptersOpen)}
+          >
+            <ChevronDown class="w-3 h-3 chap-chevron {chaptersOpen ? '' : 'chap-chevron--closed'}" />
+            <Bookmark class="w-3 h-3 opacity-70" />
+            Chapitres
+            <span class="count">{chapterRows.length}</span>
+            {#if chaptersEdited}<span class="chap-edited">édités</span>{/if}
+          </button>
+          <span class="chap-spacer"></span>
+          {#if chaptersEditable && chaptersEdited}
+            <button type="button" class="chap-edit-btn" onclick={restoreChaps} title="Revenir aux chapitres du fichier source">
+              <RotateCcw class="w-3 h-3" /> Rétablir
+            </button>
+          {/if}
+          {#if !readonly}
+            <label
+              class="chap-switch"
+              title={chaptersLockedByPreset
+                ? "Réglage imposé par le préréglage de ce fichier"
+                : "Conserver les chapitres dans la sortie (même réglage que dans Métadonnées)"}
+            >
+              <input
+                type="checkbox"
+                role="switch"
+                checked={chaptersKeep}
+                disabled={chaptersLockedByPreset}
+                onchange={(e) => setChaptersKeep(e.currentTarget.checked)}
+              />
+              <span>{chaptersKeep ? "Conservés" : "Supprimés"}</span>
+            </label>
+          {/if}
+        </div>
+        {#if chaptersOpen}
+          {#if !chaptersKeep}
+            <p class="note note--warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</p>
+          {/if}
+          {#if chapterRows.length > 0}
+            <ol class="chap-list">
+              {#each chapterRows as c, i (i)}
+                <li class="chap-row">
+                  <span class="chap-time">{formatTimecode(c.start_secs)}</span>
+                  <input
+                    type="text"
+                    class="chap-input"
+                    value={c.title}
+                    placeholder={chapterLabel("", i)}
+                    disabled={!chaptersEditable}
+                    aria-label="Titre du chapitre {i + 1}"
+                    onchange={(e) => renameChap(i, e.currentTarget.value)}
+                  />
+                  <button
+                    type="button"
+                    class="mini-btn"
+                    disabled={!chaptersEditable}
+                    onclick={() => removeChap(i)}
+                    aria-label="Supprimer le chapitre {i + 1}"
+                    title="Supprimer ce chapitre (le précédent absorbe sa durée)"
+                  >
+                    <Trash2 class="w-3 h-3" />
+                  </button>
+                </li>
+              {/each}
+            </ol>
+          {:else if chaptersEditable}
+            <div class="chap-gen">
+              <span>{chaptersEdited ? "Aucun chapitre." : "Aucun chapitre dans la source."} Un chapitre toutes les</span>
+              <input type="number" class="chap-num" min={MIN_GENERATE_MINUTES} step="1" bind:value={chapEvery} aria-label="Intervalle en minutes" />
+              <span>min</span>
+              <button type="button" class="chap-edit-btn" disabled={!chapIntervalOk} onclick={generateChap}>
+                Générer{chapIntervalOk ? ` (${generatedCount(file.duration_secs, chapEvery)})` : ""}
+              </button>
+            </div>
+          {/if}
+        {/if}
+      </li>
+    {/if}
+
     {#if audioRows.length === 0 && subRows.length === 0 && extRows.length === 0}
       <li class="note">Ce fichier ne contient ni piste audio ni sous-titres.</li>
     {/if}
@@ -2021,6 +2135,39 @@
     font-style: normal; color: var(--color-warning);
   }
   .note--warn :global(svg) { margin-top: 2px; }
+  .chap-block { list-style: none; margin-top: 6px; }
+  .chap-block--off .chap-list { opacity: 0.5; }
+  .chap-head { display: flex; align-items: center; gap: 8px; }
+  .chap-spacer { flex: 1; }
+  .chap-switch { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-2xs); color: var(--color-subtext); cursor: pointer; }
+  .chap-switch input { accent-color: var(--color-accent); }
+  .chap-input {
+    min-width: 0; flex: 1; padding: 1px 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
+    color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs); outline: none;
+  }
+  .chap-input:focus { border-color: var(--color-accent); }
+  .chap-gen { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .chap-num { width: 56px; padding: 1px 6px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-xs); }
+  .chap-edit-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 0 6px;
+    font-size: var(--fs-2xs); color: var(--color-accent); background: transparent; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent); border-radius: var(--radius-xs);
+  }
+  .chap-edit-btn:hover { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+  .chap-toggle {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px;
+    background: transparent; border: none; cursor: pointer;
+    font-size: var(--fs-xs); font-weight: 700; color: var(--color-subtext);
+  }
+  .chap-toggle:hover { color: var(--color-text); }
+  :global(.chap-chevron) { transition: transform calc(0.12s * var(--motion-scale, 1)); }
+  :global(.chap-chevron--closed) { transform: rotate(-90deg); }
+  .chap-edited { font-size: var(--fs-2xs); font-weight: 600; color: var(--color-accent); }
+  .chap-list { margin: 4px 0 0; padding: 0 0 0 4px; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; list-style: none; }
+  .chap-row { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .chap-time { min-width: 54px; font-variant-numeric: tabular-nums; }
+  .chap-title { min-width: 0; flex: 1; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .note { font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); padding: 2px 4px; }
 
   /* Menu contextuel : fixe, au-dessus du reste (le menu des fichiers est à 9962). */

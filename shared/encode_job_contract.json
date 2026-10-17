@@ -56,6 +56,7 @@
   "encoder_tag": "rencodex",
   "track_title_mode": "normalize",
   "chapters_mode": "remove",
+  "custom_chapters": null,
   "metadata_mode": "title_only",
   "source_title": "Film (source)",
   "attachments_mode": "keep",

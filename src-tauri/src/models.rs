@@ -453,6 +453,11 @@ pub struct EncodeJob {
     /// (`-map_chapters -1`). Toute autre valeur est traitée comme "keep".
     #[serde(default = "default_chapters_mode")]
     pub chapters_mode: String,
+    /// Chapitres édités à la main (renommés / supprimés / générés) : remplacent ceux de la source.
+    /// `None` = chapitres de la source, selon `chapters_mode`. `Some(vide)` = aucun chapitre.
+    /// Ignoré quand `chapters_mode == "remove"` (la suppression demandée l'emporte).
+    #[serde(default)]
+    pub custom_chapters: Option<Vec<ChapterInfo>>,
     /// Tags globaux du fichier de sortie :
     ///   "keep"       → tags de la source reportés (`-map_metadata 0`, défaut historique)
     ///   "clear"      → aucun tag global (`-map_metadata:g -1`)
