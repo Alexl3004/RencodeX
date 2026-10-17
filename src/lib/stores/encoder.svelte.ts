@@ -459,6 +459,8 @@ function createEncoder() {
     removeFiles,
     undoLastDelete,
     // Historique Annuler / Rétablir
+    /** L'historique enregistre-t-il en ce moment ? Non pendant un encodage, une analyse ou avec des fichiers en file. */
+    get historyActive() { historyVersion; return canRecord(); },
     get canUndo()   { historyVersion; return history.canUndo && canRecord(); },
     get canRedo()   { historyVersion; return history.canRedo && canRecord(); },
     get undoLabel() { historyVersion; return history.undoLabel; },
@@ -478,7 +480,16 @@ function createEncoder() {
     // Corrections d'un fichier recopiées sur les fichiers de même structure (saison d'épisodes)
     correctionsOf:             (path: string) => filesStore.correctionsOf(path),
     similarFiles:              (path: string) => filesStore.similarFiles(path),
-    applyCorrectionsToSimilar: (path: string) => { recordHistory("Corrections copiées sur les fichiers similaires"); return filesStore.applyCorrectionsToSimilar(path); },
+    similarPlan:               (path: string) => filesStore.similarPlan(path),
+    /**
+     * Recopie les corrections sur `onlyPaths` (ou tous les fichiers compatibles). UNE entrée d'historique
+     * pour tout le lot : Ctrl+Z (ou le bouton de la notification, via `historyId`) le défait d'un coup.
+     */
+    applyCorrectionsToSimilar: (path: string, onlyPaths?: readonly string[]) => {
+      const n = onlyPaths ? onlyPaths.length : filesStore.similarFiles(path).length;
+      const historyId = recordHistory(`Corrections copiées sur ${filesLabel(n)}`);
+      return { ...filesStore.applyCorrectionsToSimilar(path, onlyPaths), historyId };
+    },
     setGlobalCodecOverride:    filesStore.setGlobalCodecOverride,
     renameFile:                filesStore.renameFile,
     recomputeNames:            filesStore.recomputeNames,

@@ -6,8 +6,10 @@ import {
   collectCorrections,
   correctionLabels,
   findSameStructure,
+  planSameStructure,
   hasCorrections,
   type FileCorrections,
+  type SimilarPlan,
 } from "./sameStructure";
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
@@ -575,20 +577,30 @@ function createFilesStore() {
     return src ? findSameStructure(src, files, canSetContentKind) : [];
   }
 
+  /** Aperçu de « appliquer aux fichiers de même structure » : cibles, fichiers ignorés (et pourquoi). */
+  function similarPlan(path: string): SimilarPlan {
+    const src = files.find((x) => x.path === path);
+    return src ? planSameStructure(src, files, canSetContentKind) : { targets: [], blocked: [], different: [] };
+  }
+
   /**
    * Recopie les corrections de `sourcePath` sur chaque fichier de même structure (mêmes pistes audio /
    * sous-titres, mêmes index, mêmes codecs et langues), analysé et pas encore en file ni encodé.
+   * `onlyPaths` restreint la copie à ces fichiers (ceux que l'aperçu a laissés cochés).
    *
    * Seules les catégories corrigées sur la source sont recopiées : une catégorie intacte sur la
    * source laisse celle des cibles telle quelle. Une catégorie recopiée REMPLACE celle de la cible.
    */
-  function applyCorrectionsToSimilar(sourcePath: string): {
+  function applyCorrectionsToSimilar(sourcePath: string, onlyPaths?: readonly string[]): {
     targets: number;
     labels: string[];
     presetChanged: number;
   } {
     const c = correctionsOf(sourcePath);
-    const paths = similarFiles(sourcePath).map((f) => f.path);
+    const allowed = onlyPaths ? new Set(onlyPaths) : null;
+    const paths = similarFiles(sourcePath)
+      .filter((f) => !allowed || allowed.has(f.path))
+      .map((f) => f.path);
     const labels = correctionLabels(c);
     if (paths.length === 0 || !hasCorrections(c)) return { targets: 0, labels, presetChanged: 0 };
 
@@ -953,6 +965,7 @@ function createFilesStore() {
     setFileChapters,
     correctionsOf,
     similarFiles,
+    similarPlan,
     applyCorrectionsToSimilar,
     setGlobalCodecOverride,
     renameFile,

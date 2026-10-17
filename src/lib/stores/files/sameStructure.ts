@@ -122,3 +122,119 @@ export function correctionLabels(c: FileCorrections): string[] {
   if (typeof c.animation === "boolean") out.push("Animation / prise de vue réelle");
   return out;
 }
+
+// ── Aperçu avant application ─────────────────────────────────────────────────
+
+/** Pourquoi un fichier de même structure est laissé de côté. */
+export type BlockReason = "queued" | "encoding" | "done" | "unanalysed" | "other";
+
+/**
+ * Plan d'une application « même structure » : ce qui serait modifié, ce qui est ignoré (et pourquoi),
+ * et les fichiers dont les pistes sont tout simplement différentes (ils ne sont jamais concernés).
+ */
+export interface SimilarPlan {
+  /** Fichiers qui recevront les corrections. */
+  targets: AppFile[];
+  /** Fichiers de même structure mais non modifiables pour l'instant. */
+  blocked: { file: AppFile; reason: BlockReason }[];
+  /** Fichiers analysés dont les pistes audio / sous-titres diffèrent de la source. */
+  different: AppFile[];
+}
+
+/** Libellés courts des raisons d'exclusion (« 2 ignorés : en file / terminé »). */
+export const BLOCK_REASON_LABELS: Record<BlockReason, string> = {
+  queued: "en file",
+  encoding: "en cours d'encodage",
+  done: "terminé",
+  unanalysed: "non analysé",
+  other: "indisponible",
+};
+
+/** Ordre d'affichage des raisons. */
+const BLOCK_REASON_ORDER: readonly BlockReason[] = ["queued", "encoding", "done", "unanalysed", "other"];
+
+function blockReason(f: Pick<AppFile, "status">): BlockReason {
+  switch (f.status) {
+    case "queued": return "queued";
+    case "encoding": return "encoding";
+    case "done": return "done";
+    case "pending":
+    case "analysing": return "unanalysed";
+    default: return "other";
+  }
+}
+
+/**
+ * Classe chaque fichier (hors `source`) : cible, ignoré (même structure mais indisponible) ou de
+ * structure différente. Un fichier pas encore analysé n'a pas de pistes connues : il est « ignoré »
+ * plutôt que « différent », car il pourrait convenir une fois analysé.
+ */
+export function planSameStructure(
+  source: AppFile,
+  files: readonly AppFile[],
+  canTarget: (f: AppFile) => boolean,
+): SimilarPlan {
+  const plan: SimilarPlan = { targets: [], blocked: [], different: [] };
+  const sig = streamSignature(source.streams);
+  if (sig === "") return plan;
+  for (const f of files) {
+    if (f.path === source.path) continue;
+    if (f.status === "pending" || f.status === "analysing") {
+      plan.blocked.push({ file: f, reason: "unanalysed" });
+    } else if (streamSignature(f.streams) !== sig) {
+      plan.different.push(f);
+    } else if (canTarget(f)) {
+      plan.targets.push(f);
+    } else {
+      plan.blocked.push({ file: f, reason: blockReason(f) });
+    }
+  }
+  return plan;
+}
+
+/** Raisons présentes parmi les fichiers ignorés, avec leur effectif, dans un ordre stable. */
+export function blockedCounts(plan: Pick<SimilarPlan, "blocked">): { reason: BlockReason; label: string; count: number }[] {
+  return BLOCK_REASON_ORDER
+    .map((reason) => ({
+      reason,
+      label: BLOCK_REASON_LABELS[reason],
+      count: plan.blocked.filter((b) => b.reason === reason).length,
+    }))
+    .filter((r) => r.count > 0);
+}
+
+const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
+
+/** « 2 ignorés : en file / terminé » — chaîne vide s'il n'y a rien d'ignoré. */
+export function blockedSummary(plan: Pick<SimilarPlan, "blocked">): string {
+  const n = plan.blocked.length;
+  if (n === 0) return "";
+  const labels = blockedCounts(plan).map((r) => r.label).join(" / ");
+  return `${n} ${plural(n, "ignoré", "ignorés")} : ${labels}`;
+}
+
+/** « 11 fichiers concernés » ; « 9 fichiers sur 11 » quand une partie seulement est cochée. */
+export function previewHeadline(selected: number, total: number): string {
+  if (total === 0) return "Aucun fichier concerné";
+  if (selected === 0) return "Aucun fichier sélectionné";
+  if (selected === total) return `${selected} ${plural(selected, "fichier concerné", "fichiers concernés")}`;
+  return `${selected} ${plural(selected, "fichier", "fichiers")} sur ${total}`;
+}
+
+/**
+ * Catégories de corrections que l'application ÉCRASERAIT sur la cible : celles que la source recopie
+ * et que la cible a déjà définies pour elle-même. Vide = rien n'est perdu.
+ */
+export function overwrittenCorrections(src: FileCorrections, tgt: FileCorrections): string[] {
+  const both = <K extends keyof FileCorrections>(k: K) => src[k] !== undefined && tgt[k] !== undefined;
+  const overlap: FileCorrections = {};
+  if (both("selAudio")) overlap.selAudio = tgt.selAudio;
+  if (both("selSubs")) overlap.selSubs = tgt.selSubs;
+  if (both("audioOverrides")) overlap.audioOverrides = tgt.audioOverrides;
+  if (both("subOverrides")) overlap.subOverrides = tgt.subOverrides;
+  if (both("regionOverrides")) overlap.regionOverrides = tgt.regionOverrides;
+  if (both("trackEdits")) overlap.trackEdits = tgt.trackEdits;
+  if (both("contentKind")) overlap.contentKind = tgt.contentKind;
+  if (both("animation")) overlap.animation = tgt.animation;
+  return correctionLabels(overlap);
+}

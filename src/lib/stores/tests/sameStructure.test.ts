@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import {
   streamSignature, hasSameStructure, findSameStructure, collectCorrections,
   hasCorrections, correctionLabels, type CorrectionSources,
+  planSameStructure, blockedSummary, blockedCounts, previewHeadline, overwrittenCorrections,
 } from "../files/sameStructure";
 import { canSetContentKind } from "../files/presetAssign";
 import { filesStore } from "../files/files.store.svelte";
@@ -204,5 +205,139 @@ describe("filesStore.applyCorrectionsToSimilar", () => {
     filesStore.setFileTrackEdits("e01", edits());
     expect(filesStore.applyCorrectionsToSimilar("e01").targets).toBe(0);
     expect(filesStore.trackEdits["autre"]).toBeUndefined();
+  });
+});
+
+// ── Aperçu avant application ─────────────────────────────────────────────────
+
+describe("planSameStructure", () => {
+  const diffStreams = () => episodeStreams().slice(0, 3);
+
+  it("sépare cibles, fichiers ignorés (avec la raison) et structures différentes", () => {
+    const src = file("e01");
+    const plan = planSameStructure(src, [
+      src,
+      file("e02"),
+      file("e03", { status: "queued" }),
+      file("e04", { status: "done" }),
+      file("e05", { status: "encoding" }),
+      file("e06", { status: "pending", streams: [] }),
+      file("e07", { status: "analysing", streams: [] }),
+      file("autre", { streams: diffStreams() }),
+    ], canSetContentKind);
+
+    expect(plan.targets.map((f) => f.path)).toEqual(["e02"]);
+    expect(plan.blocked.map((b) => [b.file.path, b.reason])).toEqual([
+      ["e03", "queued"], ["e04", "done"], ["e05", "encoding"], ["e06", "unanalysed"], ["e07", "unanalysed"],
+    ]);
+    expect(plan.different.map((f) => f.path)).toEqual(["autre"]);
+  });
+
+  it("un fichier de structure différente est « différent » même s'il est terminé", () => {
+    const src = file("e01");
+    const plan = planSameStructure(src, [src, file("x", { status: "done", streams: diffStreams() })], canSetContentKind);
+    expect(plan.blocked).toEqual([]);
+    expect(plan.different.map((f) => f.path)).toEqual(["x"]);
+  });
+
+  it("renvoie un plan vide pour une source sans piste exploitable", () => {
+    const src = file("x", { streams: [st(0, "video", "h264", "")] });
+    expect(planSameStructure(src, [src, file("y")], () => true)).toEqual({ targets: [], blocked: [], different: [] });
+  });
+
+  it("est cohérent avec findSameStructure", () => {
+    const src = file("e01");
+    const all = [src, file("e02"), file("e03", { status: "queued" }), file("e04", { status: "done" })];
+    expect(planSameStructure(src, all, canSetContentKind).targets).toEqual(findSameStructure(src, all, canSetContentKind));
+  });
+});
+
+describe("blockedSummary / blockedCounts", () => {
+  const blocked = (...reasons: ("queued" | "done" | "encoding" | "unanalysed")[]) => ({
+    blocked: reasons.map((reason, i) => ({ file: file(`b${i}`), reason })),
+  });
+
+  it("résume « 2 ignorés : en file / terminé »", () => {
+    expect(blockedSummary(blocked("queued", "done"))).toBe("2 ignorés : en file / terminé");
+  });
+
+  it("dédoublonne les raisons, dans un ordre stable, et accorde le singulier", () => {
+    expect(blockedSummary(blocked("done", "queued", "done"))).toBe("3 ignorés : en file / terminé");
+    expect(blockedSummary(blocked("encoding"))).toBe("1 ignoré : en cours d'encodage");
+  });
+
+  it("est vide sans fichier ignoré", () => {
+    expect(blockedSummary(blocked())).toBe("");
+    expect(blockedCounts(blocked())).toEqual([]);
+  });
+
+  it("compte chaque raison", () => {
+    expect(blockedCounts(blocked("done", "queued", "done")).map((r) => [r.reason, r.count])).toEqual([["queued", 1], ["done", 2]]);
+  });
+});
+
+describe("previewHeadline", () => {
+  it("accorde et distingue sélection complète / partielle / vide", () => {
+    expect(previewHeadline(11, 11)).toBe("11 fichiers concernés");
+    expect(previewHeadline(1, 1)).toBe("1 fichier concerné");
+    expect(previewHeadline(9, 11)).toBe("9 fichiers sur 11");
+    expect(previewHeadline(1, 11)).toBe("1 fichier sur 11");
+    expect(previewHeadline(0, 11)).toBe("Aucun fichier sélectionné");
+    expect(previewHeadline(0, 0)).toBe("Aucun fichier concerné");
+  });
+});
+
+describe("overwrittenCorrections", () => {
+  it("ne liste que les catégories recopiées ET déjà définies sur la cible", () => {
+    const src = { selAudio: ["jpn"], trackEdits: edits(), contentKind: "anime" as const };
+    const tgt = { selAudio: ["fre"], subOverrides: { "4": "eng" } };
+    expect(overwrittenCorrections(src, tgt)).toEqual(["Pistes audio / sous-titres choisies"]);
+  });
+
+  it("est vide quand la cible n'a rien en commun avec la source", () => {
+    expect(overwrittenCorrections({ trackEdits: edits() }, { contentKind: "movie" as const })).toEqual([]);
+    expect(overwrittenCorrections({ trackEdits: edits() }, {})).toEqual([]);
+  });
+
+  it("gère les booléens (animation à false inclus)", () => {
+    expect(overwrittenCorrections({ animation: true }, { animation: false })).toEqual(["Animation / prise de vue réelle"]);
+  });
+});
+
+describe("filesStore.applyCorrectionsToSimilar — sélection restreinte", () => {
+  beforeEach(() => {
+    filesStore.clearAll();
+    for (const p of ["e01", "e02", "e03", "e04"]) filesStore.clearFileLangSel(p);
+    filesStore.files = [file("e01"), file("e02"), file("e03"), file("e04")];
+    filesStore.setFileTrackEdits("e01", edits());
+  });
+
+  it("ne modifie que les fichiers demandés", () => {
+    const r = filesStore.applyCorrectionsToSimilar("e01", ["e02", "e04"]);
+    expect(r.targets).toBe(2);
+    expect(filesStore.trackEdits["e02"]).toEqual(edits());
+    expect(filesStore.trackEdits["e04"]).toEqual(edits());
+    expect(filesStore.trackEdits["e03"]).toBeUndefined();
+  });
+
+  it("ignore un chemin demandé qui n'est pas de même structure ou plus éligible", () => {
+    filesStore.files = [file("e01"), file("e02", { status: "done" }), file("e03", { streams: episodeStreams().slice(0, 3) })];
+    const r = filesStore.applyCorrectionsToSimilar("e01", ["e02", "e03", "inconnu"]);
+    expect(r.targets).toBe(0);
+    expect(filesStore.trackEdits["e02"]).toBeUndefined();
+    expect(filesStore.trackEdits["e03"]).toBeUndefined();
+  });
+
+  it("une liste vide ne modifie rien ; sans liste, tous les fichiers compatibles le sont", () => {
+    expect(filesStore.applyCorrectionsToSimilar("e01", []).targets).toBe(0);
+    expect(filesStore.trackEdits["e02"]).toBeUndefined();
+    expect(filesStore.applyCorrectionsToSimilar("e01").targets).toBe(3);
+  });
+
+  it("similarPlan reflète les mêmes cibles que l'application", () => {
+    filesStore.files = [file("e01"), file("e02"), file("e03", { status: "queued" }), file("e04", { status: "done" })];
+    const plan = filesStore.similarPlan("e01");
+    expect(plan.targets.map((f) => f.path)).toEqual(["e02"]);
+    expect(blockedSummary(plan)).toBe("2 ignorés : en file / terminé");
   });
 });

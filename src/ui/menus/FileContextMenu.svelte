@@ -51,6 +51,8 @@
     onerror: (file: AppFile, x: number, y: number) => void;
     /** Appel pour ouvrir le rapport de vérification détaillé (fichier encodé avec rapport). */
     onverify: (file: AppFile) => void;
+    /** « Appliquer ces corrections aux fichiers de même structure » : ouvre l'aperçu (SimilarApplyModal). */
+    onsimilar: (file: AppFile, x: number, y: number) => void;
     /** Un fichier .srt / .ass vient d'être choisi : ouvre la fenêtre de vérification (langue, titre, décalage). */
     onaddsub: (file: AppFile, subPath: string) => void;
     /** « Mettre en premier » / « en dernier » : déplace le fichier dans la file. */
@@ -62,7 +64,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, onverify, onaddsub,
+    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, onverify, onsimilar, onaddsub,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast,
   }: Props = $props();
 
@@ -702,10 +704,10 @@
         tabindex="-1"
         disabled={!similarState.canApply}
         title={similarState.title}
-        onclick={() => similarState.apply(onclose)}
+        onclick={() => similarState.open(onclose, onsimilar)}
       >
         <CopyCheck class="w-3.5 h-3.5 shrink-0" />
-        <span class="ctx-item-label">Appliquer ces corrections aux fichiers de même structure</span>
+        <span class="ctx-item-label">Appliquer ces corrections aux fichiers de même structure…</span>
         <span class="ctx-ext-sub-count">{similarState.count}</span>
       </button>
     {/if}

@@ -21,6 +21,7 @@
   import { chapterActions, type ChapterAction } from "$lib/fileTable/chapterActions.svelte";
   import ExternalSubModal from "$components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
+  import SimilarApplyModal from "$components/modals/SimilarApplyModal.svelte";
   import FileTableHeader from "$components/fileTable/FileTableHeader.svelte";
   import FileRow from "$components/fileTable/FileRow.svelte";
   import EmptyState from "$components/fileTable/EmptyState.svelte";
@@ -588,6 +589,11 @@
   let errorPosition = $state<Pos | null>(null);
   let errorFile = $derived(byPath(errorPath));
 
+  // Aperçu « appliquer aux fichiers de même structure » (ouvert depuis le menu clic droit)
+  let similarPath = $state<string | null>(null);
+  let similarPosition = $state<Pos | null>(null);
+  let similarFile = $derived(byPath(similarPath));
+
   // Menu clic droit — l'état interne est délégué à FileContextMenu
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
 </script>
@@ -625,6 +631,14 @@
   />
 {/if}
 
+{#if similarFile && similarPosition}
+  <SimilarApplyModal
+    file={similarFile}
+    position={similarPosition}
+    onclose={() => { similarPath = null; similarPosition = null; }}
+  />
+{/if}
+
 {#if addSubFile && addSubSource}
   <ExternalSubModal
     file={addSubFile}
@@ -650,6 +664,7 @@
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
   onverify={(file) => verifyReportUi.open(file.path)}
+  onsimilar={(file, x, y) => { similarPath = file.path; similarPosition = { x, y }; }}
   onaddsub={(file, subPath) => { addSubPath = file.path; addSubSource = subPath; }}
   onthumbnail={(file, x, y) => {
     thumbPath       = file.path;
