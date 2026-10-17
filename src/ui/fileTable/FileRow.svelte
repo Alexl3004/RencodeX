@@ -21,6 +21,7 @@
   import QualityBadge from "$components/verify/QualityBadge.svelte";
   import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
+  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { AlertTriangle, CircleCheck, SlidersHorizontal, FolderOpen, RotateCcw, ChevronRight } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
@@ -200,7 +201,7 @@
           class="chevron {expanded ? 'chevron--open' : ''}"
           aria-expanded={expanded}
           aria-label={expanded ? "Replier les pistes" : "Déplier les pistes"}
-          title={expanded ? "Replier les pistes" : "Pistes du fichier"}
+          title={withShortcut(expanded ? "Replier les pistes" : "Pistes du fichier", "file-expand")}
           onpointerdown={(e) => e.stopPropagation()}
           onclick={(e) => { e.stopPropagation(); ontoggleexpand(file); }}
           ondblclick={(e) => e.stopPropagation()}

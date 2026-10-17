@@ -29,6 +29,7 @@ export type ShortcutId =
   | "deselect-all"
   | "delete-selected"
   | "clear-session"
+  | "undo-clear-session"
   | "file-info"
   | "file-thumbnail"
   | "file-ffmpeg"
@@ -36,7 +37,8 @@ export type ShortcutId =
   | "file-menu"
   | "file-encode"
   | "file-retry"
-  | "file-open-output";
+  | "file-open-output"
+  | "file-expand";
 
 export type ShortcutDef = {
   id: ShortcutId;
@@ -55,6 +57,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "focus-search",    group: "Fichiers",   description: "Rechercher / filtrer (champ de l'onglet actif)",  binding: { ctrl: true, key: "f" } },
   { id: "delete-selected", group: "Fichiers",   description: "Supprimer le(s) fichier(s) sélectionné(s)", binding: { key: "Delete" } },
   { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },
+  { id: "undo-clear-session", group: "Fichiers", description: "Annuler « Vider la session » (restaure la liste)", binding: { ctrl: true, key: "z" } },
   { id: "rename-file",     group: "Fichiers",   description: "Renommer le fichier focalisé (inline)",      binding: { key: "F2" } },
   { id: "select-all",      group: "Fichiers",   description: "Tout sélectionner (onglet Accueil)",         binding: { ctrl: true, key: "a" } },
   { id: "deselect-all",    group: "Fichiers",   description: "Tout désélectionner",                        binding: { ctrl: true, shift: true, key: "a" } },
@@ -75,6 +78,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-ffmpeg",    group: "Sélection clavier (liste de fichiers)", description: "Afficher la commande FFmpeg",          binding: { key: "f" } },
   { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer le fichier (fenêtre)",         binding: { key: "r" } },
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
+  { id: "file-expand",    group: "Sélection clavier (liste de fichiers)", description: "Déplier / replier les pistes de la ligne",             binding: { key: "p" } },
   // Actions d'ÉTAT : les mêmes que l'en-tête du menu clic droit, sur le fichier focalisé — ou sur
   // toute la sélection s'il en fait partie. Sans effet quand l'action n'existe pas pour son état.
   // « R » étant déjà « Renommer », « Réessayer » prend Maj+R.

@@ -447,6 +447,13 @@
     };
   }
 
+  // Déplie / replie le panneau de pistes de la ligne focalisée (comme le chevron).
+  function toggleExpandFocused() {
+    const t = focusedRow();
+    if (!t || t.file.streams.length === 0) return;
+    toggleRowExpand(t.file);
+  }
+
   function openMenuFocused() {
     const t = focusedRow();
     if (!t) return;
@@ -494,6 +501,7 @@
       "shortcut:file-ffmpeg": openFfmpegFocused,
       "shortcut:file-rename": openRenameFocused,
       "shortcut:file-menu": openMenuFocused,
+      "shortcut:file-expand": toggleExpandFocused,
       "shortcut:file-state": onStateShortcut,
     };
     const onKeyNav = (e: KeyboardEvent) => handleKeyboardNav(e);

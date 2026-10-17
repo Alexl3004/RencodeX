@@ -88,3 +88,43 @@ describe("filterRows", () => {
     expect(filterRows(rows, "encode", "film")).toHaveLength(0);
   });
 });
+
+// ─── Sous-titre configurable ────────────────────────────────────────────────
+import {
+  buildSubline, sanitizeSublineFields, DEFAULT_SUBLINE_FIELDS, qualityLabel,
+} from "../files/encodedFiles";
+
+describe("sous-titre configurable", () => {
+  const sub: EncodedFileRow = {
+    name: "a.mkv", original_mb: 4000, encoded_mb: 1500, ratio_pct: 62.5, duration_s: 6000, encode_secs: 3000,
+    encoded_at: "2026-10-17T18:43:00Z", crf: 28, preset: "slow", video_mode: "encode",
+    quality_metric: "vmaf", quality_score: 96.44,
+  };
+  const fmt = {
+    shortDate: () => "17/10 18:43", duration: (s: number) => `${s}s`,
+    size: (mb: number) => `${mb}MB`, gain: (r: number) => `-${r}%`,
+  };
+
+  it("défaut = ancien sous-titre (réglage · date · temps · vitesse)", () => {
+    expect(buildSubline(sub, DEFAULT_SUBLINE_FIELDS, fmt)).toBe("CRF 28 · SLOW · 17/10 18:43 · 3000s · 2×");
+  });
+  it("respecte l'ordre canonique, pas l'ordre de sélection", () => {
+    expect(buildSubline(sub, ["quality", "size", "settings"], fmt)).toBe("CRF 28 · SLOW · 4000MB → 1500MB · VMAF 96.4");
+  });
+  it("omet les informations indisponibles", () => {
+    const legacy = { ...sub, encode_secs: 0, quality_metric: null, quality_score: null };
+    expect(buildSubline(legacy, ["encode_time", "speed", "quality", "date"], fmt)).toBe("17/10 18:43");
+  });
+  it("aucun champ → chaîne vide", () => {
+    expect(buildSubline(sub, [], fmt)).toBe("");
+  });
+  it("sanitize : ids inconnus / doublons écartés, entrée invalide → défaut", () => {
+    expect(sanitizeSublineFields(["gain", "gain", "nope", 3, "date"])).toEqual(["date", "gain"]);
+    expect(sanitizeSublineFields("x")).toEqual([...DEFAULT_SUBLINE_FIELDS]);
+    expect(sanitizeSublineFields([])).toEqual([]);
+  });
+  it("qualityLabel : SSIM à 3 décimales", () => {
+    expect(qualityLabel({ quality_metric: "ssim", quality_score: 0.98213 })).toBe("SSIM 0.982");
+    expect(qualityLabel({ quality_metric: null, quality_score: null })).toBeNull();
+  });
+});

@@ -10,6 +10,8 @@
     SlidersHorizontal,
     Award,
     Search,
+    ListPlus,
+    Check,
   } from "@lucide/svelte";
   import { formatSize } from "$lib/utils";
   import {
@@ -20,10 +22,14 @@
     formatSpeed,
     settingsLabel,
     isLegacy,
+    SUBLINE_FIELDS,
+    DEFAULT_SUBLINE_FIELDS,
+    buildSubline,
     type EncodedFileRow,
     type ModeFilter,
   } from "$lib/stores/files/encodedFiles";
 
+  import { sublineFields } from "$lib/stores/app/sublineFields.store.svelte";
   let { loaded, rows }: { loaded: boolean; rows: EncodedFileRow[] } = $props();
 
   // ── Agrégats ────────────────────────────────────────────────────────────
@@ -92,17 +98,27 @@
   function gain(r: number): string {
     return r >= 0 ? `−${r.toFixed(1)}%` : `+${Math.abs(r).toFixed(1)}%`;
   }
-  /** Détails sous le nom du fichier quand la largeur ne permet pas toutes les colonnes. */
+  /** Détails sous le nom du fichier : champs choisis dans le menu « Détails ». */
   function subLine(r: EncodedFileRow): string {
-    const parts = [settingsLabel(r), shortDate(r.encoded_at)];
-    if (r.encode_secs > 0) parts.push(formatDuration(r.encode_secs));
-    const sp = speedX(r);
-    if (sp != null) parts.push(formatSpeed(sp));
-    return parts.join(" · ");
+    return buildSubline(r, sublineFields.fields, { shortDate, duration: formatDuration, size: formatSize, gain });
   }
+
+  // Menu « Détails » (informations sous le nom).
+  let detailsOpen = $state(false);
+  let detailsEl = $state<HTMLDivElement | null>(null);
+  function onWindowPointer(e: PointerEvent) {
+    if (detailsOpen && detailsEl && !detailsEl.contains(e.target as Node)) detailsOpen = false;
+  }
+  const sublineIsDefault = $derived(
+    !sublineFields.always &&
+      sublineFields.fields.length === DEFAULT_SUBLINE_FIELDS.length &&
+      DEFAULT_SUBLINE_FIELDS.every((f) => sublineFields.has(f)),
+  );
   const arrow = (active: boolean, dir: "asc" | "desc") =>
     active ? (dir === "asc" ? "↑" : "↓") : "↕";
 </script>
+
+<svelte:window onpointerdown={onWindowPointer} onkeydown={(e) => { if (e.key === "Escape" && detailsOpen) detailsOpen = false; }} />
 
 <section class="content-section">
   <header class="section-header">
@@ -288,10 +304,55 @@
             bind:value={query}
           />
         </label>
+        <div class="details" bind:this={detailsEl}>
+          <button
+            type="button"
+            class="chip details-btn {detailsOpen ? 'chip--active' : ''}"
+            aria-haspopup="true"
+            aria-expanded={detailsOpen}
+            title="Choisir les informations affichées sous le nom du fichier"
+            onclick={() => (detailsOpen = !detailsOpen)}
+          >
+            <ListPlus class="w-3 h-3" /> Détails
+          </button>
+          {#if detailsOpen}
+            <div class="details-menu" role="group" aria-label="Informations sous le nom du fichier">
+              <span class="details-title">Sous le nom du fichier</span>
+              {#each SUBLINE_FIELDS as f (f.id)}
+                <button
+                  type="button"
+                  class="details-item"
+                  role="checkbox"
+                  aria-checked={sublineFields.has(f.id)}
+                  onclick={() => sublineFields.toggle(f.id)}
+                >
+                  <span class="details-check">{#if sublineFields.has(f.id)}<Check class="w-3 h-3" />{/if}</span>
+                  <span class="details-label">{f.label}</span>
+                  <span class="details-example">{f.example}</span>
+                </button>
+              {/each}
+              <div class="details-sep"></div>
+              <button
+                type="button"
+                class="details-item"
+                role="checkbox"
+                aria-checked={sublineFields.always}
+                onclick={() => sublineFields.setAlways(!sublineFields.always)}
+                title="Sinon, il n'apparaît que lorsque le panneau est étroit"
+              >
+                <span class="details-check">{#if sublineFields.always}<Check class="w-3 h-3" />{/if}</span>
+                <span class="details-label">Toujours afficher</span>
+              </button>
+              {#if !sublineIsDefault}
+                <button type="button" class="details-reset" onclick={() => sublineFields.reset()}>Réinitialiser</button>
+              {/if}
+            </div>
+          {/if}
+        </div>
       </div>
 
       <div class="table-wrap table-wrap--tall">
-        <table class="tbl tbl--files">
+        <table class="tbl tbl--files" class:tbl--subline-always={sublineFields.always}>
           <thead>
             <tr>
               <th class="th-left">Fichier</th>
@@ -308,7 +369,7 @@
               <tr>
                 <td class="td-name" title={r.name}>
                   <span class="name-main">{r.name}</span>
-                  <span class="name-sub">{subLine(r)}</span>
+                  {#if subLine(r)}<span class="name-sub">{subLine(r)}</span>{/if}
                 </td>
                 <td class="td-date col-wide">{shortDate(r.encoded_at)}</td>
                 <td class="td-text col-wide {isLegacy(r) ? 'td-muted' : ''}"
@@ -673,6 +734,39 @@
     color: var(--color-text);
     background: color-mix(in srgb, var(--color-muted) 30%, transparent);
   }
+
+
+  /* Menu « Détails » */
+  .details { position: relative; }
+  .details-btn { display: inline-flex; align-items: center; gap: 5px; }
+  .details-menu {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 270px; padding: 4px;
+    display: flex; flex-direction: column; gap: 1px;
+    background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  }
+  .details-title { padding: 4px 8px; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-subtext2); }
+  .details-item {
+    display: flex; align-items: center; gap: 8px; padding: 4px 8px; text-align: left; cursor: pointer;
+    font-size: var(--fs-xs); color: var(--color-text); background: transparent; border: none; border-radius: var(--radius-xs);
+  }
+  .details-item:hover { background: color-mix(in srgb, var(--color-muted) 30%, transparent); }
+  .details-check {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px;
+    color: var(--color-accent); border: 1px solid var(--color-border); border-radius: 3px;
+  }
+  .details-item[aria-checked="true"] .details-check { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+  .details-label { flex: 1; }
+  .details-example { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .details-sep { height: 1px; margin: 3px 0; background: var(--color-border); }
+  .details-reset {
+    margin: 2px 4px 2px auto; padding: 1px 8px; font-size: var(--fs-2xs); color: var(--color-accent); cursor: pointer;
+    background: transparent; border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent); border-radius: var(--radius-xs);
+  }
+  /* « Toujours afficher » : le sous-titre apparaît aussi en mode large. */
+  .tbl--subline-always .name-main,
+  .tbl--subline-always .name-sub { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .tbl--subline-always .name-sub { margin-top: 2px; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   /* ── Responsive (largeur du panneau, pas de la fenêtre) ───────────────── */
   /* < 760 px : on masque les colonnes secondaires (Date, Réglage, Encodage, Vitesse)

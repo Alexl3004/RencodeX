@@ -146,3 +146,87 @@ export function filterRows(rows: EncodedFileRow[], mode: ModeFilter, query: stri
       (q === "" || r.name.toLowerCase().includes(q)),
   );
 }
+
+// ─── Sous-titre sous le nom (onglet « Fichiers & réglages ») ─────────────────
+// Les informations affichées sous le nom d'un fichier sont configurables : l'utilisateur coche
+// celles qu'il veut. L'ordre d'affichage est celui de `SUBLINE_FIELDS`.
+
+export type SublineFieldId =
+  | "settings" | "date" | "encode_time" | "speed"
+  | "size" | "gain" | "source_duration" | "quality" | "mode";
+
+export interface SublineField {
+  id: SublineFieldId;
+  label: string;
+  /** Exemple affiché dans le menu de configuration. */
+  example: string;
+}
+
+export const SUBLINE_FIELDS: readonly SublineField[] = [
+  { id: "settings",        label: "Réglage",            example: "CRF 28 · SLOW" },
+  { id: "mode",            label: "Mode vidéo",         example: "Encodage / Copie" },
+  { id: "date",            label: "Date d'encodage",    example: "17/10 18:43" },
+  { id: "encode_time",     label: "Temps d'encodage",   example: "12m 04s" },
+  { id: "speed",           label: "Vitesse",            example: "2.4×" },
+  { id: "size",            label: "Taille",             example: "4.2 Go → 1.6 Go" },
+  { id: "gain",            label: "Gain",               example: "−61.9%" },
+  { id: "source_duration", label: "Durée de la vidéo",  example: "1h 42m" },
+  { id: "quality",         label: "Qualité (VMAF/SSIM)", example: "VMAF 96.4" },
+];
+
+/** Affichage par défaut : identique à l'ancien sous-titre figé. */
+export const DEFAULT_SUBLINE_FIELDS: readonly SublineFieldId[] = ["settings", "date", "encode_time", "speed"];
+
+const SUBLINE_IDS = new Set<string>(SUBLINE_FIELDS.map((f) => f.id));
+
+/**
+ * Valide une liste lue du stockage / d'un import : ids inconnus et doublons écartés,
+ * remise dans l'ordre canonique. Entrée invalide (pas un tableau) → défaut ; liste vide = rien.
+ */
+export function sanitizeSublineFields(raw: unknown): SublineFieldId[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_SUBLINE_FIELDS];
+  const wanted = new Set(raw.filter((x): x is string => typeof x === "string" && SUBLINE_IDS.has(x)));
+  return SUBLINE_FIELDS.filter((f) => wanted.has(f.id)).map((f) => f.id);
+}
+
+export interface SublineFormat {
+  shortDate: (iso: string) => string;
+  duration: (secs: number) => string;
+  size: (mb: number) => string;
+  gain: (ratioPct: number) => string;
+}
+
+/** Libellé de qualité : « VMAF 96.4 » / « SSIM 0.982 » ; null si non calculée. */
+export function qualityLabel(r: Pick<EncodedFileRow, "quality_metric" | "quality_score">): string | null {
+  if (r.quality_score == null || !Number.isFinite(r.quality_score) || !r.quality_metric) return null;
+  const metric = r.quality_metric.toUpperCase();
+  return `${metric} ${metric === "SSIM" ? r.quality_score.toFixed(3) : r.quality_score.toFixed(1)}`;
+}
+
+/** Construit le sous-titre d'une ligne ; les informations indisponibles sont simplement omises. */
+export function buildSubline(
+  r: EncodedFileRow,
+  fields: readonly SublineFieldId[],
+  fmt: SublineFormat,
+): string {
+  const on = new Set(fields);
+  const parts: string[] = [];
+  for (const f of SUBLINE_FIELDS) {
+    if (!on.has(f.id)) continue;
+    switch (f.id) {
+      case "settings": parts.push(settingsLabel(r)); break;
+      case "mode":
+        if (r.video_mode === "copy") parts.push("Copie");
+        else if (r.video_mode === "encode") parts.push("Encodage");
+        break;
+      case "date": parts.push(fmt.shortDate(r.encoded_at)); break;
+      case "encode_time": if (r.encode_secs > 0) parts.push(fmt.duration(r.encode_secs)); break;
+      case "speed": { const sp = speedX(r); if (sp != null) parts.push(formatSpeed(sp)); break; }
+      case "size": parts.push(`${fmt.size(r.original_mb)} → ${fmt.size(r.encoded_mb)}`); break;
+      case "gain": parts.push(fmt.gain(r.ratio_pct)); break;
+      case "source_duration": if (r.duration_s > 0) parts.push(fmt.duration(r.duration_s)); break;
+      case "quality": { const q = qualityLabel(r); if (q) parts.push(q); break; }
+    }
+  }
+  return parts.join(" · ");
+}

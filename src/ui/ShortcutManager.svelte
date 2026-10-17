@@ -190,11 +190,20 @@
       if (encoder.encoding || encoder.extractingSubs) return false;
       window.dispatchEvent(new CustomEvent("shortcut:clear-session"));
     },
+    "undo-clear-session": () => {
+      // TopBar détient l'instantané : il répond `handled` seulement s'il y a bien quelque chose à
+      // restaurer (sinon la touche n'est pas consommée).
+      if (encoder.encoding) return false;
+      const detail = { handled: false };
+      window.dispatchEvent(new CustomEvent("shortcut:undo-clear-session", { detail }));
+      return detail.handled ? undefined : false;
+    },
     "file-info":      () => fileAction("file-info"),
     "file-thumbnail": () => fileAction("file-thumbnail"),
     "file-ffmpeg":    () => fileAction("file-ffmpeg"),
     "file-rename":    () => fileAction("file-rename"),
     "file-menu":      () => fileAction("file-menu"),
+    "file-expand":    () => fileAction("file-expand"),
     "file-encode":      () => stateFileAction("file-encode"),
     "file-retry":       () => stateFileAction("file-retry"),
     "file-open-output": () => stateFileAction("file-open-output"),
