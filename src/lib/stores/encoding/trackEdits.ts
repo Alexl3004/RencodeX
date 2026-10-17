@@ -203,6 +203,26 @@ export function setIncluded(
   return patchEdit(t, index, { included: on === auto.has(index) ? undefined : on });
 }
 
+/**
+ * Changement de langue d'UNE piste : la règle de langue (`autoIncludedIndexes`) change avec elle,
+ * donc une piste cochée à la main ou par la règle pourrait sortir de la sortie sans que
+ * l'utilisateur l'ait demandé. On fige donc l'état voulu (`on`) par rapport à la NOUVELLE règle :
+ * si `on` coïncide avec ce que la nouvelle langue donnerait, la correction est retirée.
+ */
+export function keepIncludedOnLangChange(
+  t: FileTrackEdits,
+  streams: readonly StreamInfo[],
+  kind: TrackKind,
+  index: number,
+  on: boolean,
+  selected: ReadonlySet<string>,
+  langOverrides: Readonly<Record<string, string>> | undefined,
+  newLang: string,
+): FileTrackEdits {
+  const nextOverrides = { ...(langOverrides ?? {}), [index]: newLang };
+  return setIncluded(t, index, on, autoIncludedIndexes(streams, kind, selected, nextOverrides));
+}
+
 /** Rend toutes les cases d'un type à la règle automatique. */
 export function clearIncluded(t: FileTrackEdits, streams: readonly StreamInfo[], kind: TrackKind): FileTrackEdits {
   let next = t;

@@ -15,6 +15,10 @@ export interface RowDragOptions {
   isBlocked: () => boolean;
   /** Appelé au relâchement sur une autre ligne. */
   onDrop: (fromPath: string, toPath: string) => void;
+  /** Sélecteur des éléments déposables (défaut : les lignes de fichiers). */
+  itemSelector?: string;
+  /** Clé `dataset` portant l'identifiant de l'élément (défaut : `filePath`). */
+  itemKey?: string;
 }
 
 export class RowDragController {
@@ -71,8 +75,8 @@ export class RowDragController {
     }
     e.preventDefault();
     const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-    const row = el?.closest<HTMLElement>("tr[data-file-path]");
-    const path = row?.dataset.filePath;
+    const row = el?.closest<HTMLElement>(this.#opts.itemSelector ?? "tr[data-file-path]");
+    const path = row?.dataset[this.#opts.itemKey ?? "filePath"];
     if (path && path !== this.dragOverPath) this.dragOverPath = path;
   };
 

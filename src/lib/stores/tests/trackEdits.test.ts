@@ -22,6 +22,7 @@ const {
   setIncluded,
   cloneTrackEdits,
   includedIndexes,
+  keepIncludedOnLangChange,
   isEmptyTrackEdits,
   moveItem,
   normalizeTrackEdits,
@@ -325,5 +326,38 @@ describe("détails techniques d'une piste", () => {
     expect(lines).toContainEqual({ label: "Canaux", value: "6 (5.1(side))" });
     expect(lines).toContainEqual({ label: "Débit", value: "640 kb/s" });
     expect(lines).toContainEqual({ label: "Défaut (source)", value: "oui" });
+  });
+});
+
+describe("keepIncludedOnLangChange", () => {
+  const sel = new Set(["fre"]);
+
+  it("garde une piste incluse quand sa nouvelle langue n'est pas cochée (correction figée)", () => {
+    // piste 2 « fre » incluse par la règle ; elle devient « eng » (non cochée) mais doit rester incluse
+    const next = keepIncludedOnLangChange(none(), STREAMS, "audio", 2, true, sel, undefined, "eng");
+    expect(next.edits["2"]?.included).toBe(true);
+  });
+
+  it("garde une piste exclue quand sa nouvelle langue est cochée", () => {
+    // piste 1 « jpn » exclue ; elle devient « fre » (cochée) mais doit rester exclue
+    const next = keepIncludedOnLangChange(none(), STREAMS, "audio", 1, false, sel, undefined, "fre");
+    expect(next.edits["1"]?.included).toBe(false);
+  });
+
+  it("ne crée aucune correction quand l'état voulu suit déjà la nouvelle règle", () => {
+    const next = keepIncludedOnLangChange(none(), STREAMS, "audio", 1, true, sel, undefined, "fre");
+    expect(next.edits["1"]).toBeUndefined();
+  });
+
+  it("retire une ancienne case manuelle devenue inutile", () => {
+    const before = patchEdit(none(), 2, { included: false });
+    const next = keepIncludedOnLangChange(before, STREAMS, "audio", 2, false, sel, undefined, "eng");
+    expect(next.edits["2"]).toBeUndefined();
+  });
+
+  it("tient compte des autres corrections de langue du fichier", () => {
+    // piste 1 déjà corrigée en « fre » : seule la piste 3 change ici
+    const next = keepIncludedOnLangChange(none(), STREAMS, "audio", 3, true, sel, { "1": "fre" }, "fre");
+    expect(next.edits["3"]).toBeUndefined();
   });
 });
