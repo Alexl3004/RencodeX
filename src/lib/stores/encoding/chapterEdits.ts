@@ -1,6 +1,7 @@
 // chapterEdits.ts
-// Édition des chapitres d'un fichier : renommer, supprimer, ou en générer toutes les N minutes
-// quand la source n'en a pas. Pur (aucune dépendance Svelte / Tauri) → testable seul.
+// Édition des chapitres d'un fichier : renommer, supprimer, ajouter à un timecode précis, décaler un début,
+// fusionner avec le suivant, importer / exporter en texte, ou en générer toutes les N minutes quand la
+// source n'en a pas. Pur (aucune dépendance Svelte / Tauri) → testable seul.
 //
 // ⚠ Pendant Rust : `chapters_ffmetadata`, `chapters_map_arg` et `active_custom_chapters` dans
 //   `services/media/metadata_args.rs`. Même sémantique des deux côtés :
@@ -144,4 +145,191 @@ export function generateChapters(durationSecs: number, everyMinutes: number): Ch
     out.push({ start_secs: round3(i * step), end_secs: 0, title: `Chapitre ${i + 1}` });
   }
   return relinkChapters(out, durationSecs);
+}
+
+// ── Ajout, décalage, fusion ─────────────────────────────────────────────────────────────────────
+
+/** Écart minimal (s) entre deux débuts de chapitres : en dessous, ils seraient confondus. */
+export const MIN_CHAPTER_GAP = 0.001;
+
+/**
+ * Lit un timecode saisi à la main : `90`, `1:30`, `01:02:03`, `1:02:03.250`, `12:03,5`.
+ * Renvoie des secondes (arrondies à la milliseconde) ou `null` si la saisie est invalide.
+ */
+export function parseTimecode(text: string): number | null {
+  const m = /^(\d+)(?::(\d{1,2}))?(?::(\d{1,2}))?(?:[.,](\d{1,3})\d*)?$/.exec(text.trim());
+  if (!m) return null;
+  const parts = [m[1], m[2], m[3]].filter((p) => p !== undefined).map(Number);
+  // « 1:30 » = 1 min 30 s ; « 1:02:03 » = 1 h 2 min 3 s ; « 90 » = 90 s.
+  let secs = 0;
+  if (parts.length === 1) secs = parts[0];
+  else if (parts.length === 2) {
+    if (parts[1] >= 60) return null;
+    secs = parts[0] * 60 + parts[1];
+  } else {
+    if (parts[1] >= 60 || parts[2] >= 60) return null;
+    secs = parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  const frac = m[4] ? Number(`0.${m[4]}`) : 0;
+  const total = round3(secs + frac);
+  return Number.isFinite(total) ? total : null;
+}
+
+/** « 1:02:03.250 » : timecode complet à la milliseconde (champ de saisie, export texte). */
+export function formatTimecodeMs(secs: number, alwaysHours = false): string {
+  const ms = Math.max(0, Math.round((Number.isFinite(secs) ? secs : 0) * 1000));
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const s = Math.floor((ms % 60_000) / 1000);
+  const r = ms % 1000;
+  const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+  const base = h > 0 || alwaysHours ? `${alwaysHours ? pad(h) : h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  return r > 0 || alwaysHours ? `${base}.${pad(r, 3)}` : base;
+}
+
+/** Un début `start` est-il utilisable dans un fichier de `durationSecs` (durée inconnue = pas de borne haute) ? */
+function startInRange(start: number, durationSecs: number): boolean {
+  if (!Number.isFinite(start) || start < 0) return false;
+  return !(durationSecs > 0) || start < durationSecs;
+}
+
+/**
+ * Ajoute un chapitre débutant à `startSecs`. Le chapitre précédent est raccourci d'autant (via `relinkChapters`).
+ * `null` si le début est invalide, hors du fichier, déjà pris par un autre chapitre, ou si le plafond est atteint.
+ */
+export function addChapter(
+  list: readonly ChapterInfo[],
+  startSecs: number,
+  title: string,
+  durationSecs: number,
+): ChapterInfo[] | null {
+  const start = round3(startSecs);
+  if (!startInRange(start, durationSecs)) return null;
+  if (list.length >= MAX_CHAPTERS) return null;
+  if (list.some((c) => Math.abs(c.start_secs - start) < MIN_CHAPTER_GAP)) return null;
+  return relinkChapters([...list, { start_secs: start, end_secs: 0, title: title.trim() }], durationSecs);
+}
+
+/**
+ * Décale le début du chapitre `index` à `newStartSecs`, sans changer l'ordre : le nouveau début doit rester
+ * strictement entre ceux de ses voisins (le premier chapitre peut librement commencer plus tôt ou plus tard).
+ * `null` si le début est invalide ou franchit un voisin ; index hors liste → `null`.
+ */
+export function shiftChapterStart(
+  list: readonly ChapterInfo[],
+  index: number,
+  newStartSecs: number,
+  durationSecs: number,
+): ChapterInfo[] | null {
+  if (index < 0 || index >= list.length) return null;
+  const start = round3(newStartSecs);
+  if (!startInRange(start, durationSecs)) return null;
+  const sorted = relinkChapters(list, durationSecs);
+  if (index >= sorted.length) return null;
+  const prev = index > 0 ? sorted[index - 1].start_secs : -Infinity;
+  const next = index + 1 < sorted.length ? sorted[index + 1].start_secs : Infinity;
+  if (start <= prev + MIN_CHAPTER_GAP / 2 || start >= next - MIN_CHAPTER_GAP / 2) return null;
+  return relinkChapters(sorted.map((c, i) => (i === index ? { ...c, start_secs: start } : c)), durationSecs);
+}
+
+/**
+ * Fusionne le chapitre `index` avec le suivant : un seul chapitre, qui commence au début du premier et dure
+ * jusqu'à la fin du second. Le titre du premier est conservé (celui du second s'il est vide).
+ * Pas de suivant / index hors liste → liste inchangée.
+ */
+export function mergeWithNext(list: readonly ChapterInfo[], index: number, durationSecs: number): ChapterInfo[] {
+  const sorted = relinkChapters(list, durationSecs);
+  if (index < 0 || index + 1 >= sorted.length) return sorted;
+  const [a, b] = [sorted[index], sorted[index + 1]];
+  const merged: ChapterInfo = { ...a, title: a.title.trim() ? a.title : b.title };
+  return relinkChapters([...sorted.slice(0, index), merged, ...sorted.slice(index + 2)], durationSecs);
+}
+
+// ── Import / export texte ───────────────────────────────────────────────────────────────────────
+
+/**
+ * Exporte au format texte « OGM » (celui de mkvmerge / MKVToolNix), qui garde la milliseconde et les titres :
+ *   CHAPTER01=00:00:00.000
+ *   CHAPTER01NAME=Introduction
+ * Les chapitres sans titre sont exportés sans ligne `NAME`.
+ */
+export function exportChaptersText(list: readonly ChapterInfo[], durationSecs = 0): string {
+  const sorted = relinkChapters(list, durationSecs);
+  const lines: string[] = [];
+  sorted.forEach((c, i) => {
+    const n = String(i + 1).padStart(2, "0");
+    lines.push(`CHAPTER${n}=${formatTimecodeMs(c.start_secs, true)}`);
+    const title = c.title.replace(/[\r\n]+/g, " ").trim();
+    if (title) lines.push(`CHAPTER${n}NAME=${title}`);
+  });
+  return lines.join("\n") + (lines.length ? "\n" : "");
+}
+
+export interface ParsedChapters {
+  /** Chapitres lus, triés, fins chaînées. */
+  chapters: ChapterInfo[];
+  /** Lignes ignorées : non reconnues, hors du fichier, ou début en double. */
+  skipped: number;
+}
+
+/**
+ * Lit des chapitres depuis un texte. Deux formes acceptées, détectées automatiquement :
+ *  - OGM : `CHAPTER01=00:00:00.000` puis `CHAPTER01NAME=Titre` ;
+ *  - une ligne par chapitre : `0:00 Introduction`, `[1:02:03] Titre`, `12:30 - Titre` (le timecode contient un « : »).
+ * Les chapitres dont le début dépasse la durée (si connue) ou qui en doublonnent un autre sont comptés dans `skipped`.
+ */
+export function parseChaptersText(text: string, durationSecs: number): ParsedChapters {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const raw: { start: number; title: string }[] = [];
+  let skipped = 0;
+
+  const ogmTimes = new Map<string, number>();
+  const ogmNames = new Map<string, string>();
+  const order: string[] = [];
+  const simple: { start: number; title: string }[] = [];
+
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t) continue;
+    const ogm = /^CHAPTER(\d+)(NAME)?\s*=\s*(.*)$/i.exec(t);
+    if (ogm) {
+      const key = String(Number(ogm[1]));
+      if (ogm[2]) {
+        ogmNames.set(key, ogm[3].trim());
+      } else {
+        const secs = parseTimecode(ogm[3]);
+        if (secs === null) skipped++;
+        else {
+          if (!ogmTimes.has(key)) order.push(key);
+          ogmTimes.set(key, secs);
+        }
+      }
+      continue;
+    }
+    const m = /^[[(]?(\d+(?::\d{1,2}){1,2}(?:[.,]\d+)?)[\])]?\s*(?:[-–—|:]\s*|\s+)?(.*)$/.exec(t);
+    if (m) {
+      const secs = parseTimecode(m[1]);
+      if (secs !== null) {
+        simple.push({ start: secs, title: m[2].trim() });
+        continue;
+      }
+    }
+    skipped++;
+  }
+
+  for (const key of order) raw.push({ start: ogmTimes.get(key)!, title: ogmNames.get(key) ?? "" });
+  // Les noms OGM sans timecode associé sont des lignes inutilisables.
+  for (const key of ogmNames.keys()) if (!ogmTimes.has(key)) skipped++;
+  raw.push(...simple);
+
+  const kept: ChapterInfo[] = [];
+  for (const r of raw.sort((a, b) => a.start - b.start)) {
+    const dup = kept.some((c) => Math.abs(c.start_secs - r.start) < MIN_CHAPTER_GAP);
+    if (dup || !startInRange(r.start, durationSecs) || kept.length >= MAX_CHAPTERS) {
+      skipped++;
+      continue;
+    }
+    kept.push({ start_secs: r.start, end_secs: 0, title: r.title });
+  }
+  return { chapters: relinkChapters(kept, durationSecs), skipped };
 }

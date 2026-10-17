@@ -1,0 +1,108 @@
+<script lang="ts">
+  // Début de chapitre éditable en place : double-clic → champ de saisie (« 1:02:03.250 »).
+  // Entrée / perte de focus = valider, Échap = annuler. `onsave` reçoit le timecode saisi en secondes
+  // (la validation métier — voisins, durée du fichier — reste côté appelant).
+  import { tick } from "svelte";
+  import { formatTimecode, formatTimecodeMs, parseTimecode } from "$lib/stores/encoding/chapterEdits";
+
+  type Props = {
+    /** Début actuel en secondes. */
+    secs: number;
+    editable?: boolean;
+    /** Saisie illisible (« abc », « 1:75 »…) : l'appelant peut le signaler. */
+    oninvalid?: (text: string) => void;
+    onsave: (secs: number) => void;
+  };
+  let { secs, editable = true, oninvalid, onsave }: Props = $props();
+
+  let editing = $state(false);
+  let input = $state<HTMLInputElement | null>(null);
+  let cancelled = false;
+
+  async function start() {
+    if (!editable) return;
+    cancelled = false;
+    editing = true;
+    await tick();
+    input?.focus();
+    input?.select();
+  }
+
+  function commit() {
+    if (!editing) return;
+    editing = false;
+    if (cancelled) return;
+    const text = (input?.value ?? "").trim();
+    const next = parseTimecode(text);
+    if (next === null) { oninvalid?.(text); return; }
+    if (Math.abs(next - secs) >= 0.0005) onsave(next);
+  }
+</script>
+
+{#if editing}
+  <input
+    bind:this={input}
+    type="text"
+    class="cti-input"
+    value={formatTimecodeMs(secs)}
+    inputmode="decimal"
+    spellcheck="false"
+    aria-label="Début du chapitre (h:mm:ss)"
+    onclick={(e) => e.stopPropagation()}
+    ondblclick={(e) => e.stopPropagation()}
+    onblur={commit}
+    onkeydown={(e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); input?.blur(); }
+      else if (e.key === "Escape") { e.preventDefault(); cancelled = true; input?.blur(); }
+    }}
+  />
+{:else}
+  <button
+    type="button"
+    class="cti-text"
+    class:cti-text--editable={editable}
+    disabled={!editable}
+    title={editable ? `${formatTimecodeMs(secs)} — double-clic pour décaler le début` : formatTimecodeMs(secs)}
+    ondblclick={(e) => { e.stopPropagation(); start(); }}
+    onkeydown={(e) => { if (editable && (e.key === "F2" || e.key === "Enter")) { e.preventDefault(); e.stopPropagation(); start(); } }}
+  >{formatTimecode(secs)}</button>
+{/if}
+
+<style>
+  .cti-text,
+  .cti-input {
+    flex: none;
+    box-sizing: border-box;
+    min-width: 50px;
+    padding: 0 4px;
+    margin: 0;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    border-radius: var(--radius-xs);
+    border: 1px solid transparent;
+  }
+  .cti-text {
+    color: var(--color-accent);
+    background: transparent;
+    text-align: left;
+    user-select: none;
+  }
+  .cti-text:disabled { cursor: default; opacity: 1; }
+  .cti-text--editable { cursor: text; }
+  .cti-text--editable:hover,
+  .cti-text--editable:focus-visible {
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    border-color: color-mix(in srgb, var(--color-accent) 25%, transparent);
+    outline: none;
+  }
+  .cti-input {
+    width: 96px;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border-color: var(--color-accent);
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+</style>

@@ -67,16 +67,19 @@
   import { trackWarnings, type TrackWarning, type WarnTrack } from "$lib/stores/encoding/trackWarnings";
   import TrackSourceView from "./TrackSourceView.svelte";
   import ChapterTitleEdit from "./ChapterTitleEdit.svelte";
+  import ChapterTimeEdit from "./ChapterTimeEdit.svelte";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { resolveAudioRules, resolveSubtitleRules } from "$lib/stores/encoding/jobBuilder";
   import {
     Film, Headphones, MessageSquare, RotateCcw, Trash2,
-    ChevronDown, Check, SlidersHorizontal, TriangleAlert, Bookmark,
+    ChevronDown, Check, SlidersHorizontal, TriangleAlert, Bookmark, Plus, Download, Upload,
   } from "@lucide/svelte";
   import {
-    effectiveChapters, hasChapterEdits, formatTimecode, chapterLabel, renameChapter, removeChapter,
+    effectiveChapters, hasChapterEdits, chapterLabel, renameChapter, removeChapter,
     generateChapters, isValidInterval, generatedCount, DEFAULT_GENERATE_MINUTES, MIN_GENERATE_MINUTES,
+    addChapter, shiftChapterStart, mergeWithNext, parseTimecode, formatTimecodeMs,
+    exportChaptersText, parseChaptersText,
   } from "$lib/stores/encoding/chapterEdits";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { onDestroy } from "svelte";
@@ -123,6 +126,84 @@
     if (chapIntervalOk) encoder.setFileChapters(file.path, generateChapters(file.duration_secs, chapEvery));
   };
   const restoreChaps = () => encoder.setFileChapters(file.path, null);
+  const mergeChap = (i: number) =>
+    encoder.setFileChapters(file.path, mergeWithNext(chapterRows, i, file.duration_secs));
+
+  // Décaler le début d'un chapitre (double-clic sur son timecode).
+  const shiftChap = (i: number, secs: number) => {
+    const next = shiftChapterStart(chapterRows, i, secs, file.duration_secs);
+    if (next) encoder.setFileChapters(file.path, next);
+    else encoder.log(
+      `Chapitre ${i + 1} : début ${formatTimecodeMs(secs)} refusé (il doit rester entre les chapitres voisins et dans la durée du fichier)`,
+      "warn",
+    );
+  };
+  const badTimecode = (text: string) =>
+    encoder.log(`Timecode illisible : « ${text} » (format attendu : 1:02:03 ou 1:02:03.250)`, "warn");
+
+  // Ajouter un chapitre à un timecode précis.
+  let addOpen = $state(false);
+  let addTime = $state("");
+  let addTitle = $state("");
+  let addError = $state("");
+  function submitAdd() {
+    const secs = parseTimecode(addTime);
+    if (secs === null) { addError = "Timecode invalide (ex. 1:02:03 ou 12:30.500)."; return; }
+    const next = addChapter(chapterRows, secs, addTitle, file.duration_secs);
+    if (!next) {
+      addError = "Impossible ici : début hors du fichier, déjà occupé par un chapitre, ou plafond atteint.";
+      return;
+    }
+    encoder.setFileChapters(file.path, next);
+    addTime = ""; addTitle = ""; addError = "";
+  }
+  function onAddKey(e: KeyboardEvent) {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); submitAdd(); }
+    else if (e.key === "Escape") { e.preventDefault(); addOpen = false; addError = ""; }
+  }
+
+  // Import / export des chapitres en fichier texte (format OGM de MKVToolNix ; l'import lit aussi « 0:00 Titre »).
+  const stripExt = (name: string) => name.replace(/\.[^./\\]+$/, "");
+  async function exportChaps() {
+    try {
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const { writeTextFile } = await import("@tauri-apps/plugin-fs");
+      const path = await save({
+        defaultPath: `${stripExt(file.filename)}.chapters.txt`,
+        filters: [{ name: "Chapitres (texte)", extensions: ["txt"] }],
+      });
+      if (!path) return;
+      await writeTextFile(path, exportChaptersText(chapterRows, file.duration_secs));
+      encoder.log(`${chapterRows.length} chapitre(s) exporté(s) → ${path}`, "info");
+    } catch (e) {
+      encoder.log(`Export des chapitres impossible : ${e}`, "error");
+    }
+  }
+  async function importChaps() {
+    try {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const { readTextFile } = await import("@tauri-apps/plugin-fs");
+      const path = await open({
+        multiple: false,
+        filters: [{ name: "Chapitres (texte)", extensions: ["txt", "chapters", "ogm"] }],
+      });
+      if (!path || Array.isArray(path)) return;
+      const { chapters, skipped } = parseChaptersText(await readTextFile(path), file.duration_secs);
+      if (chapters.length === 0) {
+        encoder.log("Import des chapitres : aucun chapitre valide dans ce fichier", "warn");
+        return;
+      }
+      encoder.setFileChapters(file.path, chapters);
+      chaptersOpen = true;
+      encoder.log(
+        `${chapters.length} chapitre(s) importé(s)${skipped ? ` (${skipped} ligne(s) ignorée(s))` : ""} — les chapitres précédents sont remplacés`,
+        skipped ? "warn" : "info",
+      );
+    } catch (e) {
+      encoder.log(`Import des chapitres impossible : ${e}`, "error");
+    }
+  }
 
   // ── État lu depuis le store ────────────────────────────────────────────────
   let edits = $derived<FileTrackEdits>(encoder.trackEdits[file.path] ?? EMPTY_TRACK_EDITS);
@@ -1343,18 +1424,65 @@
           {#if !chaptersKeep}
             <p class="note note--warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</p>
           {/if}
+          {#if chaptersEditable || chapterRows.length > 0}
+            <div class="chap-tools">
+              {#if chaptersEditable}
+                <button type="button" class="chap-edit-btn" class:chap-edit-btn--on={addOpen} onclick={() => { addOpen = !addOpen; addError = ""; }} title="Ajouter un chapitre à un timecode précis">
+                  <Plus class="w-3 h-3" /> Ajouter
+                </button>
+                <button type="button" class="chap-edit-btn" onclick={importChaps} title="Remplacer les chapitres par ceux d'un fichier texte">
+                  <Upload class="w-3 h-3" /> Importer
+                </button>
+              {/if}
+              {#if chapterRows.length > 0}
+                <button type="button" class="chap-edit-btn" onclick={exportChaps} title="Enregistrer les chapitres dans un fichier texte">
+                  <Download class="w-3 h-3" /> Exporter
+                </button>
+              {/if}
+            </div>
+            {#if chaptersEditable && addOpen}
+              <div class="chap-add">
+                <input
+                  type="text" class="chap-add-time" placeholder="0:00" bind:value={addTime}
+                  inputmode="decimal" spellcheck="false" aria-label="Timecode du nouveau chapitre"
+                  onkeydown={onAddKey}
+                />
+                <input
+                  type="text" class="chap-add-title" placeholder="Titre (facultatif)" bind:value={addTitle}
+                  spellcheck="false" aria-label="Titre du nouveau chapitre"
+                  onkeydown={onAddKey}
+                />
+                <button type="button" class="chap-edit-btn" disabled={!addTime.trim()} onclick={submitAdd}>Ajouter</button>
+              </div>
+              {#if addError}<p class="chap-error" role="alert">{addError}</p>{/if}
+            {/if}
+          {/if}
           {#if chapterRows.length > 0}
             <ol class="chap-list">
               {#each chapterRows as c, i (i)}
                 <li class="chap-row">
                   <span class="chap-idx">{i + 1}</span>
-                  <span class="chap-time">{formatTimecode(c.start_secs)}</span>
+                  <ChapterTimeEdit
+                    secs={c.start_secs}
+                    editable={chaptersEditable}
+                    oninvalid={badTimecode}
+                    onsave={(t) => shiftChap(i, t)}
+                  />
                   <ChapterTitleEdit
                     title={c.title}
                     placeholder={chapterLabel("", i)}
                     editable={chaptersEditable}
                     onsave={(t) => renameChap(i, t)}
                   />
+                  {#if chaptersEditable && i + 1 < chapterRows.length}
+                    <button
+                      type="button"
+                      class="chap-merge"
+                      onclick={() => mergeChap(i)}
+                      aria-label="Fusionner le chapitre {i + 1} avec le suivant"
+                      title="Fusionner avec le chapitre suivant (garde ce début et ce titre)"
+                    >Fusionner ↓</button>
+                  {/if}
                   {#if chaptersEditable}
                     <button
                       type="button"
@@ -1370,7 +1498,7 @@
               {/each}
             </ol>
             {#if chaptersEditable}
-              <p class="chap-hint">Double-clic sur un titre pour le renommer</p>
+              <p class="chap-hint">Double-clic sur un titre pour le renommer, sur un timecode pour décaler le début</p>
             {/if}
           {:else if chaptersEditable}
             <div class="chap-gen">
@@ -2248,7 +2376,6 @@
   }
   .chap-row:hover { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
   .chap-idx { flex: none; min-width: 18px; text-align: right; font-size: var(--fs-2xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .chap-time { flex: none; min-width: 50px; font-variant-numeric: tabular-nums; color: var(--color-accent); }
   .chap-del {
     flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
     color: var(--color-subtext2); background: transparent; border: none; border-radius: var(--radius-xs); cursor: pointer;
@@ -2256,6 +2383,24 @@
   }
   .chap-row:hover .chap-del, .chap-del:focus-visible { opacity: 1; }
   .chap-del:hover { color: var(--color-error, #e5484d); background: color-mix(in srgb, var(--color-error, #e5484d) 12%, transparent); }
+  .chap-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chap-edit-btn--on { background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+  .chap-add { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chap-add-time, .chap-add-title {
+    padding: 1px 6px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-surface);
+    border: 1px solid var(--color-border); border-radius: var(--radius-xs);
+  }
+  .chap-add-time { width: 84px; font-variant-numeric: tabular-nums; }
+  .chap-add-title { flex: 1 1 140px; min-width: 0; }
+  .chap-add-time:focus, .chap-add-title:focus { outline: none; border-color: var(--color-accent); }
+  .chap-error { margin: 4px 0 0; font-size: var(--fs-2xs); color: var(--color-error, #e5484d); }
+  .chap-merge {
+    flex: none; padding: 0 6px; font-size: var(--fs-2xs); color: var(--color-subtext2); background: transparent;
+    border: none; border-radius: var(--radius-xs); cursor: pointer;
+    opacity: 0; transition: opacity calc(0.1s * var(--motion-scale, 1));
+  }
+  .chap-row:hover .chap-merge, .chap-merge:focus-visible { opacity: 1; }
+  .chap-merge:hover { color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
   .chap-hint { margin: 4px 0 0; font-size: var(--fs-2xs); color: var(--color-subtext2); }
 
   .chap-gen { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
