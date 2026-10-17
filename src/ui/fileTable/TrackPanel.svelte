@@ -56,13 +56,14 @@
   import { profileRecap, profileRecapLine } from "$lib/stores/encoding/profileRecap";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { audioOutputFormat, videoOutputLines } from "$lib/stores/encoding/trackViews";
+  import { trackWarnings, type TrackWarning, type WarnTrack } from "$lib/stores/encoding/trackWarnings";
   import TrackSourceView from "./TrackSourceView.svelte";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { resolveAudioRules, resolveSubtitleRules } from "$lib/stores/encoding/jobBuilder";
   import {
     Film, Headphones, MessageSquare, RotateCcw, Trash2,
-    ChevronDown, Check, SlidersHorizontal,
+    ChevronDown, Check, SlidersHorizontal, TriangleAlert,
   } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { onDestroy } from "svelte";
@@ -185,6 +186,36 @@
     { kind: "audio" as TrackKind, label: "Audio", rows: audioRows, incl: audioIncluded, auto: audioAuto },
     { kind: "subtitle" as TrackKind, label: "Sous-titres", rows: subRows, incl: subIncluded, auto: subAuto },
   ]);
+
+  // ── Avertissements (informatifs, ne bloquent rien) ────────────────────────
+  // Calculés sur ce qui PART dans la sortie : drapeaux et titres effectifs, langues corrigées comprises.
+  let warnings = $derived.by<Record<TrackKind, TrackWarning[]>>(() => {
+    const build = (g: (typeof groups)[number]): TrackWarning[] => {
+      const tracks: WarnTrack[] = g.rows
+        .filter((s) => g.incl.has(s.index))
+        .map((s) => ({
+          index: s.index,
+          lang: langOf(s),
+          title: titleOf(s),
+          isDefault: flagOf(s, "default"),
+          isForced: flagOf(s, "forced"),
+        }));
+      return trackWarnings(g.kind, tracks, langName, {
+        // Règle « piste audio par défaut » active : c'est le backend qui désigne la piste.
+        defaultIsAutomatic: g.kind === "audio" && settings.defaultAudioRules?.enabled === true,
+      });
+    };
+    return { audio: build(groups[0]), subtitle: build(groups[1]) };
+  });
+  /** La vidéo est toujours incluse : sa langue « Indéfini » est signalée aussi. */
+  let videoWarning = $derived<TrackWarning | null>(
+    video && videoLang.trim().toLowerCase() in { und: 1, "": 1 }
+      ? { code: "undefined_language", indexes: [video.index], message: "La piste vidéo a la langue « Indéfini » : attribuez-lui une langue." }
+      : null,
+  );
+  let warnedIndexes = $derived(
+    new Set(Object.values(warnings).flatMap((l) => l.flatMap((w) => w.indexes))),
+  );
 
   // ── Écriture directe dans le store ────────────────────────────────────────
   function commit(next: FileTrackEdits) {
@@ -882,6 +913,12 @@
         <span class="cell cell--id">{video.index}</span>
         <span></span>
       </li>
+      {#if videoWarning}
+        <li class="note note--warn" role="status" data-warn={videoWarning.code}>
+          <TriangleAlert class="w-3 h-3 shrink-0" aria-hidden="true" />
+          <span>{videoWarning.message}</span>
+        </li>
+      {/if}
     {/if}
 
     {#each groups as group (group.kind)}
@@ -919,6 +956,7 @@
           <li
             class="row {isEdited(s) ? 'row--edited' : ''} {on ? '' : 'row--off'} {dropClass(s, group.rows, i)}"
             class:row--selected={rowSelected(s)}
+            class:row--warn={on && warnedIndexes.has(s.index)}
             class:row--dragging={drag.active && drag.draggedPath === tkey(s)}
             class:row--draggable={!readonly}
             data-track-key={tkey(s)}
@@ -1028,12 +1066,12 @@
                   class="title-text"
                   class:title-text--auto={edits.edits[String(s.index)]?.title === undefined && autoTitleOf(s) !== (s.title ?? "")}
                   class:title-text--empty={titleOf(s) === ""}
-                  class:title-text--off={readonly || !on}
+                  class:title-text--off={readonly}
                   role="button"
-                  tabindex={readonly || !on ? -1 : 0}
-                  title="{titleHint(s)}{readonly || !on ? '' : ' — double-clic pour modifier'}"
-                  ondblclick={() => startEdit(s, !readonly && on)}
-                  onkeydown={(e) => { if (e.key === "Enter" || e.key === "F2") startEdit(s, !readonly && on); }}
+                  tabindex={readonly ? -1 : 0}
+                  title="{titleHint(s)}{readonly ? '' : ' — double-clic pour modifier'}"
+                  ondblclick={() => startEdit(s, !readonly)}
+                  onkeydown={(e) => { if (e.key === "Enter" || e.key === "F2") startEdit(s, !readonly); }}
                 >{titleOf(s) || "Sans titre"}</span>
               {/if}
               {#if edits.edits[String(s.index)]?.title !== undefined && !readonly}
@@ -1080,6 +1118,12 @@
         {#if group.kind === "audio" && audioFallback}
           <li class="note">Aucune langue ne correspond : toutes les pistes audio seront incluses. Cochez-en pour choisir.</li>
         {/if}
+        {#each warnings[group.kind] as w (w.code + w.indexes.join(","))}
+          <li class="note note--warn" role="status" data-warn={w.code}>
+            <TriangleAlert class="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>{w.message}</span>
+          </li>
+        {/each}
       {/if}
     {/each}
 
@@ -1502,7 +1546,7 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    padding: 4px 8px 6px 4px;
+    padding: 3px 6px 4px 3px;
     background: color-mix(in srgb, var(--color-panel2) 70%, transparent);
     border-left: 2px solid var(--color-accent);
     cursor: default;
@@ -1512,9 +1556,9 @@
   /* Vue séparée : liste des pistes à gauche, détail de la piste cliquée à droite. */
   .split {
     display: grid;
-    /* Toujours deux colonnes, même en fenêtre réduite : le volet rétrécit (jusqu'à 200 px). */
-    grid-template-columns: minmax(0, 1fr) minmax(200px, 320px);
-    gap: 8px;
+    /* Toujours deux colonnes, même en fenêtre réduite : le volet rétrécit (jusqu'à 150 px). */
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 230px);
+    gap: 6px;
     align-items: start;
   }
   /* Si la fenêtre est vraiment très étroite, la liste défile plutôt que de passer sous le volet. */
@@ -1559,14 +1603,14 @@
     list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px;
     /* Colonnes COMMUNES aux lignes et aux en-têtes (largeurs indépendantes du contenu → alignées) :
        case · icône · Codec · Langue · Titre · Défaut · Forcé · Délai · ID · action. */
-    --tp-cols: 16px 16px minmax(88px, 132px) minmax(76px, 104px) minmax(60px, 1fr) 34px 34px 72px 28px 20px;
-    min-width: 560px;
+    --tp-cols: 14px 14px minmax(62px, 92px) minmax(48px, 72px) minmax(44px, 170px) 28px 28px 50px 22px 14px minmax(0, 1fr);
+    min-width: 400px;
   }
 
   /* En-tête de colonnes, au-dessus de chaque groupe (comme l'arbre de MKVToolNix). */
   .cols-head {
-    display: grid; grid-template-columns: var(--tp-cols); gap: 6px; align-items: center;
-    padding: 0 7px 1px; margin-bottom: 1px;
+    display: grid; grid-template-columns: var(--tp-cols); gap: 4px; align-items: center;
+    padding: 0 5px 1px; margin-bottom: 1px;
     border-bottom: 1px solid var(--color-border);
     font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--color-subtext2); user-select: none; white-space: nowrap;
@@ -1601,8 +1645,8 @@
     align-items: center;
     /* Ctrl/Maj + clic : pas de sélection de texte du navigateur. */
     user-select: none;
-    gap: 6px;
-    padding: 1px 6px;
+    gap: 4px;
+    padding: 0 5px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     background: var(--color-panel2);
@@ -1866,6 +1910,12 @@
   .sel:focus { border-color: var(--color-accent); }
 
   .detail .note { font-size: var(--fs-2xs); line-height: 1.3; padding: 0; }
+  .row--warn { box-shadow: inset 2px 0 0 var(--color-warning); }
+  .note--warn {
+    display: flex; align-items: flex-start; gap: 6px;
+    font-style: normal; color: var(--color-warning);
+  }
+  .note--warn :global(svg) { margin-top: 2px; }
   .note { font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); padding: 2px 4px; }
 
   /* Menu contextuel : fixe, au-dessus du reste (le menu des fichiers est à 9962). */
