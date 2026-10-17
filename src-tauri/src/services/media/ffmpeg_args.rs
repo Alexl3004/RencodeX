@@ -208,7 +208,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
 
     // ⚠️ Ordre critique : tous les -i doivent précéder les -map.
     // Input 0 = fichier principal, inputs 1..N = sous-titres externes.
-    let mut cmd_args = input_args(job);
+    let mut cmd_args = input_args(job, &audio.extra_inputs);
 
     // Ordre des flux de sortie : vidéo, audio, sous-titres, pièces jointes.
     cmd_args.extend(["-map".into(), "0:v:0".into()]);
@@ -243,10 +243,11 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     (cmd_args, audio.fallback_warning)
 }
 
-/// `-i` du fichier principal (input 0) puis des sous-titres externes (inputs 1..N).
+/// `-i` du fichier principal (input 0), des sous-titres externes (inputs 1..N), puis du même
+/// fichier principal une fois par piste audio décalée (inputs N+1..).
 ///
 /// `-itsoffset` est une option d'entrée : il doit précéder immédiatement son `-i`.
-fn input_args(job: &EncodeJob) -> Vec<String> {
+fn input_args(job: &EncodeJob, audio_offsets: &[i64]) -> Vec<String> {
     let mut args: Vec<String> = vec!["-i".into(), job.input_path.clone()];
     for ext in &job.external_subs {
         if ext.offset_ms != 0 {
@@ -254,7 +255,18 @@ fn input_args(job: &EncodeJob) -> Vec<String> {
         }
         args.extend(["-i".into(), ext.path.clone()]);
     }
+    for &offset_ms in audio_offsets {
+        args.extend(["-itsoffset".into(), format_offset_secs(offset_ms), "-i".into(), job.input_path.clone()]);
+    }
     args
+}
+
+/// Décalage de synchronisation (ms) imposé à une piste audio ; 0 = aucun.
+fn audio_delay_ms(job: &EncodeJob, stream: &StreamInfo) -> i64 {
+    job.track_edits
+        .get(&stream.index.to_string())
+        .and_then(|e| e.audio_delay_ms)
+        .unwrap_or(0)
 }
 
 /// Langue EFFECTIVE d'une piste : surcharge manuelle (`overrides`, clé = index de flux source)
@@ -302,7 +314,13 @@ struct AudioSection {
     disposition_args: Vec<String>,
     /// Avertissement du repli « toutes les pistes » (aucune langue ne correspond).
     fallback_warning: Option<String>,
+    /// Décalages (ms) des entrées SUPPLÉMENTAIRES du fichier principal, une par piste audio
+    /// décalée. L'entrée `k` (0-based dans cette liste) porte l'index `1 + sous-titres externes + k`.
+    extra_inputs: Vec<i64>,
 }
+
+/// Filtre de normalisation du volume (EBU R128, une passe) d'une piste audio.
+const AUDIO_NORMALIZE_FILTER: &str = "loudnorm=I=-16:TP=-1.5:LRA=11";
 
 /// Règle audio appliquée quand rien n'est défini pour la piste : ré-encodage AAC.
 fn default_audio_rule() -> crate::models::StreamAudioRule {
@@ -328,6 +346,7 @@ fn build_audio_section(job: &EncodeJob) -> AudioSection {
         encoder_meta: Vec::new(),
         disposition_args: Vec::new(),
         fallback_warning: None,
+        extra_inputs: Vec::new(),
     };
 
     let audio_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "audio").collect();
@@ -350,7 +369,16 @@ fn build_audio_section(job: &EncodeJob) -> AudioSection {
         if !include { continue; }
 
         sec.maps.push("-map".into());
-        sec.maps.push(format!("0:{}", stream.index));
+        // Piste décalée : lue depuis une entrée supplémentaire du même fichier, précédée de
+        // `-itsoffset` (marche aussi en copie, contrairement à un filtre `adelay`).
+        let delay_ms = audio_delay_ms(job, stream);
+        if delay_ms != 0 {
+            let input_index = 1 + job.external_subs.len() + sec.extra_inputs.len();
+            sec.extra_inputs.push(delay_ms);
+            sec.maps.push(format!("{}:{}", input_index, stream.index));
+        } else {
+            sec.maps.push(format!("0:{}", stream.index));
+        }
         let edit_title = edited_title(job, stream);
         // Les règles « audio par défaut » voient le titre corrigé à la main.
         let eff_title = edit_title.clone().unwrap_or_else(|| stream.title.clone());
@@ -400,18 +428,38 @@ fn push_audio_track_args(
         .get(&stream.index.to_string())
         .unwrap_or(&default_rule);
 
-    if rule.action == "copy" {
+    // Réglages propres à la piste (panneau « Pistes ») : ils remplacent la règle du profil.
+    // Normaliser le volume impose de ré-encoder (impossible en copie).
+    let edit = job.track_edits.get(&stream.index.to_string());
+    let normalize = edit.and_then(|e| e.normalize).unwrap_or(false);
+    let action = edit
+        .and_then(|e| e.audio_action.as_deref())
+        .unwrap_or(rule.action.as_str());
+    let target_codec = edit
+        .and_then(|e| e.audio_codec.as_deref())
+        .unwrap_or(rule.target_codec.as_str());
+    let copy = action == "copy" && !normalize;
+
+    if copy {
         sec.codec_args.extend([
             format!("-c:a:{}", audio_index), "copy".into(),
             format!("-metadata:s:a:{}", audio_index), format!("language={}", eff_lang),
         ]);
     } else {
-        let codec = audio_encoder_name(rule.target_codec.as_str());
+        let codec = audio_encoder_name(target_codec);
         sec.codec_args.extend([
             format!("-c:a:{}", audio_index), codec.into(),
             format!("-b:a:{}", audio_index), format!("{}k", job.audio_bitrate),
             format!("-metadata:s:a:{}", audio_index), format!("language={}", eff_lang),
         ]);
+        if normalize {
+            // EBU R128 en une passe. `loudnorm` sur-échantillonne en interne (192 kHz) : on
+            // fixe la sortie à 48 kHz, supportée par AAC, AC-3 et Opus.
+            sec.codec_args.extend([
+                format!("-filter:a:{}", audio_index), AUDIO_NORMALIZE_FILTER.into(),
+                format!("-ar:a:{}", audio_index), "48000".into(),
+            ]);
+        }
         sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("a:{}", audio_index)));
     }
     // Titre de la piste (copiée ou ré-encodée) : conservé / effacé / normalisé, sauf titre
@@ -423,8 +471,8 @@ fn push_audio_track_args(
             let mut args = audio_title_args(&job.track_title_mode, &spec, eff_lang, stream.channels);
             // Le titre de la source est reporté tel quel (aucun argument ci-dessus) : si la piste
             // est ré-encodée, le codec qu'il cite (« JP FLAC 2.0 ») est mis à jour (« JP AAC 2.0 »).
-            if args.is_empty() && rule.action != "copy" {
-                if let Some(t) = refresh_codec_in_title(&stream.title, &stream.codec_name, &rule.target_codec) {
+            if args.is_empty() && !copy {
+                if let Some(t) = refresh_codec_in_title(&stream.title, &stream.codec_name, target_codec) {
                     args = track_title_edit_args(&spec, &sanitize_metadata_text(&t));
                 }
             }

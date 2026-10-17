@@ -58,6 +58,14 @@ export interface TrackEdit {
   forced?: boolean;
   /** Inclusion imposée (case à cocher) ; absent = règle automatique (langues cochées). */
   included?: boolean;
+  /** Piste audio : action imposée ; absent = règle par codec du profil. */
+  audio_action?: "copy" | "reencode";
+  /** Piste audio : codec cible imposé (si ré-encodée) ; absent = codec de la règle du profil. */
+  audio_codec?: AudioCodec;
+  /** Piste audio : décalage de synchronisation en ms (positif = plus tard) ; absent = aucun. */
+  audio_delay_ms?: number;
+  /** Piste audio : normalisation du volume (EBU R128) ; force le ré-encodage. */
+  normalize?: boolean;
 }
 
 /** Corrections manuelles d'un fichier : par piste (clé = index du flux source) + ordre de sortie. */

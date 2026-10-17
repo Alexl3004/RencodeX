@@ -11,7 +11,14 @@ vi.mock("@tauri-apps/api/event", () => ({
 
 const {
   autoIncludedIndexes,
+  clearAudioSettings,
   clearIncluded,
+  effectiveAudio,
+  formatBitrate,
+  formatSampleRate,
+  hasAudioSettings,
+  secondsToDelayMs,
+  technicalDetails,
   setIncluded,
   cloneTrackEdits,
   includedIndexes,
@@ -243,5 +250,80 @@ describe("inclusion manuelle des pistes", () => {
     expect(isEmptyTrackEdits(t)).toBe(false);
     expect(trackEditCount(t)).toBe(1);
     expect(normalizeTrackEdits(t, streams).edits["2"]).toEqual({ included: true });
+  });
+});
+
+
+// ─── Réglages audio par piste ─────────────────────────────────────────────────
+
+const EMPTY = { edits: {}, audio_order: [], sub_order: [] };
+
+describe("réglages audio par piste", () => {
+  it("un décalage nul n'est pas stocké (la correction disparaît)", () => {
+    const withDelay = patchEdit(EMPTY, 1, { audio_delay_ms: 500 });
+    expect(withDelay.edits["1"].audio_delay_ms).toBe(500);
+    expect(patchEdit(withDelay, 1, { audio_delay_ms: 0 }).edits["1"]).toBeUndefined();
+  });
+
+  it("compte la piste comme corrigée et sait la réinitialiser sans toucher au titre", () => {
+    let t = patchEdit(EMPTY, 1, { title: "VFF", normalize: true, audio_codec: "opus" });
+    expect(trackEditCount(t)).toBe(1);
+    expect(hasAudioSettings(t.edits["1"])).toBe(true);
+    t = clearAudioSettings(t, 1);
+    expect(t.edits["1"]).toEqual({ title: "VFF" });
+    expect(hasAudioSettings(t.edits["1"])).toBe(false);
+  });
+
+  it("secondsToDelayMs arrondit, borne et ignore les valeurs invalides", () => {
+    expect(secondsToDelayMs(0.25)).toBe(250);
+    expect(secondsToDelayMs(-1.2346)).toBe(-1235);
+    expect(secondsToDelayMs(99999)).toBe(600_000);
+    expect(secondsToDelayMs(Number.NaN)).toBe(0);
+  });
+
+  it("effectiveAudio : la correction l'emporte sur la règle, la normalisation force le ré-encodage", () => {
+    const copyRule = { action: "copy" as const, targetCodec: "aac" as const };
+    expect(effectiveAudio(undefined, copyRule)).toMatchObject({ action: "copy", forcedByNormalize: false });
+    expect(effectiveAudio({ audio_action: "reencode", audio_codec: "opus" }, copyRule)).toMatchObject({
+      action: "reencode",
+      targetCodec: "opus",
+    });
+    expect(effectiveAudio({ normalize: true }, copyRule)).toMatchObject({
+      action: "reencode",
+      targetCodec: "aac",
+      forcedByNormalize: true,
+    });
+    // Règle déjà en ré-encodage : normaliser n'y change rien d'« imposé ».
+    expect(effectiveAudio({ normalize: true }, { action: "reencode", targetCodec: "ac3" }).forcedByNormalize).toBe(false);
+  });
+});
+
+describe("détails techniques d'une piste", () => {
+  it("formate débit et fréquence", () => {
+    expect(formatBitrate(640_000)).toBe("640 kb/s");
+    expect(formatBitrate(4_200_000)).toBe("4,2 Mb/s");
+    expect(formatBitrate(null)).toBeNull();
+    expect(formatSampleRate(48000)).toBe("48 kHz");
+    expect(formatSampleRate(44100)).toBe("44,1 kHz");
+  });
+
+  it("n'affiche que les valeurs connues (jamais de « — »)", () => {
+    const stream = { index: 1, codec_type: "audio", codec_name: "eac3", language: "jpn", channels: 6 } as any;
+    expect(technicalDetails(stream, undefined)).toEqual([
+      { label: "Codec", value: "EAC3" },
+      { label: "Canaux", value: "6" },
+    ]);
+    const lines = technicalDetails(stream, {
+      index: 1,
+      profile: "LC",
+      channels: 6,
+      channel_layout: "5.1(side)",
+      sample_rate: 48000,
+      bit_rate: 640000,
+      default_flag: true,
+    } as any);
+    expect(lines).toContainEqual({ label: "Canaux", value: "6 (5.1(side))" });
+    expect(lines).toContainEqual({ label: "Débit", value: "640 kb/s" });
+    expect(lines).toContainEqual({ label: "Défaut (source)", value: "oui" });
   });
 });

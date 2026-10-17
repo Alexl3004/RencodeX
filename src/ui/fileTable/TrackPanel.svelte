@@ -10,11 +10,16 @@
   import { filesStore } from "$lib/stores/files/files.store.svelte";
   import { secondsToOffsetMs } from "$lib/stores/files/externalSub";
   import { langName } from "$lib/stores/naming";
-  import type { AppFile, FileTrackEdits, StreamInfo } from "$lib/stores/types";
+  import type { AppFile, AudioCodec, FileTrackEdits, StreamInfo } from "$lib/stores/types";
   import {
     EMPTY_TRACK_EDITS,
     autoIncludedIndexes,
+    clearAudioSettings,
     clearIncluded,
+    effectiveAudio,
+    hasAudioSettings,
+    secondsToDelayMs,
+    technicalDetails,
     includedIndexes,
     moveItem,
     normalizeTrackEdits,
@@ -212,6 +217,100 @@
     filesStore.removeExternalSub(file.path, path);
   }
   const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+
+  // ── Piste sélectionnée (volet de droite) ──────────────────────────────────
+  // Un clic sur une ligne affiche, à droite, les détails techniques de la piste et — pour
+  // l'audio — ses réglages propres (traitement, codec, décalage, normalisation).
+  let selectedIndex = $state<number | null>(null);
+  // Par défaut (aucun clic, ou piste disparue), le volet montre la vidéo.
+  let selected = $derived(
+    (selectedIndex === null ? undefined : file.streams.find((s) => s.index === selectedIndex)) ?? video ?? null,
+  );
+
+  /** Un clic sur un contrôle de la ligne (case, bouton, champ) ne change pas la sélection. */
+  function onRowClick(e: MouseEvent, s: StreamInfo) {
+    if ((e.target as HTMLElement).closest("button, input, label, textarea, select")) return;
+    selectedIndex = s.index;
+  }
+  function onRowKey(e: KeyboardEvent, s: StreamInfo) {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      selectedIndex = s.index;
+    }
+  }
+
+  let selEdit = $derived(selected ? edits.edits[String(selected.index)] : undefined);
+  let selRule = $derived(selected?.codec_type === "audio" ? audioRules[String(selected.index)] : undefined);
+  let selAudio = $derived(selRule ? effectiveAudio(selEdit, selRule) : null);
+  let selSubRule = $derived(selected?.codec_type === "subtitle" ? subRules[String(selected.index)] : undefined);
+  let selIncluded = $derived(
+    !selected
+      ? false
+      : selected.codec_type === "audio"
+        ? audioIncluded.has(selected.index)
+        : selected.codec_type === "subtitle"
+          ? subIncluded.has(selected.index)
+          : true,
+  );
+  let selDetails = $derived.by(() => {
+    if (!selected) return [];
+    const lines = technicalDetails(selected, file.stream_extras?.find((x) => x.index === selected.index));
+    if (selected.codec_type === "video") {
+      if (file.fps) lines.push({ label: "Images/s", value: String(Math.round(file.fps * 1000) / 1000).replace(".", ",") });
+      if (file.hdr_format) lines.push({ label: "HDR", value: file.hdr_format });
+    }
+    return lines;
+  });
+
+  // ── Réglages audio par piste ──────────────────────────────────────────────
+  const CODEC_LABEL: Record<AudioCodec, string> = { aac: "AAC", ac3: "AC-3", opus: "Opus" };
+
+  /** Copier / ré-encoder. Revenir à l'action de la règle du profil retire la correction. */
+  function setAudioAction(s: StreamInfo, action: "copy" | "reencode") {
+    const rule = audioRules[String(s.index)];
+    if (!rule) return;
+    commit(
+      patchEdit(edits, s.index, {
+        audio_action: action === rule.action ? undefined : action,
+        // Copier n'a pas de codec cible : un choix de codec antérieur n'a plus de sens.
+        ...(action === "copy" ? { audio_codec: undefined } : {}),
+      }),
+    );
+  }
+  function setAudioCodec(s: StreamInfo, codec: AudioCodec) {
+    const rule = audioRules[String(s.index)];
+    if (!rule) return;
+    commit(patchEdit(edits, s.index, { audio_codec: codec === rule.targetCodec ? undefined : codec }));
+  }
+  function setNormalize(s: StreamInfo, on: boolean) {
+    commit(patchEdit(edits, s.index, { normalize: on ? true : undefined }));
+  }
+  function setDelay(s: StreamInfo, secs: number) {
+    const ms = secondsToDelayMs(secs);
+    commit(patchEdit(edits, s.index, { audio_delay_ms: ms === 0 ? undefined : ms }));
+  }
+  function delaySecs(s: StreamInfo): number {
+    return (edits.edits[String(s.index)]?.audio_delay_ms ?? 0) / 1000;
+  }
+
+  function fmtDelay(ms: number): string {
+    return `${ms > 0 ? "+" : ""}${(ms / 1000).toString().replace(".", ",")} s`;
+  }
+  /** Pastilles de la ligne : réglages audio propres à la piste (rien si aucun). */
+  function audioBadges(s: StreamInfo): string[] {
+    const e = edits.edits[String(s.index)];
+    const rule = audioRules[String(s.index)];
+    if (!rule || !hasAudioSettings(e)) return [];
+    const eff = effectiveAudio(e, rule);
+    const out: string[] = [];
+    if (e?.audio_action !== undefined || e?.audio_codec !== undefined || e?.normalize) {
+      out.push(eff.action === "copy" ? "Copie" : CODEC_LABEL[eff.targetCodec]);
+    }
+    if (e?.normalize) out.push("Norm.");
+    if (e?.audio_delay_ms) out.push(fmtDelay(e.audio_delay_ms));
+    return out;
+  }
 </script>
 
 <div class="panel" class:panel--ro={readonly} aria-label="Pistes — {file.filename}">
@@ -232,10 +331,20 @@
     {/if}
   </div>
 
+  <div class="split">
+  <div class="list-col">
   <ul class="list" aria-label="Pistes">
     <!-- Vidéo : toujours conservée (non modifiable ici) -->
     {#if video}
-      <li class="row row--video">
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+      <li
+        class="row row--video"
+        class:row--selected={selected?.index === video.index}
+        tabindex="0"
+        aria-label="Détails de la piste vidéo"
+        onclick={(e) => onRowClick(e, video)}
+        onkeydown={(e) => onRowKey(e, video)}
+      >
         <input type="checkbox" class="chk" checked disabled aria-label="Vidéo (toujours incluse)" />
         <span class="kind-ico" title="Vidéo"><Film class="w-3.5 h-3.5" /></span>
         <div class="meta-col">
@@ -280,7 +389,15 @@
 
         {#each group.rows as s, i (s.index)}
           {@const on = group.incl.has(s.index)}
-          <li class="row {isEdited(s) ? 'row--edited' : ''} {on ? '' : 'row--off'}">
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+          <li
+            class="row {isEdited(s) ? 'row--edited' : ''} {on ? '' : 'row--off'}"
+            class:row--selected={selected?.index === s.index}
+            tabindex="0"
+            aria-label="Détails de la piste #{s.index}"
+            onclick={(e) => onRowClick(e, s)}
+            onkeydown={(e) => onRowKey(e, s)}
+          >
             <input
               type="checkbox"
               class="chk"
@@ -298,6 +415,9 @@
             <div class="meta-col">
               <span class="lang">{langName(langOf(s))}</span>
               <span class="tech">{techLabel(s)} · #{s.index}</span>
+              {#each audioBadges(s) as badge (badge)}
+                <span class="chip" title="Réglage propre à cette piste">{badge}</span>
+              {/each}
             </div>
 
             <div class="title-col">
@@ -419,6 +539,147 @@
       <li class="note">Ce fichier ne contient ni piste audio ni sous-titres.</li>
     {/if}
   </ul>
+  </div>
+
+  <aside class="detail" aria-label="Détails de la piste sélectionnée">
+    {#if selected}
+      {@const sel = selected}
+      <div class="detail-head">
+        <span class="kind-ico">
+          {#if sel.codec_type === "video"}<Film class="w-3.5 h-3.5" />
+          {:else if sel.codec_type === "audio"}<Headphones class="w-3.5 h-3.5" />
+          {:else}<MessageSquare class="w-3.5 h-3.5" />{/if}
+        </span>
+        <span class="detail-title">{sel.codec_type === "video" ? "Vidéo" : langName(langOf(sel))}</span>
+        <span class="tech">#{sel.index}</span>
+      </div>
+
+      <section class="detail-sec">
+        <h4 class="detail-h">Détails techniques</h4>
+        <dl class="kv">
+          {#each selDetails as d (d.label)}
+            <dt>{d.label}</dt>
+            <dd>{d.value}</dd>
+          {/each}
+        </dl>
+        {#if !file.stream_extras?.length}
+          <p class="note">Informations détaillées indisponibles pour ce fichier.</p>
+        {/if}
+      </section>
+
+      {#if sel.codec_type === "audio" && selAudio && selRule}
+        <section class="detail-sec">
+          <div class="detail-h-row">
+            <h4 class="detail-h">Réglages de la piste</h4>
+            {#if !readonly && hasAudioSettings(selEdit)}
+              <button type="button" class="link-btn" onclick={() => commit(clearAudioSettings(edits, sel.index))} title="Remettre cette piste aux règles du profil">
+                <RotateCcw class="w-3 h-3" /> Réinitialiser
+              </button>
+            {/if}
+          </div>
+
+          {#if audioFallback}
+            <p class="note">Aucune langue ne correspond : ces réglages s'appliqueront dès que des pistes seront cochées.</p>
+          {:else if !selIncluded}
+            <p class="note">Piste exclue de la sortie : ces réglages n'auront aucun effet.</p>
+          {/if}
+
+          <div class="field">
+            <span class="field-label">Traitement</span>
+            <div class="seg" role="group" aria-label="Traitement de la piste audio">
+              <button
+                type="button"
+                class="seg-btn"
+                class:seg-btn--on={selAudio.action === "copy"}
+                aria-pressed={selAudio.action === "copy"}
+                disabled={readonly || selEdit?.normalize === true}
+                onclick={() => setAudioAction(sel, "copy")}
+                title="Copier la piste telle quelle (sans perte)"
+              >Copier</button>
+              <button
+                type="button"
+                class="seg-btn"
+                class:seg-btn--on={selAudio.action === "reencode"}
+                aria-pressed={selAudio.action === "reencode"}
+                disabled={readonly}
+                onclick={() => setAudioAction(sel, "reencode")}
+                title="Ré-encoder la piste"
+              >Ré-encoder</button>
+            </div>
+          </div>
+
+          {#if selAudio.action === "reencode"}
+            <div class="field">
+              <label class="field-label" for="trk-codec">Codec</label>
+              <select
+                id="trk-codec"
+                class="sel"
+                disabled={readonly}
+                value={selAudio.targetCodec}
+                onchange={(e) => setAudioCodec(sel, (e.currentTarget as HTMLSelectElement).value as AudioCodec)}
+              >
+                {#each Object.entries(CODEC_LABEL) as [code, label] (code)}
+                  <option value={code}>{label}</option>
+                {/each}
+              </select>
+              <span class="hint" title="Débit de sortie : réglage du profil">{settings.audioBitrate} kb/s</span>
+            </div>
+          {/if}
+
+          <div class="field">
+            <label class="field-label" for="trk-delay">Décalage</label>
+            <span class="ext-offset" title="Décalage de synchronisation : positif = plus tard. Conserve la copie.">
+              <input
+                id="trk-delay"
+                type="number"
+                class="offset-input"
+                step="0.1"
+                min="-600"
+                max="600"
+                placeholder="0"
+                disabled={readonly}
+                value={delaySecs(sel)}
+                onchange={(e) => {
+                  const input = e.currentTarget as HTMLInputElement;
+                  setDelay(sel, input.valueAsNumber);
+                  // Valeur réellement retenue (bornée / arrondie).
+                  input.value = String(delaySecs(sel));
+                }}
+              />
+              <span>s</span>
+            </span>
+          </div>
+
+          <div class="field">
+            <label class="check-line" title="EBU R128, −16 LUFS (une passe) — ré-encode la piste">
+              <input
+                type="checkbox"
+                class="chk"
+                checked={selEdit?.normalize === true}
+                disabled={readonly}
+                onchange={(e) => setNormalize(sel, (e.currentTarget as HTMLInputElement).checked)}
+              />
+              <span>Normaliser le volume</span>
+            </label>
+          </div>
+          {#if selAudio.forcedByNormalize}
+            <p class="note">La copie est impossible avec la normalisation : la piste sera ré-encodée en {CODEC_LABEL[selAudio.targetCodec]}.</p>
+          {/if}
+        </section>
+      {:else if sel.codec_type === "subtitle" && selSubRule}
+        <section class="detail-sec">
+          <h4 class="detail-h">Traitement</h4>
+          <p class="detail-p">
+            {selSubRule.action === "copy" ? "Copié tel quel" : `Converti en ${selSubRule.targetCodec.toUpperCase()}`}
+            <span class="hint">(règle du profil)</span>
+          </p>
+        </section>
+      {/if}
+    {:else}
+      <p class="detail-empty">Cliquez sur une piste pour voir ses détails techniques{readonly ? "" : " et régler son traitement"}.</p>
+    {/if}
+  </aside>
+  </div>
 </div>
 
 <style>
@@ -432,6 +693,17 @@
     cursor: default;
   }
   .panel--ro .row { opacity: 0.8; }
+
+  /* Vue séparée : liste des pistes à gauche, détail de la piste cliquée à droite. */
+  .split {
+    display: grid;
+    /* Toujours deux colonnes, même en fenêtre réduite : le volet rétrécit (jusqu'à 200 px). */
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 320px);
+    gap: 8px;
+    align-items: start;
+  }
+  /* Si la fenêtre est vraiment très étroite, la liste défile plutôt que de passer sous le volet. */
+  .list-col { min-width: 0; overflow-x: auto; }
 
   .panel-head { display: flex; align-items: center; gap: 8px; }
   .panel-title {
@@ -478,7 +750,7 @@
 
   .row {
     display: grid;
-    grid-template-columns: auto auto minmax(150px, 0.9fr) minmax(120px, 1.6fr) auto auto;
+    grid-template-columns: auto auto minmax(90px, 0.9fr) minmax(70px, 1.6fr) auto auto;
     align-items: center;
     gap: 6px;
     padding: 1px 6px;
@@ -488,6 +760,14 @@
   }
   .row--video { grid-template-columns: auto auto auto 1fr; }
   .row--edited { border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border)); }
+  .row { cursor: pointer; }
+  .row--video { cursor: pointer; }
+  .row--ext { cursor: default; }
+  .row:focus-visible { outline: none; border-color: var(--color-accent); }
+  .row--selected {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel2));
+  }
   .row--off { opacity: 0.55; }
   .row--off:hover { opacity: 0.8; }
 
@@ -506,7 +786,15 @@
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2);
   }
 
-  .meta-col { display: flex; flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; }
+  .meta-col { display: flex; flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
+  .chip {
+    flex: 0 0 auto;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
+    padding: 0 6px; border-radius: var(--radius-full);
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
+  }
   .lang { font-size: var(--fs-xs); color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tech { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
 
@@ -580,5 +868,70 @@
   .mini-btn:hover:not(:disabled) { color: var(--color-text); border-color: var(--color-subtext2); }
   .mini-btn:disabled { opacity: 0.35; cursor: default; }
 
+  /* ── Volet de détail ───────────────────────────────────────────────────── */
+  .detail {
+    position: sticky; top: 0;
+    /* Hauteur FIXE, quel que soit le contenu : l'interface ne saute pas d'une piste à l'autre.
+       Elle suit la hauteur de la fenêtre (de 9 à 15 rem) pour rester raisonnable en fenêtre
+       réduite ; si le contenu dépasse, le volet défile à l'intérieur. */
+    height: var(--track-detail-h, clamp(9rem, 22vh, 15rem));
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 4px 7px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-panel2);
+    min-width: 0;
+  }
+  .detail-head { display: flex; align-items: center; gap: 6px; line-height: 1.2; }
+  .detail-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .detail-empty { margin: 0; font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); }
+  .detail-sec { display: flex; flex-direction: column; gap: 2px; }
+  .detail-h {
+    margin: 0;
+    font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--color-subtext2);
+  }
+  .detail-h-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .detail-p { margin: 0; font-size: var(--fs-xs); color: var(--color-text); }
+
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; margin: 0; line-height: 1.3; }
+  .kv dt { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
+  .kv dd {
+    margin: 0; min-width: 0; text-align: right;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .field { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; min-height: 20px; }
+  .field-label { flex: 0 0 58px; font-size: var(--fs-2xs); color: var(--color-subtext); }
+  .hint { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .check-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); color: var(--color-text); cursor: pointer; }
+
+  .seg { display: inline-flex; border-radius: var(--radius-full); border: 1px solid var(--color-border); overflow: hidden; }
+  .seg-btn {
+    padding: 0 8px;
+    border: none; background: var(--color-surface); color: var(--color-subtext);
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); cursor: pointer;
+  }
+  .seg-btn + .seg-btn { border-left: 1px solid var(--color-border); }
+  .seg-btn:hover:not(:disabled):not(.seg-btn--on) { color: var(--color-text); }
+  .seg-btn:disabled { opacity: 0.45; cursor: default; }
+  .seg-btn--on {
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    color: var(--color-accent); font-weight: 500;
+  }
+
+  .sel {
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
+    padding: 1px 6px; border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface); color: var(--color-text); outline: none;
+  }
+  .sel:focus { border-color: var(--color-accent); }
+
+  .detail .note { font-size: var(--fs-2xs); line-height: 1.3; padding: 0; }
   .note { font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); padding: 2px 4px; }
 </style>

@@ -725,7 +725,7 @@ fn attachments_keep_is_ignored_in_mp4() {
 // passent ensuite après les règles, piste par piste.
 
 fn edit(title: Option<&str>, default: Option<bool>, forced: Option<bool>) -> TrackEdit {
-    TrackEdit { title: title.map(s), default, forced }
+    TrackEdit { title: title.map(s), default, forced, ..Default::default() }
 }
 
 /// 0 vidéo · audio 1 jpn, 2 fre, 3 eng (commentaire) · ST 4 eng, 5 fre, 6 fre « Forced ».
@@ -782,4 +782,101 @@ fn manual_default_audio_is_the_only_default_even_against_the_auto_rules() {
     assert!(has_pair(&a, "-disposition:a:0", "+default"), "{a:?}");
     assert!(has_pair(&a, "-disposition:a:1", "-default"), "{a:?}");
     assert!(has_pair(&a, "-disposition:a:2", "-default"), "{a:?}");
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Réglages audio PAR PISTE : action / codec, normalisation, décalage
+// ═════════════════════════════════════════════════════════════════════════════
+
+fn audio_edit(f: impl FnOnce(&mut TrackEdit)) -> TrackEdit {
+    let mut e = TrackEdit::default();
+    f(&mut e);
+    e
+}
+
+#[test]
+fn per_track_audio_action_and_codec_override_the_profile_rule() {
+    let mut job = tracks_job();
+    job.stream_audio_rules.insert(s("1"), audio_rule("copy", "aac"));
+    job.stream_audio_rules.insert(s("2"), audio_rule("reencode", "aac"));
+    // Piste 1 : copie → ré-encodage Opus. Piste 2 : ré-encodage AAC → copie.
+    job.track_edits.insert(s("1"), audio_edit(|e| {
+        e.audio_action = Some(s("reencode"));
+        e.audio_codec = Some(s("opus"));
+    }));
+    job.track_edits.insert(s("2"), audio_edit(|e| e.audio_action = Some(s("copy"))));
+    let a = args_of(&job);
+
+    assert!(has_pair(&a, "-c:a:0", "libopus"), "{a:?}");
+    assert!(has_pair(&a, "-c:a:1", "copy"), "{a:?}");
+}
+
+#[test]
+fn normalize_forces_reencoding_and_adds_the_loudnorm_filter_on_that_track_only() {
+    let mut job = tracks_job();
+    job.stream_audio_rules.insert(s("1"), audio_rule("copy", "aac"));
+    job.stream_audio_rules.insert(s("2"), audio_rule("copy", "aac"));
+    job.track_edits.insert(s("1"), audio_edit(|e| e.normalize = Some(true)));
+    let a = args_of(&job);
+
+    // Normalisée : « copy » est impossible → ré-encodée en AAC avec le filtre et 48 kHz.
+    assert!(has_pair(&a, "-c:a:0", "aac"), "{a:?}");
+    assert!(has_pair(&a, "-filter:a:0", "loudnorm=I=-16:TP=-1.5:LRA=11"), "{a:?}");
+    assert!(has_pair(&a, "-ar:a:0", "48000"), "{a:?}");
+    // L'autre piste reste en copie, sans filtre.
+    assert!(has_pair(&a, "-c:a:1", "copy"), "{a:?}");
+    assert!(!has(&a, "-filter:a:1"), "{a:?}");
+}
+
+#[test]
+fn audio_delay_reads_the_track_from_an_extra_offset_input_and_keeps_copy() {
+    let mut job = tracks_job();
+    job.stream_audio_rules.insert(s("1"), audio_rule("copy", "aac"));
+    job.stream_audio_rules.insert(s("2"), audio_rule("copy", "aac"));
+    job.track_edits.insert(s("2"), audio_edit(|e| e.audio_delay_ms = Some(-250)));
+    let a = args_of(&job);
+
+    // Entrée 1 = le même fichier, décalé de -0,250 s ; la piste 2 est lue depuis elle.
+    assert_eq!(inputs(&a), ["/in/Movie.mkv", "/in/Movie.mkv"], "{a:?}");
+    assert!(
+        a.windows(4).any(|w| w[0] == "-itsoffset" && w[1] == "-0.250" && w[2] == "-i" && w[3] == "/in/Movie.mkv"),
+        "{a:?}"
+    );
+    assert_eq!(&maps(&a)[1..4], ["0:1", "1:2", "0:3"], "{a:?}");
+    // Décalage sans ré-encodage : la piste reste copiée.
+    assert!(has_pair(&a, "-c:a:1", "copy"), "{a:?}");
+}
+
+#[test]
+fn audio_delay_input_comes_after_the_external_subtitle_inputs() {
+    let mut job = tracks_job();
+    job.external_subs = vec![ext_sub("/in/Movie.fre.srt", "fre", "", "subrip")];
+    job.track_edits.insert(s("1"), audio_edit(|e| e.audio_delay_ms = Some(1500)));
+    let a = args_of(&job);
+
+    assert_eq!(inputs(&a), ["/in/Movie.mkv", "/in/Movie.fre.srt", "/in/Movie.mkv"], "{a:?}");
+    // Entrée 1 = sous-titre externe (map `1:s:0`), entrée 2 = audio décalé.
+    assert!(maps(&a).contains(&"1:s:0"), "{a:?}");
+    assert!(maps(&a).contains(&"2:1"), "{a:?}");
+}
+
+#[test]
+fn zero_or_missing_audio_settings_do_not_change_the_command() {
+    let mut plain = tracks_job();
+    plain.stream_audio_rules.insert(s("1"), audio_rule("copy", "aac"));
+    let mut with_zero = plain.clone();
+    with_zero.track_edits.insert(s("1"), audio_edit(|e| e.audio_delay_ms = Some(0)));
+
+    assert_eq!(args_of(&plain), args_of(&with_zero));
+}
+
+#[test]
+fn verify_plan_still_counts_a_delayed_audio_track() {
+    // La vérification post-encodage déduit les pistes attendues des `-map` : une piste lue depuis
+    // l'entrée « décalée » (`1:2`) doit compter, sinon elle serait signalée manquante.
+    let mut job = tracks_job();
+    job.track_edits.insert(s("2"), audio_edit(|e| e.audio_delay_ms = Some(500)));
+    let plan = rencodex::services::verify::output_plan(&job);
+
+    assert_eq!(plan.audio.len(), 3);
 }

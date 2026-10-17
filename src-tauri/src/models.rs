@@ -321,6 +321,19 @@ pub struct TrackEdit {
     /// `None` = règle automatique (langues cochées) ; `Some(b)` l'emporte sur la langue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub included: Option<bool>,
+    /// Piste AUDIO : action imposée (`"copy"` | `"reencode"`). `None` = règle par codec du profil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_action: Option<String>,
+    /// Piste AUDIO : codec cible imposé quand elle est ré-encodée (`"aac"` | `"ac3"` | `"opus"`).
+    /// `None` = codec de la règle du profil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_codec: Option<String>,
+    /// Piste AUDIO : décalage de synchronisation en ms (positif = plus tard). `None` / 0 = aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_delay_ms: Option<i64>,
+    /// Piste AUDIO : normalisation du volume (EBU R128, `loudnorm`). Oblige à ré-encoder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalize: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

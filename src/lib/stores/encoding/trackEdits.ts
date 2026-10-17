@@ -9,7 +9,7 @@
 //   - une piste « par défaut » désignée à la main est la SEULE du type (audio / sous-titres) ;
 //   - `included` (case à cocher) l'emporte sur la règle de langue ; absent = règle de langue.
 
-import type { FileTrackEdits, StreamInfo, StreamExtra, TrackEdit } from "../types";
+import type { AudioCodec, FileTrackEdits, StreamInfo, StreamExtra, TrackEdit } from "../types";
 
 export type TrackKind = "audio" | "subtitle";
 
@@ -30,7 +30,14 @@ export function cloneTrackEdits(t: FileTrackEdits | undefined | null): FileTrack
 }
 
 const hasField = (e: TrackEdit): boolean =>
-  e.title !== undefined || e.default !== undefined || e.forced !== undefined || e.included !== undefined;
+  e.title !== undefined ||
+  e.default !== undefined ||
+  e.forced !== undefined ||
+  e.included !== undefined ||
+  e.audio_action !== undefined ||
+  e.audio_codec !== undefined ||
+  e.audio_delay_ms !== undefined ||
+  e.normalize !== undefined;
 
 /** Un fichier sans aucune correction ? (les clés ne portant que des champs vides comptent pour rien) */
 export function isEmptyTrackEdits(t: FileTrackEdits | undefined | null): boolean {
@@ -86,6 +93,11 @@ export function pruneEdit(e: TrackEdit): TrackEdit | null {
   if (e.default !== undefined) out.default = e.default;
   if (e.forced !== undefined) out.forced = e.forced;
   if (e.included !== undefined) out.included = e.included;
+  if (e.audio_action !== undefined) out.audio_action = e.audio_action;
+  if (e.audio_codec !== undefined) out.audio_codec = e.audio_codec;
+  // Un décalage nul ne change rien : on ne le stocke pas.
+  if (e.audio_delay_ms !== undefined && e.audio_delay_ms !== 0) out.audio_delay_ms = e.audio_delay_ms;
+  if (e.normalize !== undefined) out.normalize = e.normalize;
   return Object.keys(out).length ? out : null;
 }
 
@@ -218,4 +230,110 @@ export function shownFlag(
   source: { default?: boolean; forced?: boolean },
 ): boolean {
   return edit?.[field] ?? source[field] ?? false;
+}
+
+
+// ── Réglages audio par piste (action, codec, décalage, normalisation) ────────
+// ⚠ Pendant Rust : `push_audio_track_args` dans `services/media/ffmpeg_args.rs`.
+
+export const MAX_AUDIO_DELAY_MS = 600_000;
+
+/** Décalage en secondes saisi → millisecondes entières, borné ; NaN → 0. */
+export function secondsToDelayMs(secs: number): number {
+  if (!Number.isFinite(secs)) return 0;
+  const ms = Math.round(secs * 1000);
+  return Math.max(-MAX_AUDIO_DELAY_MS, Math.min(MAX_AUDIO_DELAY_MS, ms));
+}
+
+export interface EffectiveAudio {
+  action: "copy" | "reencode";
+  targetCodec: AudioCodec;
+  /** La normalisation impose le ré-encodage même si l'action demandée est « copier ». */
+  forcedByNormalize: boolean;
+}
+
+/**
+ * Règle audio EFFECTIVE d'une piste : la règle du profil, surchargée par la correction manuelle.
+ * Normaliser le volume ré-encode toujours (impossible en copie). Miroir de `push_audio_track_args`.
+ */
+export function effectiveAudio(
+  edit: TrackEdit | undefined,
+  rule: { action: "copy" | "reencode"; targetCodec: AudioCodec },
+): EffectiveAudio {
+  const normalize = edit?.normalize === true;
+  const action = normalize ? "reencode" : (edit?.audio_action ?? rule.action);
+  return {
+    action,
+    targetCodec: edit?.audio_codec ?? rule.targetCodec,
+    forcedByNormalize: normalize && (edit?.audio_action ?? rule.action) === "copy",
+  };
+}
+
+/** Une piste audio porte-t-elle un réglage propre (action, codec, décalage, normalisation) ? */
+export function hasAudioSettings(edit: TrackEdit | undefined): boolean {
+  return (
+    !!edit &&
+    (edit.audio_action !== undefined ||
+      edit.audio_codec !== undefined ||
+      edit.audio_delay_ms !== undefined ||
+      edit.normalize !== undefined)
+  );
+}
+
+/** Retire tous les réglages audio d'une piste (titre, drapeaux, inclusion restent). */
+export function clearAudioSettings(t: FileTrackEdits, index: number): FileTrackEdits {
+  return patchEdit(t, index, {
+    audio_action: undefined,
+    audio_codec: undefined,
+    audio_delay_ms: undefined,
+    normalize: undefined,
+  });
+}
+
+// ── Détails techniques (stream_extras) ───────────────────────────────────────
+
+/** Débit bit/s → « 640 kb/s » / « 4,2 Mb/s ». `null` si inconnu. */
+export function formatBitrate(bps: number | null | undefined): string | null {
+  if (!bps || bps <= 0) return null;
+  if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(1).replace(".", ",")} Mb/s`;
+  return `${Math.round(bps / 1000)} kb/s`;
+}
+
+/** Fréquence d'échantillonnage Hz → « 48 kHz » / « 44,1 kHz ». */
+export function formatSampleRate(hz: number | null | undefined): string | null {
+  if (!hz || hz <= 0) return null;
+  return `${(hz / 1000).toString().replace(".", ",")} kHz`;
+}
+
+export interface DetailLine {
+  label: string;
+  value: string;
+}
+
+/**
+ * Lignes « Détails techniques » d'une piste, uniquement celles dont la valeur est connue
+ * (une analyse ancienne n'a pas toutes les infos : on n'affiche jamais « — »).
+ */
+export function technicalDetails(stream: StreamInfo, extra: StreamExtra | undefined): DetailLine[] {
+  const out: DetailLine[] = [{ label: "Codec", value: stream.codec_name.toUpperCase() }];
+  const add = (label: string, value: string | null | undefined) => {
+    if (value) out.push({ label, value });
+  };
+  add("Profil", extra?.profile);
+  if (stream.codec_type === "video") {
+    if (stream.width && stream.height) add("Résolution", `${stream.width}×${stream.height}`);
+    add("Ratio", extra?.display_aspect_ratio);
+    add("Profondeur", extra?.bit_depth ? `${extra.bit_depth} bits` : null);
+    add("Pixel", extra?.pix_fmt);
+    add("Entrelacement", extra?.field_order);
+  } else if (stream.codec_type === "audio") {
+    const ch = extra?.channels ?? stream.channels;
+    add("Canaux", ch ? (extra?.channel_layout ? `${ch} (${extra.channel_layout})` : String(ch)) : null);
+    add("Échantillonnage", formatSampleRate(extra?.sample_rate));
+    add("Profondeur", extra?.bit_depth ? `${extra.bit_depth} bits` : null);
+  }
+  add("Débit", formatBitrate(extra?.bit_rate));
+  if (extra?.default_flag !== undefined) add("Défaut (source)", extra.default_flag ? "oui" : "non");
+  if (extra?.forced_flag !== undefined) add("Forcé (source)", extra.forced_flag ? "oui" : "non");
+  return out;
 }

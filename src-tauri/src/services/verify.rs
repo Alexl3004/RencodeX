@@ -454,6 +454,16 @@ pub fn plan_from_args(job: &EncodeJob, args: &[String]) -> OutputPlan {
             if let Some(ext) = k.checked_sub(1).and_then(|i| job.external_subs.get(i)) {
                 plan.subs.push(planned(&ext.language));
             }
+        } else if let Some((k, idx)) = m.split_once(':').and_then(|(k, n)| {
+            Some((k.parse::<usize>().ok()?, n.parse::<u32>().ok()?))
+        }) {
+            // Piste audio décalée : le fichier principal relu après les sous-titres externes
+            // (entrée > `external_subs.len()`), `idx` = index du flux SOURCE.
+            if k > job.external_subs.len() {
+                if let Some(s) = job.streams.iter().find(|s| s.index == idx && s.codec_type == "audio") {
+                    plan.audio.push(planned(&s.language));
+                }
+            }
         }
     }
 
