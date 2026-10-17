@@ -13,7 +13,10 @@
   import { LANG_NAMES, LANG_ORDER, langName } from "$lib/stores/naming";
   import type { AppFile, AudioCodec, FileTrackEdits, StreamInfo } from "$lib/stores/types";
   import {
+    ATTR_FLAGS,
     EMPTY_TRACK_EDITS,
+    activeAttrLabels,
+    attrFlagsFor,
     autoIncludedIndexes,
     clearAudioSettings,
     clearDefaultMany,
@@ -24,8 +27,13 @@
     hasAudioSettings,
     hasVideoSettings,
     indexesWithLang,
+    setAttrFlag,
+    setAttrFlagMany,
     setDelayMany,
     setForcedMany,
+    shownAttrFlag,
+    sourceAttrFlag,
+    type AttrFlag,
     setIncludedMany,
     setTrackDelay,
     setVideoLanguage,
@@ -421,6 +429,15 @@
     commit(patchEdit(edits, s.index, { forced: next === src ? undefined : next }));
   }
 
+  /** Drapeau d'attribut (SDH, audiodescription, commentaire, langue originale) tel que sorti. */
+  function attrOf(s: StreamInfo, attr: AttrFlag): boolean {
+    return shownAttrFlag(edits.edits[String(s.index)], attr, file.stream_extras, s.index);
+  }
+  function toggleAttr(s: StreamInfo, attr: AttrFlag) {
+    if (readonly) return;
+    commit(setAttrFlag(edits, s.index, attr, !attrOf(s, attr), file.stream_extras));
+  }
+
   function isEdited(s: StreamInfo): boolean {
     return edits.edits[String(s.index)] !== undefined;
   }
@@ -561,6 +578,8 @@
     lines.push({ label: "Titre", value: titleOf(sel) || "Sans titre" });
     lines.push({ label: "Défaut", value: flagOf(sel, "default") ? "oui" : "non" });
     lines.push({ label: "Forcé", value: flagOf(sel, "forced") ? "oui" : "non" });
+    const attrs = activeAttrLabels(edits.edits[String(sel.index)], file.stream_extras, sel.index, sel.codec_type);
+    if (attrs.length) lines.push({ label: "Attributs", value: attrs.join(" · ") });
     const delay = delayOf(sel);
     if (delay) lines.push({ label: "Décalage", value: formatDelayMs(delay) });
     return lines;
@@ -620,6 +639,15 @@
   function bulkForced(on: boolean, from: StreamInfo[] = bulkTargets) {
     if (readonly) return;
     commit(setForcedMany(edits, idxOf(flaggable(from)), on, file.stream_extras));
+  }
+  /** Pistes de la sortie auxquelles ce drapeau d'attribut s'applique (selon leur type). */
+  const attrTargets = (attr: AttrFlag, from: StreamInfo[]) => {
+    const def = ATTR_FLAGS.find((a) => a.field === attr);
+    return flaggable(from).filter((s) => (def?.kinds as readonly string[] | undefined)?.includes(s.codec_type));
+  };
+  function bulkAttr(attr: AttrFlag, on: boolean, from: StreamInfo[] = bulkTargets) {
+    if (readonly) return;
+    commit(setAttrFlagMany(edits, idxOf(attrTargets(attr, from)), attr, on, file.stream_extras));
   }
   function bulkDefaultOff(from: StreamInfo[] = bulkTargets) {
     if (readonly) return;
@@ -751,6 +779,25 @@
     <span class="ch-r">ID</span>
     <span></span>
   </li>
+{/snippet}
+
+<!-- Attributs d'une piste : SDH, audiodescription, commentaire, langue originale. -->
+{#snippet attrFlagsField(sel: StreamInfo)}
+  <div class="attr-list" role="group" aria-label="Attributs de la piste #{sel.index}">
+    {#each attrFlagsFor(sel.codec_type) as a (a.field)}
+      {@const on = attrOf(sel, a.field)}
+      {@const src = sourceAttrFlag(file.stream_extras, sel.index, a.field) ?? false}
+      <button
+        type="button"
+        class="attr-btn"
+        class:attr-btn--on={on}
+        aria-pressed={on}
+        disabled={readonly || !selIncluded}
+        title={on === src ? a.hint : `${a.hint} (source : ${src ? "oui" : "non"})`}
+        onclick={() => toggleAttr(sel, a.field)}
+      >{#if on}<Check class="w-3 h-3" />{/if}{a.label}</button>
+    {/each}
+  </div>
 {/snippet}
 
 <!-- Champ « Décalage » (ms) d'une piste audio ou d'un sous-titre interne. -->
@@ -1285,6 +1332,28 @@
             </div>
           </div>
 
+          {#each ATTR_FLAGS as a (a.field)}
+            <div class="field">
+              <span class="field-label" title={a.label}>{a.short}</span>
+              <div class="seg" role="group" aria-label="{a.label} — pistes sélectionnées">
+                <button
+                  type="button"
+                  class="seg-btn"
+                  disabled={attrTargets(a.field, bulkTargets).length === 0}
+                  onclick={() => bulkAttr(a.field, true)}
+                  title="Marquer les pistes sélectionnées : {a.label.toLowerCase()}"
+                >Oui</button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  disabled={attrTargets(a.field, bulkTargets).length === 0}
+                  onclick={() => bulkAttr(a.field, false)}
+                  title="Retirer « {a.label.toLowerCase()} » des pistes sélectionnées"
+                >Non</button>
+              </div>
+            </div>
+          {/each}
+
           <div class="field">
             <label class="field-label" for="trk-bulk-delay">Décalage</label>
             <span
@@ -1474,6 +1543,13 @@
             <p class="note">Piste exclue de la sortie : ces réglages n'auront aucun effet.</p>
           {/if}
           {@render delayField(sel)}
+        </section>
+      {/if}
+      {#if sel.codec_type === "audio" || sel.codec_type === "subtitle"}
+        <section class="detail-sec">
+          <h4 class="detail-h">Attributs</h4>
+          {@render attrFlagsField(sel)}
+          <p class="note">Écrits dans le fichier (MKV : sourds et malentendants, audiodescription, commentaire, langue originale). Le MP4 ne les conserve pas toujours.</p>
         </section>
       {/if}
     {:else}
@@ -1913,6 +1989,21 @@
   .seg-btn--on {
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     color: var(--color-accent); font-weight: 500;
+  }
+
+  .attr-list { display: flex; flex-wrap: wrap; gap: 4px; }
+  .attr-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 8px; border-radius: var(--radius-full);
+    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); cursor: pointer;
+  }
+  .attr-btn:hover:not(:disabled):not(.attr-btn--on) { border-color: var(--color-subtext2); color: var(--color-text); }
+  .attr-btn:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
+  .attr-btn:disabled { opacity: 0.45; cursor: default; }
+  .attr-btn--on {
+    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+    border-color: var(--color-accent); color: var(--color-accent); font-weight: 500;
   }
 
   .sel {

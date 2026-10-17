@@ -78,6 +78,12 @@ pub struct TrackProbe {
     pub title: String,
     pub default: bool,
     pub forced: bool,
+    /// Disposition `hearing_impaired` (SDH), `visual_impaired` (audiodescription), `comment`
+    /// (commentaire) et `original` (langue originale) du flux produit.
+    pub hearing_impaired: bool,
+    pub visual_impaired: bool,
+    pub comment: bool,
+    pub original: bool,
     pub bit_rate: Option<u64>,
     /// `start_time` du flux en secondes (peut être négatif), `None` si absent (`N/A`).
     pub start_secs: Option<f64>,
@@ -217,6 +223,10 @@ fn track_probe(s: &Value) -> TrackProbe {
         title: tag(s, "title").unwrap_or("").to_string(),
         default: flag(s, "default"),
         forced: flag(s, "forced"),
+        hearing_impaired: flag(s, "hearing_impaired"),
+        visual_impaired: flag(s, "visual_impaired"),
+        comment: flag(s, "comment"),
+        original: flag(s, "original"),
         bit_rate: num_u64(s.get("bit_rate")).or_else(|| tag(s, "BPS").and_then(|b| b.trim().parse().ok())),
     }
 }
@@ -393,6 +403,29 @@ fn duration_check(job: &EncodeJob, out_secs: Option<f64>) -> VerifyCheck {
 
 // ─── Ce que le job demande à chaque piste de sortie ─────────────────────────
 
+/// Dispositions « d'attribut » vérifiées en plus de `default` / `forced`.
+const ATTR_DISPOSITIONS: [&str; 4] = ["hearing_impaired", "visual_impaired", "comment", "original"];
+
+/// Libellé français d'une disposition d'attribut.
+fn attr_label(name: &str) -> &'static str {
+    match name {
+        "hearing_impaired" => "sourds et malentendants",
+        "visual_impaired" => "audiodescription",
+        "comment" => "commentaire",
+        _ => "langue originale",
+    }
+}
+
+/// Valeur de la disposition `name` relevée dans le fichier produit.
+fn attr_actual(t: &TrackProbe, name: &str) -> bool {
+    match name {
+        "hearing_impaired" => t.hearing_impaired,
+        "visual_impaired" => t.visual_impaired,
+        "comment" => t.comment,
+        _ => t.original,
+    }
+}
+
 /// Ce que le job impose à UNE piste de sortie. `None` = le job n'y touche pas (la source fait foi,
 /// et le job ne la connaît pas) : ce champ n'est alors pas vérifié.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -405,6 +438,9 @@ pub struct PlannedTrack {
     pub default: Option<bool>,
     /// Drapeau « forcé » imposé.
     pub forced: Option<bool>,
+    /// Flags d'attribut imposés (nom de disposition FFmpeg, activé) : `hearing_impaired`,
+    /// `visual_impaired`, `comment`, `original`. Absent = la source fait foi.
+    pub attrs: Vec<(&'static str, bool)>,
 }
 
 /// Pistes audio / sous-titres de sortie dans l'ordre voulu, et titre global demandé.
@@ -500,6 +536,12 @@ pub fn plan_from_args(job: &EncodeJob, args: &[String]) -> OutputPlan {
             };
             t.default = parse("default").or(t.default);
             t.forced = parse("forced").or(t.forced);
+            for name in ATTR_DISPOSITIONS {
+                if let Some(on) = parse(name) {
+                    t.attrs.retain(|(n, _)| *n != name);
+                    t.attrs.push((name, on));
+                }
+            }
         } else if flag == "-metadata" {
             if let Some(t) = val.strip_prefix("title=") {
                 plan.title = Some(t.to_string());
@@ -789,7 +831,9 @@ fn flags_check(
     actual: &[TrackProbe],
     strict_default: bool,
 ) -> Option<VerifyCheck> {
-    if planned.len() != actual.len() || !planned.iter().any(|p| p.default.is_some() || p.forced.is_some()) {
+    if planned.len() != actual.len()
+        || !planned.iter().any(|p| p.default.is_some() || p.forced.is_some() || !p.attrs.is_empty())
+    {
         return None;
     }
     let name = |i: usize| format!("n°{} ({})", i + 1, planned[i].lang);
@@ -801,6 +845,13 @@ fn flags_check(
         }
         if let Some(f) = p.forced.filter(|f| *f != a.forced) {
             forced_bad.push(format!("{} « forcé » : {} attendu, {} constaté", name(i), yn(f), yn(a.forced)));
+        }
+    }
+    // Attributs (SDH, audiodescription…) : le MP4 ne les porte pas toujours → simple avertissement.
+    let mut attr_bad = Vec::new();
+    for (i, (p, a)) in planned.iter().zip(actual).enumerate() {
+        for (n, on) in p.attrs.iter().filter(|(n, on)| attr_actual(a, n) != *on) {
+            attr_bad.push(format!("{} « {} » : {} attendu, {} constaté", name(i), attr_label(n), yn(*on), yn(attr_actual(a, n))));
         }
     }
     let list = |flags: Vec<String>| if flags.is_empty() { "aucune".to_string() } else { flags.join(", ") };
@@ -817,7 +868,14 @@ fn flags_check(
         expected.push(format!("forcé : {}", which(&|i| planned[i].forced == Some(true), &|i| planned[i].lang.clone())));
         observed.push(format!("forcé : {}", which(&|i| actual[i].forced, &|i| out_lang(&actual[i]))));
     }
-    let bad: Vec<String> = default_bad.iter().chain(&forced_bad).cloned().collect();
+    for n in ATTR_DISPOSITIONS {
+        if planned.iter().any(|p| p.attrs.iter().any(|(a, _)| *a == n)) {
+            let on = |p: &PlannedTrack| p.attrs.iter().any(|(a, v)| *a == n && *v);
+            expected.push(format!("{} : {}", attr_label(n), which(&|i| on(&planned[i]), &|i| planned[i].lang.clone())));
+            observed.push(format!("{} : {}", attr_label(n), which(&|i| attr_actual(&actual[i], n), &|i| out_lang(&actual[i]))));
+        }
+    }
+    let bad: Vec<String> = default_bad.iter().chain(&forced_bad).chain(&attr_bad).cloned().collect();
     let (status, message) = if bad.is_empty() {
         (VerifyStatus::Ok, format!("{label} : drapeaux conformes à la demande"))
     } else {
@@ -1673,6 +1731,35 @@ mod tests {
         assert_eq!(plan.audio[0].title.as_deref(), Some("VFF")); // correction manuelle > mode « normaliser »
         assert_eq!((plan.audio[0].default, plan.audio[0].forced), (Some(true), Some(true)));
         assert_eq!(plan.audio[1].default, Some(false)); // la piste choisie à la main est la seule
+    }
+
+    #[test]
+    fn output_plan_reads_attribute_dispositions() {
+        let mut j = job();
+        j.track_edits.insert(
+            "3".into(),
+            crate::models::TrackEdit { hearing_impaired: Some(true), commentary: Some(false), ..Default::default() },
+        );
+        let plan = output_plan(&j);
+        assert_eq!(plan.subs[0].attrs, vec![("hearing_impaired", true), ("comment", false)]);
+        assert!(plan.subs[1].attrs.is_empty()); // pas de correction : la source fait foi
+    }
+
+    #[test]
+    fn attribute_mismatch_is_only_a_warning() {
+        let planned = vec![PlannedTrack {
+            lang: "fre".into(),
+            attrs: vec![("hearing_impaired", true)],
+            ..Default::default()
+        }];
+        let ok = TrackProbe { hearing_impaired: true, ..Default::default() };
+        let c = flags_check("sub_default", "Sous-titres", &planned, &[ok], true).unwrap();
+        assert_eq!(c.status, VerifyStatus::Ok);
+        let missing = TrackProbe::default();
+        let c = flags_check("sub_default", "Sous-titres", &planned, &[missing], true).unwrap();
+        // Le MP4 ne porte pas toujours ces drapeaux : jamais bloquant, même en mode strict.
+        assert_eq!(c.status, VerifyStatus::Warning);
+        assert!(c.message.contains("sourds et malentendants"), "{}", c.message);
     }
 
     #[test]

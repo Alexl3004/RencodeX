@@ -10,6 +10,13 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 
 const {
+  ATTR_FLAGS,
+  activeAttrLabels,
+  attrFlagsFor,
+  setAttrFlag,
+  setAttrFlagMany,
+  shownAttrFlag,
+  sourceAttrFlag,
   autoIncludedIndexes,
   clearAudioSettings,
   clearVideoSettings,
@@ -444,5 +451,66 @@ describe("piste vidéo — titre automatique selon le mode des titres de pistes"
     const auto = autoTrackTitle(vid, ctx("clear"));
     expect(setVideoTitle(none(), vid, auto, auto).edits["0"]).toBeUndefined();
     expect(setVideoTitle(none(), vid, "Source", auto).edits["0"]).toEqual({ title: "Source" });
+  });
+});
+
+
+describe("drapeaux d'attribut (SDH, audiodescription, commentaire, langue originale)", () => {
+  const extras = [
+    { index: 3, hearing_impaired_flag: true, comment_flag: false },
+    { index: 4, visual_impaired_flag: false },
+  ] as never;
+
+  it("n'expose que les attributs applicables au type de piste", () => {
+    expect(attrFlagsFor("subtitle").map((a: { field: string }) => a.field)).toEqual(["hearing_impaired", "commentary", "original"]);
+    expect(attrFlagsFor("audio").map((a: { field: string }) => a.field)).toEqual(["visual_impaired", "commentary", "original"]);
+    expect(attrFlagsFor("video")).toEqual([]);
+    expect(ATTR_FLAGS).toHaveLength(4);
+  });
+
+  it("lit la source, la correction manuelle l'emporte, « non » par défaut", () => {
+    expect(sourceAttrFlag(extras, 3, "hearing_impaired")).toBe(true);
+    expect(sourceAttrFlag(extras, 9, "hearing_impaired")).toBeUndefined();
+    expect(shownAttrFlag(undefined, "hearing_impaired", extras, 3)).toBe(true);
+    expect(shownAttrFlag({ hearing_impaired: false }, "hearing_impaired", extras, 3)).toBe(false);
+    expect(shownAttrFlag(undefined, "original", extras, 3)).toBe(false);
+  });
+
+  it("impose un flag différent de la source, retire la correction quand on y revient", () => {
+    let t = setAttrFlag(none(), 5, "visual_impaired", true, extras);
+    expect(t.edits["5"]).toEqual({ visual_impaired: true });
+    t = setAttrFlag(t, 5, "visual_impaired", false, extras);
+    expect(t.edits).toEqual({});
+    // source déjà « oui » : décocher est une vraie correction
+    t = setAttrFlag(none(), 3, "hearing_impaired", false, extras);
+    expect(t.edits["3"]).toEqual({ hearing_impaired: false });
+    t = setAttrFlag(t, 3, "hearing_impaired", true, extras);
+    expect(t.edits).toEqual({});
+  });
+
+  it("compte comme correction et survit à normalizeTrackEdits", () => {
+    const t = setAttrFlag(none(), 5, "commentary", true, undefined);
+    expect(isEmptyTrackEdits(t)).toBe(false);
+    expect(trackEditCount(t)).toBe(1);
+    expect(normalizeTrackEdits(t, STREAMS).edits["5"]).toEqual({ commentary: true });
+  });
+
+  it("action groupée : même règle que pour une piste", () => {
+    const t = setAttrFlagMany(none(), [3, 5], "hearing_impaired", true, extras);
+    expect(t.edits["3"]).toBeUndefined(); // déjà « oui » dans la source
+    expect(t.edits["5"]).toEqual({ hearing_impaired: true });
+  });
+
+  it("liste les attributs actifs d'une piste", () => {
+    expect(activeAttrLabels(undefined, extras, 3, "subtitle")).toEqual(["SDH"]);
+    expect(activeAttrLabels({ commentary: true, hearing_impaired: false }, extras, 3, "subtitle")).toEqual(["Commentaire"]);
+    expect(activeAttrLabels(undefined, undefined, 3, "audio")).toEqual([]);
+  });
+
+  it("technicalDetails mentionne les attributs actifs de la source seulement", () => {
+    const sub = { index: 3, codec_type: "subtitle", codec_name: "subrip" } as never;
+    const lines = technicalDetails(sub, { index: 3, hearing_impaired_flag: true, comment_flag: false } as never);
+    expect(lines).toContainEqual({ label: "Sourds et malentendants (source)", value: "oui" });
+    expect(lines.some((l: { label: string }) => l.label.startsWith("Commentaire"))).toBe(false);
   });
 });

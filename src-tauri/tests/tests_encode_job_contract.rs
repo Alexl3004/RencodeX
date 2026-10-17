@@ -278,3 +278,56 @@ fn fixture_job_produces_the_expected_ffmpeg_command() {
     assert!(has_pair(&a, "-f", "matroska"));
     assert_eq!(a.last().unwrap(), "D:\\out\\Film (2020).mkv");
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Drapeaux d'attribut par piste : SDH, audiodescription, commentaire, langue originale
+// ═════════════════════════════════════════════════════════════════════════════
+
+fn values_of<'a>(a: &'a [String], flag: &str) -> Vec<&'a str> {
+    a.windows(2).filter(|w| w[0] == flag).map(|w| w[1].as_str()).collect()
+}
+
+#[test]
+fn attribute_flags_share_one_disposition_value_with_the_auto_default() {
+    use rencodex::services::media::merge_dispositions_ext;
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<String>>();
+
+    // Le défaut automatique et le SDH vivent dans la MÊME valeur (FFmpeg garde le dernier -disposition).
+    let auto = s(&["-disposition:s:0", "+default", "-disposition:s:1", "-default"]);
+    let none = vec![(None, None), (None, None)];
+    let out = merge_dispositions_ext(&auto, 's', &none, &[vec![("hearing_impaired", true)], vec![]]);
+    assert_eq!(out, s(&["-disposition:s:0", "+default+hearing_impaired", "-disposition:s:1", "-default"]));
+
+    // Sans aucun choix : comportement historique inchangé.
+    assert_eq!(merge_dispositions_ext(&auto, 's', &none, &[vec![], vec![]]), auto);
+
+    // Sans règle auto : seuls les attributs demandés sont écrits, « non » explicite compris.
+    let out = merge_dispositions_ext(&[], 's', &none, &[vec![], vec![("comment", true), ("original", false)]]);
+    assert_eq!(out, s(&["-disposition:s:1", "+comment-original"]));
+}
+
+#[test]
+fn manual_attribute_flags_reach_the_ffmpeg_command() {
+    use rencodex::models::TrackEdit;
+    let mut job = fixture_job();
+    job.track_edits.insert(
+        "3".into(),
+        TrackEdit { hearing_impaired: Some(true), ..Default::default() },
+    );
+    job.track_edits.insert(
+        "1".into(),
+        TrackEdit { visual_impaired: Some(true), commentary: Some(true), ..Default::default() },
+    );
+    let (a, _) = build_ffmpeg_args(&job);
+
+    let sub = values_of(&a, "-disposition:s:0");
+    assert_eq!(sub.len(), 1, "un seul -disposition par piste : {a:?}");
+    assert!(sub[0].contains("+hearing_impaired"), "{a:?}");
+
+    let audio = values_of(&a, "-disposition:a:0");
+    assert_eq!(audio.len(), 1, "{a:?}");
+    assert!(audio[0].contains("+visual_impaired") && audio[0].contains("+comment"), "{a:?}");
+
+    // Une piste sans correction n'est pas touchée (le flag de la source est conservé).
+    assert!(values_of(&a, "-disposition:a:1").iter().all(|v| !v.contains("visual_impaired")), "{a:?}");
+}

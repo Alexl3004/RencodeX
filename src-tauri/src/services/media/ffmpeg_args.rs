@@ -135,6 +135,11 @@ pub fn order_streams<'a>(streams: Vec<&'a StreamInfo>, order: &[u32]) -> Vec<&'a
     out
 }
 
+/// Flags de disposition « d'attribut » d'une piste, imposés à la main : (nom FFmpeg, activé).
+/// Noms FFmpeg : `hearing_impaired` (SDH), `visual_impaired` (audiodescription), `comment`,
+/// `original`. Vide = aucun choix, le flag de la source est conservé.
+pub type ExtraFlags = Vec<(&'static str, bool)>;
+
 /// Fusionne les `-disposition:<kind>:N` AUTOMATIQUES (piste par défaut) et les choix MANUELS.
 ///
 /// `kind` : `'a'` (audio) ou `'s'` (sous-titres) ; `manual[i]` = (défaut, forcé) de la piste de
@@ -150,7 +155,23 @@ pub fn merge_dispositions(
     kind: char,
     manual: &[(Option<bool>, Option<bool>)],
 ) -> Vec<String> {
-    if manual.iter().all(|m| m.0.is_none() && m.1.is_none()) {
+    merge_dispositions_ext(auto, kind, manual, &[])
+}
+
+/// Comme [`merge_dispositions`], avec en plus les flags d'attribut (`extra[i]` = ceux de la piste
+/// de SORTIE `i`, liste plus courte ou vide acceptée).
+///
+/// Un seul `-disposition:<kind>:N` par piste : FFmpeg ne retient que le dernier. Tous les flags
+/// d'une piste sont donc écrits dans la MÊME valeur (`+default+forced+hearing_impaired`).
+/// Un attribut absent de `extra` n'est jamais écrit : le flag de la source est conservé.
+pub fn merge_dispositions_ext(
+    auto: &[String],
+    kind: char,
+    manual: &[(Option<bool>, Option<bool>)],
+    extra: &[ExtraFlags],
+) -> Vec<String> {
+    let no_extra = extra.iter().all(|e| e.is_empty());
+    if no_extra && manual.iter().all(|m| m.0.is_none() && m.1.is_none()) {
         return auto.to_vec();
     }
     let prefix = format!("-disposition:{kind}:");
@@ -163,7 +184,10 @@ pub fn merge_dispositions(
         }
     }
     let manual_pick = manual.iter().any(|m| m.0 == Some(true));
-    let count = manual.len().max(auto_default.keys().max().map_or(0, |m| m + 1));
+    let count = manual
+        .len()
+        .max(extra.len())
+        .max(auto_default.keys().max().map_or(0, |m| m + 1));
     let fl = |on: bool, name: &str| format!("{}{}", if on { '+' } else { '-' }, name);
 
     let mut args = Vec::new();
@@ -175,6 +199,9 @@ pub fn merge_dispositions(
         let mut val = String::new();
         if let Some(d) = def { val.push_str(&fl(d, "default")); }
         if let Some(f) = m_forced { val.push_str(&fl(f, "forced")); }
+        for (name, on) in extra.get(i).into_iter().flatten() {
+            val.push_str(&fl(*on, name));
+        }
         if !val.is_empty() {
             args.push(format!("{prefix}{i}"));
             args.push(val);
@@ -305,6 +332,21 @@ fn manual_flags(job: &EncodeJob, stream: &StreamInfo) -> (Option<bool>, Option<b
     (edit.and_then(|e| e.default), edit.and_then(|e| e.forced))
 }
 
+/// Flags d'attribut imposés à la main pour une piste (SDH, audiodescription, commentaire, langue
+/// originale), dans un ordre fixe. Absent = flag de la source conservé (rien n'est écrit).
+fn manual_extra_flags(job: &EncodeJob, stream: &StreamInfo) -> ExtraFlags {
+    let Some(e) = job.track_edits.get(&stream.index.to_string()) else { return Vec::new() };
+    [
+        ("hearing_impaired", e.hearing_impaired),
+        ("visual_impaired", e.visual_impaired),
+        ("comment", e.commentary),
+        ("original", e.original),
+    ]
+    .into_iter()
+    .filter_map(|(name, v)| v.map(|on| (name, on)))
+    .collect()
+}
+
 /// Inclusion manuelle d'une piste (case à cocher) : `Some(b)` l'emporte sur la règle de langue.
 fn manual_include(job: &EncodeJob, stream: &StreamInfo) -> Option<bool> {
     job.track_edits.get(&stream.index.to_string()).and_then(|e| e.included)
@@ -373,6 +415,7 @@ fn build_audio_section(job: &EncodeJob) -> AudioSection {
     let ordered_audio = order_streams(audio_streams.clone(), &job.audio_order);
     // (défaut, forcé) manuels de chaque piste audio de SORTIE, dans l'ordre.
     let mut audio_manual: Vec<(Option<bool>, Option<bool>)> = Vec::new();
+    let mut audio_extra: Vec<ExtraFlags> = Vec::new();
 
     for stream in &ordered_audio {
         let eff_lang = effective_lang(&job.audio_overrides, stream);
@@ -398,6 +441,7 @@ fn build_audio_section(job: &EncodeJob) -> AudioSection {
         // Les règles « audio par défaut » voient le titre corrigé à la main.
         let eff_title = edit_title.clone().unwrap_or_else(|| stream.title.clone());
         audio_manual.push(manual_flags(job, stream));
+        audio_extra.push(manual_extra_flags(job, stream));
         out_audios.push(OutAudio::new(
             &eff_lang,
             &eff_title,
@@ -424,7 +468,7 @@ fn build_audio_section(job: &EncodeJob) -> AudioSection {
         Vec::new()
     };
     // Choix manuels « défaut » / « forcé » : passent après les règles auto, piste par piste.
-    sec.disposition_args = merge_dispositions(&auto_disposition, 'a', &audio_manual);
+    sec.disposition_args = merge_dispositions_ext(&auto_disposition, 'a', &audio_manual, &audio_extra);
     sec
 }
 
@@ -602,6 +646,7 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
     let mut out_subs: Vec<(String, String)> = Vec::new();
     // Même principe que l'audio : ordre voulu, puis choix manuels par piste de SORTIE.
     let mut sub_manual: Vec<(Option<bool>, Option<bool>)> = Vec::new();
+    let mut sub_extra: Vec<ExtraFlags> = Vec::new();
 
     let sub_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "subtitle").collect();
     let default_rule = default_subtitle_rule(&job.container);
@@ -636,6 +681,7 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
         // Le choix de la piste par défaut (évite « forcé »/SDH) voit le titre corrigé.
         out_subs.push((eff_lang.clone(), edit_title.unwrap_or_else(|| stream.title.clone())));
         sub_manual.push(manual_flags(job, stream));
+        sub_extra.push(manual_extra_flags(job, stream));
 
         // Résoudre la règle pour ce stream (par index, puis par codec source, puis défaut)
         let src_codec = stream.codec_name.to_lowercase();
@@ -674,13 +720,14 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
         sec.count += 1;
     }
 
-    push_external_subtitles(&mut sec, job, &mut out_subs, &mut sub_manual);
+    push_external_subtitles(&mut sec, job, &mut out_subs, &mut sub_manual, &mut sub_extra);
 
     // Flag « par défaut » : la piste choisie est lue directement par les lecteurs.
-    sec.disposition_args = merge_dispositions(
+    sec.disposition_args = merge_dispositions_ext(
         &subtitle_disposition_args(&out_subs, &job.default_sub_lang),
         's',
         &sub_manual,
+        &sub_extra,
     );
     sec
 }
@@ -694,6 +741,7 @@ fn push_external_subtitles(
     job: &EncodeJob,
     out_subs: &mut Vec<(String, String)>,
     sub_manual: &mut Vec<(Option<bool>, Option<bool>)>,
+    sub_extra: &mut Vec<ExtraFlags>,
 ) {
     for (i, ext) in job.external_subs.iter().enumerate() {
         let input_index = i + 1; // 0 = fichier principal
@@ -720,6 +768,7 @@ fn push_external_subtitles(
         sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("s:{}", sub_index)));
         out_subs.push((ext.language.clone(), ext.title.clone()));
         sub_manual.push((None, None)); // un sous-titre externe n'est pas éditable : rang aligné
+        sub_extra.push(Vec::new());
 
         sec.count += 1;
     }

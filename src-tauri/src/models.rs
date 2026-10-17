@@ -81,6 +81,18 @@ pub struct StreamExtra {
     /// Drapeau « forcé » de la piste dans la source (ffprobe `disposition.forced`).
     #[serde(default)]
     pub forced_flag: bool,
+    /// Drapeau « sourds et malentendants » dans la source (ffprobe `disposition.hearing_impaired`).
+    #[serde(default)]
+    pub hearing_impaired_flag: bool,
+    /// Drapeau « audiodescription » dans la source (ffprobe `disposition.visual_impaired`).
+    #[serde(default)]
+    pub visual_impaired_flag: bool,
+    /// Drapeau « commentaire » dans la source (ffprobe `disposition.comment`).
+    #[serde(default)]
+    pub comment_flag: bool,
+    /// Drapeau « langue originale » dans la source (ffprobe `disposition.original`).
+    #[serde(default)]
+    pub original_flag: bool,
 }
 
 /// Configuration Dolby Vision lue dans le `side_data_list` du flux vidéo
@@ -317,6 +329,22 @@ pub struct TrackEdit {
     /// Drapeau « forcé » imposé (`None` = flag de la source conservé).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forced: Option<bool>,
+    /// Drapeau « sourds et malentendants » imposé (`None` = flag de la source conservé).
+    /// Écrit via `-disposition … hearing_impaired` (MKV : `FlagHearingImpaired`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hearing_impaired: Option<bool>,
+    /// Drapeau « audiodescription » imposé (`None` = flag de la source conservé).
+    /// Écrit via `-disposition … visual_impaired` (MKV : `FlagVisualImpaired`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual_impaired: Option<bool>,
+    /// Drapeau « commentaire » imposé (`None` = flag de la source conservé).
+    /// Écrit via `-disposition … comment` (MKV : `FlagCommentary`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commentary: Option<bool>,
+    /// Drapeau « langue originale » imposé (`None` = flag de la source conservé).
+    /// Écrit via `-disposition … original` (MKV : `FlagOriginal`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original: Option<bool>,
     /// Inclusion de la piste dans la sortie, imposée à la main (case à cocher du panneau).
     /// `None` = règle automatique (langues cochées) ; `Some(b)` l'emporte sur la langue.
     #[serde(default, skip_serializing_if = "Option::is_none")]

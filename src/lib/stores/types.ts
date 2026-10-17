@@ -42,6 +42,14 @@ export interface StreamExtra {
   default_flag?: boolean;
   /** Drapeau « forcé » de la piste dans la source (absent : analyse ancienne). */
   forced_flag?: boolean;
+  /** Drapeau « sourds et malentendants » de la source (absent : analyse ancienne). */
+  hearing_impaired_flag?: boolean;
+  /** Drapeau « audiodescription » de la source (absent : analyse ancienne). */
+  visual_impaired_flag?: boolean;
+  /** Drapeau « commentaire » de la source (absent : analyse ancienne). */
+  comment_flag?: boolean;
+  /** Drapeau « langue originale » de la source (absent : analyse ancienne). */
+  original_flag?: boolean;
 }
 
 /**
@@ -56,6 +64,14 @@ export interface TrackEdit {
   default?: boolean;
   /** Drapeau « forcé » imposé ; absent = flag de la source conservé. */
   forced?: boolean;
+  /** Drapeau « sourds et malentendants » (SDH) imposé ; absent = flag de la source conservé. */
+  hearing_impaired?: boolean;
+  /** Drapeau « audiodescription » imposé ; absent = flag de la source conservé. */
+  visual_impaired?: boolean;
+  /** Drapeau « commentaire » imposé ; absent = flag de la source conservé. */
+  commentary?: boolean;
+  /** Drapeau « langue originale » imposé ; absent = flag de la source conservé. */
+  original?: boolean;
   /** Inclusion imposée (case à cocher) ; absent = règle automatique (langues cochées). */
   included?: boolean;
   /** Piste audio : action imposée ; absent = règle par codec du profil. */

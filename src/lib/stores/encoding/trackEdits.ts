@@ -33,6 +33,10 @@ const hasField = (e: TrackEdit): boolean =>
   e.title !== undefined ||
   e.default !== undefined ||
   e.forced !== undefined ||
+  e.hearing_impaired !== undefined ||
+  e.visual_impaired !== undefined ||
+  e.commentary !== undefined ||
+  e.original !== undefined ||
   e.included !== undefined ||
   e.audio_action !== undefined ||
   e.audio_codec !== undefined ||
@@ -94,6 +98,10 @@ export function pruneEdit(e: TrackEdit): TrackEdit | null {
   if (e.title !== undefined) out.title = e.title;
   if (e.default !== undefined) out.default = e.default;
   if (e.forced !== undefined) out.forced = e.forced;
+  if (e.hearing_impaired !== undefined) out.hearing_impaired = e.hearing_impaired;
+  if (e.visual_impaired !== undefined) out.visual_impaired = e.visual_impaired;
+  if (e.commentary !== undefined) out.commentary = e.commentary;
+  if (e.original !== undefined) out.original = e.original;
   if (e.included !== undefined) out.included = e.included;
   if (e.audio_action !== undefined) out.audio_action = e.audio_action;
   if (e.audio_codec !== undefined) out.audio_codec = e.audio_codec;
@@ -245,6 +253,120 @@ export function sourceFlags(
 ): { default?: boolean; forced?: boolean } {
   const e = extras?.find((x) => x.index === index);
   return { default: e?.default_flag, forced: e?.forced_flag };
+}
+
+// ── Drapeaux d'attribut (SDH, audiodescription, commentaire, langue originale) ──
+// ⚠ Pendant Rust : `manual_extra_flags` / `merge_dispositions_ext` dans `services/media/ffmpeg_args.rs`
+//   (`-disposition:<a|s>:N +hearing_impaired…`, écrits dans la MÊME valeur que défaut / forcé).
+//   Mêmes règles que « forcé » : absent = flag de la source conservé ; retomber sur la valeur de la
+//   source retire la correction.
+
+export type AttrFlag = "hearing_impaired" | "visual_impaired" | "commentary" | "original";
+
+/** Ordre d'affichage ; `source` = champ du `StreamExtra` ; `kinds` = types de pistes concernés. */
+export const ATTR_FLAGS: readonly {
+  field: AttrFlag;
+  source: "hearing_impaired_flag" | "visual_impaired_flag" | "comment_flag" | "original_flag";
+  label: string;
+  short: string;
+  hint: string;
+  kinds: readonly TrackKind[];
+}[] = [
+  {
+    field: "hearing_impaired",
+    source: "hearing_impaired_flag",
+    label: "Sourds et malentendants",
+    short: "SDH",
+    hint: "Sous-titres pour sourds et malentendants (dialogues + bruitages)",
+    kinds: ["subtitle"],
+  },
+  {
+    field: "visual_impaired",
+    source: "visual_impaired_flag",
+    label: "Audiodescription",
+    short: "AD",
+    hint: "Piste décrivant l'action pour les aveugles et malvoyants",
+    kinds: ["audio"],
+  },
+  {
+    field: "commentary",
+    source: "comment_flag",
+    label: "Commentaire",
+    short: "Commentaire",
+    hint: "Commentaire du réalisateur, des acteurs…",
+    kinds: ["audio", "subtitle"],
+  },
+  {
+    field: "original",
+    source: "original_flag",
+    label: "Langue originale",
+    short: "VO",
+    hint: "Piste dans la langue originale de l'œuvre",
+    kinds: ["audio", "subtitle"],
+  },
+];
+
+/** Drapeaux d'attribut applicables à un type de piste. */
+export function attrFlagsFor(kind: string): typeof ATTR_FLAGS {
+  return ATTR_FLAGS.filter((a) => (a.kinds as readonly string[]).includes(kind));
+}
+
+/** Drapeau d'attribut de la source pour une piste ; `undefined` si l'analyse ne le contient pas. */
+export function sourceAttrFlag(
+  extras: readonly StreamExtra[] | undefined,
+  index: number,
+  attr: AttrFlag,
+): boolean | undefined {
+  const def = ATTR_FLAGS.find((a) => a.field === attr);
+  const e = extras?.find((x) => x.index === index);
+  return def ? e?.[def.source] : undefined;
+}
+
+/** Valeur affichée d'un drapeau d'attribut : correction manuelle, sinon source, sinon « non ». */
+export function shownAttrFlag(
+  edit: TrackEdit | undefined,
+  attr: AttrFlag,
+  extras: readonly StreamExtra[] | undefined,
+  index: number,
+): boolean {
+  return edit?.[attr] ?? sourceAttrFlag(extras, index, attr) ?? false;
+}
+
+/** Impose / retire un drapeau d'attribut ; la valeur de la source retire la correction. */
+export function setAttrFlag(
+  t: FileTrackEdits,
+  index: number,
+  attr: AttrFlag,
+  on: boolean,
+  extras: readonly StreamExtra[] | undefined,
+): FileTrackEdits {
+  const src = sourceAttrFlag(extras, index, attr) ?? false;
+  return patchEdit(t, index, { [attr]: on === src ? undefined : on });
+}
+
+/** Impose / retire un drapeau d'attribut sur plusieurs pistes (même règle que pour une piste). */
+export function setAttrFlagMany(
+  t: FileTrackEdits,
+  indexes: readonly number[],
+  attr: AttrFlag,
+  on: boolean,
+  extras: readonly StreamExtra[] | undefined,
+): FileTrackEdits {
+  let next = t;
+  for (const i of indexes) next = setAttrFlag(next, i, attr, on, extras);
+  return next;
+}
+
+/** Libellés courts des drapeaux d'attribut ACTIFS d'une piste (pour les puces et le récapitulatif). */
+export function activeAttrLabels(
+  edit: TrackEdit | undefined,
+  extras: readonly StreamExtra[] | undefined,
+  index: number,
+  kind: string,
+): string[] {
+  return attrFlagsFor(kind)
+    .filter((a) => shownAttrFlag(edit, a.field, extras, index))
+    .map((a) => a.short);
 }
 
 /** Valeur affichée d'un drapeau : correction manuelle, sinon drapeau de la source, sinon « non ». */
@@ -458,6 +580,12 @@ export function technicalDetails(stream: StreamInfo, extra: StreamExtra | undefi
   add("Débit", formatBitrate(extra?.bit_rate));
   if (extra?.default_flag !== undefined) add("Défaut (source)", extra.default_flag ? "oui" : "non");
   if (extra?.forced_flag !== undefined) add("Forcé (source)", extra.forced_flag ? "oui" : "non");
+  for (const a of ATTR_FLAGS) {
+    // Seuls les attributs ACTIFS dans la source sont listés : « non » partout serait du bruit.
+    if ((a.kinds as readonly string[]).includes(stream.codec_type) && extra?.[a.source]) {
+      add(`${a.label} (source)`, "oui");
+    }
+  }
   return out;
 }
 

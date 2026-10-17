@@ -24,7 +24,7 @@ pub use analyze::{
 pub use ffmpeg_args::{
     DEFAULT_SUB_NONE, quote_arg, format_command_line, format_command_multiline,
     is_forced_or_sdh_title, format_offset_secs, pick_default_subtitle,
-    subtitle_disposition_args, order_streams, merge_dispositions, build_ffmpeg_args,
+    subtitle_disposition_args, order_streams, merge_dispositions, merge_dispositions_ext, ExtraFlags, build_ffmpeg_args,
 };
 
 #[allow(unused_imports)]

@@ -4,7 +4,7 @@
   // (c'est le rôle de l'onglet « Après »). Les langues et titres sont ceux de la source.
   import { langName } from "$lib/stores/naming";
   import type { AppFile, StreamInfo } from "$lib/stores/types";
-  import { sourceFlags } from "$lib/stores/encoding/trackEdits";
+  import { ATTR_FLAGS, sourceFlags } from "$lib/stores/encoding/trackEdits";
   import { sourceOverview, sourceStreamSummary } from "$lib/stores/encoding/trackViews";
   import { Film, Headphones, MessageSquare } from "@lucide/svelte";
 
@@ -58,6 +58,9 @@
           <span class="flags">
             {#if flags.default}<span class="chip">Défaut</span>{/if}
             {#if flags.forced}<span class="chip">Forcé</span>{/if}
+            {#each ATTR_FLAGS.filter((a) => extraOf(s)?.[a.source]) as a (a.field)}
+              <span class="chip" title={a.label}>{a.short}</span>
+            {/each}
           </span>
         </li>
       {/each}
