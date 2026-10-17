@@ -15,6 +15,8 @@
   import FileErrorModal from "$components/modals/FileErrorModal.svelte";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
   import TrackPanel from "$components/fileTable/TrackPanel.svelte";
+  import ResultSummary from "$components/fileTable/ResultSummary.svelte";
+  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
   import { toggleExpanded, pruneExpanded } from "$lib/fileTable/expandedRows";
   import ExternalSubModal from "$components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
@@ -950,7 +952,12 @@
             {#if expandedPaths.has(file.path)}
               <tr class="track-detail-row">
                 <td colspan={visibleCols.length}>
-                  <TrackPanel {file} readonly={!tracksEditable(file)} />
+                  {#if resultSummaryKind(file)}
+                    <!-- Fichier terminé : résumé du résultat au lieu du panneau en lecture seule -->
+                    <ResultSummary {file} onopenerror={(x, y) => { errorPath = file.path; errorPosition = { x, y }; }} />
+                  {:else}
+                    <TrackPanel {file} readonly={!tracksEditable(file)} />
+                  {/if}
                 </td>
               </tr>
             {/if}
