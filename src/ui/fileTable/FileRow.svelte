@@ -1,5 +1,6 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import type { AppFile } from "$lib/stores/types";
   import { formatDuration } from "$lib/stores/naming";
   import { formatSize, formatTime } from "$lib/utils";
@@ -66,7 +67,7 @@
 
   // ── État dérivé (lu depuis le store : seule cette ligne se réévalue) ────────
   // Réglages effectifs : préréglage propre au fichier, sinon réglages globaux.
-  let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode));
+  let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode, appearance.codecAlert));
   let presetCell = $derived(
     filePresetCell(
       encoder.filePresetState(file),
@@ -167,7 +168,7 @@
     {!inSelMode ? 'row-clickable' : ''}
     {inSelMode && !isSelectable ? 'row-sel-disabled' : ''}
     {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
-    {copyWarn ? 'row-copy-warn' : ''}
+    {copyWarn?.tint ? 'row-copy-warn' : ''}
     {isFocused ? 'row-focused' : ''}
     {canDrag ? 'row-draggable' : ''}
     {isDragOver ? 'row-drag-over' : ''}

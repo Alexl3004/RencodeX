@@ -4,7 +4,8 @@
   import { formatSize } from "$lib/utils";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { draggable } from "$lib/actions/draggable";
-  import { computeCopyHint } from "$lib/stores/files/copyHint";
+  import { computeCopyHint, computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
+  import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import {
     X,
     Info,
@@ -244,8 +245,13 @@
     return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
   }
 
-  // Détection AV1 / HEVC : bandeau visible dans tous les modes.
+  // Détection AV1 / HEVC. `copyHint` : le codec détecté (pastille du titre, toujours affichée).
+  // `copyAlert` : le même indice filtré par les réglages (Paramètres › Notifications) — il pilote
+  // le bandeau ; il est vide si le codec est désactivé, hors portée « faible débit », ou bandeau coupé.
   let copyHint = $derived(computeCopyHint(file));
+  let copyAlert = $derived(
+    appearance.codecAlert.infoBanner ? computeCopyAlert(file, appearance.codecAlert) : NO_COPY_HINT,
+  );
 
   let containerLine = $derived(file.container ?? "");
   let globalBitrate = $derived(formatBitrate(file.bit_rate));
@@ -340,23 +346,23 @@
   <!-- Corps -->
   <div class="win-body">
     <!-- Bandeau codec efficace (AV1 / HEVC) : toujours visible, quel que soit le mode -->
-    {#if copyHint.codec}
+    {#if copyAlert.codec}
       {#if fileVideoMode === "copy"}
         <div class="codec-banner codec-banner--ok" role="status">
           <ShieldCheck class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">
-            <strong>{copyHint.codec} détecté — mode copie actif</strong>
+            <strong>{copyAlert.codec} détecté — mode copie actif</strong>
             <span>La vidéo est copiée telle quelle, sans recompression.</span>
           </div>
         </div>
-      {:else if copyHint.suggest}
+      {:else if copyAlert.suggest}
         <div class="codec-banner codec-banner--warn" role="alert">
           <TriangleAlert class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">
-            <strong>{copyHint.codec} à faible débit — copie recommandée</strong>
-            <span>{copyHint.reason}</span>
+            <strong>{copyAlert.codec} à faible débit — copie recommandée</strong>
+            <span>{copyAlert.reason}</span>
             <span class="codec-banner-sub">
-              {formatBitrate(copyHint.bitrate)}{copyHint.bpp != null ? ` · ${copyHint.bpp.toFixed(3)} bit/px` : ""}
+              {formatBitrate(copyAlert.bitrate)}{copyAlert.bpp != null ? ` · ${copyAlert.bpp.toFixed(3)} bit/px` : ""}
             </span>
           </div>
           <button type="button" class="codec-banner-btn" onclick={() => encoder.setVideoMode("copy")}>
@@ -367,7 +373,7 @@
         <div class="codec-banner codec-banner--info" role="status">
           <Info class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">
-            <strong>{copyHint.codec} détecté</strong>
+            <strong>{copyAlert.codec} détecté</strong>
             <span>Source déjà dans un codec moderne : le réencodage n'est utile que pour réduire la taille.</span>
           </div>
           <button type="button" class="codec-banner-btn" onclick={() => encoder.setVideoMode("copy")}>

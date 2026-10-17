@@ -1,4 +1,5 @@
 import type { StreamExtra, StreamInfo } from "../types";
+import type { CodecAlertPrefs } from "../appearance/codecAlertPrefsModel";
 
 /**
  * Détection des fichiers qu'il vaut mieux ne PAS réencoder.
@@ -41,7 +42,9 @@ export interface CopyHint {
   bitrate: number | null;
 }
 
-const NO_HINT: CopyHint = { codec: null, suggest: false, reason: "", bpp: null, bitrate: null };
+/** Aucun indice : ni codec efficace, ni suggestion. */
+export const NO_COPY_HINT: CopyHint = { codec: null, suggest: false, reason: "", bpp: null, bitrate: null };
+const NO_HINT = NO_COPY_HINT;
 
 /** Débit vidéo : piste → débit global → estimation taille/durée (dans cet ordre). */
 function estimateVideoBitrate(f: CopyHintInput, videoIndex: number): number | null {
@@ -54,7 +57,8 @@ function estimateVideoBitrate(f: CopyHintInput, videoIndex: number): number | nu
   return null;
 }
 
-export function computeCopyHint(f: CopyHintInput): CopyHint {
+/** `bppThreshold` : seuil de « faible débit » (réglable dans Paramètres › Notifications). */
+export function computeCopyHint(f: CopyHintInput, bppThreshold: number = GOOD_BPP_THRESHOLD): CopyHint {
   const video = f.streams.find((s) => s.codec_type === "video");
   if (!video) return NO_HINT;
 
@@ -72,7 +76,7 @@ export function computeCopyHint(f: CopyHintInput): CopyHint {
   if (!bitrate) return base;
 
   const bpp = bitrate / (w * h * f.fps);
-  if (bpp > GOOD_BPP_THRESHOLD) return { ...base, bpp, bitrate };
+  if (bpp > bppThreshold) return { ...base, bpp, bitrate };
 
   return {
     codec: label,
@@ -81,4 +85,21 @@ export function computeCopyHint(f: CopyHintInput): CopyHint {
     bpp,
     bitrate,
   };
+}
+
+/**
+ * Indice utilisé pour ALERTER l'utilisateur (tableau, bandeau d'infos) : `computeCopyHint` filtré par
+ * les réglages — codec désactivé → aucune alerte ; portée « faible débit » → seulement quand la
+ * copie est réellement conseillée. Le seuil de faible débit suit le réglage.
+ * `NO_HINT` (codec `null`) = ne rien afficher.
+ */
+export function computeCopyAlert(
+  f: CopyHintInput,
+  prefs: Pick<CodecAlertPrefs, "hevc" | "av1" | "scope" | "bppThreshold">,
+): CopyHint {
+  const hint = computeCopyHint(f, prefs.bppThreshold);
+  if (hint.codec === "HEVC" && !prefs.hevc) return NO_HINT;
+  if (hint.codec === "AV1" && !prefs.av1) return NO_HINT;
+  if (prefs.scope === "lowBitrate" && !hint.suggest) return NO_HINT;
+  return hint;
 }

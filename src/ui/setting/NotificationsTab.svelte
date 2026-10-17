@@ -2,6 +2,7 @@
      Distinct de Discord › Notifications (messages envoyés sur Discord). -->
 <script lang="ts">
   import ToastSettings from "./ToastSettings.svelte";
+  import CodecAlertSettings from "./CodecAlertSettings.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
 </script>
 
@@ -9,7 +10,7 @@
   <header class="section-header">
     <div>
       <h2 class="section-title">Notifications</h2>
-      <p class="section-desc">Position, durée et apparence des bulles de notification (succès, erreurs, avertissements…).</p>
+      <p class="section-desc">Bulles de notification (position, durée, apparence), synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1.</p>
     </div>
   </header>
 
@@ -27,6 +28,8 @@
   </div>
 
   <ToastSettings />
+
+  <CodecAlertSettings />
 </section>
 
 <style>

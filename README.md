@@ -291,7 +291,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Statut global dans la barre du haut (« 1 en cours · 2 en attente… »)                                                                              | ✅                                                       |
 | Toasts actionnables (erreurs expliquées avec piste d'action, dédoublonnage, bouton d'annulation)                                                  | ✅                                                       |
 | Annulation de « Vider la session » et de la dernière suppression de fichiers                                                                      | ✅                                                       |
-| Avertissement « source déjà AV1 / HEVC efficace » et suggestion du mode copie                                                                     | ✅                                                       |
+| Avertissement « source déjà AV1 / HEVC efficace » et suggestion du mode copie (configurable : codecs, portée, seuil, affichage)                   | ✅                                                       |
 | Recherche et filtre par niveau dans les logs                                                                                                      | ✅                                                       |
 | Menus latéraux réductibles (icônes seules)                                                                                                        | ✅                                                       |
 | Recherche globale dans les réglages (Paramètres, Encodage, Nommage)                                                                               | ✅                                                       |
@@ -630,6 +630,22 @@ Deux profils supplémentaires (hors animé japonais, qui garde le profil « Anim
 - **Film ou série** : marqueur d'épisode (`S01E03`, `E12`, `1x03`) → série, sinon film. Pour un fichier d'animation sans marqueur, repli sur la durée (15 à 50 min) et l'absence d'année dans le nom → série (jamais si le type a été corrigé à la main).
 - **Animation** : score d'indices (`scoreAnimation`, seuil 3) — dossier parent « Animation », « Dessins animés », « Films d'animation », « Séries d'animation », « Cartoons » (+4) ; mot-clé `animation` / `animated` / `cartoon` / `dessin animé` dans le nom (+3) ; studio connu dans le nom (+2, insuffisant seul).
 - **Correction** : clic droit → Type de contenu → **Animation (hors animé)** → Détection automatique / Animation / Prise de vue réelle (champ `animation_override`, persisté avec la session). L'infobulle du badge de type détaille le score et le profil retenu.
+
+### Alertes sur les sources déjà en HEVC / AV1
+
+Réencoder une source déjà en HEVC ou AV1 ajoute une seconde compression avec perte. L'application le signale à deux endroits : un **badge** sur la ligne du tableau (« Mode copie » si la copie est conseillée, « HEVC / AV1 hors copie » sinon, avec teinte et liseré de la ligne) et un **bandeau** dans la fenêtre d'infos du fichier avec un bouton « Passer en copie ». Ni l'un ni l'autre n'apparaît quand le profil du fichier est déjà en copie.
+
+Tout se règle dans **Paramètres › Notifications › Sources déjà en HEVC / AV1** (valeurs par défaut = comportement historique) :
+
+| Réglage | Valeurs | Effet |
+| --- | --- | --- |
+| Alerter pour HEVC / pour AV1 | oui / non (chacun) | Désactive les alertes d'un codec ; les deux coupés = plus aucune alerte. |
+| Quand alerter | Toutes les sources · Faible débit seulement | « Faible débit seulement » ne signale que les fichiers pour lesquels la copie est réellement conseillée. |
+| Seuil de faible débit | Strict 0,06 · Standard 0,10 · Large 0,15 bit/px | Sous ce débit (bits par pixel et par image), la source est jugée déjà bien compressée. 0,10 ≈ 5 Mb/s en 1080p24. |
+| Dans le tableau | Teinte + badge · Badge seul · Aucune | Aspect de l'alerte sur la ligne du fichier. |
+| Bandeau dans la fenêtre d'infos | oui / non | La pastille du codec dans la barre de titre reste affichée. |
+
+Ces réglages sont stockés avec l'apparence (`appearance.codecAlert`, modèle pur `codecAlertPrefsModel.ts`) : ils suivent l'export / import « Thème & apparence » et sa remise à zéro. Le filtrage est dans `computeCopyAlert` (`src/lib/stores/files/copyHint.ts`) et `getCopyWarning` (`src/lib/fileTable/statusView.ts`).
 
 ### Appliquer les corrections à une saison entière
 
