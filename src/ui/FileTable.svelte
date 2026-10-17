@@ -18,6 +18,7 @@
   import ResultSummary from "$components/fileTable/ResultSummary.svelte";
   import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
   import { toggleExpanded, pruneExpanded } from "$lib/fileTable/expandedRows";
+  import { chapterActions, type ChapterAction } from "$lib/fileTable/chapterActions.svelte";
   import ExternalSubModal from "$components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
   import FileTableHeader from "$components/fileTable/FileTableHeader.svelte";
@@ -454,6 +455,15 @@
     toggleRowExpand(t.file);
   }
 
+  // Raccourcis chapitres : déplie la ligne focalisée (si besoin) puis demande l'action à son panneau.
+  // Sans panneau éditable (fichier terminé → résumé du résultat, ou sans piste), rien ne se passe.
+  function chapterActionFocused(action: ChapterAction) {
+    const t = focusedRow();
+    if (!t || t.file.streams.length === 0 || resultSummaryKind(t.file)) return;
+    if (!expandedPaths.has(t.file.path)) expandedPaths = toggleExpanded(expandedPaths, t.file.path);
+    chapterActions.request(t.file.path, action);
+  }
+
   function openMenuFocused() {
     const t = focusedRow();
     if (!t) return;
@@ -502,6 +512,9 @@
       "shortcut:file-rename": openRenameFocused,
       "shortcut:file-menu": openMenuFocused,
       "shortcut:file-expand": toggleExpandFocused,
+      "shortcut:file-chapter-add": () => chapterActionFocused("add"),
+      "shortcut:file-chapter-import": () => chapterActionFocused("import"),
+      "shortcut:file-chapter-export": () => chapterActionFocused("export"),
       "shortcut:file-state": onStateShortcut,
     };
     const onKeyNav = (e: KeyboardEvent) => handleKeyboardNav(e);
@@ -999,7 +1012,16 @@
     border-bottom: 1px solid var(--color-border);
   }
   /* Ligne de détail (panneau de pistes) : sans bordure propre, collée à sa ligne de fichier. */
-  .track-detail-row > td { padding: 0; border-bottom: 1px solid var(--color-border); }
+  /* Zone de détail : fond en retrait (plus sombre en thème sombre, plus clair en thème clair) dans lequel
+     le panneau ressort comme une carte ; trait de fermeture plus marqué que les séparateurs de lignes. */
+  .track-detail-row > td {
+    padding: 5px 10px 9px 12px;
+    background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
+    border-bottom: 1px solid var(--color-border2);
+  }
+  .file-table .track-detail-row:hover > td {
+    background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
+  }
   .bar-sep { width: 1px; height: 18px; flex-shrink: 0; background: var(--color-border); }
 
   /* « Vider la liste » : bouton icône carré. */

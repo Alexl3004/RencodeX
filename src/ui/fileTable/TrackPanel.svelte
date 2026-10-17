@@ -68,12 +68,15 @@
   import TrackSourceView from "./TrackSourceView.svelte";
   import ChapterTitleEdit from "./ChapterTitleEdit.svelte";
   import ChapterTimeEdit from "./ChapterTimeEdit.svelte";
+  import ShortcutKbd from "$components/ShortcutKbd.svelte";
+  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { chapterActions, CHAPTER_REQUEST_TTL_MS } from "$lib/fileTable/chapterActions.svelte";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { resolveAudioRules, resolveSubtitleRules } from "$lib/stores/encoding/jobBuilder";
   import {
     Film, Headphones, MessageSquare, RotateCcw, Trash2,
-    ChevronDown, Check, SlidersHorizontal, TriangleAlert, Bookmark, Plus, Download, Upload,
+    ChevronDown, Check, SlidersHorizontal, TriangleAlert, Bookmark, Plus, Download, Upload, Ellipsis,
   } from "@lucide/svelte";
   import {
     effectiveChapters, hasChapterEdits, chapterLabel, renameChapter, removeChapter,
@@ -82,7 +85,7 @@
     exportChaptersText, parseChaptersText,
   } from "$lib/stores/encoding/chapterEdits";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
 
   let { file, readonly = false }: { file: AppFile; readonly?: boolean } = $props();
@@ -141,7 +144,56 @@
   const badTimecode = (text: string) =>
     encoder.log(`Timecode illisible : « ${text} » (format attendu : 1:02:03 ou 1:02:03.250)`, "warn");
 
+  // Import / export : derrière le bouton « ⋯ », dans le même style de menu que le clic droit sur une piste.
+  let chapMenu = $state<{ x: number; y: number } | null>(null);
+  function toggleChapMenu(e: MouseEvent) {
+    if (chapMenu) { chapMenu = null; return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const MENU_W = 230, MENU_H = 110;
+    chapMenu = {
+      x: Math.max(4, Math.min(r.left, window.innerWidth - MENU_W - 4)),
+      y: Math.max(4, Math.min(r.bottom + 2, window.innerHeight - MENU_H - 4)),
+    };
+  }
+  const chapMenuDo = (fn: () => void) => { chapMenu = null; fn(); };
+  // Menu en portail : fermé sur clic ailleurs (le bouton « ⋯ » gère lui-même son bascule), Échap, défilement…
+  $effect(() => {
+    if (!chapMenu) return;
+    const onDown = (e: Event) => {
+      const t = e.target as HTMLElement | null;
+      if (!t?.closest?.(".tp-ctx") && !t?.closest?.("[data-chap-more]")) chapMenu = null;
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") chapMenu = null; };
+    const close = () => { chapMenu = null; };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  });
+
+  // Frise : un segment par chapitre, proportionnel à la durée du fichier. Survoler une ligne ou un segment
+  // met l'autre en évidence.
+  let chapHover = $state<number | null>(null);
+  const chapStrip = $derived.by(() => {
+    const total = file.duration_secs;
+    if (!(total > 0)) return [];
+    return chapterRows.map((c, i) => {
+      const start = Math.min(Math.max(c.start_secs, 0), total);
+      const end = Math.min(Math.max(c.end_secs, start), total);
+      return { i, left: (start / total) * 100, width: Math.max(((end - start) / total) * 100, 0.3), start, title: c.title };
+    });
+  });
+
   // Ajouter un chapitre à un timecode précis.
+  let addTimeInput = $state<HTMLInputElement | null>(null);
   let addOpen = $state(false);
   let addTime = $state("");
   let addTitle = $state("");
@@ -157,6 +209,27 @@
     encoder.setFileChapters(file.path, next);
     addTime = ""; addTitle = ""; addError = "";
   }
+  // Demandes des raccourcis clavier (liste de fichiers) : consommées par le panneau du fichier visé.
+  $effect(() => {
+    const req = chapterActions.pending;
+    if (!req || req.path !== file.path) return;
+    untrack(() => {
+      chapterActions.clear();
+      if (Date.now() - req.at > CHAPTER_REQUEST_TTL_MS) return;
+      if (req.action === "export") {
+        if (chapterRows.length > 0) void exportChaps();
+      } else if (!chaptersEditable) {
+        // Pas de modification possible (lecture seule, fichier pas prêt) : rien à faire.
+      } else if (req.action === "import") {
+        void importChaps();
+      } else {
+        chaptersOpen = true;
+        addOpen = true;
+        addError = "";
+        void tick().then(() => addTimeInput?.focus());
+      }
+    });
+  });
   function onAddKey(e: KeyboardEvent) {
     e.stopPropagation();
     if (e.key === "Enter") { e.preventDefault(); submitAdd(); }
@@ -1427,23 +1500,28 @@
           {#if chaptersEditable || chapterRows.length > 0}
             <div class="chap-tools">
               {#if chaptersEditable}
-                <button type="button" class="chap-edit-btn" class:chap-edit-btn--on={addOpen} onclick={() => { addOpen = !addOpen; addError = ""; }} title="Ajouter un chapitre à un timecode précis">
+                <button type="button" class="chap-edit-btn" class:chap-edit-btn--on={addOpen} onclick={() => { addOpen = !addOpen; addError = ""; }} title={withShortcut("Ajouter un chapitre à un timecode précis", "file-chapter-add")}>
                   <Plus class="w-3 h-3" /> Ajouter
                 </button>
-                <button type="button" class="chap-edit-btn" onclick={importChaps} title="Remplacer les chapitres par ceux d'un fichier texte">
-                  <Upload class="w-3 h-3" /> Importer
-                </button>
               {/if}
-              {#if chapterRows.length > 0}
-                <button type="button" class="chap-edit-btn" onclick={exportChaps} title="Enregistrer les chapitres dans un fichier texte">
-                  <Download class="w-3 h-3" /> Exporter
-                </button>
-              {/if}
+              <button
+                type="button"
+                class="chap-edit-btn chap-edit-btn--icon"
+                class:chap-edit-btn--on={!!chapMenu}
+                data-chap-more
+                aria-haspopup="menu"
+                aria-expanded={!!chapMenu}
+                aria-label="Importer / exporter les chapitres"
+                title={withShortcut("Importer / exporter", "file-chapter-import", "file-chapter-export")}
+                onclick={toggleChapMenu}
+              >
+                <Ellipsis class="w-3 h-3" />
+              </button>
             </div>
             {#if chaptersEditable && addOpen}
               <div class="chap-add">
                 <input
-                  type="text" class="chap-add-time" placeholder="0:00" bind:value={addTime}
+                  type="text" class="chap-add-time" placeholder="0:00" bind:value={addTime} bind:this={addTimeInput}
                   inputmode="decimal" spellcheck="false" aria-label="Timecode du nouveau chapitre"
                   onkeydown={onAddKey}
                 />
@@ -1457,10 +1535,25 @@
               {#if addError}<p class="chap-error" role="alert">{addError}</p>{/if}
             {/if}
           {/if}
+          {#if chapStrip.length > 0}
+            <div class="chap-strip" role="img" aria-label="Répartition des {chapterRows.length} chapitres sur la durée du fichier">
+              {#each chapStrip as seg (seg.i)}
+                <span
+                  class="chap-seg"
+                  class:chap-seg--alt={seg.i % 2 === 1}
+                  class:chap-seg--hot={chapHover === seg.i}
+                  style="left: {seg.left}%; width: {seg.width}%;"
+                  title="{seg.i + 1}. {chapterLabel(seg.title, seg.i)} — {formatTimecodeMs(seg.start)}"
+                  onmouseenter={() => (chapHover = seg.i)}
+                  onmouseleave={() => (chapHover = null)}
+                ></span>
+              {/each}
+            </div>
+          {/if}
           {#if chapterRows.length > 0}
             <ol class="chap-list">
               {#each chapterRows as c, i (i)}
-                <li class="chap-row">
+                <li class="chap-row" class:chap-row--hot={chapHover === i} onmouseenter={() => (chapHover = i)} onmouseleave={() => (chapHover = null)}>
                   <span class="chap-idx">{i + 1}</span>
                   <ChapterTimeEdit
                     secs={c.start_secs}
@@ -1904,14 +1997,55 @@
   </Portal>
 {/if}
 
+<!-- Menu des chapitres (bouton « ⋯ ») : même style que le menu des pistes. -->
+{#if chapMenu}
+  <Portal>
+    <div
+      class="history-popover tp-popover tp-ctx"
+      role="menu"
+      tabindex="-1"
+      aria-label="Actions sur les chapitres"
+      style="left: {chapMenu.x}px; top: {chapMenu.y}px;"
+      use:focusFirst
+      onkeydown={onCtxKey}
+    >
+      <p class="history-header">Chapitres</p>
+      <button
+        type="button"
+        role="menuitem"
+        class="history-item tp-item"
+        disabled={!chaptersEditable}
+        onclick={() => chapMenuDo(importChaps)}
+        title="Remplacer les chapitres par ceux d'un fichier texte"
+      >
+        <Upload class="tp-item-icon" />
+        <span class="tp-item-label">Importer depuis un fichier…</span>
+        <ShortcutKbd id="file-chapter-import" />
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="history-item tp-item"
+        disabled={chapterRows.length === 0}
+        onclick={() => chapMenuDo(exportChaps)}
+        title="Enregistrer les chapitres dans un fichier texte"
+      >
+        <Download class="tp-item-icon" />
+        <span class="tp-item-label">Exporter vers un fichier…</span>
+        <ShortcutKbd id="file-chapter-export" />
+      </button>
+    </div>
+  </Portal>
+{/if}
+
 <style>
   .panel {
     display: flex;
     flex-direction: column;
     gap: 3px;
     padding: 3px 6px 4px 3px;
-    background: color-mix(in srgb, var(--color-panel2) 70%, transparent);
-    border: 1px solid var(--color-border);
+    background: var(--color-panel);
+    border: 1px solid var(--color-border2);
     border-radius: var(--radius-sm);
     cursor: default;
     font-variant-numeric: tabular-nums;
@@ -2313,7 +2447,7 @@
     background: color-mix(in srgb, var(--color-surface) 55%, transparent);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
   }
-  .chap-block--off .chap-list { opacity: 0.45; }
+  .chap-block--off .chap-list, .chap-block--off .chap-strip { opacity: 0.45; }
   .chap-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
   .chap-spacer { flex: 1; }
   .chap-toggle {
@@ -2374,7 +2508,7 @@
     display: flex; align-items: center; gap: 8px; padding: 1px 2px; border-radius: var(--radius-xs);
     font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext);
   }
-  .chap-row:hover { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+  .chap-row:hover, .chap-row--hot { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
   .chap-idx { flex: none; min-width: 18px; text-align: right; font-size: var(--fs-2xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
   .chap-del {
     flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
@@ -2385,6 +2519,21 @@
   .chap-del:hover { color: var(--color-error, #e5484d); background: color-mix(in srgb, var(--color-error, #e5484d) 12%, transparent); }
   .chap-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .chap-edit-btn--on { background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+  .chap-edit-btn--icon { padding: 1px 6px; }
+
+  /* Frise des chapitres : fine barre proportionnelle à la durée, segments alternés pour distinguer les limites. */
+  .chap-strip {
+    position: relative; height: 6px; margin-top: 8px; overflow: hidden;
+    background: color-mix(in srgb, var(--color-text) 6%, transparent); border-radius: 999px;
+  }
+  .chap-seg {
+    position: absolute; top: 0; bottom: 0;
+    background: color-mix(in srgb, var(--color-accent) 38%, transparent);
+    box-shadow: inset 1px 0 0 var(--color-panel);
+    transition: background calc(0.1s * var(--motion-scale, 1));
+  }
+  .chap-seg--alt { background: color-mix(in srgb, var(--color-accent) 24%, transparent); }
+  .chap-seg--hot { background: var(--color-accent); }
   .chap-add { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .chap-add-time, .chap-add-title {
     padding: 1px 6px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-surface);

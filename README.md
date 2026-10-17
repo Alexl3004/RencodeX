@@ -398,6 +398,8 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Entrée`                                | Encoder / relancer le fichier focalisé (ou la sélection)         |
 |                             | `Maj+R`                                 | Réessayer le fichier en échec (ou la sélection)                  |
 |                             | `O`                                     | Ouvrir le dossier de destination (fichier terminé ou sélection)  |
+|                             | `C`                                     | Ajouter un chapitre (déplie la ligne, ouvre le formulaire)       |
+|                             | `Maj+I` / `Maj+E`                       | Importer / exporter les chapitres en fichier texte               |
 | Interface                   | `Ctrl+B`                                | Réduire / déplier le menu latéral (navigation interne verticale) |
 |                             | `Ctrl+:`                                | Afficher / masquer la liste des raccourcis                       |
 

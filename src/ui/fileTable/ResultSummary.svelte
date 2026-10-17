@@ -173,8 +173,8 @@
 </div>
 
 <style>
-  .rs { display: flex; flex-direction: column; gap: 4px; padding: 5px 12px 6px; background: color-mix(in srgb, var(--color-panel2) 70%, transparent); border-left: 2px solid var(--color-accent); cursor: default; font-size: var(--fs-xs); }
-  .rs--error { border-left-color: var(--color-danger); }
+  .rs { display: flex; flex-direction: column; gap: 4px; padding: 5px 12px 6px; background: var(--color-panel); border: 1px solid var(--color-border2); border-radius: var(--radius-sm); cursor: default; font-size: var(--fs-xs); }
+  .rs--error { border-color: color-mix(in srgb, var(--color-danger) 55%, var(--color-border2)); }
   .rs-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .rs-title { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-subtext2); }
   .rs-title--error { color: var(--color-danger); }

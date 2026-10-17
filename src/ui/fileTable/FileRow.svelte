@@ -22,6 +22,7 @@
   import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { fileEditParts, fileEditTitle } from "$lib/stores/encoding/fileEdits";
   import { AlertTriangle, CircleCheck, SlidersHorizontal, FolderOpen, RotateCcw, ChevronRight } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
@@ -68,6 +69,16 @@
 
   // ── État dérivé (lu depuis le store : seule cette ligne se réévalue) ────────
   // Réglages effectifs : préréglage propre au fichier, sinon réglages globaux.
+  // Modifications manuelles (pistes, langues, sous-titres externes, chapitres) → point discret près du nom.
+  let editParts = $derived(
+    fileEditParts(file, {
+      langSelection: encoder.fileSelAudio.has(file.path) || encoder.fileSelSubs.has(file.path),
+      trackEdits: encoder.trackEdits[file.path],
+      streamOverrides:
+        Object.keys(encoder.audioOverrides[file.path] ?? {}).length +
+        Object.keys(encoder.subOverrides[file.path] ?? {}).length,
+    }),
+  );
   let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode, appearance.codecAlert));
   let presetCell = $derived(
     filePresetCell(
@@ -171,6 +182,7 @@
     {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
     {copyWarn?.tint ? 'row-copy-warn' : ''}
     {isFocused ? 'row-focused' : ''}
+    {expanded ? 'row-expanded' : ''}
     {canDrag ? 'row-draggable' : ''}
     {isDragOver ? 'row-drag-over' : ''}
     {isBeingDragged ? 'row-being-dragged' : ''}"
@@ -229,8 +241,8 @@
             <span class="sel-dot extract-dot" aria-hidden="true"></span>
           {/if}
           {file.output_name}{file.output_ext}
-          {#if encoder.fileSelAudio.has(file.path) || encoder.fileSelSubs.has(file.path)}
-            <span class="override-dot" title="Pistes personnalisées"></span>
+          {#if editParts.length > 0}
+            <span class="override-dot" role="img" aria-label={fileEditTitle(editParts)} title={fileEditTitle(editParts)}></span>
           {/if}
         </span>
         <!-- Rapport de vérification : à droite du nom (1 seule ligne, ne gonfle pas la colonne Statut). -->
@@ -516,6 +528,13 @@
   }
 
   /* ── États de ligne ── */
+  /* Ligne dont le panneau de pistes est déplié : légère teinte, sans bordure
+     basse pour qu'elle se lise comme un seul bloc avec son panneau. Placé avant encodage / sélection /
+     focus : ceux-ci gardent la priorité. */
+  .row-expanded td {
+    background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    border-bottom-color: transparent;
+  }
   .row-encoding {
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
   }

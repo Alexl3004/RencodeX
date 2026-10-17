@@ -39,7 +39,10 @@ export type ShortcutId =
   | "file-encode"
   | "file-retry"
   | "file-open-output"
-  | "file-expand";
+  | "file-expand"
+  | "file-chapter-add"
+  | "file-chapter-import"
+  | "file-chapter-export";
 
 export type ShortcutDef = {
   id: ShortcutId;
@@ -81,6 +84,10 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer le fichier (fenêtre)",         binding: { key: "r" } },
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
   { id: "file-expand",    group: "Sélection clavier (liste de fichiers)", description: "Déplier / replier les pistes de la ligne",             binding: { key: "p" } },
+  // Chapitres du fichier focalisé : déplient son panneau de pistes puis agissent dessus.
+  { id: "file-chapter-add",    group: "Sélection clavier (liste de fichiers)", description: "Ajouter un chapitre (timecode précis)",        binding: { key: "c" } },
+  { id: "file-chapter-import", group: "Sélection clavier (liste de fichiers)", description: "Importer les chapitres depuis un fichier texte", binding: { shift: true, key: "i" } },
+  { id: "file-chapter-export", group: "Sélection clavier (liste de fichiers)", description: "Exporter les chapitres vers un fichier texte",   binding: { shift: true, key: "e" } },
   // Actions d'ÉTAT : les mêmes que l'en-tête du menu clic droit, sur le fichier focalisé — ou sur
   // toute la sélection s'il en fait partie. Sans effet quand l'action n'existe pas pour son état.
   // « R » étant déjà « Renommer », « Réessayer » prend Maj+R.
