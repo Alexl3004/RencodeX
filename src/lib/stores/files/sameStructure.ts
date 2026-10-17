@@ -8,8 +8,9 @@
 // Les corrections de pistes sont indexées par index de flux SOURCE : elles n'ont de sens que sur un
 // fichier dont les pistes audio / sous-titres sont les mêmes, aux mêmes index. D'où la « signature ».
 
-import type { AppFile, FileTrackEdits, MediaKind, StreamInfo } from "../types";
+import type { AppFile, ChapterInfo, FileTrackEdits, MediaKind, StreamInfo } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
+import { cloneChapters } from "../encoding/chapterEdits";
 
 /** Corrections propres à UN fichier, telles qu'on peut les recopier ailleurs. Champ absent = rien à copier. */
 export interface FileCorrections {
@@ -27,6 +28,14 @@ export interface FileCorrections {
   contentKind?: MediaKind;
   /** Animation / prise de vue réelle forcée. */
   animation?: boolean;
+  /**
+   * Chapitres édités à la main (`custom_chapters`). `[]` = « aucun chapitre en sortie », une correction
+   * à part entière. Les timecodes dépendent de la durée du fichier : ils sont replacés à la copie
+   * (voir `transferChapters`), ainsi que la durée de la source (`chaptersDuration`).
+   */
+  chapters?: ChapterInfo[];
+  /** Durée du fichier source (s), nécessaire pour replacer les chapitres sur une durée différente. */
+  chaptersDuration?: number;
 }
 
 /** Vue en lecture seule des réglages par fichier (les maps / records du store). */
@@ -104,6 +113,11 @@ export function collectCorrections(file: AppFile, src: CorrectionSources): FileC
   if (file.content_kind_override) out.contentKind = file.content_kind_override;
   if (typeof file.animation_override === "boolean") out.animation = file.animation_override;
 
+  if (file.custom_chapters != null) {
+    out.chapters = cloneChapters(file.custom_chapters);
+    out.chaptersDuration = file.duration_secs;
+  }
+
   return out;
 }
 
@@ -120,6 +134,7 @@ export function correctionLabels(c: FileCorrections): string[] {
   if (c.trackEdits) out.push("Ordre, titres, drapeaux et réglages des pistes");
   if (c.contentKind) out.push("Type de contenu");
   if (typeof c.animation === "boolean") out.push("Animation / prise de vue réelle");
+  if (c.chapters) out.push("Chapitres (replacés selon la durée de chaque fichier)");
   return out;
 }
 
@@ -236,5 +251,6 @@ export function overwrittenCorrections(src: FileCorrections, tgt: FileCorrection
   if (both("trackEdits")) overlap.trackEdits = tgt.trackEdits;
   if (both("contentKind")) overlap.contentKind = tgt.contentKind;
   if (both("animation")) overlap.animation = tgt.animation;
+  if (both("chapters")) overlap.chapters = tgt.chapters;
   return correctionLabels(overlap);
 }

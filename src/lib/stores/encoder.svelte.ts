@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { prefs } from "./prefs/prefs.store.svelte";
-import { filesStore } from "./files/files.store.svelte";
+import { filesStore, type SimilarOptions } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
@@ -485,10 +485,10 @@ function createEncoder() {
      * Recopie les corrections sur `onlyPaths` (ou tous les fichiers compatibles). UNE entrée d'historique
      * pour tout le lot : Ctrl+Z (ou le bouton de la notification, via `historyId`) le défait d'un coup.
      */
-    applyCorrectionsToSimilar: (path: string, onlyPaths?: readonly string[]) => {
+    applyCorrectionsToSimilar: (path: string, onlyPaths?: readonly string[], options?: SimilarOptions) => {
       const n = onlyPaths ? onlyPaths.length : filesStore.similarFiles(path).length;
       const historyId = recordHistory(`Corrections copiées sur ${filesLabel(n)}`);
-      return { ...filesStore.applyCorrectionsToSimilar(path, onlyPaths), historyId };
+      return { ...filesStore.applyCorrectionsToSimilar(path, onlyPaths, options), historyId };
     },
     setGlobalCodecOverride:    filesStore.setGlobalCodecOverride,
     renameFile:                filesStore.renameFile,

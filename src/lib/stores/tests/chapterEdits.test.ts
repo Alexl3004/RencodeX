@@ -23,6 +23,7 @@ import {
   removeChapter,
   renameChapter,
   sameChapters,
+  transferChapters,
 } from "../encoding/chapterEdits";
 
 const ch = (start: number, end: number, title = ""): ChapterInfo => ({ start_secs: start, end_secs: end, title });
@@ -296,5 +297,58 @@ describe("import / export texte", () => {
   });
   it("texte vide ou sans chapitre : liste vide", () => {
     expect(parseChaptersText("", 100)).toEqual({ chapters: [], skipped: 0 });
+  });
+});
+
+describe("transferChapters", () => {
+  // Épisode de 1400 s : intro 0–90, corps 90–1300, générique 1300–1400.
+  const season = [ch(0, 90, "Intro"), ch(90, 1300, "Épisode"), ch(1300, 1400, "Générique")];
+  const starts = (r: { chapters: ChapterInfo[] }) => r.chapters.map((c) => c.start_secs);
+
+  it("exact : garde les timecodes et écarte ceux qui sortent du fichier", () => {
+    const r = transferChapters(season, 1400, 1250, "exact");
+    expect(starts(r)).toEqual([0, 90]);
+    expect(r.dropped).toBe(1);
+    expect(r.chapters[1].end_secs).toBe(1250);
+  });
+
+  it("proportional : multiplie par le rapport des durées", () => {
+    const r = transferChapters(season, 1400, 1470, "proportional");
+    expect(starts(r)).toEqual([0, 94.5, 1365]);
+    expect(r.dropped).toBe(0);
+    expect(r.chapters.map((c) => c.title)).toEqual(["Intro", "Épisode", "Générique"]);
+    expect(r.chapters[2].end_secs).toBe(1470);
+  });
+
+  it("anchored : 1ʳᵉ moitié depuis le début, 2ᵈᵉ moitié depuis la fin", () => {
+    const r = transferChapters(season, 1400, 1470, "anchored");
+    expect(starts(r)).toEqual([0, 90, 1370]);
+  });
+
+  it("anchored : un générique trop long pour une cible courte sort du fichier", () => {
+    const r = transferChapters([ch(0, 100, "A"), ch(1300, 1400, "Fin")], 1400, 60, "anchored");
+    expect(starts(r)).toEqual([0]);
+    expect(r.dropped).toBe(1);
+  });
+
+  it("durée inconnue d'un côté : timecodes inchangés", () => {
+    expect(starts(transferChapters(season, 0, 1470, "proportional"))).toEqual([0, 90, 1300]);
+    expect(starts(transferChapters(season, 1400, 0, "anchored"))).toEqual([0, 90, 1300]);
+  });
+
+  it("écarte les débuts confondus après arrondi", () => {
+    const r = transferChapters([ch(0, 0.4, "A"), ch(0.4, 2, "B")], 1000, 1, "proportional");
+    expect(starts(r)).toEqual([0]);
+    expect(r.dropped).toBe(1);
+  });
+
+  it("liste vide : « aucun chapitre » est copié tel quel", () => {
+    expect(transferChapters([], 1400, 1470, "proportional")).toEqual({ chapters: [], dropped: 0 });
+  });
+
+  it("ne modifie pas la liste d'origine", () => {
+    const copy = cloneChapters(season);
+    transferChapters(season, 1400, 1470, "proportional");
+    expect(season).toEqual(copy);
   });
 });

@@ -341,3 +341,89 @@ describe("filesStore.applyCorrectionsToSimilar — sélection restreinte", () =>
     expect(blockedSummary(plan)).toBe("2 ignorés : en file / terminé");
   });
 });
+
+// ── Chapitres ────────────────────────────────────────────────────────────────
+
+describe("chapitres édités", () => {
+  const chap = (start: number, end: number, title: string) => ({ start_secs: start, end_secs: end, title });
+  const introCredits = () => [chap(0, 90, "Intro"), chap(90, 1300, "Épisode"), chap(1300, 1400, "Générique")];
+
+  beforeEach(() => {
+    filesStore.clearAll();
+    for (const p of ["e01", "e02", "e03"]) filesStore.clearFileLangSel(p);
+  });
+
+  it("collectCorrections relève custom_chapters (copie) et la durée source", () => {
+    const f = file("a", { custom_chapters: introCredits() });
+    const c = collectCorrections(f, emptySources());
+    expect(c.chapters).toEqual(introCredits());
+    expect(c.chaptersDuration).toBe(1400);
+    expect(hasCorrections(c)).toBe(true);
+    expect(correctionLabels(c)).toHaveLength(1);
+    c.chapters![0].title = "x";
+    expect(f.custom_chapters![0].title).toBe("Intro");
+  });
+
+  it("« aucun chapitre » (liste vide) est une correction ; chapitres de la source seuls ne le sont pas", () => {
+    expect(hasCorrections(collectCorrections(file("a", { custom_chapters: [] }), emptySources()))).toBe(true);
+    expect(collectCorrections(file("b", { chapters: introCredits() }), emptySources())).toEqual({});
+  });
+
+  it("overwrittenCorrections signale les chapitres déjà édités sur la cible", () => {
+    const c = { chapters: introCredits() };
+    expect(overwrittenCorrections(c, c)).toEqual(["Chapitres (replacés selon la durée de chaque fichier)"]);
+    expect(overwrittenCorrections(c, {})).toEqual([]);
+  });
+
+  it("applyCorrectionsToSimilar replace les chapitres selon la durée de chaque cible", () => {
+    filesStore.files = [
+      file("e01", { custom_chapters: introCredits() }),
+      file("e02", { duration_secs: 1470 }),
+      file("e03", { duration_secs: 1400 }),
+    ];
+    const r = filesStore.applyCorrectionsToSimilar("e01", undefined, { chapterMode: "proportional" });
+    expect(r.targets).toBe(2);
+    const by = (p: string) => filesStore.files.find((f) => f.path === p)!;
+    expect(by("e02").custom_chapters!.map((c) => c.start_secs)).toEqual([0, 94.5, 1365]);
+    expect(by("e03").custom_chapters).toEqual(introCredits());
+    expect(by("e01").custom_chapters).toEqual(introCredits());
+    // Aucun objet partagé entre fichiers.
+    by("e03").custom_chapters![0].title = "x";
+    expect(by("e01").custom_chapters![0].title).toBe("Intro");
+  });
+
+  it("le mode « ancré » garde le générique à la même distance de la fin", () => {
+    filesStore.files = [file("e01", { custom_chapters: introCredits() }), file("e02", { duration_secs: 1470 })];
+    filesStore.applyCorrectionsToSimilar("e01", undefined, { chapterMode: "anchored" });
+    expect(filesStore.files[1].custom_chapters!.map((c) => c.start_secs)).toEqual([0, 90, 1370]);
+  });
+
+  it("compte les chapitres écartés (hors de la cible)", () => {
+    filesStore.files = [file("e01", { custom_chapters: introCredits() }), file("e02", { duration_secs: 1250 })];
+    const r = filesStore.applyCorrectionsToSimilar("e01", undefined, { chapterMode: "exact" });
+    expect(r.chaptersDropped).toBe(1);
+    expect(filesStore.files[1].custom_chapters!.map((c) => c.start_secs)).toEqual([0, 90]);
+  });
+
+  it("chapters: false laisse les chapitres des cibles intacts (et ne copie rien d'autre sans correction)", () => {
+    const own = [chap(0, 1400, "Mien")];
+    filesStore.files = [file("e01", { custom_chapters: introCredits() }), file("e02", { custom_chapters: own })];
+    expect(filesStore.applyCorrectionsToSimilar("e01", undefined, { chapters: false }).targets).toBe(0);
+    expect(filesStore.files[1].custom_chapters).toEqual(own);
+
+    filesStore.setFileTrackEdits("e01", edits());
+    expect(filesStore.applyCorrectionsToSimilar("e01", undefined, { chapters: false }).targets).toBe(1);
+    expect(filesStore.files[1].custom_chapters).toEqual(own);
+    expect(filesStore.trackEdits["e02"]).toEqual(edits());
+  });
+
+  it("une cible dont le résultat redonne ses chapitres d'origine n'a plus de chapitres édités", () => {
+    const original = [chap(0, 1400, "Tout")];
+    filesStore.files = [
+      file("e01", { custom_chapters: [chap(0, 1400, "Tout")] }),
+      file("e02", { chapters: original, custom_chapters: [chap(0, 700, "A"), chap(700, 1400, "B")] }),
+    ];
+    filesStore.applyCorrectionsToSimilar("e01", undefined, { chapterMode: "exact" });
+    expect(filesStore.files[1].custom_chapters).toBeUndefined();
+  });
+});

@@ -11,6 +11,10 @@
     overwrittenCorrections, previewHeadline,
   } from "$lib/stores/files/sameStructure";
   import { filesLabel } from "$lib/stores/files/sessionHistory";
+  import {
+    CHAPTER_COPY_MODES, CHAPTER_COPY_MODE_HINTS, CHAPTER_COPY_MODE_LABELS,
+    DEFAULT_CHAPTER_COPY_MODE, type ChapterCopyMode,
+  } from "$lib/stores/encoding/chapterEdits";
   import { draggable } from "$lib/actions/draggable";
   import { X, CopyCheck, TriangleAlert } from "@lucide/svelte";
 
@@ -41,7 +45,17 @@
   // Recalculé à chaque changement de la liste : un fichier qui passe « en file » pendant que la
   // fenêtre est ouverte sort des cibles tout seul.
   const plan = $derived(encoder.similarPlan(file.path));
-  const corrections = $derived(encoder.correctionsOf(file.path));
+  const sourceCorrections = $derived(encoder.correctionsOf(file.path));
+
+  // Chapitres : option à part (les timecodes sont replacés selon la durée de chaque fichier).
+  const hasChapters = $derived(sourceCorrections.chapters !== undefined);
+  let copyChapters = $state(true);
+  let chapterMode = $state<ChapterCopyMode>(DEFAULT_CHAPTER_COPY_MODE);
+  const corrections = $derived.by(() => {
+    if (copyChapters) return sourceCorrections;
+    const { chapters: _c, chaptersDuration: _d, ...rest } = sourceCorrections;
+    return rest;
+  });
   const labels = $derived(correctionLabels(corrections));
 
   // On retient les fichiers DÉCOCHÉS (et non les cochés) : un nouveau fichier compatible est coché d'office.
@@ -76,7 +90,9 @@
   function confirm() {
     if (!canConfirm) return;
     const paths = selected.map((t) => t.path);
-    const { targets, labels: done, presetChanged, historyId } = encoder.applyCorrectionsToSimilar(file.path, paths);
+    const { targets, labels: done, presetChanged, chaptersDropped, historyId } = encoder.applyCorrectionsToSimilar(
+      file.path, paths, { chapters: copyChapters, chapterMode },
+    );
     onclose();
     if (targets === 0) {
       toasts.warn("Aucun fichier de même structure à modifier");
@@ -84,6 +100,9 @@
     }
     encoder.log(`Corrections de « ${file.filename} » appliquées à ${filesLabel(targets)} de même structure`, "success");
     for (const l of done) encoder.log(`  ${l}`, "info");
+    if (chaptersDropped > 0) {
+      encoder.log(`  Chapitres hors du fichier cible écartés : ${chaptersDropped}`, "warn");
+    }
     if (presetChanged > 0) {
       encoder.log(`  Règles automatiques rejouées : préréglage mis à jour sur ${filesLabel(presetChanged)}`, "info");
     }
@@ -137,6 +156,26 @@
         {#each labels as l (l)}<li>{l}</li>{/each}
       </ul>
     </div>
+
+    {#if hasChapters}
+      <div class="box">
+        <label class="opt">
+          <input type="checkbox" bind:checked={copyChapters} />
+          <span>Copier les chapitres</span>
+        </label>
+        {#if copyChapters}
+          <label class="opt opt--mode">
+            <span class="opt-label">Replacer les chapitres</span>
+            <select bind:value={chapterMode} title={CHAPTER_COPY_MODE_HINTS[chapterMode]}>
+              {#each CHAPTER_COPY_MODES as m (m)}
+                <option value={m}>{CHAPTER_COPY_MODE_LABELS[m]}</option>
+              {/each}
+            </select>
+          </label>
+          <p class="muted opt-hint">{CHAPTER_COPY_MODE_HINTS[chapterMode]}</p>
+        {/if}
+      </div>
+    {/if}
 
     {#if overwriteCount > 0}
       <div class="warn" role="status">
@@ -290,6 +329,16 @@
   }
   .box-title { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-subtext); }
   .box ul { margin: 3px 0 0; padding-left: 16px; line-height: 1.5; }
+
+  .opt { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .opt input[type="checkbox"] { accent-color: var(--color-accent); flex-shrink: 0; }
+  .opt--mode { margin-top: 5px; }
+  .opt-label { color: var(--color-subtext); white-space: nowrap; }
+  .opt select {
+    flex: 1; min-width: 0; font: inherit; padding: 2px 4px; border-radius: var(--radius-xs);
+    background: var(--color-panel); color: var(--color-text); border: 1px solid var(--color-border);
+  }
+  .opt-hint { margin-top: 4px; line-height: 1.4; }
 
   .warn {
     display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px;

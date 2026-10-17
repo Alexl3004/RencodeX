@@ -245,6 +245,71 @@ export function mergeWithNext(list: readonly ChapterInfo[], index: number, durat
   return relinkChapters([...sorted.slice(0, index), merged, ...sorted.slice(index + 2)], durationSecs);
 }
 
+// ── Copie vers un autre fichier (« même structure ») ────────────────────────────────────────────
+
+/**
+ * Comment replacer des chapitres sur un fichier de durée différente (épisodes d'une saison) :
+ *  - `exact` : mêmes timecodes (utile quand seuls l'intro / le début comptent) ;
+ *  - `proportional` : début × (durée cible / durée source) ;
+ *  - `anchored` : un chapitre de la 1ʳᵉ moitié garde son timecode, un chapitre de la 2ᵈᵉ moitié garde sa
+ *    distance à la FIN du fichier (intro en début, générique en fin d'épisode).
+ */
+export type ChapterCopyMode = "exact" | "proportional" | "anchored";
+export const CHAPTER_COPY_MODES: readonly ChapterCopyMode[] = ["exact", "proportional", "anchored"];
+export const DEFAULT_CHAPTER_COPY_MODE: ChapterCopyMode = "proportional";
+
+export const CHAPTER_COPY_MODE_LABELS: Record<ChapterCopyMode, string> = {
+  exact: "Mêmes timecodes",
+  proportional: "Proportionnel à la durée",
+  anchored: "Ancré au début / à la fin",
+};
+
+export const CHAPTER_COPY_MODE_HINTS: Record<ChapterCopyMode, string> = {
+  exact: "Chaque chapitre garde son timecode ; ceux qui dépassent la durée du fichier sont écartés.",
+  proportional: "Chaque début est multiplié par (durée du fichier ÷ durée de la source).",
+  anchored: "1ʳᵉ moitié : même timecode depuis le début. 2ᵈᵉ moitié : même distance depuis la fin (intro / générique).",
+};
+
+export interface TransferredChapters {
+  chapters: ChapterInfo[];
+  /** Chapitres écartés : hors du fichier cible ou confondus avec un autre. */
+  dropped: number;
+}
+
+/**
+ * Replace les chapitres d'un fichier (`sourceDuration`) sur un autre fichier (`targetDuration`).
+ * Les titres sont conservés ; les fins sont recalculées. Durée inconnue d'un côté = timecodes inchangés.
+ * Liste source vide → liste vide (« aucun chapitre en sortie » est copiée telle quelle).
+ */
+export function transferChapters(
+  list: readonly ChapterInfo[],
+  sourceDuration: number,
+  targetDuration: number,
+  mode: ChapterCopyMode,
+): TransferredChapters {
+  const src = relinkChapters(list, sourceDuration);
+  const known = sourceDuration > 0 && targetDuration > 0;
+  const move = (start: number): number => {
+    if (!known || mode === "exact") return start;
+    if (mode === "proportional") return start * (targetDuration / sourceDuration);
+    return start <= sourceDuration / 2 ? start : targetDuration - (sourceDuration - start);
+  };
+
+  const kept: ChapterInfo[] = [];
+  let dropped = 0;
+  for (const c of src) {
+    const start = round3(move(c.start_secs));
+    const outside = !startInRange(start, targetDuration);
+    const dup = kept.some((k) => Math.abs(k.start_secs - start) < MIN_CHAPTER_GAP);
+    if (outside || dup || kept.length >= MAX_CHAPTERS) {
+      dropped++;
+      continue;
+    }
+    kept.push({ start_secs: start, end_secs: 0, title: c.title });
+  }
+  return { chapters: relinkChapters(kept, targetDuration), dropped };
+}
+
 // ── Import / export texte ───────────────────────────────────────────────────────────────────────
 
 /**

@@ -1,7 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
-import { cloneChapters, editedChapters } from "../encoding/chapterEdits";
+import {
+  cloneChapters,
+  editedChapters,
+  transferChapters,
+  DEFAULT_CHAPTER_COPY_MODE,
+  type ChapterCopyMode,
+} from "../encoding/chapterEdits";
 import {
   collectCorrections,
   correctionLabels,
@@ -11,6 +17,14 @@ import {
   type FileCorrections,
   type SimilarPlan,
 } from "./sameStructure";
+
+/** Réglages de « appliquer aux fichiers de même structure ». */
+export interface SimilarOptions {
+  /** Recopier les chapitres édités de la source (défaut : oui, s'il y en a). */
+  chapters?: boolean;
+  /** Comment replacer les chapitres sur des durées différentes (défaut : proportionnel). */
+  chapterMode?: ChapterCopyMode;
+}
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
@@ -590,19 +604,29 @@ function createFilesStore() {
    *
    * Seules les catégories corrigées sur la source sont recopiées : une catégorie intacte sur la
    * source laisse celle des cibles telle quelle. Une catégorie recopiée REMPLACE celle de la cible.
+   *
+   * Chapitres : copiés par défaut quand la source en a d'édités ; `options.chapters === false` les laisse
+   * de côté. Leurs timecodes sont replacés sur la durée de chaque cible selon `options.chapterMode`
+   * (épisodes de durées différentes) ; un chapitre qui sortirait du fichier est écarté.
    */
-  function applyCorrectionsToSimilar(sourcePath: string, onlyPaths?: readonly string[]): {
+  function applyCorrectionsToSimilar(
+    sourcePath: string,
+    onlyPaths?: readonly string[],
+    options: SimilarOptions = {},
+  ): {
     targets: number;
     labels: string[];
     presetChanged: number;
+    chaptersDropped: number;
   } {
     const c = correctionsOf(sourcePath);
+    if (options.chapters === false) { delete c.chapters; delete c.chaptersDuration; }
     const allowed = onlyPaths ? new Set(onlyPaths) : null;
     const paths = similarFiles(sourcePath)
       .filter((f) => !allowed || allowed.has(f.path))
       .map((f) => f.path);
     const labels = correctionLabels(c);
-    if (paths.length === 0 || !hasCorrections(c)) return { targets: 0, labels, presetChanged: 0 };
+    if (paths.length === 0 || !hasCorrections(c)) return { targets: 0, labels, presetChanged: 0, chaptersDropped: 0 };
 
     const spread = <T>(rec: Record<string, T>, value: T | undefined, clone: (v: T) => T) =>
       value === undefined ? rec : { ...rec, ...Object.fromEntries(paths.map((p) => [p, clone(value)])) };
@@ -627,8 +651,24 @@ function createFilesStore() {
     if (c.contentKind) presetChanged += setContentKind(paths, c.contentKind).presetChanged;
     if (typeof c.animation === "boolean") presetChanged += setAnimation(paths, c.animation).presetChanged;
 
+    let chaptersDropped = 0;
+    if (c.chapters) {
+      const chapters = c.chapters;
+      const mode = options.chapterMode ?? DEFAULT_CHAPTER_COPY_MODE;
+      const srcDuration = c.chaptersDuration ?? 0;
+      const wanted = new Set(paths);
+      files = files.map((f) => {
+        if (!wanted.has(f.path)) return f;
+        const moved = transferChapters(chapters, srcDuration, f.duration_secs, mode);
+        chaptersDropped += moved.dropped;
+        // `editedChapters` renvoie null quand le résultat redonne les chapitres de la cible : rien d'édité.
+        const next = editedChapters(moved.chapters, f.chapters, f.duration_secs);
+        return { ...f, custom_chapters: next === null ? undefined : cloneChapters(next) };
+      });
+    }
+
     refreshOutputNames();
-    return { targets: paths.length, labels, presetChanged };
+    return { targets: paths.length, labels, presetChanged, chaptersDropped };
   }
 
   function setSubOverride(filePath: string, streamIndex: number, newLang: string) {
