@@ -1,0 +1,208 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import {
+  streamSignature, hasSameStructure, findSameStructure, collectCorrections,
+  hasCorrections, correctionLabels, type CorrectionSources,
+} from "../files/sameStructure";
+import { canSetContentKind } from "../files/presetAssign";
+import { filesStore } from "../files/files.store.svelte";
+import type { AppFile, FileTrackEdits, StreamInfo } from "../types";
+
+const st = (index: number, codec_type: string, codec_name: string, language: string, extra: Partial<StreamInfo> = {}): StreamInfo =>
+  ({ index, codec_type, codec_name, language, ...extra });
+
+/** Épisode type : vidéo + VF/VO (aac, eac3) + 2 sous-titres (dont un « und »). */
+const episodeStreams = (): StreamInfo[] => [
+  st(0, "video", "h264", ""),
+  st(1, "audio", "eac3", "fre"),
+  st(2, "audio", "aac", "jpn"),
+  st(3, "subtitle", "subrip", "fre"),
+  st(4, "subtitle", "ass", "und"),
+];
+
+const file = (path: string, o: Partial<AppFile> = {}): AppFile => ({
+  path, filename: path, size_mb: 1, duration_secs: 1400, fps: 24,
+  audio_langs: ["fre", "jpn"], sub_langs: ["fre", "und"], streams: episodeStreams(),
+  status: "ready", output_name: path, output_ext: ".mkv", sub_extract_status: "none", external_subs: [], ...o,
+});
+
+const emptySources = (): CorrectionSources => ({
+  fileSelAudio: new Map(), fileSelSubs: new Map(),
+  audioOverrides: {}, subOverrides: {}, regionOverrides: {}, trackEdits: {},
+});
+
+const edits = (): FileTrackEdits => ({ edits: { "2": { default: true } }, audio_order: [2, 1], sub_order: [] });
+
+describe("streamSignature / hasSameStructure", () => {
+  it("ignore la vidéo, les titres et l'ordre du tableau", () => {
+    const a = file("a");
+    const b = file("b", {
+      streams: [
+        st(4, "subtitle", "ass", "und", { title: "Signs" }),
+        st(0, "video", "hevc", ""),
+        st(1, "audio", "eac3", "fre", { title: "VF 5.1" }),
+        st(3, "subtitle", "subrip", "fre"),
+        st(2, "audio", "aac", "jpn"),
+      ],
+    });
+    expect(hasSameStructure(a, b)).toBe(true);
+  });
+
+  it("distingue le codec, la langue ou l'index d'une piste", () => {
+    const base = file("a");
+    const codec = file("b", { streams: episodeStreams().map((s) => (s.index === 2 ? { ...s, codec_name: "opus" } : s)) });
+    const lang = file("c", { streams: episodeStreams().map((s) => (s.index === 3 ? { ...s, language: "eng" } : s)) });
+    const shifted = file("d", { streams: episodeStreams().map((s) => (s.index > 0 ? { ...s, index: s.index + 1 } : s)) });
+    expect(hasSameStructure(base, codec)).toBe(false);
+    expect(hasSameStructure(base, lang)).toBe(false);
+    expect(hasSameStructure(base, shifted)).toBe(false);
+  });
+
+  it("un fichier sans piste audio ni sous-titre ne ressemble à rien", () => {
+    const video = file("v", { streams: [st(0, "video", "h264", "")] });
+    expect(streamSignature(video.streams)).toBe("");
+    expect(hasSameStructure(video, file("w", { streams: [st(0, "video", "h264", "")] }))).toBe(false);
+    expect(hasSameStructure(video, { streams: undefined as unknown as StreamInfo[] })).toBe(false);
+  });
+
+  it("traite une langue vide comme « und »", () => {
+    const a = file("a", { streams: [st(1, "audio", "aac", "")] });
+    const b = file("b", { streams: [st(1, "audio", "aac", "und")] });
+    expect(hasSameStructure(a, b)).toBe(true);
+  });
+});
+
+describe("findSameStructure", () => {
+  it("exclut la source, les structures différentes et les fichiers non éligibles", () => {
+    const src = file("e01");
+    const other = file("e02");
+    const diff = file("e03", { streams: episodeStreams().slice(0, 3) });
+    const queued = file("e04", { status: "queued" });
+    const pending = file("e05", { status: "pending" });
+    const done = file("e06", { status: "done" });
+    const r = findSameStructure(src, [src, other, diff, queued, pending, done], canSetContentKind);
+    expect(r.map((f) => f.path)).toEqual(["e02"]);
+  });
+
+  it("ne trouve rien pour une source sans piste exploitable", () => {
+    const src = file("x", { streams: [st(0, "video", "h264", "")] });
+    expect(findSameStructure(src, [src, file("y")], () => true)).toEqual([]);
+  });
+});
+
+describe("collectCorrections", () => {
+  it("renvoie vide pour un fichier qui suit les réglages globaux", () => {
+    const c = collectCorrections(file("a"), emptySources());
+    expect(c).toEqual({});
+    expect(hasCorrections(c)).toBe(false);
+  });
+
+  it("relève chaque catégorie, par copie", () => {
+    const src = emptySources();
+    src.fileSelAudio = new Map([["a", new Set(["jpn"])]]);
+    src.fileSelSubs = new Map([["a", new Set(["fre"])]]);
+    src.audioOverrides = { a: { "2": "jpn" } };
+    src.subOverrides = { a: { "4": "eng" } };
+    src.regionOverrides = { a: { "1": "CA" } };
+    src.trackEdits = { a: edits() };
+    const f = file("a", { content_kind_override: "anime", animation_override: false });
+
+    const c = collectCorrections(f, src);
+    expect(c.selAudio).toEqual(["jpn"]);
+    expect(c.selSubs).toEqual(["fre"]);
+    expect(c.audioOverrides).toEqual({ "2": "jpn" });
+    expect(c.subOverrides).toEqual({ "4": "eng" });
+    expect(c.regionOverrides).toEqual({ "1": "CA" });
+    expect(c.trackEdits).toEqual(edits());
+    expect(c.contentKind).toBe("anime");
+    expect(c.animation).toBe(false);
+    expect(correctionLabels(c)).toHaveLength(6);
+
+    // Copies : modifier le relevé ne touche pas la source.
+    c.audioOverrides!["2"] = "x";
+    c.trackEdits!.edits["2"].default = false;
+    expect(src.audioOverrides.a["2"]).toBe("jpn");
+    expect(src.trackEdits.a.edits["2"].default).toBe(true);
+  });
+
+  it("ignore les corrections vides (ensemble vide, record vide, édition sans champ)", () => {
+    const src = emptySources();
+    src.fileSelAudio = new Map([["a", new Set<string>()]]);
+    src.audioOverrides = { a: {} };
+    src.trackEdits = { a: { edits: { "1": {} }, audio_order: [], sub_order: [] } };
+    expect(collectCorrections(file("a"), src)).toEqual({});
+  });
+});
+
+// ── Intégration store ────────────────────────────────────────────────────────
+
+describe("filesStore.applyCorrectionsToSimilar", () => {
+  // `clearAll` ne vide pas les choix de langues par fichier : on les retire à la main.
+  beforeEach(() => {
+    filesStore.clearAll();
+    for (const p of ["e01", "e02", "e03", "autre", "fini"]) filesStore.clearFileLangSel(p);
+  });
+
+  function setup() {
+    filesStore.files = [
+      file("e01"), file("e02"), file("e03"),
+      file("autre", { streams: episodeStreams().slice(0, 3) }),
+      file("fini", { status: "done" }),
+    ];
+    filesStore.setBatchFileLangSel(["e01"], new Set(["jpn"]), new Set(["fre"]));
+    filesStore.setSubOverride("e01", 4, "eng");
+    filesStore.setFileTrackEdits("e01", edits());
+    filesStore.setContentKind(["e01"], "anime");
+  }
+
+  it("recopie pistes, langues UND, corrections de pistes et type sur les fichiers de même structure", () => {
+    setup();
+    const r = filesStore.applyCorrectionsToSimilar("e01");
+    expect(r.targets).toBe(2);
+
+    for (const p of ["e02", "e03"]) {
+      expect([...(filesStore.fileSelAudio.get(p) ?? [])]).toEqual(["jpn"]);
+      expect([...(filesStore.fileSelSubs.get(p) ?? [])]).toEqual(["fre"]);
+      expect(filesStore.subOverrides[p]).toEqual({ "4": "eng" });
+      expect(filesStore.trackEdits[p]).toEqual(edits());
+      expect(filesStore.files.find((f) => f.path === p)!.content_kind_override).toBe("anime");
+    }
+    // Structure différente / déjà encodé : intacts.
+    for (const p of ["autre", "fini"]) {
+      expect(filesStore.fileSelAudio.has(p)).toBe(false);
+      expect(filesStore.trackEdits[p]).toBeUndefined();
+      expect(filesStore.files.find((f) => f.path === p)!.content_kind_override).toBeUndefined();
+    }
+  });
+
+  it("ne partage aucun objet entre fichiers (modifier une cible ne touche ni la source ni les autres)", () => {
+    setup();
+    filesStore.applyCorrectionsToSimilar("e01");
+    filesStore.setFileTrackEdits("e02", { edits: { "1": { forced: true } }, audio_order: [], sub_order: [] });
+    expect(filesStore.trackEdits["e01"]).toEqual(edits());
+    expect(filesStore.trackEdits["e03"]).toEqual(edits());
+    filesStore.setSubOverride("e02", 4, "spa");
+    expect(filesStore.subOverrides["e01"]).toEqual({ "4": "eng" });
+    expect(filesStore.subOverrides["e03"]).toEqual({ "4": "eng" });
+  });
+
+  it("laisse intactes les catégories que la source n'a pas corrigées", () => {
+    filesStore.files = [file("e01"), file("e02")];
+    filesStore.setFileTrackEdits("e02", edits());
+    filesStore.setBatchFileLangSel(["e01"], new Set(["jpn"]), null);
+
+    const r = filesStore.applyCorrectionsToSimilar("e01");
+    expect(r.targets).toBe(1);
+    expect([...filesStore.fileSelAudio.get("e02")!]).toEqual(["jpn"]);
+    expect(filesStore.trackEdits["e02"]).toEqual(edits()); // propre à e02, non écrasé
+  });
+
+  it("ne fait rien sans correction sur la source ou sans fichier compatible", () => {
+    filesStore.files = [file("e01"), file("e02")];
+    expect(filesStore.applyCorrectionsToSimilar("e01").targets).toBe(0);
+
+    filesStore.files = [file("e01"), file("autre", { streams: episodeStreams().slice(0, 3) })];
+    filesStore.setFileTrackEdits("e01", edits());
+    expect(filesStore.applyCorrectionsToSimilar("e01").targets).toBe(0);
+    expect(filesStore.trackEdits["autre"]).toBeUndefined();
+  });
+});

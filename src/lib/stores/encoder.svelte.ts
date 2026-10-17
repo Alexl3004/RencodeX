@@ -373,6 +373,7 @@ function createEncoder() {
     get audioOverrides()        { return filesStore.audioOverrides; },
     get subOverrides()          { return filesStore.subOverrides; },
     get trackEdits()            { return filesStore.trackEdits; },
+    get regionOverrides()       { return filesStore.regionOverrides; },
     get globalCodecOverride()   { return filesStore.globalCodecOverride; },
     get selectedForExtraction() { return filesStore.selectedForExtraction; },
     get extractSelectionMode()  { return filesStore.extractSelectionMode; },
@@ -393,6 +394,10 @@ function createEncoder() {
     setSubOverride:            filesStore.setSubOverride,
     setFileTrackEdits:         filesStore.setFileTrackEdits,
     clearFileTrackEdits:       filesStore.clearFileTrackEdits,
+    // Corrections d'un fichier recopiées sur les fichiers de même structure (saison d'épisodes)
+    correctionsOf:             (path: string) => filesStore.correctionsOf(path),
+    similarFiles:              (path: string) => filesStore.similarFiles(path),
+    applyCorrectionsToSimilar: (path: string) => filesStore.applyCorrectionsToSimilar(path),
     setGlobalCodecOverride:    filesStore.setGlobalCodecOverride,
     renameFile:                filesStore.renameFile,
     recomputeNames:            filesStore.recomputeNames,

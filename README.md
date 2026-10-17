@@ -630,6 +630,15 @@ Deux profils supplémentaires (hors animé japonais, qui garde le profil « Anim
 - **Film ou série** : marqueur d'épisode (`S01E03`, `E12`, `1x03`) → série, sinon film. Pour un fichier d'animation sans marqueur, repli sur la durée (15 à 50 min) et l'absence d'année dans le nom → série (jamais si le type a été corrigé à la main).
 - **Animation** : score d'indices (`scoreAnimation`, seuil 3) — dossier parent « Animation », « Dessins animés », « Films d'animation », « Séries d'animation », « Cartoons » (+4) ; mot-clé `animation` / `animated` / `cartoon` / `dessin animé` dans le nom (+3) ; studio connu dans le nom (+2, insuffisant seul).
 - **Correction** : clic droit → Type de contenu → **Animation (hors animé)** → Détection automatique / Animation / Prise de vue réelle (champ `animation_override`, persisté avec la session). L'infobulle du badge de type détaille le score et le profil retenu.
+
+### Appliquer les corrections à une saison entière
+
+Quand un fichier a été corrigé à la main (pistes audio / sous-titres cochées, langue assignée à une piste « und », ordre / titres / drapeaux / réglages des pistes, type de contenu ou animation), son menu contextuel affiche **Appliquer ces corrections aux fichiers de même structure**, avec le nombre de fichiers concernés. L'entrée n'apparaît qu'en présence d'une correction, et pas en sélection multiple (les pistes y sont déjà appliquées à toute la sélection).
+
+- **Même structure** : mêmes pistes audio et sous-titres, aux mêmes index, avec les mêmes codecs et les mêmes langues (`streamSignature` dans `src/lib/stores/files/sameStructure.ts`). La vidéo, les titres de pistes et les pièces jointes ne comptent pas. Les corrections de pistes étant indexées par flux source, un fichier à la disposition différente n'est jamais touché.
+- **Fichiers visés** : tous les autres fichiers de la liste, analysés, ni en file ni encodés. Indisponible pendant un encodage.
+- **Ce qui est copié** : uniquement les catégories corrigées sur la source ; une catégorie recopiée **remplace** celle de la cible, une catégorie intacte sur la source laisse celle de la cible telle quelle. Les sous-titres externes et le préréglage choisi à la main ne sont pas copiés ; si le type de contenu change, les règles automatiques de préréglage sont rejouées comme pour une correction manuelle.
+- Le résultat est inscrit au journal (fichiers touchés, catégories copiées).
 - **Portée** : la détection d'animation ne sert qu'au choix du préréglage (`detectProfileKey`) ; le nommage et la piste audio par défaut gardent `MediaKind`. Les préférences `content_profiles` acceptent les clés `animation_movie` et `animation_series`.
 
 Presets **personnalisés** : enregistrer l'état courant, écraser, renommer, dupliquer, supprimer, définir un preset par défaut, masquer ou surcharger un preset intégré, tout restaurer. Une modification manuelle repasse en mode « personnalisé ». `Ctrl+P` passe au preset suivant. Les presets sont stockés dans le `localStorage` du webview (voir [Stockage](#stockage--configuration)) et inclus dans l'export de config.

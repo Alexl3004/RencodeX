@@ -17,7 +17,7 @@
   import {
     Tag, Pencil, Captions, Languages, ChevronRight, RotateCcw, Trash2, ScanEye, CircleX, Copy,
     Sparkles, Tv, Clapperboard, ArrowUpToLine, SlidersHorizontal, ShieldCheck, Play, Pause,
-    SkipForward, OctagonX, FolderOpen, Ellipsis,
+    SkipForward, OctagonX, FolderOpen, Ellipsis, CopyCheck,
   } from "@lucide/svelte";
 
   import "./fileContext/fileContextMenu.css";
@@ -25,6 +25,7 @@
   import { createBatchTargets } from "./fileContext/batchTargets.svelte";
   import { createPresetState } from "./fileContext/presetState.svelte";
   import { createKindState } from "./fileContext/kindState.svelte";
+  import { createSimilarState } from "./fileContext/similarState.svelte";
   import MoreSubmenu from "./fileContext/MoreSubmenu.svelte";
   import PresetSubmenu from "./fileContext/PresetSubmenu.svelte";
   import KindSubmenu from "./fileContext/KindSubmenu.svelte";
@@ -469,12 +470,20 @@
       : false
   );
 
+  let undOverrideSaved = $derived(
+    menu
+      ? Object.keys(encoder.audioOverrides[menu.file.path] ?? {}).length > 0 ||
+        Object.keys(encoder.subOverrides[menu.file.path] ?? {}).length > 0
+      : false
+  );
+
   // Réglages propres à ce fichier (écartés des réglages globaux) : un seul badge « modifié »
   // dans l'en-tête, le détail est dans son infobulle.
   let modifiedReasons = $derived.by<string[]>(() => {
     if (!menu) return [];
     const reasons: string[] = [];
     if (hasOverride) reasons.push("Pistes audio / sous-titres choisies pour ce fichier");
+    if (undOverrideSaved) reasons.push("Langue assignée à des pistes indéterminées");
     if (encoder.trackEdits[menu.file.path]) reasons.push("Ordre, titres ou drapeaux des pistes corrigés");
     if (mediaInfo?.forced) reasons.push("Type de contenu corrigé manuellement");
     return reasons;
@@ -485,6 +494,7 @@
   const batch = createBatchTargets(() => menu);
   const presetState = createPresetState(() => menu, batch);
   const kindState = createKindState(() => menu, batch);
+  const similarState = createSimilarState(() => menu, batch);
 
   let isBatchMode = $derived(batch.isBatchMode);
 
@@ -682,6 +692,23 @@
       <span class="ctx-preset-current {sharedForcedKind ? 'ctx-preset-current--own' : ''}">{currentKindText}</span>
       <ChevronRight class="w-3 h-3 shrink-0" />
     </button>
+
+    <!-- ── Recopier les corrections de ce fichier sur ceux de même structure (saison d'épisodes) ── -->
+    {#if similarState.visible}
+      <button
+        type="button"
+        class="ctx-item ctx-item--wrap"
+        role="menuitem"
+        tabindex="-1"
+        disabled={!similarState.canApply}
+        title={similarState.title}
+        onclick={() => similarState.apply(onclose)}
+      >
+        <CopyCheck class="w-3.5 h-3.5 shrink-0" />
+        <span class="ctx-item-label">Appliquer ces corrections aux fichiers de même structure</span>
+        <span class="ctx-ext-sub-count">{similarState.count}</span>
+      </button>
+    {/if}
 
     <div class="ctx-sep"></div>
 

@@ -1,6 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AppFile, FileAnalysis, CleanedName, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
+import {
+  collectCorrections,
+  correctionLabels,
+  findSameStructure,
+  hasCorrections,
+  type FileCorrections,
+} from "./sameStructure";
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
@@ -527,6 +534,65 @@ function createFilesStore() {
     trackEdits = rest;
   }
 
+  // ─── Corrections recopiées sur les fichiers de même structure ─────────────
+
+  /** Corrections propres à un fichier (vide = il suit les réglages globaux). */
+  function correctionsOf(path: string): FileCorrections {
+    const f = files.find((x) => x.path === path);
+    if (!f) return {};
+    return collectCorrections(f, { fileSelAudio, fileSelSubs, audioOverrides, subOverrides, regionOverrides, trackEdits });
+  }
+
+  /** Fichiers que « appliquer aux fichiers de même structure » modifierait depuis `path`. */
+  function similarFiles(path: string): AppFile[] {
+    const src = files.find((x) => x.path === path);
+    return src ? findSameStructure(src, files, canSetContentKind) : [];
+  }
+
+  /**
+   * Recopie les corrections de `sourcePath` sur chaque fichier de même structure (mêmes pistes audio /
+   * sous-titres, mêmes index, mêmes codecs et langues), analysé et pas encore en file ni encodé.
+   *
+   * Seules les catégories corrigées sur la source sont recopiées : une catégorie intacte sur la
+   * source laisse celle des cibles telle quelle. Une catégorie recopiée REMPLACE celle de la cible.
+   */
+  function applyCorrectionsToSimilar(sourcePath: string): {
+    targets: number;
+    labels: string[];
+    presetChanged: number;
+  } {
+    const c = correctionsOf(sourcePath);
+    const paths = similarFiles(sourcePath).map((f) => f.path);
+    const labels = correctionLabels(c);
+    if (paths.length === 0 || !hasCorrections(c)) return { targets: 0, labels, presetChanged: 0 };
+
+    const spread = <T>(rec: Record<string, T>, value: T | undefined, clone: (v: T) => T) =>
+      value === undefined ? rec : { ...rec, ...Object.fromEntries(paths.map((p) => [p, clone(value)])) };
+
+    if (c.audioOverrides) audioOverrides = spread(audioOverrides, c.audioOverrides, (v) => ({ ...v }));
+    if (c.subOverrides)   subOverrides   = spread(subOverrides,   c.subOverrides,   (v) => ({ ...v }));
+    if (c.regionOverrides) regionOverrides = spread(regionOverrides, c.regionOverrides, (v) => ({ ...v }));
+    if (c.trackEdits)     trackEdits     = spread(trackEdits,     c.trackEdits,     cloneTrackEdits);
+
+    if (c.selAudio || c.selSubs) {
+      const aud = c.selAudio ? new Map(fileSelAudio) : fileSelAudio;
+      const sub = c.selSubs ? new Map(fileSelSubs) : fileSelSubs;
+      for (const p of paths) {
+        if (c.selAudio) aud.set(p, new Set(c.selAudio));
+        if (c.selSubs) sub.set(p, new Set(c.selSubs));
+      }
+      fileSelAudio = aud;
+      fileSelSubs = sub;
+    }
+
+    let presetChanged = 0;
+    if (c.contentKind) presetChanged += setContentKind(paths, c.contentKind).presetChanged;
+    if (typeof c.animation === "boolean") presetChanged += setAnimation(paths, c.animation).presetChanged;
+
+    refreshOutputNames();
+    return { targets: paths.length, labels, presetChanged };
+  }
+
   function setSubOverride(filePath: string, streamIndex: number, newLang: string) {
     subOverrides = {
       ...subOverrides,
@@ -858,6 +924,9 @@ function createFilesStore() {
     clearRegionOverrides,
     setFileTrackEdits,
     clearFileTrackEdits,
+    correctionsOf,
+    similarFiles,
+    applyCorrectionsToSimilar,
     setGlobalCodecOverride,
     renameFile,
     reorderFiles,
