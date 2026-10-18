@@ -172,6 +172,7 @@
   tabindex="0"
   data-file-path={file.path}
   onpointerdown={(e) => { if (canDrag) onarmdrag(e, file.path); }}
+  ondragstart={(e) => e.preventDefault()}
   oncontextmenu={(e) => onrowcontextmenu(e, file)}
   onclick={(e) => onrowclick(e, file)}
   ondblclick={(e) => onrowdblclick(e, file)}

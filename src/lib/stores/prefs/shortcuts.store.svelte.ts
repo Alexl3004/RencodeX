@@ -8,7 +8,6 @@ export type Binding = { ctrl?: boolean; shift?: boolean; alt?: boolean; key: str
 
 export type ShortcutId =
   | "command-palette"
-  | "toggle-modal"
   | "toggle-sidebar"
   | "add-files"
   | "scan-folder"
@@ -54,7 +53,7 @@ export type ShortcutDef = {
 
 const STORAGE_KEY = "rencodex.shortcuts.v1";
 
-// Ordre = ordre d'affichage dans l'onglet (groupes identiques à la ShortcutsModal).
+// Ordre = ordre d'affichage dans l'onglet (groupes identiques à la palette de commandes).
 export const DEFAULTS: ShortcutDef[] = [
   { id: "add-files",       group: "Fichiers",   description: "Ajouter des fichiers",                       binding: { ctrl: true, key: "o" } },
   { id: "scan-folder",     group: "Fichiers",   description: "Scanner un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
@@ -97,7 +96,6 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
   { id: "command-palette", group: "Interface",  description: "Palette de commandes",                       binding: { ctrl: true, key: "k" } },
   { id: "toggle-sidebar",  group: "Interface",  description: "Réduire / déplier le menu latéral",          binding: { ctrl: true, key: "b" } },
-  { id: "toggle-modal",    group: "Interface",  description: "Afficher / masquer la liste des raccourcis", binding: { ctrl: true, key: ":" } },
 ];
 
 // ── Helpers ────────────────────────────────────────────────────────────────

@@ -538,11 +538,18 @@
   let dragEnterCount = 0; // compteur pour ignorer les events des enfants
 
   onMount(() =>
-    startFileDropListener(() => {
-      // isDragOver est déjà false ici (ondragleave DOM fire avant Tauri)
-      isDragOver = false;
-      dragEnterCount = 0;
-    }),
+    startFileDropListener(
+      () => {
+        isDragOver = false;
+        dragEnterCount = 0;
+      },
+      // Survol piloté par Tauri : les events DOM dragenter/dragleave ne partent pas quand la
+      // webview intercepte le glisser natif (dragDropEnabled).
+      (over) => {
+        isDragOver = over && !encoder.encoding;
+        if (!over) dragEnterCount = 0;
+      },
+    ),
   );
 
   // ── Modals (état dérivé de encoder.files pour rester à jour) ───────────────
@@ -707,7 +714,6 @@
   }}
   ondrop={(e) => {
     e.preventDefault();
-    // ⚠️ Ne pas remettre isDragOver = false ici : Tauri lit isDragOver juste après
   }}
 >
   <!-- Overlay drop ─────────────────────────────────────────── -->

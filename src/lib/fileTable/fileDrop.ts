@@ -4,6 +4,7 @@
 // ⚠️ Ne pas ajouter d'autre listener de drop ailleurs (cf. 5d82fd0, 2fac334).
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { encoder } from "$lib/stores/encoder.svelte";
 
 export const VIDEO_EXTENSIONS = ["mp4", "mkv", "avi", "mov", "flv"];
@@ -36,22 +37,49 @@ export function handleDroppedPaths(paths: string[]): void {
 }
 
 /**
- * Démarre l'écoute. `ondrop` est appelé à chaque dépôt (après handleDroppedPaths),
- * pour que l'UI réinitialise son état de survol. Retourne la fonction d'arrêt.
+ * Démarre l'écoute. `ondrop` est appelé à chaque dépôt (après handleDroppedPaths), pour que l'UI
+ * réinitialise son état de survol ; `onhover(true|false)` suit l'entrée / la sortie du curseur
+ * pendant le glisser. Retourne la fonction d'arrêt.
+ *
+ * Avec `dragDropEnabled` (réglage Tauri par défaut), la webview intercepte le glisser natif : les
+ * events DOM `dragenter` / `dragleave` ne partent donc pas et seuls les events Tauri sont fiables.
+ * On passe par `onDragDropEvent` (un seul listener pour enter / over / leave / drop) ; les noms
+ * d'events bruts ne servent que de repli si cette API est indisponible.
  */
-export function startFileDropListener(ondrop?: () => void): () => void {
+export function startFileDropListener(
+  ondrop?: () => void,
+  onhover?: (over: boolean) => void,
+): () => void {
   const unlisteners: UnlistenFn[] = [];
   let disposed = false;
 
+  const keep = (u: UnlistenFn) => {
+    if (disposed) u();
+    else unlisteners.push(u);
+  };
+  const dropped = (paths: string[]) => {
+    onhover?.(false);
+    handleDroppedPaths(paths);
+    ondrop?.();
+  };
+
   (async () => {
+    try {
+      keep(
+        await getCurrentWebview().onDragDropEvent((event) => {
+          const p = event.payload;
+          if (p.type === "enter" || p.type === "over") onhover?.(true);
+          else if (p.type === "leave") onhover?.(false);
+          else if (p.type === "drop") dropped(p.paths);
+        }),
+      );
+      return;
+    } catch {
+      // API indisponible : repli sur les events bruts ci-dessous
+    }
     for (const name of DROP_EVENTS) {
       try {
-        const u = await listen<DropPayload>(name, (event) => {
-          handleDroppedPaths(extractPaths(event.payload));
-          ondrop?.();
-        });
-        if (disposed) u();
-        else unlisteners.push(u);
+        keep(await listen<DropPayload>(name, (event) => dropped(extractPaths(event.payload))));
       } catch {
         // Event non supporté sur cette version de Tauri — ignoré silencieusement
       }

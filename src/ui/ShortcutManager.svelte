@@ -14,16 +14,14 @@
   import { invoke }  from "@tauri-apps/api/core";
   import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
 
-  // ─── Étape 6 : modale raccourcis ─────────────────────────────────────────
-  import ShortcutsModal from "$components/modals/ShortcutsModal.svelte";
+  // ─── Palette de commandes ─────────────────────────────────────────
   import CommandPalette from "$components/CommandPalette.svelte";
 
   // ─── Props ────────────────────────────────────────────────────────────────
   // Référence au composant TopBar, bindée depuis +page.svelte.
   let { topbar }: { topbar: { activeTab: string; TABS: { id: string }[] } | null } = $props();
 
-  // ─── État : modale raccourcis ─────────────────────────────────────────────
-  let showShortcuts = $state(false);
+  // ─── État : palette de commandes ─────────────────────────────────────────────
   let showPalette = $state(false);
 
   // ─── Étape 4 — Pickers déplacés ici (Option A) ───────────────────────────
@@ -112,8 +110,7 @@
   }
 
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
-    "command-palette": () => { if (!showShortcuts) showPalette = !showPalette; },
-    "toggle-modal":   () => { showShortcuts = !showShortcuts; },
+    "command-palette": () => { showPalette = !showPalette; },
     "toggle-sidebar": () => {
       // Sans effet en navigation interne horizontale (plus de barre latérale).
       if (encoder.innerNavLayout !== "vertical") return false;
@@ -235,16 +232,12 @@
 
     for (const s of shortcutsStore.shortcuts) {
       if (!bindingEquals(s.binding, pressed)) continue;
-      // Modale ouverte : seul le toggle reste actif (Échap géré dans la modale)
-      if (showShortcuts && s.id !== "toggle-modal") return;
       // Palette ouverte : seule la touche de la palette (fermeture) reste active ; le reste est géré par la palette.
       if (showPalette && s.id !== "command-palette") return;
       if (ACTIONS[s.id]() === false) return;
       e.preventDefault();
       return;
     }
-
-    if (showShortcuts) return;
 
     // ── Non configurables ──────────────────────────────────────────────────
     // Ctrl+Y : alias fixe de « Rétablir » (Windows)
@@ -283,7 +276,7 @@
   }
 
   function handleSearchKey(e: KeyboardEvent) {
-    if (shortcutsStore.capturing || showShortcuts) return;
+    if (shortcutsStore.capturing) return;
     const def = shortcutsStore.shortcuts.find((x) => x.id === "focus-search");
     if (!def) return;
     const b = def.binding;
@@ -299,7 +292,7 @@
 
   // Palette de commandes : capture, pour fonctionner aussi depuis un champ de saisie (touche avec Ctrl/Alt).
   function handlePaletteKey(e: KeyboardEvent) {
-    if (shortcutsStore.capturing || showShortcuts) return;
+    if (shortcutsStore.capturing) return;
     const def = shortcutsStore.shortcuts.find((x) => x.id === "command-palette");
     if (!def || !(def.binding.ctrl || def.binding.alt)) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
@@ -324,13 +317,10 @@
     ACTIONS[id]?.();
   }
 
-  function toggleModal() { showShortcuts = !showShortcuts; }
-
   onMount(() => {
     window.addEventListener("keydown", handleSearchKey, true);
     window.addEventListener("keydown", handlePaletteKey, true);
     window.addEventListener("keydown", handleKeydown);
-    window.addEventListener("shortcut:toggle-modal", toggleModal);
     window.addEventListener("app:run-shortcut", onRunShortcut);
   });
 
@@ -339,17 +329,13 @@
     window.removeEventListener("keydown", handleSearchKey, true);
     window.removeEventListener("keydown", handlePaletteKey, true);
     window.removeEventListener("keydown", handleKeydown);
-    window.removeEventListener("shortcut:toggle-modal", toggleModal);
     window.removeEventListener("app:run-shortcut", onRunShortcut);
   });
 </script>
 
 <!--
-  Ce composant ne rend rien visuellement hormis la modale raccourcis.
+  Ce composant ne rend rien visuellement hormis la palette de commandes.
 -->
 {#if showPalette}
   <CommandPalette onclose={() => (showPalette = false)} />
-{/if}
-{#if showShortcuts}
-  <ShortcutsModal onclose={() => (showShortcuts = false)} />
 {/if}

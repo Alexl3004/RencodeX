@@ -181,7 +181,7 @@ RencodeX/
 │   │   ├── TopBar · FileToolbar · FileTable · ProgressStrip · StatusBar · OutputDirPicker
 │   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle · ToastNotif
 │   │   ├── Log/LogConsole · menus/FileContextMenu · popovers/LangSelector · fileTable/*
-│   │   ├── modals/    FileInfoModal · FileFfmpegModal · FileLangModal · FileRenameModal · ThumbnailModal · ShortcutsModal
+│   │   ├── modals/    FileInfoModal · FileFfmpegModal · FileLangModal · FileRenameModal · ThumbnailModal
 │   │   ├── encoding/  Presets · Video · Audio · Container · Subtitles · Languages · DefaultAudio · DefaultSubs · PresetCompare
 │   │   ├── renaming/  Tags · LangTags · Template · Format · Team · Groups(Exclusions/Sources) · Preview
 │   │   ├── dashboard/ Encodage · Extraction · Historique · Fichiers · CompressionChart
@@ -373,7 +373,7 @@ Paramètres → Animations. Même stockage que l'apparence (`rencodex.appearance
 
 ## Raccourcis clavier
 
-Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits, réinitialisation, inclus dans l'export de config). Ils sont ignorés quand un champ de saisie a le focus (sauf la recherche). La liste s'ouvre avec **`Ctrl+:`**. Les chiffres fonctionnent en AZERTY (lecture de la touche physique).
+Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits, réinitialisation, inclus dans l'export de config). Ils sont ignorés quand un champ de saisie a le focus (sauf la recherche). La palette de commandes (liste de toutes les actions et de leurs raccourcis) s'ouvre avec **`Ctrl+K`**. Les chiffres fonctionnent en AZERTY (lecture de la touche physique).
 
 | Groupe                      | Défaut                                  | Action                                                           |
 | --------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
@@ -401,7 +401,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `C`                                     | Ajouter un chapitre (déplie la ligne, ouvre le formulaire)       |
 |                             | `Maj+I` / `Maj+E`                       | Importer / exporter les chapitres en fichier texte               |
 | Interface                   | `Ctrl+B`                                | Réduire / déplier le menu latéral (navigation interne verticale) |
-|                             | `Ctrl+:`                                | Afficher / masquer la liste des raccourcis                       |
+|                             | `Ctrl+K`                                | Palette de commandes                                             |
 
 ### Actions d'état et sélection multiple
 

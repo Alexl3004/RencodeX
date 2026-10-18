@@ -352,8 +352,8 @@
       <House class="w-3.5 h-3.5 shrink-0" /> Aller à
       <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
     </button>
-    <button type="button" class="gctx-item" role="menuitem" tabindex="-1" onclick={() => run("toggle-modal")}>
-      <Keyboard class="w-3.5 h-3.5 shrink-0" /> Raccourcis clavier <ShortcutKbd id="toggle-modal" />
+    <button type="button" class="gctx-item" role="menuitem" tabindex="-1" onclick={() => run("command-palette")}>
+      <Keyboard class="w-3.5 h-3.5 shrink-0" /> Palette de commandes <ShortcutKbd id="command-palette" />
     </button>
 
     {#if hasFiles}

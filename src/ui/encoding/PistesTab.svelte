@@ -62,9 +62,13 @@
     flex-shrink: 0;
   }
 
+  /* Sous-onglets répartis sur toute la largeur, libellés centrés. */
   .subtab {
+    flex: 1 1 0;
+    min-width: max-content;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
     padding: 6px 14px;
     border: none;

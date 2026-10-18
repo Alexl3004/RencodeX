@@ -26,7 +26,6 @@
     Captions,
     Trash2,
     Search,
-    Keyboard,
   } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
 
@@ -283,21 +282,18 @@
           <Portal>
             <Popover.Positioner>
               <Popover.Content class="history-popover preset-popover">
-                <p class="history-header">Attribution automatique</p>
+                <p class="history-header">Automatique</p>
                 <Popover.CloseTrigger
                   onclick={() => encoder.setAssignMode("profiles")}
                   class="history-item preset-item {assignMode === 'profiles'
                     ? 'history-item--active'
                     : ''}"
-                  title="Suivre les profils par type de contenu"
+                  title="Film, série, animé : un préréglage par type de contenu"
                 >
                   <Clapperboard class="preset-item-icon" />
                   <span class="preset-item-text">
                     <span class="preset-item-label"
                       >Profils par type de contenu</span
-                    >
-                    <span class="preset-item-hint"
-                      >Film, série, animé : un préréglage par type</span
                     >
                   </span>
                   {#if assignMode === "profiles"}<Check
@@ -309,14 +305,11 @@
                   class="history-item preset-item {assignMode === 'rules'
                     ? 'history-item--active'
                     : ''}"
-                  title="Suivre les règles selon la source"
+                  title="Selon la résolution, le codec vidéo ou audio de la source"
                 >
                   <ListFilter class="preset-item-icon" />
                   <span class="preset-item-text">
                     <span class="preset-item-label">Règles selon la source</span
-                    >
-                    <span class="preset-item-hint"
-                      >Résolution, codec vidéo ou audio</span
                     >
                   </span>
                   {#if assignMode === "rules"}<Check
@@ -328,7 +321,7 @@
                     Sans correspondance : {fallbackLabel}
                   </p>
                 {/if}
-                <p class="history-header">Préréglage fixe</p>
+                <p class="history-header">Fixe</p>
                 {#each allPresets as p (p.id)}
                   <Popover.CloseTrigger
                     onclick={() => applyQuickPreset(p.id)}
@@ -336,7 +329,7 @@
                     p.id === encoder.activePresetId
                       ? 'history-item--active'
                       : ''}"
-                    title={p.label}
+                    title={`${p.label} — ${quickPresetSummary(p)}`}
                   >
                     {#if presetIconByKey(p.icon)}
                       {@const ItemIcon = presetIconByKey(p.icon)!.component}
@@ -508,13 +501,6 @@
             >
               <span class="more-item"><Search class="more-icon" />Palette de commandes</span>
               <ShortcutKbd id="command-palette" />
-            </Popover.CloseTrigger>
-            <Popover.CloseTrigger
-              class="history-item"
-              onclick={() => run("toggle-modal")}
-            >
-              <span class="more-item"><Keyboard class="more-icon" />Raccourcis clavier</span>
-              <ShortcutKbd id="toggle-modal" />
             </Popover.CloseTrigger>
           </Popover.Content>
         </Popover.Positioner>
@@ -817,20 +803,31 @@
     white-space: nowrap;
   }
 
+  /* Menu compact : une ligne par préréglage (nom à gauche, détail CRF/preset à droite, discret). */
   :global(.preset-popover) {
-    min-width: 260px;
-    max-height: 380px;
+    min-width: 230px;
+    max-height: 340px;
     overflow-y: auto;
+  }
+  :global(.preset-popover .history-header) {
+    padding: 2px 8px 3px;
+    margin-bottom: 1px;
+    font-size: var(--fs-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
   :global(.preset-item) {
     align-items: center;
+    padding: 3px 8px;
+    gap: 6px;
   }
   .preset-item-text {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
     flex: 1;
-    gap: 2px;
+    gap: 10px;
     min-width: 0;
     overflow: hidden;
     text-align: left;
@@ -866,22 +863,25 @@
   .preset-fallback,
   .preset-shortcut {
     margin: 0;
-    padding: 4px 12px 6px;
-    font-size: var(--fs-xs);
+    padding: 2px 8px 3px;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext2);
   }
   .preset-shortcut {
-    margin-top: 4px;
+    margin-top: 2px;
     border-top: 1px solid var(--color-border);
-    padding-top: 8px;
+    padding-top: 4px;
   }
   .preset-item-label {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .preset-item-hint {
-    font-size: var(--fs-xs);
+    flex-shrink: 0;
+    font-size: var(--fs-2xs);
     color: var(--color-subtext);
     overflow: hidden;
     text-overflow: ellipsis;

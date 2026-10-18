@@ -13,8 +13,7 @@
     Terminal , RefreshCw, Cpu, ChartColumnDecreasing, Home, Settings, Keyboard,
   } from "@lucide/svelte";
 
-  let showShortcuts = $state(false);
-  export { activeTab, TABS, showShortcuts };
+  export { activeTab, TABS };
   // ── Onglets ───────────────────────────────────────────────────────────────
   type TabId = "home" | "encoding" | "renaming" | "stats" | "logs" | "settings";
 
@@ -166,10 +165,10 @@
       </button>
       <button
         type="button"
-        onclick={() => window.dispatchEvent(new CustomEvent("shortcut:toggle-modal"))}
+        onclick={() => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "command-palette" }))}
         class="util-btn"
-        title={withShortcut("Raccourcis clavier", "toggle-modal")}
-        aria-label="Raccourcis clavier"
+        title={withShortcut("Palette de commandes", "command-palette")}
+        aria-label="Palette de commandes"
       >
         <Keyboard class="w-[14px] h-[14px]" aria-hidden="true" />
       </button>
