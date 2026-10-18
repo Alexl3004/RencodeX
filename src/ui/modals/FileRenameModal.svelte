@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import Loader from "$components/Loader.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -93,10 +94,11 @@
     onclose();
   }
 
-  function focusAndSelect(node: HTMLInputElement) {
-    node.focus();
-    node.select();
-  }
+  let nameEl = $state<HTMLInputElement | null>(null);
+  $effect(() => {
+    nameEl?.focus();
+    nameEl?.select();
+  });
 
   // ── Positionnement automatique ──
   let popoverEl = $state<HTMLDivElement | null>(null);
@@ -192,12 +194,10 @@
           </button>
         {/if}
       </div>
-      <input
-        type="text"
+      <Field mono class="w-full"
         bind:value={editValue}
         placeholder="Nom du fichier de sortie…"
-        use:focusAndSelect
-        class="name-input"
+        bind:el={nameEl}
       />
     </div>
 
@@ -382,23 +382,6 @@
     justify-content: space-between;
   }
 
-  .name-input {
-    width: 100%;
-    padding: 5px 8px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    color: var(--color-text);
-    background: var(--color-surface);
-    border: 1px solid var(--color-accent);
-    border-radius: var(--radius-sm);
-    outline: none;
-    box-sizing: border-box;
-    transition: box-shadow calc(0.15s * var(--motion-scale, 1));
-  }
-  .name-input:focus {
-    box-shadow: 0 0 0 3px
-      color-mix(in srgb, var(--color-accent) 18%, transparent);
-  }
   .reset-btn {
     display: inline-flex;
     align-items: center;

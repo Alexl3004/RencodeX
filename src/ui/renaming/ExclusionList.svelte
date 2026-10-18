@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { Field } from "$components/base";
   import { listAnimate } from "$lib/actions/listAnimate";
   export type Segment = { text: string; removed?: boolean };
 
@@ -152,10 +153,7 @@
   <section class="card">
     <div class="card-title">Ajouter un {config.singular}</div>
     <div class="add-row">
-      <input
-        type="text"
-        class="sel"
-        class:sel--error={!!error}
+      <Field mono invalid={!!error} class="flex-1 min-w-0"
         bind:value={input}
         oninput={() => (error = "")}
         onkeydown={onKeydown}
@@ -240,9 +238,7 @@
 
     <div class="search-wrap">
       <Search class="ico-sm search-icon" />
-      <input
-        type="text"
-        class="sel sel--search"
+      <Field mono class="w-full"
         data-search-field
         bind:value={filter}
         placeholder="Filtrer la liste…"
@@ -411,39 +407,6 @@
     display: flex;
     gap: 8px;
   }
-  .sel {
-    flex: 1;
-    min-width: 0;
-    background: var(--color-surface);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xs);
-    padding: 7px 10px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    box-sizing: border-box;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      box-shadow calc(0.12s * var(--motion-scale, 1));
-  }
-  .sel::placeholder {
-    color: var(--color-subtext2);
-  }
-  .sel:hover:not(:disabled) {
-    border-color: var(--color-subtext);
-  }
-  .sel:focus-visible {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
-  }
-  .sel--error,
-  .sel--error:hover:not(:disabled) {
-    border-color: var(--color-danger);
-  }
-  .sel:disabled {
-    opacity: 0.6;
-  }
   .btn {
     display: inline-flex;
     align-items: center;
@@ -580,6 +543,9 @@
   .search-wrap {
     position: relative;
   }
+  .search-wrap :global(.ctl-input) {
+    padding-left: 30px;
+  }
   :global(.search-icon) {
     position: absolute;
     left: 11px;
@@ -587,10 +553,6 @@
     transform: translateY(-50%);
     color: var(--color-subtext2);
     pointer-events: none;
-  }
-  .sel--search {
-    width: 100%;
-    padding-left: 30px;
   }
   .builtin-box {
     max-height: 280px;

@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { Button, Field } from "$components/base";
   import { listAnimate } from "$lib/actions/listAnimate";
   export type SourceDef = { label: string; aliases: string[] };
   export type Builtin = { label: string; aliases: string[]; year_hint: boolean };
@@ -75,11 +76,20 @@
   <section class="card">
     <div class="card-title">Nouvelle source</div>
     <div class="row">
-      <input class="sel" placeholder="Libellé (ex : WEB-HR)" maxlength="20" bind:value={newLabel} disabled={busy}
-        onkeydown={(e) => e.key === "Enter" && newLabel.trim() && addSource()} />
-      <input class="sel" placeholder="Alias, séparés par des virgules" bind:value={newAliases} disabled={busy}
-        onkeydown={(e) => e.key === "Enter" && newLabel.trim() && addSource()} />
-      <button type="button" class="btn btn--accent" onclick={addSource} disabled={busy || !newLabel.trim()}>Ajouter</button>
+      <Field mono class="flex-1 min-w-40"
+        placeholder="Libellé (ex : WEB-HR)"
+        maxlength={20}
+        bind:value={newLabel}
+        disabled={busy}
+        onkeydown={(e) => e.key === "Enter" && newLabel.trim() && addSource()}
+      />
+      <Field mono class="flex-1 min-w-40"
+        placeholder="Alias, séparés par des virgules"
+        bind:value={newAliases}
+        disabled={busy}
+        onkeydown={(e) => e.key === "Enter" && newLabel.trim() && addSource()}
+      />
+      <Button variant="primary" onclick={addSource} disabled={busy || !newLabel.trim()}>Ajouter</Button>
     </div>
     {#if error}<p class="hint hint--error" role="alert">{error}</p>{/if}
     <p class="hint">
@@ -90,7 +100,7 @@
 
   <div class="search-wrap">
     <Search class="ico-sm search-icon" />
-    <input class="sel sel--search" type="search" data-search-field placeholder="Filtrer les sources…" bind:value={filter} />
+    <Field mono class="w-full" type="search" data-search-field placeholder="Filtrer les sources…" bind:value={filter} />
   </div>
 
   {#if data.custom.length}
@@ -101,15 +111,19 @@
           <div class="item">
             <div class="item-head">
               <strong class="item-label">{c.label}</strong>
-              <button type="button" class="btn btn--ghost btn--tiny" onclick={() => run("remove_custom_source", { label: c.label })} disabled={busy}>Supprimer</button>
+              <Button variant="secondary" size="sm" onclick={() => run("remove_custom_source", { label: c.label })} disabled={busy}>Supprimer</Button>
             </div>
             <div class="chips">
               {#each c.aliases as a}
                 <span class="chip chip--custom">{a}<button type="button" class="chip-remove" aria-label="Retirer {a}" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></button></span>
               {/each}
             </div>
-            <input class="sel sel--sm" placeholder="Ajouter un alias" bind:value={aliasDraft[c.label]} disabled={busy}
-              onkeydown={(e) => e.key === "Enter" && addAlias(c.label, c)} />
+            <Field size="sm" mono class="w-full"
+              placeholder="Ajouter un alias"
+              bind:value={aliasDraft[c.label]}
+              disabled={busy}
+              onkeydown={(e) => e.key === "Enter" && addAlias(c.label, c)}
+            />
           </div>
         {/each}
       </div>
@@ -146,8 +160,12 @@
               <span class="chip chip--custom">{a}<button type="button" class="chip-remove" aria-label="Retirer {a}" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></button></span>
             {/each}
           </div>
-          <input class="sel sel--sm" placeholder="Ajouter un alias" bind:value={aliasDraft[b.label]} disabled={busy}
-            onkeydown={(e) => e.key === "Enter" && addAlias(b.label)} />
+          <Field size="sm" mono class="w-full"
+            placeholder="Ajouter un alias"
+            bind:value={aliasDraft[b.label]}
+            disabled={busy}
+            onkeydown={(e) => e.key === "Enter" && addAlias(b.label)}
+          />
         </div>
       {/each}
     </div>
@@ -213,44 +231,11 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  .row .sel {
-    flex: 1 1 160px;
-  }
-  .sel {
-    min-width: 0;
-    background: var(--color-surface);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xs);
-    padding: 7px 10px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    box-sizing: border-box;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      box-shadow calc(0.12s * var(--motion-scale, 1));
-  }
-  .sel::placeholder {
-    color: var(--color-subtext2);
-  }
-  .sel:hover:not(:disabled) {
-    border-color: var(--color-subtext);
-  }
-  .sel:focus-visible {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
-  }
-  .sel:disabled {
-    opacity: 0.6;
-  }
-  .sel--sm {
-    padding: 4px 8px;
-    font-size: var(--fs-xs);
-    width: 100%;
-  }
   .search-wrap {
     position: relative;
+  }
+  .search-wrap :global(.ctl-input) {
+    padding-left: 30px;
   }
   :global(.search-icon) {
     position: absolute;
@@ -259,49 +244,6 @@
     transform: translateY(-50%);
     color: var(--color-subtext2);
     pointer-events: none;
-  }
-  .sel--search {
-    width: 100%;
-    padding-left: 30px;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 6px 11px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all calc(0.12s * var(--motion-scale, 1));
-  }
-  .btn:hover:not(:disabled) {
-    border-color: var(--color-subtext);
-  }
-  .btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-  .btn--ghost {
-    background: transparent;
-    color: var(--color-subtext);
-  }
-  .btn--tiny {
-    padding: 3px 8px;
-  }
-  .btn--accent {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-  .btn--accent:hover:not(:disabled) {
-    opacity: 0.88;
   }
 
   /* ── Lignes ────────────────────────────────────────────────────────────── */
@@ -427,9 +369,7 @@
     opacity: 0.4;
     cursor: default;
   }
-  .switch:focus-visible,
-  .chip-remove:focus-visible,
-  .btn:focus-visible {
+  .switch:focus-visible, .chip-remove:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
   }

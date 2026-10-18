@@ -4,6 +4,7 @@
   Usage dans la table : <QualityBadge metric={file.result.quality_metric} score={file.result.quality_score} />
 -->
 <script lang="ts">
+  import { Badge } from "$components/base";
   import { formatQualityScore, formatQualityScoreExact } from "$lib/stores/encoding/qualityMetric";
 
   interface Props {
@@ -17,7 +18,7 @@
 </script>
 
 {#if label}
-  <span class="badge badge--on" title={`Score de qualité (sortie comparée à la source) — ${exact}`} role="img" aria-label={`Qualité ${exact}`}>
+  <Badge tone="on" title={`Score de qualité (sortie comparée à la source) — ${exact}`} role="img" aria-label={`Qualité ${exact}`}>
     {label}
-  </span>
+  </Badge>
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { X } from "@lucide/svelte";
 
@@ -30,14 +31,12 @@
   <section class="card">
     <label class="card-title" for="team-input">Nom de la team</label>
     <div class="input-wrap">
-      <input
+      <Field mono class="flex-1 min-w-0"
         id="team-input"
-        type="text"
         value={team}
         oninput={(e: Event) =>
           encoder.setTeam((e.target as HTMLInputElement).value)}
         placeholder="ex : SubsPlease, Erai-raws…"
-        class="sel"
         autocomplete="off"
         spellcheck="false"
       />
@@ -139,32 +138,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-  .sel {
-    flex: 1 1 auto;
-    min-width: 0;
-    background: var(--color-surface);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xs);
-    padding: 7px 10px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      box-shadow calc(0.12s * var(--motion-scale, 1));
-  }
-  .sel::placeholder {
-    color: var(--color-subtext2);
-  }
-  .sel:hover {
-    border-color: var(--color-subtext);
-  }
-  .sel:focus-visible {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 2px
-      color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
   .icon {
     display: inline-flex;

@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
 
-  type Variant = "default" | "primary" | "secondary" | "ghost" | "danger";
+  type Variant = "default" | "primary" | "secondary" | "ghost" | "danger" | "warn";
   type Size = "sm" | "md" | "lg";
 
   interface Props extends Omit<HTMLButtonAttributes, "class" | "children"> {
@@ -30,6 +30,7 @@
     secondary: "btn-secondary",
     ghost: "btn-ghost",
     danger: "btn-danger",
+    warn: "btn-warn",
   };
   const SIZE: Record<Size, string> = { sm: "btn-sm", md: "", lg: "btn-lg" };
 </script>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -200,9 +201,8 @@
       </div>
       <div class="header-right">
         <label class="log-search">
-          <Search class="w-3 h-3" aria-hidden="true" />
-          <input
-            type="text"
+          <Search class="absolute left-2 w-3 h-3 pointer-events-none" aria-hidden="true" />
+          <Field size="sm" class="w-full"
             bind:value={query}
             placeholder="Rechercher…"
             aria-label="Rechercher dans le journal"
@@ -575,28 +575,19 @@
     flex-shrink: 0;
   }
   .log-search {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: var(--ctl-h-sm, 24px);
-    padding: 0 8px;
     min-width: 160px;
-    background: var(--color-field, var(--color-surface));
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
     color: var(--color-subtext2);
   }
-  .log-search:focus-within { border-color: var(--color-accent); }
-  .log-search input {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--color-text);
-    font-size: var(--fs-xs);
+  .log-search :global(.ctl-input) {
+    width: 100%;
+    padding: 0 24px;
   }
   .log-search-clear {
+    position: absolute;
+    right: 6px;
     display: inline-flex;
     padding: 0;
     background: transparent;

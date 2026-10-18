@@ -8,6 +8,7 @@
   Mise en page adaptée aux petites fenêtres (container queries sur la largeur du panneau).
 -->
 <script lang="ts">
+  import { Field } from "$components/base";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
@@ -341,7 +342,7 @@
             <div class="picker">
               <label class="picker-f">
                 <span class="cmp-k">CRF</span>
-                <input class="picker-in" type="number" min={CRF_MIN} max={CRF_MAX} step="1" inputmode="numeric" bind:value={pickCrf} />
+                <Field size="sm" mono class="w-18" type="number" min={CRF_MIN} max={CRF_MAX} step="1" inputmode="numeric" bind:value={pickCrf} />
                 <span class="picker-hint">actuel {currentCrf}</span>
               </label>
               <label class="picker-f">

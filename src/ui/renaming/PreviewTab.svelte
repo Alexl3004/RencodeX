@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatSeasonEpisode } from "$lib/stores/naming";
@@ -153,11 +154,9 @@
   <!-- Test de nom en direct -->
   <div class="test-box">
     <div class="pnb-label">TEST DE NOM · COLLER UN NOM DE FICHIER BRUT</div>
-    <input
-      type="text"
+    <Field size="lg" mono class="w-full"
       bind:value={testInput}
       placeholder="ex : [SubsPlease] Show Name - 05 (1080p) [ABCD1234].mkv"
-      class="text-input"
       spellcheck="false"
       autocomplete="off"
     />
@@ -320,25 +319,6 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     margin-bottom: 20px;
-  }
-  .text-input {
-    width: 100%;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    outline: none;
-    transition: border-color calc(0.15s * var(--motion-scale, 1));
-    box-sizing: border-box;
-  }
-  .text-input:focus {
-    border-color: var(--color-accent);
-  }
-  .text-input::placeholder {
-    color: var(--color-subtext2);
   }
   .test-result {
     transition: opacity calc(0.12s * var(--motion-scale, 1));

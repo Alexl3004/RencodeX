@@ -198,6 +198,9 @@ body {
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
 .btn-danger:hover { background: var(--color-danger); color: #fff; }
 
+.btn-warn { border-color: var(--color-warning); color: var(--color-warning); }
+.btn-warn:hover { background: color-mix(in srgb, var(--color-warning) 14%, transparent); border-color: var(--color-warning); }
+
 .btn-ghost { background: transparent; border-color: transparent; }
 .btn-ghost:hover { background: var(--color-panel2); border-color: var(--color-border); }
 

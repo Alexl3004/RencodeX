@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "$components/base";
   import { onboarding as o } from "$lib/stores/app/onboarding.svelte";
   import { ONBOARDING_LANGS, ONBOARDING_STEP_DEFS, OTHER_SETTINGS, otherSettingsCount, presetTagline, isRecommendedPreset } from "$lib/stores/app/onboardingModel";
   import { ffmpegSetup as ff } from "$lib/stores/app/ffmpegSetup.svelte";
@@ -107,7 +108,7 @@
             <div class="bar"><div class="bar-fill bar-fill--indet"></div></div>
           {/if}
           {#if ff.phase === "prepare" || ff.phase === "download"}
-            <div class="actions"><button type="button" class="btn btn-secondary" onclick={() => ff.cancelDownload()}>Annuler</button></div>
+            <div class="actions"><Button variant="secondary" onclick={() => ff.cancelDownload()}>Annuler</Button></div>
           {/if}
         {:else if ready}
           <div class="state state--ok">
@@ -137,7 +138,7 @@
                     <span class="path" title={c.path}>{c.path}</span>
                     <span class="ver">{c.version ? `v${c.version}` : "version inconnue"}{c.source === "rencodex" ? " · installé par RenCodeX" : ""}</span>
                   </div>
-                  <button type="button" class="btn btn-primary" onclick={() => ff.apply(c.path)}><Check class="w-3.5 h-3.5" /> Utiliser</button>
+                  <Button variant="primary" onclick={() => ff.apply(c.path)}><Check class="w-3.5 h-3.5" /> Utiliser</Button>
                 </div>
               {/each}
             </div>
@@ -236,7 +237,7 @@
           {/each}
         </div>
         <div class="actions">
-          <button type="button" class="btn btn-secondary" onclick={() => o.resetLangs()}><RotateCcw class="w-3.5 h-3.5" /> Remettre les valeurs proposées</button>
+          <Button variant="secondary" onclick={() => o.resetLangs()}><RotateCcw class="w-3.5 h-3.5" /> Remettre les valeurs proposées</Button>
         </div>
 
       {:else if id === "appearance"}
@@ -294,14 +295,14 @@
     </div>
 
     <div class="footer">
-      <button type="button" class="btn btn-secondary" disabled={running} onclick={() => o.skip()} title="Fermer sans rien changer. Vous pourrez rouvrir l'assistant depuis Paramètres › FFmpeg.">Passer l'assistant</button>
+      <Button variant="secondary" disabled={running} onclick={() => o.skip()} title="Fermer sans rien changer. Vous pourrez rouvrir l'assistant depuis Paramètres › FFmpeg.">Passer l'assistant</Button>
       <div class="spacer"></div>
       {#if o.step > 0}
-        <button type="button" class="btn btn-secondary" disabled={running} onclick={() => o.back()}>Retour</button>
+        <Button variant="secondary" disabled={running} onclick={() => o.back()}>Retour</Button>
       {/if}
-      <button type="button" class="btn btn-primary" disabled={running} onclick={() => o.next()}>
+      <Button variant="primary" disabled={running} onclick={() => o.next()}>
         {o.isLast ? "Terminer" : id === "welcome" ? "Commencer" : id === "ffmpeg" && !ready ? "Continuer sans FFmpeg" : "Suivant"}
-      </button>
+      </Button>
     </div>
   </div>
 {/if}

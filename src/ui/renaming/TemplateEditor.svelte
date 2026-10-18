@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import { tick, untrack } from "svelte";
   import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -375,13 +376,11 @@
 
       {#if addingBlock}
         <span class="te-add-inline">
-          <input
-            class="te-add-input"
-            type="text"
+          <Field size="sm" mono class="w-28"
             placeholder="ex : - ou [team]"
             spellcheck="false"
             autocomplete="off"
-            bind:this={newBlockEl}
+            bind:el={newBlockEl}
             bind:value={newBlock}
             onkeydown={(e) => {
               if (e.key === "Enter") { e.preventDefault(); addBlocks(); }
@@ -413,10 +412,8 @@
     <summary class="te-label">Éditer en texte brut (avancé)</summary>
     <div class="te-field te-advanced-body">
       <div class="te-row">
-        <input
+        <Field size="lg" mono class="flex-1 min-w-0"
           id="te-input"
-          class="te-input"
-          type="text"
           spellcheck="false"
           autocomplete="off"
           value={draft}
@@ -667,12 +664,7 @@
   .te-tok-toggle:hover {
     color: var(--color-text);
   }
-  .te-tok-body:focus-visible,
-  .te-tok-toggle:focus-visible,
-  .te-tok--off:focus-visible,
-  .te-tab:focus-visible,
-  .te-btn:focus-visible,
-  .te-input:focus-visible {
+  .te-tok-body:focus-visible, .te-tok-toggle:focus-visible, .te-tok--off:focus-visible, .te-tab:focus-visible, .te-btn:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
@@ -719,16 +711,6 @@
     align-items: stretch;
     gap: 4px;
   }
-  .te-add-input {
-    width: 110px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    padding: 4px 8px;
-    border-radius: var(--r-ctl);
-    background: var(--color-surface);
-    border: 1px solid var(--color-accent);
-    color: var(--color-text);
-  }
   .te-add-inline .te-tok {
     padding: 0 8px;
     cursor: pointer;
@@ -761,22 +743,6 @@
   .te-row {
     display: flex;
     gap: 8px;
-  }
-  .te-input {
-    flex: 1 1 0;
-    min-width: 0;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    box-sizing: border-box;
-    transition: border-color calc(0.15s * var(--motion-scale, 1));
-  }
-  .te-input:focus {
-    border-color: var(--color-accent);
   }
   .te-btn {
     display: inline-flex;

@@ -4,6 +4,7 @@
   Usage dans la table : <VerifyBadge report={file.result?.verify} compact />
 -->
 <script lang="ts">
+  import { Badge } from "$components/base";
   import type { VerifyReport } from "$lib/stores/types";
   import { VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, verifyTooltip } from "$lib/stores/encoding/verify";
 
@@ -15,8 +16,8 @@
     onopen?: () => void;
   }
   let { report = null, compact = false, onopen }: Props = $props();
-  const TONE: Record<string, string> = { ok: "success", warning: "warn", failed: "danger" };
-  const tone = $derived(report ? (TONE[report.status] ?? "muted") : "muted");
+  const TONE: Record<string, "success" | "warn" | "danger"> = { ok: "success", warning: "warn", failed: "danger" };
+  const tone = $derived<"success" | "warn" | "danger" | "muted">(report ? (TONE[report.status] ?? "muted") : "muted");
 </script>
 
 {#if report}
@@ -35,15 +36,15 @@
       {#if !compact}<span class="open-hint">Rapport</span>{/if}
     </button>
   {:else}
-    <span
-      class="badge badge--{tone}"
+    <Badge
+      {tone}
       title={verifyTooltip(report)}
       role="img"
       aria-label={`Vérification : ${VERIFY_STATUS_LABEL[report.status]}`}
     >
       <span class="icon" aria-hidden="true">{VERIFY_STATUS_ICON[report.status]}</span>
       {#if !compact}<span>{VERIFY_STATUS_LABEL[report.status]}</span>{/if}
-    </span>
+    </Badge>
   {/if}
 {/if}
 

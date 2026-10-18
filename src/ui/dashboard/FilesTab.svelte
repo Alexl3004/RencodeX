@@ -4,6 +4,7 @@
   taille, durée, temps d'encodage, CRF, preset, mode vidéo.
 -->
 <script lang="ts">
+  import { Field } from "$components/base";
   import {
     FileVideo,
     Gauge,
@@ -293,9 +294,8 @@
           {/each}
         </div>
         <label class="search">
-          <Search class="w-3 h-3 text-subtext2" />
-          <input
-            type="text"
+          <Search class="absolute left-2 w-3 h-3 text-subtext2 pointer-events-none" />
+          <Field size="sm" mono class="w-full"
             placeholder="Filtrer par nom…"
             data-search-field
             bind:value={query}
@@ -560,25 +560,14 @@
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
   }
   .search {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 8px;
-    height: 26px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xs);
-    background: var(--color-panel);
     min-width: 160px;
   }
-  .search input {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    border: none;
-    outline: none;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
+  .search :global(.ctl-input) {
+    width: 100%;
+    padding-left: 26px;
   }
 
   /* Tableaux */

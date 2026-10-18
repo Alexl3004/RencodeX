@@ -1,5 +1,6 @@
 <!-- ExtractionResult — bilan d'un lot d'extraction. -->
 <script lang="ts">
+  import { Button } from "$components/base";
   import { CircleCheck, TriangleAlert, FolderOpen, Copy, RotateCcw } from "@lucide/svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { formatElapsed, summaryText } from "$lib/stores/extraction/extractionModel";
@@ -27,17 +28,17 @@
     </div>
     <div class="actions">
       {#if okPaths.length > 0}
-        <button type="button" class="btn" onclick={() => extraction.reveal(okPaths[0])}>
+        <Button onclick={() => extraction.reveal(okPaths[0])}>
           <FolderOpen class="w-3.5 h-3.5" /> Ouvrir le dossier
-        </button>
-        <button type="button" class="btn" onclick={copyPaths}>
+        </Button>
+        <Button onclick={copyPaths}>
           <Copy class="w-3.5 h-3.5" /> Copier les chemins
-        </button>
+        </Button>
       {/if}
       {#if s.errors > 0}
-        <button type="button" class="btn btn--warn" onclick={() => extraction.retryFailed()}>
+        <Button variant="warn" onclick={() => extraction.retryFailed()}>
           <RotateCcw class="w-3.5 h-3.5" /> Réessayer les échecs
-        </button>
+        </Button>
       {/if}
     </div>
   </section>
@@ -51,8 +52,4 @@
   .result--warn .head :global(svg) { color: var(--color-warning); }
   .time { margin-left: auto; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); cursor: pointer; }
-  .btn:hover { border-color: var(--color-subtext2); }
-  .btn--warn { border-color: var(--color-warning); color: var(--color-warning); }
-  .btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>

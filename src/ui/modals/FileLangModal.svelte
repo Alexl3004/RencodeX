@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge } from "$components/base";
+  import { Badge, Button } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_ORDER, LANG_NAMES, langName } from "$lib/stores/naming";
   import type { AppFile, StreamInfo } from "$lib/stores/types";
@@ -382,12 +382,12 @@
   <div
     class="flex items-center justify-end gap-2 px-4 py-2.5 shrink-0 border-t border-border"
   >
-    <button type="button" class="btn btn-secondary" onclick={onclose}
-      >Annuler</button
-    >
-    <button type="button" class="btn btn-primary" onclick={apply}
-      >Appliquer</button
-    >
+    <Button variant="secondary"
+  onclick={onclose}
+>Annuler</Button>
+    <Button variant="primary"
+  onclick={apply}
+>Appliquer</Button>
   </div>
 </div>
 

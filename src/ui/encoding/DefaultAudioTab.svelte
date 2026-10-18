@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button, Field } from "$components/base";
   import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
   import {
@@ -279,10 +280,11 @@
           </li>
         {/each}
         <li>
-          <button type="button" class="btn"
-            onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "", commentary: false }])}>
+          <Button variant="secondary"
+            onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "", commentary: false }])}
+          >
             <Plus class="w-3 h-3" /> Ajouter une piste
-          </button>
+          </Button>
         </li>
       </ul>
 
@@ -308,9 +310,9 @@
     <div class="block">
       <div class="block-head">
         <span class="kind-label">Règles <span class="count">{audioRules.rules.length}</span></span>
-        <button type="button" class="btn btn--accent" onclick={addRule}>
+        <Button variant="primary" onclick={addRule}>
           <Plus class="w-3 h-3" /> Ajouter
-        </button>
+        </Button>
       </div>
       <p class="hint">
         Les règles sont lues de haut en bas : la première dont les conditions correspondent
@@ -417,15 +419,19 @@
                 </label>
                 <label class="field">
                   <span>Audio contenant</span>
-                  <input class="sel" placeholder="jpn, kor…"
+                  <Field size="sm"
+                    placeholder="jpn, kor…"
                     value={(rule.when.audioInclude ?? []).join(", ")}
-                    onchange={(e) => setWhen(i, "audioInclude", parseLangs(e.currentTarget.value))} />
+                    onchange={(e) => setWhen(i, "audioInclude", parseLangs(e.currentTarget.value))}
+                  />
                 </label>
                 <label class="field">
                   <span>Sous-titres contenant</span>
-                  <input class="sel" placeholder="fre, eng…"
+                  <Field size="sm"
+                    placeholder="fre, eng…"
                     value={(rule.when.subsInclude ?? []).join(", ")}
-                    onchange={(e) => setWhen(i, "subsInclude", parseLangs(e.currentTarget.value))} />
+                    onchange={(e) => setWhen(i, "subsInclude", parseLangs(e.currentTarget.value))}
+                  />
                 </label>
                 <label class="field">
                   <span>Nombre de sous-titres</span>
@@ -515,13 +521,6 @@
     background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
     color: var(--color-accent);
   }
-  .btn {
-    display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
-    font-size: var(--fs-xs); font-weight: 500; cursor: pointer;
-  }
-  .btn:hover:not(:disabled) { border-color: var(--color-subtext2); color: var(--color-text); }
-  .btn--accent { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); color: var(--color-accent); }
   .icon-btn {
     display: inline-flex; align-items: center; justify-content: center; padding: 3px;
     border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent;
@@ -529,11 +528,6 @@
   }
   .icon-btn:hover:not(:disabled) { border-color: var(--color-border); color: var(--color-text); }
   .icon-btn:disabled { opacity: 0.3; cursor: default; }
-  .sel {
-    padding: 4px 6px; border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); min-width: 0;
-  }
-  .sel--sm { padding: 3px 4px; }
 
   /* Aperçu */
   .preview {

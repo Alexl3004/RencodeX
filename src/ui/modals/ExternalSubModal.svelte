@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button, Badge, Field } from "$components/base";
   // Fenêtre affichée juste après le choix d'un fichier .srt / .ass : on y vérifie (et corrige)
   // la langue, le titre et le décalage avant que la piste soit ajoutée au fichier. La langue
   // est devinée depuis le nom du fichier ; un aperçu des premières répliques permet de la
@@ -144,7 +145,7 @@
   <!-- Corps -->
   <div class="flex-1 overflow-y-auto min-h-0 px-3 py-2 flex flex-col gap-2">
     <div class="src">
-      <span class="badge">{codec === "ass" ? "ASS" : "SRT"}</span>
+      <Badge tone="on" class="shrink-0">{codec === "ass" ? "ASS" : "SRT"}</Badge>
       <span class="src-name" title={subPath}>{fileName}</span>
     </div>
 
@@ -174,9 +175,7 @@
     <div class="row">
       <label class="field field--grow">
         <span class="field-label">Titre de la piste</span>
-        <input
-          type="text"
-          class="input"
+        <Field
           bind:value={title}
           oninput={() => (titleTouched = true)}
           placeholder="Sans titre"
@@ -185,9 +184,8 @@
 
       <label class="field" title="Décalage de synchronisation : positif = sous-titres plus tard, négatif = plus tôt">
         <span class="field-label">Décalage (s)</span>
-        <input
+        <Field mono class="w-20"
           type="number"
-          class="input input--short"
           step="0.1"
           min="-600"
           max="600"
@@ -234,8 +232,8 @@
   <div
     class="flex items-center justify-end gap-2 px-3 py-1.5 shrink-0 border-t border-border"
   >
-    <button type="button" class="btn btn-secondary" onclick={onclose}>Annuler</button>
-    <button type="button" class="btn btn-primary" onclick={confirm} disabled={alreadyAdded}>Ajouter</button>
+    <Button variant="secondary" onclick={onclose}>Annuler</Button>
+    <Button variant="primary" onclick={confirm} disabled={alreadyAdded}>Ajouter</Button>
   </div>
 </div>
 
@@ -276,17 +274,6 @@
     background: var(--color-panel2);
     min-width: 0;
   }
-  .badge {
-    flex-shrink: 0;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: var(--r-ctl);
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
-  }
   .src-name {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
@@ -316,16 +303,6 @@
   .hint-inline--warn {
     color: var(--color-warning, var(--color-accent));
   }
-  .input {
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-sm);
-    padding: 5px 8px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    outline: none;
-  }
   .check {
     display: flex;
     align-items: flex-start;
@@ -346,13 +323,6 @@
   }
   .row { display: flex; gap: 8px; align-items: flex-end; }
   .field--grow { flex: 1; min-width: 0; }
-  .input--short {
-    width: 84px;
-    font-family: var(--font-mono), monospace;
-  }
-  .input:focus {
-    border-color: var(--color-accent);
-  }
   .preview {
     display: flex;
     flex-direction: column;

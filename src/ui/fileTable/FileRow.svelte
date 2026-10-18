@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Badge } from "$components/base";
   import Num from "$components/Num.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
@@ -250,7 +251,7 @@
       {:else}
         <span class="cell-lang-grid" title={`${audioLangs.map((l) => l.toUpperCase()).join(" · ")}${hasAudioOverride ? " — pistes personnalisées" : ""}`}>
           {#each audioLangs as lang}
-            <span class="badge {audioActive.has(lang) ? 'badge--on' : 'badge--off'}">{lang.toUpperCase()}</span>
+            <Badge tone={audioActive.has(lang) ? "on" : "off"}>{lang.toUpperCase()}</Badge>
           {/each}
           {#if audioLangs.length === 0}<span>—</span>{/if}
           {#if hasAudioOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
@@ -264,7 +265,7 @@
     <td class="text-center td-meta">
       <span class="cell-lang-grid" title={`${subLangs.map((l) => l.toUpperCase()).join(" · ")}${hasSubOverride ? " — pistes personnalisées" : ""}`}>
         {#each subLangs as lang}
-          <span class="badge {subActive.has(lang) ? 'badge--on' : 'badge--off'}">{lang.toUpperCase()}</span>
+          <Badge tone={subActive.has(lang) ? "on" : "off"}>{lang.toUpperCase()}</Badge>
         {/each}
         {#if subLangs.length === 0}<span>—</span>{/if}
         {#if hasSubOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
@@ -285,11 +286,9 @@
     <td class="text-center">
       <!-- Conteneur de requête : sous ~72 px, une pastille avec icône se réduit à l'icône (nom complet au survol). -->
       <div class="preset-cell">
-      <span
-        class="badge preset-pill"
-        class:badge--on={presetCell.own}
-        class:badge--warn={presetCell.missing}
-        class:preset-pill--icon={presetIcon !== null}
+      <Badge
+        tone={presetCell.missing ? "warn" : presetCell.own ? "on" : "default"}
+        class={presetIcon !== null ? "preset-pill preset-pill--icon" : "preset-pill"}
         title={`${presetCell.text} — ${presetCell.title}`}
       >
         {#if presetIcon}
@@ -299,7 +298,7 @@
         {#if presetCell.missing}<span aria-hidden="true">⚠</span>{/if}
         <span class="preset-pill-text">{presetCell.text}</span>
         {#if presetCell.own}<span class="sr-only">(préréglage propre à ce fichier)</span>{/if}
-      </span>
+      </Badge>
       </div>
     </td>
   {/if}
@@ -343,13 +342,10 @@
         </StatusPill>
         <QualityBadge metric={file.result.quality_metric} score={file.result.quality_score} />
         {#if file.result.size_guard}
-          <span class="badge badge--warn" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</span>
+          <Badge tone="warn" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</Badge>
         {/if}
         {#if file.video_copy}
-          <span
-            class="badge"
-            title="Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal."
-          >copie</span>
+          <Badge title="Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal.">copie</Badge>
         {/if}
       </span>
       </div>
@@ -377,10 +373,10 @@
 
     {#if copyWarn}
       <div class="min-w-0">
-        <span class="badge badge--warn copy-warn-badge" title={copyWarn.title}>
+        <Badge tone="warn" class="cursor-help max-w-full min-w-0" title={copyWarn.title}>
           <AlertTriangle class="w-2.5 h-2.5 shrink-0" />
           <span class="copy-warn-label">{copyWarn.label}</span>
-        </span>
+        </Badge>
       </div>
     {/if}
 
@@ -571,12 +567,12 @@
     gap: 2px 3px; max-height: 38px; overflow: hidden;
   }
   .cell-lang-grid > :global(.badge) { height: 18px; padding: 0 5px; flex-shrink: 0; }
-  .preset-pill { max-width: 100%; }
+  :global(.preset-pill) { max-width: 100%; }
   .preset-pill-text { overflow: hidden; text-overflow: ellipsis; }
   .preset-cell { container-type: inline-size; display: flex; justify-content: center; min-width: 0; }
   @container (max-width: 72px) {
-    .preset-pill--icon .preset-pill-text { display: none; }
-    .preset-pill--icon { padding: 0 5px; }
+    :global(.preset-pill--icon) .preset-pill-text { display: none; }
+    :global(.preset-pill--icon) { padding: 0 5px; }
   }
   .cell-override-dot {
     font-size: var(--fs-2xs);
@@ -647,7 +643,6 @@
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
   }
-  .copy-warn-badge { cursor: help; max-width: 100%; min-width: 0; }
   .copy-warn-label {
     min-width: 0;
     overflow: hidden;

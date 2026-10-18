@@ -4,6 +4,7 @@
   réglages que l'onglet Encodage › Sous-titres.
 -->
 <script lang="ts">
+  import { Field } from "$components/base";
   import { FolderOpen } from "@lucide/svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import type { ExistsPolicy } from "$lib/stores/extraction/extraction.types";
@@ -67,9 +68,12 @@
     </div>
     {#if o.pathMode === "custom"}
       <div class="path-row">
-        <input type="text" class="path-input" aria-label="Chemin du dossier de destination"
-          value={o.customPath} placeholder="Chemin complet du dossier…"
-          oninput={(e) => extraction.setCustomPath((e.target as HTMLInputElement).value)} />
+        <Field mono class="flex-1 min-w-0"
+          aria-label="Chemin du dossier de destination"
+          value={o.customPath}
+          placeholder="Chemin complet du dossier…"
+          oninput={(e) => extraction.setCustomPath((e.target as HTMLInputElement).value)}
+        />
         <button type="button" class="browse-btn" aria-label="Parcourir" onclick={browse}>
           <FolderOpen class="w-3.5 h-3.5" />
         </button>
@@ -126,15 +130,10 @@
   .seg-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .seg-btn--active { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface)); color: var(--color-accent); }
   .seg-btn--warn { border-color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface)); color: var(--color-warning); }
-  .seg-btn:focus-visible, .browse-btn:focus-visible, .path-input:focus-visible, .check input:focus-visible {
+  .seg-btn:focus-visible, .browse-btn:focus-visible, .check input:focus-visible {
     outline: 2px solid var(--color-accent); outline-offset: 2px;
   }
   .path-row { display: flex; gap: 6px; }
-  .path-input {
-    flex: 1; min-width: 0; padding: 7px 9px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border); background: var(--color-surface);
-    color: var(--color-text); font-size: var(--fs-xs);
-  }
   .browse-btn {
     display: grid; place-items: center; width: 32px; border-radius: var(--radius-sm);
     border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext); cursor: pointer;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "$components/base";
   import { tick } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { GripVertical, Plus, RotateCcw, Trash2, TriangleAlert, WandSparkles, X } from "@lucide/svelte";
@@ -234,9 +235,9 @@
 
   <div class="foot">
     <div class="foot-add">
-      <button type="button" class="btn btn--accent" disabled={presets.length === 0} onclick={add}>
+      <Button variant="primary" disabled={presets.length === 0} onclick={add}>
         <Plus size={12} /> Ajouter une règle
-      </button>
+      </Button>
     </div>
 
     {#if confirmReset}
@@ -364,14 +365,6 @@
   /* Pied */
   .foot-add { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
-    font-size: var(--fs-xs); font-weight: 500; cursor: pointer;
-  }
-  .btn:hover:not(:disabled) { border-color: var(--color-subtext2); color: var(--color-text); }
-  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  .btn--accent { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); color: var(--color-accent); }
   .link-btn {
     display: inline-flex; align-items: center; gap: 5px; background: transparent; border: none; padding: 0;
     cursor: pointer; font-size: var(--fs-xs); color: var(--color-subtext);

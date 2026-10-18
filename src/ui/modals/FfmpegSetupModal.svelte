@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "$components/base";
   import { ffmpegSetup as s } from "$lib/stores/app/ffmpegSetup.svelte";
   import { Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, X, Check } from "@lucide/svelte";
 
@@ -74,7 +75,7 @@
         {/if}
         {#if s.phase === "prepare" || s.phase === "download"}
           <div class="actions">
-            <button type="button" class="btn btn-secondary" onclick={() => s.cancelDownload()}>Annuler</button>
+            <Button variant="secondary" onclick={() => s.cancelDownload()}>Annuler</Button>
           </div>
         {/if}
       {:else}
@@ -99,9 +100,9 @@
                     {c.version ? `v${c.version}` : "version inconnue"}{c.source === "rencodex" ? " · installé par RenCodeX" : ""}
                   </span>
                 </div>
-                <button type="button" class="btn btn-primary" onclick={() => s.apply(c.path)}>
+                <Button variant="primary" onclick={() => s.apply(c.path)}>
                   <Check class="w-3.5 h-3.5" /> Utiliser
-                </button>
+                </Button>
               </div>
             {/each}
           </div>
@@ -128,13 +129,13 @@
         </div>
 
         <div class="actions">
-          <button type="button" class="btn btn-secondary" onclick={() => s.close()}>Plus tard</button>
+          <Button variant="secondary" onclick={() => s.close()}>Plus tard</Button>
         </div>
       {/if}
 
       {#if s.phase === "done"}
         <div class="actions">
-          <button type="button" class="btn btn-primary" onclick={() => s.close()}>Terminer</button>
+          <Button variant="primary" onclick={() => s.close()}>Terminer</Button>
         </div>
       {/if}
     </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { parseTolerance, VERIFY_OVERRIDE_VALUES, VERIFY_OVERRIDE_LABEL } from "$lib/stores/encoding/verify";
   import type { VerifyCheckId, VerifyCheckOverride } from "$lib/stores/types";
@@ -165,9 +166,13 @@
           <div class="tol">
             <label class="tol-item">
               <span>±</span>
-              <input
-                class="field-input num" type="number" min="0" step="0.5" inputmode="decimal"
-                aria-label="Tolérance de durée en secondes" value={tolSecs}
+              <Field size="sm" class="w-22"
+                type="number"
+                min="0"
+                step="0.5"
+                inputmode="decimal"
+                aria-label="Tolérance de durée en secondes"
+                value={tolSecs}
                 onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolSecs(v), tolSecs)}
               />
               <span>s</span>
@@ -175,9 +180,13 @@
             <span class="or">ou</span>
             <label class="tol-item">
               <span>±</span>
-              <input
-                class="field-input num" type="number" min="0" step="0.1" inputmode="decimal"
-                aria-label="Tolérance de durée en pourcentage de la source" value={tolPct}
+              <Field size="sm" class="w-22"
+                type="number"
+                min="0"
+                step="0.1"
+                inputmode="decimal"
+                aria-label="Tolérance de durée en pourcentage de la source"
+                value={tolPct}
                 onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolPct(v), tolPct)}
               />
               <span>%</span>
@@ -310,11 +319,16 @@
         <div class="tol">
           <label class="tol-item">
             <span>Score minimal</span>
-            <input
-              class="field-input num" type="number" min="0" step={quality === "ssim" ? 0.01 : 0.5} inputmode="decimal"
-              aria-label="Score minimal accepté" disabled={thresholdMode === "off"}
+            <Field size="sm" class="w-22"
+              type="number"
+              min="0"
+              step={quality === "ssim" ? 0.01 : 0.5}
+              inputmode="decimal"
+              aria-label="Score minimal accepté"
+              disabled={thresholdMode === "off"}
               placeholder={thresholdDefault === null ? "" : String(thresholdDefault)}
-              value={threshold === 0 ? "" : threshold} onchange={commitThreshold}
+              value={threshold === 0 ? "" : threshold}
+              onchange={commitThreshold}
             />
           </label>
           <span class="or">
@@ -419,9 +433,11 @@
 
         {#if sourceAction === "move"}
           <div class="path">
-            <input
-              type="text" class="path-input" value={sourceMoveDir} placeholder={DEFAULT_SOURCE_MOVE_DIR}
-              aria-label="Dossier de déplacement des fichiers source" spellcheck="false"
+            <Field size="sm" mono class="flex-1 min-w-0"
+              value={sourceMoveDir}
+              placeholder={DEFAULT_SOURCE_MOVE_DIR}
+              aria-label="Dossier de déplacement des fichiers source"
+              spellcheck="false"
               oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)}
             />
             <button type="button" class="browse" aria-label="Parcourir" title="Parcourir" onclick={browseMoveDir}>
@@ -507,7 +523,6 @@
 
   .tol { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tol-item { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--color-subtext); }
-  .num { width: 5.5rem; padding: 4px 8px; }
   .or { font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   .note { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
@@ -528,8 +543,6 @@
   @media (max-width: 560px) { .seg { flex-wrap: wrap; } .seg-btn { flex: 1 1 40%; } }
 
   .path { display: flex; gap: 6px; }
-  .path-input { flex: 1; min-width: 0; padding: 5px 9px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none; }
-  .path-input:focus { border-color: var(--color-accent); }
   .browse { display: inline-flex; align-items: center; justify-content: center; width: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel); color: var(--color-subtext); cursor: pointer; }
   .browse:hover { color: var(--color-accent); border-color: var(--color-accent); }
   .browse:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
@@ -567,5 +580,5 @@
   .row--off .row-main { opacity: 0.55; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--color-subtext) 50%, transparent); }
   .note--pad { padding: 10px 14px; }
 
-  :is(.toggle, .num):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>

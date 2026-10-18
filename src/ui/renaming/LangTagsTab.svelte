@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button, Field } from "$components/base";
   /**
    * Onglet « Langues » : règles ordonnées (la première qui correspond gagne),
    * alias de région, aperçu en direct, restauration des défauts.
@@ -208,13 +209,11 @@
         </p>
       </div>
     </div>
-    <button
-      type="button"
-      class="btn btn--ghost"
+    <Button variant="secondary"
       onclick={() => prefs.resetLangTagMapping()}
     >
       <RotateCcw class="ico" /> Valeurs par défaut
-    </button>
+    </Button>
   </header>
 
   <!-- ── Aperçu ──────────────────────────────────────────────────────────── -->
@@ -255,14 +254,12 @@
                 {/if}
               </span>
             {/each}
-            <button
-              type="button"
-              class="btn btn--tiny"
+            <Button size="sm"
               onclick={() =>
                 (pvAudio = [...pvAudio, { lang: "eng", region: "" }])}
             >
               <Plus class="ico-sm" /> piste
-            </button>
+            </Button>
           </div>
         </div>
         <div class="pv-line">
@@ -298,9 +295,9 @@
       <div class="card-title">
         Règles <span class="count">{mapping.rules.length}</span>
       </div>
-      <button type="button" class="btn btn--accent" onclick={addRule}
-        ><Plus class="ico" /> Ajouter une règle</button
-      >
+      <Button variant="primary"
+  onclick={addRule}
+><Plus class="ico" /> Ajouter une règle</Button>
     </div>
 
     <ol class="rules">
@@ -360,11 +357,10 @@
 
             <span class="arrow" aria-hidden="true">→</span>
 
-            <input
-              class="tag"
+            <Field size="sm" mono class="w-29 shrink-0 text-center font-bold"
               value={rule.tag}
               placeholder="aucun tag"
-              maxlength="32"
+              maxlength={32}
               onchange={(e) => setTag(i, e.currentTarget.value)}
               aria-label="Texte du tag"
             />
@@ -427,8 +423,7 @@
               </label>
               <label class="field">
                 <span>Sous-titres contenant</span>
-                <input
-                  class="sel"
+                <Field size="sm" mono class="w-full"
                   placeholder="fre, eng…"
                   value={(rule.when.subsInclude ?? []).join(", ")}
                   onchange={(e) => setSubsInclude(i, e.currentTarget.value)}
@@ -456,18 +451,14 @@
               <div class="field field--order">
                 <span>Priorité</span>
                 <div class="order">
-                  <button
-                    type="button"
-                    class="btn btn--tiny"
+                  <Button size="sm"
                     disabled={i === 0}
-                    onclick={() => move(i, i - 1)}>Monter</button
-                  >
-                  <button
-                    type="button"
-                    class="btn btn--tiny"
+                    onclick={() => move(i, i - 1)}
+                  >Monter</Button>
+                  <Button size="sm"
                     disabled={i === mapping.rules.length - 1}
-                    onclick={() => move(i, i + 1)}>Descendre</button
-                  >
+                    onclick={() => move(i, i + 1)}
+                  >Descendre</Button>
                 </div>
               </div>
             </div>
@@ -509,8 +500,7 @@
       {/each}
     </div>
     <div class="alias-add">
-      <input
-        class="sel sel--grow"
+      <Field size="sm" mono class="flex-1 min-w-40"
         placeholder="Nouvel alias (ex. vfq)"
         bind:value={newAlias.key}
         onkeydown={(e) => e.key === "Enter" && addAlias()}
@@ -522,9 +512,9 @@
       <select class="sel" bind:value={newAlias.region}
         >{#each REGIONS as r}<option value={r}>{r}</option>{/each}</select
       >
-      <button type="button" class="btn" onclick={addAlias}
-        ><Plus class="ico" /> Ajouter</button
-      >
+      <Button
+  onclick={addAlias}
+><Plus class="ico" /> Ajouter</Button>
     </div>
   </section>
 </div>
@@ -617,78 +607,7 @@
   }
 
   /* ── Contrôles communs ─────────────────────────────────────────────────── */
-  .sel {
-    background: var(--color-surface);
-    color: var(--color-text);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xs);
-    padding: 5px 8px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    min-width: 0;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      box-shadow calc(0.12s * var(--motion-scale, 1));
-  }
-  .sel--sm {
-    padding: 3px 6px;
-  }
-  .sel--grow {
-    flex: 1 1 160px;
-  }
-  .sel:hover {
-    border-color: var(--color-subtext);
-  }
-  .sel:focus-visible,
-  .tag:focus-visible {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 2px
-      color-mix(in srgb, var(--color-accent) 22%, transparent);
-  }
 
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 6px 11px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all calc(0.12s * var(--motion-scale, 1));
-  }
-  .btn:hover:not(:disabled) {
-    border-color: var(--color-subtext);
-  }
-  .btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-  .btn--ghost {
-    background: transparent;
-    color: var(--color-subtext);
-  }
-  .btn--tiny {
-    padding: 3px 8px;
-    font-size: var(--fs-2xs);
-  }
-  .btn--accent {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-  .btn--accent:hover:not(:disabled) {
-    color: var(--color-on-accent);
-    border-color: var(--color-accent);
-    opacity: 0.88;
-  }
 
   .icon {
     display: inline-flex;
@@ -989,28 +908,6 @@
     opacity: 0.5;
     font-size: var(--fs-sm);
   }
-  .tag {
-    width: 116px;
-    flex-shrink: 0;
-    text-align: center;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--color-text);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-ctl);
-    padding: 4px 10px;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      box-shadow calc(0.12s * var(--motion-scale, 1));
-  }
-  .tag::placeholder {
-    color: var(--color-subtext);
-    font-weight: 400;
-    opacity: 0.6;
-  }
 
   .rule-edit {
     display: grid;
@@ -1031,9 +928,6 @@
     font-size: var(--fs-2xs);
     font-weight: 700;
     color: var(--color-subtext);
-  }
-  .field .sel {
-    width: 100%;
   }
   .order {
     display: flex;

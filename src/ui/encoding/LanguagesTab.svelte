@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
   import { Check, Search, Subtitles, Volume2, X } from "@lucide/svelte";
@@ -51,8 +52,12 @@
 
   <div class="search">
     <Search size={13} class="search-ico" aria-hidden="true" />
-    <input type="text" bind:value={query} placeholder="Filtrer les langues…" aria-label="Filtrer les langues"
-      onkeydown={(e) => { if (e.key === "Escape") query = ""; }} />
+    <Field class="w-full"
+      bind:value={query}
+      placeholder="Filtrer les langues…"
+      aria-label="Filtrer les langues"
+      onkeydown={(e) => { if (e.key === "Escape") query = ""; }}
+    />
     {#if query}
       <button type="button" class="search-clear" aria-label="Effacer le filtre" onclick={() => (query = "")}><X size={12} /></button>
     {/if}
@@ -102,12 +107,8 @@
   .desc { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 
   .search { position: relative; display: flex; align-items: center; }
+  .search :global(.ctl-input) { width: 100%; padding: 0 28px; }
   .search :global(.search-ico) { position: absolute; left: 9px; color: var(--color-subtext2); pointer-events: none; }
-  .search input {
-    width: 100%; padding: 6px 28px 6px 28px; font-size: var(--fs-xs); color: var(--color-text);
-    background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none;
-  }
-  .search input:focus { border-color: var(--color-accent); }
   .search-clear { position: absolute; right: 6px; display: inline-flex; padding: 3px; border: none; background: transparent; color: var(--color-subtext); cursor: pointer; border-radius: var(--radius-sm); }
   .search-clear:hover { color: var(--color-text); }
 

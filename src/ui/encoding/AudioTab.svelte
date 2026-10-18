@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button, Badge, Field } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import type {
     AudioCodec,
@@ -145,7 +146,7 @@
   {@const isCopy = rule.action === "copy"}
   <div class="row" role="group" aria-label="Règle pour {src.label}">
     <div class="src">
-      <span class="badge" class:badge--present={present}>{src.label}</span>
+      <Badge tone={present ? "on" : "default"}>{src.label}</Badge>
       {#if present}<span class="dot" title="Présent dans vos fichiers"
         ></span>{/if}
     </div>
@@ -228,8 +229,7 @@
     <div class="chips">
       {#each allAudioPresets as p (p.id)}
         {#if editingId === p.id}
-          <input
-            class="inline-input"
+          <Field size="sm" class="min-w-36"
             bind:value={editingLabel}
             aria-label="Nouveau nom"
             onkeydown={(e) => {
@@ -281,8 +281,7 @@
 
     {#if showSaveInput}
       <div class="save">
-        <input
-          class="inline-input"
+        <Field size="sm" class="min-w-36"
           placeholder="Nom du profil…"
           bind:value={newPresetLabel}
           aria-label="Nom du profil"
@@ -294,17 +293,15 @@
             }
           }}
         />
-        <button type="button" class="btn btn--accent" onclick={confirmSave}
-          >Enregistrer</button
-        >
-        <button
-          type="button"
-          class="btn"
+        <Button variant="primary"
+  onclick={confirmSave}
+>Enregistrer</Button>
+        <Button variant="secondary"
           onclick={() => {
             showSaveInput = false;
             newPresetLabel = "";
-          }}>Annuler</button
-        >
+          }}
+        >Annuler</Button>
       </div>
     {/if}
   </div>
@@ -531,41 +528,6 @@
     flex-wrap: wrap;
     gap: 6px;
   }
-  .inline-input {
-    padding: 4px 9px;
-    min-width: 150px;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    outline: none;
-  }
-  .inline-input:focus {
-    border-color: var(--color-accent);
-  }
-  .btn {
-    padding: 4px 10px;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    cursor: pointer;
-    color: var(--color-subtext);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-  }
-  .btn:hover {
-    color: var(--color-text);
-    border-color: var(--color-subtext2);
-  }
-  .btn--accent {
-    color: var(--color-accent);
-    border-color: color-mix(
-      in srgb,
-      var(--color-accent) 45%,
-      var(--color-border)
-    );
-  }
 
   /* Règles */
   .rows {
@@ -591,15 +553,6 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-  }
-  .badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--color-subtext);
-  }
-  .badge--present {
-    color: var(--color-text);
   }
   .dot {
     width: 6px;
@@ -772,8 +725,7 @@
       .chip-act,
       .bitrate,
       .fold,
-      .link,
-      .btn
+      .link
     ):focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 1px;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Badge, Field } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import type { SubExtractFormat, SubExtractNaming, SubExtractPathMode, SubtitleTargetCodec } from "$lib/stores/types";
   import { ChevronDown, FolderOpen, Info } from "@lucide/svelte";
@@ -101,7 +102,7 @@
   {@const isCopy = isImage || rule.action === "copy"}
   <div class="row" role="group" aria-label="Règle pour {src.label}">
     <div class="src">
-      <span class="badge" class:badge--present={present}>{src.label}</span>
+      <Badge tone={present ? "on" : "default"}>{src.label}</Badge>
       {#if present}<span class="dot" title="Présent dans vos fichiers"></span>{/if}
       {#if isImage}<span class="tag" title="Codec image : conversion en texte impossible">image</span>{/if}
     </div>
@@ -212,9 +213,12 @@
 
         {#if encoder.subExtractPathMode === "custom"}
           <div class="path">
-            <input type="text" class="path-input" value={encoder.subExtractCustomPath} placeholder="Chemin complet du dossier…"
+            <Field size="sm" mono class="flex-1 min-w-0"
+              value={encoder.subExtractCustomPath}
+              placeholder="Chemin complet du dossier…"
               aria-label="Chemin du dossier de destination"
-              oninput={(e) => encoder.setSubExtractCustomPath((e.target as HTMLInputElement).value)} />
+              oninput={(e) => encoder.setSubExtractCustomPath((e.target as HTMLInputElement).value)}
+            />
             <button type="button" class="browse" aria-label="Parcourir" title="Parcourir" onclick={browse}>
               <FolderOpen size={14} />
             </button>
@@ -245,8 +249,6 @@
   .row { display: grid; grid-template-columns: 130px 150px 1fr; align-items: center; gap: 8px 14px; padding: 8px 12px; }
   .row + .row { border-top: 1px solid var(--color-border); }
   .src { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .badge { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
-  .badge--present { color: var(--color-text); }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); flex-shrink: 0; }
   .tag { padding: 0 6px; font-size: var(--fs-2xs); color: var(--color-subtext); border: 1px solid var(--color-border); border-radius: var(--r-ctl); }
   .forced { white-space: nowrap; }
@@ -277,8 +279,6 @@
   .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .label { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .path { display: flex; gap: 6px; }
-  .path-input { flex: 1; min-width: 0; padding: 5px 9px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none; }
-  .path-input:focus { border-color: var(--color-accent); }
   .browse { display: inline-flex; align-items: center; justify-content: center; width: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel); color: var(--color-subtext); cursor: pointer; }
   .browse:hover { color: var(--color-accent); border-color: var(--color-accent); }
   .note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--fs-xs); color: var(--color-warning); }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button, Badge, Field } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { listAnimate } from "$lib/actions/listAnimate";
   import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "$lib/stores/types";
@@ -345,7 +346,7 @@
       <div class="current-line">
         <span class="current-name">{activeLabel}</span>
         {#if activeId === null}
-          <span class="badge badge--warn">non enregistré</span>
+          <Badge tone="warn">non enregistré</Badge>
         {/if}
       </div>
       <div class="chips">
@@ -353,9 +354,9 @@
       </div>
     </div>
     {#if !editorOpen}
-      <button type="button" class="btn btn--ghost" onclick={startNew}>
+      <Button variant="secondary" onclick={startNew}>
         <SlidersHorizontal size={13} /> Personnaliser
-      </button>
+      </Button>
     {/if}
   </div>
 
@@ -383,8 +384,8 @@
             {/if}{p.label}
           </span>
           <span class="preset-top-badges">
-            {#if p.id === "balanced"}<span class="badge badge--ok">REC</span>{/if}
-            {#if isDefault}<span class="badge badge--default"><Star size={9} /> Défaut</span>{/if}
+            {#if p.id === "balanced"}<Badge tone="success">REC</Badge>{/if}
+            {#if isDefault}<Badge tone="on"><Star size={9} /> Défaut</Badge>{/if}
           </span>
         </div>
         <p class="preset-desc">{cardDesc(p)}</p>
@@ -497,13 +498,15 @@
         >{/if}
     </h3>
     <div class="section-actions">
-      <button type="button" class="btn btn--ghost btn--sm" aria-pressed={compareOpen}
-        onclick={() => (compareOpen = !compareOpen)}>
+      <Button variant="secondary" size="sm"
+        aria-pressed={compareOpen}
+        onclick={() => (compareOpen = !compareOpen)}
+      >
         <GitCompareArrows size={13} /> Comparer
-      </button>
-      <button type="button" class="btn btn--ghost btn--sm" onclick={startNew}>
+      </Button>
+      <Button variant="secondary" size="sm" onclick={startNew}>
         <Plus size={13} /> Nouveau
-      </button>
+      </Button>
     </div>
   </div>
 
@@ -561,11 +564,10 @@
       <!-- 1. Nom -->
       <div class="group">
         <label class="group-title" for="preset-name">Nom</label>
-        <input
+        <Field size="lg" invalid={nameTaken} class="w-full"
           id="preset-name"
-          class="text-input {nameTaken ? 'text-input--error' : ''}"
           bind:value={nameInput}
-          maxlength="40"
+          maxlength={40}
           placeholder="Ex : Anime 1080p, Séries légères…"
           onkeydown={(e) => {
             if (e.key !== "Enter") return;
@@ -908,36 +910,28 @@
 
       <!-- Actions -->
       <div class="editor-actions">
-        <button type="button" class="btn btn--ghost" onclick={cancelEditor}
-          >Annuler</button
-        >
+        <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
         <div class="spacer"></div>
         {#if editTarget}
-          <button
-            type="button"
-            class="btn btn--outline"
+          <Button
             disabled={!canSave}
             onclick={saveAsNew}
           >
             Enregistrer comme nouveau
-          </button>
-          <button
-            type="button"
-            class="btn btn--primary"
+          </Button>
+          <Button variant="primary"
             disabled={!canSave}
             onclick={saveChanges}
           >
             <Check size={13} /> Enregistrer les modifications
-          </button>
+          </Button>
         {:else}
-          <button
-            type="button"
-            class="btn btn--primary"
+          <Button variant="primary"
             disabled={!canSave}
             onclick={saveAsNew}
           >
             <Plus size={13} /> Créer le préréglage
-          </button>
+          </Button>
         {/if}
       </div>
     </div>
@@ -1006,32 +1000,6 @@
     background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
   }
 
-  .badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    letter-spacing: 0.05em;
-    padding: 2px 6px;
-    border-radius: 3px;
-    border: 1px solid;
-  }
-  .badge--ok {
-    color: var(--color-success);
-    border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
-    background: color-mix(in srgb, var(--color-success) 12%, transparent);
-  }
-  .badge--warn {
-    color: var(--color-warning);
-    border-color: color-mix(in srgb, var(--color-warning) 30%, transparent);
-    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
-  }
-  .badge--default {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    color: var(--color-accent);
-    border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  }
   .preset-top-badges {
     display: inline-flex;
     align-items: center;
@@ -1259,56 +1227,6 @@
     text-align: center;
   }
 
-  /* ── Boutons ────────────────────────────────────────────────────────────── */
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 14px;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-    cursor: pointer;
-    white-space: nowrap;
-    transition:
-      background calc(0.12s * var(--motion-scale, 1)),
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      color calc(0.12s * var(--motion-scale, 1));
-  }
-  .btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-  .btn--sm {
-    padding: 4px 9px;
-    font-size: var(--fs-xs);
-  }
-  .btn--ghost {
-    background: transparent;
-    color: var(--color-subtext);
-    border-color: var(--color-border);
-  }
-  .btn--ghost:hover:not(:disabled) {
-    color: var(--color-text);
-    border-color: var(--color-subtext2);
-  }
-  .btn--outline {
-    background: transparent;
-    color: var(--color-accent);
-    border-color: var(--color-accent);
-  }
-  .btn--outline:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  }
-  .btn--primary {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-  .btn--primary:hover:not(:disabled) {
-    background: var(--color-accent2, var(--color-accent));
-  }
-
   .icon-btn {
     display: inline-flex;
     align-items: center;
@@ -1401,22 +1319,6 @@
     color: var(--color-accent);
   }
 
-  .text-input {
-    width: 100%;
-    font-size: var(--fs-md);
-    padding: 9px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-  }
-  .text-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
-  }
-  .text-input--error {
-    border-color: var(--color-danger);
-  }
   .field-error {
     font-size: var(--fs-xs);
     color: var(--color-danger);
@@ -1645,7 +1547,7 @@
     .speed-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .editor-actions .spacer { flex-basis: 100%; height: 0; }
-    .editor-actions .btn { flex: 1 1 auto; justify-content: center; }
+    .editor-actions :global(.btn) { flex: 1 1 auto; justify-content: center; }
   }
 
   .dv-pill {

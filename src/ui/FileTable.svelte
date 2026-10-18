@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import { listAnimate } from "$lib/actions/listAnimate";
   import { tableView } from "$lib/fileTable/tableView.store.svelte";
   import { saveTablePrefs } from "$lib/fileTable/tablePrefs";
@@ -754,9 +755,8 @@
       <!-- Recherche -->
       <div class="search-field">
         <Search class="search-icon" />
-        <input
-          type="text"
-          bind:this={searchInput}
+        <Field class="w-full"
+          bind:el={searchInput}
           data-search-field
           bind:value={filterText}
           onkeydown={(e) => {
@@ -767,7 +767,6 @@
           }}
           placeholder="Rechercher…"
           aria-label="Rechercher dans la liste"
-          class="search-input"
         />
         {#if filterText}
           <button
@@ -1062,19 +1061,11 @@
 
   /* Recherche. */
   .search-field { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 130px; }
+  .search-field :global(.ctl-input) { width: 100%; padding: 0 28px; }
   .search-field :global(.search-icon) {
     position: absolute; left: 9px; width: 13px; height: 13px; pointer-events: none; color: var(--color-subtext2);
     transition: color calc(0.12s * var(--motion-scale, 1));
   }
-  .search-input {
-    width: 100%; height: 28px; padding: 0 28px 0 28px; outline: none;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-text);
-    background: var(--color-field, var(--color-panel)); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-    transition: border-color calc(0.12s * var(--motion-scale, 1)), box-shadow calc(0.12s * var(--motion-scale, 1));
-  }
-  .search-input::placeholder { color: var(--color-subtext2); }
-  .search-input:hover { border-color: var(--color-subtext2); }
-  .search-input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent); }
   .search-field:focus-within :global(.search-icon) { color: var(--color-accent); }
   .search-clear {
     position: absolute; right: 5px; display: inline-flex; align-items: center; justify-content: center;
