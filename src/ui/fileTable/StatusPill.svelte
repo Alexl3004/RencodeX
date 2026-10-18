@@ -37,7 +37,11 @@
     border-radius: var(--radius-full, 999px);
     border: 1px solid transparent;
     white-space: nowrap;
+    /* La pastille change de teinte en douceur quand le fichier passe d'un état à l'autre. */
+    transition: color calc(0.25s * var(--motion-scale, 1)), background-color calc(0.25s * var(--motion-scale, 1)), border-color calc(0.25s * var(--motion-scale, 1));
+    animation: pill-in calc(0.22s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
+  @keyframes pill-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
   .status-pill--accent  { color: var(--color-accent);  background: color-mix(in srgb, var(--color-accent) 12%, transparent);  border-color: color-mix(in srgb, var(--color-accent) 25%, transparent); }
   .status-pill--success { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 11%, transparent); border-color: color-mix(in srgb, var(--color-success) 25%, transparent); }
   .status-pill--danger  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 11%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 25%, transparent); }

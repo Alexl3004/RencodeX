@@ -2,6 +2,7 @@
   import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import Num from "$components/Num.svelte";
   import { tick } from "svelte";
   import {
     Copy, CircleCheck, Trash2, X, AlertTriangle,
@@ -124,7 +125,7 @@
             <span class="nav-item-desc">{sec.desc}</span>
           </div>
           {#if count > 0}
-            <span class="nav-badge nav-badge--{sec.id}">{count}</span>
+            <span class="nav-badge nav-badge--{sec.id}"><Num value={count} /></span>
           {/if}
           {#if activeFilter === sec.id}
             <div class="nav-item-indicator" aria-hidden="true"></div>
@@ -191,9 +192,9 @@
           {SECTIONS.find(s => s.id === activeFilter)?.label ?? "Journal"}
         </h2>
         <p class="content-desc">
-          {filteredLogs.length} entrée{filteredLogs.length !== 1 ? "s" : ""}
+          <Num value={filteredLogs.length} grouping /> entrée{filteredLogs.length !== 1 ? "s" : ""}
           {#if isFiltered && filteredLogs.length !== encoder.logs.length}
-            <span class="desc-total">sur {encoder.logs.length} au total</span>
+            <span class="desc-total">sur <Num value={encoder.logs.length} grouping /> au total</span>
           {/if}
         </p>
       </div>
@@ -413,8 +414,19 @@
     background: var(--color-accent);
   }
 
+  /* Nouvelles lignes : fondu + léger glissement. Limité aux dernières lignes pour ne pas animer
+     un journal de plusieurs milliers d'entrées à chaque changement de filtre. */
+  .log-row:nth-last-child(-n + 6) {
+    animation: log-in calc(0.2s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  @keyframes log-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
   /* Badges de comptage */
   .nav-badge {
+    transition: background calc(0.2s * var(--motion-scale, 1)), color calc(0.2s * var(--motion-scale, 1));
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     font-weight: 600;

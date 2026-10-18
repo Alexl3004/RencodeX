@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Num from "$components/Num.svelte";
   import { Subtitles, FileCheck2, History } from "@lucide/svelte";
   import { Chart, Svg, Spline } from "layerchart";
 
@@ -116,9 +117,9 @@
           <span class="stat-label">Fichiers traités</span>
         </div>
         <div class="stat-value">
-          {totalExtractedFiles}
+          <Num value={totalExtractedFiles} countUp grouping />
           {#if showSuccess}
-            <span class="stat-value-sub">/ {totalExtractLaunched}</span>
+            <span class="stat-value-sub">/ <Num value={totalExtractLaunched} countUp grouping /></span>
           {/if}
         </div>
       </div>
@@ -128,7 +129,7 @@
           <span class="stat-label">Moy. pistes / fichier</span>
         </div>
         <div class="stat-value" style="color:var(--color-accent);">
-          {avgTracksPerFile.toFixed(1)}
+          <Num value={avgTracksPerFile} decimals={1} countUp />
         </div>
       </div>
       <div class="stat-card stat-card--wide">
@@ -136,7 +137,7 @@
           <Subtitles class="w-4 h-4 stat-icon" />
           <span class="stat-label">Total pistes extraites</span>
         </div>
-        <div class="stat-value">{totalTracksExtracted}</div>
+        <div class="stat-value"><Num value={totalTracksExtracted} countUp grouping /></div>
       </div>
     </div>
 
@@ -314,6 +315,19 @@
     border: 1px solid var(--color-border);
   }
   .stat-card--wide { grid-column: span 1; }
+  /* Ouverture de l'onglet : les cartes montent en cascade (un seul moment orchestré). */
+  .stats-grid > .stat-card {
+    animation: stat-in calc(0.3s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .stats-grid > .stat-card:nth-child(2) { animation-delay: calc(45ms * var(--motion-scale, 1)); }
+  .stats-grid > .stat-card:nth-child(3) { animation-delay: calc(90ms * var(--motion-scale, 1)); }
+  .stats-grid > .stat-card:nth-child(4) { animation-delay: calc(135ms * var(--motion-scale, 1)); }
+  .stats-grid > .stat-card:nth-child(5) { animation-delay: calc(180ms * var(--motion-scale, 1)); }
+  .stats-grid > .stat-card:nth-child(n + 6) { animation-delay: calc(225ms * var(--motion-scale, 1)); }
+  @keyframes stat-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .stat-card { transition: border-color calc(0.25s * var(--motion-scale, 1)), background calc(0.25s * var(--motion-scale, 1)); }
+  .stat-value { transition: color calc(0.25s * var(--motion-scale, 1)); }
+
   .stat-icon-row {
     display: flex;
     align-items: center;

@@ -8,6 +8,8 @@
 <script lang="ts">
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import Num from "$components/Num.svelte";
+  import { listAnimate } from "$lib/actions/listAnimate";
   import { formatTime, formatSize, gainPct } from "$lib/utils";
   import {
     estimateBatch,
@@ -117,7 +119,7 @@
 
 <footer class="statusbar" aria-label="Barre d'état">
   <!-- ── Gauche ── -->
-  <div class="left">
+  <div class="left" use:listAnimate>
     {#if detailFile}
       {@const df = detailFile}
       {@const videoStream = df.streams.find((x) => x.codec_type === "video")}
@@ -139,7 +141,7 @@
         <span class="gain-chip">{gainPct(df.result.original_mb, df.result.encoded_mb)}</span>
       {/if}
 
-      <span class="chips">
+      <span class="chips" use:listAnimate>
         {#if videoStream}
           <span class="chip chip-v"><Video class="ico" aria-hidden="true" />{videoStream.codec_name.toUpperCase()}</span>
         {/if}
@@ -159,7 +161,7 @@
 
     {:else}
       {#if selectionActive}<span class="tag">Sélection</span>{/if}
-      <span class="item"><span class="val">{agg.count}</span><span class="lbl keep">fichier{agg.count > 1 ? "s" : ""}</span></span>
+      <span class="item"><span class="val"><Num value={agg.count} /></span><span class="lbl keep">fichier{agg.count > 1 ? "s" : ""}</span></span>
       <span class="item"><span class="val">{formatSize(agg.totalMb)}</span><span class="lbl">total</span></span>
 
       {#if batchView}
@@ -183,11 +185,11 @@
       {/if}
 
       {#if agg.subCount > 0}
-        <span class="item opt-sub"><span class="val">{agg.subCount}</span><span class="lbl">pistes sub</span></span>
+        <span class="item opt-sub"><span class="val"><Num value={agg.subCount} /></span><span class="lbl">pistes sub</span></span>
       {/if}
       {#if agg.errorCount > 0}
         <span class="item">
-          <span class="val danger">{agg.errorCount}</span>
+          <span class="val danger"><Num value={agg.errorCount} /></span>
           <span class="lbl">erreur{agg.errorCount > 1 ? "s" : ""}</span>
         </span>
       {/if}
@@ -250,6 +252,7 @@
   .item.dim { opacity: 0.55; }
   .val { font-weight: 700; color: var(--color-text); }
   .val.danger { color: var(--color-danger); }
+  .val { transition: color calc(0.2s * var(--motion-scale, 1)); }
   .lbl { color: var(--color-subtext); }
   .tag {
     font-size: var(--fs-xs); font-weight: 700; color: var(--color-accent);

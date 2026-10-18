@@ -7,6 +7,7 @@
   import ShortcutManager from "$components/ShortcutManager.svelte";
 
   import ToastNotif from "$components/ToastNotif.svelte";
+  import Num from "$components/Num.svelte";
   import TopBar from "$components/TopBar.svelte";
   import FileToolbar from "$components/FileToolbar.svelte";
   import FileTable from "$components/FileTable.svelte";
@@ -118,7 +119,7 @@
           onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
           <div style="position:relative;display:flex;">
             <tab.icon class="side-icon" aria-hidden="true" />
-            {#if badge}<span class="side-badge" aria-label="{badge} alertes">{badge}</span>{/if}
+            {#if badge}<span class="side-badge" aria-label="{badge} alertes"><Num value={badge} /></span>{/if}
           </div>
           {#if isActive}<span class="top-label">{tab.label}</span>{/if}
         </button>
@@ -179,7 +180,7 @@
             onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
             <tab.icon class="side-icon" aria-hidden="true" />
             {#if isActive}<span class="side-label">{tab.label}</span>{/if}
-            {#if badge}<span class="side-badge" aria-label="{badge} alertes">{badge}</span>{/if}
+            {#if badge}<span class="side-badge" aria-label="{badge} alertes"><Num value={badge} /></span>{/if}
           </button>
         {/each}
       </div>
@@ -212,7 +213,7 @@
             <div class="section-label mb-1">
               Fichiers
               {#if encoder.files.length > 0}
-                <span class="text-[var(--color-accent)] ml-1">{encoder.files.length}</span>
+                <span class="text-[var(--color-accent)] ml-1"><Num value={encoder.files.length} /></span>
               {/if}
             </div>
             <div class="filetable-wrap"><FileTable /></div>
@@ -372,12 +373,17 @@
     opacity: 0;
     animation: label-in calc(0.18s * var(--motion-scale, 1)) ease forwards;
   }
+  @keyframes badge-pop {
+    from { opacity: 0; transform: scale(0.4); }
+    to   { opacity: 1; transform: scale(1); }
+  }
   @keyframes label-in {
     from { opacity: 0; transform: translateY(3px); }
     to   { opacity: 1; transform: translateY(0); }
   }
 
   .side-badge {
+    animation: badge-pop calc(0.28s * var(--motion-scale, 1)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
     position: absolute;
     top: 5px;
     right: 6px;

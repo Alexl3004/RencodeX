@@ -16,6 +16,8 @@
   import { outputName } from "$lib/stores/encoding/progressView";
   import { formatSize, formatTime } from "$lib/utils";
   import { draggable } from "$lib/actions/draggable";
+  import { listAnimate } from "$lib/actions/listAnimate";
+  import Num from "$components/Num.svelte";
   import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "$lib/stores/encoding/verifyExport";
   import { saveVerifyExport } from "$lib/stores/encoding/verifyExportSave";
   import type { FileResult } from "$lib/stores/types";
@@ -135,29 +137,29 @@
       <span class="hero-icon" aria-hidden="true">{tone === "ok" ? "✓" : tone === "warning" ? "!" : "✕"}</span>
       <div class="hero-text">
         <strong>{headline}</strong>
-        <span>{view.okCount + view.warningCount}/{view.total} {plural(view.okCount + view.warningCount, "fichier encodé", "fichiers encodés")}</span>
+        <span><Num value={view.okCount + view.warningCount} countUp />/<Num value={view.total} countUp /> {plural(view.okCount + view.warningCount, "fichier encodé", "fichiers encodés")}</span>
       </div>
     </div>
 
     <div class="tiles">
-      <div class="tile tile--ok"><span class="tile-k">OK</span><span class="tile-v">{view.okCount}</span></div>
-      <div class="tile tile--warning" class:tile--zero={view.warningCount === 0}>
-        <span class="tile-k">Avertissements</span><span class="tile-v">{view.warningCount}</span>
+      <div class="tile tile--ok" style="--i:0"><span class="tile-k">OK</span><span class="tile-v"><Num value={view.okCount} countUp /></span></div>
+      <div class="tile tile--warning" class:tile--zero={view.warningCount === 0} style="--i:1">
+        <span class="tile-k">Avertissements</span><span class="tile-v"><Num value={view.warningCount} countUp /></span>
       </div>
-      <div class="tile tile--failed" class:tile--zero={view.errorCount === 0}>
-        <span class="tile-k">{plural(view.errorCount, "Erreur")}</span><span class="tile-v">{view.errorCount}</span>
+      <div class="tile tile--failed" class:tile--zero={view.errorCount === 0} style="--i:2">
+        <span class="tile-k">{plural(view.errorCount, "Erreur")}</span><span class="tile-v"><Num value={view.errorCount} countUp /></span>
       </div>
-      <div class="tile">
+      <div class="tile" style="--i:3">
         <span class="tile-k">Économisé</span>
         <span class="tile-v" class:tile-v--neg={view.savedMb < 0}>{view.savedMb < 0 ? "+" : ""}{formatSize(Math.abs(view.savedMb))}</span>
-        <span class="tile-s">{view.gainPct === null ? "—" : `${view.gainPct >= 0 ? "−" : "+"}${Math.abs(view.gainPct).toFixed(1)} %`}</span>
+        <span class="tile-s">{#if view.gainPct === null}—{:else}{view.gainPct >= 0 ? "−" : "+"}<Num value={Math.abs(view.gainPct)} decimals={1} suffix=" %" countUp />{/if}</span>
       </div>
-      <div class="tile">
+      <div class="tile" style="--i:4">
         <span class="tile-k">Durée totale</span><span class="tile-v">{formatTime(view.totalSecs)}</span>
       </div>
       {#if view.skippedCount + view.cancelledCount > 0}
-        <div class="tile">
-          <span class="tile-k">Non encodés</span><span class="tile-v">{view.skippedCount + view.cancelledCount}</span>
+        <div class="tile" style="--i:5">
+          <span class="tile-k">Non encodés</span><span class="tile-v"><Num value={view.skippedCount + view.cancelledCount} countUp /></span>
           <span class="tile-s">
             {[view.skippedCount > 0 ? `${view.skippedCount} ${plural(view.skippedCount, "ignoré")}` : "", view.cancelledCount > 0 ? `${view.cancelledCount} ${plural(view.cancelledCount, "annulé")}` : ""].filter(Boolean).join(" · ")}
           </span>
@@ -167,8 +169,8 @@
 
     {#if problemRows.length > 0}
       <section class="group">
-        <h4 class="group-title">À voir <span class="group-n">{problemRows.length}</span></h4>
-        <ul class="rows">
+        <h4 class="group-title">À voir <span class="group-n"><Num value={problemRows.length} /></span></h4>
+        <ul class="rows" use:listAnimate>
           {#each problemRows as r (r.path)}
             <li class="row row--{r.kind}">
               <span class="ic ic--{r.kind}" aria-hidden="true">{KIND_ICON[r.kind]}</span>
@@ -188,8 +190,8 @@
     {#if okRows.length > 0}
       {#if okOpen}
         <section class="group">
-          <h4 class="group-title">Réussis <span class="group-n">{okRows.length}</span></h4>
-          <ul class="rows">
+          <h4 class="group-title">Réussis <span class="group-n"><Num value={okRows.length} /></span></h4>
+          <ul class="rows" use:listAnimate>
             {#each okRows as r (r.path)}
               <li class="row row--ok">
                 <span class="ic ic--ok" aria-hidden="true">✓</span>
@@ -277,6 +279,14 @@
   .hero-text span { font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  /* Bilan : les tuiles montent l'une après l'autre (un seul moment orchestré à l'ouverture). */
+  .tile {
+    animation: tile-in calc(0.28s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 45ms * var(--motion-scale, 1) + 80ms * var(--motion-scale, 1));
+  }
+  @keyframes tile-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .hero-icon { animation: hero-pop calc(0.4s * var(--motion-scale, 1)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards; animation-delay: calc(60ms * var(--motion-scale, 1)); }
+  @keyframes hero-pop { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
   .tile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); }
   .tile--zero { opacity: 0.5; }
   .tile-k { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-subtext2); }

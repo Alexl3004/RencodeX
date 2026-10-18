@@ -46,7 +46,9 @@
     align-items: center;
     gap: 4px;
     padding: 20px 16px;
+    animation: empty-in calc(0.35s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
+  @keyframes empty-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   .empty-badge {
     display: flex;
     align-items: center;

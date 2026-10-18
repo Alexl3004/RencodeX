@@ -46,7 +46,9 @@
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "$lib/fileTable/fileDrop";
-  import { scrollBehavior } from "$lib/motion";
+  import { scrollBehavior, motionMs, motionReduced } from "$lib/motion";
+  import { slide, fade } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
   // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
@@ -1003,12 +1005,18 @@
             {#if expandedPaths.has(file.path)}
               <tr class="track-detail-row">
                 <td colspan={visibleCols.length}>
-                  {#if resultSummaryKind(file)}
-                    <!-- Fichier terminé : résumé du résultat au lieu du panneau en lecture seule -->
-                    <ResultSummary {file} onopenerror={(x, y) => { errorPath = file.path; errorPosition = { x, y }; }} />
-                  {:else}
-                    <TrackPanel {file} readonly={!tracksEditable(file)} />
-                  {/if}
+                  <!-- Ouverture / fermeture : la hauteur se déploie (la zone de détail porte son propre
+                       padding pour s'animer avec), le contenu fond à l'ouverture seulement (un fondu de sortie plus court que `slide` ferait réapparaître le contenu). -->
+                  <div class="detail-wrap" transition:slide={{ duration: motionMs(motionReduced() ? 0 : 240), easing: cubicOut }}>
+                    <div in:fade={{ duration: motionMs(180), delay: motionMs(50) }}>
+                      {#if resultSummaryKind(file)}
+                        <!-- Fichier terminé : résumé du résultat au lieu du panneau en lecture seule -->
+                        <ResultSummary {file} onopenerror={(x, y) => { errorPath = file.path; errorPosition = { x, y }; }} />
+                      {:else}
+                        <TrackPanel {file} readonly={!tracksEditable(file)} />
+                      {/if}
+                    </div>
+                  </div>
                 </td>
               </tr>
             {/if}
@@ -1031,18 +1039,12 @@
   /* Zone de détail : fond en retrait (plus sombre en thème sombre, plus clair en thème clair) dans lequel
      le panneau ressort comme une carte ; trait de fermeture plus marqué que les séparateurs de lignes. */
   .track-detail-row > td {
-    padding: 5px 10px 9px 12px;
+    padding: 0;
     background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
     border-bottom: 1px solid var(--color-border2);
   }
-  /* Ouverture du panneau de pistes / résumé : le contenu se déploie en douceur. */
-  @keyframes detail-in {
-    from { opacity: 0; translate: 0 -6px; }
-    to   { opacity: 1; translate: 0 0; }
-  }
-  .track-detail-row > td > :global(*) {
-    animation: detail-in calc(0.22s * var(--motion-scale, 1)) cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
+  /* overflow: hidden seulement pendant la transition (posé par `slide`), pour ne pas rogner les menus du panneau. */
+  .detail-wrap { padding: 5px 10px 9px 12px; }
   .file-table .track-detail-row:hover > td {
     background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
   }
@@ -1180,13 +1182,19 @@
     background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
     backdrop-filter: blur(2px);
     pointer-events: none;
+    outline: 2px dashed color-mix(in srgb, var(--color-accent) 55%, transparent);
+    outline-offset: -8px;
+    animation: drop-in calc(0.16s * var(--motion-scale, 1)) ease-out backwards;
   }
+  @keyframes drop-in { from { opacity: 0; } to { opacity: 1; } }
   .drop-overlay-inner {
+    animation: drop-inner-in calc(0.3s * var(--motion-scale, 1)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
   }
+  @keyframes drop-inner-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
   @keyframes drop-bounce {
     from { transform: translateY(0px); }
     to   { transform: translateY(-6px); }

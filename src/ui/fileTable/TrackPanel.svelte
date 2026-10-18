@@ -9,6 +9,9 @@
   // bouton « Appliquer »). Tant qu'une valeur n'est pas touchée, la règle automatique s'applique ;
   // revenir à la valeur automatique retire la correction (cf. `trackEdits.ts`).
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { slide } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
+  import { motionMs, motionReduced } from "$lib/motion";
   import { filesStore } from "$lib/stores/files/files.store.svelte";
   import { LANG_NAMES, LANG_ORDER, langName } from "$lib/stores/naming";
   import type { AppFile, AudioCodec, FileTrackEdits, StreamInfo } from "$lib/stores/types";
@@ -1502,6 +1505,7 @@
           {/if}
         </div>
         {#if chaptersOpen}
+          <div class="chap-body" transition:slide={{ duration: motionMs(motionReduced() ? 0 : 200), easing: cubicOut }}>
           {#if !chaptersKeep}
             <p class="note note--warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</p>
           {/if}
@@ -1611,6 +1615,7 @@
               </button>
             </div>
           {/if}
+                  </div>
         {/if}
       </li>
     {/if}
@@ -2471,7 +2476,7 @@
     font-variant-numeric: tabular-nums; color: var(--color-subtext);
     background: color-mix(in srgb, var(--color-text) 8%, transparent); border-radius: 999px;
   }
-  :global(.chap-chevron) { transition: transform calc(0.12s * var(--motion-scale, 1)); }
+  :global(.chap-chevron) { transition: transform calc(0.2s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1); }
   :global(.chap-chevron--closed) { transform: rotate(-90deg); }
   .chap-edited {
     padding: 0 6px; font-size: var(--fs-2xs); font-weight: 600; line-height: 16px; color: var(--color-accent);

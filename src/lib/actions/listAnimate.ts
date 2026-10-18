@@ -44,6 +44,21 @@ function makePlugin(o: ListAnimateOptions): AutoAnimationPlugin {
     const noop = () => fx([{ opacity: 1 }, { opacity: 1 }]);
     const slide = style === "slide";
 
+    // Ligne de détail (panneau de pistes) : son ouverture / fermeture a sa propre transition de hauteur
+    // (FileTable). AutoAnimate remet à la fin un élément retiré dans le DOM pour l'animer : ici il
+    // réafficherait le panneau en pleine taille un instant. On le garde donc invisible, et sans effet.
+    if (table && (el as HTMLElement).classList?.contains("track-detail-row")) {
+      if (action === "remove") {
+        return [
+          // Sans `fill`, une durée nulle n'applique rien : le panneau (styles de transition déjà retirés)
+          // serait peint une image en pleine taille. `collapse` retire la ligne de la mise en page.
+          new KeyframeEffect(el, [{ visibility: "collapse", opacity: 0 }, { visibility: "collapse", opacity: 0 }], { duration: 1, fill: "both" }),
+          { styleReset: false },
+        ] as [KeyframeEffect, { styleReset: false }];
+      }
+      return noop();
+    }
+
     if (action === "add") {
       if (!animateAdd || off) return noop();
       return fx(slide && !table

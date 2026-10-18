@@ -1,5 +1,6 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { listAnimate } from "$lib/actions/listAnimate";
   import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "$lib/stores/types";
   import {
     Pencil,
@@ -515,7 +516,7 @@
       >
     </button>
   {:else}
-    <div class="preset-grid">
+    <div class="preset-grid" use:listAnimate>
       {#each customPresets as p (p.id)}
         {@render presetCard(p)}
       {/each}

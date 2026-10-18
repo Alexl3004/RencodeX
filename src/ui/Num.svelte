@@ -1,9 +1,12 @@
 <!-- Num.svelte — nombre dont les chiffres « roulent » quand la valeur change
-     (paquet `@number-flow/svelte`). Pour pourcentages, vitesses, gains.
+     (paquet `@number-flow/svelte`). Pour pourcentages, vitesses, gains, compteurs.
      Suit Paramètres › Animations : instantané si le niveau est « Aucun » ou si la famille
-     « Progression » est coupée ; durées × vitesse globale. Décimale en point, comme `toFixed`. -->
+     « Progression » est coupée ; durées × vitesse globale. Décimale en point, comme `toFixed`.
+     `countUp` : à l'affichage, les chiffres partent de 0 (ou de `from`) et roulent jusqu'à la valeur
+     (cartes de statistiques, bilan de lot). Sans animation, la valeur finale est posée d'emblée. -->
 <script lang="ts">
   import NumberFlow from "@number-flow/svelte";
+  import { onMount } from "svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
 
   let {
@@ -12,24 +15,56 @@
     prefix = undefined,
     suffix = undefined,
     locales = "en-US",
-  }: { value: number; decimals?: number; prefix?: string; suffix?: string; locales?: string } = $props();
+    countUp = false,
+    from = 0,
+    grouping = false,
+  }: {
+    value: number;
+    decimals?: number;
+    prefix?: string;
+    suffix?: string;
+    locales?: string;
+    /** Fait rouler les chiffres de `from` vers `value` au premier affichage. */
+    countUp?: boolean;
+    from?: number;
+    /** Séparateur de milliers (1 234). Désactivé par défaut : les valeurs courantes sont courtes. */
+    grouping?: boolean;
+  } = $props();
 
   const m = $derived(appearance.resolvedMotion);
   const animated = $derived(m.level !== "none" && m.progress);
   const t = (ms: number) => ({ duration: Math.max(1, Math.round(ms * m.scale)), easing: "ease-out" });
   // « Toujours animer » (Paramètres › Animations) : on ignore le réglage Windows. Réactif.
   const ignoreOs = $derived(appearance.motion.os === "always");
+
+  const safe = $derived(Number.isFinite(value) ? value : 0);
+  // `armed` : tant qu'il est faux (premier rendu), on affiche `from` ; il passe à vrai juste après
+  // l'insertion dans le DOM, ce qui déclenche l'animation de NumberFlow.
+  let armed = $state(false);
+  onMount(() => {
+    if (!countUp || !animated) { armed = true; return; }
+    const id = requestAnimationFrame(() => (armed = true));
+    return () => cancelAnimationFrame(id);
+  });
+  const shown = $derived(countUp && !armed ? from : safe);
 </script>
 
-<NumberFlow
-  value={Number.isFinite(value) ? value : 0}
-  {prefix}
-  {suffix}
-  {locales}
-  format={{ minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false }}
-  {animated}
-  respectMotionPreference={!ignoreOs}
-  transformTiming={t(450)}
-  spinTiming={t(450)}
-  opacityTiming={t(250)}
-/>
+<span class="num">
+  <NumberFlow
+    value={shown}
+    {prefix}
+    {suffix}
+    {locales}
+    format={{ minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: grouping }}
+    {animated}
+    respectMotionPreference={!ignoreOs}
+    transformTiming={t(450)}
+    spinTiming={t(450)}
+    opacityTiming={t(250)}
+  />
+</span>
+
+<style>
+  /* Chiffres tabulaires : la largeur ne « saute » pas pendant que les chiffres roulent. */
+  .num { display: contents; font-variant-numeric: tabular-nums; }
+</style>
