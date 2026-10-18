@@ -51,7 +51,11 @@
   // ── Refresh ───────────────────────────────────────────────────────────────
   // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
   // bouton de la notification tant que rien d'autre n'a changé, puis par le raccourci.
+  // Bloqué pendant un encodage / une extraction (même garde que le raccourci et le menu contextuel).
+  const sessionBusy = $derived(encoder.encoding || encoder.extractingSubs);
+
   async function handleRefresh() {
+    if (sessionBusy) return;
     const count = encoder.files.length;
     const prevDir = encoder.outputDir;
     // Pas d'annulation possible en plein encodage (recordHistory retourne alors null).
@@ -158,7 +162,8 @@
         type="button"
         onclick={handleRefresh}
         class="util-btn"
-        title={withShortcut("Vider la session", "clear-session")}
+        disabled={sessionBusy}
+        title={sessionBusy ? "Indisponible pendant un encodage ou une extraction" : withShortcut("Vider la session", "clear-session")}
         aria-label="Vider la session"
       >
         <RefreshCw class="w-[14px] h-[14px]" aria-hidden="true" />
@@ -321,6 +326,7 @@
     color: var(--color-text);
   }
   .util-btn:active { transform: translateY(1px); }
+  .util-btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
 
   .util-btn--on {
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);

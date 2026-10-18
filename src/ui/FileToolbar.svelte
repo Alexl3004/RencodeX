@@ -208,11 +208,15 @@
   // Ctrl+E et la barre de progression.
   let showExtract = $derived(encoder.extractingSubs);
 
+  // « Vider la session » : bloqué pendant un encodage / une extraction.
+  const sessionBusy = $derived(encoder.encoding || encoder.extractingSubs);
+
   // Menu « Plus » : mêmes gardes que le clavier (ShortcutManager) via l'évènement commun.
   function run(id: string) {
     window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
   }
   function clearSession() {
+    if (sessionBusy) return;
     window.dispatchEvent(new CustomEvent("shortcut:clear-session"));
   }
 </script>
@@ -512,6 +516,7 @@
             <div class="more-sep" aria-hidden="true"></div>
             <Popover.CloseTrigger
               class="history-item"
+              disabled={sessionBusy}
               onclick={clearSession}
             >
               <span class="more-item"><Trash2 class="more-icon" />Vider la session</span>

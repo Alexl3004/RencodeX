@@ -398,6 +398,8 @@ function createEncoder() {
   }
 
   function clearSession() {
+    // Jamais pendant un encodage / une extraction : la file en cours serait perdue.
+    if (encodingStore.encoding || extraction.running) return;
     filesStore.clearSession();
     encodingStore.clearSummary();
     encodingStore.clearLogs();
