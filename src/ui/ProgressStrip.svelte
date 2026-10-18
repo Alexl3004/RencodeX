@@ -7,6 +7,7 @@
   import Num from "$components/Num.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatTime, gainPct } from "$lib/utils";
+  import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import VerifySummary from "$components/verify/VerifySummary.svelte";
   import QualitySummary from "$components/verify/QualitySummary.svelte";
   import { summarizeQuality } from "$lib/stores/encoding/qualityMetric";
@@ -20,11 +21,15 @@
     findByProgressName,
     isSpeedKnown,
     outputName,
+    presetLabel,
     selectActiveFiles,
     summarize,
+    videoSummary,
+    audioSummary,
   } from "$lib/stores/encoding/progressView";
   import {
     AlertTriangle,
+    Box,
     ChevronRight,
     CircleCheck,
     Clock,
@@ -32,9 +37,13 @@
     PanelRightOpen,
     PauseCircle,
     Subtitles,
+    Video,
+    Volume2,
     XCircle,
     Zap,
   } from "@lucide/svelte";
+
+  let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
 
   type Mode = "encoding" | "extracting" | "summary" | "none";
 
@@ -76,6 +85,28 @@
   );
 
   let view = $derived(s ? summarize(s) : null);
+
+  // ── Repos : résumé des réglages d'encodage (ex-partie droite de la barre d'état) ──
+  let ownPresetCount = $derived(
+    activeFiles.filter((f) => f.status === "ready" && f.preset_id).length,
+  );
+  let readyCount = $derived(activeFiles.filter((f) => f.status === "ready").length);
+  let activePresetIcon = $derived(
+    presetIconByKey(encoder.allEncodePresets().find((x) => x.id === encoder.activePresetId)?.icon),
+  );
+  let settings = $derived([
+    {
+      icon: activePresetIcon?.component ?? Zap,
+      label: "Préréglage",
+      val:
+        (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom") +
+        (ownPresetCount > 0 ? ` · ${ownPresetCount} perso` : ""),
+    },
+    { icon: Video,     label: "Vidéo",       val: videoSummary(encoder.videoMode, encoder.crf, encoder.preset) },
+    { icon: Volume2,   label: "Audio",       val: audioSummary(encoder.audioCodecRules, encoder.audioBitrate) },
+    { icon: Box,       label: "Conteneur",   val: (encoder.container ?? "mkv").toUpperCase() },
+    { icon: Subtitles, label: "Sous-titres", val: String(encoder.subExtractFormat) },
+  ]);
 
   // ── Annonce lecteur d'écran : uniquement sur changement d'état (pas à chaque %) ──
   let announce = $derived.by(() => {
@@ -328,6 +359,38 @@
         {/if}
     {/if}
     </div>
+
+  <!-- ══ REPOS : état + réglages d'encodage ══ -->
+  {:else}
+    <div class="line line--idle">
+      <span class="dot dot--idle" class:dot--ready={readyCount > 0} aria-hidden="true"></span>
+      <span class="idle-state">
+        {#if encoder.files.length === 0}
+          Aucun fichier
+        {:else if readyCount > 0}
+          Prêt · <b><Num value={readyCount} /></b> fichier{readyCount > 1 ? "s" : ""} à encoder
+        {:else}
+          Rien à encoder
+        {/if}
+      </span>
+      <span class="spacer"></span>
+      <button
+        type="button"
+        class="settings-btn"
+        onclick={() => onOpenEncoding?.()}
+        title={`Réglages d'encodage — ouvrir l'onglet Encodage\n${settings.map((x) => `${x.label} : ${x.val}`).join("\n")}`}
+        aria-label="Réglages d'encodage : {settings.map((x) => `${x.label} ${x.val}`).join(', ')}. Ouvrir l'onglet Encodage"
+      >
+        {#each settings as st, i}
+          {#if i > 0}<span class="sep" class:opt-set={i >= 3} aria-hidden="true"></span>{/if}
+          <span class="setting" class:opt-set={i >= 3} class:setting--keep={i === 0}>
+            <st.icon class="ico-sm accent" aria-hidden="true" />
+            <span class="setting-label">{st.label}</span>
+            <span class="setting-val">{st.val}</span>
+          </span>
+        {/each}
+      </button>
+    </div>
   {/if}
 </div>
 
@@ -497,6 +560,32 @@
     padding: 3px 6px; border-radius: 4px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+
+  /* ── Repos ── */
+  .dot--idle { background: var(--color-subtext2); opacity: 0.6; }
+  .dot--ready { background: var(--color-success); opacity: 1; }
+  .idle-state { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .idle-state b { color: var(--color-text); font-family: var(--font-mono), monospace; }
+  .settings-btn {
+    display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1;
+    padding: 2px 8px; cursor: pointer; font: inherit;
+    font-family: var(--font-mono), monospace; color: var(--color-subtext);
+    background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
+    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
+  }
+  .settings-btn:hover { background: var(--color-surface); border-color: var(--color-border); }
+  .settings-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .setting { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .setting-label { font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .setting-val { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+
+  @container (max-width: 1000px) { .setting-label { display: none; } }
+  @container (max-width: 760px)  { .opt-set { display: none; } }
+  @container (max-width: 560px)  {
+    .setting:not(.setting--keep), .settings-btn .sep { display: none; }
+    .setting--keep .setting-val { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+  }
+  @container (max-width: 380px)  { .idle-state { display: none; } }
 
   @container (max-width: 860px) {
     .opt-xwide { display: none; }

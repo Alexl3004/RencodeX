@@ -56,10 +56,10 @@
           <span class="tech" title={sourceStreamSummary(s, extraOf(s))}>{sourceStreamSummary(s, extraOf(s))}</span>
           <span class="title" class:title--empty={!s.title} title={s.title ?? ""}>{s.title || "Sans titre"}</span>
           <span class="flags">
-            {#if flags.default}<span class="chip">Défaut</span>{/if}
-            {#if flags.forced}<span class="chip">Forcé</span>{/if}
+            {#if flags.default}<span class="badge">Défaut</span>{/if}
+            {#if flags.forced}<span class="badge">Forcé</span>{/if}
             {#each ATTR_FLAGS.filter((a) => extraOf(s)?.[a.source]) as a (a.field)}
-              <span class="chip" title={a.label}>{a.short}</span>
+              <span class="badge" title={a.label}>{a.short}</span>
             {/each}
           </span>
         </li>
@@ -69,50 +69,44 @@
 </div>
 
 <style>
+  /* Onglet « Avant » : mêmes lignes plates que l'onglet « Après » (28 px, 12 px, chiffres tabulaires, badges globaux). */
   .src {
-    display: flex; flex-direction: column; gap: 4px;
-    padding: 2px 0 0;
+    display: flex; flex-direction: column; gap: var(--sp-3);
+    padding: var(--sp-1) 0 0;
+    font-variant-numeric: tabular-nums;
   }
 
   .overview {
-    display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0;
-    padding: 3px 8px; border-radius: var(--radius-sm);
+    display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-6); margin: 0;
+    padding: var(--sp-2) var(--sp-4); border-radius: var(--r-ctl);
     border: 1px solid var(--color-border); background: var(--color-panel2);
   }
-  .ov-item { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 100%; }
-  .ov-item dt { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
+  .ov-item { display: inline-flex; align-items: baseline; gap: var(--sp-3); min-width: 0; max-width: 100%; }
+  .ov-item dt { font-size: var(--fs-xs); color: var(--color-subtext2); white-space: nowrap; }
   .ov-item dd {
     margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
+    font-size: var(--fs-xs); color: var(--color-text);
   }
 
-  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; overflow-x: auto; }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; overflow-x: auto; }
   .row {
     display: grid;
     /* icône · langue · n° · détails · titre source · drapeaux */
     grid-template-columns: auto minmax(70px, auto) auto minmax(150px, 1.4fr) minmax(60px, 1fr) auto;
-    align-items: center; gap: 8px;
-    padding: 1px 8px; border-radius: var(--radius-sm);
-    border: 1px solid transparent; background: var(--color-panel2);
+    align-items: center; gap: var(--sp-4);
+    min-height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--r-ctl);
+    border: 1px solid transparent; background: transparent;
   }
+  .row:hover { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
   .kind-ico { display: inline-flex; color: var(--color-subtext2); }
-  .lang { font-size: var(--fs-xs); color: var(--color-text); white-space: nowrap; }
-  .idx, .tech {
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2);
-    white-space: nowrap;
-  }
+  .lang { font-size: var(--fs-sm); color: var(--color-text); white-space: nowrap; }
+  .idx, .tech { font-size: var(--fs-xs); color: var(--color-subtext2); white-space: nowrap; }
   .tech { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-subtext); }
   .title {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: var(--fs-xs); color: var(--color-text);
+    font-size: var(--fs-sm); color: var(--color-text);
   }
-  .title--empty { font-style: italic; color: var(--color-subtext2); }
-  .flags { display: inline-flex; gap: 4px; }
-  .chip {
-    padding: 0 6px; border-radius: var(--r-ctl);
-    font-size: var(--fs-2xs); color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
-  }
-  .note { margin: 0; padding: 2px 4px; font-size: var(--fs-xs); font-style: italic; color: var(--color-subtext2); }
+  .title--empty { color: var(--color-subtext2); }
+  .flags { display: inline-flex; gap: var(--sp-2); }
+  .note { margin: 0; padding: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 </style>

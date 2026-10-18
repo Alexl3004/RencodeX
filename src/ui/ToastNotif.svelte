@@ -1,5 +1,6 @@
 <script lang="ts">
   import Loader from "$components/Loader.svelte";
+  import { Badge, Button } from "$components/base";
   import { CircleCheck, CircleAlert, TriangleAlert, Info, LoaderCircle, X } from "@lucide/svelte";
   import { flip } from "svelte/animate";
   import { toasts, type Toast, type ToastType } from "$lib/stores/app/toasts.svelte";
@@ -9,12 +10,13 @@
   } from "$lib/stores/appearance/toastPrefsModel";
   import { toastEnter, toastExit } from "$lib/stores/appearance/toastTransitions";
 
-  const CONFIG: Record<ToastType, { Icon: typeof Info; accent: string; label: string; urgent: boolean }> = {
-    success: { Icon: CircleCheck,   accent: "var(--color-success)", label: "Succès",         urgent: false },
-    error:   { Icon: CircleAlert,   accent: "var(--color-danger)",  label: "Erreur",         urgent: true  },
-    warn:    { Icon: TriangleAlert, accent: "var(--color-warning)", label: "Avertissement",  urgent: true  },
-    info:    { Icon: Info,          accent: "var(--color-accent)",  label: "Information",    urgent: false },
-    loading: { Icon: LoaderCircle,  accent: "var(--color-accent)",  label: "En cours",       urgent: false },
+  // La teinte d'état (icône, filet, compte à rebours) vient du CSS : `.toast[data-type]` pose `--tone`.
+  const CONFIG: Record<ToastType, { Icon: typeof Info; label: string; urgent: boolean }> = {
+    success: { Icon: CircleCheck,   label: "Succès",        urgent: false },
+    error:   { Icon: CircleAlert,   label: "Erreur",        urgent: true  },
+    warn:    { Icon: TriangleAlert, label: "Avertissement", urgent: true  },
+    info:    { Icon: Info,          label: "Information",   urgent: false },
+    loading: { Icon: LoaderCircle,  label: "En cours",      urgent: false },
   };
 
   // ── Réglages utilisateur ──────────────────────────────────────────────────
@@ -88,7 +90,6 @@
       data-type={toast.type}
       data-accent={prefs.accentBar ? "on" : "off"}
       role={cfg.urgent ? "alert" : "status"}
-      style="--accent: {cfg.accent};"
       onmouseenter={() => { if (prefs.pauseOnHover) toasts.pause(toast.id); }}
       onmouseleave={(e) => { if (prefs.pauseOnHover && !e.currentTarget.matches(":focus-within")) toasts.resume(toast.id); }}
       onfocusin={(e) => { onFocusIn(e); toasts.pause(toast.id); }}
@@ -113,27 +114,22 @@
             <div class="toast-title-row">
               <span class="toast-title">{toast.title}</span>
               {#if toast.count > 1}
-                <span class="toast-count" title="{toast.count} occurrences">×{toast.count}</span>
+                <Badge pill title="{toast.count} occurrences">×{toast.count}</Badge>
               {/if}
             </div>
             <span class="toast-msg toast-msg--sub">{toast.message}</span>
           {:else}
             <span class="toast-msg">
               {toast.message}
-              {#if toast.count > 1}<span class="toast-count" title="{toast.count} occurrences">×{toast.count}</span>{/if}
+              {#if toast.count > 1}<Badge pill title="{toast.count} occurrences">×{toast.count}</Badge>{/if}
             </span>
           {/if}
 
           {#if toast.action}
             <div class="toast-actions">
-              <button
-                type="button"
-                class="toast-btn"
-                class:toast-btn--primary={toast.action.emphasis === "primary"}
-                onclick={() => runAction(toast)}
-              >
+              <Button variant={toast.action.emphasis === "primary" ? "primary" : "default"} onclick={() => runAction(toast)}>
                 {toast.action.label}
-              </button>
+              </Button>
             </div>
           {/if}
         </div>
@@ -155,12 +151,12 @@
 <style>
   /* ── Conteneur ─────────────────────────────────────────────────────────────
      Position réglable (data-pos). En bas : au-dessus du bandeau de progression.
-     En haut : sous la TopBar. Le plus récent est toujours au plus près du bord. */
+     En haut : sous la barre de titre. Le plus récent est toujours au plus près du bord. */
   .toast-stack {
     --toast-w: 380px;               /* écrasé inline selon le réglage de largeur */
     --toast-inset: 16px;
     --toast-dock-h: 30px;           /* = .progress-dock dans +page.svelte */
-    --toast-top: 56px;              /* TopBar (≈ 40 px) + marge */
+    --toast-top: calc(var(--titlebar-h) + var(--toast-inset));
 
     position: fixed;
     z-index: 9999;
@@ -177,47 +173,45 @@
   .toast-stack[data-pos$="right"]  { right: var(--toast-inset); }
   .toast-stack[data-pos$="center"] { left: 0; right: 0; margin-inline: auto; }
 
-  /* ── Carte ───────────────────────────────────────────────────────────────── */
+  /* ── Carte : même famille qu'un menu / une fenêtre flottante ───────────────
+     Fond --color-panel, bordure --color-border2, 8 px, ombre --sh-menu. Aucune barre latérale :
+     l'état passe par l'icône (teintée) et, si le réglage est actif, par le liseré de la carte. */
   .toast {
+    --tone: var(--color-accent);
     position: relative;
     pointer-events: auto;
     overflow: hidden;
     background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border2);
+    border-radius: var(--r-card);
+    box-shadow: var(--sh-menu);
     color: var(--color-text);
     font-family: var(--font-ui), sans-serif;
-    box-shadow:
-      0 8px 24px rgb(0 0 0 / 0.36),
-      0 1px 3px  rgb(0 0 0 / 0.24);
   }
-
-  .toast[data-accent="off"]::before { display: none; }
-  .toast[data-accent="off"] .toast-body { padding-left: var(--sp-5); }
-
-  /* Filet d'état : renfort visuel, jamais seul porteur de l'info (icône + libellé SR). */
-  .toast::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 3px;
-    background: var(--accent);
+  .toast[data-type="success"] { --tone: var(--color-success); }
+  .toast[data-type="error"]   { --tone: var(--color-danger); }
+  .toast[data-type="warn"]    { --tone: var(--color-warning); }
+  /* « Filet coloré indiquant le type » : liseré teinté, comme les bordures de .badge--success / --warn / --danger. */
+  .toast[data-accent="on"][data-type="success"],
+  .toast[data-accent="on"][data-type="error"],
+  .toast[data-accent="on"][data-type="warn"] {
+    border-color: color-mix(in srgb, var(--tone) 40%, var(--color-border2));
   }
 
   .toast-body {
     display: flex;
     align-items: flex-start;
     gap: var(--sp-5);
-    padding: var(--sp-5) var(--sp-4) var(--sp-5) calc(var(--sp-5) + 3px + var(--sp-2));
+    padding: var(--sp-5) var(--sp-4) var(--sp-5) var(--sp-5);
   }
 
-  /* Icône nue (pas de pastille teintée : une teinte sur fond fait tomber le contraste < 3:1). */
+  /* Icône nue, teintée : une pastille de fond ferait tomber le contraste. */
   .toast-icon {
     flex-shrink: 0;
     display: inline-flex;
     height: 20px;            /* = hauteur de ligne du texte → alignement optique */
     align-items: center;
-    color: var(--accent);
+    color: var(--tone);
   }
 
   .toast-text {
@@ -225,18 +219,18 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--sp-1);
   }
 
   .toast-title-row { display: flex; align-items: center; gap: var(--sp-3); }
   .toast-title {
-    font-size: var(--fs-sm);       /* 12 px */
+    font-size: var(--fs-sm);
     font-weight: 600;
     line-height: 20px;
     color: var(--color-text);
   }
   .toast-msg {
-    font-size: var(--fs-sm);       /* 12 px, plancher de lisibilité pour les toasts */
+    font-size: var(--fs-sm);
     line-height: 20px;
     color: var(--color-text);
     white-space: pre-line;         /* conserve les \n (diskSpace, errorExplain) */
@@ -244,47 +238,11 @@
     max-height: 10em;
     overflow-y: auto;
   }
-  .toast-msg--sub { color: var(--color-subtext); }   /* ≥ 5,6:1 sur --color-panel */
+  .toast-msg--sub { color: var(--color-subtext); }
+  /* Compteur de doublons : <Badge pill>, collé au texte quand il n'y a pas de titre. */
+  .toast-msg :global(.badge) { margin-left: var(--sp-3); vertical-align: 1px; }
 
-  /* Compteur de doublons : neutre, plus de texte blanc sur accent (≈ 2,2:1 en thème Default). */
-  .toast-count {
-    display: inline-block;
-    min-width: 20px;
-    padding: 0 var(--sp-3);
-    border: 1px solid var(--color-border2);
-    border-radius: var(--radius-full);
-    background: var(--color-panel2);
-    color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    line-height: 16px;
-    text-align: center;
-    vertical-align: 1px;
-    margin-left: var(--sp-2);
-  }
-  .toast-title-row .toast-count { margin-left: 0; }
-
-  /* ── Actions ─────────────────────────────────────────────────────────────── */
   .toast-actions { display: flex; gap: var(--sp-4); margin-top: var(--sp-4); }
-  .toast-btn {
-    height: var(--ctl-h-md);       /* 28 px */
-    padding: 0 var(--sp-6);
-    border: 1px solid var(--color-border2);
-    border-radius: var(--radius-sm);
-    background: var(--color-panel2);
-    color: var(--color-text);      /* texte neutre : l'accent d'état n'a pas 4,5:1 */
-    font-family: inherit;
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    cursor: pointer;
-    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
-  }
-  .toast-btn:hover { background: var(--color-muted); border-color: var(--color-subtext2); }
-  .toast-btn:active { background: var(--color-panel); }
-  /* Même paire que .btn-primary dans app.css (couleurs déjà validées par le thème). */
-  .toast-btn--primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
-  .toast-btn--primary:hover { background: color-mix(in srgb, var(--color-accent) 82%, white); border-color: transparent; }
 
   /* ── Fermer : 24 × 24, toujours visible (pas de bouton révélé au survol) ─── */
   .toast-close {
@@ -292,11 +250,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--ctl-h-sm);        /* 24 px — minimum WCAG 2.2 (2.5.8) */
+    width: var(--ctl-h-sm);
     height: var(--ctl-h-sm);
     margin-top: -2px;
     border: 0;
-    border-radius: var(--radius-xs);
+    border-radius: var(--r-ctl);
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
@@ -309,8 +267,8 @@
     position: absolute;
     inset: auto 0 0 0;
     height: 2px;
-    background: var(--accent);
-    opacity: 0.55;
+    background: var(--tone);
+    opacity: 0.5;
     transform-origin: left center;
     animation: toast-countdown var(--dur) linear forwards;
   }

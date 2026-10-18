@@ -122,7 +122,7 @@
 
       <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
-      <div class="progress-dock"><ProgressStrip /></div>
+      <div class="progress-dock"><ProgressStrip onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} /></div>
 
       <!-- Drawer d'extraction de sous-titres (non modal, superposé au contenu) -->
       <ExtractionDrawer />
