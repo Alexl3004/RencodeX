@@ -76,7 +76,7 @@
     line-height: 1.35;
   }
   .sr-desc--warn { color: var(--color-warning); }
-  .sr-below { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; }
+  .sr-below { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
   .sr-below:empty { display: none; }
   /* Le contrôle reste à droite ; faute de place, il passe sous le texte. */
   .sr-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); margin-left: auto; max-width: 100%; }

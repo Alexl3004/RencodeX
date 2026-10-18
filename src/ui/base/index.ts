@@ -7,3 +7,5 @@ export { default as SettingRow } from "./SettingRow.svelte";
 export { default as SettingGroup } from "./SettingGroup.svelte";
 export { default as Segmented } from "./Segmented.svelte";
 export { default as Switch } from "./Switch.svelte";
+export { default as SettingPage } from "./SettingPage.svelte";
+export { default as Note } from "./Note.svelte";
