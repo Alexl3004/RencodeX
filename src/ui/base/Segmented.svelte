@@ -1,4 +1,4 @@
-<script lang="ts" generics="T extends string | number">
+<script lang="ts" generics="T extends string | number | boolean">
   interface Option {
     id: T;
     label: string;
@@ -7,7 +7,7 @@
   }
 
   interface Props {
-    options: Option[];
+    options: readonly Option[];
     value: T;
     onchange: (id: T) => void;
     /** Nom accessible du groupe. */
@@ -19,7 +19,7 @@
 </script>
 
 <div class={["segmented", cls]} role="group" aria-label={label}>
-  {#each options as o (o.id)}
+  {#each options as o (String(o.id))}
     <button
       type="button"
       class="segmented-btn"

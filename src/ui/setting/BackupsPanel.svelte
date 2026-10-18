@@ -2,6 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
   import { Archive, FolderOpen, RotateCcw, Trash2, Save, CheckCircle, XCircle } from "@lucide/svelte";
+  import { Badge, Button, SettingGroup, SettingRow, Switch } from "$components/base";
   import {
     createBackup, getBackupsDir, getBackupSettings, setBackupSettings, listBackups, runAutoBackup,
     DEFAULT_BACKUP_SETTINGS,
@@ -34,6 +35,9 @@
   let loading  = $state(true);
   let busy     = $state(false);
   let feedback = $state<{ ok: boolean; text: string } | null>(null);
+  const REASON_TONE: Record<BackupReason, "default" | "muted" | "warn"> = {
+    "auto": "muted", "manual": "default", "pre-import": "warn", "pre-reset": "warn",
+  };
   /** Nom de la sauvegarde dont la suppression attend une confirmation. */
   let confirmDelete = $state<string | null>(null);
   let feedbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -126,32 +130,26 @@
   }
 </script>
 
-<section class="transfer-section">
-  <div class="section-header">
-    <span class="section-title">Sauvegardes de la configuration</span>
-    <span class="section-desc">
-      Une sauvegarde est créée automatiquement avant chaque import et chaque réinitialisation, et
-      périodiquement si elle est activée. Les 5 dernières de chaque type sont conservées.
-      « Restaurer » ouvre l'aperçu d'import : vous choisissez les sections à appliquer.
-    </span>
-  </div>
+<SettingGroup
+  title="Sauvegardes de la configuration"
+  description="Une sauvegarde est créée automatiquement avant chaque import et chaque réinitialisation, et périodiquement si elle est activée. Les 5 dernières de chaque type sont conservées. « Restaurer » ouvre l'aperçu d'import : vous choisissez les sections à appliquer."
+>
+  <SettingRow
+    title="Sauvegarde automatique"
+    description="Une sauvegarde automatique n'est créée que si la configuration a changé."
+  >
+    <Switch
+      checked={settings.enabled}
+      label="Sauvegarde automatique"
+      disabled={loading}
+      onchange={(v) => saveSettings({ ...settings, enabled: v })}
+    />
+  </SettingRow>
 
-  <div class="settings-row">
-    <label class="sw-row">
-      <span class="sw-text">Sauvegarde automatique</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={settings.enabled}
-        aria-label="Sauvegarde automatique"
-        class="toggle"
-        class:on={settings.enabled}
-        disabled={loading}
-        onclick={() => saveSettings({ ...settings, enabled: !settings.enabled })}
-      ></button>
-    </label>
+  <SettingRow title="Fréquence" for="backup-freq" disabled={!settings.enabled}>
     <select
-      class="freq"
+      id="backup-freq"
+      class="ctl-input"
       aria-label="Fréquence des sauvegardes automatiques"
       disabled={loading || !settings.enabled}
       value={settings.intervalHours}
@@ -164,110 +162,55 @@
         <option value={settings.intervalHours}>Toutes les {settings.intervalHours} h</option>
       {/if}
     </select>
-    <span class="hint">Une sauvegarde automatique n'est créée que si la configuration a changé.</span>
-  </div>
+  </SettingRow>
 
-  <div class="action-row">
-    <button class="transfer-btn" onclick={backupNow} disabled={busy}>
-      <Save class="w-3.5 h-3.5" /> Sauvegarder maintenant
-    </button>
-    <button class="transfer-btn transfer-btn--neutral" onclick={openFolder}>
-      <FolderOpen class="w-3.5 h-3.5" /> Ouvrir le dossier
-    </button>
+  <SettingRow title="Sauvegarder maintenant">
     {#if feedback}
-      <span class="status-badge" class:status-badge--ok={feedback.ok} class:status-badge--error={!feedback.ok}>
+      <span class="fb" class:fb--ok={feedback.ok} class:fb--error={!feedback.ok} role="status">
         {#if feedback.ok}<CheckCircle class="w-3 h-3" />{:else}<XCircle class="w-3 h-3" />{/if}
         {feedback.text}
       </span>
     {/if}
-  </div>
+    <Button variant="primary" onclick={backupNow} disabled={busy}>
+      <Save class="w-3.5 h-3.5" /> Sauvegarder maintenant
+    </Button>
+    <Button variant="secondary" onclick={openFolder}>
+      <FolderOpen class="w-3.5 h-3.5" /> Ouvrir le dossier
+    </Button>
+  </SettingRow>
+</SettingGroup>
 
+<SettingGroup title="Sauvegardes disponibles">
   {#if loading}
-    <p class="empty">Chargement…</p>
+    <SettingRow title="Chargement…" />
   {:else if backups.length === 0}
-    <p class="empty"><Archive class="w-3.5 h-3.5" /> Aucune sauvegarde pour le moment.</p>
+    <SettingRow title="Aucune sauvegarde pour le moment.">
+      {#snippet icon()}<Archive class="w-3.5 h-3.5" />{/snippet}
+    </SettingRow>
   {:else}
-    <ul class="list">
-      {#each backups as b (b.name)}
-        <li class="row">
-          <div class="row-info">
-            <span class="row-date">{formatDate(b.createdAt)}</span>
-            <span class="badge badge--{b.reason}">{REASON_LABEL[b.reason] ?? b.reason}</span>
-            <span class="row-size">{formatSize(b.size)}</span>
-          </div>
-          <div class="row-actions">
-            <button class="transfer-btn transfer-btn--small" onclick={() => restore(b)} disabled={busy}>
-              <RotateCcw class="w-3 h-3" /> Restaurer
-            </button>
-            <button
-              class="transfer-btn transfer-btn--small transfer-btn--danger"
-              onclick={() => remove(b)}
-              aria-label="Supprimer cette sauvegarde"
-              title="Supprimer cette sauvegarde"
-            >
-              <Trash2 class="w-3 h-3" />
-              {#if confirmDelete === b.name}Confirmer ?{/if}
-            </button>
-          </div>
-        </li>
-      {/each}
-    </ul>
+    {#each backups as b (b.name)}
+      <SettingRow title={formatDate(b.createdAt)} description={formatSize(b.size)}>
+        <Badge tone={REASON_TONE[b.reason] ?? "default"}>{REASON_LABEL[b.reason] ?? b.reason}</Badge>
+        <Button size="sm" onclick={() => restore(b)} disabled={busy}>
+          <RotateCcw class="w-3 h-3" /> Restaurer
+        </Button>
+        <Button
+          size="sm"
+          variant={confirmDelete === b.name ? "danger" : "ghost"}
+          onclick={() => remove(b)}
+          aria-label="Supprimer cette sauvegarde"
+          title="Supprimer cette sauvegarde"
+        >
+          <Trash2 class="w-3 h-3" />
+          {#if confirmDelete === b.name}Confirmer ?{/if}
+        </Button>
+      </SettingRow>
+    {/each}
   {/if}
-</section>
+</SettingGroup>
 
 <style>
-  .transfer-section { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-  .section-header { display: flex; flex-direction: column; gap: 6px; }
-  .section-title { display: flex; align-items: center; gap: 9px; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--color-text); }
-  .section-title::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--color-accent); }
-  .section-desc { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.55; max-width: 560px; }
-
-  .settings-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .sw-row { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
-  .sw-text { font-family: var(--font-ui), sans-serif; font-size: var(--fs-sm); color: var(--color-text); }
-  .toggle:disabled { opacity: 0.5; cursor: not-allowed; }
-  .freq {
-    padding: 6px 10px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border); background: var(--color-field, var(--color-surface)); color: var(--color-text);
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
-  }
-  .freq:disabled { opacity: 0.5; }
-  .hint { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
-
-  .action-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .transfer-btn {
-    display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
-    border-radius: var(--radius-sm); font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500;
-    cursor: pointer; border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent); color: var(--color-accent);
-  }
-  .transfer-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
-  }
-  .transfer-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .transfer-btn--neutral { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
-  .transfer-btn--neutral:hover:not(:disabled) { background: var(--color-panel2); border-color: var(--color-border2); color: var(--color-text); }
-  .transfer-btn--small { padding: 4px 10px; }
-  .transfer-btn--danger { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
-  .transfer-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--color-danger) 14%, transparent); border-color: var(--color-danger); color: var(--color-danger); }
-
-  .status-badge { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); }
-  .status-badge--ok { color: var(--color-success); }
-  .status-badge--error { color: var(--color-danger); }
-
-  .empty { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 16px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
-
-  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; background: var(--color-field, var(--color-surface)); }
-  .row + .row { border-top: 1px solid var(--color-border); }
-  .row-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-  .row-date { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
-  .row-size { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
-
-  .badge { font-family: var(--font-mono), monospace; font-size: 10px; padding: 1px 7px; border-radius: var(--r-ctl); border: 1px solid var(--color-border); color: var(--color-subtext); }
-  .badge--auto { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 35%, transparent); }
-  .badge--manual { color: var(--color-text); }
-  .badge--pre-import, .badge--pre-reset { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 40%, transparent); }
+  .fb { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); }
+  .fb--ok { color: var(--color-success); }
+  .fb--error { color: var(--color-danger); }
 </style>

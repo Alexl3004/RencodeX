@@ -8,6 +8,7 @@
     type ShortcutId,
     type Binding,
   } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { Button, Field, SettingGroup, SettingRow } from "$components/base";
   import KeyCapture from "$components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
@@ -80,21 +81,15 @@
         immédiatement et enregistrées localement.
       </p>
     </div>
-    <button
-      type="button"
-      class="btn font-mono text-meta gap-1.5 shrink-0"
-      onclick={() => shortcutsStore.reset()}
-    >
-      <RotateCcw class="w-3.5 h-3.5 shrink-0" />
-      RÉINITIALISER TOUT
-    </button>
+    <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
+      <RotateCcw class="w-3.5 h-3.5 shrink-0" /> Réinitialiser tout
+    </Button>
   </header>
 
   <div class="search-block">
     <div class="search-wrap">
       <Search class="w-3 h-3 search-icon" />
-      <input
-        type="text"
+      <Field
         class="search-input"
         data-search-field
         bind:value={filter}
@@ -102,7 +97,7 @@
         placeholder="Filtrer par action, groupe ou touche…"
         aria-label="Filtrer les raccourcis"
         autocomplete="off"
-        spellcheck="false"
+        spellcheck={false}
       />
       {#if filter}
         <button type="button" class="search-clear" onclick={() => (filter = "")}
@@ -121,46 +116,41 @@
   {/if}
 
   {#each groups as group (group.label)}
-    <div>
-      <span class="field-label">{group.label}</span>
-      <div class="rows">
-        {#each group.shortcuts as s (s.id)}
-          <div class="row" class:row--editing={editingId === s.id}>
-            <span class="row-desc">{s.description}</span>
-
-            {#if editingId === s.id}
-              {#if conflictWith}
-                <span class="conflict">⚠ Conflit : {conflictWith.description}</span>
-              {/if}
-              <KeyCapture bind:value={pendingBind} />
-              <button type="button" class="icon-btn-inline" onclick={confirmEdit}
-                disabled={!pendingBind || !!conflictWith} title="Confirmer" aria-label="Confirmer">
-                <Check class="w-3.5 h-3.5" />
-              </button>
-              <button type="button" class="icon-btn-inline" onclick={cancelEdit}
-                title="Annuler" aria-label="Annuler">
-                <X class="w-3.5 h-3.5" />
-              </button>
-            {:else}
-              <span class="keys-wrap">
-                {#each bindingLabel(s.binding) as key, i}
-                  {#if i > 0}<span class="plus">+</span>{/if}
-                  <kbd class="key">{key}</kbd>
-                {/each}
-              </span>
-              <button type="button" class="icon-btn-inline" onclick={() => startEdit(s.id)}
-                title="Modifier" aria-label="Modifier">
-                <Pencil class="w-3.5 h-3.5" />
-              </button>
-              <button type="button" class="icon-btn-inline" onclick={() => shortcutsStore.reset(s.id)}
-                title="Réinitialiser ce raccourci" aria-label="Réinitialiser ce raccourci">
-                <RotateCcw class="w-3.5 h-3.5" />
-              </button>
+    <SettingGroup title={group.label}>
+      {#each group.shortcuts as s (s.id)}
+        <SettingRow title={s.description} class={editingId === s.id ? "row--editing" : ""}>
+          {#if editingId === s.id}
+            {#if conflictWith}
+              <span class="conflict">⚠ Conflit : {conflictWith.description}</span>
             {/if}
-          </div>
-        {/each}
-      </div>
-    </div>
+            <KeyCapture bind:value={pendingBind} />
+            <button type="button" class="icon-btn-inline" onclick={confirmEdit}
+              disabled={!pendingBind || !!conflictWith} title="Confirmer" aria-label="Confirmer">
+              <Check class="w-3.5 h-3.5" />
+            </button>
+            <button type="button" class="icon-btn-inline" onclick={cancelEdit}
+              title="Annuler" aria-label="Annuler">
+              <X class="w-3.5 h-3.5" />
+            </button>
+          {:else}
+            <span class="keys-wrap">
+              {#each bindingLabel(s.binding) as key, i}
+                {#if i > 0}<span class="plus">+</span>{/if}
+                <kbd class="key">{key}</kbd>
+              {/each}
+            </span>
+            <button type="button" class="icon-btn-inline" onclick={() => startEdit(s.id)}
+              title="Modifier" aria-label="Modifier">
+              <Pencil class="w-3.5 h-3.5" />
+            </button>
+            <button type="button" class="icon-btn-inline" onclick={() => shortcutsStore.reset(s.id)}
+              title="Réinitialiser ce raccourci" aria-label="Réinitialiser ce raccourci">
+              <RotateCcw class="w-3.5 h-3.5" />
+            </button>
+          {/if}
+        </SettingRow>
+      {/each}
+    </SettingGroup>
   {/each}
 </section>
 
@@ -170,7 +160,7 @@
     padding: 28px 32px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 24px;
   }
   .section-header {
     display: flex;
@@ -194,13 +184,6 @@
     line-height: 1.6;
     max-width: 380px;
     margin: 0;
-  }
-  .field-label {
-    display: block;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    margin-bottom: 4px;
   }
   .icon-btn-inline {
     color: var(--color-subtext);
@@ -240,10 +223,7 @@
     color: var(--color-subtext2);
     pointer-events: none;
   }
-  .search-input {
-    width: 100%;
-    padding: 7px 30px 7px 30px;
-  }
+  .search-wrap :global(.search-input) { width: 100%; padding-left: 30px; padding-right: 30px; }
   .search-clear {
     position: absolute;
     right: 6px;
@@ -262,7 +242,6 @@
     color: var(--color-text);
   }
   .search-count {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
     white-space: nowrap;
@@ -273,42 +252,13 @@
     text-align: center;
     font-size: var(--fs-sm);
     color: var(--color-subtext);
-    background: var(--color-surface);
+    background: var(--color-panel);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--r-card);
   }
 
-  /* Liste de raccourcis : carte bordée, lignes séparées */
-  .rows {
-    margin-top: 6px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    min-height: 40px;
-    transition: background calc(0.12s * var(--motion-scale, 1));
-  }
-  .row + .row {
-    border-top: 1px solid var(--color-border);
-  }
-  .row:hover {
-    background: color-mix(in srgb, var(--color-muted) 25%, transparent);
-  }
-  .row--editing {
-    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-  }
-  .row-desc {
-    flex: 1;
-    min-width: 0;
-    font-size: var(--fs-sm);
-    color: var(--color-text);
-  }
+  /* Ligne en cours d'édition (classe passée à SettingRow → :global). */
+  :global(.row--editing) { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
   .keys-wrap {
     display: flex;
     align-items: center;
@@ -328,18 +278,17 @@
     min-width: 26px;
     height: 22px;
     padding: 0 6px;
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-text);
     background: var(--color-panel2);
     border: 1px solid var(--color-border2);
     border-bottom-width: 2px;
-    border-radius: var(--radius-xs);
+    border-radius: var(--r-ctl);
     white-space: nowrap;
   }
   .conflict {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-warning);
     white-space: nowrap;

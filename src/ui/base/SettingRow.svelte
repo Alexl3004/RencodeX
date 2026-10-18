@@ -10,9 +10,15 @@
     /** Contrôle sous le texte au lieu d'être à droite (champs larges, listes). */
     stacked?: boolean;
     disabled?: boolean;
+    /** Titre en police mono (noms de variables, chemins). */
+    mono?: boolean;
+    /** « warn » : la description est une mise en garde (ex. réglage limité). */
+    descriptionTone?: "default" | "warn";
     class?: string;
     /** Icône optionnelle à gauche du titre. */
     icon?: Snippet;
+    /** Contenu pleine largeur sous la ligne (aperçu, bouton « Tester »…). */
+    below?: Snippet;
     /** Contrôle (switch, select, bouton…), affiché à droite. */
     children?: Snippet;
   }
@@ -23,8 +29,11 @@
     for: forId,
     stacked = false,
     disabled = false,
+    mono = false,
+    descriptionTone = "default",
     class: cls = "",
     icon,
+    below,
     children,
     ...rest
   }: Props = $props();
@@ -34,13 +43,14 @@
   {#if icon}<span class="sr-icon">{@render icon()}</span>{/if}
   <div class="sr-text">
     {#if forId}
-      <label class="sr-title" for={forId}>{title}</label>
+      <label class={["sr-title", mono && "font-mono"]} for={forId}>{title}</label>
     {:else}
-      <div class="sr-title">{title}</div>
+      <div class={["sr-title", mono && "font-mono"]}>{title}</div>
     {/if}
-    {#if description}<div class="sr-desc">{description}</div>{/if}
+    {#if description}<div class={["sr-desc", descriptionTone === "warn" && "sr-desc--warn"]}>{description}</div>{/if}
   </div>
   {#if children}<div class="sr-control">{@render children()}</div>{/if}
+  {#if below}<div class="sr-below">{@render below()}</div>{/if}
 </div>
 
 <style>
@@ -65,6 +75,9 @@
     color: var(--color-subtext);
     line-height: 1.35;
   }
+  .sr-desc--warn { color: var(--color-warning); }
+  .sr-below { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; }
+  .sr-below:empty { display: none; }
   /* Le contrôle reste à droite ; faute de place, il passe sous le texte. */
   .sr-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); margin-left: auto; max-width: 100%; }
 

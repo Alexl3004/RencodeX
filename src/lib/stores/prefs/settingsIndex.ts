@@ -53,7 +53,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "notifications", label: "Alertes HEVC / AV1 : quand alerter",   section: N, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie" },
-  { tab: "notifications", label: "Notifications : barre et survol",      section: N, anchor: "barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
+  { tab: "notifications", label: "Notifications : barre et survol",      section: N, anchor: "Afficher la barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
 
   // ── Animations ─────────────────────────────────────────────────────────
   { tab: "animations", label: "Niveau d'animation",              section: `${A} › Général`, keywords: "complet réduit aucun mouvement animations désactiver couper supprimer accessibilité processeur cpu léger" },

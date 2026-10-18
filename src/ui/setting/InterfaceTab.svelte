@@ -194,13 +194,15 @@
   <AppearanceSection />
 
   <!-- Remise à zéro : par parties, ou totale (redémarre l'application) -->
-  <SettingGroup title="Réinitialisation" tone="danger" padded>
-    <div class="reset-stack">
-      <ResetPanel onDone={onResetPartDone} />
+  <SettingGroup title="Réinitialisation" tone="danger">
+    <ResetPanel onDone={onResetPartDone} />
 
+    <SettingRow
+      title="Tout réinitialiser"
+      description="Remet toute l'application à zéro (réglages, presets, raccourcis, apparence, Discord y compris le token, listes de nommage, chemins) puis la redémarre. L'historique et les statistiques sont conservés."
+    >
       <Button
         variant={confirmReset ? "danger" : "default"}
-        class="w-full justify-center gap-1.5"
         onclick={onReset}
         disabled={encoder.encoding || encoder.extractingSubs || resetting}
         aria-label={confirmReset
@@ -216,11 +218,7 @@
           Tout réinitialiser
         {/if}
       </Button>
-      <p class="reset-full-note">
-        Remet toute l'application à zéro (réglages, presets, raccourcis, apparence, Discord y compris
-        le token, listes de nommage, chemins) puis la redémarre. L'historique et les statistiques sont conservés.
-      </p>
-    </div>
+    </SettingRow>
   </SettingGroup>
 </section>
 
@@ -249,7 +247,4 @@
   .layout-btn--active::after {
     content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent);
   }
-
-  .reset-stack { display: flex; flex-direction: column; gap: var(--sp-4); }
-  .reset-full-note { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
 </style>
