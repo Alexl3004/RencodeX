@@ -46,13 +46,14 @@
 <style>
   .setting-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--sp-5);
+    gap: var(--sp-3) var(--sp-5);
     min-height: 48px;
     padding: var(--sp-4) var(--sp-6);
   }
   .sr-icon { display: inline-flex; flex-shrink: 0; color: var(--color-subtext); }
-  .sr-text { flex: 1; min-width: 0; }
+  .sr-text { flex: 1 1 220px; min-width: 0; }
   .sr-title {
     font-size: var(--fs-md);
     color: var(--color-text);
@@ -64,11 +65,12 @@
     color: var(--color-subtext);
     line-height: 1.35;
   }
-  .sr-control { display: flex; align-items: center; gap: var(--sp-4); flex-shrink: 0; }
+  /* Le contrôle reste à droite ; faute de place, il passe sous le texte. */
+  .sr-control { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); margin-left: auto; max-width: 100%; }
 
-  .setting-row--stacked { flex-wrap: wrap; align-items: stretch; }
+  .setting-row--stacked { align-items: stretch; }
   .setting-row--stacked .sr-text { flex-basis: 100%; }
-  .setting-row--stacked .sr-control { flex: 1 1 100%; flex-shrink: 1; }
+  .setting-row--stacked .sr-control { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
 
   .setting-row--disabled { opacity: .5; pointer-events: none; }
 </style>
