@@ -1551,6 +1551,7 @@
             <div class="chap-strip" role="img" aria-label="Répartition des {chapterRows.length} chapitres sur la durée du fichier">
               {#each chapStrip as seg (seg.i)}
                 <span
+                  role="presentation"
                   class="chap-seg"
                   class:chap-seg--alt={seg.i % 2 === 1}
                   class:chap-seg--hot={chapHover === seg.i}
