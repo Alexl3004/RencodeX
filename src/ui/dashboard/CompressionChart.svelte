@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { SettingGroup } from "$components/base";
+
   // ── Types ────────────────────────────────────────────────────────────────────
   type Session = {
     date: string;
@@ -140,12 +142,9 @@
   const zoneW = W / DAYS;
 </script>
 
-<!-- ─────────────────────────────────────────────────────────────────────────── -->
-<div class="chart-wrap">
-
-  <!-- En-tête -->
+<SettingGroup title="Compression — 30 derniers jours" padded>
+  <!-- Valeur survolée / nombre de jours -->
   <div class="chart-header">
-    <span class="chart-title">Compression — 30 derniers jours</span>
     {#if hovered && hovered.value !== null}
       <span class="chart-hovered">
         {hovered.label} · −{hovered.value.toFixed(1)} %
@@ -261,41 +260,24 @@
       </svg>
     </div>
   {/if}
-</div>
+</SettingGroup>
 
 <style>
-  /* ── Conteneur ── */
-  .chart-wrap {
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    padding: 14px 16px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  /* ── En-tête ── */
+  /* ── Valeur survolée (le titre est celui du groupe) ── */
   .chart-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    justify-content: flex-end;
     min-height: 16px;
-  }
-  .chart-title {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
+    margin-bottom: 8px;
   }
   .chart-hovered {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-accent);
+    font-variant-numeric: tabular-nums;
   }
   .chart-hint {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
+    font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
 
@@ -305,7 +287,6 @@
     align-items: center;
     justify-content: center;
     height: 72px;
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-subtext2);
     text-align: center;
@@ -314,7 +295,6 @@
   /* ── SVG ── */
   .chart-svg-wrap {
     width: 100%;
-    /* donne une hauteur fixe proportionnelle au viewBox */
   }
   .chart-svg {
     width: 100%;
@@ -325,7 +305,6 @@
 
   /* Les textes SVG héritent de la police via CSS (fill via attribut class) */
   :global(.chart-svg .ax-label) {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     fill: var(--color-subtext);
   }

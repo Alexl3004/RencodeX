@@ -1,7 +1,13 @@
 <script lang="ts">
   import Num from "$components/Num.svelte";
-  import { Subtitles, FileCheck2, History } from "@lucide/svelte";
+  import { SettingGroup } from "$components/base";
+  import { Subtitles, FileCheck2 } from "@lucide/svelte";
   import { Chart, Svg, Spline } from "layerchart";
+  import DashPage from "./parts/DashPage.svelte";
+  import DashEmpty from "./parts/DashEmpty.svelte";
+  import StatCard from "./parts/StatCard.svelte";
+  import StatGrid from "./parts/StatGrid.svelte";
+  import SortButton from "./parts/SortButton.svelte";
 
   let {
     hasExtractData,
@@ -70,88 +76,59 @@
   );
 </script>
 
-<section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">Statistiques d'extraction</h2>
-      <p class="section-desc">Résultats cumulés des extractions de pistes de sous-titres.</p>
-    </div>
-  </header>
-
+<DashPage
+  title="Statistiques d'extraction"
+  description="Résultats cumulés des extractions de pistes de sous-titres."
+>
   {#if !hasExtractData}
-    <div class="empty-state">
-      <Subtitles class="w-10 h-10 text-subtext2" />
-      <span class="empty-label">Aucune extraction enregistrée</span>
-      <span class="empty-sub">Utilise le bouton "Extraire" pour lancer une extraction de sous-titres.</span>
-    </div>
+    <DashEmpty
+      icon={Subtitles}
+      label="Aucune extraction enregistrée"
+      sub={'Utilise le bouton "Extraire" pour lancer une extraction de sous-titres.'}
+    />
   {:else}
-    <!-- Hero -->
-    <div class="hero-row">
-      <div class="hero-card">
-        <div class="hero-label">
-          <Subtitles class="w-3.5 h-3.5" />
-          Pistes extraites au total
-        </div>
-        <div class="hero-value">{totalTracksExtracted}</div>
-        <div class="hero-sub">
-          {totalExtractedFiles} fichier{totalExtractedFiles > 1 ? "s" : ""} traité{totalExtractedFiles > 1 ? "s" : ""} avec succès
-        </div>
-      </div>
+    <StatGrid min={240}>
+      <StatCard
+        size="lg"
+        tone="accent"
+        icon={Subtitles}
+        label="Pistes extraites au total"
+        sub="{totalExtractedFiles} fichier{totalExtractedFiles > 1 ? 's' : ''} traité{totalExtractedFiles > 1 ? 's' : ''} avec succès"
+      >
+        {totalTracksExtracted}
+      </StatCard>
       {#if showSuccess}
-      <div class="hero-card hero-card--muted">
-        <div class="hero-label hero-label--muted">
-          <FileCheck2 class="w-3.5 h-3.5" />
-          Taux de succès
-        </div>
-        <div class="hero-value hero-value--muted">{successRate}%</div>
-        <div class="hero-sub hero-sub--muted">{totalExtractedFiles} / {totalExtractLaunched} fichiers</div>
-      </div>
+        <StatCard
+          size="lg"
+          icon={FileCheck2}
+          label="Taux de succès"
+          sub="{totalExtractedFiles} / {totalExtractLaunched} fichiers"
+        >
+          {successRate}%
+        </StatCard>
       {/if}
-    </div>
+    </StatGrid>
 
-    <!-- Stats grid -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-icon-row">
-          <FileCheck2 class="w-4 h-4 stat-icon" />
-          <span class="stat-label">Fichiers traités</span>
-        </div>
-        <div class="stat-value">
-          <Num value={totalExtractedFiles} countUp grouping />
-          {#if showSuccess}
-            <span class="stat-value-sub">/ <Num value={totalExtractLaunched} countUp grouping /></span>
-          {/if}
-        </div>
-      </div>
-      <div class="stat-card accent-card">
-        <div class="stat-icon-row">
-          <Subtitles class="w-4 h-4 text-accent" />
-          <span class="stat-label">Moy. pistes / fichier</span>
-        </div>
-        <div class="stat-value stat-value--accent">
-          <Num value={avgTracksPerFile} decimals={1} countUp />
-        </div>
-      </div>
-      <div class="stat-card stat-card--wide">
-        <div class="stat-icon-row">
-          <Subtitles class="w-4 h-4 stat-icon" />
-          <span class="stat-label">Total pistes extraites</span>
-        </div>
-        <div class="stat-value"><Num value={totalTracksExtracted} countUp grouping /></div>
-      </div>
-    </div>
+    <StatGrid>
+      <StatCard icon={FileCheck2} label="Fichiers traités">
+        <Num value={totalExtractedFiles} countUp grouping />
+        {#snippet unit()}
+          {#if showSuccess}/ <Num value={totalExtractLaunched} countUp grouping />{/if}
+        {/snippet}
+      </StatCard>
+      <StatCard icon={Subtitles} tone="accent" label="Moy. pistes / fichier">
+        <Num value={avgTracksPerFile} decimals={1} countUp />
+      </StatCard>
+      <StatCard icon={Subtitles} label="Total pistes extraites">
+        <Num value={totalTracksExtracted} countUp grouping />
+      </StatCard>
+    </StatGrid>
 
-    <!-- Historique sessions -->
     {#if extractSessions.length > 0}
-      <div class="sessions-section">
-        <div class="block-header">
-          <History class="w-3.5 h-3.5 text-subtext2" />
-          <span>Dernières sessions</span>
-        </div>
-
+      <SettingGroup title="Dernières sessions">
         {#if extractSessions.length >= 2}
-          <div class="spark-wrap">
-            <div style="height: 56px;">
+          <div class="spark">
+            <div class="spark-chart">
               <Chart
                 data={extractSparkData}
                 x="x"
@@ -168,310 +145,46 @@
           </div>
         {/if}
 
-        <div class="table-wrap">
-          <table class="sess-table">
-            <colgroup>
-              <col style="width: 42%;" />
-              <col style="width: 29%;" />
-              <col style="width: 29%;" />
-            </colgroup>
+        <div class="dt-wrap">
+          <table class="dt sess">
             <thead>
               <tr>
-                <th class="th-left">
-                  <button class="th-sort-btn" onclick={() => toggleSort('date')}>
-                    Date
-                    <span class="sort-icon">{sortCol === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}</span>
-                  </button>
+                <th aria-sort={sortCol === "date" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                  <SortButton label="Date" active={sortCol === "date"} dir={sortDir} onsort={() => toggleSort("date")} />
                 </th>
-                <th class="th-right">
-                  <button class="th-sort-btn th-sort-right" onclick={() => toggleSort('files')}>
-                    Fichiers
-                    <span class="sort-icon">{sortCol === 'files' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}</span>
-                  </button>
+                <th class="dt-r" aria-sort={sortCol === "files" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                  <SortButton label="Fichiers" active={sortCol === "files"} dir={sortDir} onsort={() => toggleSort("files")} />
                 </th>
-                <th class="th-right">
-                  <button class="th-sort-btn th-sort-right" onclick={() => toggleSort('tracks')}>
-                    Pistes extraites
-                    <span class="sort-icon">{sortCol === 'tracks' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}</span>
-                  </button>
+                <th class="dt-r" aria-sort={sortCol === "tracks" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                  <SortButton label="Pistes extraites" active={sortCol === "tracks"} dir={sortDir} onsort={() => toggleSort("tracks")} />
                 </th>
               </tr>
             </thead>
             <tbody>
               {#each sortedSessions as s, i}
-                <tr class="sess-row {i === 0 && sortCol === 'date' && sortDir === 'desc' ? 'sess-row--latest' : ''}">
-                  <td class="td-date">{shortDate(s.date)}</td>
-                  <td class="td-right">{s.files} fichier{s.files > 1 ? "s" : ""}</td>
-                  <td class="td-right td-tracks">{s.tracks} piste{s.tracks > 1 ? "s" : ""}</td>
+                <tr class:dt-hl={i === 0 && sortCol === "date" && sortDir === "desc"}>
+                  <td class="dt-muted">{shortDate(s.date)}</td>
+                  <td class="dt-r">{s.files} fichier{s.files > 1 ? "s" : ""}</td>
+                  <td class="dt-r dt-strong">{s.tracks} piste{s.tracks > 1 ? "s" : ""}</td>
                 </tr>
               {/each}
             </tbody>
           </table>
         </div>
-      </div>
+      </SettingGroup>
     {/if}
   {/if}
-</section>
+</DashPage>
 
 <style>
-  .content-section {
-    padding: 32px 40px;
-    width: 100%;
-  }
-  .section-header {
-    margin-bottom: 28px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .section-title {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 8px;
-  }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    margin: 0;
-  }
-  .empty-state {
+  .spark {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 80px 24px;
-    gap: 10px;
-    text-align: center;
-  }
-  .empty-label {
-    font-size: var(--fs-lg);
-    font-weight: 500;
-    color: var(--color-subtext);
-    margin-top: 6px;
-  }
-  .empty-sub {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext2);
-    max-width: 320px;
-    line-height: 1.6;
-  }
-
-  /* Hero */
-  .hero-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-bottom: 14px;
-  }
-  .hero-card {
-    padding: 12px;
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
-  }
-  .hero-card--muted {
-    background: var(--color-panel);
-    border-color: var(--color-border);
-  }
-  .hero-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--fs-xs);
-    font-family: var(--font-mono), monospace;
-    color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
-    margin-bottom: 12px;
-  }
-  .hero-label--muted { color: var(--color-subtext2); }
-  .hero-value {
-    font-family: var(--font-mono), monospace;
-    font-size: 36px;
-    font-weight: 700;
-    line-height: 1;
-    color: var(--color-accent);
-    margin-bottom: 8px;
-  }
-  .hero-value--muted { color: var(--color-text); }
-  .hero-sub {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    color: color-mix(in srgb, var(--color-accent) 55%, var(--color-subtext2));
-  }
-  .hero-sub--muted { color: var(--color-subtext2); }
-
-  /* Stats grid */
-  .stats-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 12px;
-    margin-bottom: 28px;
-  }
-  .stat-card {
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-  }
-  .stat-card--wide { grid-column: span 1; }
-  /* Ouverture de l'onglet : les cartes montent en cascade (un seul moment orchestré). */
-  .stats-grid > .stat-card {
-    animation: stat-in calc(0.3s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-  .stats-grid > .stat-card:nth-child(2) { animation-delay: calc(45ms * var(--motion-scale, 1)); }
-  .stats-grid > .stat-card:nth-child(3) { animation-delay: calc(90ms * var(--motion-scale, 1)); }
-  .stats-grid > .stat-card:nth-child(4) { animation-delay: calc(135ms * var(--motion-scale, 1)); }
-  .stats-grid > .stat-card:nth-child(5) { animation-delay: calc(180ms * var(--motion-scale, 1)); }
-  .stats-grid > .stat-card:nth-child(n + 6) { animation-delay: calc(225ms * var(--motion-scale, 1)); }
-  @keyframes stat-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-  .stat-card { transition: border-color calc(0.25s * var(--motion-scale, 1)), background calc(0.25s * var(--motion-scale, 1)); }
-  .stat-value { transition: color calc(0.25s * var(--motion-scale, 1)); }
-  .stat-value--accent { color: var(--color-accent); }
-
-  .stat-icon-row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin-bottom: 12px;
-  }
-
-  .stat-value {
-    font-family: var(--font-mono), monospace;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 1;
-    color: var(--color-text);
-  }
-  .stat-value-sub {
-    font-size: var(--fs-sm);
-    font-weight: 400;
-    color: var(--color-subtext2);
-    margin-left: 3px;
-  }
-  .accent-card {
-    border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 5%, var(--color-panel));
-  }
-
-  /* Sessions */
-  .sessions-section { display: flex; flex-direction: column; }
-  .block-header {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    margin-bottom: 12px;
-  }
-  .spark-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    gap: var(--sp-3);
     padding: 14px 18px 10px;
-    margin-bottom: 12px;
-  }
-  .spark-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-  }
-  .table-wrap {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    max-height: 300px;
-    overflow-y: overlay;
-    position: relative;
-  }
-  .table-wrap::-webkit-scrollbar { width: 6px; }
-  .table-wrap::-webkit-scrollbar-track { background: transparent; }
-  .table-wrap::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--color-subtext2) 40%, transparent);
-    border-radius: 3px;
-  }
-  .table-wrap::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--color-subtext2) 70%, transparent);
-  }
-
-  .sess-table {
-    table-layout: fixed;
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--fs-xs);
-  }
-
-  .sess-table thead {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--color-surface);
-  }
-
-  .sess-table thead tr {
     border-bottom: 1px solid var(--color-border);
   }
-
-  .sess-table th {
-    padding: 5px 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-subtext2);
-    white-space: nowrap;
-  }
-  .th-left  { text-align: left; }
-  .th-right { text-align: right; }
-
-  .sess-table tbody tr {
-    height: 38px;
-    border-bottom: 1px solid var(--color-border);
-    transition: background calc(0.08s * var(--motion-scale, 1));
-  }
-  .sess-table tbody tr:last-child { border-bottom: none; }
-
-  .sess-row--latest td {
-    background: color-mix(in srgb, var(--color-accent) 5%, transparent);
-  }
-
-  .sess-table td {
-    padding: 0 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    overflow: hidden;
-    white-space: nowrap;
-  }
-  .td-right  { text-align: right; }
-  .td-date   { color: var(--color-subtext2); }
-  .td-tracks { font-weight: 700; color: var(--color-accent); }
-
-  .th-sort-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    font-family: var(--font-mono), monospace;
-    font-size: inherit;
-    font-weight: inherit;
-    color: var(--color-subtext2);
-    padding: 0;
-    white-space: nowrap;
-    transition: color calc(0.1s * var(--motion-scale, 1));
-    letter-spacing: inherit;
-    text-transform: inherit;
-  }
-  .th-sort-btn:hover { color: var(--color-text); }
-  .th-sort-right { margin-left: auto; }
-
-  .sort-icon {
-    font-size: var(--fs-2xs);
-    opacity: 0.45;
-    line-height: 1;
-  }
+  .spark-chart { height: 56px; }
+  .spark-label { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .sess { min-width: 320px; }
 </style>

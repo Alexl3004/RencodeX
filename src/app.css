@@ -576,3 +576,28 @@ html[data-motion="none"] .prog-bar-fill::after { animation: none; display: none;
    `:global` des onglets de Nommage ; elles sont désormais définies ici. */
 .ico { width: 14px; height: 14px; flex-shrink: 0; }
 .ico-sm { width: 12px; height: 12px; flex-shrink: 0; }
+
+/* ── Tableaux de données (dashboard) ─────────────────────────────────
+   À poser dans une carte sans marges (<SettingGroup>) :
+   <div class="dt-wrap"><table class="dt">…</table></div>.
+   Cellules : .dt-r (à droite), .dt-text, .dt-muted, .dt-ok, .dt-strong.
+   Ligne mise en avant : <tr class="dt-hl">. */
+.dt-wrap { max-height: 300px; overflow: auto; }
+.dt-wrap--tall { max-height: 420px; }
+.dt { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.dt thead { position: sticky; top: 0; z-index: 1; background: var(--color-panel); }
+.dt thead tr { border-bottom: 1px solid var(--color-border); }
+.dt th { height: 32px; padding: 0 var(--sp-5); font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext); text-align: left; white-space: nowrap; }
+.dt td { height: 36px; padding: 0 var(--sp-5); color: var(--color-subtext); white-space: nowrap; }
+.dt tbody tr + tr { border-top: 1px solid var(--color-border); }
+.dt tbody tr:hover { background: var(--color-panel2); }
+.dt tr.dt-hl td { background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
+.dt .dt-r { text-align: right; }
+.dt .dt-text { color: var(--color-text); }
+.dt .dt-muted { color: var(--color-subtext2); }
+.dt .dt-ok { color: var(--color-success); }
+.dt .dt-strong { color: var(--color-accent); font-weight: 600; }
+/* Barre d'outils au-dessus d'un tableau et pied de tableau (compteur, « Afficher plus »). */
+.dt-bar, .dt-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
+.dt-bar { border-bottom: 1px solid var(--color-border); }
+.dt-foot { border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext2); }
