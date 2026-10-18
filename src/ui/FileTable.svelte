@@ -244,9 +244,24 @@
   // ── Réordonnancement de la file ───────────────────────────────────────────
   // Pendant l'encodage, l'ordre réel est décidé côté Rust : on répercute aussi le
   // déplacement dans la file d'attente backend.
+  // Un tri de colonne actif (mémorisé entre deux lancements) ne doit pas bloquer le réordonnancement :
+  // hors encodage, on fige l'ordre affiché comme ordre de la file puis on retire le tri.
+  // (Pendant l'encodage l'ordre réel est celui du backend : le tri reste bloquant.)
+  const canReorder = () => sort.key === null || !encoder.encoding;
+  function sortedAll(): AppFile[] {
+    return filterAndSortFiles(encoder.files, {
+      status: "all", text: "", sort, pending: pendingPaths, presetLabel: presetLabelOf, knownPresetIds,
+    });
+  }
+  function bakeSort() {
+    if (sort.key === null) return;
+    encoder.setFileOrder(sortedAll().map((f) => f.path));
+    tableView.sort = { key: null, dir: "asc" };
+  }
   function moveRow(fromPath: string, toPath: string) {
-    if (encoder.encoding) encoder.reorderQueue(fromPath, toPath);
-    else encoder.reorderFiles(fromPath, toPath);
+    if (encoder.encoding) { encoder.reorderQueue(fromPath, toPath); return; }
+    bakeSort();
+    encoder.reorderFiles(fromPath, toPath);
   }
 
   const drag = new RowDragController({
@@ -258,10 +273,14 @@
   // « Mettre en premier / en dernier » (menu contextuel) — désactivé si un tri de
   // colonne est actif (l'ordre affiché n'est alors plus celui de la file).
   function canMoveFile(file: AppFile, where: MoveWhere): boolean {
-    return sort.key === null && moveTarget(encoder.files, file.path, where, encoder.encoding) !== null;
+    if (!canReorder()) return false;
+    const order = sort.key === null ? encoder.files : sortedAll();
+    return moveTarget(order, file.path, where, encoder.encoding) !== null;
   }
   function moveFile(file: AppFile, where: MoveWhere) {
-    const target = moveTarget(encoder.files, file.path, where, encoder.encoding);
+    if (!canReorder()) return;
+    const order = sort.key === null ? encoder.files : sortedAll();
+    const target = moveTarget(order, file.path, where, encoder.encoding);
     if (target) moveRow(file.path, target);
   }
 
@@ -990,7 +1009,7 @@
               isFocused={focusedPath === file.path}
               isDragOver={drag.dragOverPath === file.path && drag.draggedPath !== file.path}
               isBeingDragged={drag.active && drag.draggedPath === file.path}
-              reorderable={sort.key === null}
+              reorderable={canReorder()}
               editing={editingPath === file.path}
               expanded={expandedPaths.has(file.path)}
               ontoggleexpand={toggleRowExpand}

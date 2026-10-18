@@ -499,6 +499,7 @@ function createEncoder() {
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
     filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
     reorderFiles:              filesStore.reorderFiles,
+    setFileOrder:              filesStore.setFileOrder,
     // Réordonnancement pendant l'encodage : distinct de `reorderFiles` (qui
     // ne fait que réordonner le tableau local) — celui-ci répercute aussi le
     // déplacement dans la file d'attente côté backend Rust, seul endroit qui

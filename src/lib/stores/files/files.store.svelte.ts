@@ -701,6 +701,14 @@ function createFilesStore() {
     if (next !== files) files = next;
   }
 
+  /** Impose l'ordre de `paths` (le reste suit, ordre inchangé) — ex. figer un tri affiché. */
+  function setFileOrder(paths: string[]) {
+    const byPath = new Map(files.map((f) => [f.path, f]));
+    const seen = new Set(paths);
+    const head = paths.map((p) => byPath.get(p)).filter((f): f is AppFile => !!f);
+    files = [...head, ...files.filter((f) => !seen.has(f.path))];
+  }
+
   // ─── Sélections extraction ────────────────────────────────────────────────
 
   function setExtractSelectionMode(value: boolean) {
@@ -1010,6 +1018,7 @@ function createFilesStore() {
     setGlobalCodecOverride,
     renameFile,
     reorderFiles,
+    setFileOrder,
     setExtractSelectionMode,
     toggleExtractSelection,
     setExtractSelection,
