@@ -961,7 +961,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <table class="w-full text-[length:var(--fs-xs)] file-table" onclick={(e) => e.stopPropagation()}>
+      <table class="w-full text-[length:var(--fs-sm)] file-table" onclick={(e) => e.stopPropagation()}>
         <colgroup>
           {#each visibleCols as k (k)}<col style="width: {effWidths[k]}%;" />{/each}
         </colgroup>

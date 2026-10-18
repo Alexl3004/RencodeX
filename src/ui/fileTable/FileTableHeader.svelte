@@ -168,12 +168,11 @@
   /* ── Barre d'en-tête ── */
   .file-thead { background: var(--color-panel, var(--color-surface)); }
   thead th {
-    padding: 9px 8px;
+    padding: 0 12px;
+    height: 32px;
     font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
+    font-size: var(--fs-sm);
+    font-weight: 500;
     color: var(--color-subtext);
     white-space: nowrap;
     box-shadow: inset 0 -1px 0 var(--color-border2, var(--color-border));
@@ -182,7 +181,6 @@
   /* Colonne actuellement triée : texte plus marqué + filet d'accent sous l'en-tête. */
   thead th.th-sorted {
     color: var(--color-text);
-    box-shadow: inset 0 -2px 0 var(--color-accent);
   }
 
   /* ── Colonne redimensionnable : fin séparateur, poignée plus large au survol ── */
@@ -269,24 +267,24 @@
     min-width: 176px; padding: 6px;
     background: var(--color-panel);
     border: 1px solid var(--color-border2, var(--color-border));
-    border-radius: var(--radius-md);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    border-radius: var(--r-card);
+    box-shadow: var(--sh-menu);
     text-transform: none; letter-spacing: 0; font-weight: 400; white-space: nowrap;
   }
   .col-menu-title {
     padding: 4px 8px 6px; margin-bottom: 2px;
-    font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
-    color: var(--color-subtext2);
+    font-size: var(--fs-sm); font-weight: 600;
+    color: var(--color-subtext);
     border-bottom: 1px solid var(--color-border);
   }
   .col-menu-item {
     display: flex; align-items: center; gap: 8px; width: 100%;
     padding: 6px 8px; border: none; border-radius: var(--radius-sm);
     background: transparent; color: var(--color-text);
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); text-align: left; cursor: pointer;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-sm); text-align: left; cursor: pointer;
     transition: background calc(0.1s * var(--motion-scale, 1));
   }
-  .col-menu-item:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+  .col-menu-item:hover:not(:disabled) { background: color-mix(in srgb, var(--color-text) 8%, transparent); }
   .col-menu-item:disabled { opacity: 0.45; cursor: default; }
   .col-menu-foot { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--color-border); }
   /* Case à cocher dessinée : carré arrondi, rempli d'accent quand la colonne est visible. */
@@ -294,7 +292,7 @@
     display: inline-flex; align-items: center; justify-content: center;
     width: 14px; height: 14px; flex-shrink: 0;
     border: 1px solid var(--color-border2, var(--color-border)); border-radius: 3px;
-    color: var(--color-on-accent, #fff);
+    color: var(--color-on-accent);
   }
   .col-menu-check--on { background: var(--color-accent); border-color: var(--color-accent); }
 </style>

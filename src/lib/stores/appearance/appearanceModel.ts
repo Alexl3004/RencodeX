@@ -252,7 +252,7 @@ export function cssVars(s: AppearanceSettings): Record<string, string | null> {
     "--sidebar-w": px(s.sidebarWidth),
     "--nav-item-h": px(48 * f),
     "--row-h": px(44 * f),
-    "--row-h-done": px(58 * f),
+    "--row-h-done": px(56 * f),
     "--font-ui":   s.fontUi   ? `"${s.fontUi}", ${DEFAULT_FONT_UI}`     : null,
     "--font-mono": s.fontMono ? `"${s.fontMono}", ${DEFAULT_FONT_MONO}` : null,
     "--color-success": s.status.success ?? null,

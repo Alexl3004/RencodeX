@@ -213,8 +213,7 @@
         />
       {:else}
         <span
-          class="truncate font-mono block"
-          style="color: var(--color-text);"
+          class="truncate block file-name"
           title={file.output_name + file.output_ext}
         >
           {#if inSelMode && isEncodeSelected}
@@ -245,13 +244,13 @@
 
   <!-- Audio -->
   {#if showAudio}
-    <td class="text-center font-mono" style="color: var(--color-subtext);">
+    <td class="text-center td-meta">
       {#if file.status === "analysing"}
         <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
       {:else}
-        <span class="cell-lang-grid" title={hasAudioOverride ? "Pistes personnalisées" : ""}>
+        <span class="cell-lang-grid" title={`${audioLangs.map((l) => l.toUpperCase()).join(" · ")}${hasAudioOverride ? " — pistes personnalisées" : ""}`}>
           {#each audioLangs as lang}
-            <span class="cell-lang-tag {audioActive.has(lang) ? 'cell-lang-tag--on' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
+            <span class="badge {audioActive.has(lang) ? 'badge--on' : 'badge--off'}">{lang.toUpperCase()}</span>
           {/each}
           {#if audioLangs.length === 0}<span>—</span>{/if}
           {#if hasAudioOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
@@ -262,10 +261,10 @@
 
   <!-- Sous-titres -->
   {#if showSubs}
-    <td class="text-center font-mono" style="color: var(--color-subtext);">
-      <span class="cell-lang-grid" title={hasSubOverride ? "Pistes personnalisées" : ""}>
+    <td class="text-center td-meta">
+      <span class="cell-lang-grid" title={`${subLangs.map((l) => l.toUpperCase()).join(" · ")}${hasSubOverride ? " — pistes personnalisées" : ""}`}>
         {#each subLangs as lang}
-          <span class="cell-lang-tag {subActive.has(lang) ? 'cell-lang-tag--sub' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
+          <span class="badge {subActive.has(lang) ? 'badge--on' : 'badge--off'}">{lang.toUpperCase()}</span>
         {/each}
         {#if subLangs.length === 0}<span>—</span>{/if}
         {#if hasSubOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
@@ -287,16 +286,16 @@
       <!-- Conteneur de requête : sous ~72 px, une pastille avec icône se réduit à l'icône (nom complet au survol). -->
       <div class="preset-cell">
       <span
-        class="preset-pill"
-        class:preset-pill--own={presetCell.own}
-        class:preset-pill--missing={presetCell.missing}
+        class="badge preset-pill"
+        class:badge--on={presetCell.own}
+        class:badge--warn={presetCell.missing}
         class:preset-pill--icon={presetIcon !== null}
         title={`${presetCell.text} — ${presetCell.title}`}
       >
         {#if presetIcon}
           {@const PIcon = presetIcon.component}
-          <PIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-        {:else if presetCell.own}<SlidersHorizontal class="w-2.5 h-2.5 shrink-0" aria-hidden="true" />{/if}
+          <PIcon class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        {:else if presetCell.own}<SlidersHorizontal class="w-3 h-3 shrink-0" aria-hidden="true" />{/if}
         {#if presetCell.missing}<span aria-hidden="true">⚠</span>{/if}
         <span class="preset-pill-text">{presetCell.text}</span>
         {#if presetCell.own}<span class="sr-only">(préréglage propre à ce fichier)</span>{/if}
@@ -307,6 +306,7 @@
 
   <!-- Statut -->
   <td class="text-center td-status">
+    <div class="status-row">
     {#if isCurrentEncoding && encoder.progress}
       {@const pg = encoder.progress!}
       <div class="status-cell"><div class="status-stack">
@@ -335,7 +335,7 @@
       >
         <!-- Une seule pastille « ✓ -75.8% » ; « Terminé » reste dans l'infobulle et pour les lecteurs d'écran. -->
         <StatusPill tone="success">
-          <CircleCheck class="status-check w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+          <CircleCheck class="status-check w-3 h-3 shrink-0" aria-hidden="true" />
           {#if gain === "—"}{statusLabel}{:else}<span class="sr-only">{statusLabel} </span>{gain}{/if}
           {#if file.result.encode_secs > 0}
             <span class="status-time"><span aria-hidden="true">·</span> <span class="sr-only">temps d'encodage </span><span class="time-full">{formatDuration(file.result.encode_secs)}</span><span class="time-short" aria-hidden="true">{shortDuration(file.result.encode_secs)}</span></span>
@@ -343,11 +343,11 @@
         </StatusPill>
         <QualityBadge metric={file.result.quality_metric} score={file.result.quality_score} />
         {#if file.result.size_guard}
-          <span class="size-guard-badge" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</span>
+          <span class="badge badge--warn" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</span>
         {/if}
         {#if file.video_copy}
           <span
-            class="copy-done-badge"
+            class="badge"
             title="Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal."
           >copie</span>
         {/if}
@@ -376,8 +376,8 @@
     {/if}
 
     {#if copyWarn}
-      <div class="flex flex-col items-center gap-0.5 mt-0.5 max-w-full min-w-0">
-        <span class="copy-warn-badge" title={copyWarn.title}>
+      <div class="min-w-0">
+        <span class="badge badge--warn copy-warn-badge" title={copyWarn.title}>
           <AlertTriangle class="w-2.5 h-2.5 shrink-0" />
           <span class="copy-warn-label">{copyWarn.label}</span>
         </span>
@@ -385,9 +385,9 @@
     {/if}
 
     {#if subStatus.label}
-      <div class="flex flex-col items-center gap-0.5 mt-0.5">
+      <div>
         <span
-          class="font-mono text-[length:var(--fs-2xs)] {subStatus.color} inline-flex items-center gap-0.5"
+          class="text-[length:var(--fs-sm)] {subStatus.color} inline-flex items-center gap-0.5"
         >
           {#if file.sub_extract_status === "done"}
             <CircleCheck class="w-2.5 h-2.5" />
@@ -398,6 +398,7 @@
         </span>
       </div>
     {/if}
+    </div>
   </td>
 </tr>
 
@@ -417,8 +418,8 @@
   :global(tbody) td {
     overflow: hidden;
     white-space: nowrap;
-    padding-top: 3px;
-    padding-bottom: 3px;
+    padding-top: 0;
+    padding-bottom: 0;
     border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
     transition: background calc(0.12s * var(--motion-scale, 1));
   }
@@ -438,6 +439,8 @@
   }
 
   /* ── Colonne nom ── */
+  .file-name { color: var(--color-text); font-size: var(--fs-md); }
+  .td-meta { color: var(--color-subtext); }
   .td-name {
     max-width: 0;
     overflow: hidden;
@@ -558,102 +561,41 @@
   /* ── Cellules ── */
   .num {
     text-align: center;
-    font-family: var(--font-mono), monospace;
     font-variant-numeric: tabular-nums;
     color: var(--color-subtext);
   }
 
-  /* Tags langue */
+  /* Langues : 2 lignes maximum, le reste est coupé (liste complète dans l'infobulle). */
   .cell-lang-grid {
-    display: grid;
-    grid-template-columns: repeat(2, auto);
-    gap: 2px;
-    justify-content: center;
-    justify-items: center;
-    max-height: calc(2 * (1.4em + 4px) + 2px); /* 2 lignes de tags */
-    overflow: hidden;
+    display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center;
+    gap: 2px 3px; max-height: 38px; overflow: hidden;
   }
-  .cell-lang-tag {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    padding: 1px 5px;
-    border-radius: var(--radius-xs, 4px);
-    border: 1px solid transparent;
-    line-height: 1.4;
-    white-space: nowrap;
-  }
-  .cell-lang-tag--off {
-    color: var(--color-subtext2);
-    background: color-mix(in srgb, var(--color-border) 35%, transparent);
-    opacity: 0.55;
-  }
-  .cell-lang-tag--on {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
-    color: var(--color-accent);
-  }
-  .cell-lang-tag--sub {
-    background: color-mix(in srgb, var(--color-success) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-success) 28%, transparent);
-    color: var(--color-success);
-  }
-  /* Préréglage : discret quand il vient du réglage global, accentué quand il est propre au fichier */
-  .preset-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    max-width: 100%;
-    padding: 1px 7px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-ctl);
-    background: color-mix(in srgb, var(--color-border) 25%, transparent);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.4;
-    white-space: nowrap;
-    color: var(--color-subtext);
-  }
-  .preset-pill-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .cell-lang-grid > :global(.badge) { height: 18px; padding: 0 5px; flex-shrink: 0; }
+  .preset-pill { max-width: 100%; }
+  .preset-pill-text { overflow: hidden; text-overflow: ellipsis; }
   .preset-cell { container-type: inline-size; display: flex; justify-content: center; min-width: 0; }
   @container (max-width: 72px) {
     .preset-pill--icon .preset-pill-text { display: none; }
-    .preset-pill--icon { padding: 2px 5px; }
-  }
-  .preset-pill--own {
-    font-weight: 600;
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
-  .preset-pill--missing {
-    color: var(--color-warning);
-    border-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
+    .preset-pill--icon { padding: 0 5px; }
   }
   .cell-override-dot {
     font-size: var(--fs-2xs);
     color: var(--color-warning);
     line-height: 1;
-    align-self: flex-start;
-    margin-top: 2px;
+    align-self: center;
   }
 
   /* Statut */
   .td-status { white-space: nowrap; }
+  .status-row { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; overflow: hidden; }
   .fail-summary {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    margin-top: 3px;
-    max-width: 220px;
-    margin-inline: auto;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
+    gap: 4px;
+    max-width: 200px;
+    min-width: 0;
+    font-size: var(--fs-sm);
     line-height: 1.2;
     color: var(--color-danger);
     cursor: help;
@@ -670,10 +612,10 @@
      colonne Statut est étroite (fenêtre réduite) au lieu d'être rognés par `td { overflow: hidden }`. */
   .status-inline {
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: center;
-    gap: 3px 6px;
+    gap: 6px;
     max-width: 100%;
   }
   /* Temps d'encodage dans la pastille : même ligne que le gain, un ton plus discret. */
@@ -689,30 +631,6 @@
     .status-cell :global(.status-check) { display: none; }
   }
   .status-time { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
-  .copy-done-badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.4;
-    padding: 0 6px;
-    border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    color: var(--color-subtext);
-    white-space: nowrap;
-    cursor: help;
-  }
-  .size-guard-badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.4;
-    padding: 0 6px;
-    border-radius: var(--r-ctl);
-    border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
-    background: color-mix(in srgb, var(--color-warning) 10%, var(--color-panel));
-    color: var(--color-warning);
-    white-space: nowrap;
-    cursor: help;
-  }
   .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   @container (max-width: 90px) { .status-eta { display: none; } }
   .prog-bar-wrap {
@@ -729,18 +647,7 @@
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
   }
-  .copy-warn-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    color: var(--color-warning);
-    cursor: help;
-    max-width: 100%;
-    min-width: 0;
-  }
+  .copy-warn-badge { cursor: help; max-width: 100%; min-width: 0; }
   .copy-warn-label {
     min-width: 0;
     overflow: hidden;

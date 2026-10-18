@@ -148,6 +148,27 @@ body {
 .btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 500; }
 .btn-primary:hover { background: color-mix(in srgb, var(--color-accent) 82%, white); }
 
+/* ── Badges : UNE famille (langue, préréglage, statut, qualité, vérification) ── */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  box-sizing: border-box; height: 20px; padding: 0 6px;
+  border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
+  background: var(--color-field); color: var(--color-subtext);
+  font-family: inherit; font-size: var(--fs-sm); font-weight: 500; line-height: 1;
+  white-space: nowrap;
+}
+.badge--pill  { border-radius: 999px; padding: 0 8px; }           /* pastilles de statut */
+.badge--muted { background: transparent; }
+.badge--off   { background: transparent; border-color: transparent; color: var(--color-subtext2); opacity: .6; }
+.badge--on {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  border-color: color-mix(in srgb, var(--color-text) 22%, transparent);
+}
+.badge--success { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 12%, transparent); border-color: color-mix(in srgb, var(--color-success) 30%, transparent); }
+.badge--warn    { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 14%, transparent); border-color: color-mix(in srgb, var(--color-warning) 32%, transparent); }
+.badge--danger  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 12%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 30%, transparent); }
+
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
 .btn-danger:hover { background: var(--color-danger); color: #fff; }
 
@@ -172,7 +193,7 @@ body {
 .file-table { border-collapse: collapse; }
 .file-table th {
   background: var(--color-surface);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 600;
   text-align: left;
   color: var(--color-subtext);
@@ -180,7 +201,7 @@ body {
   padding: 7px 12px;
 }
 .file-table td {
-  padding: 7px 12px;
+  padding: 0 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
 }
 .file-table tr:hover td { background: color-mix(in srgb, var(--color-muted) 8%, transparent); }

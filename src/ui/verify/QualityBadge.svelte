@@ -17,19 +17,7 @@
 </script>
 
 {#if label}
-  <span class="qbadge" title={`Score de qualité (sortie comparée à la source) — ${exact}`} role="img" aria-label={`Qualité ${exact}`}>
+  <span class="badge badge--on" title={`Score de qualité (sortie comparée à la source) — ${exact}`} role="img" aria-label={`Qualité ${exact}`}>
     {label}
   </span>
 {/if}
-
-<style>
-  .qbadge {
-    display: inline-flex; align-items: center; padding: 3px 8px;
-    border-radius: var(--radius-full, 999px);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 11%, transparent);
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1;
-    white-space: nowrap; cursor: default;
-  }
-</style>
