@@ -1,0 +1,73 @@
+// listAnimate.ts — action Svelte : anime l'ajout, le retrait et le déplacement des enfants d'une
+// liste (paquet `@formkit/auto-animate`), en suivant les réglages Paramètres › Animations :
+//   · niveau « Aucun »   → instantané ;  « Réduit » → fondus seulement (« Glissement » devient « Fondu ») ;
+//   · style, durée et vitesse globale → relus à chaque animation, donc appliqués en direct.
+// Réglage Windows « animations coupées » : respecté dans le plugin (voir `osReduced`), sauf si
+// « Toujours animer » est choisi dans Paramètres › Animations.
+//
+// Usage :  <ul use:listAnimate>            liste classique (retrait en absolu, les voisins se referment)
+//          <tbody use:listAnimate={{ table: true, add: false }}>   lignes de tableau
+//
+// Tableau : un `<tr>` passé en `position: absolute` casserait la mise en page des colonnes. Avec
+// `table: true` la ligne retirée s'efface donc sur place ; les lignes suivantes glissent ensuite
+// vers le haut (animation « remain »). `add: false` laisse l'apparition au CSS existant (`row-in`).
+import autoAnimate, { type AutoAnimationPlugin } from "@formkit/auto-animate";
+import { appearance } from "$lib/stores/appearance/appearance.svelte";
+
+export interface ListAnimateOptions {
+  /** Liste de lignes `<tr>` : retrait sans passage en position absolue, réglage « Tableau de fichiers ». */
+  table?: boolean;
+  /** `false` : pas d'animation à l'ajout (déjà gérée en CSS). */
+  add?: boolean;
+}
+
+// Style (Paramètres › Animations › Listes) :
+//   none  → rien ;  fade → fondu seulement (ajout / retrait) ;  slide → fondu + déplacement des voisins
+//   (+ léger zoom hors tableau). Durée de base et vitesse : `resolvedMotion.listMs` × `scale`.
+function makePlugin(o: ListAnimateOptions): AutoAnimationPlugin {
+  const table = o.table ?? false;
+  const animateAdd = o.add ?? true;
+
+  return ((el: Element, action: "add" | "remove" | "remain", newC?: any, oldC?: any) => {
+    const m = appearance.resolvedMotion;
+    const style = table ? m.table : m.list;
+    // Avec un plugin, AutoAnimate ne regarde plus `prefers-reduced-motion` : on applique ici la même
+    // règle que le reste de l'app (Windows animations coupées, sauf « Toujours animer »).
+    const osReduced =
+      typeof matchMedia === "function" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      appearance.motion.os !== "always";
+    const off = osReduced || style === "none";
+    const ms = off ? 0 : Math.round(m.listMs * m.scale);
+    const fx = (frames: Keyframe[]) =>
+      new KeyframeEffect(el, frames, { duration: ms, easing: "ease-out" });
+    const noop = () => fx([{ opacity: 1 }, { opacity: 1 }]);
+    const slide = style === "slide";
+
+    if (action === "add") {
+      if (!animateAdd || off) return noop();
+      return fx(slide && !table
+        ? [{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "scale(1)" }]
+        : [{ opacity: 0 }, { opacity: 1 }]);
+    }
+
+    if (action === "remove") {
+      const eff = fx(slide && !table
+        ? [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.98)" }]
+        : [{ opacity: 1 }, { opacity: 0 }]);
+      return table ? ([eff, { styleReset: false }] as [KeyframeEffect, { styleReset: false }]) : eff;
+    }
+
+    // remain : glissement vers la nouvelle position (technique FLIP), seulement en mode « slide »
+    if (!slide || off || !oldC || !newC) return noop();
+    const dx = oldC.left - newC.left;
+    const dy = oldC.top - newC.top;
+    if (dx === 0 && dy === 0) return noop();
+    return fx([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }]);
+  }) as AutoAnimationPlugin;
+}
+
+export function listAnimate(node: HTMLElement, options: ListAnimateOptions = {}) {
+  const controller = autoAnimate(node, makePlugin(options));
+  return { destroy() { controller.disable(); } };
+}

@@ -4,6 +4,7 @@
   +page.svelte), visible sur tous les onglets. Une seule ligne compacte.
 -->
 <script lang="ts">
+  import Num from "$components/Num.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatTime, gainPct } from "$lib/utils";
   import VerifySummary from "$components/verify/VerifySummary.svelte";
@@ -157,7 +158,7 @@
         <span class="filename" title={name}>{name}</span>
         <span class="spacer"></span>
         {@render bar(p.percent, "Progression du fichier en cours")}
-        <span class="pct">{Math.floor(p.percent)}%</span>
+        <span class="pct"><Num value={Math.floor(p.percent)} suffix="%" /></span>
         <span class="sep" aria-hidden="true"></span>
         <span class="meta" title="Temps restant pour ce fichier">
           <Clock class="ico-sm muted" aria-hidden="true" />
@@ -176,7 +177,7 @@
         <span class="sep" aria-hidden="true"></span>
         <span class="meta" title="Vitesse moyenne">
           <Zap class="ico-sm muted" aria-hidden="true" />
-          <b>{speedKnown ? `${p.speed.toFixed(1)}x` : "—"}</b>
+          <b>{#if speedKnown}<Num value={p.speed} decimals={1} suffix="x" />{:else}—{/if}</b>
         </span>
         {#if p.remaining_total > 0}
           <span class="sep" aria-hidden="true"></span>
@@ -188,13 +189,13 @@
           <span class="sep opt-wide" aria-hidden="true"></span>
           <span class="opt-wide batch" title="Progression globale du lot">
             {@render bar(totalPercent, "Progression globale du lot", true)}
-            <span class="pct pct--muted">{totalPercent.toFixed(0)}%</span>
+            <span class="pct pct--muted"><Num value={totalPercent} suffix="%" /></span>
           </span>
         {/if}
         {#if batchGain}
           <span class="sep opt-wide" aria-hidden="true"></span>
           <span class="gain-chip opt-wide" title="Gain estimé sur l'ensemble du lot">
-            {batchGain.gainPct.toFixed(1)}%
+            <Num value={batchGain.gainPct} decimals={1} suffix="%" />
           </span>
         {/if}
       {/if}
@@ -217,7 +218,7 @@
         <span class="filename" title={name}>{name}</span>
         <span class="spacer"></span>
         {@render bar(extractPercent, "Progression de l'extraction")}
-        <span class="pct">{extractPercent.toFixed(0)}%</span>
+        <span class="pct"><Num value={extractPercent} suffix="%" /></span>
       {:else}
         <span class="hint">Initialisation…</span>
       {/if}

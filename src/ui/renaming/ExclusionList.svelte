@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { listAnimate } from "$lib/actions/listAnimate";
   export type Segment = { text: string; removed?: boolean };
 
   export type ExclusionConfig = {
@@ -189,7 +190,7 @@
         au titre.
       </div>
     {:else}
-      <ul class="chip-list">
+      <ul class="chip-list" use:listAnimate>
         {#each custom as c (c)}
           <li class="chip chip--custom">
             <span>{c}</span>

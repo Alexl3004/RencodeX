@@ -6,7 +6,8 @@
      Même mécanique que AppearanceSection : appearance.setMotion() assainit, applique sur
      <html> et persiste (export/import de config « Thème & apparence » inclus). -->
 <script lang="ts">
-  import { RotateCcw, Play, BellRing } from "@lucide/svelte";
+  import { RotateCcw, Play, BellRing, Plus, Minus, Shuffle } from "@lucide/svelte";
+  import { listAnimate } from "$lib/actions/listAnimate";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import { hitDurationMs, hitStyle } from "$lib/motion";
@@ -15,7 +16,7 @@
     type ToastEnterAnim, type ToastExitAnim,
   } from "$lib/stores/appearance/toastPrefsModel";
   import {
-    type MotionLevel, type MotionSpeed, type TabAnim, type SurfaceAnim, type HitStyle, type HitDuration,
+    type MotionLevel, type MotionSpeed, type TabAnim, type SurfaceAnim, type HitStyle, type HitDuration, type ListAnim, type ListDuration,
   } from "$lib/stores/appearance/motionModel";
   import MotionOption from "./MotionOption.svelte";
 
@@ -59,6 +60,12 @@
   ];
   const HIT_DURATIONS: { id: HitDuration; label: string; hint: string }[] = [
     { id: "short", label: "Courte", hint: "1,2 s" }, { id: "normal", label: "Normale", hint: "1,8 s" }, { id: "long", label: "Longue", hint: "3,2 s" },
+  ];
+  const LIST_STYLES: { id: ListAnim; label: string }[] = [
+    { id: "none", label: "Aucune" }, { id: "fade", label: "Fondu" }, { id: "slide", label: "Glissement" },
+  ];
+  const LIST_DURATIONS: { id: ListDuration; label: string; hint: string }[] = [
+    { id: "short", label: "Courte", hint: "120 ms" }, { id: "normal", label: "Normale", hint: "200 ms" }, { id: "long", label: "Longue", hint: "350 ms" },
   ];
   const ENTER_LABEL: Record<ToastEnterAnim, string> = {
     none: "Aucune", fade: "Fondu", slide: "Glissement", rise: "Montée", scale: "Zoom", pop: "Rebond", blur: "Flou",
@@ -105,6 +112,13 @@
     hitTimer = setTimeout(() => el.classList.remove("settings-hit"), hitDurationMs());
   }
   $effect(() => () => clearTimeout(hitTimer));
+
+  // ── Aperçu des listes : mêmes animations que le tableau et les listes de réglages ──
+  let listDemo = $state([1, 2, 3, 4]);
+  let listN = 4;
+  const listAdd = () => { listDemo = [...listDemo.slice(0, 1), ++listN, ...listDemo.slice(1)]; };
+  const listRemove = () => { if (listDemo.length > 1) listDemo = listDemo.slice(1); };
+  const listShuffle = () => { listDemo = [...listDemo].sort(() => Math.random() - 0.5); };
 
   let demoPct = $state(35);
   function previewProgress() {
@@ -233,6 +247,48 @@
     </div>
   </div>
 
+  <!-- ── Listes ───────────────────────────────────────────────────────────── -->
+  <div class="group">
+    <h3 class="group-title">Listes</h3>
+    <div class="group-body">
+      <MotionOption label="Tableau de fichiers" options={LIST_STYLES} value={m.table}
+        onpick={(v) => appearance.setMotion({ table: v })}
+        limited={m.table !== r.table} limitedNote={levelNote}
+        hint="Retrait d'une ligne, tri, filtre et réordonnancement. Fondu : la ligne s'efface sur place. Glissement : les autres lignes se déplacent aussi (à éviter avec de très longues listes)." />
+
+      <MotionOption label="Listes des paramètres" options={LIST_STYLES} value={m.list}
+        onpick={(v) => appearance.setMotion({ list: v })}
+        limited={m.list !== r.list} limitedNote={levelNote}
+        hint="Ajout et retrait d'éléments (exclusions, sources personnalisées…). Glissement : léger zoom et déplacement des voisins." />
+
+      <MotionOption label="Durée des animations de listes" options={LIST_DURATIONS} value={m.listDuration}
+        onpick={(v) => appearance.setMotion({ listDuration: v })}
+        hint="Multipliée par la vitesse globale.">
+        {#snippet extra()}
+          <div class="list-demo">
+            <div class="list-demo-col">
+              <span class="sub-label">Liste</span>
+              <ul class="demo-list" use:listAnimate>
+                {#each listDemo as n (n)}<li class="demo-item">Élément {n}</li>{/each}
+              </ul>
+            </div>
+            <div class="list-demo-col">
+              <span class="sub-label">Tableau</span>
+              <table class="demo-table"><tbody use:listAnimate={{ table: true, add: false }}>
+                {#each listDemo as n (n)}<tr><td>Ligne {n}</td></tr>{/each}
+              </tbody></table>
+            </div>
+          </div>
+          <div class="hit-row">
+            <button type="button" class="act" onclick={listAdd}><Plus size={12} /> Ajouter</button>
+            <button type="button" class="act" onclick={listRemove}><Minus size={12} /> Retirer</button>
+            <button type="button" class="act" onclick={listShuffle}><Shuffle size={12} /> Mélanger</button>
+          </div>
+        {/snippet}
+      </MotionOption>
+    </div>
+  </div>
+
   <!-- ── Progression et activité ──────────────────────────────────────────── -->
   <div class="group">
     <h3 class="group-title">Progression et activité</h3>
@@ -337,6 +393,14 @@
   .seg-hint { margin-left: 4px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); opacity: 0.6; }
 
   /* Aperçus. */
+  .list-demo { display: flex; gap: 16px; margin-top: 12px; }
+  .list-demo-col { flex: 1 1 0; min-width: 0; max-width: 220px; }
+  .demo-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .demo-item, .demo-table td { padding: 4px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--radius-xs); }
+  /* Neutralise les règles globales `tbody tr` du tableau de fichiers (hauteur fixe, animation d'entrée). */
+  .demo-table tr { height: auto; max-height: none; animation: none; }
+  .demo-table td { overflow: visible; white-space: normal; }
+  .demo-table { width: 100%; margin-top: 4px; border-collapse: separate; border-spacing: 0 3px; }
   .hit-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
   .hit-sample { padding: 5px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--radius-xs); }
   .demo-bar { flex: 1 1 0; max-width: 260px; height: 6px; overflow: hidden; background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: 999px; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Num from "$components/Num.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import type { AppFile } from "$lib/stores/types";
@@ -310,7 +311,7 @@
       {@const pg = encoder.progress!}
       <div class="status-cell"><div class="status-stack">
         <StatusPill tone="accent" spinner="line">
-          <span class="sr-only">{statusLabel} </span>{Math.round(pg.percent)}%
+          <span class="sr-only">{statusLabel} </span><Num value={Math.round(pg.percent)} suffix="%" />
           {#if pg.speed > 0 && pg.remaining_file > 0}
             <span class="status-eta" title={`Temps restant : ${formatTime(pg.remaining_file)}`}><span aria-hidden="true">·</span> {shortDuration(pg.remaining_file)}</span>
           {/if}

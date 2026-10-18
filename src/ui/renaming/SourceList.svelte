@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { listAnimate } from "$lib/actions/listAnimate";
   export type SourceDef = { label: string; aliases: string[] };
   export type Builtin = { label: string; aliases: string[]; year_hint: boolean };
   export type Sources = {
@@ -95,7 +96,7 @@
   {#if data.custom.length}
     <section class="card">
       <div class="card-title">Sources personnalisées <span class="count">{data.custom.length}</span></div>
-      <div class="items">
+      <div class="items" use:listAnimate>
         {#each data.custom.filter((c) => match(c.label, c.aliases)) as c (c.label)}
           <div class="item">
             <div class="item-head">

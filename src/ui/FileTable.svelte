@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listAnimate } from "$lib/actions/listAnimate";
   import { tableView } from "$lib/fileTable/tableView.store.svelte";
   import { saveTablePrefs } from "$lib/fileTable/tablePrefs";
   import {
@@ -973,7 +974,7 @@
           onreset={resetView}
           canReset={!isDefaultView}
         />
-        <tbody bind:this={tableBody}>
+        <tbody bind:this={tableBody} use:listAnimate={{ table: true, add: false }}>
           {#each filteredFiles as file (file.path)}
             <FileRow
               {file}
