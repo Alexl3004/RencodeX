@@ -1,7 +1,9 @@
 <!--
   Infobulle globale : remplace les infobulles natives (`title="…"`), dont le délai (~1 s) est
   imposé par le système. Délégation d'événements sur le document → aucun changement requis sur
-  les ~280 `title=` existants.
+  les `title=` existants (aucune migration vers une action `use:tip` nécessaire).
+  Les boutons « icône seule » (aucun texte visible) qui n'ont qu'un `aria-label` obtiennent aussi
+  une infobulle, sans toucher à leurs attributs.
   - Survol : l'infobulle apparaît après SHOW_DELAY ms ; si une infobulle vient d'être affichée,
     la suivante est immédiate (on balaie une barre d'icônes sans attendre à chaque fois).
   - Pendant le survol, `title` est mis de côté (`data-tip`) pour supprimer l'infobulle native,
@@ -28,6 +30,22 @@
   // Élément dont l'infobulle a été fermée par un clic / une touche / un scroll : pas de réaffichage
   // tant que la souris ne l'a pas quitté (sinon le moindre mouvement la ferait revenir).
   let dismissed: HTMLElement | null = null;
+
+  /** Texte d'infobulle d'un élément : `title`, `data-tip`, ou `aria-label` d'un bouton sans texte visible. */
+  function tipText(el: HTMLElement): string {
+    const t = el.getAttribute("title") ?? el.getAttribute("data-tip");
+    if (t !== null) return t;
+    if (el instanceof HTMLButtonElement && !(el.textContent ?? "").trim()) return el.getAttribute("aria-label") ?? "";
+    return "";
+  }
+
+  /** Premier ancêtre (ou l'élément lui-même) qui porte une infobulle. */
+  function findTipEl(node: Element | null): HTMLElement | null {
+    for (let el = node; el; el = el.parentElement) {
+      if (el instanceof HTMLElement && tipText(el).trim()) return el;
+    }
+    return null;
+  }
 
   function restore(el: HTMLElement | null) {
     if (!el) return;
@@ -72,7 +90,7 @@
   /** Les éléments `disabled` ne reçoivent pas d'événements souris : on retrouve la cible par position. */
   function onMove(e: MouseEvent) {
     const under = document.elementFromPoint(e.clientX, e.clientY);
-    const el = under?.closest<HTMLElement>("[title], [data-tip]") ?? null;
+    const el = findTipEl(under);
     if (el === current || el === dismissed) return;
     if (!el) { dismissed = null; if (current) hide(); return; }
     show(el);
@@ -81,7 +99,7 @@
   function onOver(e: MouseEvent) {
     const target = e.target;
     if (!(target instanceof Element)) return;
-    const el = target.closest<HTMLElement>("[title], [data-tip]");
+    const el = findTipEl(target);
     if (el) show(el);
   }
 
@@ -89,11 +107,13 @@
     if (el === current || el === dismissed) return;
     dismissed = null;
     hide();
-    const t = el.getAttribute("title") ?? el.getAttribute("data-tip") ?? "";
+    const t = tipText(el);
     if (!t.trim()) return;
-    // Met le titre natif de côté pour éviter la double infobulle.
-    el.setAttribute("data-tip", t);
-    el.removeAttribute("title");
+    // Met le titre natif de côté pour éviter la double infobulle (inutile pour un simple aria-label).
+    if (el.hasAttribute("title")) {
+      el.setAttribute("data-tip", t);
+      el.removeAttribute("title");
+    }
     current = el;
     text = t;
     const warm = Date.now() - lastHiddenAt < WARM_WINDOW;

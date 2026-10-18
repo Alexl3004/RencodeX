@@ -13,7 +13,7 @@ import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/session
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
 // Colle les trois stores ensemble et expose l'API publique utilisée par les
-// composants Svelte. Gère aussi init, outputDir, navLayout, reset, clearSession.
+// composants Svelte. Gère aussi init, outputDir, reset, clearSession.
 
 type FfmpegCheckResult = {
   path: string;
@@ -24,7 +24,6 @@ type FfmpegCheckResult = {
 
 function createEncoder() {
   let outputDir        = $state("");
-  let navLayout        = $state<"vertical" | "horizontal">("vertical");
   let innerNavLayout   = $state<"vertical" | "horizontal">("vertical");
   let outputDirPresets = $state<string[]>([]);
   // Dossier de sortie par défaut choisi par l'utilisateur (persisté), utilisé
@@ -115,7 +114,6 @@ function createEncoder() {
   async function loadDirConfig() {
     try {
       const cfg = await invoke<Record<string, any>>("load_config");
-      if (cfg.nav_layout)       navLayout      = cfg.nav_layout as "vertical" | "horizontal";
       if (cfg.inner_nav_layout) innerNavLayout = cfg.inner_nav_layout as "vertical" | "horizontal";
       const g = (snake: string, camel: string) => cfg[snake] ?? cfg[camel];
       outputDirPresets =
@@ -427,8 +425,6 @@ function createEncoder() {
     get defaultOutputDir() { return defaultOutputDir; },
     setDefaultOutputDir,
     resetOutputDirToDefault: async () => { outputDir = await resolveStartupOutputDir(); },
-    get navLayout()        { return navLayout; },
-    set navLayout(v: "vertical" | "horizontal") { navLayout = v; },
     get innerNavLayout()   { return innerNavLayout; },
     get selectedDetailPath() { return selectedDetailPath; },
     setDetailFile(path: string | null) { selectedDetailPath = path === selectedDetailPath ? null : path; },

@@ -85,8 +85,7 @@
   -->
   <ShortcutManager {topbar} />
 
-  <!-- Navbar horizontale (conditionnelle) -->
-  {#if encoder.navLayout === "horizontal"}
+  <!-- Barre de navigation horizontale -->
   <div class="topnav" role="tablist" aria-label="Navigation">
 
     <!-- Accueil — épinglé à gauche -->
@@ -145,63 +144,9 @@
     {/each}
 
   </div>
-  {/if}
 
-  <!-- Corps : sidebar + contenu -->
+  <!-- Corps : contenu -->
   <div class="body-row">
-
-    <!-- ── Sidebar verticale ──────────────────────────────────────────────── -->
-    {#if encoder.navLayout === "vertical"}
-    <div class="sidebar" role="tablist" aria-label="Navigation">
-
-      <!-- Accueil — épinglé en haut -->
-      {#each TABS.filter(t => t.id === "home") as tab}
-        {@const isActive = activeTab === tab.id}
-        <button type="button" role="tab" aria-selected={isActive}
-          aria-label={tab.label} title={!isActive ? tabTip(tab) : undefined}
-          class="side-tab" class:side-tab--active={isActive}
-          onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
-          <tab.icon class="side-icon" aria-hidden="true" />
-          {#if isActive}<span class="side-label">{tab.label}</span>{/if}
-        </button>
-      {/each}
-
-      <!-- Séparateur -->
-      <div class="side-sep"></div>
-
-      <!-- Onglets centraux — poussés vers le centre -->
-      <div class="side-middle">
-        {#each TABS.filter(t => t.id !== "home" && t.id !== "settings") as tab}
-          {@const isActive = activeTab === tab.id}
-          {@const badge = tab.badge?.()}
-          <button type="button" role="tab" aria-selected={isActive} data-tour={`tab-${tab.id}`}
-            aria-label={tab.label} title={!isActive ? tabTip(tab) : undefined}
-            class="side-tab" class:side-tab--active={isActive}
-            onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
-            <tab.icon class="side-icon" aria-hidden="true" />
-            {#if isActive}<span class="side-label">{tab.label}</span>{/if}
-            {#if badge}<span class="side-badge" aria-label="{badge} alertes"><Num value={badge} /></span>{/if}
-          </button>
-        {/each}
-      </div>
-
-      <!-- Séparateur -->
-      <div class="side-sep"></div>
-
-      <!-- Settings — épinglé en bas -->
-      {#each TABS.filter(t => t.id === "settings") as tab}
-        {@const isActive = activeTab === tab.id}
-        <button type="button" role="tab" aria-selected={isActive} data-tour="settings"
-          aria-label={tab.label} title={!isActive ? tabTip(tab) : undefined}
-          class="side-tab" class:side-tab--active={isActive}
-          onclick={() => { if (topbar) topbar.activeTab = tab.id; }}>
-          <tab.icon class="side-icon" aria-hidden="true" />
-          {#if isActive}<span class="side-label">{tab.label}</span>{/if}
-        </button>
-      {/each}
-
-    </div>
-    {/if}
 
     <!-- ── Contenu principal ──────────────────────────────────────────────── -->
     <div class="view-area">
@@ -287,38 +232,6 @@
     overflow: hidden;
   }
 
-  /* ── Sidebar ────────────────────────────────────────────────────────────── */
-  .sidebar {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 8px 4px;
-    width: 56px;
-    flex-shrink: 0;
-    background: var(--chrome-bg);
-  }
-
-  /* Zone centrale qui absorbe l'espace restant et centre ses enfants */
-  .side-middle {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    width: 100%;
-  }
-
-  .side-sep {
-    width: 24px;
-    height: 1px;
-    background: var(--color-border);
-    margin: 4px 0;
-    flex-shrink: 0;
-    opacity: 0.5;
-  }
-
   .side-tab {
     position: relative;
     display: flex;
@@ -359,19 +272,6 @@
     flex-shrink: 0;
   }
 
-  .side-label {
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-2xs);
-    font-weight: 500;
-    line-height: 1;
-    text-align: center;
-    max-width: 48px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    opacity: 0;
-    animation: label-in calc(0.18s * var(--motion-scale, 1)) ease forwards;
-  }
   @keyframes badge-pop {
     from { opacity: 0; transform: scale(0.4); }
     to   { opacity: 1; transform: scale(1); }
@@ -382,7 +282,7 @@
   }
 
   .side-badge {
-    animation: badge-pop calc(0.28s * var(--motion-scale, 1)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation: badge-pop calc(0.2s * var(--motion-scale, 1)) var(--ease) backwards;
     position: absolute;
     top: 5px;
     right: 6px;
@@ -411,8 +311,6 @@
     overflow: hidden;
     background: var(--color-content, var(--color-surface));
     border-top: 1px solid var(--color-border);
-    border-left: 1px solid var(--color-border);
-    border-top-left-radius: var(--r-card);
   }
 
   /* ── Onglet Accueil ─────────────────────────────────────────────────────── */
@@ -479,8 +377,7 @@
     align-items: center;
     gap: 2px;
     padding: 4px 8px;
-    background: var(--color-panel);
-    border-bottom: 1px solid var(--color-border);
+    background: var(--chrome-bg);
     flex-shrink: 0;
     height: 44px;
   }

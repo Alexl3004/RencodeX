@@ -222,7 +222,7 @@
     discord_bot_stopped: false,
     allowed_user_ids: [],
     restrict_access: false,
-    nav_layout: "vertical",
+    nav_layout: "horizontal",
     inner_nav_layout: "vertical",
   });
 
@@ -315,7 +315,7 @@
         ).map(String),
         restrict_access:
           g("restrict_access", "restrictAccess") ?? form.restrict_access,
-        nav_layout: g("nav_layout", "navLayout") ?? form.nav_layout,
+        nav_layout: "horizontal",
         inner_nav_layout:
           g("inner_nav_layout", "innerNavLayout") ?? form.inner_nav_layout,
       };
@@ -374,7 +374,7 @@
       discord_bot_stopped: form.discord_bot_stopped,
       allowed_user_ids: form.allowed_user_ids,
       restrict_access: form.restrict_access,
-      nav_layout: form.nav_layout,
+      nav_layout: "horizontal", // navigation verticale supprimée : champ conservé pour la compatibilité du fichier de config
       inner_nav_layout: form.inner_nav_layout,
     };
   }
@@ -383,7 +383,6 @@
     saving = true;
     try {
       await invoke("save_config", { config: buildConfigPayload() });
-      encoder.navLayout = form.nav_layout;
       encoder.innerNavLayout = form.inner_nav_layout;
       effective = await invoke<EffectiveConfig>("get_effective_config");
       encoder.log("Configuration sauvegardée", "success");
