@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // progressView.ts — logique d'affichage pure (sans Svelte, sans Tauri).
 // Issue de l'ancien ProgressPanel.svelte ; partagée par ProgressStrip,
-// StatusBar et ProgressStrip, et testable seule (voir tests/progressView.test.ts).
+// FilesSummary, FileToolbar et ProgressStrip, et testable seule (voir tests/progressView.test.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import type {
   AppFile,

@@ -10,7 +10,7 @@
   import TopBar from "$components/TopBar.svelte";
   import FileToolbar from "$components/FileToolbar.svelte";
   import FileTable from "$components/FileTable.svelte";
-  import StatusBar from "$components/StatusBar.svelte";
+  import FilesSummary from "$components/FilesSummary.svelte";
   import ProgressStrip from "$components/ProgressStrip.svelte";
   import EncodingSettings from "$components/encoding/EncodingSettings.svelte"
   import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
@@ -81,16 +81,16 @@
         <div class="main-content" role="tabpanel" aria-label="Accueil">
           <div class="fileToolbar-slot"><FileToolbar /></div>
           <section class="filetable-slot">
-            <div class="section-label mb-1">
-              Fichiers
-              {#if encoder.files.length > 0}
-                <span class="text-accent ml-1"><Num value={encoder.files.length} /></span>
-              {/if}
+            <div class="files-head mb-1">
+              <span class="section-label">
+                Fichiers
+                {#if encoder.files.length > 0}
+                  <span class="text-accent ml-1"><Num value={encoder.files.length} /></span>
+                {/if}
+              </span>
+              <FilesSummary {activeTab} />
             </div>
             <div class="filetable-wrap"><FileTable /></div>
-            <div class="status-pack">
-              <StatusBar {activeTab} onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
-            </div>
           </section>
         </div>
 
@@ -180,16 +180,16 @@
     overflow: hidden;
   }
   .fileToolbar-slot  { flex: 0 0 auto; }
-  /* Barre d'état sous la FileToolbar */
-  .status-pack {
+  /* Ligne « Fichiers N » + résumé de la liste (ex-barre d'état) */
+  .files-head {
     flex: 0 0 auto;
     display: flex;
-    flex-direction: column;
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    margin: 6px 0 0 0;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 0 2px;
   }
+  .files-head .section-label { flex-shrink: 0; }
   .progress-dock {
     display: flex;
     align-items: stretch;

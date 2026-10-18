@@ -4,6 +4,7 @@
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { audioSummary, videoSummary } from "$lib/stores/encoding/progressView";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
@@ -49,6 +50,17 @@
     if (!id) return "Personnalisé";
     return allPresets.find((p) => p.id === id)?.label ?? "Personnalisé";
   });
+
+  // Résumé des réglages d'encodage (ex-barre d'état) : pied du menu, ouvre l'onglet Encodage.
+  let settingsSummary = $derived([
+    { label: "Vidéo", val: videoSummary(encoder.videoMode, encoder.crf, encoder.preset) },
+    { label: "Audio", val: audioSummary(encoder.audioCodecRules, encoder.audioBitrate) },
+    { label: "Conteneur", val: (encoder.container ?? "mkv").toUpperCase() },
+    { label: "Sous-titres", val: String(encoder.subExtractFormat) },
+  ]);
+  function openEncodingTab() {
+    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "goto-tab-2" }));
+  }
 
   /** Libellé du préréglage fixe, utilisé quand un mode automatique ne trouve aucune correspondance. */
   let fallbackLabel = $derived(
@@ -348,6 +360,17 @@
                     {/if}
                   </Popover.CloseTrigger>
                 {/each}
+                <Popover.CloseTrigger
+                  onclick={openEncodingTab}
+                  class="history-item preset-item preset-settings"
+                  title={settingsSummary.map((x) => `${x.label} : ${x.val}`).join("\n")}
+                >
+                  <SlidersHorizontal class="preset-item-icon" />
+                  <span class="preset-item-text">
+                    <span class="preset-item-label">Réglages d'encodage…</span>
+                    <span class="preset-item-hint">{settingsSummary.map((x) => x.val).join(" · ")}</span>
+                  </span>
+                </Popover.CloseTrigger>
                 <p class="preset-shortcut">
                   {withShortcut("Changer de préréglage", "cycle-preset")}
                 </p>
@@ -872,6 +895,12 @@
     border-top: 1px solid var(--color-border);
     padding-top: 4px;
   }
+  :global(.preset-settings) {
+    margin-top: 2px;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0 0 var(--r-ctl) var(--r-ctl);
+  }
+  :global(.preset-settings .preset-item-hint) { max-width: 150px; }
   .preset-item-label {
     flex: 1;
     min-width: 0;

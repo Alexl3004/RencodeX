@@ -178,7 +178,7 @@ RencodeX/
 ├── src/
 │   ├── routes/                   # +layout.svelte/.ts · +page.svelte (shell, onglets, navigation)
 │   ├── ui/                       # Composants (alias $components)
-│   │   ├── TopBar · FileToolbar · FileTable · ProgressStrip · StatusBar · OutputDirPicker
+│   │   ├── TopBar · FileToolbar · FileTable · ProgressStrip · FilesSummary · OutputDirPicker
 │   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle · ToastNotif
 │   │   ├── Log/LogConsole · menus/FileContextMenu · popovers/LangSelector · fileTable/*
 │   │   ├── modals/    FileInfoModal · FileFfmpegModal · FileLangModal · FileRenameModal · ThumbnailModal
