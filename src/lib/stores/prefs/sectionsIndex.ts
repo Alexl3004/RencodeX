@@ -109,7 +109,7 @@ export const RENAMING_INDEX: RenamingEntry[] = [
 
   // ── Résultat › Aperçu ──────────────────────────────────────────────────
   { tab: "preview", label: "Aperçu du nom", section: "Résultat › Aperçu", keywords: "nom généré série film" },
-  { tab: "preview", label: "Tester un nom de fichier brut", section: "Résultat › Aperçu", anchor: "TEST DE NOM", keywords: "coller nom suggéré backend" },
+  { tab: "preview", label: "Tester un nom de fichier brut", section: "Résultat › Aperçu", keywords: "coller nom suggéré backend" },
 ];
 
 export function searchEncoding(query: string, limit = 8): EncodingEntry[] {

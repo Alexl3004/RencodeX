@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Field } from "$components/base";
+  import { Badge, Field, Note, SettingGroup, SettingPage, SettingRow } from "$components/base";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatSeasonEpisode } from "$lib/stores/naming";
@@ -141,307 +141,114 @@
   );
 </script>
 
-<section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">Aperçu du nom</h2>
-      <p class="section-desc">
-        Nom de fichier généré avec les paramètres actuels sur un exemple fictif.
-      </p>
-    </div>
-  </header>
-
-  <!-- Test de nom en direct -->
-  <div class="test-box">
-    <div class="pnb-label">TEST DE NOM · COLLER UN NOM DE FICHIER BRUT</div>
-    <Field size="lg" mono class="w-full"
-      bind:value={testInput}
-      placeholder="ex : [SubsPlease] Show Name - 05 (1080p) [ABCD1234].mkv"
-      spellcheck="false"
-      autocomplete="off"
-    />
-
-    {#if testError}
-      <div class="test-error">{testError}</div>
-    {:else if testCleaned}
-      <div class="test-result" class:test-result--loading={testLoading}>
-        <div class="pnb-label" style="margin-top:14px;">
-          RÉSULTAT DE clean_filename
-        </div>
-        <div class="test-fields">
-          {#each testFields as f}
-            <div class="pp-row">
-              <span class="pp-key">{f.key}</span>
-              <span class="pp-val" class:pp-val--empty={!f.val}>{f.val || "—"}</span>
-            </div>
-          {/each}
-        </div>
-
-        <div class="pnb-label" style="margin-top:14px;">NOM SUGGÉRÉ (BACKEND)</div>
-        <div class="pnb-name">{testCleaned.suggested || "—"}</div>
-
-        <div class="pnb-label" style="margin-top:14px;">
-          NOM FINAL · RÉGLAGES ACTUELS (SANS PISTES)
-        </div>
-        <div class="pnb-name">{testFinalName || "—"}</div>
-      </div>
-    {:else if testInput.trim() === ""}
-      <p class="test-hint">
-        Le résultat utilise la liste de groupes de release actuelle du
-        backend : un groupe encore présent dans « Titre » n'est pas reconnu.
-      </p>
-    {/if}
-  </div>
-
-  <!-- Noms générés -->
-  <div class="preview-name-box">
-    <div class="pnb-label">SÉRIE · NOM GÉNÉRÉ</div>
-    <div class="pnb-name">{previewSeries}</div>
-    <div class="pnb-label" style="margin-top:14px;">FILM · AVEC ANNÉE</div>
-    <div class="pnb-name">{previewMovie}</div>
-  </div>
-
-  <!-- Tags actifs/inactifs -->
-  <div class="preview-tags-grid">
-    {#each tagOrder as id}
-      {@const disabled = disabledTags.has(id)}
-      <div class="ptg-item {disabled ? 'ptg-item--off' : ''}">
-        <span class="ptg-dot {disabled ? 'ptg-dot--off' : ''}"></span>
-        <span class="ptg-name">{TAG_LABELS[id]}</span>
-        {#if id === "team" && team}
-          <span class="ptg-val">{team}</span>
+<SettingPage title="Aperçu du nom" description="Nom de fichier généré avec les paramètres actuels sur un exemple fictif.">
+  <SettingGroup
+    title="Tester un nom de fichier brut"
+    description="Collez un nom de fichier : le résultat utilise la liste de groupes de release actuelle du backend."
+  >
+    <SettingRow title="Nom de fichier brut" for="pv-test-input" stacked>
+      <Field
+        id="pv-test-input"
+        size="lg"
+        mono
+        class="w-full"
+        bind:value={testInput}
+        placeholder="ex : [SubsPlease] Show Name - 05 (1080p) [ABCD1234].mkv"
+        spellcheck="false"
+        autocomplete="off"
+      />
+      {#snippet below()}
+        {#if testError}
+          <p class="test-error font-mono" role="alert">{testError}</p>
+        {:else if testInput.trim() === ""}
+          <Note>Un groupe encore présent dans « Titre » n'est pas reconnu : ajoutez-le dans l'onglet Exclusions.</Note>
         {/if}
-      </div>
-    {/each}
-  </div>
+      {/snippet}
+    </SettingRow>
+  </SettingGroup>
 
-  <!-- Récap des paramètres -->
-  <div class="preview-params">
-    <div class="pp-row">
-      <span class="pp-key">Résolution</span>
-      <span class="pp-val">{resCase === "upper" ? "1080P" : "1080p"}</span>
+  {#if testCleaned && !testError}
+    <SettingGroup title="Résultat de clean_filename" class={testLoading ? "opacity-60" : ""}>
+      {#each testFields as f (f.key)}
+        <SettingRow title={f.key}>
+          <span class={["val font-mono", !f.val && "val--empty"]}>{f.val || "—"}</span>
+        </SettingRow>
+      {/each}
+      <SettingRow title="Nom suggéré (backend)" stacked>
+        <div class="name font-mono">{testCleaned.suggested || "—"}</div>
+      </SettingRow>
+      <SettingRow title="Nom final" description="Réglages actuels, sans pistes." stacked>
+        <div class="name font-mono">{testFinalName || "—"}</div>
+      </SettingRow>
+    </SettingGroup>
+  {/if}
+
+  <SettingGroup title="Noms générés">
+    <SettingRow title="Série" stacked>
+      <div class="name font-mono">{previewSeries}</div>
+    </SettingRow>
+    <SettingRow title="Film" description="Avec l'année." stacked>
+      <div class="name font-mono">{previewMovie}</div>
+    </SettingRow>
+  </SettingGroup>
+
+  <SettingGroup title="Tags actifs" description="Les tags désactivés sont barrés." padded>
+    <div class="tags">
+      {#each tagOrder as id (id)}
+        {@const disabled = disabledTags.has(id)}
+        <Badge tone={disabled ? "off" : "on"} class={disabled ? "tag--off" : ""}>
+          {TAG_LABELS[id]}{#if id === "team" && team}<span class="tag-val font-mono">{team}</span>{/if}
+        </Badge>
+      {/each}
     </div>
-    <div class="pp-row">
-      <span class="pp-key">Casse titre</span>
-      <span class="pp-val"
-        >{TITLE_CASE_OPTIONS.find((o) => o.value === titleCase)?.label ??
-          titleCase}</span
-      >
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">S/E format</span>
-      <span class="pp-val">{formatSeasonEpisode("S03E01", seFormat)}</span>
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">Épisode sans saison</span>
-      <span class="pp-val">{formatSeasonEpisode("E1180", seFormat, epFormat)}</span>
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">(Japanese ver.)</span>
-      <span class="pp-val">{japVer ? "Inclus" : "Exclus"}</span>
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">Codec</span>
-      <span class="pp-val">{codecFmt}</span>
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">Source BluRay</span>
-      <span class="pp-val"
-        >{{ original: "BluRay", upper: "BLURAY", lower: "bluray" }[
-          sourceCase
-        ]}</span
-      >
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">Source WEB</span>
-      <span class="pp-val"
-        >{{ "WEB-DL": "WEB-DL", WEBDL: "WEBDL", "Web-DL": "Web-DL" }[
-          webSourceFmt
-        ]}</span
-      >
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">Séparateur</span>
-      <span class="pp-val"
-        >{{ " ": "Espace", ".": "Point", _: "Underscore" }[tagSep]}</span
-      >
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">Provider</span>
-      <span class="pp-val"
-        >{{ original: "AMZN", upper: "AMZN", lower: "amzn", hidden: "Masqué" }[provCase]}</span
-      >
-    </div>
-    <div class="pp-row">
-      <span class="pp-key">Année film</span>
-      <span class="pp-val">{yearFormat === "parentheses" ? "(2024)" : "2024"}</span>
-    </div>
+  </SettingGroup>
+
+  <SettingGroup title="Réglages appliqués">
+    <SettingRow title="Résolution"><span class="val font-mono">{resCase === "upper" ? "1080P" : "1080p"}</span></SettingRow>
+    <SettingRow title="Casse titre">
+      <span class="val">{TITLE_CASE_OPTIONS.find((o) => o.value === titleCase)?.label ?? titleCase}</span>
+    </SettingRow>
+    <SettingRow title="S/E format"><span class="val font-mono">{formatSeasonEpisode("S03E01", seFormat)}</span></SettingRow>
+    <SettingRow title="Épisode sans saison">
+      <span class="val font-mono">{formatSeasonEpisode("E1180", seFormat, epFormat)}</span>
+    </SettingRow>
+    <SettingRow title="(Japanese ver.)"><span class="val">{japVer ? "Inclus" : "Exclus"}</span></SettingRow>
+    <SettingRow title="Codec"><span class="val font-mono">{codecFmt}</span></SettingRow>
+    <SettingRow title="Source BluRay">
+      <span class="val font-mono">{{ original: "BluRay", upper: "BLURAY", lower: "bluray" }[sourceCase]}</span>
+    </SettingRow>
+    <SettingRow title="Source WEB">
+      <span class="val font-mono">{{ "WEB-DL": "WEB-DL", WEBDL: "WEBDL", "Web-DL": "Web-DL" }[webSourceFmt]}</span>
+    </SettingRow>
+    <SettingRow title="Séparateur">
+      <span class="val">{{ " ": "Espace", ".": "Point", _: "Underscore" }[tagSep]}</span>
+    </SettingRow>
+    <SettingRow title="Provider">
+      <span class="val font-mono">{{ original: "AMZN", upper: "AMZN", lower: "amzn", hidden: "Masqué" }[provCase]}</span>
+    </SettingRow>
+    <SettingRow title="Année film"><span class="val font-mono">{yearFormat === "parentheses" ? "(2024)" : "2024"}</span></SettingRow>
     {#if team}
-      <div class="pp-row">
-        <span class="pp-key">Team</span>
-        <span class="pp-val">{team}</span>
-      </div>
+      <SettingRow title="Team"><span class="val font-mono">{team}</span></SettingRow>
     {/if}
-  </div>
-</section>
+  </SettingGroup>
+</SettingPage>
 
 <style>
-  .content-section {
-    padding: 28px 24px;
-  }
-  .section-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 24px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
-  }
-  .section-desc {
+  .val { font-size: var(--fs-sm); color: var(--color-text); }
+  .val--empty { color: var(--color-subtext2); }
+  .name {
+    width: 100%;
+    padding: var(--sp-4) var(--sp-5);
     font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 380px;
-    margin: 0;
-  }
-
-  .test-box {
-    padding: 18px 20px;
-    border-radius: var(--radius-sm);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    margin-bottom: 20px;
-  }
-  .test-result {
-    transition: opacity calc(0.12s * var(--motion-scale, 1));
-  }
-  .test-result--loading {
-    opacity: 0.6;
-  }
-  .test-fields {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  .test-hint {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
     line-height: 1.5;
-    margin: 10px 0 0;
-  }
-  .test-error {
-    margin-top: 12px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-danger);
-    word-break: break-all;
-  }
-  .pp-val--empty {
-    color: var(--color-subtext2);
-    font-weight: 400;
-  }
-
-  .preview-name-box {
-    padding: 18px 20px;
-    border-radius: var(--radius-sm);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    margin-bottom: 20px;
-  }
-  .pnb-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    margin-bottom: 8px;
-  }
-  .pnb-name {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    font-weight: 600;
     color: var(--color-text);
-    line-height: 1.5;
     word-break: break-all;
-  }
-
-  .preview-tags-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 20px;
-  }
-  .ptg-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 9px;
+    background: var(--color-field);
+    border: 1px solid var(--color-border2);
     border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    transition: opacity calc(0.15s * var(--motion-scale, 1));
   }
-  .ptg-item--off {
-    opacity: 0.35;
-    text-decoration: line-through;
-  }
-  .ptg-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    flex-shrink: 0;
-  }
-  .ptg-dot--off {
-    background: var(--color-subtext2);
-  }
-  .ptg-name {
-    font-size: var(--fs-xs);
-  }
-  .ptg-val {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    padding: 1px 5px;
-    border-radius: 3px;
-  }
-
-  .preview-params {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  .pp-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 9px 14px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .pp-row:last-child {
-    border-bottom: none;
-  }
-  .pp-key {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-  }
-  .pp-val {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--color-text);
-  }
+  .test-error { margin: 0; font-size: var(--fs-xs); color: var(--color-danger); word-break: break-all; }
+  .tags { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+  .tags :global(.tag--off) { text-decoration: line-through; }
+  .tag-val { margin-left: var(--sp-3); color: var(--color-subtext); }
 </style>

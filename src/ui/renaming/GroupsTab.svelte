@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { Users, Tag, Tv, Disc3 } from "@lucide/svelte";
+  import { Button, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
   import { onMount } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,
@@ -163,254 +164,62 @@
 
   onMount(load);
 
-  // ── Navigation clavier (flèches gauche / droite sur la barre d'onglets) ─────
-
-  function onTabKeydown(e: KeyboardEvent) {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    e.preventDefault();
-    const i = MODES.findIndex((m) => m.id === mode);
-    const next = (i + (e.key === "ArrowRight" ? 1 : -1) + MODES.length) % MODES.length;
-    mode = MODES[next].id;
-    document.getElementById(`excl-tab-${mode}`)?.focus();
-  }
-
   let active = $derived(MODES.find((m) => m.id === mode)!);
 </script>
 
-<div class="tab">
-  <!-- ── En-tête ─────────────────────────────────────────────────────────── -->
-  <header class="head">
-    <div class="head-left">
-      <div class="head-accent"></div>
-      <div class="head-text">
-        <h2>Exclusions</h2>
-        <p>
-          Éléments retirés du titre quand un fichier est analysé. Choisissez le
-          type d'élément à gérer, puis ajoutez ceux qui manquent.
-        </p>
-      </div>
-    </div>
-  </header>
+<SettingPage
+  title="Exclusions"
+  description="Éléments retirés du titre quand un fichier est analysé. Choisissez le type d'élément à gérer, puis ajoutez ceux qui manquent."
+>
+  <SettingGroup title="Type d'élément">
+    <SettingRow title="Éléments à gérer" description="Exemples : {active.sample}">
+      <Segmented
+        options={MODES.map((m) => ({
+          id: m.id,
+          label: m.label,
+          hint: !loading && counts[m.id] > 0 ? `+${counts[m.id]}` : undefined,
+        }))}
+        value={mode}
+        onchange={(id) => (mode = id)}
+        label="Type d'exclusion"
+      />
+    </SettingRow>
+  </SettingGroup>
 
-  <div
-    class="mode-tabs"
-    role="tablist"
-    aria-label="Type d'exclusion"
-    tabindex="-1"
-    onkeydown={onTabKeydown}
-  >
-    {#each MODES as m (m.id)}
-      {@const selected = mode === m.id}
-      <button
-        type="button"
-        role="tab"
-        id={`excl-tab-${m.id}`}
-        aria-selected={selected}
-        aria-controls="excl-panel"
-        tabindex={selected ? 0 : -1}
-        class="mode-tab"
-        class:mode-tab--active={selected}
-        onclick={() => (mode = m.id)}
-      >
-        <span class="mode-tab-icon"><m.icon class="ico" /></span>
-        <span class="mode-tab-text">
-          <span class="mode-tab-label">
-            {m.label}
-            {#if !loading && counts[m.id] > 0}
-              <span class="mode-tab-badge" title="Ajouts personnalisés">+{counts[m.id]}</span>
-            {/if}
-          </span>
-          <span class="mode-tab-sample">{m.sample}</span>
-        </span>
-      </button>
-    {/each}
-  </div>
-
-  <div id="excl-panel" role="tabpanel" aria-labelledby={`excl-tab-${mode}`}>
-    {#if loading}
+  {#if loading}
+    <SettingGroup title="Chargement" padded>
       <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
         {#each [72, 55, 84, 63, 48] as w}
           <span class="skeleton" style="height: 28px; width: {w}%;" aria-hidden="true"></span>
         {/each}
       </div>
-    {:else if loadError}
-      <div class="info-callout info-callout--error">
-        Impossible de charger la liste : {loadError}
-        <button type="button" class="link-btn" onclick={load}>Réessayer</button>
-      </div>
-    {:else}
-      {#key mode}
-        {#if mode === "groups"}
-          <ExclusionList config={active.config!} builtin={gBuiltin} bind:custom={gCustom} />
-        {:else if mode === "tags"}
-          <ExclusionList
-            config={active.config!}
-            builtin={tBuiltin}
-            bind:custom={tCustom}
-            bind:disabled={tDisabled}
-          />
-        {:else if mode === "providers"}
-          <ExclusionList
-            config={active.config!}
-            builtin={pBuiltin}
-            bind:custom={pCustom}
-            bind:disabled={pDisabled}
-          />
-        {:else}
-          <SourceList bind:data={sData} />
-        {/if}
-      {/key}
-    {/if}
-  </div>
-</div>
-
-<style>
-  .tab {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 20px 22px 28px;
-    color: var(--color-text);
-  }
-
-  /* ── En-tête ───────────────────────────────────────────────────────────── */
-  .head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .head-left {
-    display: flex;
-    gap: 10px;
-    min-width: 0;
-  }
-  .head-accent {
-    width: 3px;
-    border-radius: 2px;
-    background: var(--color-accent);
-    flex-shrink: 0;
-  }
-  h2 {
-    margin: 0 0 4px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-  }
-  .head-text p {
-    margin: 0;
-    font-size: var(--fs-xs);
-    line-height: 1.55;
-    color: var(--color-subtext);
-    max-width: 64ch;
-  }
-  :global(.ico) {
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
-  }
-
-  /* ── Barre d'onglets ── */
-  .mode-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .mode-tab {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    min-width: 0;
-    padding: 10px 12px;
-    text-align: left;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
-  }
-  .mode-tab:hover {
-    border-color: var(--color-subtext);
-    color: var(--color-text);
-  }
-  .mode-tab:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
-  .mode-tab--active {
-    border-color: var(--color-subtext);
-    background: var(--color-panel2);
-    color: var(--color-text);
-  }
-  .mode-tab-icon {
-    display: inline-flex;
-    margin-top: 1px;
-    color: var(--color-subtext);
-  }
-  .mode-tab--active .mode-tab-icon {
-    color: var(--color-accent);
-  }
-  .mode-tab-text {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-  .mode-tab-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-  }
-  .mode-tab-badge {
-    margin-left: 4px;
-    padding: 0 5px;
-    border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 400;
-    line-height: 14px;
-    color: var(--color-subtext);
-  }
-  .mode-tab-sample {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  @media (max-width: 720px) {
-    .mode-tabs {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* ── États chargement / erreur ── */
-  .info-callout {
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.5;
-  }
-  .info-callout--error {
-    border-color: var(--color-danger);
-    color: var(--color-danger);
-  }
-  .link-btn {
-    margin-left: 8px;
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--color-text);
-    text-decoration: underline;
-    cursor: pointer;
-    font-size: inherit;
-  }
-</style>
+    </SettingGroup>
+  {:else if loadError}
+    <Note tone="warn">
+      Impossible de charger la liste : {loadError}
+      <Button size="sm" onclick={load}>Réessayer</Button>
+    </Note>
+  {:else}
+    {#key mode}
+      {#if mode === "groups"}
+        <ExclusionList config={active.config!} builtin={gBuiltin} bind:custom={gCustom} />
+      {:else if mode === "tags"}
+        <ExclusionList
+          config={active.config!}
+          builtin={tBuiltin}
+          bind:custom={tCustom}
+          bind:disabled={tDisabled}
+        />
+      {:else if mode === "providers"}
+        <ExclusionList
+          config={active.config!}
+          builtin={pBuiltin}
+          bind:custom={pCustom}
+          bind:disabled={pDisabled}
+        />
+      {:else}
+        <SourceList bind:data={sData} />
+      {/if}
+    {/key}
+  {/if}
+</SettingPage>

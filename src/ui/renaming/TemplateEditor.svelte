@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Field } from "$components/base";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
   import { tick, untrack } from "svelte";
   import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -252,399 +252,213 @@
   });
 </script>
 
-<section class="te">
-  <header class="te-head">
-    <div>
-      <h2 class="te-title">Template de nommage</h2>
-      <p class="te-sub">
-        Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un.
-        La casse et le séparateur de l'onglet Format s'appliquent toujours.
-      </p>
-    </div>
-
-    <label class="te-switch">
-      <input
-        type="checkbox"
-        checked={encoder.useTemplate}
-        onchange={(e) => encoder.setUseTemplate(e.currentTarget.checked)}
-      />
-      <span class="te-switch-track" aria-hidden="true"></span>
-      <span class="te-switch-label">{encoder.useTemplate ? "Activé" : "Désactivé"}</span>
-    </label>
-  </header>
-
-  <p class="te-note">
-    {#if encoder.useTemplate}
-      Template actif : ce réglage remplace l'ordre et l'activation des tags de l'onglet Tags.
-    {:else}
-      Template désactivé : les noms suivent l'onglet Tags. Activez le switch ci-dessus pour l'appliquer.
-    {/if}
-  </p>
-
-  <div class="te-tabs" role="tablist" aria-label="Type de média">
-    {#each KINDS as kind}
-      <button
-        type="button"
-        role="tab"
-        class="te-tab"
-        class:te-tab--active={activeKind === kind}
-        aria-selected={activeKind === kind}
-        onclick={() => selectKind(kind)}
-      >
-        {MEDIA_KIND_LABELS[kind]}
-      </button>
-    {/each}
-  </div>
-
-  <!-- Aperçu -->
-  <div class="te-preview">
-    <div class="te-label">Aperçu · {MEDIA_KIND_LABELS[activeKind]}</div>
-    <div class="te-preview-name" class:te-preview-name--empty={!preview}>
-      {preview || "Nom vide"}<span class="te-ext">.mkv</span>
-    </div>
-  </div>
-
-  <!-- Blocs actifs (glisser pour réordonner) -->
-  <div class="te-field">
-    <div class="te-label" id="te-seq-label">
-      Blocs actifs · glisser, ou ← → sur un bloc sélectionné
-    </div>
-    <div
-      class="te-seq"
-      class:te-seq--dragging={dragIdx !== null}
-      role="list"
-      aria-labelledby="te-seq-label"
-      bind:this={seqEl}
+<SettingPage
+  title="Template de nommage"
+  description="Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un. La casse et le séparateur de l'onglet Format s'appliquent toujours."
+>
+  <SettingGroup title="Activation">
+    <SettingRow
+      title="Utiliser le template"
+      description={encoder.useTemplate
+        ? "Template actif : il remplace l'ordre et l'activation des tags de l'onglet Tags."
+        : "Template désactivé : les noms suivent l'onglet Tags."}
     >
-      {#each tokens as t, i (t.id)}
-        {@const pure = isPureVar(t.text)}
-        <div
-          class="te-tok"
-          class:te-tok--drag={dragIdx === i}
-          role="listitem"
-          data-tok={i}
-        >
-          <button
-            type="button"
-            class="te-tok-body"
-            title={pure
-              ? (TEMPLATE_VARIABLES.find((v) => v.token === t.text)?.label ?? t.text)
-              : t.text}
-            aria-label="{t.text} : glisser ou utiliser les flèches gauche et droite pour déplacer"
-            onpointerdown={(e) => startDrag(e, i)}
-            onkeydown={(e) => onTokKey(e, i)}
-          >
-            <GripVertical class="w-3 h-3" />
-            <span class="te-tok-text">{t.text}</span>
-          </button>
-          <button
-            type="button"
-            class="te-tok-toggle"
-            aria-label={pure ? `Désactiver ${t.text}` : `Supprimer ${t.text}`}
-            title={pure ? "Désactiver" : "Supprimer"}
-            onclick={() => removeToken(i)}
-          >
-            {#if pure}
-              <span class="te-dot"></span>
-            {:else}
-              <X class="w-3 h-3" />
-            {/if}
-          </button>
-        </div>
-      {/each}
-      {#if tokens.length === 0}
-        <p class="te-empty">Template vide : activez un tag ci-dessous.</p>
-      {/if}
-    </div>
-  </div>
+      <Switch
+        checked={encoder.useTemplate}
+        onchange={(v) => encoder.setUseTemplate(v)}
+        label="Utiliser le template"
+      />
+    </SettingRow>
+  </SettingGroup>
 
-  <!-- Tags disponibles + texte libre : une seule zone d'ajout -->
-  <div class="te-field">
-    <div class="te-label" id="te-pool-label">Ajouter · cliquer sur un tag, ou un texte libre à droite</div>
-    <div class="te-pool" role="group" aria-labelledby="te-pool-label">
-      {#each inactiveVars as v (v.id)}
-        <button
-          type="button"
-          class="te-tok te-tok--off"
-          title={v.label}
-          onclick={() => activateVar(v.id)}
-        >
-          <span class="te-dot te-dot--off"></span>
-          <span class="te-tok-text">{v.token}</span>
-        </button>
-      {/each}
+  <SettingGroup title="Modèle" description="Un template par type de média.">
+    <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
+      <Segmented
+        options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
+        value={activeKind}
+        onchange={selectKind}
+        label="Type de média"
+      />
+    </SettingRow>
 
-      {#if addingBlock}
-        <span class="te-add-inline">
-          <Field size="sm" mono class="w-28"
-            placeholder="ex : - ou [team]"
-            spellcheck="false"
-            autocomplete="off"
-            bind:el={newBlockEl}
-            bind:value={newBlock}
-            onkeydown={(e) => {
-              if (e.key === "Enter") { e.preventDefault(); addBlocks(); }
-              if (e.key === "Escape") { e.preventDefault(); addingBlock = false; newBlock = ""; }
-            }}
-            onblur={() => { if (!newBlock.trim()) addingBlock = false; }}
-          />
-          <button type="button" class="te-tok" onclick={addBlocks} disabled={!newBlock.trim()} aria-label="Ajouter ce bloc">
+    <SettingRow title="Aperçu" description="Rendu du template, qu'il soit actif ou non." stacked>
+      <div class="te-preview-name font-mono" class:te-preview-name--empty={!preview}>
+        {preview || "Nom vide"}<span class="te-ext">.mkv</span>
+      </div>
+    </SettingRow>
+
+    <SettingRow title="Blocs actifs" description="Glisser, ou ← → sur un bloc sélectionné." stacked>
+      <div
+        class="te-seq"
+        class:te-seq--dragging={dragIdx !== null}
+        role="list"
+        aria-label="Blocs actifs"
+        bind:this={seqEl}
+      >
+        {#each tokens as t, i (t.id)}
+          {@const pure = isPureVar(t.text)}
+          <div class="te-tok" class:te-tok--drag={dragIdx === i} role="listitem" data-tok={i}>
+            <button
+              type="button"
+              class="te-tok-body"
+              title={pure ? (TEMPLATE_VARIABLES.find((v) => v.token === t.text)?.label ?? t.text) : t.text}
+              aria-label="{t.text} : glisser ou utiliser les flèches gauche et droite pour déplacer"
+              onpointerdown={(e) => startDrag(e, i)}
+              onkeydown={(e) => onTokKey(e, i)}
+            >
+              <GripVertical class="w-3 h-3" />
+              <span class="te-tok-text">{t.text}</span>
+            </button>
+            <button
+              type="button"
+              class="te-tok-toggle"
+              aria-label={pure ? `Désactiver ${t.text}` : `Supprimer ${t.text}`}
+              title={pure ? "Désactiver" : "Supprimer"}
+              onclick={() => removeToken(i)}
+            >
+              {#if pure}
+                <span class="te-dot"></span>
+              {:else}
+                <X class="w-3 h-3" />
+              {/if}
+            </button>
+          </div>
+        {/each}
+        {#if tokens.length === 0}
+          <p class="te-empty">Template vide : activez un tag ci-dessous.</p>
+        {/if}
+      </div>
+    </SettingRow>
+
+    <SettingRow title="Ajouter un bloc" description="Cliquez sur un tag, ou ajoutez un texte libre." stacked>
+      <div class="te-pool" role="group" aria-label="Blocs disponibles">
+        {#each inactiveVars as v (v.id)}
+          <button type="button" class="te-tok te-tok--off" title={v.label} onclick={() => activateVar(v.id)}>
+            <span class="te-dot te-dot--off"></span>
+            <span class="te-tok-text">{v.token}</span>
+          </button>
+        {/each}
+
+        {#if addingBlock}
+          <span class="te-add-inline">
+            <Field
+              size="sm"
+              mono
+              class="w-28"
+              placeholder="ex : - ou [team]"
+              aria-label="Texte libre"
+              spellcheck="false"
+              autocomplete="off"
+              bind:el={newBlockEl}
+              bind:value={newBlock}
+              onkeydown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); addBlocks(); }
+                if (e.key === "Escape") { e.preventDefault(); addingBlock = false; newBlock = ""; }
+              }}
+              onblur={() => { if (!newBlock.trim()) addingBlock = false; }}
+            />
+            <Button size="sm" onclick={addBlocks} disabled={!newBlock.trim()} aria-label="Ajouter ce bloc">
+              <Plus class="w-3 h-3" />
+            </Button>
+          </span>
+        {:else}
+          <button type="button" class="te-tok te-tok--add" onclick={openAddBlock}>
             <Plus class="w-3 h-3" />
+            <span class="te-tok-text">Texte libre</span>
           </button>
-        </span>
-      {:else}
-        <button type="button" class="te-tok te-tok--add" onclick={openAddBlock}>
-          <Plus class="w-3 h-3" />
-          <span class="te-tok-text">Texte libre</span>
-        </button>
-      {/if}
-    </div>
-  </div>
+        {/if}
+      </div>
+    </SettingRow>
+  </SettingGroup>
 
-  <!-- Aide rapide : essentiel seulement, l'édition texte est repliée ci-dessous -->
-  <ul class="te-help">
-    <li>Une variable vide disparaît avec les <code>()</code> / <code>[]</code> qui l'entourent.</li>
-    <li>« Film » = pas de saison/épisode ; « Anime » = 1ʳᵉ piste audio japonaise.</li>
-  </ul>
-
-  <!-- Mode avancé : repliable, pour l'édition texte directe (rarement nécessaire) -->
-  <details class="te-advanced">
-    <summary class="te-label">Éditer en texte brut (avancé)</summary>
-    <div class="te-field te-advanced-body">
+  <SettingGroup title="Édition avancée">
+    <SettingRow
+      title="Éditer le template en texte brut"
+      description="Variables entre accolades, par exemple {'{title}'} ou {'({year})'}. Rarement nécessaire."
+      for="te-input"
+      stacked
+    >
       <div class="te-row">
-        <Field size="lg" mono class="flex-1 min-w-0"
+        <Field
+          size="lg"
+          mono
+          class="flex-1 min-w-0"
           id="te-input"
           spellcheck="false"
           autocomplete="off"
           value={draft}
           oninput={onRawInput}
         />
-        <button
-          type="button"
-          class="te-btn"
-          onclick={resetKind}
-          disabled={isDefault}
-          title="Rétablir le template par défaut"
-        >
-          <RotateCcw class="w-3.5 h-3.5" />
-          Réinitialiser
-        </button>
+        <Button size="lg" onclick={resetKind} disabled={isDefault} title="Rétablir le template par défaut">
+          <RotateCcw class="ico" /> Réinitialiser
+        </Button>
       </div>
-
-      {#if unknownVars.length > 0}
-        <p class="te-warn" role="alert">
-          Variable{unknownVars.length > 1 ? "s" : ""} inconnue{unknownVars.length > 1 ? "s" : ""} :
-          {#each unknownVars as v, i}
-            <code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}
-          {/each}
-          : le texte sera conservé tel quel dans le nom.
-        </p>
-      {/if}
-
-      <p class="te-sub" style="margin-top: 8px;">
-        <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
-        Les caractères <code>{'< > : " / \\ | ? *'}</code> sont retirés automatiquement.
-      </p>
-    </div>
-  </details>
-</section>
+      {#snippet below()}
+        {#if unknownVars.length > 0}
+          <Note tone="warn">
+            Variable{unknownVars.length > 1 ? "s" : ""} inconnue{unknownVars.length > 1 ? "s" : ""} :
+            {#each unknownVars as v, i}<code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}{/each}
+            : le texte sera conservé tel quel dans le nom.
+          </Note>
+        {/if}
+        <Note>
+          <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
+          Les caractères <code>{'< > : " / \\ | ? *'}</code> sont retirés automatiquement. Une variable vide disparaît avec les
+          <code>()</code> / <code>[]</code> qui l'entourent.
+        </Note>
+      {/snippet}
+    </SettingRow>
+  </SettingGroup>
+</SettingPage>
 
 <style>
-  .te {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    padding: 28px 24px;
-    color: var(--color-text);
-  }
-
-  .te-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 16px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .te-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
-  }
-  .te-sub {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 420px;
-    margin: 0;
-  }
-
-  /* Interrupteur */
-  .te-switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    cursor: pointer;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .te-switch input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .te-switch-track {
-    position: relative;
-    width: 28px;
-    height: 16px;
-    border-radius: 8px;
-    background: var(--color-border);
-    transition: background calc(0.12s * var(--motion-scale, 1));
-  }
-  .te-switch-track::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--color-surface);
-    transition: transform calc(0.12s * var(--motion-scale, 1));
-  }
-  .te-switch input:checked + .te-switch-track {
-    background: var(--color-accent);
-  }
-  .te-switch input:checked + .te-switch-track::after {
-    transform: translateX(12px);
-  }
-  .te-switch input:focus-visible + .te-switch-track {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-
-  .te-note {
-    margin: 0;
-    padding: 8px 10px;
-    font-size: var(--fs-xs);
-    line-height: 1.5;
-    color: var(--color-subtext);
-    border-left: 2px solid var(--color-border);
-    background: color-mix(in srgb, var(--color-accent) 4%, transparent);
-  }
-
-  /* Onglets */
-  .te-tabs {
-    display: flex;
-    gap: 2px;
-    border-bottom: 1px solid var(--color-border);
-    margin-bottom: -4px;
-  }
-  .te-tab {
-    padding: 8px 14px;
-    background: transparent;
-    border: none;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .te-tab:hover {
-    color: var(--color-text);
-  }
-  .te-tab--active {
-    color: var(--color-text);
-    border-bottom-color: var(--color-accent);
-  }
-
-  .te-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    margin-bottom: 8px;
-  }
-  .te-field {
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* Aperçu */
-  .te-preview {
-    padding: 18px 20px;
-    border-radius: var(--radius-sm);
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-  }
-  .te-preview .te-label {
-    margin-bottom: 8px;
-  }
   .te-preview-name {
-    font-family: var(--font-mono), monospace;
+    width: 100%;
+    padding: var(--sp-4) var(--sp-5);
     font-size: var(--fs-sm);
     font-weight: 600;
     line-height: 1.5;
     word-break: break-all;
+    background: var(--color-field);
+    border: 1px solid var(--color-border2);
+    border-radius: var(--r-ctl);
   }
-  .te-preview-name--empty {
-    color: var(--color-subtext2);
-    font-weight: 400;
-    font-style: italic;
-  }
-  .te-ext {
-    color: var(--color-subtext2);
-    font-weight: 400;
-  }
+  .te-preview-name--empty { color: var(--color-subtext2); font-weight: 400; font-style: italic; }
+  .te-ext { color: var(--color-subtext2); font-weight: 400; }
 
   /* Blocs */
   .te-seq,
-  .te-pool {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
+  .te-pool { display: flex; flex-wrap: wrap; gap: var(--sp-3); width: 100%; }
   .te-seq {
     min-height: 36px;
-    padding: 8px;
-    border: 1px dashed var(--color-border);
-    border-radius: var(--radius-sm);
+    padding: var(--sp-4);
+    border: 1px dashed var(--color-border2);
+    border-radius: var(--r-ctl);
   }
-  .te-seq--dragging {
-    cursor: grabbing;
-    user-select: none;
-  }
+  .te-seq--dragging { cursor: grabbing; user-select: none; }
 
   .te-tok {
     display: inline-flex;
     align-items: stretch;
     border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
+    border: 1px solid var(--color-border2);
+    background: var(--color-field);
+    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
-    transition: opacity calc(0.15s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
+    transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease), border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .te-tok:hover {
-    border-color: color-mix(in srgb, var(--color-accent) 50%, var(--color-border));
-  }
-  .te-tok--drag {
-    opacity: 0.55;
-    border-color: var(--color-accent);
-  }
+  .te-tok:hover { border-color: var(--color-subtext2); }
+  .te-tok--drag { opacity: 0.55; border-color: var(--color-subtext); }
   .te-tok-body,
   .te-tok-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--sp-3);
     background: transparent;
     border: none;
     color: inherit;
-    font-family: var(--font-mono), monospace;
+    font-family: inherit;
     font-size: var(--fs-xs);
     cursor: pointer;
   }
@@ -654,153 +468,27 @@
     touch-action: none;
     user-select: none;
     color: var(--color-text);
-    border-radius: var(--r-ctl) 0 0 var(--radius-full);
   }
-  .te-tok-toggle {
-    padding: 4px 9px 4px 5px;
-    color: var(--color-subtext);
-    border-radius: 0 var(--radius-full) var(--radius-full) 0;
-  }
-  .te-tok-toggle:hover {
-    color: var(--color-text);
-  }
-  .te-tok-body:focus-visible, .te-tok-toggle:focus-visible, .te-tok--off:focus-visible, .te-tab:focus-visible, .te-btn:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
+  .te-tok-toggle { padding: 4px 9px 4px 5px; color: var(--color-subtext); }
+  .te-tok-toggle:hover { color: var(--color-text); }
 
-  .te-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    flex-shrink: 0;
-  }
-  .te-dot--off {
-    background: var(--color-subtext2);
-  }
+  .te-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text); flex-shrink: 0; }
+  .te-dot--off { background: var(--color-subtext2); }
 
-  /* Blocs inactifs : même rendu que les tags désactivés de l'onglet Aperçu */
-  .te-tok--off {
-    gap: 5px;
-    align-items: center;
-    padding: 4px 9px;
-    font-family: var(--font-mono), monospace;
-    opacity: 0.55;
-    cursor: pointer;
-  }
-  .te-tok--off .te-tok-text {
-    text-decoration: line-through;
-  }
-  .te-tok--off:hover {
-    opacity: 1;
-  }
+  /* Blocs inactifs */
+  .te-tok--off { gap: var(--sp-3); align-items: center; padding: 4px 9px; opacity: 0.6; cursor: pointer; }
+  .te-tok--off .te-tok-text { text-decoration: line-through; }
+  .te-tok--off:hover { opacity: 1; }
 
-  /* Chip "Texte libre" + champ inline */
-  .te-tok--add {
-    color: var(--color-subtext);
-    border-style: dashed;
-    background: transparent;
-  }
-  .te-tok--add:hover {
-    color: var(--color-text);
-    border-color: var(--color-accent);
-  }
-  .te-add-inline {
-    display: inline-flex;
-    align-items: stretch;
-    gap: 4px;
-  }
-  .te-add-inline .te-tok {
-    padding: 0 8px;
-    cursor: pointer;
-  }
+  /* « Texte libre » + champ inline */
+  .te-tok--add { gap: var(--sp-3); align-items: center; padding: 4px 9px; cursor: pointer; border-style: dashed; background: transparent; }
+  .te-tok--add:hover { color: var(--color-text); }
+  .te-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
 
-  /* Mode avancé (repliable) */
-  .te-advanced {
-    border-top: 1px solid var(--color-border);
-    padding-top: 12px;
-  }
-  .te-advanced summary {
-    cursor: pointer;
-    user-select: none;
-  }
-  .te-advanced summary:hover {
-    color: var(--color-text);
-  }
-  .te-advanced-body {
-    margin-top: 12px;
-  }
-
-  .te-empty {
-    margin: 0;
-    align-self: center;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-  }
-
-  /* Champs */
-  .te-row {
-    display: flex;
-    gap: 8px;
-  }
-  .te-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 12px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    background: transparent;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .te-btn:hover:not(:disabled) {
-    color: var(--color-text);
-    border-color: var(--color-accent);
-  }
-  .te-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  .te-warn {
-    margin: 8px 0 0;
-    font-size: var(--fs-xs);
-    line-height: 1.5;
-    color: var(--color-danger);
-  }
-  .te-warn code {
-    font-family: var(--font-mono), monospace;
-    font-weight: 600;
-  }
-
-  .te-help {
-    margin: 0;
-    padding-left: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: var(--fs-xs);
-    line-height: 1.6;
-    color: var(--color-subtext);
-  }
-  .te-help code {
-    font-family: var(--font-mono), monospace;
-    color: var(--color-text);
-  }
+  .te-empty { margin: 0; align-self: center; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .te-row { display: flex; gap: var(--sp-4); width: 100%; }
 
   @media (max-width: 640px) {
-    .te-head,
-    .te-row {
-      flex-direction: column;
-    }
-    .te-btn {
-      padding: 8px 12px;
-      justify-content: center;
-    }
+    .te-row { flex-direction: column; }
   }
 </style>

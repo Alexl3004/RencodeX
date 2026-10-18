@@ -570,3 +570,9 @@ html[data-m-pulse="off"] .prog-bar-fill::after { animation: none; display: none;
 html[data-motion="none"] .bar-fill::after,
 html[data-motion="none"] .prog-bar-fill::after { animation: none; display: none; }
 
+
+/* ── Icônes lucide : tailles utilitaires ─────────────────────────────
+   Avant le lot 10, ces deux classes n'existaient que par fuite de styles
+   `:global` des onglets de Nommage ; elles sont désormais définies ici. */
+.ico { width: 14px; height: 14px; flex-shrink: 0; }
+.ico-sm { width: 12px; height: 12px; flex-shrink: 0; }

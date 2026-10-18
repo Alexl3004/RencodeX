@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { Field } from "$components/base";
+  import { Button, Field, Note, SettingGroup } from "$components/base";
   import { listAnimate } from "$lib/actions/listAnimate";
   export type Segment = { text: string; removed?: boolean };
 
@@ -27,7 +27,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { toasts } from "$lib/stores/app/toasts.svelte";
-  import { Plus, X, Search, Lock, Check, ArrowRight } from "@lucide/svelte";
+  import { Plus, X, Search, Check, ArrowRight } from "@lucide/svelte";
 
   let {
     config,
@@ -130,10 +130,9 @@
   }
 </script>
 
-<div class="stack">
-  <!-- ── Comment ça marche ─────────────────────────────────────────────────── -->
-  <section class="card">
-    <div class="card-title">Comment ça marche</div>
+<!-- Fragment de groupes : à poser dans un <SettingPage>. -->
+<SettingGroup title="Comment ça marche" padded>
+  <div class="how">
     <p class="how-rule">{config.rule}</p>
     <div class="how-example" aria-label="Exemple avant et après nettoyage">
       <code class="ex ex--before">
@@ -144,101 +143,91 @@
       <ArrowRight class="ico how-arrow" />
       <code class="ex ex--after">{config.example.after}</code>
     </div>
-    {#if config.note}
-      <p class="hint">{config.note}</p>
-    {/if}
-  </section>
+    {#if config.note}<Note>{config.note}</Note>{/if}
+  </div>
+</SettingGroup>
 
-  <!-- ── Ajout ─────────────────────────────────────────────────────────────── -->
-  <section class="card">
-    <div class="card-title">Ajouter un {config.singular}</div>
+<SettingGroup
+  title="Ajouter un {config.singular}"
+  description="Insensible à la casse. S'applique aux fichiers ajoutés ensuite."
+  padded
+>
+  <div class="add">
     <div class="add-row">
-      <Field mono invalid={!!error} class="flex-1 min-w-0"
+      <Field
+        mono
+        invalid={!!error}
+        class="flex-1 min-w-0"
         bind:value={input}
         oninput={() => (error = "")}
         onkeydown={onKeydown}
         maxlength={config.maxLen + 2}
         placeholder={config.placeholder}
         aria-label={`Ajouter un ${config.singular}`}
-        aria-invalid={!!error}
         disabled={busy}
       />
-      <button
-        type="button"
-        class="btn btn--accent"
-        onclick={add}
-        disabled={busy || !input.trim()}
-      >
+      <Button variant="primary" onclick={add} disabled={busy || !input.trim()}>
         <Plus class="ico-sm" /> Ajouter
-      </button>
+      </Button>
     </div>
-    <p class={error ? "hint hint--error" : "hint"} role={error ? "alert" : undefined}>
-      {error || "Insensible à la casse. S'applique aux fichiers ajoutés ensuite."}
-    </p>
-  </section>
+    {#if error}<Note tone="warn">{error}</Note>{/if}
+  </div>
+</SettingGroup>
 
-  <!-- ── Ajouts de l'utilisateur ───────────────────────────────────────────── -->
-  <section class="card">
-    <div class="card-title">
-      Vos {config.plural} <span class="count">{custom.length}</span>
-    </div>
-    {#if custom.length === 0}
-      <div class="callout">
-        Aucun {config.singular} ajouté. Ajoutez ci-dessus ceux qui restent collés
-        au titre.
-      </div>
-    {:else}
-      <ul class="chip-list" use:listAnimate>
-        {#each custom as c (c)}
-          <li class="chip chip--custom">
-            <span>{c}</span>
-            <button
-              type="button"
-              class="chip-remove"
-              onclick={() => remove(c)}
-              disabled={busy}
-              aria-label={`Supprimer ${c}`}
-              title="Supprimer"
-            >
-              <X class="ico-sm" />
-            </button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
+<SettingGroup
+  title="Vos {config.plural}"
+  description={custom.length === 0 ? undefined : `${custom.length} ajouté${custom.length > 1 ? "s" : ""}`}
+  padded
+>
+  {#if custom.length === 0}
+    <Note>Aucun {config.singular} ajouté. Ajoutez ci-dessus ceux qui restent collés au titre.</Note>
+  {:else}
+    <ul class="chip-list" use:listAnimate>
+      {#each custom as c (c)}
+        <li class="chip chip--custom font-mono">
+          <span>{c}</span>
+          <button
+            type="button"
+            class="chip-remove"
+            onclick={() => remove(c)}
+            disabled={busy}
+            aria-label={`Supprimer ${c}`}
+            title="Supprimer"
+          >
+            <X class="ico-sm" />
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</SettingGroup>
 
-  <!-- ── Liste intégrée ────────────────────────────────────────────────────── -->
-  <section class="card">
-    <div class="card-head">
-      <div class="card-title">
-        {cap(config.plural)} intégrés
-        <span class="count">
-          {toggleable ? `${activeCount}/${uniqueBuiltin.length}` : uniqueBuiltin.length}
-        </span>
-      </div>
-      {#if !toggleable}
-        <span class="note"><Lock class="ico-sm inline-icon" /> Toujours retirés, non modifiable</span>
-      {/if}
-    </div>
-
+<SettingGroup
+  title="{cap(config.plural)} intégrés"
+  description={toggleable
+    ? `${activeCount}/${uniqueBuiltin.length} retirés du titre. Cliquez sur un élément pour le basculer.`
+    : `${uniqueBuiltin.length} éléments, toujours retirés du titre (non modifiable).`}
+  padded
+>
+  <div class="builtin">
     {#if toggleable}
       <div class="legend">
         <span class="legend-item">
-          <span class="chip chip--toggle chip--sample"><Check class="ico-sm" />ABC</span>
+          <span class="chip chip--toggle chip--sample font-mono"><Check class="ico-sm" />ABC</span>
           Retiré du titre
         </span>
         <span class="legend-item">
-          <span class="chip chip--toggle chip--off chip--sample">ABC</span>
+          <span class="chip chip--toggle chip--off chip--sample font-mono">ABC</span>
           Conservé dans le titre
         </span>
-        <span class="legend-hint">Cliquez sur un élément pour basculer.</span>
       </div>
     {/if}
 
     <div class="search-wrap">
       <Search class="ico-sm search-icon" />
-      <Field mono class="w-full"
+      <Field
+        mono
+        class="w-full"
         data-search-field
         bind:value={filter}
         placeholder="Filtrer la liste…"
@@ -257,7 +246,7 @@
               <li>
                 <button
                   type="button"
-                  class="chip chip--toggle"
+                  class="chip chip--toggle font-mono"
                   class:chip--off={off}
                   onclick={() => toggle(b)}
                   disabled={busy}
@@ -271,7 +260,7 @@
                 </button>
               </li>
             {:else}
-              <li class="chip">{b}</li>
+              <li class="chip font-mono">{b}</li>
             {/if}
           {/each}
         </ul>
@@ -279,116 +268,29 @@
     </div>
 
     {#if filter.trim()}
-      <p class="hint">
-        {displayBuiltin.length} résultat{displayBuiltin.length > 1 ? "s" : ""}
-      </p>
+      <p class="count-hint">{displayBuiltin.length} résultat{displayBuiltin.length > 1 ? "s" : ""}</p>
     {:else if toggleable && disabled.length > 0}
-      <p class="hint">
+      <p class="count-hint">
         {disabled.length}
         {config.singular}{disabled.length > 1 ? "s" : ""} intégré{disabled.length > 1 ? "s" : ""}
         conservé{disabled.length > 1 ? "s" : ""} dans le titre.
       </p>
     {/if}
-  </section>
-</div>
+  </div>
+</SettingGroup>
 
 <style>
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  code {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-  }
-
-  /* ── Cartes ────────────────────────────────────────────────────────────── */
-  .card {
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .card-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    color: var(--color-subtext);
-  }
-  .count {
-    font-size: var(--fs-2xs);
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--color-panel2);
-    color: var(--color-subtext);
-    border: 1px solid var(--color-border);
-    font-weight: 400;
-  }
-  .hint {
-    margin: 0;
-    font-size: var(--fs-xs);
-    line-height: 1.55;
-    color: var(--color-subtext);
-    opacity: 0.85;
-    max-width: 64ch;
-  }
-  .hint--error {
-    color: var(--color-danger);
-    opacity: 1;
-  }
-  .note {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    white-space: nowrap;
-  }
-  :global(.inline-icon) {
-    display: inline;
-    vertical-align: -1px;
-    margin-right: 2px;
-  }
-  :global(.ico) {
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
-  }
-  :global(.ico-sm) {
-    width: 12px;
-    height: 12px;
-    flex-shrink: 0;
-  }
+  code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
 
   /* ── Comment ça marche ─────────────────────────────────────────────────── */
-  .how-rule {
-    margin: 0;
-    font-size: var(--fs-xs);
-    line-height: 1.55;
-    color: var(--color-text);
-  }
-  .how-example {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
+  .how { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .how-rule { margin: 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--color-text); }
+  .how-example { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); }
   .ex {
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
+    padding: var(--sp-3) var(--sp-5);
+    border-radius: var(--r-ctl);
+    background: var(--color-field);
+    border: 1px solid var(--color-border2);
     word-break: break-all;
   }
   .ex-removed {
@@ -398,154 +300,57 @@
     border-radius: 3px;
     padding: 0 2px;
   }
-  :global(.how-arrow) {
-    color: var(--color-subtext2);
-  }
+  :global(.how-arrow) { color: var(--color-subtext2); }
 
-  /* ── Champs & boutons ──────────────────────────────────────────────────── */
-  .add-row {
-    display: flex;
-    gap: 8px;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 6px 11px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all calc(0.12s * var(--motion-scale, 1));
-  }
-  .btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-  .btn--accent {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-  .btn--accent:hover:not(:disabled) {
-    opacity: 0.88;
-  }
+  /* ── Ajout ─────────────────────────────────────────────────────────────── */
+  .add { display: flex; flex-direction: column; gap: var(--sp-4); }
+  .add-row { display: flex; gap: var(--sp-4); }
 
   /* ── Chips ─────────────────────────────────────────────────────────────── */
-  .chip-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
+  .chip-list { display: flex; flex-wrap: wrap; gap: var(--sp-3); list-style: none; margin: 0; padding: 0; }
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 3px 10px;
+    gap: var(--sp-3);
+    padding: 2px 10px;
     border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
+    border: 1px solid var(--color-border2);
+    background: var(--color-field);
     color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     user-select: text;
   }
-  .chip--custom {
-    padding: 3px 4px 3px 10px;
-    color: var(--color-text);
-    background: var(--color-panel2);
-    border-color: var(--color-subtext);
-  }
+  .chip--custom { padding: 2px 4px 2px 10px; color: var(--color-text); background: var(--color-muted); }
   .chip-remove {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 18px;
     height: 18px;
-    border-radius: 50%;
+    border-radius: var(--r-ctl);
     border: none;
     background: transparent;
     color: var(--color-subtext);
     cursor: pointer;
-    transition: all calc(0.1s * var(--motion-scale, 1));
   }
-  .chip-remove:hover:not(:disabled) {
-    color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-  }
-  .chip-remove:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
+  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
+  .chip-remove:disabled { opacity: 0.4; cursor: default; }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). */
-  .chip--toggle {
-    cursor: pointer;
-    color: var(--color-text);
-    background: var(--color-panel2);
-    border-color: var(--color-subtext);
-    transition: all calc(0.1s * var(--motion-scale, 1));
-  }
-  .chip--toggle:hover:not(:disabled) {
-    border-color: var(--color-accent);
-  }
-  .chip--toggle:disabled {
-    cursor: default;
-  }
-  .chip--toggle:focus-visible,
-  .chip-remove:focus-visible,
-  .btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
-  .chip--off {
-    color: var(--color-subtext);
-    border-style: dashed;
-    border-color: var(--color-border);
-    background: transparent;
-  }
-  .chip--off:hover:not(:disabled) {
-    border-color: var(--color-subtext);
-    color: var(--color-text);
-  }
-  .chip--sample {
-    cursor: default;
-    pointer-events: none;
-  }
+  .chip--toggle { cursor: pointer; color: var(--color-text); background: var(--color-muted); font-family: var(--font-mono), monospace; }
+  .chip--toggle:hover:not(:disabled) { border-color: var(--color-subtext2); }
+  .chip--toggle:disabled { cursor: default; }
+  .chip--off { color: var(--color-subtext); border-style: dashed; background: transparent; }
+  .chip--off:hover:not(:disabled) { color: var(--color-text); }
+  .chip--sample { cursor: default; pointer-events: none; }
 
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 16px;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-  }
-  .legend-hint {
-    color: var(--color-subtext2);
-  }
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .legend-item { display: inline-flex; align-items: center; gap: var(--sp-4); }
 
   /* ── Liste intégrée ────────────────────────────────────────────────────── */
-  .search-wrap {
-    position: relative;
-  }
-  .search-wrap :global(.ctl-input) {
-    padding-left: 30px;
-  }
+  .builtin { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .search-wrap { position: relative; }
+  .search-wrap :global(.ctl-input) { padding-left: 30px; }
   :global(.search-icon) {
     position: absolute;
     left: 11px;
@@ -557,26 +362,11 @@
   .builtin-box {
     max-height: 280px;
     overflow-y: auto;
-    padding: 10px;
-    border-radius: var(--radius-sm);
+    padding: var(--sp-5);
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border) transparent;
+    background: var(--color-content);
   }
-  .empty {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    text-align: center;
-    padding: 12px 0;
-  }
-  .callout {
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px dashed var(--color-border);
-    background: var(--color-surface);
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    line-height: 1.55;
-  }
+  .empty { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
+  .count-hint { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

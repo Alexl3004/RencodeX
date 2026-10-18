@@ -499,10 +499,4 @@
     min-height: 0;
     min-width: 0;
   }
-  .page-root--horizontal .content-scroll > :global(*) {
-    max-width: 760px;
-    margin-left: auto;
-    margin-right: auto;
-    width: 100%;
-  }
 </style>
