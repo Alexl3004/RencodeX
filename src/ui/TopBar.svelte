@@ -321,6 +321,7 @@
     color: var(--color-text);
   }
   .util-btn:active { transform: translateY(1px); }
+
   .util-btn--on {
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     border-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
@@ -334,19 +335,20 @@
   }
 
   /* ── Onglets (dans la barre de titre, façon Explorateur) ─────────────────── */
-  .tabs { display: flex; align-items: flex-end; align-self: stretch; gap: 2px; padding-top: 8px; }
+  /* Tous les éléments de la barre (logo, onglets, statut, utilitaires) partagent la même ligne centrale. */
+  .tabs { display: flex; align-items: center; align-self: center; gap: 2px; }
   .tabs--end { margin-left: 4px; }
   .nav-tab {
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 32px;
-    min-width: 36px;
+    height: 28px;
+    min-width: 34px;
     padding: 0 10px;
     justify-content: center;
     border: none;
-    border-radius: var(--r-card) var(--r-card) 0 0;
+    border-radius: var(--r-card);
     background: transparent;
     color: var(--color-subtext);
     font-family: inherit;
