@@ -248,7 +248,7 @@
   .badge { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
   .badge--present { color: var(--color-text); }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); flex-shrink: 0; }
-  .tag { padding: 0 6px; font-size: var(--fs-2xs); color: var(--color-subtext); border: 1px solid var(--color-border); border-radius: 999px; }
+  .tag { padding: 0 6px; font-size: var(--fs-2xs); color: var(--color-subtext); border: 1px solid var(--color-border); border-radius: var(--r-ctl); }
   .forced { white-space: nowrap; }
 
   .seg { display: inline-flex; width: fit-content; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-panel); }
@@ -262,7 +262,7 @@
   .arrow { color: var(--color-subtext2); }
   .muted { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .pills { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-  .pill { padding: 2px 9px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); cursor: pointer; color: var(--color-subtext); border: 1px solid var(--color-border); border-radius: 999px; background: transparent; }
+  .pill { padding: 2px 9px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); cursor: pointer; color: var(--color-subtext); border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: transparent; }
   .pill:hover:not(:disabled):not(.pill--on) { border-color: var(--color-subtext2); color: var(--color-text); }
   .pill--on { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border)); background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
   .pill:disabled { opacity: 0.4; cursor: not-allowed; }

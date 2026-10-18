@@ -96,7 +96,7 @@
   .env-pill {
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; white-space: nowrap;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); letter-spacing: 0.04em;
-    color: var(--color-subtext2); background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-full);
+    color: var(--color-subtext2); background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--r-ctl);
   }
   .env-pill--on {
     color: var(--color-success);

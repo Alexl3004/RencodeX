@@ -550,7 +550,7 @@
     color: var(--color-subtext);
     background: var(--color-panel2);
     border: 1px solid var(--color-border);
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     padding: 1px 7px;
     margin-left: 6px;
   }

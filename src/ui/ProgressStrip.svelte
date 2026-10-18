@@ -451,7 +451,7 @@
     color: var(--color-success);
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
-    border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
+    border-radius: var(--r-ctl); padding: 1px 6px; flex-shrink: 0;
   }
   .next-chip {
     display: inline-flex; align-items: center; gap: 3px;
@@ -459,7 +459,7 @@
     color: color-mix(in srgb, var(--color-accent) 80%, var(--color-subtext));
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent);
-    border-radius: 999px; padding: 1px 7px 1px 5px;
+    border-radius: var(--r-ctl); padding: 1px 7px 1px 5px;
     max-width: 220px; overflow: hidden; flex-shrink: 1; min-width: 0;
   }
   .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -478,7 +478,7 @@
     font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger);
     background: color-mix(in srgb, var(--color-danger) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-danger) 20%, transparent);
-    border-radius: 999px; padding: 1px 8px; cursor: pointer;
+    border-radius: var(--r-ctl); padding: 1px 8px; cursor: pointer;
   }
   .fail-btn:hover { background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
   .fail-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }

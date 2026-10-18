@@ -7,6 +7,7 @@ import { sanitizeShortcutOverrides } from "./configTransfer";
 export type Binding = { ctrl?: boolean; shift?: boolean; alt?: boolean; key: string };
 
 export type ShortcutId =
+  | "command-palette"
   | "toggle-modal"
   | "toggle-sidebar"
   | "add-files"
@@ -94,6 +95,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder / relancer le fichier (ou la sélection)",       binding: { key: "Enter" } },
   { id: "file-retry",       group: "Sélection clavier (liste de fichiers)", description: "Réessayer le fichier en échec (ou la sélection)",       binding: { shift: true, key: "r" } },
   { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
+  { id: "command-palette", group: "Interface",  description: "Palette de commandes",                       binding: { ctrl: true, key: "k" } },
   { id: "toggle-sidebar",  group: "Interface",  description: "Réduire / déplier le menu latéral",          binding: { ctrl: true, key: "b" } },
   { id: "toggle-modal",    group: "Interface",  description: "Afficher / masquer la liste des raccourcis", binding: { ctrl: true, key: ":" } },
 ];

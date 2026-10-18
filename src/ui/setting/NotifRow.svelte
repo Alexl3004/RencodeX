@@ -449,7 +449,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     padding: 1px 5px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     color: var(--color-accent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
@@ -516,7 +516,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     padding: 3px 8px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
@@ -563,7 +563,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     padding: 2px 7px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
     color: var(--color-accent);

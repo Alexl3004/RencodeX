@@ -325,7 +325,6 @@
     appearance: none; color-scheme: dark; text-overflow: ellipsis;
     transition: background-color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
-  :global(.light) .sel { color-scheme: light; }
   .sel:hover { background-color: color-mix(in srgb, var(--color-text) 5%, transparent); }
   .sel option { background-color: var(--color-panel); color: var(--color-text); }
   .sel--kind {
@@ -342,7 +341,7 @@
   .sel--missing { border-color: var(--color-warning, #d29922); color: var(--color-warning, #d29922); }
 
   .add-cond {
-    display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: var(--r-ctl);
     border: 1px dashed var(--color-border); background: transparent; color: var(--color-subtext);
     font-size: var(--fs-xs); cursor: pointer;
   }

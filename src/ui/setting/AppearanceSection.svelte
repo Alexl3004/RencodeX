@@ -200,7 +200,7 @@
   @media (max-width: 560px) { .font-grid { grid-template-columns: minmax(0, 1fr); } }
 
   .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .status-item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; font-size: var(--fs-xs); color: var(--color-text); cursor: pointer; background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--radius-full); }
+  .status-item { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; font-size: var(--fs-xs); color: var(--color-text); cursor: pointer; background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--r-ctl); }
   .swatch {
     position: relative; width: 20px; height: 20px; overflow: hidden; flex-shrink: 0;
     border: 1px solid var(--color-border2); border-radius: 50%;

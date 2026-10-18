@@ -127,7 +127,6 @@
     transition: border-color calc(0.12s * var(--motion-scale, 1));
     text-overflow: ellipsis;
   }
-  :global(.light) .cmp-select { color-scheme: light; }
   .cmp-select:hover { border-color: var(--color-subtext2); }
   .cmp-select:focus-visible { border-color: var(--color-accent); }
   /* Liste déroulante : suit le thème. */

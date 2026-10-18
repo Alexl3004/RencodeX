@@ -276,7 +276,7 @@
     flex-direction: column;
     height: 100vh;
     overflow: hidden;
-    background: var(--color-surface);
+    background: transparent;
   }
 
   /* ── Corps principal ────────────────────────────────────────────────────── */
@@ -296,8 +296,7 @@
     padding: 8px 4px;
     width: 56px;
     flex-shrink: 0;
-    background: var(--color-panel);
-    border-right: 1px solid var(--color-border);
+    background: var(--chrome-bg);
   }
 
   /* Zone centrale qui absorbe l'espace restant et centre ses enfants */
@@ -410,6 +409,10 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    background: var(--color-content, var(--color-surface));
+    border-top: 1px solid var(--color-border);
+    border-left: 1px solid var(--color-border);
+    border-top-left-radius: var(--r-card);
   }
 
   /* ── Onglet Accueil ─────────────────────────────────────────────────────── */

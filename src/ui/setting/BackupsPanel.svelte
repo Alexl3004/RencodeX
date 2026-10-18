@@ -266,7 +266,7 @@
   .row-size { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
   .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-  .badge { font-family: var(--font-mono), monospace; font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-subtext); }
+  .badge { font-family: var(--font-mono), monospace; font-size: 10px; padding: 1px 7px; border-radius: var(--r-ctl); border: 1px solid var(--color-border); color: var(--color-subtext); }
   .badge--auto { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 35%, transparent); }
   .badge--manual { color: var(--color-text); }
   .badge--pre-import, .badge--pre-reset { color: var(--color-warning, #fbbf24); border-color: color-mix(in srgb, var(--color-warning, #fbbf24) 40%, transparent); }

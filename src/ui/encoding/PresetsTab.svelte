@@ -1656,6 +1656,6 @@
     font-weight: 500;
     color: var(--color-accent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
   }
 </style>

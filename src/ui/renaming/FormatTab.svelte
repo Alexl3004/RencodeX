@@ -495,7 +495,7 @@
     font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 3px 10px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     cursor: pointer;
     border: 1px solid var(--color-border);
     background: var(--color-surface);

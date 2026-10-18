@@ -109,7 +109,7 @@
   .title--empty { font-style: italic; color: var(--color-subtext2); }
   .flags { display: inline-flex; gap: 4px; }
   .chip {
-    padding: 0 6px; border-radius: var(--radius-full);
+    padding: 0 6px; border-radius: var(--r-ctl);
     font-size: var(--fs-2xs); color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));

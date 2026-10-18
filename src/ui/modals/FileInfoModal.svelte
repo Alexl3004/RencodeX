@@ -752,7 +752,7 @@
   .codec-chip {
     flex-shrink: 0;
     padding: 1px 7px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     font-weight: 700;

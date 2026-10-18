@@ -18,7 +18,7 @@
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { encoder } from "$lib/stores/encoder.svelte";
 import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-import { theme, DARK_COMBOS, LIGHT_COMBOS, type ThemeCombo } from "$lib/stores/appearance/theme.svelte";
+import { theme, DARK_COMBOS, type ThemeCombo } from "$lib/stores/appearance/theme.svelte";
 import { langName } from "$lib/stores/naming";
 import { ffmpegSetup } from "./ffmpegSetup.svelte";
 import { tour } from "./tour.svelte";
@@ -42,7 +42,7 @@ function write(key: string, value: string): void {
 
 /** Palette correspondant aux couleurs courantes (sinon `""` : thème personnalisé). */
 function currentComboId(): string {
-  const all = [...DARK_COMBOS, ...LIGHT_COMBOS];
+  const all = [...DARK_COMBOS];
   const hit = all.find(
     (c) => c.dark === theme.dark
       && c.bg.toLowerCase() === theme.backgroundColor.toLowerCase()
@@ -162,15 +162,11 @@ function createOnboarding() {
     theme.applyCombo(c);
     comboId = c.id;
   }
-  function setDark(dark: boolean) {
-    if (theme.dark === dark) return;
-    pickCombo(dark ? DARK_COMBOS[0] : LIGHT_COMBOS[0]);
-  }
 
   function summary(): SummaryRow[] {
     const d = ffmpegSetup.detection;
     const preset = prefs.allEncodePresets().find((p) => p.id === presetId);
-    const combo = [...DARK_COMBOS, ...LIGHT_COMBOS].find((c) => c.id === comboId);
+    const combo = [...DARK_COMBOS].find((c) => c.id === comboId);
     return summarize(
       {
         ffmpegReady: !!d?.ready,
@@ -210,7 +206,7 @@ function createOnboarding() {
     chooseOutputDir,
     keepDownloads,
     toggleAudio, toggleSub, moveAudio, moveSub, resetLangs,
-    pickCombo, setDark,
+    pickCombo,
     summary,
   };
 }

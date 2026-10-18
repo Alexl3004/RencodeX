@@ -124,7 +124,7 @@
   .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
     display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 10px; cursor: pointer; user-select: none;
-    font-size: var(--fs-xs); color: var(--color-subtext); border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-panel);
+    font-size: var(--fs-xs); color: var(--color-subtext); border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-panel);
     transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .chip:hover:not(.chip--on) { border-color: var(--color-subtext2); color: var(--color-text); }

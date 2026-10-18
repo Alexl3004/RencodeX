@@ -16,6 +16,7 @@
 
   // ─── Étape 6 : modale raccourcis ─────────────────────────────────────────
   import ShortcutsModal from "$components/modals/ShortcutsModal.svelte";
+  import CommandPalette from "$components/CommandPalette.svelte";
 
   // ─── Props ────────────────────────────────────────────────────────────────
   // Référence au composant TopBar, bindée depuis +page.svelte.
@@ -23,6 +24,7 @@
 
   // ─── État : modale raccourcis ─────────────────────────────────────────────
   let showShortcuts = $state(false);
+  let showPalette = $state(false);
 
   // ─── Étape 4 — Pickers déplacés ici (Option A) ───────────────────────────
   // pickFiles et pickFolder vivaient dans FileToolbar.svelte.
@@ -110,6 +112,7 @@
   }
 
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
+    "command-palette": () => { if (!showShortcuts) showPalette = !showPalette; },
     "toggle-modal":   () => { showShortcuts = !showShortcuts; },
     "toggle-sidebar": () => {
       // Sans effet en navigation interne horizontale (plus de barre latérale).
@@ -234,6 +237,8 @@
       if (!bindingEquals(s.binding, pressed)) continue;
       // Modale ouverte : seul le toggle reste actif (Échap géré dans la modale)
       if (showShortcuts && s.id !== "toggle-modal") return;
+      // Palette ouverte : seule la touche de la palette (fermeture) reste active ; le reste est géré par la palette.
+      if (showPalette && s.id !== "command-palette") return;
       if (ACTIONS[s.id]() === false) return;
       e.preventDefault();
       return;
@@ -292,6 +297,18 @@
     focusSearch();
   }
 
+  // Palette de commandes : capture, pour fonctionner aussi depuis un champ de saisie (touche avec Ctrl/Alt).
+  function handlePaletteKey(e: KeyboardEvent) {
+    if (shortcutsStore.capturing || showShortcuts) return;
+    const def = shortcutsStore.shortcuts.find((x) => x.id === "command-palette");
+    if (!def || !(def.binding.ctrl || def.binding.alt)) return;
+    const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
+    if (!bindingEquals(def.binding, pressed)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    showPalette = !showPalette;
+  }
+
   function focusSearch() {
     const field = findSearchField();
     if (field) {
@@ -311,6 +328,7 @@
 
   onMount(() => {
     window.addEventListener("keydown", handleSearchKey, true);
+    window.addEventListener("keydown", handlePaletteKey, true);
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("shortcut:toggle-modal", toggleModal);
     window.addEventListener("app:run-shortcut", onRunShortcut);
@@ -319,6 +337,7 @@
   // Même référence de fonction qu'à l'ajout → le retrait fonctionne réellement
   onDestroy(() => {
     window.removeEventListener("keydown", handleSearchKey, true);
+    window.removeEventListener("keydown", handlePaletteKey, true);
     window.removeEventListener("keydown", handleKeydown);
     window.removeEventListener("shortcut:toggle-modal", toggleModal);
     window.removeEventListener("app:run-shortcut", onRunShortcut);
@@ -328,6 +347,9 @@
 <!--
   Ce composant ne rend rien visuellement hormis la modale raccourcis.
 -->
+{#if showPalette}
+  <CommandPalette onclose={() => (showPalette = false)} />
+{/if}
 {#if showShortcuts}
   <ShortcutsModal onclose={() => (showShortcuts = false)} />
 {/if}

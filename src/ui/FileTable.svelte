@@ -1105,7 +1105,7 @@
   .facet-chip {
     display: inline-flex; align-items: center; gap: 4px; max-width: 160px; padding: 2px 6px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    border-radius: 999px; cursor: pointer;
+    border-radius: var(--r-ctl); cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel)); color: var(--color-accent);
   }
@@ -1124,7 +1124,7 @@
   .facet-opt {
     display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 9px;
     font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer;
-    border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface);
+    border-radius: var(--r-ctl); border: 1px solid var(--color-border); background: var(--color-surface);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   .facet-opt:hover { border-color: var(--color-subtext2); color: var(--color-text); }

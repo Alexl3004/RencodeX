@@ -392,7 +392,7 @@
     align-items: center;
     gap: 5px;
     padding: 3px 10px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);

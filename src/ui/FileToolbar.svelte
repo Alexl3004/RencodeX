@@ -802,7 +802,7 @@
   .preset-auto-tag {
     flex-shrink: 0;
     padding: 0 5px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     font-size: var(--fs-2xs);
     font-weight: 600;
     line-height: 14px;

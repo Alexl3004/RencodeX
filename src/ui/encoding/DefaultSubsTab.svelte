@@ -145,7 +145,7 @@
   .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
     padding: 5px 10px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-subtext);

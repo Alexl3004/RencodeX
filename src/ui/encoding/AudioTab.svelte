@@ -478,7 +478,7 @@
     font-weight: 500;
     color: var(--color-subtext);
     border: 1px solid var(--color-border);
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     background: var(--color-surface);
     transition:
       border-color calc(0.12s * var(--motion-scale, 1)),
@@ -521,7 +521,7 @@
   .badge-custom {
     padding: 2px 8px;
     font-size: var(--fs-2xs);
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     color: var(--color-subtext);
     border: 1px dashed var(--color-border);
   }
@@ -665,7 +665,7 @@
     cursor: pointer;
     color: var(--color-subtext);
     border: 1px solid var(--color-border);
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     background: transparent;
   }
   .pill:hover:not(:disabled):not(.pill--on) {

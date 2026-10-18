@@ -191,11 +191,6 @@
       0 8px 24px rgb(0 0 0 / 0.36),
       0 1px 3px  rgb(0 0 0 / 0.24);
   }
-  :global(.light) .toast {
-    box-shadow:
-      0 8px 20px rgb(0 0 0 / 0.14),
-      0 1px 3px  rgb(0 0 0 / 0.12);
-  }
 
   .toast[data-accent="off"]::before { display: none; }
   .toast[data-accent="off"] .toast-body { padding-left: var(--sp-5); }

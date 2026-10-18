@@ -6,7 +6,7 @@
      - tuile « Nouveau thème », enregistrement du thème actuel, import / export. -->
 <script lang="ts">
   import {
-    Sun, Moon, Plus, Ellipsis, Pencil, Copy, Trash2, Check, X,
+    Moon, Plus, Ellipsis, Pencil, Copy, Trash2, Check, X,
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
@@ -240,7 +240,7 @@
           <span class="card-foot">
             <span class="card-name">{t.label}</span>
             <span class="card-mode" aria-label={t.dark ? "sombre" : "clair"}>
-              {#if t.dark}<Moon size={11} />{:else}<Sun size={11} />{/if}
+              <Moon size={11} />
             </span>
           </span>
           {#if !t.builtin}<span class="card-tag">perso</span>
@@ -314,13 +314,6 @@
               <span class="hex-static">{editAccent}</span>
             </div>
           </div>
-          <div class="pick">
-            <span class="pick-label">Mode</span>
-            <div class="seg" role="group" aria-label="Mode du thème">
-              <button type="button" class="seg-btn" class:seg-btn--on={editDark} aria-pressed={editDark} onclick={() => (editDark = true)}><Moon size={11} /> Sombre</button>
-              <button type="button" class="seg-btn" class:seg-btn--on={!editDark} aria-pressed={!editDark} onclick={() => (editDark = false)}><Sun size={11} /> Clair</button>
-            </div>
-          </div>
         </div>
         <div class="editor-actions">
           <button type="button" class="btn btn--accent" onclick={commitEdit} disabled={!editLabel.trim()}><Check size={12} /> Valider</button>
@@ -343,7 +336,7 @@
   .mini-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8%; padding: 0 10%; }
   .mini-line { display: block; height: 7%; min-height: 2px; width: 80%; border-radius: 2px; opacity: 0.55; }
   .mini-line--s { width: 55%; opacity: 0.3; }
-  .mini-pill { display: block; height: 14%; min-height: 4px; width: 38%; margin-top: 4%; border-radius: 99px; }
+  .mini-pill { display: block; height: 14%; min-height: 4px; width: 38%; margin-top: 4%; border-radius: var(--r-ctl); }
 
   /* ── Thème actuel ── */
   .current {
@@ -357,7 +350,7 @@
   .current-name { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); }
   .badge {
     padding: 1px 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
-    border: 1px solid var(--color-border); border-radius: 99px; color: var(--color-subtext);
+    border: 1px solid var(--color-border); border-radius: var(--r-ctl); color: var(--color-subtext);
   }
   .badge--warn { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 45%, transparent); }
   @media (max-width: 560px) { .current { flex-direction: column; } .current-prev { width: 100%; max-width: 220px; } }
@@ -440,7 +433,7 @@
     position: absolute; left: 12px; top: 12px; padding: 0 5px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); line-height: 14px;
     color: var(--color-text); background: color-mix(in srgb, var(--color-surface) 80%, transparent);
-    border: 1px solid var(--color-border); border-radius: 99px;
+    border: 1px solid var(--color-border); border-radius: var(--r-ctl);
   }
   .card-check {
     position: absolute; right: 12px; bottom: 34px; display: inline-flex; padding: 3px;

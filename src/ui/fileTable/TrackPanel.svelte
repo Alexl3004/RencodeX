@@ -2091,7 +2091,7 @@
   .spacer { flex: 1; }
 
   /* Onglets Avant / Après. */
-  .tabs { display: inline-flex; border-radius: var(--radius-full); border: 1px solid var(--color-border); overflow: hidden; }
+  .tabs { display: inline-flex; border-radius: var(--r-ctl); border: 1px solid var(--color-border); overflow: hidden; }
   .tab {
     padding: 1px 11px; border: none; background: var(--color-surface); color: var(--color-subtext);
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); cursor: pointer;
@@ -2206,7 +2206,7 @@
   .recap { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .recap-name {
     flex: 0 0 auto; font-size: var(--fs-2xs); font-weight: 600; color: var(--color-accent);
-    padding: 0 7px; border-radius: var(--radius-full);
+    padding: 0 7px; border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
   }
@@ -2231,7 +2231,7 @@
   .chip {
     flex: 0 0 auto;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
-    padding: 0 6px; border-radius: var(--radius-full);
+    padding: 0 6px; border-radius: var(--r-ctl);
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
@@ -2251,7 +2251,7 @@
     max-width: 180px; padding: 0 5px 0 7px; line-height: 1.5;
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); font-weight: 600;
     color: var(--color-accent); cursor: pointer;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
     transition: background calc(0.1s * var(--motion-scale, 1));
@@ -2261,7 +2261,7 @@
   :global(.tp-preset-chev) { opacity: 0.7; }
   .tp-preset-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tp-auto-tag {
-    flex-shrink: 0; padding: 0 5px; border-radius: 999px;
+    flex-shrink: 0; padding: 0 5px; border-radius: var(--r-ctl);
     font-size: var(--fs-2xs); font-weight: 600; line-height: 13px;
     border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
   }
@@ -2411,7 +2411,7 @@
   .hint { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .check-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); color: var(--color-text); cursor: pointer; }
 
-  .seg { display: inline-flex; border-radius: var(--radius-full); border: 1px solid var(--color-border); overflow: hidden; }
+  .seg { display: inline-flex; border-radius: var(--r-ctl); border: 1px solid var(--color-border); overflow: hidden; }
   .seg-btn {
     padding: 0 8px;
     border: none; background: var(--color-surface); color: var(--color-subtext);
@@ -2428,7 +2428,7 @@
   .attr-list { display: flex; flex-wrap: wrap; gap: 4px; }
   .attr-btn {
     display: inline-flex; align-items: center; gap: 4px;
-    padding: 1px 8px; border-radius: var(--radius-full);
+    padding: 1px 8px; border-radius: var(--r-ctl);
     border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); cursor: pointer;
   }
@@ -2480,7 +2480,7 @@
   :global(.chap-chevron--closed) { transform: rotate(-90deg); }
   .chap-edited {
     padding: 0 6px; font-size: var(--fs-2xs); font-weight: 600; line-height: 16px; color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent); border-radius: var(--r-ctl);
   }
 
   /* Interrupteur Conservés / Supprimés */

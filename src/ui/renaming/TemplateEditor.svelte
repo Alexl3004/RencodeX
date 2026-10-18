@@ -625,7 +625,7 @@
   .te-tok {
     display: inline-flex;
     align-items: stretch;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     font-size: var(--fs-xs);
@@ -657,7 +657,7 @@
     touch-action: none;
     user-select: none;
     color: var(--color-text);
-    border-radius: var(--radius-full) 0 0 var(--radius-full);
+    border-radius: var(--r-ctl) 0 0 var(--radius-full);
   }
   .te-tok-toggle {
     padding: 4px 9px 4px 5px;
@@ -724,7 +724,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     padding: 4px 8px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     background: var(--color-surface);
     border: 1px solid var(--color-accent);
     color: var(--color-text);

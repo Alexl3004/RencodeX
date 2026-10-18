@@ -5,7 +5,7 @@
 // export de thèmes. Aucune dépendance Svelte / Tauri / DOM → testable seul.
 // Application au DOM et persistance : appearance.svelte.ts.
 
-import { isValidHex, DARK_COMBOS, LIGHT_COMBOS } from "./theme.svelte";
+import { isValidHex, DARK_COMBOS } from "./theme.svelte";
 import { DEFAULT_TOAST_PREFS, sanitizeToastPrefs, type ToastPrefs } from "./toastPrefsModel";
 import { DEFAULT_CODEC_ALERT_PREFS, sanitizeCodecAlertPrefs, type CodecAlertPrefs } from "./codecAlertPrefsModel";
 import { DEFAULT_MOTION, sanitizeMotion, type MotionPrefs } from "./motionModel";
@@ -154,7 +154,7 @@ export function sanitizeCustomTheme(raw: unknown): CustomTheme | null {
   };
 }
 
-export const BUILTIN_THEMES = [...DARK_COMBOS, ...LIGHT_COMBOS];
+export const BUILTIN_THEMES = [...DARK_COMBOS];
 const BUILTIN_IDS = new Set(BUILTIN_THEMES.map((t) => t.id));
 
 function sanitizeOverrides(raw: unknown): Record<string, ThemeOverride> {

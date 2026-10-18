@@ -392,7 +392,7 @@
 
   .tag {
     padding: 0 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); line-height: 1.6;
-    color: var(--color-subtext2); border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-panel); white-space: nowrap;
+    color: var(--color-subtext2); border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-panel); white-space: nowrap;
   }
   .tag--ok {
     color: var(--color-success);

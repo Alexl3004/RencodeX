@@ -102,7 +102,6 @@
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none; cursor: pointer;
     appearance: none; color-scheme: dark; text-overflow: ellipsis;
   }
-  :global(.light) .sel { color-scheme: light; }
   .sel:hover { border-color: var(--color-subtext2); }
   .sel:focus-visible { border-color: var(--color-accent); }
   .sel option { background-color: var(--color-panel); color: var(--color-text); }

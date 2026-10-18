@@ -285,7 +285,7 @@
     font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 1px 6px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);

@@ -496,7 +496,7 @@
   .lang-row--on :global(.lead-ico) { color: var(--color-accent); }
   .lang-name { flex: 1; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); text-align: left; }
   .lang-code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .pill { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--color-border); flex-shrink: 0; transition: background calc(0.18s * var(--motion-scale, 1)); }
+  .pill { position: relative; width: 28px; height: 16px; border-radius: var(--r-ctl); background: var(--color-border); flex-shrink: 0; transition: background calc(0.18s * var(--motion-scale, 1)); }
   .lang-row--on .pill { background: var(--color-accent); }
   .pill-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform calc(0.18s * var(--motion-scale, 1)); }
   .lang-row--on .pill-thumb { transform: translateX(12px); }
@@ -504,7 +504,7 @@
   /* Chips & boutons */
   .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .chip {
-    padding: 5px 10px; border-radius: 999px; border: 1px solid var(--color-border);
+    padding: 5px 10px; border-radius: var(--r-ctl); border: 1px solid var(--color-border);
     background: var(--color-surface); color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500;
     cursor: pointer; transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
@@ -588,7 +588,7 @@
   .mini-knob { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: white; transition: transform calc(0.18s * var(--motion-scale, 1)); }
   .mini-switch--on .mini-knob { transform: translateX(10px); }
   .chip-tag {
-    padding: 2px 7px; border-radius: 999px; border: none; font-size: var(--fs-xs); font-weight: 600;
+    padding: 2px 7px; border-radius: var(--r-ctl); border: none; font-size: var(--fs-xs); font-weight: 600;
     background: var(--color-border); color: var(--color-subtext);
   }
   button.chip-tag { cursor: pointer; }

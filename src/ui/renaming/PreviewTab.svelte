@@ -402,7 +402,7 @@
     align-items: center;
     gap: 5px;
     padding: 4px 9px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     font-size: var(--fs-xs);

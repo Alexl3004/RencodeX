@@ -607,7 +607,7 @@
     max-width: 100%;
     padding: 1px 7px;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-border) 25%, transparent);
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
@@ -694,7 +694,7 @@
     font-size: var(--fs-2xs);
     line-height: 1.4;
     padding: 0 6px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-panel);
     color: var(--color-subtext);
@@ -706,7 +706,7 @@
     font-size: var(--fs-2xs);
     line-height: 1.4;
     padding: 0 6px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
     background: color-mix(in srgb, var(--color-warning) 10%, var(--color-panel));
     color: var(--color-warning);

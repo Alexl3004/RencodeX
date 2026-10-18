@@ -17,8 +17,7 @@
   });
 
   $effect(() => {
-    document.documentElement.classList.toggle("dark", theme.dark);
-    document.documentElement.classList.toggle("light", !theme.dark);
+    document.documentElement.classList.add("dark");
   });
 </script>
 

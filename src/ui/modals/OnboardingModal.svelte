@@ -4,11 +4,11 @@
   import { ffmpegSetup as ff } from "$lib/stores/app/ffmpegSetup.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-  import { theme, DARK_COMBOS, LIGHT_COMBOS } from "$lib/stores/appearance/theme.svelte";
+  import { theme, DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
   import { langName } from "$lib/stores/naming";
   import {
     Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, X, Check,
-    Zap, Tag, ListVideo, ChevronUp, ChevronDown, Plus, Sun, Moon, RotateCcw,
+    Zap, Tag, ListVideo, ChevronUp, ChevronDown, Plus, RotateCcw,
   } from "@lucide/svelte";
 
   const d = $derived(ff.detection);
@@ -17,7 +17,7 @@
   const presets = $derived(prefs.allEncodePresets());
   const ONBOARDING_STEPS = ONBOARDING_STEP_DEFS.map((d) => d.label);
   const id = $derived(o.stepId);
-  const combos = $derived(theme.dark ? DARK_COMBOS : LIGHT_COMBOS);
+  const combos = DARK_COMBOS;
   const rows = $derived(id === "done" ? o.summary() : []);
   const TIPS: { keys: string; text: string }[] = [
     { keys: "Glisser-déposer", text: "Déposez des fichiers ou des dossiers entiers sur l'onglet Accueil." },
@@ -243,10 +243,6 @@
         <!-- ── Apparence ── -->
         <p class="lead">Choisissez l'apparence de l'application.</p>
         <p class="sub">Cliquez pour voir le résultat tout de suite. Rien d'important ici : c'est une question de goût, et ça se change dans Paramètres › Interface.</p>
-        <div class="seg" role="radiogroup" aria-label="Mode">
-          <button type="button" role="radio" aria-checked={theme.dark} class:on={theme.dark} onclick={() => o.setDark(true)}><Moon class="w-3.5 h-3.5" /> Sombre</button>
-          <button type="button" role="radio" aria-checked={!theme.dark} class:on={!theme.dark} onclick={() => o.setDark(false)}><Sun class="w-3.5 h-3.5" /> Clair</button>
-        </div>
         <div class="swatches" role="radiogroup" aria-label="Palette">
           {#each combos as c (c.id)}
             <button type="button" role="radio" aria-checked={o.comboId === c.id} class="swatch" class:on={o.comboId === c.id}
@@ -356,7 +352,7 @@
   .step-label { padding: 8px 20px 0; font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; display: flex; flex-direction: column; gap: 2px; }
   .step-label strong { color: var(--color-text); font-weight: 600; }
   .reco {
-    font-style: normal; font-size: 10px; font-weight: 600; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+    font-style: normal; font-size: 10px; font-weight: 600; margin-left: 6px; padding: 1px 6px; border-radius: var(--r-ctl);
     color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 14%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent); vertical-align: middle;
   }
@@ -444,17 +440,11 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
     display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
-    border: 1px dashed var(--color-border); border-radius: 999px; background: transparent;
+    border: 1px dashed var(--color-border); border-radius: var(--r-ctl); background: transparent;
     font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer;
   }
   .chip:hover { border-color: var(--color-accent); color: var(--color-text); }
 
-  .seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); overflow: hidden; }
-  .seg button {
-    display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: none; background: transparent;
-    color: var(--color-subtext); font-size: var(--fs-sm); cursor: pointer;
-  }
-  .seg button.on { background: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface)); color: var(--color-text); font-weight: 600; }
   .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
   .swatch {
     display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 6px;

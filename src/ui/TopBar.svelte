@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { theme } from "$lib/stores/appearance/theme.svelte";
+  import WindowControls from "./WindowControls.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { restoreTab, readSavedTab, saveTab } from "$lib/stores/app/activeTab";
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import { about } from "$lib/stores/app/about.svelte";
   import { summarizeGlobalStatus } from "$lib/stores/encoding/globalStatus";
   import {
-    Sun, Moon, SlidersHorizontal, Tags,
+    SlidersHorizontal, Tags,
     Terminal , RefreshCw, Cpu, ChartColumnDecreasing, Home, Settings, Keyboard,
   } from "@lucide/svelte";
 
@@ -90,20 +90,20 @@
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <div class="topbar-root">
   <!-- ── Rangée 1 : identité + status + utilitaires ──────────────────────── -->
-  <header class="row-top">
+  <header class="row-top" data-tauri-drag-region>
     <!-- Logo -->
-    <div class="logo-zone">
-      <div class="logo-icon" aria-hidden="true">
+    <div class="logo-zone" data-tauri-drag-region>
+      <div class="logo-icon" aria-hidden="true" data-tauri-drag-region>
         <Cpu class="w-[14px] h-[14px]" />
       </div>
-      <span class="logo-name">RenCodeX</span>
-      {#if about.version}<span class="logo-version" title="Version installée">v{about.version}</span>{/if}
-      <span class="logo-badge">H.265 · NVENC</span>
+      <span class="logo-name" data-tauri-drag-region>RenCodeX</span>
+      {#if about.version}<span class="logo-version" title="Version installée" data-tauri-drag-region>v{about.version}</span>{/if}
+      <span class="logo-badge" data-tauri-drag-region>H.265 · NVENC</span>
     </div>
 
     <!-- Status -->
-    <div class="status-zone" aria-live="polite" aria-atomic="true">
-      <span class="status-pill status-pill--{statusKind}">
+    <div class="status-zone" aria-live="polite" aria-atomic="true" data-tauri-drag-region>
+      <span class="status-pill status-pill--{statusKind}" data-tauri-drag-region>
         <span class="status-dot {statusKind === 'encoding' ? 'dot-pulse' : ''}" aria-hidden="true"></span>
         {statusLabel}
       </span>
@@ -130,22 +130,8 @@
       >
         <Keyboard class="w-[14px] h-[14px]" aria-hidden="true" />
       </button>
-      <div class="v-sep" aria-hidden="true"></div>
-      <div class="v-sep" aria-hidden="true"></div>
-      <button
-        type="button"
-        onclick={() => theme.toggle()}
-        class="util-btn"
-        aria-label={theme.dark ? "Mode clair" : "Mode sombre"}
-        title={theme.dark ? "Passer en mode clair" : "Passer en mode sombre"}
-      >
-        {#if theme.dark}
-          <Sun  class="w-[14px] h-[14px]" aria-hidden="true" />
-        {:else}
-          <Moon class="w-[14px] h-[14px]" aria-hidden="true" />
-        {/if}
-      </button>
     </div>
+    <WindowControls />
   </header>
 </div>
 
@@ -153,8 +139,7 @@
   /* ── Conteneur global ────────────────────────────────────────────────────── */
   .topbar-root {
     flex-shrink: 0;
-    background: var(--color-panel);
-    border-bottom: 1px solid var(--color-border);
+    background: var(--chrome-bg);
     user-select: none;
   }
 
@@ -162,10 +147,9 @@
   .row-top {
     display: flex;
     align-items: center;
-    height: 40px;
-    padding: 0 12px;
+    height: var(--titlebar-h);
+    padding: 0 0 0 12px;
     gap: 10px;
-    border-bottom: 1px solid var(--color-border);
   }
 
   /* Logo */
@@ -205,7 +189,7 @@
     font-size: var(--fs-2xs);
     letter-spacing: 0.06em;
     padding: 2px 7px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     color: var(--color-subtext2);
@@ -285,6 +269,7 @@
     margin: 0 4px;
     flex-shrink: 0;
   }
+  .utils-zone { margin-right: 6px; }
   .util-btn {
     display: inline-flex;
     align-items: center;

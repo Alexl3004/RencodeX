@@ -177,7 +177,7 @@
   .summary strong { color: var(--color-text); }
   .bar { height: 6px; border-radius: 3px; background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden; }
   .bar--paused .bar-fill { background: var(--color-warning); }
-  .paused-tag { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-weight: 600; color: var(--color-warning); border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent); }
+  .paused-tag { margin-left: 6px; padding: 1px 6px; border-radius: var(--r-ctl); font-weight: 600; color: var(--color-warning); border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent); }
   .bar-fill { height: 100%; background: var(--color-accent); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .empty { padding: 28px 12px; text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
   .empty--err { color: var(--color-danger); }

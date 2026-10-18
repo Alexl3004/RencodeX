@@ -432,7 +432,7 @@
     align-items: center;
     gap: 5px;
     padding: 4px 10px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-panel2);
     color: var(--color-subtext);
@@ -548,7 +548,7 @@
     font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 2px 7px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     color: var(--color-accent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);

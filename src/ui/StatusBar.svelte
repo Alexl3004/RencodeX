@@ -257,7 +257,7 @@
   .tag {
     font-size: var(--fs-xs); font-weight: 700; color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    border-radius: 999px; padding: 1px 8px;
+    border-radius: var(--r-ctl); padding: 1px 8px;
   }
   .filename {
     font-family: var(--font-ui), sans-serif;
@@ -272,13 +272,13 @@
     font-size: var(--fs-xs); font-weight: 700; color: var(--color-success);
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
-    border-radius: 999px; padding: 1px 6px;
+    border-radius: var(--r-ctl); padding: 1px 6px;
   }
 
   .chips { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 4px; min-width: 0; overflow: hidden; }
   .chip {
     display: inline-flex; align-items: center; gap: 3px;
-    font-size: var(--fs-xs); font-weight: 600; border-radius: 999px; padding: 1px 7px 1px 5px;
+    font-size: var(--fs-xs); font-weight: 600; border-radius: var(--r-ctl); padding: 1px 7px 1px 5px;
   }
   .chip-v { color: var(--color-accent);  background: color-mix(in srgb, var(--color-accent) 10%, transparent);  border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent); }
   .chip-a { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 10%, transparent); border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent); }

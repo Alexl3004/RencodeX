@@ -365,7 +365,7 @@
   .mode-tab-badge {
     margin-left: 4px;
     padding: 0 5px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     font-family: var(--font-mono), monospace;

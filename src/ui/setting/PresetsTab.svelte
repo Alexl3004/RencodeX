@@ -187,7 +187,7 @@
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
     border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
   }
 
   .empty { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 18px; font-size: var(--fs-xs); color: var(--color-subtext); border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }

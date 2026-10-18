@@ -315,7 +315,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-sm);
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
@@ -491,7 +491,7 @@
   .rel-current {
     font-size: var(--fs-xs);
     padding: 1px 7px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);

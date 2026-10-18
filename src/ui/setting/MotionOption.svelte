@@ -59,7 +59,7 @@
   .opt-label { grid-area: label; font-family: var(--font-ui), sans-serif; font-size: var(--fs-sm); font-weight: 500; line-height: 1.35; color: var(--color-text); }
   .opt-hint, .opt-note { grid-area: note; margin: 0; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .opt-note {
-    justify-self: start; padding: 2px 8px; border-radius: var(--radius-full);
+    justify-self: start; padding: 2px 8px; border-radius: var(--r-ctl);
     color: var(--color-warning);
     background: color-mix(in srgb, var(--color-warning) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-warning) 28%, transparent);
