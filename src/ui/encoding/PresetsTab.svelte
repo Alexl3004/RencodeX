@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Badge, Field } from "$components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { listAnimate } from "$lib/actions/listAnimate";
   import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "$lib/stores/types";
@@ -77,6 +77,19 @@
     { val: "qres", label: "¼ résolution", hint: "analyse rapide" },
     { val: "fullres", label: "Pleine rés.", hint: "qualité maximum" },
   ];
+
+  const VIDEO_MODES = [
+    { id: "encode", label: "Encoder", hint: "H.265" },
+    { id: "copy", label: "Copier (Remux)" },
+  ] as const;
+  const SPEEDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((p) => ({ id: p, label: p.toUpperCase() }));
+  const BITRATE_OPTIONS = AUDIO_BITRATES.map((b) => ({ id: b, label: `${b}k` }));
+  const MULTIPASS_SEG = MULTIPASS_OPTIONS.map((o) => ({ id: o.val, label: o.label }));
+  const AUDIO_PRESET_HINTS: Record<string, string> = {
+    audio_copy_all: "aucune perte",
+    audio_reencode_all: "toutes les pistes en AAC",
+    audio_smart: "copie AAC/AC3, réencode le reste",
+  };
 
   // ── État dérivé du store ─────────────────────────────────────────────────
   // null = réglages personnalisés, sinon id du préréglage actif
@@ -324,207 +337,152 @@
     confirmDelete = null;
     encoder.restoreBuiltinPresets();
   }
+
+  let audioSegOptions = $derived(audioPresets.map((ap: AudioPreset) => ({ id: ap.id, label: ap.label })));
+  let audioHint = $derived(
+    audioPresets.find((ap: AudioPreset) => ap.id === activeAudioPresetId)
+      ? (AUDIO_PRESET_HINTS[activeAudioPresetId as string] ?? "règles personnalisées")
+      : "règles personnalisées",
+  );
+  let langsSummary = $derived(
+    `Audio : ${encoder.defaultAudioLangs.join(", ") || "—"} · Sous-titres : ${encoder.defaultSubLangs.join(", ") || "—"} · Sous-titres par défaut : ${
+      encoder.defaultSubLang === "" ? "inchangé" : encoder.defaultSubLang === "__none__" ? "aucun" : encoder.defaultSubLang
+    } · Audio par défaut : ${
+      encoder.defaultAudioRules.enabled ? `${encoder.defaultAudioRules.rules.filter((r) => r.enabled).length} règle(s)` : "inchangé"
+    }`,
+  );
 </script>
 
-<section class="tab">
-  <header class="tab-header">
-    <h2 class="tab-title">Préréglages</h2>
-    <p class="tab-default-line">
-      <Star size={11} /> Par défaut : <strong>{defaultLabel}</strong>
-      {#if !defaultIsFactory}
-        <button type="button" class="link-btn link-btn--reset" onclick={resetDefault}>
-          <RotateCcw size={11} /> Réinitialiser
-        </button>
-      {/if}
-    </p>
-  </header>
-
-  <!-- ── Réglages actuels ─────────────────────────────────────────────────── -->
-  <div class="current">
-    <div class="current-info">
-      <span class="current-label">Réglages actuels</span>
-      <div class="current-line">
-        <span class="current-name">{activeLabel}</span>
-        {#if activeId === null}
-          <Badge tone="warn">non enregistré</Badge>
-        {/if}
+<!-- ── Carte de préréglage réutilisable (intégrés et créés partagent les mêmes actions) ── -->
+{#snippet presetCard(p: EncodePreset)}
+  {@const active = activeId === p.id}
+  {@const editing = editorOpen && editTargetId === p.id}
+  {@const isDefault = defaultId === p.id}
+  <div class="preset-card" class:preset-card--active={active} class:preset-card--editing={editing}>
+    <button type="button" class="card-main" aria-pressed={active} onclick={() => applyPreset(p.id)}>
+      <div class="preset-top">
+        <span class="preset-name">
+          {#if presetIconByKey(p.icon)}
+            {@const PIcon = presetIconByKey(p.icon)!.component}
+            <PIcon size={12} class="preset-name-icon" aria-hidden="true" />
+          {/if}{p.label}
+        </span>
+        <span class="preset-top-badges">
+          {#if p.id === "balanced"}<Badge tone="success">REC</Badge>{/if}
+          {#if isDefault}<Badge tone="on"><Star size={9} /> Défaut</Badge>{/if}
+        </span>
       </div>
+      <p class="preset-desc">{cardDesc(p)}</p>
       <div class="chips">
-        {#each currentTags as tag}<span class="tag">{tag}</span>{/each}
+        {#each summaryTags(p) as tag}<Badge tone="muted">{tag}</Badge>{/each}
+        {#each extraTags(p) as tag}<Badge>{tag}</Badge>{/each}
       </div>
+    </button>
+
+    <div class="card-foot">
+      {#if confirmDelete === p.id}
+        <span class="confirm-text">Supprimer ce préréglage ?</span>
+        <Button variant="danger" size="sm" onclick={() => removePreset(p.id)}><Check size={12} /> Oui</Button>
+        <Button variant="secondary" size="sm" onclick={() => (confirmDelete = null)}><X size={12} /> Non</Button>
+      {:else}
+        <Button variant="ghost" size="sm" aria-pressed={isDefault}
+          title={isDefault ? "Retirer le préréglage par défaut" : "Définir comme préréglage par défaut"}
+          aria-label={isDefault ? "Retirer le préréglage par défaut" : "Définir comme préréglage par défaut"}
+          onclick={(e) => toggleDefault(p.id, e)}><Star size={12} class={isDefault ? "star-on" : ""} /></Button>
+        <Button variant="ghost" size="sm" title="Dupliquer ce préréglage" onclick={(e) => duplicatePreset(p, e)}>
+          <Copy size={12} /> Dupliquer
+        </Button>
+        <Button variant="ghost" size="sm" title="Comparer avec un autre préréglage" onclick={(e) => pickForCompare(p.id, e)}>
+          <GitCompareArrows size={12} /> Comparer
+        </Button>
+        <Button variant="ghost" size="sm" onclick={() => startEdit(p)}><Pencil size={12} /> Modifier</Button>
+        <Button variant="ghost" size="sm" onclick={() => (confirmDelete = p.id)} aria-label="Supprimer {p.label}" title="Supprimer">
+          <Trash2 size={12} />
+        </Button>
+      {/if}
     </div>
-    {#if !editorOpen}
-      <Button variant="secondary" onclick={startNew}>
-        <SlidersHorizontal size={13} /> Personnaliser
-      </Button>
-    {/if}
   </div>
+{/snippet}
 
-  <!-- ── Carte de préréglage réutilisable (intégrés et créés partagent les mêmes actions) ── -->
-  {#snippet presetCard(p: EncodePreset)}
-    {@const active = activeId === p.id}
-    {@const editing = editorOpen && editTargetId === p.id}
-    {@const isDefault = defaultId === p.id}
-    <div
-      class="preset-card preset-card--user {active
-        ? 'preset-card--active'
-        : ''} {editing ? 'preset-card--editing' : ''}"
-    >
-      <button
-        type="button"
-        class="card-main"
-        aria-pressed={active}
-        onclick={() => applyPreset(p.id)}
-      >
-        <div class="preset-top">
-          <span class="preset-name">
-            {#if presetIconByKey(p.icon)}
-              {@const PIcon = presetIconByKey(p.icon)!.component}
-              <PIcon size={12} class="preset-name-icon" aria-hidden="true" />
-            {/if}{p.label}
-          </span>
-          <span class="preset-top-badges">
-            {#if p.id === "balanced"}<Badge tone="success">REC</Badge>{/if}
-            {#if isDefault}<Badge tone="on"><Star size={9} /> Défaut</Badge>{/if}
-          </span>
-        </div>
-        <p class="preset-desc">{cardDesc(p)}</p>
+<SettingPage title="Préréglages" description="Réglages d'encodage prêts à l'emploi : choisissez-en un, ou créez les vôtres.">
+  <!-- ── Réglages actuels ─────────────────────────────────────────────────── -->
+  <SettingGroup title="Réglages actuels">
+    <SettingRow title={activeLabel} description="Réglages appliqués au prochain encodage.">
+      {#if activeId === null}<Badge tone="warn">non enregistré</Badge>{/if}
+      {#if !editorOpen}
+        <Button variant="secondary" onclick={startNew}><SlidersHorizontal size={13} /> Personnaliser</Button>
+      {/if}
+      {#snippet below()}
         <div class="chips">
-          {#each summaryTags(p) as tag}<span class="tag">{tag}</span>{/each}
-          {#each extraTags(p) as tag}<span class="tag tag--extra">{tag}</span>{/each}
+          {#each currentTags as tag}<Badge tone="muted">{tag}</Badge>{/each}
         </div>
-      </button>
-
-      <div class="card-foot">
-        {#if confirmDelete === p.id}
-          <span class="confirm-text">Supprimer ce préréglage ?</span>
-          <button
-            type="button"
-            class="link-btn link-btn--danger"
-            onclick={() => removePreset(p.id)}
-          >
-            <Check size={12} /> Oui
-          </button>
-          <button
-            type="button"
-            class="link-btn"
-            onclick={() => (confirmDelete = null)}
-          >
-            <X size={12} /> Non
-          </button>
-        {:else}
-          <button
-            type="button"
-            class="link-btn {isDefault ? 'link-btn--star-active' : ''}"
-            title={isDefault ? "Retirer le préréglage par défaut" : "Définir comme préréglage par défaut"}
-            onclick={(e) => toggleDefault(p.id, e)}
-          >
-            <Star size={12} />
-          </button>
-          <button
-            type="button"
-            class="link-btn"
-            title="Dupliquer ce préréglage"
-            onclick={(e) => duplicatePreset(p, e)}
-          >
-            <Copy size={12} /> Dupliquer
-          </button>
-          <button
-            type="button"
-            class="link-btn"
-            title="Comparer avec un autre préréglage"
-            onclick={(e) => pickForCompare(p.id, e)}
-          >
-            <GitCompareArrows size={12} /> Comparer
-          </button>
-          <button
-            type="button"
-            class="link-btn"
-            onclick={() => startEdit(p)}
-          >
-            <Pencil size={12} /> Modifier
-          </button>
-          <button
-            type="button"
-            class="link-btn"
-            onclick={() => (confirmDelete = p.id)}
-            aria-label="Supprimer {p.label}"
-          >
-            <Trash2 size={12} />
-          </button>
-        {/if}
-      </div>
-    </div>
-  {/snippet}
+      {/snippet}
+    </SettingRow>
+    <SettingRow title="Préréglage par défaut" description="Point de départ des nouvelles sessions et du bouton « Réinitialiser ».">
+      <Badge tone="on"><Star size={9} /> {defaultLabel}</Badge>
+      {#if !defaultIsFactory}
+        <Button variant="secondary" onclick={resetDefault}><RotateCcw size={12} /> Réinitialiser</Button>
+      {/if}
+    </SettingRow>
+  </SettingGroup>
 
   <!-- ── Attribution automatique : profils par type de contenu + règles selon la source ── -->
   <AutoAssignment />
 
   <!-- ── Préréglages intégrés ─────────────────────────────────────────────── -->
-  <div class="section-head">
-    <button type="button" class="section-toggle" aria-expanded={builtinsOpen}
-      onclick={() => (builtinsOpen = !builtinsOpen)}>
-      <ChevronDown size={14} class={builtinsOpen ? "" : "chev--closed"} />
-      <h3 class="section-title">Préréglages intégrés <span class="count">{builtinPresets.length}</span></h3>
-    </button>
-    {#if builtinsCustomized}
-      <button type="button" class="link-btn" onclick={restoreBuiltins}>
-        <RotateCcw size={12} /> Restaurer
-      </button>
+  <SettingGroup title="Préréglages intégrés" description="{builtinPresets.length} préréglage{builtinPresets.length > 1 ? 's' : ''} fournis avec l'application." padded>
+    <div class="bar">
+      <Button variant="secondary" size="sm" aria-expanded={builtinsOpen} onclick={() => (builtinsOpen = !builtinsOpen)}>
+        <ChevronDown size={13} class={builtinsOpen ? "" : "chev--closed"} /> {builtinsOpen ? "Masquer" : "Afficher"}
+      </Button>
+      {#if builtinsCustomized}
+        <Button variant="secondary" size="sm" onclick={restoreBuiltins}><RotateCcw size={12} /> Restaurer</Button>
+      {/if}
+    </div>
+    {#if builtinsOpen}
+      {#if builtinPresets.length === 0}
+        <button type="button" class="empty" onclick={restoreBuiltins}>
+          <RotateCcw size={16} />
+          <span class="empty-title">Tous les préréglages intégrés ont été supprimés</span>
+          <span class="empty-hint">Cliquez ici pour les restaurer.</span>
+        </button>
+      {:else}
+        <div class="preset-grid">
+          {#each builtinPresets as p (p.id)}
+            {@render presetCard(p)}
+          {/each}
+        </div>
+      {/if}
     {/if}
-  </div>
-  {#if builtinsOpen}
-    {#if builtinPresets.length === 0}
-      <button type="button" class="empty" onclick={restoreBuiltins}>
-        <RotateCcw size={16} />
-        <span class="empty-title">Tous les préréglages intégrés ont été supprimés</span>
-        <span class="empty-hint">Cliquez ici pour les restaurer.</span>
+  </SettingGroup>
+
+  <!-- ── Mes préréglages ──────────────────────────────────────────────────── -->
+  <SettingGroup
+    title="Mes préréglages"
+    description={customPresets.length > 0 ? `${customPresets.length} préréglage${customPresets.length > 1 ? "s" : ""} créé${customPresets.length > 1 ? "s" : ""}.` : "Réglez CRF, vitesse, AQ et multipass, puis enregistrez-les sous un nom."}
+    padded
+  >
+    <div class="bar">
+      <Button variant="secondary" size="sm" aria-pressed={compareOpen} onclick={() => (compareOpen = !compareOpen)}>
+        <GitCompareArrows size={13} /> Comparer
+      </Button>
+      <Button variant="secondary" size="sm" onclick={startNew}><Plus size={13} /> Nouveau</Button>
+    </div>
+
+    {#if customPresets.length === 0}
+      <button type="button" class="empty" onclick={startNew}>
+        <Plus size={16} />
+        <span class="empty-title">Créer votre premier préréglage</span>
+        <span class="empty-hint">Réglez CRF, vitesse, AQ et multipass, puis enregistrez-les sous un nom.</span>
       </button>
     {:else}
-      <div class="preset-grid">
-        {#each builtinPresets as p (p.id)}
+      <div class="preset-grid" use:listAnimate>
+        {#each customPresets as p (p.id)}
           {@render presetCard(p)}
         {/each}
       </div>
     {/if}
-  {/if}
-
-  <!-- ── Mes préréglages ──────────────────────────────────────────────────── -->
-  <div class="section-head">
-    <h3 class="section-title">
-      Mes préréglages
-      {#if customPresets.length > 0}<span class="count"
-          >{customPresets.length}</span
-        >{/if}
-    </h3>
-    <div class="section-actions">
-      <Button variant="secondary" size="sm"
-        aria-pressed={compareOpen}
-        onclick={() => (compareOpen = !compareOpen)}
-      >
-        <GitCompareArrows size={13} /> Comparer
-      </Button>
-      <Button variant="secondary" size="sm" onclick={startNew}>
-        <Plus size={13} /> Nouveau
-      </Button>
-    </div>
-  </div>
-
-  {#if customPresets.length === 0}
-    <button type="button" class="empty" onclick={startNew}>
-      <Plus size={16} />
-      <span class="empty-title">Créer votre premier préréglage</span>
-      <span class="empty-hint"
-        >Réglez CRF, vitesse, AQ et multipass, puis enregistrez-les sous un nom.</span
-      >
-    </button>
-  {:else}
-    <div class="preset-grid" use:listAnimate>
-      {#each customPresets as p (p.id)}
-        {@render presetCard(p)}
-      {/each}
-    </div>
-  {/if}
+  </SettingGroup>
 
   {#if compareOpen}
     <PresetCompare
@@ -537,33 +495,11 @@
 
   <!-- ── Éditeur ──────────────────────────────────────────────────────────── -->
   {#if editorOpen}
-    <div class="editor">
-      <div class="editor-head">
-        <div>
-          <h3 class="editor-title">
-            {editTarget
-              ? `Modifier « ${editTarget.label} »`
-              : "Nouveau préréglage"}
-          </h3>
-          <p class="editor-sub">
-            Les changements s'appliquent tout de suite à l'encodage.
-            Enregistrez-les pour les retrouver plus tard.
-          </p>
-        </div>
-        <button
-          type="button"
-          class="icon-btn"
-          title="Fermer"
-          aria-label="Fermer l'éditeur"
-          onclick={cancelEditor}
-        >
-          <X size={14} />
-        </button>
-      </div>
-
-      <!-- 1. Nom -->
-      <div class="group">
-        <label class="group-title" for="preset-name">Nom</label>
+    <SettingGroup
+      title={editTarget ? `Modifier « ${editTarget.label} »` : "Nouveau préréglage"}
+      description="Les changements s'appliquent tout de suite à l'encodage. Enregistrez-les pour les retrouver plus tard."
+    >
+      <SettingRow title="Nom" for="preset-name" stacked>
         <Field size="lg" invalid={nameTaken} class="w-full"
           id="preset-name"
           bind:value={nameInput}
@@ -575,18 +511,17 @@
             else saveAsNew();
           }}
         />
-        {#if nameTaken}
-          <span class="field-error">Un préréglage porte déjà ce nom.</span>
-        {/if}
-      </div>
+        {#snippet below()}
+          {#if nameTaken}<Note tone="warn">Un préréglage porte déjà ce nom.</Note>{/if}
+        {/snippet}
+      </SettingRow>
 
-      <!-- 1 bis. Icône (colonne « Préréglage » du tableau) -->
-      <div class="group">
-        <span class="group-title" id="preset-icon-label">Icône</span>
-        <div class="icon-grid" role="radiogroup" aria-labelledby="preset-icon-label">
+      <!-- Icône (colonne « Préréglage » du tableau) -->
+      <SettingRow title="Icône" description="Affichée dans la colonne « Préréglage » du tableau." stacked>
+        <div class="icon-grid" role="radiogroup" aria-label="Icône du préréglage">
           <button
             type="button"
-            class="icon-choice icon-choice--none"
+            class="icon-choice"
             class:icon-choice--on={iconInput === null}
             role="radio"
             aria-checked={iconInput === null}
@@ -607,957 +542,205 @@
             ><Ico size={14} aria-hidden="true" /></button>
           {/each}
         </div>
-      </div>
+      </SettingRow>
+    </SettingGroup>
 
-      <!-- 2. Mode vidéo -->
-      <div class="group">
-        <span class="group-title">Mode vidéo</span>
-        <div class="row-2">
-          <button
-            type="button"
-            class="toggle-card {encoder.videoMode === 'encode' ? 'toggle-card--active' : ''}"
-            aria-pressed={encoder.videoMode === "encode"}
-            onclick={() => encoder.setVideoMode("encode")}
-          >
-            <span class="toggle-card-name">Encoder</span>
-            <span class="toggle-card-hint">Ré-encode en H.265 (CRF, vitesse, AQ)</span>
-          </button>
-          <button
-            type="button"
-            class="toggle-card {encoder.videoMode === 'copy' ? 'toggle-card--active' : ''}"
-            aria-pressed={encoder.videoMode === "copy"}
-            onclick={() => encoder.setVideoMode("copy")}
-          >
-            <span class="toggle-card-name">Copier (Remux)</span>
-            <span class="toggle-card-hint">Vidéo copiée telle quelle, sans ré-encodage</span>
-          </button>
-        </div>
-        {#if encoder.videoMode === "copy"}
-          <p class="editor-sub">
-            Mode copie actif : CRF, vitesse, AQ et multipass sont ignorés — la vidéo
-            est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou
-            réencodé (ex. vidéo copiée + audio réencodé en AAC).
-          </p>
-        {/if}
+    <!-- Mode vidéo -->
+    <SettingGroup title="Mode vidéo">
+      <SettingRow
+        title="Mode vidéo"
+        description={encoder.videoMode === "copy"
+          ? "Mode copie : CRF, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
+          : "Ré-encode en H.265 (CRF, vitesse, AQ)."}
+      >
+        <Segmented options={VIDEO_MODES} value={encoder.videoMode} onchange={(m) => encoder.setVideoMode(m)} label="Mode vidéo" />
+      </SettingRow>
 
-        <!-- Dolby Vision : mémorisé avec le préréglage -->
-        <button
-          type="button"
-          class="toggle-card {encoder.preserveDv ? 'toggle-card--active' : ''}"
-          aria-pressed={encoder.preserveDv}
-          onclick={() => encoder.setPreserveDv(!encoder.preserveDv)}
-        >
-          <span class="toggle-card-name">
-            Préserver Dolby Vision
-            {#if hasDvFiles}<span class="dv-pill">DV détecté</span>{/if}
-          </span>
-          <span class="toggle-card-hint">
-            {#if encoder.videoMode === "copy"}
-              Mode copie : les métadonnées Dolby Vision sont conservées nativement.
-            {:else}
-              Réencodage NVENC : ajoute <code>-dolbyvision_profile 8 -strict experimental</code>.
-              Certains pilotes ou versions de FFmpeg ne le supportent pas — en cas d'erreur, désactivez-le.
-            {/if}
-          </span>
-        </button>
-      </div>
+      <!-- Dolby Vision : mémorisé avec le préréglage -->
+      <SettingRow
+        title="Dolby Vision"
+        description={encoder.videoMode === "copy"
+          ? "Préserver Dolby Vision : en mode copie, les métadonnées sont conservées nativement."
+          : "Préserver Dolby Vision (réencodage NVENC : ajoute -dolbyvision_profile 8 -strict experimental). Certains pilotes ou versions de FFmpeg ne le supportent pas — en cas d'erreur, désactivez-le."}
+      >
+        {#if hasDvFiles}<Badge tone="on">DV détecté</Badge>{/if}
+        <Switch checked={encoder.preserveDv} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
+      </SettingRow>
+    </SettingGroup>
 
-      <!-- 2b. Audio : copie ou réencodage (indépendant du mode vidéo) -->
-      <div class="group">
-        <span class="group-title">Audio</span>
-        <div class="row-3">
-          {#each audioPresets as ap (ap.id)}
-            <button
-              type="button"
-              class="toggle-card {activeAudioPresetId === ap.id ? 'toggle-card--active' : ''}"
-              aria-pressed={activeAudioPresetId === ap.id}
-              onclick={() => encoder.applyAudioPreset(ap.id)}
-            >
-              <span class="toggle-card-name">{ap.label}</span>
-              <span class="toggle-card-hint">
-                {ap.id === "audio_copy_all"
-                  ? "aucune perte"
-                  : ap.id === "audio_reencode_all"
-                    ? "toutes les pistes en AAC"
-                    : ap.id === "audio_smart"
-                      ? "copie AAC/AC3, réencode le reste"
-                      : "règles personnalisées"}
-              </span>
-            </button>
-          {/each}
-        </div>
-        {#if audioReencodes}
-          <div class="field">
-            <span class="field-label">Bitrate audio (réencodage)</span>
-            <div class="row-4">
-              {#each AUDIO_BITRATES as br}
-                <button
-                  type="button"
-                  class="toggle-card {encoder.audioBitrate === br ? 'toggle-card--active' : ''}"
-                  aria-pressed={encoder.audioBitrate === br}
-                  onclick={() => encoder.setAudioBitrate(br)}
-                >
-                  <span class="toggle-card-name">{br}k</span>
-                </button>
-              {/each}
-            </div>
-          </div>
-        {/if}
-        <p class="editor-sub">
-          Les règles fines par codec source restent réglables dans l'onglet Audio.
-        </p>
-      </div>
+    <!-- Audio : copie ou réencodage (indépendant du mode vidéo) -->
+    <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans l'onglet Audio.">
+      <SettingRow title="Traitement de l'audio" description={audioHint}>
+        <Segmented options={audioSegOptions} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} label="Traitement de l'audio" />
+      </SettingRow>
+      {#if audioReencodes}
+        <SettingRow title="Bitrate audio (réencodage)">
+          <Segmented options={BITRATE_OPTIONS} value={encoder.audioBitrate} onchange={(b) => encoder.setAudioBitrate(b)} label="Bitrate audio" />
+        </SettingRow>
+      {/if}
+    </SettingGroup>
 
-      {#if encoder.videoMode !== "copy"}
-        <!-- 3. Qualité vidéo -->
-        <div class="group">
-          <span class="group-title">Qualité vidéo</span>
-
-          <div class="field">
-            <div class="field-header">
-              <span class="field-label">Qualité (CRF)</span>
-              <span class="field-badge" style="--c: {currentBand.color}">
-                {encoder.crf} · {currentBand.label}
-              </span>
-            </div>
+    {#if encoder.videoMode !== "copy"}
+      <!-- Qualité vidéo -->
+      <SettingGroup title="Qualité vidéo">
+        <SettingRow title="Qualité (CRF)" description="18 · meilleure qualité — 35 · fichier plus petit">
+          <div class="slider-row">
             <input
               type="range"
               value={encoder.crf}
-              oninput={(e: Event) =>
-                encoder.setCrf(parseInt((e.target as HTMLInputElement).value))}
+              oninput={(e: Event) => encoder.setCrf(parseInt((e.target as HTMLInputElement).value))}
               min="18"
               max="35"
               step="1"
-              class="slider"
               aria-label="Valeur CRF"
             />
-            <div class="slider-hints">
-              <span>18 · Meilleure qualité</span>
-              <span>35 · Fichier plus petit</span>
-            </div>
+            <span class="slider-val band" style="--c: {currentBand.color}">{encoder.crf} · {currentBand.label}</span>
           </div>
+        </SettingRow>
 
-          <div class="field">
-            <span class="field-label">Vitesse d'encodage</span>
-            <div class="speed-row">
-              {#each ["p1", "p2", "p3", "p4", "p5", "p6", "p7"] as p}
-                {@const m = speedMeta[p]}
-                {@const on = encoder.preset === p}
-                <button
-                  type="button"
-                  class="speed-btn {on ? 'speed-btn--active' : ''}"
-                  aria-pressed={on}
-                  onclick={() => encoder.setPreset(p)}
-                  title={m.label}
-                >
-                  <span class="speed-id">{p.toUpperCase()}</span>
-                  <span class="speed-name">{m.label}</span>
-                  <div class="speed-dots">
-                    {#each Array(7) as _, i}
-                      <div
-                        class="speed-dot {i < m.speed ? 'speed-dot--on' : ''}"
-                      ></div>
-                    {/each}
-                  </div>
-                </button>
-              {/each}
-            </div>
-          </div>
-        </div>
+        <SettingRow title="Vitesse d'encodage" description="{speedMeta[encoder.preset]?.label ?? encoder.preset} — P1 le plus rapide, P7 le plus lent et le plus fin.">
+          <Segmented options={SPEEDS} value={encoder.preset} onchange={(p) => encoder.setPreset(p)} label="Vitesse d'encodage" />
+        </SettingRow>
+      </SettingGroup>
 
-        <!-- 4. Qualité adaptative -->
-        <div class="group">
-          <span class="group-title">Quantification adaptative (AQ)</span>
-          <div class="row-2">
-            <button
-              type="button"
-              class="toggle-card {encoder.spatialAq ? 'toggle-card--active' : ''}"
-              aria-pressed={encoder.spatialAq}
-              onclick={() => encoder.setSpatialAq(!encoder.spatialAq)}
-            >
-              <span class="toggle-card-name">AQ spatiale</span>
-              <span class="toggle-card-hint">zones complexes</span>
-            </button>
-            <button
-              type="button"
-              class="toggle-card {encoder.temporalAq
-                ? 'toggle-card--active'
-                : ''}"
-              aria-pressed={encoder.temporalAq}
-              onclick={() => encoder.setTemporalAq(!encoder.temporalAq)}
-            >
-              <span class="toggle-card-name">AQ temporelle</span>
-              <span class="toggle-card-hint">cohérence entre frames</span>
-            </button>
-          </div>
-          {#if encoder.spatialAq || encoder.temporalAq}
-            <div class="field">
-              <div class="field-header">
-                <span class="field-label">Force AQ</span>
-                <span class="field-value">{encoder.aqStrength}</span>
-              </div>
+      <!-- Quantification adaptative -->
+      <SettingGroup title="Quantification adaptative (AQ)">
+        <SettingRow title="AQ spatiale" description="Zones complexes.">
+          <Switch checked={encoder.spatialAq} label="AQ spatiale" onchange={(v) => encoder.setSpatialAq(v)} />
+        </SettingRow>
+        <SettingRow title="AQ temporelle" description="Cohérence entre frames.">
+          <Switch checked={encoder.temporalAq} label="AQ temporelle" onchange={(v) => encoder.setTemporalAq(v)} />
+        </SettingRow>
+        {#if encoder.spatialAq || encoder.temporalAq}
+          <SettingRow title="Force AQ" description="Doux (1) — agressif (15)">
+            <div class="slider-row">
               <input
                 type="range"
                 value={encoder.aqStrength}
-                oninput={(e: Event) =>
-                  encoder.setAqStrength(
-                    parseInt((e.target as HTMLInputElement).value),
-                  )}
+                oninput={(e: Event) => encoder.setAqStrength(parseInt((e.target as HTMLInputElement).value))}
                 min="1"
                 max="15"
                 step="1"
-                class="slider"
                 aria-label="Force AQ"
               />
-              <div class="slider-hints">
-                <span>Doux</span><span>Agressif</span>
-              </div>
+              <span class="slider-val">{encoder.aqStrength}</span>
             </div>
-          {/if}
-        </div>
-
-        <!-- 5. Multipass -->
-        <div class="group">
-          <span class="group-title">Multipass</span>
-          <div class="row-3">
-            {#each MULTIPASS_OPTIONS as opt}
-              <button
-                type="button"
-                class="toggle-card {encoder.multipass === opt.val
-                  ? 'toggle-card--active'
-                  : ''}"
-                aria-pressed={encoder.multipass === opt.val}
-                onclick={() => encoder.setMultipass(opt.val)}
-              >
-                <span class="toggle-card-name">{opt.label}</span>
-                <span class="toggle-card-hint">{opt.hint}</span>
-              </button>
-            {/each}
-          </div>
-        </div>
-      {/if}
-
-      <!-- 6. Options avancées : ce que le préréglage embarque en plus -->
-      <div class="group">
-        <span class="group-title">Options avancées</span>
-        <button
-          type="button"
-          class="toggle-card {includeContainer ? 'toggle-card--active' : ''}"
-          aria-pressed={includeContainer}
-          onclick={() => (includeContainer = !includeContainer)}
-        >
-          <span class="toggle-card-name">Conteneur de sortie</span>
-          <span class="toggle-card-hint"
-            >Mémorise {encoder.container.toUpperCase()} avec ce préréglage</span
-          >
-        </button>
-        <button
-          type="button"
-          class="toggle-card {includeMetadata ? 'toggle-card--active' : ''}"
-          aria-pressed={includeMetadata}
-          onclick={() => (includeMetadata = !includeMetadata)}
-        >
-          <span class="toggle-card-name">Métadonnées de sortie</span>
-          <span class="toggle-card-hint"
-            >{metadataSummary(encoder.titleMode, encoder.encoderTag, encoder.trackTitleMode, encoder.chaptersMode, encoder.metadataMode, encoder.attachmentsMode)}</span
-          >
-        </button>
-        <button
-          type="button"
-          class="toggle-card {includeLangs ? 'toggle-card--active' : ''}"
-          aria-pressed={includeLangs}
-          onclick={() => (includeLangs = !includeLangs)}
-        >
-          <span class="toggle-card-name">Langues à conserver</span>
-          <span class="toggle-card-hint"
-            >Audio : {encoder.defaultAudioLangs.join(", ") || "—"} · Sous-titres :
-            {encoder.defaultSubLangs.join(", ") || "—"} · Sous-titres par défaut :
-            {encoder.defaultSubLang === ""
-              ? "inchangé"
-              : encoder.defaultSubLang === "__none__"
-                ? "aucun"
-                : encoder.defaultSubLang} · Audio par défaut :
-            {encoder.defaultAudioRules.enabled
-              ? `${encoder.defaultAudioRules.rules.filter((r) => r.enabled).length} règle(s)`
-              : "inchangé"}</span
-          >
-        </button>
-        <button
-          type="button"
-          class="toggle-card {includeNaming ? 'toggle-card--active' : ''}"
-          aria-pressed={includeNaming}
-          onclick={() => (includeNaming = !includeNaming)}
-        >
-          <span class="toggle-card-name">Renommage en masse</span>
-          <span class="toggle-card-hint"
-            >{encoder.useTemplate
-              ? "Modèle de nommage libre actif"
-              : "Tags de nommage standards"}</span
-          >
-        </button>
-        <p class="editor-sub">
-          Coché : appliquer ce réglage à chaque activation du préréglage
-          (utile pour un préréglage « copie » qui doit aussi retirer des
-          pistes et renommer en masse). Décoché : le préréglage n'y touche
-          pas.
-        </p>
-      </div>
-
-      <p class="editor-note">
-        Le préréglage enregistre le mode vidéo choisi ci-dessus, ainsi que les
-        règles audio et le bitrate audio en cours (onglet Audio).
-      </p>
-
-      <!-- Actions -->
-      <div class="editor-actions">
-        <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
-        <div class="spacer"></div>
-        {#if editTarget}
-          <Button
-            disabled={!canSave}
-            onclick={saveAsNew}
-          >
-            Enregistrer comme nouveau
-          </Button>
-          <Button variant="primary"
-            disabled={!canSave}
-            onclick={saveChanges}
-          >
-            <Check size={13} /> Enregistrer les modifications
-          </Button>
-        {:else}
-          <Button variant="primary"
-            disabled={!canSave}
-            onclick={saveAsNew}
-          >
-            <Plus size={13} /> Créer le préréglage
-          </Button>
+          </SettingRow>
         {/if}
-      </div>
+      </SettingGroup>
+
+      <!-- Multipass -->
+      <SettingGroup title="Multipass">
+        <SettingRow title="Multipass" description={MULTIPASS_OPTIONS.find((o) => o.val === encoder.multipass)?.hint}>
+          <Segmented options={MULTIPASS_SEG} value={encoder.multipass} onchange={(m) => encoder.setMultipass(m)} label="Multipass" />
+        </SettingRow>
+      </SettingGroup>
+    {/if}
+
+    <!-- Options avancées : ce que le préréglage embarque en plus -->
+    <SettingGroup
+      title="Options avancées"
+      description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi retirer des pistes et renommer en masse). Décoché : le préréglage n'y touche pas."
+    >
+      <SettingRow title="Conteneur de sortie" description="Mémorise {encoder.container.toUpperCase()} avec ce préréglage.">
+        <Switch checked={includeContainer} label="Mémoriser le conteneur de sortie" onchange={(v) => (includeContainer = v)} />
+      </SettingRow>
+      <SettingRow
+        title="Métadonnées de sortie"
+        description={metadataSummary(encoder.titleMode, encoder.encoderTag, encoder.trackTitleMode, encoder.chaptersMode, encoder.metadataMode, encoder.attachmentsMode)}
+      >
+        <Switch checked={includeMetadata} label="Mémoriser les métadonnées de sortie" onchange={(v) => (includeMetadata = v)} />
+      </SettingRow>
+      <SettingRow title="Langues à conserver" description={langsSummary}>
+        <Switch checked={includeLangs} label="Mémoriser les langues à conserver" onchange={(v) => (includeLangs = v)} />
+      </SettingRow>
+      <SettingRow
+        title="Renommage en masse"
+        description={encoder.useTemplate ? "Modèle de nommage libre actif." : "Tags de nommage standards."}
+      >
+        <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
+      </SettingRow>
+    </SettingGroup>
+
+    <Note>
+      Le préréglage enregistre le mode vidéo choisi ci-dessus, ainsi que les règles audio et le bitrate audio en cours (onglet Audio).
+    </Note>
+
+    <!-- Actions -->
+    <div class="editor-actions">
+      <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
+      <div class="spacer"></div>
+      {#if editTarget}
+        <Button disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
+        <Button variant="primary" disabled={!canSave} onclick={saveChanges}>
+          <Check size={13} /> Enregistrer les modifications
+        </Button>
+      {:else}
+        <Button variant="primary" disabled={!canSave} onclick={saveAsNew}>
+          <Plus size={13} /> Créer le préréglage
+        </Button>
+      {/if}
     </div>
   {/if}
-</section>
+</SettingPage>
 
 <style>
-  .section-toggle { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; padding: 0; cursor: pointer; color: inherit; }
-  .section-toggle :global(.chev--closed) { transform: rotate(-90deg); }
-  /* ── Structure ──────────────────────────────────────────────────────────── */
-  .tab {
-    padding: 24px 28px;
-    max-width: 700px;
-  }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-4); }
+  :global(.chev--closed) { transform: rotate(-90deg); }
 
-  .tab-header {
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .tab-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 4px;
-  }
-
-  .tab-default-line {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 10px 0 0;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-  }
-  .tab-default-line strong {
-    color: var(--color-text);
-    font-weight: 600;
-  }
-
-  .link-btn--reset {
-    margin-left: auto;
-  }
-
-  .section-actions { display: inline-flex; gap: 6px; }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .tag {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 2px 6px;
-    border-radius: 3px;
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    color: var(--color-subtext2);
-  }
-  .tag--extra {
-    color: var(--color-accent);
-    border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
-  }
-
-  .preset-top-badges {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  /* ── Réglages actuels ───────────────────────────────────────────────────── */
-  .current {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
-    margin-bottom: 24px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-panel2);
-  }
-  .current-info {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-  .current-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .current-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .current-name {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-  }
-
-  /* ── Sections ───────────────────────────────────────────────────────────── */
-  .section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 0 0 10px;
-  }
-  .section-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-subtext);
-  }
-  .count {
-    font-size: var(--fs-2xs);
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-  }
-
-  /* ── Grille ─────────────────────────────────────────────────────────────── */
-  .preset-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    margin-bottom: 24px;
-  }
-
+  /* ── Cartes de préréglage ───────────────────────────────────────────────── */
+  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
   .preset-card {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 14px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    cursor: pointer;
-    text-align: left;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      background calc(0.12s * var(--motion-scale, 1));
+    display: flex; flex-direction: column; min-width: 0;
+    border: 1px solid var(--color-border2); border-radius: var(--r-card); background: var(--color-field);
+    transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .preset-card:hover {
-    border-color: var(--color-subtext2);
-  }
-  .preset-card--active {
-    border-color: var(--color-accent);
-    background: color-mix(
-      in srgb,
-      var(--color-accent) 7%,
-      var(--color-surface)
-    );
-  }
-  .preset-card--editing {
-    border-style: dashed;
-  }
-
-  .preset-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .preset-name {
-    font-size: var(--fs-md);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.01em;
-  }
-  .preset-card--active .preset-name {
-    color: var(--color-accent);
-  }
-  .preset-desc {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    line-height: 1.5;
-    margin: 0;
-  }
-  .preset-card--active .tag {
-    border-color: color-mix(
-      in srgb,
-      var(--color-accent) 22%,
-      var(--color-border)
-    );
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
-  }
-
-  /* Carte perso : zone principale cliquable + pied d'actions */
-  .preset-card--user {
-    padding: 0;
-    gap: 0;
-    cursor: default;
-  }
+  .preset-card:hover { border-color: var(--color-subtext2); }
+  .preset-card--active { border-color: var(--color-accent); background: var(--color-muted); }
+  .preset-card--editing { border-style: dashed; }
   .card-main {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 14px 14px 10px;
-    background: transparent;
-    border: none;
-    text-align: left;
-    cursor: pointer;
-    width: 100%;
-    flex: 1;
+    display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 10px 12px 6px; min-width: 0;
+    background: transparent; border: none; text-align: left; font-family: inherit; color: inherit; cursor: pointer;
   }
-  .card-foot {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-    padding: 6px 8px;
-    border-top: 1px solid var(--color-border);
-  }
-  .confirm-text {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    margin-right: auto;
-  }
+  .card-main:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: var(--r-card); }
+  .preset-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .preset-name { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .preset-top-badges { display: inline-flex; align-items: center; gap: 4px; }
+  .preset-desc { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 4px 6px 6px; border-top: 1px solid var(--color-border); }
+  .confirm-text { margin-right: auto; padding-left: 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  :global(.star-on) { color: var(--color-warning); fill: currentColor; }
 
-  .link-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 7px;
-    font-size: var(--fs-xs);
-    border-radius: 4px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-  }
-  .link-btn:hover {
-    color: var(--color-text);
-    background: var(--color-panel);
-    border-color: var(--color-border);
-  }
-  .link-btn--danger:hover {
-    color: var(--color-danger);
-  }
-  .link-btn--star-active {
-    color: var(--color-accent);
-  }
-  .link-btn--star-active:hover {
-    color: var(--color-accent);
-  }
-
-  /* État vide */
   .empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    width: 100%;
-    padding: 22px 16px;
-    margin-bottom: 24px;
-    border: 1px dashed var(--color-border2, var(--color-border));
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      color calc(0.12s * var(--motion-scale, 1));
+    display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 18px 12px;
+    border: 1px dashed var(--color-border2); border-radius: var(--r-card); background: transparent;
+    color: var(--color-subtext); font-family: inherit; cursor: pointer;
   }
-  .empty:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-  .empty-title {
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--color-text);
-  }
-  .empty:hover .empty-title {
-    color: var(--color-accent);
-  }
-  .empty-hint {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    text-align: center;
-  }
-
-  .icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-  }
-  .icon-btn:hover {
-    color: var(--color-text);
-    border-color: var(--color-border);
-    background: var(--color-panel);
-  }
+  .empty:hover { border-color: var(--color-subtext2); color: var(--color-text); }
+  .empty-title { font-size: var(--fs-sm); font-weight: 600; }
+  .empty-hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   /* ── Éditeur ────────────────────────────────────────────────────────────── */
-  .editor {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    border: 1px solid
-      color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
-    border-radius: var(--radius-md, 12px);
-    background: var(--color-panel2);
-    animation: slide-in calc(0.15s * var(--motion-scale, 1)) ease;
-  }
-  @keyframes slide-in {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  .editor-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 16px 18px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .editor-title {
-    margin: 0 0 3px;
-    font-size: var(--fs-md);
-    font-weight: 600;
-    color: var(--color-text);
-  }
-  .editor-sub {
-    margin: 0;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    line-height: 1.5;
-  }
-
-  .group {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px 18px;
-    border-bottom: 1px solid var(--color-border);
-  }
   .icon-grid { display: flex; flex-wrap: wrap; gap: 4px; }
   .icon-choice {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 28px; height: 28px; padding: 0; cursor: pointer;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
-    background: transparent; color: var(--color-subtext);
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
+    display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-md); height: var(--ctl-h-md);
+    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
+    color: var(--color-subtext); cursor: pointer;
   }
-  .icon-choice:hover { background: color-mix(in srgb, var(--color-accent) 8%, transparent); color: var(--color-text); }
+  .icon-choice:hover { color: var(--color-text); border-color: var(--color-subtext2); }
+  .icon-choice--on { color: var(--color-text); border-color: var(--color-accent); background: var(--color-muted); }
   .icon-choice:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-  .icon-choice--on {
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
-  }
-  .icon-choice--none { opacity: 0.7; }
-  .preset-name :global(.preset-name-icon) { display: inline-block; vertical-align: -1px; margin-right: 4px; opacity: 0.85; }
 
-  .group-title {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-accent);
+  .slider-row { display: flex; align-items: center; gap: var(--sp-5); width: 280px; max-width: 100%; }
+  .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }
+  .slider-val {
+    min-width: 52px; padding: 2px var(--sp-4); text-align: center; white-space: nowrap;
+    font-size: var(--fs-xs); color: var(--color-text);
+    background: var(--color-field); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
   }
+  .band { border-left: 3px solid var(--c); }
 
-  .field-error {
-    font-size: var(--fs-xs);
-    color: var(--color-danger);
-  }
-
-  .editor-note {
-    margin: 0;
-    padding: 12px 18px;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    line-height: 1.5;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .editor-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 14px 18px;
-  }
-  .spacer {
-    flex: 1;
-  }
-
-  /* Champs */
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .field-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .field-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .field-badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--c, var(--color-subtext2));
-    padding: 2px 7px;
-    border-radius: 3px;
-    border: 1px solid
-      color-mix(in srgb, var(--c, var(--color-border)) 35%, var(--color-border));
-    background: color-mix(
-      in srgb,
-      var(--c, transparent) 8%,
-      var(--color-surface)
-    );
-  }
-  .field-value {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--color-accent);
-  }
-
-  .slider {
-    width: 100%;
-    accent-color: var(--color-accent);
-    cursor: pointer;
-  }
-  .slider-hints {
-    display: flex;
-    justify-content: space-between;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-  }
-
-  /* Vitesse */
-  .speed-row {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-  }
-  .speed-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 8px 2px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    cursor: pointer;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      background calc(0.12s * var(--motion-scale, 1));
-  }
-  .speed-btn:hover {
-    border-color: var(--color-subtext2);
-  }
-  .speed-btn--active {
-    border-color: var(--color-accent);
-    background: color-mix(
-      in srgb,
-      var(--color-accent) 10%,
-      var(--color-surface)
-    );
-  }
-  .speed-id {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    color: var(--color-subtext);
-  }
-  .speed-btn--active .speed-id {
-    color: var(--color-accent);
-  }
-  .speed-name {
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-    text-align: center;
-    line-height: 1.2;
-  }
-  .speed-dots {
-    display: flex;
-    gap: 2px;
-  }
-  .speed-dot {
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: var(--color-border);
-  }
-  .speed-dot--on {
-    background: var(--color-accent);
-    opacity: 0.7;
-  }
-  .speed-btn--active .speed-dot--on {
-    opacity: 1;
-  }
-
-  /* Toggle cards (AQ / Multipass) */
-  .row-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .row-3 {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-  }
-  .row-4 {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-  }
-  .toggle-card {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 11px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    cursor: pointer;
-    text-align: left;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      background calc(0.12s * var(--motion-scale, 1));
-  }
-  .toggle-card:hover {
-    border-color: var(--color-subtext2);
-  }
-  .toggle-card--active {
-    border-color: var(--color-accent);
-    background: color-mix(
-      in srgb,
-      var(--color-accent) 8%,
-      var(--color-surface)
-    );
-  }
-  .toggle-card-name {
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--color-subtext);
-  }
-  .toggle-card--active .toggle-card-name {
-    color: var(--color-accent);
-  }
-  .toggle-card-hint {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-  }
-
-  /* ── Responsive ─────────────────────────────────────────────────────────── */
-  .tab {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    container-type: inline-size;
-  }
-  /* minmax(0, …) : les cellules ne forcent plus la grille à déborder. */
-  .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .speed-row   { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  .row-2       { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .row-3       { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .row-4       { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .preset-card, .card-main, .toggle-card, .editor { min-width: 0; }
-  .preset-name { overflow-wrap: anywhere; }
-  .section-head { flex-wrap: wrap; gap: 6px 10px; }
-  .card-foot, .editor-actions { flex-wrap: wrap; }
-
-  @media (max-width: 640px) {
-    .tab { padding: 16px 14px; }
-  }
-
-  @container (max-width: 520px) {
-    .speed-row   { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-    .speed-btn   { padding: 8px 0; }
-    .row-4       { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .current     { flex-wrap: wrap; align-items: flex-start; }
-    .editor-head { padding: 14px; }
-    .editor-actions { padding: 12px 14px; }
-  }
-
-  @container (max-width: 400px) {
-    .preset-grid { grid-template-columns: minmax(0, 1fr); }
-    .speed-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .editor-actions .spacer { flex-basis: 100%; height: 0; }
-    .editor-actions :global(.btn) { flex: 1 1 auto; justify-content: center; }
-  }
-
-  .dv-pill {
-    margin-left: 8px;
-    padding: 0 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 500;
-    color: var(--color-accent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
-    border-radius: var(--r-ctl);
-  }
+  .editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .editor-actions .spacer { flex: 1; }
 </style>

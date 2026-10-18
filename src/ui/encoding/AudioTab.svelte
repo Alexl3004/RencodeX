@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { Button, Badge, Field } from "$components/base";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import type {
     AudioCodec,
     AudioCodecRules,
     AudioPreset,
   } from "$lib/stores/types";
-  import { Check, ChevronDown, Info, Pencil, Plus, X } from "@lucide/svelte";
+  import { Check, ChevronDown, Pencil, X } from "@lucide/svelte";
 
   let audioCodecRules = $derived(encoder.audioCodecRules);
   let audioBitrate = $derived(encoder.audioBitrate);
@@ -35,12 +35,21 @@
     { id: "opus", label: "OPUS", mkvOnly: true },
   ];
 
-  const BITRATES: { value: number; hint: string }[] = [
-    { value: 128, hint: "Standard" },
-    { value: 192, hint: "Recommandé" },
-    { value: 256, hint: "Haute qualité" },
-    { value: 320, hint: "Maximum" },
+  const BITRATES: { id: number; label: string; hint: string }[] = [
+    { id: 128, label: "128 kbps", hint: "Standard" },
+    { id: 192, label: "192 kbps", hint: "Recommandé" },
+    { id: 256, label: "256 kbps", hint: "Haute qualité" },
+    { id: 320, label: "320 kbps", hint: "Maximum" },
   ];
+  const ACTIONS = [
+    { id: "copy", label: "Copier" },
+    { id: "reencode", label: "Réencoder" },
+  ] as const;
+
+  /** Codecs cibles proposés : OPUS n'existe qu'en MKV. */
+  let targetOptions = $derived(
+    TARGET_CODECS.filter((t) => !(t.mkvOnly && container === "mp4")).map((t) => ({ id: t.id, label: t.label })),
+  );
 
   /* ── Codecs réellement présents dans la liste de fichiers ───────────────── */
 
@@ -144,88 +153,34 @@
 {#snippet ruleRow(src: Src, present: boolean)}
   {@const rule = getRule(src.id)}
   {@const isCopy = rule.action === "copy"}
-  <div class="row" role="group" aria-label="Règle pour {src.label}">
-    <div class="src">
-      <Badge tone={present ? "on" : "default"}>{src.label}</Badge>
-      {#if present}<span class="dot" title="Présent dans vos fichiers"
-        ></span>{/if}
-    </div>
-
-    <div class="seg" role="radiogroup" aria-label="Action pour {src.label}">
-      <button
-        type="button"
-        role="radio"
-        aria-checked={isCopy}
-        class="seg-btn"
-        class:seg-btn--on={isCopy}
-        onclick={() => setAction(src.id, "copy")}>Copier</button
-      >
-      <button
-        type="button"
-        role="radio"
-        aria-checked={!isCopy}
-        class="seg-btn"
-        class:seg-btn--on={!isCopy}
-        onclick={() => setAction(src.id, "reencode")}>Réencoder</button
-      >
-    </div>
-
-    <div class="target">
+  <SettingRow title={src.label} description={present ? "Présent dans vos fichiers" : undefined}>
+    <div class="ctl" role="group" aria-label="Règle pour {src.label}">
+      <Segmented
+        options={ACTIONS}
+        value={rule.action}
+        onchange={(a) => setAction(src.id, a)}
+        label="Action pour {src.label}"
+      />
       {#if isCopy}
         <span class="muted">Piste conservée telle quelle</span>
       {:else}
-        <span class="arrow" aria-hidden="true">→</span>
-        <div
-          class="pills"
-          role="radiogroup"
-          aria-label="Codec cible pour {src.label}"
-        >
-          {#each TARGET_CODECS as t (t.id)}
-            {@const blocked = t.mkvOnly && container === "mp4"}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={rule.targetCodec === t.id}
-              disabled={blocked}
-              class="pill"
-              class:pill--on={rule.targetCodec === t.id}
-              title={blocked ? "MKV uniquement" : t.label}
-              onclick={() => setTarget(src.id, t.id)}>{t.label}</button
-            >
-          {/each}
-        </div>
+        <Segmented
+          options={targetOptions}
+          value={rule.targetCodec}
+          onchange={(t) => setTarget(src.id, t)}
+          label="Codec cible pour {src.label}"
+        />
       {/if}
     </div>
-  </div>
+  </SettingRow>
 {/snippet}
 
-<section class="tab">
-  <header class="head">
-    <h2 class="title">Audio</h2>
-    <p class="desc">
-      Pour chaque codec source : conserver la piste telle quelle, ou la
-      réencoder.
-    </p>
-  </header>
-
-  <!-- ── Profils rapides ───────────────────────────────────────────────────── -->
-  <div class="block">
-    <div class="block-head">
-      <h3 class="block-title">Profils</h3>
-      {#if !showSaveInput}
-        <button
-          type="button"
-          class="link"
-          onclick={() => {
-            newPresetLabel = "";
-            showSaveInput = true;
-          }}
-        >
-          <Plus size={12} /> Enregistrer les réglages actuels
-        </button>
-      {/if}
-    </div>
-
+<SettingPage
+  title="Audio"
+  description="Pour chaque codec source : conserver la piste telle quelle, ou la réencoder."
+>
+  <!-- ── Préréglages ──────────────────────────────────────────────────────── -->
+  <SettingGroup title="Préréglages audio" description="Appliquent d'un clic un jeu de règles par codec." padded>
     <div class="chips">
       {#each allAudioPresets as p (p.id)}
         {#if editingId === p.id}
@@ -275,12 +230,12 @@
         {/if}
       {/each}
       {#if activeAudioPresetId === null}
-        <span class="badge-custom">Personnalisé</span>
+        <span class="custom">Personnalisé</span>
       {/if}
     </div>
 
-    {#if showSaveInput}
-      <div class="save">
+    <div class="save">
+      {#if showSaveInput}
         <Field size="sm" class="min-w-36"
           placeholder="Nom du profil…"
           bind:value={newPresetLabel}
@@ -293,453 +248,81 @@
             }
           }}
         />
-        <Button variant="primary"
-  onclick={confirmSave}
->Enregistrer</Button>
-        <Button variant="secondary"
+        <Button variant="primary" size="sm" onclick={confirmSave}>Enregistrer</Button>
+        <Button variant="secondary" size="sm"
           onclick={() => {
             showSaveInput = false;
             newPresetLabel = "";
           }}
         >Annuler</Button>
-      </div>
-    {/if}
-  </div>
+      {:else}
+        <Button variant="secondary" size="sm"
+          onclick={() => {
+            newPresetLabel = "";
+            showSaveInput = true;
+          }}
+        >Enregistrer les réglages actuels</Button>
+      {/if}
+    </div>
+  </SettingGroup>
 
   <!-- ── Règles par codec ──────────────────────────────────────────────────── -->
-  <div class="block">
-    <div class="block-head">
-      <h3 class="block-title">Règles par codec source</h3>
-      <span class="summary" aria-live="polite">
-        {copyCount} conservé{copyCount > 1 ? "s" : ""} · {reencodeCount} réencodé{reencodeCount >
-        1
-          ? "s"
-          : ""}
-      </span>
-    </div>
+  <SettingGroup
+    title="Règles par codec source"
+    description="{copyCount} conservé{copyCount > 1 ? 's' : ''} · {reencodeCount} réencodé{reencodeCount > 1 ? 's' : ''}"
+  >
+    {#each presentList as src (src.id)}{@render ruleRow(src, true)}{/each}
 
     {#if presentList.length > 0}
-      <p class="group-label">Présents dans vos fichiers</p>
-      <div class="rows">
-        {#each presentList as src (src.id)}{@render ruleRow(src, true)}{/each}
-      </div>
-    {/if}
-
-    {#if presentList.length > 0}
-      <button
-        type="button"
-        class="fold"
-        aria-expanded={showOthers}
-        onclick={() => (othersOpen = !othersOpen)}
-      >
-        <ChevronDown size={13} class={showOthers ? "" : "chev--closed"} />
-        Autres codecs ({otherList.length})
-      </button>
-    {:else}
-      <p class="group-label">Tous les codecs</p>
+      <SettingRow title="Autres codecs ({otherList.length})" description="Codecs absents de vos fichiers.">
+        <Button variant="secondary" size="sm" aria-expanded={showOthers} onclick={() => (othersOpen = !othersOpen)}>
+          <ChevronDown size={13} class={showOthers ? "" : "chev--closed"} />
+          {showOthers ? "Masquer" : "Afficher"}
+        </Button>
+      </SettingRow>
     {/if}
 
     {#if showOthers}
-      <div class="rows">
-        {#each otherList as src (src.id)}{@render ruleRow(src, false)}{/each}
-      </div>
+      {#each otherList as src (src.id)}{@render ruleRow(src, false)}{/each}
     {/if}
-  </div>
+
+  </SettingGroup>
+  {#if container === "mp4"}
+    <Note>OPUS n'est pas disponible en MP4 : il n'est proposé qu'avec MKV.</Note>
+  {/if}
 
   <!-- ── Débit ─────────────────────────────────────────────────────────────── -->
-  <div class="block" class:block--off={!anyReencode}>
-    <div class="block-head">
-      <h3 class="block-title">Débit de réencodage</h3>
-      <span class="summary">{audioBitrate} kbps</span>
-    </div>
-    <div class="bitrates" role="radiogroup" aria-label="Débit audio">
-      {#each BITRATES as b (b.value)}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={audioBitrate === b.value}
-          class="bitrate"
-          class:bitrate--on={audioBitrate === b.value}
-          onclick={() => encoder.setAudioBitrate(b.value)}
-        >
-          <span class="bitrate-val">{b.value}<small>kbps</small></span>
-          <span class="bitrate-hint">{b.hint}</span>
-        </button>
-      {/each}
-    </div>
-    <p class="note">
-      <Info size={12} aria-hidden="true" />
-      {anyReencode
-        ? "Appliqué uniquement aux pistes réencodées."
-        : "Aucune règle ne réencode : ce réglage n'a pas d'effet."}
-    </p>
-  </div>
-</section>
+  <SettingGroup
+    title="Débit de réencodage"
+    description={anyReencode ? "Appliqué uniquement aux pistes réencodées." : "Aucune règle ne réencode : ce réglage n'a pas d'effet."}
+  >
+    <SettingRow title="Débit audio" description="{audioBitrate} kbps" disabled={!anyReencode}>
+      <Segmented options={BITRATES} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} label="Débit audio" />
+    </SettingRow>
+  </SettingGroup>
+</SettingPage>
 
 <style>
-  .tab {
-    padding: 24px 28px;
-    max-width: 660px;
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
-  }
+  .ctl { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; }
+  .muted { font-size: var(--fs-xs); color: var(--color-subtext2); }
 
-  .head {
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .title {
-    margin: 0 0 4px;
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    color: var(--color-text);
-  }
-  .desc {
-    margin: 0;
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-  }
-
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: opacity calc(0.12s * var(--motion-scale, 1));
-  }
-  .block--off {
-    opacity: 0.6;
-  }
-  .block-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
-  .block-title {
-    margin: 0;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--color-subtext);
-  }
-  .summary {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-  }
-  .group-label {
-    margin: 2px 0 -2px;
-    font-size: var(--fs-2xs);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-subtext2);
-  }
-
-  .link {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 0;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .link:hover {
-    color: var(--color-accent);
-  }
-
-  /* Profils */
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-  .chip-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-  }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
   .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 11px;
-    cursor: pointer;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-subtext);
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-ctl);
-    background: var(--color-surface);
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      color calc(0.12s * var(--motion-scale, 1)),
-      background calc(0.12s * var(--motion-scale, 1));
+    display: inline-flex; align-items: center; gap: 5px; min-height: var(--ctl-h-sm); padding: 0 11px; cursor: pointer; font-family: inherit;
+    font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext);
+    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
+    transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .chip:hover {
-    border-color: var(--color-subtext2);
-    color: var(--color-text);
-  }
-  .chip--on {
-    color: var(--color-accent);
-    border-color: color-mix(
-      in srgb,
-      var(--color-accent) 55%,
-      var(--color-border)
-    );
-    background: color-mix(
-      in srgb,
-      var(--color-accent) 10%,
-      var(--color-surface)
-    );
-  }
-  .chip-act {
-    display: inline-flex;
-    padding: 4px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-subtext2);
-    cursor: pointer;
-  }
-  .chip-act:hover {
-    color: var(--color-text);
-    background: var(--color-surface);
-  }
-  .chip-act--del:hover {
-    color: var(--color-danger);
-  }
-  .badge-custom {
-    padding: 2px 8px;
-    font-size: var(--fs-2xs);
-    border-radius: var(--r-ctl);
-    color: var(--color-subtext);
-    border: 1px dashed var(--color-border);
-  }
-  .save {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
+  .chip:hover { border-color: var(--color-subtext2); color: var(--color-text); }
+  .chip--on { color: var(--color-text); border-color: var(--color-subtext2); background: var(--color-muted); }
+  .chip-act { display: inline-flex; padding: 4px; border: none; border-radius: var(--r-ctl); background: transparent; color: var(--color-subtext2); cursor: pointer; }
+  .chip-act:hover { color: var(--color-text); background: var(--color-muted); }
+  .chip-act--del:hover { color: var(--color-danger); }
+  .custom { padding: 2px 8px; font-size: var(--fs-2xs); border-radius: var(--r-ctl); color: var(--color-subtext); border: 1px dashed var(--color-border2); }
+  .save { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-4); }
 
-  /* Règles */
-  .rows {
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    overflow: hidden;
-  }
-  .row {
-    display: grid;
-    grid-template-columns: 96px auto 1fr;
-    align-items: center;
-    gap: 8px 14px;
-    padding: 8px 12px;
-  }
-  .row + .row {
-    border-top: 1px solid var(--color-border);
-  }
-  .src {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    flex-shrink: 0;
-  }
+  :global(.chev--closed) { transform: rotate(-90deg); }
 
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--color-panel);
-  }
-  .seg-btn {
-    padding: 3px 10px;
-    border: none;
-    background: transparent;
-    color: var(--color-subtext);
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    cursor: pointer;
-    transition:
-      background calc(0.12s * var(--motion-scale, 1)),
-      color calc(0.12s * var(--motion-scale, 1));
-  }
-  .seg-btn + .seg-btn {
-    border-left: 1px solid var(--color-border);
-  }
-  .seg-btn:hover:not(.seg-btn--on) {
-    color: var(--color-text);
-    background: color-mix(in srgb, var(--color-text) 5%, transparent);
-  }
-  .seg-btn--on {
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
-  }
-
-  .target {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .arrow {
-    color: var(--color-subtext2);
-  }
-  .muted {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-  }
-  .pills {
-    display: inline-flex;
-    gap: 4px;
-    flex-wrap: wrap;
-  }
-  .pill {
-    padding: 2px 9px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    cursor: pointer;
-    color: var(--color-subtext);
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-ctl);
-    background: transparent;
-  }
-  .pill:hover:not(:disabled):not(.pill--on) {
-    border-color: var(--color-subtext2);
-    color: var(--color-text);
-  }
-  .pill--on {
-    color: var(--color-accent);
-    border-color: color-mix(
-      in srgb,
-      var(--color-accent) 55%,
-      var(--color-border)
-    );
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  }
-  .pill:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  .fold {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    align-self: flex-start;
-    padding: 0;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .fold:hover {
-    color: var(--color-text);
-  }
-  .fold :global(.chev--closed) {
-    transform: rotate(-90deg);
-  }
-
-  /* Débit */
-  .bitrates {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .bitrate {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    padding: 8px 10px;
-    cursor: pointer;
-    text-align: left;
-    color: var(--color-subtext);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-  }
-  .bitrate:hover:not(.bitrate--on) {
-    border-color: var(--color-subtext2);
-    color: var(--color-text);
-  }
-  .bitrate--on {
-    color: var(--color-accent);
-    border-color: color-mix(
-      in srgb,
-      var(--color-accent) 55%,
-      var(--color-border)
-    );
-    background: color-mix(
-      in srgb,
-      var(--color-accent) 8%,
-      var(--color-surface)
-    );
-  }
-  .bitrate-val {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-  }
-  .bitrate-val small {
-    margin-left: 3px;
-    font-size: var(--fs-2xs);
-    font-weight: 400;
-    opacity: 0.7;
-  }
-  .bitrate-hint {
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-  }
-  .note {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin: 0;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-  }
-
-  :is(
-      .seg-btn,
-      .pill,
-      .chip,
-      .chip-act,
-      .bitrate,
-      .fold,
-      .link
-    ):focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
-  }
-
-  @media (max-width: 560px) {
-    .row {
-      grid-template-columns: 1fr auto;
-    }
-    .target {
-      grid-column: 1 / -1;
-    }
-    .bitrates {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
+  :is(.chip, .chip-act):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 </style>

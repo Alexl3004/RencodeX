@@ -2,6 +2,7 @@
      Les lignes qui diffèrent sont mises en évidence ; on peut masquer les identiques. -->
 <script lang="ts">
   import { ArrowLeftRight, X } from "@lucide/svelte";
+  import { Button } from "$components/base";
   import type { EncodePreset } from "$lib/stores/types";
   import { comparePresets } from "$lib/stores/encoding/presetCompare";
 
@@ -31,21 +32,21 @@
 <div class="cmp">
   <div class="cmp-head">
     <h3 class="cmp-title">Comparer deux préréglages</h3>
-    <button type="button" class="cmp-icon" aria-label="Fermer la comparaison" onclick={onClose}>
+    <Button variant="ghost" size="sm" aria-label="Fermer la comparaison" title="Fermer" onclick={onClose}>
       <X size={14} />
-    </button>
+    </Button>
   </div>
 
   <div class="cmp-pick">
-    <select class="cmp-select" bind:value={aId} aria-label="Premier préréglage">
+    <select class="ctl-input cmp-select" bind:value={aId} aria-label="Premier préréglage">
       <option value={null}>Choisir…</option>
       {#each presets as p (p.id)}<option value={p.id} disabled={p.id === bId}>{p.label}</option>{/each}
     </select>
-    <button type="button" class="cmp-icon" title="Inverser" aria-label="Inverser A et B"
+    <Button variant="ghost" size="sm" title="Inverser" aria-label="Inverser A et B"
       disabled={!aId && !bId} onclick={swap}>
       <ArrowLeftRight size={13} />
-    </button>
-    <select class="cmp-select" bind:value={bId} aria-label="Second préréglage">
+    </Button>
+    <select class="ctl-input cmp-select" bind:value={bId} aria-label="Second préréglage">
       <option value={null}>Choisir…</option>
       {#each presets as p (p.id)}<option value={p.id} disabled={p.id === aId}>{p.label}</option>{/each}
     </select>
@@ -91,50 +92,16 @@
     padding: 14px 16px;
     background: var(--color-panel);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--r-card);
   }
   .cmp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
   .cmp-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-  .cmp-icon {
-    display: inline-flex; padding: 4px; background: transparent; border: none;
-    color: var(--color-subtext); cursor: pointer; border-radius: 4px;
-  }
-  .cmp-icon:hover:not(:disabled) { color: var(--color-text); }
-  .cmp-icon:disabled { opacity: 0.4; cursor: default; }
-
   .cmp-pick { display: flex; align-items: center; gap: 8px; }
-  .cmp-select {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 6px 28px 6px 8px;
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    background-color: var(--color-surface);
-    /* Chevron dessiné en CSS : prend la couleur du thème. */
-    background-image:
-      linear-gradient(45deg, transparent 50%, var(--color-subtext) 50%),
-      linear-gradient(135deg, var(--color-subtext) 50%, transparent 50%);
-    background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
-    background-size: 5px 5px, 5px 5px;
-    background-repeat: no-repeat;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    outline: none;
-    cursor: pointer;
-    appearance: none;
-    color-scheme: dark;
-    transition: border-color calc(0.12s * var(--motion-scale, 1));
-    text-overflow: ellipsis;
-  }
-  .cmp-select:hover { border-color: var(--color-subtext2); }
-  .cmp-select:focus-visible { border-color: var(--color-accent); }
-  /* Liste déroulante : suit le thème. */
-  .cmp-select option { background-color: var(--color-panel); color: var(--color-text); }
+  .cmp-select { flex: 1 1 0; min-width: 0; cursor: pointer; color-scheme: dark; text-overflow: ellipsis; }
   .cmp-select option:disabled { color: var(--color-subtext2); }
 
   .cmp-bar { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
-  .cmp-count { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .cmp-count { font-size: var(--fs-xs); color: var(--color-subtext); }
   .cmp-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; }
 
   .cmp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-xs); }
@@ -144,8 +111,8 @@
   }
   .cmp-table thead th { border-top: none; color: var(--color-text); font-weight: 600; }
   .cmp-table tbody th { width: 22%; color: var(--color-subtext); font-weight: 500; }
-  .cmp-table td { color: var(--color-subtext); font-family: var(--font-mono), monospace; }
-  .cmp-diff td { color: var(--color-text); background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+  .cmp-table td { color: var(--color-subtext); }
+  .cmp-diff td { color: var(--color-text); background: var(--color-muted); }
   .cmp-diff th { color: var(--color-text); }
 
   .cmp-bar { flex-wrap: wrap; gap: 6px 12px; }
@@ -178,7 +145,7 @@
       letter-spacing: 0.04em;
     }
     .cmp-table tbody td { border-top: none; }
-    .cmp-diff th { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+    .cmp-diff th { background: var(--color-muted); }
   }
 
   .cmp-empty { margin: 12px 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
