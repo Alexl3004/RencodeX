@@ -117,7 +117,7 @@
 
   {#if !hasData}
     <div class="empty-state">
-      <History class="w-10 h-10" style="color:var(--color-subtext2);" />
+      <History class="w-10 h-10 text-subtext2" />
       <span class="empty-label">Aucun historique disponible</span>
       <span class="empty-sub"
         >Lance un premier encodage pour voir apparaître l'historique.</span
@@ -129,7 +129,7 @@
       {#if lastSession}
         <div class="top-card top-card--last">
           <div class="block-header">
-            <Zap class="w-3.5 h-3.5" style="color:var(--color-accent);" />
+            <Zap class="w-3.5 h-3.5 text-accent" />
             <span>Dernière session</span>
           </div>
           <div class="ls-date">{formattedDate(lastSession.date)}</div>
@@ -165,7 +165,7 @@
 
       <div class="top-card top-card--total">
         <div class="block-header">
-          <History class="w-3.5 h-3.5" style="color:var(--color-subtext2);" />
+          <History class="w-3.5 h-3.5 text-subtext2" />
           <span>Total sessions</span>
         </div>
         <div class="total-number">{totalSessions}</div>
@@ -200,7 +200,7 @@
     {#if recordHeaviest || recordBestRatio}
       <div class="row-records">
         <div class="block-header" style="margin-bottom: 12px;">
-          <Trophy class="w-3.5 h-3.5" style="color:var(--color-warning);" />
+          <Trophy class="w-3.5 h-3.5 text-warning" />
           <span>Records</span>
         </div>
         <div class="records-row">
@@ -208,8 +208,7 @@
             <div class="record-card">
               <div class="record-header">
                 <Weight
-                  class="w-3.5 h-3.5 shrink-0"
-                  style="color:var(--color-subtext2);"
+                  class="w-3.5 h-3.5 shrink-0 text-subtext2"
                 />
                 <span class="record-label">Fichier le plus lourd</span>
               </div>
@@ -234,8 +233,7 @@
             <div class="record-card record-card--gold">
               <div class="record-header">
                 <Trophy
-                  class="w-3.5 h-3.5 shrink-0"
-                  style="color:var(--color-warning);"
+                  class="w-3.5 h-3.5 shrink-0 text-warning"
                 />
                 <span class="record-label">Meilleure compression</span>
               </div>
@@ -264,7 +262,7 @@
     {#if encodeSessions.length > 0}
       <div class="row-table">
         <div class="block-header" style="margin-bottom: 12px;">
-          <History class="w-3.5 h-3.5" style="color:var(--color-subtext2);" />
+          <History class="w-3.5 h-3.5 text-subtext2" />
           <span>Toutes les sessions</span>
         </div>
 

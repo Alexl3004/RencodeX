@@ -244,23 +244,21 @@
         <Portal>
           <Popover.Positioner>
             <Popover.Content
-              class="w-56 p-3 rounded-[var(--radius-md)] shadow-xl"
-              style="background:var(--color-panel); border:1px solid var(--color-border);"
+              class="w-56 p-3 rounded-md shadow-xl bg-panel border border-border"
             >
               <Popover.Description
-                class="text-[length:var(--fs-xs)] leading-snug"
-                style="color:var(--color-text);"
+                class="text-meta leading-snug text-text"
               >
                 Réinitialiser toutes les statistiques cumulées ?
               </Popover.Description>
               <div class="flex gap-2 mt-3">
                 <Popover.CloseTrigger
                   onclick={() => stats.reset()}
-                  class="btn btn-danger flex-1 justify-center font-mono text-[length:var(--fs-2xs)]"
+                  class="btn btn-danger flex-1 justify-center font-mono text-2xs"
                   >Confirmer</Popover.CloseTrigger
                 >
                 <Popover.CloseTrigger
-                  class="btn btn-secondary flex-1 justify-center font-mono text-[length:var(--fs-2xs)]"
+                  class="btn btn-secondary flex-1 justify-center font-mono text-2xs"
                   >Annuler</Popover.CloseTrigger
                 >
               </div>

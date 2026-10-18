@@ -95,7 +95,7 @@
             onBrowse(selected);
           }
         }}
-        class="btn btn-secondary font-mono text-[length:var(--fs-xs)] px-3"
+        class="btn btn-secondary font-mono text-meta px-3"
         title="Parcourir"
         aria-label="Choisir le binaire ffmpeg"
       >

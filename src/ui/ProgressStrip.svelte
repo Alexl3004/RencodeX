@@ -140,7 +140,7 @@
   {#if mode === "encoding"}
     <div class="line">
       {#if paused}
-        <PauseCircle class="ico" style="color: var(--color-warning);" aria-hidden="true" />
+        <PauseCircle class="ico text-warning"  aria-hidden="true" />
       {:else}
         <span class="dot dot-pulse" aria-hidden="true"></span>
       {/if}
@@ -205,7 +205,7 @@
   {:else if mode === "extracting"}
     <div class="line">
       {#if extractPaused}
-        <PauseCircle class="ico" style="color: var(--color-warning);" aria-hidden="true" />
+        <PauseCircle class="ico text-warning"  aria-hidden="true" />
       {:else}
         <span class="dot dot-pulse" aria-hidden="true"></span>
       {/if}
@@ -244,17 +244,17 @@
   {:else if mode === "summary" && s && view}
     <div class="line">
       {#if view.wasCancelled}
-        <XCircle class="ico" style="color: var(--color-warning);" aria-hidden="true" />
+        <XCircle class="ico text-warning"  aria-hidden="true" />
         <span class="state state--warn">Annulé</span>
       {:else}
-        <CircleCheck class="ico" style="color: var(--color-success);" aria-hidden="true" />
+        <CircleCheck class="ico text-success"  aria-hidden="true" />
         <span class="state state--ok">Terminé</span>
       {/if}
       <span class="meta"><b>{view.okCount}/{view.total}</b><span class="lbl">succès</span></span>
       {#if view.cancelledCount > 0}
         <span class="sep" aria-hidden="true"></span>
         <span class="meta">
-          <b style="color: var(--color-warning);">{view.cancelledCount}</b>
+          <b class="text-warning" >{view.cancelledCount}</b>
           <span class="lbl">annulé{view.cancelledCount > 1 ? "s" : ""}</span>
         </span>
       {/if}

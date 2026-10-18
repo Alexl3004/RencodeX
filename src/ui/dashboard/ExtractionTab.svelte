@@ -80,7 +80,7 @@
 
   {#if !hasExtractData}
     <div class="empty-state">
-      <Subtitles class="w-10 h-10" style="color:var(--color-subtext2);" />
+      <Subtitles class="w-10 h-10 text-subtext2" />
       <span class="empty-label">Aucune extraction enregistrée</span>
       <span class="empty-sub">Utilise le bouton "Extraire" pour lancer une extraction de sous-titres.</span>
     </div>
@@ -125,10 +125,10 @@
       </div>
       <div class="stat-card accent-card">
         <div class="stat-icon-row">
-          <Subtitles class="w-4 h-4" style="color:var(--color-accent);" />
+          <Subtitles class="w-4 h-4 text-accent" />
           <span class="stat-label">Moy. pistes / fichier</span>
         </div>
-        <div class="stat-value" style="color:var(--color-accent);">
+        <div class="stat-value stat-value--accent">
           <Num value={avgTracksPerFile} decimals={1} countUp />
         </div>
       </div>
@@ -145,7 +145,7 @@
     {#if extractSessions.length > 0}
       <div class="sessions-section">
         <div class="block-header">
-          <History class="w-3.5 h-3.5" style="color:var(--color-subtext2);" />
+          <History class="w-3.5 h-3.5 text-subtext2" />
           <span>Dernières sessions</span>
         </div>
 
@@ -327,6 +327,7 @@
   @keyframes stat-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   .stat-card { transition: border-color calc(0.25s * var(--motion-scale, 1)), background calc(0.25s * var(--motion-scale, 1)); }
   .stat-value { transition: color calc(0.25s * var(--motion-scale, 1)); }
+  .stat-value--accent { color: var(--color-accent); }
 
   .stat-icon-row {
     display: flex;

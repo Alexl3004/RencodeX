@@ -2495,7 +2495,7 @@
   }
   .chap-switch-thumb {
     position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
-    background: var(--color-surface, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    background: var(--color-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
     transition: transform calc(0.15s * var(--motion-scale, 1));
   }
   .chap-switch--on .chap-switch-track { background: var(--color-accent); }
@@ -2530,7 +2530,7 @@
     opacity: 0; transition: opacity calc(0.1s * var(--motion-scale, 1));
   }
   .chap-row:hover .chap-del, .chap-del:focus-visible { opacity: 1; }
-  .chap-del:hover { color: var(--color-error, #e5484d); background: color-mix(in srgb, var(--color-error, #e5484d) 12%, transparent); }
+  .chap-del:hover { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
   .chap-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .chap-edit-btn--on { background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
   .chap-edit-btn--icon { padding: 1px 6px; }
@@ -2556,7 +2556,7 @@
   .chap-add-time { width: 84px; font-variant-numeric: tabular-nums; }
   .chap-add-title { flex: 1 1 140px; min-width: 0; }
   .chap-add-time:focus, .chap-add-title:focus { outline: none; border-color: var(--color-accent); }
-  .chap-error { margin: 4px 0 0; font-size: var(--fs-2xs); color: var(--color-error, #e5484d); }
+  .chap-error { margin: 4px 0 0; font-size: var(--fs-2xs); color: var(--color-danger); }
   .chap-merge {
     flex: none; padding: 0 6px; font-size: var(--fs-2xs); color: var(--color-subtext2); background: transparent;
     border: none; border-radius: var(--radius-xs); cursor: pointer;

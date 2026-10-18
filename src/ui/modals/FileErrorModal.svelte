@@ -89,7 +89,7 @@
 >
   <div class="titlebar">
     <div class="titlebar-left">
-      <div class="win-icon"><CircleX class="w-3.5 h-3.5" style="color:var(--color-danger);" /></div>
+      <div class="win-icon"><CircleX class="w-3.5 h-3.5 text-danger" /></div>
       <span class="win-title" title={file.filename}>Erreur FFmpeg — {file.filename}</span>
     </div>
     <button class="win-btn win-btn--close" onclick={onclose} aria-label="Fermer">
@@ -210,7 +210,7 @@
     flex-shrink: 0;
   }
   .win-btn:hover { background: var(--color-panel2); color: var(--color-text); }
-  .win-btn--close:hover { background: #c42b1c; color: #fff; }
+  .win-btn--close:hover { background: var(--color-close); color: var(--color-on-danger); }
 
   .win-body {
     flex: 1;

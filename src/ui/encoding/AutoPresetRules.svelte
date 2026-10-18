@@ -280,7 +280,7 @@
     background: var(--color-panel); transition: border-color calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
   }
   .rule--off { opacity: 0.5; }
-  .rule--warn { border-left-color: var(--color-warning, #d29922); }
+  .rule--warn { border-left-color: var(--color-warning); }
   .rule--over { border-color: var(--color-accent); }
   .rule--dragging { opacity: 0.4; }
   .rule-main { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; }
@@ -338,7 +338,7 @@
   }
   .sel--preset:hover { border-color: var(--color-subtext2); background-color: var(--color-panel); }
   .sel--preset:focus-visible { border-color: var(--color-accent); }
-  .sel--missing { border-color: var(--color-warning, #d29922); color: var(--color-warning, #d29922); }
+  .sel--missing { border-color: var(--color-warning); color: var(--color-warning); }
 
   .add-cond {
     display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: var(--r-ctl);
@@ -358,7 +358,7 @@
 
   .note {
     display: flex; align-items: center; gap: 5px; margin: 0; padding: 0 10px 7px 38px;
-    font-size: var(--fs-xs); color: var(--color-warning, #d29922);
+    font-size: var(--fs-xs); color: var(--color-warning);
   }
 
   /* Pied */

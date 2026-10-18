@@ -82,7 +82,7 @@
     </div>
     <button
       type="button"
-      class="btn font-mono text-[length:var(--fs-xs)] gap-1.5 shrink-0"
+      class="btn font-mono text-meta gap-1.5 shrink-0"
       onclick={() => shortcutsStore.reset()}
     >
       <RotateCcw class="w-3.5 h-3.5 shrink-0" />

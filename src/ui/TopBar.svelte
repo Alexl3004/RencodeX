@@ -373,7 +373,7 @@
     padding: 0 3px;
     border-radius: 999px;
     background: var(--color-danger);
-    color: #fff;
+    color: var(--color-on-danger);
     font-size: var(--fs-2xs);
     font-weight: 700;
     font-family: var(--font-mono), monospace;

@@ -1,0 +1,11 @@
+{
+  "hex": {},
+  "style-color": {},
+  "tw-arbitrary": {
+    "src/ui/menus/FileContextMenu.svelte": 2,
+    "src/ui/modals/ExternalSubModal.svelte": 6,
+    "src/ui/modals/FileLangModal.svelte": 6,
+    "src/ui/popovers/LangSelector.svelte": 2,
+    "src/ui/TopBar.svelte": 6
+  }
+}

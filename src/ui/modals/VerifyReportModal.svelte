@@ -426,7 +426,7 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 9968; background: color-mix(in srgb, #000 28%, transparent); }
+  .backdrop { position: fixed; inset: 0; z-index: 9968; background: var(--scrim); }
   .win {
     position: fixed; z-index: 9969; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
     container: vr / inline-size;
@@ -448,7 +448,7 @@
   .win-btn { width: var(--modal-close-size); height: var(--modal-close-size); display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; color: var(--color-subtext); cursor: pointer; border-radius: var(--radius-xs); flex-shrink: 0; }
   .win-btn:hover:not(:disabled) { background: var(--color-panel2); color: var(--color-text); }
   .win-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-  .win-btn--close:hover { background: #c42b1c !important; color: #fff !important; }
+  .win-btn--close:hover { background: var(--color-close) !important; color: var(--color-on-danger) !important; }
 
   .nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); flex-shrink: 0; }
   .seg { display: inline-flex; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-panel); }

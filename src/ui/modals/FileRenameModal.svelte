@@ -161,7 +161,7 @@
   <div class="popover-header">
     <div class="header-left">
       <div class="file-icon">
-        <Pencil class="w-3.5 h-3.5" style="color: var(--color-accent);" />
+        <Pencil class="w-3.5 h-3.5 text-accent" />
       </div>
       <div class="header-title">
         <span class="header-label">Renommer</span>
@@ -502,7 +502,7 @@
     color: var(--color-on-accent);
   }
   .footer-btn--primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-accent) 85%, #000);
+    background: color-mix(in srgb, var(--color-accent) 85%, black);
   }
   .footer-btn--ghost {
     background: transparent;

@@ -339,7 +339,7 @@
   <!-- Barre de titre -->
   <div class="titlebar">
     <div class="titlebar-left">
-      <div class="win-icon"><Info class="w-3.5 h-3.5" style="color:var(--color-accent);" /></div>
+      <div class="win-icon"><Info class="w-3.5 h-3.5 text-accent" /></div>
       <span class="win-title" title={file.filename}>{file.filename}</span>
     </div>
     {#if copyHint.codec}
@@ -396,7 +396,7 @@
       <div class="info-path-row">
         <span class="info-path" title={file.path}>{dirPath}</span>
         <button type="button" class="icon-btn" onclick={copyPath} title="Copier le chemin complet" aria-label="Copier le chemin complet">
-          {#if copiedPath}<Check class="w-3 h-3" style="color: var(--color-success);" />{:else}<Copy class="w-3 h-3" />{/if}
+          {#if copiedPath}<Check class="w-3 h-3 text-success" />{:else}<Copy class="w-3 h-3" />{/if}
         </button>
       </div>
     </section>
@@ -678,7 +678,7 @@
     flex-shrink: 0;
   }
   .win-btn:hover { background: var(--color-panel2); color: var(--color-text); }
-  .win-btn--close:hover { background: #c42b1c; color: #fff; }
+  .win-btn--close:hover { background: var(--color-close); color: var(--color-on-danger); }
 
   /* ── Corps ────────────────────────────────────────────────────────── */
   .win-body {
@@ -741,7 +741,7 @@
     border: 1px solid var(--bn-color);
     border-radius: var(--radius-xs);
     background: var(--bn-color);
-    color: var(--color-bg, #000);
+    color: var(--color-on-accent);
     font-size: var(--fs-xs);
     font-weight: 700;
     cursor: pointer;

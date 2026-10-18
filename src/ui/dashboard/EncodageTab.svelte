@@ -139,7 +139,7 @@
     </div>
   {:else if !hasData}
     <div class="empty-state">
-      <HardDrive class="w-10 h-10" style="color:var(--color-subtext2);" />
+      <HardDrive class="w-10 h-10 text-subtext2" />
       <span class="empty-label">Aucun encodage enregistré</span>
       <span class="empty-sub"
         >Lance un premier encodage pour voir apparaître les statistiques.</span
@@ -220,10 +220,10 @@
       </div>
       <div class="stat-card stat-card--accent">
         <div class="stat-icon-row">
-          <TrendingDown class="w-4 h-4" style="color:var(--color-accent);" />
+          <TrendingDown class="w-4 h-4 text-accent" />
           <span class="stat-label">Taille moy. sortie</span>
         </div>
-        <div class="stat-value" style="color:var(--color-accent);">{formatSize(avgOutputMb)}</div>
+        <div class="stat-value stat-value--accent" >{formatSize(avgOutputMb)}</div>
       </div>
     </div>
 
@@ -463,6 +463,7 @@
   @keyframes stat-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   .stat-card { transition: border-color calc(0.25s * var(--motion-scale, 1)), background calc(0.25s * var(--motion-scale, 1)); }
   .stat-value { transition: color calc(0.25s * var(--motion-scale, 1)); }
+  .stat-value--accent { color: var(--color-accent); }
   .stat-card--accent {
     border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 5%, var(--color-panel));

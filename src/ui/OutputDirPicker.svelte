@@ -26,8 +26,8 @@
   class="btn btn-secondary max-w-full justify-start"
   title={encoder.outputDir}
 >
-  <span class="truncate text-[var(--color-subtext)]">
-    Destination : <span class="text-[var(--color-text)] font-mono">{shortPath || "Non défini"}</span>
+  <span class="truncate text-subtext">
+    Destination : <span class="text-text font-mono">{shortPath || "Non défini"}</span>
   </span>
-  <span class="text-[var(--color-subtext)] ml-1">…</span>
+  <span class="text-subtext ml-1">…</span>
 </button>

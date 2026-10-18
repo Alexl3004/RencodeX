@@ -8,8 +8,13 @@
   display: none !important;
 }
 
-/* ── Dark theme (default) — gris neutre, accent gris clair ── */
-:root {
+/* ── Tokens : @theme static (Tailwind 4) ──────────────────────────────
+   « static » : toutes les variables sont émises, même si aucune classe
+   utilitaire ne les utilise, car le code et theme.svelte.ts les lisent
+   via var(--…). Les utilitaires (bg-field, text-subtext, border-border2,
+   rounded-ctl, text-2xs…) restent réactifs aux surcharges inline de
+   theme.svelte.ts, puisqu'ils référencent var(--color-…). */
+@theme static {
   --color-surface: #1f1f1f;
   --color-content: #191919;
   --color-panel: #272727;
@@ -24,24 +29,45 @@
   --color-success: #5a9a6b;
   --color-warning: #86744e;
   --color-muted: #3a3a3a;
+  --color-on-danger: #ffffff;
+  --color-close: #c42b1c;          /* bouton Fermer au survol (Windows 11) */
+  --color-close-active: #b22a1b;
+  --color-viewer: #0a0a0a;         /* fond des visionneuses d'image */
   --color-text: #ebebeb;
   --color-subtext: #a6a6a6;
   --color-subtext2: #8c8c8c;
 
+  --radius-xs: 4px;
+  --radius-sm: var(--r-ctl);
+  --radius-md: var(--r-card);
+  --radius-lg: var(--r-card);
+  --radius-ctl: var(--r-ctl);
+  --radius-card: var(--r-card);
+  --radius-full: 999px;
+
+  --shadow-menu: var(--sh-menu);
+  --shadow-modal: var(--sh-modal);
+
+  /* Polices système : rendu natif sur Windows, aucune ressource externe */
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;
+  --font-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Liberation Mono";
+
+  /* Échelle de texte (noms sémantiques : ne remplacent PAS text-xs/sm/base de Tailwind) */
+  --text-2xs: var(--fs-2xs);   /* text-2xs  : badges, micro-étiquettes */
+  --text-meta: var(--fs-xs);   /* text-meta : texte secondaire, méta */
+  --text-body: var(--fs-sm);   /* text-body : texte courant, boutons, champs */
+  --text-lead: var(--fs-md);   /* text-lead : sous-titres, texte mis en avant */
+  --text-title: var(--fs-lg);  /* text-title: titres de section */
+}
+
+/* ── Tokens non exposés comme utilitaires ─────────────────────────── */
+:root {
   --r-ctl: 4px;
   --r-card: 8px;
   --sh-menu: 0 4px 16px rgba(0,0,0,.4);
   --sh-modal: 0 16px 48px rgba(0,0,0,.5);
   --ease: cubic-bezier(.2, 0, 0, 1);
-  --radius-xs: 4px;
-  --radius-sm: var(--r-ctl);
-  --radius-md: var(--r-card);
-  --radius-lg: var(--r-card);
-  --radius-full: 999px;
-
-  /* Polices système : rendu natif sur Windows, aucune ressource externe */
-  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;
-  --font-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Liberation Mono";
+  --scrim: color-mix(in srgb, black 28%, transparent);  /* voile derrière les fenêtres flottantes */
 
   /* ── Échelle typographique (plancher de lisibilité : 10px pour les badges, 11px pour le texte) ── */
   --fs-2xs: 10px;  /* badges, tags de langue, micro-étiquettes */
@@ -238,6 +264,28 @@ input[type="password"] {
 }
 /* Champ de formulaire unifié (opt-in : ajouter class="field" sur input / select) */
 .field { min-height: var(--ctl-h-md); padding: 0 var(--sp-4); font-size: var(--fs-sm); }
+/* Champ de formulaire unifié : composant <Field> (src/ui/base). Ne pas confondre avec
+   .field ci-dessous, utilisé par plusieurs écrans comme conteneur de label. */
+input.ctl-input, select.ctl-input, textarea.ctl-input {
+  box-sizing: border-box;
+  min-height: var(--ctl-h-md);
+  padding: 0 var(--sp-4);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+  background: var(--color-field);
+  border: 1px solid var(--color-border2);
+  border-radius: var(--r-ctl);
+  outline: none;
+  transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
+}
+input.ctl-input::placeholder, textarea.ctl-input::placeholder { color: var(--color-subtext2); }
+input.ctl-input:hover:not(:disabled), select.ctl-input:hover:not(:disabled) { border-color: var(--color-subtext2); }
+input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus { border-color: var(--color-accent); }
+input.ctl-input[aria-invalid="true"], select.ctl-input[aria-invalid="true"] { border-color: var(--color-danger); }
+input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { opacity: .5; cursor: not-allowed; }
+.ctl-input--sm { min-height: var(--ctl-h-sm); }
+.ctl-input--lg { min-height: var(--ctl-h-lg); }
 input[type="text"]:focus,
 input[type="email"]:focus,
 input[type="password"]:focus { border-color: var(--color-accent); }

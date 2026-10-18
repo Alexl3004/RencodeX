@@ -25,8 +25,8 @@
   // Édition (thème existant ou nouveau)
   let editingId     = $state<string | null>(null);
   let editLabel     = $state("");
-  let editBg        = $state("#212121");
-  let editAccent    = $state("#b8adad");
+  let editBg        = $state("#212121"); // style-allow
+  let editAccent    = $state("#b8adad"); // style-allow
   let editDark      = $state(true);
   let editWasActive = false;
 
@@ -156,7 +156,7 @@
 <!-- Mini-fenêtre d'aperçu : fond, barre latérale, texte et bouton d'accent -->
 {#snippet mini(bg: string, accent: string)}
   {@const light = isLight(bg)}
-  {@const fg    = light ? "#1a1a1a" : "#e0e0e0"}
+  {@const fg    = light ? "#1a1a1a" : "#e0e0e0" /* style-allow */}
   <span class="mini" style="background: {bg}; border-color: {shiftHex(bg, light ? -0.13 : 0.1)};">
     <span class="mini-side" style="background: {shiftHex(bg, light ? -0.05 : 0.05)};"></span>
     <span class="mini-body">

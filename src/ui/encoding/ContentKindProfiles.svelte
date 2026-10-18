@@ -87,7 +87,7 @@
     display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 7px 10px;
     border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--radius-sm); background: var(--color-panel);
   }
-  .row--warn { border-left-color: var(--color-warning, #d29922); }
+  .row--warn { border-left-color: var(--color-warning); }
   .kind { display: inline-flex; align-items: center; gap: 6px; min-width: 130px; font-size: var(--fs-xs); font-weight: 500; color: var(--color-text); }
   .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
   .sel {
@@ -105,8 +105,8 @@
   .sel:hover { border-color: var(--color-subtext2); }
   .sel:focus-visible { border-color: var(--color-accent); }
   .sel option { background-color: var(--color-panel); color: var(--color-text); }
-  .sel--missing { border-color: var(--color-warning, #d29922); color: var(--color-warning, #d29922); }
-  .note { display: flex; align-items: center; gap: 5px; flex-basis: 100%; font-size: var(--fs-xs); color: var(--color-warning, #d29922); }
+  .sel--missing { border-color: var(--color-warning); color: var(--color-warning); }
+  .note { display: flex; align-items: center; gap: 5px; flex-basis: 100%; font-size: var(--fs-xs); color: var(--color-warning); }
 
   .foot { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; }
   .link-btn {

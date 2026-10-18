@@ -592,12 +592,12 @@
     background: var(--color-border); color: var(--color-subtext);
   }
   button.chip-tag { cursor: pointer; }
-  .chip-tag--audio { background: color-mix(in srgb, var(--color-success, #3fb950) 14%, var(--color-surface)); }
-  .chip-tag--sub { background: color-mix(in srgb, var(--color-warning, #d29922) 14%, var(--color-surface)); }
+  .chip-tag--audio { background: color-mix(in srgb, var(--color-success) 14%, var(--color-surface)); }
+  .chip-tag--sub { background: color-mix(in srgb, var(--color-warning) 14%, var(--color-surface)); }
   .rule-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
   .state { margin-right: 4px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; color: var(--color-subtext2); }
   .state--hit { color: var(--color-accent); }
-  .state--missing { color: var(--color-warning, #d29922); }
+  .state--missing { color: var(--color-warning); }
   .rule-edit {
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 8px 10px 10px;
     border-top: 1px dashed var(--color-border);

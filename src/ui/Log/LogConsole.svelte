@@ -245,7 +245,7 @@
     >
       {#if filteredLogs.length === 0}
         <div class="empty-state">
-          <ScrollText class="w-8 h-8" style="color:var(--color-subtext2);" />
+          <ScrollText class="w-8 h-8 text-subtext2" />
           <span class="empty-label">
             {encoder.logs.length === 0 ? "Aucune activité" : q ? "Aucun résultat" : "Aucune entrée pour ce filtre"}
           </span>

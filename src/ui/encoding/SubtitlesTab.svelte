@@ -281,7 +281,7 @@
   .path-input:focus { border-color: var(--color-accent); }
   .browse { display: inline-flex; align-items: center; justify-content: center; width: 30px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel); color: var(--color-subtext); cursor: pointer; }
   .browse:hover { color: var(--color-accent); border-color: var(--color-accent); }
-  .note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--fs-xs); color: var(--color-warning, #d29922); }
+  .note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--fs-xs); color: var(--color-warning); }
 
   :is(.seg-btn, .pill, .fold, .browse):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 

@@ -528,7 +528,7 @@
   }
   .switch--on .switch-knob {
     transform: translateX(12px);
-    background: #fff;
+    background: var(--color-on-accent);
   }
   .switch:focus-visible,
   .grip:focus-visible,

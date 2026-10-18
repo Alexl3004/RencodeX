@@ -114,9 +114,8 @@
 <div
   class="fixed left-1/2 top-1/2 z-[9981] w-[440px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)]
          -translate-x-1/2 -translate-y-1/2
-         rounded-[var(--radius-lg)] shadow-[0_20px_60px_rgba(0,0,0,0.5)]
+         rounded-lg shadow-modal bg-panel border border-border
          flex flex-col overflow-hidden"
-  style="background: var(--color-panel); border: 1px solid var(--color-border);"
   role="dialog"
   aria-modal="true"
   aria-label="Ajouter un sous-titre — {file.filename}"
@@ -125,11 +124,10 @@
 >
   <!-- En-tête -->
   <div
-    class="modal-drag-handle flex items-center justify-between px-3 py-1.5 shrink-0"
-    style="border-bottom: 1px solid var(--color-border);"
+    class="modal-drag-handle flex items-center justify-between px-3 py-1.5 shrink-0 border-b border-border"
   >
     <div class="flex items-center gap-2 min-w-0">
-      <div class="w-[3px] h-4 rounded-sm shrink-0" style="background: var(--color-accent);"></div>
+      <div class="w-[3px] h-4 rounded-sm shrink-0 bg-accent"></div>
       <div class="flex flex-col min-w-0">
         <span class="section-label flex items-center gap-1.5">
           <FilePlus2 class="w-3.5 h-3.5 opacity-70" />
@@ -234,8 +232,7 @@
 
   <!-- Pied -->
   <div
-    class="flex items-center justify-end gap-2 px-3 py-1.5 shrink-0"
-    style="border-top: 1px solid var(--color-border);"
+    class="flex items-center justify-end gap-2 px-3 py-1.5 shrink-0 border-t border-border"
   >
     <button type="button" class="btn btn-secondary" onclick={onclose}>Annuler</button>
     <button type="button" class="btn btn-primary" onclick={confirm} disabled={alreadyAdded}>Ajouter</button>

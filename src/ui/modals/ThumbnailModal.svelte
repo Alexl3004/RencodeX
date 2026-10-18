@@ -256,7 +256,7 @@
     role="banner"
   >
     <div class="titlebar-left">
-      <div class="win-icon"><Image class="w-3.5 h-3.5" style="color:var(--color-accent);" /></div>
+      <div class="win-icon"><Image class="w-3.5 h-3.5 text-accent" /></div>
       <span class="win-title" title={initFilename}>{initFilename}</span>
       {#if hasOutput}
         <span class="compare-badge">SOURCE vs ENCODÉ</span>
@@ -287,14 +287,14 @@
         {#if !active || active.src.loading || (hasOutput && active.enc?.loading)}
           <!-- Chargement -->
           <div class="placeholder">
-            <Image class="w-8 h-8" style="color:var(--color-subtext2);opacity:0.2;" />
+            <Image class="w-8 h-8 text-subtext2 opacity-20" />
             <span class="placeholder-hint">Génération des aperçus…</span>
           </div>
 
         {:else if active.src.error}
           <!-- Erreur source -->
           <div class="placeholder placeholder--error">
-            <Image class="w-8 h-8" style="color:var(--color-subtext2);opacity:0.15;" />
+            <Image class="w-8 h-8 text-subtext2 opacity-15" />
             <span class="placeholder-hint">Aperçu indisponible</span>
             <button class="retry-btn" onclick={loadAllThumbs}>Réessayer</button>
           </div>
@@ -385,7 +385,7 @@
               >
                 {#if thumb.src.loading}
                   <div class="strip-loading">
-                    <RefreshCw class="w-3 h-3 spin" style="color:var(--color-subtext2);" />
+                    <RefreshCw class="w-3 h-3 spin text-subtext2" />
                   </div>
                 {:else if thumb.src.b64}
                   <img src="data:image/jpeg;base64,{thumb.src.b64}" alt="@ {thumb.ts}" draggable="false" />
@@ -520,7 +520,7 @@
   }
   .win-btn--reload { border-radius: var(--radius-xs); width: 28px; margin-right: 4px; }
   .win-btn:hover:not(:disabled) { background: var(--color-panel2); color: var(--color-text); }
-  .win-btn--close:hover { background: #c42b1c; color: #fff; }
+  .win-btn--close:hover { background: var(--color-close); color: var(--color-on-danger); }
   .win-btn--max:hover  { background: color-mix(in srgb, var(--color-accent) 25%, transparent); color: var(--color-accent); }
   .win-btn--min:hover  { background: var(--color-panel2); color: var(--color-text); }
   :global(.spin) { animation: spin 0.8s linear infinite; }
@@ -541,7 +541,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #0a0a0a;
+    background: var(--color-viewer);
     position: relative;
     overflow: hidden;
     min-height: 0;

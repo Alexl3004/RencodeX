@@ -51,6 +51,6 @@
   }
   .wc-btn:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
   .wc-btn:active { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
-  .wc-close:hover { background: #c42b1c; color: #fff; }
-  .wc-close:active { background: #b22a1b; color: #fff; }
+  .wc-close:hover { background: var(--color-close); color: var(--color-on-danger); }
+  .wc-close:active { background: var(--color-close-active); color: var(--color-on-danger); }
 </style>

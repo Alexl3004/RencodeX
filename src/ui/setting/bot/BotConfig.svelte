@@ -17,7 +17,7 @@
 
 <div class="creds-section">
   <div class="creds-header">
-    <Key class="w-3.5 h-3.5" style="color: var(--color-accent)" />
+    <Key class="w-3.5 h-3.5 text-accent" />
     <span class="creds-title">Configuration</span>
   </div>
 
@@ -95,9 +95,9 @@
           : form.restrict ? "Désactiver la restriction" : "Activer la restriction"}
       >
         {#if form.restrict}
-          <ToggleRight class="w-4 h-4" style="color: var(--color-accent)" />
+          <ToggleRight class="w-4 h-4 text-accent" />
         {:else}
-          <ToggleLeft class="w-4 h-4" style="color: var(--color-subtext); opacity: 0.5" />
+          <ToggleLeft class="w-4 h-4 text-subtext opacity-50" />
         {/if}
       </button>
       <div class="access-switch-text">

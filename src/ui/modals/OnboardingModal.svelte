@@ -49,7 +49,7 @@
   <div class="win" role="dialog" aria-modal="true" aria-labelledby="onb-title" data-surface="modal">
     <div class="titlebar">
       <div class="titlebar-left">
-        <div class="win-icon"><Clapperboard class="w-3.5 h-3.5" style="color:var(--color-accent);" /></div>
+        <div class="win-icon"><Clapperboard class="w-3.5 h-3.5 text-accent" /></div>
         <span id="onb-title" class="win-title">Bienvenue dans RenCodeX</span>
       </div>
       {#if !running}
@@ -348,7 +348,7 @@
   }
   .dot:disabled { cursor: default; }
   .steps li.active .dot { border-color: var(--color-accent); color: var(--color-accent); font-weight: 700; }
-  .steps li.done .dot { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent, #000); }
+  .steps li.done .dot { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
   .step-label { padding: 8px 20px 0; font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; display: flex; flex-direction: column; gap: 2px; }
   .step-label strong { color: var(--color-text); font-weight: 600; }
   .reco {
@@ -363,7 +363,7 @@
 
   .state { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
   .state div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .state--ok  { color: var(--color-success, #4ade80); }
+  .state--ok  { color: var(--color-success); }
   .state--err { color: var(--color-danger); }
   .state span { color: var(--color-subtext); word-break: break-word; }
 
@@ -459,7 +459,7 @@
   .recap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); overflow: hidden; }
   .recap-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--color-surface); font-size: var(--fs-sm); }
   .recap-row + .recap-row { border-top: 1px solid var(--color-border); }
-  .recap-row--ok { color: var(--color-success, #4ade80); }
+  .recap-row--ok { color: var(--color-success); }
   .recap-row--default { color: var(--color-subtext); }
   .recap-row--warn { color: var(--color-danger); }
   .recap-label { width: 110px; flex-shrink: 0; color: var(--color-text); font-weight: 600; }

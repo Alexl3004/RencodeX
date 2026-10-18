@@ -241,7 +241,7 @@
 
 <style>
   /* z-index sous le rapport de vérification (9969) : il s'ouvre par-dessus la synthèse. */
-  .backdrop { position: fixed; inset: 0; z-index: 9958; background: color-mix(in srgb, #000 28%, transparent); }
+  .backdrop { position: fixed; inset: 0; z-index: 9958; background: var(--scrim); }
   .win {
     position: fixed; z-index: 9959; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
     container: bs / inline-size;
@@ -262,7 +262,7 @@
   .win-title { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .win-btn { width: var(--modal-close-size); height: var(--modal-close-size); display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; color: var(--color-subtext); cursor: pointer; border-radius: var(--radius-xs); flex-shrink: 0; }
   .win-btn:hover { background: var(--color-panel2); color: var(--color-text); }
-  .win-btn--close:hover { background: #c42b1c !important; color: #fff !important; }
+  .win-btn--close:hover { background: var(--color-close) !important; color: var(--color-on-danger) !important; }
 
   .win-body { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; }
 

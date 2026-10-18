@@ -40,7 +40,7 @@
   <div class="win" role="dialog" aria-modal="true" aria-labelledby="ffs-title" data-surface="modal">
     <div class="titlebar">
       <div class="titlebar-left">
-        <div class="win-icon"><Clapperboard class="w-3.5 h-3.5" style="color:var(--color-accent);" /></div>
+        <div class="win-icon"><Clapperboard class="w-3.5 h-3.5 text-accent" /></div>
         <span id="ffs-title" class="win-title">Configuration de FFmpeg</span>
       </div>
       {#if !working}
@@ -185,7 +185,7 @@
 
   .state { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
   .state div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .state--ok  { color: var(--color-success, #4ade80); }
+  .state--ok  { color: var(--color-success); }
   .state--err { color: var(--color-danger); }
   .state span { color: var(--color-subtext); word-break: break-word; }
 

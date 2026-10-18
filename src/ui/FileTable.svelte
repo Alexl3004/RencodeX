@@ -692,8 +692,8 @@
 <div
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
-  class="flex flex-col rounded-[var(--radius-md)] h-full overflow-hidden relative"
-  style="border: 1px solid {isDragOver ? 'var(--color-accent)' : 'var(--color-border)'}; transition: border-color calc(0.15s * var(--motion-scale, 1));"
+  class="flex flex-col rounded-md h-full overflow-hidden relative border {isDragOver ? 'border-accent' : 'border-border'}"
+  style="transition: border-color calc(0.15s * var(--motion-scale, 1));"
   ondragenter={(e) => {
     e.preventDefault();
     dragEnterCount++;
@@ -786,7 +786,7 @@
       <!-- Badge fusionné Tous + Prêt -->
       <button
         onclick={() => (filterStatus = "all")}
-        class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
+        class="font-mono text-2xs px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
         style={filterStatus === "all"
           ? "background: var(--color-accent); color: var(--color-on-accent);"
           : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
@@ -803,7 +803,7 @@
             onclick={() => (filterStatus = filterStatus === btn.key ? "all" : (btn.key as typeof filterStatus))}
             oncontextmenu={btn.key === "done" ? (e) => { e.preventDefault(); e.stopPropagation(); clearDone(); } : undefined}
             title={btn.key === "done" ? "Clic : filtrer · Clic droit : retirer les terminés de la liste" : undefined}
-            class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
+            class="font-mono text-2xs px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
             style={filterStatus === btn.key
               ? "background: var(--color-accent); color: var(--color-on-accent);"
               : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
@@ -875,7 +875,7 @@
       {/if}
 
       {#if filterText || filterStatus !== "all" || facetFilterActive}
-        <span class="font-mono text-[length:var(--fs-2xs)]" style="color: var(--color-subtext);">
+        <span class="font-mono text-2xs text-subtext">
           {filteredFiles.length}/{encoder.files.length}
         </span>
       {/if}
@@ -961,7 +961,7 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <table class="w-full text-[length:var(--fs-sm)] file-table" onclick={(e) => e.stopPropagation()}>
+      <table class="w-full text-body file-table" onclick={(e) => e.stopPropagation()}>
         <colgroup>
           {#each visibleCols as k (k)}<col style="width: {effWidths[k]}%;" />{/each}
         </colgroup>

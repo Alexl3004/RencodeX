@@ -134,7 +134,7 @@
 >
   <div class="titlebar">
     <div class="titlebar-left">
-      <div class="win-icon"><CopyCheck class="w-3.5 h-3.5" style="color:var(--color-accent);" /></div>
+      <div class="win-icon"><CopyCheck class="w-3.5 h-3.5 text-accent" /></div>
       <span class="win-title" title={file.filename}>Même structure — {file.filename}</span>
     </div>
     <button class="win-btn win-btn--close" onclick={onclose} aria-label="Fermer">
@@ -260,7 +260,7 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 9968; background: color-mix(in srgb, #000 28%, transparent); }
+  .backdrop { position: fixed; inset: 0; z-index: 9968; background: var(--scrim); }
 
   .win {
     position: fixed;
@@ -310,7 +310,7 @@
     border-radius: var(--radius-xs); flex-shrink: 0;
   }
   .win-btn:hover { background: var(--color-panel2); color: var(--color-text); }
-  .win-btn--close:hover { background: #c42b1c; color: #fff; }
+  .win-btn--close:hover { background: var(--color-close); color: var(--color-on-danger); }
 
   .win-body {
     flex: 1; min-height: 0; padding: 8px 10px; overflow: auto;
@@ -343,9 +343,9 @@
   .warn {
     display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px;
     border-radius: var(--radius-sm); line-height: 1.4;
-    color: var(--color-warning, #d9a21b);
-    background: color-mix(in srgb, var(--color-warning, #d9a21b) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-warning, #d9a21b) 30%, transparent);
+    color: var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
   }
 
   .list-head { display: flex; align-items: center; justify-content: space-between; }
@@ -369,8 +369,8 @@
   .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .over {
     flex-shrink: 0; font-size: var(--fs-2xs); padding: 0 5px; border-radius: var(--radius-xs);
-    color: var(--color-warning, #d9a21b);
-    border: 1px solid color-mix(in srgb, var(--color-warning, #d9a21b) 40%, transparent);
+    color: var(--color-warning);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
   }
 
   .state-msg { color: var(--color-subtext); opacity: 0.8; text-align: center; padding: 12px 0; margin: 0; }
@@ -391,7 +391,7 @@
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext);
     opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .hint--warn { color: var(--color-warning, #d9a21b); opacity: 1; }
+  .hint--warn { color: var(--color-warning); opacity: 1; }
   .actions-right { display: flex; align-items: center; gap: 6px; }
   .act-btn {
     display: inline-flex; align-items: center; gap: 4px;

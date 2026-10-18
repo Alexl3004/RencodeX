@@ -20,10 +20,10 @@
     aria-expanded={open}
     type="button"
   >
-    <Icon class="w-3.5 h-3.5" style="color: var(--color-accent)" />
+    <Icon class="w-3.5 h-3.5 text-accent" />
     <span class="commands-toggle-label">{label}</span>
     <!-- Une seule icône qui pivote : plus lisible qu'un changement brusque de chevron. -->
-    <ChevronDown class="chev w-3.5 h-3.5 ml-auto {open ? '' : 'chev--closed'}" style="color: var(--color-subtext)" />
+    <ChevronDown class="chev w-3.5 h-3.5 ml-auto {open ? '' : 'chev--closed'} text-subtext" />
   </button>
 
   {#if open}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Badge } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_ORDER, LANG_NAMES, langName } from "$lib/stores/naming";
   import type { AppFile, StreamInfo } from "$lib/stores/types";
@@ -177,9 +178,8 @@
 <div
   class="fixed left-1/2 top-1/2 z-[9981] w-[400px] max-w-[calc(100vw-32px)]
          -translate-x-1/2 -translate-y-1/2
-         rounded-[var(--radius-lg)] shadow-[0_20px_60px_rgba(0,0,0,0.5)]
+         rounded-lg shadow-modal bg-panel border border-border
          flex flex-col overflow-hidden"
-  style="background: var(--color-panel); border: 1px solid var(--color-border);"
   role="dialog"
   aria-modal="true"
   aria-label="Sélection des pistes — {file.filename}"
@@ -192,29 +192,21 @@
 >
   <!-- En-tête -->
   <div
-    class="modal-drag-handle flex items-center justify-between px-4 py-2.5 shrink-0"
-    style="border-bottom: 1px solid var(--color-border);"
+    class="modal-drag-handle flex items-center justify-between px-4 py-2.5 shrink-0 border-b border-border"
   >
     <div class="flex items-center gap-2 min-w-0">
       <div
-        class="w-[3px] h-4 rounded-sm shrink-0"
-        style="background: var(--color-accent);"
+        class="w-[3px] h-4 rounded-sm shrink-0 bg-accent"
       ></div>
       <div class="flex flex-col min-w-0">
         <span class="section-label">Pistes &amp; sous-titres</span>
         <span
-          class="font-mono text-[length:var(--fs-xs)] truncate max-w-[260px]"
-          style="color: var(--color-subtext);"
+          class="font-mono text-meta truncate max-w-[260px] text-subtext"
           title={file.filename}>{file.filename}</span
         >
       </div>
       {#if hasOverride}
-        <span
-          class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] shrink-0"
-          style="background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-                 color: var(--color-accent); border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));"
-          >override</span
-        >
+        <Badge tone="on" class="shrink-0">override</Badge>
       {/if}
     </div>
     <div class="flex items-center gap-1 shrink-0">
@@ -246,8 +238,7 @@
 
       {#if sortedAudio.length === 0}
         <p
-          class="font-mono text-[length:var(--fs-xs)] italic"
-          style="color: var(--color-subtext2);"
+          class="font-mono text-meta italic text-subtext2"
         >
           Aucune piste audio détectée
         </p>
@@ -262,10 +253,10 @@
               aria-pressed={active}
             >
               {#if active}<CircleCheck class="w-3 h-3 shrink-0" />{/if}
-              <span class="text-[length:var(--fs-2xs)] " style="opacity:.7"
+              <span class="text-2xs " style="opacity:.7"
                 >{lang.toUpperCase()}</span
               >
-              <span class="font-mono text-[length:var(--fs-xs)]">{langName(lang)}</span>
+              <span class="font-mono text-meta">{langName(lang)}</span>
             </button>
           {/each}
         </div>
@@ -273,8 +264,7 @@
     </section>
 
     <div
-      class="h-px"
-      style="background: var(--color-border); opacity: .5;"
+      class="h-px bg-border opacity-50"
     ></div>
 
     <!-- Sous-titres -->
@@ -286,8 +276,7 @@
 
       {#if sortedSubs.length === 0}
         <p
-          class="font-mono text-[length:var(--fs-xs)] italic"
-          style="color: var(--color-subtext2);"
+          class="font-mono text-meta italic text-subtext2"
         >
           Aucun sous-titre détecté
         </p>
@@ -302,10 +291,10 @@
               aria-pressed={active}
             >
               {#if active}<CircleCheck class="w-3 h-3 shrink-0" />{/if}
-              <span class="text-[length:var(--fs-2xs)] " style="opacity:.7"
+              <span class="text-2xs " style="opacity:.7"
                 >{lang.toUpperCase()}</span
               >
-              <span class="font-mono text-[length:var(--fs-xs)]">{langName(lang)}</span>
+              <span class="font-mono text-meta">{langName(lang)}</span>
             </button>
           {/each}
         </div>
@@ -316,8 +305,7 @@
   <!-- Pistes à langue indéfinie -->
   {#if undAudioStreams.length > 0 || undSubStreams.length > 0}
     <div
-      class="h-px"
-      style="background: var(--color-border); opacity: .5;"
+      class="h-px bg-border opacity-50"
     ></div>
 
     <section class="flex flex-col gap-3">
@@ -392,8 +380,7 @@
 
   <!-- Pied -->
   <div
-    class="flex items-center justify-end gap-2 px-4 py-2.5 shrink-0"
-    style="border-top: 1px solid var(--color-border);"
+    class="flex items-center justify-end gap-2 px-4 py-2.5 shrink-0 border-t border-border"
   >
     <button type="button" class="btn btn-secondary" onclick={onclose}
       >Annuler</button

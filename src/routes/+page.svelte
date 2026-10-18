@@ -84,7 +84,7 @@
             <div class="section-label mb-1">
               Fichiers
               {#if encoder.files.length > 0}
-                <span class="text-[var(--color-accent)] ml-1"><Num value={encoder.files.length} /></span>
+                <span class="text-accent ml-1"><Num value={encoder.files.length} /></span>
               {/if}
             </div>
             <div class="filetable-wrap"><FileTable /></div>

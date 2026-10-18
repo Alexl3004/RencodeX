@@ -113,7 +113,7 @@
   <!-- Barre de titre -->
   <div class="titlebar">
     <div class="titlebar-left">
-      <div class="win-icon"><Terminal class="w-3.5 h-3.5" style="color:var(--color-accent);" /></div>
+      <div class="win-icon"><Terminal class="w-3.5 h-3.5 text-accent" /></div>
       <span class="win-title" title={file.filename}>Commande FFmpeg — {file.filename}</span>
     </div>
     <button class="win-btn win-btn--close" onclick={onclose} aria-label="Fermer">
@@ -260,7 +260,7 @@
     flex-shrink: 0;
   }
   .win-btn:hover { background: var(--color-panel2); color: var(--color-text); }
-  .win-btn--close:hover { background: #c42b1c; color: #fff; }
+  .win-btn--close:hover { background: var(--color-close); color: var(--color-on-danger); }
 
   /* ── Corps ────────────────────────────────────────────────────────── */
   .win-body {

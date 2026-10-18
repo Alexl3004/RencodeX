@@ -685,7 +685,7 @@
     color: var(--color-on-accent);
   }
   .btn--accent:hover:not(:disabled) {
-    color: #fff;
+    color: var(--color-on-accent);
     border-color: var(--color-accent);
     opacity: 0.88;
   }
@@ -925,7 +925,7 @@
   }
   .switch--on .switch-knob {
     transform: translateX(12px);
-    background: #fff;
+    background: var(--color-on-accent);
   }
 
   .conds {

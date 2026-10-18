@@ -135,7 +135,7 @@
     <div class="empty-state"><span class="empty-sub">Chargement…</span></div>
   {:else if rows.length === 0}
     <div class="empty-state">
-      <FileVideo class="w-10 h-10" style="color:var(--color-subtext2);" />
+      <FileVideo class="w-10 h-10 text-subtext2" />
       <span class="empty-label">Aucun fichier enregistré</span>
       <span class="empty-sub"
         >Chaque fichier encodé avec succès apparaîtra ici avec ses réglages.</span
@@ -147,8 +147,7 @@
       <div class="card">
         <div class="block-header">
           <FileVideo
-            class="w-3.5 h-3.5"
-            style="color:var(--color-accent);"
+            class="w-3.5 h-3.5 text-accent"
           /><span>Fichiers enregistrés</span>
         </div>
         <div class="card-value">{summary.count}</div>
@@ -164,7 +163,7 @@
 
       <div class="card">
         <div class="block-header">
-          <Gauge class="w-3.5 h-3.5" style="color:var(--color-accent);" /><span
+          <Gauge class="w-3.5 h-3.5 text-accent" /><span
             >Vitesse moyenne</span
           >
         </div>
@@ -175,8 +174,7 @@
       <div class="card">
         <div class="block-header">
           <SlidersHorizontal
-            class="w-3.5 h-3.5"
-            style="color:var(--color-subtext2);"
+            class="w-3.5 h-3.5 text-subtext2"
           /><span>Réglage le plus utilisé</span>
         </div>
         <div class="card-value card-value--sm">
@@ -191,7 +189,7 @@
 
       <div class="card card--gold">
         <div class="block-header">
-          <Award class="w-3.5 h-3.5" style="color:var(--color-warning);" /><span
+          <Award class="w-3.5 h-3.5 text-warning" /><span
             >Meilleur gain moyen</span
           >
         </div>
@@ -212,8 +210,7 @@
     <div class="block">
       <div class="block-header" style="margin-bottom: 12px;">
         <SlidersHorizontal
-          class="w-3.5 h-3.5"
-          style="color:var(--color-subtext2);"
+          class="w-3.5 h-3.5 text-subtext2"
         />
         <span>Par réglages</span>
       </div>
@@ -280,7 +277,7 @@
     <!-- Derniers fichiers -->
     <div class="block">
       <div class="block-header" style="margin-bottom: 12px;">
-        <FileVideo class="w-3.5 h-3.5" style="color:var(--color-subtext2);" />
+        <FileVideo class="w-3.5 h-3.5 text-subtext2" />
         <span>Fichiers encodés</span>
       </div>
 
@@ -296,7 +293,7 @@
           {/each}
         </div>
         <label class="search">
-          <Search class="w-3 h-3" style="color:var(--color-subtext2);" />
+          <Search class="w-3 h-3 text-subtext2" />
           <input
             type="text"
             placeholder="Filtrer par nom…"

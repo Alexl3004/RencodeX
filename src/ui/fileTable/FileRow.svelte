@@ -387,7 +387,7 @@
     {#if subStatus.label}
       <div>
         <span
-          class="text-[length:var(--fs-sm)] {subStatus.color} inline-flex items-center gap-0.5"
+          class="text-body {subStatus.color} inline-flex items-center gap-0.5"
         >
           {#if file.sub_extract_status === "done"}
             <CircleCheck class="w-2.5 h-2.5" />

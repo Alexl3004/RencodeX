@@ -1,3 +1,4 @@
+<!-- style-allow-file: couleurs de marque Discord (aperçu fidèle du message) ; color="#fff" de l'icône Check inclus -->
 <script lang="ts">
   import { Check, Send, X, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert, StickyNote, Film } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -233,8 +234,8 @@
       <!-- Header champs -->
       <div class="fields-panel-header">
         <span
-          class="font-mono text-[length:var(--fs-2xs)] "
-          style="color: var(--color-subtext);">Champs affichés dans le message</span
+          class="font-mono text-2xs  text-subtext"
+          >Champs affichés dans le message</span
         >
         <div class="flex gap-2">
           <button
@@ -275,8 +276,7 @@
       <!-- Note personnalisée -->
       <div class="custom-note-block">
         <label
-          class="font-mono text-[length:var(--fs-2xs)] "
-          style="color: var(--color-subtext);"
+          class="font-mono text-2xs  text-subtext"
           for="custom-note-{row.notifType}"
         >
           <StickyNote class="w-3 h-3 inline-block align-[-2px] mr-1" aria-hidden="true" />Note personnalisée
