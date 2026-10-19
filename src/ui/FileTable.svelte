@@ -38,7 +38,8 @@
   import { CODEC_LABELS, RESOLUTION_LABELS } from "$lib/stores/encoding/autoPreset";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "$lib/stores/encoding/progressView";
-  import { planRowClick, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable } from "$lib/fileTable/selection";
+  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
+  import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable } from "$lib/fileTable/selection";
   import { batchOf, fileStateActions, stateActionOfShortcut } from "$lib/fileTable/contextActions";
   import { runStateAction, isRunnable } from "$lib/fileTable/stateRunner";
   import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
@@ -396,16 +397,40 @@
     // (ex. Espace sur un bouton de la barre d'outils clique ce bouton, il ne coche pas la ligne).
     const overlayOpen = document.querySelector('[aria-modal="true"], [role="menu"]') !== null;
     if (tableKeyBlocked(e.target as HTMLElement | null, e.key, overlayOpen)) return;
+    // Échap : quitte le mode sélection (ce qui vide aussi la sélection). Sans effet hors mode sélection,
+    // ou si un panneau (ex. extraction) est ouvert : c'est lui qui prend l'Échap.
+    if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      if (extraction.open) return;
+      if (encoder.encodeSelectionMode || encoder.extractSelectionMode) {
+        e.preventDefault();
+        encoder.setEncodeSelectionMode(false);
+        encoder.setExtractSelectionMode(false);
+      }
+      return;
+    }
+
     const files = filteredFiles;
     if (files.length === 0) return;
 
-    // Début / Fin / Page préc. / Page suiv. : déplacent le curseur sans modifier la sélection.
+    // Début / Fin / Page préc. / Page suiv. : déplacent le curseur sans modifier la sélection ;
+    // avec Maj, la sélection s'étend de l'ancre jusqu'à la ligne visée (comme Maj+Clic).
     if ((e.key === "Home" || e.key === "End" || e.key === "PageUp" || e.key === "PageDown") && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       const rowH = tableBody?.querySelector("tr[data-file-path]")?.getBoundingClientRect().height || 44;
       const viewH = tableBody?.closest("table")?.parentElement?.clientHeight ?? 400;
       const target = jumpFocusIndex(focusedIndex, files.length, e.key, Math.floor(viewH / rowH) - 1);
-      focusedPath = files[target].path;
+      const targetPath = files[target].path;
+      if (e.shiftKey) {
+        const plan = planRangeSelect(
+          files, lastSelectedPath, focusedPath, targetPath,
+          encoder.selectedForEncoding, encoder.selectedForState,
+        );
+        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+        encoder.setEncodeSelection(plan.encodeSelection);
+        if (plan.stateSelection) encoder.setStateSelection(plan.stateSelection);
+        lastSelectedPath = plan.anchorPath;
+      }
+      focusedPath = targetPath;
       scrollToFocused(target);
       return;
     }
@@ -944,7 +969,7 @@
             type="button"
             class="sel-main"
             aria-pressed={selMode}
-            title="Mode sélection : cliquer sur les lignes pour les sélectionner"
+            title="Mode sélection : cliquer sur les lignes pour les sélectionner (Échap pour quitter)"
             onclick={() => {
               const next = !selMode;
               encoder.setEncodeSelectionMode(next);

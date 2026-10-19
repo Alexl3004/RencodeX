@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { jumpFocusIndex, nextFocusIndex, tableKeyBlocked, type NavTarget } from "$lib/fileTable/selection";
+import { jumpFocusIndex, nextFocusIndex, planRangeSelect, tableKeyBlocked, type NavTarget } from "$lib/fileTable/selection";
 
 /** Faux élément : `closest` répond vrai si l'un des sélecteurs demandés mentionne un des tokens fournis. */
 const el = (...tokens: string[]): NavTarget => ({
@@ -53,5 +53,31 @@ describe("tableKeyBlocked", () => {
   it("Espace sur un bouton : le bouton garde la touche, mais pas les flèches", () => {
     expect(tableKeyBlocked(el("button"), " ", false)).toBe(true);
     expect(tableKeyBlocked(el("button"), "ArrowDown", false)).toBe(false);
+  });
+});
+
+describe("planRangeSelect (Maj+Début / Maj+Fin)", () => {
+  const f = (path: string, status: string) => ({ path, status }) as any;
+  const files = [f("a", "ready"), f("b", "ready"), f("c", "error"), f("d", "ready"), f("e", "ready")];
+
+  it("Maj+Fin : de l'ancre jusqu'à la dernière ligne, fichiers prêts seulement", () => {
+    const p = planRangeSelect(files, "b", "b", "e", []);
+    expect(p.anchorPath).toBe("b");
+    expect(p.encodeSelection).toEqual(["b", "d", "e"]);
+    expect(p.stateSelection).toEqual(["c"]);
+  });
+  it("Maj+Début : de l'ancre jusqu'à la première ligne", () => {
+    const p = planRangeSelect(files, "d", "d", "a", []);
+    expect(p.encodeSelection).toEqual(["a", "b", "d"]);
+  });
+  it("fusionne avec la sélection existante", () => {
+    expect(planRangeSelect(files, "d", "d", "e", ["a"]).encodeSelection).toEqual(["a", "d", "e"]);
+  });
+  it("sans ancre : part du curseur clavier, puis de la ligne visée", () => {
+    expect(planRangeSelect(files, null, "d", "e", []).anchorPath).toBe("d");
+    expect(planRangeSelect(files, "zzz", null, "e", []).encodeSelection).toEqual(["e"]);
+  });
+  it("aucun fichier non prêt dans la plage : pas de sélection « état »", () => {
+    expect(planRangeSelect(files, "d", "d", "e", []).stateSelection).toBeNull();
   });
 });

@@ -55,6 +55,37 @@ export function jumpFocusIndex(current: number, length: number, key: JumpKey, pa
   return Math.max(0, Math.min(length - 1, from + (key === "PageDown" ? page : -page)));
 }
 
+export interface RangeSelectPlan {
+  /** Ancre effectivement utilisée (à mémoriser si elle n'existait pas encore). */
+  anchorPath: string;
+  /** Nouvelle sélection d'encodage (fusion avec l'existante). */
+  encodeSelection: string[];
+  /** Nouvelle sélection « état », ou null si la plage n'en contient aucun. */
+  stateSelection: string[] | null;
+}
+
+/**
+ * Maj+Début / Maj+Fin / Maj+Page : étend la sélection de l'ancre jusqu'à la ligne visée, comme Maj+Clic.
+ * Sans ancre valide dans la liste affichée, on part du curseur clavier, puis de la ligne visée.
+ */
+export function planRangeSelect(
+  files: AppFile[],
+  anchorPath: string | null,
+  focusedPath: string | null,
+  targetPath: string,
+  selectedForEncoding: Iterable<string>,
+  selectedForState: Iterable<string> = [],
+): RangeSelectPlan {
+  const has = (p: string | null): p is string => !!p && files.some((f) => f.path === p);
+  const anchor = has(anchorPath) ? anchorPath : has(focusedPath) ? focusedPath : targetPath;
+  const states = stateSelectionRange(files, anchor, targetPath);
+  return {
+    anchorPath: anchor,
+    encodeSelection: mergeSelection(selectedForEncoding, selectionRange(files, anchor, targetPath)),
+    stateSelection: states.length > 0 ? mergeSelection(selectedForState, states) : null,
+  };
+}
+
 /** Élément du DOM, réduit à ce dont la logique a besoin (testable sans DOM). */
 export interface NavTarget { closest(selector: string): unknown }
 
