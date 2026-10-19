@@ -3,13 +3,12 @@
   import { formatDuration, LANG_NAMES } from "$lib/stores/naming";
   import { formatSize } from "$lib/utils";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { draggable } from "$lib/actions/draggable";
+  import { Modal } from "$components/base";
   import { computeCopyHint, computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { effectiveChapters, hasChapterEdits, renameChapter, chapterLabel } from "$lib/stores/encoding/chapterEdits";
   import ChapterTitleEdit from "../fileTable/ChapterTitleEdit.svelte";
   import {
-    X,
     Info,
     Film,
     Music,
@@ -39,26 +38,6 @@
 
   // Mode vidéo effectif de ce fichier (préréglage propre, sinon réglages globaux).
   let fileVideoMode = $derived(encoder.settingsFor(file.preset_id).videoMode);
-
-  // ── Positionnement automatique (identique aux autres modales) ───────────
-  let panelEl = $state<HTMLDivElement | null>(null);
-
-  let panelStyle = $derived.by(() => {
-    if (!panelEl) return { left: position.x, top: position.y };
-    const rect = panelEl.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-
-    let left = position.x;
-    let top = position.y;
-
-    if (left + rect.width > vw - 12) left = vw - rect.width - 12;
-    if (left < 12) left = 12;
-    if (top + rect.height > vh - 12) top = vh - rect.height - 12;
-    if (top < 12) top = 12;
-
-    return { left, top };
-  });
 
   // ── Helpers ──────────────────────────────────────────────────────────────
   function langLabel(code: string): string {
@@ -306,52 +285,24 @@
     }
   }
 
-  function handleKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") onclose();
-  }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
-
-<!-- Overlay transparent pour fermer au clic en dehors -->
-<div
-  class="backdrop"
-  role="presentation"
-  onclick={onclose}
-  oncontextmenu={(e) => { e.preventDefault(); onclose(); }}
-></div>
-
-<!-- Panneau -->
-<div
-  bind:this={panelEl}
-  class="win"
-  style="left:{panelStyle.left}px; top:{panelStyle.top}px;"
-  role="dialog"
-  aria-modal="true"
-  aria-label="Informations {file.filename}"
-  data-surface="modal"
-  use:draggable={{
-    handle: ".titlebar",
-    ignoreFrom: "button",
-    resizable: { minWidth: 320, minHeight: 200 },
-  }}
+<Modal
+  title="Informations"
+  subtitle={file.filename}
+  icon={Info}
+  {position}
+  width={380}
+  height={440}
+  resizable={{ minWidth: 320, minHeight: 200 }}
+  {onclose}
 >
-  <!-- Barre de titre -->
-  <div class="titlebar">
-    <div class="titlebar-left">
-      <div class="win-icon"><Info class="w-3.5 h-3.5 text-accent" /></div>
-      <span class="win-title" title={file.filename}>{file.filename}</span>
-    </div>
+  {#snippet headerActions()}
     {#if copyHint.codec}
       <span class="codec-chip" class:codec-chip--ok={fileVideoMode === "copy"}>{copyHint.codec}</span>
     {/if}
-    <button class="win-btn win-btn--close" onclick={onclose} aria-label="Fermer">
-      <X class="w-3.5 h-3.5" />
-    </button>
-  </div>
+  {/snippet}
 
-  <!-- Corps -->
-  <div class="win-body">
     <!-- Bandeau codec efficace (AV1 / HEVC) : toujours visible, quel que soit le mode -->
     {#if copyAlert.codec}
       {#if fileVideoMode === "copy"}
@@ -584,115 +535,9 @@
         </div>
       </section>
     {/if}
-  </div>
-</div>
+</Modal>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 9968;
-    background: transparent;
-  }
-
-  /* ── Fenêtre ─────────────────────────────────────────────────────── */
-  .win {
-    position: fixed;
-    z-index: 9969;
-    width: 380px;
-    max-width: 92vw;
-    height: 440px;
-    max-height: 82vh;
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.04);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    transform-origin: 50% 0;
-    animation: info-in calc(0.22s * var(--motion-scale, 1)) cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  }
-  @keyframes info-in {
-    /* La fenêtre est positionnée par `left/top` (jamais par `transform`) : on anime donc les
-       propriétés individuelles `scale`/`translate`, qui reviennent à leur valeur initiale à la
-       fin (fill `backwards`) et ne gênent pas le glisser/redimensionner. */
-    from { opacity: 0; scale: 0.96; translate: 0 8px; }
-    to   { opacity: 1; scale: 1;    translate: 0 0; }
-  }
-
-  /* ── Barre de titre ───────────────────────────────────────────────── */
-  .titlebar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    height: var(--modal-titlebar-h);
-    padding: 0 5px 0 10px;
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-border);
-    flex-shrink: 0;
-    user-select: none;
-    cursor: grab;
-  }
-  .titlebar:active { cursor: grabbing; }
-  .titlebar-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    flex: 1;
-  }
-  .win-icon {
-    width: var(--modal-icon-size);
-    height: var(--modal-icon-size);
-    border-radius: var(--radius-xs);
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .win-title {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--color-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .win-btn {
-    width: var(--modal-close-size);
-    height: var(--modal-close-size);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
-    border-radius: var(--radius-xs);
-    flex-shrink: 0;
-  }
-  .win-btn:hover { background: var(--color-panel2); color: var(--color-text); }
-  .win-btn--close:hover { background: var(--color-close); color: var(--color-on-danger); }
-
-  /* ── Corps ────────────────────────────────────────────────────────── */
-  .win-body {
-    flex: 1;
-    min-height: 0;
-    padding: 8px 10px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border) transparent;
-  }
-
   .info-section {
     display: flex;
     flex-direction: column;

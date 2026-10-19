@@ -43,12 +43,12 @@
     "src/ui/menus/GlobalContextMenu.svelte": 14,
     "src/ui/modals/BatchSummaryModal.svelte": 4,
     "src/ui/modals/FfmpegSetupModal.svelte": 2,
-    "src/ui/modals/FileInfoModal.svelte": 4,
+    "src/ui/modals/FileInfoModal.svelte": 3,
     "src/ui/modals/FileLangModal.svelte": 2,
     "src/ui/modals/FileRenameModal.svelte": 2,
     "src/ui/modals/OnboardingModal.svelte": 10,
     "src/ui/modals/SimilarApplyModal.svelte": 2,
-    "src/ui/modals/ThumbnailModal.svelte": 6,
+    "src/ui/modals/ThumbnailModal.svelte": 1,
     "src/ui/modals/VerifyReportModal.svelte": 14,
     "src/ui/OutputDirPicker.svelte": 1,
     "src/ui/popovers/LangSelector.svelte": 1,
@@ -91,7 +91,6 @@
     "src/ui/fileTable/TrackPanel.svelte": 2,
     "src/ui/menus/FileContextMenu.svelte": 1,
     "src/ui/menus/GlobalContextMenu.svelte": 1,
-    "src/ui/modals/ThumbnailModal.svelte": 1,
     "src/ui/ToastNotif.svelte": 1,
     "src/ui/TopBar.svelte": 1
   }
