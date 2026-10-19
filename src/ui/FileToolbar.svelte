@@ -394,7 +394,7 @@
           disabled={encoder.encoding}
           class="out-trigger"
           aria-label="Dossier de sortie"
-          title={`${encoder.outputDir ? `Sortie : ${encoder.outputDir}` : "Choisir un dossier de sortie"}${encoder.encoding ? " — verrouillé pendant l'encodage" : ""}`}
+          title={`${encoder.outputDir ? `Sortie : ${encoder.outputDir}` : "Choisir un dossier de sortie"}${withShortcut("", "cycle-output")}${encoder.encoding ? " — verrouillé pendant l'encodage" : ""}`}
         >
           <FolderInput class="tb-icon out-icon" />
           {#if encoder.outputDir}

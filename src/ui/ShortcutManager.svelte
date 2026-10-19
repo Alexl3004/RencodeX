@@ -164,6 +164,16 @@
       encoder.setAssignMode("none");
       encoder.log(`Préréglage : ${next.label}`, "info");
     },
+    "cycle-output":   () => {
+      // Parcourt les dossiers de sortie prédéfinis (verrouillé pendant l'encodage, comme le bouton).
+      if (encoder.encoding) return false;
+      const dirs = encoder.outputDirPresets;
+      if (dirs.length === 0) return false;
+      const idx = dirs.indexOf(encoder.outputDir); // -1 (dossier personnalisé) → 1er prédéfini
+      const next = dirs[(idx + 1) % dirs.length];
+      encoder.outputDir = next;
+      encoder.log(`Dossier de sortie : ${next}`, "info");
+    },
     "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
     "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },
     "goto-tab-1":     () => gotoTab(1),
