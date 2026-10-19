@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 
 use rencodex::models::{DefaultAudioRules, EncodeJob};
 use rencodex::services::media::{
-    effective_collision, find_collisions, numbered_output_path, same_path, should_delete_partial,
+    effective_collision, find_collisions, find_path_collisions, numbered_output_path, same_path, should_delete_partial,
     OnExists, OutputCollision,
 };
 use rencodex::utils::delete_partial_output;
@@ -259,4 +259,28 @@ fn overwrite_policy_allows_replacing_an_existing_file_only() {
     assert_eq!(effective_collision(OnExists::Overwrite, Some(&dup), false), Some(dup.clone()));
     // Sortie == source : refusé même en mode « écraser ».
     assert_eq!(effective_collision(OnExists::Overwrite, Some(&exists), true), Some(exists.clone()));
+}
+// ─── find_path_collisions (aperçu avant lancement) ───────────────────────────
+
+#[test]
+fn path_collisions_match_find_collisions() {
+    let jobs = vec![
+        job("a", "/in/1.mkv", "/out/Same.mkv"),
+        job("b", "/in/2.mkv", "/out/Same.mkv"),
+        job("c", "/in/3.mkv", "/out/Other.mkv"),
+    ];
+    let on_disk = existing(&["/out/Other.mkv"]);
+    let from_jobs = find_collisions(&jobs, &on_disk);
+    let from_paths = find_path_collisions(
+        jobs.iter().map(|j| (j.job_id.as_str(), j.output_path.as_str())),
+        &on_disk,
+    );
+    assert_eq!(from_jobs, from_paths);
+    assert_eq!(from_paths, vec![collision("b", true, false), collision("c", false, true)]);
+}
+
+#[test]
+fn path_collisions_empty_when_nothing_clashes() {
+    let items = [("a", "/out/A.mkv"), ("b", "/out/B.mkv")];
+    assert!(find_path_collisions(items, existing(&[])).is_empty());
 }

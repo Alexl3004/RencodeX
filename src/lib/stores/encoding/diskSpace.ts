@@ -299,6 +299,30 @@ async function defaultAsk(message: string, title: string): Promise<boolean> {
   });
 }
 
+/** Ce que `check_disk_space` attend pour chaque job. */
+export function diskJobsPayload(jobs: EncodeJob[]) {
+  return jobs.map((j) => ({
+    input_path:  j.input_path,
+    output_path: j.output_path,
+    video_mode:  j.video_mode,
+    crf:         j.crf,
+    preset:      j.preset,
+    duration_secs: j.duration_secs,
+  }));
+}
+
+/** Rapport d'espace disque sans interaction (aperçu « contrôles »). `null` si la vérification échoue. */
+export async function fetchDiskReport(jobs: EncodeJob[]): Promise<DiskCheckReport | null> {
+  if (jobs.length === 0) return null;
+  try {
+    const r = await invoke<DiskCheckReport>("check_disk_space", { jobs: diskJobsPayload(jobs) });
+    return r && Array.isArray(r.volumes) ? r : null;
+  } catch (e) {
+    console.warn("[check_disk_space]", e);
+    return null;
+  }
+}
+
 // ─── Pré-vérification ─────────────────────────────────────────────────────────
 
 /**
@@ -316,16 +340,7 @@ export async function preflightDiskSpace(
 ): Promise<boolean> {
   let report: DiskCheckReport | null | undefined;
   try {
-    report = await invoke<DiskCheckReport>("check_disk_space", {
-      jobs: jobs.map((j) => ({
-        input_path:  j.input_path,
-        output_path: j.output_path,
-        video_mode:  j.video_mode,
-        crf:         j.crf,
-        preset:      j.preset,
-        duration_secs: j.duration_secs,
-      })),
-    });
+    report = await invoke<DiskCheckReport>("check_disk_space", { jobs: diskJobsPayload(jobs) });
   } catch (e) {
     log(`Vérification de l'espace disque impossible : ${e}`, "warn");
     return true;

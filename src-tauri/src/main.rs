@@ -229,6 +229,7 @@ fn main() {
             // espace disque
             commands::disk::check_disk_space,
             commands::disk::estimate_batch,
+            commands::disk::check_output_collisions,
             // files
             commands::files::get_default_output_dir,
             commands::files::resolve_startup_output_dir,

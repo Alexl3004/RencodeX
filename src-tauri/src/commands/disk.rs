@@ -1,9 +1,11 @@
 //! Commande de vérification de l'espace disque avant un lot d'encodage.
 
+use serde::{Deserialize, Serialize};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 
 use crate::db::conn;
 use crate::entities::{encode_sessions, encoded_files, stats};
+use crate::services::media::find_path_collisions;
 use crate::services::disk_space::{
     build_report, estimate_ratio, estimate_ratio_same_settings, estimate_time,
     free_space_for_output, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
@@ -211,4 +213,43 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
 
     report.time = time;
     Ok(report)
+}
+
+/// Sortie d'un job, telle que l'interface la prévoit (aperçu avant lancement).
+#[derive(Debug, Deserialize)]
+pub struct CollisionCheckJob {
+    pub job_id: String,
+    pub output_path: String,
+}
+
+/// Job dont la sortie en écraserait une autre (miroir de `OutputCollision`).
+#[derive(Debug, Serialize)]
+pub struct CollisionReport {
+    pub job_id: String,
+    /// Un job précédent de la file vise déjà ce fichier de sortie.
+    pub duplicate: bool,
+    /// Le fichier de sortie existe déjà (run précédent, ou c'est la source elle-même).
+    pub already_exists: bool,
+}
+
+/// Collisions de noms de sortie, pour prévenir AVANT le lancement. Lecture seule : les mêmes
+/// règles que `start_encoding` (qui reste seul juge au lancement, selon la politique choisie).
+#[tauri::command]
+pub async fn check_output_collisions(jobs: Vec<CollisionCheckJob>) -> Result<Vec<CollisionReport>, String> {
+    // `exists` = I/O bloquante (lecteur réseau…).
+    tokio::task::spawn_blocking(move || {
+        find_path_collisions(
+            jobs.iter().map(|j| (j.job_id.as_str(), j.output_path.as_str())),
+            |p| std::path::Path::new(p).exists(),
+        )
+        .into_iter()
+        .map(|c| CollisionReport {
+            job_id: c.job_id,
+            duplicate: c.duplicate,
+            already_exists: c.already_exists,
+        })
+        .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }

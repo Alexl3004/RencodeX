@@ -7,6 +7,9 @@
 -->
 <script lang="ts">
   import TasksPopover from "$components/TasksPopover.svelte";
+  import PreflightPopover from "$components/PreflightPopover.svelte";
+  import { collectPreflight } from "$lib/stores/encoding/preflightCheck";
+  import { attentionCount, needsAttention, type PreflightReport } from "$lib/stores/encoding/preflight";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
   import Num from "$components/Num.svelte";
@@ -29,6 +32,7 @@
     Loader,
     Package,
     Subtitles,
+    TriangleAlert,
     Video,
     Volume2,
   } from "@lucide/svelte";
@@ -90,6 +94,36 @@
     }, 300);
     return () => clearTimeout(timer);
   });
+
+  // ── Contrôles avant encodage (disque, collisions de noms) ────────────────
+  // Mêmes fichiers que le prochain « Encoder » ; anti-rebond, jamais bloquant, silencieux si tout va bien.
+  let preflight = $state<PreflightReport | null>(null);
+  let preflightSeq = 0;
+
+  $effect(() => {
+    const busy = encoder.encoding;
+    let jobs: ReturnType<typeof encoder.previewJobs> = [];
+    if (!busy) {
+      try { jobs = encoder.previewJobs(); } catch { jobs = []; } // un aperçu ne doit jamais casser l'écran
+    }
+    const policy = encoder.onOutputExists;
+    const seq = ++preflightSeq;
+    if (jobs.length === 0) {
+      preflight = null;
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const report = await collectPreflight(jobs, policy);
+      if (seq === preflightSeq) preflight = report;
+    }, 500);
+    return () => clearTimeout(timer);
+  });
+
+  let preflightAttention = $derived(preflight !== null && needsAttention(preflight.level));
+  let preflightCount = $derived(preflight ? attentionCount(preflight) : 0);
+  let preflightLabel = $derived(
+    `${preflightCount} point${preflightCount > 1 ? "s" : ""} à vérifier avant l'encodage`,
+  );
 </script>
 
 <div class="summary-wrap" aria-label="Résumé de la liste" aria-live="polite">
@@ -174,6 +208,19 @@
   </div>
 </div>
 
+  <!-- ── Contrôles avant encodage : visible seulement s'il y a quelque chose à signaler ── -->
+  {#if preflight && preflightAttention && !encoder.encoding}
+  <PreflightPopover
+    report={preflight}
+    label={preflightLabel}
+    triggerClass="tasks-btn preflight-btn preflight-btn--{preflight.level}"
+  >
+    <TriangleAlert class="ico" aria-hidden="true" />
+    <span class="tasks-label">{preflightLabel}</span>
+    <span class="tasks-count" aria-hidden="true">{preflightCount}</span>
+  </PreflightPopover>
+  {/if}
+
   <!-- ── Tâches en cours : le popover liste chaque tâche avec son avancement ── -->
   {#if running.tasks.length > 0}
   <TasksPopover tasks={running.tasks} label={running.label} triggerClass="tasks-btn">
@@ -242,6 +289,8 @@
   :global(.tasks-btn .ico) { width: 12px; height: 12px; flex-shrink: 0; }
   :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--color-surface); border-color: var(--color-border); }
   :global(.tasks-btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  :global(.preflight-btn--warn .ico) { color: var(--color-warning); }
+  :global(.preflight-btn--error .ico) { color: var(--color-danger); }
   :global(.tasks-btn .tasks-spin) { animation: tasks-spin 1.2s linear infinite; }
   :global(.tasks-btn .tasks-count) {
     display: none; min-width: 14px; padding: 0 4px; text-align: center;

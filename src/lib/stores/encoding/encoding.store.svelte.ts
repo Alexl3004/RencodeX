@@ -274,6 +274,20 @@ function createEncodingStore() {
     });
   }
 
+  /**
+   * Jobs du lot tel qu'il partirait maintenant (mêmes fichiers que `startEncoding` : prêts, restreints à la
+   * sélection d'encodage si elle est active). Sert aux contrôles avant lancement ; rien n'est lancé ni modifié.
+   * `job_id` = chemin source : stable d'un appel à l'autre (pas d'identifiant aléatoire).
+   */
+  function previewJobs(outputDir: string): EncodeJob[] {
+    const ready = filesStore.files.filter((f) => f.status === "ready");
+    const targets =
+      filesStore.encodeSelectionMode && filesStore.selectedForEncoding.size > 0
+        ? ready.filter((f) => filesStore.selectedForEncoding.has(f.path))
+        : ready;
+    return targets.map((f) => buildJob(f, f.path, outputDir));
+  }
+
   /** Aperçu de la commande FFmpeg d'un fichier, d'après les réglages actuels. */
   async function previewCommand(
     f: AppFile,
@@ -792,6 +806,7 @@ function createEncodingStore() {
     encodeOnly,
     encodeMany,
     previewCommand,
+    previewJobs,
     cancelEncoding,
     reorderQueue,
     pauseEncoding,

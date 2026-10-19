@@ -25,13 +25,26 @@ pub struct OutputCollision {
 ///
 /// Ne retourne que les jobs en collision, dans l'ordre de la file.
 pub fn find_collisions(jobs: &[EncodeJob], exists: impl Fn(&str) -> bool) -> Vec<OutputCollision> {
+    find_path_collisions(
+        jobs.iter().map(|j| (j.job_id.as_str(), j.output_path.as_str())),
+        exists,
+    )
+}
+
+/// Cœur de `find_collisions`, sur de simples couples `(job_id, output_path)` : permet de prévenir
+/// l'utilisateur AVANT le lancement (aperçu « contrôles »), sans construire de `EncodeJob`.
+/// Mêmes règles, même ordre de file.
+pub fn find_path_collisions<'a, I>(items: I, exists: impl Fn(&str) -> bool) -> Vec<OutputCollision>
+where
+    I: IntoIterator<Item = (&'a str, &'a str)>,
+{
     let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
     let mut out = Vec::new();
-    for job in jobs {
-        let duplicate = !seen.insert(job.output_path.as_str());
-        let already_exists = exists(&job.output_path);
+    for (job_id, output_path) in items {
+        let duplicate = !seen.insert(output_path);
+        let already_exists = exists(output_path);
         if duplicate || already_exists {
-            out.push(OutputCollision { job_id: job.job_id.clone(), duplicate, already_exists });
+            out.push(OutputCollision { job_id: job_id.to_string(), duplicate, already_exists });
         }
     }
     out
