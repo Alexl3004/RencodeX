@@ -322,7 +322,7 @@
     {#if isCurrentEncoding && encoder.progress}
       {@const pg = encoder.progress!}
       <div class="status-cell"><div class="status-stack">
-        <StatusPill tone="accent" spinner="line">
+        <StatusPill tone="accent" spinner="line" paused={encoder.paused}>
           <span class="sr-only">{statusLabel} </span><Num value={Math.round(pg.percent)} suffix="%" />
           {#if pg.speed > 0 && pg.remaining_file > 0}
             <span class="status-eta" title={`Temps restant : ${formatTime(pg.remaining_file)}`}><span aria-hidden="true">·</span> {shortDuration(pg.remaining_file)}</span>

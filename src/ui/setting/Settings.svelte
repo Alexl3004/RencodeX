@@ -201,19 +201,6 @@
     try { effective = await invoke<EffectiveConfig>("get_effective_config"); } catch { /* garde l'ancien état */ }
   }
 
-  // Une variable d'environnement agit quand la valeur effective diffère de la valeur
-  // sauvegardée : FFmpeg est toujours surchargé, Discord n'est repris que si le champ est vide.
-  const envSource = $derived({
-    ffmpeg: !!effective?.ffmpeg_path && effective.ffmpeg_path !== savedFfmpegPath,
-    token: !!effective?.discord_token_set && !form.discord_bot_token,
-    cmd: !!effective?.discord_cmd_channel_id && !form.discord_cmd_channel_id,
-    log: !!effective?.discord_log_channel_id && !form.discord_log_channel_id,
-  });
-  let confirmReset = $state(false);
-  let catalog = $state<Record<string, FieldDef[]>>({});
-
-  let textareaRefs = $state<Record<string, HTMLTextAreaElement>>({});
-
   let form = $state<SavedConfig>({
     ffmpeg_path: "",
     dark_mode: true,
@@ -237,6 +224,20 @@
     nav_layout: "horizontal",
     inner_nav_layout: "vertical",
   });
+
+  // Une variable d'environnement agit quand la valeur effective diffère de la valeur
+  // sauvegardée : FFmpeg est toujours surchargé, Discord n'est repris que si le champ est vide.
+  const envSource = $derived({
+    ffmpeg: !!effective?.ffmpeg_path && effective.ffmpeg_path !== savedFfmpegPath,
+    token: !!effective?.discord_token_set && !form.discord_bot_token,
+    cmd: !!effective?.discord_cmd_channel_id && !form.discord_cmd_channel_id,
+    log: !!effective?.discord_log_channel_id && !form.discord_log_channel_id,
+  });
+  let confirmReset = $state(false);
+  let catalog = $state<Record<string, FieldDef[]>>({});
+
+  let textareaRefs = $state<Record<string, HTMLTextAreaElement>>({});
+
 
   // ── FFmpeg live check ──────────────────────────────────────────────────────
 
