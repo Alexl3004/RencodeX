@@ -37,6 +37,12 @@
   --color-subtext: #a6a6a6;
   --color-subtext2: #8c8c8c;
 
+  /* Couches (z-index) : menus contextuels < modales. Utilisation : z-(--z-modal). */
+  --z-ctx-backdrop: 9960;
+  --z-ctx: 9961;
+  --z-modal-backdrop: 9980;
+  --z-modal: 9981;
+
   --radius-xs: 4px;
   --radius-sm: var(--r-ctl);
   --radius-md: var(--r-card);

@@ -403,12 +403,28 @@
       return trackWarnings(g.kind, tracks, langName, {
         // Audio : règle « piste par défaut » active. Sous-titres : langue par défaut présente en
         // sortie (ou « aucun »). Dans les deux cas c'est le backend qui désigne / retire le flag.
-        defaultIsAutomatic: g.kind === "audio"
-          ? settings.defaultAudioRules?.enabled === true
-          : subDefaultIsAutomatic(settings.defaultSubLang, [...tracks.map((t) => t.lang), ...extRows.map((e) => e.language)]),
+        defaultIsAutomatic: defaultIsAuto(g, tracks),
       });
     };
     return { audio: build(groups[0]), subtitle: build(groups[1]) };
+  });
+  /** Le backend désigne-t-il lui-même la piste par défaut de ce groupe (règle audio / langue de sous-titres) ? */
+  function defaultIsAuto(g: (typeof groups)[number], tracks: readonly { lang: string }[]): boolean {
+    return g.kind === "audio"
+      ? settings.defaultAudioRules?.enabled === true
+      : subDefaultIsAutomatic(settings.defaultSubLang, [...tracks.map((t) => t.lang), ...extRows.map((e) => e.language)]);
+  }
+  // Vue « Après » : les cases « Défaut » reflètent les drapeaux de la SOURCE. Quand une règle automatique va trancher
+  // (et qu'aucune piste n'est désignée à la main) alors que la source en marque plusieurs, on le dit au lieu de
+  // laisser croire que deux pistes sortiront « par défaut ».
+  let autoDefaultHint = $derived.by<Record<TrackKind, boolean>>(() => {
+    const f = (g: (typeof groups)[number]): boolean => {
+      const inc = g.rows.filter((s) => g.incl.has(s.index));
+      const manual = inc.some((s) => edits.edits[String(s.index)]?.default === true);
+      const flagged = inc.filter((s) => flagOf(s, "default")).length;
+      return !manual && flagged >= 2 && defaultIsAuto(g, inc.map((s) => ({ lang: langOf(s) })));
+    };
+    return { audio: f(groups[0]), subtitle: f(groups[1]) };
   });
   /** La vidéo est toujours incluse : sa langue « Indéfini » est signalée aussi. */
   let videoWarning = $derived<TrackWarning | null>(
@@ -1211,11 +1227,17 @@
             {/if}
             {group.label}
             <span class="badge badge--pill">{group.incl.size}/{group.rows.length}</span>
+            {#if autoDefaultHint[group.kind]}
+              <span
+                class="badge"
+                title="Une règle automatique désignera la piste par défaut à l'encodage. Les cases « Défaut » ci-dessous reflètent les drapeaux de la source."
+              >Défaut auto</span>
+            {/if}
           </span>
           {#if !readonly}
             <span class="group-tools">
-              <button type="button" class="link-btn" onclick={() => setAll(group.kind, group.rows, true, group.auto)}>Tout</button>
-              <button type="button" class="link-btn" onclick={() => setAll(group.kind, group.rows, false, group.auto)}>Aucun</button>
+              <button type="button" class="link-btn" onclick={() => setAll(group.kind, group.rows, true, group.auto)} title="Inclure toutes les pistes de ce type dans la sortie">Tout</button>
+              <button type="button" class="link-btn" onclick={() => setAll(group.kind, group.rows, false, group.auto)} title="Exclure toutes les pistes de ce type de la sortie">Aucun</button>
               <button
                 type="button"
                 class="link-btn"
@@ -2329,9 +2351,9 @@
   .detail {
     position: sticky; top: 0;
     /* Hauteur FIXE, quel que soit le contenu : l'interface ne saute pas d'une piste à l'autre.
-       Elle suit la hauteur de la fenêtre (de 8 à 13 rem) pour rester raisonnable en fenêtre
+       Elle suit la hauteur de la fenêtre (de 11 à 15 rem : assez pour les 7 lignes de « Sortie vidéo ») pour rester raisonnable en fenêtre
        réduite ; si le contenu dépasse, le volet défile à l'intérieur. */
-    height: var(--track-detail-h, clamp(8rem, 20vh, 13rem));
+    height: var(--track-detail-h, clamp(11rem, 30vh, 15rem));
     overflow-y: auto;
     scrollbar-gutter: stable;
     box-sizing: border-box;

@@ -240,7 +240,11 @@
         disabled={encoder.encoding || scanning}
         class="tb-fbtn"
         aria-label="Ajouter des fichiers ou un dossier"
-        title={withShortcut("Ajouter des fichiers vidéo", "add-files")}
+        title={encoder.encoding
+          ? "Indisponible pendant l'encodage"
+          : scanning
+            ? "Scan du dossier en cours…"
+            : withShortcut("Ajouter des fichiers vidéo", "add-files")}
       >
         {#if scanning}
           <Loader size={14} />
@@ -275,10 +279,9 @@
             disabled={encoder.encoding}
             aria-label="Préréglage d'encodage"
             class="preset-trigger {activePresetIcon ? 'preset-trigger--icon' : ''}"
-            title={`${activePresetLabel} — ${withShortcut(
-              "Changer de préréglage d'encodage",
-              "cycle-preset",
-            )}`}
+            title={encoder.encoding
+              ? `${activePresetLabel} — verrouillé pendant l'encodage`
+              : `${activePresetLabel} — ${withShortcut("Changer de préréglage d'encodage", "cycle-preset")}`}
           >
             {#if assignMode === "profiles"}<Clapperboard
                 class="preset-mode-icon"
@@ -391,7 +394,7 @@
           disabled={encoder.encoding}
           class="out-trigger"
           aria-label="Dossier de sortie"
-          title={encoder.outputDir ? `Sortie : ${encoder.outputDir}` : "Choisir un dossier de sortie"}
+          title={`${encoder.outputDir ? `Sortie : ${encoder.outputDir}` : "Choisir un dossier de sortie"}${encoder.encoding ? " — verrouillé pendant l'encodage" : ""}`}
         >
           <FolderInput class="tb-icon out-icon" />
           {#if encoder.outputDir}
@@ -501,6 +504,7 @@
             <Popover.CloseTrigger
               class="history-item"
               disabled={encoder.encoding || failedCount === 0}
+              title={encoder.encoding ? "Indisponible pendant l'encodage" : failedCount === 0 ? "Aucun fichier en échec" : undefined}
               onclick={() => encoder.retryFailed()}
             >
               <span class="more-item"><RotateCcw class="more-icon" />Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</span>
@@ -508,6 +512,7 @@
             <Popover.CloseTrigger
               class="history-item"
               disabled={encoder.encoding}
+              title={encoder.encoding ? "Indisponible pendant l'encodage" : undefined}
               onclick={() => run("extract-subs")}
             >
               <span class="more-item"><Captions class="more-icon" />Extraire les sous-titres…</span>
@@ -517,6 +522,7 @@
             <Popover.CloseTrigger
               class="history-item"
               disabled={sessionBusy}
+              title={sessionBusy ? (encoder.encoding ? "Indisponible pendant l'encodage" : "Extraction des sous-titres en cours") : undefined}
               onclick={clearSession}
             >
               <span class="more-item"><Trash2 class="more-icon" />Vider la session</span>
@@ -573,7 +579,7 @@
             disabled={encoder.paused}
             class="tb-btn tb-ico"
             aria-label="Suivant"
-            title="Ignorer ce fichier et passer au suivant"
+            title={encoder.paused ? "Reprenez l'encodage pour passer au fichier suivant" : "Ignorer ce fichier et passer au suivant"}
           >
             <SkipForward class="tb-icon" />
             <span>Suivant</span>

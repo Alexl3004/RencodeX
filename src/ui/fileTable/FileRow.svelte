@@ -146,6 +146,16 @@
     activeLangs(file, "subtitle", subSel, encoder.subOverrides[file.path], encoder.trackEdits[file.path]),
   );
 
+  // Actives d'abord, puis les langues exclues (grisées). Au-delà de LANG_MAX, le reste passe en « +N »
+  // (liste complète dans l'infobulle de la cellule).
+  const LANG_MAX = 4;
+  function orderLangs(all: string[], active: Set<string>) {
+    const sorted = [...all.filter((l) => active.has(l)), ...all.filter((l) => !active.has(l))];
+    return { shown: sorted.slice(0, LANG_MAX), extra: Math.max(0, sorted.length - LANG_MAX) };
+  }
+  let audioView = $derived(orderLangs(audioLangs, audioActive));
+  let subView = $derived(orderLangs(subLangs, subActive));
+
   let rowTitle = $derived(
     inSelMode
       ? isSelectable
@@ -251,9 +261,10 @@
         <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
       {:else}
         <span class="cell-lang-grid" title={`${audioLangs.map((l) => l.toUpperCase()).join(" · ")}${hasAudioOverride ? " — pistes personnalisées" : ""}`}>
-          {#each audioLangs as lang}
+          {#each audioView.shown as lang}
             <Badge tone={audioActive.has(lang) ? "on" : "off"}>{lang.toUpperCase()}</Badge>
           {/each}
+          {#if audioView.extra > 0}<Badge tone="off">+{audioView.extra}</Badge>{/if}
           {#if audioLangs.length === 0}<span>—</span>{/if}
           {#if hasAudioOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
         </span>
@@ -265,9 +276,10 @@
   {#if showSubs}
     <td class="text-center td-meta">
       <span class="cell-lang-grid" title={`${subLangs.map((l) => l.toUpperCase()).join(" · ")}${hasSubOverride ? " — pistes personnalisées" : ""}`}>
-        {#each subLangs as lang}
+        {#each subView.shown as lang}
           <Badge tone={subActive.has(lang) ? "on" : "off"}>{lang.toUpperCase()}</Badge>
         {/each}
+        {#if subView.extra > 0}<Badge tone="off">+{subView.extra}</Badge>{/if}
         {#if subLangs.length === 0}<span>—</span>{/if}
         {#if hasSubOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
       </span>

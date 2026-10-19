@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Badge, Field } from "$components/base";
+  import { Button, Badge, Field, Modal } from "$components/base";
   // Fenêtre affichée juste après le choix d'un fichier .srt / .ass : on y vérifie (et corrige)
   // la langue, le titre et le décalage avant que la piste soit ajoutée au fichier. La langue
   // est devinée depuis le nom du fichier ; un aperçu des premières répliques permet de la
@@ -15,8 +15,7 @@
     previewSubtitleText,
     secondsToOffsetMs,
   } from "$lib/stores/files/externalSub";
-  import { X, FilePlus2, TriangleAlert } from "@lucide/svelte";
-  import { draggable } from "$lib/actions/draggable";
+  import { FilePlus2, TriangleAlert } from "@lucide/svelte";
 
   let { file, subPath, onclose }: { file: AppFile; subPath: string; onclose: () => void } = $props();
 
@@ -95,175 +94,103 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === "Escape") onclose();
-    else if (e.key === "Enter" && e.target instanceof HTMLInputElement) confirm();
+    if (e.key === "Enter" && e.target instanceof HTMLInputElement) confirm();
   }}
 />
 
-<!-- Backdrop -->
-<div
-  class="fixed inset-0 z-[9980]"
-  role="presentation"
-  onclick={onclose}
-  oncontextmenu={(e) => {
-    e.preventDefault();
-    onclose();
-  }}
-></div>
-
-<!-- Modal -->
-<div
-  class="fixed left-1/2 top-1/2 z-[9981] w-[440px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-48px)]
-         -translate-x-1/2 -translate-y-1/2
-         rounded-lg shadow-modal bg-panel border border-border
-         flex flex-col overflow-hidden"
-  role="dialog"
-  aria-modal="true"
-  aria-label="Ajouter un sous-titre — {file.filename}"
-  data-surface="modal"
-  use:draggable={{ handle: ".modal-drag-handle", ignoreFrom: "button, input, select, textarea" }}
->
-  <!-- En-tête -->
-  <div
-    class="modal-drag-handle flex items-center justify-between px-3 py-1.5 shrink-0 border-b border-border"
-  >
-    <div class="flex items-center gap-2 min-w-0">
-      <div class="w-[3px] h-4 rounded-sm shrink-0 bg-accent"></div>
-      <div class="flex flex-col min-w-0">
-        <span class="section-label flex items-center gap-1.5">
-          <FilePlus2 class="w-3.5 h-3.5 opacity-70" />
-          Ajouter un sous-titre
-        </span>
-        <span class="host" title={file.filename}>{file.filename}</span>
-      </div>
-    </div>
-    <button type="button" class="icon-btn" onclick={onclose} aria-label="Fermer">
-      <X class="w-4 h-4" />
-    </button>
+<Modal title="Ajouter un sous-titre" subtitle={file.filename} icon={FilePlus2} {onclose}>
+  <div class="src">
+    <Badge tone="on" class="shrink-0">{codec === "ass" ? "ASS" : "SRT"}</Badge>
+    <span class="src-name" title={subPath}>{fileName}</span>
   </div>
 
-  <!-- Corps -->
-  <div class="flex-1 overflow-y-auto min-h-0 px-3 py-2 flex flex-col gap-2">
-    <div class="src">
-      <Badge tone="on" class="shrink-0">{codec === "ass" ? "ASS" : "SRT"}</Badge>
-      <span class="src-name" title={subPath}>{fileName}</span>
-    </div>
+  {#if alreadyAdded}
+    <p class="warn">
+      <TriangleAlert class="w-3.5 h-3.5 shrink-0" />
+      Ce fichier est déjà ajouté à cette vidéo.
+    </p>
+  {/if}
 
-    {#if alreadyAdded}
-      <p class="warn">
-        <TriangleAlert class="w-3.5 h-3.5 shrink-0" />
-        Ce fichier est déjà ajouté à cette vidéo.
-      </p>
-    {/if}
-
-    <label class="field">
-      <span class="field-label">
-        Langue
-        {#if guess.lang}
-          <span class="hint-inline">devinée d'après le nom du fichier</span>
-        {:else}
-          <span class="hint-inline hint-inline--warn">non détectée — à vérifier</span>
-        {/if}
-      </span>
-      <select class="input" bind:value={lang} onchange={onLangChange}>
-        {#each LANGS as [code, name]}
-          <option value={code}>{name} ({code.toUpperCase()})</option>
-        {/each}
-      </select>
-    </label>
-
-    <div class="row">
-      <label class="field field--grow">
-        <span class="field-label">Titre de la piste</span>
-        <Field
-          bind:value={title}
-          oninput={() => (titleTouched = true)}
-          placeholder="Sans titre"
-        />
-      </label>
-
-      <label class="field" title="Décalage de synchronisation : positif = sous-titres plus tard, négatif = plus tôt">
-        <span class="field-label">Décalage (s)</span>
-        <Field mono class="w-20"
-          type="number"
-          step="0.1"
-          min="-600"
-          max="600"
-          placeholder="0"
-          bind:value={offsetInput}
-        />
-      </label>
-    </div>
-
-    <label class="check">
-      <input type="checkbox" bind:checked={activate} />
-      <span class="check-text">
-        Activer la piste directement
-        <span class="hint-inline">
-          coche « {lang.toUpperCase()} » dans les sous-titres de ce fichier, sans passer par « Changer les pistes »
-        </span>
-      </span>
-    </label>
-
-    <div class="field">
-      <span class="field-label">Aperçu</span>
-      {#if previewState === "loading"}
-        <p class="preview preview--muted">Lecture du fichier…</p>
-      {:else if previewState === "ready" && preview}
-        <div class="preview">
-          {#each preview.lines as line}
-            <div class="preview-line">{line}</div>
-          {/each}
-        </div>
-        {#if !preview.utf8}
-          <p class="warn">
-            <TriangleAlert class="w-3.5 h-3.5 shrink-0" />
-            Le fichier n'est pas en UTF-8 : FFmpeg lit les sous-titres en UTF-8, les accents risquent
-            d'être abîmés dans la sortie.
-          </p>
-        {/if}
+  <label class="field">
+    <span class="field-label">
+      Langue
+      {#if guess.lang}
+        <span class="hint-inline">devinée d'après le nom du fichier</span>
       {:else}
-        <p class="preview preview--muted">Aperçu indisponible.</p>
+        <span class="hint-inline hint-inline--warn">non détectée — à vérifier</span>
       {/if}
-    </div>
+    </span>
+    <select class="input" bind:value={lang} onchange={onLangChange}>
+      {#each LANGS as [code, name]}
+        <option value={code}>{name} ({code.toUpperCase()})</option>
+      {/each}
+    </select>
+  </label>
+
+  <div class="row">
+    <label class="field field--grow">
+      <span class="field-label">Titre de la piste</span>
+      <Field
+        bind:value={title}
+        oninput={() => (titleTouched = true)}
+        placeholder="Sans titre"
+      />
+    </label>
+
+    <label class="field" title="Décalage de synchronisation : positif = sous-titres plus tard, négatif = plus tôt">
+      <span class="field-label">Décalage (s)</span>
+      <Field mono class="w-20"
+        type="number"
+        step="0.1"
+        min="-600"
+        max="600"
+        placeholder="0"
+        bind:value={offsetInput}
+      />
+    </label>
   </div>
 
-  <!-- Pied -->
-  <div
-    class="flex items-center justify-end gap-2 px-3 py-1.5 shrink-0 border-t border-border"
-  >
-    <Button variant="secondary" onclick={onclose}>Annuler</Button>
-    <Button variant="primary" onclick={confirm} disabled={alreadyAdded}>Ajouter</Button>
+  <label class="check">
+    <input type="checkbox" bind:checked={activate} />
+    <span class="check-text">
+      Activer la piste directement
+      <span class="hint-inline">
+        coche « {lang.toUpperCase()} » dans les sous-titres de ce fichier, sans passer par « Changer les pistes »
+      </span>
+    </span>
+  </label>
+
+  <div class="field">
+    <span class="field-label">Aperçu</span>
+    {#if previewState === "loading"}
+      <p class="preview preview--muted">Lecture du fichier…</p>
+    {:else if previewState === "ready" && preview}
+      <div class="preview">
+        {#each preview.lines as line}
+          <div class="preview-line">{line}</div>
+        {/each}
+      </div>
+      {#if !preview.utf8}
+        <p class="warn">
+          <TriangleAlert class="w-3.5 h-3.5 shrink-0" />
+          Le fichier n'est pas en UTF-8 : FFmpeg lit les sous-titres en UTF-8, les accents risquent
+          d'être abîmés dans la sortie.
+        </p>
+      {/if}
+    {:else}
+      <p class="preview preview--muted">Aperçu indisponible.</p>
+    {/if}
   </div>
-</div>
+
+  {#snippet footer()}
+    <div class="ml-auto flex items-center gap-2">
+      <Button variant="secondary" onclick={onclose}>Annuler</Button>
+      <Button variant="primary" onclick={confirm} disabled={alreadyAdded}>Ajouter</Button>
+    </div>
+  {/snippet}
+</Modal>
 
 <style>
-  .icon-btn {
-    width: var(--modal-close-size);
-    height: var(--modal-close-size);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-xs);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-  }
-  .icon-btn:hover {
-    background: var(--color-panel2);
-    border-color: var(--color-border);
-    color: var(--color-text);
-  }
-  .host {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    max-width: 380px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .src {
     display: flex;
     align-items: center;

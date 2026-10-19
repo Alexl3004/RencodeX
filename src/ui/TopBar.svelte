@@ -108,7 +108,7 @@
     <!-- Logo -->
     <div class="logo-zone" data-tauri-drag-region>
       <div class="logo-icon" aria-hidden="true" data-tauri-drag-region>
-        <Cpu class="w-[14px] h-[14px]" />
+        <Cpu class="w-3.5 h-3.5" />
       </div>
       <span class="logo-name" data-tauri-drag-region>RenCodeX</span>
       {#if about.version}<span class="logo-version" title="Version installée" data-tauri-drag-region>v{about.version}</span>{/if}
@@ -134,10 +134,15 @@
 
     <!-- Zone de drag + status -->
     <div class="status-zone" aria-live="polite" aria-atomic="true" data-tauri-drag-region>
-      <span class="status-pill status-pill--{statusKind}" data-tauri-drag-region>
-        <span class="status-dot {statusKind === 'encoding' ? 'dot-pulse' : ''}" aria-hidden="true"></span>
-        {statusLabel}
-      </span>
+      <!-- « Prêt » / « Inactif » sont déjà dits par la StatusBar et le filtre : la pastille ne s'affiche que
+           pour un état actif (encodage, pause, erreur, terminé). La zone aria-live reste, donc le passage
+           à un état actif est toujours annoncé. -->
+      {#if statusKind !== "ready" && statusKind !== "idle"}
+        <span class="status-pill status-pill--{statusKind}" data-tauri-drag-region>
+          <span class="status-dot {statusKind === 'encoding' ? 'dot-pulse' : ''}" aria-hidden="true"></span>
+          {statusLabel}
+        </span>
+      {/if}
     </div>
 
     <!-- Paramètres (épinglé à droite) -->
@@ -166,7 +171,7 @@
         title={sessionBusy ? "Indisponible pendant un encodage ou une extraction" : withShortcut("Vider la session", "clear-session")}
         aria-label="Vider la session"
       >
-        <RefreshCw class="w-[14px] h-[14px]" aria-hidden="true" />
+        <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -175,7 +180,7 @@
         title={withShortcut("Palette de commandes", "command-palette")}
         aria-label="Palette de commandes"
       >
-        <Keyboard class="w-[14px] h-[14px]" aria-hidden="true" />
+        <Keyboard class="w-3.5 h-3.5" aria-hidden="true" />
       </button>
     </div>
     <WindowControls />

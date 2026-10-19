@@ -29,7 +29,7 @@
   }
 </script>
 
-<div class="min-h-[5vh] max-h-[12vh] overflow-y-auto">
+<div class="lang-list">
   {#if isEmpty}
     <div class="h-full flex items-center justify-center">
       <span
@@ -68,6 +68,7 @@
 </div>
 
 <style>
+  .lang-list { min-height: 5vh; max-height: 12vh; overflow-y: auto; }
   .lang-btn {
     display: inline-flex;
     align-items: center;

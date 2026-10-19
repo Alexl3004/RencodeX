@@ -346,7 +346,7 @@
   .current-prev { width: 150px; flex-shrink: 0; }
   .current-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .current-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-  .current-label { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .current-label { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
   .current-name { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); }
   .badge {
     padding: 1px 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
@@ -357,7 +357,7 @@
 
   .pick-row { display: flex; flex-wrap: wrap; gap: 16px; }
   .pick { display: flex; flex-direction: column; gap: 5px; }
-  .pick-label { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .pick-label { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
   .pick-ctl { display: flex; align-items: center; gap: 8px; }
   .swatch {
     position: relative; width: 28px; height: 28px; flex-shrink: 0; overflow: hidden; cursor: pointer;
@@ -382,7 +382,7 @@
   /* ── Boutons ── */
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
+    padding: 6px 10px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
     color: var(--color-subtext); background: transparent; white-space: nowrap;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
     transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
@@ -397,13 +397,13 @@
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg-btn {
     display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext);
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext);
     background: var(--color-surface); border: 1px solid var(--color-border);
     border-radius: var(--radius-sm); cursor: pointer; transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
   .seg-btn--on { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
-  .notice { margin: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); }
+  .notice { margin: 0; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); }
   .notice--ok { color: var(--color-success); }
   .notice--error { color: var(--color-danger); }
 
@@ -431,7 +431,7 @@
   .card-mode { display: inline-flex; flex-shrink: 0; color: var(--color-subtext2); }
   .card-tag {
     position: absolute; left: 12px; top: 12px; padding: 0 5px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); line-height: 14px;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); line-height: 14px;
     color: var(--color-text); background: color-mix(in srgb, var(--color-surface) 80%, transparent);
     border: 1px solid var(--color-border); border-radius: var(--r-ctl);
   }

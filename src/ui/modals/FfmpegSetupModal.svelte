@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Button } from "$components/base";
+  import { Button, Modal } from "$components/base";
   import { ffmpegSetup as s } from "$lib/stores/app/ffmpegSetup.svelte";
-  import { Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, X, Check } from "@lucide/svelte";
+  import { Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, Check } from "@lucide/svelte";
 
   const d = $derived(s.detection);
   const running = $derived(["prepare", "download", "verify", "extract"].includes(s.phase));
@@ -28,27 +28,17 @@
     s.phase === "applying" ? "Enregistrement…" :
     s.phase === "checking" ? "Recherche de FFmpeg…" : "",
   );
-
-  function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape" && s.visible && !working) s.close();
-  }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-
 {#if s.visible}
-  <div class="backdrop" role="presentation"></div>
-  <div class="win" role="dialog" aria-modal="true" aria-labelledby="ffs-title" data-surface="modal">
-    <div class="titlebar">
-      <div class="titlebar-left">
-        <div class="win-icon"><Clapperboard class="w-3.5 h-3.5 text-accent" /></div>
-        <span id="ffs-title" class="win-title">Configuration de FFmpeg</span>
-      </div>
-      {#if !working}
-        <button class="win-btn" onclick={() => s.close()} aria-label="Fermer"><X class="w-3.5 h-3.5" /></button>
-      {/if}
-    </div>
-
+  <Modal
+    title="Configuration de FFmpeg"
+    icon={Clapperboard}
+    width={520}
+    busy={working}
+    closeOnBackdrop={false}
+    onclose={() => s.close()}
+  >
     <div class="body" aria-live="polite">
       {#if s.phase === "done"}
         <div class="state state--ok">
@@ -139,85 +129,71 @@
         </div>
       {/if}
     </div>
-  </div>
+  </Modal>
 {/if}
 
 <style>
-  .backdrop {
-    position: fixed; inset: 0; z-index: 9970;
-    background: transparent;
-  }
-  .win {
-    position: fixed; z-index: 9971;
-    top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 520px; max-width: 92vw; max-height: 86vh;
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.04);
-    display: flex; flex-direction: column; overflow: hidden;
-  }
-  .titlebar {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    height: 40px; padding: 0 6px 0 12px;
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-border);
-    flex-shrink: 0; user-select: none;
-  }
-  .titlebar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .win-icon {
-    width: 24px; height: 24px; border-radius: var(--radius-xs);
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }
-  .win-title { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-  .win-btn {
-    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-    background: transparent; border: none; border-radius: var(--radius-xs);
-    color: var(--color-subtext); cursor: pointer;
-  }
-  .win-btn:hover { background: var(--color-surface-hover, rgba(255,255,255,0.06)); color: var(--color-text); }
+  .body { padding: 8px 4px; display: flex; flex-direction: column; gap: 14px; }
 
-  .body { padding: 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
   .lead { margin: 0; font-size: var(--fs-md, 14px); font-weight: 600; color: var(--color-text); }
+
   .sub  { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
+
   code  { font-family: var(--font-mono), monospace; font-size: 0.92em; word-break: break-all; }
 
   .state { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
+
   .state div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
   .state--ok  { color: var(--color-success); }
+
   .state--err { color: var(--color-danger); }
+
   .state span { color: var(--color-subtext); word-break: break-word; }
 
   .group { display: flex; flex-direction: column; gap: 6px; }
+
   .group-title { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-subtext); }
+
   .cand {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
     background: var(--color-surface);
   }
+
   .cand-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
   .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   .ver  { font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .choices { display: flex; flex-direction: column; gap: 8px; }
+
   .choice {
     display: flex; gap: 12px; align-items: flex-start; text-align: left;
     padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
     background: var(--color-surface); color: var(--color-text); cursor: pointer;
   }
+
   .choice:hover { border-color: var(--color-accent); }
+
   .choice--main { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); }
+
   .choice span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
   .choice strong { font-size: var(--fs-sm); font-weight: 600; }
+
   .choice small  { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
 
   .bar { height: 8px; border-radius: 4px; background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden; }
+
   .bar-fill { height: 100%; background: var(--color-accent); transition: width 0.12s linear; }
+
   .bar-fill--indet { width: 35%; animation: ffs-slide 1.1s ease-in-out infinite; }
+
   @keyframes ffs-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+
   .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .actions { display: flex; justify-content: flex-end; gap: 8px; }

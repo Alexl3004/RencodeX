@@ -1,18 +1,16 @@
 <script lang="ts">
-  import { Badge, Button } from "$components/base";
+  import { Badge, Button, Modal } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_ORDER, LANG_NAMES, langName } from "$lib/stores/naming";
   import type { AppFile, StreamInfo } from "$lib/stores/types";
   import { untrack } from "svelte";
   import {
-    X,
     Headphones,
     MessageSquare,
     RotateCcw,
     CircleCheck,
     Languages,
   } from "@lucide/svelte";
-  import { draggable } from "$lib/actions/draggable";
 
   let { file, onclose }: { file: AppFile; onclose: () => void } = $props();
 
@@ -167,67 +165,14 @@
   }
 </script>
 
-<!-- Backdrop -->
-<div
-  class="fixed inset-0 z-[9980]"
-  role="presentation"
-  onclick={onclose}
-></div>
-
-<!-- Modal -->
-<div
-  class="fixed left-1/2 top-1/2 z-[9981] w-[400px] max-w-[calc(100vw-32px)]
-         -translate-x-1/2 -translate-y-1/2
-         rounded-lg shadow-modal bg-panel border border-border
-         flex flex-col overflow-hidden"
-  role="dialog"
-  aria-modal="true"
-  aria-label="Sélection des pistes — {file.filename}"
-  data-surface="modal"
-  use:draggable={{
-    handle: ".modal-drag-handle",
-    ignoreFrom: "button",
-    resizable: { minWidth: 340, minHeight: 280 },
-  }}
+<Modal
+  title="Pistes &amp; sous-titres"
+  subtitle={file.filename}
+  {onclose}
+  width={400}
+  flush
+  resizable={{ minWidth: 340, minHeight: 280 }}
 >
-  <!-- En-tête -->
-  <div
-    class="modal-drag-handle flex items-center justify-between px-4 py-2.5 shrink-0 border-b border-border"
-  >
-    <div class="flex items-center gap-2 min-w-0">
-      <div
-        class="w-[3px] h-4 rounded-sm shrink-0 bg-accent"
-      ></div>
-      <div class="flex flex-col min-w-0">
-        <span class="section-label">Pistes &amp; sous-titres</span>
-        <span
-          class="font-mono text-meta truncate max-w-[260px] text-subtext"
-          title={file.filename}>{file.filename}</span
-        >
-      </div>
-      {#if hasOverride}
-        <Badge tone="on" class="shrink-0">override</Badge>
-      {/if}
-    </div>
-    <div class="flex items-center gap-1 shrink-0">
-      {#if hasOverride}
-        <button
-          class="icon-btn"
-          onclick={reset}
-          title="Réinitialiser aux paramètres globaux"
-          aria-label="Réinitialiser"
-        >
-          <RotateCcw class="w-3.5 h-3.5" />
-        </button>
-      {/if}
-      <button class="icon-btn" onclick={onclose} aria-label="Fermer">
-        <X class="w-4 h-4" />
-      </button>
-    </div>
-  </div>
-
-  <!-- Corps (scrollable pour supporter le redimensionnement vertical) -->
-  <div class="flex-1 overflow-y-auto min-h-0 flex flex-col">
   <div class="px-4 py-3 flex flex-col gap-4">
     <!-- Pistes audio -->
     <section class="flex flex-col gap-2">
@@ -376,43 +321,25 @@
       {/if}
     </section>
   {/if}
-  </div>
 
-  <!-- Pied -->
-  <div
-    class="flex items-center justify-end gap-2 px-4 py-2.5 shrink-0 border-t border-border"
-  >
-    <Button variant="secondary"
-  onclick={onclose}
->Annuler</Button>
-    <Button variant="primary"
-  onclick={apply}
->Appliquer</Button>
-  </div>
-</div>
+  {#snippet headerActions()}
+    {#if hasOverride}
+      <Badge tone="on" class="shrink-0">override</Badge>
+      <Button variant="ghost" size="sm" onclick={reset} title="Réinitialiser aux paramètres globaux" aria-label="Réinitialiser">
+        <RotateCcw class="w-3.5 h-3.5" />
+      </Button>
+    {/if}
+  {/snippet}
+
+  {#snippet footer()}
+    <div class="ml-auto flex items-center gap-2">
+      <Button variant="secondary" onclick={onclose}>Annuler</Button>
+      <Button variant="primary" onclick={apply}>Appliquer</Button>
+    </div>
+  {/snippet}
+</Modal>
 
 <style>
-  .icon-btn {
-    width: 26px;
-    height: 26px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-xs);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition:
-      background calc(0.1s * var(--motion-scale, 1)),
-      color calc(0.1s * var(--motion-scale, 1)),
-      border-color calc(0.1s * var(--motion-scale, 1));
-  }
-  .icon-btn:hover {
-    background: var(--color-panel2);
-    border-color: var(--color-border);
-    color: var(--color-text);
-  }
 
   .lang-btn {
     display: inline-flex;

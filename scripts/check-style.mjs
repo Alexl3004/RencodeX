@@ -8,6 +8,8 @@
  *                  (restent autorisés : les styles dynamiques — valeurs en {…} : positions, tailles, couleurs choisies
  *                  par l'utilisateur comme les pastilles du ThemePicker — qui ne peuvent pas être des classes)
  *   tw-arbitrary   valeur arbitraire Tailwind (w-[14px], text-[length:…]) : préférer un token ou une classe
+ *   raw-button     <button> brut : utiliser <Button> (src/ui/base) ; la dette existante est figée, pas d'ajout
+ *   svelte-ignore  suppression d'avertissement a11y/Svelte (<!-- svelte-ignore … -->) : à corriger plutôt que masquer
  *
  * Fonctionnement « cliquet » : scripts/style-baseline.json fige le nombre actuel de violations par
  * fichier. Le contrôle échoue si un fichier dépasse sa base (ou si un nouveau fichier en a).
@@ -39,6 +41,16 @@ const RULES = {
     re: /(?<=[\s"'`:])(?:[a-z0-9-]+:)*-?[a-z][a-z0-9-]*-\[[^\]\s]+\]/g,
     hint: "valeur arbitraire Tailwind → token @theme (text-2xs, rounded-ctl…) ou classe CSS",
   },
+  "raw-button": {
+    re: /<button\b/g,
+    hint: "<button> brut → <Button> de src/ui/base (variante, taille, focus et états cohérents)",
+  },
+  "svelte-ignore": {
+    // Vit dans un commentaire : on scanne le texte brut, pas le texte sans commentaires.
+    raw: true,
+    re: /svelte-ignore\s+[a-z_]+/g,
+    hint: "svelte-ignore → corriger la cause (label, rôle clavier…) plutôt que masquer l'avertissement",
+  },
 };
 
 function walk(dir, out = []) {
@@ -69,9 +81,10 @@ for (const file of walk(SRC)) {
   const text = stripComments(raw);
   const allowFile = /style-allow-file/.test(raw);
   for (const [rule, def] of Object.entries(RULES)) {
-    for (const m of text.matchAll(def.re)) {
+    const scanned = def.raw ? raw : text;
+    for (const m of scanned.matchAll(def.re)) {
       if (def.test && !def.test(m)) continue;
-      const line = lineOf(text, m.index);
+      const line = lineOf(scanned, m.index);
       if (rule !== "style-color" && (allowFile || /style-allow/.test(rawLines[line - 1] ?? ""))) continue;
       ((found[rule] ??= {})[rel] ??= []).push({ line, text: m[0].replace(/\s+/g, " ").slice(0, 80) });
     }

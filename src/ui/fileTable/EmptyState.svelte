@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { Upload, SearchX, FilePlus2 } from "@lucide/svelte";
+  import { Upload, SearchX, FilePlus2, FilterX } from "@lucide/svelte";
+  import { Button } from "$components/base";
 
   type Props = {
     /** "empty" : aucun fichier — "no-results" : aucun résultat après filtrage. */
     variant: "empty" | "no-results";
+    /** Variante « no-results » : vide la recherche et les filtres (sinon pas de bouton). */
+    onClearFilters?: () => void;
   };
-  let { variant }: Props = $props();
+  let { variant, onClearFilters }: Props = $props();
 
   // Même chemin que le clavier / la palette : mêmes gardes (ex. encodage en cours).
   function addFiles() {
@@ -30,7 +33,12 @@
         <SearchX class="empty-icon" aria-hidden="true" />
       </div>
       <p class="empty-title">Aucun résultat</p>
-      <p class="empty-hint">Aucun fichier ne correspond à ce filtre</p>
+      <p class="empty-hint">Aucun fichier ne correspond à la recherche ou aux filtres</p>
+      {#if onClearFilters}
+        <Button variant="secondary" size="sm" onclick={onClearFilters}>
+          <FilterX class="w-3.5 h-3.5" aria-hidden="true" /> Effacer les filtres
+        </Button>
+      {/if}
     {/if}
   </div>
 </div>

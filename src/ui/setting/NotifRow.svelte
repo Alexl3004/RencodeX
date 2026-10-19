@@ -234,7 +234,7 @@
       <!-- Header champs -->
       <div class="fields-panel-header">
         <span
-          class="font-mono text-2xs  text-subtext"
+          class="text-2xs text-subtext"
           >Champs affichés dans le message</span
         >
         <div class="flex gap-2">
@@ -276,7 +276,7 @@
       <!-- Note personnalisée -->
       <div class="custom-note-block">
         <label
-          class="font-mono text-2xs  text-subtext"
+          class="text-2xs text-subtext"
           for="custom-note-{row.notifType}"
         >
           <StickyNote class="w-3 h-3 inline-block align-[-2px] mr-1" aria-hidden="true" />Note personnalisée

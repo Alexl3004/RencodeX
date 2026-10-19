@@ -514,7 +514,7 @@
 {#if menu}
   <!-- Backdrop invisible -->
   <div
-    class="fixed inset-0 z-[9960]"
+    class="fixed inset-0 z-(--z-ctx-backdrop)"
     role="presentation"
     onclick={onclose}
     oncontextmenu={(e) => { e.preventDefault(); onclose(); }}
@@ -523,7 +523,7 @@
   <!-- Menu -->
   <div
     bind:this={menuEl}
-    class="ctx-menu fixed z-[9961] flex flex-col"
+    class="ctx-menu fixed z-(--z-ctx) flex flex-col"
     data-surface="menu"
     style="left:{menu.x}px; top:{menu.y}px;"
     role="menu"

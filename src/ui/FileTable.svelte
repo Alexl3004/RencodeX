@@ -198,6 +198,13 @@
     toasts.info("Affichage réinitialisé", { duration: 3000 });
   }
 
+  /** Vide recherche + filtres de statut et de facettes (sans toucher aux colonnes ni au tri). */
+  function clearFilters() {
+    filterText = "";
+    filterStatus = "all";
+    resetFacetFilters();
+  }
+
   let statusCounts = $derived(computeStatusCounts(encoder.files, pendingPaths));
   /** Retire de la liste les fichiers terminés (annulable depuis la notification). */
   function clearDone() {
@@ -981,7 +988,7 @@
     {#if encoder.files.length === 0}
       <EmptyState variant="empty" />
     {:else if filteredFiles.length === 0}
-      <EmptyState variant="no-results" />
+      <EmptyState variant="no-results" onClearFilters={clearFilters} />
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
