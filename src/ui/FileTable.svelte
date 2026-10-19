@@ -47,7 +47,7 @@
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "$lib/fileTable/fileDrop";
-  import { scrollBehavior, motionMs, motionReduced } from "$lib/motion";
+  import { scrollBehavior, motionMs, motionReduced, playClearAnimation } from "$lib/motion";
   import { slide, fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
 
@@ -205,6 +205,25 @@
   }
 
   /** Vide recherche + filtres de statut et de facettes (sans toucher aux colonnes ni au tri). */
+  // Sortie animée des lignes avant un « Vider » (cf. playClearAnimation) : fondu + glissement décalés.
+  function animateRowsOut(e: Event) {
+    const rows = Array.from(tableBody?.querySelectorAll<HTMLElement>("tr") ?? []).slice(0, 24);
+    if (rows.length === 0) return;
+    const total = motionMs(modeMs());
+    const step = Math.min(18, total / rows.length);
+    const dx = motionReduced() ? "0px" : "-24px";
+    const anims = rows.map((r, i) => r.animate(
+      [{ opacity: 1, transform: "translateX(0)" }, { opacity: 0, transform: `translateX(${dx})` }],
+      { duration: total, delay: i * step, easing: "ease-in", fill: "forwards" },
+    ).finished.then(() => {}, () => {}));
+    (e as CustomEvent<{ promises: Promise<void>[] }>).detail.promises.push(Promise.all(anims).then(() => {}));
+  }
+  const modeMs = () => 220;
+  onMount(() => {
+    window.addEventListener("app:animate-clear", animateRowsOut);
+    return () => window.removeEventListener("app:animate-clear", animateRowsOut);
+  });
+
   function clearFilters() {
     filterText = "";
     filterStatus = "all";
@@ -782,10 +801,11 @@
     <div class="table-bar">
       <!-- Vider le tableau -->
       <button
-        onclick={() => {
+        onclick={async () => {
           const paths = encoder.files.map((f) => f.path);
           if (paths.length === 0) return;
           const n = paths.length;
+          await playClearAnimation();
           encoder.removeFiles(paths);
           encoder.clearEncodeSelection();
           encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");

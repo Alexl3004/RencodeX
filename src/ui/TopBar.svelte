@@ -4,6 +4,7 @@
   import Num from "./Num.svelte";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { playClearAnimation } from "$lib/motion";
   import { restoreTab, readSavedTab, saveTab } from "$lib/stores/app/activeTab";
   import { about } from "$lib/stores/app/about.svelte";
   import { summarizeGlobalStatus } from "$lib/stores/encoding/globalStatus";
@@ -57,6 +58,9 @@
 
   async function handleRefresh() {
     if (sessionBusy) return;
+    // Sortie animée des lignes avant le vidage (sans effet si le tableau n'est pas affiché).
+    await playClearAnimation();
+    if (sessionBusy) return; // un encodage a démarré pendant l'animation
     const count = encoder.files.length;
     const prevDir = encoder.outputDir;
     // Pas d'annulation possible en plein encodage (recordHistory retourne alors null).
