@@ -2,19 +2,14 @@
      Un niveau global (Complet / Réduit / Aucun) qui plafonne tout, une vitesse globale
      (variable CSS --motion-scale) et un réglage par famille d'animation, rangés en
      groupes : Général · Navigation · Fenêtres et menus · Retours visuels ·
-     Progression et activité · Notifications.
+     Progression et activité.
      Même mécanique que AppearanceSection : appearance.setMotion() assainit, applique sur
      <html> et persiste (export/import de config « Thème & apparence » inclus). -->
 <script lang="ts">
-  import { RotateCcw, Play, BellRing, Plus, Minus, Shuffle } from "@lucide/svelte";
+  import { RotateCcw, Play, Plus, Minus, Shuffle } from "@lucide/svelte";
   import { listAnimate } from "$lib/actions/listAnimate";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { hitDurationMs, hitStyle } from "$lib/motion";
-  import {
-    DEFAULT_TOAST_PREFS, TOAST_ENTER_ANIMS, TOAST_EXIT_ANIMS,
-    type ToastEnterAnim, type ToastExitAnim,
-  } from "$lib/stores/appearance/toastPrefsModel";
   import {
     type MotionLevel, type MotionSpeed, type TabAnim, type SurfaceAnim, type HitStyle, type HitDuration, type ListAnim, type ListDuration,
   } from "$lib/stores/appearance/motionModel";
@@ -23,7 +18,6 @@
 
   const m = $derived(appearance.motion);
   const r = $derived(appearance.resolvedMotion);
-  const prefs = $derived(appearance.toast);
 
   // ── Windows « Effets d'animation » désactivé → prefers-reduced-motion ────────
   let osReduced = $state(false);
@@ -68,37 +62,12 @@
   const LIST_DURATIONS: { id: ListDuration; label: string; hint: string }[] = [
     { id: "short", label: "Courte", hint: "120 ms" }, { id: "normal", label: "Normale", hint: "200 ms" }, { id: "long", label: "Longue", hint: "350 ms" },
   ];
-  const ENTER_LABEL: Record<ToastEnterAnim, string> = {
-    none: "Aucune", fade: "Fondu", slide: "Glissement", rise: "Montée", scale: "Zoom", pop: "Rebond", blur: "Flou",
-  };
-  const EXIT_LABEL: Record<ToastExitAnim, string> = {
-    none: "Aucune", fade: "Fondu", slide: "Glissement", scale: "Réduction", blur: "Flou", swipe: "Balayage",
-  };
-  const ENTERS = TOAST_ENTER_ANIMS.map((id) => ({ id, label: ENTER_LABEL[id] }));
-  const EXITS  = TOAST_EXIT_ANIMS.map((id) => ({ id, label: EXIT_LABEL[id] }));
-
   const onOff = (on: string, off: string) => [{ id: true, label: on }, { id: false, label: off }] as const;
 
   // ── Plafond du niveau : une ligne est « limitée » si la valeur appliquée diffère du choix ──
   const levelNote = $derived(
     m.level === "none" ? "Coupé par le niveau « Aucun »." : "Limité par le niveau « Réduit » (remplacé par un fondu ou désactivé).",
   );
-  const toastLimited = (kind: string) => m.level === "none" || (m.level === "reduced" && kind !== "none" && kind !== "fade");
-
-  // ── Aperçus ────────────────────────────────────────────────────────────────
-  // Les doublons (même type + message) sont fusionnés par le store : un compteur garantit
-  // un NOUVEAU toast à chaque clic, donc une animation d'entrée rejouée.
-  let n = 0;
-  function previewToast() {
-    toasts.info(`Aperçu de l'animation (n° ${++n})`, { title: "Notification", duration: 3500 });
-  }
-  function testAllToasts() {
-    const k = ++n;
-    toasts.success(`Opération réussie (n° ${k})`);
-    toasts.info(`Information (n° ${k})`, { title: "Titre" });
-    toasts.warn(`Attention, espace disque faible (n° ${k})`);
-    toasts.error(`Échec de l'encodage (n° ${k})`, { duration: 8000, action: { label: "Réessayer", emphasis: "primary", onClick: () => {} } });
-  }
 
   let hitEl = $state<HTMLElement | null>(null);
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -131,7 +100,6 @@
 
   function resetAll() {
     appearance.resetMotion();
-    appearance.setToast({ enter: DEFAULT_TOAST_PREFS.enter, exit: DEFAULT_TOAST_PREFS.exit });
   }
 </script>
 
@@ -155,12 +123,12 @@
     </SettingRow>
 
     <MotionOption label="Vitesse globale" options={SPEEDS} value={m.speed}
-      onpick={(v) => { appearance.setMotion({ speed: v }); previewToast(); }}
+      onpick={(v) => appearance.setMotion({ speed: v })}
       limited={m.level === "none"} limitedNote="Sans effet au niveau « Aucun »."
-      hint="Multiplie la durée de toutes les transitions, notifications comprises (Rapide ×0,6 · Lente ×1,6)." />
+      hint="Multiplie la durée de toutes les transitions (Rapide ×0,6 · Lente ×1,6)." />
 
     <MotionOption label="Réglage de Windows" options={OS_CHOICES} value={m.os}
-      onpick={(v) => { appearance.setMotion({ os: v }); if (v === "always") previewToast(); }}
+      onpick={(v) => appearance.setMotion({ os: v })}
       hint={osReduced && m.os === "system" ? undefined : "« Suivre Windows » coupe les animations si Windows est réglé sur « Réduire les animations »."}>
       {#snippet extra()}
         {#if osReduced && m.os === "system"}
@@ -293,25 +261,6 @@
         <div class="demo-row"><span class="dot dot-pulse" aria-hidden="true"></span></div>
       {/snippet}
     </MotionOption>
-  </SettingGroup>
-
-  <!-- ── Notifications ────────────────────────────────────────────────────── -->
-  <SettingGroup
-    title="Notifications"
-    description="Animations des bulles de notification. Position, durée, largeur et comportement restent dans Paramètres › Notifications."
-  >
-    <MotionOption label="Animation d'entrée" options={ENTERS} value={prefs.enter}
-      onpick={(v) => { appearance.setToast({ enter: v }); previewToast(); }}
-      limited={toastLimited(prefs.enter)} limitedNote={levelNote} />
-
-    <MotionOption label="Animation de sortie" options={EXITS} value={prefs.exit}
-      onpick={(v) => { appearance.setToast({ exit: v }); previewToast(); }}
-      limited={toastLimited(prefs.exit)} limitedNote={levelNote} />
-
-    <SettingRow title="Aperçu des notifications">
-      <Button size="sm" class="gap-1.5" onclick={previewToast}><Play size={12} /> Aperçu</Button>
-      <Button size="sm" class="gap-1.5" onclick={testAllToasts}><BellRing size={12} /> Tester les 4 types</Button>
-    </SettingRow>
   </SettingGroup>
 
   <SettingGroup title="Réinitialisation">

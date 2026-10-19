@@ -19,14 +19,14 @@
     removeCmd: string;
     /** Absent = liste intégrée en lecture seule. */
     toggleCmd?: string;
-    /** Retire les délimiteurs [ ] ( ) { } dans le toast (groupes). */
+    /** Retire les délimiteurs [ ] ( ) { } dans la ligne de journal (groupes). */
     stripBrackets?: boolean;
   };
 </script>
 
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { appLog, appLogFail } from "$lib/stores/app/appLog";
   import { Plus, X, Search, Check, ArrowRight } from "@lucide/svelte";
 
   let {
@@ -88,7 +88,7 @@
       const shown = config.stripBrackets
         ? name.replace(/^[\[({]|[\])}]$/g, "").trim()
         : name;
-      toasts.success(`${cap(config.singular)} « ${shown} » ajouté`);
+      appLog(`${cap(config.singular)} « ${shown} » ajouté`, "success");
     } catch (e) {
       // Le backend renvoie un message lisible (doublon, nom invalide…)
       error = String(e);
@@ -103,7 +103,7 @@
     try {
       custom = await invoke<string[]>(config.removeCmd, { name });
     } catch (e) {
-      toasts.fail(e, { title: "Suppression impossible" });
+      appLogFail(e, "Suppression impossible");
     } finally {
       busy = false;
     }
@@ -116,7 +116,7 @@
       const enabled = disabledSet.has(name.toLowerCase());
       disabled = await invoke<string[]>(config.toggleCmd, { name, enabled });
     } catch (e) {
-      toasts.fail(e, { title: "Modification impossible" });
+      appLogFail(e, "Modification impossible");
     } finally {
       busy = false;
     }

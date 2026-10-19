@@ -1,14 +1,13 @@
 <!--
   Synthèse de fin de lot : fichiers OK, avertissements de vérification, erreurs, Mo économisés,
   durée totale. Actions : « Réessayer les échecs » (retry par fichier existant) et
-  « Retirer les terminés » (annulable depuis la notification).
-  S'ouvre à la fin d'un lot de plusieurs fichiers, depuis le toast « Terminé » ou le footer.
+  « Retirer les terminés » (annulable avec Ctrl+Z).
+  S'ouvre à la fin d'un lot de plusieurs fichiers, ou depuis le bouton « Synthèse » du footer.
   « Rapport » exporte la vérification de tout le lot (CSV / JSON / HTML).
   Un clic sur une ligne qui a un rapport ouvre le rapport de vérification détaillé.
 -->
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
@@ -85,10 +84,7 @@
     if (paths.length === 0) return;
     const n = paths.length;
     encoder.removeFiles(paths);
-    toasts.info(`${n} ${plural(n, "fichier terminé retiré", "fichiers terminés retirés")} de la liste`, {
-      duration: 5000,
-      action: { label: "Annuler", onClick: () => encoder.undoLastDelete() },
-    });
+    encoder.log(`${n} ${plural(n, "fichier terminé retiré", "fichiers terminés retirés")} de la liste`, "info");
   }
 
   function openReport(path: string, hasReport: boolean) {

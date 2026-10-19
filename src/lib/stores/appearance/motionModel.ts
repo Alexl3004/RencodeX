@@ -27,7 +27,7 @@ export type ListDuration = "short" | "normal" | "long";
 export interface MotionPrefs {
   /** Plafond global : « Réduit » retire les mouvements (glissement, zoom, pulsation, défilement animé), « Aucun » coupe tout. */
   level: MotionLevel;
-  /** Vitesse globale : multiplie toutes les durées (toasts compris). */
+  /** Vitesse globale : multiplie toutes les durées. */
   speed: MotionSpeed;
   /** Réaction à « Réduire les animations » de Windows. */
   os: MotionOs;
@@ -86,7 +86,7 @@ export const HIT_DURATIONS = ["short", "normal", "long"] as const;
 export const LIST_ANIMS = ["none", "fade", "slide"] as const;
 export const LIST_DURATIONS = ["short", "normal", "long"] as const;
 
-/** Multiplicateur appliqué aux durées (même échelle que les toasts avant la vitesse globale). */
+/** Multiplicateur appliqué aux durées (même échelle que l'ancien réglage des notifications, avant la vitesse globale). */
 export const MOTION_SPEED_FACTOR: Record<MotionSpeed, number> = { fast: 0.6, normal: 1, slow: 1.6 };
 /** Durée du surlignage de recherche, en millisecondes. */
 export const HIT_DURATION_MS: Record<HitDuration, number> = { short: 1200, normal: 1800, long: 3200 };

@@ -71,9 +71,7 @@
     "src/ui/setting/SettingsSearch.svelte": 2,
     "src/ui/setting/ShortcutsTab.svelte": 5,
     "src/ui/setting/ThemePicker.svelte": 9,
-    "src/ui/setting/ToastSettings.svelte": 1,
     "src/ui/SidebarToggle.svelte": 1,
-    "src/ui/ToastNotif.svelte": 1,
     "src/ui/TopBar.svelte": 4,
     "src/ui/TourOverlay.svelte": 2,
     "src/ui/verify/VerifyBadge.svelte": 1,
@@ -85,7 +83,6 @@
     "src/ui/FileTable.svelte": 5,
     "src/ui/fileTable/FileTableHeader.svelte": 1,
     "src/ui/fileTable/TrackPanel.svelte": 2,
-    "src/ui/ToastNotif.svelte": 1,
     "src/ui/TopBar.svelte": 1
   }
 }

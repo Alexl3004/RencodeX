@@ -1,4 +1,4 @@
-// batchOutcome.ts — textes et niveaux du journal / des toasts d'un encodage : ligne d'un
+// batchOutcome.ts — textes et niveaux du journal d'un encodage : ligne d'un
 // fichier terminé, bilan d'un lot. Fonctions pures (aucun store, aucune horloge).
 
 import type { EncodeSummary } from "../types";
@@ -69,12 +69,11 @@ export interface BatchOutcome {
   dur: string;
   logMsg: string;
   logLevel: Level;
-  toast: { kind: "error" | "warn" | "success"; msg: string };
 }
 
 const plural = (n: number, s = "s") => (n > 1 ? s : "");
 
-/** Bilan d'un lot terminé : compteurs, ligne de journal et toast. */
+/** Bilan d'un lot terminé : compteurs et ligne de journal. */
 export function summarizeBatch(summary: EncodeSummary, jobCount: number): BatchOutcome {
   const count = (st: string) => summary.files.filter((f) => f.status === st).length;
   const ok = count("ok");
@@ -96,26 +95,5 @@ export function summarizeBatch(summary: EncodeSummary, jobCount: number): BatchO
   const logLevel: Level =
     errors > 0 && ok === 0 ? "error" : ok === 0 && skipped > 0 ? "warn" : "success";
 
-  let toast: BatchOutcome["toast"];
-  if (errors > 0 && ok === 0)
-    toast = { kind: "error", msg: `Batch échoué — ${errors}/${jobCount} erreurs` };
-  else if (errors > 0 || cancelled > 0 || skipped > 0)
-    toast = {
-      kind: "warn",
-      msg:
-        `${ok}/${jobCount} réussis` +
-        (gain ? ` · −${gain}%` : "") +
-        (errors > 0 ? ` · ${errors} erreur${plural(errors)}` : "") +
-        (skipped > 0 ? ` · ${skipped} ignoré${plural(skipped)}` : ""),
-    };
-  else
-    toast = {
-      kind: "success",
-      msg:
-        `${ok} fichier${plural(ok)} encodé${plural(ok)}` +
-        (gain ? ` · −${gain}% (${formatMb(savedMb)})` : "") +
-        (dur ? ` · ${dur}` : ""),
-    };
-
-  return { ok, errors, cancelled, skipped, gain, savedMb, dur, logMsg, logLevel, toast };
+  return { ok, errors, cancelled, skipped, gain, savedMb, dur, logMsg, logLevel };
 }

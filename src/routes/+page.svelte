@@ -5,7 +5,6 @@
   // ── Étape 2 : import ShortcutManager ─────────────────────────────────────
   import ShortcutManager from "$components/ShortcutManager.svelte";
 
-  import ToastNotif from "$components/ToastNotif.svelte";
   import Num from "$components/Num.svelte";
   import TopBar from "$components/TopBar.svelte";
   import FileToolbar from "$components/FileToolbar.svelte";
@@ -130,7 +129,6 @@
   </div>
 </div>
 
-<ToastNotif />
 <FfmpegSetupModal />
 <OnboardingModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}

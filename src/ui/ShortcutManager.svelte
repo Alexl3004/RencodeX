@@ -8,7 +8,6 @@
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { sidebar } from "$lib/stores/app/sidebar.svelte";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
@@ -151,19 +150,19 @@
       const mode = encoder.assignMode;
       if (mode === "profiles") {
         encoder.setAssignMode("rules");
-        toasts.info("Préréglage : règles selon la source", { duration: 2000 });
+        encoder.log("Préréglage : règles selon la source", "info");
         return;
       }
       const idx = mode === "rules" ? -1 : presets.findIndex((p) => p.id === encoder.activePresetId);
       if (mode === "none" && idx === presets.length - 1) {
         encoder.setAssignMode("profiles");
-        toasts.info("Préréglage : profils par type de contenu", { duration: 2000 });
+        encoder.log("Préréglage : profils par type de contenu", "info");
         return;
       }
       const next = presets[idx + 1]; // « règles » (idx -1) ou « Personnalisé » → 1er préréglage
       encoder.applyPreset(next.id);
       encoder.setAssignMode("none");
-      toasts.info(`Préréglage : ${next.label}`, { duration: 2000 });
+      encoder.log(`Préréglage : ${next.label}`, "info");
     },
     "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
     "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },
@@ -194,12 +193,12 @@
       // Sans effet (touche non consommée) quand il n'y a rien à annuler ou pendant un encodage.
       const label = encoder.undo();
       if (label === null) return false;
-      toasts.info(`Annulé : ${label}`, { duration: 3000, action: { label: "Rétablir", onClick: () => { encoder.redo(); } } });
+      encoder.log(`Annulé : ${label}`, "info");
     },
     "redo": () => {
       const label = encoder.redo();
       if (label === null) return false;
-      toasts.info(`Rétabli : ${label}`, { duration: 3000, action: { label: "Annuler", onClick: () => { encoder.undo(); } } });
+      encoder.log(`Rétabli : ${label}`, "info");
     },
     "file-info":      () => fileAction("file-info"),
     "file-thumbnail": () => fileAction("file-thumbnail"),

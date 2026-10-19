@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import { toasts } from "$lib/stores/app/toasts.svelte";
 import { stats } from "../app/stats.svelte";
 import type {
   ProgressEvent,
@@ -14,6 +13,7 @@ import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { preflightDiskSpace } from "./diskSpace";
 import { sourceActionFeedback } from "./sourceAction";
+import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
 import type { AppFile, OutputExistsPolicy } from "../types";
 import { clampCrf, reencodeBlockedReason } from "./reencode";
@@ -132,23 +132,19 @@ function createEncodingStore() {
       const line = fileDoneLog(p, isCopy);
       log(line.msg, line.level, line.detail);
 
-      // Action sur la source (déplacée / corbeille / non faite) : une ligne de journal + un toast,
-      // à la suite de la ligne du fichier. Absent = aucune action configurée → rien à dire.
+      // Action sur la source (déplacée / corbeille / non faite) : une ligne de journal, à la suite
+      // de la ligne du fichier. Absent = aucune action configurée → rien à dire.
       if (p.source_action) {
         const fb = sourceActionFeedback(p.source_action);
         log(fb.log, fb.level);
-        if (fb.level === "success") toasts.success(fb.toast);
-        else toasts.warn(fb.toast);
       }
     });
     const u3 = await listen<boolean>("encode-paused", (e) => {
     paused = e.payload;
     if (e.payload) {
         log("Encodage mis en pause (Discord)", "info");
-        toasts.warn("Encodage en pause");
     } else {
         log("Encodage repris (Discord)", "info");
-        toasts.success("Encodage repris");
     }
 });
 
@@ -160,7 +156,6 @@ function createEncodingStore() {
         // puisse être lancé — ce chemin était absent du handler Discord.
         filesStore.files = settlePending(filesStore.files, "ready");
         log("Encodage annulé depuis Discord", "warn");
-        toasts.warn("Encodage annulé via Discord");
     });
 
     // BUG-06 : ces événements étaient émis côté Rust (services/media.rs) mais
@@ -170,7 +165,6 @@ function createEncodingStore() {
       "encode-warning",
       (e) => {
         log(`⚠ ${e.payload.message}`, "warn");
-        toasts.warn(e.payload.message);
       },
     );
 
@@ -185,7 +179,6 @@ function createEncodingStore() {
       "partial-file-delete-failed",
       (e) => {
         log(`⚠ Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
-        toasts.error(`Impossible de supprimer le fichier partiel : ${e.payload.name}`);
       },
     );
 
@@ -198,10 +191,8 @@ function createEncodingStore() {
         const onlyExists = e.payload.already_exists && !e.payload.duplicate;
         if (onlyExists) {
           log(`⏭ ${e.payload.name} — ignoré : ${e.payload.message}`, "warn");
-          toasts.warn(`${e.payload.name} : ${e.payload.message}`);
         } else {
           log(`⛔ ${e.payload.name} — ${e.payload.message}`, "error");
-          toasts.error(`${e.payload.name} : ${e.payload.message}`);
         }
         const targetPath = jobIdToPath.get(e.payload.job_id);
         if (targetPath) {
@@ -369,19 +360,11 @@ function createEncodingStore() {
       const out = summarizeBatch(summary, jobs.length);
       log(out.logMsg, out.logLevel);
 
-      if (!manuallyCancelled) {
-        // Les toasts proposent d'ouvrir la synthèse de lot (elle reste aussi accessible depuis le footer).
-        const recap = { label: "Récapitulatif", onClick: () => batchSummaryUi.open() };
-        if (out.toast.kind === "error")      toasts.error(out.toast.msg, { action: recap });
-        else if (out.toast.kind === "warn")  toasts.warn(out.toast.msg, { action: recap });
-        else                                 toasts.success(out.toast.msg, { action: recap });
-        // Un lot de plusieurs fichiers ouvre la synthèse seul (réglable : Paramètres › Notifications) ;
-        // un fichier isolé garde le simple toast.
-        if (jobs.length > 1 && prefs.batchSummaryAuto) batchSummaryUi.open();
-      }
+      // Un lot de plusieurs fichiers ouvre la synthèse seul (réglable : Paramètres › Notifications) ;
+      // sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
+      if (!manuallyCancelled && jobs.length > 1 && prefs.batchSummaryAuto) batchSummaryUi.open();
     } catch (e) {
-      log(`Erreur fatale encodage : ${e}`, "error");
-      toasts.fail(e, { title: "Encodage interrompu" });
+      log(`Erreur fatale encodage : ${e}`, "error", formatExplained(explainError(e)));
     } finally {
       encoding              = false;
       paused                = false;
@@ -492,7 +475,7 @@ function createEncodingStore() {
   /**
    * Relance UN fichier déjà encodé avec d'autres réglages (CRF et/ou préréglage propres à ce
    * fichier), en remplaçant sa sortie. Les réglages globaux ne sont jamais modifiés.
-   * Renvoie `true` si le lot a démarré. Le refus (lot en cours, source partie…) est signalé par toast.
+   * Renvoie `true` si le lot a démarré. Le refus (lot en cours, source partie…) est écrit dans le journal.
    */
   async function reencodeFile(
     outputDir: string,
@@ -503,10 +486,10 @@ function createEncodingStore() {
     const f = filesStore.files.find((x) => x.path === path);
     if (!f || !f.result) return false;
     const blocked = reencodeBlockedReason(f.result, encoding);
-    if (blocked) { toasts.warn(blocked); return false; }
+    if (blocked) { log(blocked, "warn"); return false; }
 
     const crf = opts.crf === undefined ? undefined : clampCrf(opts.crf);
-    if (opts.crf !== undefined && crf === null) { toasts.warn("CRF invalide."); return false; }
+    if (opts.crf !== undefined && crf === null) { log("CRF invalide.", "warn"); return false; }
 
     const prev = { ...f };
     const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
@@ -580,7 +563,6 @@ function createEncodingStore() {
     // Marquer les fichiers encore en attente / en cours comme "cancelled" (pas "error")
     filesStore.files = settlePending(filesStore.files, "cancelled");
     log("Encodage annulé par l'utilisateur", "warn");
-    toasts.warn("Encodage annulé");
   }
 
   async function pauseEncoding() {
@@ -589,7 +571,6 @@ function createEncodingStore() {
     if (ok) {
       paused = true;
       log("Encodage mis en pause", "info");
-      toasts.warn("Encodage en pause");
     } else {
       log("Impossible de mettre en pause (process introuvable ?)", "warn");
     }
@@ -601,7 +582,6 @@ function createEncodingStore() {
     if (ok) {
       paused = false;
       log("Encodage repris", "info");
-      toasts.success("Encodage repris");
     } else {
       log("Impossible de reprendre l'encodage", "warn");
     }
@@ -611,7 +591,6 @@ function createEncodingStore() {
     if (!encoding || paused) return;
     await invoke("skip_encoding");
     log("Fichier actuel ignoré, passage au suivant…", "info");
-    toasts.warn("Fichier ignoré");
   }
 
   // ─── Extraction sous-titres ───────────────────────────────────────────────
@@ -671,7 +650,6 @@ function createEncodingStore() {
               : f,
           );
           log("Extraction annulée par l'utilisateur", "warn");
-          toasts.warn("Extraction annulée");
           break;
         }
 
@@ -748,14 +726,10 @@ function createEncodingStore() {
           );
 
           if (extracted.length > 0) {
-            toasts.success(
-              `${extracted.join(", ")} · ${prefs.subExtractFormat.toUpperCase()} extrait${extracted.length > 1 ? "s" : ""}`,
-              { title: file.output_name },
-            );
+            log(`Sous-titres extraits pour ${file.filename} [${extracted.join(", ")}]`, "success");
           } else {
-            toasts.warn("Aucune piste correspondant à la sélection", { title: file.output_name });
+            log(`Aucune piste correspondant à la sélection pour ${file.filename}`, "warn");
           }
-          log(`Sous-titres extraits pour ${file.filename} [${extracted.join(", ")}]`, "success");
         } catch (e) {
           const errMsg = String(e);
           filesStore.files = filesStore.files.map((f) =>
@@ -763,7 +737,6 @@ function createEncodingStore() {
               ? { ...f, sub_extract_status: "error", sub_extract_error: errMsg }
               : f,
           );
-          toasts.fail(errMsg, { title: `Extraction impossible — ${file.output_name}` });
           log(`Erreur extraction pour ${file.filename} : ${errMsg}`, "error");
         }
       }

@@ -10,6 +10,7 @@
   import { formatSize } from "$lib/utils";
   import Num from "$components/Num.svelte";
   import { Button, SettingGroup } from "$components/base";
+  import { appLog, appLogFail } from "$lib/stores/app/appLog";
   import { invoke } from "@tauri-apps/api/core";
   import { save } from "@tauri-apps/plugin-dialog";
   import { writeTextFile } from "@tauri-apps/plugin-fs";
@@ -65,9 +66,6 @@
     totalLaunched > 0 ? Math.round((totalFiles / totalLaunched) * 100) : 100
   );
 
-  let exportError = $state<string | null>(null);
-  let exportSuccess = $state<string | null>(null);
-
   function formatDuration(secs: number): string {
     if (secs <= 0) return "--";
     const h = Math.floor(secs / 3600);
@@ -83,8 +81,6 @@
   let barOutH = $derived(Math.round((avgOutputMb / barMaxVal) * 120));
 
   async function exportData(format: "csv" | "json") {
-    exportError = null;
-    exportSuccess = null;
     try {
       const content = await invoke<string>("export_sessions", { format });
       const today = new Date().toISOString().slice(0, 10);
@@ -94,12 +90,10 @@
       });
       if (path) {
         await writeTextFile(path, content);
-        exportSuccess = `Export ${format.toUpperCase()} enregistré.`;
-        setTimeout(() => (exportSuccess = null), 3000);
+        appLog(`Export ${format.toUpperCase()} des statistiques enregistré : ${path}`, "success");
       }
     } catch (e: unknown) {
-      exportError = e instanceof Error ? e.message : String(e);
-      setTimeout(() => (exportError = null), 5000);
+      appLogFail(e, "Export des statistiques impossible");
     }
   }
 </script>
@@ -118,13 +112,6 @@
       </Button>
     {/if}
   {/snippet}
-
-  {#if exportSuccess}
-    <div class="toast toast--success" role="status">{exportSuccess}</div>
-  {/if}
-  {#if exportError}
-    <div class="toast toast--error" role="alert">Erreur export : {exportError}</div>
-  {/if}
 
   {#if !loaded}
     <DashEmpty sub="Chargement…" />
@@ -205,23 +192,6 @@
 </DashPage>
 
 <style>
-  /* Notifications d'export */
-  .toast {
-    padding: 8px 12px;
-    border-radius: var(--r-ctl);
-    font-size: var(--fs-sm);
-  }
-  .toast--success {
-    background: color-mix(in srgb, var(--color-success) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
-    color: var(--color-success);
-  }
-  .toast--error {
-    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
-    color: var(--color-danger);
-  }
-
   /* Barres entrée / sortie */
   .bar-chart {
     display: flex;

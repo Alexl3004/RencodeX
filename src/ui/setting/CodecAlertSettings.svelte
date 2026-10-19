@@ -1,7 +1,7 @@
 <!-- CodecAlertSettings.svelte — Paramètres › Notifications › Sources HEVC / AV1.
      Alertes affichées quand un fichier est déjà en HEVC ou AV1 (réencoder ajoute une seconde
      compression avec perte) : codecs concernés, portée, seuil de « faible débit », affichage dans
-     le tableau et dans la fenêtre d'infos. Même mécanique que ToastSettings : appearance.setCodecAlert()
+     le tableau et dans la fenêtre d'infos. Même mécanique que AppearanceSection : appearance.setCodecAlert()
      assainit, persiste et suit l'export / import « Thème & apparence ». -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";

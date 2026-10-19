@@ -468,7 +468,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
      `calc(0.15s * var(--motion-scale, 1))`. Rapide 0,6 · Normale 1 · Lente 1,6 ·
      niveau « Aucun » 0. Écrire les nouvelles durées de la même façon.
    • Exceptions volontaires : animations infinies (spinners, shimmer, pulsations)
-     et compte à rebours des toasts — ce sont des indicateurs, pas des effets.
+     — ce sont des indicateurs, pas des effets.
    • Chaque famille se coupe / change via un attribut data-* de <html>.
    ══════════════════════════════════════════════════════════════════════════ */
 :root {

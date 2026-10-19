@@ -238,7 +238,7 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
     title: "Paramètres",
     items: [
       { key: "interface",  label: "Interface",     where: "Paramètres › Interface",     desc: "Thèmes perso, zoom, densité, taille du texte, polices." },
-      { key: "toasts",     label: "Notifications", where: "Paramètres › Notifications", desc: "Position, durée et style des bulles dans l'application." },
+      { key: "notifications", label: "Notifications", where: "Paramètres › Notifications", desc: "Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1." },
       { key: "paths",      label: "Chemins",       where: "Paramètres › Chemins",       desc: "Dossiers de sortie récents et par défaut." },
       { key: "shortcuts",  label: "Raccourcis",    where: "Paramètres › Raccourcis",    desc: "Tous les raccourcis clavier sont modifiables." },
       { key: "discord",    label: "Discord",       where: "Paramètres › Discord",       desc: "Notifications riches et bot de commandes (jeton chiffré)." },

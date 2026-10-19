@@ -8,7 +8,7 @@ import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming
 import type { AppFile, NamingOptions, MediaKind } from "./types";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
-import { toasts } from "./app/toasts.svelte";
+import { setAppLogSink } from "./app/appLog";
 import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/sessionHistory";
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
@@ -35,6 +35,8 @@ function createEncoder() {
 
   // Câble le logger des fichiers sur le log de l'encodage
   filesStore.setLogger((msg, level) => encodingStore.log(msg, level));
+  // Journal accessible aux modules qui n'importent pas le store d'encodage (voir appLog.ts)
+  setAppLogSink((msg, level, detail) => encodingStore.log(msg, level, detail));
 
   // ─── Init ─────────────────────────────────────────────────────────────────
 
@@ -57,7 +59,6 @@ function createEncoder() {
           ? `Encodage interrompu lors de la dernière session — fichier partiel supprimé : « ${rec.name} »`
           : `Encodage interrompu lors de la dernière session — impossible de supprimer le fichier partiel « ${rec.path} », supprimez-le manuellement`;
         encodingStore.log(`⚠️ ${msg}`, "warn");
-        toasts.warn(msg);
       }
     } catch (e) {
       encodingStore.log(`Vérification post-crash impossible : ${e}`, "warn");
@@ -142,7 +143,6 @@ function createEncoder() {
       if (res.fell_back && res.configured_path) {
         const msg = `Dossier de sortie par défaut introuvable (« ${res.configured_path} ») — repli sur Téléchargements`;
         encodingStore.log(`⚠️ ${msg}`, "warn");
-        toasts.warn(msg);
       }
       return res.path;
     } catch {
@@ -166,8 +166,7 @@ function createEncoder() {
         "info",
       );
     } catch (e) {
-      encodingStore.log(`Erreur sauvegarde du dossier par défaut : ${e}`, "error");
-      toasts.error("Impossible d'enregistrer le dossier de sortie par défaut");
+      encodingStore.log(`Impossible d'enregistrer le dossier de sortie par défaut : ${e}`, "error");
     }
   }
 

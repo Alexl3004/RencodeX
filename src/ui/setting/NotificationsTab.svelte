@@ -1,7 +1,7 @@
-<!-- NotificationsTab.svelte — Paramètres › Notifications (bulles affichées dans l'application).
-     Distinct de Discord › Notifications (messages envoyés sur Discord). -->
+<!-- NotificationsTab.svelte — Paramètres › Notifications (synthèse de fin de lot, alertes codec).
+     Les retours d'action vont dans le journal ; pas de bulles. Distinct de Discord › Notifications
+     (messages envoyés sur Discord). -->
 <script lang="ts">
-  import ToastSettings from "./ToastSettings.svelte";
   import CodecAlertSettings from "./CodecAlertSettings.svelte";
   import { SettingGroup, SettingRow, Switch } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -11,14 +11,14 @@
   <header class="section-header">
     <div>
       <h2 class="section-title">Notifications</h2>
-      <p class="section-desc">Bulles de notification (position, durée, apparence), synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1.</p>
+      <p class="section-desc">Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1.</p>
     </div>
   </header>
 
   <SettingGroup title="Synthèse de fin de lot">
     <SettingRow
       title="Ouvrir automatiquement la synthèse à la fin d'un lot"
-      description="Lots de plusieurs fichiers, hors annulation. Sinon, elle reste accessible depuis le bouton « Synthèse » du bandeau du bas et depuis la notification de fin."
+      description="Lots de plusieurs fichiers, hors annulation. Sinon, elle reste accessible depuis le bouton « Synthèse » du bandeau du bas."
     >
       <Switch
         checked={encoder.batchSummaryAuto}
@@ -27,8 +27,6 @@
       />
     </SettingRow>
   </SettingGroup>
-
-  <ToastSettings />
 
   <CodecAlertSettings />
 </section>

@@ -5,7 +5,6 @@
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { restoreTab, readSavedTab, saveTab } from "$lib/stores/app/activeTab";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { about } from "$lib/stores/app/about.svelte";
   import { summarizeGlobalStatus } from "$lib/stores/encoding/globalStatus";
   import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
@@ -69,13 +68,7 @@
       await encoder.resetOutputDirToDefault();
     } catch { /* silently ignore */ }
     if (entry !== null) {
-      toasts.info(
-        `Session vidée — ${count} fichier${count > 1 ? "s" : ""} retiré${count > 1 ? "s" : ""}`,
-        {
-          duration: 8000,
-          action: { label: "Annuler", onClick: () => encoder.undoEntry(entry) },
-        },
-      );
+      encoder.log(`Session vidée — ${count} fichier${count > 1 ? "s" : ""} retiré${count > 1 ? "s" : ""} (Ctrl+Z pour annuler)`, "info");
     }
   }
 

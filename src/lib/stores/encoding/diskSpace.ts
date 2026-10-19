@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { toasts } from "$lib/stores/app/toasts.svelte";
 import { formatMb } from "../naming";
 import type { EncodeJob } from "../types";
 
@@ -178,7 +177,7 @@ export interface DiskSummary {
   level:      DiskLevel;
   /** Une ligne par information (à logger telle quelle). */
   lines:      { text: string; level: LogLevel }[];
-  /** Texte destiné à la boîte de dialogue / au toast. */
+  /** Texte destiné à la boîte de dialogue. */
   headline:   string;
   details:    string[];
 }
@@ -350,10 +349,8 @@ export async function preflightDiskSpace(
   const summary = summarizeDiskReport(report);
   for (const l of summary.lines) log(l.text, l.level);
 
-  if (summary.level === "tight") {
-    toasts.warn(summary.details.join("\n"), { title: summary.headline, duration: 8000 });
-    return true;
-  }
+  // « Juste » : avertissement seul (lignes ci-dessus + contrôles avant encodage), le lot démarre.
+  if (summary.level === "tight") return true;
 
   if (summary.level === "insufficient") {
     const message = `${summary.headline}\n\n${summary.details.join("\n")}\n\nLancer quand même ?`;

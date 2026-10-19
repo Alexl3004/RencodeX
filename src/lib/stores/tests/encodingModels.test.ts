@@ -55,14 +55,13 @@ describe("batchOutcome", () => {
     expect(fileDoneLog({ ...base, status: "skipped" }, false)).toMatchObject({ level: "warn" });
     expect(fileDoneLog({ ...base, status: "error", error_msg: "boom" }, false).level).toBe("error");
   });
-  it("summarizeBatch : niveau et toast selon le résultat", () => {
+  it("summarizeBatch : niveau du journal selon le résultat", () => {
     const mk = (statuses: string[]): any => ({
       files: statuses.map((status) => ({ status })), total_original_mb: 200, total_encoded_mb: 100, total_secs: 0,
     });
-    expect(summarizeBatch(mk(["error", "error"]), 2)).toMatchObject({ logLevel: "error", toast: { kind: "error" } });
-    expect(summarizeBatch(mk(["ok", "error"]), 2).toast.kind).toBe("warn");
+    expect(summarizeBatch(mk(["error", "error"]), 2).logLevel).toBe("error");
     const good = summarizeBatch(mk(["ok", "ok"]), 2);
-    expect(good.toast.kind).toBe("success");
+    expect(good.logLevel).toBe("success");
     expect(good.logMsg).toContain("2/2 réussis");
     expect(good.gain).toBe("50.0");
     expect(summarizeBatch(mk(["skipped"]), 1).logLevel).toBe("warn");

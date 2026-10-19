@@ -49,23 +49,21 @@ export function isSourceActionEffective(verifyEnabled: boolean, action: SourceAc
 }
 
 export interface SourceActionFeedback {
-  /** Niveau du journal ; le toast utilise le même (success / warn). */
+  /** Niveau de la ligne de journal. */
   level: "success" | "warn";
   /** Ligne de journal, avec pictogramme. */
   log: string;
-  /** Texte du toast (sans pictogramme). */
-  toast: string;
 }
 
 /**
- * Retour utilisateur en fin de fichier : journal + toast.
+ * Retour utilisateur en fin de fichier : une ligne de journal.
  * Fait (déplacée / corbeille) → succès ; non faite ou impossible → avertissement, parce que
  * l'utilisateur s'attendait à ce que la source parte et qu'elle est toujours là.
  */
 export function sourceActionFeedback(r: SourceActionResult): SourceActionFeedback {
   const done = r.outcome === "moved" || r.outcome === "trashed";
   const icon = r.outcome === "moved" ? "📁" : r.outcome === "trashed" ? "🗑" : "⚠";
-  return { level: done ? "success" : "warn", log: `${icon} ${r.message}`, toast: r.message };
+  return { level: done ? "success" : "warn", log: `${icon} ${r.message}` };
 }
 
 // ─── Action APRÈS COUP, depuis le rapport de vérification ─────────────────────

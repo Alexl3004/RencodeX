@@ -11,11 +11,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import { toasts } from "$lib/stores/app/toasts.svelte";
 import { stats } from "../app/stats.svelte";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { encodingStore } from "../encoding/encoding.store.svelte";
+import { appLogFail } from "../app/appLog";
 import {
   trackId,
   type ExtractEvent,
@@ -120,7 +120,7 @@ function createExtractionStore() {
     const sel = filesStore.selectedForExtraction;
     const paths = (sel.size > 0 ? ready.filter((f) => sel.has(f.path)) : ready).map((f) => f.path);
     if (paths.length === 0) {
-      toasts.warn("Aucun fichier avec sous-titres intégrés à extraire");
+      encodingStore.log("Aucun fichier avec sous-titres intégrés à extraire", "warn");
       return;
     }
     await openFor(paths);
@@ -272,7 +272,7 @@ function createExtractionStore() {
       .filter((f) => f.tracks.length > 0);
 
     if (runFiles.length === 0) {
-      toasts.warn("Aucune piste sélectionnée");
+      encodingStore.log("Extraction : aucune piste sélectionnée", "warn");
       return;
     }
 
@@ -321,16 +321,12 @@ function createExtractionStore() {
       for (const r of res.results.filter((x) => x.status === "error")) {
         encodingStore.log(`Erreur — ${fileName(r.path)} (piste ${r.key}) : ${r.error ?? "inconnue"}`, "error");
       }
-      if (res.cancelled) toasts.warn(text, { title: "Extraction annulée" });
-      else if (res.errors > 0) toasts.warn(text, { title: "Extraction terminée avec erreurs" });
-      else toasts.success(text, { title: "Extraction terminée" });
 
       const okFiles = new Set(res.results.filter((r) => r.status === "ok").map((r) => r.path));
       await stats.recordExtractionBatch(runFiles.length, okFiles.size, res.ok);
     } catch (e) {
       phase = "ready";
-      toasts.fail(e, { title: "Extraction impossible" });
-      encodingStore.log(`Erreur globale lors de l'extraction : ${e}`, "error");
+      appLogFail(e, "Erreur globale lors de l'extraction");
     } finally {
       unlisten?.();
       progress = null;
@@ -360,12 +356,11 @@ function createExtractionStore() {
         const p = currentPath();
         if (p) setFileStatus(p, "paused");
         encodingStore.log("Extraction mise en pause", "info");
-        toasts.warn("Extraction en pause");
       } else if (!ok) {
         encodingStore.log("Impossible de mettre l'extraction en pause (process introuvable ?)", "warn");
       }
     } catch (e) {
-      toasts.fail(e, { title: "Pause impossible" });
+      appLogFail(e, "Pause de l'extraction impossible");
     }
   }
 
@@ -382,7 +377,7 @@ function createExtractionStore() {
         encodingStore.log("Impossible de reprendre l'extraction", "warn");
       }
     } catch (e) {
-      toasts.fail(e, { title: "Reprise impossible" });
+      appLogFail(e, "Reprise de l'extraction impossible");
     }
   }
 
@@ -397,7 +392,7 @@ function createExtractionStore() {
         encodingStore.log("Fichier ignoré, passage au suivant", "info");
       }
     } catch (e) {
-      toasts.fail(e, { title: "Impossible d'ignorer ce fichier" });
+      appLogFail(e, "Impossible d'ignorer ce fichier");
     }
   }
 
@@ -409,7 +404,7 @@ function createExtractionStore() {
 
   async function reveal(path: string) {
     try { await invoke("reveal_in_explorer", { path }); }
-    catch (e) { toasts.fail(e, { title: "Impossible d'ouvrir le dossier" }); }
+    catch (e) { appLogFail(e, "Impossible d'ouvrir le dossier"); }
   }
 
   /** Retour à l'étape « plan » après un résultat (ex. pour relancer avec d'autres options). */

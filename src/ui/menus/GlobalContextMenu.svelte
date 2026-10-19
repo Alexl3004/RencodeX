@@ -11,7 +11,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { appLog } from "$lib/stores/app/appLog";
   import { isEditableTarget } from "$lib/nativeGuard";
   import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
   import ShortcutKbd from "$components/ShortcutKbd.svelte";
@@ -100,7 +100,7 @@
       el.focus();
       if (text) document.execCommand("insertText", false, text);
     } catch {
-      toasts.warn("Collage indisponible ici — utilisez Ctrl+V");
+      appLog("Collage indisponible ici — utilisez Ctrl+V", "warn");
     }
   }
   function doSelectAll() {

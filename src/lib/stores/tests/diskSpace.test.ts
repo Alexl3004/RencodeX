@@ -7,7 +7,6 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 const { preflightDiskSpace, summarizeDiskReport, formatBytes, formatApproxDuration, describeBatchEstimate, estimateBatch } = await import("../encoding/diskSpace");
-const { toasts } = await import("../app/toasts.svelte");
 
 import type { BatchEstimate, DiskCheckReport, VolumeReport } from "../encoding/diskSpace";
 import type { EncodeJob } from "../types";
@@ -55,7 +54,6 @@ const jobs = [
 
 beforeEach(() => {
   invokeMock.mockReset();
-  toasts.clear();
 });
 
 // ─── formatBytes ──────────────────────────────────────────────────────────────
@@ -67,23 +65,22 @@ beforeEach(() => {
 // ─── preflightDiskSpace ───────────────────────────────────────────────────────
 
 describe("preflightDiskSpace", () => {
-  it("ok : démarre sans dialogue ni toast", async () => {
+  it("ok : démarre sans dialogue", async () => {
     invokeMock.mockResolvedValue(report());
     const ask = vi.fn();
     const log = vi.fn();
     expect(await preflightDiskSpace(jobs, log, ask)).toBe(true);
     expect(ask).not.toHaveBeenCalled();
-    expect(toasts.items).toHaveLength(0);
     expect(log).toHaveBeenCalled();
   });
 
-  it("tight : avertit par toast mais démarre", async () => {
+  it("tight : avertit dans le journal mais démarre, sans dialogue", async () => {
     invokeMock.mockResolvedValue(report({ level: "tight", volumes: [volume({ level: "tight" })] }));
     const ask = vi.fn();
-    expect(await preflightDiskSpace(jobs, vi.fn(), ask)).toBe(true);
+    const log = vi.fn();
+    expect(await preflightDiskSpace(jobs, log, ask)).toBe(true);
     expect(ask).not.toHaveBeenCalled();
-    expect(toasts.items).toHaveLength(1);
-    expect(toasts.items[0].type).toBe("warn");
+    expect(log).toHaveBeenCalledWith(expect.any(String), "warn");
   });
 
   it("insufficient : demande confirmation, renonce si refus", async () => {

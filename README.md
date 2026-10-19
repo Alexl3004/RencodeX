@@ -179,7 +179,7 @@ RencodeX/
 │   ├── routes/                   # +layout.svelte/.ts · +page.svelte (shell, onglets, navigation)
 │   ├── ui/                       # Composants (alias $components)
 │   │   ├── TopBar · FileToolbar · FileTable · ProgressStrip · FilesSummary · OutputDirPicker
-│   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle · ToastNotif
+│   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle
 │   │   ├── Log/LogConsole · menus/FileContextMenu · popovers/LangSelector · fileTable/*
 │   │   ├── modals/    FileInfoModal · FileFfmpegModal · FileLangModal · FileRenameModal · ThumbnailModal
 │   │   ├── encoding/  Presets · Video · Audio · Container · Subtitles · Languages · DefaultAudio · DefaultSubs · PresetCompare
@@ -290,7 +290,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Thème sombre/clair, 14 palettes, thèmes personnalisés, couleur de barre de titre                                                                  | ✅ (barre de titre : Windows 11 build 22000+ uniquement) |
 | Réglages d'apparence : zoom, densité, taille du texte, arrondi, largeur du menu, polices, couleurs d'état                                         | ✅                                                       |
 | Statut global dans la barre du haut (« 1 en cours · 2 en attente… »)                                                                              | ✅                                                       |
-| Toasts actionnables (erreurs expliquées avec piste d'action, dédoublonnage, bouton d'annulation)                                                  | ✅                                                       |
+| Retours d'action dans le journal, sans bulle (erreurs expliquées avec piste d'action) ; annulation au clavier (Ctrl+Z)                            | ✅                                                       |
 | Annulation de « Vider la session » et de la dernière suppression de fichiers                                                                      | ✅                                                       |
 | Avertissement « source déjà AV1 / HEVC efficace » et suggestion du mode copie (configurable : codecs, portée, seuil, affichage)                   | ✅                                                       |
 | Recherche et filtre par niveau dans les logs                                                                                                      | ✅                                                       |
@@ -351,7 +351,7 @@ Paramètres → Animations. Même stockage que l'apparence (`rencodex.appearance
 | Réglage                                      | Valeurs                                        | Défaut     |
 | -------------------------------------------- | ---------------------------------------------- | ---------- |
 | Niveau d'animation                           | complet · réduit · aucun                       | complet    |
-| Vitesse globale (toasts compris)             | rapide (×0,6) · normale · lente (×1,6)         | normale    |
+| Vitesse globale                              | rapide (×0,6) · normale · lente (×1,6)         | normale    |
 | Réglage de Windows « Réduire les animations » | suivre Windows · toujours animer              | suivre     |
 | Changement d'onglet principal                | aucune · fondu · glissement                    | glissement |
 | Barre latérale (repli / dépliage)            | animée · instantanée                           | animée     |
@@ -362,7 +362,6 @@ Paramètres → Animations. Même stockage que l'apparence (`rencodex.appearance
 | Mise en évidence après une recherche         | aucune · fondu · clignotement · fixe (1,2 · 1,8 · 3,2 s) | fondu · 1,8 s |
 | Barres de progression                        | fluides · instantanées                         | fluides    |
 | Indicateurs pulsants                         | activés · désactivés                           | activés    |
-| Notifications : entrée / sortie              | voir Paramètres → Animations                   | glissement |
 
 - **Réduit** : plus de glissement, de zoom, de pulsation ni de défilement animé ; fondus et retours d'état (survol, progression) conservés.
 - **Aucun** : tout est instantané (`--motion-scale: 0`). Les spinners et le compte à rebours des notifications restent actifs : ce sont des indicateurs, pas des effets.
@@ -517,7 +516,7 @@ Le pourcentage utilise `out_time`, puis le numéro de frame, puis vitesse × tem
 
 ## Estimations & espace disque
 
-Avant un lot, `check_disk_space` compare l'espace estimé à l'espace libre de chaque volume de sortie, avec une **marge de 2 Gio**. Résultat « juste » : toast d'avertissement ; « insuffisant » : confirmation « Lancer quand même ? ». Une erreur technique ne bloque jamais l'encodage.
+Avant un lot, `check_disk_space` compare l'espace estimé à l'espace libre de chaque volume de sortie, avec une **marge de 2 Gio**. Résultat « juste » : avertissement dans le journal et dans les contrôles avant encodage ; « insuffisant » : confirmation « Lancer quand même ? ». Une erreur technique ne bloque jamais l'encodage.
 
 `estimate_batch` alimente l'aperçu durée + taille de la barre de statut (infobulle avec le pire cas, +15 % minimum).
 
@@ -770,7 +769,7 @@ DDL appliqué au démarrage depuis `migrations/m20240101_000001_init.sql` (idemp
 
 ### Mise à jour dans l'application
 
-Au démarrage, RenCodeX vérifie silencieusement les mises à jour. Si une version existe, un toast persistant propose **« Installer et redémarrer »** ; rien n'est téléchargé ni installé sans clic, et l'installation est refusée pendant un encodage. On peut aussi vérifier et installer depuis Paramètres → À propos, qui affiche la progression du téléchargement et l'historique des notes de version.
+Au démarrage, RenCodeX vérifie silencieusement les mises à jour. Si une version existe, une ligne du journal l'indique ; rien n'est téléchargé ni installé sans action de votre part, et l'installation est refusée pendant un encodage. On peut aussi vérifier et installer depuis Paramètres → À propos, qui affiche la progression du téléchargement et l'historique des notes de version.
 
 Endpoint : `https://rencodex-updates.rencodex.workers.dev/latest.json`, signé par la clé publique de `tauri.conf.json`.
 
@@ -811,7 +810,7 @@ La suite est volontairement **réduite à l'essentiel** : elle couvre les partie
 - `autotests = false` : chaque cible est déclarée dans `Cargo.toml`. La cible `isolated` regroupe 10 suites sans état global (un seul link) ; les suites qui modifient des globals (`tests`, `tests_extended`, `tests_sources`, `p1_merge`, `tests_default_audio`, `tests_state`, `tests_naming_codecs`) ont chacune leur processus.
 - `[lib]` et `[[bin]]` ont `test = false` : les tests inline (`#[cfg(test)]` dans `src/`) ne sont **pas exécutés**.
 - Les corpus de `shared/` garantissent la cohérence Rust ↔ TypeScript (noms, tags de langue, contrat `EncodeJob`).
-- **Volontairement non testés** : thèmes, animations, toasts, navigation, tour guidé, raccourcis, colonnes/tri du tableau, aperçu Discord, ETA, blocage de veille. Si l'un d'eux devient sensible, ajouter un test ciblé plutôt que de restaurer une batterie complète.
+- **Volontairement non testés** : thèmes, animations, navigation, tour guidé, raccourcis, colonnes/tri du tableau, aperçu Discord, ETA, blocage de veille. Si l'un d'eux devient sensible, ajouter un test ciblé plutôt que de restaurer une batterie complète.
 
 ---
 

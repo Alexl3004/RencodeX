@@ -46,14 +46,10 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "interface", label: "Couleurs d'état",         section: I, keywords: "succès erreur avertissement vert rouge orange danger warning" },
   { tab: "interface", label: "Mes thèmes",              section: I, keywords: "personnalisé enregistrer exporter importer partager thème" },
   { tab: "notifications", label: "Synthèse de fin de lot : ouverture automatique", section: N, anchor: "Synthèse de fin de lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
-  { tab: "notifications", label: "Notifications : position",            section: N, anchor: "Notifications", keywords: "toast bulle alerte coin haut bas gauche droite centre emplacement" },
-  { tab: "notifications", label: "Notifications : durée d'affichage",    section: N, anchor: "Durée d'affichage", keywords: "toast temps secondes disparition persistant" },
-  { tab: "notifications", label: "Notifications : largeur et nombre",    section: N, anchor: "Largeur", keywords: "toast taille empilement maximum visibles compact large" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 avertissement copie désactiver couper alerte source déjà encodée efficace" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : quand alerter",   section: N, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie" },
-  { tab: "notifications", label: "Notifications : barre et survol",      section: N, anchor: "Afficher la barre de compte à rebours", keywords: "toast progression pause survol filet couleur" },
 
   // ── Animations ─────────────────────────────────────────────────────────
   { tab: "animations", label: "Niveau d'animation",              section: `${A} › Général`, keywords: "complet réduit aucun mouvement animations désactiver couper supprimer accessibilité processeur cpu léger" },
@@ -68,7 +64,6 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "animations", label: "Mise en évidence après une recherche", section: `${A} › Retours visuels`, keywords: "surlignage contour clignotement fixe fondu durée settings-hit résultat" },
   { tab: "animations", label: "Barres de progression",            section: `${A} › Progression et activité`, keywords: "largeur fluide instantanée encodage cpu mises à jour pourcentage" },
   { tab: "animations", label: "Indicateurs pulsants",             section: `${A} › Progression et activité`, keywords: "pulse point état battement clignotement encodage actif" },
-  { tab: "animations", label: "Notifications : animations d'entrée et de sortie", section: `${A} › Notifications`, anchor: "Animation d'entrée", keywords: "toast bulle fondu glissement montée zoom rebond flou balayage" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
   { tab: "ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },

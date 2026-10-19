@@ -8,7 +8,6 @@
   } from "$lib/fileTable/columnWidths";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { type AppFile } from "$lib/stores/types";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
   import FileInfoModal from "$components/modals/FileInfoModal.svelte";
@@ -202,7 +201,7 @@
     filterText = "";
     filterStatus = "all";
     resetFacetFilters();
-    toasts.info("Affichage réinitialisé", { duration: 3000 });
+    encoder.log("Affichage de la table réinitialisé", "info");
   }
 
   /** Vide recherche + filtres de statut et de facettes (sans toucher aux colonnes ni au tri). */
@@ -213,17 +212,14 @@
   }
 
   let statusCounts = $derived(computeStatusCounts(encoder.files, pendingPaths));
-  /** Retire de la liste les fichiers terminés (annulable depuis la notification). */
+  /** Retire de la liste les fichiers terminés (annulable avec Ctrl+Z). */
   function clearDone() {
     const paths = encoder.files.filter((f) => f.status === "done").map((f) => f.path);
     if (paths.length === 0) return;
     const n = paths.length;
     encoder.removeFiles(paths);
     if (filterStatus === "done") filterStatus = "all";
-    toasts.info(`${n} fichier${n > 1 ? "s" : ""} terminé${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, {
-      duration: 5000,
-      action: { label: "Annuler", onClick: () => encoder.undoLastDelete() },
-    });
+    encoder.log(`${n} fichier${n > 1 ? "s" : ""} terminé${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, "info");
   }
 
   let filteredFiles = $derived(
@@ -298,21 +294,12 @@
     if (target) moveRow(file.path, target);
   }
 
-  // ── Suppression batch avec toast + annulation ─────────────────────────────
+  // ── Suppression batch (annulable avec Ctrl+Z) ─────────────────────────────
   function deleteFiles(paths: string[]) {
     encoder.removeFiles(paths);
     encoder.clearEncodeSelection();
     const n = paths.length;
-    toasts.info(
-      `${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`,
-      {
-        duration: 5000,
-        action: {
-          label: "Annuler",
-          onClick: () => encoder.undoLastDelete(),
-        },
-      }
-    );
+    encoder.log(`${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""} de la liste`, "info");
   }
 
   // ── Clic sur une ligne ────────────────────────────────────────────────────
@@ -801,16 +788,7 @@
           const n = paths.length;
           encoder.removeFiles(paths);
           encoder.clearEncodeSelection();
-          toasts.info(
-            `Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`,
-            {
-              duration: 5000,
-              action: {
-                label: "Annuler",
-                onClick: () => encoder.undoLastDelete(),
-              },
-            }
-          );
+          encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
         }}
         title="Vider la liste"
         aria-label="Vider la liste des fichiers"

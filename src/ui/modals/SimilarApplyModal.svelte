@@ -5,7 +5,6 @@
   // L'application est UNE entrée d'historique : Ctrl+Z (ou « Annuler » dans la notification) défait tout.
   import type { AppFile } from "$lib/stores/types";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
   import {
     blockedCounts, blockedSummary, correctionLabels, hasCorrections,
     overwrittenCorrections, previewHeadline,
@@ -76,12 +75,12 @@
   function confirm() {
     if (!canConfirm) return;
     const paths = selected.map((t) => t.path);
-    const { targets, labels: done, presetChanged, chaptersDropped, historyId } = encoder.applyCorrectionsToSimilar(
+    const { targets, labels: done, presetChanged, chaptersDropped } = encoder.applyCorrectionsToSimilar(
       file.path, paths, { chapters: copyChapters, chapterMode },
     );
     onclose();
     if (targets === 0) {
-      toasts.warn("Aucun fichier de même structure à modifier");
+      encoder.log("Aucun fichier de même structure à modifier", "warn");
       return;
     }
     encoder.log(`Corrections de « ${file.filename} » appliquées à ${filesLabel(targets)} de même structure`, "success");
@@ -92,10 +91,6 @@
     if (presetChanged > 0) {
       encoder.log(`  Règles automatiques rejouées : préréglage mis à jour sur ${filesLabel(presetChanged)}`, "info");
     }
-    toasts.success(`Corrections appliquées à ${filesLabel(targets)}`, {
-      duration: 8000,
-      ...(historyId !== null ? { action: { label: "Annuler", onClick: () => { encoder.undoEntry(historyId); } } } : {}),
-    });
   }
 
   function handleKeydown(e: KeyboardEvent) {

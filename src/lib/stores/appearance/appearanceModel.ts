@@ -6,7 +6,6 @@
 // Application au DOM et persistance : appearance.svelte.ts.
 
 import { isValidHex, DARK_COMBOS } from "./theme.svelte";
-import { DEFAULT_TOAST_PREFS, sanitizeToastPrefs, type ToastPrefs } from "./toastPrefsModel";
 import { DEFAULT_CODEC_ALERT_PREFS, sanitizeCodecAlertPrefs, type CodecAlertPrefs } from "./codecAlertPrefsModel";
 import { DEFAULT_MOTION, sanitizeMotion, type MotionPrefs } from "./motionModel";
 
@@ -69,8 +68,6 @@ export interface AppearanceSettings {
   themeOverrides: Record<string, ThemeOverride>;
   /** Ids des thèmes par défaut supprimés de la liste. */
   hiddenThemes:   string[];
-  /** Notifications (toasts) : position, animations, durée… */
-  toast:          ToastPrefs;
   /** Alertes « source déjà en HEVC / AV1 » : codecs, portée, affichage. */
   codecAlert:     CodecAlertPrefs;
   /** Animations de l'interface : niveau, vitesse globale, une option par famille. */
@@ -109,7 +106,6 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   customThemes: [],
   themeOverrides: {},
   hiddenThemes: [],
-  toast: { ...DEFAULT_TOAST_PREFS },
   codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS },
   motion: { ...DEFAULT_MOTION },
 };
@@ -202,7 +198,7 @@ export function listThemes(s: Pick<AppearanceSettings, "customThemes" | "themeOv
 /** Réglages valides à partir de n'importe quoi (stockage ancien, corrompu, partiel). */
 export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   const d = DEFAULT_APPEARANCE;
-  if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], toast: { ...DEFAULT_TOAST_PREFS }, codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS }, motion: { ...DEFAULT_MOTION } };
+  if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS }, motion: { ...DEFAULT_MOTION } };
   const r = raw as Record<string, unknown>;
 
   const scale = num(r.uiScale, d.uiScale);
@@ -227,9 +223,8 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     customThemes: themes,
     themeOverrides: sanitizeOverrides(r.themeOverrides),
     hiddenThemes: sanitizeHidden(r.hiddenThemes),
-    toast: sanitizeToastPrefs(r.toast),
     codecAlert: sanitizeCodecAlertPrefs(r.codecAlert),
-    // Anciennes configs : la vitesse / le mouvement étaient réglés dans `toast`.
+    // Anciennes configs : la vitesse / le mouvement étaient réglés dans l'ancienne clé `toast` (lue ici, plus jamais écrite).
     motion: sanitizeMotion(r.motion, r.toast),
   };
 }

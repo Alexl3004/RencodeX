@@ -4,7 +4,7 @@
   import { CircleCheck, TriangleAlert, FolderOpen, Copy, RotateCcw } from "@lucide/svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { formatElapsed, summaryText } from "$lib/stores/extraction/extractionModel";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { appLog, appLogFail } from "$lib/stores/app/appLog";
 
   const s = $derived(extraction.summary);
   const okPaths = $derived((s?.results ?? []).filter((r) => r.status === "ok").map((r) => r.out_path));
@@ -12,9 +12,9 @@
   async function copyPaths() {
     try {
       await navigator.clipboard.writeText(okPaths.join("\n"));
-      toasts.info(`${okPaths.length} chemin${okPaths.length > 1 ? "s" : ""} copié${okPaths.length > 1 ? "s" : ""}`);
+      appLog(`${okPaths.length} chemin${okPaths.length > 1 ? "s" : ""} copié${okPaths.length > 1 ? "s" : ""}`, "info");
     } catch (e) {
-      toasts.fail(e, { title: "Copie impossible" });
+      appLogFail(e, "Copie impossible");
     }
   }
 </script>

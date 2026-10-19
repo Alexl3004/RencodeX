@@ -10,7 +10,7 @@
   import { detectProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS } from "$lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { appLog } from "$lib/stores/app/appLog";
   import {
     fileStateActions, batchOf, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
   } from "$lib/fileTable/contextActions";
@@ -186,9 +186,9 @@
   async function copyOutputPath(path: string) {
     try {
       await navigator.clipboard.writeText(path);
-      toasts.success("Chemin copié");
+      appLog(`Chemin copié : ${path}`, "info");
     } catch {
-      toasts.warn("Impossible d'accéder au presse-papiers");
+      appLog("Impossible d'accéder au presse-papiers", "warn");
     }
   }
 
@@ -219,14 +219,14 @@
     const raw = (file.error_msg ?? "").replace(/\r\n?/g, "\n").trim();
     const text = raw || summarizeFfmpegError(raw);
     if (!text) {
-      toasts.warn("Aucun message d'erreur à copier");
+      appLog("Aucun message d'erreur à copier", "warn");
       return;
     }
     try {
       await navigator.clipboard.writeText(text);
-      toasts.success("Erreur copiée");
+      appLog(`Message d'erreur copié : ${file.filename}`, "info");
     } catch {
-      toasts.warn("Impossible d'accéder au presse-papiers");
+      appLog("Impossible d'accéder au presse-papiers", "warn");
     }
   }
 
