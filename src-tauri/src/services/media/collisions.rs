@@ -19,7 +19,8 @@ pub struct OutputCollision {
 ///
 /// Fonction pure : `exists` est injecté pour ne pas dépendre du disque.
 /// - `duplicate` : le job n'est pas le premier de la file à viser ce `output_path`
-///   (le premier est conservé, les suivants sont refusés).
+///   (le premier est conservé, les suivants sont refusés). Comparaison à la manière de Windows :
+///   casse et séparateurs (`/` / `\`) ignorés, comme `same_path`.
 /// - `already_exists` : `exists(output_path)` — couvre aussi le cas où la sortie
 ///   est le fichier source lui-même.
 ///
@@ -38,10 +39,10 @@ pub fn find_path_collisions<'a, I>(items: I, exists: impl Fn(&str) -> bool) -> V
 where
     I: IntoIterator<Item = (&'a str, &'a str)>,
 {
-    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut out = Vec::new();
     for (job_id, output_path) in items {
-        let duplicate = !seen.insert(output_path);
+        let duplicate = !seen.insert(normalize_path_for_compare(output_path));
         let already_exists = exists(output_path);
         if duplicate || already_exists {
             out.push(OutputCollision { job_id: job_id.to_string(), duplicate, already_exists });

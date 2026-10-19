@@ -284,3 +284,14 @@ fn path_collisions_empty_when_nothing_clashes() {
     let items = [("a", "/out/A.mkv"), ("b", "/out/B.mkv")];
     assert!(find_path_collisions(items, existing(&[])).is_empty());
 }
+
+#[test]
+fn path_collisions_duplicate_ignores_case_and_separators() {
+    // Windows : « Ep01.mkv » et « ep01.MKV » (ou `/` au lieu de `\`) désignent le même fichier.
+    let items = [
+        ("a", "D:\\Out\\Ep01.mkv"),
+        ("b", "d:/out/ep01.MKV"),
+        ("c", "D:\\Out\\Ep02.mkv"),
+    ];
+    assert_eq!(find_path_collisions(items, existing(&[])), vec![collision("b", true, false)]);
+}
