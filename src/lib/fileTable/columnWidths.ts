@@ -9,7 +9,7 @@ export const COL_ORDER: readonly ColKey[] = ["name", "size", "audio", "subs", "t
 
 /** Largeurs d'usine (somme = 100). */
 export const DEFAULT_COL_WIDTHS: Readonly<ColWidths> = {
-  name: 37, size: 8, audio: 11, subs: 11, time: 8, preset: 11, status: 14,
+  name: 40, size: 8, audio: 10, subs: 10, time: 8, preset: 10, status: 14,
 };
 
 /** Largeur minimale d'une colonne (%) : en dessous, le contenu serait rogné. */

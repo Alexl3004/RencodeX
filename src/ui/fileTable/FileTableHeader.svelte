@@ -8,7 +8,10 @@
     sortKey: SortKey | null;
     sortDir: SortDir;
     ontoggleSort: (key: SortKey) => void;
+    /** Colonnes masquées (choix de l'utilisateur + masquage automatique). */
     hiddenCols: OptCol[];
+    /** Colonnes masquées d'office car sans information en plus (ex. préréglage identique partout). */
+    autoHidden?: OptCol[];
     ontogglecol: (key: OptCol) => void;
     /** Largeurs mémorisées des colonnes, en % (chaque poignée déplace la frontière avec la colonne suivante). */
     colWidths: ColWidths;
@@ -20,7 +23,7 @@
     canReset: boolean;
   };
   let {
-    sortKey, sortDir, ontoggleSort, hiddenCols, ontogglecol,
+    sortKey, sortDir, ontoggleSort, hiddenCols, autoHidden = [], ontogglecol,
     colWidths = $bindable(), visible, onreset, canReset,
   }: Props = $props();
 
@@ -138,6 +141,8 @@
                 role="menuitemcheckbox"
                 aria-checked={!hiddenCols.includes(c.key)}
                 class="col-menu-item"
+                disabled={autoHidden.includes(c.key)}
+                title={autoHidden.includes(c.key) ? "Masquée : identique pour tous les fichiers (elle réapparaît dès qu'un fichier a son propre préréglage)" : undefined}
                 onclick={(e) => { e.stopPropagation(); ontogglecol(c.key); }}
               >
                 <span class="col-menu-check" class:col-menu-check--on={!hiddenCols.includes(c.key)}>{#if !hiddenCols.includes(c.key)}<Check class="w-3 h-3" aria-hidden="true" />{/if}</span>

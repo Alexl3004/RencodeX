@@ -42,7 +42,7 @@
   import { batchOf, fileStateActions, stateActionOfShortcut } from "$lib/fileTable/contextActions";
   import { runStateAction, isRunnable } from "$lib/fileTable/stateRunner";
   import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import type { OptCol } from "$lib/fileTable/columns";
+  import { autoHiddenCols, type OptCol } from "$lib/fileTable/columns";
   import { columnsStore } from "$lib/fileTable/columns.store.svelte";
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
@@ -70,7 +70,13 @@
     const t = setTimeout(() => saveTablePrefs(snapshot), 250);
     return () => clearTimeout(t);
   });
-  let hiddenCols = $derived(columnsStore.hidden);
+  // Choix de l'utilisateur (persisté) ; les colonnes sans information en plus sont masquées
+  // d'office (autoHidden) sans toucher à ce choix : elles reviennent d'elles-mêmes.
+  let userHiddenCols = $derived(columnsStore.hidden);
+  let autoHidden = $derived(
+    autoHiddenCols(encoder.files.map((f) => encoder.filePresetState(f).kind)).filter((k) => !userHiddenCols.includes(k)),
+  );
+  let hiddenCols = $derived([...userHiddenCols, ...autoHidden]);
   function toggleCol(k: OptCol) { columnsStore.toggle(k); }
   let showSize  = $derived(!hiddenCols.includes("size"));
   let showAudio = $derived(!hiddenCols.includes("audio"));
@@ -183,7 +189,7 @@
   // Tri, largeurs, colonnes masquées et filtres : tout revient à l'état d'usine.
   let isDefaultView = $derived(
     sort.key === null &&
-      hiddenCols.length === 0 &&
+      userHiddenCols.length === 0 &&
       isDefaultWidths(colWidths, visibleCols) &&
       filterText === "" &&
       filterStatus === "all" &&
@@ -813,20 +819,22 @@
 
       <div class="bar-sep" aria-hidden="true"></div>
 
-      <!-- Filtres par statut -->
-      <!-- Badge fusionné Tous + Prêt -->
-      <button
-        onclick={() => (filterStatus = "all")}
-        class="font-mono text-2xs px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
-        style={filterStatus === "all"
-          ? "background: var(--color-accent); color: var(--color-on-accent);"
-          : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
-        aria-pressed={filterStatus === "all"}
-      >
-        Prêt <span class="opacity-75"
-          >{statusCounts.ready}/{statusCounts.all}</span
+      <!-- Filtres par statut. « Tous » ne sert que s'il y a autre chose à filtrer : tant que tous les
+           fichiers sont prêts, le nombre de fichiers est dans la StatusBar et celui des fichiers
+           à encoder dans le bouton « Encoder (N) » — une seule source chacun. -->
+      {#if statusCounts.ready !== statusCounts.all || filterStatus !== "all"}
+        <button
+          onclick={() => (filterStatus = "all")}
+          class="font-mono text-2xs px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
+          style={filterStatus === "all"
+            ? "background: var(--color-accent); color: var(--color-on-accent);"
+            : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
+          aria-pressed={filterStatus === "all"}
+          title="Afficher tous les fichiers"
         >
-      </button>
+          Tous <span class="opacity-75">{statusCounts.all}</span>
+        </button>
+      {/if}
 
       {#each [{ key: "queued", label: "En file", count: statusCounts.queued }, { key: "encoding", label: "En cours", count: statusCounts.encoding }, { key: "done", label: "Terminé", count: statusCounts.done }, { key: "skipped", label: "Ignoré", count: statusCounts.skipped }, { key: "cancelled", label: "Annulé", count: statusCounts.cancelled }, { key: "error", label: "Erreur", count: statusCounts.error }] as btn}
         {#if btn.count > 0}
@@ -1001,6 +1009,7 @@
           sortDir={sort.dir}
           ontoggleSort={toggleSort}
           {hiddenCols}
+          {autoHidden}
           ontogglecol={toggleCol}
           bind:colWidths={tableView.colWidths}
           visible={visibleCols}

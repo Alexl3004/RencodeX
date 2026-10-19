@@ -45,3 +45,13 @@ export function saveHiddenCols(hidden: OptCol[], storage: WriteStorage = localSt
 export function toggleHiddenCol(hidden: OptCol[], key: OptCol): OptCol[] {
   return hidden.includes(key) ? hidden.filter((x) => x !== key) : [...hidden, key];
 }
+
+/**
+ * Colonnes masquées automatiquement parce qu'elles n'apportent aucune information.
+ * « Préréglage » : tous les fichiers suivent les réglages globaux (le bouton Préréglage de la
+ * barre d'outils le dit déjà). Dès qu'un fichier a son propre préréglage, ou un préréglage
+ * introuvable (à signaler), la colonne revient. `kinds` = `FilePresetState.kind` de chaque fichier.
+ */
+export function autoHiddenCols(kinds: readonly string[]): OptCol[] {
+  return kinds.length > 0 && kinds.every((k) => k === "global") ? ["preset"] : [];
+}
