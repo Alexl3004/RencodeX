@@ -357,6 +357,35 @@
 
 .bot-tab .access-chip-x:hover { color: var(--color-danger); }
 
+.bot-tab .access-chip-edit,
+.bot-tab .access-chip-ok {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  color: var(--color-subtext);
+  cursor: pointer;
+}
+
+.bot-tab .access-chip-edit:hover { color: var(--color-accent); }
+.bot-tab .access-chip-ok { color: var(--color-accent); }
+.bot-tab .access-chip-ok:hover { color: var(--color-success); }
+
+.bot-tab .access-chip--editing { border-color: var(--color-accent); }
+
+.bot-tab .access-chip-input {
+  width: 19ch;
+  padding: 1px 2px;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-mono), monospace;
+  font-size: var(--fs-xs);
+  color: var(--color-text);
+}
+
 /* ── Panneau de contrôle ─────────────────────────────────────────────────── */
 .bot-tab .control-panel {
   border: 1px solid var(--color-border);

@@ -15,7 +15,7 @@ use twilight_http::Client as HttpClient;
 use twilight_model::application::interaction::{
     InteractionData, InteractionType,
 };
-use twilight_model::channel::message::component::ButtonStyle;
+use twilight_model::channel::message::component::{ActionRow, Button, ButtonStyle, Component};
 use twilight_model::channel::message::MessageFlags;
 use twilight_model::http::interaction::{
     InteractionResponse, InteractionResponseType,
@@ -83,10 +83,54 @@ fn format_help() -> String {
      `!skip`    — Passer au fichier suivant\n\
      `!pause`   — Mettre en pause\n\
      `!resume`  — Reprendre\n\
-     `!cancel`  — Annuler l'encodage\n\
+     `!cancel`  — Annuler l'encodage (avec confirmation)\n\
      `!panel`   — Ouvrir le panneau de contrôle interactif\n\
      `!help`    — Afficher cette aide"
         .to_string()
+}
+
+/// Taille lisible : Mo en dessous de 1 Go, Go au-dessus.
+fn fmt_mb(mb: f64) -> String {
+    let mb = mb.max(0.0);
+    if mb >= 1024.0 { format!("{:.2} Go", mb / 1024.0) } else { format!("{:.0} Mo", mb) }
+}
+
+/// Durée lisible : `1h12`, `12m05s`, `45s`.
+fn fmt_dur(secs: u64) -> String {
+    let (h, m, s) = (secs / 3600, (secs % 3600) / 60, secs % 60);
+    if h > 0 { format!("{h}h{m:02}") } else if m > 0 { format!("{m}m{s:02}s") } else { format!("{s}s") }
+}
+
+/// Heure de fin estimée (heure locale). « demain »/date si elle tombe un autre jour.
+/// `None` tant que l'ETA est inconnue (vitesse pas encore mesurée).
+fn fmt_eta_clock(remaining_secs: f64) -> Option<String> {
+    if !remaining_secs.is_finite() || remaining_secs < 1.0 {
+        return None;
+    }
+    let now = chrono::Local::now();
+    let end = now + chrono::Duration::seconds(remaining_secs as i64);
+    let clock = end.format("%H:%M").to_string();
+    let days = (end.date_naive() - now.date_naive()).num_days();
+    let when = match days {
+        0 => clock,
+        1 => format!("demain {clock}"),
+        _ => format!("{} {clock}", end.format("%d/%m")),
+    };
+    Some(format!("{when} (dans {})", fmt_dur(remaining_secs as u64)))
+}
+
+/// Ligne « économie cumulée » des fichiers déjà terminés ; `None` si aucun n'est terminé.
+fn fmt_saved(original_mb: f64, encoded_mb: f64) -> Option<String> {
+    if original_mb <= 0.0 {
+        return None;
+    }
+    let saved = original_mb - encoded_mb;
+    let pct = 100.0 * saved / original_mb;
+    Some(if saved >= 0.0 {
+        format!("{} économisés ({:.1}%)", fmt_mb(saved), pct)
+    } else {
+        format!("{} de plus que les sources ({:.1}%)", fmt_mb(-saved), -pct)
+    })
 }
 
 fn format_status() -> String {
@@ -94,39 +138,71 @@ fn format_status() -> String {
     if !s.encoding {
         return "💤 Aucun encodage en cours.".to_string();
     }
-    let filled = (s.percent / 100.0 * 20.0) as usize;
+    let filled = ((s.percent / 100.0 * 20.0) as usize).min(20);
     let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(20 - filled));
-    let elapsed = s.elapsed_secs;
-    let rem_m = s.remaining as u64 / 60;
-    let rem_s = s.remaining as u64 % 60;
-    format!(
-        "**📦 Encodage en cours**\n\
+    let mut out = format!(
+        "**📦 Encodage en cours{}**\n\
          Fichier : `{}` ({}/{})\n\
          {} **{:.1}%**\n\
-         Vitesse : `{:.2}x`  |  Restant : `{}m{}s`\n\
-         Temps écoulé : `{}m{}s`",
+         Vitesse : `{:.2}x`  |  Restant : `{}`\n\
+         Temps écoulé : `{}`",
+        if s.pause { " — ⏸ en pause" } else { "" },
         s.current_file, s.file_index + 1, s.file_total,
         bar, s.percent, s.speed,
-        rem_m, rem_s, elapsed / 60, elapsed % 60,
-    )
+        fmt_dur(s.remaining as u64), fmt_dur(s.elapsed_secs),
+    );
+    if let Some(eta) = fmt_eta_clock(s.remaining) {
+        out.push_str(&format!("\n🏁 Fin estimée : `{eta}`"));
+    }
+    if let Some(saved) = fmt_saved(s.done_original_mb, s.done_encoded_mb) {
+        out.push_str(&format!("\n💾 Déjà terminés : `{saved}`"));
+    }
+    out
 }
+
+/// Nombre max de lignes de fichiers listées (limite Discord : 2000 caractères par message).
+const QUEUE_MAX_LINES: usize = 15;
 
 fn format_queue() -> String {
     let s = snapshot();
     if s.queue_names.is_empty() {
         return "📭 File vide.".to_string();
     }
-    let mut lines = format!(
+    let mut out = format!(
         "**📋 File d'attente — {}/{} fichiers**\n",
-        s.file_index + 1, s.file_total
+        (s.file_index + 1).min(s.file_total.max(1)), s.file_total
     );
-    for (i, name) in s.queue_names.iter().enumerate() {
+    if s.encoding {
+        if let Some(eta) = fmt_eta_clock(s.remaining) {
+            out.push_str(&format!("🏁 Fin estimée : `{eta}`\n"));
+        }
+    }
+    if let Some(saved) = fmt_saved(s.done_original_mb, s.done_encoded_mb) {
+        out.push_str(&format!("💾 Déjà terminés : `{saved}`\n"));
+    }
+
+    // Fenêtre autour du fichier en cours : les 15 lignes max restent sous 2000 caractères
+    // même avec de longs noms (tronqués).
+    let total = s.queue_names.len();
+    let start = if total <= QUEUE_MAX_LINES { 0 }
+        else { s.file_index.saturating_sub(2).min(total - QUEUE_MAX_LINES) };
+    let end = (start + QUEUE_MAX_LINES).min(total);
+    if start > 0 {
+        out.push_str(&format!("… {start} fichier(s) déjà traité(s)\n"));
+    }
+    for (i, name) in s.queue_names.iter().enumerate().skip(start).take(end - start) {
         let prefix = if i < s.file_index { "✅" }
             else if i == s.file_index && s.encoding { "⏳" }
             else { "⏸" };
-        lines.push_str(&format!("{} `{}`\n", prefix, name));
+        let short: String = if name.chars().count() > 60 {
+            format!("{}…", name.chars().take(59).collect::<String>())
+        } else { name.clone() };
+        out.push_str(&format!("{} `{}`\n", prefix, short));
     }
-    lines
+    if end < total {
+        out.push_str(&format!("… +{} autre(s) en attente\n", total - end));
+    }
+    out
 }
 
 // ── Envoi de messages / interactions via HTTP ─────────────────────────────────
@@ -142,12 +218,81 @@ async fn say(http: &HttpClient, channel_id: Id<ChannelMarker>, text: &str) {
 }
 
 
+fn btn(id: &str, label: &str, style: ButtonStyle) -> Component {
+    Component::Button(Button {
+        custom_id: Some(id.to_string()),
+        disabled: false,
+        emoji: None,
+        label: Some(label.to_string()),
+        style,
+        url: None,
+        sku_id: None,
+    })
+}
+
+// ── Confirmation d'annulation ─────────────────────────────────────────────────
+
+/// Durée de validité du bouton « Confirmer » : passé ce délai, un clic tardif est refusé
+/// (évite d'annuler par erreur un autre encodage lancé entre-temps).
+const CANCEL_CONFIRM_TTL_SECS: u64 = 30;
+const CANCEL_CONFIRM_PREFIX: &str = "cancel_confirm:";
+const CANCEL_ABORT_ID: &str = "cancel_abort";
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+const CANCEL_CONFIRM_TEXT: &str =
+    "⚠️ **Annuler l'encodage en cours ?** Le fichier partiel sera supprimé et la file interrompue.\n\
+     Confirmez dans les 30 secondes.";
+
+fn cancel_confirm_components() -> Vec<Component> {
+    vec![Component::ActionRow(ActionRow {
+        components: vec![
+            btn(&format!("{CANCEL_CONFIRM_PREFIX}{}", unix_now()), "🛑 Confirmer l'annulation", ButtonStyle::Danger),
+            btn(CANCEL_ABORT_ID, "↩ Garder l'encodage", ButtonStyle::Secondary),
+        ],
+    })]
+}
+
+/// `true` si l'ID est un bouton « Confirmer » encore dans sa fenêtre de validité.
+fn cancel_confirm_valid(custom_id: &str) -> bool {
+    custom_id
+        .strip_prefix(CANCEL_CONFIRM_PREFIX)
+        .and_then(|t| t.parse::<u64>().ok())
+        .map(|t| unix_now().saturating_sub(t) <= CANCEL_CONFIRM_TTL_SECS)
+        .unwrap_or(false)
+}
+
+/// Exécute réellement l'annulation (après confirmation).
+async fn do_cancel(app: &AppHandle) -> String {
+    if ENCODING.load(Ordering::Acquire) {
+        // BUG-02 : passe par le nettoyage partagé pour que le fichier partiel soit supprimé.
+        cancel_encoding_and_cleanup(app.clone()).await;
+        let _ = app.emit("encode-cancelled", ());
+        "⏹ Encodage annulé depuis Discord.".to_string()
+    } else {
+        "ℹ️ Aucun encodage en cours.".to_string()
+    }
+}
+
+/// Envoie (dans le salon) la demande de confirmation d'annulation avec ses boutons.
+async fn send_cancel_confirm(http: &HttpClient, channel_id: Id<ChannelMarker>) {
+    if let Err(e) = http
+        .create_message(channel_id)
+        .content(CANCEL_CONFIRM_TEXT)
+        .components(&cancel_confirm_components())
+        .await
+    {
+        eprintln!("[Discord bot] Erreur envoi confirmation d'annulation : {e}");
+    }
+}
+
 /// Envoie le panneau de contrôle avec embed + boutons.
 pub async fn send_panel(http: &HttpClient, channel_id: Id<ChannelMarker>) -> Result<(), String> {
-    use twilight_model::channel::message::component::{
-        ActionRow, Button, Component,
-    };
-
     let embed = EmbedBuilder::new()
         .title("🤖 RenCodeX — Panneau de Contrôle")
         .description("Utilisez les boutons ci-dessous pour gérer vos encodages.")
@@ -156,18 +301,6 @@ pub async fn send_panel(http: &HttpClient, channel_id: Id<ChannelMarker>) -> Res
         .field(EmbedFieldBuilder::new("📋 Queue", "Fichiers en attente").inline())
         .footer(EmbedFooterBuilder::new("RenCodeX Bot • Rust Edition"))
         .build();
-
-    fn btn(id: &str, label: &str, style: ButtonStyle) -> Component {
-        Component::Button(Button {
-            custom_id: Some(id.to_string()),
-            disabled: false,
-            emoji: None,
-            label: Some(label.to_string()),
-            style,
-            url: None,
-            sku_id: None,
-        })
-    }
 
     let row1 = Component::ActionRow(ActionRow {
         components: vec![
@@ -343,11 +476,8 @@ pub async fn start(
                     }
                     "!cancel" => {
                         if ENCODING.load(Ordering::Acquire) {
-                            // BUG-02 : passe par le nettoyage partagé pour que le
-                            // fichier partiel soit bien supprimé, comme depuis l'UI.
-                            cancel_encoding_and_cleanup(app.clone()).await;
-                            let _ = app.emit("encode-cancelled", ());
-                            "⏹ Encodage annulé depuis Discord.".to_string()
+                            send_cancel_confirm(&http, channel).await;
+                            continue;
                         } else {
                             "ℹ️ Aucun encodage en cours.".to_string()
                         }
@@ -428,6 +558,11 @@ pub async fn start(
                     _ => continue,
                 };
 
+                // Par défaut : nouveau message éphémère. Les boutons de confirmation
+                // remplacent au contraire le message de confirmation (boutons retirés).
+                let mut kind = InteractionResponseType::ChannelMessageWithSource;
+                let mut components: Vec<Component> = Vec::new();
+
                 let response_text = match custom_id.as_str() {
                     "status" => format_status(),
                     "queue"  => format_queue(),
@@ -456,23 +591,38 @@ pub async fn start(
                     }
                     "cancel" => {
                         if ENCODING.load(Ordering::Acquire) {
-                            // BUG-02 : idem, nettoyage partagé pour supprimer le fichier partiel.
-                            cancel_encoding_and_cleanup(app.clone()).await;
-                            let _ = app.emit("encode-cancelled", ());
-                            "⏹ Encodage annulé depuis Discord.".to_string()
+                            components = cancel_confirm_components();
+                            CANCEL_CONFIRM_TEXT.to_string()
                         } else {
                             "ℹ️ Aucun encodage en cours.".to_string()
+                        }
+                    }
+                    CANCEL_ABORT_ID => {
+                        kind = InteractionResponseType::UpdateMessage;
+                        "↩ Annulation abandonnée, l'encodage continue.".to_string()
+                    }
+                    id if id.starts_with(CANCEL_CONFIRM_PREFIX) => {
+                        kind = InteractionResponseType::UpdateMessage;
+                        if cancel_confirm_valid(id) {
+                            do_cancel(&app).await
+                        } else {
+                            "⌛ Confirmation expirée, rien n'a été annulé. Relancez `!cancel`.".to_string()
                         }
                     }
                     _ => continue,
                 };
 
-                let data = InteractionResponseDataBuilder::new()
+                let mut builder = InteractionResponseDataBuilder::new()
                     .content(response_text)
-                    .flags(MessageFlags::EPHEMERAL)
-                    .build();
+                    .components(components);
+                // Éphémère uniquement pour une nouvelle réponse ; une mise à jour garde
+                // la visibilité du message d'origine.
+                if kind == InteractionResponseType::ChannelMessageWithSource {
+                    builder = builder.flags(MessageFlags::EPHEMERAL);
+                }
+                let data = builder.build();
                 let resp = InteractionResponse {
-                    kind: InteractionResponseType::ChannelMessageWithSource,
+                    kind,
                     data: Some(data),
                 };
                 if let Err(e) = http

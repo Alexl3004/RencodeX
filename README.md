@@ -687,17 +687,19 @@ Bibliothèque : **Twilight 0.16** (gateway WebSocket + HTTP) avec `rustls-native
 
 | Commande             | Action                                                              |
 | -------------------- | ------------------------------------------------------------------- |
-| `!status`            | Progression (barre, vitesse, restant, écoulé)                       |
-| `!queue`             | File avec états (✅ fait, ⏳ en cours, ⏸ en attente)                |
+| `!status`            | Progression (barre, vitesse, restant, écoulé, heure de fin estimée, économie cumulée) |
+| `!queue`             | File avec états (✅ fait, ⏳ en cours, ⏸ en attente), fin estimée, économie cumulée ; 15 lignes max autour du fichier courant |
 | `!panel`             | Panneau interactif (Status, Queue, Pause, Reprendre, Skip, Annuler) |
 | `!pause` / `!resume` | Suspendre / reprendre FFmpeg                                        |
 | `!skip`              | Ignorer le fichier courant (partiel supprimé)                       |
-| `!cancel`            | Annuler tout et supprimer le partiel                                |
+| `!cancel`            | Annuler tout et supprimer le partiel — demande une confirmation par bouton (valable 30 s) |
 | `!help`              | Aide                                                                |
 
 ### Notifications
 
 Envoyées par le backend Rust (`reqwest`, jusqu'à 3 tentatives, gestion du 429). Chaque type est activable séparément, avec champs sélectionnables et note personnalisée ; l'intervalle de progression est configurable (défaut 30 s).
+
+**Mentions** : dans Réglages › Discord, un ID utilisateur et/ou un ID rôle peuvent être mentionnés uniquement sur les notifications d'erreur et/ou sur le résumé de fin de file. Seuls les IDs numériques sont acceptés, et `allowed_mentions` limite le ping à ces cibles (jamais `@everyone`).
 
 | Type        | Déclencheur                       | Champs disponibles (défauts en gras)                     |
 | ----------- | --------------------------------- | -------------------------------------------------------- |

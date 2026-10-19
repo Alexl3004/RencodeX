@@ -692,6 +692,18 @@ pub struct AppConfig {
     /// true = l'utilisateur a arrêté le bot manuellement ; ne pas redémarrer au prochain lancement.
     #[serde(default)]
     pub discord_bot_stopped: bool,
+    /// ID Discord (snowflake) de l'utilisateur à mentionner. Vide = personne.
+    #[serde(default)]
+    pub discord_mention_user_id: String,
+    /// ID Discord (snowflake) du rôle à mentionner. Vide = aucun rôle.
+    #[serde(default)]
+    pub discord_mention_role_id: String,
+    /// Mentionner sur les notifications d'erreur.
+    #[serde(default)]
+    pub discord_mention_on_error: bool,
+    /// Mentionner sur le résumé de fin de file.
+    #[serde(default)]
+    pub discord_mention_on_summary: bool,
     /// Whitelist : ID Discord (snowflakes) autorisés à piloter le bot.
     /// Sérialisé en chaînes pour ne pas perdre de précision côté JS
     /// (un snowflake dépasse 2^53). Accepte aussi des nombres à la lecture.
@@ -768,6 +780,10 @@ impl Default for AppConfig {
             default_output_dir: String::new(),
             discord_custom_notes: HashMap::new(),
             discord_bot_stopped: false,
+            discord_mention_user_id: String::new(),
+            discord_mention_role_id: String::new(),
+            discord_mention_on_error: false,
+            discord_mention_on_summary: false,
             allowed_user_ids: Vec::new(),
             restrict_access: false,
         }

@@ -167,6 +167,74 @@ fn embed(title: String, color: u32, footer: &str, fields: Vec<Value>) -> Value {
     })
 }
 
+/// Mention à ajouter à un message (erreur / résumé). IDs numériques (snowflakes) uniquement :
+/// toute autre saisie est ignorée, ce qui empêche d'injecter `@everyone` ou un tag arbitraire.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Mention {
+    pub user_id: String,
+    pub role_id: String,
+}
+
+fn clean_snowflake(raw: &str) -> String {
+    let t = raw.trim();
+    if (1..=20).contains(&t.len()) && t.chars().all(|c| c.is_ascii_digit()) {
+        t.to_string()
+    } else {
+        String::new()
+    }
+}
+
+impl Mention {
+    pub fn new(user_id: &str, role_id: &str) -> Self {
+        Self { user_id: clean_snowflake(user_id), role_id: clean_snowflake(role_id) }
+    }
+    pub fn is_empty(&self) -> bool {
+        self.user_id.is_empty() && self.role_id.is_empty()
+    }
+}
+
+/// Mention configurée pour un type de notification (`"error"` ou `"summary"`).
+/// Vide si l'option est désactivée ou si aucun ID valide n'est renseigné.
+pub fn mention_for(cfg: &crate::models::AppConfig, notif_type: &str) -> Mention {
+    let on = match notif_type {
+        "error"   => cfg.discord_mention_on_error,
+        "summary" => cfg.discord_mention_on_summary,
+        _ => false,
+    };
+    if on {
+        Mention::new(&cfg.discord_mention_user_id, &cfg.discord_mention_role_id)
+    } else {
+        Mention::default()
+    }
+}
+
+/// Ajoute la mention au début du `content` et l'autorise explicitement dans
+/// `allowed_mentions` (seuls cet utilisateur / ce rôle peuvent être notifiés).
+pub fn with_mention(mut p: Value, m: &Mention) -> Value {
+    if m.is_empty() {
+        return p;
+    }
+    let mut tags = Vec::new();
+    let mut users = Vec::new();
+    let mut roles = Vec::new();
+    if !m.user_id.is_empty() {
+        tags.push(format!("<@{}>", m.user_id));
+        users.push(m.user_id.clone());
+    }
+    if !m.role_id.is_empty() {
+        tags.push(format!("<@&{}>", m.role_id));
+        roles.push(m.role_id.clone());
+    }
+    let prefix = tags.join(" ");
+    let content = match p["content"].as_str() {
+        Some(c) if !c.is_empty() => format!("{prefix} {c}"),
+        _ => prefix,
+    };
+    p["content"] = json!(content);
+    p["allowed_mentions"] = json!({ "parse": [], "users": users, "roles": roles });
+    p
+}
+
 fn payload(embed: Value, content: Option<&str>) -> Value {
     let mut p = json!({
         "embeds": [embed],

@@ -22,6 +22,10 @@
     discord_progress_interval: number;
     discord_fields: Record<string, string[]>;
     discord_custom_notes: Record<string, string>;
+    discord_mention_user_id: string;
+    discord_mention_role_id: string;
+    discord_mention_on_error: boolean;
+    discord_mention_on_summary: boolean;
   };
 
   type EffectiveConfig = {
@@ -102,6 +106,15 @@
   }
 
   let openRow = $state<string | null>(null);
+
+  /** Un ID Discord (snowflake) ne contient que des chiffres : on retire tout le reste à la saisie. */
+  function digitsOnly(v: string): string {
+    return v.replace(/\D/g, "").slice(0, 20);
+  }
+
+  let mentionHasTarget = $derived(
+    !!form.discord_mention_user_id.trim() || !!form.discord_mention_role_id.trim()
+  );
 
   function toggleRow(notifType: string) {
     openRow = openRow === notifType ? null : notifType;
@@ -208,6 +221,63 @@
       {/each}
     {/if}
   </div>
+
+  <!-- ── Mentions ────────────────────────────────────────────────────────── -->
+  {#if ready}
+    <div class="mention-box">
+      <div class="mention-head">
+        <span class="mention-title">Mentions</span>
+        <span class="mention-sub">Ping uniquement sur les erreurs et/ou le résumé</span>
+      </div>
+
+      <div class="mention-grid">
+        <label class="mention-field">
+          <span class="mention-label">ID utilisateur</span>
+          <input
+            class="mention-input"
+            inputmode="numeric"
+            placeholder="ex. 123456789012345678"
+            value={form.discord_mention_user_id}
+            oninput={(e) => {
+              form.discord_mention_user_id = digitsOnly((e.currentTarget as HTMLInputElement).value);
+            }}
+          />
+        </label>
+        <label class="mention-field">
+          <span class="mention-label">ID rôle</span>
+          <input
+            class="mention-input"
+            inputmode="numeric"
+            placeholder="ex. 987654321098765432"
+            value={form.discord_mention_role_id}
+            oninput={(e) => {
+              form.discord_mention_role_id = digitsOnly((e.currentTarget as HTMLInputElement).value);
+            }}
+          />
+        </label>
+      </div>
+
+      <div class="mention-toggles">
+        <label class="mention-check">
+          <input type="checkbox" bind:checked={form.discord_mention_on_error} />
+          <span>Mentionner sur les erreurs</span>
+        </label>
+        <label class="mention-check">
+          <input type="checkbox" bind:checked={form.discord_mention_on_summary} />
+          <span>Mentionner sur le résumé</span>
+        </label>
+      </div>
+
+      {#if (form.discord_mention_on_error || form.discord_mention_on_summary) && !mentionHasTarget}
+        <p class="mention-hint mention-hint--warn">Renseignez un ID utilisateur ou rôle, sinon aucune mention ne sera envoyée.</p>
+      {:else}
+        <p class="mention-hint">
+          Activez le mode développeur de Discord, clic droit sur l'utilisateur ou le rôle › « Copier l'identifiant ».
+          Un rôle n'est notifié que s'il est mentionnable (ou si le bot a la permission de mentionner tous les rôles).
+        </p>
+      {/if}
+    </div>
+  {/if}
 
   <!-- ── Bouton test ─────────────────────────────────────────────────────── -->
   {#if !ready}
@@ -562,4 +632,73 @@
     word-break: break-word;
   }
   .test-message--err { color: var(--color-danger); }
+
+  /* ── Mentions ────────────────────────────────────────────────────────────── */
+
+  .mention-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+  .mention-head { display: flex; flex-direction: column; gap: 2px; }
+  .mention-title {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-text);
+  }
+  .mention-sub {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext);
+  }
+  .mention-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .mention-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .mention-label {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-subtext);
+  }
+  .mention-input {
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    padding: 7px 10px;
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    border-radius: var(--radius-sm);
+    outline: none;
+    min-width: 0;
+    transition: border-color calc(0.12s * var(--motion-scale, 1));
+  }
+  .mention-input:focus { border-color: var(--color-accent); }
+  .mention-toggles { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  .mention-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .mention-hint {
+    margin: 0;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.5;
+    color: var(--color-subtext);
+  }
+  .mention-hint--warn { color: var(--color-warning, var(--color-danger)); }
+
+  @media (max-width: 560px) {
+    .mention-grid { grid-template-columns: 1fr; }
+  }
 </style>

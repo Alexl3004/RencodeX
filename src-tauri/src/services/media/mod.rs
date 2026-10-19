@@ -119,6 +119,8 @@ pub async fn start_encoding(
         store_f64(&PERCENT, 0.0);
         store_f64(&SPEED, 0.0);
         store_f64(&REMAINING, 0.0);
+        store_f64(&crate::state::DONE_ORIGINAL_MB, 0.0);
+        store_f64(&crate::state::DONE_ENCODED_MB, 0.0);
         {
             let mut meta = lock_meta();
             meta.current_file = String::new();
@@ -141,7 +143,9 @@ pub async fn start_encoding(
     let mut results: Vec<FileResult> = Vec::new();
 
     // Charger la configuration avec resolve_config pour prendre en compte les variables d'environnement
-    let cfg = resolve_config(load_config());
+    // `mut` : la config est rechargée en cours de file (voir plus bas) pour que
+    // les changements Discord faits pendant l'encodage soient pris en compte.
+    let mut cfg = resolve_config(load_config());
     
     // Notification de début d'encodage (si activée)
     if cfg.discord_enabled && cfg.discord_notify_start && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty() {
@@ -222,6 +226,8 @@ pub async fn start_encoding(
     // doublons entre jobs du même lot, pas seulement ceux déjà présents sur le disque.
     let mut claimed: std::collections::HashSet<String> = std::collections::HashSet::new();
     while let Some(mut job) = crate::state::pop_next_job() {
+        // Relit la config à chaque fichier (réglages Discord modifiables à chaud).
+        cfg = resolve_config(load_config());
         if CANCEL.load(Ordering::Relaxed) {
             results.push(FileResult {
                 job_id: job.job_id.clone(),
@@ -509,7 +515,7 @@ pub async fn start_encoding(
         let mut rate_est = RateEstimator::new(prior_rate);
         let mut last_emit = Instant::now();
         let mut last_discord_progress = Instant::now();
-        let progress_interval = cfg.discord_progress_interval.max(10);
+        let mut last_cfg_reload = Instant::now();
         let file_duration = job.duration_secs;
         let file_fps = job.fps.max(1.0);
         let total_frames = (file_duration * file_fps).max(1.0);
@@ -601,6 +607,14 @@ pub async fn start_encoding(
                     remaining_file,
                     remaining_total,
                 });
+
+                // Recharge la config toutes les 5 s pour prendre en compte un
+                // changement Discord (activation, intervalle, champs) en plein fichier.
+                if last_cfg_reload.elapsed() >= Duration::from_secs(5) {
+                    cfg = resolve_config(load_config());
+                    last_cfg_reload = Instant::now();
+                }
+                let progress_interval = cfg.discord_progress_interval.max(10);
 
                 if cfg.discord_enabled
                     && cfg.discord_notify_progress
@@ -913,6 +927,8 @@ pub async fn start_encoding(
             }
         }
 
+        // Config fraîche juste avant la notif de fin de fichier.
+        cfg = resolve_config(load_config());
         if cfg.discord_enabled && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty() {
             let token = cfg.discord_bot_token.clone();
             let channel = cfg.discord_log_channel_id.clone();
@@ -940,6 +956,7 @@ pub async fn start_encoding(
             } else if !ok && !cancelled && !skipped && cfg.discord_notify_error {
                 let fields_error = crate::commands::discord::fields_for(&cfg, "error");
                 let note_error = cfg.discord_custom_notes.get("error").cloned().unwrap_or_default();
+                let mention_error = crate::services::discord_embed::mention_for(&cfg, "error");
                 // Extraire les dernières lignes utiles du stderr FFmpeg (max 800 chars
                 // pour rester dans les limites d'un embed Discord).
                 let err_msg = ffmpeg_stderr
@@ -960,12 +977,15 @@ pub async fn start_encoding(
                         &err_msg,
                         &fields_error,
                         &note_error,
+                        &mention_error,
                     ).await;
                 });
             }
         }
 
         if ok {
+            // Totaux cumulés de la session, lus par `!status` / `!queue` du bot Discord.
+            crate::state::add_done_sizes(original_mb, encoded_mb);
             let gain = if original_mb > 0.0 {
                 100.0 * (original_mb - encoded_mb) / original_mb
             } else { 0.0 };
@@ -1108,6 +1128,9 @@ pub async fn start_encoding(
         "total": total,
     }));
 
+    // Config fraîche : permet d'activer le résumé final après le démarrage.
+    cfg = resolve_config(load_config());
+
     if cfg.discord_enabled
         && cfg.discord_notify_summary
         && !cfg.discord_bot_token.is_empty()
@@ -1115,7 +1138,8 @@ pub async fn start_encoding(
     {
         let fields_summary = crate::commands::discord::fields_for(&cfg, "summary");
         let note_summary = cfg.discord_custom_notes.get("summary").map(|s| s.as_str()).unwrap_or("");
-        discord_notify(&cfg.discord_bot_token, &cfg.discord_log_channel_id, &summary, &fields_summary, note_summary).await;
+        let mention_summary = crate::services::discord_embed::mention_for(&cfg, "summary");
+        discord_notify(&cfg.discord_bot_token, &cfg.discord_log_channel_id, &summary, &fields_summary, note_summary, &mention_summary).await;
     }
 
     Ok(summary)

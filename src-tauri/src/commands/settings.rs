@@ -357,6 +357,10 @@ fn merge_app_config(
         cfg.discord_progress_interval = imported.discord_progress_interval;
         cfg.discord_fields = imported.discord_fields.clone();
         cfg.discord_custom_notes = imported.discord_custom_notes.clone();
+        cfg.discord_mention_user_id = imported.discord_mention_user_id.clone();
+        cfg.discord_mention_role_id = imported.discord_mention_role_id.clone();
+        cfg.discord_mention_on_error = imported.discord_mention_on_error;
+        cfg.discord_mention_on_summary = imported.discord_mention_on_summary;
         cfg.allowed_user_ids = imported.allowed_user_ids.clone();
         cfg.restrict_access = imported.restrict_access;
     }

@@ -47,7 +47,7 @@ pub async fn send_discord_notification(
 ) -> Result<(), String> {
     let (token, chan) = resolve_discord_creds(bot_token, log_channel_id)?;
     let cfg = load_config();
-    discord_notify(&token, &chan, &summary, &fields_for(&cfg, "summary"), &note_for(&cfg, "summary")).await;
+    discord_notify(&token, &chan, &summary, &fields_for(&cfg, "summary"), &note_for(&cfg, "summary"), &crate::services::discord_embed::mention_for(&cfg, "summary")).await;
     Ok(())
 }
 
@@ -97,7 +97,7 @@ pub async fn send_discord_error_notification(
 ) -> Result<(), String> {
     let (token, chan) = resolve_discord_creds(bot_token, log_channel_id)?;
     let cfg = load_config();
-    discord_notify_error(&token, &chan, &file_name, &error_msg, &fields_for(&cfg, "error"), &note_for(&cfg, "error")).await;
+    discord_notify_error(&token, &chan, &file_name, &error_msg, &fields_for(&cfg, "error"), &note_for(&cfg, "error"), &crate::services::discord_embed::mention_for(&cfg, "error")).await;
     Ok(())
 }
 

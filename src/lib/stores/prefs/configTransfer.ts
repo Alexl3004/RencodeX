@@ -443,6 +443,8 @@ const APP_CONFIG_FIELDS: Partial<Record<SectionId, readonly string[]>> = {
     "discord_notify_file_done", "discord_notify_summary", "discord_notify_error",
     "discord_notify_progress", "discord_progress_interval", "discord_fields",
     "discord_custom_notes", "allowed_user_ids", "restrict_access",
+    "discord_mention_user_id", "discord_mention_role_id",
+    "discord_mention_on_error", "discord_mention_on_summary",
   ],
   interface: ["dark_mode", "nav_layout", "inner_nav_layout"],
 };

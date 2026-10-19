@@ -74,6 +74,41 @@ export function createBotConfigForm(
     accessError = null;
   }
 
+  // ── Édition d'un ID existant ───────────────────────────────────────────────
+  /** ID en cours de modification (`null` = aucune édition). */
+  let editingId = $state<string | null>(null);
+  let editValue = $state("");
+
+  function startEdit(id: string) {
+    editingId = id;
+    editValue = id;
+    accessError = null;
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    editValue = "";
+    accessError = null;
+  }
+
+  /** Remplace l'ID édité à sa place (l'ordre de la liste est conservé). */
+  function commitEdit() {
+    if (editingId === null) return;
+    const id = parseUserId(editValue);
+    if (!id) {
+      accessError = "ID invalide : 17 à 20 chiffres attendus (ex : 123456789012345678).";
+      return;
+    }
+    if (id !== editingId && ids.includes(id)) {
+      accessError = "Cet ID est déjà dans la liste.";
+      return;
+    }
+    if (id !== editingId) {
+      ids = ids.map((x) => (x === editingId ? id : x));
+    }
+    cancelEdit();
+  }
+
   // ── Synchronisation props → champs locaux ──────────────────────────────────
   // Les props arrivent APRÈS le montage : Settings charge la config en async
   // (loadSettings) alors que cet onglet est déjà affiché. Copier les props une
@@ -115,6 +150,7 @@ export function createBotConfigForm(
   });
 
   function removeId(id: string) {
+    if (editingId === id) cancelEdit();
     ids = ids.filter((x) => x !== id);
     // Garde-fou : liste vide ⇒ restriction désactivée (sinon bot inutilisable).
     if (ids.length === 0) restrict = false;
@@ -164,6 +200,11 @@ export function createBotConfigForm(
     get accessError() { return accessError; },
     clearAccessError() { accessError = null; },
     get userNames() { return userNames; },
+    get editingId() { return editingId; },
+    get editValue() { return editValue; },    set editValue(v: string) { editValue = v; },
+    startEdit,
+    cancelEdit,
+    commitEdit,
     get dirty()    { return credsDirty || accessDirty; },
     addId,
     removeId,
