@@ -7,6 +7,13 @@ const config = {
   compilerOptions: {
     runes: true
   },
+  vitePlugin: {
+    // Le projet est en mode runes ; @number-flow/svelte est écrit en syntaxe Svelte 4 et doit rester
+    // compilé en mode « legacy » (les autres dépendances, ex. layerchart, restent en runes).
+    dynamicCompileOptions({ filename }) {
+      if (filename.replace(/\\/g, '/').includes('/node_modules/@number-flow/')) return { runes: false };
+    }
+  },
   kit: {
     adapter: adapter(),
     alias: {

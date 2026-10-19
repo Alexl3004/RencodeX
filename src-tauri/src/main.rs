@@ -128,7 +128,9 @@ async fn supervise_discord_bot(
 /// frontend (une fois prêt) ; le plugin ne doit ni la montrer ni la cacher.
 fn window_state_flags() -> tauri_plugin_window_state::StateFlags {
     use tauri_plugin_window_state::StateFlags;
-    StateFlags::all() & !StateFlags::VISIBLE
+    // DECORATIONS exclu : la fenêtre est sans cadre (tauri.conf.json) ; restaurer l'ancien état ferait
+    // réapparaître la barre de titre native. (Ancien état « avec cadre » déjà enregistré : ignoré.)
+    StateFlags::all() & !StateFlags::VISIBLE & !StateFlags::DECORATIONS
 }
 
 fn save_window_state_now(window: &tauri::Window) {
@@ -227,6 +229,7 @@ fn main() {
             // espace disque
             commands::disk::check_disk_space,
             commands::disk::estimate_batch,
+            commands::disk::check_output_collisions,
             // files
             commands::files::get_default_output_dir,
             commands::files::resolve_startup_output_dir,
@@ -267,7 +270,6 @@ fn main() {
             commands::sources::set_source_enabled,
             commands::sources::set_source_aliases,
             // fenêtre
-            commands::window::set_titlebar_color,
             commands::restart::restart_app,
             // notes de version
             commands::changelog::fetch_all_release_notes,

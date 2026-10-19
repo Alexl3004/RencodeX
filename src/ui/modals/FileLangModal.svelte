@@ -1,17 +1,16 @@
 <script lang="ts">
+  import { Badge, Button, Modal } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { LANG_ORDER, LANG_NAMES, langName } from "$lib/stores/naming";
   import type { AppFile, StreamInfo } from "$lib/stores/types";
   import { untrack } from "svelte";
   import {
-    X,
     Headphones,
     MessageSquare,
     RotateCcw,
     CircleCheck,
     Languages,
   } from "@lucide/svelte";
-  import { draggable } from "$lib/actions/draggable";
 
   let { file, onclose }: { file: AppFile; onclose: () => void } = $props();
 
@@ -166,76 +165,14 @@
   }
 </script>
 
-<!-- Backdrop -->
-<div
-  class="fixed inset-0 z-[9980]"
-  role="presentation"
-  onclick={onclose}
-></div>
-
-<!-- Modal -->
-<div
-  class="fixed left-1/2 top-1/2 z-[9981] w-[400px] max-w-[calc(100vw-32px)]
-         -translate-x-1/2 -translate-y-1/2
-         rounded-[var(--radius-lg)] shadow-[0_20px_60px_rgba(0,0,0,0.5)]
-         flex flex-col overflow-hidden"
-  style="background: var(--color-panel); border: 1px solid var(--color-border);"
-  role="dialog"
-  aria-modal="true"
-  aria-label="Sélection des pistes — {file.filename}"
-  data-surface="modal"
-  use:draggable={{
-    handle: ".modal-drag-handle",
-    ignoreFrom: "button",
-    resizable: { minWidth: 340, minHeight: 280 },
-  }}
+<Modal
+  title="Pistes &amp; sous-titres"
+  subtitle={file.filename}
+  {onclose}
+  width={400}
+  flush
+  resizable={{ minWidth: 340, minHeight: 280 }}
 >
-  <!-- En-tête -->
-  <div
-    class="modal-drag-handle flex items-center justify-between px-4 py-2.5 shrink-0"
-    style="border-bottom: 1px solid var(--color-border);"
-  >
-    <div class="flex items-center gap-2 min-w-0">
-      <div
-        class="w-[3px] h-4 rounded-sm shrink-0"
-        style="background: var(--color-accent);"
-      ></div>
-      <div class="flex flex-col min-w-0">
-        <span class="section-label">Pistes &amp; sous-titres</span>
-        <span
-          class="font-mono text-[length:var(--fs-xs)] truncate max-w-[260px]"
-          style="color: var(--color-subtext);"
-          title={file.filename}>{file.filename}</span
-        >
-      </div>
-      {#if hasOverride}
-        <span
-          class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] shrink-0"
-          style="background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-                 color: var(--color-accent); border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));"
-          >override</span
-        >
-      {/if}
-    </div>
-    <div class="flex items-center gap-1 shrink-0">
-      {#if hasOverride}
-        <button
-          class="icon-btn"
-          onclick={reset}
-          title="Réinitialiser aux paramètres globaux"
-          aria-label="Réinitialiser"
-        >
-          <RotateCcw class="w-3.5 h-3.5" />
-        </button>
-      {/if}
-      <button class="icon-btn" onclick={onclose} aria-label="Fermer">
-        <X class="w-4 h-4" />
-      </button>
-    </div>
-  </div>
-
-  <!-- Corps (scrollable pour supporter le redimensionnement vertical) -->
-  <div class="flex-1 overflow-y-auto min-h-0 flex flex-col">
   <div class="px-4 py-3 flex flex-col gap-4">
     <!-- Pistes audio -->
     <section class="flex flex-col gap-2">
@@ -246,8 +183,7 @@
 
       {#if sortedAudio.length === 0}
         <p
-          class="font-mono text-[length:var(--fs-xs)] italic"
-          style="color: var(--color-subtext2);"
+          class="font-mono text-meta italic text-subtext2"
         >
           Aucune piste audio détectée
         </p>
@@ -262,10 +198,10 @@
               aria-pressed={active}
             >
               {#if active}<CircleCheck class="w-3 h-3 shrink-0" />{/if}
-              <span class="text-[length:var(--fs-2xs)] " style="opacity:.7"
+              <span class="text-2xs " style="opacity:.7"
                 >{lang.toUpperCase()}</span
               >
-              <span class="font-mono text-[length:var(--fs-xs)]">{langName(lang)}</span>
+              <span class="font-mono text-meta">{langName(lang)}</span>
             </button>
           {/each}
         </div>
@@ -273,8 +209,7 @@
     </section>
 
     <div
-      class="h-px"
-      style="background: var(--color-border); opacity: .5;"
+      class="h-px bg-border opacity-50"
     ></div>
 
     <!-- Sous-titres -->
@@ -286,8 +221,7 @@
 
       {#if sortedSubs.length === 0}
         <p
-          class="font-mono text-[length:var(--fs-xs)] italic"
-          style="color: var(--color-subtext2);"
+          class="font-mono text-meta italic text-subtext2"
         >
           Aucun sous-titre détecté
         </p>
@@ -302,10 +236,10 @@
               aria-pressed={active}
             >
               {#if active}<CircleCheck class="w-3 h-3 shrink-0" />{/if}
-              <span class="text-[length:var(--fs-2xs)] " style="opacity:.7"
+              <span class="text-2xs " style="opacity:.7"
                 >{lang.toUpperCase()}</span
               >
-              <span class="font-mono text-[length:var(--fs-xs)]">{langName(lang)}</span>
+              <span class="font-mono text-meta">{langName(lang)}</span>
             </button>
           {/each}
         </div>
@@ -316,8 +250,7 @@
   <!-- Pistes à langue indéfinie -->
   {#if undAudioStreams.length > 0 || undSubStreams.length > 0}
     <div
-      class="h-px"
-      style="background: var(--color-border); opacity: .5;"
+      class="h-px bg-border opacity-50"
     ></div>
 
     <section class="flex flex-col gap-3">
@@ -388,51 +321,32 @@
       {/if}
     </section>
   {/if}
-  </div>
 
-  <!-- Pied -->
-  <div
-    class="flex items-center justify-end gap-2 px-4 py-2.5 shrink-0"
-    style="border-top: 1px solid var(--color-border);"
-  >
-    <button type="button" class="btn btn-secondary" onclick={onclose}
-      >Annuler</button
-    >
-    <button type="button" class="btn btn-primary" onclick={apply}
-      >Appliquer</button
-    >
-  </div>
-</div>
+  {#snippet headerActions()}
+    {#if hasOverride}
+      <Badge tone="on" class="shrink-0">override</Badge>
+      <Button variant="ghost" size="sm" onclick={reset} title="Réinitialiser aux paramètres globaux" aria-label="Réinitialiser">
+        <RotateCcw class="w-3.5 h-3.5" />
+      </Button>
+    {/if}
+  {/snippet}
+
+  {#snippet footer()}
+    <div class="ml-auto flex items-center gap-2">
+      <Button variant="secondary" onclick={onclose}>Annuler</Button>
+      <Button variant="primary" onclick={apply}>Appliquer</Button>
+    </div>
+  {/snippet}
+</Modal>
 
 <style>
-  .icon-btn {
-    width: 26px;
-    height: 26px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-xs);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--color-subtext);
-    cursor: pointer;
-    transition:
-      background calc(0.1s * var(--motion-scale, 1)),
-      color calc(0.1s * var(--motion-scale, 1)),
-      border-color calc(0.1s * var(--motion-scale, 1));
-  }
-  .icon-btn:hover {
-    background: var(--color-panel2);
-    border-color: var(--color-border);
-    color: var(--color-text);
-  }
 
   .lang-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     padding: 4px 10px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-panel2);
     color: var(--color-subtext);
@@ -548,7 +462,7 @@
     font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 2px 7px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     color: var(--color-accent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);

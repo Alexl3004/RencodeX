@@ -1,5 +1,6 @@
 <script lang="ts">
   import ShortcutKbd from "$components/ShortcutKbd.svelte";
+  import { Menu, MenuItem, MenuSeparator } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import type { AppFile, MediaKind } from "$lib/stores/types";
   import {
@@ -9,7 +10,7 @@
   import { detectProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS } from "$lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
+  import { appLog } from "$lib/stores/app/appLog";
   import {
     fileStateActions, batchOf, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
   } from "$lib/fileTable/contextActions";
@@ -76,124 +77,11 @@
   let ctxUndAudioOverrides = $state<Record<number, string>>({});
   let ctxUndSubOverrides   = $state<Record<number, string>>({});
 
-  // Ref sur l'élément DOM du menu (pour le repositionnement)
-  let menuEl = $state<HTMLDivElement | null>(null);
-
-  // Position brute du clic, sauvegardée pour le recalcul après rendu
-  let rawX = 0;
-  let rawY = 0;
-
-  // ── Navigation clavier ────────────────────────────────────────────────────
-  // Menu principal : ↑/↓/Début/Fin (boucle) ; → ou Entrée sur une entrée à sous-menu
-  // l'ouvre et place le focus dedans ; Échap ferme le sous-menu puis le menu.
-  // Sous-menu : ↑/↓/Début/Fin/Tab parcourent ses contrôles ; ← ou Échap revient à
-  // l'entrée parente. Les listes déroulantes gardent leurs touches natives (↑/↓).
-
-  let flyEl = $state<HTMLDivElement | null>(null);
-  let flyFocusPending = false;
-
   let flyLabel = $derived(submenu ? FLY_LABELS[submenu] : "");
-
-  function getMenuItems(): HTMLElement[] {
-    if (!menuEl) return [];
-    return Array.from(
-      menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled])'),
-    );
-  }
-
-  function getFlyControls(): HTMLElement[] {
-    if (!flyEl) return [];
-    return Array.from(flyEl.querySelectorAll<HTMLElement>("button:not([disabled]), select:not([disabled])"));
-  }
-
-  /** Déplace le focus de `delta` dans la liste (boucle) ; depuis nulle part : premier / dernier. */
-  function step(list: HTMLElement[], delta: number) {
-    if (list.length === 0) return;
-    const cur = list.indexOf(document.activeElement as HTMLElement);
-    let next = cur === -1 ? (delta > 0 ? 0 : list.length - 1) : cur + delta;
-    if (next < 0) next = list.length - 1;
-    if (next >= list.length) next = 0;
-    list[next].focus();
-  }
-
-  function triggerOf(sub: SubName): HTMLElement | null {
-    return menuEl?.querySelector<HTMLElement>(`[data-sub="${sub}"]`) ?? null;
-  }
 
   function toggleFly(sub: SubName) {
     submenu = submenu === sub ? null : sub;
   }
-
-  /** Ouvre le sous-menu (ou y entre s'il est déjà ouvert) et y place le focus. */
-  function enterSub(sub: SubName) {
-    if (submenu === sub) { getFlyControls()[0]?.focus(); return; }
-    flyFocusPending = true;
-    submenu = sub;
-  }
-
-  function closeSub() {
-    const t = submenu ? triggerOf(submenu) : null;
-    submenu = null;
-    t?.focus();
-  }
-
-  function swallow(e: KeyboardEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-  }
-
-  function handleMenuKeydown(e: KeyboardEvent) {
-    if (!menu) return;
-    const items = getMenuItems();
-    const active = document.activeElement as HTMLElement | null;
-    const sub = active?.dataset?.sub as SubName | undefined;
-
-    if (e.key === "ArrowDown")      { swallow(e); step(items, 1); }
-    else if (e.key === "ArrowUp")   { swallow(e); step(items, -1); }
-    else if (e.key === "Home")      { swallow(e); items[0]?.focus(); }
-    else if (e.key === "End")       { swallow(e); items[items.length - 1]?.focus(); }
-    else if (e.key === "ArrowRight" && sub) { swallow(e); enterSub(sub); }
-    else if (e.key === "Escape") {
-      swallow(e);
-      if (submenu) submenu = null; else onclose();
-    } else if (e.key === "Enter" || e.key === " ") {
-      swallow(e);
-      if (!active || !items.includes(active)) return;
-      if (sub) { if (submenu === sub) submenu = null; else enterSub(sub); }
-      else active.click();
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-    } else if (!e.ctrlKey && !e.metaKey) {
-      // Menu ouvert : une frappe simple (Suppr, Retour arrière…) n'agit pas sur la liste derrière.
-      e.stopPropagation();
-    }
-  }
-
-  function handleFlyKeydown(e: KeyboardEvent) {
-    const target = e.target as HTMLElement;
-    const isSelect = target instanceof HTMLSelectElement;
-    const controls = getFlyControls();
-
-    if (e.key === "Escape" || (e.key === "ArrowLeft" && !isSelect)) { swallow(e); closeSub(); return; }
-    if (e.key === "Tab") { swallow(e); step(controls, e.shiftKey ? -1 : 1); return; }
-    if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
-    if (isSelect) return; // ↑/↓ changent la valeur, Entrée / Espace ouvrent la liste
-
-    if (e.key === "ArrowDown")      { swallow(e); step(controls, 1); }
-    else if (e.key === "ArrowUp")   { swallow(e); step(controls, -1); }
-    else if (e.key === "Home")      { swallow(e); controls[0]?.focus(); }
-    else if (e.key === "End")       { swallow(e); controls[controls.length - 1]?.focus(); }
-    else if ((e.key === "Enter" || e.key === " ") && target instanceof HTMLButtonElement) {
-      swallow(e);
-      target.click();
-    }
-  }
-
-  // Quand le menu s'ouvre, focaliser la 1re entrée (après rendu)
-  $effect(() => {
-    if (!menu) return;
-    requestAnimationFrame(() => getMenuItems()[0]?.focus());
-  });
 
   // ── Réinitialisation à chaque ouverture ──────────────────────────────────
   // Quand `menu` change (nouveau fichier cliqué), on pré-remplit l'état
@@ -205,8 +93,6 @@
       return;
     }
     submenu = null;
-    rawX = menu.x;
-    rawY = menu.y;
 
     const file = menu.file;
     const effAudio = effectiveLangs(file, "audio");
@@ -230,85 +116,6 @@
       if (s.codec_type === "subtitle" && s.language === "und" && exSub[s.index])
         ctxUndSubOverrides[s.index]   = exSub[s.index];
     }
-  });
-
-  // ── Repositionnement ─────────────────────────────────────────────────────
-  // Recalculé à l'ouverture, à chaque ouverture/fermeture de sous-menu et à chaque
-  // changement de taille (animation d'ouverture des panneaux, contenu dynamique).
-  // On mesure avec offsetWidth/offsetHeight : getBoundingClientRect() inclut le
-  // `transform: scale()` de l'animation d'ouverture et sous-estimerait la taille.
-
-  function reposition() {
-    if (!menu || !menuEl) return;
-    const margin = 6;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const w = menuEl.offsetWidth;
-    const h = menuEl.offsetHeight; // déjà plafonné par max-height (CSS)
-    let x = rawX;
-    let y = rawY;
-    if (x + w + margin > vw) x = vw - w - margin;
-    if (y + h + margin > vh) y = vh - h - margin;
-    x = Math.max(margin, x);
-    y = Math.max(margin, y);
-    menuEl.style.left = `${x}px`;
-    menuEl.style.top  = `${y}px`;
-    positionFly();
-  }
-
-  // Sous-menu latéral : à droite du menu (à gauche s'il n'y a pas la place), aligné sur
-  // son entrée, toujours dans l'écran (défile de lui-même si trop haut).
-  function positionFly() {
-    if (!menu || !menuEl || !flyEl || !submenu) return;
-    const trigger = triggerOf(submenu);
-    if (!trigger) return;
-    const margin = 6, gap = 2;
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const mLeft = parseFloat(menuEl.style.left) || 0;
-    const mW = menuEl.offsetWidth;
-    const fw = flyEl.offsetWidth, fh = flyEl.offsetHeight;
-    const t = trigger.getBoundingClientRect();
-
-    let x: number;
-    let origin = "top left";
-    if (mLeft + mW + gap + fw + margin <= vw)  x = mLeft + mW + gap;
-    else if (mLeft - gap - fw >= margin)      { x = mLeft - gap - fw; origin = "top right"; }
-    else                                       x = Math.max(margin, vw - fw - margin); // fenêtre étroite : recouvre
-
-    let y = t.top - 4;
-    if (y + fh + margin > vh) y = vh - fh - margin;
-    y = Math.max(margin, y);
-
-    flyEl.style.left = `${x}px`;
-    flyEl.style.top = `${y}px`;
-    flyEl.style.transformOrigin = origin;
-    flyEl.style.visibility = "";
-  }
-
-  $effect(() => {
-    if (!menu || !menuEl) return;
-    reposition();
-    const ro = new ResizeObserver(() => reposition());
-    ro.observe(menuEl);
-    const onResize = () => reposition();
-    window.addEventListener("resize", onResize);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", onResize);
-    };
-  });
-
-  // Sous-menu : repositionné à l'ouverture, au changement de contenu / de taille et quand le
-  // menu principal défile (son entrée parente bouge).
-  $effect(() => {
-    const m = menuEl, f = flyEl;
-    if (!menu || !m || !f || !submenu) return;
-    positionFly();
-    if (flyFocusPending) { flyFocusPending = false; getFlyControls()[0]?.focus(); }
-    const ro = new ResizeObserver(positionFly);
-    ro.observe(f);
-    m.addEventListener("scroll", positionFly, { passive: true });
-    return () => { ro.disconnect(); m.removeEventListener("scroll", positionFly); };
   });
 
   // ── Actions ───────────────────────────────────────────────────────────────
@@ -379,9 +186,9 @@
   async function copyOutputPath(path: string) {
     try {
       await navigator.clipboard.writeText(path);
-      toasts.success("Chemin copié");
+      appLog(`Chemin copié : ${path}`, "info");
     } catch {
-      toasts.warn("Impossible d'accéder au presse-papiers");
+      appLog("Impossible d'accéder au presse-papiers", "warn");
     }
   }
 
@@ -412,14 +219,14 @@
     const raw = (file.error_msg ?? "").replace(/\r\n?/g, "\n").trim();
     const text = raw || summarizeFfmpegError(raw);
     if (!text) {
-      toasts.warn("Aucun message d'erreur à copier");
+      appLog("Aucun message d'erreur à copier", "warn");
       return;
     }
     try {
       await navigator.clipboard.writeText(text);
-      toasts.success("Erreur copiée");
+      appLog(`Message d'erreur copié : ${file.filename}`, "info");
     } catch {
-      toasts.warn("Impossible d'accéder au presse-papiers");
+      appLog("Impossible d'accéder au presse-papiers", "warn");
     }
   }
 
@@ -512,25 +319,16 @@
 </script>
 
 {#if menu}
-  <!-- Backdrop invisible -->
-  <div
-    class="fixed inset-0 z-[9960]"
-    role="presentation"
-    onclick={onclose}
-    oncontextmenu={(e) => { e.preventDefault(); onclose(); }}
-  ></div>
-
-  <!-- Menu -->
-  <div
-    bind:this={menuEl}
-    class="ctx-menu fixed z-[9961] flex flex-col"
-    data-surface="menu"
-    style="left:{menu.x}px; top:{menu.y}px;"
-    role="menu"
-    aria-label="Menu contextuel"
-    tabindex="-1"
-    onkeydown={handleMenuKeydown}
-    oncontextmenu={(e) => e.preventDefault()}
+  <Menu
+    x={menu.x}
+    y={menu.y}
+    {onclose}
+    bind:sub={submenu}
+    class="ctx-menu"
+    padded={false}
+    flyPadded={false}
+    flyLabel={flyLabel}
+    flyClass="ctx-fly {submenu === 'preset' || submenu === 'kind' || submenu === 'more' ? 'ctx-fly--list' : ''}"
   >
     <!-- En-tête : nom du fichier + badges -->
     <div class="ctx-filename">
@@ -560,236 +358,147 @@
 
     <!-- Actions propres à l'état du fichier (terminé, annulé, en cours, en échec…) -->
     {#if stateActions.length > 0}
-      <div class="ctx-sep"></div>
+      <MenuSeparator />
       {#each stateActions as a (a.id)}
         {@const Icon = STATE_ICONS[a.id]}
-        <button
-          type="button"
-          class="ctx-item"
-          class:ctx-item--danger={a.danger}
-          role="menuitem"
-          tabindex="-1"
-          disabled={!!a.disabled}
-          title={a.disabled ?? a.hint}
-          onclick={() => runStateAction(a)}
-        >
+        <MenuItem danger={a.danger} disabled={!!a.disabled} title={a.disabled ?? a.hint} onclick={() => runStateAction(a)}>
           <Icon class="w-3.5 h-3.5 shrink-0" />
           {a.label}
           {#if STATE_ACTION_SHORTCUT[a.id]}
             <ShortcutKbd id={STATE_ACTION_SHORTCUT[a.id]!} />
           {/if}
-        </button>
+        </MenuItem>
       {/each}
     {/if}
 
-    <div class="ctx-sep"></div>
+    <MenuSeparator />
 
     <!-- Infos -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      onclick={() => { oninfo(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
-    >
+    <MenuItem onclick={() => { oninfo(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
       <Tag class="w-3.5 h-3.5 shrink-0" />
       Infos
       <ShortcutKbd id="file-info" />
-    </button>
+    </MenuItem>
 
     <!-- Aperçu thumbnail -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      onclick={() => { onthumbnail(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
-    >
+    <MenuItem onclick={() => { onthumbnail(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
       <ScanEye class="w-3.5 h-3.5 shrink-0" />
       Aperçu
       <ShortcutKbd id="file-thumbnail" />
-    </button>
+    </MenuItem>
 
-    <div class="ctx-sep"></div>
+    <MenuSeparator />
 
     <!-- ── Changer les pistes ── -->
-    <button
-      type="button"
-      class="ctx-item ctx-item--section"
-      role="menuitem"
-      tabindex="-1"
-      aria-expanded={submenu === "lang"}
-      data-sub="lang"
-      onclick={() => toggleFly("lang")}
-    >
+    <MenuItem section sub="lang" expanded={submenu === "lang"} onclick={() => toggleFly("lang")}>
       <Captions class="w-3.5 h-3.5 shrink-0" />
       Changer les pistes
       {#if menu.file.external_subs?.length > 0}
         <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
       {/if}
       <ChevronRight class="w-3 h-3 shrink-0 {menu.file.external_subs?.length > 0 ? 'ml-1' : 'ml-auto'}" />
-    </button>
+    </MenuItem>
 
     <!-- ── Assigner une langue aux pistes UND ── -->
     {#if hasUnd}
-      <button
-        type="button"
-        class="ctx-item ctx-item--section"
-        role="menuitem"
-        tabindex="-1"
-        aria-expanded={submenu === "und"}
-        data-sub="und"
-        onclick={() => toggleFly("und")}
-      >
+      <MenuItem section sub="und" expanded={submenu === "und"} onclick={() => toggleFly("und")}>
         <Languages class="w-3.5 h-3.5 shrink-0" />
         Assigner une langue
         {#if undOverrideCount > 0}
           <span class="ctx-und-count">{undOverrideCount}</span>
         {/if}
         <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
-      </button>
-
+      </MenuItem>
     {/if}
 
-    <div class="ctx-sep"></div>
+    <MenuSeparator />
 
     <!-- ── Préréglage d'encodage (propre au fichier / à la sélection) ── -->
-    <button
-      type="button"
-      class="ctx-item ctx-item--section"
-      role="menuitem"
-      tabindex="-1"
+    <MenuItem
+      section
+      sub="preset"
+      expanded={submenu === "preset"}
       disabled={!canChoosePreset}
       title={encoder.encoding
         ? "Indisponible pendant un encodage"
         : "Choisir un préréglage d'encodage différent des réglages globaux"}
-      aria-expanded={submenu === "preset"}
-      data-sub="preset"
       onclick={() => toggleFly("preset")}
     >
       <SlidersHorizontal class="w-3.5 h-3.5 shrink-0" />
       Préréglage{isBatchMode ? ` (${presetEligible.length})` : ""}
       <span class="ctx-preset-current {sharedPresetId ? 'ctx-preset-current--own' : ''}">{currentPresetText}</span>
       <ChevronRight class="w-3 h-3 shrink-0" />
-    </button>
+    </MenuItem>
 
     <!-- ── Type de contenu : corrige la détection film / série / animé ── -->
-    <button
-      type="button"
-      class="ctx-item ctx-item--section"
-      role="menuitem"
-      tabindex="-1"
+    <MenuItem
+      section
+      sub="kind"
+      expanded={submenu === "kind"}
       disabled={!canChooseKind}
       title={encoder.encoding
         ? "Indisponible pendant un encodage"
         : kindEligible.length === 0
           ? "Disponible une fois le fichier analysé (et avant sa mise en file)"
           : "Corriger le type détecté (film / série / animé) : influence le préréglage automatique, le nommage et l'audio par défaut"}
-      aria-expanded={submenu === "kind"}
-      data-sub="kind"
       onclick={() => toggleFly("kind")}
     >
       <Clapperboard class="w-3.5 h-3.5 shrink-0" />
       Type de contenu{isBatchMode ? ` (${kindEligible.length})` : ""}
       <span class="ctx-preset-current {sharedForcedKind ? 'ctx-preset-current--own' : ''}">{currentKindText}</span>
       <ChevronRight class="w-3 h-3 shrink-0" />
-    </button>
+    </MenuItem>
 
     <!-- ── Recopier les corrections de ce fichier sur ceux de même structure (saison d'épisodes) ── -->
     {#if similarState.visible}
-      <button
-        type="button"
-        class="ctx-item ctx-item--wrap"
-        role="menuitem"
-        tabindex="-1"
-        disabled={!similarState.canApply}
-        title={similarState.title}
-        onclick={() => similarState.open(onclose, onsimilar)}
-      >
+      <MenuItem wrap disabled={!similarState.canApply} title={similarState.title} onclick={() => similarState.open(onclose, onsimilar)}>
         <CopyCheck class="w-3.5 h-3.5 shrink-0" />
         <span class="ctx-item-label">Appliquer ces corrections aux fichiers de même structure…</span>
         <span class="ctx-ext-sub-count">{similarState.count}</span>
-      </button>
+      </MenuItem>
     {/if}
 
-    <div class="ctx-sep"></div>
+    <MenuSeparator />
 
     <!-- Renommer -->
-    <button
-      type="button"
-      class="ctx-item"
-      role="menuitem"
-      tabindex="-1"
-      onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}
-    >
+    <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
       <Pencil class="w-3.5 h-3.5 shrink-0" />
       Renommer
       <ShortcutKbd id="file-rename" />
-    </button>
-
+    </MenuItem>
 
     <!-- ── Actions plus rares, regroupées dans un sous-menu ── -->
-    <button
-      type="button"
-      class="ctx-item ctx-item--section"
-      role="menuitem"
-      tabindex="-1"
-      aria-expanded={submenu === "more"}
-      data-sub="more"
-      onclick={() => toggleFly("more")}
-    >
+    <MenuItem section sub="more" expanded={submenu === "more"} onclick={() => toggleFly("more")}>
       <Ellipsis class="w-3.5 h-3.5 shrink-0" />
       Plus d'actions
       <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
-    </button>
+    </MenuItem>
 
-    <div class="ctx-sep"></div>
+    <MenuSeparator />
 
     <!-- ── Supprimer ── -->
-    <button
-      type="button"
-      class="ctx-item ctx-item--danger"
-      role="menuitem"
-      tabindex="-1"
-      disabled={encoder.encoding || encoder.extractingSubs}
-      onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}
-    >
+    <MenuItem danger disabled={encoder.encoding || encoder.extractingSubs} onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}>
       <Trash2 class="w-3.5 h-3.5 shrink-0" />
       Supprimer
       <ShortcutKbd id="delete-selected" />
-    </button>
-  </div>
+    </MenuItem>
 
-  <!-- Sous-menu latéral : hors du menu principal (qui défile / rogne), ancré à son entrée -->
-  {#if submenu}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div
-      bind:this={flyEl}
-      class="ctx-fly"
-      class:ctx-fly--list={submenu === "preset" || submenu === "kind" || submenu === "more"}
-      data-surface="menu"
-      style="left:0; top:0; visibility:hidden;"
-      role="group"
-      aria-label={flyLabel}
-      tabindex="-1"
-      onkeydown={handleFlyKeydown}
-      oncontextmenu={(e) => e.preventDefault()}
-    >
-    {#if submenu === "more"}
-      <MoreSubmenu
-        {menu} {isBatchMode} {onclose}
-        {onffmpeg} {onaddsub}
-        {onmovefirst} {onmovelast} {canMoveFirst} {canMoveLast}
-      />
-    {:else if submenu === "preset"}
-      <PresetSubmenu state={presetState} {isBatchMode} {onclose} />
-    {:else if submenu === "kind"}
-      <KindSubmenu state={kindState} {isBatchMode} {onclose} />
-    {:else if submenu === "lang"}
-      <LangSubmenu {menu} {isBatchMode} bind:ctxAudio bind:ctxSubs onapply={applyLang} {onclose} />
-    {:else if submenu === "und"}
-      <UndSubmenu {menu} bind:ctxUndAudioOverrides bind:ctxUndSubOverrides onapply={applyLang} />
-    {/if}
-    </div>
-  {/if}
+    {#snippet fly()}
+      {#if submenu === "more"}
+        <MoreSubmenu
+          {menu} {isBatchMode} {onclose}
+          {onffmpeg} {onaddsub}
+          {onmovefirst} {onmovelast} {canMoveFirst} {canMoveLast}
+        />
+      {:else if submenu === "preset"}
+        <PresetSubmenu state={presetState} {isBatchMode} {onclose} />
+      {:else if submenu === "kind"}
+        <KindSubmenu state={kindState} {isBatchMode} {onclose} />
+      {:else if submenu === "lang"}
+        <LangSubmenu {menu} {isBatchMode} bind:ctxAudio bind:ctxSubs onapply={applyLang} {onclose} />
+      {:else if submenu === "und"}
+        <UndSubmenu {menu} bind:ctxUndAudioOverrides bind:ctxUndSubOverrides onapply={applyLang} />
+      {/if}
+    {/snippet}
+  </Menu>
 {/if}

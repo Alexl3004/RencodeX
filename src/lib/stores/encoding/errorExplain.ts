@@ -85,7 +85,7 @@ export function explainError(e: unknown): ExplainedError {
   return { message: short || "Erreur inconnue.", raw };
 }
 
-/** Message de toast sur 1–2 lignes : cause, puis « → action ». */
+/** Message sur 1–2 lignes : cause, puis « → action ». */
 export function formatExplained(x: ExplainedError): string {
   return x.hint ? `${x.message}\n→ ${x.hint}` : x.message;
 }

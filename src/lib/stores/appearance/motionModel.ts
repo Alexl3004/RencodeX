@@ -20,11 +20,14 @@ export type TabAnim = "none" | "fade" | "slide";
 export type SurfaceAnim = "none" | "fade" | "zoom";
 export type HitStyle = "none" | "fade" | "flash" | "solid";
 export type HitDuration = "short" | "normal" | "long";
+/** Listes : « slide » = fondu + déplacement des voisins (et zoom léger hors tableau). */
+export type ListAnim = "none" | "fade" | "slide";
+export type ListDuration = "short" | "normal" | "long";
 
 export interface MotionPrefs {
   /** Plafond global : « Réduit » retire les mouvements (glissement, zoom, pulsation, défilement animé), « Aucun » coupe tout. */
   level: MotionLevel;
-  /** Vitesse globale : multiplie toutes les durées (toasts compris). */
+  /** Vitesse globale : multiplie toutes les durées. */
   speed: MotionSpeed;
   /** Réaction à « Réduire les animations » de Windows. */
   os: MotionOs;
@@ -47,6 +50,12 @@ export interface MotionPrefs {
   /** Style du surlignage après une recherche dans les paramètres. */
   hit: HitStyle;
   hitDuration: HitDuration;
+  /** Lignes du tableau de fichiers : retrait, tri, filtre, réordonnancement. */
+  table: ListAnim;
+  /** Listes des paramètres (exclusions, sources personnalisées…) : ajout et retrait d'éléments. */
+  list: ListAnim;
+  /** Durée de base des animations de listes (avant la vitesse globale). */
+  listDuration: ListDuration;
 }
 
 export const DEFAULT_MOTION: MotionPrefs = {
@@ -63,6 +72,9 @@ export const DEFAULT_MOTION: MotionPrefs = {
   pulse: true,
   hit: "fade",
   hitDuration: "normal",
+  table: "fade",
+  list: "slide",
+  listDuration: "normal",
 };
 
 export const MOTION_LEVELS = ["full", "reduced", "none"] as const;
@@ -71,11 +83,15 @@ export const TAB_ANIMS = ["none", "fade", "slide"] as const;
 export const SURFACE_ANIMS = ["none", "fade", "zoom"] as const;
 export const HIT_STYLES = ["none", "fade", "flash", "solid"] as const;
 export const HIT_DURATIONS = ["short", "normal", "long"] as const;
+export const LIST_ANIMS = ["none", "fade", "slide"] as const;
+export const LIST_DURATIONS = ["short", "normal", "long"] as const;
 
-/** Multiplicateur appliqué aux durées (même échelle que les toasts avant la vitesse globale). */
+/** Multiplicateur appliqué aux durées (même échelle que l'ancien réglage des notifications, avant la vitesse globale). */
 export const MOTION_SPEED_FACTOR: Record<MotionSpeed, number> = { fast: 0.6, normal: 1, slow: 1.6 };
 /** Durée du surlignage de recherche, en millisecondes. */
 export const HIT_DURATION_MS: Record<HitDuration, number> = { short: 1200, normal: 1800, long: 3200 };
+/** Durée de base des animations de listes, en millisecondes. */
+export const LIST_DURATION_MS: Record<ListDuration, number> = { short: 120, normal: 200, long: 350 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T =>
   typeof v === "string" && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
@@ -110,6 +126,9 @@ export function sanitizeMotion(raw: unknown, legacy?: unknown): MotionPrefs {
     pulse:        bool(r.pulse, d.pulse),
     hit:          pick(r.hit, HIT_STYLES, d.hit),
     hitDuration:  pick(r.hitDuration, HIT_DURATIONS, d.hitDuration),
+    table:        pick(r.table, LIST_ANIMS, d.table),
+    list:         pick(r.list, LIST_ANIMS, d.list),
+    listDuration: pick(r.listDuration, LIST_DURATIONS, d.listDuration),
   };
 }
 
@@ -128,17 +147,22 @@ export interface ResolvedMotion {
   pulse: boolean;
   hit: HitStyle;
   hitMs: number;
+  table: ListAnim;
+  list: ListAnim;
+  /** Durée de base des animations de listes, en ms. */
+  listMs: number;
 }
 
 export function resolveMotion(p: MotionPrefs): ResolvedMotion {
   const base = MOTION_SPEED_FACTOR[p.speed];
   const hitMs = HIT_DURATION_MS[p.hitDuration];
+  const listMs = LIST_DURATION_MS[p.listDuration];
 
   if (p.level === "none") {
     return {
       level: "none", scale: 0, smoothScroll: false, tab: "none", sidebar: false,
       modal: "none", menu: "none", hover: false, progress: false, pulse: false,
-      hit: "none", hitMs,
+      hit: "none", hitMs, table: "none", list: "none", listMs,
     };
   }
 
@@ -152,13 +176,16 @@ export function resolveMotion(p: MotionPrefs): ResolvedMotion {
       menu: p.menu === "zoom" ? "fade" : p.menu,
       hover: p.hover, progress: p.progress, pulse: false,
       hit: p.hit === "flash" ? "fade" : p.hit, hitMs,
+      table: p.table === "slide" ? "fade" : p.table,
+      list: p.list === "slide" ? "fade" : p.list,
+      listMs,
     };
   }
 
   return {
     level: "full", scale: base, smoothScroll: p.smoothScroll, tab: p.tab, sidebar: p.sidebar,
     modal: p.modal, menu: p.menu, hover: p.hover, progress: p.progress, pulse: p.pulse,
-    hit: p.hit, hitMs,
+    hit: p.hit, hitMs, table: p.table, list: p.list, listMs,
   };
 }
 

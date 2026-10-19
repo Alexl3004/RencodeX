@@ -14,7 +14,7 @@
 pub async fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
     {
         use tauri_plugin_window_state::{AppHandleExt, StateFlags};
-        let _ = app.save_window_state(StateFlags::all() & !StateFlags::VISIBLE);
+        let _ = app.save_window_state(StateFlags::all() & !StateFlags::VISIBLE & !StateFlags::DECORATIONS);
     }
 
     crate::db::close().await;

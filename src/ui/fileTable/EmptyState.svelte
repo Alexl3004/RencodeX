@@ -1,11 +1,19 @@
 <script lang="ts">
-  import { Upload, SearchX } from "@lucide/svelte";
+  import { Upload, SearchX, FilePlus2, FilterX } from "@lucide/svelte";
+  import { Button } from "$components/base";
 
   type Props = {
     /** "empty" : aucun fichier — "no-results" : aucun résultat après filtrage. */
     variant: "empty" | "no-results";
+    /** Variante « no-results » : vide la recherche et les filtres (sinon pas de bouton). */
+    onClearFilters?: () => void;
   };
-  let { variant }: Props = $props();
+  let { variant, onClearFilters }: Props = $props();
+
+  // Même chemin que le clavier / la palette : mêmes gardes (ex. encodage en cours).
+  function addFiles() {
+    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "add-files" }));
+  }
 </script>
 
 <!-- Remplit toute la hauteur du conteneur parent -->
@@ -17,12 +25,20 @@
       </div>
       <p class="empty-title">Aucun fichier</p>
       <p class="empty-hint">Glissez des fichiers vidéo ici</p>
+      <button type="button" class="empty-btn" onclick={addFiles}>
+        <FilePlus2 class="w-3.5 h-3.5" aria-hidden="true" /> Ajouter des fichiers…
+      </button>
     {:else}
       <div class="empty-badge empty-badge--muted">
         <SearchX class="empty-icon" aria-hidden="true" />
       </div>
       <p class="empty-title">Aucun résultat</p>
-      <p class="empty-hint">Aucun fichier ne correspond à ce filtre</p>
+      <p class="empty-hint">Aucun fichier ne correspond à la recherche ou aux filtres</p>
+      {#if onClearFilters}
+        <Button variant="secondary" size="sm" onclick={onClearFilters}>
+          <FilterX class="w-3.5 h-3.5" aria-hidden="true" /> Effacer les filtres
+        </Button>
+      {/if}
     {/if}
   </div>
 </div>
@@ -46,42 +62,48 @@
     align-items: center;
     gap: 4px;
     padding: 20px 16px;
+    animation: empty-in calc(0.15s * var(--motion-scale, 1)) var(--ease) backwards;
   }
+  @keyframes empty-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   .empty-badge {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 48px;
     height: 48px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 24%, transparent);
-    margin-bottom: 10px;
-    animation: empty-float 2.6s ease-in-out infinite alternate;
-  }
-  .empty-badge--muted {
+    border-radius: var(--r-card);
     background: var(--color-panel2);
-    border-color: var(--color-border);
+    border: 1px solid var(--color-border);
+    margin-bottom: 10px;
   }
-  .empty-badge--muted :global(.empty-icon) {
+  .empty-badge :global(.empty-icon) {
     color: var(--color-subtext);
   }
-  @keyframes empty-float {
-    from { transform: translateY(0px);  }
-    to   { transform: translateY(-5px); }
-  }
   .empty-title {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
+        font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
   }
   .empty-hint {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
+        font-size: var(--fs-sm);
     color: var(--color-subtext);
-    opacity: 0.7;
-    letter-spacing: 0.02em;
     margin: 2px 0 12px;
   }
+  /* Bouton discret : sans fond, texte secondaire, bordure fine ; se renforce au survol. */
+  .empty-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: var(--fs-sm);
+    color: var(--color-subtext);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-ctl);
+    cursor: pointer;
+    transition: background 100ms var(--ease), color 100ms var(--ease), border-color 100ms var(--ease);
+  }
+  .empty-btn:hover { background: var(--color-panel2); color: var(--color-text); }
+  .empty-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>

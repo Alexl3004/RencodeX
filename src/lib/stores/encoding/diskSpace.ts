@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { toasts } from "$lib/stores/app/toasts.svelte";
 import { formatMb } from "../naming";
 import type { EncodeJob } from "../types";
 
@@ -178,7 +177,7 @@ export interface DiskSummary {
   level:      DiskLevel;
   /** Une ligne par information (à logger telle quelle). */
   lines:      { text: string; level: LogLevel }[];
-  /** Texte destiné à la boîte de dialogue / au toast. */
+  /** Texte destiné à la boîte de dialogue. */
   headline:   string;
   details:    string[];
 }
@@ -299,6 +298,30 @@ async function defaultAsk(message: string, title: string): Promise<boolean> {
   });
 }
 
+/** Ce que `check_disk_space` attend pour chaque job. */
+export function diskJobsPayload(jobs: EncodeJob[]) {
+  return jobs.map((j) => ({
+    input_path:  j.input_path,
+    output_path: j.output_path,
+    video_mode:  j.video_mode,
+    crf:         j.crf,
+    preset:      j.preset,
+    duration_secs: j.duration_secs,
+  }));
+}
+
+/** Rapport d'espace disque sans interaction (aperçu « contrôles »). `null` si la vérification échoue. */
+export async function fetchDiskReport(jobs: EncodeJob[]): Promise<DiskCheckReport | null> {
+  if (jobs.length === 0) return null;
+  try {
+    const r = await invoke<DiskCheckReport>("check_disk_space", { jobs: diskJobsPayload(jobs) });
+    return r && Array.isArray(r.volumes) ? r : null;
+  } catch (e) {
+    console.warn("[check_disk_space]", e);
+    return null;
+  }
+}
+
 // ─── Pré-vérification ─────────────────────────────────────────────────────────
 
 /**
@@ -316,16 +339,7 @@ export async function preflightDiskSpace(
 ): Promise<boolean> {
   let report: DiskCheckReport | null | undefined;
   try {
-    report = await invoke<DiskCheckReport>("check_disk_space", {
-      jobs: jobs.map((j) => ({
-        input_path:  j.input_path,
-        output_path: j.output_path,
-        video_mode:  j.video_mode,
-        crf:         j.crf,
-        preset:      j.preset,
-        duration_secs: j.duration_secs,
-      })),
-    });
+    report = await invoke<DiskCheckReport>("check_disk_space", { jobs: diskJobsPayload(jobs) });
   } catch (e) {
     log(`Vérification de l'espace disque impossible : ${e}`, "warn");
     return true;
@@ -335,10 +349,8 @@ export async function preflightDiskSpace(
   const summary = summarizeDiskReport(report);
   for (const l of summary.lines) log(l.text, l.level);
 
-  if (summary.level === "tight") {
-    toasts.warn(summary.details.join("\n"), { title: summary.headline, duration: 8000 });
-    return true;
-  }
+  // « Juste » : avertissement seul (lignes ci-dessus + contrôles avant encodage), le lot démarre.
+  if (summary.level === "tight") return true;
 
   if (summary.level === "insufficient") {
     const message = `${summary.headline}\n\n${summary.details.join("\n")}\n\nLancer quand même ?`;

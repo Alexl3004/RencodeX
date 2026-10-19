@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "$lib/stores/naming";
   import type {
@@ -10,20 +11,10 @@
     TagSeparator,
     ProviderCase,
     YearFormat,
+    SeasonEpisodeFormat,
+    EpisodeOnlyFormat,
   } from "$lib/stores/types";
-  import {
-    RotateCcw,
-    Monitor,
-    Type,
-    Calendar,
-    Film,
-    Disc,
-    Globe,
-    Minus,
-    Building,
-    Languages,
-    CalendarDays,
-  } from "@lucide/svelte";
+  import { RotateCcw } from "@lucide/svelte";
 
   let {
     previewSeries,
@@ -50,470 +41,144 @@
     webSourceFmt: WebSourceFormat;
     tagSep: TagSeparator;
     provCase: ProviderCase;
-    seFormat: string;
-    epFormat: string;
+    seFormat: SeasonEpisodeFormat;
+    epFormat: EpisodeOnlyFormat;
     japVer: boolean;
   } = $props();
 
-  const TITLE_CASE_OPTIONS: { value: TitleCaseMode; label: string }[] = [
-    { value: "original", label: "Original" },
-    { value: "upper", label: "MAJUSCULES" },
-    { value: "lower", label: "minuscules" },
-    { value: "title", label: "Titre" },
+  const RES_OPTIONS: { id: ResolutionCase; label: string }[] = [
+    { id: "upper", label: "1080P" },
+    { id: "lower", label: "1080p" },
+  ];
+  const TITLE_CASE_OPTIONS: { id: TitleCaseMode; label: string }[] = [
+    { id: "original", label: "Original" },
+    { id: "upper", label: "MAJUSCULES" },
+    { id: "lower", label: "minuscules" },
+    { id: "title", label: "Titre" },
+  ];
+  const SE_OPTIONS = SEASON_EPISODE_FORMATS.map((f) => ({ id: f.value, label: f.label }));
+  const EP_OPTIONS = EPISODE_ONLY_FORMATS.map((f) => ({ id: f.value, label: f.label }));
+  const YEAR_OPTIONS: { id: YearFormat; label: string }[] = [
+    { id: "parentheses", label: "(2024)" },
+    { id: "plain", label: "2024" },
+  ];
+  const JAP_OPTIONS = [
+    { id: true, label: "Inclure" },
+    { id: false, label: "Exclure" },
+  ];
+  const CODEC_OPTIONS: { id: CodecFormat; label: string }[] = [
+    { id: "H265", label: "H265" },
+    { id: "H.265", label: "H.265" },
+    { id: "HEVC", label: "HEVC" },
+  ];
+  const SOURCE_OPTIONS: { id: SourceCase; label: string }[] = [
+    { id: "original", label: "BluRay" },
+    { id: "upper", label: "BLURAY" },
+    { id: "lower", label: "bluray" },
+  ];
+  const WEB_OPTIONS: { id: WebSourceFormat; label: string }[] = [
+    { id: "WEB-DL", label: "WEB-DL" },
+    { id: "WEBDL", label: "WEBDL" },
+    { id: "Web-DL", label: "Web-DL" },
+  ];
+  const PROVIDER_OPTIONS: { id: ProviderCase; label: string }[] = [
+    { id: "upper", label: "AMZN" },
+    { id: "lower", label: "amzn" },
+    { id: "hidden", label: "Masqué" },
+  ];
+  const SEP_OPTIONS: { id: TagSeparator; label: string }[] = [
+    { id: " ", label: "Espace" },
+    { id: ".", label: "Point" },
+    { id: "_", label: "Underscore" },
   ];
 </script>
 
-<div class="tab">
-  <header class="head">
-    <div class="head-left">
-      <div class="head-accent"></div>
-      <div class="head-text">
-        <h2>Format</h2>
-        <p>
-          Personnalisez la casse et le format de chaque composant du nom de
-          fichier.
-        </p>
-      </div>
-    </div>
-    <button
-      type="button"
-      class="btn btn--ghost"
-      onclick={() => encoder.resetFormatOptions()}
-      title="Remettre les options par défaut"
-    >
-      <RotateCcw class="ico" /> Valeurs par défaut
-    </button>
-  </header>
-
-  <!-- Aperçu en direct -->
-  <section class="card">
-    <div class="card-title">Aperçu en direct</div>
+<SettingPage
+  title="Format"
+  description="Personnalisez la casse et le format de chaque composant du nom de fichier."
+>
+  <SettingGroup title="Aperçu en direct" description="Nom généré avec les réglages ci-dessous." padded>
     <div class="fp-rows">
       <div class="fp-row">
         <span class="fp-label">Série</span>
-        <span class="fp-name">{previewSeries}</span>
+        <span class="fp-name font-mono">{previewSeries}</span>
       </div>
       <div class="fp-row">
         <span class="fp-label">Film</span>
-        <span class="fp-name">{previewMovie}</span>
+        <span class="fp-name font-mono">{previewMovie}</span>
       </div>
     </div>
-  </section>
+  </SettingGroup>
 
-  <!-- Grille des paramètres -->
-  <div class="format-grid">
-    <!-- Résolution -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Monitor
-          class="format-card-icon ico"
-          aria-hidden="true"
-        />
-        <span class="format-card-label">Résolution</span>
-      </div>
-      <div class="format-card-options">
-        {#each [["upper", "1080P"], ["lower", "1080p"]] as [val, preview]}
-          <button
-            type="button"
-            class="opt-pill {resCase === val ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setResolutionCase(val as ResolutionCase)}
-            >{preview}</button
-          >
-        {/each}
-      </div>
-    </div>
+  <SettingGroup title="Numérotation et titre">
+    <SettingRow title="Titre" description="Casse appliquée au titre de l'œuvre.">
+      <Segmented options={TITLE_CASE_OPTIONS} value={titleCase} onchange={(v) => encoder.setTitleCase(v)} label="Titre" />
+    </SettingRow>
+    <SettingRow title="S/E format" description="Numérotation des saisons et épisodes.">
+      <Segmented options={SE_OPTIONS} value={seFormat} onchange={(v) => encoder.setSeasonEpisodeFormat(v)} label="S/E format" />
+    </SettingRow>
+    <SettingRow
+      title="Épisode sans saison"
+      description="Utilisé quand aucune saison n'est détectée dans le nom source (ex : « One Piece EP1180 »). N'affecte jamais un fichier dont une saison a été reconnue."
+    >
+      <Segmented options={EP_OPTIONS} value={epFormat} onchange={(v) => encoder.setEpisodeFormat(v)} label="Épisode sans saison" />
+    </SettingRow>
+    <SettingRow title="Année (films)" description="Présentation de l'année dans le nom des films.">
+      <Segmented options={YEAR_OPTIONS} value={yearFormat} onchange={(v) => encoder.setYearFormat(v)} label="Année (films)" />
+    </SettingRow>
+    <SettingRow title="(Japanese ver.)" description="Garder ou retirer la mention « (Japanese ver.) » du titre.">
+      <Segmented options={JAP_OPTIONS} value={japVer} onchange={(v) => encoder.setKeepJapaneseVer(v)} label="(Japanese ver.)" />
+    </SettingRow>
+  </SettingGroup>
 
-    <!-- Titre -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Type class="format-card-icon ico" aria-hidden="true" />
-        <span class="format-card-label">Titre</span>
-      </div>
-      <div class="format-card-options">
-        {#each TITLE_CASE_OPTIONS as opt}
-          <button
-            type="button"
-            class="opt-pill {titleCase === opt.value ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setTitleCase(opt.value)}>{opt.label}</button
-          >
-        {/each}
-      </div>
-    </div>
+  <SettingGroup title="Qualité et source">
+    <SettingRow title="Résolution" description="Casse du « p » dans 1080p, 2160p…">
+      <Segmented options={RES_OPTIONS} value={resCase} onchange={(v) => encoder.setResolutionCase(v)} label="Résolution" />
+    </SettingRow>
+    <SettingRow title="Codec vidéo" description="Libellé du codec dans le nom.">
+      <Segmented options={CODEC_OPTIONS} value={codecFmt} onchange={(v) => encoder.setCodecFormat(v)} label="Codec vidéo" />
+    </SettingRow>
+    <SettingRow
+      title="Autres sources"
+      description="Casse appliquée à toutes les sources hors WEB : BluRay, Remux, HDTV… et sources personnalisées."
+    >
+      <Segmented options={SOURCE_OPTIONS} value={sourceCase} onchange={(v) => encoder.setSourceCase(v)} label="Autres sources" />
+    </SettingRow>
+    <SettingRow
+      title="Source WEB"
+      description="Format des sources WEB-DL, WEBRip et WEB. Les sources personnalisées (ex : WEB-HR) ne sont pas concernées."
+    >
+      <Segmented options={WEB_OPTIONS} value={webSourceFmt} onchange={(v) => encoder.setWebSourceFormat(v)} label="Source WEB" />
+    </SettingRow>
+    <SettingRow title="Provider" description="Plateforme d'origine (Amazon, Netflix…).">
+      <Segmented options={PROVIDER_OPTIONS} value={provCase} onchange={(v) => encoder.setProviderCase(v)} label="Provider" />
+    </SettingRow>
+  </SettingGroup>
 
-    <!-- Saison / Épisode -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Calendar
-          class="format-card-icon ico"
-          aria-hidden="true"
-        />
-        <span class="format-card-label">S/E format</span>
-      </div>
-      <div class="format-card-options">
-        {#each SEASON_EPISODE_FORMATS as f}
-          <button
-            type="button"
-            class="opt-pill {seFormat === f.value ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setSeasonEpisodeFormat(f.value)}
-            >{f.label}</button
-          >
-        {/each}
-      </div>
-    </div>
+  <SettingGroup title="Assemblage">
+    <SettingRow title="Séparateur" description="Caractère placé entre les tags du nom de fichier.">
+      <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
+    </SettingRow>
+  </SettingGroup>
 
-    <!-- Épisode sans saison (ex: One Piece EP1180) -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Calendar
-          class="format-card-icon ico"
-          aria-hidden="true"
-        />
-        <span
-          class="format-card-label"
-          title="Format utilisé quand aucune saison n'est détectée dans le nom source (ex : « One Piece EP1180 »). N'affecte jamais les fichiers où une saison a été reconnue (format S/E ci-dessus)."
-          >Épisode sans saison</span
-        >
-      </div>
-      <div class="format-card-options">
-        {#each EPISODE_ONLY_FORMATS as f}
-          <button
-            type="button"
-            class="opt-pill {epFormat === f.value ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setEpisodeFormat(f.value)}
-            >{f.label}</button
-          >
-        {/each}
-      </div>
-    </div>
-
-    <!-- Codec vidéo -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Film class="format-card-icon ico" aria-hidden="true" />
-        <span class="format-card-label">Codec vidéo</span>
-      </div>
-      <div class="format-card-options">
-        {#each ["H265", "H.265", "HEVC"] as const as val}
-          <button
-            type="button"
-            class="opt-pill {codecFmt === val ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setCodecFormat(val as CodecFormat)}
-            >{val}</button
-          >
-        {/each}
-      </div>
-    </div>
-
-    <!-- Source BluRay -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Disc class="format-card-icon ico" aria-hidden="true" />
-        <span
-          class="format-card-label"
-          title="Casse appliquée à toutes les sources hors WEB : BluRay, Remux, HDTV… et sources personnalisées"
-          >Autres sources</span
-        >
-      </div>
-      <div class="format-card-options">
-        {#each [["original", "BluRay"], ["upper", "BLURAY"], ["lower", "bluray"]] as [val, preview]}
-          <button
-            type="button"
-            class="opt-pill {sourceCase === val ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setSourceCase(val as SourceCase)}
-            >{preview}</button
-          >
-        {/each}
-      </div>
-    </div>
-
-    <!-- Source WEB -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Globe class="format-card-icon ico" aria-hidden="true" />
-        <span
-          class="format-card-label"
-          title="Format des sources WEB-DL, WEBRip et WEB. Les sources personnalisées (ex : WEB-HR) ne sont pas concernées."
-          >Source WEB</span
-        >
-      </div>
-      <div class="format-card-options">
-        {#each [["WEB-DL", "WEB-DL"], ["WEBDL", "WEBDL"], ["Web-DL", "Web-DL"]] as const as [val, preview]}
-          <button
-            type="button"
-            class="opt-pill {webSourceFmt === val ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setWebSourceFormat(val as WebSourceFormat)}
-            >{preview}</button
-          >
-        {/each}
-      </div>
-    </div>
-
-    <!-- Séparateur -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Minus class="format-card-icon ico" aria-hidden="true" />
-        <span class="format-card-label">Séparateur</span>
-      </div>
-      <div class="format-card-options">
-        {#each [[" ", "Espace"], [".", "Point"], ["_", "Underscore"]] as const as [val, preview]}
-          <button
-            type="button"
-            class="opt-pill {tagSep === val ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setTagSeparator(val as TagSeparator)}
-            >{preview}</button
-          >
-        {/each}
-      </div>
-    </div>
-
-    <!-- Provider -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Building
-          class="format-card-icon ico"
-          aria-hidden="true"
-        />
-        <span class="format-card-label">Provider</span>
-      </div>
-      <div class="format-card-options">
-        {#each [["upper", "AMZN"], ["lower", "amzn"], ["hidden", "Masqué"]] as const as [val, preview]}
-          <button
-            type="button"
-            class="opt-pill {provCase === val ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setProviderCase(val as ProviderCase)}
-            >{preview}</button
-          >
-        {/each}
-      </div>
-    </div>
-
-    <!-- (Japanese ver.) -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <Languages
-          class="format-card-icon ico"
-          aria-hidden="true"
-        />
-        <span class="format-card-label">(Japanese ver.)</span>
-      </div>
-      <div class="format-card-options">
-        {#each [[true, "Inclure"], [false, "Exclu"]] as const as [val, preview]}
-          <button
-            type="button"
-            class="opt-pill {japVer === val ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setKeepJapaneseVer(val)}>{preview}</button
-          >
-        {/each}
-      </div>
-    </div>
-
-    <!-- Année (films) -->
-    <div class="format-card">
-      <div class="format-card-header">
-        <CalendarDays
-          class="format-card-icon ico"
-          aria-hidden="true"
-        />
-        <span class="format-card-label">Année (films)</span>
-      </div>
-      <div class="format-card-options">
-        {#each [["parentheses", "(2024)"], ["plain", "2024"]] as const as [val, preview]}
-          <button
-            type="button"
-            class="opt-pill {yearFormat === val ? 'opt-pill--active' : ''}"
-            onclick={() => encoder.setYearFormat(val)}>{preview}</button
-          >
-        {/each}
-      </div>
-    </div>
-  </div>
-</div>
+  <SettingGroup title="Réinitialisation">
+    <SettingRow title="Valeurs par défaut" description="Remet la casse et les formats de cette page à leur état d'origine.">
+      <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser</Button>
+    </SettingRow>
+  </SettingGroup>
+</SettingPage>
 
 <style>
-  .tab {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 20px 22px 28px;
-    color: var(--color-text);
-  }
-
-  /* ── En-tête ───────────────────────────────────────────────────────────── */
-  .head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .head-left {
-    display: flex;
-    gap: 10px;
-    min-width: 0;
-  }
-  .head-accent {
-    width: 3px;
-    border-radius: 2px;
-    background: var(--color-accent);
-    flex-shrink: 0;
-  }
-  h2 {
-    margin: 0 0 4px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-  }
-  .head-text p {
-    margin: 0;
-    font-size: var(--fs-xs);
-    line-height: 1.55;
-    color: var(--color-subtext);
-    max-width: 64ch;
-  }
-
-  /* ── Cartes ────────────────────────────────────────────────────────────── */
-  .card {
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .card-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    color: var(--color-subtext);
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    padding: 6px 11px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    transition: all calc(0.12s * var(--motion-scale, 1));
-  }
-  .btn:hover:not(:disabled) {
-    border-color: var(--color-subtext);
-  }
-  .btn--ghost {
-    background: transparent;
-    color: var(--color-subtext);
-  }
-  :global(.ico) {
-    width: 14px;
-    height: 14px;
-    flex-shrink: 0;
-  }
-
-  /* ── Aperçu ────────────────────────────────────────────────────────────── */
-  .fp-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
+  .fp-rows { display: flex; flex-direction: column; gap: var(--sp-3); }
   .fp-row {
     display: flex;
     align-items: baseline;
-    gap: 10px;
-    padding: 7px 10px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
+    gap: var(--sp-5);
+    padding: var(--sp-3) var(--sp-5);
+    border-radius: var(--r-ctl);
+    background: var(--color-field);
+    border: 1px solid var(--color-border2);
   }
-  .fp-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    color: var(--color-subtext);
-    flex-shrink: 0;
-    width: 36px;
-  }
-  .fp-name {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    word-break: break-all;
-  }
-
-  /* ── Grille de réglages ────────────────────────────────────────────────── */
-  .format-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 10px;
-  }
-  .format-card {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 14px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-panel);
-    transition: border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .format-card:hover {
-    border-color: color-mix(in srgb, var(--color-subtext) 55%, var(--color-border));
-  }
-  .format-card-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  :global(.format-card-icon) {
-    color: var(--color-subtext);
-  }
-  .format-card-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    color: var(--color-subtext);
-  }
-  .format-card-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .opt-pill {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    padding: 3px 10px;
-    border-radius: 999px;
-    cursor: pointer;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-subtext);
-    white-space: nowrap;
-    transition: all calc(0.12s * var(--motion-scale, 1));
-  }
-  .opt-pill:hover {
-    color: var(--color-text);
-  }
-  .opt-pill--active {
-    color: var(--color-text);
-    background: var(--color-panel2);
-    border-color: var(--color-subtext);
-  }
-  .opt-pill:focus-visible,
-  .btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
+  .fp-label { flex-shrink: 0; width: 40px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .fp-name { font-size: var(--fs-sm); color: var(--color-text); word-break: break-all; }
 </style>

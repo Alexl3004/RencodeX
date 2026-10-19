@@ -3,7 +3,7 @@
 // la génération pure (testable sans Tauri).
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
-import { toasts } from "../app/toasts.svelte";
+import { appLog, appLogFail } from "../app/appLog";
 import type { EncodeSummary, FileResult } from "../types";
 import {
   VERIFY_EXPORT_MIME_LABEL, buildVerifyExport, verifyExportFilename, type VerifyExportFormat,
@@ -24,10 +24,10 @@ export async function saveVerifyExport(
     });
     if (!path) return false;
     await writeTextFile(path, content);
-    toasts.success(`Rapport de vérification exporté (${VERIFY_EXPORT_MIME_LABEL[format]})`, { duration: 3000 });
+    appLog(`Rapport de vérification exporté (${VERIFY_EXPORT_MIME_LABEL[format]}) : ${path}`, "success");
     return true;
   } catch (e) {
-    toasts.fail(e, { title: "Export du rapport impossible" });
+    appLogFail(e, "Export du rapport impossible");
     return false;
   }
 }

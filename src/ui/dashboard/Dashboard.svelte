@@ -6,12 +6,14 @@
   import { navMemory } from "$lib/stores/app/nav.svelte";
   import { BarChart3, Subtitles, History, FileVideo } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
+  import { Segmented } from "$components/base";
   import { onMount } from "svelte";
 
   import EncodageTab from "./EncodageTab.svelte";
   import HistoryTab from "./HistoryTab.svelte";
   import FilesTab from "./FilesTab.svelte";
   import ExtractionTab from "./ExtractionTab.svelte";
+  import DashEmpty from "./parts/DashEmpty.svelte";
 
   onMount(() => {
     stats.init();
@@ -174,17 +176,12 @@
   <div class="content-panel">
     <div class="period-bar">
       <span class="period-label">Période</span>
-      <div class="period-seg" role="group" aria-label="Période des statistiques">
-        {#each PERIODS as p (p.id)}
-          <button
-            type="button"
-            class="period-btn"
-            class:period-btn--active={period === p.id}
-            aria-pressed={period === p.id}
-            onclick={() => (period = p.id)}
-          >{p.label}</button>
-        {/each}
-      </div>
+      <Segmented
+        label="Période des statistiques"
+        options={PERIODS}
+        value={period}
+        onchange={(id) => (period = id)}
+      />
     </div>
 
     {#if stats.loaded && isFiltered && (
@@ -192,10 +189,10 @@
       (activeSection === "fichiers" && periodRows.length === 0) ||
       ((activeSection === "encodage" || activeSection === "historique") && !hasData)
     )}
-      <div class="period-empty">
-        <span class="period-empty-label">Aucune donnée sur cette période</span>
-        <span class="period-empty-sub">Rien n'a été enregistré sur les {periodLabel.toLowerCase()} écoulés. Choisis « Tout » pour voir l'historique complet.</span>
-      </div>
+      <DashEmpty
+        label="Aucune donnée sur cette période"
+        sub="Rien n'a été enregistré sur les {periodLabel.toLowerCase()} écoulés. Choisis « Tout » pour voir l'historique complet."
+      />
     {:else if activeSection === "encodage"}
       <EncodageTab
         loaded={stats.loaded}
@@ -238,29 +235,27 @@
     <!-- Réinitialiser les stats -->
     <div class="content-reset-bar">
       <Popover positioning={{ placement: "top-start" }}>
-        <Popover.Trigger class="reset-btn">
+        <Popover.Trigger class="btn btn-secondary btn-sm">
           Réinitialiser les statistiques
         </Popover.Trigger>
         <Portal>
           <Popover.Positioner>
             <Popover.Content
-              class="w-56 p-3 rounded-[var(--radius-md)] shadow-xl"
-              style="background:var(--color-panel); border:1px solid var(--color-border);"
+              class="w-56 p-3 rounded-md shadow-menu bg-panel border border-border"
             >
               <Popover.Description
-                class="text-[length:var(--fs-xs)] leading-snug"
-                style="color:var(--color-text);"
+                class="text-meta leading-snug text-text"
               >
                 Réinitialiser toutes les statistiques cumulées ?
               </Popover.Description>
               <div class="flex gap-2 mt-3">
                 <Popover.CloseTrigger
                   onclick={() => stats.reset()}
-                  class="btn btn-danger flex-1 justify-center font-mono text-[length:var(--fs-2xs)]"
+                  class="btn btn-danger btn-sm flex-1"
                   >Confirmer</Popover.CloseTrigger
                 >
                 <Popover.CloseTrigger
-                  class="btn btn-secondary flex-1 justify-center font-mono text-[length:var(--fs-2xs)]"
+                  class="btn btn-secondary btn-sm flex-1"
                   >Annuler</Popover.CloseTrigger
                 >
               </div>
@@ -298,7 +293,6 @@
   }
   .sidebar-title {
     display: block;
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-md);
     font-weight: 600;
     color: var(--color-text);
@@ -306,7 +300,6 @@
   }
   .sidebar-sub {
     display: block;
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
     margin-top: 2px;
@@ -359,7 +352,6 @@
     min-width: 0;
   }
   .nav-item-label {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
@@ -371,7 +363,6 @@
     color: var(--color-text);
   }
   .nav-item-desc {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     color: var(--color-subtext2);
     white-space: nowrap;
@@ -395,7 +386,6 @@
     opacity: 0.6;
   }
   .nav-group-label {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext2);
@@ -429,56 +419,8 @@
     flex-shrink: 0;
   }
   .period-label {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
-  }
-  .period-seg {
-    display: inline-flex;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  .period-btn {
-    padding: 4px 12px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    transition: background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
-  }
-  .period-btn + .period-btn {
-    border-left: 1px solid var(--color-border);
-  }
-  .period-btn:hover {
-    color: var(--color-text);
-  }
-  .period-btn--active {
-    color: var(--color-text);
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-  }
-  .period-empty {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 48px 32px;
-    text-align: center;
-  }
-  .period-empty-label {
-    font-size: var(--fs-md);
-    font-weight: 500;
-    color: var(--color-text);
-  }
-  .period-empty-sub {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    max-width: 320px;
-    line-height: 1.5;
   }
   .content-reset-bar {
     margin-top: auto;
@@ -488,27 +430,6 @@
     align-items: center;
     flex-shrink: 0;
   }
-  :global(.reset-btn) {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 12px;
-    font-size: var(--fs-xs);
-    font-family: var(--font-mono), monospace;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: transparent;
-    color: var(--color-subtext2);
-    cursor: pointer;
-    transition:
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      color calc(0.12s * var(--motion-scale, 1));
-  }
-  :global(.reset-btn:hover) {
-    border-color: var(--color-danger);
-    color: var(--color-danger);
-  }
-
   /* ── Layout narrow (petite fenêtre) ── */
   @container (max-width: 380px) {
     .page-root:not(.page-root--horizontal) {

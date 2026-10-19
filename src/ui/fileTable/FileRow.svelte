@@ -1,4 +1,19 @@
+<script module lang="ts">
+  // Apparition progressive : les lignes montées dans le même lot (ajout de fichiers, scan d'un dossier)
+  // reçoivent un rang croissant → délai d'animation décalé. Le compteur repart à 0 au lot suivant.
+  let batchRank = 0;
+  let batchTimer: ReturnType<typeof setTimeout> | undefined;
+  function nextRank(): number {
+    const r = batchRank++;
+    clearTimeout(batchTimer);
+    batchTimer = setTimeout(() => { batchRank = 0; }, 120);
+    return r;
+  }
+</script>
+
 <script lang="ts">
+  import { Badge } from "$components/base";
+  import Num from "$components/Num.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import type { AppFile } from "$lib/stores/types";
@@ -23,9 +38,7 @@
   import InlineRename from "./InlineRename.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { fileEditParts, fileEditTitle } from "$lib/stores/encoding/fileEdits";
-  import { AlertTriangle, CircleCheck, SlidersHorizontal, FolderOpen, RotateCcw, ChevronRight } from "@lucide/svelte";
-  import { invoke } from "@tauri-apps/api/core";
-  import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
+  import { AlertTriangle, CircleCheck, SlidersHorizontal, ChevronRight } from "@lucide/svelte";
   import { isStateSelectable } from "$lib/fileTable/selection";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { dotPulse } from "ldrs";
@@ -60,6 +73,8 @@
     oncommitrename: (value: string) => void;
     oncancelrename: () => void;
   };
+  const rank = nextRank();
+
   let {
     file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
     reorderable, editing, expanded, ontoggleexpand, showSize, showAudio, showSubs, showTime, showPreset,
@@ -98,23 +113,6 @@
     if (m > 0) return `${m}m${String(s).padStart(2, "0")}`;
     return `${s}s`;
   }
-  // ── Actions au survol (fin du nom) ──────────────────────────────────────────
-  let canReveal = $derived(file.status === "done" && !!file.result?.path);
-  let canRetry = $derived(isRetryable(file));
-  let showRowActions = $derived(!editing && (canReveal || canRetry));
-  async function revealOutput(e: MouseEvent) {
-    e.stopPropagation();
-    const out = file.result?.path;
-    if (!out) return;
-    try { await invoke("reveal_in_explorer", { path: out }); }
-    catch (err) { console.error("reveal_in_explorer", err); }
-  }
-  function retryThis(e: MouseEvent) {
-    e.stopPropagation();
-    if (encoder.encoding) return;
-    encoder.retryFailed([file.path]);
-  }
-
   let durSecs = $derived(file.result?.duration_secs ?? file.duration_secs ?? 0);
 
   let isEncodeEligible = $derived(file.status === "ready");
@@ -163,6 +161,16 @@
     activeLangs(file, "subtitle", subSel, encoder.subOverrides[file.path], encoder.trackEdits[file.path]),
   );
 
+  // Actives d'abord, puis les langues exclues (grisées). Au-delà de LANG_MAX, le reste passe en « +N »
+  // (liste complète dans l'infobulle de la cellule).
+  const LANG_MAX = 4;
+  function orderLangs(all: string[], active: Set<string>) {
+    const sorted = [...all.filter((l) => active.has(l)), ...all.filter((l) => !active.has(l))];
+    return { shown: sorted.slice(0, LANG_MAX), extra: Math.max(0, sorted.length - LANG_MAX) };
+  }
+  let audioView = $derived(orderLangs(audioLangs, audioActive));
+  let subView = $derived(orderLangs(subLangs, subActive));
+
   let rowTitle = $derived(
     inSelMode
       ? isSelectable
@@ -173,6 +181,7 @@
 </script>
 
 <tr
+  style:--row-delay="{Math.min(rank, 40) * 35}ms"
   class="group transition-colors
     {isCurrentEncoding ? 'row-encoding' : ''}
     {isSelected ? 'row-selected' : ''}
@@ -189,6 +198,7 @@
   tabindex="0"
   data-file-path={file.path}
   onpointerdown={(e) => { if (canDrag) onarmdrag(e, file.path); }}
+  ondragstart={(e) => e.preventDefault()}
   oncontextmenu={(e) => onrowcontextmenu(e, file)}
   onclick={(e) => onrowclick(e, file)}
   ondblclick={(e) => onrowdblclick(e, file)}
@@ -231,8 +241,7 @@
         />
       {:else}
         <span
-          class="truncate font-mono block"
-          style="color: var(--color-text);"
+          class="truncate block file-name"
           title={file.output_name + file.output_ext}
         >
           {#if inSelMode && isEncodeSelected}
@@ -251,24 +260,6 @@
             <VerifyBadge report={file.result.verify} compact onopen={() => verifyReportUi.open(file.path)} />
           </span>
         {/if}
-        <!-- Actions rapides, visibles au survol de la ligne (ou au focus clavier). -->
-        {#if showRowActions}
-          <span class="row-actions">
-            {#if canReveal}
-              <button type="button" class="row-act" title="Afficher dans l'explorateur" aria-label="Afficher le fichier encodé dans l'explorateur"
-                onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={revealOutput}>
-                <FolderOpen class="w-3 h-3" aria-hidden="true" />
-              </button>
-            {/if}
-            {#if canRetry}
-              <button type="button" class="row-act" disabled={encoder.encoding}
-                title={encoder.encoding ? "Indisponible pendant un encodage" : "Réessayer ce fichier"} aria-label="Réessayer ce fichier"
-                onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} onclick={retryThis}>
-                <RotateCcw class="w-3 h-3" aria-hidden="true" />
-              </button>
-            {/if}
-          </span>
-        {/if}
       {/if}
     </div>
   </td>
@@ -281,14 +272,15 @@
 
   <!-- Audio -->
   {#if showAudio}
-    <td class="text-center font-mono" style="color: var(--color-subtext);">
+    <td class="text-center td-meta">
       {#if file.status === "analysing"}
         <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
       {:else}
-        <span class="cell-lang-grid" title={hasAudioOverride ? "Pistes personnalisées" : ""}>
-          {#each audioLangs as lang}
-            <span class="cell-lang-tag {audioActive.has(lang) ? 'cell-lang-tag--on' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
+        <span class="cell-lang-grid" title={`${audioLangs.map((l) => l.toUpperCase()).join(" · ")}${hasAudioOverride ? " — pistes personnalisées" : ""}`}>
+          {#each audioView.shown as lang}
+            <Badge tone={audioActive.has(lang) ? "on" : "off"}>{lang.toUpperCase()}</Badge>
           {/each}
+          {#if audioView.extra > 0}<Badge tone="off">+{audioView.extra}</Badge>{/if}
           {#if audioLangs.length === 0}<span>—</span>{/if}
           {#if hasAudioOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
         </span>
@@ -298,11 +290,12 @@
 
   <!-- Sous-titres -->
   {#if showSubs}
-    <td class="text-center font-mono" style="color: var(--color-subtext);">
-      <span class="cell-lang-grid" title={hasSubOverride ? "Pistes personnalisées" : ""}>
-        {#each subLangs as lang}
-          <span class="cell-lang-tag {subActive.has(lang) ? 'cell-lang-tag--sub' : 'cell-lang-tag--off'}">{lang.toUpperCase()}</span>
+    <td class="text-center td-meta">
+      <span class="cell-lang-grid" title={`${subLangs.map((l) => l.toUpperCase()).join(" · ")}${hasSubOverride ? " — pistes personnalisées" : ""}`}>
+        {#each subView.shown as lang}
+          <Badge tone={subActive.has(lang) ? "on" : "off"}>{lang.toUpperCase()}</Badge>
         {/each}
+        {#if subView.extra > 0}<Badge tone="off">+{subView.extra}</Badge>{/if}
         {#if subLangs.length === 0}<span>—</span>{/if}
         {#if hasSubOverride}<span class="cell-override-dot" title="Override actif">●</span>{/if}
       </span>
@@ -322,32 +315,31 @@
     <td class="text-center">
       <!-- Conteneur de requête : sous ~72 px, une pastille avec icône se réduit à l'icône (nom complet au survol). -->
       <div class="preset-cell">
-      <span
-        class="preset-pill"
-        class:preset-pill--own={presetCell.own}
-        class:preset-pill--missing={presetCell.missing}
-        class:preset-pill--icon={presetIcon !== null}
+      <Badge
+        tone={presetCell.missing ? "warn" : presetCell.own ? "on" : "default"}
+        class={presetIcon !== null ? "preset-pill preset-pill--icon" : "preset-pill"}
         title={`${presetCell.text} — ${presetCell.title}`}
       >
         {#if presetIcon}
           {@const PIcon = presetIcon.component}
-          <PIcon class="w-3 h-3 shrink-0" aria-hidden="true" />
-        {:else if presetCell.own}<SlidersHorizontal class="w-2.5 h-2.5 shrink-0" aria-hidden="true" />{/if}
+          <PIcon class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        {:else if presetCell.own}<SlidersHorizontal class="w-3 h-3 shrink-0" aria-hidden="true" />{/if}
         {#if presetCell.missing}<span aria-hidden="true">⚠</span>{/if}
         <span class="preset-pill-text">{presetCell.text}</span>
         {#if presetCell.own}<span class="sr-only">(préréglage propre à ce fichier)</span>{/if}
-      </span>
+      </Badge>
       </div>
     </td>
   {/if}
 
   <!-- Statut -->
   <td class="text-center td-status">
+    <div class="status-row">
     {#if isCurrentEncoding && encoder.progress}
       {@const pg = encoder.progress!}
       <div class="status-cell"><div class="status-stack">
-        <StatusPill tone="accent" spinner="line">
-          <span class="sr-only">{statusLabel} </span>{Math.round(pg.percent)}%
+        <StatusPill tone="accent" spinner="line" paused={encoder.paused}>
+          <span class="sr-only">{statusLabel} </span><Num value={Math.round(pg.percent)} suffix="%" />
           {#if pg.speed > 0 && pg.remaining_file > 0}
             <span class="status-eta" title={`Temps restant : ${formatTime(pg.remaining_file)}`}><span aria-hidden="true">·</span> {shortDuration(pg.remaining_file)}</span>
           {/if}
@@ -371,7 +363,7 @@
       >
         <!-- Une seule pastille « ✓ -75.8% » ; « Terminé » reste dans l'infobulle et pour les lecteurs d'écran. -->
         <StatusPill tone="success">
-          <CircleCheck class="status-check w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+          <CircleCheck class="status-check w-3 h-3 shrink-0" aria-hidden="true" />
           {#if gain === "—"}{statusLabel}{:else}<span class="sr-only">{statusLabel} </span>{gain}{/if}
           {#if file.result.encode_secs > 0}
             <span class="status-time"><span aria-hidden="true">·</span> <span class="sr-only">temps d'encodage </span><span class="time-full">{formatDuration(file.result.encode_secs)}</span><span class="time-short" aria-hidden="true">{shortDuration(file.result.encode_secs)}</span></span>
@@ -379,13 +371,10 @@
         </StatusPill>
         <QualityBadge metric={file.result.quality_metric} score={file.result.quality_score} />
         {#if file.result.size_guard}
-          <span class="size-guard-badge" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</span>
+          <Badge tone="warn" title={sizeGuardTooltip(file.result.size_guard)}>plus lourd</Badge>
         {/if}
         {#if file.video_copy}
-          <span
-            class="copy-done-badge"
-            title="Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal."
-          >copie</span>
+          <Badge title="Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal.">copie</Badge>
         {/if}
       </span>
       </div>
@@ -412,18 +401,18 @@
     {/if}
 
     {#if copyWarn}
-      <div class="flex flex-col items-center gap-0.5 mt-0.5 max-w-full min-w-0">
-        <span class="copy-warn-badge" title={copyWarn.title}>
+      <div class="min-w-0">
+        <Badge tone="warn" class="cursor-help max-w-full min-w-0" title={copyWarn.title}>
           <AlertTriangle class="w-2.5 h-2.5 shrink-0" />
           <span class="copy-warn-label">{copyWarn.label}</span>
-        </span>
+        </Badge>
       </div>
     {/if}
 
     {#if subStatus.label}
-      <div class="flex flex-col items-center gap-0.5 mt-0.5">
+      <div>
         <span
-          class="font-mono text-[length:var(--fs-2xs)] {subStatus.color} inline-flex items-center gap-0.5"
+          class="text-body {subStatus.color} inline-flex items-center gap-0.5"
         >
           {#if file.sub_extract_status === "done"}
             <CircleCheck class="w-2.5 h-2.5" />
@@ -434,17 +423,19 @@
         </span>
       </div>
     {/if}
+    </div>
   </td>
 </tr>
 
 <style>
   /* ── Entrée des lignes ── */
   @keyframes row-in {
-    from { opacity: 0; transform: translateY(-3px); }
+    from { opacity: 0; transform: translateY(-6px); }
     to   { opacity: 1; transform: translateY(0); }
   }
   :global(tbody) tr {
-    animation: row-in calc(0.16s * var(--motion-scale, 1)) ease-out both;
+    animation: row-in calc(0.26s * var(--motion-scale, 1)) ease-out both;
+    animation-delay: calc(var(--row-delay, 0ms) * var(--motion-scale, 1));
     height: var(--row-h, 44px);
     max-height: var(--row-h, 44px);
     /* Empêche la sélection de texte au Shift+clic / double-clic */
@@ -453,8 +444,8 @@
   :global(tbody) td {
     overflow: hidden;
     white-space: nowrap;
-    padding-top: 3px;
-    padding-bottom: 3px;
+    padding-top: 0;
+    padding-bottom: 0;
     border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
     transition: background calc(0.12s * var(--motion-scale, 1));
   }
@@ -474,6 +465,8 @@
   }
 
   /* ── Colonne nom ── */
+  .file-name { color: var(--color-text); font-size: var(--fs-md); }
+  .td-meta { color: var(--color-subtext); }
   .td-name {
     max-width: 0;
     overflow: hidden;
@@ -501,20 +494,6 @@
   }
   .chevron:hover { color: var(--color-text); background: var(--color-panel2); }
   .chevron--open { transform: rotate(90deg); color: var(--color-accent); }
-  /* Actions rapides : n'occupent de place qu'au survol / focus de la ligne. */
-  .row-actions { display: none; flex: 0 0 auto; align-items: center; gap: 2px; margin-left: 2px; }
-  :global(tbody) tr:hover .row-actions,
-  :global(tbody) tr:focus-within .row-actions { display: inline-flex; }
-  .row-act {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 20px; height: 20px; padding: 0; cursor: pointer;
-    border: 1px solid transparent; border-radius: var(--radius-sm, 6px);
-    background: transparent; color: var(--color-subtext);
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
-  }
-  .row-act:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 14%, transparent); color: var(--color-accent); }
-  .row-act:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-  .row-act:disabled { opacity: 0.4; cursor: not-allowed; }
   .override-dot {
     display: inline-block;
     width: 5px;
@@ -608,102 +587,41 @@
   /* ── Cellules ── */
   .num {
     text-align: center;
-    font-family: var(--font-mono), monospace;
     font-variant-numeric: tabular-nums;
     color: var(--color-subtext);
   }
 
-  /* Tags langue */
+  /* Langues : 2 lignes maximum, le reste est coupé (liste complète dans l'infobulle). */
   .cell-lang-grid {
-    display: grid;
-    grid-template-columns: repeat(2, auto);
-    gap: 2px;
-    justify-content: center;
-    justify-items: center;
-    max-height: calc(2 * (1.4em + 4px) + 2px); /* 2 lignes de tags */
-    overflow: hidden;
+    display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center;
+    gap: 2px 3px; max-height: 38px; overflow: hidden;
   }
-  .cell-lang-tag {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    padding: 1px 5px;
-    border-radius: var(--radius-xs, 4px);
-    border: 1px solid transparent;
-    line-height: 1.4;
-    white-space: nowrap;
-  }
-  .cell-lang-tag--off {
-    color: var(--color-subtext2);
-    background: color-mix(in srgb, var(--color-border) 35%, transparent);
-    opacity: 0.55;
-  }
-  .cell-lang-tag--on {
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
-    color: var(--color-accent);
-  }
-  .cell-lang-tag--sub {
-    background: color-mix(in srgb, var(--color-success) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-success) 28%, transparent);
-    color: var(--color-success);
-  }
-  /* Préréglage : discret quand il vient du réglage global, accentué quand il est propre au fichier */
-  .preset-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    max-width: 100%;
-    padding: 1px 7px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--color-border) 25%, transparent);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.4;
-    white-space: nowrap;
-    color: var(--color-subtext);
-  }
-  .preset-pill-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .cell-lang-grid > :global(.badge) { height: 18px; padding: 0 5px; flex-shrink: 0; }
+  :global(.preset-pill) { max-width: 100%; }
+  .preset-pill-text { overflow: hidden; text-overflow: ellipsis; }
   .preset-cell { container-type: inline-size; display: flex; justify-content: center; min-width: 0; }
   @container (max-width: 72px) {
-    .preset-pill--icon .preset-pill-text { display: none; }
-    .preset-pill--icon { padding: 2px 5px; }
-  }
-  .preset-pill--own {
-    font-weight: 600;
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
-  .preset-pill--missing {
-    color: var(--color-warning);
-    border-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
+    :global(.preset-pill--icon) .preset-pill-text { display: none; }
+    :global(.preset-pill--icon) { padding: 0 5px; }
   }
   .cell-override-dot {
     font-size: var(--fs-2xs);
     color: var(--color-warning);
     line-height: 1;
-    align-self: flex-start;
-    margin-top: 2px;
+    align-self: center;
   }
 
   /* Statut */
   .td-status { white-space: nowrap; }
+  .status-row { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; overflow: hidden; }
   .fail-summary {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    margin-top: 3px;
-    max-width: 220px;
-    margin-inline: auto;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
+    gap: 4px;
+    max-width: 200px;
+    min-width: 0;
+    font-size: var(--fs-sm);
     line-height: 1.2;
     color: var(--color-danger);
     cursor: help;
@@ -720,10 +638,10 @@
      colonne Statut est étroite (fenêtre réduite) au lieu d'être rognés par `td { overflow: hidden }`. */
   .status-inline {
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: center;
-    gap: 3px 6px;
+    gap: 6px;
     max-width: 100%;
   }
   /* Temps d'encodage dans la pastille : même ligne que le gain, un ton plus discret. */
@@ -739,30 +657,6 @@
     .status-cell :global(.status-check) { display: none; }
   }
   .status-time { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
-  .copy-done-badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.4;
-    padding: 0 6px;
-    border-radius: 999px;
-    border: 1px solid var(--color-border);
-    background: var(--color-panel);
-    color: var(--color-subtext);
-    white-space: nowrap;
-    cursor: help;
-  }
-  .size-guard-badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.4;
-    padding: 0 6px;
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border));
-    background: color-mix(in srgb, var(--color-warning) 10%, var(--color-panel));
-    color: var(--color-warning);
-    white-space: nowrap;
-    cursor: help;
-  }
   .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   @container (max-width: 90px) { .status-eta { display: none; } }
   .prog-bar-wrap {
@@ -778,18 +672,6 @@
     background: var(--color-accent);
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
-  }
-  .copy-warn-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    color: var(--color-warning);
-    cursor: help;
-    max-width: 100%;
-    min-width: 0;
   }
   .copy-warn-label {
     min-width: 0;

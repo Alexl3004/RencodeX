@@ -11,7 +11,7 @@
 
 <div class="control-panel">
   <div class="control-header">
-    <Zap class="w-3.5 h-3.5" style="color: var(--color-accent)" />
+    <Zap class="w-3.5 h-3.5 text-accent" />
     <span class="control-title">Contrôle encodage</span>
     <span class="control-badge badge-encoding">EN COURS</span>
   </div>

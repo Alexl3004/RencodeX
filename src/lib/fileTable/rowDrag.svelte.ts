@@ -63,6 +63,8 @@ export class RowDragController {
   }
 
   #onMove = (e: PointerEvent) => {
+    // Bouton relâché hors de la fenêtre (pointerup perdu) : on termine proprement au lieu de rester « collé ».
+    if (e.buttons === 0) { this.#end(); return; }
     if (!this.active) {
       if (!this.#pendingPath) return;
       if (Math.hypot(e.clientX - this.#startX, e.clientY - this.#startY) < DRAG_THRESHOLD) return;

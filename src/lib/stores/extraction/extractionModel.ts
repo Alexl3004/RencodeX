@@ -77,7 +77,7 @@ export function trackBadges(t: PlanTrack): string[] {
   return out;
 }
 
-/** Phrase de résumé final (toast / en-tête du résultat). */
+/** Phrase de résumé final (journal / en-tête du résultat). */
 export function summaryText(s: ExtractSummary): string {
   if (s.cancelled) return `Annulé — ${s.ok} sous-titre${s.ok > 1 ? "s" : ""} déjà extrait${s.ok > 1 ? "s" : ""}`;
   const parts = [`${s.ok} extrait${s.ok > 1 ? "s" : ""}`];

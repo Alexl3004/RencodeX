@@ -8,12 +8,12 @@ import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming
 import type { AppFile, NamingOptions, MediaKind } from "./types";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
-import { toasts } from "./app/toasts.svelte";
+import { setAppLogSink } from "./app/appLog";
 import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/sessionHistory";
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
 // Colle les trois stores ensemble et expose l'API publique utilisée par les
-// composants Svelte. Gère aussi init, outputDir, navLayout, reset, clearSession.
+// composants Svelte. Gère aussi init, outputDir, reset, clearSession.
 
 type FfmpegCheckResult = {
   path: string;
@@ -24,7 +24,6 @@ type FfmpegCheckResult = {
 
 function createEncoder() {
   let outputDir        = $state("");
-  let navLayout        = $state<"vertical" | "horizontal">("vertical");
   let innerNavLayout   = $state<"vertical" | "horizontal">("vertical");
   let outputDirPresets = $state<string[]>([]);
   // Dossier de sortie par défaut choisi par l'utilisateur (persisté), utilisé
@@ -36,6 +35,8 @@ function createEncoder() {
 
   // Câble le logger des fichiers sur le log de l'encodage
   filesStore.setLogger((msg, level) => encodingStore.log(msg, level));
+  // Journal accessible aux modules qui n'importent pas le store d'encodage (voir appLog.ts)
+  setAppLogSink((msg, level, detail) => encodingStore.log(msg, level, detail));
 
   // ─── Init ─────────────────────────────────────────────────────────────────
 
@@ -58,7 +59,6 @@ function createEncoder() {
           ? `Encodage interrompu lors de la dernière session — fichier partiel supprimé : « ${rec.name} »`
           : `Encodage interrompu lors de la dernière session — impossible de supprimer le fichier partiel « ${rec.path} », supprimez-le manuellement`;
         encodingStore.log(`⚠️ ${msg}`, "warn");
-        toasts.warn(msg);
       }
     } catch (e) {
       encodingStore.log(`Vérification post-crash impossible : ${e}`, "warn");
@@ -115,7 +115,6 @@ function createEncoder() {
   async function loadDirConfig() {
     try {
       const cfg = await invoke<Record<string, any>>("load_config");
-      if (cfg.nav_layout)       navLayout      = cfg.nav_layout as "vertical" | "horizontal";
       if (cfg.inner_nav_layout) innerNavLayout = cfg.inner_nav_layout as "vertical" | "horizontal";
       const g = (snake: string, camel: string) => cfg[snake] ?? cfg[camel];
       outputDirPresets =
@@ -144,7 +143,6 @@ function createEncoder() {
       if (res.fell_back && res.configured_path) {
         const msg = `Dossier de sortie par défaut introuvable (« ${res.configured_path} ») — repli sur Téléchargements`;
         encodingStore.log(`⚠️ ${msg}`, "warn");
-        toasts.warn(msg);
       }
       return res.path;
     } catch {
@@ -168,8 +166,7 @@ function createEncoder() {
         "info",
       );
     } catch (e) {
-      encodingStore.log(`Erreur sauvegarde du dossier par défaut : ${e}`, "error");
-      toasts.error("Impossible d'enregistrer le dossier de sortie par défaut");
+      encodingStore.log(`Impossible d'enregistrer le dossier de sortie par défaut : ${e}`, "error");
     }
   }
 
@@ -400,6 +397,8 @@ function createEncoder() {
   }
 
   function clearSession() {
+    // Jamais pendant un encodage / une extraction : la file en cours serait perdue.
+    if (encodingStore.encoding || extraction.running) return;
     filesStore.clearSession();
     encodingStore.clearSummary();
     encodingStore.clearLogs();
@@ -427,8 +426,6 @@ function createEncoder() {
     get defaultOutputDir() { return defaultOutputDir; },
     setDefaultOutputDir,
     resetOutputDirToDefault: async () => { outputDir = await resolveStartupOutputDir(); },
-    get navLayout()        { return navLayout; },
-    set navLayout(v: "vertical" | "horizontal") { navLayout = v; },
     get innerNavLayout()   { return innerNavLayout; },
     get selectedDetailPath() { return selectedDetailPath; },
     setDetailFile(path: string | null) { selectedDetailPath = path === selectedDetailPath ? null : path; },
@@ -503,6 +500,7 @@ function createEncoder() {
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
     filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
     reorderFiles:              filesStore.reorderFiles,
+    setFileOrder:              filesStore.setFileOrder,
     // Réordonnancement pendant l'encodage : distinct de `reorderFiles` (qui
     // ne fait que réordonner le tableau local) — celui-ci répercute aussi le
     // déplacement dans la file d'attente côté backend Rust, seul endroit qui
@@ -543,6 +541,7 @@ function createEncoder() {
     /** Ré-encode un fichier déjà encodé avec un autre CRF / préréglage (rapport de vérification). */
     reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeFile(outputDir, path, opts),
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),
+    previewJobs:              () => encodingStore.previewJobs(outputDir),
     cancelEncoding:           () => encodingStore.cancelEncoding(),
     pauseEncoding:            () => encodingStore.pauseEncoding(),
     resumeEncoding:           () => encodingStore.resumeEncoding(),

@@ -8,21 +8,20 @@
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { sidebar } from "$lib/stores/app/sidebar.svelte";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
   import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
 
-  // ─── Étape 6 : modale raccourcis ─────────────────────────────────────────
-  import ShortcutsModal from "$components/modals/ShortcutsModal.svelte";
+  // ─── Palette de commandes ─────────────────────────────────────────
+  import CommandPalette from "$components/CommandPalette.svelte";
 
   // ─── Props ────────────────────────────────────────────────────────────────
   // Référence au composant TopBar, bindée depuis +page.svelte.
   let { topbar }: { topbar: { activeTab: string; TABS: { id: string }[] } | null } = $props();
 
-  // ─── État : modale raccourcis ─────────────────────────────────────────────
-  let showShortcuts = $state(false);
+  // ─── État : palette de commandes ─────────────────────────────────────────────
+  let showPalette = $state(false);
 
   // ─── Étape 4 — Pickers déplacés ici (Option A) ───────────────────────────
   // pickFiles et pickFolder vivaient dans FileToolbar.svelte.
@@ -110,7 +109,7 @@
   }
 
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
-    "toggle-modal":   () => { showShortcuts = !showShortcuts; },
+    "command-palette": () => { showPalette = !showPalette; },
     "toggle-sidebar": () => {
       // Sans effet en navigation interne horizontale (plus de barre latérale).
       if (encoder.innerNavLayout !== "vertical") return false;
@@ -151,19 +150,29 @@
       const mode = encoder.assignMode;
       if (mode === "profiles") {
         encoder.setAssignMode("rules");
-        toasts.info("Préréglage : règles selon la source", { duration: 2000 });
+        encoder.log("Préréglage : règles selon la source", "info");
         return;
       }
       const idx = mode === "rules" ? -1 : presets.findIndex((p) => p.id === encoder.activePresetId);
       if (mode === "none" && idx === presets.length - 1) {
         encoder.setAssignMode("profiles");
-        toasts.info("Préréglage : profils par type de contenu", { duration: 2000 });
+        encoder.log("Préréglage : profils par type de contenu", "info");
         return;
       }
       const next = presets[idx + 1]; // « règles » (idx -1) ou « Personnalisé » → 1er préréglage
       encoder.applyPreset(next.id);
       encoder.setAssignMode("none");
-      toasts.info(`Préréglage : ${next.label}`, { duration: 2000 });
+      encoder.log(`Préréglage : ${next.label}`, "info");
+    },
+    "cycle-output":   () => {
+      // Parcourt les dossiers de sortie prédéfinis (verrouillé pendant l'encodage, comme le bouton).
+      if (encoder.encoding) return false;
+      const dirs = encoder.outputDirPresets;
+      if (dirs.length === 0) return false;
+      const idx = dirs.indexOf(encoder.outputDir); // -1 (dossier personnalisé) → 1er prédéfini
+      const next = dirs[(idx + 1) % dirs.length];
+      encoder.outputDir = next;
+      encoder.log(`Dossier de sortie : ${next}`, "info");
     },
     "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
     "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },
@@ -194,12 +203,12 @@
       // Sans effet (touche non consommée) quand il n'y a rien à annuler ou pendant un encodage.
       const label = encoder.undo();
       if (label === null) return false;
-      toasts.info(`Annulé : ${label}`, { duration: 3000, action: { label: "Rétablir", onClick: () => { encoder.redo(); } } });
+      encoder.log(`Annulé : ${label}`, "info");
     },
     "redo": () => {
       const label = encoder.redo();
       if (label === null) return false;
-      toasts.info(`Rétabli : ${label}`, { duration: 3000, action: { label: "Annuler", onClick: () => { encoder.undo(); } } });
+      encoder.log(`Rétabli : ${label}`, "info");
     },
     "file-info":      () => fileAction("file-info"),
     "file-thumbnail": () => fileAction("file-thumbnail"),
@@ -232,14 +241,12 @@
 
     for (const s of shortcutsStore.shortcuts) {
       if (!bindingEquals(s.binding, pressed)) continue;
-      // Modale ouverte : seul le toggle reste actif (Échap géré dans la modale)
-      if (showShortcuts && s.id !== "toggle-modal") return;
+      // Palette ouverte : seule la touche de la palette (fermeture) reste active ; le reste est géré par la palette.
+      if (showPalette && s.id !== "command-palette") return;
       if (ACTIONS[s.id]() === false) return;
       e.preventDefault();
       return;
     }
-
-    if (showShortcuts) return;
 
     // ── Non configurables ──────────────────────────────────────────────────
     // Ctrl+Y : alias fixe de « Rétablir » (Windows)
@@ -278,7 +285,7 @@
   }
 
   function handleSearchKey(e: KeyboardEvent) {
-    if (shortcutsStore.capturing || showShortcuts) return;
+    if (shortcutsStore.capturing) return;
     const def = shortcutsStore.shortcuts.find((x) => x.id === "focus-search");
     if (!def) return;
     const b = def.binding;
@@ -290,6 +297,18 @@
     e.preventDefault();
     e.stopPropagation();
     focusSearch();
+  }
+
+  // Palette de commandes : capture, pour fonctionner aussi depuis un champ de saisie (touche avec Ctrl/Alt).
+  function handlePaletteKey(e: KeyboardEvent) {
+    if (shortcutsStore.capturing) return;
+    const def = shortcutsStore.shortcuts.find((x) => x.id === "command-palette");
+    if (!def || !(def.binding.ctrl || def.binding.alt)) return;
+    const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
+    if (!bindingEquals(def.binding, pressed)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    showPalette = !showPalette;
   }
 
   function focusSearch() {
@@ -307,27 +326,25 @@
     ACTIONS[id]?.();
   }
 
-  function toggleModal() { showShortcuts = !showShortcuts; }
-
   onMount(() => {
     window.addEventListener("keydown", handleSearchKey, true);
+    window.addEventListener("keydown", handlePaletteKey, true);
     window.addEventListener("keydown", handleKeydown);
-    window.addEventListener("shortcut:toggle-modal", toggleModal);
     window.addEventListener("app:run-shortcut", onRunShortcut);
   });
 
   // Même référence de fonction qu'à l'ajout → le retrait fonctionne réellement
   onDestroy(() => {
     window.removeEventListener("keydown", handleSearchKey, true);
+    window.removeEventListener("keydown", handlePaletteKey, true);
     window.removeEventListener("keydown", handleKeydown);
-    window.removeEventListener("shortcut:toggle-modal", toggleModal);
     window.removeEventListener("app:run-shortcut", onRunShortcut);
   });
 </script>
 
 <!--
-  Ce composant ne rend rien visuellement hormis la modale raccourcis.
+  Ce composant ne rend rien visuellement hormis la palette de commandes.
 -->
-{#if showShortcuts}
-  <ShortcutsModal onclose={() => (showShortcuts = false)} />
+{#if showPalette}
+  <CommandPalette onclose={() => (showPalette = false)} />
 {/if}

@@ -1,6 +1,7 @@
 <!-- TourOverlay.svelte — visite guidée : met un élément en surbrillance et affiche une bulle
      d'explication. Les étapes sont dans `tourModel.ts`, l'état dans `tour.svelte.ts`. -->
 <script lang="ts">
+  import { Button } from "$components/base";
   import { tick, untrack } from "svelte";
   import { tour } from "$lib/stores/app/tour.svelte";
   import { tourSelector, computePlacement, spotlightRect, type Placement, type Rect } from "$lib/stores/app/tourModel";
@@ -94,11 +95,11 @@
       <button type="button" class="link" onclick={() => tour.close()}>Passer la visite</button>
       <span class="spacer"></span>
       {#if !tour.isFirst}
-        <button type="button" class="btn btn-secondary" onclick={() => tour.back()}><ChevronLeft class="w-3.5 h-3.5" /> Précédent</button>
+        <Button variant="secondary" onclick={() => tour.back()}><ChevronLeft class="w-3.5 h-3.5" /> Précédent</Button>
       {/if}
-      <button type="button" class="btn btn-primary" bind:this={nextBtn} onclick={() => tour.next()}>
+      <Button variant="primary" bind:el={nextBtn} onclick={() => tour.next()}>
         {tour.isLast ? "Terminer" : "Suivant"}{#if !tour.isLast}<ChevronRight class="w-3.5 h-3.5" />{/if}
-      </button>
+      </Button>
     </div>
   </div>
 {/if}
@@ -137,7 +138,6 @@
   .spacer { flex: 1; }
   .link { background: none; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; text-decoration: underline; }
   .link:hover { color: var(--color-text); }
-  .btn { display: inline-flex; align-items: center; gap: 4px; }
 
   /* Flèche : petit carré tourné sur le bord de la bulle tourné vers l'élément visé. */
   .arrow {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { FolderInput, FolderOpen, Check, X, Star } from "@lucide/svelte";
+  import { listAnimate } from "$lib/actions/listAnimate";
+  import Num from "$components/Num.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   let {
@@ -93,11 +95,11 @@
   <div class="card">
     <h3 class="card-title">
       Chemins enregistrés
-      {#if presets.length > 0}<span class="count">{presets.length}</span>{/if}
+      {#if presets.length > 0}<span class="count"><Num value={presets.length} /></span>{/if}
     </h3>
     {#if presets.length > 0}
-      <ul class="preset-list" aria-label="Chemins prédéfinis">
-        {#each presets as preset}
+      <ul class="preset-list" aria-label="Chemins prédéfinis" use:listAnimate>
+        {#each [...new Set(presets)] as preset (preset)}
           {@const isDefault = preset === defaultPath}
           <li class="preset-row" class:preset-row--default={isDefault}>
             <button
@@ -185,7 +187,7 @@
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
     border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
   }
 
   .empty { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 18px; font-size: var(--fs-xs); color: var(--color-subtext); border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }

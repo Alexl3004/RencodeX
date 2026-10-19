@@ -333,7 +333,7 @@
     color: var(--color-success);
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-success) 22%, transparent);
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     padding: 2px 7px;
   }
 
@@ -549,7 +549,7 @@
     border-radius: var(--radius-sm);
   }
 
-  .skel-badge { width: 48px; height: 20px; border-radius: 999px; }
+  .skel-badge { width: 48px; height: 20px; border-radius: var(--r-ctl); }
   .skel-row   { height: 38px; }
   .skel-btn   { height: 36px; }
 

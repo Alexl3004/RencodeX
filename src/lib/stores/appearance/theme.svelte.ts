@@ -1,15 +1,14 @@
 // Svelte 5 runes-based theme store
 
-const DEFAULT_ACCENT_DARK  = "#b8adad";
-const DEFAULT_BG_DARK      = "#212121";
-const DEFAULT_ACCENT_LIGHT = "#2f74ad";
-const DEFAULT_BG_LIGHT     = "#f0f0f0";
+// Palette « Explorateur Windows 11 » : gris neutres, accent discret (pas de couleur vive).
+const DEFAULT_ACCENT = "#cccccc";
+const DEFAULT_BG     = "#1f1f1f";
 
 // Anciennes valeurs par défaut (violet). Si elles sont encore enregistrées, on
 // considère que l'utilisateur n'a rien personnalisé et on applique le nouveau
 // thème. Les couleurs choisies volontairement sont conservées.
-const LEGACY_DEFAULT_ACCENTS = ["#7c6af7", "#5b4bd6", "#6b93b8", "#c5c8cd", "#3f6a94", "#3a7cb5"];
-const LEGACY_DEFAULT_BGS     = ["#14151b", "#f4f5f9", "#1c1d1f", "#f3f4f6", "#303030"];
+const LEGACY_DEFAULT_ACCENTS = ["#7c6af7", "#5b4bd6", "#6b93b8", "#c5c8cd", "#3f6a94", "#3a7cb5", "#b8adad", "#4cc2ff"];
+const LEGACY_DEFAULT_BGS     = ["#14151b", "#f4f5f9", "#1c1d1f", "#f3f4f6", "#303030", "#212121", "#1c1f24"];
 
 const ACCENT_STORAGE_KEY = "accentColor";
 const BG_STORAGE_KEY     = "bgColor";
@@ -24,23 +23,13 @@ export type ThemeCombo = {
 };
 
 export const DARK_COMBOS: ThemeCombo[] = [
-  { id: "default",  label: "Default",  bg: "#212121", accent: "#b8adad", dark: true },
+  { id: "default",  label: "Default",  bg: "#1f1f1f", accent: "#cccccc", dark: true },
   { id: "classic",  label: "Classic",  bg: "#1d1d1d", accent: "#b5524d", dark: true },
   { id: "midnight", label: "Midnight", bg: "#0f1319", accent: "#5b87b5", dark: true },
   { id: "forest",   label: "Forest",   bg: "#141915", accent: "#5f9573", dark: true },
   { id: "crimson",  label: "Crimson",  bg: "#1a1415", accent: "#b05a5a", dark: true },
   { id: "violet",   label: "Violet",   bg: "#15131a", accent: "#8f78ad", dark: true },
   { id: "slate",    label: "Slate",    bg: "#15191e", accent: "#6f8a9f", dark: true },
-];
-
-export const LIGHT_COMBOS: ThemeCombo[] = [
-  { id: "default-light", label: "Default", bg: "#f0f0f0", accent: "#2f74ad", dark: false },
-  { id: "paper",   label: "Paper",   bg: "#f5f4f2", accent: "#a94442", dark: false },
-  { id: "stone",   label: "Stone",   bg: "#efede9", accent: "#3f7a55", dark: false },
-  { id: "sky",     label: "Sky",     bg: "#eef2f7", accent: "#386c9c", dark: false },
-  { id: "rose",    label: "Rose",    bg: "#f8f0f0", accent: "#a5423d", dark: false },
-  { id: "sage",    label: "Sage",    bg: "#eff2ee", accent: "#4a7458", dark: false },
-  { id: "sand",    label: "Sand",    bg: "#f7f4ee", accent: "#94702a", dark: false },
 ];
 
 /** Assombrit une couleur hex de `amount` (0-1). */
@@ -85,151 +74,95 @@ export function isLight(hex: string): boolean {
 }
 
 /**
- * Aligne la barre de titre de la fenêtre sur la couleur de fond du thème.
- * - setTheme : mode clair/sombre natif (boutons et texte lisibles, Windows 10 et 11)
- * - set_titlebar_color : couleur exacte du fond (Windows 11 uniquement)
+ * Fenêtre sans cadre + Mica (tauri.conf.json) : il ne reste qu'à forcer le thème natif
+ * sombre, pour que Mica reste sombre même si Windows est en mode clair.
  * Hors Tauri (tests, navigateur) ou en cas d'échec : silencieux.
  */
-async function syncTitleBar(bg: string, light: boolean) {
+async function syncNativeTheme() {
   if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
   try {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
-    await getCurrentWindow().setTheme(light ? "light" : "dark");
-  } catch { /* non supporté : on garde la barre par défaut */ }
-  try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    await invoke("set_titlebar_color", { bg, fg: light ? "#1a1a1a" : "#e0e0e0" });
-  } catch { /* Windows 10 ou autre OS : ignoré */ }
+    await getCurrentWindow().setTheme("dark");
+  } catch { /* non supporté : ignoré */ }
 }
 
 function createTheme() {
-  let dark            = $state(true);
-  let accent          = $state(DEFAULT_ACCENT_DARK);
-  let backgroundColor = $state(DEFAULT_BG_DARK);
+  // Application sombre uniquement : `dark` reste exposé (toujours vrai) pour les appelants existants.
+  const dark = true;
+  let accent          = $state(DEFAULT_ACCENT);
+  let backgroundColor = $state(DEFAULT_BG);
 
   function applyAccent(color: string) {
-    document.documentElement.style.setProperty("--color-accent", color);
-    document.documentElement.style.setProperty("--color-accent2", darkenHex(color));
-    // Texte lisible sur l'accent : sombre si l'accent est clair (ex. gris clair), blanc sinon.
-    document.documentElement.style.setProperty("--color-on-accent", isLight(color) ? "#1c1d1f" : "#ffffff");
+    const root = document.documentElement.style;
+    root.setProperty("--color-accent", color);
+    root.setProperty("--color-accent2", darkenHex(color));
+    // Texte lisible sur l'accent : sombre si l'accent est clair, blanc sinon.
+    root.setProperty("--color-on-accent", isLight(color) ? "#1a1a1a" : "#ffffff");
   }
 
   function applyBackground(color: string) {
-    const light = isLight(color);
-    const sign  = light ? -1 : 1; // dark bg → lighten; light bg → darken
-
-    document.documentElement.style.setProperty("--color-surface", color);
-    void syncTitleBar(color, light);
-    document.documentElement.style.setProperty("--color-panel",   shiftHex(color, sign * 0.03));
-    document.documentElement.style.setProperty("--color-panel2",  shiftHex(color, sign * 0.015));
-    // Bordures franches en thème clair (cadres nets, comme une app de bureau classique)
-    document.documentElement.style.setProperty("--color-border",  shiftHex(color, sign * (light ? 0.13 : 0.08)));
-    document.documentElement.style.setProperty("--color-border2", shiftHex(color, sign * (light ? 0.19 : 0.11)));
-    // Champs de saisie : blancs en clair, plus sombres que la fenêtre en sombre
-    document.documentElement.style.setProperty("--color-field", light ? "#ffffff" : shiftHex(color, -0.05));
-    document.documentElement.style.setProperty("--color-muted",   shiftHex(color, sign * 0.14));
-
-    // Text colors
-    if (light) {
-      document.documentElement.style.setProperty("--color-text",     "#1a1a1a");
-      document.documentElement.style.setProperty("--color-subtext",  "#555555");
-      document.documentElement.style.setProperty("--color-subtext2", "#666666");
-    } else {
-      document.documentElement.style.setProperty("--color-text",     "#e0e0e0");
-      document.documentElement.style.setProperty("--color-subtext",  "#a0a0a0");
-      document.documentElement.style.setProperty("--color-subtext2", "#919191");
-    }
-  }
-
-  function toggle() {
-    dark = !dark;
-    document.documentElement.classList.toggle("dark", dark);
-    document.documentElement.classList.toggle("light", !dark);
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(THEME_STORAGE_KEY, dark ? "dark" : "light");
-    }
-    // Reset bg & accent to defaults for the new mode
-    const defaultBg     = dark ? DEFAULT_BG_DARK     : DEFAULT_BG_LIGHT;
-    const defaultAccent = dark ? DEFAULT_ACCENT_DARK  : DEFAULT_ACCENT_LIGHT;
-    setBackground(defaultBg);
-    setAccent(defaultAccent);
+    const root = document.documentElement.style;
+    root.setProperty("--color-surface", color);
+    root.setProperty("--color-panel",   shiftHex(color, 0.03));
+    root.setProperty("--color-panel2",  shiftHex(color, 0.015));
+    root.setProperty("--color-border",  shiftHex(color, 0.08));
+    root.setProperty("--color-border2", shiftHex(color, 0.11));
+    root.setProperty("--color-content", shiftHex(color, -0.025)); // zone de contenu, plus sombre que le cadre (comme l'Explorateur)
+    root.setProperty("--color-field",   shiftHex(color, 0.07));    // champs plus clairs que le fond (Fluent)
+    root.setProperty("--color-muted",   shiftHex(color, 0.14));
+    root.setProperty("--color-text",     "#ebebeb");
+    root.setProperty("--color-subtext",  "#a6a6a6");
+    root.setProperty("--color-subtext2", "#8c8c8c");
   }
 
   function setAccent(color: string) {
     if (!isValidHex(color)) return;
     accent = color;
     applyAccent(color);
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(ACCENT_STORAGE_KEY, color);
-    }
+    if (typeof localStorage !== "undefined") localStorage.setItem(ACCENT_STORAGE_KEY, color);
   }
 
-  function resetAccent() {
-    setAccent(dark ? DEFAULT_ACCENT_DARK : DEFAULT_ACCENT_LIGHT);
-  }
+  function resetAccent() { setAccent(DEFAULT_ACCENT); }
 
   function setBackground(color: string) {
-    if (!isValidHex(color)) return;
+    // Fond clair refusé : l'interface (textes clairs) n'a plus de thème clair.
+    if (!isValidHex(color) || isLight(color)) return;
     backgroundColor = color;
     applyBackground(color);
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(BG_STORAGE_KEY, color);
-    }
+    if (typeof localStorage !== "undefined") localStorage.setItem(BG_STORAGE_KEY, color);
   }
 
-  function resetBackground() {
-    setBackground(dark ? DEFAULT_BG_DARK : DEFAULT_BG_LIGHT);
-  }
+  function resetBackground() { setBackground(DEFAULT_BG); }
 
   function applyCombo(combo: ThemeCombo) {
-    if (combo.dark !== dark) {
-      dark = combo.dark;
-      document.documentElement.classList.toggle("dark", dark);
-      document.documentElement.classList.toggle("light", !dark);
-      if (typeof localStorage !== "undefined") {
-        localStorage.setItem(THEME_STORAGE_KEY, dark ? "dark" : "light");
-      }
-    }
+    if (!combo.dark || isLight(combo.bg)) return; // thèmes clairs importés / anciens : ignorés
     setAccent(combo.accent);
     setBackground(combo.bg);
   }
 
   function init() {
-    const saved = typeof localStorage !== "undefined"
-      ? localStorage.getItem(THEME_STORAGE_KEY)
-      : null;
-    dark = saved !== "light";
-    document.documentElement.classList.toggle("dark", dark);
-    document.documentElement.classList.toggle("light", !dark);
+    document.documentElement.classList.add("dark");
+    document.documentElement.classList.remove("light");
+    try { localStorage.removeItem(THEME_STORAGE_KEY); } catch { /* ignoré */ }
 
-    const savedAccent = typeof localStorage !== "undefined"
-      ? localStorage.getItem(ACCENT_STORAGE_KEY)
-      : null;
-    accent = savedAccent && isValidHex(savedAccent)
-      && !LEGACY_DEFAULT_ACCENTS.includes(savedAccent.toLowerCase())
-      ? savedAccent
-      : (dark ? DEFAULT_ACCENT_DARK : DEFAULT_ACCENT_LIGHT);
+    const savedAccent = typeof localStorage !== "undefined" ? localStorage.getItem(ACCENT_STORAGE_KEY) : null;
+    accent = savedAccent && isValidHex(savedAccent) && !LEGACY_DEFAULT_ACCENTS.includes(savedAccent.toLowerCase())
+      ? savedAccent : DEFAULT_ACCENT;
     applyAccent(accent);
 
-    const savedBg = typeof localStorage !== "undefined"
-      ? localStorage.getItem(BG_STORAGE_KEY)
-      : null;
-    backgroundColor = savedBg && isValidHex(savedBg)
-      && !LEGACY_DEFAULT_BGS.includes(savedBg.toLowerCase())
-      ? savedBg
-      : (dark ? DEFAULT_BG_DARK : DEFAULT_BG_LIGHT);
+    const savedBg = typeof localStorage !== "undefined" ? localStorage.getItem(BG_STORAGE_KEY) : null;
+    backgroundColor = savedBg && isValidHex(savedBg) && !isLight(savedBg) && !LEGACY_DEFAULT_BGS.includes(savedBg.toLowerCase())
+      ? savedBg : DEFAULT_BG;
     applyBackground(backgroundColor);
+    void syncNativeTheme();
   }
 
   return {
     get dark()            { return dark; },
     get accent()          { return accent; },
     get backgroundColor() { return backgroundColor; },
-    defaultAccentDark:  DEFAULT_ACCENT_DARK,
-    defaultAccentLight: DEFAULT_ACCENT_LIGHT,
-    defaultBgDark:      DEFAULT_BG_DARK,
-    defaultBgLight:     DEFAULT_BG_LIGHT,
-    toggle,
+    defaultAccent: DEFAULT_ACCENT,
+    defaultBg:     DEFAULT_BG,
     setAccent,
     resetAccent,
     setBackground,

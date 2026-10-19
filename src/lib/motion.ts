@@ -21,3 +21,38 @@ export function hitDurationMs(): number {
   const n = Number(document.documentElement.getAttribute("data-hit-ms"));
   return Number.isFinite(n) && n > 0 ? n : 1800;
 }
+
+/**
+ * Durée d'une transition JS (Svelte `slide`, `fade`…) après réglages : 0 si le niveau est « Aucun »
+ * ou si Windows coupe les animations (sauf « Toujours animer »), sinon `base` × vitesse globale.
+ * Lue sur <html> comme le reste de ce module : aucune dépendance aux stores.
+ */
+export function motionMs(base: number): number {
+  if (typeof document === "undefined") return base;
+  const root = document.documentElement;
+  if (root.getAttribute("data-motion") === "none") return 0;
+  const osReduced =
+    typeof matchMedia === "function" &&
+    matchMedia("(prefers-reduced-motion: reduce)").matches &&
+    root.getAttribute("data-motion-os") !== "always";
+  if (osReduced) return 0;
+  const n = Number.parseFloat(getComputedStyle(root).getPropertyValue("--motion-scale"));
+  return Math.round(base * (Number.isFinite(n) ? n : 1));
+}
+
+/** `true` si le niveau « Réduit » est actif (pas de déplacement : fondus seulement). */
+export function motionReduced(): boolean {
+  return typeof document !== "undefined" && document.documentElement.getAttribute("data-motion") === "reduced";
+}
+
+/**
+ * Animation de sortie du tableau avant « Vider la session » / « Vider la liste ».
+ * Dispatche `app:animate-clear` : le tableau (s'il est affiché) joue l'animation et ajoute sa promesse
+ * à `detail.promises`. Résout immédiatement si rien n'est affiché ou si les animations sont coupées.
+ */
+export async function playClearAnimation(): Promise<void> {
+  if (typeof window === "undefined" || motionMs(1) === 0) return;
+  const detail = { promises: [] as Promise<void>[] };
+  window.dispatchEvent(new CustomEvent("app:animate-clear", { detail }));
+  await Promise.all(detail.promises);
+}

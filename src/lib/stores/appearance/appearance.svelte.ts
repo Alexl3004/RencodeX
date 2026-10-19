@@ -4,7 +4,6 @@
 // variables CSS posées sur <html>. Logique pure : appearanceModel.ts.
 
 import { theme, isValidHex, type ThemeCombo } from "./theme.svelte";
-import { DEFAULT_TOAST_PREFS, sanitizeToastPrefs, type ToastPrefs } from "./toastPrefsModel";
 import { DEFAULT_CODEC_ALERT_PREFS, sanitizeCodecAlertPrefs, type CodecAlertPrefs } from "./codecAlertPrefsModel";
 import { DEFAULT_MOTION, motionAttrs, motionCssVars, resolveMotion, sanitizeMotion, type MotionPrefs, type ResolvedMotion } from "./motionModel";
 import {
@@ -207,7 +206,6 @@ function createAppearance() {
     get density() { return s.density; },
     get fontScale() { return s.fontScale; },
     get radius() { return s.radius; },
-    get toast(): ToastPrefs { return s.toast; },
     /** Alertes « source déjà en HEVC / AV1 ». */
     get codecAlert(): CodecAlertPrefs { return s.codecAlert; },
     /** Réglages d'animation tels que saisis (avant plafond du niveau). */
@@ -233,8 +231,6 @@ function createAppearance() {
     setDensity(v: Density)  { update({ density: v }); },
     setFontScale(v: FontScale) { update({ fontScale: v }); },
     setRadius(v: number)    { update({ radius: v }); },
-    setToast(patch: Partial<ToastPrefs>) { update({ toast: sanitizeToastPrefs({ ...s.toast, ...patch }) }); },
-    resetToast()            { update({ toast: { ...DEFAULT_TOAST_PREFS } }); },
     setCodecAlert(patch: Partial<CodecAlertPrefs>) { update({ codecAlert: sanitizeCodecAlertPrefs({ ...s.codecAlert, ...patch }) }); },
     resetCodecAlert()       { update({ codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS } }); },
     setMotion(patch: Partial<MotionPrefs>) { update({ motion: sanitizeMotion({ ...s.motion, ...patch }) }); },
@@ -250,9 +246,9 @@ function createAppearance() {
       update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: s.customThemes, themeOverrides: s.themeOverrides, hiddenThemes: s.hiddenThemes });
       void applyZoom(DEFAULT_APPEARANCE.uiScale);
     },
-    /** Remise à zéro complète : réglages, couleurs d'état, thèmes créés/modifiés/masqués, notifications, animations. */
+    /** Remise à zéro complète : réglages, couleurs d'état, thèmes créés/modifiés/masqués, alertes codec, animations. */
     resetAll() {
-      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], toast: { ...DEFAULT_APPEARANCE.toast }, codecAlert: { ...DEFAULT_APPEARANCE.codecAlert }, motion: { ...DEFAULT_APPEARANCE.motion } });
+      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_APPEARANCE.codecAlert }, motion: { ...DEFAULT_APPEARANCE.motion } });
       void applyZoom(DEFAULT_APPEARANCE.uiScale);
     },
     applyTheme, updateTheme, deleteTheme, restoreTheme, restoreBuiltinThemes, duplicateTheme,

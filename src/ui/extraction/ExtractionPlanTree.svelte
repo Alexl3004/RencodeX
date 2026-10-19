@@ -4,6 +4,7 @@
   Entrée sur un fichier = (dé)cocher toutes ses pistes.
 -->
 <script lang="ts">
+  import { Badge } from "$components/base";
   import { ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { trackId, type PlanFile, type PlanTrack } from "$lib/stores/extraction/extraction.types";
@@ -103,7 +104,7 @@
                   <span class="badges">
                     {#if t.is_image}<ImageIcon class="w-3 h-3" aria-label="Sous-titre image" />{/if}
                     {#each trackBadges(t) as b, i}
-                      <span class="badge" class:badge--lang={i === 0}>{b}</span>
+                      <Badge tone={i === 0 ? "on" : "default"}>{b}</Badge>
                     {/each}
                     {#if t.title}<span class="title" title={t.title}>« {t.title} »</span>{/if}
                   </span>
@@ -171,11 +172,6 @@
   .box--on { background: var(--color-accent); border-color: var(--color-accent); }
   .track-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .badge {
-    font-family: var(--font-mono), monospace; font-size: 10.5px; padding: 1px 6px; border-radius: 4px;
-    background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);
-  }
-  .badge--lang { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border)); font-weight: 700; }
   .title { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }
   .sub { font-size: 11px; color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub--warn { color: var(--color-warning); }

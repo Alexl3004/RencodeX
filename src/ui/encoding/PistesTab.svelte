@@ -55,23 +55,26 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 12px 28px 0;
+    padding: 12px 32px 0;
     border-bottom: 1px solid var(--color-border);
     background: var(--color-surface);
     overflow-x: auto;
     flex-shrink: 0;
   }
 
+  /* Sous-onglets répartis sur toute la largeur, libellés centrés. */
   .subtab {
+    flex: 1 1 0;
+    min-width: max-content;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
     padding: 6px 14px;
     border: none;
     border-bottom: 2px solid transparent;
     background: transparent;
     color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     font-weight: 500;
     white-space: nowrap;

@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
-  import { ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { ChevronDown } from "@lucide/svelte";
+  import { slide, fade } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
+  import { motionMs, motionReduced } from "$lib/motion";
 
   let { icon: Icon, label, open = $bindable(false), children }: {
     icon: Component<any>;
@@ -17,16 +20,22 @@
     aria-expanded={open}
     type="button"
   >
-    <Icon class="w-3.5 h-3.5" style="color: var(--color-accent)" />
+    <Icon class="w-3.5 h-3.5 text-accent" />
     <span class="commands-toggle-label">{label}</span>
-    {#if open}
-      <ChevronDown class="w-3.5 h-3.5 ml-auto" style="color: var(--color-subtext)" />
-    {:else}
-      <ChevronRight class="w-3.5 h-3.5 ml-auto" style="color: var(--color-subtext)" />
-    {/if}
+    <!-- Une seule icône qui pivote : plus lisible qu'un changement brusque de chevron. -->
+    <ChevronDown class="chev w-3.5 h-3.5 ml-auto {open ? '' : 'chev--closed'} text-subtext" />
   </button>
 
   {#if open}
-    {@render children()}
+    <div transition:slide={{ duration: motionMs(motionReduced() ? 0 : 200), easing: cubicOut }}>
+      <div in:fade={{ duration: motionMs(160), delay: motionMs(40) }}>
+        {@render children()}
+      </div>
+    </div>
   {/if}
 </div>
+
+<style>
+  :global(.commands-toggle .chev) { transition: transform calc(0.2s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1); }
+  :global(.commands-toggle .chev--closed) { transform: rotate(-90deg); }
+</style>

@@ -6,10 +6,11 @@
      - tuile « Nouveau thème », enregistrement du thème actuel, import / export. -->
 <script lang="ts">
   import {
-    Sun, Moon, Plus, Ellipsis, Pencil, Copy, Trash2, Check, X,
+    Moon, Plus, Ellipsis, Pencil, Copy, Trash2, Check, X,
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
+  import { Button } from "$components/base";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
   import { theme, isLight, shiftHex } from "$lib/stores/appearance/theme.svelte";
@@ -25,8 +26,8 @@
   // Édition (thème existant ou nouveau)
   let editingId     = $state<string | null>(null);
   let editLabel     = $state("");
-  let editBg        = $state("#212121");
-  let editAccent    = $state("#b8adad");
+  let editBg        = $state("#212121"); // style-allow
+  let editAccent    = $state("#b8adad"); // style-allow
   let editDark      = $state(true);
   let editWasActive = false;
 
@@ -156,7 +157,7 @@
 <!-- Mini-fenêtre d'aperçu : fond, barre latérale, texte et bouton d'accent -->
 {#snippet mini(bg: string, accent: string)}
   {@const light = isLight(bg)}
-  {@const fg    = light ? "#1a1a1a" : "#e0e0e0"}
+  {@const fg    = light ? "#1a1a1a" : "#e0e0e0" /* style-allow */}
   <span class="mini" style="background: {bg}; border-color: {shiftHex(bg, light ? -0.13 : 0.1)};">
     <span class="mini-side" style="background: {shiftHex(bg, light ? -0.05 : 0.05)};"></span>
     <span class="mini-body">
@@ -208,7 +209,7 @@
           <input class="name-input" bind:value={saveName} maxlength="40" placeholder="Nom pour enregistrer ces couleurs"
             aria-label="Nom du thème à enregistrer"
             onkeydown={(e) => { if (e.key === "Enter") saveCurrent(); }} />
-          <button type="button" class="btn btn--accent" onclick={saveCurrent}><Save size={12} /> Enregistrer</button>
+          <Button size="sm" variant="primary" onclick={saveCurrent}><Save size={12} /> Enregistrer</Button>
         </div>
       {/if}
     </div>
@@ -217,14 +218,14 @@
   <!-- Barre d'outils : filtre + import / export / restauration -->
   <div class="toolbar">
     <div class="tools">
-      <button type="button" class="btn" onclick={importThemes}><Upload size={12} /> Importer</button>
-      <button type="button" class="btn" onclick={exportThemes} disabled={appearance.customThemes.length === 0}
-        title="Exporte vos thèmes personnalisés"><Download size={12} /> Exporter</button>
+      <Button size="sm" variant="secondary" onclick={importThemes}><Upload size={12} /> Importer</Button>
+      <Button size="sm" variant="secondary" onclick={exportThemes} disabled={appearance.customThemes.length === 0}
+        title="Exporte vos thèmes personnalisés"><Download size={12} /> Exporter</Button>
       {#if appearance.builtinChanges > 0}
-        <button type="button" class="btn" onclick={() => appearance.restoreBuiltinThemes()}
+        <Button size="sm" variant="secondary" onclick={() => appearance.restoreBuiltinThemes()}
           title="Remet les thèmes par défaut modifiés ou supprimés">
           <RotateCcw size={12} /> Restaurer ({appearance.builtinChanges})
-        </button>
+        </Button>
       {/if}
     </div>
   </div>
@@ -240,7 +241,7 @@
           <span class="card-foot">
             <span class="card-name">{t.label}</span>
             <span class="card-mode" aria-label={t.dark ? "sombre" : "clair"}>
-              {#if t.dark}<Moon size={11} />{:else}<Sun size={11} />{/if}
+              <Moon size={11} />
             </span>
           </span>
           {#if !t.builtin}<span class="card-tag">perso</span>
@@ -314,17 +315,10 @@
               <span class="hex-static">{editAccent}</span>
             </div>
           </div>
-          <div class="pick">
-            <span class="pick-label">Mode</span>
-            <div class="seg" role="group" aria-label="Mode du thème">
-              <button type="button" class="seg-btn" class:seg-btn--on={editDark} aria-pressed={editDark} onclick={() => (editDark = true)}><Moon size={11} /> Sombre</button>
-              <button type="button" class="seg-btn" class:seg-btn--on={!editDark} aria-pressed={!editDark} onclick={() => (editDark = false)}><Sun size={11} /> Clair</button>
-            </div>
-          </div>
         </div>
         <div class="editor-actions">
-          <button type="button" class="btn btn--accent" onclick={commitEdit} disabled={!editLabel.trim()}><Check size={12} /> Valider</button>
-          <button type="button" class="btn" onclick={() => (editingId = null)}><X size={12} /> Annuler</button>
+          <Button size="sm" variant="primary" onclick={commitEdit} disabled={!editLabel.trim()}><Check size={12} /> Valider</Button>
+          <Button size="sm" variant="secondary" onclick={() => (editingId = null)}><X size={12} /> Annuler</Button>
         </div>
       </div>
     </div>
@@ -343,7 +337,7 @@
   .mini-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8%; padding: 0 10%; }
   .mini-line { display: block; height: 7%; min-height: 2px; width: 80%; border-radius: 2px; opacity: 0.55; }
   .mini-line--s { width: 55%; opacity: 0.3; }
-  .mini-pill { display: block; height: 14%; min-height: 4px; width: 38%; margin-top: 4%; border-radius: 99px; }
+  .mini-pill { display: block; height: 14%; min-height: 4px; width: 38%; margin-top: 4%; border-radius: var(--r-ctl); }
 
   /* ── Thème actuel ── */
   .current {
@@ -353,18 +347,18 @@
   .current-prev { width: 150px; flex-shrink: 0; }
   .current-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .current-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-  .current-label { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .current-label { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
   .current-name { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); }
   .badge {
     padding: 1px 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
-    border: 1px solid var(--color-border); border-radius: 99px; color: var(--color-subtext);
+    border: 1px solid var(--color-border); border-radius: var(--r-ctl); color: var(--color-subtext);
   }
   .badge--warn { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 45%, transparent); }
   @media (max-width: 560px) { .current { flex-direction: column; } .current-prev { width: 100%; max-width: 220px; } }
 
   .pick-row { display: flex; flex-wrap: wrap; gap: 16px; }
   .pick { display: flex; flex-direction: column; gap: 5px; }
-  .pick-label { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .pick-label { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
   .pick-ctl { display: flex; align-items: center; gap: 8px; }
   .swatch {
     position: relative; width: 28px; height: 28px; flex-shrink: 0; overflow: hidden; cursor: pointer;
@@ -386,31 +380,19 @@
   .save-row { display: flex; gap: 8px; }
   .save-row .name-input { flex: 1 1 0; }
 
-  /* ── Boutons ── */
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 6px 10px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
-    color: var(--color-subtext); background: transparent; white-space: nowrap;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
-  }
-  .btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-text); }
-  .btn:disabled { opacity: 0.4; cursor: default; }
-  .btn--accent { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
-
   /* ── Barre d'outils ── */
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
   .tools { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg-btn {
     display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext);
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext);
     background: var(--color-surface); border: 1px solid var(--color-border);
     border-radius: var(--radius-sm); cursor: pointer; transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
   .seg-btn--on { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
-  .notice { margin: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); }
+  .notice { margin: 0; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); }
   .notice--ok { color: var(--color-success); }
   .notice--error { color: var(--color-danger); }
 
@@ -438,9 +420,9 @@
   .card-mode { display: inline-flex; flex-shrink: 0; color: var(--color-subtext2); }
   .card-tag {
     position: absolute; left: 12px; top: 12px; padding: 0 5px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); line-height: 14px;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); line-height: 14px;
     color: var(--color-text); background: color-mix(in srgb, var(--color-surface) 80%, transparent);
-    border: 1px solid var(--color-border); border-radius: 99px;
+    border: 1px solid var(--color-border); border-radius: var(--r-ctl);
   }
   .card-check {
     position: absolute; right: 12px; bottom: 34px; display: inline-flex; padding: 3px;

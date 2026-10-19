@@ -24,6 +24,10 @@
     /** IDs Discord autorisés (chaînes : un snowflake dépasse 2^53). */
     allowedUserIds?: string[];
     restrictAccess?: boolean;
+    /** Valeur fournie par une variable d'environnement (champ vide dans l'UI). */
+    envToken?: boolean;
+    envCmd?: boolean;
+    envLog?: boolean;
     onConfigChange?: (token: string, cmdChannelId: string, logChannelId: string, enabled: boolean, botStopped: boolean) => void;
     onAccessChange?: (ids: string[], restrict: boolean) => void;
     /** Signale à Settings s'il reste des modifications non sauvegardées (pour confirmer avant de quitter l'onglet). */
@@ -33,6 +37,7 @@
   let {
     discordEnabled, discordBotToken, discordCmdChannelId, discordLogChannelId, discordBotStopped,
     allowedUserIds = [], restrictAccess = false,
+    envToken = false, envCmd = false, envLog = false,
     onConfigChange, onAccessChange, onDirtyChange,
   }: Props = $props();
 
@@ -92,7 +97,7 @@
   </header>
 
   <BotStatusCard {conn} token={form.token} cmdChannel={form.cmd} />
-  <BotConfig {form} {diag} canRestart={canRestartAfterSave(conn.status)} onSaveRestart={saveAndRestart} />
+  <BotConfig {form} {diag} {envToken} {envCmd} {envLog} canRestart={canRestartAfterSave(conn.status)} onSaveRestart={saveAndRestart} />
   {#if conn.encoding}
     <BotControlPanel {conn} />
   {/if}

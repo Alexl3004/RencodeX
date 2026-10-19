@@ -10,11 +10,14 @@
     "test": "svelte-kit sync && vitest run",
     "test:watch": "vitest",
     "test:back": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "check:style": "node scripts/check-style.mjs",
     "test:all": "npm run test && npm run test:back",
     "tauri": "tauri"
   },
   "dependencies": {
+    "@formkit/auto-animate": "^0.10.0",
     "@lucide/svelte": "^1.22.0",
+    "@number-flow/svelte": "^0.4.2",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-fs": "^2",

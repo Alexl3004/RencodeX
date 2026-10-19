@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "$components/Loader.svelte";
   import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { onMount, tick } from "svelte";
@@ -14,7 +15,6 @@
     Cpu,
     FolderOpen,
     MessageSquare,
-    Terminal,
     Bot,
     ArrowLeftRight,
     Wifi,
@@ -30,7 +30,6 @@
   import FfmpegTab from "./FfmpegTab.svelte";
   import PresetsTab from "./PresetsTab.svelte";
   import DiscordTab from "./DiscordTab.svelte";
-  import EnvTab from "./EnvTab.svelte";
   import BotTab from "./BotTab.svelte";
   import ConfigTransfer from "./ConfigTransfer.svelte";
   import ShortcutsTab from "./ShortcutsTab.svelte";
@@ -41,7 +40,7 @@
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts" | "about";
+  type TabId = "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "discord" | "transfer" | "shortcuts" | "about";
   type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string; default?: boolean };
@@ -119,7 +118,6 @@
     {
       label: "Système",
       tabs: [
-        { id: "env",       label: "Environnement", icon: Terminal,      desc: "Variables système" },
         { id: "transfer",  label: "Transfert",     icon: ArrowLeftRight, desc: "Export · Import"   },
         { id: "about",     label: "À propos",      icon: Info,           desc: "Version · mises à jour" },
       ],
@@ -196,10 +194,12 @@
   let testResult = $state<"ok" | "error" | null>(null);
   let testMessage = $state<string | null>(null);
   let effective = $state<EffectiveConfig | null>(null);
-  let confirmReset = $state(false);
-  let catalog = $state<Record<string, FieldDef[]>>({});
+  // Chemin FFmpeg tel que sauvegardé (le champ `form` est modifié en direct).
+  let savedFfmpegPath = $state("");
 
-  let textareaRefs = $state<Record<string, HTMLTextAreaElement>>({});
+  async function refreshEffective() {
+    try { effective = await invoke<EffectiveConfig>("get_effective_config"); } catch { /* garde l'ancien état */ }
+  }
 
   let form = $state<SavedConfig>({
     ffmpeg_path: "",
@@ -221,9 +221,23 @@
     discord_bot_stopped: false,
     allowed_user_ids: [],
     restrict_access: false,
-    nav_layout: "vertical",
+    nav_layout: "horizontal",
     inner_nav_layout: "vertical",
   });
+
+  // Une variable d'environnement agit quand la valeur effective diffère de la valeur
+  // sauvegardée : FFmpeg est toujours surchargé, Discord n'est repris que si le champ est vide.
+  const envSource = $derived({
+    ffmpeg: !!effective?.ffmpeg_path && effective.ffmpeg_path !== savedFfmpegPath,
+    token: !!effective?.discord_token_set && !form.discord_bot_token,
+    cmd: !!effective?.discord_cmd_channel_id && !form.discord_cmd_channel_id,
+    log: !!effective?.discord_log_channel_id && !form.discord_log_channel_id,
+  });
+  let confirmReset = $state(false);
+  let catalog = $state<Record<string, FieldDef[]>>({});
+
+  let textareaRefs = $state<Record<string, HTMLTextAreaElement>>({});
+
 
   // ── FFmpeg live check ──────────────────────────────────────────────────────
 
@@ -314,7 +328,7 @@
         ).map(String),
         restrict_access:
           g("restrict_access", "restrictAccess") ?? form.restrict_access,
-        nav_layout: g("nav_layout", "navLayout") ?? form.nav_layout,
+        nav_layout: "horizontal",
         inner_nav_layout:
           g("inner_nav_layout", "innerNavLayout") ?? form.inner_nav_layout,
       };
@@ -330,6 +344,7 @@
       form.discord_fields = { ...form.discord_fields };
 
       effective = eff;
+      savedFfmpegPath = form.ffmpeg_path;
       catalog = { ...cat };
 
       if (form.output_dir_presets.length === 0) {
@@ -373,7 +388,7 @@
       discord_bot_stopped: form.discord_bot_stopped,
       allowed_user_ids: form.allowed_user_ids,
       restrict_access: form.restrict_access,
-      nav_layout: form.nav_layout,
+      nav_layout: "horizontal", // navigation verticale supprimée : champ conservé pour la compatibilité du fichier de config
       inner_nav_layout: form.inner_nav_layout,
     };
   }
@@ -382,8 +397,8 @@
     saving = true;
     try {
       await invoke("save_config", { config: buildConfigPayload() });
-      encoder.navLayout = form.nav_layout;
       encoder.innerNavLayout = form.inner_nav_layout;
+      savedFfmpegPath = form.ffmpeg_path;
       effective = await invoke<EffectiveConfig>("get_effective_config");
       encoder.log("Configuration sauvegardée", "success");
       window.dispatchEvent(new CustomEvent("rencodex:config-saved"));
@@ -636,7 +651,7 @@
           : "Sauvegarder les paramètres"}
       >
         {#if saving}
-          <span class="spinner" aria-hidden="true"></span>
+          <Loader size={12} />
           <span class="collapsible-label">Sauvegarde…</span>
         {:else}
           <Check class="w-3.5 h-3.5" />
@@ -675,6 +690,9 @@
               discordBotStopped={form.discord_bot_stopped}
               allowedUserIds={form.allowed_user_ids}
               restrictAccess={form.restrict_access}
+              envToken={envSource.token}
+              envCmd={envSource.cmd}
+              envLog={envSource.log}
               onDirtyChange={(d) => (botDirty = d)}
               onAccessChange={(ids, restrict) => {
                 form.allowed_user_ids = ids;
@@ -686,6 +704,7 @@
                 form.discord_log_channel_id = logChannelId;
                 form.discord_enabled = enabled;
                 form.discord_bot_stopped = botStopped;
+                void refreshEffective();
               }}
             />
           {:else}
@@ -723,6 +742,7 @@
         {:else if activeTab === "ffmpeg"}
           <FfmpegTab
             bind:ffmpegPath={form.ffmpeg_path}
+            envOverride={envSource.ffmpeg}
             {ffmpegCheck}
             {ffmpegChecking}
             onInput={(path) => scheduleFfmpegCheck(path)}
@@ -741,8 +761,6 @@
           />
         {:else if activeTab === "shortcuts"}
           <ShortcutsTab />
-        {:else if activeTab === "env"}
-          <EnvTab {effective} {form} />
         {:else if activeTab === "transfer"}
           <div class="transfer-wrapper">
             <header class="transfer-page-header">
@@ -1020,23 +1038,8 @@
     width: 100%;
   }
 
-  /* ── Spinner ─────────────────────────────────────────────────────────────── */
 
-  .spinner {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border: 1.5px solid color-mix(in srgb, currentColor 30%, transparent);
-    border-top-color: currentColor;
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-  }
 
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
 
   /* ── Transfer tab wrapper ────────────────────────────────────────────────── */
 

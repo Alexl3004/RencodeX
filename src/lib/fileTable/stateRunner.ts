@@ -3,7 +3,7 @@
 // pour que les deux fassent exactement la même chose.
 import { invoke } from "@tauri-apps/api/core";
 import { encoder } from "$lib/stores/encoder.svelte";
-import { toasts } from "$lib/stores/app/toasts.svelte";
+import { appLog } from "$lib/stores/app/appLog";
 import { REVEAL_MAX_FOLDERS, revealTargets, type StateActionId } from "./contextActions";
 
 /** Actions que ce module sait exécuter. */
@@ -23,9 +23,10 @@ function openOutputs(paths: string[]) {
     invoke("reveal_in_explorer", { path: out }).catch((e) => console.error("reveal_in_explorer", e));
   }
   if (skipped > 0) {
-    toasts.info(
+    appLog(
       `${skipped} autre${skipped > 1 ? "s" : ""} dossier${skipped > 1 ? "s" : ""} non ouvert${skipped > 1 ? "s" : ""} ` +
         `(${REVEAL_MAX_FOLDERS} fenêtres au maximum à la fois)`,
+      "info",
     );
   }
 }

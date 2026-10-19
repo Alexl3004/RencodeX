@@ -1,3 +1,4 @@
+<!-- style-allow-file: couleurs de marque Discord (aperçu fidèle du message) ; color="#fff" de l'icône Check inclus -->
 <script lang="ts">
   import { Check, Send, X, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert, StickyNote, Film } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -233,8 +234,8 @@
       <!-- Header champs -->
       <div class="fields-panel-header">
         <span
-          class="font-mono text-[length:var(--fs-2xs)] "
-          style="color: var(--color-subtext);">Champs affichés dans le message</span
+          class="text-2xs text-subtext"
+          >Champs affichés dans le message</span
         >
         <div class="flex gap-2">
           <button
@@ -275,8 +276,7 @@
       <!-- Note personnalisée -->
       <div class="custom-note-block">
         <label
-          class="font-mono text-[length:var(--fs-2xs)] "
-          style="color: var(--color-subtext);"
+          class="text-2xs text-subtext"
           for="custom-note-{row.notifType}"
         >
           <StickyNote class="w-3 h-3 inline-block align-[-2px] mr-1" aria-hidden="true" />Note personnalisée
@@ -449,7 +449,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     padding: 1px 5px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-accent) 15%, transparent);
     color: var(--color-accent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
@@ -516,7 +516,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     padding: 3px 8px;
-    border-radius: 999px;
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
@@ -563,7 +563,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     padding: 2px 7px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
     color: var(--color-accent);

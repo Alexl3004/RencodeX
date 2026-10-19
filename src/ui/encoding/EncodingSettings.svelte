@@ -334,4 +334,11 @@
     min-width: 0;
     overflow-y: auto;
   }
+  /* Contenu centré et pleine largeur (max 760 px), comme Paramètres : la page remplit l'espace
+     disponible au lieu de rester collée à gauche. */
+  .root--horizontal .content :global(.sp) {
+    width: 100%;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
 </style>

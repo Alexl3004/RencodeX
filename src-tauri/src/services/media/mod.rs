@@ -41,7 +41,7 @@ pub use metadata_args::{
 
 #[allow(unused_imports)]
 pub use collisions::{
-    OutputCollision, find_collisions, OnExists, same_path, numbered_output_path,
+    OutputCollision, find_collisions, find_path_collisions, OnExists, same_path, numbered_output_path,
     effective_collision, should_delete_partial,
 };
 

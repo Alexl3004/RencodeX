@@ -9,6 +9,9 @@
   // bouton « Appliquer »). Tant qu'une valeur n'est pas touchée, la règle automatique s'applique ;
   // revenir à la valeur automatique retire la correction (cf. `trackEdits.ts`).
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { slide } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
+  import { motionMs, motionReduced } from "$lib/motion";
   import { filesStore } from "$lib/stores/files/files.store.svelte";
   import { LANG_NAMES, LANG_ORDER, langName } from "$lib/stores/naming";
   import type { AppFile, AudioCodec, FileTrackEdits, StreamInfo } from "$lib/stores/types";
@@ -85,6 +88,7 @@
     exportChaptersText, parseChaptersText,
   } from "$lib/stores/encoding/chapterEdits";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
+  import { Menu, MenuItem, MenuSeparator } from "$components/base";
   import { onDestroy, tick, untrack } from "svelte";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
 
@@ -156,28 +160,6 @@
     };
   }
   const chapMenuDo = (fn: () => void) => { chapMenu = null; fn(); };
-  // Menu en portail : fermé sur clic ailleurs (le bouton « ⋯ » gère lui-même son bascule), Échap, défilement…
-  $effect(() => {
-    if (!chapMenu) return;
-    const onDown = (e: Event) => {
-      const t = e.target as HTMLElement | null;
-      if (!t?.closest?.(".tp-ctx") && !t?.closest?.("[data-chap-more]")) chapMenu = null;
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") chapMenu = null; };
-    const close = () => { chapMenu = null; };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-    };
-  });
 
   // Frise : un segment par chapitre, proportionnel à la durée du fichier. Survoler une ligne ou un segment
   // met l'autre en évidence.
@@ -400,12 +382,28 @@
       return trackWarnings(g.kind, tracks, langName, {
         // Audio : règle « piste par défaut » active. Sous-titres : langue par défaut présente en
         // sortie (ou « aucun »). Dans les deux cas c'est le backend qui désigne / retire le flag.
-        defaultIsAutomatic: g.kind === "audio"
-          ? settings.defaultAudioRules?.enabled === true
-          : subDefaultIsAutomatic(settings.defaultSubLang, [...tracks.map((t) => t.lang), ...extRows.map((e) => e.language)]),
+        defaultIsAutomatic: defaultIsAuto(g, tracks),
       });
     };
     return { audio: build(groups[0]), subtitle: build(groups[1]) };
+  });
+  /** Le backend désigne-t-il lui-même la piste par défaut de ce groupe (règle audio / langue de sous-titres) ? */
+  function defaultIsAuto(g: (typeof groups)[number], tracks: readonly { lang: string }[]): boolean {
+    return g.kind === "audio"
+      ? settings.defaultAudioRules?.enabled === true
+      : subDefaultIsAutomatic(settings.defaultSubLang, [...tracks.map((t) => t.lang), ...extRows.map((e) => e.language)]);
+  }
+  // Vue « Après » : les cases « Défaut » reflètent les drapeaux de la SOURCE. Quand une règle automatique va trancher
+  // (et qu'aucune piste n'est désignée à la main) alors que la source en marque plusieurs, on le dit au lieu de
+  // laisser croire que deux pistes sortiront « par défaut ».
+  let autoDefaultHint = $derived.by<Record<TrackKind, boolean>>(() => {
+    const f = (g: (typeof groups)[number]): boolean => {
+      const inc = g.rows.filter((s) => g.incl.has(s.index));
+      const manual = inc.some((s) => edits.edits[String(s.index)]?.default === true);
+      const flagged = inc.filter((s) => flagOf(s, "default")).length;
+      return !manual && flagged >= 2 && defaultIsAuto(g, inc.map((s) => ({ lang: langOf(s) })));
+    };
+    return { audio: f(groups[0]), subtitle: f(groups[1]) };
   });
   /** La vidéo est toujours incluse : sa langue « Indéfini » est signalée aussi. */
   let videoWarning = $derived<TrackWarning | null>(
@@ -962,35 +960,6 @@
   }
   /** Exécute une action du menu puis le ferme. */
   function ctxDo(fn: () => void) { fn(); ctx = null; }
-  // Le menu est dans un portail : on le ferme sur clic ailleurs, Échap, défilement ou redimensionnement.
-  $effect(() => {
-    if (!ctx) return;
-    const onDown = (e: Event) => { if (!(e.target as HTMLElement | null)?.closest?.(".tp-ctx")) ctx = null; };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ctx = null; };
-    const close = () => { ctx = null; };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-    };
-  });
-  function focusFirst(node: HTMLElement) {
-    node.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
-  }
-  function onCtxKey(e: KeyboardEvent) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button:not(:disabled)")];
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-  }
 </script>
 
 <!-- En-tête des colonnes (au-dessus de chaque groupe de pistes) : même grille que les lignes. -->
@@ -1077,7 +1046,7 @@
       {/each}
     </div>
     {#if tab === "after" && editCount > 0}
-      <span class="edited-badge" title="Corrections par rapport aux règles automatiques">
+      <span class="badge badge--on" title="Corrections par rapport aux règles automatiques">
         {editCount} correction{editCount > 1 ? "s" : ""}
       </span>
     {/if}
@@ -1136,7 +1105,7 @@
             <!-- Même sélecteur que la toolbar, appliqué à CE fichier uniquement -->
             <Popover positioning={{ placement: "bottom-start" }}>
               <Popover.Trigger
-                class="tp-preset-pick"
+                class="badge badge--on tp-preset-pick"
                 title="{presetCell.title} — cliquer pour changer de préréglage"
                 aria-label="Préréglage du fichier : {presetName}"
               >
@@ -1182,7 +1151,7 @@
               </Portal>
             </Popover>
           {:else}
-            <span class="recap-name" title={presetCell.title}>{presetName}</span>
+            <span class="badge badge--on recap-name" title={presetCell.title}>{presetName}</span>
           {/if}
           <span class="recap-line" title={recapTitle}>{recapLine}</span>
         </div>
@@ -1207,12 +1176,18 @@
               <MessageSquare class="w-3 h-3 opacity-70" />
             {/if}
             {group.label}
-            <span class="count">{group.incl.size}/{group.rows.length}</span>
+            <span class="badge badge--pill">{group.incl.size}/{group.rows.length}</span>
+            {#if autoDefaultHint[group.kind]}
+              <span
+                class="badge"
+                title="Une règle automatique désignera la piste par défaut à l'encodage. Les cases « Défaut » ci-dessous reflètent les drapeaux de la source."
+              >Défaut auto</span>
+            {/if}
           </span>
           {#if !readonly}
             <span class="group-tools">
-              <button type="button" class="link-btn" onclick={() => setAll(group.kind, group.rows, true, group.auto)}>Tout</button>
-              <button type="button" class="link-btn" onclick={() => setAll(group.kind, group.rows, false, group.auto)}>Aucun</button>
+              <button type="button" class="link-btn" onclick={() => setAll(group.kind, group.rows, true, group.auto)} title="Inclure toutes les pistes de ce type dans la sortie">Tout</button>
+              <button type="button" class="link-btn" onclick={() => setAll(group.kind, group.rows, false, group.auto)} title="Exclure toutes les pistes de ce type de la sortie">Aucun</button>
               <button
                 type="button"
                 class="link-btn"
@@ -1262,7 +1237,7 @@
             <div class="cell cell--codec">
               <span class="tech" class:tech--new={out.changed} title={out.title}>{out.text}</span>
               {#if isNormalized(s)}
-                <span class="chip" title="Volume normalisé (EBU R128) — la piste est ré-encodée">Norm.</span>
+                <span class="badge chip" title="Volume normalisé (EBU R128) — la piste est ré-encodée">Norm.</span>
               {/if}
             </div>
 
@@ -1410,7 +1385,7 @@
         <span class="group-label">
           <MessageSquare class="w-3 h-3 opacity-70" />
           Sous-titres externes
-          <span class="count">{extRows.length}</span>
+          <span class="badge badge--pill">{extRows.length}</span>
         </span>
       </li>
       {@render colsHead()}
@@ -1470,8 +1445,8 @@
             <ChevronDown class="w-3 h-3 chap-chevron {chaptersOpen ? '' : 'chap-chevron--closed'}" />
             <Bookmark class="w-3 h-3 opacity-70" />
             <span class="chap-name">Chapitres</span>
-            <span class="chap-count">{chapterRows.length}</span>
-            {#if chaptersEdited}<span class="chap-edited">édités</span>{/if}
+            <span class="badge badge--pill">{chapterRows.length}</span>
+            {#if chaptersEdited}<span class="badge badge--on">édités</span>{/if}
           </button>
           <span class="chap-spacer"></span>
           {#if chaptersEditable && chaptersEdited}
@@ -1502,6 +1477,7 @@
           {/if}
         </div>
         {#if chaptersOpen}
+          <div class="chap-body" transition:slide={{ duration: motionMs(motionReduced() ? 0 : 200), easing: cubicOut }}>
           {#if !chaptersKeep}
             <p class="note note--warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</p>
           {/if}
@@ -1547,6 +1523,7 @@
             <div class="chap-strip" role="img" aria-label="Répartition des {chapterRows.length} chapitres sur la durée du fichier">
               {#each chapStrip as seg (seg.i)}
                 <span
+                  role="presentation"
                   class="chap-seg"
                   class:chap-seg--alt={seg.i % 2 === 1}
                   class:chap-seg--hot={chapHover === seg.i}
@@ -1611,6 +1588,7 @@
               </button>
             </div>
           {/if}
+                  </div>
         {/if}
       </li>
     {/if}
@@ -1650,7 +1628,7 @@
             <span class="field-label">Langue</span>
             <Popover positioning={{ placement: "bottom-start" }}>
               <Popover.Trigger
-                class="tp-preset-pick"
+                class="badge badge--on tp-preset-pick"
                 title="Définir la langue des {bulkTargets.length} pistes"
                 aria-label="Langue des pistes sélectionnées : {bulkLangShared ? langName(bulkLangShared) : 'mixte'}"
               >
@@ -1955,73 +1933,56 @@
   {@const canDefault = canBulkDefault(ctxTargets)}
   {@const canFlag = flaggable(ctxTargets).length > 0}
   <Portal>
-    <div
-      class="history-popover tp-popover tp-ctx"
-      role="menu"
-      tabindex="-1"
-      aria-label="Actions sur {many ? `${ctxTargets.length} pistes` : `la piste #${track.index}`}"
-      style="left: {ctx.x}px; top: {ctx.y}px;"
-      use:focusFirst
-      onkeydown={onCtxKey}
+    <Menu
+      x={ctx.x}
+      y={ctx.y}
+      onclose={() => (ctx = null)}
+      label="Actions sur {many ? `${ctxTargets.length} pistes` : `la piste #${track.index}`}"
     >
-      <p class="history-header">
+      <p class="tp-menu-title">
         {many ? `${ctxTargets.length} pistes sélectionnées` : `Piste #${track.index} · ${langName(langOf(track))}`}
       </p>
-      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => selectSameLang(track))}>
+      <MenuItem onclick={() => ctxDo(() => selectSameLang(track))}>
         <span class="tp-item-label">Tout sélectionner en {langName(langOf(track))}</span>
         <span class="tp-lang-code">{langOf(track)}</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => selectKind(kindOf(track), track.index))}>
+      </MenuItem>
+      <MenuItem onclick={() => ctxDo(() => selectKind(kindOf(track), track.index))}>
         <span class="tp-item-label">Tout sélectionner ({kindOf(track) === "audio" ? "audio" : "sous-titres"})</span>
-      </button>
-      <div class="tp-sep" role="separator"></div>
-      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => bulkInclude(true, ctxTargets))} title="Inclure dans la sortie">
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem onclick={() => ctxDo(() => bulkInclude(true, ctxTargets))} title="Inclure dans la sortie">
         <span class="tp-item-label">Activer</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => bulkInclude(false, ctxTargets))} title="Exclure de la sortie">
+      </MenuItem>
+      <MenuItem onclick={() => ctxDo(() => bulkInclude(false, ctxTargets))} title="Exclure de la sortie">
         <span class="tp-item-label">Désactiver</span>
-      </button>
-      <div class="tp-sep" role="separator"></div>
-      <button
-        type="button"
-        role="menuitem"
-        class="history-item tp-item"
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
         disabled={!canDefault}
         onclick={() => ctxDo(() => bulkDefaultOn(ctxTargets))}
         title={canDefault ? "" : "Une seule piste « par défaut » par type, et incluse dans la sortie"}
       >
         <span class="tp-item-label">Définir par défaut</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkDefaultOff(ctxTargets))}>
+      </MenuItem>
+      <MenuItem disabled={!canFlag} onclick={() => ctxDo(() => bulkDefaultOff(ctxTargets))}>
         <span class="tp-item-label">Retirer « par défaut »</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(true, ctxTargets))}>
+      </MenuItem>
+      <MenuItem disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(true, ctxTargets))}>
         <span class="tp-item-label">Marquer comme forcé</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(false, ctxTargets))}>
+      </MenuItem>
+      <MenuItem disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(false, ctxTargets))}>
         <span class="tp-item-label">Retirer « forcé »</span>
-      </button>
-    </div>
+      </MenuItem>
+    </Menu>
   </Portal>
 {/if}
 
-<!-- Menu des chapitres (bouton « ⋯ ») : même style que le menu des pistes. -->
+<!-- Menu des chapitres (bouton « ⋯ ») : même composant que le menu des pistes. -->
 {#if chapMenu}
   <Portal>
-    <div
-      class="history-popover tp-popover tp-ctx"
-      role="menu"
-      tabindex="-1"
-      aria-label="Actions sur les chapitres"
-      style="left: {chapMenu.x}px; top: {chapMenu.y}px;"
-      use:focusFirst
-      onkeydown={onCtxKey}
-    >
-      <p class="history-header">Chapitres</p>
-      <button
-        type="button"
-        role="menuitem"
-        class="history-item tp-item"
+    <Menu x={chapMenu.x} y={chapMenu.y} onclose={() => (chapMenu = null)} label="Actions sur les chapitres">
+      <p class="tp-menu-title">Chapitres</p>
+      <MenuItem
         disabled={!chaptersEditable}
         onclick={() => chapMenuDo(importChaps)}
         title="Remplacer les chapitres par ceux d'un fichier texte"
@@ -2029,11 +1990,8 @@
         <Upload class="tp-item-icon" />
         <span class="tp-item-label">Importer depuis un fichier…</span>
         <ShortcutKbd id="file-chapter-import" />
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        class="history-item tp-item"
+      </MenuItem>
+      <MenuItem
         disabled={chapterRows.length === 0}
         onclick={() => chapMenuDo(exportChaps)}
         title="Enregistrer les chapitres dans un fichier texte"
@@ -2041,21 +1999,25 @@
         <Download class="tp-item-icon" />
         <span class="tp-item-label">Exporter vers un fichier…</span>
         <ShortcutKbd id="file-chapter-export" />
-      </button>
-    </div>
+      </MenuItem>
+    </Menu>
   </Portal>
 {/if}
 
 <style>
+  /* Panneau de pistes — même famille que le reste de l'app : carte --color-panel / --r-card, texte 12 px
+     (méta 11 px, 10 px réservé aux badges), police UI + chiffres tabulaires (plus de mono), états en
+     neutres (sélection = voile de --color-text, comme .badge--on), badges = classes globales .badge. */
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 3px 6px 4px 3px;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4) var(--sp-4);
     background: var(--color-panel);
-    border: 1px solid var(--color-border2);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
     cursor: default;
+    font-size: var(--fs-sm);
     font-variant-numeric: tabular-nums;
   }
   .panel--ro .row { opacity: 0.8; }
@@ -2064,67 +2026,51 @@
   .split {
     display: grid;
     /* Toujours deux colonnes, même en fenêtre réduite : le volet rétrécit (jusqu'à 150 px). */
-    grid-template-columns: minmax(0, 1fr) minmax(150px, 230px);
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 220px);
+    gap: var(--sp-4);
     align-items: start;
   }
   /* Si la fenêtre est vraiment très étroite, la liste défile plutôt que de passer sous le volet. */
   .list-col { min-width: 0; overflow-x: auto; }
 
   .panel-head {
-    display: flex; align-items: center; gap: 8px;
-    padding-bottom: 5px; margin-bottom: 1px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4);
+    padding-bottom: var(--sp-3);
     border-bottom: 1px solid var(--color-border);
   }
-  .panel-title {
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-subtext);
-  }
+  .panel-title { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .spacer { flex: 1; }
 
-  /* Onglets Avant / Après. */
-  .tabs { display: inline-flex; border-radius: var(--radius-full); border: 1px solid var(--color-border); overflow: hidden; }
+  /* Onglets Avant / Après : même rendu que <Segmented> (le rôle tablist et le clavier sont conservés). */
+  .tabs {
+    display: inline-flex; gap: 2px; padding: 2px;
+    background: var(--color-field); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
+  }
   .tab {
-    padding: 1px 11px; border: none; background: var(--color-surface); color: var(--color-subtext);
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); cursor: pointer;
+    min-height: 22px; padding: 0 var(--sp-5); border: 0; border-radius: calc(var(--r-ctl) - 1px);
+    background: transparent; color: var(--color-subtext);
+    font-family: inherit; font-size: var(--fs-sm); cursor: pointer;
+    transition: background calc(0.1s * var(--motion-scale, 1)) var(--ease), color calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
-  .tab + .tab { border-left: 1px solid var(--color-border); }
-  .tab:hover:not(.tab--on) { color: var(--color-text); }
-  .tab:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
-  .tab--on {
-    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
-    color: var(--color-text); font-weight: 600;
-  }
-  .ro-note { font-size: var(--fs-2xs); font-style: italic; color: var(--color-subtext2); }
-
-  .edited-badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 1px 7px;
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    color: var(--color-accent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
-  }
+  .tab:hover { color: var(--color-text); background: var(--color-muted); }
+  .tab--on, .tab--on:hover { color: var(--color-text); background: var(--color-border2); }
+  .ro-note { font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   .list {
-    list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px;
+    list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0;
     /* Colonnes COMMUNES aux lignes et aux en-têtes (largeurs indépendantes du contenu → alignées) :
-       case · icône · Codec · Langue · Titre · Défaut · Forcé · Délai · ID · action. */
-    --tp-cols: 14px 14px minmax(62px, 92px) minmax(48px, 72px) minmax(44px, 170px) 28px 28px 50px 22px 14px minmax(0, 1fr);
-    min-width: 400px;
+       case · icône · Codec · Langue · Titre · Défaut · Forcé · Délai · ID · action. Le titre prend le reste. */
+    --tp-cols: 16px 16px minmax(72px, 110px) minmax(56px, 84px) minmax(80px, 1fr) 32px 32px 56px 28px 24px;
+    min-width: 460px;
   }
 
-  /* En-tête de colonnes, au-dessus de chaque groupe (comme l'arbre de MKVToolNix). */
+  /* En-tête de colonnes, au-dessus de chaque groupe : 11 px, sans majuscules (comme l'en-tête du tableau). */
   .cols-head {
-    display: grid; grid-template-columns: var(--tp-cols); gap: 4px; align-items: center;
-    padding: 0 5px 1px; margin-bottom: 1px;
+    display: grid; grid-template-columns: var(--tp-cols); gap: var(--sp-3); align-items: center;
+    padding: 0 var(--sp-4) var(--sp-1); margin-bottom: var(--sp-1);
     border-bottom: 1px solid var(--color-border);
-    font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
-    color: var(--color-subtext2); user-select: none; white-space: nowrap;
+    font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext);
+    user-select: none; white-space: nowrap;
   }
   .cols-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .ch-c { text-align: center; }
@@ -2132,204 +2078,179 @@
 
   .group-head {
     display: flex; align-items: center; justify-content: space-between;
-    margin-top: 8px; padding: 0 2px 2px;
+    margin-top: var(--sp-4); padding: 0 var(--sp-1) var(--sp-1);
   }
   .group-head:first-child { margin-top: 0; }
   .group-label {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.02em; color: var(--color-text);
+    display: inline-flex; align-items: center; gap: var(--sp-3);
+    font-size: var(--fs-sm); font-weight: 600; color: var(--color-text);
   }
-  .count {
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext);
-    padding: 0 6px; border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--color-text) 7%, transparent);
-  }
-  .group-tools { display: inline-flex; gap: 10px; }
+  .group-tools { display: inline-flex; gap: var(--sp-5); }
 
   .link-btn {
-    display: inline-flex; align-items: center; gap: 4px;
+    display: inline-flex; align-items: center; gap: var(--sp-2);
     padding: 0; border: none; background: transparent; cursor: pointer;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
-    color: var(--color-subtext);
+    font-family: inherit; font-size: var(--fs-xs); color: var(--color-subtext);
   }
-  .link-btn:hover:not(:disabled) { color: var(--color-accent); }
+  .link-btn:hover:not(:disabled) { color: var(--color-text); }
   .link-btn:disabled { opacity: 0.35; cursor: default; }
 
+  /* Lignes plates (28 px) : voile au survol, voile + filet à la sélection. */
   .row {
     display: grid;
     grid-template-columns: var(--tp-cols);
     align-items: center;
     /* Ctrl/Maj + clic : pas de sélection de texte du navigateur. */
     user-select: none;
-    gap: 4px;
-    padding: 0 5px;
-    border-radius: var(--radius-sm);
-    border: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
-    background: var(--color-panel2);
+    gap: var(--sp-2);
+    min-height: var(--ctl-h-sm);
+    padding: 0 var(--sp-4);
+    border-radius: var(--r-ctl);
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
   /* Vidéo : le préréglage et son récapitulatif occupent les colonnes Titre → Délai. */
   .row--video .recap { grid-column: 5 / 9; }
-  .row--edited { border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border)); }
-  .row { cursor: pointer; }
-  .row--video { cursor: pointer; }
   .row--ext { cursor: default; }
   .row:focus-visible { outline: none; border-color: var(--color-accent); }
-  .row { transition: background calc(0.1s * var(--motion-scale, 1)), box-shadow calc(0.1s * var(--motion-scale, 1)); }
-  .row:hover:not(.row--selected):not(.row--ext) {
-    background: color-mix(in srgb, var(--color-text) 5%, var(--color-panel2));
+  .row:hover:not(.row--selected):not(.row--ext) { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+  /* Piste corrigée par rapport aux règles automatiques. */
+  .row--edited { border-color: color-mix(in srgb, var(--color-text) 14%, transparent); }
+  /* Avertissement : fond et filet ocre, comme FileRow (plus de barre latérale). */
+  .row--warn {
+    background: color-mix(in srgb, var(--color-warning) 9%, transparent);
+    border-color: color-mix(in srgb, var(--color-warning) 32%, transparent);
   }
-  /* Ligne sélectionnée : barre d'accent à gauche, fond teinté, texte renforcé — liée au volet de droite. */
   .row--selected {
-    border-color: color-mix(in srgb, var(--color-text) 28%, var(--color-border));
-    background: color-mix(in srgb, var(--color-text) 11%, var(--color-panel2));
+    border-color: color-mix(in srgb, var(--color-text) 22%, transparent);
+    background: color-mix(in srgb, var(--color-text) 10%, transparent);
   }
   .row--selected .kind-ico { color: var(--color-text); }
   .row--selected.row--off { opacity: 0.85; }
 
-  /* Glisser-déposer : repères de dépôt. */
+  /* Glisser-déposer : repères de dépôt (indicateur fonctionnel). */
   .row--dragging { opacity: 0.45; }
-  .row--drop-before { box-shadow: 0 -2px 0 var(--color-accent); }
-  .row--drop-after { box-shadow: 0 2px 0 var(--color-accent); }
-  .row--selected.row--drop-before { box-shadow: 0 -2px 0 var(--color-accent); }
-  .row--selected.row--drop-after { box-shadow: 0 2px 0 var(--color-accent); }
+  .row--drop-before, .row--selected.row--drop-before { box-shadow: 0 -2px 0 var(--color-accent); }
+  .row--drop-after, .row--selected.row--drop-after { box-shadow: 0 2px 0 var(--color-accent); }
   .row--off { opacity: 0.55; }
   .row--off:hover { opacity: 0.8; }
 
   .chk { width: 14px; height: 14px; margin: 0; accent-color: var(--color-accent); cursor: pointer; }
   .chk:disabled { cursor: default; }
   .kind-ico { display: inline-flex; color: var(--color-subtext2); }
-  .recap { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .recap-name {
-    flex: 0 0 auto; font-size: var(--fs-2xs); font-weight: 600; color: var(--color-accent);
-    padding: 0 7px; border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
-  }
+  .recap { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+  .recap-name { flex: 0 0 auto; }
   .recap-line {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2);
+    font-size: var(--fs-xs); color: var(--color-subtext2);
   }
 
   /* Cellules de colonnes (Codec, Langue, Défaut, Forcé, Délai, ID). */
   .cell { min-width: 0; overflow: hidden; }
-  .cell--codec { display: flex; align-items: baseline; gap: 5px; }
+  .cell--codec { display: flex; align-items: center; gap: var(--sp-3); }
   /* Langue / drapeaux : pas de rognage (sinon le contour de focus est coupé) ; le texte s'abrège lui-même. */
   .cell--lang { display: flex; align-items: center; overflow: visible; }
   .cell--flag { display: flex; align-items: center; justify-content: center; overflow: visible; }
   .cell--na { color: var(--color-subtext2); opacity: 0.5; font-size: var(--fs-xs); }
   .cell--delay, .cell--id {
     text-align: right; white-space: nowrap; text-overflow: ellipsis;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2);
+    font-size: var(--fs-xs); color: var(--color-subtext2);
   }
-  .cell--delay-on { color: var(--color-accent); }
+  .cell--delay-on { color: var(--color-text); font-weight: 600; }
   .cell--delay-input { display: flex; align-items: center; }
-  .chip {
-    flex: 0 0 auto;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
-    padding: 0 6px; border-radius: var(--radius-full);
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
-  }
+  .chip { flex: 0 0 auto; }
   /* La langue ne rétrécit jamais (sinon « J… ») : c'est le détail technique qui s'abrège. */
-  .lang { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-text); white-space: nowrap; }
-  .lang--editable { cursor: default; border-radius: var(--radius-xs); }
+  .lang { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sm); color: var(--color-text); white-space: nowrap; }
+  .lang--editable { cursor: default; border-radius: var(--r-ctl); }
   .lang--editable:hover { text-decoration: underline dotted; text-underline-offset: 2px; }
-  .lang--editable:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
-  /* Langue corrigée à la main (≠ source). */
-  .lang--over { color: var(--color-accent); }
-  .lang--editing { text-decoration: underline; text-underline-offset: 2px; color: var(--color-accent); }
+  /* Langue corrigée à la main (≠ source) : plus marquée, sans teinte. */
+  .lang--over { font-weight: 600; }
+  .lang--editing { text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
 
-  /* Sélecteur de préréglage de la ligne vidéo (pastille cliquable, comme celui de la toolbar). */
+  /* Sélecteur de préréglage de la ligne vidéo : <span class="badge badge--on"> cliquable (classes passées au
+     Trigger Skeleton : seul le global s'applique). */
   :global(.tp-preset-pick) {
-    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
-    max-width: 180px; padding: 0 5px 0 7px; line-height: 1.5;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); font-weight: 600;
-    color: var(--color-accent); cursor: pointer;
-    border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
+    flex: 0 0 auto; max-width: 180px; cursor: pointer;
     transition: background calc(0.1s * var(--motion-scale, 1));
   }
-  :global(.tp-preset-pick:hover) { background: color-mix(in srgb, var(--color-accent) 20%, transparent); }
-  :global(.tp-preset-ico), :global(.tp-preset-chev) { width: 11px; height: 11px; flex-shrink: 0; }
+  :global(.tp-preset-pick:hover) { background: color-mix(in srgb, var(--color-text) 16%, transparent); }
+  :global(.tp-preset-ico), :global(.tp-preset-chev) { width: 12px; height: 12px; flex-shrink: 0; }
   :global(.tp-preset-chev) { opacity: 0.7; }
   .tp-preset-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tp-auto-tag {
-    flex-shrink: 0; padding: 0 5px; border-radius: 999px;
-    font-size: var(--fs-2xs); font-weight: 600; line-height: 13px;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+    flex-shrink: 0; padding: 0 var(--sp-3); border-radius: var(--r-ctl);
+    font-size: var(--fs-2xs); font-weight: 600; line-height: 14px; color: var(--color-subtext);
+    border: 1px solid color-mix(in srgb, var(--color-text) 22%, transparent);
   }
 
   /* Popovers (préréglage + langue) compacts : le fond / les lignes viennent des classes `history-*`
      de la toolbar ; les sélecteurs à deux classes l'emportent sur leur espacement. */
   :global(.tp-anchor) { display: inline-flex; flex: 0 0 auto; }
-  :global(.tp-popover) { min-width: 0; width: max-content; max-width: 280px; max-height: 260px; overflow-y: auto; padding: 2px 0; }
-  :global(.tp-popover .history-header) { padding: 2px 8px 3px; margin-bottom: 1px; font-size: var(--fs-2xs); }
-  :global(.tp-popover .tp-item) { align-items: center; justify-content: flex-start; gap: 6px; padding: 2px 8px; line-height: 1.5; }
+  :global(.tp-popover) { min-width: 0; width: max-content; max-width: 280px; max-height: 260px; overflow-y: auto; padding: var(--sp-1) 0; }
+  .tp-menu-title { margin: 0 0 var(--sp-1); padding: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
+  :global(.tp-popover .history-header) { padding: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-1); font-size: var(--fs-xs); }
+  :global(.tp-popover .tp-item) { align-items: center; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); line-height: 1.5; }
   :global(.tp-item-icon) { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.7; }
-  :global(.history-item--active .tp-item-icon) { color: var(--color-accent); opacity: 1; }
+  :global(.history-item--active .tp-item-icon) { color: var(--color-text); opacity: 1; }
   :global(.tp-popover .history-check) { width: 10px; height: 10px; margin-left: auto; }
   .tp-item-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tp-item-hint {
-    flex: 0 1 auto; min-width: 0; margin-left: 6px; max-width: 120px;
+    flex: 0 1 auto; min-width: 0; margin-left: var(--sp-3); max-width: 120px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: var(--fs-2xs); opacity: 0.6;
+    font-size: var(--fs-xs); opacity: 0.6;
   }
   /* Langues : deux colonnes pour éviter une longue liste. */
   :global(.tp-lang-popover) { display: grid; grid-template-columns: 1fr 1fr; width: 300px; max-width: 300px; }
   :global(.tp-lang-popover .tp-head-wide), :global(.tp-lang-popover .tp-item--wide) { grid-column: 1 / -1; }
-  :global(.tp-lang-popover .tp-item) { padding: 2px 6px; gap: 5px; }
-  .tp-lang-code { flex: 0 0 24px; font-size: var(--fs-2xs); opacity: 0.6; text-transform: uppercase; }
-  .tech { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
-  .tech--new { color: var(--color-accent); }
+  :global(.tp-lang-popover .tp-item) { padding: var(--sp-2) var(--sp-3); gap: var(--sp-3); }
+  .tp-lang-code { flex: 0 0 24px; font-size: var(--fs-xs); opacity: 0.6; text-transform: uppercase; }
+  .tech { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-subtext2); white-space: nowrap; }
+  .tech--new { color: var(--color-text); font-weight: 600; }
 
-  .title-col { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .title-col { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
   .title-text {
     flex: 1; min-width: 0; cursor: default;
-    font-size: var(--fs-xs); color: var(--color-text);
-    padding: 1px 6px; border-radius: var(--radius-sm); border: 1px solid transparent;
+    font-size: var(--fs-sm); line-height: 22px; color: var(--color-text);
+    padding: 0 var(--sp-3); border-radius: var(--r-ctl); border: 1px solid transparent;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .title-text:hover:not(.title-text--off) { border-color: var(--color-border); background: var(--color-surface); }
+  .title-text:hover:not(.title-text--off) { border-color: var(--color-border2); background: var(--color-field); }
   .title-text:focus-visible { outline: none; border-color: var(--color-accent); }
-  .title-text--empty { font-style: italic; color: var(--color-subtext2); }
+  .title-text--empty { color: var(--color-subtext2); }
   /* Titre mis à jour automatiquement par le profil (≠ titre de la source). */
-  .title-text--auto { color: var(--color-accent); }
-  .title-input {
-    flex: 1; min-width: 0;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
-    padding: 1px 6px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface); color: var(--color-text); outline: none;
+  .title-text--auto { font-weight: 600; }
+
+  /* Champs natifs compacts : même rendu que .ctl-input (fond --color-field, bordure --color-border2, 24 px). */
+  .title-input, .offset-input, .sel, .chap-add-time, .chap-add-title, .chap-num {
+    box-sizing: border-box; height: var(--ctl-h-sm); padding: 0 var(--sp-3);
+    font-family: inherit; font-size: var(--fs-xs); color: var(--color-text);
+    background: var(--color-field); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
+    outline: none;
+    transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .title-input:focus { border-color: var(--color-accent); }
+  .title-input:hover, .offset-input:hover:not(:disabled), .sel:hover:not(:disabled),
+  .chap-add-time:hover, .chap-add-title:hover, .chap-num:hover { border-color: var(--color-subtext2); }
+  .title-input:focus, .offset-input:focus, .sel:focus,
+  .chap-add-time:focus, .chap-add-title:focus, .chap-num:focus { border-color: var(--color-accent); }
+  .offset-input:disabled, .sel:disabled { opacity: 0.5; cursor: not-allowed; }
+  .title-input { flex: 1; min-width: 0; font-size: var(--fs-sm); }
 
   .ext-name {
-    flex: 1; min-width: 0;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext);
+    flex: 1; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .ext-offset {
-    display: inline-flex; align-items: center; gap: 3px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2);
-  }
-  .offset-input {
-    width: 58px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); text-align: right;
-    padding: 1px 6px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface); color: var(--color-text); outline: none;
-  }
-  .offset-input:focus { border-color: var(--color-accent); }
+  .ext-offset { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .offset-input { width: 58px; text-align: right; }
   .offset-input--ms { width: 76px; }
-  .offset-input--cell { width: 100%; min-width: 0; padding: 0 4px; }
+  .offset-input--cell { width: 100%; min-width: 0; padding: 0 var(--sp-2); }
 
   /* Défaut / Forcé : une case par colonne (✓ = activé), comme dans MKVToolNix. */
   .flag-btn {
-    width: 16px; height: 16px; padding: 0; flex: 0 0 auto;
+    width: 18px; height: 18px; padding: 0; flex: 0 0 auto;
     display: inline-flex; align-items: center; justify-content: center;
-    border-radius: var(--radius-xs);
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border2);
     background: var(--color-field); color: var(--color-subtext);
     cursor: pointer; user-select: none;
@@ -2339,7 +2260,6 @@
       color calc(0.1s * var(--motion-scale, 1));
   }
   .flag-btn:hover:not(:disabled) { border-color: var(--color-subtext2); color: var(--color-text); }
-  .flag-btn:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
   .flag-btn:disabled { cursor: default; opacity: 0.5; }
   .flag-btn--on {
     background: var(--color-accent);
@@ -2347,226 +2267,202 @@
     color: var(--color-on-accent);
   }
 
-  .order-col { display: flex; align-items: center; gap: 3px; }
+  .order-col { display: flex; align-items: center; gap: var(--sp-2); }
+  /* Boutons-icônes : fantômes (voile au survol), comme .btn-ghost. */
   .mini-btn {
-    width: 18px; height: 18px; flex-shrink: 0;
+    width: 22px; height: 22px; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface); color: var(--color-subtext); cursor: pointer;
+    border-radius: var(--r-ctl); border: 1px solid transparent;
+    background: transparent; color: var(--color-subtext); cursor: pointer;
   }
-  .mini-btn:hover:not(:disabled) { color: var(--color-text); border-color: var(--color-subtext2); }
+  .mini-btn:hover:not(:disabled) { color: var(--color-text); background: var(--color-muted); }
   .mini-btn:disabled { opacity: 0.35; cursor: default; }
 
   /* ── Volet de détail ───────────────────────────────────────────────────── */
   .detail {
     position: sticky; top: 0;
     /* Hauteur FIXE, quel que soit le contenu : l'interface ne saute pas d'une piste à l'autre.
-       Elle suit la hauteur de la fenêtre (de 9 à 15 rem) pour rester raisonnable en fenêtre
+       Elle suit la hauteur de la fenêtre (de 11 à 15 rem : assez pour les 7 lignes de « Sortie vidéo ») pour rester raisonnable en fenêtre
        réduite ; si le contenu dépasse, le volet défile à l'intérieur. */
-    height: var(--track-detail-h, clamp(9rem, 22vh, 15rem));
+    height: var(--track-detail-h, clamp(11rem, 30vh, 15rem));
     overflow-y: auto;
     scrollbar-gutter: stable;
     box-sizing: border-box;
-    display: flex; flex-direction: column; gap: 4px;
-    padding: 6px 9px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border2);
+    display: flex; flex-direction: column; gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--r-ctl);
+    border: 1px solid var(--color-border);
     background: var(--color-panel2);
     min-width: 0;
   }
-  .detail-head .kind-ico { color: var(--color-accent); }
+  .detail-head .kind-ico { color: var(--color-subtext); }
   .detail-head {
-    display: flex; align-items: center; gap: 6px; line-height: 1.2;
-    padding-bottom: 4px; margin-bottom: 1px;
+    display: flex; align-items: center; gap: var(--sp-3); line-height: 1.2;
+    padding-bottom: var(--sp-3);
     border-bottom: 1px solid var(--color-border);
   }
-  .detail-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .detail-empty { margin: 0; font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); }
-  .detail-sec { display: flex; flex-direction: column; gap: 3px; }
-  .detail-sec + .detail-sec { padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
-  .detail-h {
-    margin: 0;
-    font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-    color: var(--color-subtext2);
-  }
-  .detail-h-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .detail-title { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .detail-empty { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
+  .detail-sec { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .detail-sec + .detail-sec { padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
+  .detail-h { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .detail-h-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
   .detail-p { margin: 0; font-size: var(--fs-xs); color: var(--color-text); }
 
-  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; margin: 0; line-height: 1.3; }
-  .kv dt { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-4); margin: 0; line-height: 1.4; }
+  .kv dt { font-size: var(--fs-xs); color: var(--color-subtext2); white-space: nowrap; }
   .kv dd {
     margin: 0; min-width: 0; text-align: right;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-text);
+    font-size: var(--fs-xs); color: var(--color-text);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
-  .field { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; min-height: 20px; }
-  .field-label { flex: 0 0 58px; font-size: var(--fs-2xs); color: var(--color-subtext); }
-  .hint { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .check-line { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2xs); color: var(--color-text); cursor: pointer; }
+  .field { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); min-height: var(--ctl-h-sm); }
+  .field-label { flex: 0 0 64px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .check-line { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-text); cursor: pointer; }
 
-  .seg { display: inline-flex; border-radius: var(--radius-full); border: 1px solid var(--color-border); overflow: hidden; }
+  /* Groupe de boutons : même rendu que <Segmented> (sélection = --color-border2). */
+  .seg {
+    display: inline-flex; gap: 2px; padding: 2px;
+    background: var(--color-field); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
+  }
   .seg-btn {
-    padding: 0 8px;
-    border: none; background: var(--color-surface); color: var(--color-subtext);
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); cursor: pointer;
+    min-height: 20px; padding: 0 var(--sp-4); border: 0; border-radius: calc(var(--r-ctl) - 1px);
+    background: transparent; color: var(--color-subtext);
+    font-family: inherit; font-size: var(--fs-xs); cursor: pointer;
+    transition: background calc(0.1s * var(--motion-scale, 1)) var(--ease), color calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
-  .seg-btn + .seg-btn { border-left: 1px solid var(--color-border); }
-  .seg-btn:hover:not(:disabled):not(.seg-btn--on) { color: var(--color-text); }
+  .seg-btn:hover:not(:disabled) { color: var(--color-text); background: var(--color-muted); }
   .seg-btn:disabled { opacity: 0.45; cursor: default; }
-  .seg-btn--on {
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    color: var(--color-accent); font-weight: 500;
-  }
+  .seg-btn--on, .seg-btn--on:hover:not(:disabled) { color: var(--color-text); background: var(--color-border2); }
 
-  .attr-list { display: flex; flex-wrap: wrap; gap: 4px; }
+  /* Attributs (SDH, audiodescription…) : bascules au rendu des badges (.badge / .badge--on). */
+  .attr-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
   .attr-btn {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 1px 8px; border-radius: var(--radius-full);
-    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); cursor: pointer;
+    display: inline-flex; align-items: center; gap: var(--sp-2);
+    height: 20px; padding: 0 var(--sp-3); border-radius: var(--r-ctl);
+    border: 1px solid var(--color-border2); background: transparent; color: var(--color-subtext);
+    font-family: inherit; font-size: var(--fs-xs); font-weight: 500; line-height: 1; cursor: pointer;
+    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .attr-btn:hover:not(:disabled):not(.attr-btn--on) { border-color: var(--color-subtext2); color: var(--color-text); }
-  .attr-btn:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
   .attr-btn:disabled { opacity: 0.45; cursor: default; }
   .attr-btn--on {
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    border-color: var(--color-accent); color: var(--color-accent); font-weight: 500;
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-text) 10%, transparent);
+    border-color: color-mix(in srgb, var(--color-text) 22%, transparent);
   }
 
-  .sel {
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
-    padding: 1px 6px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface); color: var(--color-text); outline: none;
-  }
-  .sel:focus { border-color: var(--color-accent); }
+  .sel { padding: 0 var(--sp-2); }
 
-  .detail .note { font-size: var(--fs-2xs); line-height: 1.3; padding: 0; }
-  .row--warn { box-shadow: inset 2px 0 0 var(--color-warning); }
-  .note--warn {
-    display: flex; align-items: flex-start; gap: 6px;
-    font-style: normal; color: var(--color-warning);
-  }
-  .note--warn :global(svg) { margin-top: 2px; }
+  .detail .note { padding: 0; }
+  /* Remarques : même rendu que le composant <Note> (11 px, sans italique). */
+  .note { margin: 0; padding: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .note--warn { display: flex; align-items: flex-start; gap: var(--sp-3); color: var(--color-warning); }
+  .note--warn :global(svg) { margin-top: 3px; }
+
+  /* ── Chapitres ─────────────────────────────────────────────────────────── */
   .chap-block {
-    list-style: none; margin-top: 8px; padding: 4px 8px 6px;
-    background: color-mix(in srgb, var(--color-surface) 55%, transparent);
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
+    list-style: none; margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-4) var(--sp-3);
+    background: var(--color-panel2);
+    border: 1px solid var(--color-border); border-radius: var(--r-ctl);
   }
   .chap-block--off .chap-list, .chap-block--off .chap-strip { opacity: 0.45; }
-  .chap-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+  .chap-head { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-sm); }
   .chap-spacer { flex: 1; }
   .chap-toggle {
-    display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; margin-left: -4px;
-    background: transparent; border: none; border-radius: var(--radius-xs); cursor: pointer;
-    font-size: var(--fs-xs); font-weight: 700; color: var(--color-subtext);
+    display: inline-flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) var(--sp-2); margin-left: calc(-1 * var(--sp-2));
+    background: transparent; border: none; border-radius: var(--r-ctl); cursor: pointer;
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text);
   }
-  .chap-toggle:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-text) 6%, transparent); }
-  .chap-toggle:focus-visible { outline: 1px solid var(--color-accent); outline-offset: 1px; }
-  .chap-name { letter-spacing: 0.01em; }
-  .chap-count {
-    min-width: 18px; padding: 0 6px; text-align: center; font-size: var(--fs-2xs); font-weight: 600; line-height: 16px;
-    font-variant-numeric: tabular-nums; color: var(--color-subtext);
-    background: color-mix(in srgb, var(--color-text) 8%, transparent); border-radius: 999px;
-  }
-  :global(.chap-chevron) { transition: transform calc(0.12s * var(--motion-scale, 1)); }
+  .chap-toggle:hover { background: color-mix(in srgb, var(--color-text) 6%, transparent); }
+  :global(.chap-chevron) { transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease); }
   :global(.chap-chevron--closed) { transform: rotate(-90deg); }
-  .chap-edited {
-    padding: 0 6px; font-size: var(--fs-2xs); font-weight: 600; line-height: 16px; color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent); border-radius: 999px;
-  }
 
-  /* Interrupteur Conservés / Supprimés */
-  .chap-switch { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; position: relative; }
+  /* Interrupteur Conservés / Supprimés : même rendu que .toggle (app.css). */
+  .chap-switch { display: inline-flex; align-items: center; gap: var(--sp-3); cursor: pointer; user-select: none; position: relative; }
   .chap-switch--locked { cursor: not-allowed; opacity: 0.55; }
   .chap-switch-input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; }
   .chap-switch-track {
-    position: relative; flex: none; width: 26px; height: 14px; border-radius: 999px;
-    background: color-mix(in srgb, var(--color-text) 22%, transparent);
-    transition: background calc(0.15s * var(--motion-scale, 1));
+    position: relative; flex: none; width: 32px; height: 17px; border-radius: var(--radius-full);
+    background: var(--color-muted); border: 1px solid var(--color-border2);
+    transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
   }
   .chap-switch-thumb {
-    position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
-    background: var(--color-surface, #fff); box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-    transition: transform calc(0.15s * var(--motion-scale, 1));
+    position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--color-text);
+    transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease), background calc(0.15s * var(--motion-scale, 1));
   }
-  .chap-switch--on .chap-switch-track { background: var(--color-accent); }
-  .chap-switch--on .chap-switch-thumb { transform: translateX(12px); }
-  .chap-switch-input:focus-visible ~ .chap-switch-track { outline: 1px solid var(--color-accent); outline-offset: 2px; }
-  .chap-switch-label { min-width: 62px; font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext); }
+  .chap-switch--on .chap-switch-track { background: var(--color-accent); border-color: var(--color-accent2); }
+  .chap-switch--on .chap-switch-thumb { transform: translateX(15px); background: var(--color-on-accent); }
+  .chap-switch-input:focus-visible ~ .chap-switch-track { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .chap-switch-label { min-width: 62px; font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext); }
   .chap-switch--on .chap-switch-label { color: var(--color-text); }
 
+  /* Boutons des chapitres : rendu de .btn-secondary.btn-sm (24 px, 11 px). */
   .chap-edit-btn {
-    display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px;
-    font-size: var(--fs-2xs); color: var(--color-accent); background: transparent; cursor: pointer;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent); border-radius: var(--radius-xs);
+    display: inline-flex; align-items: center; gap: var(--sp-2);
+    min-height: var(--ctl-h-sm); padding: 0 var(--sp-4);
+    font-family: inherit; font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext);
+    background: transparent; cursor: pointer;
+    border: 1px solid var(--color-border); border-radius: var(--r-ctl);
+    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
-  .chap-edit-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
-  .chap-edit-btn:disabled { opacity: 0.45; cursor: default; }
+  .chap-edit-btn:hover:not(:disabled) { background: var(--color-muted); border-color: var(--color-border2); color: var(--color-text); }
+  .chap-edit-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+  .chap-edit-btn--on { background: var(--color-muted); border-color: var(--color-border2); color: var(--color-text); }
+  .chap-edit-btn--icon { padding: 0 var(--sp-3); }
 
   /* Liste */
   .chap-list {
-    margin: 6px 0 0; padding: 4px 0 0; max-height: 200px; overflow-y: auto; list-style: none;
-    display: flex; flex-direction: column; gap: 1px;
+    margin: var(--sp-3) 0 0; padding: var(--sp-2) 0 0; max-height: 160px; overflow-y: auto; list-style: none;
+    display: flex; flex-direction: column; gap: var(--sp-1);
     border-top: 1px solid var(--color-border);
   }
   .chap-row {
-    display: flex; align-items: center; gap: 8px; padding: 1px 2px; border-radius: var(--radius-xs);
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext);
+    display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-sm); padding: 0 var(--sp-2); border-radius: var(--r-ctl);
+    font-size: var(--fs-xs); color: var(--color-subtext);
   }
   .chap-row:hover, .chap-row--hot { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
-  .chap-idx { flex: none; min-width: 18px; text-align: right; font-size: var(--fs-2xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
+  .chap-idx { flex: none; min-width: 18px; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext2); }
   .chap-del {
-    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
-    color: var(--color-subtext2); background: transparent; border: none; border-radius: var(--radius-xs); cursor: pointer;
+    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+    color: var(--color-subtext2); background: transparent; border: none; border-radius: var(--r-ctl); cursor: pointer;
     opacity: 0; transition: opacity calc(0.1s * var(--motion-scale, 1));
   }
   .chap-row:hover .chap-del, .chap-del:focus-visible { opacity: 1; }
-  .chap-del:hover { color: var(--color-error, #e5484d); background: color-mix(in srgb, var(--color-error, #e5484d) 12%, transparent); }
-  .chap-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .chap-edit-btn--on { background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
-  .chap-edit-btn--icon { padding: 1px 6px; }
+  .chap-del:hover { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
+  .chap-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-3); }
 
   /* Frise des chapitres : fine barre proportionnelle à la durée, segments alternés pour distinguer les limites. */
   .chap-strip {
-    position: relative; height: 6px; margin-top: 8px; overflow: hidden;
-    background: color-mix(in srgb, var(--color-text) 6%, transparent); border-radius: 999px;
+    position: relative; height: 6px; margin-top: var(--sp-4); overflow: hidden;
+    background: color-mix(in srgb, var(--color-text) 6%, transparent); border-radius: var(--radius-full);
   }
   .chap-seg {
     position: absolute; top: 0; bottom: 0;
     background: color-mix(in srgb, var(--color-accent) 38%, transparent);
-    box-shadow: inset 1px 0 0 var(--color-panel);
+    box-shadow: inset 1px 0 0 var(--color-panel2);
     transition: background calc(0.1s * var(--motion-scale, 1));
   }
   .chap-seg--alt { background: color-mix(in srgb, var(--color-accent) 24%, transparent); }
   .chap-seg--hot { background: var(--color-accent); }
-  .chap-add { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .chap-add-time, .chap-add-title {
-    padding: 1px 6px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-surface);
-    border: 1px solid var(--color-border); border-radius: var(--radius-xs);
-  }
-  .chap-add-time { width: 84px; font-variant-numeric: tabular-nums; }
+  .chap-add { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-3); }
+  .chap-add-time { width: 84px; }
   .chap-add-title { flex: 1 1 140px; min-width: 0; }
-  .chap-add-time:focus, .chap-add-title:focus { outline: none; border-color: var(--color-accent); }
-  .chap-error { margin: 4px 0 0; font-size: var(--fs-2xs); color: var(--color-error, #e5484d); }
+  .chap-error { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--color-danger); }
   .chap-merge {
-    flex: none; padding: 0 6px; font-size: var(--fs-2xs); color: var(--color-subtext2); background: transparent;
-    border: none; border-radius: var(--radius-xs); cursor: pointer;
+    flex: none; padding: 0 var(--sp-3); font-family: inherit; font-size: var(--fs-xs); color: var(--color-subtext2); background: transparent;
+    border: none; border-radius: var(--r-ctl); cursor: pointer;
     opacity: 0; transition: opacity calc(0.1s * var(--motion-scale, 1));
   }
   .chap-row:hover .chap-merge, .chap-merge:focus-visible { opacity: 1; }
-  .chap-merge:hover { color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
-  .chap-hint { margin: 4px 0 0; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .chap-merge:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-text) 8%, transparent); }
+  .chap-hint { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
-  .chap-gen { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .chap-num { width: 56px; padding: 1px 6px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-xs); }
-  .note { font-size: var(--fs-xs); font-style: italic; line-height: 1.4; color: var(--color-subtext2); padding: 2px 4px; }
+  .chap-gen { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .chap-num { width: 56px; }
 
   /* Menu contextuel : fixe, au-dessus du reste (le menu des fichiers est à 9962). */
-  .tp-ctx { position: fixed; z-index: 9970; min-width: 210px; max-width: 280px; max-height: none; overflow: visible; }
-  .tp-ctx :global(.tp-item[disabled]) { opacity: 0.4; cursor: default; }
-  .tp-ctx :global(.tp-item[disabled]:hover) { background: transparent; }
-  .tp-sep { height: 1px; margin: 3px 0; background: var(--color-border); }
 </style>

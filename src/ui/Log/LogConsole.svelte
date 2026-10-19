@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { Field } from "$components/base";
   import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import Num from "$components/Num.svelte";
   import { tick } from "svelte";
   import {
     Copy, CircleCheck, Trash2, X, AlertTriangle,
@@ -124,7 +126,7 @@
             <span class="nav-item-desc">{sec.desc}</span>
           </div>
           {#if count > 0}
-            <span class="nav-badge nav-badge--{sec.id}">{count}</span>
+            <span class="nav-badge nav-badge--{sec.id}"><Num value={count} /></span>
           {/if}
           {#if activeFilter === sec.id}
             <div class="nav-item-indicator" aria-hidden="true"></div>
@@ -191,17 +193,16 @@
           {SECTIONS.find(s => s.id === activeFilter)?.label ?? "Journal"}
         </h2>
         <p class="content-desc">
-          {filteredLogs.length} entrée{filteredLogs.length !== 1 ? "s" : ""}
+          <Num value={filteredLogs.length} grouping /> entrée{filteredLogs.length !== 1 ? "s" : ""}
           {#if isFiltered && filteredLogs.length !== encoder.logs.length}
-            <span class="desc-total">sur {encoder.logs.length} au total</span>
+            <span class="desc-total">sur <Num value={encoder.logs.length} grouping /> au total</span>
           {/if}
         </p>
       </div>
       <div class="header-right">
         <label class="log-search">
-          <Search class="w-3 h-3" aria-hidden="true" />
-          <input
-            type="text"
+          <Search class="absolute left-2 w-3 h-3 pointer-events-none" aria-hidden="true" />
+          <Field size="sm" class="w-full"
             bind:value={query}
             placeholder="Rechercher…"
             aria-label="Rechercher dans le journal"
@@ -244,7 +245,7 @@
     >
       {#if filteredLogs.length === 0}
         <div class="empty-state">
-          <ScrollText class="w-8 h-8" style="color:var(--color-subtext2);" />
+          <ScrollText class="w-8 h-8 text-subtext2" />
           <span class="empty-label">
             {encoder.logs.length === 0 ? "Aucune activité" : q ? "Aucun résultat" : "Aucune entrée pour ce filtre"}
           </span>
@@ -413,8 +414,19 @@
     background: var(--color-accent);
   }
 
+  /* Nouvelles lignes : fondu + léger glissement. Limité aux dernières lignes pour ne pas animer
+     un journal de plusieurs milliers d'entrées à chaque changement de filtre. */
+  .log-row:nth-last-child(-n + 6) {
+    animation: log-in calc(0.2s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  @keyframes log-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
   /* Badges de comptage */
   .nav-badge {
+    transition: background calc(0.2s * var(--motion-scale, 1)), color calc(0.2s * var(--motion-scale, 1));
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
     font-weight: 600;
@@ -563,28 +575,19 @@
     flex-shrink: 0;
   }
   .log-search {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: var(--ctl-h-sm, 24px);
-    padding: 0 8px;
     min-width: 160px;
-    background: var(--color-field, var(--color-surface));
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
     color: var(--color-subtext2);
   }
-  .log-search:focus-within { border-color: var(--color-accent); }
-  .log-search input {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--color-text);
-    font-size: var(--fs-xs);
+  .log-search :global(.ctl-input) {
+    width: 100%;
+    padding: 0 24px;
   }
   .log-search-clear {
+    position: absolute;
+    right: 6px;
     display: inline-flex;
     padding: 0;
     background: transparent;

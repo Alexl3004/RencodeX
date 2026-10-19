@@ -1,6 +1,7 @@
 <script lang="ts">
   // ResetPanel.svelte — remise à zéro d'une ou plusieurs parties de l'application.
-  import { RotateCcw, ChevronDown, ChevronRight, CheckCircle, XCircle } from "@lucide/svelte";
+  import { RotateCcw, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { Button, SettingRow } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { RESET_SECTIONS } from "$lib/stores/prefs/resetModel";
   import { resetSections } from "$lib/stores/prefs/resetApp";
@@ -58,147 +59,45 @@
   }
 </script>
 
-<div class="reset-parts">
-  <button
-    type="button"
-    class="btn btn-secondary reset-toggle"
-    aria-expanded={open}
-    aria-controls="reset-parts-body"
-    onclick={() => (open = !open)}
-  >
+<!-- Lignes à poser dans un <SettingGroup> (sans marges). -->
+<SettingRow
+  title="Réinitialiser une partie"
+  description="Choisissez ce qui doit revenir aux valeurs d'origine. Le reste de la configuration n'est pas touché."
+>
+  <Button variant="secondary" aria-expanded={open} aria-controls="reset-parts-body" onclick={() => (open = !open)}>
     {#if open}<ChevronDown class="w-3.5 h-3.5 shrink-0" />{:else}<ChevronRight class="w-3.5 h-3.5 shrink-0" />{/if}
-    Réinitialiser une partie…
-  </button>
+    {open ? "Masquer" : "Choisir…"}
+  </Button>
+</SettingRow>
 
-  {#if open}
-    <div id="reset-parts-body" class="reset-body">
-      <p class="reset-intro">
-        Cochez ce qui doit revenir aux valeurs d'origine. Le reste de la configuration n'est pas touché.
-      </p>
+{#if open}
+  {#each RESET_SECTIONS as s (s.id)}
+    <SettingRow title={s.label} for="reset-{s.id}" description={s.hint && selected[s.id] ? `${s.desc} — ${s.hint}` : s.desc} descriptionTone={s.hint && selected[s.id] ? "warn" : "default"} disabled={locked}>
+      <input id="reset-{s.id}" type="checkbox" class="reset-check" bind:checked={selected[s.id]} disabled={locked} onchange={() => (confirm = false)} />
+    </SettingRow>
+  {/each}
 
-      <div class="reset-bulk">
-        <button type="button" class="link" onclick={() => setAll(true)}>Tout cocher</button>
-        <button type="button" class="link" onclick={() => setAll(false)}>Tout décocher</button>
-      </div>
-
-      <ul class="reset-list">
-        {#each RESET_SECTIONS as s (s.id)}
-          <li class="reset-item">
-            <label class="reset-check">
-              <input type="checkbox" bind:checked={selected[s.id]} disabled={locked} onchange={() => (confirm = false)} />
-              <span class="reset-name">{s.label}</span>
-              <span class="reset-desc">{s.desc}</span>
-            </label>
-            {#if s.hint && selected[s.id]}
-              <span class="reset-hint">{s.hint}</span>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-
-      <div class="reset-actions">
-        <button
-          type="button"
-          class="btn justify-center gap-1.5 reset-run"
-          class:btn-danger={confirm}
-          onclick={run}
-          disabled={count === 0 || locked}
-        >
-          <RotateCcw class="w-3.5 h-3.5 shrink-0" />
-          {#if busy}
-            Réinitialisation…
-          {:else if confirm}
-            Confirmer : remettre à zéro ({count}) ?
-          {:else}
-            Réinitialiser la sélection ({count})
-          {/if}
-        </button>
-
-        {#if locked && !busy}
-          <span class="reset-note">Indisponible pendant un encodage ou une extraction.</span>
-        {/if}
-        {#if status}
-          <span class="reset-status" class:reset-status--ok={status.ok} class:reset-status--err={!status.ok} role="status">
-            {#if status.ok}<CheckCircle class="w-3 h-3" />{:else}<XCircle class="w-3 h-3" />{/if}
-            {status.msg}
-          </span>
-        {/if}
-      </div>
-    </div>
-  {/if}
-</div>
+  <SettingRow
+    title="Réinitialiser la sélection"
+    description={locked && !busy ? "Indisponible pendant un encodage ou une extraction." : status ? status.msg : `${count} partie${count > 1 ? "s" : ""} sélectionnée${count > 1 ? "s" : ""}.`}
+    descriptionTone={status && !status.ok ? "warn" : "default"}
+    id="reset-parts-body"
+  >
+    <Button variant="ghost" size="sm" onclick={() => setAll(true)}>Tout cocher</Button>
+    <Button variant="ghost" size="sm" onclick={() => setAll(false)}>Tout décocher</Button>
+    <Button variant={confirm ? "danger" : "default"} onclick={run} disabled={count === 0 || locked}>
+      <RotateCcw class="w-3.5 h-3.5 shrink-0" />
+      {#if busy}
+        Réinitialisation…
+      {:else if confirm}
+        Confirmer : remettre à zéro ({count}) ?
+      {:else}
+        Réinitialiser la sélection ({count})
+      {/if}
+    </Button>
+  </SettingRow>
+{/if}
 
 <style>
-  .reset-parts { display: flex; flex-direction: column; gap: 8px; }
-  .reset-toggle {
-    width: 100%;
-    justify-content: center;
-    gap: 6px;
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-  }
-  .reset-run { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500; }
-  .reset-body {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px 14px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-field, var(--color-surface));
-  }
-  .reset-intro {
-    margin: 0;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    line-height: 1.4;
-  }
-  .reset-bulk { display: flex; gap: 12px; }
-  .link {
-    background: none; border: 0; padding: 0; cursor: pointer;
-    color: var(--color-accent);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    text-decoration: underline;
-  }
-  .link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
-
-  .reset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-  .reset-item { display: flex; flex-direction: column; gap: 2px; padding: 5px 6px; border-radius: var(--radius-sm); }
-  .reset-item:hover { background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
-  .reset-check {
-    display: grid;
-    grid-template-columns: auto minmax(150px, 230px) 1fr;
-    align-items: start;
-    gap: 10px;
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    cursor: pointer;
-  }
-  .reset-check input { accent-color: var(--color-accent); margin-top: 2px; }
-  .reset-name { font-weight: 500; }
-  .reset-desc { color: var(--color-subtext); line-height: 1.4; }
-  .reset-hint {
-    margin-left: 26px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-warning);
-    line-height: 1.4;
-  }
-
-  .reset-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-  .reset-note { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .reset-status {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
-  }
-  .reset-status--ok { color: var(--color-success); }
-  .reset-status--err { color: var(--color-danger); }
-
-  @media (max-width: 640px) {
-    .reset-check { grid-template-columns: auto 1fr; }
-    .reset-desc { grid-column: 2; }
-  }
+  .reset-check { accent-color: var(--color-accent); width: 14px; height: 14px; cursor: pointer; }
 </style>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Field } from "$components/base";
+  import { listAnimate } from "$lib/actions/listAnimate";
   import { tableView } from "$lib/fileTable/tableView.store.svelte";
   import { saveTablePrefs } from "$lib/fileTable/tablePrefs";
   import {
@@ -6,7 +8,6 @@
   } from "$lib/fileTable/columnWidths";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { toasts } from "$lib/stores/app/toasts.svelte";
   import { type AppFile } from "$lib/stores/types";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
   import FileInfoModal from "$components/modals/FileInfoModal.svelte";
@@ -36,16 +37,19 @@
   import { CODEC_LABELS, RESOLUTION_LABELS } from "$lib/stores/encoding/autoPreset";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "$lib/stores/encoding/progressView";
-  import { planRowClick, nextFocusIndex, isStateSelectable } from "$lib/fileTable/selection";
+  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
+  import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable } from "$lib/fileTable/selection";
   import { batchOf, fileStateActions, stateActionOfShortcut } from "$lib/fileTable/contextActions";
   import { runStateAction, isRunnable } from "$lib/fileTable/stateRunner";
   import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import type { OptCol } from "$lib/fileTable/columns";
+  import { autoHiddenCols, type OptCol } from "$lib/fileTable/columns";
   import { columnsStore } from "$lib/fileTable/columns.store.svelte";
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "$lib/fileTable/fileDrop";
-  import { scrollBehavior } from "$lib/motion";
+  import { scrollBehavior, motionMs, motionReduced, playClearAnimation } from "$lib/motion";
+  import { slide, fade } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
   // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
@@ -66,7 +70,13 @@
     const t = setTimeout(() => saveTablePrefs(snapshot), 250);
     return () => clearTimeout(t);
   });
-  let hiddenCols = $derived(columnsStore.hidden);
+  // Choix de l'utilisateur (persisté) ; les colonnes sans information en plus sont masquées
+  // d'office (autoHidden) sans toucher à ce choix : elles reviennent d'elles-mêmes.
+  let userHiddenCols = $derived(columnsStore.hidden);
+  let autoHidden = $derived(
+    autoHiddenCols(encoder.files.map((f) => encoder.filePresetState(f).kind)).filter((k) => !userHiddenCols.includes(k)),
+  );
+  let hiddenCols = $derived([...userHiddenCols, ...autoHidden]);
   function toggleCol(k: OptCol) { columnsStore.toggle(k); }
   let showSize  = $derived(!hiddenCols.includes("size"));
   let showAudio = $derived(!hiddenCols.includes("audio"));
@@ -179,7 +189,7 @@
   // Tri, largeurs, colonnes masquées et filtres : tout revient à l'état d'usine.
   let isDefaultView = $derived(
     sort.key === null &&
-      hiddenCols.length === 0 &&
+      userHiddenCols.length === 0 &&
       isDefaultWidths(colWidths, visibleCols) &&
       filterText === "" &&
       filterStatus === "all" &&
@@ -191,21 +201,44 @@
     filterText = "";
     filterStatus = "all";
     resetFacetFilters();
-    toasts.info("Affichage réinitialisé", { duration: 3000 });
+    encoder.log("Affichage de la table réinitialisé", "info");
+  }
+
+  /** Vide recherche + filtres de statut et de facettes (sans toucher aux colonnes ni au tri). */
+  // Sortie animée des lignes avant un « Vider » (cf. playClearAnimation) : fondu + glissement décalés.
+  function animateRowsOut(e: Event) {
+    const rows = Array.from(tableBody?.querySelectorAll<HTMLElement>("tr") ?? []).slice(0, 24);
+    if (rows.length === 0) return;
+    const total = motionMs(modeMs());
+    const step = Math.min(18, total / rows.length);
+    const dx = motionReduced() ? "0px" : "-24px";
+    const anims = rows.map((r, i) => r.animate(
+      [{ opacity: 1, transform: "translateX(0)" }, { opacity: 0, transform: `translateX(${dx})` }],
+      { duration: total, delay: i * step, easing: "ease-in", fill: "forwards" },
+    ).finished.then(() => {}, () => {}));
+    (e as CustomEvent<{ promises: Promise<void>[] }>).detail.promises.push(Promise.all(anims).then(() => {}));
+  }
+  const modeMs = () => 220;
+  onMount(() => {
+    window.addEventListener("app:animate-clear", animateRowsOut);
+    return () => window.removeEventListener("app:animate-clear", animateRowsOut);
+  });
+
+  function clearFilters() {
+    filterText = "";
+    filterStatus = "all";
+    resetFacetFilters();
   }
 
   let statusCounts = $derived(computeStatusCounts(encoder.files, pendingPaths));
-  /** Retire de la liste les fichiers terminés (annulable depuis la notification). */
+  /** Retire de la liste les fichiers terminés (annulable avec Ctrl+Z). */
   function clearDone() {
     const paths = encoder.files.filter((f) => f.status === "done").map((f) => f.path);
     if (paths.length === 0) return;
     const n = paths.length;
     encoder.removeFiles(paths);
     if (filterStatus === "done") filterStatus = "all";
-    toasts.info(`${n} fichier${n > 1 ? "s" : ""} terminé${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, {
-      duration: 5000,
-      action: { label: "Annuler", onClick: () => encoder.undoLastDelete() },
-    });
+    encoder.log(`${n} fichier${n > 1 ? "s" : ""} terminé${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, "info");
   }
 
   let filteredFiles = $derived(
@@ -240,9 +273,24 @@
   // ── Réordonnancement de la file ───────────────────────────────────────────
   // Pendant l'encodage, l'ordre réel est décidé côté Rust : on répercute aussi le
   // déplacement dans la file d'attente backend.
+  // Un tri de colonne actif (mémorisé entre deux lancements) ne doit pas bloquer le réordonnancement :
+  // hors encodage, on fige l'ordre affiché comme ordre de la file puis on retire le tri.
+  // (Pendant l'encodage l'ordre réel est celui du backend : le tri reste bloquant.)
+  const canReorder = () => sort.key === null || !encoder.encoding;
+  function sortedAll(): AppFile[] {
+    return filterAndSortFiles(encoder.files, {
+      status: "all", text: "", sort, pending: pendingPaths, presetLabel: presetLabelOf, knownPresetIds,
+    });
+  }
+  function bakeSort() {
+    if (sort.key === null) return;
+    encoder.setFileOrder(sortedAll().map((f) => f.path));
+    tableView.sort = { key: null, dir: "asc" };
+  }
   function moveRow(fromPath: string, toPath: string) {
-    if (encoder.encoding) encoder.reorderQueue(fromPath, toPath);
-    else encoder.reorderFiles(fromPath, toPath);
+    if (encoder.encoding) { encoder.reorderQueue(fromPath, toPath); return; }
+    bakeSort();
+    encoder.reorderFiles(fromPath, toPath);
   }
 
   const drag = new RowDragController({
@@ -254,28 +302,23 @@
   // « Mettre en premier / en dernier » (menu contextuel) — désactivé si un tri de
   // colonne est actif (l'ordre affiché n'est alors plus celui de la file).
   function canMoveFile(file: AppFile, where: MoveWhere): boolean {
-    return sort.key === null && moveTarget(encoder.files, file.path, where, encoder.encoding) !== null;
+    if (!canReorder()) return false;
+    const order = sort.key === null ? encoder.files : sortedAll();
+    return moveTarget(order, file.path, where, encoder.encoding) !== null;
   }
   function moveFile(file: AppFile, where: MoveWhere) {
-    const target = moveTarget(encoder.files, file.path, where, encoder.encoding);
+    if (!canReorder()) return;
+    const order = sort.key === null ? encoder.files : sortedAll();
+    const target = moveTarget(order, file.path, where, encoder.encoding);
     if (target) moveRow(file.path, target);
   }
 
-  // ── Suppression batch avec toast + annulation ─────────────────────────────
+  // ── Suppression batch (annulable avec Ctrl+Z) ─────────────────────────────
   function deleteFiles(paths: string[]) {
     encoder.removeFiles(paths);
     encoder.clearEncodeSelection();
     const n = paths.length;
-    toasts.info(
-      `${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`,
-      {
-        duration: 5000,
-        action: {
-          label: "Annuler",
-          onClick: () => encoder.undoLastDelete(),
-        },
-      }
-    );
+    encoder.log(`${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""} de la liste`, "info");
   }
 
   // ── Clic sur une ligne ────────────────────────────────────────────────────
@@ -356,16 +399,47 @@
   }
 
   function handleKeyboardNav(e: KeyboardEvent) {
-    // Ignorer si focus dans un champ de saisie
-    const target = e.target as HTMLElement;
-    if (
-      target.tagName === "INPUT" ||
-      target.tagName === "TEXTAREA" ||
-      target.isContentEditable
-    ) return;
+    // Le clavier appartient à une fenêtre, un menu, un champ ou un bouton quand c'est eux qui ont le focus
+    // (ex. Espace sur un bouton de la barre d'outils clique ce bouton, il ne coche pas la ligne).
+    const overlayOpen = document.querySelector('[aria-modal="true"], [role="menu"]') !== null;
+    if (tableKeyBlocked(e.target as HTMLElement | null, e.key, overlayOpen)) return;
+    // Échap : quitte le mode sélection (ce qui vide aussi la sélection). Sans effet hors mode sélection,
+    // ou si un panneau (ex. extraction) est ouvert : c'est lui qui prend l'Échap.
+    if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      if (extraction.open) return;
+      if (encoder.encodeSelectionMode || encoder.extractSelectionMode) {
+        e.preventDefault();
+        encoder.setEncodeSelectionMode(false);
+        encoder.setExtractSelectionMode(false);
+      }
+      return;
+    }
 
     const files = filteredFiles;
     if (files.length === 0) return;
+
+    // Début / Fin / Page préc. / Page suiv. : déplacent le curseur sans modifier la sélection ;
+    // avec Maj, la sélection s'étend de l'ancre jusqu'à la ligne visée (comme Maj+Clic).
+    if ((e.key === "Home" || e.key === "End" || e.key === "PageUp" || e.key === "PageDown") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const rowH = tableBody?.querySelector("tr[data-file-path]")?.getBoundingClientRect().height || 44;
+      const viewH = tableBody?.closest("table")?.parentElement?.clientHeight ?? 400;
+      const target = jumpFocusIndex(focusedIndex, files.length, e.key, Math.floor(viewH / rowH) - 1);
+      const targetPath = files[target].path;
+      if (e.shiftKey) {
+        const plan = planRangeSelect(
+          files, lastSelectedPath, focusedPath, targetPath,
+          encoder.selectedForEncoding, encoder.selectedForState,
+        );
+        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+        encoder.setEncodeSelection(plan.encodeSelection);
+        if (plan.stateSelection) encoder.setStateSelection(plan.stateSelection);
+        lastSelectedPath = plan.anchorPath;
+      }
+      focusedPath = targetPath;
+      scrollToFocused(target);
+      return;
+    }
 
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -534,11 +608,18 @@
   let dragEnterCount = 0; // compteur pour ignorer les events des enfants
 
   onMount(() =>
-    startFileDropListener(() => {
-      // isDragOver est déjà false ici (ondragleave DOM fire avant Tauri)
-      isDragOver = false;
-      dragEnterCount = 0;
-    }),
+    startFileDropListener(
+      () => {
+        isDragOver = false;
+        dragEnterCount = 0;
+      },
+      // Survol piloté par Tauri : les events DOM dragenter/dragleave ne partent pas quand la
+      // webview intercepte le glisser natif (dragDropEnabled).
+      (over) => {
+        isDragOver = over && !encoder.encoding;
+        if (!over) dragEnterCount = 0;
+      },
+    ),
   );
 
   // ── Modals (état dérivé de encoder.files pour rester à jour) ───────────────
@@ -689,8 +770,8 @@
 <div
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
-  class="flex flex-col rounded-[var(--radius-md)] h-full overflow-hidden relative"
-  style="border: 1px solid {isDragOver ? 'var(--color-accent)' : 'var(--color-border)'}; transition: border-color calc(0.15s * var(--motion-scale, 1));"
+  class="flex flex-col rounded-md h-full overflow-hidden relative border {isDragOver ? 'border-accent' : 'border-border'}"
+  style="transition: border-color calc(0.15s * var(--motion-scale, 1));"
   ondragenter={(e) => {
     e.preventDefault();
     dragEnterCount++;
@@ -703,7 +784,6 @@
   }}
   ondrop={(e) => {
     e.preventDefault();
-    // ⚠️ Ne pas remettre isDragOver = false ici : Tauri lit isDragOver juste après
   }}
 >
   <!-- Overlay drop ─────────────────────────────────────────── -->
@@ -721,22 +801,14 @@
     <div class="table-bar">
       <!-- Vider le tableau -->
       <button
-        onclick={() => {
+        onclick={async () => {
           const paths = encoder.files.map((f) => f.path);
           if (paths.length === 0) return;
           const n = paths.length;
+          await playClearAnimation();
           encoder.removeFiles(paths);
           encoder.clearEncodeSelection();
-          toasts.info(
-            `Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`,
-            {
-              duration: 5000,
-              action: {
-                label: "Annuler",
-                onClick: () => encoder.undoLastDelete(),
-              },
-            }
-          );
+          encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
         }}
         title="Vider la liste"
         aria-label="Vider la liste des fichiers"
@@ -751,9 +823,8 @@
       <!-- Recherche -->
       <div class="search-field">
         <Search class="search-icon" />
-        <input
-          type="text"
-          bind:this={searchInput}
+        <Field class="w-full"
+          bind:el={searchInput}
           data-search-field
           bind:value={filterText}
           onkeydown={(e) => {
@@ -764,7 +835,6 @@
           }}
           placeholder="Rechercher…"
           aria-label="Rechercher dans la liste"
-          class="search-input"
         />
         {#if filterText}
           <button
@@ -779,20 +849,22 @@
 
       <div class="bar-sep" aria-hidden="true"></div>
 
-      <!-- Filtres par statut -->
-      <!-- Badge fusionné Tous + Prêt -->
-      <button
-        onclick={() => (filterStatus = "all")}
-        class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
-        style={filterStatus === "all"
-          ? "background: var(--color-accent); color: var(--color-on-accent);"
-          : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
-        aria-pressed={filterStatus === "all"}
-      >
-        Prêt <span class="opacity-75"
-          >{statusCounts.ready}/{statusCounts.all}</span
+      <!-- Filtres par statut. « Tous » ne sert que s'il y a autre chose à filtrer : tant que tous les
+           fichiers sont prêts, le nombre de fichiers est dans le titre « Fichiers N » et celui des fichiers
+           à encoder dans le bouton « Encoder (N) » — une seule source chacun. -->
+      {#if statusCounts.ready !== statusCounts.all || filterStatus !== "all"}
+        <button
+          onclick={() => (filterStatus = "all")}
+          class="font-mono text-2xs px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
+          style={filterStatus === "all"
+            ? "background: var(--color-accent); color: var(--color-on-accent);"
+            : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
+          aria-pressed={filterStatus === "all"}
+          title="Afficher tous les fichiers"
         >
-      </button>
+          Tous <span class="opacity-75">{statusCounts.all}</span>
+        </button>
+      {/if}
 
       {#each [{ key: "queued", label: "En file", count: statusCounts.queued }, { key: "encoding", label: "En cours", count: statusCounts.encoding }, { key: "done", label: "Terminé", count: statusCounts.done }, { key: "skipped", label: "Ignoré", count: statusCounts.skipped }, { key: "cancelled", label: "Annulé", count: statusCounts.cancelled }, { key: "error", label: "Erreur", count: statusCounts.error }] as btn}
         {#if btn.count > 0}
@@ -800,7 +872,7 @@
             onclick={() => (filterStatus = filterStatus === btn.key ? "all" : (btn.key as typeof filterStatus))}
             oncontextmenu={btn.key === "done" ? (e) => { e.preventDefault(); e.stopPropagation(); clearDone(); } : undefined}
             title={btn.key === "done" ? "Clic : filtrer · Clic droit : retirer les terminés de la liste" : undefined}
-            class="font-mono text-[length:var(--fs-2xs)] px-1.5 py-0.5 rounded-[var(--radius-sm)] flex items-center gap-1 transition-colors"
+            class="font-mono text-2xs px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
             style={filterStatus === btn.key
               ? "background: var(--color-accent); color: var(--color-on-accent);"
               : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
@@ -872,7 +944,7 @@
       {/if}
 
       {#if filterText || filterStatus !== "all" || facetFilterActive}
-        <span class="font-mono text-[length:var(--fs-2xs)]" style="color: var(--color-subtext);">
+        <span class="font-mono text-2xs text-subtext">
           {filteredFiles.length}/{encoder.files.length}
         </span>
       {/if}
@@ -895,7 +967,7 @@
             type="button"
             class="sel-main"
             aria-pressed={selMode}
-            title="Mode sélection : cliquer sur les lignes pour les sélectionner"
+            title="Mode sélection : cliquer sur les lignes pour les sélectionner (Échap pour quitter)"
             onclick={() => {
               const next = !selMode;
               encoder.setEncodeSelectionMode(next);
@@ -954,11 +1026,11 @@
     {#if encoder.files.length === 0}
       <EmptyState variant="empty" />
     {:else if filteredFiles.length === 0}
-      <EmptyState variant="no-results" />
+      <EmptyState variant="no-results" onClearFilters={clearFilters} />
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <table class="w-full text-[length:var(--fs-xs)] file-table" onclick={(e) => e.stopPropagation()}>
+      <table class="w-full text-body file-table" onclick={(e) => e.stopPropagation()}>
         <colgroup>
           {#each visibleCols as k (k)}<col style="width: {effWidths[k]}%;" />{/each}
         </colgroup>
@@ -967,13 +1039,14 @@
           sortDir={sort.dir}
           ontoggleSort={toggleSort}
           {hiddenCols}
+          {autoHidden}
           ontogglecol={toggleCol}
           bind:colWidths={tableView.colWidths}
           visible={visibleCols}
           onreset={resetView}
           canReset={!isDefaultView}
         />
-        <tbody bind:this={tableBody}>
+        <tbody bind:this={tableBody} use:listAnimate={{ table: true, add: false }}>
           {#each filteredFiles as file (file.path)}
             <FileRow
               {file}
@@ -982,7 +1055,7 @@
               isFocused={focusedPath === file.path}
               isDragOver={drag.dragOverPath === file.path && drag.draggedPath !== file.path}
               isBeingDragged={drag.active && drag.draggedPath === file.path}
-              reorderable={sort.key === null}
+              reorderable={canReorder()}
               editing={editingPath === file.path}
               expanded={expandedPaths.has(file.path)}
               ontoggleexpand={toggleRowExpand}
@@ -1002,12 +1075,18 @@
             {#if expandedPaths.has(file.path)}
               <tr class="track-detail-row">
                 <td colspan={visibleCols.length}>
-                  {#if resultSummaryKind(file)}
-                    <!-- Fichier terminé : résumé du résultat au lieu du panneau en lecture seule -->
-                    <ResultSummary {file} onopenerror={(x, y) => { errorPath = file.path; errorPosition = { x, y }; }} />
-                  {:else}
-                    <TrackPanel {file} readonly={!tracksEditable(file)} />
-                  {/if}
+                  <!-- Ouverture / fermeture : la hauteur se déploie (la zone de détail porte son propre
+                       padding pour s'animer avec), le contenu fond à l'ouverture seulement (un fondu de sortie plus court que `slide` ferait réapparaître le contenu). -->
+                  <div class="detail-wrap" transition:slide={{ duration: motionMs(motionReduced() ? 0 : 240), easing: cubicOut }}>
+                    <div in:fade={{ duration: motionMs(180), delay: motionMs(50) }}>
+                      {#if resultSummaryKind(file)}
+                        <!-- Fichier terminé : résumé du résultat au lieu du panneau en lecture seule -->
+                        <ResultSummary {file} onopenerror={(x, y) => { errorPath = file.path; errorPosition = { x, y }; }} />
+                      {:else}
+                        <TrackPanel {file} readonly={!tracksEditable(file)} />
+                      {/if}
+                    </div>
+                  </div>
                 </td>
               </tr>
             {/if}
@@ -1030,10 +1109,12 @@
   /* Zone de détail : fond en retrait (plus sombre en thème sombre, plus clair en thème clair) dans lequel
      le panneau ressort comme une carte ; trait de fermeture plus marqué que les séparateurs de lignes. */
   .track-detail-row > td {
-    padding: 5px 10px 9px 12px;
+    padding: 0;
     background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
     border-bottom: 1px solid var(--color-border2);
   }
+  /* overflow: hidden seulement pendant la transition (posé par `slide`), pour ne pas rogner les menus du panneau. */
+  .detail-wrap { padding: 5px 10px 9px 12px; }
   .file-table .track-detail-row:hover > td {
     background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
   }
@@ -1051,19 +1132,11 @@
 
   /* Recherche. */
   .search-field { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 130px; }
+  .search-field :global(.ctl-input) { width: 100%; padding: 0 28px; }
   .search-field :global(.search-icon) {
     position: absolute; left: 9px; width: 13px; height: 13px; pointer-events: none; color: var(--color-subtext2);
     transition: color calc(0.12s * var(--motion-scale, 1));
   }
-  .search-input {
-    width: 100%; height: 28px; padding: 0 28px 0 28px; outline: none;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-text);
-    background: var(--color-field, var(--color-panel)); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-    transition: border-color calc(0.12s * var(--motion-scale, 1)), box-shadow calc(0.12s * var(--motion-scale, 1));
-  }
-  .search-input::placeholder { color: var(--color-subtext2); }
-  .search-input:hover { border-color: var(--color-subtext2); }
-  .search-input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent); }
   .search-field:focus-within :global(.search-icon) { color: var(--color-accent); }
   .search-clear {
     position: absolute; right: 5px; display: inline-flex; align-items: center; justify-content: center;
@@ -1094,7 +1167,7 @@
   .facet-chip {
     display: inline-flex; align-items: center; gap: 4px; max-width: 160px; padding: 2px 6px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    border-radius: 999px; cursor: pointer;
+    border-radius: var(--r-ctl); cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel)); color: var(--color-accent);
   }
@@ -1113,7 +1186,7 @@
   .facet-opt {
     display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 9px;
     font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer;
-    border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface);
+    border-radius: var(--r-ctl); border: 1px solid var(--color-border); background: var(--color-surface);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   .facet-opt:hover { border-color: var(--color-subtext2); color: var(--color-text); }
@@ -1171,13 +1244,19 @@
     background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
     backdrop-filter: blur(2px);
     pointer-events: none;
+    outline: 2px dashed color-mix(in srgb, var(--color-accent) 55%, transparent);
+    outline-offset: -8px;
+    animation: drop-in calc(0.16s * var(--motion-scale, 1)) ease-out backwards;
   }
+  @keyframes drop-in { from { opacity: 0; } to { opacity: 1; } }
   .drop-overlay-inner {
+    animation: drop-inner-in calc(0.3s * var(--motion-scale, 1)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
   }
+  @keyframes drop-inner-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
   @keyframes drop-bounce {
     from { transform: translateY(0px); }
     to   { transform: translateY(-6px); }

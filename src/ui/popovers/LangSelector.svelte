@@ -29,12 +29,11 @@
   }
 </script>
 
-<div class="min-h-[5vh] max-h-[12vh] overflow-y-auto">
+<div class="lang-list">
   {#if isEmpty}
     <div class="h-full flex items-center justify-center">
       <span
-        class="font-mono text-[length:var(--fs-xs)] italic"
-        style="color: var(--color-subtext);"
+        class="font-mono text-meta italic text-subtext"
       >
         {mode === "audio"
           ? "Ajoutez des fichiers pour détecter les pistes"
@@ -58,10 +57,10 @@
           {#if isActive}
             <CircleCheck class="w-3 h-3 shrink-0" />
           {/if}
-          <span class="text-[length:var(--fs-2xs)] " style="opacity: 0.7;"
+          <span class="text-2xs " style="opacity: 0.7;"
             >{lang.toUpperCase()}</span
           >
-          <span class="font-mono text-[length:var(--fs-xs)]">{langName(lang)}</span>
+          <span class="font-mono text-meta">{langName(lang)}</span>
         </button>
       {/each}
     </div>
@@ -69,12 +68,13 @@
 </div>
 
 <style>
+  .lang-list { min-height: 5vh; max-height: 12vh; overflow-y: auto; }
   .lang-btn {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     padding: 4px 10px;
-    border-radius: var(--radius-full);
+    border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
     background: var(--color-panel2);
     color: var(--color-subtext);

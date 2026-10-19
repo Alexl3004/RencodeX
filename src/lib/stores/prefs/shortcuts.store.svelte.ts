@@ -7,7 +7,7 @@ import { sanitizeShortcutOverrides } from "./configTransfer";
 export type Binding = { ctrl?: boolean; shift?: boolean; alt?: boolean; key: string };
 
 export type ShortcutId =
-  | "toggle-modal"
+  | "command-palette"
   | "toggle-sidebar"
   | "add-files"
   | "scan-folder"
@@ -16,6 +16,7 @@ export type ShortcutId =
   | "start-encoding"
   | "pause-resume"
   | "cycle-preset"
+  | "cycle-output"
   | "goto-settings"
   | "goto-logs"
   | "goto-tab-1"
@@ -53,7 +54,7 @@ export type ShortcutDef = {
 
 const STORAGE_KEY = "rencodex.shortcuts.v1";
 
-// Ordre = ordre d'affichage dans l'onglet (groupes identiques à la ShortcutsModal).
+// Ordre = ordre d'affichage dans l'onglet (groupes identiques à la palette de commandes).
 export const DEFAULTS: ShortcutDef[] = [
   { id: "add-files",       group: "Fichiers",   description: "Ajouter des fichiers",                       binding: { ctrl: true, key: "o" } },
   { id: "scan-folder",     group: "Fichiers",   description: "Scanner un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
@@ -69,6 +70,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "start-encoding",  group: "Encodage",   description: "Lancer l'encodage",                          binding: { ctrl: true, key: "Enter" } },
   { id: "pause-resume",    group: "Encodage",   description: "Pause / Reprendre",                          binding: { key: " " } },
   { id: "cycle-preset",    group: "Encodage",   description: "Changer de préréglage (suivant)",             binding: { ctrl: true, key: "p" } },
+  { id: "cycle-output",    group: "Encodage",   description: "Changer de dossier de sortie (suivant)",      binding: { ctrl: true, shift: true, key: "p" } },
   { id: "goto-settings",   group: "Navigation", description: "Aller aux Paramètres",                       binding: { ctrl: true, key: "," } },
   { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
   { id: "goto-tab-1",      group: "Navigation", description: "Aller à l'onglet Accueil",                   binding: { ctrl: true, key: "1" } },
@@ -94,8 +96,8 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder / relancer le fichier (ou la sélection)",       binding: { key: "Enter" } },
   { id: "file-retry",       group: "Sélection clavier (liste de fichiers)", description: "Réessayer le fichier en échec (ou la sélection)",       binding: { shift: true, key: "r" } },
   { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
+  { id: "command-palette", group: "Interface",  description: "Palette de commandes",                       binding: { ctrl: true, key: "k" } },
   { id: "toggle-sidebar",  group: "Interface",  description: "Réduire / déplier le menu latéral",          binding: { ctrl: true, key: "b" } },
-  { id: "toggle-modal",    group: "Interface",  description: "Afficher / masquer la liste des raccourcis", binding: { ctrl: true, key: ":" } },
 ];
 
 // ── Helpers ────────────────────────────────────────────────────────────────

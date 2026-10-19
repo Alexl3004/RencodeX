@@ -19,19 +19,33 @@ pub struct OutputCollision {
 ///
 /// Fonction pure : `exists` est injecté pour ne pas dépendre du disque.
 /// - `duplicate` : le job n'est pas le premier de la file à viser ce `output_path`
-///   (le premier est conservé, les suivants sont refusés).
+///   (le premier est conservé, les suivants sont refusés). Comparaison à la manière de Windows :
+///   casse et séparateurs (`/` / `\`) ignorés, comme `same_path`.
 /// - `already_exists` : `exists(output_path)` — couvre aussi le cas où la sortie
 ///   est le fichier source lui-même.
 ///
 /// Ne retourne que les jobs en collision, dans l'ordre de la file.
 pub fn find_collisions(jobs: &[EncodeJob], exists: impl Fn(&str) -> bool) -> Vec<OutputCollision> {
-    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    find_path_collisions(
+        jobs.iter().map(|j| (j.job_id.as_str(), j.output_path.as_str())),
+        exists,
+    )
+}
+
+/// Cœur de `find_collisions`, sur de simples couples `(job_id, output_path)` : permet de prévenir
+/// l'utilisateur AVANT le lancement (aperçu « contrôles »), sans construire de `EncodeJob`.
+/// Mêmes règles, même ordre de file.
+pub fn find_path_collisions<'a, I>(items: I, exists: impl Fn(&str) -> bool) -> Vec<OutputCollision>
+where
+    I: IntoIterator<Item = (&'a str, &'a str)>,
+{
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut out = Vec::new();
-    for job in jobs {
-        let duplicate = !seen.insert(job.output_path.as_str());
-        let already_exists = exists(&job.output_path);
+    for (job_id, output_path) in items {
+        let duplicate = !seen.insert(normalize_path_for_compare(output_path));
+        let already_exists = exists(output_path);
         if duplicate || already_exists {
-            out.push(OutputCollision { job_id: job.job_id.clone(), duplicate, already_exists });
+            out.push(OutputCollision { job_id: job_id.to_string(), duplicate, already_exists });
         }
     }
     out

@@ -20,10 +20,11 @@ function persist(list: BotLogEntry[]) {
 }
 
 // État partagé entre toutes les instances (une seule à la fois en pratique).
-let entries = $state<BotLogEntry[]>(load());
+const initialEntries = load();
+let entries = $state<BotLogEntry[]>(initialEntries);
 let open    = $state(false);
 let filter  = $state<LogFilter>("all");
-let seq     = entries.reduce((m, e) => Math.max(m, e.id), 0);
+let seq     = initialEntries.reduce((m, e) => Math.max(m, e.id), 0);
 
 export function createBotLog() {
   function add(msg: string, type: LogType = "info") {

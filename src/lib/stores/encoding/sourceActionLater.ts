@@ -3,14 +3,14 @@
 // de sûreté (rapport OK, sortie présente…) sont refaites côté Rust.
 import { invoke } from "@tauri-apps/api/core";
 import { filesStore } from "../files/files.store.svelte";
-import { toasts } from "../app/toasts.svelte";
+import { appLog } from "../app/appLog";
 import type { SourceActionResult } from "../types";
 import { sourceActionFeedback, type LaterSourceAction } from "./sourceAction";
 
 /**
  * Applique `action` à la source du fichier `path` (chemin de la SOURCE = clé du fichier dans la
  * liste). Met à jour `result.source_action` pour que le rapport et la table reflètent le nouvel
- * état. Renvoie le résultat, ou `null` si l'appel a échoué (toast d'erreur déjà affiché).
+ * état. Renvoie le résultat, ou `null` si l'appel a échoué (erreur déjà écrite dans le journal).
  */
 export async function applySourceActionLater(
   path: string,
@@ -20,7 +20,7 @@ export async function applySourceActionLater(
   const file = filesStore.files.find((f) => f.path === path);
   const result = file?.result;
   if (!file || !result?.path || !result.verify) {
-    toasts.warn("Aucun rapport de vérification pour ce fichier.");
+    appLog("Aucun rapport de vérification pour ce fichier.", "warn");
     return null;
   }
 
@@ -34,7 +34,7 @@ export async function applySourceActionLater(
       verifyStatus: result.verify.status,
     });
   } catch (e) {
-    toasts.error(typeof e === "string" ? e : String((e as Error)?.message ?? e));
+    appLog(typeof e === "string" ? e : String((e as Error)?.message ?? e), "error");
     return null;
   }
 
@@ -44,7 +44,6 @@ export async function applySourceActionLater(
   );
 
   const fb = sourceActionFeedback(res);
-  if (fb.level === "success") toasts.success(fb.toast);
-  else toasts.warn(fb.toast);
+  appLog(fb.log, fb.level);
   return res;
 }
