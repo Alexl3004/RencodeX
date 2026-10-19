@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "RenCodeX",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "identifier": "com.rencodex.app",
   "build": {
     "frontendDist": "../build",
@@ -21,7 +21,11 @@
         "decorations": false,
         "transparent": true,
         "shadow": true,
-        "windowEffects": { "effects": ["micaDark"] },
+        "windowEffects": {
+          "effects": [
+            "micaDark"
+          ]
+        },
         "center": true,
         "visible": false
       }
