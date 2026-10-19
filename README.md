@@ -97,7 +97,7 @@ Le chemin est résolu dans cet ordre (le premier qui existe gagne) :
 | `RENCODEX_DISCORD_LOG_CHANNEL` | Salon de notifications | Repli si vide dans l'UI                                               |
 | `RENCODEX_DISCORD_CMD_CHANNEL` | Salon de commandes     | Repli si vide dans l'UI                                               |
 
-Paramètres → Environnement indique quelles variables sont détectées. L'application ne recopie jamais le token dans une variable d'environnement.
+Quand une de ces variables prend effet, Paramètres → FFmpeg et Discord › Connexion affichent une note « Surchargé par… » / « Champ vide : … vient de… » sous le champ concerné. L'application ne recopie jamais le token dans une variable d'environnement.
 
 ---
 
@@ -185,7 +185,7 @@ RencodeX/
 │   │   ├── encoding/  Presets · Video · Audio · Container · Subtitles · Languages · DefaultAudio · DefaultSubs · PresetCompare
 │   │   ├── renaming/  Tags · LangTags · Template · Format · Team · Groups(Exclusions/Sources) · Preview
 │   │   ├── dashboard/ Encodage · Extraction · Historique · Fichiers · CompressionChart
-│   │   └── setting/   Interface · Notifications · Animations · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Environnement · Transfert · À propos
+│   │   └── setting/   Interface · Notifications · Animations · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Transfert · À propos
 │   └── lib/
 │       ├── actions/draggable.ts   # Modales déplaçables / redimensionnables
 │       ├── fileTable/             # Logique pure testée : sortFilter · selection · columns · langs · statusView · queueOrder · rowDrag · fileDrop
@@ -317,7 +317,7 @@ Six onglets principaux (`Ctrl+1` … `Ctrl+6`) :
 | **Nommage**      | Règles : Tags, Langues, Template, Format, Groupe, Exclusions · Résultat : Aperçu                                                                                                      |
 | **Statistiques** | Encodage, Extraction, Historique (sessions, records), Fichiers (détail par fichier et réglages) — périodes 7 j / 30 j / tout                                                          |
 | **Logs**         | Console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées                   |
-| **Paramètres**   | Application : Interface, Notifications, Animations, FFmpeg, Chemins, Raccourcis · Intégrations : Discord (Connexion, Notifications) · Système : Environnement, Transfert, À propos ; recherche dans les réglages |
+| **Paramètres**   | Application : Interface, Notifications, Animations, FFmpeg, Chemins, Raccourcis · Intégrations : Discord (Connexion, Notifications) · Système : Transfert, À propos ; recherche dans les réglages |
 
 Le tableau de fichiers offre tri, filtre, surlignage de recherche, colonnes masquables, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. La barre du haut affiche un **statut global** (inactif, prêt, en cours avec pourcentage, en pause, terminé, erreurs). Pendant un encodage, « Encoder » est remplacé par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; pendant une extraction, « Extraire » devient « Annuler ». La progression tient dans une **bande d'une ligne** (`ProgressStrip`) et les estimations sont dans la barre de statut. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Les menus latéraux internes se réduisent en icônes seules (`Ctrl+B`). Le tableau affiche des pastilles de statut (`StatusPill`) et une colonne **Préréglage** (masquable) qui indique le préréglage appliqué à chaque fichier ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
 

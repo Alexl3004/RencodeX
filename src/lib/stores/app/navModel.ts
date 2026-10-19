@@ -26,7 +26,7 @@ export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
   encodingTracks: ["languages", "defaultAudio", "defaultSubs"],
   dashboard: ["encodage", "historique", "fichiers", "extraction"],
   dashboardPeriod: ["7d", "30d", "all"],
-  settings: ["interface", "notifications", "animations", "ffmpeg", "presets", "discord", "env", "transfer", "shortcuts", "about"],
+  settings: ["interface", "notifications", "animations", "ffmpeg", "presets", "discord", "transfer", "shortcuts", "about"],
   settingsDiscord: ["bot", "notifs"],
 };
 

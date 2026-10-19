@@ -15,7 +15,6 @@
     Cpu,
     FolderOpen,
     MessageSquare,
-    Terminal,
     Bot,
     ArrowLeftRight,
     Wifi,
@@ -31,7 +30,6 @@
   import FfmpegTab from "./FfmpegTab.svelte";
   import PresetsTab from "./PresetsTab.svelte";
   import DiscordTab from "./DiscordTab.svelte";
-  import EnvTab from "./EnvTab.svelte";
   import BotTab from "./BotTab.svelte";
   import ConfigTransfer from "./ConfigTransfer.svelte";
   import ShortcutsTab from "./ShortcutsTab.svelte";
@@ -42,7 +40,7 @@
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "discord" | "env" | "transfer" | "shortcuts" | "about";
+  type TabId = "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "discord" | "transfer" | "shortcuts" | "about";
   type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string; default?: boolean };
@@ -120,7 +118,6 @@
     {
       label: "Système",
       tabs: [
-        { id: "env",       label: "Environnement", icon: Terminal,      desc: "Variables système" },
         { id: "transfer",  label: "Transfert",     icon: ArrowLeftRight, desc: "Export · Import"   },
         { id: "about",     label: "À propos",      icon: Info,           desc: "Version · mises à jour" },
       ],
@@ -197,6 +194,21 @@
   let testResult = $state<"ok" | "error" | null>(null);
   let testMessage = $state<string | null>(null);
   let effective = $state<EffectiveConfig | null>(null);
+  // Chemin FFmpeg tel que sauvegardé (le champ `form` est modifié en direct).
+  let savedFfmpegPath = $state("");
+
+  async function refreshEffective() {
+    try { effective = await invoke<EffectiveConfig>("get_effective_config"); } catch { /* garde l'ancien état */ }
+  }
+
+  // Une variable d'environnement agit quand la valeur effective diffère de la valeur
+  // sauvegardée : FFmpeg est toujours surchargé, Discord n'est repris que si le champ est vide.
+  const envSource = $derived({
+    ffmpeg: !!effective?.ffmpeg_path && effective.ffmpeg_path !== savedFfmpegPath,
+    token: !!effective?.discord_token_set && !form.discord_bot_token,
+    cmd: !!effective?.discord_cmd_channel_id && !form.discord_cmd_channel_id,
+    log: !!effective?.discord_log_channel_id && !form.discord_log_channel_id,
+  });
   let confirmReset = $state(false);
   let catalog = $state<Record<string, FieldDef[]>>({});
 
@@ -331,6 +343,7 @@
       form.discord_fields = { ...form.discord_fields };
 
       effective = eff;
+      savedFfmpegPath = form.ffmpeg_path;
       catalog = { ...cat };
 
       if (form.output_dir_presets.length === 0) {
@@ -384,6 +397,7 @@
     try {
       await invoke("save_config", { config: buildConfigPayload() });
       encoder.innerNavLayout = form.inner_nav_layout;
+      savedFfmpegPath = form.ffmpeg_path;
       effective = await invoke<EffectiveConfig>("get_effective_config");
       encoder.log("Configuration sauvegardée", "success");
       window.dispatchEvent(new CustomEvent("rencodex:config-saved"));
@@ -675,6 +689,9 @@
               discordBotStopped={form.discord_bot_stopped}
               allowedUserIds={form.allowed_user_ids}
               restrictAccess={form.restrict_access}
+              envToken={envSource.token}
+              envCmd={envSource.cmd}
+              envLog={envSource.log}
               onDirtyChange={(d) => (botDirty = d)}
               onAccessChange={(ids, restrict) => {
                 form.allowed_user_ids = ids;
@@ -686,6 +703,7 @@
                 form.discord_log_channel_id = logChannelId;
                 form.discord_enabled = enabled;
                 form.discord_bot_stopped = botStopped;
+                void refreshEffective();
               }}
             />
           {:else}
@@ -723,6 +741,7 @@
         {:else if activeTab === "ffmpeg"}
           <FfmpegTab
             bind:ffmpegPath={form.ffmpeg_path}
+            envOverride={envSource.ffmpeg}
             {ffmpegCheck}
             {ffmpegChecking}
             onInput={(path) => scheduleFfmpegCheck(path)}
@@ -741,8 +760,6 @@
           />
         {:else if activeTab === "shortcuts"}
           <ShortcutsTab />
-        {:else if activeTab === "env"}
-          <EnvTab {effective} {form} />
         {:else if activeTab === "transfer"}
           <div class="transfer-wrapper">
             <header class="transfer-page-header">

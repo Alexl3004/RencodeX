@@ -1,16 +1,20 @@
 <script lang="ts">
   import { Eye, EyeOff, Plus, X } from "@lucide/svelte";
-  import { Button, Field, SettingGroup, SettingRow, Switch } from "$components/base";
+  import { Button, Field, Note, SettingGroup, SettingRow, Switch } from "$components/base";
   import { Save, RefreshCw } from "@lucide/svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
 
-  let { form, diag, canRestart = false, onSaveRestart }: {
+  let { form, diag, canRestart = false, onSaveRestart, envToken = false, envCmd = false, envLog = false }: {
     form: BotConfigForm;
     diag: BotDiagnostic;
     /** Bot actif ou en connexion : « Sauvegarder et redémarrer » a un sens. */
     canRestart?: boolean;
     onSaveRestart?: () => void | Promise<void>;
+    /** Champ vide dans l'UI mais fourni par une variable d'environnement. */
+    envToken?: boolean;
+    envCmd?: boolean;
+    envLog?: boolean;
   } = $props();
 
   let showToken = $state(false);
@@ -37,14 +41,23 @@
         {#if showToken}<EyeOff class="w-3.5 h-3.5" />{:else}<Eye class="w-3.5 h-3.5" />{/if}
       </Button>
     </div>
+    {#snippet below()}
+      {#if envToken}<Note>Champ vide : le token vient de <code>RENCODEX_DISCORD_TOKEN</code>.</Note>{/if}
+    {/snippet}
   </SettingRow>
 
   <SettingRow title="Salon de commandes" for="bot-cmd-channel" description="Salon où le bot écoute les commandes.">
     <Field id="bot-cmd-channel" mono bind:value={form.cmd} placeholder="ID du salon" autocomplete="off" inputmode="numeric" />
+    {#snippet below()}
+      {#if envCmd}<Note>Champ vide : le salon vient de <code>RENCODEX_DISCORD_CMD_CHANNEL</code>.</Note>{/if}
+    {/snippet}
   </SettingRow>
 
   <SettingRow title="Salon de logs" for="bot-log-channel" description="Salon où le bot publie le journal des encodages.">
     <Field id="bot-log-channel" mono bind:value={form.logCh} placeholder="ID du salon" autocomplete="off" inputmode="numeric" />
+    {#snippet below()}
+      {#if envLog}<Note>Champ vide : le salon vient de <code>RENCODEX_DISCORD_LOG_CHANNEL</code>.</Note>{/if}
+    {/snippet}
   </SettingRow>
 </SettingGroup>
 

@@ -8,7 +8,7 @@
 
 export type SettingsTabId =
   | "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "shortcuts"
-  | "discord" | "env" | "transfer" | "about";
+  | "discord" | "transfer" | "about";
 
 export type DiscordSubTab = "bot" | "notifs";
 
@@ -71,7 +71,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "animations", label: "Notifications : animations d'entrée et de sortie", section: `${A} › Notifications`, anchor: "Animation d'entrée", keywords: "toast bulle fondu glissement montée zoom rebond flou balayage" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
-  { tab: "ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur" },
+  { tab: "ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },
 
   // ── Chemins ────────────────────────────────────────────────────────────
   { tab: "presets", label: "Chemins de sortie",          section: "Chemins", keywords: "dossier destination presets dropzone historique" },
@@ -83,9 +83,9 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   // ── Discord › Connexion ────────────────────────────────────────────────
   { tab: "discord", sub: "bot", label: "Bot Discord",              section: D_BOT, keywords: "statut connexion arrêté démarrer contrôle" },
   { tab: "discord", sub: "bot", label: "Identifiants du bot",      section: D_BOT, keywords: "credentials connexion" },
-  { tab: "discord", sub: "bot", label: "Token du bot",             section: D_BOT, keywords: "jeton secret clé api" },
-  { tab: "discord", sub: "bot", label: "Salon de commandes",       section: D_BOT, keywords: "channel canal id" },
-  { tab: "discord", sub: "bot", label: "Salon de logs",            section: D_BOT, keywords: "channel canal id journal" },
+  { tab: "discord", sub: "bot", label: "Token du bot",             section: D_BOT, keywords: "jeton secret clé api variable environnement env RENCODEX_DISCORD_TOKEN" },
+  { tab: "discord", sub: "bot", label: "Salon de commandes",       section: D_BOT, keywords: "channel canal id variable environnement env RENCODEX_DISCORD_CMD_CHANNEL" },
+  { tab: "discord", sub: "bot", label: "Salon de logs",            section: D_BOT, keywords: "channel canal id journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
   { tab: "discord", sub: "bot", label: "Contrôle encodage",        section: D_BOT, keywords: "pause reprendre annuler skip boutons" },
   { tab: "discord", sub: "bot", label: "Commandes Discord disponibles", section: D_BOT, keywords: "!panel aide liste commandes" },
   { tab: "discord", sub: "bot", label: "Journal du bot",           section: D_BOT, anchor: "Journal", keywords: "événements log" },
@@ -100,8 +100,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "discord", sub: "notifs", label: "Champs et notes personnalisées", section: D_NOT, keywords: "variables embed champs note message" },
   { tab: "discord", sub: "notifs", label: "Tester la notification",   section: D_NOT, anchor: "Tester", keywords: "test envoi" },
 
-  // ── Environnement / Transfert / À propos ───────────────────────────────
-  { tab: "env", label: "Variables d'environnement", section: "Environnement", keywords: "système env variables" },
+  // ── Transfert / À propos ───────────────────────────────
   { tab: "transfer", label: "Exporter la configuration",  section: "Transfert", keywords: "sauvegarde backup json fichier" },
   { tab: "transfer", label: "Importer une configuration", section: "Transfert", keywords: "restaurer json fichier synchroniser machines" },
   { tab: "about", label: "À propos",          section: "À propos", keywords: "version rencodex runtime tauri hevc nvenc" },

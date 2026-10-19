@@ -5,7 +5,7 @@
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
   import { tour } from "$lib/stores/app/tour.svelte";
   import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
-  import { Button, Field, SettingGroup, SettingRow } from "$components/base";
+  import { Button, Field, Note, SettingGroup, SettingRow } from "$components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   type FfmpegCheckResult = {
@@ -17,12 +17,15 @@
 
   let {
     ffmpegPath = $bindable(),
+    envOverride = false,
     ffmpegCheck,
     ffmpegChecking,
     onInput,
     onBrowse,
   }: {
     ffmpegPath: string;
+    /** `RENCODEX_FFMPEG_PATH` est définie et prend le pas sur le chemin saisi. */
+    envOverride?: boolean;
     ffmpegCheck: FfmpegCheckResult | null;
     ffmpegChecking: boolean;
     onInput: (path: string) => void;
@@ -120,6 +123,9 @@
             </span>
           {/if}
         </div>
+        {#if envOverride}
+          <Note>Surchargé par <code>RENCODEX_FFMPEG_PATH</code> : cette variable prend le pas sur le chemin saisi ici.</Note>
+        {/if}
       {/snippet}
     </SettingRow>
 
