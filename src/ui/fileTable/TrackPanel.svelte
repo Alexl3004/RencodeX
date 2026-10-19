@@ -88,6 +88,7 @@
     exportChaptersText, parseChaptersText,
   } from "$lib/stores/encoding/chapterEdits";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
+  import { Menu, MenuItem, MenuSeparator } from "$components/base";
   import { onDestroy, tick, untrack } from "svelte";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
 
@@ -159,28 +160,6 @@
     };
   }
   const chapMenuDo = (fn: () => void) => { chapMenu = null; fn(); };
-  // Menu en portail : fermé sur clic ailleurs (le bouton « ⋯ » gère lui-même son bascule), Échap, défilement…
-  $effect(() => {
-    if (!chapMenu) return;
-    const onDown = (e: Event) => {
-      const t = e.target as HTMLElement | null;
-      if (!t?.closest?.(".tp-ctx") && !t?.closest?.("[data-chap-more]")) chapMenu = null;
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") chapMenu = null; };
-    const close = () => { chapMenu = null; };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-    };
-  });
 
   // Frise : un segment par chapitre, proportionnel à la durée du fichier. Survoler une ligne ou un segment
   // met l'autre en évidence.
@@ -981,35 +960,6 @@
   }
   /** Exécute une action du menu puis le ferme. */
   function ctxDo(fn: () => void) { fn(); ctx = null; }
-  // Le menu est dans un portail : on le ferme sur clic ailleurs, Échap, défilement ou redimensionnement.
-  $effect(() => {
-    if (!ctx) return;
-    const onDown = (e: Event) => { if (!(e.target as HTMLElement | null)?.closest?.(".tp-ctx")) ctx = null; };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ctx = null; };
-    const close = () => { ctx = null; };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-    };
-  });
-  function focusFirst(node: HTMLElement) {
-    node.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
-  }
-  function onCtxKey(e: KeyboardEvent) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button:not(:disabled)")];
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-  }
 </script>
 
 <!-- En-tête des colonnes (au-dessus de chaque groupe de pistes) : même grille que les lignes. -->
@@ -1983,73 +1933,56 @@
   {@const canDefault = canBulkDefault(ctxTargets)}
   {@const canFlag = flaggable(ctxTargets).length > 0}
   <Portal>
-    <div
-      class="history-popover tp-popover tp-ctx"
-      role="menu"
-      tabindex="-1"
-      aria-label="Actions sur {many ? `${ctxTargets.length} pistes` : `la piste #${track.index}`}"
-      style="left: {ctx.x}px; top: {ctx.y}px;"
-      use:focusFirst
-      onkeydown={onCtxKey}
+    <Menu
+      x={ctx.x}
+      y={ctx.y}
+      onclose={() => (ctx = null)}
+      label="Actions sur {many ? `${ctxTargets.length} pistes` : `la piste #${track.index}`}"
     >
-      <p class="history-header">
+      <p class="tp-menu-title">
         {many ? `${ctxTargets.length} pistes sélectionnées` : `Piste #${track.index} · ${langName(langOf(track))}`}
       </p>
-      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => selectSameLang(track))}>
+      <MenuItem onclick={() => ctxDo(() => selectSameLang(track))}>
         <span class="tp-item-label">Tout sélectionner en {langName(langOf(track))}</span>
         <span class="tp-lang-code">{langOf(track)}</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => selectKind(kindOf(track), track.index))}>
+      </MenuItem>
+      <MenuItem onclick={() => ctxDo(() => selectKind(kindOf(track), track.index))}>
         <span class="tp-item-label">Tout sélectionner ({kindOf(track) === "audio" ? "audio" : "sous-titres"})</span>
-      </button>
-      <div class="tp-sep" role="separator"></div>
-      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => bulkInclude(true, ctxTargets))} title="Inclure dans la sortie">
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem onclick={() => ctxDo(() => bulkInclude(true, ctxTargets))} title="Inclure dans la sortie">
         <span class="tp-item-label">Activer</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" onclick={() => ctxDo(() => bulkInclude(false, ctxTargets))} title="Exclure de la sortie">
+      </MenuItem>
+      <MenuItem onclick={() => ctxDo(() => bulkInclude(false, ctxTargets))} title="Exclure de la sortie">
         <span class="tp-item-label">Désactiver</span>
-      </button>
-      <div class="tp-sep" role="separator"></div>
-      <button
-        type="button"
-        role="menuitem"
-        class="history-item tp-item"
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
         disabled={!canDefault}
         onclick={() => ctxDo(() => bulkDefaultOn(ctxTargets))}
         title={canDefault ? "" : "Une seule piste « par défaut » par type, et incluse dans la sortie"}
       >
         <span class="tp-item-label">Définir par défaut</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkDefaultOff(ctxTargets))}>
+      </MenuItem>
+      <MenuItem disabled={!canFlag} onclick={() => ctxDo(() => bulkDefaultOff(ctxTargets))}>
         <span class="tp-item-label">Retirer « par défaut »</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(true, ctxTargets))}>
+      </MenuItem>
+      <MenuItem disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(true, ctxTargets))}>
         <span class="tp-item-label">Marquer comme forcé</span>
-      </button>
-      <button type="button" role="menuitem" class="history-item tp-item" disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(false, ctxTargets))}>
+      </MenuItem>
+      <MenuItem disabled={!canFlag} onclick={() => ctxDo(() => bulkForced(false, ctxTargets))}>
         <span class="tp-item-label">Retirer « forcé »</span>
-      </button>
-    </div>
+      </MenuItem>
+    </Menu>
   </Portal>
 {/if}
 
-<!-- Menu des chapitres (bouton « ⋯ ») : même style que le menu des pistes. -->
+<!-- Menu des chapitres (bouton « ⋯ ») : même composant que le menu des pistes. -->
 {#if chapMenu}
   <Portal>
-    <div
-      class="history-popover tp-popover tp-ctx"
-      role="menu"
-      tabindex="-1"
-      aria-label="Actions sur les chapitres"
-      style="left: {chapMenu.x}px; top: {chapMenu.y}px;"
-      use:focusFirst
-      onkeydown={onCtxKey}
-    >
-      <p class="history-header">Chapitres</p>
-      <button
-        type="button"
-        role="menuitem"
-        class="history-item tp-item"
+    <Menu x={chapMenu.x} y={chapMenu.y} onclose={() => (chapMenu = null)} label="Actions sur les chapitres">
+      <p class="tp-menu-title">Chapitres</p>
+      <MenuItem
         disabled={!chaptersEditable}
         onclick={() => chapMenuDo(importChaps)}
         title="Remplacer les chapitres par ceux d'un fichier texte"
@@ -2057,11 +1990,8 @@
         <Upload class="tp-item-icon" />
         <span class="tp-item-label">Importer depuis un fichier…</span>
         <ShortcutKbd id="file-chapter-import" />
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        class="history-item tp-item"
+      </MenuItem>
+      <MenuItem
         disabled={chapterRows.length === 0}
         onclick={() => chapMenuDo(exportChaps)}
         title="Enregistrer les chapitres dans un fichier texte"
@@ -2069,8 +1999,8 @@
         <Download class="tp-item-icon" />
         <span class="tp-item-label">Exporter vers un fichier…</span>
         <ShortcutKbd id="file-chapter-export" />
-      </button>
-    </div>
+      </MenuItem>
+    </Menu>
   </Portal>
 {/if}
 
@@ -2259,6 +2189,7 @@
      de la toolbar ; les sélecteurs à deux classes l'emportent sur leur espacement. */
   :global(.tp-anchor) { display: inline-flex; flex: 0 0 auto; }
   :global(.tp-popover) { min-width: 0; width: max-content; max-width: 280px; max-height: 260px; overflow-y: auto; padding: var(--sp-1) 0; }
+  .tp-menu-title { margin: 0 0 var(--sp-1); padding: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
   :global(.tp-popover .history-header) { padding: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-1); font-size: var(--fs-xs); }
   :global(.tp-popover .tp-item) { align-items: center; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); line-height: 1.5; }
   :global(.tp-item-icon) { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.7; }
@@ -2534,8 +2465,4 @@
   .chap-num { width: 56px; }
 
   /* Menu contextuel : fixe, au-dessus du reste (le menu des fichiers est à 9962). */
-  .tp-ctx { position: fixed; z-index: 9970; min-width: 210px; max-width: 280px; max-height: none; overflow: visible; }
-  .tp-ctx :global(.tp-item[disabled]) { opacity: 0.4; cursor: default; }
-  .tp-ctx :global(.tp-item[disabled]:hover) { background: transparent; }
-  .tp-sep { height: 1px; margin: var(--sp-2) 0; background: var(--color-border); }
 </style>

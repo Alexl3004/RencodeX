@@ -10,6 +10,7 @@
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
+  import { Button } from "$components/base";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
   import { theme, isLight, shiftHex } from "$lib/stores/appearance/theme.svelte";
@@ -208,7 +209,7 @@
           <input class="name-input" bind:value={saveName} maxlength="40" placeholder="Nom pour enregistrer ces couleurs"
             aria-label="Nom du thème à enregistrer"
             onkeydown={(e) => { if (e.key === "Enter") saveCurrent(); }} />
-          <button type="button" class="btn btn--accent" onclick={saveCurrent}><Save size={12} /> Enregistrer</button>
+          <Button size="sm" variant="primary" onclick={saveCurrent}><Save size={12} /> Enregistrer</Button>
         </div>
       {/if}
     </div>
@@ -217,14 +218,14 @@
   <!-- Barre d'outils : filtre + import / export / restauration -->
   <div class="toolbar">
     <div class="tools">
-      <button type="button" class="btn" onclick={importThemes}><Upload size={12} /> Importer</button>
-      <button type="button" class="btn" onclick={exportThemes} disabled={appearance.customThemes.length === 0}
-        title="Exporte vos thèmes personnalisés"><Download size={12} /> Exporter</button>
+      <Button size="sm" variant="secondary" onclick={importThemes}><Upload size={12} /> Importer</Button>
+      <Button size="sm" variant="secondary" onclick={exportThemes} disabled={appearance.customThemes.length === 0}
+        title="Exporte vos thèmes personnalisés"><Download size={12} /> Exporter</Button>
       {#if appearance.builtinChanges > 0}
-        <button type="button" class="btn" onclick={() => appearance.restoreBuiltinThemes()}
+        <Button size="sm" variant="secondary" onclick={() => appearance.restoreBuiltinThemes()}
           title="Remet les thèmes par défaut modifiés ou supprimés">
           <RotateCcw size={12} /> Restaurer ({appearance.builtinChanges})
-        </button>
+        </Button>
       {/if}
     </div>
   </div>
@@ -316,8 +317,8 @@
           </div>
         </div>
         <div class="editor-actions">
-          <button type="button" class="btn btn--accent" onclick={commitEdit} disabled={!editLabel.trim()}><Check size={12} /> Valider</button>
-          <button type="button" class="btn" onclick={() => (editingId = null)}><X size={12} /> Annuler</button>
+          <Button size="sm" variant="primary" onclick={commitEdit} disabled={!editLabel.trim()}><Check size={12} /> Valider</Button>
+          <Button size="sm" variant="secondary" onclick={() => (editingId = null)}><X size={12} /> Annuler</Button>
         </div>
       </div>
     </div>
@@ -378,18 +379,6 @@
 
   .save-row { display: flex; gap: 8px; }
   .save-row .name-input { flex: 1 1 0; }
-
-  /* ── Boutons ── */
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 6px 10px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
-    color: var(--color-subtext); background: transparent; white-space: nowrap;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer;
-    transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
-  }
-  .btn:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-text); }
-  .btn:disabled { opacity: 0.4; cursor: default; }
-  .btn--accent { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
 
   /* ── Barre d'outils ── */
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }

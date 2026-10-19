@@ -269,17 +269,17 @@
               <div class="tile-actions" role="group" aria-label="Action sur la source">
                 {#if pending}
                   <span class="confirm-q">{laterConfirmText(pending, encoder.sourceMoveDir)}</span>
-                  <button type="button" class="mini mini--go" onclick={confirmLater} disabled={busy}>{busy ? "…" : "Confirmer"}</button>
-                  <button type="button" class="mini" onclick={() => (pending = null)} disabled={busy}>Annuler</button>
+                  <Button size="sm" variant="warn" onclick={confirmLater} disabled={busy}>{busy ? "…" : "Confirmer"}</Button>
+                  <Button size="sm" variant="secondary" onclick={() => (pending = null)} disabled={busy}>Annuler</Button>
                 {:else}
-                  <button type="button" class="mini" onclick={() => (pending = "move")} disabled={!canLater}
+                  <Button size="sm" variant="secondary" onclick={() => (pending = "move")} disabled={!canLater}
                     title={laterBlocked ?? `Déplacer la source vers « ${moveDir} » (sans réencoder)`}>
                     <FolderInput class="w-3 h-3" /> Déplacer
-                  </button>
-                  <button type="button" class="mini" onclick={() => (pending = "trash")} disabled={!canLater}
+                  </Button>
+                  <Button size="sm" variant="secondary" onclick={() => (pending = "trash")} disabled={!canLater}
                     title={laterBlocked ?? "Mettre la source à la corbeille Windows (sans réencoder). Un fichier plus gros que la corbeille du disque, ou sur un disque réseau / amovible, peut être supprimé définitivement par Windows."}>
                     <Trash2 class="w-3 h-3" /> Corbeille
-                  </button>
+                  </Button>
                 {/if}
               </div>
             {/if}
@@ -298,12 +298,12 @@
             {#if reencodePending}
               <div class="fix-row">
                 <span class="confirm-q">{pendingText(reencodePending)}</span>
-                <button type="button" class="mini mini--go" onclick={confirmReencode} disabled={!!reencodeBlocked}>Confirmer</button>
-                <button type="button" class="mini" onclick={() => (reencodePending = null)}>Annuler</button>
+                <Button size="sm" variant="warn" onclick={confirmReencode} disabled={!!reencodeBlocked}>Confirmer</Button>
+                <Button size="sm" variant="secondary" onclick={() => (reencodePending = null)}>Annuler</Button>
               </div>
             {:else}
               <div class="fix-row">
-                <button type="button" class="mini mini--fix" onclick={askQuick}
+                <Button size="sm" variant="primary" onclick={askQuick}
                   disabled={!!reencodeBlocked || !quickPossible}
                   title={reencodeBlocked
                     ?? (quickPossible
@@ -313,11 +313,11 @@
                       : `CRF déjà à la limite (${advice.direction < 0 ? CRF_MIN : CRF_MAX}) : choisissez un autre préréglage.`)}>
                   <RotateCcw class="w-3 h-3" />
                   {advice.direction < 0 ? "CRF plus bas" : "CRF plus haut"}{quickPossible ? ` (${crfShift(currentCrf, quickCrf)})` : ""}
-                </button>
-                <button type="button" class="mini" onclick={() => (pickerOpen ? (pickerOpen = false) : openPicker())}
+                </Button>
+                <Button size="sm" variant="secondary" onclick={() => (pickerOpen ? (pickerOpen = false) : openPicker())}
                   aria-expanded={pickerOpen} disabled={!!reencodeBlocked} title={reencodeBlocked ?? "Choisir un CRF ou un autre préréglage"}>
                   <SlidersHorizontal class="w-3 h-3" /> Autre préréglage…
-                </button>
+                </Button>
               </div>
               {#if advice.reasons.length > 1}
                 <p class="fix-note">Qualité et taille tirent le CRF en sens inverse : la suggestion rapide suit la qualité.</p>
@@ -340,10 +340,10 @@
                     {/each}
                   </select>
                 </label>
-                <button type="button" class="mini mini--fix" onclick={askPicked} disabled={!pickChanges}
+                <Button size="sm" variant="primary" onclick={askPicked} disabled={!pickChanges}
                   title={pickChanges ? "Ré-encoder avec ces réglages" : "Aucun changement : modifiez le CRF ou le préréglage"}>
                   Ré-encoder…
-                </button>
+                </Button>
               </div>
             {/if}
           </div>
@@ -392,9 +392,9 @@
         {/each}
 
         {#if !okOpen}
-          <button type="button" class="more" onclick={() => (showOk = true)}>Afficher les {tally.ok} critères OK</button>
+          <Button size="sm" variant="secondary" class="self-center" onclick={() => (showOk = true)}>Afficher les {tally.ok} critères OK</Button>
         {:else if showOk && (tally.warning > 0 || tally.failed > 0)}
-          <button type="button" class="more" onclick={() => (showOk = false)}>Masquer les critères OK</button>
+          <Button size="sm" variant="secondary" class="self-center" onclick={() => (showOk = false)}>Masquer les critères OK</Button>
         {/if}
       {/if}
     </div>
@@ -459,18 +459,11 @@
   .tile-s { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
   .confirm-q { flex: 1 1 100%; font-size: var(--fs-2xs); color: var(--color-text); }
-  .mini { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: var(--radius-xs); border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext); font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; cursor: pointer; white-space: nowrap; }
-  .mini:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
-  .mini:disabled { opacity: 0.4; cursor: not-allowed; }
-  .mini--go { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 45%, transparent); }
-  .mini--go:hover:not(:disabled) { border-color: var(--color-warning); color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
   .fix { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border)); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface)); }
   .fix-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-xs); color: var(--color-text); }
   .fix-why { margin-left: auto; font-size: var(--fs-2xs); color: var(--color-subtext); }
   .fix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .fix-note { margin: 0; font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .mini--fix { color: var(--color-accent); border-color: color-mix(in srgb, var(--color-accent) 45%, transparent); }
-  .mini--fix:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
   .picker { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--color-border); }
   .picker-f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .picker-in { padding: 3px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-panel); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); width: 4.5rem; }
@@ -501,8 +494,6 @@
   .cmp-v { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-text); overflow-wrap: anywhere; user-select: text; }
   .cmp-v--warning { color: var(--color-warning); }
   .cmp-v--failed { color: var(--color-danger); }
-  .more { align-self: center; padding: 4px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); background: transparent; color: var(--color-subtext); font-size: var(--fs-xs); cursor: pointer; }
-  .more:hover { color: var(--color-accent); border-color: var(--color-accent); }
   .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--color-border); background: var(--color-surface); flex-shrink: 0; }
   .hint { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext); opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .actions-right { display: flex; align-items: center; gap: 6px; }
@@ -537,5 +528,5 @@
     .hint { display: none; }
     .actions { padding: 4px 8px; }
   }
-  :is(.seg-btn, .more, .mini, .picker-in):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+  :is(.seg-btn, .picker-in):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 </style>
