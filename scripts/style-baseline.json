@@ -39,8 +39,6 @@
     "src/ui/menus/fileContext/MoreSubmenu.svelte": 6,
     "src/ui/menus/fileContext/PresetSubmenu.svelte": 2,
     "src/ui/menus/fileContext/UndSubmenu.svelte": 1,
-    "src/ui/menus/FileContextMenu.svelte": 11,
-    "src/ui/menus/GlobalContextMenu.svelte": 14,
     "src/ui/modals/BatchSummaryModal.svelte": 4,
     "src/ui/modals/FfmpegSetupModal.svelte": 2,
     "src/ui/modals/FileInfoModal.svelte": 3,
@@ -89,8 +87,6 @@
     "src/ui/FileTable.svelte": 5,
     "src/ui/fileTable/FileTableHeader.svelte": 1,
     "src/ui/fileTable/TrackPanel.svelte": 2,
-    "src/ui/menus/FileContextMenu.svelte": 1,
-    "src/ui/menus/GlobalContextMenu.svelte": 1,
     "src/ui/ToastNotif.svelte": 1,
     "src/ui/TopBar.svelte": 1
   }
