@@ -74,7 +74,6 @@
     "src/ui/setting/ThemePicker.svelte": 9,
     "src/ui/setting/ToastSettings.svelte": 1,
     "src/ui/SidebarToggle.svelte": 1,
-    "src/ui/StatusBar.svelte": 1,
     "src/ui/ToastNotif.svelte": 1,
     "src/ui/TopBar.svelte": 4,
     "src/ui/TourOverlay.svelte": 2,

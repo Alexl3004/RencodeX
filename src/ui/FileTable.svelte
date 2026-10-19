@@ -820,7 +820,7 @@
       <div class="bar-sep" aria-hidden="true"></div>
 
       <!-- Filtres par statut. « Tous » ne sert que s'il y a autre chose à filtrer : tant que tous les
-           fichiers sont prêts, le nombre de fichiers est dans la StatusBar et celui des fichiers
+           fichiers sont prêts, le nombre de fichiers est dans le titre « Fichiers N » et celui des fichiers
            à encoder dans le bouton « Encoder (N) » — une seule source chacun. -->
       {#if statusCounts.ready !== statusCounts.all || filterStatus !== "all"}
         <button

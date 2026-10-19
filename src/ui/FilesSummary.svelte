@@ -2,9 +2,13 @@
   FilesSummary — résumé de la liste, une ligne, au-dessus du tableau (remplace l'ancienne barre d'état).
   Fichier sélectionné (onglet Accueil) : nom, taille, durée, résolution, fps, pistes.
   Sinon : agrégats du lot (fichiers, taille, erreurs) + estimation durée/taille de sortie avant lancement.
+  À droite : « N tâches en cours » (analyse, encodage, extraction) → popover de détail, visible
+  seulement quand une tâche tourne. Commandes (pause, annulation) : FileToolbar et ProgressStrip.
 -->
 <script lang="ts">
+  import TasksPopover from "$components/TasksPopover.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
   import Num from "$components/Num.svelte";
   import { listAnimate } from "$lib/actions/listAnimate";
   import { formatTime, formatSize, gainPct } from "$lib/utils";
@@ -22,6 +26,7 @@
   } from "$lib/stores/encoding/progressView";
   import {
     Clock,
+    Loader,
     Package,
     Subtitles,
     Video,
@@ -40,6 +45,9 @@
   let activeFiles = $derived(selectActiveFiles(encoder.files, sel));
   let selectionActive = $derived(isSelectionActive(sel));
   let agg = $derived(aggregateFiles(activeFiles));
+
+  // ── Tâches en cours (popover) ───────────────────────────────────────────
+  const running = useRunningTasks();
 
   // ── Détail du fichier sélectionné ───────────────────────────────────────
   let detailFile = $derived(
@@ -166,6 +174,15 @@
   </div>
 </div>
 
+  <!-- ── Tâches en cours : le popover liste chaque tâche avec son avancement ── -->
+  {#if running.tasks.length > 0}
+  <TasksPopover tasks={running.tasks} label={running.label} triggerClass="tasks-btn">
+    <Loader class="ico {running.allPaused ? '' : 'tasks-spin'}" aria-hidden="true" />
+    <span class="tasks-label">{running.label}</span>
+    <span class="tasks-count" aria-hidden="true">{running.tasks.length}</span>
+  </TasksPopover>
+{/if}
+
 <style>
   .summary-wrap { flex: 1 1 0; min-width: 0; container-type: inline-size; }
   .summary {
@@ -212,6 +229,31 @@
     background: var(--color-field); border: 1px solid var(--color-border2);
     border-radius: var(--r-ctl); padding: 1px 7px 1px 5px;
   }
+
+  /* ── Tâches en cours ───────────────────────────────────── */
+  :global(.tasks-btn) {
+    flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; min-width: 0;
+    background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
+    color: var(--color-subtext); font: inherit; font-size: var(--fs-xs); cursor: pointer;
+    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
+  }
+  :global(.tasks-btn .ico) { width: 12px; height: 12px; flex-shrink: 0; }
+  :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--color-surface); border-color: var(--color-border); }
+  :global(.tasks-btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  :global(.tasks-btn .tasks-spin) { animation: tasks-spin 1.2s linear infinite; }
+  :global(.tasks-btn .tasks-count) {
+    display: none; min-width: 14px; padding: 0 4px; text-align: center;
+    font-weight: 700; color: var(--color-text); background: var(--color-panel); border-radius: var(--r-ctl);
+  }
+  @keyframes tasks-spin { to { transform: rotate(360deg); } }
+  /* Fenêtre étroite : le libellé cède la place au seul compteur. */
+  @media (max-width: 1040px) {
+    :global(.tasks-btn .tasks-label) { display: none; }
+    :global(.tasks-btn .tasks-count) { display: inline-block; }
+  }
+
 
   /* Réduction progressive : on retire d'abord le moins important */
   @container (max-width: 700px) {

@@ -130,7 +130,7 @@ export function summarize(s: EncodeSummary): SummaryView {
   };
 }
 
-// ── Agrégats de la liste (barre d'état, au repos) ────────────────────────────
+// ── Agrégats de la liste (FilesSummary, au repos) ────────────────────────────
 
 export interface Aggregates {
   count: number;

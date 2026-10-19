@@ -8,6 +8,8 @@
   import { toasts } from "$lib/stores/app/toasts.svelte";
   import { about } from "$lib/stores/app/about.svelte";
   import { summarizeGlobalStatus } from "$lib/stores/encoding/globalStatus";
+  import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
+  import TasksPopover from "./TasksPopover.svelte";
   import {
     SlidersHorizontal, Tags,
     Terminal , RefreshCw, Cpu, ChartColumnDecreasing, Home, Settings, Keyboard,
@@ -98,6 +100,11 @@
   let statusKind  = $derived(globalStatus.kind);
   let statusLabel = $derived(globalStatus.label);
 
+  // Tâches de fond : quand la pastille est visible et qu'une tâche tourne, un clic ouvre le détail
+  // (sur tous les onglets). Le badge lui-même ne change pas : même texte, même rendu.
+  const running = useRunningTasks();
+  let pillVisible = $derived(statusKind !== "ready" && statusKind !== "idle");
+
   onMount(() => { void about.init(); });
 </script>
 
@@ -134,10 +141,15 @@
 
     <!-- Zone de drag + status -->
     <div class="status-zone" aria-live="polite" aria-atomic="true" data-tauri-drag-region>
-      <!-- « Prêt » / « Inactif » sont déjà dits par la StatusBar et le filtre : la pastille ne s'affiche que
+      <!-- « Prêt » / « Inactif » sont déjà dits par la ligne « Fichiers N » et le filtre : la pastille ne s'affiche que
            pour un état actif (encodage, pause, erreur, terminé). La zone aria-live reste, donc le passage
            à un état actif est toujours annoncé. -->
-      {#if statusKind !== "ready" && statusKind !== "idle"}
+      {#if pillVisible && running.tasks.length > 0}
+        <TasksPopover tasks={running.tasks} label={statusLabel} placement="bottom-end" triggerClass="status-pill status-pill--btn status-pill--{statusKind}">
+          <span class="status-dot {statusKind === 'encoding' ? 'dot-pulse' : ''}" aria-hidden="true"></span>
+          {statusLabel}
+        </TasksPopover>
+      {:else if pillVisible}
         <span class="status-pill status-pill--{statusKind}" data-tauri-drag-region>
           <span class="status-dot {statusKind === 'encoding' ? 'dot-pulse' : ''}" aria-hidden="true"></span>
           {statusLabel}
@@ -245,7 +257,7 @@
     align-items: center;
     justify-content: flex-end;
   }
-  .status-pill {
+  .status-zone :global(.status-pill) {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -259,34 +271,39 @@
     white-space: nowrap;
     line-height: 1;
   }
-  .status-pill--encoding {
+  .status-zone :global(.status-pill--encoding) {
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     border-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
     color: var(--color-accent);
   }
-  .status-pill--done {
+  .status-zone :global(.status-pill--done) {
     background: color-mix(in srgb, var(--color-success) 10%, transparent);
     border-color: color-mix(in srgb, var(--color-success) 28%, var(--color-border));
     color: var(--color-success);
   }
-  .status-pill--ready {
+  .status-zone :global(.status-pill--ready) {
     background: var(--color-surface);
     border-color: var(--color-border);
     color: var(--color-subtext);
   }
-  .status-pill--paused {
+  .status-zone :global(.status-pill--paused) {
     background: color-mix(in srgb, var(--color-warning) 10%, transparent);
     border-color: color-mix(in srgb, var(--color-warning) 30%, var(--color-border));
     color: var(--color-warning);
   }
-  .status-pill--error {
+  .status-zone :global(.status-pill--error) {
     background: color-mix(in srgb, var(--color-danger) 10%, transparent);
     border-color: color-mix(in srgb, var(--color-danger) 28%, var(--color-border));
     color: var(--color-danger);
   }
-  .status-pill--idle {
+  .status-zone :global(.status-pill--idle) {
     color: var(--color-subtext2);
   }
+  /* Déclencheur du popover : un bouton qui ressemble à la pastille. */
+  /* Même rendu que le badge statique : on neutralise seulement les styles par défaut d'un <button>. */
+  .status-zone :global(.status-pill--btn) { appearance: none; margin: 0; text-transform: none; cursor: pointer; }
+  .status-zone :global(.status-pill--btn:hover), .status-zone :global(.status-pill--btn[data-state="open"]) { filter: brightness(1.15); }
+  .status-zone :global(.status-pill--btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .status-dot {
     width: 5px;
     height: 5px;
