@@ -38,7 +38,7 @@
   import { CODEC_LABELS, RESOLUTION_LABELS } from "$lib/stores/encoding/autoPreset";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "$lib/stores/encoding/progressView";
-  import { planRowClick, nextFocusIndex, isStateSelectable } from "$lib/fileTable/selection";
+  import { planRowClick, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable } from "$lib/fileTable/selection";
   import { batchOf, fileStateActions, stateActionOfShortcut } from "$lib/fileTable/contextActions";
   import { runStateAction, isRunnable } from "$lib/fileTable/stateRunner";
   import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
@@ -392,16 +392,23 @@
   }
 
   function handleKeyboardNav(e: KeyboardEvent) {
-    // Ignorer si focus dans un champ de saisie
-    const target = e.target as HTMLElement;
-    if (
-      target.tagName === "INPUT" ||
-      target.tagName === "TEXTAREA" ||
-      target.isContentEditable
-    ) return;
-
+    // Le clavier appartient à une fenêtre, un menu, un champ ou un bouton quand c'est eux qui ont le focus
+    // (ex. Espace sur un bouton de la barre d'outils clique ce bouton, il ne coche pas la ligne).
+    const overlayOpen = document.querySelector('[aria-modal="true"], [role="menu"]') !== null;
+    if (tableKeyBlocked(e.target as HTMLElement | null, e.key, overlayOpen)) return;
     const files = filteredFiles;
     if (files.length === 0) return;
+
+    // Début / Fin / Page préc. / Page suiv. : déplacent le curseur sans modifier la sélection.
+    if ((e.key === "Home" || e.key === "End" || e.key === "PageUp" || e.key === "PageDown") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const rowH = tableBody?.querySelector("tr[data-file-path]")?.getBoundingClientRect().height || 44;
+      const viewH = tableBody?.closest("table")?.parentElement?.clientHeight ?? 400;
+      const target = jumpFocusIndex(focusedIndex, files.length, e.key, Math.floor(viewH / rowH) - 1);
+      focusedPath = files[target].path;
+      scrollToFocused(target);
+      return;
+    }
 
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

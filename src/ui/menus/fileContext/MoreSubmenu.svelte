@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MenuItem, MenuSeparator } from "$components/base";
   import ShortcutKbd from "$components/ShortcutKbd.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
@@ -79,11 +80,7 @@
 </script>
 
 <!-- Commande FFmpeg -->
-<button
-  type="button"
-  class="ctx-item"
-  role="menuitem"
-  tabindex="-1"
+<MenuItem
   disabled={["pending", "analysing", "error"].includes(menu.file.status)}
   title="Affiche la commande FFmpeg correspondant aux réglages actuels"
   onclick={() => { onffmpeg(menu.file, menu.x, menu.y + 8); onclose(); }}
@@ -91,16 +88,12 @@
   <Terminal class="w-3.5 h-3.5 shrink-0" />
   Commande FFmpeg
   <ShortcutKbd id="file-ffmpeg" />
-</button>
+</MenuItem>
 
-  <div class="ctx-sep"></div>
+<MenuSeparator />
 
 <!-- ── Ajouter un sous-titre externe (.srt / .ass) ── -->
-<button
-  type="button"
-  class="ctx-item"
-  role="menuitem"
-  tabindex="-1"
+<MenuItem
   disabled={encoder.encoding || isBatchMode}
   title={encoder.encoding
     ? "Indisponible pendant un encodage"
@@ -114,17 +107,11 @@
   {#if menu.file.external_subs?.length > 0}
     <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
   {/if}
-</button>
+</MenuItem>
 
 <!-- ── Extraire les sous-titres ── -->
 {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
-  <button
-    type="button"
-    class="ctx-item"
-    role="menuitem"
-    tabindex="-1"
-    onclick={extractSubs}
-  >
+  <MenuItem onclick={extractSubs}>
     {#if encoder.extractingSubs}
       <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
     {:else}
@@ -137,51 +124,38 @@
         : "Extraire les sous-titres…"}
     <ShortcutKbd id="extract-subs" />
     <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
-  </button>
+  </MenuItem>
 {/if}
 
-
-  <div class="ctx-sep"></div>
+<MenuSeparator />
 
 <!-- Recalculer le nom (re-nettoyage avec les groupes actuels) -->
-<button
-  type="button"
-  class="ctx-item"
-  role="menuitem"
-  tabindex="-1"
+<MenuItem
   disabled={!isBatchMode && !menu.file.cleaned}
   title="Relance le nettoyage du nom d'origine avec les groupes de release actuels"
   onclick={recomputeNames}
 >
   <RefreshCw class="w-3.5 h-3.5 shrink-0" />
   Recalculer {isBatchMode ? `les noms (${encoder.selectedForEncoding.size})` : "le nom"}
-</button>
+</MenuItem>
 
 <!-- Ordre de la file : les deux actions côte à côte pour gagner une ligne -->
 <div class="ctx-row">
-  <button
-    type="button"
-    class="ctx-item"
-    role="menuitem"
-    tabindex="-1"
+  <MenuItem
     disabled={!canMoveFirst(menu.file)}
     title="Mettre ce fichier en premier dans la file"
     onclick={() => { onmovefirst(menu.file); onclose(); }}
   >
     <ArrowUpToLine class="w-3.5 h-3.5 shrink-0" />
     En premier
-  </button>
-  <button
-    type="button"
-    class="ctx-item"
-    role="menuitem"
-    tabindex="-1"
+  </MenuItem>
+  <MenuItem
     disabled={!canMoveLast(menu.file)}
     title="Mettre ce fichier en dernier dans la file"
     onclick={() => { onmovelast(menu.file); onclose(); }}
   >
     <ArrowDownToLine class="w-3.5 h-3.5 shrink-0" />
     En dernier
-  </button>
+  </MenuItem>
 </div>
 

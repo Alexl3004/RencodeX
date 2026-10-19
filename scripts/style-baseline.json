@@ -36,7 +36,6 @@
     "src/ui/menus/fileContext/ExternalSubsList.svelte": 1,
     "src/ui/menus/fileContext/KindSubmenu.svelte": 4,
     "src/ui/menus/fileContext/LangSubmenu.svelte": 4,
-    "src/ui/menus/fileContext/MoreSubmenu.svelte": 6,
     "src/ui/menus/fileContext/PresetSubmenu.svelte": 2,
     "src/ui/menus/fileContext/UndSubmenu.svelte": 1,
     "src/ui/modals/BatchSummaryModal.svelte": 4,

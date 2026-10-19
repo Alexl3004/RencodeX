@@ -43,6 +43,39 @@ export function nextFocusIndex(current: number, length: number, dir: 1 | -1): nu
   return Math.max(0, Math.min(length - 1, current + dir));
 }
 
+export type JumpKey = "Home" | "End" | "PageUp" | "PageDown";
+
+/** Index visé par Début / Fin / Page précédente / Page suivante (borné ; `pageSize` = lignes visibles). */
+export function jumpFocusIndex(current: number, length: number, key: JumpKey, pageSize: number): number {
+  if (length <= 0) return -1;
+  const page = Math.max(1, Math.floor(pageSize));
+  if (key === "Home") return 0;
+  if (key === "End") return length - 1;
+  const from = current < 0 ? (key === "PageDown" ? -1 : length) : current;
+  return Math.max(0, Math.min(length - 1, from + (key === "PageDown" ? page : -page)));
+}
+
+/** Élément du DOM, réduit à ce dont la logique a besoin (testable sans DOM). */
+export interface NavTarget { closest(selector: string): unknown }
+
+// Contrôles qui gèrent eux-mêmes les flèches / Début / Fin / Page : le curseur de la table ne doit pas les voler.
+const OWN_KEYS_WIDGETS =
+  'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="menu"], [role="listbox"], ' +
+  '[role="radiogroup"], [role="slider"], [role="tablist"], [role="dialog"], dialog';
+// Contrôles activés par Espace : sur eux, Espace clique au lieu de cocher la ligne.
+const SPACE_ACTIVATED = 'button, a[href], summary, [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [role="menuitem"], [role="tab"]';
+
+/**
+ * Vrai si le clavier appartient à autre chose que la table : une fenêtre ou un menu est ouvert,
+ * le focus est dans un champ ou un contrôle qui gère ces touches, ou (pour Espace) sur un bouton.
+ */
+export function tableKeyBlocked(target: NavTarget | null, key: string, overlayOpen: boolean): boolean {
+  if (overlayOpen) return true;
+  if (!target || typeof target.closest !== "function") return false;
+  if (target.closest(OWN_KEYS_WIDGETS)) return true;
+  return key === " " && !!target.closest(SPACE_ACTIVATED);
+}
+
 export interface RowClickInput {
   file: AppFile;
   /** Liste actuellement affichée (filtrée/triée). */
