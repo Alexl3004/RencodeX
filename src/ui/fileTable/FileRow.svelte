@@ -25,6 +25,7 @@
     getStatusLabel,
     getStatusTone,
     getCopyWarning,
+    getCodecBadge,
     getSubExtractStatus,
   } from "$lib/fileTable/statusView";
   import { presetLabel } from "$lib/stores/encoding/progressView";
@@ -95,6 +96,8 @@
     }),
   );
   let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode, appearance.codecAlert));
+  // Codec cible H.264 (et HDR perdu) : réglages effectifs du fichier, pas seulement les globaux.
+  let codecBadge = $derived(getCodecBadge(file, encoder.settingsFor(file.preset_id)));
   let presetCell = $derived(
     filePresetCell(
       encoder.filePresetState(file),
@@ -409,6 +412,18 @@
       </div>
     {/if}
 
+    {#if codecBadge}
+      <div class="codec-badges min-w-0">
+        <Badge class="cursor-help" title={codecBadge.title}>{codecBadge.label}</Badge>
+        {#if codecBadge.hdrWarn}
+          <Badge tone="warn" class="cursor-help max-w-full min-w-0" title={codecBadge.hdrWarn.title}>
+            <AlertTriangle class="w-2.5 h-2.5 shrink-0" />
+            <span class="copy-warn-label">{codecBadge.hdrWarn.label}</span>
+          </Badge>
+        {/if}
+      </div>
+    {/if}
+
     {#if subStatus.label}
       <div>
         <span
@@ -673,6 +688,7 @@
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
   }
+  .codec-badges { display: inline-flex; align-items: center; gap: 4px; }
   .copy-warn-label {
     min-width: 0;
     overflow: hidden;

@@ -1,6 +1,7 @@
 // Libellés / tons / alertes affichés dans la colonne Statut — pur.
 import type { AppFile } from "$lib/stores/types";
 import { computeCopyAlert } from "$lib/stores/files/copyHint";
+import { isHdrToH264 } from "$lib/stores/encoding/preflight";
 import { DEFAULT_CODEC_ALERT_PREFS, type CodecAlertPrefs } from "$lib/stores/appearance/codecAlertPrefsModel";
 
 export type Tone = "accent" | "success" | "danger" | "warn" | "muted";
@@ -53,6 +54,37 @@ export function getCopyWarning(
         title: `Source déjà en ${hint.codec} : le profil actuel réencode la vidéo.`,
         tint,
       };
+}
+
+/**
+ * Badge « H.264 » d'une ligne : codec cible du réencodage, visible sans ouvrir le préréglage.
+ * `settings` = réglages EFFECTIFS du fichier (préréglage propre ou global). Uniquement pour un
+ * fichier pas encore traité (prêt / en file) réencodé en H.264 : HEVC reste le défaut, donc muet.
+ * `hdrWarn` : même règle que l'avertissement du préflight (`isHdrToH264`) — source HDR / Dolby
+ * Vision réencodée en H.264 8 bits, sortie sans HDR et sans tone-mapping. `null` = aucun badge.
+ */
+export function getCodecBadge(
+  file: AppFile,
+  settings: { videoMode: string; videoCodec: string },
+): { label: string; title: string; hdrWarn: { label: string; title: string } | null } | null {
+  if (file.status !== "ready" && file.status !== "queued") return null;
+  if (settings.videoMode === "copy" || settings.videoCodec !== "h264") return null;
+  const hdr = isHdrToH264({
+    video_mode: settings.videoMode,
+    video_codec: settings.videoCodec,
+    hdr_tag: file.hdr_format,
+    color_transfer: file.color_transfer,
+  });
+  return {
+    label: "H.264",
+    title: "Réencodage en H.264 (NVENC, 8 bits) : fichiers plus gros qu'en HEVC, sans HDR ni Dolby Vision.",
+    hdrWarn: hdr
+      ? {
+          label: "HDR perdu",
+          title: "Source HDR / Dolby Vision encodée en H.264 : sortie 8 bits sans HDR ni Dolby Vision, sans tone-mapping — couleurs potentiellement ternes. Repassez le codec sur H.265 dans le préréglage pour la conserver.",
+        }
+      : null,
+  };
 }
 
 export function getSubExtractStatus(file: AppFile): { label: string; color: string } {

@@ -73,7 +73,7 @@ export function isHdrSource(j: Pick<PreflightJob, "hdr_tag" | "color_transfer">)
 }
 
 /** Réencodage H.264 (NVENC 8 bits) d'une source HDR / DV : la sortie perd le HDR, sans tone-mapping. */
-export function isHdrToH264(j: PreflightJob): boolean {
+export function isHdrToH264(j: Pick<PreflightJob, "video_mode" | "video_codec" | "hdr_tag" | "color_transfer">): boolean {
   return j.video_mode !== "copy" && (j.video_codec ?? "").trim().toLowerCase() === "h264" && isHdrSource(j);
 }
 
