@@ -144,6 +144,17 @@ export function summarize(rows: EncodedFileRow[], minFiles = 2): FilesSummary {
 }
 
 /** Filtre par mode et par fragment de nom (insensible à la casse). */
+export type CodecFilter = "all" | "hevc" | "h264";
+
+/**
+ * Lignes d'un codec donné. Une ligne en copie n'a pas été ré-encodée : elle n'appartient à aucun
+ * codec et n'est donc gardée que pour « all » (sinon elle fausserait les cumuls et les records).
+ */
+export function filterByCodec(rows: EncodedFileRow[], codec: CodecFilter): EncodedFileRow[] {
+  if (codec === "all") return rows;
+  return rows.filter((r) => r.video_mode !== "copy" && rowCodec(r) === codec);
+}
+
 export function filterRows(rows: EncodedFileRow[], mode: ModeFilter, query: string): EncodedFileRow[] {
   const q = query.trim().toLowerCase();
   return rows.filter(

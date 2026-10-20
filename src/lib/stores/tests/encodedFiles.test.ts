@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   speedX, formatSpeed, settingsLabel, settingsKey, groupBySettings,
-  summarize, filterRows, isLegacy, type EncodedFileRow,
+  summarize, filterRows, filterByCodec, isLegacy, type EncodedFileRow,
 } from "../files/encodedFiles";
 
 function row(o: Partial<EncodedFileRow> = {}): EncodedFileRow {
@@ -137,5 +137,21 @@ describe("sous-titre configurable", () => {
   it("qualityLabel : SSIM à 3 décimales", () => {
     expect(qualityLabel({ quality_metric: "ssim", quality_score: 0.98213 })).toBe("SSIM 0.982");
     expect(qualityLabel({ quality_metric: null, quality_score: null })).toBeNull();
+  });
+});
+
+describe("filterByCodec", () => {
+  const rows = [
+    row({ name: "old.mkv" }),                                  // pas de codec → hevc
+    row({ name: "h265.mkv", video_codec: "hevc" }),
+    row({ name: "h264.mkv", video_codec: "h264" }),
+    row({ name: "copy.mkv", video_mode: "copy" }),
+  ];
+  it("« all » garde tout", () => {
+    expect(filterByCodec(rows, "all")).toHaveLength(4);
+  });
+  it("sépare H.265 (y compris lignes sans codec) et H.264, sans les copies", () => {
+    expect(filterByCodec(rows, "hevc").map((r) => r.name)).toEqual(["old.mkv", "h265.mkv"]);
+    expect(filterByCodec(rows, "h264").map((r) => r.name)).toEqual(["h264.mkv"]);
   });
 });
