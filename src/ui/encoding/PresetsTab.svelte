@@ -197,7 +197,7 @@
     if (p.videoMode === "copy") return ["Vidéo copy", audioTag(p.audioCodecRules, p.audioBitrate)];
     const h264 = p.videoCodec === "h264";
     const tags = [`CRF ${p.crf}`, p.preset.toUpperCase()];
-    if (h264) tags.unshift("H.264");   // HEVC reste le défaut : pas de badge
+    tags.unshift(h264 ? "H.264" : "H.265");   // codec toujours affiché (un ancien préréglage sans champ vaut HEVC)
     if (p.spatialAq || p.temporalAq) tags.push("AQ");
     if (p.multipass !== "disabled") tags.push("Multipass");
     if (p.preserveDv && !h264) tags.push("DV");   // sans objet en H.264 (SDR 8 bits)

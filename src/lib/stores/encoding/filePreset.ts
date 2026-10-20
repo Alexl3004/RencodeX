@@ -102,6 +102,12 @@ export function resolveFilePreset(
   return preset ? { kind: "preset", preset } : { kind: "missing", id: presetId };
 }
 
+/** Badge de codec d'un préréglage : « H.265 » / « H.264 », ou null en copie (aucun réencodage). */
+export function presetCodecBadge(p: Pick<EncodePreset, "videoMode" | "videoCodec">): "H.265" | "H.264" | null {
+  if (p.videoMode === "copy") return null;
+  return p.videoCodec === "h264" ? "H.264" : "H.265";
+}
+
 /** Courte description d'un préréglage pour l'infobulle : « CRF 24 · P7 » ou « Copie vidéo ». */
 export function presetSummary(p: Pick<EncodePreset, "crf" | "preset" | "videoMode">): string {
   return p.videoMode === "copy" ? "Copie vidéo" : `CRF ${p.crf} · ${p.preset.toUpperCase()}`;

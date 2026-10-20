@@ -98,7 +98,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   // ── Transfert / À propos ───────────────────────────────
   { tab: "transfer", label: "Exporter la configuration",  section: "Transfert", keywords: "sauvegarde backup json fichier" },
   { tab: "transfer", label: "Importer une configuration", section: "Transfert", keywords: "restaurer json fichier synchroniser machines" },
-  { tab: "about", label: "À propos",          section: "À propos", keywords: "version rencodex runtime tauri hevc nvenc" },
+  { tab: "about", label: "À propos",          section: "À propos", keywords: "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc" },
   { tab: "about", label: "Mises à jour",      section: "À propos", keywords: "update vérifier version téléchargement" },
   { tab: "about", label: "Notes de version",  section: "À propos", keywords: "changelog nouveautés release" },
 ];

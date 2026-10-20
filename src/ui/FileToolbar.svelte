@@ -2,6 +2,9 @@
   import Loader from "$components/Loader.svelte";
   import ShortcutKbd from "$components/ShortcutKbd.svelte";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
+  import { presetCodecBadge } from "$lib/stores/encoding/filePreset";
+  import { presetDetailRows } from "$lib/stores/encoding/presetCompare";
+  import type { EncodePreset } from "$lib/stores/types";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { audioSummary, videoSummary } from "$lib/stores/encoding/progressView";
@@ -78,8 +81,23 @@
       : `CRF ${p.crf} · ${p.preset.toUpperCase()}`;
   }
 
+  // ── Détail au survol d'une ligne de préréglage ─────────────────────────────
+  // Panneau « fixed » hors du popover (qui défile et rognerait un enfant absolu).
+  let hoverDetail = $state<{ preset: EncodePreset; left: number; top: number } | null>(null);
+  const DETAIL_W = 270;
+
+  function showDetail(e: Event, p: EncodePreset) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const right = r.right + 8;
+    const left = right + DETAIL_W <= window.innerWidth ? right : Math.max(8, r.left - 8 - DETAIL_W);
+    const top = Math.max(8, Math.min(r.top, window.innerHeight - 340));
+    hoverDetail = { preset: p, left, top };
+  }
+  const hideDetail = () => { hoverDetail = null; };
+
   /** Choisir un préréglage fixe quitte les modes automatiques. */
   function applyQuickPreset(id: string) {
+    hideDetail();
     encoder.applyPreset(id);
     encoder.setAssignMode("none");
   }
@@ -274,7 +292,7 @@
     <!-- Préréglage + sortie -->
     <div class="tb-settings">
       <div class="preset-wrap">
-        <Popover positioning={{ placement: "bottom-start" }}>
+        <Popover positioning={{ placement: "bottom-start" }} onOpenChange={(d) => { if (!d.open) hideDetail(); }}>
           <Popover.Trigger
             disabled={encoder.encoding}
             aria-label="Préréglage d'encodage"
@@ -348,7 +366,11 @@
                     p.id === encoder.activePresetId
                       ? 'history-item--active'
                       : ''}"
-                    title={`${p.label} — ${quickPresetSummary(p)}`}
+                    aria-label={`${p.label} — ${quickPresetSummary(p)}`}
+                    onmouseenter={(e: MouseEvent) => showDetail(e, p)}
+                    onfocus={(e: FocusEvent) => showDetail(e, p)}
+                    onmouseleave={hideDetail}
+                    onblur={hideDetail}
                   >
                     {#if presetIconByKey(p.icon)}
                       {@const ItemIcon = presetIconByKey(p.icon)!.component}
@@ -362,6 +384,9 @@
                         >{quickPresetSummary(p)}</span
                       >
                     </span>
+                    {#if presetCodecBadge(p)}
+                      <span class="preset-codec" class:preset-codec--h264={p.videoCodec === "h264"}>{presetCodecBadge(p)}</span>
+                    {/if}
                     {#if assignMode === "none" && p.id === encoder.activePresetId}
                       <Check class="history-check" />
                     {/if}
@@ -383,6 +408,22 @@
                 </p>
               </Popover.Content>
             </Popover.Positioner>
+            {#if hoverDetail}
+              <div class="preset-detail" style:left="{hoverDetail.left}px" style:top="{hoverDetail.top}px" style:width="{DETAIL_W}px" role="tooltip">
+                <p class="preset-detail-title">
+                  {hoverDetail.preset.label}
+                  {#if presetCodecBadge(hoverDetail.preset)}
+                    <span class="preset-codec" class:preset-codec--h264={hoverDetail.preset.videoCodec === "h264"}>{presetCodecBadge(hoverDetail.preset)}</span>
+                  {/if}
+                </p>
+                {#if hoverDetail.preset.description}<p class="preset-detail-desc">{hoverDetail.preset.description}</p>{/if}
+                <dl class="preset-detail-list">
+                  {#each presetDetailRows(hoverDetail.preset) as r (r.id)}
+                    <dt>{r.label}</dt><dd>{r.value}</dd>
+                  {/each}
+                </dl>
+              </div>
+            {/if}
           </Portal>
         </Popover>
       </div>
@@ -919,6 +960,57 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .preset-codec {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border-radius: var(--r-ctl);
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    line-height: 14px;
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  .preset-codec--h264 {
+    color: var(--color-subtext);
+    background: color-mix(in srgb, var(--color-subtext) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-subtext) 35%, transparent);
+  }
+  .preset-detail {
+    position: fixed;
+    z-index: 40;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: var(--r-card);
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--sh-menu);
+    pointer-events: none;
+  }
+  .preset-detail-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 2px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  .preset-detail-desc {
+    margin: 0 0 6px;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext);
+  }
+  .preset-detail-list {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    margin: 0;
+    font-size: var(--fs-2xs);
+  }
+  .preset-detail-list dt { color: var(--color-subtext2); white-space: nowrap; }
+  .preset-detail-list dd { margin: 0; color: var(--color-text); text-align: right; min-width: 0; overflow-wrap: anywhere; }
   .preset-item-hint {
     flex-shrink: 0;
     font-size: var(--fs-2xs);

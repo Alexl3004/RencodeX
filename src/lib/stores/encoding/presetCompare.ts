@@ -82,6 +82,13 @@ function row(id: string, label: string, a: string, b: string): CompareRow {
   return { id, label, a, b, diff: a !== b };
 }
 
+/** Détail complet d'un préréglage : une ligne {libellé, valeur} par réglage (lignes vidéo omises en copie). */
+export function presetDetailRows(p: EncodePreset): { id: string; label: string; value: string }[] {
+  return comparePresets(p, p)
+    .filter((r) => r.a !== NONE)
+    .map((r) => ({ id: r.id, label: r.label, value: r.a }));
+}
+
 /** Lignes de comparaison de `a` et `b`. Les réglages vidéo valent « — » en mode copie. */
 export function comparePresets(a: EncodePreset, b: EncodePreset): CompareRow[] {
   const enc = (p: EncodePreset) => p.videoMode === "encode";

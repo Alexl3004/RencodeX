@@ -82,7 +82,7 @@
     <dl class="meta">
       <div class="meta-row">
         <dt>Encodeur</dt>
-        <dd>H.265 / HEVC · NVENC</dd>
+        <dd>H.265 / HEVC ou H.264 / AVC · NVENC</dd>
       </div>
       <div class="meta-row">
         <dt>Runtime Tauri</dt>
