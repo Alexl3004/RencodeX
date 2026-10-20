@@ -11,7 +11,7 @@
   <header class="section-header">
     <div>
       <h2 class="section-title">Notifications</h2>
-      <p class="section-desc">Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1.</p>
+      <p class="section-desc">Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1 (surtout si elles sont réencodées en H.264).</p>
     </div>
   </header>
 
