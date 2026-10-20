@@ -387,6 +387,10 @@ pub struct EncodeJob {
     pub crf:             u32,
     pub preset:          String,
     pub video_mode:      String,   // "encode" | "copy"
+    /// Codec vidéo cible : "hevc" (`hevc_nvenc`) | "h264" (`h264_nvenc`).
+    /// Absent d'un ancien job / d'une file persistée → "hevc" (comportement historique).
+    #[serde(default = "default_video_codec")]
+    pub video_codec:     String,
     /// Map stream_index → { action: "copy"|"reencode", target_codec: "aac"|"ac3"|"opus" }
     pub stream_audio_rules: HashMap<String, StreamAudioRule>,
     pub stream_subtitle_rules: HashMap<String, StreamSubtitleRule>,
@@ -817,6 +821,9 @@ pub struct EncodingPrefs {
     pub team: String,
     #[serde(default = "default_video_mode")]
     pub video_mode: String,
+    /// "hevc" | "h264" — un ancien préréglage sans ce champ retombe sur "hevc".
+    #[serde(default = "default_video_codec")]
+    pub video_codec: String,
     #[serde(default = "default_audio_mode")]
     pub audio_mode: String,
     /// Map codec source → { action, targetCodec } — sérialisé depuis le frontend
@@ -987,6 +994,7 @@ fn default_tag_order() -> Vec<String> {
     ].into_iter().map(String::from).collect()
 }
 fn default_video_mode() -> String { "encode".to_string() }
+fn default_video_codec() -> String { "hevc".to_string() }
 fn default_audio_mode() -> String { "reencode".to_string() }
 fn default_audio_bitrate() -> u32 { 192 }
 fn default_aq_strength() -> u32 { 8 }
@@ -1033,6 +1041,7 @@ impl Default for EncodingPrefs {
             tag_order: default_tag_order(),
             team: String::new(),
             video_mode: default_video_mode(),
+            video_codec: default_video_codec(),
             audio_mode: default_audio_mode(),
             audio_codec_rules: std::collections::HashMap::new(),
             subtitle_codec_rules: std::collections::HashMap::new(),
@@ -1152,6 +1161,9 @@ pub struct EncodedFileRow {
     pub crf: i32,
     pub preset: String,
     pub video_mode: String,
+    /// "hevc" | "h264" ; "hevc" pour les fichiers encodés avant l'ajout de la colonne.
+    #[serde(default = "default_video_codec")]
+    pub video_codec: String,
     /// `None` pour les fichiers encodés sans calcul de qualité (ou avant l'ajout de la colonne).
     #[serde(default)]
     pub quality_metric: Option<String>,

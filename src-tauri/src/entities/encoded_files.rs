@@ -16,6 +16,7 @@ pub struct Model {
     pub crf: i32,
     pub preset: String,
     pub video_mode: String,
+    pub video_codec: String,
     pub quality_metric: Option<String>,
     pub quality_score: Option<f32>,
 }

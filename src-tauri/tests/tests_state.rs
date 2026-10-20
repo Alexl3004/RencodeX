@@ -52,6 +52,7 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         crf: 20,
         preset: "p5".to_string(),
         video_mode: "encode".to_string(),
+        video_codec: "hevc".to_string(),
         stream_audio_rules: Default::default(),
         stream_subtitle_rules: Default::default(),
         audio_bitrate: 192,

@@ -111,6 +111,7 @@ pub async fn init() -> Result<(), String> {
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/m20240101_000001_init.sql"),
     include_str!("migrations/m20240101_000002_quality_metric.sql"),
+    include_str!("migrations/m20240101_000003_video_codec.sql"),
 ];
 
 /// Applique `MIGRATIONS` sur `db` (publique : les tests l'appliquent sur une base en mémoire).
@@ -467,9 +468,10 @@ pub async fn record_encoded_file(
     crf: u32,
     preset: &str,
     video_mode: &str,
+    video_codec: &str,
 ) -> Result<(), sea_orm::DbErr> {
     let Some(db) = DB.get() else { return Ok(()) };
-    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, None, None).await
+    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, video_codec, None, None).await
 }
 
 /// Variante avec score de qualité (`metric` : `"vmaf"` | `"ssim"`, `score` : valeur obtenue).
@@ -484,11 +486,12 @@ pub async fn record_encoded_file_with_quality(
     crf: u32,
     preset: &str,
     video_mode: &str,
+    video_codec: &str,
     metric: Option<&str>,
     score: Option<f32>,
 ) -> Result<(), sea_orm::DbErr> {
     let Some(db) = DB.get() else { return Ok(()) };
-    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, metric, score).await
+    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, video_codec, metric, score).await
 }
 
 /// Cœur de l'insertion, sur une connexion explicite (utilisable avec une base de test).
@@ -503,6 +506,7 @@ pub async fn insert_encoded_file(
     crf: u32,
     preset: &str,
     video_mode: &str,
+    video_codec: &str,
     metric: Option<&str>,
     score: Option<f32>,
 ) -> Result<(), sea_orm::DbErr> {
@@ -529,6 +533,7 @@ pub async fn insert_encoded_file(
         crf: Set(crf as i32),
         preset: Set(preset.to_string()),
         video_mode: Set(video_mode.to_string()),
+        video_codec: Set(video_codec.to_string()),
         quality_metric: Set(metric),
         quality_score: Set(score),
         ..Default::default()
@@ -560,6 +565,7 @@ pub async fn load_encoded_files_from_db(limit: u64) -> Result<Vec<EncodedFileRow
             crf: r.crf,
             preset: r.preset,
             video_mode: r.video_mode,
+            video_codec: r.video_codec,
             quality_metric: r.quality_metric,
             quality_score: r.quality_score,
         })

@@ -920,7 +920,7 @@ pub async fn start_encoding(
         if ok {
             if let Err(e) = crate::db::record_encoded_file_with_quality(
                 &file_name, original_mb, encoded_mb, file_duration, elapsed,
-                job.crf, &job.preset, &job.video_mode,
+                job.crf, &job.preset, &job.video_mode, &job.video_codec,
                 quality_metric_out.as_deref(), quality_score,
             ).await {
                 eprintln!("[db] Enregistrement du fichier encodé impossible : {e}");
