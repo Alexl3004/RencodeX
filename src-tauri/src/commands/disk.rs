@@ -10,16 +10,19 @@ use crate::services::disk_space::{
     build_report, estimate_ratio, estimate_ratio_same_settings, estimate_time,
     free_space_for_output, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
     EstimateJob, FileSample, JobSize, RatioEstimate, SessionSample, TimeEstimate, TimeSample,
-    HISTORY_FILES, HISTORY_SESSIONS, MIN_SAME_SETTINGS_FILES,
+    history_codec, HISTORY_FILES, HISTORY_SESSIONS, MIN_SAME_SETTINGS_FILES,
 };
 
 /// Lignes récentes de `encoded_files` (les plus récentes d'abord).
 ///
-/// `settings = Some((crf, preset, mode))` : exactement ces réglages.
-/// `None` : tous les encodages (mode « encode »), réglages mélangés.
+/// Toujours limitées au `codec` demandé : un fichier H.264 est nettement plus gros que son
+/// équivalent HEVC, mélanger les deux fausserait taille et durée.
+///
+/// `settings = Some((crf, preset, mode))` : exactement ces réglages (dans ce codec).
+/// `None` : tous les encodages (mode « encode ») de ce codec, réglages mélangés.
 /// Alimentée par `db::record_encoded_file` à chaque fichier terminé.
-async fn load_encoded_rows(settings: Option<(u32, &str, &str)>) -> Vec<encoded_files::Model> {
-    let mut q = encoded_files::Entity::find();
+async fn load_encoded_rows(codec: &str, settings: Option<(u32, &str, &str)>) -> Vec<encoded_files::Model> {
+    let mut q = encoded_files::Entity::find().filter(encoded_files::Column::VideoCodec.eq(codec));
     q = match settings {
         Some((crf, preset, mode)) => q
             .filter(encoded_files::Column::Crf.eq(crf as i32))
@@ -53,10 +56,12 @@ fn to_time_samples(rows: &[encoded_files::Model]) -> Vec<TimeSample> {
         .collect()
 }
 
-/// Sessions d'encodage récentes (les plus récentes d'abord), réglages mélangés :
+/// Sessions d'encodage récentes (les plus récentes d'abord) dans ce `codec`, réglages mélangés :
 /// repli quand `encoded_files` n'a pas assez de fichiers aux mêmes réglages.
-async fn load_session_samples() -> Vec<SessionSample> {
+/// Les sessions « mixed » (préréglages par fichier de codecs différents) n'en font partie d'aucun.
+async fn load_session_samples(codec: &str) -> Vec<SessionSample> {
     let rows = encode_sessions::Entity::find()
+        .filter(encode_sessions::Column::VideoCodec.eq(codec))
         .order_by_desc(encode_sessions::Column::Id)
         .limit(HISTORY_SESSIONS)
         .all(conn())
@@ -79,6 +84,8 @@ async fn load_session_samples() -> Vec<SessionSample> {
 
 /// Repli : ratio global déduit des compteurs cumulés (`stats`), utile si la
 /// table des sessions est vide alors que des fichiers ont déjà été encodés.
+/// Ces compteurs mélangent tous les codecs : ils ne servent donc qu'au HEVC (le seul codec avant
+/// l'ajout du H.264) ; pour H.264, mieux vaut ne pas estimer que d'annoncer une taille HEVC.
 async fn load_global_sample() -> Option<SessionSample> {
     let row = stats::Entity::find_by_id(1).one(conn()).await.ok()??;
     if row.total_original_mb <= 0.0 || row.total_encoded_mb <= 0.0 {
@@ -93,7 +100,8 @@ async fn load_global_sample() -> Option<SessionSample> {
 /// Ratio de taille et durée estimés pour un lot, d'après l'historique SQLite.
 ///
 /// Un lot partage ses réglages (lus une fois dans les préférences) : le premier
-/// job en mode encodage fait référence. Le mode copie vaut 1.0 en taille et
+/// job en mode encodage fait référence, y compris pour le codec : l'historique (fichiers,
+/// sessions, temps) est limité à ce codec. Le mode copie vaut 1.0 en taille et
 /// n'a pas de temps estimable. Partagé par `check_disk_space` (au lancement)
 /// et `estimate_batch` (aperçu dans l'interface).
 async fn compute_estimates(jobs: &[EstimateJob]) -> (Option<RatioEstimate>, Option<TimeEstimate>) {
@@ -101,9 +109,11 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> (Option<RatioEstimate>, Opti
         .iter()
         .find(|j| j.video_mode != "copy" && !j.preset.is_empty());
 
+    let codec = history_codec(reference.map_or("", |j| j.video_codec.as_str()));
+
     let (same_rows, all_rows) = match reference {
         Some(j) => {
-            let same = load_encoded_rows(Some((j.crf, j.preset.as_str(), j.video_mode.as_str()))).await;
+            let same = load_encoded_rows(codec, Some((j.crf, j.preset.as_str(), j.video_mode.as_str()))).await;
             // Repli du temps : tout l'historique, seulement si trop peu de fichiers identiques.
             let all = if to_time_samples(&same)
                 .iter()
@@ -111,7 +121,7 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> (Option<RatioEstimate>, Opti
                 .count()
                 < MIN_SAME_SETTINGS_FILES
             {
-                load_encoded_rows(None).await
+                load_encoded_rows(codec, None).await
             } else {
                 Vec::new()
             };
@@ -121,12 +131,12 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> (Option<RatioEstimate>, Opti
     };
 
     // ── Taille ──────────────────────────────────────────────────────────────
-    // 1. Fichiers aux mêmes réglages  2. sessions récentes  3. ratio global.
+    // 1. Fichiers aux mêmes réglages (même codec)  2. sessions récentes du codec  3. ratio global (HEVC seul).
     let ratio = match estimate_ratio_same_settings(&to_file_samples(&same_rows)) {
         Some(r) => Some(r),
         None => {
-            let mut samples = load_session_samples().await;
-            if samples.is_empty() {
+            let mut samples = load_session_samples(codec).await;
+            if samples.is_empty() && codec == "hevc" {
                 if let Some(s) = load_global_sample().await {
                     samples.push(s);
                 }
@@ -181,6 +191,7 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
             video_mode: j.video_mode.clone(),
             crf: j.crf,
             preset: j.preset.clone(),
+            video_codec: j.video_codec.clone(),
             duration_secs: j.duration_secs,
         })
         .collect();

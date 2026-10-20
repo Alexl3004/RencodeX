@@ -65,6 +65,10 @@ pub struct DiskCheckJob {
     pub crf: u32,
     #[serde(default)]
     pub preset: String,
+    /// Codec cible ("hevc" | "h264") : H.264 produit des fichiers nettement plus gros, l'historique
+    /// est donc filtré par codec. Absent (ancien front) → "hevc", comportement historique.
+    #[serde(default)]
+    pub video_codec: String,
     /// Durée de la vidéo source (s) : sert à estimer le temps d'encodage.
     #[serde(default)]
     pub duration_secs: f64,
@@ -84,9 +88,18 @@ pub struct EstimateJob {
     pub crf: u32,
     #[serde(default)]
     pub preset: String,
+    /// Codec cible ("hevc" | "h264") ; vide / absent → "hevc". Voir `history_codec`.
+    #[serde(default)]
+    pub video_codec: String,
     /// Durée de la vidéo source (s).
     #[serde(default)]
     pub duration_secs: f64,
+}
+
+/// Codec servant de clé à l'historique : "h264" reste "h264", tout le reste (vide, absent,
+/// inconnu) vaut "hevc" — c'est ce qu'écrivent les anciennes lignes (défaut de colonne).
+pub fn history_codec(raw: &str) -> &'static str {
+    if raw.trim().eq_ignore_ascii_case("h264") { "h264" } else { "hevc" }
 }
 
 /// Aperçu du lot : taille de sortie et durée estimées.

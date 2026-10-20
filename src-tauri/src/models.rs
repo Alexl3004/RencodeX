@@ -1133,6 +1133,9 @@ pub struct EncodeSession {
     #[serde(default)] pub ratio_pct: f64,
     #[serde(default)] pub saved_mb:  f64,
     #[serde(default)] pub encode_secs: f64,
+    /// Codec de la session : "hevc" | "h264" | "mixed" (préréglages par fichier différents).
+    /// Absent d'un ancien `stats.json` / d'une ancienne session → "hevc" (comportement historique).
+    #[serde(default = "default_video_codec")] pub video_codec: String,
     /// Métrique de qualité de la session (`"vmaf"` | `"ssim"`), `None` = non calculée.
     #[serde(default, skip_serializing_if = "Option::is_none")] pub quality_metric: Option<String>,
     /// Score moyen de la session, `None` = non calculé.

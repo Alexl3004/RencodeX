@@ -112,6 +112,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/m20240101_000001_init.sql"),
     include_str!("migrations/m20240101_000002_quality_metric.sql"),
     include_str!("migrations/m20240101_000003_video_codec.sql"),
+    include_str!("migrations/m20240101_000004_session_video_codec.sql"),
 ];
 
 /// Applique `MIGRATIONS` sur `db` (publique : les tests l'appliquent sur une base en mémoire).
@@ -213,6 +214,7 @@ async fn migrate_from_json() {
             ratio_pct: Set(session.ratio_pct),
             saved_mb: Set(session.saved_mb),
             encode_secs: Set(session.encode_secs),
+            video_codec: Set(session_codec(&session.video_codec)),
             ..Default::default()
         }
         .insert(conn())
@@ -247,6 +249,12 @@ async fn migrate_from_json() {
 }
 
 // ── Helpers publics ───────────────────────────────────────────────────────────
+
+/// Codec à écrire dans `encode_sessions.video_codec` : valeur vide (session construite sans codec)
+/// → "hevc", comme la valeur par défaut de la colonne.
+fn session_codec(raw: &str) -> String {
+    if raw.trim().is_empty() { "hevc".to_string() } else { raw.to_string() }
+}
 
 /// Charge les statistiques globales depuis SQLite.
 pub async fn load_stats_from_db() -> Result<Stats, sea_orm::DbErr> {
@@ -307,6 +315,7 @@ pub async fn load_stats_from_db() -> Result<Stats, sea_orm::DbErr> {
                 ratio_pct:  s.ratio_pct,
                 saved_mb:   s.saved_mb,
                 encode_secs: s.encode_secs,
+                video_codec: s.video_codec,
                 quality_metric: s.quality_metric,
                 quality_score:  s.quality_score,
             })
@@ -364,6 +373,7 @@ pub async fn save_stats_to_db(s: &Stats) -> Result<(), sea_orm::DbErr> {
                 ratio_pct: Set(session.ratio_pct),
                 saved_mb: Set(session.saved_mb),
                 encode_secs: Set(session.encode_secs),
+                video_codec: Set(session_codec(&session.video_codec)),
                 quality_metric: Set(session.quality_metric.clone()),
                 quality_score: Set(session.quality_score),
                 ..Default::default()

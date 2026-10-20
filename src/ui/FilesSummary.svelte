@@ -72,6 +72,7 @@
           video_mode: s.videoMode,
           crf: s.crf,
           preset: s.preset ?? "p5",
+          video_codec: s.videoCodec,
           duration_secs: f.duration_secs,
         };
       }),

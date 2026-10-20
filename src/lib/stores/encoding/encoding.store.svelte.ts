@@ -12,6 +12,7 @@ import { formatMb } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { preflightDiskSpace } from "./diskSpace";
+import { sessionVideoCodec } from "./sessionCodec";
 import { sourceActionFeedback } from "./sourceAction";
 import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
@@ -355,7 +356,7 @@ function createEncodingStore() {
         // (`opts.onExists` : un ré-encodage depuis le rapport doit remplacer la sortie précédente.)
         onExists: opts?.onExists ?? prefs.onOutputExists,
       });
-      await stats.recordSummary(summary);
+      await stats.recordSummary(summary, sessionVideoCodec(jobs, summary));
 
       const out = summarizeBatch(summary, jobs.length);
       log(out.logMsg, out.logLevel);

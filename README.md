@@ -751,7 +751,7 @@ DDL appliqué au démarrage depuis `migrations/m20240101_000001_init.sql` (idemp
 | Table              | Contenu                                                                                                                                             |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `stats`            | Compteurs globaux (une ligne, `id = 1`)                                                                                                             |
-| `encode_sessions`  | Sessions d'encodage (date, fichiers, ratio, Mo économisés, durée)                                                                                   |
+| `encode_sessions`  | Sessions d'encodage (date, fichiers, ratio, Mo économisés, durée, codec `hevc` / `h264` / `mixed`)                                                  |
 | `extract_sessions` | Sessions d'extraction (date, fichiers, pistes)                                                                                                      |
 | `file_records`     | Records `heaviest` et `best_ratio`                                                                                                                  |
 | `encoded_files`    | Historique par fichier : tailles, durées, temps d'encodage, CRF, preset, mode vidéo — écrit à chaque fichier réussi ; `session_id` est toujours nul |
