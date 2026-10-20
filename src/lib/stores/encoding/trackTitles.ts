@@ -51,10 +51,10 @@ const VIDEO_CODEC_LABELS: Readonly<Record<string, string>> = {
  * « 1080p HEVC » : résolution + codec de la SORTIE (celui de la source en copie, HEVC si la vidéo
  * est ré-encodée). `null` si les dimensions sont inconnues (titre d'origine gardé).
  */
-export function normalizedVideoTitle(s: StreamInfo, videoMode?: string): string | null {
+export function normalizedVideoTitle(s: StreamInfo, videoMode?: string, videoCodec?: string): string | null {
   const res = videoResolutionLabel(s.width, s.height);
   if (!res) return null;
-  const codec = videoMode === "copy" ? s.codec_name.toLowerCase() : "hevc";
+  const codec = videoMode === "copy" ? s.codec_name.toLowerCase() : videoCodec === "h264" ? "h264" : "hevc";
   return `${res} ${VIDEO_CODEC_LABELS[codec] ?? codec.toUpperCase()}`;
 }
 
@@ -114,6 +114,8 @@ export interface TrackTitleContext {
   mode: TrackTitleMode;
   /** Mode vidéo du fichier (`copy` | `encode`) : donne le codec du titre vidéo normalisé. */
   videoMode?: string;
+  /** Codec du réencodage (« hevc » | « h264 ») ; ignoré en copie. */
+  videoCodec?: string;
   audioRule?: AudioCodecRule;
   subtitleRule?: SubtitleCodecRule;
 }
@@ -141,7 +143,7 @@ export function autoTrackTitle(s: StreamInfo, ctx: TrackTitleContext): string {
   // Vidéo : « effacer » → vide ; « normaliser » → « 1080p HEVC » (dimensions inconnues : titre source).
   if (s.codec_type === "video") {
     if (ctx.mode === "clear") return "";
-    if (ctx.mode === "normalize") return normalizedVideoTitle(s, ctx.videoMode) ?? source;
+    if (ctx.mode === "normalize") return normalizedVideoTitle(s, ctx.videoMode, ctx.videoCodec) ?? source;
     return source;
   }
   if (s.codec_type === "subtitle" && ctx.subtitleRule && ctx.subtitleRule.action !== "copy") {

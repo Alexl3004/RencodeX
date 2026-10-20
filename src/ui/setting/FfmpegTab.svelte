@@ -32,22 +32,28 @@
     onBrowse: (path: string) => void;
   } = $props();
 
-  // ── Test de l'encodeur (hevc_nvenc) ──
+  // ── Test de l'encodeur (hevc_nvenc / h264_nvenc) ──
   type EncoderTest = { ok: boolean; durationMs: number; hint: string | null; detail: string };
-  let encTesting = $state(false);
-  let encResult = $state<EncoderTest | null>(null);
-  let encError = $state<string | null>(null);
+  const ENCODERS = [
+    { codec: "hevc", name: "hevc_nvenc", label: "H.265" },
+    { codec: "h264", name: "h264_nvenc", label: "H.264" },
+  ] as const;
+  type TestCodec = (typeof ENCODERS)[number]["codec"];
+  /** Codec en cours de test (un seul à la fois : NVENC est lancé sur le même GPU). */
+  let encTesting = $state<TestCodec | null>(null);
+  let encResults = $state<Record<TestCodec, EncoderTest | null>>({ hevc: null, h264: null });
+  let encErrors = $state<Record<TestCodec, string | null>>({ hevc: null, h264: null });
 
-  async function testEncoder() {
-    encTesting = true;
-    encResult = null;
-    encError = null;
+  async function testEncoder(codec: TestCodec) {
+    encTesting = codec;
+    encResults[codec] = null;
+    encErrors[codec] = null;
     try {
-      encResult = await invoke<EncoderTest>("test_encoder", { path: ffmpegPath });
+      encResults[codec] = await invoke<EncoderTest>("test_encoder", { path: ffmpegPath, codec });
     } catch (e) {
-      encError = typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
+      encErrors[codec] = typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
     } finally {
-      encTesting = false;
+      encTesting = null;
     }
   }
 
@@ -145,41 +151,47 @@
     </SettingRow>
   </SettingGroup>
 
-  <!-- Test de l'encodeur : 1 s d'encodage hevc_nvenc, pour détecter un pilote NVIDIA manquant -->
+  <!-- Test de l'encodeur : 1 s d'encodage (hevc_nvenc ou h264_nvenc), pour détecter un pilote NVIDIA manquant -->
   <SettingGroup title="Encodeur vidéo (NVENC)">
-    <SettingRow title="Tester l'encodeur" description="Encode 1 s avec hevc_nvenc pour détecter un pilote NVIDIA manquant ou incompatible.">
-      <Button
-        variant="secondary"
-        disabled={encTesting || ffmpegChecking || !ffmpegCheck?.executable}
-        onclick={testEncoder}
-      >
-        {#if encTesting}
-          <Loader size={10} /> Test en cours…
-        {:else}
-          <Cpu class="w-3.5 h-3.5" aria-hidden="true" /> Tester l'encodeur
-        {/if}
-      </Button>
+    <SettingRow title="Tester l'encodeur" description="Encode 1 s avec hevc_nvenc (H.265) ou h264_nvenc (H.264) pour détecter un pilote NVIDIA manquant ou incompatible.">
+      {#each ENCODERS as enc (enc.codec)}
+        <Button
+          variant="secondary"
+          disabled={encTesting !== null || ffmpegChecking || !ffmpegCheck?.executable}
+          onclick={() => testEncoder(enc.codec)}
+        >
+          {#if encTesting === enc.codec}
+            <Loader size={10} /> Test en cours…
+          {:else}
+            <Cpu class="w-3.5 h-3.5" aria-hidden="true" /> Tester {enc.label}
+          {/if}
+        </Button>
+      {/each}
       {#snippet below()}
-        {#if encResult || encError}
+        {#if ENCODERS.some((e) => encResults[e.codec] || encErrors[e.codec])}
           <div class="status-slot" aria-live="polite">
-            {#if encResult?.ok}
-              <span class="ffmpeg-status--ok">
-                <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                hevc_nvenc fonctionne (1 s encodée en {(encResult.durationMs / 1000).toFixed(1)} s)
-              </span>
-            {:else if encResult}
-              <span class="ffmpeg-status--error">
-                <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                L'encodeur hevc_nvenc ne fonctionne pas
-              </span>
-              {#if encResult.hint}<small class="update-note">{encResult.hint}</small>{/if}
-              {#if encResult.detail}<pre class="enc-detail mono">{encResult.detail}</pre>{/if}
-            {:else if encError}
-              <span class="ffmpeg-status--error">
-                <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                {encError}
-              </span>
-            {/if}
+            {#each ENCODERS as enc (enc.codec)}
+              {@const res = encResults[enc.codec]}
+              {@const err = encErrors[enc.codec]}
+              {#if res?.ok}
+                <span class="ffmpeg-status--ok">
+                  <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {enc.name} fonctionne (1 s encodée en {(res.durationMs / 1000).toFixed(1)} s)
+                </span>
+              {:else if res}
+                <span class="ffmpeg-status--error">
+                  <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  L'encodeur {enc.name} ne fonctionne pas
+                </span>
+                {#if res.hint}<small class="update-note">{res.hint}</small>{/if}
+                {#if res.detail}<pre class="enc-detail mono">{res.detail}</pre>{/if}
+              {:else if err}
+                <span class="ffmpeg-status--error">
+                  <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {enc.name} : {err}
+                </span>
+              {/if}
+            {/each}
           </div>
         {/if}
       {/snippet}

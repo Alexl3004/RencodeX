@@ -8,7 +8,7 @@ import type {
   SubtitleCodecRules, SubtitleTargetCodec, TagId, TagSeparator, TitleCaseMode, WebSourceFormat,
   LangTagMapping,
 } from "../types";
-import { OUTPUT_EXISTS_POLICIES } from "../types";
+import { OUTPUT_EXISTS_POLICIES, normalizeVideoCodec } from "../types";
 import { sanitizeLangTagMapping } from "../files/langTags";
 import {
   DEFAULT_TAG_ORDER,
@@ -61,6 +61,8 @@ export type LoadedPrefs = {
   tag_order: string[];
   team: string;
   video_mode?: string;
+  /** « hevc » | « h264 » ; absent dans les anciennes sauvegardes → HEVC. */
+  video_codec?: string;
   audio_codec_rules?: Record<string, { action: string; targetCodec: string }>;
   subtitle_codec_rules?: Record<string, { action: string; targetCodec: string }>;
   audio_bitrate: number;
@@ -151,6 +153,7 @@ export function snapshotPrefs(s: PrefsState) {
     naming_templates:        s.namingTemplates,
     use_template:            s.useTemplate,
     video_mode:              s.videoMode,
+    video_codec:             s.videoCodec,
     audio_codec_rules:       s.audioCodecRules,
     subtitle_codec_rules:    s.subtitleCodecRules,
     audio_bitrate:           s.audioBitrate,
@@ -270,6 +273,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   if (typeof p.use_template === "boolean") s.useTemplate = p.use_template;
   if (p.video_mode === "encode" || p.video_mode === "copy")
     s.videoMode = p.video_mode;
+  s.videoCodec = normalizeVideoCodec(p.video_codec);
 
   if (p.audio_codec_rules && typeof p.audio_codec_rules === "object") {
     const validActions = new Set(["copy", "reencode"]);

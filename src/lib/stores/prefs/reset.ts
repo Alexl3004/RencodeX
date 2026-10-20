@@ -15,6 +15,7 @@ import {
 import { defaultAutoRules } from "../encoding/autoPreset";
 import { defaultContentProfiles } from "../encoding/contentProfiles";
 import type { EncodePreset, TagId } from "../types";
+import { normalizeVideoCodec } from "../types";
 import { BUILTIN_PRESETS, FACTORY_DEFAULT_PRESET_ID, SUB_RULES_DEFAULT } from "./builtinPresets";
 import { persistActivePresetId } from "./persistence";
 import { pushLangTagMapping } from "./serialization.svelte";
@@ -57,6 +58,7 @@ export function createResetMethods(
     s.crf                = base.crf;
     s.preset             = base.preset;
     s.videoMode          = base.videoMode;
+    s.videoCodec         = normalizeVideoCodec(base.videoCodec);
     s.audioCodecRules    = { ...base.audioCodecRules };
     s.subtitleCodecRules = { ...SUB_RULES_DEFAULT };
     s.audioBitrate       = base.audioBitrate;

@@ -565,6 +565,7 @@
       lang: langOf(s),
       mode: settings.trackTitleMode,
       videoMode: settings.videoMode,
+      videoCodec: settings.videoCodec,
       audioRule: audioRules[String(s.index)],
       subtitleRule: subRules[String(s.index)],
     });

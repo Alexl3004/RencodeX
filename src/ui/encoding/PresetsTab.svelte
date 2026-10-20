@@ -79,8 +79,12 @@
   ];
 
   const VIDEO_MODES = [
-    { id: "encode", label: "Encoder", hint: "H.265" },
+    { id: "encode", label: "Encoder" },
     { id: "copy", label: "Copier (Remux)" },
+  ] as const;
+  const VIDEO_CODECS = [
+    { id: "hevc", label: "H.265", hint: "HEVC" },
+    { id: "h264", label: "H.264", hint: "AVC" },
   ] as const;
   const SPEEDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((p) => ({ id: p, label: p.toUpperCase() }));
   const BITRATE_OPTIONS = AUDIO_BITRATES.map((b) => ({ id: b, label: `${b}k` }));
@@ -135,6 +139,9 @@
   // ── Comparaison de deux préréglages ──────────────────────────────────────
   let compareOpen = $state(false);
   // Dolby Vision : détection dans les fichiers chargés (information, ne bloque rien)
+  /** Réencodage en H.264 (NVENC 8 bits) : ni HDR ni Dolby Vision en sortie. */
+  let isH264 = $derived(encoder.videoMode !== "copy" && encoder.videoCodec === "h264");
+
   let hasDvFiles = $derived(
     encoder.files.some((f) => f.hdr_format?.includes("DV") || f.hdr_format?.includes("Dolby")),
   );
@@ -178,6 +185,7 @@
     crf: number;
     preset: string;
     videoMode: string;
+    videoCodec?: string;
     spatialAq: boolean;
     temporalAq: boolean;
     multipass: string;
@@ -187,10 +195,12 @@
   }): string[] {
     // En mode copie, l'audio est le seul flux traité : on l'affiche dans le résumé.
     if (p.videoMode === "copy") return ["Vidéo copy", audioTag(p.audioCodecRules, p.audioBitrate)];
+    const h264 = p.videoCodec === "h264";
     const tags = [`CRF ${p.crf}`, p.preset.toUpperCase()];
+    if (h264) tags.unshift("H.264");   // HEVC reste le défaut : pas de badge
     if (p.spatialAq || p.temporalAq) tags.push("AQ");
     if (p.multipass !== "disabled") tags.push("Multipass");
-    if (p.preserveDv) tags.push("DV");
+    if (p.preserveDv && !h264) tags.push("DV");   // sans objet en H.264 (SDR 8 bits)
     return tags;
   }
 
@@ -214,6 +224,7 @@
       crf: encoder.crf,
       preset: encoder.preset,
       videoMode: encoder.videoMode,
+      videoCodec: encoder.videoCodec,
       spatialAq: encoder.spatialAq,
       temporalAq: encoder.temporalAq,
       multipass: encoder.multipass,
@@ -551,20 +562,41 @@
         title="Mode vidéo"
         description={encoder.videoMode === "copy"
           ? "Mode copie : CRF, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
-          : "Ré-encode en H.265 (CRF, vitesse, AQ)."}
+          : "Ré-encode la vidéo avec NVENC (CRF, vitesse, AQ). Le codec se choisit ci-dessous."}
       >
         <Segmented options={VIDEO_MODES} value={encoder.videoMode} onchange={(m) => encoder.setVideoMode(m)} label="Mode vidéo" />
       </SettingRow>
+
+      <!-- Codec : sans objet en copie (la vidéo n'est pas réencodée) -->
+      {#if encoder.videoMode !== "copy"}
+        <SettingRow
+          title="Codec"
+          description={isH264
+            ? "H.264 / AVC (h264_nvenc) : compatibilité maximale, fichiers plus lourds qu'en H.265 à qualité égale."
+            : "H.265 / HEVC (hevc_nvenc) : meilleure compression, 10 bits, HDR et Dolby Vision possibles."}
+        >
+          <Segmented options={VIDEO_CODECS} value={encoder.videoCodec} onchange={(c) => encoder.setVideoCodec(c)} label="Codec vidéo" />
+        </SettingRow>
+        {#if isH264}
+          <Note tone="warn">
+            H.264 : sortie en 8 bits uniquement, sans HDR ni Dolby Vision. Aucun tone-mapping n'est appliqué :
+            réservez ce codec aux sources SDR. Une carte NVIDIA compatible h264_nvenc est requise
+            (test dans Réglages › FFmpeg).
+          </Note>
+        {/if}
+      {/if}
 
       <!-- Dolby Vision : mémorisé avec le préréglage -->
       <SettingRow
         title="Dolby Vision"
         description={encoder.videoMode === "copy"
           ? "Préserver Dolby Vision : en mode copie, les métadonnées sont conservées nativement."
+          : isH264
+          ? "Sans objet en H.264 : la sortie est en 8 bits, sans HDR ni Dolby Vision."
           : "Préserver Dolby Vision (réencodage NVENC : ajoute -dolbyvision_profile 8 -strict experimental). Certains pilotes ou versions de FFmpeg ne le supportent pas — en cas d'erreur, désactivez-le."}
       >
         {#if hasDvFiles}<Badge tone="on">DV détecté</Badge>{/if}
-        <Switch checked={encoder.preserveDv} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
+        <Switch checked={encoder.preserveDv && !isH264} disabled={isH264} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
       </SettingRow>
     </SettingGroup>
 

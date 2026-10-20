@@ -109,7 +109,7 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
   const own      = p.settingsFor(f.presetId);   // = réglages globaux si pas de préréglage
   const tag      = computeTag(effAudioLangs, effSubLangs, f.selAudio, f.selSubs, p.langTagMapping);
   const audioTag = computeAudioTag(f.streams, f.selAudio, own.audioCodecRules);
-  const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat);
+  const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat, own.videoCodec);
   return buildOutputName(
     f.cleaned,
     tag,
@@ -121,6 +121,7 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
       ...buildNamingOptions(p),
       codecFormat: codecTag as NamingOptions["codecFormat"],
       videoMode:   own.videoMode,
+      videoCodec:  own.videoCodec,
     },
     f.hdrFormat,
   );

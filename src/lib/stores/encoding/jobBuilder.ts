@@ -108,6 +108,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     crf:                     f.crf_override ?? eff.crf,   // CRF propre au fichier (ré-encodage depuis le rapport)
     preset:                  eff.preset,
     video_mode:              eff.videoMode,
+    video_codec:             eff.videoCodec,
     audio_bitrate:           eff.audioBitrate,
     spatial_aq:              eff.spatialAq,
     temporal_aq:             eff.temporalAq,

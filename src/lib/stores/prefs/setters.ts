@@ -3,7 +3,7 @@
 // sauvegarde ; ceux qui touchent aux réglages d'un préréglage le marquent « personnalisé ».
 
 import type {
-  VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
+  VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
   QualityThresholdMode, VerifyCheckId, VerifyCheckOverride,
   YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode,
   CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
@@ -11,7 +11,7 @@ import type {
   MetadataMode, AttachmentsMode, SubExtractFormat, SubExtractNaming, SubExtractPathMode,
   SubtitleCodecRules, MediaKind, LangTagMapping,
 } from "../types";
-import { OUTPUT_EXISTS_POLICIES } from "../types";
+import { OUTPUT_EXISTS_POLICIES, normalizeVideoCodec } from "../types";
 import { defaultLangTagMapping, sanitizeLangTagMapping } from "../files/langTags";
 import { DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
 import { sanitizeDefaultAudioRules, type DefaultAudioRules } from "../encoding/defaultAudio";
@@ -42,6 +42,7 @@ export function createSetters(
   function setCrf(value: number)            { s.crf = value;          markCustom(); schedule(); }
   function setPreset(value: string)         { s.preset = value;       markCustom(); schedule(); }
   function setVideoMode(v: VideoMode)       { s.videoMode = v;        markCustom(); schedule(); }
+  function setVideoCodec(v: VideoCodec)     { s.videoCodec = normalizeVideoCodec(v); markCustom(); schedule(); }
   function setAudioCodecRule(sourceCodec: string, rule: AudioCodecRules[string]) {
     s.audioCodecRules = { ...s.audioCodecRules, [sourceCodec]: rule };
     markCustom(); schedule();
@@ -251,7 +252,7 @@ export function createSetters(
   function resetLangTagMapping() { setLangTagMapping(defaultLangTagMapping()); }
 
   return {
-    setCrf, setPreset, setVideoMode, setAudioCodecRule, setSubtitleCodecRule,
+    setCrf, setPreset, setVideoMode, setVideoCodec, setAudioCodecRule, setSubtitleCodecRule,
     setAudioBitrate, setSpatialAq, setTemporalAq, setAqStrength, setMultipass,
     setContainer, setPreserveDv,
     setTitleMode, setEncoderTag, setTrackTitleMode, setChaptersMode, setMetadataMode,

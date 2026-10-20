@@ -40,7 +40,7 @@
     );
     // Réglages effectifs du fichier (préréglage propre, sinon réglages globaux)
     const eff = encoder.settingsFor(file.preset_id);
-    const codecTag = computeVideoCodecTag(file.streams, eff.videoMode, encoder.codecFormat);
+    const codecTag = computeVideoCodecTag(file.streams, eff.videoMode, encoder.codecFormat, eff.videoCodec);
     // Codec audio effectif depuis la règle __default__ — évite le hardcode "AAC"
     const defaultAudioRule = eff.audioCodecRules["__default__"];
     const audioCodecTag = defaultAudioRule?.action === "copy"
@@ -65,6 +65,7 @@
         providerCase:    encoder.providerCase,
         keepJapaneseVer: encoder.keepJapaneseVer,
         videoMode:       eff.videoMode,
+        videoCodec:      eff.videoCodec,
       },
     );
   });

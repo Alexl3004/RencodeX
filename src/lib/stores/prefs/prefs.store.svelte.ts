@@ -132,6 +132,7 @@ function createPrefsStore() {
     get namingTemplates() { return s.namingTemplates; },
     get useTemplate() { return s.useTemplate; },
     get videoMode() { return s.videoMode; },
+    get videoCodec() { return s.videoCodec; },
     get audioCodecRules() { return s.audioCodecRules; },
     get subtitleCodecRules() { return s.subtitleCodecRules; },
     get audioBitrate() { return s.audioBitrate; },

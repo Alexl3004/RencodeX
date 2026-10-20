@@ -228,7 +228,7 @@
   let options = $derived({
     resolutionCase:  encoder.resolutionCase,
     titleCase:       encoder.titleCase,
-    codecFormat:     computeVideoCodecTag([], encoder.videoMode, encoder.codecFormat) as NamingOptions["codecFormat"],
+    codecFormat:     computeVideoCodecTag([], encoder.videoMode, encoder.codecFormat, encoder.videoCodec) as NamingOptions["codecFormat"],
     sourceCase:      encoder.sourceCase,
     yearFormat:      encoder.yearFormat,
     webSourceFormat: encoder.webSourceFormat,
@@ -236,6 +236,7 @@
     providerCase:    encoder.providerCase,
     keepJapaneseVer: encoder.keepJapaneseVer,
     videoMode:       encoder.videoMode,
+    videoCodec:      encoder.videoCodec,
   } satisfies NamingOptions);
 
   let preview = $derived.by(() => {

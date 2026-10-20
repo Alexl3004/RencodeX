@@ -6,7 +6,7 @@
 // exactement comme elle suivait les anciennes variables locales du store.
 
 import type {
-  VideoMode, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
+  VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
   QualityThresholdMode, VerifyCheckOverrides,
   YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode,
   CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
@@ -75,6 +75,7 @@ export interface PrefsState {
 
   // Audio / vidéo
   videoMode: VideoMode;
+  videoCodec: VideoCodec;
   audioCodecRules: AudioCodecRules;
   subtitleCodecRules: SubtitleCodecRules;
   audioBitrate: number;
@@ -173,6 +174,7 @@ export function createPrefsState(): PrefsState {
     useTemplate: false,
 
     videoMode: "encode",
+    videoCodec: "hevc",
     audioCodecRules: { ...AUDIO_RULES_SMART },
     subtitleCodecRules: { ...SUB_RULES_DEFAULT },
     audioBitrate: 192,

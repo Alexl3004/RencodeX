@@ -66,8 +66,14 @@ function namingSummary(p: EncodePreset): string {
   return "Inchangé";
 }
 
+/** « H.265 · HEVC » ou « H.264 · AVC » ; un préréglage ancien sans le champ vaut HEVC. */
+function codecLabel(p: EncodePreset): string {
+  return p.videoCodec === "h264" ? "H.264 · AVC" : "H.265 · HEVC";
+}
+
 /** « Préservé » / « Non préservé » / « Inchangé » (préréglage ancien, sans le réglage). */
 function dvLabel(p: EncodePreset): string {
+  if (p.videoCodec === "h264") return "Sans objet (H.264)";
   if (p.preserveDv === undefined) return "Inchangé";
   return p.preserveDv ? "Préservé" : "Non préservé";
 }
@@ -87,6 +93,7 @@ export function comparePresets(a: EncodePreset, b: EncodePreset): CompareRow[] {
 
   return [
     row("mode",      "Mode vidéo",   a.videoMode === "copy" ? "Copie (remux)" : "Encodage", b.videoMode === "copy" ? "Copie (remux)" : "Encodage"),
+    row("codec",     "Codec",         onlyEnc(a, codecLabel(a)), onlyEnc(b, codecLabel(b))),
     row("crf",       "Qualité (CRF)", onlyEnc(a, `${a.crf} · ${crfBand(a.crf)}`), onlyEnc(b, `${b.crf} · ${crfBand(b.crf)}`)),
     row("speed",     "Vitesse",       onlyEnc(a, `${a.preset.toUpperCase()} · ${SPEED_LABELS[a.preset] ?? a.preset}`), onlyEnc(b, `${b.preset.toUpperCase()} · ${SPEED_LABELS[b.preset] ?? b.preset}`)),
     row("aq",        "AQ",            onlyEnc(a, aq(a)), onlyEnc(b, aq(b))),

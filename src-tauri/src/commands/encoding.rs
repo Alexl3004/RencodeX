@@ -9,7 +9,7 @@ use crate::models::{CleanedName, EncodeJob, EncodeSummary, FileAnalysis};
 use crate::state::PAUSE;
 use std::sync::atomic::Ordering;
 use crate::utils::{delete_partial_output, filename_of, resolve_config};
-use crate::naming::clean_filename as clean_filename_impl;
+use crate::naming::clean_filename_with_codec as clean_filename_impl;
 use crate::services::media::{
     analyze_file as analyze_file_impl, start_encoding as start_encoding_impl,
     build_ffmpeg_args, format_command_line, format_command_multiline,
@@ -89,8 +89,10 @@ pub fn clean_filename(
     raw: String,
     audio_langs: Vec<String>,
     sub_langs: Vec<String>,
+    video_codec: Option<String>,
 ) -> CleanedName {
-    clean_filename_impl(raw, audio_langs, sub_langs)
+    // `video_codec` absent (anciens appelants) → HEVC, comportement historique.
+    clean_filename_impl(raw, audio_langs, sub_langs, video_codec.as_deref().unwrap_or("hevc"))
 }
 
 /// Aperçu de la commande FFmpeg qui serait lancée pour ce job (rien n'est exécuté).

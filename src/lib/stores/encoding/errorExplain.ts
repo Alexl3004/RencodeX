@@ -40,6 +40,10 @@ const RULES: Rule[] = [
   { test: /unknown encoder|encoder.*not found|unknown decoder|unsupported codec|codec not currently supported/i,
     message: "L'encodeur ou le codec demandé n'est pas disponible dans cette version de FFmpeg.",
     hint: "Choisissez un autre codec dans le profil, ou utilisez une version de FFmpeg qui l'inclut." },
+  // H.264 NVENC : profil 8 bits uniquement (High 4:2:0). Les erreurs de profil / format de pixel y sont propres.
+  { test: /h264_nvenc[^\n]*(10.?bit|p010|main10|profile|pix(el)?[ _]?fmt|not supported)|(10.?bit|p010|main10)[^\n]*h264_nvenc/i,
+    message: "L'encodeur H.264 (h264_nvenc) refuse ce format vidéo.",
+    hint: "NVENC H.264 n'encode qu'en 8 bits (High 4:2:0). Repassez le codec sur H.265 dans le préréglage pour une sortie 10 bits / HDR, ou testez h264_nvenc dans Réglages › FFmpeg." },
   { test: /cuda|nvenc|qsv|amf|vaapi|hardware|gpu|device.*(not|failed)/i,
     message: "L'accélération matérielle (GPU) a échoué.",
     hint: "Mettez à jour le pilote graphique, ou passez le profil en encodage logiciel (CPU)." },
