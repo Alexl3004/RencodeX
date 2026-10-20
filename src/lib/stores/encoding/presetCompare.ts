@@ -3,8 +3,9 @@
 // `EncodePreset` en lignes {libellé, valeur A, valeur B, différent ?}.
 // Pur (aucune dépendance Svelte / Tauri) → testable seul. Lecture : PresetCompare.
 
-import type { AudioCodecRules, EncodePreset } from "../types";
+import type { AudioCodecRules, EncodePreset, VideoCodec } from "../types";
 import { metadataSummary } from "./outputMetadata";
+import { crfBandLabel, crfScale } from "./crfScale";
 
 export interface CompareRow {
   id:    string;
@@ -38,15 +39,15 @@ export function audioSummary(rules: AudioCodecRules | undefined, bitrate: number
   return "Audio mixte";
 }
 
-/** Libellé de qualité associé à une valeur de CRF. */
-export function crfBand(crf: number): string {
-  if (crf < 18) return "Quasi sans perte";
-  if (crf <= 20) return "Archivage";
-  if (crf <= 23) return "Home cinéma";
-  if (crf <= 26) return "Général";
-  if (crf <= 29) return "Web / Mobile";
-  if (crf <= 35) return "Compact";
-  return "Très compact";
+/**
+ * Libellé de qualité associé à une valeur de CRF, selon l'échelle du codec (HEVC par défaut ;
+ * en H.264 les tranches sont décalées de 3 points, cf. crfScale.ts).
+ */
+export function crfBand(crf: number, codec?: VideoCodec): string {
+  const lowest = crfScale(codec).min;
+  if (crf < lowest) return "Quasi sans perte";
+  if (crf > crfScale(codec).max) return "Très compact";
+  return crfBandLabel(crf, codec);
 }
 
 function langsSummary(p: EncodePreset): string {
@@ -101,7 +102,7 @@ export function comparePresets(a: EncodePreset, b: EncodePreset): CompareRow[] {
   return [
     row("mode",      "Mode vidéo",   a.videoMode === "copy" ? "Copie (remux)" : "Encodage", b.videoMode === "copy" ? "Copie (remux)" : "Encodage"),
     row("codec",     "Codec",         onlyEnc(a, codecLabel(a)), onlyEnc(b, codecLabel(b))),
-    row("crf",       "Qualité (CRF)", onlyEnc(a, `${a.crf} · ${crfBand(a.crf)}`), onlyEnc(b, `${b.crf} · ${crfBand(b.crf)}`)),
+    row("crf",       "Qualité (CRF)", onlyEnc(a, `${a.crf} · ${crfBand(a.crf, a.videoCodec)}`), onlyEnc(b, `${b.crf} · ${crfBand(b.crf, b.videoCodec)}`)),
     row("speed",     "Vitesse",       onlyEnc(a, `${a.preset.toUpperCase()} · ${SPEED_LABELS[a.preset] ?? a.preset}`), onlyEnc(b, `${b.preset.toUpperCase()} · ${SPEED_LABELS[b.preset] ?? b.preset}`)),
     row("aq",        "AQ",            onlyEnc(a, aq(a)), onlyEnc(b, aq(b))),
     row("multipass", "Multipass",     onlyEnc(a, MULTIPASS_LABELS[a.multipass] ?? a.multipass), onlyEnc(b, MULTIPASS_LABELS[b.multipass] ?? b.multipass)),

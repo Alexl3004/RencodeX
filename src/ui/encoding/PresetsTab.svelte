@@ -18,6 +18,7 @@
   import { PRESET_ICONS, presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import AutoAssignment from "./AutoAssignment.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
+  import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "$lib/stores/encoding/crfScale";
   import { hasMetadataSettings, metadataSummary } from "$lib/stores/encoding/outputMetadata";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
@@ -50,12 +51,13 @@
 
   const AUDIO_BITRATES = [128, 192, 256, 320];
 
-  const crfBands = [
-    { range: [18, 20], label: "Archivage", color: "var(--color-success)" },
-    { range: [21, 23], label: "Home cinéma", color: "color-mix(in srgb, var(--color-success) 60%, var(--color-warning))" },
-    { range: [24, 26], label: "Général", color: "var(--color-warning)" },
-    { range: [27, 29], label: "Web / Mobile", color: "color-mix(in srgb, var(--color-warning) 55%, var(--color-danger))" },
-    { range: [30, 35], label: "Compact", color: "var(--color-danger)" },
+  /** Couleurs des tranches de qualité (mêmes 5 teintes pour tous les codecs, du meilleur au plus compact). */
+  const CRF_BAND_COLORS = [
+    "var(--color-success)",
+    "color-mix(in srgb, var(--color-success) 60%, var(--color-warning))",
+    "var(--color-warning)",
+    "color-mix(in srgb, var(--color-warning) 55%, var(--color-danger))",
+    "var(--color-danger)",
   ];
 
   const speedMeta: Record<string, { label: string; speed: number }> = {
@@ -113,11 +115,12 @@
   );
   let defaultIsFactory = $derived(defaultId === "balanced");
 
-  let currentBand = $derived(
-    crfBands.find(
-      (b) => encoder.crf >= b.range[0] && encoder.crf <= b.range[1],
-    ) ?? crfBands[2],
-  );
+  // Échelle propre au codec : en H.264 les tranches sont décalées de 3 points vers le bas.
+  let scale = $derived(crfScale(encoder.videoCodec));
+  let currentBand = $derived.by(() => {
+    const i = crfBandIndex(encoder.crf, encoder.videoCodec);
+    return { label: scale.bands[i].label, color: CRF_BAND_COLORS[i] };
+  });
 
   let activeLabel = $derived.by(() => {
     if (!activeId) return "Personnalisé";
@@ -615,20 +618,26 @@
     {#if encoder.videoMode !== "copy"}
       <!-- Qualité vidéo -->
       <SettingGroup title="Qualité vidéo">
-        <SettingRow title="Qualité (CRF)" description="18 · meilleure qualité — 35 · fichier plus petit">
+        <SettingRow title="Qualité (CRF)" description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit">
           <div class="slider-row">
             <input
               type="range"
               value={encoder.crf}
               oninput={(e: Event) => encoder.setCrf(parseInt((e.target as HTMLInputElement).value))}
-              min="18"
-              max="35"
+              min={Math.min(scale.min, encoder.crf)}
+              max={Math.max(scale.max, encoder.crf)}
               step="1"
               aria-label="Valeur CRF"
             />
             <span class="slider-val band" style="--c: {currentBand.color}">{encoder.crf} · {currentBand.label}</span>
           </div>
         </SettingRow>
+        {#if isH264}
+          <Note>
+            Échelle H.264 : à qualité égale, il faut un CRF environ {H264_CRF_OFFSET} points plus bas qu'en H.265
+            (les tranches ci-dessus sont déjà décalées). Le fichier restera plus lourd.
+          </Note>
+        {/if}
 
         <SettingRow title="Vitesse d'encodage" description="{speedMeta[encoder.preset]?.label ?? encoder.preset} — P1 le plus rapide, P7 le plus lent et le plus fin.">
           <Segmented options={SPEEDS} value={encoder.preset} onchange={(p) => encoder.setPreset(p)} label="Vitesse d'encodage" />

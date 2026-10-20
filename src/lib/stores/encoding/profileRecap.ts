@@ -18,7 +18,7 @@ export function profileRecap(s: EncodeSettings): RecapItem[] {
     out.push({ label: "Vidéo", value: "Copie (remux)" });
   } else {
     const h264 = s.videoCodec === "h264";
-    out.push({ label: "Vidéo", value: `${h264 ? "H.264" : "HEVC"} NVENC · CRF ${s.crf} (${crfBand(s.crf)})` });
+    out.push({ label: "Vidéo", value: `${h264 ? "H.264" : "HEVC"} NVENC · CRF ${s.crf} (${crfBand(s.crf, s.videoCodec)})` });
     out.push({ label: "Vitesse", value: `${s.preset.toUpperCase()} · ${SPEED_LABELS[s.preset] ?? s.preset}` });
     const aq = [s.spatialAq && "spatiale", s.temporalAq && "temporelle"].filter(Boolean).join(" + ");
     out.push({ label: "AQ", value: aq ? `${aq} · force ${s.aqStrength}` : "Désactivée" });
