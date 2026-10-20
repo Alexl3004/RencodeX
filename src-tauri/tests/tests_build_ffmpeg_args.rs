@@ -1,0 +1,219 @@
+//! Tests — arguments vidéo de `build_ffmpeg_args` : HEVC (`hevc_nvenc`, inchangé) et H.264
+//! (`h264_nvenc`).
+//!
+//! Fonctions pures : aucun état global, aucun FFmpeg (inclus dans le binaire `isolated`).
+//! Le bloc est autonome (module + `use` propres) pour pouvoir être ajouté à d'autres tests de
+//! `build_ffmpeg_args` sans conflit d'imports.
+
+mod video_codec_args {
+    use rencodex::models::EncodeJob;
+    use rencodex::services::media::build_ffmpeg_args;
+
+    /// La fixture partagée du contrat : 4K HDR10 + `preserve_dv`, HEVC, p6, CRF 19, AQ spatiale,
+    /// multipass « qres », titres de pistes « normalize ».
+    fn job() -> EncodeJob {
+        serde_json::from_str(include_str!("../../shared/encode_job_contract.json"))
+            .expect("fixture EncodeJob")
+    }
+
+    fn h264_job() -> EncodeJob {
+        EncodeJob { video_codec: "h264".into(), ..job() }
+    }
+
+    /// Source SDR BT.709 : aucune métadonnée de couleur, pas de HDR ni de Dolby Vision.
+    fn sdr(mut j: EncodeJob) -> EncodeJob {
+        j.color_primaries.clear();
+        j.color_transfer.clear();
+        j.color_space.clear();
+        j.hdr_tag.clear();
+        j.preserve_dv = false;
+        j
+    }
+
+    fn args(j: &EncodeJob) -> Vec<String> {
+        let (a, warning) = build_ffmpeg_args(j);
+        assert!(warning.is_none(), "{a:?}");
+        a
+    }
+
+    /// Les `n` arguments vidéo, à partir du `-c:v` (la section vidéo est contiguë).
+    fn video(a: &[String], n: usize) -> Vec<&str> {
+        let pos = a.iter().position(|x| x == "-c:v").unwrap_or_else(|| panic!("-c:v absent : {a:?}"));
+        a[pos..pos + n].iter().map(String::as_str).collect()
+    }
+
+    fn has(a: &[String], x: &str) -> bool {
+        a.iter().any(|v| v == x)
+    }
+
+    fn has_pair(a: &[String], flag: &str, val: &str) -> bool {
+        a.windows(2).any(|w| w[0] == flag && w[1] == val)
+    }
+
+    // ── HEVC : strictement inchangé ──────────────────────────────────────────
+
+    #[test]
+    fn hevc_video_args_are_unchanged() {
+        // 4K HDR10 + preserve_dv : tags de couleur, color_range tv, AQ, `-strict experimental`.
+        let a = args(&job());
+        assert_eq!(
+            video(&a, 28),
+            [
+                "-c:v", "hevc_nvenc", "-profile:v", "main10", "-pix_fmt", "p010le",
+                "-preset", "p6", "-cq", "19",
+                "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc",
+                "-color_range", "tv",
+                "-spatial-aq", "1", "-temporal-aq", "0", "-aq-strength", "8",
+                "-strict", "experimental",
+                "-multipass", "qres",
+            ]
+        );
+    }
+
+    #[test]
+    fn hevc_sdr_video_args_are_unchanged() {
+        let mut j = sdr(job());
+        j.spatial_aq = false; // aucune AQ : pas de -aq-strength
+        let a = args(&j);
+        assert_eq!(
+            video(&a, 14),
+            [
+                "-c:v", "hevc_nvenc", "-profile:v", "main10", "-pix_fmt", "p010le",
+                "-preset", "p6", "-cq", "19",
+                "-spatial-aq", "0", "-temporal-aq", "0",
+            ]
+        );
+        assert!(has_pair(&a, "-multipass", "qres"));
+        assert!(!has(&a, "-aq-strength") && !has(&a, "-strict") && !has(&a, "-color_range"));
+    }
+
+    #[test]
+    fn missing_or_unknown_video_codec_falls_back_to_hevc() {
+        for codec in ["hevc", "", "av1"] {
+            let j = EncodeJob { video_codec: codec.into(), ..job() };
+            assert_eq!(args(&j), args(&job()), "video_codec = {codec:?}");
+        }
+    }
+
+    // ── H.264 ────────────────────────────────────────────────────────────────
+
+    #[test]
+    fn h264_sdr_video_args_are_exact() {
+        let a = args(&sdr(h264_job()));
+        assert_eq!(
+            video(&a, 18),
+            [
+                "-c:v", "h264_nvenc", "-profile:v", "high", "-pix_fmt", "yuv420p",
+                "-preset", "p6", "-cq", "19",
+                "-spatial-aq", "1", "-temporal-aq", "0", "-aq-strength", "8",
+                "-multipass", "qres",
+            ]
+        );
+        // Ni 10 bits, ni HEVC, ni Dolby Vision, ni -color_range sur une source SDR.
+        for forbidden in ["hevc_nvenc", "main10", "p010le", "-strict", "experimental", "-color_range", "-color_primaries"] {
+            assert!(!has(&a, forbidden), "« {forbidden} » ne doit pas figurer en H.264 SDR : {a:?}");
+        }
+    }
+
+    #[test]
+    fn h264_keeps_preset_cq_aq_and_multipass() {
+        let mut j = sdr(h264_job());
+        j.preset = "p4".into();
+        j.crf = 23;
+        j.spatial_aq = false;
+        j.temporal_aq = true;
+        j.aq_strength = 12;
+        j.multipass = "fullres".into();
+        let a = args(&j);
+        assert!(has_pair(&a, "-preset", "p4"));
+        assert!(has_pair(&a, "-cq", "23"));
+        assert!(has_pair(&a, "-spatial-aq", "0"));
+        assert!(has_pair(&a, "-temporal-aq", "1"));
+        assert!(has_pair(&a, "-aq-strength", "12"));
+        assert!(has_pair(&a, "-multipass", "fullres"));
+
+        // multipass inconnu → désactivé, comme en HEVC ; sans AQ : pas de -aq-strength
+        j.multipass = "n'importe quoi".into();
+        j.temporal_aq = false;
+        let a = args(&j);
+        assert!(has_pair(&a, "-multipass", "disabled"));
+        assert!(!has(&a, "-aq-strength"));
+    }
+
+    #[test]
+    fn h264_ignores_preserve_dv_and_never_adds_strict_experimental() {
+        let mut j = h264_job();
+        assert!(j.preserve_dv, "la fixture active preserve_dv");
+        j.hdr_tag = "DV HDR10".into();
+        let a = args(&j);
+        assert!(!has(&a, "-strict") && !has(&a, "experimental"), "{a:?}");
+
+        // preserve_dv n'a AUCUN effet en H.264 : la commande est identique avec ou sans.
+        j.preserve_dv = false;
+        assert_eq!(args(&j), a);
+
+        // En HEVC, le même job garde `-strict experimental` (non-régression).
+        let hevc = EncodeJob { video_codec: "hevc".into(), ..j.clone() };
+        assert!(!has_pair(&args(&hevc), "-strict", "experimental"), "preserve_dv désactivé");
+        let hevc_dv = EncodeJob { preserve_dv: true, ..hevc };
+        assert!(has_pair(&args(&hevc_dv), "-strict", "experimental"));
+    }
+
+    #[test]
+    fn h264_forwards_hdr_tags_without_tone_mapping() {
+        // Source HDR10 + h264 : pas de tone-mapping silencieux ; les tags de la source sont
+        // reportés tels quels (l'avertissement utilisateur est géré par le front).
+        let a = args(&h264_job());
+        assert_eq!(
+            video(&a, 26),
+            [
+                "-c:v", "h264_nvenc", "-profile:v", "high", "-pix_fmt", "yuv420p",
+                "-preset", "p6", "-cq", "19",
+                "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc",
+                "-color_range", "tv",
+                "-spatial-aq", "1", "-temporal-aq", "0", "-aq-strength", "8",
+                "-multipass", "qres",
+            ]
+        );
+        for filter in ["-vf", "-filter:v", "tonemap", "zscale"] {
+            assert!(!a.iter().any(|x| x.contains(filter)), "aucun filtre vidéo attendu ({filter}) : {a:?}");
+        }
+    }
+
+    #[test]
+    fn h264_codec_name_is_case_insensitive() {
+        for codec in ["H264", " h264 "] {
+            let j = EncodeJob { video_codec: codec.into(), ..job() };
+            assert!(has_pair(&args(&j), "-c:v", "h264_nvenc"), "video_codec = {codec:?}");
+        }
+    }
+
+    #[test]
+    fn copy_mode_ignores_video_codec() {
+        for codec in ["hevc", "h264"] {
+            let j = EncodeJob { video_mode: "copy".into(), video_codec: codec.into(), ..job() };
+            let a = args(&j);
+            assert_eq!(video(&a, 2), ["-c:v", "copy"]);
+            for forbidden in ["hevc_nvenc", "h264_nvenc", "-pix_fmt", "-profile:v", "-strict"] {
+                assert!(!has(&a, forbidden), "{forbidden} en copie : {a:?}");
+            }
+        }
+    }
+
+    // ── Titre de piste normalisé : vrai codec de sortie ─────────────────────
+
+    #[test]
+    fn normalized_video_title_uses_the_real_output_codec() {
+        assert!(has_pair(&args(&job()), "-metadata:s:v:0", "title=2160p HEVC"));
+        assert!(has_pair(&args(&h264_job()), "-metadata:s:v:0", "title=2160p H.264"));
+        assert!(!has_pair(&args(&h264_job()), "-metadata:s:v:0", "title=2160p HEVC"));
+    }
+
+    #[test]
+    fn normalized_video_title_in_copy_mode_follows_the_source_codec() {
+        // En copie, le codec de sortie est celui de la source (hevc dans la fixture), quel que
+        // soit `video_codec`.
+        let j = EncodeJob { video_mode: "copy".into(), video_codec: "h264".into(), ..job() };
+        assert!(has_pair(&args(&j), "-metadata:s:v:0", "title=2160p HEVC"));
+    }
+}

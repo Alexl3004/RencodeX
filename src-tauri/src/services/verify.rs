@@ -4,12 +4,15 @@
 //!   - `probe`           : ffprobe lit le fichier sans erreur ;
 //!   - `duration`        : durée sortie vs source, tolérance configurable ;
 //!   - `*_tracks`        : nombre de pistes vidéo / audio / sous-titres attendu vs réel ;
-//!   - `video_codec`     : HEVC « Main 10 » en mode encodage (détecte un repli silencieux ou une
-//!                         copie involontaire) ; même codec que la source en mode copie ;
-//!   - `video_pixfmt`    : espace pixel 4:2:0 10 bits en mode encodage ;
+//!   - `video_codec`     : en mode encodage, HEVC « Main 10 » (`video_codec = "hevc"`) ou H.264
+//!                         « High » (`"h264"`) — détecte un repli silencieux ou une copie
+//!                         involontaire ; même codec que la source en mode copie ;
+//!   - `video_pixfmt`    : espace pixel en mode encodage : 4:2:0 10 bits (HEVC) ou 4:2:0 8 bits
+//!                         `yuv420p` (H.264) ;
 //!   - `video_resolution` / `video_fps` : identiques à la source ;
 //!   - `hdr`             : `color_primaries` / `color_transfer` / `color_space` conservés quand
-//!                         la source est HDR ; `dolby_vision` : RPU conservé si `preserve_dv` ;
+//!                         la source est HDR ; `dolby_vision` : RPU conservé si `preserve_dv`
+//!                         (sans objet quand on encode en H.264) ;
 //!   - `video_bitrate`   : débit vidéo plausible pour le CRF visé (encodage seulement) ;
 //!   - `audio_languages` / `sub_languages` : langues ET ordre des pistes de sortie ;
 //!   - `audio_default` / `sub_default`     : drapeaux « par défaut » / « forcé » demandés ;
@@ -561,6 +564,12 @@ fn is_copy(job: &EncodeJob) -> bool {
     job.video_mode == "copy"
 }
 
+/// Encodage H.264 (`h264_nvenc`) demandé ? Sans objet en copie (aucun encodeur lancé : la valeur de
+/// `video_codec` est alors ignorée). Toute autre valeur que « h264 » = HEVC, comme `build_ffmpeg_args`.
+fn encodes_h264(job: &EncodeJob) -> bool {
+    !is_copy(job) && job.video_codec.trim().eq_ignore_ascii_case("h264")
+}
+
 fn source_video(job: &EncodeJob) -> Option<&crate::models::StreamInfo> {
     job.streams.iter().find(|s| s.codec_type == "video")
 }
@@ -585,6 +594,22 @@ fn video_codec_check(job: &EncodeJob, v: &VideoProbe) -> Option<VerifyCheck> {
 
     let profile = v.profile.trim();
     let actual = if profile.is_empty() { actual_codec.to_string() } else { format!("{actual_codec} · {profile}") };
+    if encodes_h264(job) {
+        // `-profile:v high` : ffprobe indique exactement « High » (« High 10 », « Main »… = échec).
+        let (status, message) = if !v.codec_name.eq_ignore_ascii_case("h264") {
+            (
+                VerifyStatus::Failed,
+                format!("Codec {actual_codec} au lieu de H.264 : repli silencieux ou copie involontaire ?"),
+            )
+        } else if profile.is_empty() {
+            (VerifyStatus::Warning, "H.264, mais ffprobe n'indique pas le profil (High attendu)".into())
+        } else if profile.eq_ignore_ascii_case("high") {
+            (VerifyStatus::Ok, "H.264 High, comme demandé".into())
+        } else {
+            (VerifyStatus::Failed, format!("Profil H.264 « {profile} » au lieu de High"))
+        };
+        return Some(check("video_codec", status, "h264 · High".into(), actual, message));
+    }
     let (status, message) = if !v.codec_name.eq_ignore_ascii_case("hevc") {
         (
             VerifyStatus::Failed,
@@ -600,11 +625,22 @@ fn video_codec_check(job: &EncodeJob, v: &VideoProbe) -> Option<VerifyCheck> {
     Some(check("video_codec", status, "hevc · Main 10".into(), actual, message))
 }
 
-/// Espace pixel : en encodage NVENC (`-pix_fmt p010le`) la sortie doit être en 4:2:0 10 bits.
+/// Espace pixel : en encodage NVENC la sortie doit être en 4:2:0 10 bits (HEVC, `-pix_fmt p010le`)
+/// ou en 4:2:0 8 bits `yuv420p` (H.264, NVENC ne fait pas de 10 bits).
 /// En copie, le job ne connaît pas le `pix_fmt` de la source : rien à comparer.
 fn video_pixfmt_check(job: &EncodeJob, v: &VideoProbe) -> Option<VerifyCheck> {
     if is_copy(job) {
         return None;
+    }
+    if encodes_h264(job) {
+        let (status, message) = if v.pix_fmt.is_empty() {
+            (VerifyStatus::Warning, "ffprobe n'indique pas l'espace pixel".to_string())
+        } else if v.pix_fmt == "yuv420p" {
+            (VerifyStatus::Ok, "Espace pixel yuv420p (4:2:0 8 bits)".to_string())
+        } else {
+            (VerifyStatus::Failed, format!("Espace pixel {} au lieu de 4:2:0 8 bits (yuv420p)", v.pix_fmt))
+        };
+        return Some(check("video_pixfmt", status, "yuv420p".into(), v.pix_fmt.clone(), message));
     }
     let (status, message) = if v.pix_fmt.is_empty() {
         (VerifyStatus::Warning, "ffprobe n'indique pas l'espace pixel".to_string())
@@ -714,7 +750,11 @@ fn hdr_check(job: &EncodeJob, v: &VideoProbe) -> Option<VerifyCheck> {
 }
 
 /// Dolby Vision : si l'on a demandé de préserver le RPU d'une source DV, il doit exister dans la sortie.
+/// Sans objet en encodage H.264 (`preserve_dv` ignoré à l'encodage) : aucun contrôle, aucune erreur.
 fn dolby_vision_check(job: &EncodeJob, v: &VideoProbe) -> Option<VerifyCheck> {
+    if encodes_h264(job) {
+        return None;
+    }
     let tag = job.hdr_tag.to_lowercase();
     if !job.preserve_dv || !(tag.contains("dv") || tag.contains("dolby")) {
         return None;
@@ -1550,6 +1590,102 @@ mod tests {
         assert_eq!(report_of(&j, with_video(|v| v.profile.clear()), "video_codec").status, VerifyStatus::Warning);
         // « Main10 » sans espace (autres builds ffprobe)
         assert_eq!(report_of(&j, with_video(|v| v.profile = "Main10".into()), "video_codec").status, VerifyStatus::Ok);
+    }
+
+    // ── H.264 (`h264_nvenc`) ────────────────────────────────────────────────
+
+    /// La fixture, mais en encodage H.264.
+    fn h264_job() -> EncodeJob {
+        let mut j = job();
+        j.video_codec = "h264".into();
+        j
+    }
+
+    /// `good()` tel que `h264_nvenc` le produit : H.264 High, 4:2:0 8 bits.
+    fn with_h264(f: impl FnOnce(&mut VideoProbe)) -> ProbeData {
+        with_video(|v| {
+            v.codec_name = "h264".into();
+            v.profile = "High".into();
+            v.pix_fmt = "yuv420p".into();
+            f(v);
+        })
+    }
+
+    #[test]
+    fn encode_mode_h264_requires_h264_high() {
+        let j = h264_job();
+        // cas nominal
+        let c = report_of(&j, with_h264(|_| {}), "video_codec");
+        assert_eq!(c.status, VerifyStatus::Ok);
+        assert_eq!((c.expected.as_str(), c.actual.as_str()), ("h264 · High", "h264 · High"));
+        // « high » en minuscules (autres builds ffprobe)
+        assert_eq!(report_of(&j, with_h264(|v| v.profile = "high".into()), "video_codec").status, VerifyStatus::Ok);
+
+        // le fichier est resté en HEVC : repli silencieux
+        let c = report_of(&j, good(), "video_codec");
+        assert_eq!(c.status, VerifyStatus::Failed);
+        assert!(c.message.contains("H.264") && c.message.contains("repli"));
+
+        // autres profils H.264 : échec (« High 10 » = 10 bits, impossible avec NVENC)
+        for p in ["Main", "Baseline", "Constrained Baseline", "High 10"] {
+            let c = report_of(&j, with_h264(|v| v.profile = p.into()), "video_codec");
+            assert_eq!(c.status, VerifyStatus::Failed, "profil {p}");
+            assert!(c.message.contains("High"), "{}", c.message);
+        }
+        // profil illisible : avertissement, pas un échec
+        assert_eq!(report_of(&j, with_h264(|v| v.profile.clear()), "video_codec").status, VerifyStatus::Warning);
+    }
+
+    #[test]
+    fn encode_mode_hevc_is_unchanged_by_the_h264_branch() {
+        // `video_codec` vide ou inconnu : comportement historique (HEVC Main 10).
+        for codec in ["hevc", "", "av1"] {
+            let mut j = job();
+            j.video_codec = codec.into();
+            assert_eq!(report_of(&j, good(), "video_codec").status, VerifyStatus::Ok, "codec {codec:?}");
+            assert_eq!(report_of(&j, with_h264(|_| {}), "video_codec").status, VerifyStatus::Failed, "codec {codec:?}");
+        }
+    }
+
+    #[test]
+    fn pixel_format_must_be_8_bit_420_when_encoding_h264() {
+        let j = h264_job();
+        let c = report_of(&j, with_h264(|_| {}), "video_pixfmt");
+        assert_eq!(c.status, VerifyStatus::Ok);
+        assert_eq!(c.expected, "yuv420p");
+        // sortie 10 bits (p010le non appliqué) ou 4:4:4 : échec
+        let c = report_of(&j, with_h264(|v| v.pix_fmt = "yuv420p10le".into()), "video_pixfmt");
+        assert_eq!(c.status, VerifyStatus::Failed);
+        assert!(c.message.contains("yuv420p"));
+        assert_eq!(report_of(&j, with_h264(|v| v.pix_fmt = "yuv444p".into()), "video_pixfmt").status, VerifyStatus::Failed);
+        assert_eq!(report_of(&j, with_h264(|v| v.pix_fmt.clear()), "video_pixfmt").status, VerifyStatus::Warning);
+    }
+
+    #[test]
+    fn perfect_h264_file_has_the_same_checks_as_hevc_and_all_ok() {
+        let r = evaluate(&h264_job(), Ok(with_h264(|_| {})));
+        let bad: Vec<_> = r.checks.iter().filter(|c| c.status != VerifyStatus::Ok).collect();
+        assert!(bad.is_empty(), "critères non OK sur le fichier H.264 parfait : {bad:#?}");
+        let ids = |r: &VerifyReport| r.checks.iter().map(|c| c.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&r), ids(&evaluate(&job(), Ok(good()))));
+    }
+
+    #[test]
+    fn dolby_vision_is_not_applicable_when_encoding_h264() {
+        // Source DV + preserve_dv, mais sortie H.264 : ni critère, ni échec, même sans RPU.
+        let mut dv = h264_job();
+        dv.hdr_tag = "DV HDR10".into();
+        assert!(dv.preserve_dv);
+        let r = evaluate(&dv, Ok(with_h264(|v| v.has_dovi = false)));
+        assert!(!r.checks.iter().any(|c| c.id == "dolby_vision"));
+        assert_eq!(r.status, VerifyStatus::Ok);
+        // en HEVC, le même fichier sans RPU reste un avertissement (inchangé)
+        dv.video_codec = "hevc".into();
+        assert_eq!(report_of(&dv, good(), "dolby_vision").status, VerifyStatus::Warning);
+        // en copie, `video_codec` est ignoré : le RPU de la source reste contrôlé
+        dv.video_mode = "copy".into();
+        dv.video_codec = "h264".into();
+        assert_eq!(report_of(&dv, good(), "dolby_vision").status, VerifyStatus::Warning);
     }
 
     #[test]
