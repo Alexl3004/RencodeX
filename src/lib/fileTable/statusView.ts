@@ -40,11 +40,12 @@ export function getCopyWarning(
   file: AppFile,
   videoMode: string,
   prefs: CodecAlertPrefs = DEFAULT_CODEC_ALERT_PREFS,
+  videoCodec: string = "hevc",
 ): { label: string; title: string; tint: boolean } | null {
   if (prefs.row === "off") return null;
   if (videoMode === "copy") return null;
   if (file.status !== "ready" && file.status !== "queued") return null;
-  const hint = computeCopyAlert(file, prefs);
+  const hint = computeCopyAlert(file, prefs, videoCodec);
   if (!hint.codec) return null;
   const tint = prefs.row === "tint";
   return hint.suggest

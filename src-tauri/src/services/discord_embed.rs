@@ -256,6 +256,17 @@ pub struct StartInfo<'a> {
     pub preset: &'a str,
     /// Config audio réelle, ex. `AAC 192k`, `EAC3 copy`.
     pub audio_label: &'a str,
+    /// Codec vidéo du lot : `hevc` | `h264` (ré-encodage) ; `copy` si la vidéo est copiée.
+    pub video_codec: &'a str,
+}
+
+/// Libellé du champ « Codec » : suit le codec réellement utilisé (`hevc` par défaut, comme `build_ffmpeg_args`).
+fn codec_display(video_codec: &str) -> String {
+    match video_codec.trim().to_ascii_lowercase().as_str() {
+        "h264" => "H.264 NVENC".into(),
+        "copy" => "Copie (sans ré-encodage)".into(),
+        _ => "H.265 NVENC".into(),
+    }
 }
 
 /// Champs : `files`, `size`, `crf`, `preset`, `audio`, `codec`.
@@ -270,7 +281,7 @@ pub fn build_start(info: &StartInfo, enabled: &[String], note: &str) -> Value {
     if on.has("crf")    { f.push(field("CRF", inline_code(&info.crf.to_string()), true)); }
     if on.has("preset") { f.push(field("Preset", inline_code(&preset), true)); }
     if on.has("audio")  { f.push(field("Audio", inline_code(info.audio_label), true)); }
-    if on.has("codec")  { f.push(field("Codec", inline_code("H.265 NVENC"), true)); }
+    if on.has("codec")  { f.push(field("Codec", inline_code(&codec_display(info.video_codec)), true)); }
     push_note(&mut f, note, &[
         ("files",  info.total_files.to_string()),
         ("size",   size.clone()),
@@ -559,7 +570,7 @@ fn sample_summary() -> Option<EncodeSummary> {
 pub fn sample_payload(notif_type: &str, enabled: &[String], note: &str) -> Option<Value> {
     match notif_type {
         "start" => Some(build_start(&StartInfo {
-            total_files: 12, total_size_mb: 49_766.0, crf: 24, preset: "p5", audio_label: "AAC 192k",
+            total_files: 12, total_size_mb: 49_766.0, crf: 24, preset: "p5", audio_label: "AAC 192k", video_codec: "hevc",
         }, enabled, note)),
         "progress" => Some(build_progress(&ProgressInfo {
             file_name: SAMPLE_FILE, file_index: 1, file_total: 12,

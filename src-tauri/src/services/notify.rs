@@ -92,9 +92,9 @@ pub async fn discord_notify(token: &str, channel_id: &str, summary: &EncodeSumma
 ///
 /// `audio_label` : config audio réelle (ex. `"AAC 192k"`, `"EAC3 copy"`), construite par
 /// l'appelant depuis la config effective — ce module n'a pas accès aux préférences.
-pub async fn discord_notify_start(token: &str, channel_id: &str, total_files: usize, total_size_mb: f64, crf: u32, preset: &str, audio_label: &str, enabled_fields: &[String], custom_note: &str) {
+pub async fn discord_notify_start(token: &str, channel_id: &str, total_files: usize, total_size_mb: f64, crf: u32, preset: &str, audio_label: &str, video_codec: &str, enabled_fields: &[String], custom_note: &str) {
     if !configured(token, channel_id) { return; }
-    let info = StartInfo { total_files, total_size_mb, crf, preset, audio_label };
+    let info = StartInfo { total_files, total_size_mb, crf, preset, audio_label, video_codec };
     send_discord_message(token, channel_id, &build_start(&info, enabled_fields, custom_note)).await;
 }
 

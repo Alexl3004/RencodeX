@@ -3,6 +3,7 @@
 
   let videoMode  = $derived(encoder.videoMode);
   let preserveDv = $derived(encoder.preserveDv);
+  let isH264     = $derived(encoder.videoCodec === "h264");
 
   let hasDvFiles = $derived(
     encoder.files.some((f) =>
@@ -35,10 +36,10 @@
       <div class="mode-body">
         <span class="mode-name">Encoder</span>
         <p class="mode-desc">
-          Ré-encode en H.265 via NVENC. Réduit la taille avec un contrôle fin sur la qualité.
+          Ré-encode en {isH264 ? "H.264" : "H.265"} via NVENC. Réduit la taille avec un contrôle fin sur la qualité.
         </p>
         <div class="mode-tags">
-          <span class="tag">hevc_nvenc</span>
+          <span class="tag">{isH264 ? "h264_nvenc" : "hevc_nvenc"}</span>
           <span class="tag">CRF actif</span>
           <span class="tag">GPU</span>
         </div>

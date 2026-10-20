@@ -38,6 +38,7 @@
 
   // Mode vidéo effectif de ce fichier (préréglage propre, sinon réglages globaux).
   let fileVideoMode = $derived(encoder.settingsFor(file.preset_id).videoMode);
+  let fileVideoCodec = $derived(encoder.settingsFor(file.preset_id).videoCodec);
 
   // ── Helpers ──────────────────────────────────────────────────────────────
   function langLabel(code: string): string {
@@ -236,7 +237,7 @@
   // le bandeau ; il est vide si le codec est désactivé, hors portée « faible débit », ou bandeau coupé.
   let copyHint = $derived(computeCopyHint(file));
   let copyAlert = $derived(
-    appearance.codecAlert.infoBanner ? computeCopyAlert(file, appearance.codecAlert) : NO_COPY_HINT,
+    appearance.codecAlert.infoBanner ? computeCopyAlert(file, appearance.codecAlert, fileVideoCodec) : NO_COPY_HINT,
   );
 
   let containerLine = $derived(file.container ?? "");
@@ -317,7 +318,7 @@
         <div class="codec-banner codec-banner--warn" role="alert">
           <TriangleAlert class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">
-            <strong>{copyAlert.codec} à faible débit — copie recommandée</strong>
+            <strong>{copyAlert.codec}{fileVideoCodec === "h264" ? " réencodé en H.264" : " à faible débit"} — copie recommandée</strong>
             <span>{copyAlert.reason}</span>
             <span class="codec-banner-sub">
               {formatBitrate(copyAlert.bitrate)}{copyAlert.bpp != null ? ` · ${copyAlert.bpp.toFixed(3)} bit/px` : ""}

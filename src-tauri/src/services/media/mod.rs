@@ -154,6 +154,10 @@ pub async fn start_encoding(
             .sum();
         let crf_value = jobs.first().map(|j| j.crf).unwrap_or(28);
         let preset_value = jobs.first().map(|j| j.preset.clone()).unwrap_or_else(|| "p5".to_string());
+        // Codec du lot (premier job, comme CRF/preset) ; « copy » si la vidéo n'est pas ré-encodée.
+        let video_codec_value = jobs.first()
+            .map(|j| if j.video_mode == "copy" { "copy".to_string() } else { j.video_codec.clone() })
+            .unwrap_or_else(|| "hevc".to_string());
         let total_jobs = jobs.len();
         let token = cfg.discord_bot_token.clone();
         let channel = cfg.discord_log_channel_id.clone();
@@ -186,6 +190,7 @@ pub async fn start_encoding(
                 crf_value,
                 &preset_value,
                 &audio_label,
+                &video_codec_value,
                 &fields_start,
                 &note_start,
             ).await;

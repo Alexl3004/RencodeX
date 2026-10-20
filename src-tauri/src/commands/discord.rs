@@ -60,10 +60,12 @@ pub async fn send_discord_start_notification(
     crf: u32,
     preset: String,
     audio_label: String,
+    video_codec: Option<String>,
 ) -> Result<(), String> {
     let (token, chan) = resolve_discord_creds(bot_token, log_channel_id)?;
     let cfg = load_config();
-    discord_notify_start(&token, &chan, total_files, total_size_mb, crf, &preset, &audio_label, &fields_for(&cfg, "start"), &note_for(&cfg, "start")).await;
+    let video_codec = video_codec.unwrap_or_else(|| "hevc".to_string());
+    discord_notify_start(&token, &chan, total_files, total_size_mb, crf, &preset, &audio_label, &video_codec, &fields_for(&cfg, "start"), &note_for(&cfg, "start")).await;
     Ok(())
 }
 

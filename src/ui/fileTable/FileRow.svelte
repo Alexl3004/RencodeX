@@ -95,7 +95,7 @@
         Object.keys(encoder.subOverrides[file.path] ?? {}).length,
     }),
   );
-  let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode, appearance.codecAlert));
+  let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode, appearance.codecAlert, encoder.settingsFor(file.preset_id).videoCodec));
   // Codec cible H.264 (et HDR perdu) : réglages effectifs du fichier, pas seulement les globaux.
   let codecBadge = $derived(getCodecBadge(file, encoder.settingsFor(file.preset_id)));
   let presetCell = $derived(
