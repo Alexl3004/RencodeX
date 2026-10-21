@@ -170,7 +170,8 @@
 <style>
   .tab {
     padding: 24px 28px;
-    max-width: 580px;
+    width: 100%;
+    box-sizing: border-box;
   }
 
   .tab-header {

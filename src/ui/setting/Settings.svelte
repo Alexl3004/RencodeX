@@ -1058,8 +1058,6 @@
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
-    max-width: 760px;
-    margin: 0 auto;
     width: 100%;
   }
 
@@ -1171,9 +1169,6 @@
 
   .page-root--horizontal .content-panel > *,
   .page-root--horizontal .content-inner {
-    max-width: 760px;
-    margin-left: auto;
-    margin-right: auto;
     width: 100%;
   }
 </style>
