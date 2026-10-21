@@ -12,7 +12,7 @@
 
   let { onclose }: { onclose: () => void } = $props();
 
-  const GROUPS = ["Fichiers", "Encodage", "Navigation", "Interface"];
+  const GROUPS = ["Fichiers", "Encodage", "Inspecteur", "Navigation", "Interface"];
   const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   type Cmd = { id: ShortcutId; group: string; label: string; keys: string[]; hay: string };

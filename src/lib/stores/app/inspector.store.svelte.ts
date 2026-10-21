@@ -10,6 +10,8 @@
 // - `activeTab` : par session (mémoire du lancement), non persisté.
 // - `width` : globale, persistée via inspectorPrefs (localStorage).
 
+import { tick } from "svelte";
+import { panelDomId } from "../../ui/tabsModel";
 import { filesStore } from "../files/files.store.svelte";
 import {
   DEFAULT_INSPECTOR_TAB, computeInspectorTargets, inspectorMode, isInspectorTab,
@@ -19,6 +21,12 @@ import {
   clampInspectorWidth, loadInspectorPrefs, resolveInspectorWidth,
   saveInspectorPrefs, type InspectorPrefs,
 } from "../../inspector/inspectorPrefs";
+
+/** Id DOM du préfixe des onglets de l'inspecteur (doit rester celui d'InspectorPanel). */
+const INSPECTOR_ID_PREFIX = "inspector";
+/** Éléments focalisables au clavier (hors tabindex négatif, hors désactivés). */
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Largeur de fenêtre supposée tant que la page n'a rien déclaré (défaut Tauri : 1366). */
 const ASSUMED_VIEWPORT = 1366;
@@ -74,6 +82,32 @@ export class InspectorStore {
   /** Onglet inconnu : ignoré. */
   setActiveTab(tab: InspectorTab) {
     if (isInspectorTab(tab)) this.activeTab = tab;
+  }
+
+  /**
+   * Active l'onglet PUIS, si le focus est dans la table, dans l'inspecteur ou nulle part (corps de la page,
+   * ex. après la palette de commandes), le déplace dans le contenu : premier élément focalisable, sinon le
+   * panneau lui-même (tabindex -1 posé au besoin). Focus ailleurs (barre d'outils, champ…) : l'onglet change,
+   * le focus ne bouge pas. Déjà dans le panneau de cet onglet : rien à faire (pas de bascule).
+   * `setActiveTab` n'est pas modifié.
+   */
+  async focusTab(tab: InspectorTab) {
+    if (!isInspectorTab(tab)) return;
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    const inZone =
+      !active || active === document.body ||
+      !!active.closest('table, aside[aria-label="Inspecteur"]');
+    this.setActiveTab(tab);
+    if (!inZone) return;
+    await tick();
+    const panel = document.getElementById(panelDomId(INSPECTOR_ID_PREFIX, tab));
+    if (!panel || panel.contains(document.activeElement)) return;
+    const first = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
+      (el) => el.getClientRects().length > 0,
+    );
+    if (first) { first.focus(); return; }
+    if (!panel.hasAttribute("tabindex")) panel.setAttribute("tabindex", "-1");
+    panel.focus();
   }
 
   /** Bascule sur l'onglet Pistes, filtré sur une piste (index de flux) ; sans argument, sans filtre. */

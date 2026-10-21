@@ -500,27 +500,21 @@
     };
   }
 
+  // i / a / f (E2) : plus de fenêtre — activent l'onglet Infos / Aperçu / Commande de l'inspecteur et y mettent
+  // le focus. Les onglets affichent eux-mêmes leurs états vides (fichier en analyse, en erreur…).
   function openInfoFocused() {
-    const t = focusedRow();
-    if (!t) return;
-    infoPath = t.file.path;
-    infoPosition = popupPos(t.rect, -200, 4);
+    if (!focusedRow()) return;
+    void inspector.focusTab("infos");
   }
 
   function openThumbnailFocused() {
-    const t = focusedRow();
-    if (!t) return;
-    thumbPath = t.file.path;
-    thumbOutputPath = t.file.status === "done" ? (t.file.result?.path ?? null) : null;
-    thumbPosition = popupPos(t.rect, -200, 4);
+    if (!focusedRow()) return;
+    void inspector.focusTab("apercu");
   }
 
   function openFfmpegFocused() {
-    const t = focusedRow();
-    // Même garde que l'entrée du menu contextuel (indisponible tant que le fichier n'est pas analysé).
-    if (!t || ["pending", "analysing", "error"].includes(t.file.status)) return;
-    ffmpegPath = t.file.path;
-    ffmpegPosition = popupPos(t.rect, -200, 4);
+    if (!focusedRow()) return;
+    void inspector.focusTab("commande");
   }
 
   function openRenameFocused() {

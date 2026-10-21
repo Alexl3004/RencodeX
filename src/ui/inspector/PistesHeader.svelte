@@ -109,12 +109,13 @@
         <select
           class="ctl-input ctl-input--sm min-w-0 max-w-32 truncate"
           aria-label="Fichier affiché"
+          title={fileFilterOptions.find((o) => o.value === fileFilter)?.label ?? "Tous les fichiers"}
           value={fileFilter ?? ""}
           onchange={(e) => onFileFilterChange(e.currentTarget.value === "" ? null : e.currentTarget.value)}
         >
           <option value="">Tous les fichiers</option>
           {#each fileFilterOptions as o (o.value)}
-            <option value={o.value} title={o.label}>{o.label}</option>
+            <option value={o.value}>{o.label}</option>
           {/each}
         </select>
       {/if}

@@ -97,7 +97,7 @@
     role="tabpanel"
     id={panelDomId(ID_PREFIX, tab)}
     aria-labelledby={tabDomId(ID_PREFIX, tab)}
-    tabindex={hasTargets && tab === "pistes" ? undefined : 0}
+    tabindex={hasTargets && tab === "pistes" ? -1 : 0}
   >
     {#if empty === "none"}
       <!-- Aucune cible : onglets désactivés ; l'invite générale est dans l'en-tête, le corps explique l'onglet. -->

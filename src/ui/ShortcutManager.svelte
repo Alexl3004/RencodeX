@@ -8,6 +8,8 @@
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { sidebar } from "$lib/stores/app/sidebar.svelte";
+  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import type { InspectorTab } from "$lib/inspector/inspectorModel";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
@@ -85,6 +87,15 @@
   function fileAction(name: string): boolean | void {
     if (!topbar || topbar.activeTab !== "home") return false;
     window.dispatchEvent(new CustomEvent(`shortcut:${name}`));
+  }
+
+  // Onglets de l'inspecteur (c, s) : activer + focus. Même contexte que les autres raccourcis de fichier :
+  // onglet Accueil, et au moins un fichier ciblé (sinon rien ne se déclenche).
+  // (i / a / f passent par FileTable, qui connaît la ligne focalisée.)
+  function inspectorTabAction(tab: InspectorTab): boolean | void {
+    if (!topbar || topbar.activeTab !== "home") return false;
+    if (inspector.targets.length === 0) return false;
+    void inspector.focusTab(tab);
   }
 
   // Focus sur un contrôle qui gère lui-même Entrée / Espace (bouton, lien, liste, entrée de menu…).
@@ -216,7 +227,8 @@
     "file-rename":    () => fileAction("file-rename"),
     "file-menu":      () => fileAction("file-menu"),
     "file-expand":    () => fileAction("file-expand"),
-    "file-chapter-add":    () => fileAction("file-chapter-add"),
+    "file-chapter-add":    () => inspectorTabAction("chapitre"),
+    "file-config":         () => inspectorTabAction("configuration"),
     "file-chapter-import": () => fileAction("file-chapter-import"),
     "file-chapter-export": () => fileAction("file-chapter-export"),
     "file-encode":      () => stateFileAction("file-encode"),
