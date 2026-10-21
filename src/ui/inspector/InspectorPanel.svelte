@@ -69,10 +69,12 @@
 
 <aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
   <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
-       à droite, badge « N sélectionnés » en multi. -->
+       nom du fichier (tronqué) en mono ; à droite, badge « N sélectionnés » en multi. -->
   <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 px-3 py-2.5">
     {#if !hasTargets}
       <span class="text-subtext text-meta opacity-70">Sélectionnez un fichier</span>
+    {:else if monoFile}
+      <span class="min-w-0 truncate text-text text-meta font-medium" title={monoFile.filename}>{monoFile.filename}</span>
     {:else}
       <span></span>
     {/if}

@@ -124,16 +124,20 @@
     user-select: none;
     outline: none;
   }
+  /* Les deux zones voisines ont leur propre cadre arrondi : le trait n'est visible qu'au survol / glissement,
+     et il est raccourci d'un rayon en haut et en bas pour ne pas dépasser des coins. */
   .splitter-line {
     width: 1px;
-    height: 100%;
-    background: var(--color-border);
+    height: calc(100% - 2 * var(--r-card));
+    align-self: center;
+    border-radius: var(--radius-full);
+    background: transparent;
     transition: background calc(0.12s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .splitter:hover .splitter-line,
   .splitter:focus-visible .splitter-line,
   .splitter--drag .splitter-line {
     width: 2px;
-    background: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 40%, transparent);
   }
 </style>
