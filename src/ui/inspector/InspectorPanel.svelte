@@ -4,8 +4,8 @@
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
   Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
-  Réels : Pistes (PistesTab — B2b-3a ; mono, multi = placeholder jusqu'à B2b-3b), Infos, Commande,
-  Aperçu (B1). Stubs : Chapitre et Configuration (B3).
+  Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Commande, Aperçu (B1), Chapitre et Configuration
+  (B3 ; mono, multi = placeholder « Lot C » dans chaque onglet).
 -->
 <script lang="ts">
   import { Info, ListMusic, Flag, Terminal, Image, Settings2 } from "@lucide/svelte";
