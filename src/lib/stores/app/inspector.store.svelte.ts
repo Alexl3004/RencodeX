@@ -28,6 +28,12 @@ export class InspectorStore {
   focusedPath = $state<string | null>(null);
   /** Onglet actif — mémoire du lancement uniquement. */
   activeTab = $state<InspectorTab>(DEFAULT_INSPECTOR_TAB);
+  /**
+   * Piste (index de flux) sur laquelle l'onglet Pistes doit se concentrer, posée par un clic sur un
+   * avertissement (onglet Infos). `null` = aucun filtre. B1 ne fait que POSER ce filtre : l'onglet
+   * Pistes (TrackPanel, tel quel) ne le lit pas encore — branchement prévu en B2.
+   */
+  trackFilter = $state<number | null>(null);
   /** Largeur de la fenêtre (px), déclarée par la page ; sert aux seuils 320 / 380. */
   viewportWidth = $state<number>(ASSUMED_VIEWPORT);
 
@@ -56,6 +62,17 @@ export class InspectorStore {
   /** Onglet inconnu : ignoré. */
   setActiveTab(tab: InspectorTab) {
     if (isInspectorTab(tab)) this.activeTab = tab;
+  }
+
+  /** Bascule sur l'onglet Pistes, filtré sur une piste (index de flux) ; sans argument, sans filtre. */
+  showTracks(trackIndex: number | null = null) {
+    this.trackFilter = trackIndex;
+    this.activeTab = "pistes";
+  }
+
+  /** Efface le filtre de piste (fermeture du filtre, changement de cibles…). */
+  clearTrackFilter() {
+    this.trackFilter = null;
   }
 
   setViewportWidth(px: number) {

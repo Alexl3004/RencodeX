@@ -132,3 +132,21 @@ describe("largeur (globale, persistée)", () => {
     expect(new InspectorStore().width).toBe(380);
   });
 });
+
+describe("showTracks (lot B1)", () => {
+  it("bascule sur l'onglet Pistes et pose le filtre de piste", () => {
+    inspector.setActiveTab("infos");
+    inspector.showTracks(3);
+    expect(inspector.activeTab).toBe("pistes");
+    expect(inspector.trackFilter).toBe(3);
+  });
+  it("sans argument : Pistes sans filtre ; clearTrackFilter l'efface", () => {
+    inspector.showTracks(2);
+    inspector.showTracks();
+    expect(inspector.trackFilter).toBeNull();
+    inspector.showTracks(1);
+    inspector.clearTrackFilter();
+    expect(inspector.trackFilter).toBeNull();
+    expect(inspector.activeTab).toBe("pistes");
+  });
+});

@@ -4,8 +4,8 @@
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
   Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
-  Lot A1 : seuls les onglets Pistes (TrackPanel existant, tel quel) et le cadre sont réels ;
-  les 5 autres sont des stubs (lot B).
+  Réels : Pistes (TrackPanel existant, tel quel — B2), Infos, Commande, Aperçu (B1). Stubs : Chapitre
+  et Configuration (B3).
 -->
 <script lang="ts">
   import { Info, ListMusic, Flag, Terminal, Image, Settings2 } from "@lucide/svelte";
