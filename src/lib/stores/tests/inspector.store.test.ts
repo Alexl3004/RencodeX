@@ -69,7 +69,7 @@ describe("inspector.targets (store réel)", () => {
 describe("onglet actif (session)", () => {
   it("défaut Infos, changement validé", () => {
     const s = new InspectorStore();
-    expect(s.activeTab).toBe("infos");
+    expect(s.activeTab).toBe("pistes");
     s.setActiveTab("pistes");
     expect(s.activeTab).toBe("pistes");
     s.setActiveTab("nope" as never);

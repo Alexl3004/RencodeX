@@ -1,19 +1,368 @@
 <!--
-  ApercuTab — onglet « Aperçu » de l'inspecteur (v1 : placeholder enrichissable).
-  ThumbnailModal n'est pas portée : elle embarque sa propre boucle de génération de vignettes
-  (generate_thumbnail), un comparateur avant/après et ~300 lignes de CSS ad hoc. À reprendre en
-  composant `ApercuMono` dans un lot ultérieur ; la modale reste en place (menu contextuel).
+  ApercuTab — onglet « Aperçu » de l'inspecteur : ce qui va ressortir de l'encodage, sans toucher au rendu vidéo.
+  Mono (1 cible) : nom de sortie (source → sortie, dossier, collision éventuelle), taille estimée avec variation
+    en % (ou taille réelle si le fichier est terminé), durée estimée, alertes (disque, HDR → H.264, copie
+    recommandée, avertissements de pistes, erreur / ignoré). Une alerte de pistes ouvre l'onglet Pistes.
+  Multi (≥ 2) : résumé du lot (fichiers, taille source, sortie estimée, durée, renommés), alertes du lot,
+    puis le tableau des renommages « source → sortie » avec les collisions mises en évidence.
+    Clic sur une ligne → `inspector.focusSingle`. « Copier » = une ligne « source → sortie » par fichier.
+  Estimations et contrôles : mêmes commandes que la barre du bas (estimate_batch, check_disk_space,
+  check_output_collisions), anti-rebond, jamais bloquant. Logique de mise en forme : $lib/inspector/apercuModel.
+  Reste à faire plus tard : aperçu visuel (vignette, avant / après) — voir ThumbnailModal.
 -->
 <script lang="ts">
-  import { Image } from "@lucide/svelte";
+  import { ArrowRight, Check, CircleAlert, Copy, Info, TriangleAlert } from "@lucide/svelte";
+  import { Badge, Button } from "$components/base";
+  import { encoder } from "$lib/stores/encoder.svelte";
+  import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { langName } from "$lib/stores/naming";
+  import { computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
+  import { getStatusLabel, getStatusTone } from "$lib/fileTable/statusView";
+  import {
+    estimateBatch, fetchDiskReport, formatApproxDuration,
+    type BatchEstimate, type DiskCheckReport, type EstimateJobInput,
+  } from "$lib/stores/encoding/diskSpace";
+  import { fetchCollisions } from "$lib/stores/encoding/preflightCheck";
+  import { buildPreflight, type OutputCollisionReport } from "$lib/stores/encoding/preflight";
+  import { buildTrackContext, derivePistesViews, type TrackEnv } from "$lib/inspector/pistesContext";
+  import { copyWarningMessage } from "$lib/inspector/infosModel";
+  import type { AppFile, EncodeJob } from "$lib/stores/types";
+  import { formatSize } from "$lib/utils";
+  import {
+    countOutcomes, describeActualSize, describeSize, localDuplicates, nameIssues,
+    outputFileName, renameRows, renameRowsToText, sortAlerts, summarizeBatch,
+    type ApercuAlert,
+  } from "$lib/inspector/apercuModel";
+
+  // ── Cibles ──────────────────────────────────────────────────────────────
+  const files = $derived.by<AppFile[]>(() => {
+    const byPath = new Map(encoder.files.map((f) => [f.path, f]));
+    return inspector.targets.map((p) => byPath.get(p)).filter((f): f is AppFile => !!f);
+  });
+  const readyFiles = $derived(files.filter((f) => f.status === "ready"));
+  const single = $derived(files.length === 1 ? files[0] : null);
+  const multi = $derived(files.length > 1);
+
+  // ── Estimation + contrôles (anti-rebond, ignorés si erreur ou si un encodage tourne) ──
+  let estimate = $state<BatchEstimate | null>(null);
+  let disk = $state<DiskCheckReport | null>(null);
+  let collisions = $state<OutputCollisionReport[] | null>(null);
+  let jobs = $state.raw<EncodeJob[]>([]);
+  let seq = 0;
+
+  $effect(() => {
+    const busy = encoder.encoding;
+    const paths = readyFiles.map((f) => f.path);
+    const mine = ++seq;
+    let built: EncodeJob[] = [];
+    let inputs: EstimateJobInput[] = [];
+    if (!busy && paths.length > 0) {
+      try { built = encoder.previewJobs(paths); } catch { built = []; } // un aperçu ne doit jamais casser l'écran
+      // Réglages effectifs de chaque fichier (préréglage propre ou global) : lus ici = abonnement.
+      inputs = readyFiles.map((f) => {
+        const s = encoder.settingsFor(f.preset_id);
+        return {
+          size_mb: f.size_mb, video_mode: s.videoMode, crf: s.crf, preset: s.preset ?? "p5",
+          video_codec: s.videoCodec, duration_secs: f.duration_secs,
+        };
+      });
+    }
+    jobs = built;
+    if (built.length === 0) {
+      estimate = null; disk = null; collisions = null;
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const [e, d, c] = await Promise.all([estimateBatch(inputs), fetchDiskReport(built), fetchCollisions(built)]);
+      if (mine !== seq) return;
+      estimate = e; disk = d; collisions = c;
+    }, 300);
+    return () => clearTimeout(timer);
+  });
+
+  // ── Noms de sortie / collisions ─────────────────────────────────────────
+  const duplicates = $derived(localDuplicates(encoder.files));
+  const outputPaths = $derived(new Map(jobs.map((j) => [j.input_path, j.output_path] as const)));
+  const issues = $derived(
+    nameIssues(files.map((f) => f.path), { duplicates, collisions, outputPaths, policy: encoder.onOutputExists }),
+  );
+  const rows = $derived(renameRows(files, issues));
+  const outcomes = $derived(countOutcomes(issues));
+
+  // ── Taille ──────────────────────────────────────────────────────────────
+  const size = $derived.by(() => {
+    if (!single) return null;
+    if (single.status === "done" && single.result && single.result.status === "ok") {
+      return describeActualSize(single.result.original_mb, single.result.encoded_mb);
+    }
+    return single.status === "ready" ? describeSize(single.size_mb, estimate) : null;
+  });
+  const batch = $derived(summarizeBatch(files));
+  const batchSize = $derived(multi && batch.readyCount > 0 ? describeSize(batch.readyMb, estimate) : null);
+
+  // ── Alertes ─────────────────────────────────────────────────────────────
+  function envOf(f: AppFile): TrackEnv {
+    return {
+      edits: encoder.trackEdits[f.path],
+      audioLangOv: encoder.audioOverrides[f.path],
+      subLangOv: encoder.subOverrides[f.path],
+      audioSel: encoder.fileSelAudio.get(f.path) ?? encoder.selAudio,
+      subSel: encoder.fileSelSubs.get(f.path) ?? encoder.selSubs,
+      settings: encoder.settingsFor(f.preset_id),
+      subtitleCodecRules: encoder.subtitleCodecRules,
+      langLabel: langName,
+    };
+  }
+
+  /** Alertes propres à UN fichier : pistes, copie recommandée, erreur, ignoré. */
+  function fileAlerts(f: AppFile): ApercuAlert[] {
+    const out: ApercuAlert[] = [];
+    if (f.status === "error") out.push({ id: "error", tone: "error", text: "Le dernier encodage a échoué" });
+    if (f.status === "skipped" && f.skip_reason) out.push({ id: "skipped", tone: "info", text: f.skip_reason });
+    if (f.status !== "ready") return out;
+
+    const settings = encoder.settingsFor(f.preset_id);
+    const alert = appearance.codecAlert.infoBanner ? computeCopyAlert(f, appearance.codecAlert, settings.videoCodec) : NO_COPY_HINT;
+    if (alert.codec && alert.suggest && settings.videoMode !== "copy") {
+      out.push({
+        id: "copy", tone: "warn", text: copyWarningMessage(alert.codec as string, settings.videoCodec),
+        trackIndex: f.streams.find((s) => s.codec_type === "video")?.index ?? null,
+      });
+    }
+    try {
+      const { model } = derivePistesViews(buildTrackContext(f, envOf(f)));
+      if (model.videoWarning) {
+        out.push({ id: "video-warn", tone: "warn", text: model.videoWarning.message, trackIndex: model.videoWarning.indexes[0] ?? null });
+      }
+      for (const w of [...model.warnings.audio, ...model.warnings.subtitle]) {
+        out.push({ id: `trk-${w.code}-${w.indexes.join(".")}`, tone: "warn", text: w.message, trackIndex: w.indexes[0] ?? null });
+      }
+    } catch {
+      // modèle de pistes indisponible (fichier incomplet) : pas d'alerte de pistes
+    }
+    return out;
+  }
+
+  /** Alertes du lot sans rapport avec un fichier précis : disque, sources illisibles, HDR → H.264. */
+  const batchAlerts = $derived.by<ApercuAlert[]>(() => {
+    if (jobs.length === 0) return [];
+    const report = buildPreflight({ disk, collisions: null, jobs, policy: encoder.onOutputExists });
+    return report.items.map((i) => ({
+      id: i.id, tone: i.severity, text: i.lines.length > 0 && jobs.length === 1 ? `${i.title} — ${i.lines[0]}` : i.title,
+    }));
+  });
+
+  const perFile = $derived(new Map(files.map((f) => [f.path, fileAlerts(f)] as const)));
+  const monoAlerts = $derived(single ? sortAlerts([...batchAlerts, ...(perFile.get(single.path) ?? [])]) : []);
+
+  const multiAlerts = $derived.by<ApercuAlert[]>(() => {
+    const out: ApercuAlert[] = [...batchAlerts];
+    const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
+    if (outcomes.blocked > 0) out.push({ id: "n-blocked", tone: "error", text: `${outcomes.blocked} ${plural(outcomes.blocked, "fichier ne sera pas encodé", "fichiers ne seront pas encodés")} (collision de nom)` });
+    if (outcomes.overwritten > 0) out.push({ id: "n-over", tone: "warn", text: `${outcomes.overwritten} ${plural(outcomes.overwritten, "fichier existant sera écrasé", "fichiers existants seront écrasés")}` });
+    if (outcomes.renamed > 0) out.push({ id: "n-ren", tone: "info", text: `${outcomes.renamed} ${plural(outcomes.renamed, "sortie sera numérotée", "sorties seront numérotées")}` });
+    let withTrackWarn = 0;
+    for (const list of perFile.values()) if (list.some((a) => a.tone === "warn")) withTrackWarn++;
+    if (withTrackWarn > 0) out.push({ id: "n-warn", tone: "warn", text: `${withTrackWarn} ${plural(withTrackWarn, "fichier avec un avertissement", "fichiers avec des avertissements")}`, trackIndex: null });
+    const errs = files.filter((f) => f.status === "error").length;
+    if (errs > 0) out.push({ id: "n-err", tone: "error", text: `${errs} ${plural(errs, "fichier en erreur", "fichiers en erreur")}` });
+    return sortAlerts(out);
+  });
+
+  // ── Copie du tableau ────────────────────────────────────────────────────
+  let copied = $state(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  async function copyRows() {
+    try {
+      await navigator.clipboard.writeText(renameRowsToText(rows));
+      copied = true;
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copied = false), 1200);
+    } catch {
+      // presse-papiers indisponible — ignoré silencieusement (comme ailleurs dans l'app)
+    }
+  }
+
+  type BadgeTone = "default" | "on" | "off" | "muted" | "success" | "warn" | "danger";
+  const statusOf = (f: AppFile): { label: string; tone: BadgeTone } => {
+    const t = getStatusTone(f.status, encoder.paused, false);
+    return { label: getStatusLabel(f.status, encoder.paused, false), tone: (t === "accent" ? "on" : t) as BadgeTone };
+  };
 </script>
 
-<div class="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
-  <Image class="w-6 h-6 text-subtext2 opacity-30" />
-  {#if inspector.targets.length > 1}
-    <p class="text-subtext text-meta">Aperçu multi-fichiers à définir</p>
+{#snippet row(label: string, value: string, title?: string)}
+  <div class="arow" {title}>
+    <span class="alabel">{label}</span>
+    <span class="min-w-0 break-all text-text text-body select-text">{value}</span>
+  </div>
+{/snippet}
+
+{#snippet alertLine(a: ApercuAlert)}
+  {#if a.trackIndex !== undefined}
+    <Button
+      variant="warn" size="sm" class="h-auto self-start py-1 text-left whitespace-normal"
+      title="Afficher dans l'onglet Pistes"
+      onclick={() => inspector.showTracks(a.trackIndex ?? null)}
+    >
+      <TriangleAlert class="w-3 h-3 shrink-0" /> {a.text}
+    </Button>
   {:else}
-    <p class="text-subtext text-meta">Aperçu à enrichir (Lot ultérieur)</p>
+    <div class="aalert aalert--{a.tone}">
+      {#if a.tone === "info"}<Info class="w-3 h-3 shrink-0" />{:else}<CircleAlert class="w-3 h-3 shrink-0" />{/if}
+      <span class="min-w-0">{a.text}</span>
+    </div>
   {/if}
-</div>
+{/snippet}
+
+{#snippet sizeRows(s: NonNullable<typeof size>, sourceLabel: string)}
+  {@render row(sourceLabel, s.sourceLabel)}
+  <div class="arow">
+    <span class="alabel">Sortie</span>
+    {#if s.outputLabel}
+      <span class="flex min-w-0 flex-wrap items-center gap-2 text-text text-body">
+        <span>{s.outputLabel}</span>
+        {#if s.deltaLabel}<Badge tone={s.smaller ? "success" : "warn"}>{s.deltaLabel}</Badge>{/if}
+        {#if s.worstLabel}<span class="text-meta text-subtext">({s.worstLabel})</span>{/if}
+      </span>
+    {:else}
+      <span class="text-subtext text-body" title="Au moins 3 fichiers encodés sont nécessaires pour estimer la taille">Estimation indisponible (historique insuffisant)</span>
+    {/if}
+  </div>
+  {#if s.timeLabel}{@render row("Durée", s.timeLabel, "Durée d'encodage estimée")}{/if}
+{/snippet}
+
+{#if single}
+  <div class="flex flex-col">
+    <!-- Nom de sortie -->
+    <div class="asec">Nom de sortie</div>
+    {@render row("Source", single.filename)}
+    <div class="arow">
+      <span class="alabel">Sortie</span>
+      {#if single.output_name}
+        <span class="flex min-w-0 flex-col gap-1">
+          <span class="break-all text-text text-body font-medium select-text">{outputFileName(single)}</span>
+          <span class="flex flex-wrap items-center gap-2 text-meta text-subtext">
+            {#if rows[0]?.renamed}<Badge tone="muted">Renommé</Badge>{:else}<Badge tone="muted">Nom inchangé</Badge>{/if}
+            {#if statusOf(single).label}<Badge pill tone={statusOf(single).tone}>{statusOf(single).label}</Badge>{/if}
+          </span>
+        </span>
+      {:else}
+        <span class="text-subtext text-body">Calcul en cours…</span>
+      {/if}
+    </div>
+    {#if encoder.outputDir}{@render row("Dossier", encoder.outputDir)}{/if}
+    {#if issues.get(single.path)}
+      {@const issue = issues.get(single.path)!}
+      <div class="arow">{@render alertLine({ id: "issue", tone: issue.outcome === "blocked" ? "error" : issue.outcome === "overwritten" ? "warn" : "info", text: issue.label })}</div>
+    {/if}
+
+    <!-- Taille -->
+    {#if size}
+      <div class="asec">{single.status === "done" ? "Taille obtenue" : "Taille estimée"}</div>
+      {@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}
+    {:else if single.status !== "ready"}
+      <div class="asec">Taille</div>
+      {@render row("Source", formatSize(single.size_mb))}
+    {/if}
+
+    <!-- Alertes -->
+    {#if monoAlerts.length > 0}
+      <div class="asec">Alertes</div>
+      <div class="alerts">
+        {#each monoAlerts as a (a.id)}{@render alertLine(a)}{/each}
+      </div>
+    {/if}
+  </div>
+{:else if multi}
+  <div class="flex flex-col">
+    <!-- Résumé du lot -->
+    <div class="asec">Lot</div>
+    {@render row(
+      "Fichiers",
+      `${batch.count}${batch.otherCount > 0 ? ` (${batch.readyCount} prêt${batch.readyCount > 1 ? "s" : ""}, ${batch.otherCount} déjà traité${batch.otherCount > 1 ? "s" : ""} ou en cours)` : ""}`,
+    )}
+    {@render row("Taille source", formatSize(batch.totalMb))}
+    {#if batch.totalDurationSecs > 0}{@render row("Durée vidéo", formatApproxDuration(batch.totalDurationSecs))}{/if}
+    {#if batchSize}
+      <div class="arow">
+        <span class="alabel">Sortie</span>
+        {#if batchSize.outputLabel}
+          <span class="flex min-w-0 flex-wrap items-center gap-2 text-text text-body">
+            <span>{batchSize.outputLabel}</span>
+            {#if batchSize.deltaLabel}<Badge tone={batchSize.smaller ? "success" : "warn"}>{batchSize.deltaLabel}</Badge>{/if}
+            {#if batchSize.worstLabel}<span class="text-meta text-subtext">({batchSize.worstLabel})</span>{/if}
+          </span>
+        {:else}
+          <span class="text-subtext text-body" title="Au moins 3 fichiers encodés sont nécessaires pour estimer la taille">Estimation indisponible (historique insuffisant)</span>
+        {/if}
+      </div>
+      {#if batchSize.timeLabel}{@render row("Durée d'encodage", batchSize.timeLabel, "Durée d'encodage estimée du lot")}{/if}
+    {/if}
+    {@render row("Renommés", `${batch.renamedCount} sur ${batch.count}`)}
+
+    <!-- Alertes du lot -->
+    {#if multiAlerts.length > 0}
+      <div class="asec">Alertes</div>
+      <div class="alerts">
+        {#each multiAlerts as a (a.id)}{@render alertLine(a)}{/each}
+      </div>
+    {/if}
+
+    <!-- Tableau des renommages -->
+    <div class="asec asec--bar">
+      <span>Renommages</span>
+      <Button size="sm" variant="secondary" onclick={copyRows} title="Copier « source → sortie », un fichier par ligne">
+        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+      </Button>
+    </div>
+    <div class="flex flex-col gap-1 p-2">
+      {#each rows as r (r.path)}
+        <Button
+          variant="ghost" size="sm"
+          class="h-auto w-full flex-col items-stretch gap-0 py-1 text-left"
+          title="Inspecter ce fichier seul"
+          onclick={() => inspector.focusSingle(r.path)}
+        >
+          <span class="truncate text-meta text-subtext {r.renamed ? 'line-through' : ''}" title={r.source}>{r.source}</span>
+          <span class="flex min-w-0 items-center gap-1 text-body">
+            {#if r.pending}
+              <span class="text-subtext">Calcul en cours…</span>
+            {:else}
+              <ArrowRight class="w-3 h-3 shrink-0 text-subtext2 {r.renamed ? '' : 'opacity-40'}" />
+              <span class="min-w-0 truncate {r.renamed ? 'text-text' : 'text-subtext'}" title={r.output}>{r.renamed ? r.output : "Nom inchangé"}</span>
+            {/if}
+            <span class="flex-1"></span>
+            {#if r.issue}
+              <Badge tone={r.issue.outcome === "blocked" ? "danger" : r.issue.outcome === "overwritten" ? "warn" : "muted"} title={r.issue.label}>
+                <TriangleAlert class="w-3 h-3" />
+              </Badge>
+            {/if}
+          </span>
+        </Button>
+      {/each}
+    </div>
+  </div>
+{/if}
+
+<style>
+  /* Mêmes gabarits qu'Infos : lignes à filet fin, étiquette à gauche ; titres de section discrets. */
+  .arow {
+    display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;
+    padding: var(--sp-3) var(--sp-5);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+  }
+  .alabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .asec {
+    padding: var(--sp-4) var(--sp-5) var(--sp-2);
+    font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; color: var(--color-subtext2);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .asec--bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); border-top: 1px solid var(--color-border); margin-top: var(--sp-3); }
+  .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+  .aalert { display: inline-flex; align-items: flex-start; gap: 6px; font-size: var(--fs-xs); line-height: 1.5; }
+  .aalert :global(svg) { margin-top: 3px; }
+  .aalert--error { color: var(--color-danger); }
+  .aalert--warn { color: var(--color-warning); }
+  .aalert--info { color: var(--color-subtext); }
+</style>

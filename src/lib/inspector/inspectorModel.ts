@@ -6,7 +6,7 @@
 export const INSPECTOR_TABS = ["infos", "pistes", "chapitre", "commande", "apercu", "configuration"] as const;
 export type InspectorTab = (typeof INSPECTOR_TABS)[number];
 
-export const DEFAULT_INSPECTOR_TAB: InspectorTab = "infos";
+export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";
 
 export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
   infos: "Infos",

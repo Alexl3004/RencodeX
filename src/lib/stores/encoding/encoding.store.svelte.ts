@@ -271,8 +271,13 @@ function createEncodingStore() {
    * sélection d'encodage si elle est active). Sert aux contrôles avant lancement ; rien n'est lancé ni modifié.
    * `job_id` = chemin source : stable d'un appel à l'autre (pas d'identifiant aléatoire).
    */
-  function previewJobs(outputDir: string): EncodeJob[] {
+  function previewJobs(outputDir: string, paths?: readonly string[]): EncodeJob[] {
     const ready = filesStore.files.filter((f) => f.status === "ready");
+    // `paths` (optionnel) : jobs de CES fichiers seulement (inspecteur › Aperçu), sans tenir compte de la sélection d'encodage.
+    if (paths) {
+      const wanted = new Set(paths);
+      return ready.filter((f) => wanted.has(f.path)).map((f) => buildJob(f, f.path, outputDir));
+    }
     const targets =
       filesStore.encodeSelectionMode && filesStore.selectedForEncoding.size > 0
         ? ready.filter((f) => filesStore.selectedForEncoding.has(f.path))

@@ -7,7 +7,7 @@
 //   ici pour que l'inspecteur suive le fichier focalisé. (Le câblage de FileTable = lot A1.)
 // - `targets` : union selectedForEncoding ∪ selectedForState si une sélection existe, sinon
 //   le fichier focalisé. JAMAIS selectedForExtraction. Logique dans inspectorModel (pure, testée).
-// - `activeTab` : par session (mémoire du lancement), non persisté.
+// - `activeTab` : non persisté ; démarre sur « pistes » (DEFAULT_INSPECTOR_TAB) à chaque lancement.
 // - `width` : globale, persistée via inspectorPrefs (localStorage).
 
 import { tick } from "svelte";

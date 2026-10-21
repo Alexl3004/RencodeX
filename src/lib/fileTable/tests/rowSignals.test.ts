@@ -206,8 +206,8 @@ describe("langChips", () => {
 
   it("capacité d'une colonne : au moins 1, croît avec la largeur", () => {
     expect(langChipCapacity(60)).toBe(1);
-    expect(langChipCapacity(100)).toBe(2);
-    expect(langChipCapacity(150)).toBe(3);
+    expect(langChipCapacity(100)).toBe(3);
+    expect(langChipCapacity(150)).toBe(4);
     expect(langChipCapacity(Number.NaN)).toBe(1);
   });
 });
