@@ -12,8 +12,10 @@
   Multi (≥ 2 cibles, lots C4a-b) : Type + Préréglage + Langues à conserver en « Conserver par fichier » / « Forcer »
   (Langues : chips + assignation UND groupée, en Forcer seulement), valeurs actuelles agrégées (format « distincts »
   de C1), récapitulatif agrégé avec aperçu du brouillon.
-  ⚠ C4a-b N'ÉCRIVENT RIEN : le brouillon `pending` est local, perdu quand la sélection change (signature des
-  cibles) ou en retour mono. L'application viendra avec le bouton Appliquer (C4c).
+  Le brouillon `pending` est local, perdu quand la sélection change (signature des cibles) ou en retour mono.
+  C4c-1 : le bouton « Appliquer à la sélection » (ConfigApplyBar) est le SEUL point d'écriture ; il n'applique que
+  Type + Préréglage (Langues / UND restent dans le brouillon, sans effet : C4c-2). Une seule entrée d'historique
+  (`encoder.recordHistory`) pour tout le lot. Logique : $lib/inspector/configApply.
   Logique pure : $lib/inspector/configModel.
 -->
 <script lang="ts">
@@ -35,6 +37,10 @@
   } from "$lib/inspector/configModel";
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
+  import ConfigApplyBar from "./ConfigApplyBar.svelte";
+  import { tick, onDestroy } from "svelte";
+  import { applyConfig, canApply as checkCanApply } from "$lib/inspector/configApply";
+  import { filesLabel } from "$lib/stores/files/sessionHistory";
   import { LANG_NAMES } from "$lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "$components/menus/fileContext/contextHelpers";
 
@@ -212,6 +218,51 @@
     ).map(rowDisplay),
   );
 
+  // ── Appliquer (C4c-1) : Type + Préréglage uniquement ──
+  const UNDO_HINT_MS = 8000;
+  const apply = $derived(checkCanApply(multiFiles, pending));
+  let applying = $state(false);
+  let undoId = $state<number | null>(null);
+  let undoTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(undoTimer));
+  // L'annulation proposée concerne la sélection qui l'a produite.
+  $effect(() => { sig; clearTimeout(undoTimer); undoId = null; });
+
+  async function onApply() {
+    if (applying || !apply.ok) return;
+    const startSig = sig;
+    const targets = multiFiles;
+    const snapshotPending = pending;
+    applying = true;
+    await tick(); // laisse le libellé « Application… » se peindre
+    try {
+      // UNE entrée d'historique, AVANT toute écriture (null si l'historique est inactif : fichiers non analysés…).
+      const id = encoder.recordHistory(`Configuration de ${filesLabel(targets.length)}`);
+      const r = applyConfig(targets, snapshotPending, encoder);
+      const n = r.applied.length;
+      if (r.failed.length > 0) {
+        const detail = r.failed.map((x) => `${x.file.filename} : ${x.error instanceof Error ? x.error.message : String(x.error)}`).join("\n");
+        encoder.log(`${n} appliqué${n > 1 ? "s" : ""}, ${r.failed.length} en échec`, "warn", detail);
+        return; // brouillon conservé : l'utilisateur peut réessayer
+      }
+      encoder.log(`${filesLabel(n)} : type et préréglage mis à jour`, "success");
+      if (sig === startSig) {
+        setPending({});
+        undoId = id;
+        clearTimeout(undoTimer);
+        if (id !== null) undoTimer = setTimeout(() => (undoId = null), UNDO_HINT_MS);
+      }
+    } finally {
+      applying = false;
+    }
+  }
+  function onUndoApply() {
+    const id = undoId;
+    undoId = null;
+    clearTimeout(undoTimer);
+    encoder.undoEntry(id);
+  }
+
   // ── Popover « Voir le détail » (mono : préréglage du fichier ; multi : préréglage forcé) ──
   let detail = $state<{ x: number; y: number } | null>(null);
   function toggleDetail(e: MouseEvent) {
@@ -336,6 +387,14 @@
         <p class="text-subtext text-body">En attente d'analyse</p>
       {/if}
     </section>
+
+    <ConfigApplyBar
+      canApply={apply.ok}
+      reason={apply.reason}
+      loading={applying}
+      onApply={onApply}
+      onUndo={undoId !== null ? onUndoApply : null}
+    />
   </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">

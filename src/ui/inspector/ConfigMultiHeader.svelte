@@ -1,9 +1,8 @@
 <!--
   ConfigMultiHeader — en-tête de l'onglet Configuration en multi-sélection (lot C4a).
-  · Bandeau discret (Note du DS, non fermable) : l'application groupée arrive avec le bouton Appliquer (C4c).
   · Bandeau d'avertissement si des cibles ne sont plus modifiables (en cours / en file / terminées).
   · Compte de fichiers.
-  Réutilisable tel quel par C4b (Langues) et C4c (Appliquer) : seule la phrase du bandeau changera.
+  C4c-1 : bandeau « application à venir » retiré (le bouton Appliquer est en bas de l'onglet).
 -->
 <script lang="ts">
   import { Note } from "$components/base";
@@ -19,10 +18,6 @@
 </script>
 
 <div class="flex flex-col gap-2">
-  <Note>
-    Les modifications de Type et Préréglage seront applicables à la sélection quand le bouton Appliquer sera
-    disponible (Lot C4c).
-  </Note>
   {#if lockedText}
     <Note tone="warn">{lockedText}</Note>
   {/if}
