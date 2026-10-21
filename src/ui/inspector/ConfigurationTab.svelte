@@ -1,5 +1,6 @@
 <!--
-  ConfigurationTab — onglet « Configuration » de l'inspecteur (lot B3, mono).
+  ConfigurationTab — onglet « Configuration » de l'inspecteur.
+  Mono (lot B3, inchangé) :
   · Type de média : « Auto » + les 5 ProfileKey (PROFILE_LABELS), branché sur `profileOverrides.ts` ;
     écrit via les actions existantes `encoder.setContentKind` + `encoder.setAnimation` (mêmes que le menu
     contextuel : les règles automatiques sont rejouées si le préréglage n'a pas été choisi à la main).
@@ -8,21 +9,36 @@
   · Récapitulatif : `profileRecap(settings)` (même source que TrackPanel) sur le préréglage EFFECTIF.
   · États : non analysé → récap « En attente d'analyse » ; en file / en cours / terminé → selects désactivés
     (règles `canSetContentKind` / `canSetFilePreset` du store).
-  · Multi (≥ 2 cibles) : placeholder — vue agrégée au lot C.
+  Multi (≥ 2 cibles, lot C4a) : Type + Préréglage en « Conserver par fichier » / « Forcer », valeurs actuelles
+  agrégées (format « distincts » de C1), récapitulatif agrégé avec aperçu du brouillon.
+  ⚠ C4a N'ÉCRIT RIEN : le brouillon `pending` est local, perdu quand la sélection change (signature des
+  cibles) ou en retour mono. L'application viendra avec le bouton Appliquer (C4c).
+  Logique pure : $lib/inspector/configModel.
 -->
 <script lang="ts">
-  import { Badge, Button, Menu, Note } from "$components/base";
+  import { Badge, Button, Menu, Note, Segmented } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
   import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
   import { overridesFromProfileKey, profileSelectOptions } from "$lib/inspector/profileOverrides";
   import { resolveFilePreset } from "$lib/stores/encoding/filePreset";
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { profileRecap } from "$lib/stores/encoding/profileRecap";
+  import type { AppFile } from "$lib/stores/types";
+  import {
+    aggregatePresets, aggregateTypes, applyPendingToRecap, formatDistinct, hasPending, isAnalysed,
+    lockedSummary, lockedText, targetsSignature, type PendingConfig, type PreviewDeps, type TypeChoice,
+  } from "$lib/inspector/configModel";
+  import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
 
   const AUTO = "auto";
   const DEFAULT_PRESET = "";
   const TYPE_OPTIONS = profileSelectOptions();
+  const MODE_OPTIONS = [
+    { id: "keep", label: "Conserver par fichier" },
+    { id: "force", label: "Forcer" },
+  ] as const;
 
   const multi = $derived(inspector.targets.length > 1);
   const path = $derived(inspector.targets[0] ?? null);
@@ -85,13 +101,92 @@
     return encoder.encoding ? "Encodage en cours" : "";
   });
 
-  // ── Popover « Voir le détail » ──
+  // ── Multi (C4a) : fichiers ciblés, brouillon local, aperçu ──
+  const multiFiles = $derived.by<AppFile[]>(() => {
+    if (!multi) return [];
+    const byPath = new Map(encoder.files.map((f) => [f.path, f]));
+    return inspector.targets.flatMap((p) => byPath.get(p) ?? []);
+  });
+
+  // Le brouillon porte la signature de la sélection qui l'a créé : s'il ne correspond plus (cibles changées,
+  // retour en mono), `pending` redevient vide sans effet de bord.
+  const sig = $derived(targetsSignature(inspector.targets));
+  let draft = $state<{ sig: string; value: PendingConfig }>({ sig: "", value: {} });
+  const pending = $derived<PendingConfig>(multi && draft.sig === sig ? draft.value : {});
+  function setPending(next: PendingConfig) {
+    draft = { sig, value: next };
+  }
+
+  const knownPresetIds = $derived(new Set(presets.map((p) => p.id)));
+  const typeAgg = $derived(aggregateTypes(multiFiles));
+  const typeCurrent = $derived(formatDistinct(typeAgg.labels));
+  const presetAgg = $derived(
+    aggregatePresets(multiFiles, knownPresetIds, (id) =>
+      id ? (presets.find((p) => p.id === id)?.label ?? id) : "Par défaut",
+    ),
+  );
+  const presetCurrent = $derived(formatDistinct(presetAgg.labels));
+
+  const typeForced = $derived(pending.typeOverride !== undefined);
+  const presetForced = $derived(pending.presetOverride !== undefined);
+
+  function setTypeMode(forced: boolean) {
+    if (!forced) {
+      const { typeOverride: _t, ...rest } = pending;
+      setPending(rest);
+      return;
+    }
+    // Départ sur la valeur commune s'il y en a une, sinon « Auto ».
+    setPending({ ...pending, typeOverride: typeAgg.values.length === 1 ? typeAgg.values[0] : AUTO });
+  }
+  function onMultiType(e: Event) {
+    const v = (e.currentTarget as HTMLSelectElement).value;
+    const choice: TypeChoice | null = v === AUTO ? AUTO : isProfileKey(v) ? v : null;
+    if (choice) setPending({ ...pending, typeOverride: choice });
+  }
+
+  function setPresetMode(forced: boolean) {
+    if (!forced) {
+      const { presetOverride: _p, ...rest } = pending;
+      setPending(rest);
+      return;
+    }
+    setPending({ ...pending, presetOverride: presetAgg.values.length === 1 ? presetAgg.values[0] : null });
+  }
+  function onMultiPreset(e: Event) {
+    const v = (e.currentTarget as HTMLSelectElement).value;
+    setPending({ ...pending, presetOverride: v === DEFAULT_PRESET ? null : v });
+  }
+
+  // Lecture seule : aucune écriture dans les stores (autoPresetFor ne fait que calculer).
+  const previewDeps: PreviewDeps = {
+    recapFor: (id) => profileRecap(encoder.settingsFor(id)),
+    autoPresetFor: (streams, key) => prefs.autoPresetFor(streams, key),
+    canSetType: (f) => encoder.canSetContentKind(f),
+    canSetPreset: (f) => encoder.canSetFilePreset(f),
+  };
+  const analysedFiles = $derived(multiFiles.filter(isAnalysed));
+  const unanalysedCount = $derived(multiFiles.length - analysedFiles.length);
+  const previewing = $derived(hasPending(pending));
+  const multiRecap = $derived(
+    applyPendingToRecap(analysedFiles, pending, previewDeps).map((r) => ({ label: r.label, ...formatDistinct(r.values) })),
+  );
+
+  // ── Popover « Voir le détail » (mono : préréglage du fichier ; multi : préréglage forcé) ──
   let detail = $state<{ x: number; y: number } | null>(null);
   function toggleDetail(e: MouseEvent) {
     if (detail) { detail = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     detail = { x: r.left, y: r.bottom + 2 };
   }
+  const detailTitle = $derived.by(() => {
+    if (multi) {
+      const id = pending.presetOverride ?? null;
+      return id ? (presets.find((p) => p.id === id)?.label ?? id) : `Par défaut (${globalLabel})`;
+    }
+    return presetState.kind === "preset" ? presetState.preset.label : `Par défaut (${globalLabel})`;
+  });
+  const detailRows = $derived(multi ? profileRecap(encoder.settingsFor(pending.presetOverride ?? null)) : recap);
 </script>
 
 {#snippet row(label: string, value: string)}
@@ -102,8 +197,84 @@
 {/snippet}
 
 {#if multi}
-  <div class="flex h-full items-center justify-center p-4">
-    <p class="text-subtext text-meta">Vue multi-fichiers — Lot C</p>
+  <div class="flex flex-col gap-4 p-3">
+    <ConfigMultiHeader filesCount={multiFiles.length} lockedText={lockedText(lockedSummary(multiFiles))} />
+
+    <section class="flex flex-col gap-2">
+      <h3 class="text-subtext text-meta">Type de média</h3>
+      <Segmented
+        label="Type de média"
+        options={MODE_OPTIONS}
+        value={typeForced ? "force" : "keep"}
+        onchange={(id) => setTypeMode(id === "force")}
+      />
+      {#if typeForced}
+        <select
+          class="ctl-input ctl-input--sm w-full"
+          aria-label="Type de média imposé à la sélection"
+          value={pending.typeOverride}
+          onchange={onMultiType}
+        >
+          <option value={AUTO}>Auto (détection automatique)</option>
+          {#each TYPE_OPTIONS as o (o.value)}
+            <option value={o.value}>{o.label}</option>
+          {/each}
+        </select>
+      {/if}
+      <span class="min-w-0 truncate text-subtext text-meta" title={typeCurrent.title}>Actuels : {typeCurrent.text}</span>
+    </section>
+
+    <section class="flex flex-col gap-2">
+      <h3 class="text-subtext text-meta">Préréglage du fichier</h3>
+      <Segmented
+        label="Préréglage du fichier"
+        options={MODE_OPTIONS}
+        value={presetForced ? "force" : "keep"}
+        onchange={(id) => setPresetMode(id === "force")}
+      />
+      {#if presetForced}
+        <div class="flex items-center gap-2">
+          <select
+            class="ctl-input ctl-input--sm min-w-0 flex-1"
+            aria-label="Préréglage imposé à la sélection"
+            value={pending.presetOverride ?? DEFAULT_PRESET}
+            onchange={onMultiPreset}
+          >
+            <option value={DEFAULT_PRESET}>Par défaut ({globalLabel})</option>
+            {#each presets as p (p.id)}
+              <option value={p.id}>{p.label}</option>
+            {/each}
+          </select>
+          <Button size="sm" variant="secondary" aria-haspopup="menu" aria-expanded={!!detail} onclick={toggleDetail}>
+            Voir le détail
+          </Button>
+        </div>
+      {/if}
+      <span class="min-w-0 truncate text-subtext text-meta" title={presetCurrent.title}>Actuels : {presetCurrent.text}</span>
+    </section>
+
+    <section class="flex flex-col gap-2 border-t border-border pt-3">
+      <h3 class="text-subtext text-meta">Récapitulatif d'encodage (agrégé, lecture seule)</h3>
+      {#if previewing}
+        <Note>Aperçu avec modifications en attente</Note>
+      {/if}
+      {#if unanalysedCount > 0}
+        <Note>
+          {unanalysedCount} fichier{unanalysedCount > 1 ? "s" : ""} non analysé{unanalysedCount > 1 ? "s" : ""} :
+          absent{unanalysedCount > 1 ? "s" : ""} du récapitulatif.
+        </Note>
+      {/if}
+      {#if analysedFiles.length > 0}
+        {#each multiRecap as r (r.label)}
+          <div class="flex gap-3" title={r.title}>
+            <span class="w-24 shrink-0 text-subtext text-meta">{r.label}</span>
+            <span class="min-w-0 break-words text-text text-body select-text">{r.text}</span>
+          </div>
+        {/each}
+      {:else}
+        <p class="text-subtext text-body">En attente d'analyse</p>
+      {/if}
+    </section>
   </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">
@@ -158,15 +329,15 @@
       {/if}
     </section>
   </div>
+{/if}
 
-  {#if detail}
-    <Menu x={detail.x} y={detail.y} onclose={() => (detail = null)} label="Détail du préréglage" width={300} initialFocus="menu">
-      <div class="flex flex-col gap-2 p-3">
-        <span class="text-text text-body">{presetState.kind === "preset" ? presetState.preset.label : `Par défaut (${globalLabel})`}</span>
-        {#each recap as r (r.label)}
-          {@render row(r.label, r.value)}
-        {/each}
-      </div>
-    </Menu>
-  {/if}
+{#if detail}
+  <Menu x={detail.x} y={detail.y} onclose={() => (detail = null)} label="Détail du préréglage" width={300} initialFocus="menu">
+    <div class="flex flex-col gap-2 p-3">
+      <span class="text-text text-body">{detailTitle}</span>
+      {#each detailRows as r (r.label)}
+        {@render row(r.label, r.value)}
+      {/each}
+    </div>
+  </Menu>
 {/if}
