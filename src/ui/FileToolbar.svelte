@@ -36,6 +36,8 @@
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
 
   let dragging = $state(false);
+  // Largeur réelle du champ préréglage : remplace les @container (qui imposent une taille indépendante du contenu).
+  let presetW = $state(999);
   let scanning = $state(false);
   let scanFound = $state(0);
 
@@ -305,7 +307,7 @@
 
     <!-- Préréglage + sortie -->
     <div class="tb-settings">
-      <div class="preset-wrap">
+      <div class="preset-wrap" class:preset-narrow={presetW <= 96} bind:clientWidth={presetW}>
         <Popover positioning={{ placement: "bottom-start" }} onOpenChange={(d) => { if (!d.open) hideDetail(); }}>
           <Popover.Trigger
             disabled={encoder.encoding}
@@ -407,6 +409,7 @@
                     {/if}
                   </Popover.CloseTrigger>
                 {/each}
+                <div class="more-sep" aria-hidden="true"></div>
                 <Popover.CloseTrigger
                   onclick={openEncodingTab}
                   class="history-item preset-item preset-settings"
@@ -414,7 +417,7 @@
                 >
                   <SlidersHorizontal class="preset-item-icon" />
                   <span class="preset-item-text">
-                    <span class="preset-item-label">Réglages d'encodage…</span>
+                    <span class="preset-item-label">Ouvrir l'onglet Encodage…</span>
                     <span class="preset-item-hint">{settingsSummary.map((x) => x.val).join(" · ")}</span>
                   </span>
                 </Popover.CloseTrigger>
@@ -853,8 +856,10 @@
   .preset-wrap {
     display: flex;
     align-items: stretch;
-    flex: 0 1 300px;
+    /* Largeur selon le contenu (nom + Auto + « codec · CRF » entiers), plafonnée ; rétrécit seulement si la barre manque de place. */
+    flex: 0 1 auto;
     min-width: 110px;
+    max-width: 480px;
   }
   :global(.preset-trigger) {
     display: flex;
@@ -884,12 +889,11 @@
     cursor: not-allowed;
   }
   /* Champ étroit + icône personnalisée : l'icône suffit (le nom est dans l'infobulle). */
-  .preset-wrap { container-type: inline-size; }
-  @container (max-width: 96px) {
-    :global(.preset-trigger--icon) .preset-trigger-label,
-    :global(.preset-trigger--icon) .preset-auto-tag { display: none; }
-    :global(.preset-trigger--icon) { justify-content: center; }
-  }
+  .preset-narrow :global(.preset-trigger--icon .preset-trigger-label),
+  .preset-narrow :global(.preset-trigger--icon .preset-auto-tag) { display: none; }
+  .preset-narrow :global(.preset-trigger--icon) { justify-content: center; }
+  /* Manque de place : le détail « codec · CRF » rétrécit (ellipse) avant le nom. */
+  :global(.preset-trigger .preset-info.preset-info) { flex-shrink: 4; }
   .preset-trigger-label {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -964,11 +968,6 @@
     margin-top: 2px;
     border-top: 1px solid var(--color-border);
     padding-top: 4px;
-  }
-  :global(.preset-settings) {
-    margin-top: 2px;
-    border-top: 1px solid var(--color-border);
-    border-radius: 0 0 var(--r-ctl) var(--r-ctl);
   }
   :global(.preset-settings .preset-item-hint) { max-width: 150px; }
   .preset-item-label {
@@ -1080,7 +1079,7 @@
   :global(.out-trigger:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   /* Sortie : nom du dossier + chemin parent atténué */
-  :global(.out-trigger) { flex: 0 1 300px; min-width: 120px; }
+  :global(.out-trigger) { flex: 0 1 auto; min-width: 120px; max-width: 440px; }
   :global(.out-icon) { color: var(--color-subtext); }
   :global(.out-text) { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; overflow: hidden; }
   :global(.out-name) { font-weight: 500; flex-shrink: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
@@ -1110,8 +1109,8 @@
     .tb-wide {
       padding: 0 6px;
     }
-    .preset-wrap { flex-basis: 140px; min-width: 70px; }
-    :global(.out-trigger) { flex-basis: 200px; min-width: 90px; }
+    .preset-wrap { max-width: 240px; min-width: 70px; }
+    :global(.out-trigger) { max-width: 240px; min-width: 90px; }
   }
 
   /* ── History popover ─────────────────────────── */

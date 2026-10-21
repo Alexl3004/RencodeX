@@ -1,7 +1,7 @@
 <!--
   PresetInfoSegment — « H.265 · CRF 22 » à droite du sélecteur de préréglage (lot D1). LECTURE SEULE.
   Rendu À L'INTÉRIEUR du déclencheur du popover existant : un clic ouvre donc le même popover que le sélecteur
-  (aucun second chemin d'édition, aucun handler propre). Masqué quand la case du préréglage devient étroite.
+  (aucun second chemin d'édition, aucun handler propre). Largeur selon le contenu ; ne rétrécit (ellipse) que si la barre manque de place.
 -->
 <script lang="ts">
   interface Props {
@@ -27,9 +27,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  /* Case étroite : le nom prime sur le détail. */
-  @container (max-width: 230px) {
-    .preset-info { display: none; }
   }
 </style>
