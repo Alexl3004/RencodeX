@@ -37,6 +37,8 @@
   } from "$lib/inspector/configModel";
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
+  import ConfigSection from "./ConfigSection.svelte";
+  import ConfigRow from "./ConfigRow.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
   import { tick, onDestroy } from "svelte";
@@ -308,18 +310,14 @@
 </script>
 
 {#snippet row(label: string, value: string)}
-  <div class="flex gap-3">
-    <span class="w-24 shrink-0 text-subtext text-meta">{label}</span>
-    <span class="min-w-0 break-words text-text text-body select-text">{value}</span>
-  </div>
+  <ConfigRow {label} {value} />
 {/snippet}
 
 {#if multi}
-  <div class="flex flex-col gap-4 p-3">
+  <div class="flex flex-col">
     <ConfigMultiHeader filesCount={multiFiles.length} lockedText={lockedText(lockedSummary(multiFiles))} />
 
-    <section class="flex flex-col gap-2">
-      <h3 class="text-subtext text-meta">Type de média</h3>
+    <ConfigSection title="Type de média">
       <Segmented
         label="Type de média"
         options={MODE_OPTIONS}
@@ -341,10 +339,9 @@
         </select>
       {/if}
       <span class="min-w-0 truncate text-subtext text-meta" title={typeCurrent.title}>Actuels : {typeCurrent.text}</span>
-    </section>
+    </ConfigSection>
 
-    <section class="flex flex-col gap-2">
-      <h3 class="text-subtext text-meta">Préréglage du fichier</h3>
+    <ConfigSection title="Préréglage du fichier">
       <Segmented
         label="Préréglage du fichier"
         options={MODE_OPTIONS}
@@ -370,7 +367,7 @@
         </div>
       {/if}
       <span class="min-w-0 truncate text-subtext text-meta" title={presetCurrent.title}>Actuels : {presetCurrent.text}</span>
-    </section>
+    </ConfigSection>
 
     <ConfigLangsBlock
       mode={langsForced ? "force" : "keep"}
@@ -393,34 +390,34 @@
       {langName}
     />
 
-    <section class="flex flex-col gap-2 border-t border-border pt-3">
-      <h3 class="text-subtext text-meta">Récapitulatif d'encodage (agrégé, lecture seule)</h3>
-      {#if previewing}
-        <Note>Aperçu avec modifications en attente</Note>
-      {/if}
-      {#if unanalysedCount > 0}
-        <Note>
-          {unanalysedCount} fichier{unanalysedCount > 1 ? "s" : ""} non analysé{unanalysedCount > 1 ? "s" : ""} :
-          absent{unanalysedCount > 1 ? "s" : ""} du récapitulatif.
-        </Note>
+    <ConfigSection title="Récapitulatif d'encodage (agrégé, lecture seule)" flush>
+      {#if previewing || unanalysedCount > 0}
+        <div class="flex flex-col gap-2 px-3 py-2">
+          {#if previewing}
+            <Note>Aperçu avec modifications en attente</Note>
+          {/if}
+          {#if unanalysedCount > 0}
+            <Note>
+              {unanalysedCount} fichier{unanalysedCount > 1 ? "s" : ""} non analysé{unanalysedCount > 1 ? "s" : ""} :
+              absent{unanalysedCount > 1 ? "s" : ""} du récapitulatif.
+            </Note>
+          {/if}
+        </div>
       {/if}
       {#if analysedFiles.length > 0}
         {#each multiRecap as r (r.label)}
-          <div class="flex gap-3" title={r.title}>
-            <span class="w-24 shrink-0 text-subtext text-meta">{r.label}</span>
-            <span class="min-w-0 break-words text-text text-body select-text">{r.text}</span>
-          </div>
+          <ConfigRow label={r.label} value={r.text} title={r.title} />
         {/each}
       {:else}
-        <p class="text-subtext text-body">En attente d'analyse</p>
+        <p class="px-3 py-2 text-subtext text-body">En attente d'analyse</p>
       {/if}
-    </section>
+    </ConfigSection>
 
     {#if apply.ok && apply.warning}
-      <p class="text-right text-subtext text-meta">{apply.warning}</p>
+      <ConfigSection><p class="text-right text-subtext text-meta">{apply.warning}</p></ConfigSection>
     {/if}
     {#if reportShown}
-      <Note tone="warn">
+      <ConfigSection><Note tone="warn">
         <span class="flex items-center justify-between gap-2">
           <span>
             {reportShown.applied.length} appliqué{reportShown.applied.length > 1 ? "s" : ""}
@@ -429,7 +426,7 @@
           </span>
           <Button size="sm" variant="secondary" aria-haspopup="menu" aria-expanded={!!reportMenu} onclick={openReport}>Voir le détail</Button>
         </span>
-      </Note>
+      </Note></ConfigSection>
     {/if}
     <ConfigApplyBar
       canApply={apply.ok}
@@ -444,13 +441,12 @@
     <p class="text-subtext text-meta">Fichier non chargé</p>
   </div>
 {:else}
-  <div class="flex flex-col gap-4 p-3">
+  <div class="flex flex-col">
     {#if (typeLocked || presetLocked) && lockReason}
-      <Note>{lockReason} : la configuration n'est plus modifiable.</Note>
+      <ConfigSection><Note>{lockReason} : la configuration n'est plus modifiable.</Note></ConfigSection>
     {/if}
 
-    <section class="flex flex-col gap-1">
-      <label for="insp-cfg-type" class="text-subtext text-meta">Type de média</label>
+    <ConfigSection title="Type de média" labelFor="insp-cfg-type">
       <select id="insp-cfg-type" class="ctl-input ctl-input--sm w-full" value={typeValue} disabled={typeLocked} onchange={onType}>
         <option value={AUTO}>Auto ({PROFILE_LABELS[autoKey]})</option>
         {#each TYPE_OPTIONS as o (o.value)}
@@ -460,10 +456,9 @@
       <span class="text-subtext text-meta">
         {hasOverride ? `Détecté automatiquement : ${PROFILE_LABELS[autoKey]}` : "Automatique"}
       </span>
-    </section>
+    </ConfigSection>
 
-    <section class="flex flex-col gap-1">
-      <label for="insp-cfg-preset" class="text-subtext text-meta">Préréglage du fichier</label>
+    <ConfigSection title="Préréglage du fichier" labelFor="insp-cfg-preset">
       <div class="flex items-center gap-2">
         <select id="insp-cfg-preset" class="ctl-input ctl-input--sm min-w-0 flex-1" value={presetValue} disabled={presetLocked} onchange={onPreset}>
           <option value={DEFAULT_PRESET}>Par défaut ({globalLabel})</option>
@@ -479,18 +474,17 @@
       {#if presetState.kind === "missing"}
         <Note tone="warn">Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.</Note>
       {/if}
-    </section>
+    </ConfigSection>
 
-    <section class="flex flex-col gap-2">
-      <h3 class="text-subtext text-meta">Récapitulatif d'encodage</h3>
+    <ConfigSection title="Récapitulatif d'encodage" flush>
       {#if analysed}
         {#each recap as r (r.label)}
           {@render row(r.label, r.value)}
         {/each}
       {:else}
-        <p class="text-subtext text-body">En attente d'analyse</p>
+        <p class="px-3 py-2 text-subtext text-body">En attente d'analyse</p>
       {/if}
-    </section>
+    </ConfigSection>
   </div>
 {/if}
 

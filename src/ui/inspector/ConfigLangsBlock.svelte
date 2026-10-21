@@ -8,6 +8,8 @@
   Aucune écriture : tout remonte par callbacks vers le brouillon de ConfigurationTab.
 -->
 <script lang="ts">
+  import ConfigSection from "./ConfigSection.svelte";
+  import ConfigRow from "./ConfigRow.svelte";
   import { Button, Note, Segmented } from "$components/base";
   import LangChip from "./LangChip.svelte";
   import {
@@ -87,10 +89,7 @@
 
 {#snippet keepLine(title: string, kind: LangKind)}
   {@const s = langsSummary(groups[kind].agg, groups[kind].noTrack)}
-  <div class="flex gap-3" title={s.title}>
-    <span class="w-24 shrink-0 text-subtext text-meta">{title}</span>
-    <span class={["min-w-0 break-words text-body select-text", s.muted ? "text-subtext" : "text-text"]}>{s.text}</span>
-  </div>
+  <ConfigRow label={title} value={s.text} title={s.title} muted={s.muted} />
 {/snippet}
 
 {#snippet forceGroup(kind: LangKind)}
@@ -150,17 +149,18 @@
   </div>
 {/snippet}
 
-<section class="flex flex-col gap-2">
-  <h3 class="text-subtext text-meta">Langues à conserver</h3>
-  <Segmented label="Langues à conserver" options={MODE_OPTIONS} value={mode} onchange={(id) => onModeChange(id)} />
+<ConfigSection title="Langues à conserver" flush>
+  <div class="px-3 py-2">
+    <Segmented label="Langues à conserver" options={MODE_OPTIONS} value={mode} onchange={(id) => onModeChange(id)} />
+  </div>
 
   {#if mode === "keep"}
     {@render keepLine("Audio", "audio")}
     {@render keepLine("Sous-titres", "subtitle")}
   {:else}
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-4 px-3 pb-3">
       {@render forceGroup("audio")}
       {@render forceGroup("subtitle")}
     </div>
   {/if}
-</section>
+</ConfigSection>

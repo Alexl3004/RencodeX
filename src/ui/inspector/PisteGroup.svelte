@@ -43,8 +43,8 @@
   const bodyId = $derived(`groupe-${file.path}`.replace(/\s+/g, "_"));
 </script>
 
-<section class="rounded-card border border-border bg-panel" bind:clientWidth={width} aria-label={file.filename}>
-  <div class="flex items-center gap-1">
+<section class="grp" bind:clientWidth={width} aria-label={file.filename}>
+  <div class="grp-head">
     <Button
       variant="ghost"
       size="sm"
@@ -82,8 +82,15 @@
   </div>
 
   {#if expanded}
-    <div id={bodyId} class="flex flex-col border-t border-border" transition:slide={{ duration: motionMs(120) }}>
+    <div id={bodyId} class="flex flex-col" transition:slide={{ duration: motionMs(120) }}>
       <PisteTable {tracks} {mode} {before} {warningsOf} label={`Pistes de ${file.filename}`} />
     </div>
   {/if}
 </section>
+
+<style>
+  /* Groupe par fichier : même gabarit que les sections de l'onglet Commande (pleine largeur, filet fin). */
+  .grp { border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .grp-head { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4) 0 var(--sp-3); background: var(--color-panel); min-height: 40px; }
+  .grp-head :global(.btn) { border-radius: 0; }
+</style>

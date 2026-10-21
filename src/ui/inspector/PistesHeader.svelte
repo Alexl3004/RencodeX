@@ -77,7 +77,7 @@
   function openFilter(e: MouseEvent) {
     if (menu) { menu = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    menu = { x: r.left, y: r.bottom + 2 };
+    menu = { x: r.right, y: r.bottom + 2 };
   }
 
   const toggled = <T,>(list: readonly T[] | undefined, v: T): T[] | undefined => {
@@ -162,7 +162,7 @@
 </style>
 
 {#if menu}
-  <Menu x={menu.x} y={menu.y} label="Filtrer les pistes" onclose={() => (menu = null)}>
+  <Menu x={menu.x} y={menu.y} alignEnd label="Filtrer les pistes" onclose={() => (menu = null)}>
     {#each KINDS as k (k.id)}
       {@const on = filter.kinds?.includes(k.id) ?? false}
       <MenuItem aria-checked={on} onclick={() => toggleKind(k.id)}>

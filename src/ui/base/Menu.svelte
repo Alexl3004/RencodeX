@@ -43,6 +43,8 @@
     /** Focus à l'ouverture : la 1re entrée, ou le menu seul (aucune entrée mise en avant). */
     initialFocus?: "first" | "menu";
     class?: string;
+    /** Ancre (x) = bord DROIT du menu au lieu du bord gauche : le menu s'ouvre vers la gauche (déclencheur en bord de fenêtre). */
+    alignEnd?: boolean;
     children: Snippet;
   }
 
@@ -61,8 +63,16 @@
     width,
     initialFocus = "first",
     class: cls = "",
+    alignEnd = false,
     children,
   }: Props = $props();
+
+  // Monté sur <body> : un ancêtre transformé / rogné (panneau d'inspecteur animé, `overflow: auto`) ne peut
+  // ni décaler le menu (position: fixed) ni faire apparaître une barre de défilement horizontale.
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy() { node.remove(); } };
+  }
 
   let menuEl = $state<HTMLDivElement | null>(null);
   let flyEl = $state<HTMLDivElement | null>(null);
@@ -79,7 +89,7 @@
     if (!menuEl) return;
     const w = menuEl.offsetWidth;
     const h = menuEl.offsetHeight; // déjà plafonné par max-height (CSS)
-    let left = x;
+    let left = alignEnd ? x - w : x;
     let top = y;
     if (left + w + MARGIN > window.innerWidth) left = window.innerWidth - w - MARGIN;
     if (top + h + MARGIN > window.innerHeight) top = window.innerHeight - h - MARGIN;
@@ -263,6 +273,7 @@
 <!-- Fond transparent : un clic (ou clic droit) en dehors ferme, comme un menu Windows. -->
 <div
   class="menu-backdrop"
+  use:portal
   role="presentation"
   onclick={onclose}
   oncontextmenu={(e) => {
@@ -273,6 +284,7 @@
 
 <div
   bind:this={menuEl}
+  use:portal
   class={["menu", padded && "menu--padded", width === undefined && "menu--auto", cls]}
   style:width={width !== undefined ? `${width}px` : undefined}
   style:left="{x}px"
@@ -292,6 +304,7 @@
 {#if sub && fly}
   <div
     bind:this={flyEl}
+    use:portal
     class={["menu menu-fly", flyPadded && "menu--padded", flyRole === "menu" && "menu--auto", flyClass]}
     style="left:0; top:0; visibility:hidden;"
     role={flyRole}

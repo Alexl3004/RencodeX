@@ -29,8 +29,8 @@
   const bodyId = $derived(`chapitres-${file.path}`.replace(/\s+/g, "_"));
 </script>
 
-<section class="rounded-card border border-border bg-panel" bind:clientWidth={width} aria-label={file.filename}>
-  <div class="flex items-center gap-1">
+<section class="grp" bind:clientWidth={width} aria-label={file.filename}>
+  <div class="grp-head">
     {#snippet title()}
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-body" title={file.filename}>{file.filename}</span>
@@ -76,9 +76,9 @@
   </div>
 
   {#if empty}
-    <p class="m-0 border-t border-border py-3 text-center text-meta text-subtext">Aucun chapitre pour ce fichier</p>
+    <p class="m-0 px-3 py-3 text-center text-meta text-subtext">Aucun chapitre pour ce fichier</p>
   {:else if expanded}
-    <ol id={bodyId} class="m-0 flex list-none flex-col gap-1 border-t border-border p-2" transition:slide={{ duration: motionMs(120) }}>
+    <ol id={bodyId} class="m-0 flex list-none flex-col gap-1 px-3 py-2" transition:slide={{ duration: motionMs(120) }}>
       {#each chapters as c (c.num)}
         <li class="flex items-baseline gap-2 text-body">
           <span class="w-5 shrink-0 text-right text-subtext text-meta tabular-nums">{c.num}</span>
@@ -89,3 +89,10 @@
     </ol>
   {/if}
 </section>
+
+<style>
+  /* Groupe par fichier : même gabarit que les sections de l'onglet Commande (pleine largeur, filet fin). */
+  .grp { border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .grp-head { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4) 0 var(--sp-3); background: var(--color-panel); min-height: 40px; }
+  .grp-head :global(.btn) { border-radius: 0; }
+</style>

@@ -17,11 +17,19 @@
   let { filesCount, lockedText = "" }: Props = $props();
 </script>
 
-<div class="flex flex-col gap-2">
+<div class="hdr">
   {#if lockedText}
     <Note tone="warn">{lockedText}</Note>
   {/if}
-  <p class="border-t border-border pt-2 text-text text-body">
+  <p class="m-0 text-text text-body">
     {filesCount} fichier{filesCount > 1 ? "s" : ""} sélectionné{filesCount > 1 ? "s" : ""}
   </p>
 </div>
+
+<style>
+  /* Même barre que l'en-tête des autres onglets (Infos : `.ibar`). */
+  .hdr {
+    display: flex; flex-direction: column; gap: var(--sp-3);
+    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
+  }
+</style>

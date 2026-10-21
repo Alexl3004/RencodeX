@@ -21,7 +21,7 @@
   let { canApply, reason = "", loading = false, onApply, onUndo = null }: Props = $props();
 </script>
 
-<div class="flex items-center justify-end gap-2 border-t border-border pt-3">
+<div class="flex items-center justify-end gap-2 px-3 py-2">
   {#if onUndo}
     <Button size="sm" variant="ghost" onclick={onUndo}>Annuler</Button>
   {/if}

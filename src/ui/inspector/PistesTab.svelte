@@ -205,7 +205,7 @@
 </script>
 
 {#if multi}
-  <div class="flex flex-col gap-2 p-2">
+  <div class="flex flex-col">
     <PistesHeader
       {mode}
       onModeChange={(m) => (mode = m)}
@@ -246,7 +246,7 @@
 {:else if file && ctx && views && agg}
   <div>
     {#if resultSummaryKind(file)}
-      <div class="p-2"><ResultSummary {file} /></div>
+      <div class="p-3"><ResultSummary {file} /></div>
     {:else}
       <div class="flex flex-col">
         <PistesHeader
@@ -266,7 +266,7 @@
         />
 
         {#if focusIndex !== null}
-          <div class="flex items-center gap-2 px-3 pb-2">
+          <div class="flex items-center gap-2 border-b border-border px-3 py-2">
             <Badge tone="muted">Piste #{focusIndex} seulement</Badge>
             <Button size="sm" variant="ghost" onclick={() => inspector.clearTrackFilter()}>
               <X size={12} aria-hidden="true" /> Tout afficher

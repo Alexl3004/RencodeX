@@ -152,8 +152,8 @@
 </script>
 
 {#if multi}
-  <div class="flex flex-col gap-2 p-2" bind:clientWidth={multiWidth}>
-    <header class="flex items-center justify-between gap-2">
+  <div class="flex flex-col" bind:clientWidth={multiWidth}>
+    <header class="ibar">
       <span class="min-w-0 truncate text-subtext text-meta" title={chaptersSummary(multiAgg)}>{chaptersSummary(multiAgg)}</span>
       <span class="flex shrink-0 items-center gap-1">
         <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={() => setAllGroups(true)}>
@@ -179,8 +179,8 @@
     <p class="text-subtext text-meta">Fichier non chargé</p>
   </div>
 {:else}
-  <div class="flex flex-col gap-2 p-3">
-    <div class="flex flex-wrap items-center gap-2">
+  <div class="flex flex-col">
+    <div class="ibar ibar--wrap">
       <span class="text-text text-body">Chapitres</span>
       <Badge tone="muted" pill>{rows.length}</Badge>
       {#if edited}<Badge tone="muted">édités</Badge>{/if}
@@ -203,7 +203,7 @@
     </div>
 
     {#if confirmReload}
-      <div class="flex flex-wrap items-center gap-2 rounded-ctl bg-panel p-2" role="alertdialog" aria-label="Confirmer le rechargement">
+      <div class="flex flex-wrap items-center gap-2 border-b border-border bg-panel px-3 py-2" role="alertdialog" aria-label="Confirmer le rechargement">
         <span class="min-w-0 flex-1 text-text text-meta">Abandonner les modifications et revenir aux chapitres du fichier ?</span>
         <Button size="sm" variant="danger" onclick={reload}>Recharger</Button>
         <Button size="sm" variant="secondary" onclick={() => (confirmReload = false)}>Annuler</Button>
@@ -211,17 +211,21 @@
     {/if}
 
     {#if undoHint}
-      <div class="flex items-center gap-2 rounded-ctl bg-panel p-2" role="status">
+      <div class="flex items-center gap-2 border-b border-border bg-panel px-3 py-2" role="status">
         <span class="min-w-0 flex-1 text-text text-meta">Chapitre supprimé</span>
         <Button size="sm" variant="secondary" onclick={undoRemove}>Annuler</Button>
       </div>
     {/if}
 
-    {#if !editable}
-      <Note>Chapitres en lecture seule : le fichier n'est pas à l'état « prêt ».</Note>
-    {/if}
-    {#if !chaptersKept}
-      <Note tone="warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</Note>
+    {#if !editable || !chaptersKept}
+      <div class="flex flex-col gap-2 border-b border-border px-3 py-2">
+        {#if !editable}
+          <Note>Chapitres en lecture seule : le fichier n'est pas à l'état « prêt ».</Note>
+        {/if}
+        {#if !chaptersKept}
+          <Note tone="warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</Note>
+        {/if}
+      </div>
     {/if}
 
     {#if rows.length === 0}
@@ -232,9 +236,9 @@
         </Button>
       </div>
     {:else}
-      <ol class="flex flex-col gap-1">
+      <ol class="m-0 flex list-none flex-col p-0">
         {#each rows as c, i (i)}
-          <li class="group flex items-center gap-2 text-body">
+          <li class="group crow flex items-center gap-2 text-body">
             <span class="w-5 shrink-0 text-right text-subtext text-meta tabular-nums">{String(i + 1).padStart(2, "0")}</span>
             <ChapterTimeEdit secs={c.start_secs} {editable} oninvalid={badTimecode} onsave={(t) => shift(i, t)} />
             <span class="flex min-w-0 flex-1">
@@ -269,8 +273,19 @@
         {/each}
       </ol>
       {#if editable}
-        <p class="text-subtext text-meta">Double-clic sur un titre pour le renommer, sur un timecode pour décaler le début.</p>
+        <p class="m-0 px-3 py-2 text-subtext text-meta">Double-clic sur un titre pour le renommer, sur un timecode pour décaler le début.</p>
       {/if}
     {/if}
   </div>
 {/if}
+
+<style>
+  /* Barre d'en-tête : même gabarit que les onglets Infos / Commande / Pistes. */
+  .ibar {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
+    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
+  }
+  .ibar--wrap { flex-wrap: wrap; justify-content: flex-start; }
+  /* Lignes de chapitre : filet fin entre chaque ligne, comme les lignes de l'onglet Infos. */
+  .crow { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+</style>
