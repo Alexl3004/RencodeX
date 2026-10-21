@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { appliedFields, applyConfig, canApply, hasApplicableChanges, type ConfigApplyActions } from "$lib/inspector/configApply";
+import { appliedFields, applyConfig, canApply, hasApplicableChanges, signatureOf, type ConfigApplyActions } from "$lib/inspector/configApply";
 import type { AppFile } from "$lib/stores/types";
 
 const f = (path: string, status: AppFile["status"] = "ready"): AppFile =>
@@ -30,17 +30,34 @@ describe("canApply", () => {
     expect(r.ok).toBe(false);
     expect(r.reason).toBe("Aucune modification à appliquer");
   });
-  it("en cours / en file", () => {
-    const r = canApply([f("a", "encoding"), f("b", "queued"), f("c")], p);
-    expect(r).toMatchObject({ ok: false, countEncoding: 2, reason: "2 fichiers en cours d'encodage — attendez la fin" });
+  it("tous en cours / en file → refus", () => {
+    const r = canApply([f("a", "encoding"), f("b", "queued")], p);
+    expect(r).toMatchObject({ ok: false, countEncoding: 2, countEligible: 0, reason: "2 fichiers en cours d'encodage — attendez la fin" });
   });
-  it("singulier", () => expect(canApply([f("a", "encoding")], p).reason).toBe("1 fichier en cours d'encodage — attendez la fin"));
+  it("partiel : 2 éligibles sur 5 → ok + avertissement", () => {
+    const r = canApply([f("a"), f("b"), f("c", "encoding"), f("d", "queued"), f("e", "done")], p);
+    expect(r).toMatchObject({ ok: true, countEligible: 2, countSkipped: 3, countEncoding: 2, countTerminated: 1, warning: "3 fichiers seront ignorés" });
+  });
+  it("partiel : singulier", () =>
+    expect(canApply([f("a"), f("b", "done")], p).warning).toBe("1 fichier sera ignoré"));
+  it("aucun avertissement si tous éligibles", () => expect(canApply([f("a")], p).warning).toBeUndefined());
+  it("non analysé : ignoré sauf si le brouillon ne contient que le préréglage", () => {
+    expect(canApply([f("a", "pending")], p)).toMatchObject({ ok: false, countInvalid: 1, reason: "1 fichier non analysé — attendez l'analyse" });
+    expect(canApply([f("a", "analysing")], { presetOverride: "x" }).ok).toBe(true);
+  });
   it("terminés", () => {
     const r = canApply([f("a", "done"), f("b", "done")], p);
     expect(r).toMatchObject({ ok: false, countTerminated: 2, reason: "2 fichiers terminés — non modifiables" });
   });
-  it("encodage prioritaire sur terminés", () =>
-    expect(canApply([f("a", "done"), f("b", "encoding")], p).countEncoding).toBe(1));
+  it("encodage prioritaire sur terminés dans le message", () =>
+    expect(canApply([f("a", "done"), f("b", "encoding")], p).reason).toMatch(/en cours d'encodage/));
+});
+
+describe("signatureOf", () => {
+  it("stable à ordre identique, différente si l'ordre change", () => {
+    expect(signatureOf([f("a"), f("b")])).toBe(signatureOf([f("a"), f("b")]));
+    expect(signatureOf([f("a"), f("b")])).not.toBe(signatureOf([f("b"), f("a")]));
+  });
 });
 
 const mockActions = (audioOverrides: ConfigApplyActions["audioOverrides"] = {}) => ({
@@ -129,6 +146,19 @@ describe("applyConfig", () => {
     applyConfig([withStreams("a")], { typeOverride: "movie", presetOverride: "x", langsOverride: { audio: ["fre"], subs: [] }, undAudioLang: "fre" }, a);
     expect(order).toEqual(["kind", "anim", "preset", "langs", "und", "und", "und"]);
   });
+  it("ignorés : triés avant écriture, non touchés", () => {
+    const a = mockActions();
+    const r = applyConfig([f("a"), f("b", "encoding"), f("c", "done"), f("d")], { presetOverride: "x" }, a);
+    expect(r.applied.map((x) => x.path)).toEqual(["a", "d"]);
+    expect(r.skipped.map((x) => [x.file.path, x.reason])).toEqual([["b", "encoding"], ["c", "terminated"]]);
+    expect(a.setFilePreset.mock.calls.map((c) => c[0][0])).toEqual(["a", "d"]);
+  });
+  it("UND doublon : assigné quand même (fre déjà présent)", () => {
+    const a = mockActions();
+    const r = applyConfig([withStreams("a")], { undAudioLang: "fre" }, a); // piste 1 = fre, 2/3/4 = und
+    expect(a.setAudioOverride).toHaveBeenCalledWith("a", 2, "fre");
+    expect(r.failed).toHaveLength(0);
+  });
   it("erreur partielle : les autres fichiers continuent", () => {
     const a = mockActions();
     a.setFilePreset.mockImplementation((p: string[]) => { if (p[0] === "b") throw new Error("boom"); });
@@ -136,6 +166,8 @@ describe("applyConfig", () => {
     expect(r.applied.map((x) => x.path)).toEqual(["a", "c"]);
     expect(r.failed).toHaveLength(1);
     expect(r.failed[0].file.path).toBe("b");
+    expect(r.failed[0].error).toBe("boom");
+    expect(r.skipped).toHaveLength(0);
   });
 });
 

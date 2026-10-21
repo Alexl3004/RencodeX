@@ -38,8 +38,9 @@
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
+  import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
   import { tick, onDestroy } from "svelte";
-  import { appliedFields, applyConfig, canApply as checkCanApply } from "$lib/inspector/configApply";
+  import { appliedFields, applyConfig, canApply as checkCanApply, signatureOf, type ApplyResult } from "$lib/inspector/configApply";
   import { filesLabel } from "$lib/stores/files/sessionHistory";
   import { LANG_NAMES } from "$lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "$components/menus/fileContext/contextHelpers";
@@ -228,24 +229,48 @@
   // L'annulation proposée concerne la sélection qui l'a produite.
   $effect(() => { sig; clearTimeout(undoTimer); undoId = null; });
 
+  // Dernier rapport (ignorés / échecs), propre à la sélection qui l'a produit ; vidé si elle change.
+  let report = $state<{ sig: string; result: ApplyResult } | null>(null);
+  const reportShown = $derived(report && report.sig === signatureOf(multiFiles) ? report.result : null);
+  let reportMenu = $state<{ x: number; y: number } | null>(null);
+  $effect(() => { sig; report = null; reportMenu = null; });
+  function openReport(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    reportMenu = { x: r.left, y: r.bottom + 2 };
+  }
+
+  // Le brouillon est lié à la signature (`draft.sig`), pas à un watcher : aucun reset n'a lieu pendant l'écriture
+  // (synchrone). On compare seulement la signature avant/après pour ne pas vider le brouillon d'une AUTRE sélection.
   async function onApply() {
     if (applying || !apply.ok) return;
     const startSig = sig;
+    const startKey = signatureOf(multiFiles);
     const targets = multiFiles;
     const snapshotPending = pending;
     applying = true;
+    reportMenu = null;
+    report = null;
     await tick(); // laisse le libellé « Application… » se peindre
     try {
       // UNE entrée d'historique, AVANT toute écriture (null si l'historique est inactif : fichiers non analysés…).
+      // Elle porte l'état de TOUS les fichiers d'avant : annuler défait aussi les réussites d'un lot partiel.
       const id = encoder.recordHistory(`Configuration de ${filesLabel(targets.length)}`);
       const r = applyConfig(targets, snapshotPending, encoder);
       const n = r.applied.length;
-      if (r.failed.length > 0) {
-        const detail = r.failed.map((x) => `${x.file.filename} : ${x.error instanceof Error ? x.error.message : String(x.error)}`).join("\n");
-        encoder.log(`${n} appliqué${n > 1 ? "s" : ""}, ${r.failed.length} en échec`, "warn", detail);
+      const m = r.skipped.length;
+      const k = r.failed.length;
+      if (k > 0 || m > 0) report = { sig: startKey, result: r };
+      if (k > 0) {
+        const detail = r.failed.map((x) => `${x.file.filename} : ${x.error}`).join("\n");
+        encoder.log(`${n} appliqué${n > 1 ? "s" : ""} · ${k} en échec`, "error", detail);
+        undoId = id; // pas de rollback automatique : l'undo défait le lot entier
+        clearTimeout(undoTimer);
+        if (id !== null) undoTimer = setTimeout(() => (undoId = null), UNDO_HINT_MS);
         return; // brouillon conservé : l'utilisateur peut réessayer
       }
-      encoder.log(`${filesLabel(n)} : ${appliedFields(snapshotPending).join(", ")} mis à jour`, "success");
+      const fields = appliedFields(snapshotPending).join(", ");
+      if (m > 0) encoder.log(`${n} appliqué${n > 1 ? "s" : ""} · ${m} ignoré${m > 1 ? "s" : ""}`, "warn", r.skipped.map((x) => `${x.file.filename} : ${x.reason}`).join("\n"));
+      else encoder.log(`${filesLabel(n)} : ${fields} mis à jour`, "success");
       if (sig === startSig) {
         setPending({});
         undoId = id;
@@ -388,6 +413,21 @@
       {/if}
     </section>
 
+    {#if apply.ok && apply.warning}
+      <p class="text-right text-subtext text-meta">{apply.warning}</p>
+    {/if}
+    {#if reportShown}
+      <Note tone="warn">
+        <span class="flex items-center justify-between gap-2">
+          <span>
+            {reportShown.applied.length} appliqué{reportShown.applied.length > 1 ? "s" : ""}
+            {#if reportShown.skipped.length}· {reportShown.skipped.length} ignoré{reportShown.skipped.length > 1 ? "s" : ""}{/if}
+            {#if reportShown.failed.length}· {reportShown.failed.length} en échec{/if}
+          </span>
+          <Button size="sm" variant="secondary" aria-haspopup="menu" aria-expanded={!!reportMenu} onclick={openReport}>Voir le détail</Button>
+        </span>
+      </Note>
+    {/if}
     <ConfigApplyBar
       canApply={apply.ok}
       reason={apply.reason}
@@ -449,6 +489,10 @@
       {/if}
     </section>
   </div>
+{/if}
+
+{#if reportMenu && reportShown}
+  <ConfigApplyDetails x={reportMenu.x} y={reportMenu.y} result={reportShown} onclose={() => (reportMenu = null)} />
 {/if}
 
 {#if detail}

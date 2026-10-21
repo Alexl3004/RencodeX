@@ -53,50 +53,83 @@ export function appliedFields(pending: PendingConfig): string[] {
   return out;
 }
 
+export type SkipReason = "encoding" | "terminated" | "invalid";
+
 export interface CanApplyResult {
   ok: boolean;
   /** Raison du refus (infobulle du bouton) ; absente si ok. */
   reason?: string;
+  /** Application partielle possible : « N fichiers seront ignorés » (affiché à côté du bouton). */
+  warning?: string;
   countEncoding: number;
   countTerminated: number;
+  countInvalid: number;
+  countEligible: number;
+  countSkipped: number;
 }
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 
+/** Signature de la sélection : ordre + chemins (stable pour une même sélection). */
+export function signatureOf(files: readonly AppFile[]): string {
+  return files.map((f) => f.path).join("|");
+}
+
+const RETIRED = (s: AppFile["status"]) => s === "pending" || s === "analysing";
+/** Hors préréglage, rien ne s'écrit sur un fichier non analysé (le store refuse le Type ; pas de pistes). */
+const onlyPreset = (p: PendingConfig) =>
+  p.typeOverride === undefined && (p.langsOverride ?? null) === null && !p.undAudioLang && !p.undSubsLang;
+
+/** Raison pour laquelle ce fichier est ignoré, ou null s'il est éligible. */
+export function skipReasonOf(f: AppFile, pending: PendingConfig): SkipReason | null {
+  if (f.status === "encoding" || f.status === "queued") return "encoding";
+  if (f.status === "done") return "terminated";
+  if (RETIRED(f.status) && !onlyPreset(pending)) return "invalid";
+  return null;
+}
+
 /**
- * Priorité des refus : brouillon vide, puis en cours d'encodage, puis terminés.
- * « En file d'attente » est rangé avec « en cours » (même règle que `canSetFilePreset` du store).
+ * Autorisé dès qu'AU MOINS UN fichier est éligible (les autres seront ignorés, voir `warning`).
+ * Refus : brouillon vide, puis aucun éligible (message selon la cause dominante : en cours, terminé, non analysé).
  */
 export function canApply(files: readonly AppFile[], pending: PendingConfig): CanApplyResult {
-  let countEncoding = 0;
-  let countTerminated = 0;
+  let countEncoding = 0, countTerminated = 0, countInvalid = 0, countEligible = 0;
   for (const f of files) {
-    if (f.status === "encoding" || f.status === "queued") countEncoding++;
-    else if (f.status === "done") countTerminated++;
+    const r = skipReasonOf(f, pending);
+    if (r === "encoding") countEncoding++;
+    else if (r === "terminated") countTerminated++;
+    else if (r === "invalid") countInvalid++;
+    else countEligible++;
   }
-  const base = { countEncoding, countTerminated };
+  const countSkipped = countEncoding + countTerminated + countInvalid;
+  const base = { countEncoding, countTerminated, countInvalid, countEligible, countSkipped };
   if (!hasApplicableChanges(pending)) return { ok: false, reason: "Aucune modification à appliquer", ...base };
-  if (countEncoding > 0) {
-    return {
-      ok: false,
-      reason: `${countEncoding} ${plural(countEncoding, "fichier en cours d'encodage", "fichiers en cours d'encodage")} — attendez la fin`,
-      ...base,
-    };
+  if (countEligible === 0) {
+    const reason =
+      countEncoding > 0
+        ? `${countEncoding} ${plural(countEncoding, "fichier en cours d'encodage", "fichiers en cours d'encodage")} — attendez la fin`
+        : countTerminated > 0
+          ? `${countTerminated} ${plural(countTerminated, "fichier terminé", "fichiers terminés")} — non ${plural(countTerminated, "modifiable", "modifiables")}`
+          : `${countInvalid} ${plural(countInvalid, "fichier non analysé", "fichiers non analysés")} — attendez l'analyse`;
+    return { ok: false, reason, ...base };
   }
-  if (countTerminated > 0) {
-    return {
-      ok: false,
-      reason: `${countTerminated} ${plural(countTerminated, "fichier terminé", "fichiers terminés")} — non ${plural(countTerminated, "modifiable", "modifiables")}`,
-      ...base,
-    };
-  }
-  return { ok: true, ...base };
+  const warning = countSkipped > 0
+    ? `${countSkipped} ${plural(countSkipped, "fichier sera ignoré", "fichiers seront ignorés")}`
+    : undefined;
+  return { ok: true, warning, ...base };
 }
 
 export interface ApplyResult {
   applied: AppFile[];
-  failed: { file: AppFile; error: unknown }[];
+  skipped: { file: AppFile; reason: SkipReason }[];
+  failed: { file: AppFile; error: string }[];
 }
+
+export const SKIP_LABELS: Record<SkipReason, string> = {
+  encoding: "en cours d'encodage ou en file",
+  terminated: "terminé",
+  invalid: "non analysé",
+};
 
 /** Index des pistes `kind` sans langue (« und » ou vide) et pas déjà corrigées une à une. */
 function undStreamIndexes(f: AppFile, kind: "audio" | "subtitle", done: Record<string, string> | undefined): number[] {
@@ -113,16 +146,20 @@ function undStreamIndexes(f: AppFile, kind: "audio" | "subtitle", done: Record<s
 /**
  * Écrit Type → Préréglage → Langues → UND, fichier par fichier (une exception sur un fichier n'arrête pas les autres).
  * Ordre voulu : le Type rejoue les règles automatiques, le Préréglage forcé passe ensuite et gagne.
- * Les fichiers que le store refuse silencieusement (ex. non analysés pour le Type) comptent comme appliqués :
- * leur comptage « ignorés » est l'objet de C4c-3.
+ * Les fichiers inéligibles sont rangés dans `skipped` (avec raison) sans être touchés. Pas de rollback en cas
+ * d'échec partiel : les écritures déjà faites restent, l'undo global les défait avec le reste du lot.
+ * UND doublon : assigné quand même (deux pistes « fre » sur un fichier sont légitimes).
  */
 export function applyConfig(
   files: readonly AppFile[],
   pending: PendingConfig,
   actions: ConfigApplyActions,
 ): ApplyResult {
-  const result: ApplyResult = { applied: [], failed: [] };
+  const result: ApplyResult = { applied: [], skipped: [], failed: [] };
   for (const f of files) {
+    // Éligibilité tranchée AVANT toute écriture sur ce fichier.
+    const skip = skipReasonOf(f, pending);
+    if (skip) { result.skipped.push({ file: f, reason: skip }); continue; }
     const paths = [f.path];
     try {
       const t = pending.typeOverride;
@@ -151,7 +188,7 @@ export function applyConfig(
       }
       result.applied.push(f);
     } catch (error) {
-      result.failed.push({ file: f, error });
+      result.failed.push({ file: f, error: error instanceof Error ? error.message : String(error) });
     }
   }
   return result;
