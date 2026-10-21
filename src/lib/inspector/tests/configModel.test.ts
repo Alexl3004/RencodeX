@@ -2,6 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   aggregateEncodingRecap, aggregatePresets, aggregateTypes, applyPendingToRecap, formatDistinct, hasPending,
   lockedSummary, lockedText, ownPresetId, previewPresetId, targetsSignature, type PendingConfig, type PreviewDeps,
+  aggregateAudioLangs, aggregateSubLangs, applyLangsPending, availableAudioLangs, availableSubLangs, countUndAudio,
+  countUndSubs, forcedLangsText, langsSummary, rowDisplay, undCounterText, visibleLangs, withoutLangs,
+  type LangsContext,
 } from "$lib/inspector/configModel";
 import type { RecapItem } from "$lib/stores/encoding/profileRecap";
 import type { AppFile } from "$lib/stores/types";
@@ -181,4 +184,206 @@ describe("fichiers verrouillés", () => {
   it("un seul : singulier", () => {
     expect(lockedText(lockedSummary([movie("a", { status: "encoding" })]))).toBe("1 fichier en cours d'encodage — non modifiable en multi");
   });
+});
+
+// ── C4b : langues ────────────────────────────────────────────────────────────
+
+const st = (index: number, codec_type: string, language: string) => ({ index, codec_type, codec_name: "x", language });
+const withLangs = (path: string, audio: string[], subs: string[], over: Partial<AppFile> = {}): AppFile =>
+  movie(path, {
+    streams: [
+      st(0, "video", "und"),
+      ...audio.map((l, i) => st(1 + i, "audio", l)),
+      ...subs.map((l, i) => st(10 + i, "subtitle", l)),
+    ],
+    ...over,
+  });
+const ctx = (over: Partial<LangsContext> = {}): LangsContext => ({
+  selAudio: new Map(), selSubs: new Map(), audioOverrides: {}, subOverrides: {}, ...over,
+});
+
+describe("aggregateAudioLangs / aggregateSubLangs", () => {
+  it("1 fichier : langues effectives (pas de sélection explicite)", () => {
+    const a = aggregateAudioLangs([withLangs("a", ["fre", "eng"], ["fre"])], ctx());
+    expect(a.codes).toEqual(["eng", "fre"]);
+    expect(a.count).toBe(2);
+    expect(a.fileCount).toBe(1);
+    const s = aggregateSubLangs([withLangs("a", ["fre"], ["fre"])], ctx());
+    expect(s.codes).toEqual(["fre"]);
+  });
+  it("N fichiers aux langues identiques : fichiers concernés = N", () => {
+    const fs = [withLangs("a", ["fre", "eng"], []), withLangs("b", ["fre", "eng"], []), withLangs("c", ["fre", "eng"], [])];
+    const a = aggregateAudioLangs(fs, ctx());
+    expect(a.count).toBe(2);
+    expect(a.fileCount).toBe(3);
+    expect(a.perCode).toEqual([{ code: "eng", files: 3 }, { code: "fre", files: 3 }]);
+  });
+  it("langues distinctes : une langue absente d'un fichier ne le compte pas", () => {
+    const fs = [withLangs("a", ["fre", "eng"], []), withLangs("b", ["fre"], []), withLangs("c", ["jpn"], [])];
+    const a = aggregateAudioLangs(fs, ctx());
+    expect(a.perCode).toEqual([{ code: "fre", files: 2 }, { code: "eng", files: 1 }, { code: "jpn", files: 1 }]);
+    expect(a.fileCount).toBe(3);
+  });
+  it("la sélection explicite (fileSel) prime sur les langues effectives", () => {
+    const fs = [withLangs("a", ["fre", "eng"], []), withLangs("b", ["fre", "eng"], [])];
+    const a = aggregateAudioLangs(fs, ctx({ selAudio: new Map([["a", new Set(["fre"])]]) }));
+    expect(a.perCode).toEqual([{ code: "eng", files: 1 }, { code: "fre", files: 2 }].sort((x, y) => y.files - x.files));
+    expect(a.perCode.find((p) => p.code === "fre")?.files).toBe(2);
+    expect(a.perCode.find((p) => p.code === "eng")?.files).toBe(1);
+  });
+  it("sélection explicitement vide partout : « Aucune sélection »", () => {
+    const fs = [withLangs("a", ["fre"], []), withLangs("b", ["fre"], [])];
+    const a = aggregateAudioLangs(fs, ctx({ selAudio: new Map([["a", new Set<string>()], ["b", new Set<string>()]]) }));
+    expect(a.codes).toEqual([]);
+    expect(a.emptySelection).toBe(true);
+    const sum = langsSummary(a, "Aucune piste audio");
+    expect(sum.text).toBe("Aucune sélection");
+    expect(sum.muted).toBe(true);
+  });
+  it("aucune piste : message d'absence, pas « Aucune sélection »", () => {
+    const fs = [withLangs("a", [], []), withLangs("b", [], [])];
+    const a = aggregateAudioLangs(fs, ctx());
+    expect(a.emptySelection).toBe(false);
+    expect(a.tracklessCount).toBe(2);
+    expect(langsSummary(a, "Aucune piste audio").text).toBe("Aucune piste audio");
+  });
+  it("sous-titres externes comptés (langues effectives)", () => {
+    const f = withLangs("a", [], [], { external_subs: [{ language: "fre" }] as unknown as AppFile["external_subs"] });
+    expect(aggregateSubLangs([f], ctx()).codes).toEqual(["fre"]);
+  });
+  it("corrections und déjà posées (mono) : langue effective", () => {
+    const f = withLangs("a", ["und"], []);
+    const a = aggregateAudioLangs([f], ctx({ audioOverrides: { a: { 1: "fre" } } }));
+    expect(a.codes).toEqual(["fre"]);
+  });
+});
+
+describe("langsSummary / forcedLangsText (format)", () => {
+  const agg = (n: number) => aggregateAudioLangs(
+    [withLangs("a", ["fre", "eng", "jpn", "ger", "spa"].slice(0, n), [])], ctx(),
+  );
+  it("2 langues, 3 fichiers", () => {
+    const fs = [withLangs("a", ["fre", "eng"], []), withLangs("b", ["fre"], []), withLangs("c", ["eng"], [])];
+    expect(langsSummary(aggregateAudioLangs(fs, ctx()), "").text).toBe("eng, fre (2 langues, 3 fichiers)");
+  });
+  it("1 langue, 1 fichier : singulier", () => expect(langsSummary(agg(1), "").text).toBe("fre (1 langue, 1 fichier)"));
+  it("plus de 3 langues : tronqué + infobulle", () => {
+    const s = langsSummary(agg(5), "");
+    expect(s.text.endsWith("… (5 langues, 1 fichier)")).toBe(true);
+    expect(s.title?.split(", ")).toHaveLength(5);
+  });
+  it("forcé", () => {
+    expect(forcedLangsText(["fre", "eng"]).text).toBe("fre, eng (2 langues)");
+    expect(forcedLangsText([]).text).toBe("Aucune langue");
+  });
+});
+
+describe("availableAudioLangs / availableSubLangs : tri", () => {
+  it("fréquence décroissante puis alphabétique", () => {
+    const fs = [
+      withLangs("a", ["fre", "eng", "jpn"], ["fre"]),
+      withLangs("b", ["fre", "ger"], ["eng"]),
+      withLangs("c", ["fre", "eng"], ["fre"]),
+    ];
+    expect(availableAudioLangs(fs, ctx())).toEqual([
+      { code: "fre", frequency: 3 }, { code: "eng", frequency: 2 }, { code: "ger", frequency: 1 }, { code: "jpn", frequency: 1 },
+    ]);
+    expect(availableSubLangs(fs, ctx())).toEqual([{ code: "fre", frequency: 2 }, { code: "eng", frequency: 1 }]);
+  });
+  it("une langue sélectionnée mais absente des pistes reste proposée (fréquence 0)", () => {
+    const fs = [withLangs("a", ["fre"], [])];
+    const r = availableAudioLangs(fs, ctx({ selAudio: new Map([["a", new Set(["fre", "kor"])]]) }));
+    expect(r).toEqual([{ code: "fre", frequency: 1 }, { code: "kor", frequency: 0 }]);
+  });
+  it("cas vide", () => {
+    expect(availableAudioLangs([], ctx())).toEqual([]);
+    expect(availableSubLangs([withLangs("a", ["fre"], [])], ctx())).toEqual([]);
+  });
+});
+
+describe("countUndAudio / countUndSubs", () => {
+  it("nominal : pistes und (et vides) de tous les fichiers", () => {
+    const fs = [withLangs("a", ["und", "fre", "und"], ["und"]), withLangs("b", [""], ["fre", "und"])];
+    expect(countUndAudio(fs)).toBe(3);
+    expect(countUndSubs(fs)).toBe(2);
+  });
+  it("vide : aucune piste und", () => {
+    const fs = [withLangs("a", ["fre"], ["eng"])];
+    expect(countUndAudio(fs)).toBe(0);
+    expect(countUndSubs(fs)).toBe(0);
+    expect(countUndAudio([])).toBe(0);
+  });
+  it("partiel : certains fichiers sans piste und", () => {
+    const fs = [withLangs("a", ["fre"], []), withLangs("b", ["und"], ["und", "und"]), withLangs("c", [], [])];
+    expect(countUndAudio(fs)).toBe(1);
+    expect(countUndSubs(fs)).toBe(2);
+  });
+  it("une piste déjà corrigée une à une n'est pas comptée", () => {
+    const fs = [withLangs("a", ["und", "und"], [])];
+    expect(countUndAudio(fs, { a: { 1: "fre" } })).toBe(1);
+  });
+  it("la vidéo n'est jamais comptée", () => {
+    expect(countUndAudio([withLangs("a", [], [])])).toBe(0);
+  });
+  it("libellé du compteur", () => {
+    expect(undCounterText("audio", 3, "Français (FRE)")).toBe("3 pistes audio sans langue seront assignées à Français (FRE)");
+    expect(undCounterText("audio", 1, "Français (FRE)")).toBe("1 piste audio sans langue sera assignée à Français (FRE)");
+    expect(undCounterText("subtitle", 2, "Anglais (ENG)")).toBe("2 sous-titres sans langue seront assignées à Anglais (ENG)");
+  });
+});
+
+describe("brouillon : Forcer langues", () => {
+  const fs = [withLangs("a", ["fre", "eng"], ["fre"]), withLangs("b", ["fre"], ["fre", "eng"])];
+  const cur = { audio: aggregateAudioLangs(fs, ctx()), subs: aggregateSubLangs(fs, ctx()) };
+  const base = [{ label: "Conteneur", values: ["MKV"], isDistinct: false }];
+  it("Conserver : lignes langues = valeurs actuelles, récap existant intact", () => {
+    const r = applyLangsPending(base, cur, {});
+    expect(r[0]).toEqual(base[0]);
+    expect(r.map((x) => x.label)).toEqual(["Conteneur", "Langues audio", "Langues sous-titres"]);
+    expect(rowDisplay(r[1]).text).toBe("fre, eng (2 langues, 2 fichiers)");
+  });
+  it("Forcer : affiche ce qui sera appliqué", () => {
+    const r = applyLangsPending(base, cur, { langsOverride: { audio: ["fre"], subs: [] } });
+    expect(rowDisplay(r[1]).text).toBe("fre (1 langue)");
+    expect(rowDisplay(r[2]).text).toBe("Aucune langue");
+  });
+  it("Forcer + UND : rappel du compteur ; null ou N = 0 : rien", () => {
+    const p: PendingConfig = { langsOverride: { audio: ["fre"], subs: ["fre"] }, undAudioLang: "fre", undSubsLang: null };
+    const r = applyLangsPending(base, cur, p, { audio: 2, subs: 4 }, () => "Français (FRE)");
+    expect(rowDisplay(r[1]).text).toBe("fre (1 langue) · 2 pistes audio sans langue seront assignées à Français (FRE)");
+    expect(rowDisplay(r[2]).text).toBe("fre (1 langue)");
+    const r0 = applyLangsPending(base, cur, p, { audio: 0, subs: 0 });
+    expect(rowDisplay(r0[1]).text).toBe("fre (1 langue)");
+  });
+  it("rowDisplay : lignes sans texte → format C1", () => {
+    expect(rowDisplay({ label: "Codec", values: ["a", "b"], isDistinct: true }).text).toBe("2 distincts (a, b)");
+  });
+});
+
+describe("brouillon : champs UND / reset langues", () => {
+  it("hasPending : langsOverride ou langue UND non nulle", () => {
+    expect(hasPending({ langsOverride: { audio: [], subs: [] } })).toBe(true);
+    expect(hasPending({ undAudioLang: "fre" })).toBe(true);
+    expect(hasPending({ undAudioLang: null, undSubsLang: null })).toBe(false);
+  });
+  it("withoutLangs retire langues + UND, garde Type / Préréglage", () => {
+    const p: PendingConfig = { typeOverride: "movie", presetOverride: null, langsOverride: { audio: ["fre"], subs: [] }, undAudioLang: "fre", undSubsLang: "eng" };
+    expect(withoutLangs(p)).toEqual({ typeOverride: "movie", presetOverride: null });
+  });
+});
+
+describe("visibleLangs (dépliage)", () => {
+  const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ code: `l${i}`, frequency: n - i }));
+  it("≤ 8 : tout est visible", () => expect(visibleLangs(mk(8), new Set(), false)).toEqual({ shown: mk(8), hidden: 0 }));
+  it("> 8 : 6 premières + « N autres »", () => {
+    const r = visibleLangs(mk(10), new Set(), false);
+    expect(r.shown).toHaveLength(6);
+    expect(r.hidden).toBe(4);
+  });
+  it("une chip active au-delà reste visible", () => {
+    const r = visibleLangs(mk(10), new Set(["l9"]), false);
+    expect(r.shown.map((x) => x.code)).toEqual(["l0", "l1", "l2", "l3", "l4", "l5", "l9"]);
+    expect(r.hidden).toBe(3);
+  });
+  it("déplié : tout", () => expect(visibleLangs(mk(10), new Set(), true).hidden).toBe(0));
 });

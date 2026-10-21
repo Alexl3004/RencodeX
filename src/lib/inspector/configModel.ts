@@ -10,7 +10,8 @@
 import type { AppFile, StreamInfo } from "$lib/stores/types";
 import { detectProfileKey, PROFILE_LABELS, type ProfileKey } from "$lib/stores/encoding/contentProfiles";
 import type { RecapItem } from "$lib/stores/encoding/profileRecap";
-import { summarizeDistinct, type DistinctSummary } from "./infosModel";
+import { effectiveLangs } from "$lib/fileTable/langs";
+import { MAX_SHOWN_DISTINCT, summarizeDistinct, type DistinctSummary } from "./infosModel";
 
 // ── Brouillon ────────────────────────────────────────────────────────────────
 
@@ -20,15 +21,29 @@ export type TypeChoice = ProfileKey | "auto";
 /**
  * Modifications en attente (local à ConfigurationTab, jamais écrit dans un store en C4a).
  * Champ ABSENT = « Conserver par fichier ». `presetOverride: null` = « Par défaut » (réglages globaux).
- * C4b ajoutera `langsOverride`.
+ * C4b : `langsOverride` (absent = Conserver) + `undAudioLang` / `undSubsLang` (code ISO 639-2 assignable ;
+ * absent / null = aucune assignation). L'UND n'existe qu'en mode Forcer des langues : repasser en Conserver
+ * l'efface (`withoutLangs`).
  */
 export interface PendingConfig {
   typeOverride?: TypeChoice;
   presetOverride?: string | null;
+  langsOverride?: { audio: string[]; subs: string[] };
+  undAudioLang?: string | null;
+  undSubsLang?: string | null;
 }
 
 export function hasPending(p: PendingConfig): boolean {
-  return p.typeOverride !== undefined || p.presetOverride !== undefined;
+  return (
+    p.typeOverride !== undefined || p.presetOverride !== undefined || p.langsOverride !== undefined
+    || !!p.undAudioLang || !!p.undSubsLang
+  );
+}
+
+/** Brouillon sans la partie « Langues » (retour en Conserver). */
+export function withoutLangs(p: PendingConfig): PendingConfig {
+  const { langsOverride: _l, undAudioLang: _a, undSubsLang: _s, ...rest } = p;
+  return rest;
 }
 
 /** Signature d'une sélection : ordre + chemins. Différente → le brouillon est abandonné. */
@@ -92,6 +107,15 @@ export interface RecapAggregateRow {
   label: string;
   values: string[];
   isDistinct: boolean;
+  /** Texte déjà formulé (lignes « Langues ») ; absent = `formatDistinct(values)`. */
+  text?: string;
+  title?: string;
+}
+
+/** Texte + infobulle d'une ligne de récap, quel que soit son format. */
+export function rowDisplay(r: RecapAggregateRow): { label: string; text: string; title?: string } {
+  if (r.text !== undefined) return { label: r.label, text: r.text, title: r.title };
+  return { label: r.label, ...formatDistinct(r.values) };
 }
 
 /**
@@ -194,4 +218,200 @@ export function lockedText(s: LockedSummary): string {
   if (s.queued) parts.push(plural(s.queued, "fichier en file d'attente", "fichiers en file d'attente"));
   if (s.done) parts.push(plural(s.done, "fichier terminé", "fichiers terminés"));
   return parts.length ? `${parts.join(", ")} — non modifiable${s.total > 1 ? "s" : ""} en multi` : "";
+}
+
+// ── Langues à conserver (C4b) ────────────────────────────────────────────────
+
+export type LangKind = "audio" | "subtitle";
+
+type OverrideMap = Record<string, Record<number, string> | undefined>;
+
+/** Ce que le modèle lit dans l'état de l'application (store `files`) : sélections explicites + corrections UND. */
+export interface LangsContext {
+  selAudio: ReadonlyMap<string, ReadonlySet<string>>;
+  selSubs: ReadonlyMap<string, ReadonlySet<string>>;
+  audioOverrides: OverrideMap;
+  subOverrides: OverrideMap;
+}
+
+/** Piste sans langue : « und » ou vide (les lectures tolèrent « » ≡ « und »). */
+export function isUndLang(language: string | undefined | null): boolean {
+  return !language || language.toLowerCase() === "und";
+}
+
+const selOf = (ctx: LangsContext, kind: LangKind) => (kind === "audio" ? ctx.selAudio : ctx.selSubs);
+
+/** Langues PRÉSENTES dans le fichier (corrections UND prises en compte, sous-titres externes inclus). */
+function presentLangs(f: AppFile, kind: LangKind, ctx: LangsContext): string[] {
+  return effectiveLangs(f, kind, ctx.audioOverrides, ctx.subOverrides);
+}
+
+/**
+ * Langues conservées d'un fichier. Priorité : sélection explicite (`fileSel*`, éventuellement vide),
+ * sinon langues effectives du fichier.
+ */
+export function fileLangs(f: AppFile, kind: LangKind, ctx: LangsContext): { codes: string[]; explicit: boolean } {
+  const explicit = selOf(ctx, kind).get(f.path);
+  return explicit ? { codes: [...explicit], explicit: true } : { codes: presentLangs(f, kind, ctx), explicit: false };
+}
+
+function hasTracks(f: AppFile, kind: LangKind): boolean {
+  return f.streams.some((s) => s.codec_type === kind) || (kind === "subtitle" && (f.external_subs?.length ?? 0) > 0);
+}
+
+export interface LangsAggregate {
+  /** Union des langues conservées : fréquence décroissante (fichiers), puis alphabétique. */
+  codes: string[];
+  count: number;
+  /** Fichiers concernés : au moins une langue conservée. */
+  fileCount: number;
+  /** Fichiers concernés par chaque langue (la langue apparaît dans leur sélection effective). */
+  perCode: { code: string; files: number }[];
+  /** Aucune langue ET au moins une sélection explicitement vide. */
+  emptySelection: boolean;
+  /** Fichiers sans aucune piste de ce type (et sans sélection explicite). */
+  tracklessCount: number;
+}
+
+const byFrequency = (a: { code: string; n: number }, b: { code: string; n: number }) =>
+  b.n - a.n || a.code.localeCompare(b.code);
+
+function aggregateLangs(files: readonly AppFile[], kind: LangKind, ctx: LangsContext): LangsAggregate {
+  const freq = new Map<string, number>();
+  let fileCount = 0;
+  let explicitEmpty = false;
+  let trackless = 0;
+  for (const f of files) {
+    const { codes, explicit } = fileLangs(f, kind, ctx);
+    const uniq = new Set(codes);
+    if (uniq.size > 0) fileCount++;
+    else if (explicit) explicitEmpty = true;
+    if (!explicit && !hasTracks(f, kind)) trackless++;
+    for (const c of uniq) freq.set(c, (freq.get(c) ?? 0) + 1);
+  }
+  const perCode = [...freq]
+    .map(([code, n]) => ({ code, n }))
+    .sort(byFrequency)
+    .map(({ code, n }) => ({ code, files: n }));
+  const codes = perCode.map((p) => p.code);
+  return {
+    codes, count: codes.length, fileCount, perCode,
+    emptySelection: codes.length === 0 && explicitEmpty,
+    tracklessCount: trackless,
+  };
+}
+
+export const aggregateAudioLangs = (files: readonly AppFile[], ctx: LangsContext) => aggregateLangs(files, "audio", ctx);
+export const aggregateSubLangs = (files: readonly AppFile[], ctx: LangsContext) => aggregateLangs(files, "subtitle", ctx);
+
+export interface AvailableLang {
+  code: string;
+  /** Nombre de fichiers où la langue est présente. */
+  frequency: number;
+}
+
+/** Langues proposées en mode Forcer : présentes dans la sélection ∪ déjà conservées ; fréquence décroissante puis alphabétique. */
+function availableLangs(files: readonly AppFile[], kind: LangKind, ctx: LangsContext): AvailableLang[] {
+  const freq = new Map<string, number>();
+  for (const f of files) {
+    for (const c of new Set(presentLangs(f, kind, ctx))) freq.set(c, (freq.get(c) ?? 0) + 1);
+    for (const c of fileLangs(f, kind, ctx).codes) if (!freq.has(c)) freq.set(c, 0);
+  }
+  return [...freq]
+    .map(([code, n]) => ({ code, n }))
+    .sort(byFrequency)
+    .map(({ code, n }) => ({ code, frequency: n }));
+}
+
+export const availableAudioLangs = (files: readonly AppFile[], ctx: LangsContext) => availableLangs(files, "audio", ctx);
+export const availableSubLangs = (files: readonly AppFile[], ctx: LangsContext) => availableLangs(files, "subtitle", ctx);
+
+/** Pistes sans langue du type donné, hors celles déjà corrigées une à une (mono). */
+function countUnd(files: readonly AppFile[], kind: LangKind, overrides: OverrideMap): number {
+  let n = 0;
+  for (const f of files) {
+    for (const s of f.streams) {
+      if (s.codec_type === kind && isUndLang(s.language) && !overrides[f.path]?.[s.index]) n++;
+    }
+  }
+  return n;
+}
+export const countUndAudio = (files: readonly AppFile[], audioOverrides: OverrideMap = {}) => countUnd(files, "audio", audioOverrides);
+export const countUndSubs = (files: readonly AppFile[], subOverrides: OverrideMap = {}) => countUnd(files, "subtitle", subOverrides);
+
+// ── Affichage des langues ────────────────────────────────────────────────────
+
+/** Au-delà de ce nombre de chips, on n'en montre que `COLLAPSED_SHOWN` (+ « + N autres »). */
+export const COLLAPSE_ABOVE = 8;
+export const COLLAPSED_SHOWN = 6;
+
+/** Chips visibles : tout, ou les 6 premières (les actives restent toujours visibles). */
+export function visibleLangs<T extends { code: string }>(
+  list: readonly T[],
+  active: ReadonlySet<string>,
+  expanded: boolean,
+): { shown: T[]; hidden: number } {
+  if (expanded || list.length <= COLLAPSE_ABOVE) return { shown: [...list], hidden: 0 };
+  const shown = list.filter((x, i) => i < COLLAPSED_SHOWN || active.has(x.code));
+  return { shown, hidden: list.length - shown.length };
+}
+
+const nLangues = (n: number) => `${n} langue${n > 1 ? "s" : ""}`;
+const nFichiers = (n: number) => `${n} fichier${n > 1 ? "s" : ""}`;
+
+function codesText(codes: readonly string[]): { list: string; title?: string } {
+  if (codes.length <= MAX_SHOWN_DISTINCT) return { list: codes.join(", ") };
+  return { list: `${codes.slice(0, MAX_SHOWN_DISTINCT).join(", ")}…`, title: codes.join(", ") };
+}
+
+/** Résumé du mode Conserver : « fre, eng (2 langues, 3 fichiers) » ; `muted` = message d'absence (text-subtext). */
+export function langsSummary(agg: LangsAggregate, noTrackText: string): { text: string; title?: string; muted: boolean } {
+  if (agg.codes.length === 0) return { text: agg.emptySelection ? "Aucune sélection" : noTrackText, muted: true };
+  const { list, title } = codesText(agg.codes);
+  return { text: `${list} (${nLangues(agg.count)}, ${nFichiers(agg.fileCount)})`, title, muted: false };
+}
+
+/** Résumé du mode Forcer : « fre, eng (2 langues) ». */
+export function forcedLangsText(codes: readonly string[]): { text: string; title?: string } {
+  if (codes.length === 0) return { text: "Aucune langue" };
+  const { list, title } = codesText(codes);
+  return { text: `${list} (${nLangues(codes.length)})`, title };
+}
+
+/** « 3 pistes audio sans langue seront assignées à Français (FRE) » (compteur affiché sous le select UND). */
+export function undCounterText(kind: LangKind, n: number, langLabel: string): string {
+  const what = kind === "audio" ? `piste${n > 1 ? "s" : ""} audio` : `sous-titre${n > 1 ? "s" : ""}`;
+  return `${n} ${what} sans langue ${n > 1 ? "seront assignées" : "sera assignée"} à ${langLabel}`;
+}
+
+export interface LangsPair {
+  audio: LangsAggregate;
+  subs: LangsAggregate;
+}
+
+/**
+ * Ajoute au récap agrégé les lignes « Langues audio » / « Langues sous-titres » : valeurs actuelles en Conserver,
+ * ce qui sera appliqué en Forcer (+ rappel UND). Le récap existant (« Audio » = codec) n'est pas modifié.
+ */
+export function applyLangsPending(
+  recap: readonly RecapAggregateRow[],
+  current: LangsPair,
+  pending: PendingConfig,
+  und: { audio: number; subs: number } = { audio: 0, subs: 0 },
+  langLabel: (code: string) => string = (c) => c,
+): RecapAggregateRow[] {
+  const row = (label: string, agg: LangsAggregate, forced: string[] | undefined, undLang: string | null | undefined, undN: number, noTrack: string): RecapAggregateRow => {
+    if (forced === undefined) {
+      const s = langsSummary(agg, noTrack);
+      return { label, values: agg.codes, isDistinct: agg.count > 1, text: s.text, title: s.title };
+    }
+    const f = forcedLangsText(forced);
+    const extra = undLang && undN > 0 ? ` · ${undCounterText(label.endsWith("audio") ? "audio" : "subtitle", undN, langLabel(undLang))}` : "";
+    return { label, values: forced, isDistinct: forced.length > 1, text: f.text + extra, title: f.title };
+  };
+  return [
+    ...recap,
+    row("Langues audio", current.audio, pending.langsOverride?.audio, pending.undAudioLang, und.audio, "Aucune piste audio"),
+    row("Langues sous-titres", current.subs, pending.langsOverride?.subs, pending.undSubsLang, und.subs, "Aucun sous-titre"),
+  ];
 }

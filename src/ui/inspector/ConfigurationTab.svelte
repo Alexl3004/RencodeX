@@ -9,9 +9,10 @@
   · Récapitulatif : `profileRecap(settings)` (même source que TrackPanel) sur le préréglage EFFECTIF.
   · États : non analysé → récap « En attente d'analyse » ; en file / en cours / terminé → selects désactivés
     (règles `canSetContentKind` / `canSetFilePreset` du store).
-  Multi (≥ 2 cibles, lot C4a) : Type + Préréglage en « Conserver par fichier » / « Forcer », valeurs actuelles
-  agrégées (format « distincts » de C1), récapitulatif agrégé avec aperçu du brouillon.
-  ⚠ C4a N'ÉCRIT RIEN : le brouillon `pending` est local, perdu quand la sélection change (signature des
+  Multi (≥ 2 cibles, lots C4a-b) : Type + Préréglage + Langues à conserver en « Conserver par fichier » / « Forcer »
+  (Langues : chips + assignation UND groupée, en Forcer seulement), valeurs actuelles agrégées (format « distincts »
+  de C1), récapitulatif agrégé avec aperçu du brouillon.
+  ⚠ C4a-b N'ÉCRIVENT RIEN : le brouillon `pending` est local, perdu quand la sélection change (signature des
   cibles) ou en retour mono. L'application viendra avec le bouton Appliquer (C4c).
   Logique pure : $lib/inspector/configModel.
 -->
@@ -27,10 +28,15 @@
   import { profileRecap } from "$lib/stores/encoding/profileRecap";
   import type { AppFile } from "$lib/stores/types";
   import {
-    aggregatePresets, aggregateTypes, applyPendingToRecap, formatDistinct, hasPending, isAnalysed,
-    lockedSummary, lockedText, targetsSignature, type PendingConfig, type PreviewDeps, type TypeChoice,
+    aggregateAudioLangs, aggregatePresets, aggregateSubLangs, aggregateTypes, applyLangsPending, applyPendingToRecap,
+    availableAudioLangs, availableSubLangs, countUndAudio, countUndSubs, formatDistinct, hasPending, isAnalysed,
+    lockedSummary, lockedText, rowDisplay, targetsSignature, withoutLangs,
+    type LangsContext, type PendingConfig, type PreviewDeps, type TypeChoice,
   } from "$lib/inspector/configModel";
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
+  import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
+  import { LANG_NAMES } from "$lib/stores/naming";
+  import { ASSIGNABLE_LANGS } from "$components/menus/fileContext/contextHelpers";
 
   const AUTO = "auto";
   const DEFAULT_PRESET = "";
@@ -168,8 +174,42 @@
   const analysedFiles = $derived(multiFiles.filter(isAnalysed));
   const unanalysedCount = $derived(multiFiles.length - analysedFiles.length);
   const previewing = $derived(hasPending(pending));
+
+  // ── Langues (C4b) : lecture seule des sélections par fichier ; les fichiers non analysés n'ont pas de pistes ──
+  const langsCtx = $derived<LangsContext>({
+    selAudio: encoder.fileSelAudio,
+    selSubs: encoder.fileSelSubs,
+    audioOverrides: encoder.audioOverrides,
+    subOverrides: encoder.subOverrides,
+  });
+  const audioCur = $derived(aggregateAudioLangs(analysedFiles, langsCtx));
+  const subsCur = $derived(aggregateSubLangs(analysedFiles, langsCtx));
+  const availAudio = $derived(availableAudioLangs(analysedFiles, langsCtx));
+  const availSubs = $derived(availableSubLangs(analysedFiles, langsCtx));
+  const undAudioCount = $derived(countUndAudio(analysedFiles, encoder.audioOverrides));
+  const undSubsCount = $derived(countUndSubs(analysedFiles, encoder.subOverrides));
+  const langsForced = $derived(pending.langsOverride !== undefined);
+  const langName = (code: string): string | undefined => LANG_NAMES[code];
+  const langFull = (code: string) => `${LANG_NAMES[code] ?? code.toUpperCase()} (${code.toUpperCase()})`;
+
+  function setLangsMode(mode: "keep" | "force") {
+    if (mode === "keep") { setPending(withoutLangs(pending)); return; }
+    // Départ : union des langues actuellement conservées par fichier, dédoublonnée.
+    setPending({ ...pending, langsOverride: { audio: [...audioCur.codes], subs: [...subsCur.codes] } });
+  }
+  function setForcedLangs(patch: Partial<{ audio: string[]; subs: string[] }>) {
+    const cur = pending.langsOverride ?? { audio: [], subs: [] };
+    setPending({ ...pending, langsOverride: { ...cur, ...patch } });
+  }
+
   const multiRecap = $derived(
-    applyPendingToRecap(analysedFiles, pending, previewDeps).map((r) => ({ label: r.label, ...formatDistinct(r.values) })),
+    applyLangsPending(
+      applyPendingToRecap(analysedFiles, pending, previewDeps),
+      { audio: audioCur, subs: subsCur },
+      pending,
+      { audio: undAudioCount, subs: undSubsCount },
+      langFull,
+    ).map(rowDisplay),
   );
 
   // ── Popover « Voir le détail » (mono : préréglage du fichier ; multi : préréglage forcé) ──
@@ -252,6 +292,27 @@
       {/if}
       <span class="min-w-0 truncate text-subtext text-meta" title={presetCurrent.title}>Actuels : {presetCurrent.text}</span>
     </section>
+
+    <ConfigLangsBlock
+      mode={langsForced ? "force" : "keep"}
+      onModeChange={setLangsMode}
+      audio={audioCur}
+      subs={subsCur}
+      availableAudio={availAudio}
+      availableSubs={availSubs}
+      selectedAudio={pending.langsOverride?.audio ?? []}
+      selectedSubs={pending.langsOverride?.subs ?? []}
+      onAudioChange={(codes) => setForcedLangs({ audio: codes })}
+      onSubsChange={(codes) => setForcedLangs({ subs: codes })}
+      {undAudioCount}
+      {undSubsCount}
+      undAudioLang={pending.undAudioLang ?? null}
+      undSubsLang={pending.undSubsLang ?? null}
+      undLangOptions={ASSIGNABLE_LANGS}
+      onUndAudioChange={(code) => setPending({ ...pending, undAudioLang: code })}
+      onUndSubsChange={(code) => setPending({ ...pending, undSubsLang: code })}
+      {langName}
+    />
 
     <section class="flex flex-col gap-2 border-t border-border pt-3">
       <h3 class="text-subtext text-meta">Récapitulatif d'encodage (agrégé, lecture seule)</h3>
