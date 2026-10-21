@@ -9,7 +9,7 @@ import {
 import type { EncodePreset } from "../types";
 
 const base: EncodeSettings = {
-  crf: 28, preset: "p5", videoMode: "encode",
+  crf: 28, preset: "p5", videoMode: "encode", videoCodec: "hevc",
   audioCodecRules: { aac: { action: "copy", targetCodec: "aac" } },
   audioBitrate: 192, spatialAq: false, temporalAq: false, aqStrength: 8,
   multipass: "disabled", preserveDv: false, container: "mkv", defaultSubLang: "fre",

@@ -40,8 +40,6 @@
     oninfo: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileRenameModal */
     onrename: (file: AppFile, x: number, y: number) => void;
-    /** Appelé pour ouvrir la ThumbnailModal */
-    onthumbnail: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileFfmpegModal (aperçu de la commande FFmpeg) */
     onffmpeg: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileErrorModal (stderr FFmpeg complet d'un échec) */
@@ -61,7 +59,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onthumbnail, onffmpeg, onerror, onverify, onsimilar, onaddsub,
+    menu, onclose, oninfo, onrename, onffmpeg, onerror, onverify, onsimilar, onaddsub,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast,
   }: Props = $props();
 

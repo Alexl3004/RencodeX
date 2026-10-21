@@ -10,7 +10,6 @@
   import { type AppFile } from "$lib/stores/types";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
   import FileInfoModal from "$components/modals/FileInfoModal.svelte";
-  import ThumbnailModal from "$components/modals/ThumbnailModal.svelte";
   import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "$components/modals/FileErrorModal.svelte";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
@@ -637,10 +636,6 @@
   let infoPosition = $state<Pos | null>(null);
   let infoFile = $derived(byPath(infoPath));
 
-  let thumbPath = $state<string | null>(null);
-  let thumbOutputPath = $state<string | null>(null);
-  let thumbPosition = $state<Pos | null>(null);
-  let thumbFile = $derived(byPath(thumbPath));
 
   let renamePath = $state<string | null>(null);
   let renamePosition = $state<Pos | null>(null);
@@ -677,15 +672,6 @@
     file={infoFile}
     position={infoPosition}
     onclose={() => { infoPath = null; infoPosition = null; }}
-  />
-{/if}
-
-{#if thumbFile && thumbPosition}
-  <ThumbnailModal
-    file={thumbFile}
-    position={thumbPosition}
-    outputPath={thumbOutputPath ?? undefined}
-    onclose={() => { thumbPath = null; thumbOutputPath = null; thumbPosition = null; }}
   />
 {/if}
 
@@ -740,11 +726,6 @@
   onverify={(file) => verifyReportUi.open(file.path)}
   onsimilar={(file, x, y) => { similarPath = file.path; similarPosition = { x, y }; }}
   onaddsub={(file, subPath) => { addSubPath = file.path; addSubSource = subPath; }}
-  onthumbnail={(file, x, y) => {
-    thumbPath       = file.path;
-    thumbOutputPath = file.status === "done" ? (file.result?.path ?? null) : null;
-    thumbPosition   = { x, y };
-  }}
   onmovefirst={(file) => moveFile(file, "first")}
   onmovelast={(file) => moveFile(file, "last")}
   canMoveFirst={(file) => canMoveFile(file, "first")}

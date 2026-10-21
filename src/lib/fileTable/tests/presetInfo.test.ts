@@ -29,9 +29,12 @@ describe("computeCrfRange / formatCrfSegment", () => {
   it("2 codecs, plage courte", () => expect(fmt([h265(24), h264(21)])).toBe("H.264/H.265 · CRF 21–24"));
   it("2 codecs, même CRF", () => expect(fmt([h265(22), h264(22)])).toBe("H.264/H.265 · CRF 22"));
   it("2 codecs, plage > 8 → Variable", () => expect(fmt([h265(18), h264(30)])).toBe("Variable"));
-  it("3+ codecs → Variable", () => {
+  // presetCodecBadge ne connaît que H.264 / H.265 (tout autre codec est rangé sous H.265) : « 3+ codecs » est
+  // inatteignable avec de vraies données. Le garde-fou MAX_CODECS reste défensif ; on fige ici le comportement réel.
+  it("codec inconnu → rangé sous H.265 (jamais 3 codecs distincts)", () => {
     const x = { videoMode: "encode", videoCodec: "av1", crf: 22 } as unknown as VideoInfo;
-    expect(fmt([h265(22), h264(22), x])).toBe("Variable");
+    expect(computeCrfRange([h265(22), h264(22), x], "profiles").codecs).toEqual(["H.264", "H.265"]);
+    expect(fmt([h265(22), h264(22), x])).toBe("H.264/H.265 · CRF 22");
   });
   it("copie mélangée : ignorée dans la fourchette", () => expect(fmt([copy(), h265(20), h265(22)])).toBe("H.265 · CRF 20–22"));
   it("tout en copie (auto) → Copie vidéo", () => expect(fmt([copy(), copy()])).toBe("Copie vidéo"));

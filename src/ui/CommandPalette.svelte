@@ -68,7 +68,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" data-surface="modal-backdrop" role="dialog" aria-modal="true" aria-label="Palette de commandes" tabindex="-1" onclick={onclose}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="panel" data-surface="modal" onclick={(e) => e.stopPropagation()} onkeydown={onKey}>
+  <div class="panel" data-surface="palette" onclick={(e) => e.stopPropagation()} onkeydown={onKey}>
     <div class="search">
       <Search size={15} aria-hidden="true" />
       <input

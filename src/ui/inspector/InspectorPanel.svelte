@@ -60,16 +60,20 @@
 
   // Ctrl+Tab / Ctrl+Maj+Tab : onglet suivant / précédent, seulement quand le focus est DANS l'inspecteur
   // (les onglets principaux de l'app sont sur Ctrl+1…6 : aucun conflit).
+  let asideEl = $state<HTMLElement | null>(null);
   function onKeydown(e: KeyboardEvent) {
     if (e.key !== "Tab" || !e.ctrlKey || e.altKey || !hasTargets) return;
+    // Écouteur sur la fenêtre (pas de handler sur un <aside> non interactif) : on filtre sur la cible.
+    if (!asideEl || !(e.target instanceof Node) || !asideEl.contains(e.target)) return;
     e.preventDefault();
     const next = INSPECTOR_TABS[cycleIndex(INSPECTOR_TABS.indexOf(tab), e.shiftKey ? -1 : 1, INSPECTOR_TABS.length)];
     inspector.setActiveTab(next);
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<aside class="flex h-full min-h-0 shrink-0 flex-col bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" onkeydown={onKeydown}>
+<svelte:window onkeydown={onKeydown} />
+
+<aside class="flex h-full min-h-0 shrink-0 flex-col bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
   <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
        à droite, badge « N sélectionnés » en multi. -->
   <div class="flex h-7 shrink-0 items-center justify-between gap-2 bg-panel px-3">
@@ -92,35 +96,52 @@
     compactBelow={COMPACT_BELOW}
   />
 
-  <div
-    class="min-h-0 flex-1 overflow-auto"
-    role="tabpanel"
-    id={panelDomId(ID_PREFIX, tab)}
-    aria-labelledby={tabDomId(ID_PREFIX, tab)}
-    tabindex={hasTargets && tab === "pistes" ? -1 : 0}
-  >
-    {#if empty === "none"}
-      <!-- Aucune cible : onglets désactivés ; l'invite générale est dans l'en-tête, le corps explique l'onglet. -->
-      <EmptyState icon={ICONS[tab]} title={NO_SELECTION_TITLE[tab]} />
-    {:else if empty === "loading"}
-      <EmptyState icon={LoaderCircle} title="Analyse en cours…" />
-    {:else if empty === "error"}
-      <EmptyState icon={TriangleAlert} title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
-    {:else if empty === "no-tracks"}
-      <EmptyState icon={ListX} title="Aucune piste détectée" />
-    {:else if tab === "pistes"}
-      <!-- PistesTab : cible, résumé du résultat (fichier terminé / en erreur) et placeholder multi inclus. -->
-      <PistesTab />
-    {:else if tab === "infos"}
-      <InfosTab />
-    {:else if tab === "chapitre"}
-      <ChapitreTab />
-    {:else if tab === "commande"}
-      <CommandeTab />
-    {:else if tab === "apercu"}
-      <ApercuTab />
-    {:else if tab === "configuration"}
-      <ConfigurationTab />
-    {/if}
-  </div>
+  <!-- E3 : le panneau est recréé à chaque changement d'onglet → fondu + léger glissement (120 ms). Remonte aussi le défilement à 0. -->
+  {#key tab}
+    <div
+      class="panel-in min-h-0 flex-1 overflow-auto"
+      role="tabpanel"
+      id={panelDomId(ID_PREFIX, tab)}
+      aria-labelledby={tabDomId(ID_PREFIX, tab)}
+      tabindex={hasTargets && tab === "pistes" ? -1 : 0}
+    >
+      {#if empty === "none"}
+        <!-- Aucune cible : onglets désactivés ; l'invite générale est dans l'en-tête, le corps explique l'onglet. -->
+        <EmptyState icon={ICONS[tab]} title={NO_SELECTION_TITLE[tab]} />
+      {:else if empty === "loading"}
+        <EmptyState icon={LoaderCircle} title="Analyse en cours…" />
+      {:else if empty === "error"}
+        <EmptyState icon={TriangleAlert} title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
+      {:else if empty === "no-tracks"}
+        <EmptyState icon={ListX} title="Aucune piste détectée" />
+      {:else if tab === "pistes"}
+        <!-- PistesTab : cible, résumé du résultat (fichier terminé / en erreur) et placeholder multi inclus. -->
+        <PistesTab />
+      {:else if tab === "infos"}
+        <InfosTab />
+      {:else if tab === "chapitre"}
+        <ChapitreTab />
+      {:else if tab === "commande"}
+        <CommandeTab />
+      {:else if tab === "apercu"}
+        <ApercuTab />
+      {:else if tab === "configuration"}
+        <ConfigurationTab />
+      {/if}
+    </div>
+  {/key}
 </aside>
+
+<style>
+  /* Bascule d'onglet : état, pas saisie. 120 ms, ease Windows 11, déplacement de 3 px (« Réduit » : fondu seul). */
+  .panel-in {
+    animation: panel-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
+  }
+  @keyframes panel-in {
+    from { opacity: 0; transform: translateX(3px); }
+    to   { opacity: 1; transform: none; }
+  }
+  :global(html[data-motion="reduced"]) .panel-in {
+    animation-name: motion-fade;
+  }
+</style>

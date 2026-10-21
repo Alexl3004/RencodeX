@@ -8,6 +8,7 @@
 <script lang="ts">
   import { Button } from "$components/base";
   import { slide } from "svelte/transition";
+  import { motionMs } from "$lib/motion";
   import { tick } from "svelte";
   import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward } from "@lucide/svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
@@ -67,7 +68,7 @@
     role="dialog"
     aria-modal="false"
     aria-labelledby="extraction-title"
-    transition:slide={{ axis: "x", duration: 150 }}
+    transition:slide={{ axis: "x", duration: motionMs(150) }}
   >
    <div class="drawer-inner">
     <header class="head">

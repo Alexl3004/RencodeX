@@ -11,6 +11,8 @@
 <script lang="ts">
   import { ChevronDown, Pencil } from "@lucide/svelte";
   import { Button } from "$components/base";
+  import { slide } from "svelte/transition";
+  import { motionMs } from "$lib/motion";
   import PisteCard from "./PisteCard.svelte";
   import type { PisteCardMode } from "$lib/inspector/pisteCardModel";
   import { computeDelta } from "$lib/inspector/trackDelta";
@@ -83,7 +85,7 @@
   </div>
 
   {#if expanded}
-    <div id={bodyId} class="flex flex-col gap-2 border-t border-border p-2">
+    <div id={bodyId} class="flex flex-col gap-2 border-t border-border p-2" transition:slide={{ duration: motionMs(120) }}>
       {#each tracks as t (t.index)}
         {@const b = before?.get(t.index)}
         <PisteCard

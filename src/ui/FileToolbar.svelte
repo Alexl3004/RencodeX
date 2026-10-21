@@ -1115,6 +1115,18 @@
   }
 
   /* ── History popover ─────────────────────────── */
+  /* Ouverture / fermeture (E3) : fondu + échelle 0.98 → 1, 120 ms. `scale` (propriété individuelle) pour ne pas
+     écraser le `transform` posé par le positionneur ; « Réduit » : fondu seul (scale neutralisé). */
+  :global(.history-popover[data-state="open"]) {
+    animation: popover-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
+  }
+  :global(.history-popover[data-state="closed"]) {
+    animation: popover-out calc(0.1s * var(--motion-scale, 1)) var(--ease) both;
+  }
+  @keyframes popover-in  { from { opacity: 0; scale: 0.98; } to { opacity: 1; scale: 1; } }
+  @keyframes popover-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 0.98; } }
+  :global(html[data-motion="reduced"] .history-popover) { scale: none; }
+
   :global(.history-popover) {
     min-width: 240px;
     z-index: 30;

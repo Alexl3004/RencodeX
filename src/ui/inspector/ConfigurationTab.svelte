@@ -40,6 +40,8 @@
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
   import { tick, onDestroy } from "svelte";
+  import { slide } from "svelte/transition";
+  import { motionMs } from "$lib/motion";
   import { appliedFields, applyConfig, canApply as checkCanApply, signatureOf, type ApplyResult } from "$lib/inspector/configApply";
   import { filesLabel } from "$lib/stores/files/sessionHistory";
   import { LANG_NAMES } from "$lib/stores/naming";
@@ -327,6 +329,7 @@
       {#if typeForced}
         <select
           class="ctl-input ctl-input--sm w-full"
+          transition:slide={{ duration: motionMs(120) }}
           aria-label="Type de média imposé à la sélection"
           value={pending.typeOverride}
           onchange={onMultiType}
@@ -349,7 +352,7 @@
         onchange={(id) => setPresetMode(id === "force")}
       />
       {#if presetForced}
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
           <select
             class="ctl-input ctl-input--sm min-w-0 flex-1"
             aria-label="Préréglage imposé à la sélection"

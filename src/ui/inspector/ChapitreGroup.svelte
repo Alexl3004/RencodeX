@@ -9,6 +9,8 @@
 <script lang="ts">
   import { ChevronDown, Pencil } from "@lucide/svelte";
   import { Button } from "$components/base";
+  import { slide } from "svelte/transition";
+  import { motionMs } from "$lib/motion";
   import { chapterCountText, type FormattedChapter } from "$lib/inspector/chaptersModel";
   import type { AppFile } from "$lib/stores/types";
 
@@ -76,7 +78,7 @@
   {#if empty}
     <p class="m-0 border-t border-border py-3 text-center text-meta text-subtext">Aucun chapitre pour ce fichier</p>
   {:else if expanded}
-    <ol id={bodyId} class="m-0 flex list-none flex-col gap-1 border-t border-border p-2">
+    <ol id={bodyId} class="m-0 flex list-none flex-col gap-1 border-t border-border p-2" transition:slide={{ duration: motionMs(120) }}>
       {#each chapters as c (c.num)}
         <li class="flex items-baseline gap-2 text-body">
           <span class="w-5 shrink-0 text-right text-subtext text-meta tabular-nums">{c.num}</span>
