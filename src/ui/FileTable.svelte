@@ -3,9 +3,6 @@
   import { listAnimate } from "$lib/actions/listAnimate";
   import { tableView } from "$lib/fileTable/tableView.store.svelte";
   import { saveTablePrefs } from "$lib/fileTable/tablePrefs";
-  import {
-    COL_ORDER, effectiveWidths, isDefaultWidths,
-  } from "$lib/fileTable/columnWidths";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
@@ -40,7 +37,7 @@
   import { batchOf, fileStateActions, stateActionOfShortcut } from "$lib/fileTable/contextActions";
   import { runStateAction, isRunnable } from "$lib/fileTable/stateRunner";
   import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { autoHiddenCols, type OptCol } from "$lib/fileTable/columns";
+  import { COLUMN_IDS } from "$lib/fileTable/columns";
   import { columnsStore } from "$lib/fileTable/columns.store.svelte";
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
@@ -55,35 +52,50 @@
   let filterText = $state(tableView.filters.text);
   let searchInput = $state<HTMLInputElement | null>(null);
   let filterStatus = $state<StatusFilter>(tableView.filters.status);
-  // Tri et largeurs de colonnes : restaurés depuis la session précédente (tableView.store,
-  // aussi utilisé par l'import de configuration).
+  // Tri : restauré depuis la session précédente (tableView.store, aussi utilisé par l'import de
+  // configuration). Colonnes (visibilité, ordre, largeurs en px) : `columnsStore`.
   let sort = $derived(tableView.sort);
-  let colWidths = $derived(tableView.colWidths); // %
   function toggleSort(key: SortKey) { tableView.sort = nextSort(tableView.sort, key); }
-  // Sauvegarde (différée : le redimensionnement à la souris change la valeur en continu).
+  // Sauvegarde (différée) du tri.
   $effect(() => {
     const snapshot = tableView.snapshot();
     const t = setTimeout(() => saveTablePrefs(snapshot), 250);
     return () => clearTimeout(t);
   });
-  // Choix de l'utilisateur (persisté) ; les colonnes sans information en plus sont masquées
-  // d'office (autoHidden) sans toucher à ce choix : elles reviennent d'elles-mêmes.
+  // Colonnes masquées par l'utilisateur (persisté) ; plus de masquage automatique : la colonne
+  // « Préréglage » qui en dépendait n'existe plus.
   let userHiddenCols = $derived(columnsStore.hidden);
-  let autoHidden = $derived(
-    autoHiddenCols(encoder.files.map((f) => encoder.filePresetState(f).kind)).filter((k) => !userHiddenCols.includes(k)),
+  let visibleCols = $derived(columnsStore.visibleIds);
+
+  // ── Largeur du tableau ─────────────────────────────────────────────────────
+  // Largeur utile du conteneur de défilement (scrollbar verticale déduite) → `columnsStore.widths`
+  // (Nom absorbe le reste). ResizeObserver sur le CONTENEUR, pas sur `window` : la largeur de la
+  // table change aussi quand le Splitter déplace l'inspecteur, sans que la fenêtre bouge.
+  const RESIZE_THROTTLE_MS = 16;
+  let scrollEl = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    const el = scrollEl;
+    if (!el) return;
+    let last = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    // `clientWidth` exclut la barre de défilement verticale (contrairement à `offsetWidth`).
+    const measure = () => { last = performance.now(); columnsStore.setContainerWidth(el.clientWidth); };
+    const ro = new ResizeObserver(() => {
+      const wait = RESIZE_THROTTLE_MS - (performance.now() - last);
+      if (wait <= 0) measure();
+      else if (!timer) timer = setTimeout(() => { timer = null; measure(); }, wait); // dernier état toujours appliqué
+    });
+    ro.observe(el);
+    measure();
+    return () => { ro.disconnect(); if (timer) clearTimeout(timer); };
+  });
+  // Somme des colonnes affichées : égale à la largeur du conteneur, sauf si Nom est à son minimum
+  // (la somme dépasse alors le conteneur → défilement horizontal). 0 = pas encore mesuré.
+  let tableWidthPx = $derived(
+    columnsStore.containerWidth > 0
+      ? visibleCols.reduce((n, id) => n + columnsStore.widths[id], 0)
+      : 0,
   );
-  let hiddenCols = $derived([...userHiddenCols, ...autoHidden]);
-  function toggleCol(k: OptCol) { columnsStore.toggle(k); }
-  let showSize  = $derived(!hiddenCols.includes("size"));
-  let showAudio = $derived(!hiddenCols.includes("audio"));
-  let showSubs  = $derived(!hiddenCols.includes("subs"));
-  let showTime  = $derived(!hiddenCols.includes("time"));
-  let showPreset = $derived(!hiddenCols.includes("preset"));
-  // Colonnes affichées, dans l'ordre : « Fichier de sortie » et « Statut » sont toujours là.
-  let visibleCols = $derived(
-    COL_ORDER.filter((k) => k === "name" || k === "status" || !hiddenCols.includes(k as OptCol)),
-  );
-  let effWidths = $derived(effectiveWidths(colWidths, visibleCols));
 
   // Fichiers « prêts » déjà dans la file. Le Set est réutilisé tant que son contenu
   // ne change pas : sans ça, chaque tick de progression relancerait filtre + tri.
@@ -186,14 +198,15 @@
   let isDefaultView = $derived(
     sort.key === null &&
       userHiddenCols.length === 0 &&
-      isDefaultWidths(colWidths, visibleCols) &&
+      Object.keys(columnsStore.widthOverrides).length === 0 &&
+      columnsStore.order.every((id, i) => id === COLUMN_IDS[i]) &&
       filterText === "" &&
       filterStatus === "all" &&
       !facetFilterActive,
   );
   function resetView() {
     tableView.reset();
-    columnsStore.set([]);
+    columnsStore.reset(); // visibilité, ordre et largeurs d'usine
     filterText = "";
     filterStatus = "all";
     resetFacetFilters();
@@ -1005,7 +1018,7 @@
   <!-- Table -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div class="flex-1 overflow-auto flex flex-col" onclick={() => {
+  <div bind:this={scrollEl} class="flex-1 overflow-auto flex flex-col" onclick={() => {
       encoder.setDetailFile(null);
       inspector.setFocusedPath(null);
     }}>
@@ -1016,19 +1029,20 @@
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <table class="w-full text-body file-table" onclick={(e) => e.stopPropagation()}>
+      <!-- Largeurs en px, portées UNIQUEMENT par le <colgroup> (table-layout: fixed) : en-tête et lignes
+           partagent les mêmes colonnes, donc restent alignés, y compris en défilement horizontal. -->
+      <table
+        class="text-body file-table table-fixed"
+        style:width={tableWidthPx > 0 ? `${tableWidthPx}px` : "100%"}
+        onclick={(e) => e.stopPropagation()}
+      >
         <colgroup>
-          {#each visibleCols as k (k)}<col style="width: {effWidths[k]}%;" />{/each}
+          {#each visibleCols as id (id)}<col style:width="{columnsStore.widths[id]}px" />{/each}
         </colgroup>
         <FileTableHeader
           sortKey={sort.key}
           sortDir={sort.dir}
           ontoggleSort={toggleSort}
-          {hiddenCols}
-          {autoHidden}
-          ontogglecol={toggleCol}
-          bind:colWidths={tableView.colWidths}
-          visible={visibleCols}
           onreset={resetView}
           canReset={!isDefaultView}
         />
@@ -1043,11 +1057,7 @@
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canReorder()}
               editing={editingPath === file.path}
-              {showSize}
-              {showAudio}
-              {showSubs}
-              {showTime}
-              {showPreset}
+              columns={visibleCols}
               onrowclick={handleRowClick}
               onrowdblclick={handleRowDblClick}
               onrowcontextmenu={openCtx}

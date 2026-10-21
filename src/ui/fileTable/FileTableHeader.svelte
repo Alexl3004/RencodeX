@@ -1,55 +1,95 @@
 <script lang="ts">
-  import { Columns3, Check, ArrowUp, ArrowDown, ChevronsUpDown, RotateCcw } from "@lucide/svelte";
-  import { OPT_COLS, type OptCol } from "$lib/fileTable/columns";
+  import { onDestroy } from "svelte";
+  import { Columns3, Check, ArrowUp, ArrowDown, RotateCcw } from "@lucide/svelte";
+  import { COLUMNS, columnDef, type ColumnId } from "$lib/fileTable/columns";
+  import type { ColumnWidths } from "$lib/fileTable/columnWidths";
+  import { columnsStore } from "$lib/fileTable/columns.store.svelte";
+  import { COLUMN_ALIGN, COLUMN_HEADER_LABEL } from "$lib/fileTable/rowSignals";
   import type { SortKey, SortDir } from "$lib/fileTable/sortFilter";
-  import { resizeColumn, type ColKey, type ColWidths } from "$lib/fileTable/columnWidths";
 
   type Props = {
     sortKey: SortKey | null;
     sortDir: SortDir;
     ontoggleSort: (key: SortKey) => void;
-    /** Colonnes masquées (choix de l'utilisateur + masquage automatique). */
-    hiddenCols: OptCol[];
-    /** Colonnes masquées d'office car sans information en plus (ex. préréglage identique partout). */
-    autoHidden?: OptCol[];
-    ontogglecol: (key: OptCol) => void;
-    /** Largeurs mémorisées des colonnes, en % (chaque poignée déplace la frontière avec la colonne suivante). */
-    colWidths: ColWidths;
-    /** Colonnes actuellement affichées, dans l'ordre. */
-    visible: readonly ColKey[];
     /** Remet tri, largeurs, colonnes et filtres par défaut. */
     onreset: () => void;
     /** Faux quand l'affichage est déjà celui d'usine (le bouton est alors grisé). */
     canReset: boolean;
   };
-  let {
-    sortKey, sortDir, ontoggleSort, hiddenCols, autoHidden = [], ontogglecol,
-    colWidths = $bindable(), visible, onreset, canReset,
-  }: Props = $props();
+  let { sortKey, sortDir, ontoggleSort, onreset, canReset }: Props = $props();
 
-  let showSize  = $derived(!hiddenCols.includes("size"));
-  let showAudio = $derived(!hiddenCols.includes("audio"));
-  let showSubs  = $derived(!hiddenCols.includes("subs"));
-  let showTime  = $derived(!hiddenCols.includes("time"));
-  let showPreset = $derived(!hiddenCols.includes("preset"));
+  // Colonnes, visibilité et largeurs : tout vient de `columnsStore` (une seule source avec les lignes
+  // et le <colgroup> de FileTable). Les largeurs (px) sont portées par le <colgroup>, pas par les <th>.
+  let visible = $derived(columnsStore.visibleIds);
+  let menuColumns = COLUMNS.filter((c) => c.hideable);
 
   let colMenuOpen = $state(false);
 
-  function startResize(e: MouseEvent, key: ColKey) {
-    e.preventDefault();
-    const startX = e.clientX;
-    const start = colWidths; // état au début du glissement : le delta est cumulé depuis ce point
-    const tableW = (e.currentTarget as HTMLElement).closest("table")?.offsetWidth || 800;
-    const onMove = (ev: MouseEvent) => {
-      colWidths = resizeColumn(start, visible, key, ((ev.clientX - startX) / tableW) * 100);
-    };
-    const onUp = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
+  /** Pas du redimensionnement au clavier (px) ; Maj = pas fin. */
+  const KEY_STEP = 10;
+  const KEY_STEP_FINE = 1;
+
+  const headerLabel = (id: ColumnId) => COLUMN_HEADER_LABEL[id] ?? columnDef(id).label;
+  const ariaSort = (id: ColumnId) => (sortKey === id ? (sortDir === "asc" ? "ascending" : "descending") : "none");
+
+  // ── Redimensionnement à la souris ──────────────────────────────────────────
+  // `resize(id, delta, base)` : `delta` = déplacement TOTAL depuis `base` (largeurs au début du
+  // glissement). Nom compense (jamais sous 180 px). Pas de poignée sur Nom (colonne flexible).
+  let resizingId = $state<ColumnId | null>(null);
+  let drag: { id: ColumnId; startX: number; base: ColumnWidths; pointerId: number } | null = null;
+  let prevBodyCursor = "";
+  let prevBodySelect = "";
+
+  const snapshotWidths = () => ({ ...columnsStore.widths });
+
+  function lockBody() {
+    prevBodyCursor = document.body.style.cursor;
+    prevBodySelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize"; // reste « col-resize » même hors de la poignée
+    document.body.style.userSelect = "none";   // pas de sélection de texte pendant le glissement
   }
+  function unlockBody() {
+    document.body.style.cursor = prevBodyCursor;
+    document.body.style.userSelect = prevBodySelect;
+  }
+
+  function onHandleDown(e: PointerEvent, id: ColumnId) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag = { id, startX: e.clientX, base: snapshotWidths(), pointerId: e.pointerId };
+    resizingId = id;
+    lockBody();
+  }
+
+  function onHandleMove(e: PointerEvent) {
+    if (!drag) return;
+    columnsStore.resize(drag.id, e.clientX - drag.startX, drag.base);
+  }
+
+  function endDrag(e: PointerEvent) {
+    if (!drag) return;
+    columnsStore.resize(drag.id, e.clientX - drag.startX, drag.base);
+    const el = e.currentTarget as HTMLElement;
+    if (el.hasPointerCapture(drag.pointerId)) el.releasePointerCapture(drag.pointerId);
+    columnsStore.save(); // écrit tout de suite : pas d'attente du délai de sauvegarde
+    drag = null;
+    resizingId = null;
+    unlockBody();
+  }
+
+  /** Clavier : ←/→ ±10 px (±1 avec Maj). Incrémental : la base est la largeur courante. */
+  function onHandleKey(e: KeyboardEvent, id: ColumnId) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const step = e.shiftKey ? KEY_STEP_FINE : KEY_STEP;
+    columnsStore.resize(id, e.key === "ArrowRight" ? step : -step);
+  }
+
+  // Démontage pendant un glissement (changement d'onglet) : rendre le curseur et la sélection.
+  onDestroy(() => { if (drag) unlockBody(); });
 </script>
 
 <svelte:window
@@ -57,115 +97,96 @@
   onkeydown={(e) => { if (e.key === "Escape" && colMenuOpen) colMenuOpen = false; }}
 />
 
-{#snippet sortIcon(key: SortKey)}
-  <span class="sort-icon" class:sort-active={sortKey === key} aria-hidden="true">
-    {#if sortKey === key}
-      {#if sortDir === "asc"}<ArrowUp class="w-3 h-3" />{:else}<ArrowDown class="w-3 h-3" />{/if}
-    {:else}
-      <ChevronsUpDown class="w-3 h-3" />
-    {/if}
-  </span>
-{/snippet}
-
-<!-- Poignée de redimensionnement à droite d'une colonne (souris uniquement) -->
-{#snippet resizeHandle(key: ColKey)}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div
-    class="col-resize-handle"
-    role="separator"
-    aria-orientation="vertical"
-    aria-label="Redimensionner la colonne"
-    onmousedown={(e) => startResize(e, key)}
-  ></div>
-{/snippet}
-
 <thead class="sticky top-0 z-10 file-thead">
   <tr>
-    <th class="text-left th-resizable" class:th-sorted={sortKey === "name"} aria-sort={sortKey === "name" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-      <button class="th-sort-btn" onclick={() => ontoggleSort("name")} aria-label="Trier par nom">
-        Fichier de sortie
-        {@render sortIcon("name")}
-      </button>
-      {@render resizeHandle("name")}
-    </th>
-    {#if showSize}
-      <th class="text-center th-resizable" class:th-sorted={sortKey === "size"} aria-sort={sortKey === "size" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-        <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("size")} aria-label="Trier par taille">
-          Taille
-          {@render sortIcon("size")}
-        </button>
-        {@render resizeHandle("size")}
-      </th>
-    {/if}
-    {#if showAudio}<th class="text-center th-resizable">Audio{@render resizeHandle("audio")}</th>{/if}
-    {#if showSubs}<th class="text-center th-resizable">Sous-titres{@render resizeHandle("subs")}</th>{/if}
-    {#if showTime}
-      <th class="text-center th-resizable" class:th-sorted={sortKey === "duration"} aria-sort={sortKey === "duration" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-        <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("duration")} aria-label="Trier par durée">
-          Durée
-          {@render sortIcon("duration")}
-        </button>
-        {@render resizeHandle("time")}
-      </th>
-    {/if}
-    {#if showPreset}
-      <th class="text-center th-resizable" class:th-sorted={sortKey === "preset"} aria-sort={sortKey === "preset" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-        <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("preset")} aria-label="Trier par préréglage">
-          Préréglage
-          {@render sortIcon("preset")}
-        </button>
-        {@render resizeHandle("preset")}
-      </th>
-    {/if}
-    <th class="text-center th-last" class:th-sorted={sortKey === "status"} aria-sort={sortKey === "status" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-      <button class="th-sort-btn th-sort-center" onclick={() => ontoggleSort("status")} aria-label="Trier par statut">
-        Statut
-        {@render sortIcon("status")}
-      </button>
-      <div class="col-menu-wrap">
+    {#each visible as id (id)}
+      {@const def = columnDef(id)}
+      {@const align = COLUMN_ALIGN[id]}
+      <th
+        class="th-{align}"
+        class:th-sorted={sortKey === id}
+        class:th-resizing={resizingId === id}
+        aria-sort={def.sortable ? ariaSort(id) : undefined}
+      >
         <button
           type="button"
-          class="col-menu-btn"
-          aria-label="Choisir les colonnes"
-          aria-haspopup="true"
-          aria-expanded={colMenuOpen}
-          title="Colonnes"
-          onclick={(e) => { e.stopPropagation(); colMenuOpen = !colMenuOpen; }}
-        ><Columns3 class="w-3 h-3" aria-hidden="true" /></button>
-        {#if colMenuOpen}
-          <div class="col-menu" role="menu">
-            <div class="col-menu-title">Colonnes affichées</div>
-            {#each OPT_COLS as c}
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={!hiddenCols.includes(c.key)}
-                class="col-menu-item"
-                disabled={autoHidden.includes(c.key)}
-                title={autoHidden.includes(c.key) ? "Masquée : identique pour tous les fichiers (elle réapparaît dès qu'un fichier a son propre préréglage)" : undefined}
-                onclick={(e) => { e.stopPropagation(); ontogglecol(c.key); }}
-              >
-                <span class="col-menu-check" class:col-menu-check--on={!hiddenCols.includes(c.key)}>{#if !hiddenCols.includes(c.key)}<Check class="w-3 h-3" aria-hidden="true" />{/if}</span>
-                {c.label}
-              </button>
-            {/each}
-            <div class="col-menu-foot">
-              <button
-                type="button"
-                role="menuitem"
-                class="col-menu-item"
-                disabled={!canReset}
-                title="Remet le tri, les largeurs, les colonnes et les filtres par défaut"
-                onclick={(e) => { e.stopPropagation(); onreset(); colMenuOpen = false; }}
-              >
-                <RotateCcw class="w-3 h-3" aria-hidden="true" />
-                Réinitialiser l'affichage
-              </button>
-            </div>
+          class="th-sort-btn"
+          title={headerLabel(id) !== def.label ? def.label : undefined}
+          aria-label={`Trier par ${def.label.toLowerCase()}`}
+          onclick={() => ontoggleSort(id)}
+        >
+          <span class="th-label">{headerLabel(id)}</span>
+          {#if sortKey === id}
+            <span class="sort-icon" aria-hidden="true">
+              {#if sortDir === "asc"}<ArrowUp class="w-3 h-3" />{:else}<ArrowDown class="w-3 h-3" />{/if}
+            </span>
+          {/if}
+        </button>
+
+        {#if id === "name"}
+          <!-- Menu des colonnes : sur Nom (toujours large) plutôt que sur la dernière colonne, qui peut être étroite. -->
+          <div class="col-menu-wrap">
+            <button
+              type="button"
+              class="col-menu-btn"
+              aria-label="Choisir les colonnes"
+              aria-haspopup="true"
+              aria-expanded={colMenuOpen}
+              title="Colonnes"
+              onclick={(e) => { e.stopPropagation(); colMenuOpen = !colMenuOpen; }}
+            ><Columns3 class="w-3 h-3" aria-hidden="true" /></button>
+            {#if colMenuOpen}
+              <div class="col-menu" role="menu">
+                <div class="col-menu-title">Colonnes affichées</div>
+                {#each menuColumns as c (c.id)}
+                  {@const on = columnsStore.visibility[c.id]}
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={on}
+                    class="col-menu-item"
+                    onclick={(e) => { e.stopPropagation(); columnsStore.toggleVisibility(c.id); }}
+                  >
+                    <span class="col-menu-check" class:col-menu-check--on={on}>{#if on}<Check class="w-3 h-3" aria-hidden="true" />{/if}</span>
+                    {c.label}
+                  </button>
+                {/each}
+                <div class="col-menu-foot">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="col-menu-item"
+                    disabled={!canReset}
+                    title="Remet le tri, les largeurs, les colonnes et les filtres par défaut"
+                    onclick={(e) => { e.stopPropagation(); onreset(); colMenuOpen = false; }}
+                  >
+                    <RotateCcw class="w-3 h-3" aria-hidden="true" />
+                    Réinitialiser l'affichage
+                  </button>
+                </div>
+              </div>
+            {/if}
           </div>
+        {:else}
+          <!-- Poignée : séparateur FOCALISABLE = widget (« window splitter »), que Svelte classe à tort comme non interactif. -->
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+          <div
+            class="col-resize-handle"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={`Largeur de la colonne ${def.label.toLowerCase()}`}
+            aria-valuenow={Math.round(columnsStore.widths[id])}
+            aria-valuemin={def.min}
+            tabindex="0"
+            onpointerdown={(e) => onHandleDown(e, id)}
+            onpointermove={onHandleMove}
+            onpointerup={endDrag}
+            onpointercancel={endDrag}
+            onkeydown={(e) => onHandleKey(e, id)}
+          ></div>
         {/if}
-      </div>
-    </th>
+      </th>
+    {/each}
   </tr>
 </thead>
 
@@ -173,8 +194,10 @@
   /* ── Barre d'en-tête ── */
   .file-thead { background: var(--color-panel, var(--color-surface)); }
   thead th {
-    padding: 0 12px;
+    position: relative;
+    padding: 0 8px;
     height: 32px;
+    overflow: visible; /* la poignée et le menu des colonnes ne sont jamais rognés */
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-sm);
     font-weight: 500;
@@ -183,80 +206,73 @@
     box-shadow: inset 0 -1px 0 var(--color-border2, var(--color-border));
     transition: color calc(0.12s * var(--motion-scale, 1));
   }
-  /* Colonne actuellement triée : texte plus marqué + filet d'accent sous l'en-tête. */
-  thead th.th-sorted {
-    color: var(--color-text);
-  }
-
-  /* ── Colonne redimensionnable : fin séparateur, poignée plus large au survol ── */
-  .th-resizable { position: relative; }
-  .col-resize-handle {
-    position: absolute;
-    right: -3px;
-    top: 25%;
-    bottom: 25%;
-    width: 7px;
-    cursor: col-resize;
-    z-index: 1;
-    background: transparent;
-  }
-  .col-resize-handle::after {
-    content: "";
-    position: absolute;
-    left: 3px; top: 0; bottom: 0;
-    width: 1px;
-    background: var(--color-border2, var(--color-border));
-    transition: background calc(0.1s * var(--motion-scale, 1)), width calc(0.1s * var(--motion-scale, 1)), left calc(0.1s * var(--motion-scale, 1));
-  }
-  .col-resize-handle:hover::after,
-  .col-resize-handle:active::after {
-    left: 2px;
-    width: 3px;
-    border-radius: 2px;
-    background: var(--color-accent);
-  }
+  /* `.file-table th { text-align: left }` (app.css) : on fixe l'alignement ici, plus spécifique. */
+  thead th.th-start  { text-align: left; }
+  thead th.th-center { text-align: center; }
+  thead th.th-end    { text-align: right; }
+  /* Nom : réserve la place du bouton des colonnes à droite. */
+  thead th.th-start { padding-right: 32px; }
+  /* Colonne actuellement triée : texte plus marqué. */
+  thead th.th-sorted { color: var(--color-text); }
 
   /* ── En-têtes triables ── */
   .th-sort-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
     background: transparent;
     border: none;
     cursor: pointer;
     font-family: inherit;
     font-size: inherit;
     font-weight: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
     color: inherit;
     padding: 0;
     white-space: nowrap;
     transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .th-sort-btn:hover { color: var(--color-text); }
-  /* `.file-table th { text-align: left }` (app.css) l'emporte sur la classe utilitaire
-     `.text-center` : on recentre explicitement. */
-  thead th.text-center { text-align: center; }
-  /* Titre réellement centré : l'icône de tri sort du flux (sinon, même invisible, elle décale le texte). */
-  .th-sort-center { position: relative; }
-  .th-sort-center .sort-icon {
+  /* Colonne étroite : le libellé se tronque (le libellé complet est dans l'infobulle), jamais l'icône de tri. */
+  .th-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sort-icon { display: inline-flex; flex-shrink: 0; line-height: 1; color: var(--color-accent); }
+
+  /* ── Poignée de redimensionnement : zone de 6 px DANS la cellule (pas de débordement → pas de
+        barre de défilement parasite sur la dernière colonne), trait de 1 px à droite. ── */
+  .col-resize-handle {
     position: absolute;
-    left: calc(100% + 4px);
-    top: 50%;
-    transform: translateY(-50%);
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 1;
+    outline: none;
   }
-  .sort-icon {
-    display: inline-flex;
-    line-height: 1;
-    opacity: 0;
-    transition: opacity calc(0.1s * var(--motion-scale, 1));
+  .col-resize-handle::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 25%;
+    bottom: 25%;
+    width: 1px;
+    background: var(--color-border);
+    transition: background calc(0.1s * var(--motion-scale, 1));
   }
-  .th-sort-btn:hover .sort-icon { opacity: 0.55; }
-  .th-sort-btn .sort-icon.sort-active { opacity: 1; color: var(--color-accent); }
+  .col-resize-handle:hover::after,
+  .col-resize-handle:focus-visible::after,
+  th.th-resizing .col-resize-handle::after {
+    background: var(--color-border2);
+  }
+  .col-resize-handle:focus-visible::after,
+  th.th-resizing .col-resize-handle::after {
+    width: 2px;
+    background: var(--color-accent);
+  }
 
   /* ── Menu des colonnes ── */
-  .th-last { position: relative; }
   .col-menu-wrap { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
   .col-menu-btn {
     display: inline-flex; align-items: center; justify-content: center;
@@ -274,7 +290,7 @@
     border: 1px solid var(--color-border2, var(--color-border));
     border-radius: var(--r-card);
     box-shadow: var(--sh-menu);
-    text-transform: none; letter-spacing: 0; font-weight: 400; white-space: nowrap;
+    text-transform: none; letter-spacing: 0; font-weight: 400; white-space: nowrap; text-align: left;
   }
   .col-menu-title {
     padding: 4px 8px 6px; margin-bottom: 2px;
