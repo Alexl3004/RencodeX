@@ -24,10 +24,10 @@ Chaque sous-tâche = une session IA. Commit à la fin de chaque `[x]`.
 ## LOT A — Socle
 
 ### A0 — Fondations pures
-- [ ] `inspector.store.svelte.ts` : targets, onglet actif, largeur ; `focusedPath` remonté
-- [ ] `inspectorPrefs.ts` : persistance largeur (modèle `tablePrefs.ts`) + tests
-- [ ] Helper `ProfileKey ↔ overrides` (`content_kind_override` + `animation_override`) + tests
-- [ ] Commit
+- [x] `inspector.store.svelte.ts` : targets, onglet actif, largeur ; `focusedPath` remonté (store prêt ; câblage FileTable = A1)
+- [x] `inspectorPrefs.ts` : persistance largeur (modèle `tablePrefs.ts`) + tests
+- [x] Helper `ProfileKey ↔ overrides` (`content_kind_override` + `animation_override`) + tests
+- [ ] Commit (à faire côté dépôt : la session travaille sur un zip)
 
 ### A1 — InspectorPanel + retrait inline
 - [ ] `base/Tabs.svelte` (+ test)

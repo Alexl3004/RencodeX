@@ -1,10 +1,26 @@
-1. Raccourcis : Ctrl+1..6 = `goto-tab-1..6` (onglets principaux) → inutilisables. Ctrl+Tab / Ctrl+Maj+Tab : aucun binding, non bloqués par `nativeGuard` → retenus (Accueil seulement, ids configurables à ajouter au store) ; Alt+1..6 libres en accès direct. ⚠️ Ctrl+Tab sous WebView2 à tester au build.
-2. F6 : bloqué par `nativeGuard` (FN_KEYS) mais sans stopPropagation → un handler applicatif le reçoit ; rien à changer.
-3. « Recalculer les noms » : portée réelle = cibles (sélection d'encodage ou fichier cliqué), jamais globale, uniquement dans `MoreSubmenu` ; ignore fichiers verrouillés/non analysés, écrase le renommage manuel → foyer = menu contextuel, pas la toolbar. ⚠️ Absent du schéma 4 blocs : l'ajouter en bloc 2 (11 entrées) ou le supprimer ? (Q1)
-4. Toolbar : le préréglage est GLOBAL (`applyPreset` + `setAssignMode`) ; tag « Auto » = `assignMode` ≠ none (profiles/rules). Control bar globale confirmée ; ⚠️ en mode Auto il n'y a pas de CRF unique → afficher « Auto » sans codec/CRF.
-5. Menu : « Monter/Descendre » n'existe pas dans le code (seulement « En premier / En dernier », `moveTarget`) → schéma confirmé tel quel.
-6. Statut, 1 icône : preset introuvable > alerte copie/H.264/HDR > Vérif non OK > Vérif OK > Qualité ; tooltip agrège tout. ⚠️ « plus lourd » (size guard) et le liseré `row-copy-warn` ne sont pas couverts : intégrer au Statut ou supprimer ? (Q2 ; FileRow lu partiellement)
-7. Rapport = `VerifyBadge` → `verifyReportUi` (reste dans Statut/ResultSummary, `VerifyReportModal` gardée), entrée de menu supprimée ; Miniature = onglet Aperçu. `FileInfoModal` / `FileFfmpegModal` supprimées en fin de B1 ; `ThumbnailModal` : contenu réutilisé, coquille retirée. ⚠️ modales non lues en détail.
-8. Drawer : `absolute` sur `.view-area`, 360–460 px → recouvrirait l'inspecteur ; 7 colonnes = 520 px min, donc table < 520 px à 1100 px avec inspecteur 320 + drawer. Reco : fallback zone table (wrapper `relative` autour de la table), drawer 340 px sous 1200 px, scroll horizontal toléré. (Q3 : valider)
-9. Raccourcis de ligne i/a/f/p/c/Maj+I/Maj+E ouvrent des modales/panneau inline appelés à disparaître → remap au Lot E ; `file-expand` à retirer (l'import ignore déjà les ids inconnus).
-10. `HANDOFF.md` n'existait pas : créé. Aucun commit possible (source = zip). Prochaine étape : réponses Q1–Q3, puis LOT A0.
+# HANDOFF — après A0
+
+## Statut
+A0 (fondations pures) terminé : 3 modules + store + tests, aucun composant. `npm test` : 870 verts (789 avant + 81).
+`check:style` ROUGE avant comme après A0 (dette existante : `BotConfig.svelte`, raw-button 5 > 2 autorisés) ; mes fichiers sont des `.ts`, hors de son périmètre. `svelte-check` : 1 erreur existante (`filePreset.test.ts`, `videoCodec` manquant). Aucun des deux n'est touché. Pas de commit (source = zip).
+
+## Fichiers
+- `src/lib/inspector/inspectorModel.ts` — onglets (6, ordre acté), `computeInspectorTargets`, `inspectorMode`
+- `src/lib/inspector/inspectorPrefs.ts` — largeur : bornes, défauts 320/380, load/save/sanitize (`rencodex.inspector.v1`)
+- `src/lib/inspector/profileOverrides.ts` — `overridesFromProfileKey`, `profileKeyFromOverrides`, `AUTO_OVERRIDES`, `profileSelectOptions`
+- `src/lib/stores/app/inspector.store.svelte.ts` — `inspector` : `focusedPath`, `targets`, `mode`, `activeTab`, `width`, `viewportWidth`
+- Tests : `src/lib/inspector/tests/{inspectorModel,inspectorPrefs,profileOverrides}.test.ts`, `src/lib/stores/tests/inspector.store.test.ts`
+- Docs : `TODO.md` (A0 coché, sauf Commit), ce fichier
+
+## Décisions
+- Cibles : union `selectedForEncoding` ∪ `selectedForState` si non vide, sinon `[focusedPath]`, sinon `[]`. Ordre de la file, sans doublon, chemins périmés écartés. `selectedForExtraction` n'est pas un paramètre. Une seule case cochée = mono sur cette case, même si le focus est ailleurs.
+- Largeur : défaut 380 (fenêtre ≥ 1200) / 320 (< 1200). ⚠️ Maximum choisi par moi, absent du CONTEXT : 480 (≥ 1200) / 380 (< 1200), min 320. À valider. On stocke la largeur DEMANDÉE ; le bornage se fait à la lecture (réduire puis agrandir la fenêtre ne perd rien).
+- Onglet actif : mémoire du lancement, jamais écrit en localStorage. ⚠️ La « clé replié » du CONTEXT (§9) n'est PAS créée (inspecteur non repliable en v1) ; ajout trivial si voulu.
+- Helper : Film/Série forcent `animation_override = false` (sinon un dossier « Animation » garde le profil d'animation) ; Animé met `animation_override = null` ; `profileKeyFromOverrides` renvoie `null` si indéterminé → utiliser `detectProfileKey(file)`. Contrat testé contre `detectProfileKey` sur 4 fichiers « hostiles » × 5 clés.
+
+## Pour la suite
+- A1 : remplacer le `focusedPath` local de `FileTable.svelte` (lignes ~255-448, 1024) par `inspector.focusedPath` ; appeler `inspector.setViewportWidth(window.innerWidth)` au montage et au resize depuis `+page.svelte`.
+- B3 : `filesStore.setContentKind` et `setAnimation` sont deux appels séparés (`presetAssign.ts`). ⚠️ À vérifier : un changement de Type doit rester UN seul pas d'undo et ne rejouer qu'une fois les préréglages automatiques.
+
+## Prochaine sous-tâche
+A1 — `base/Tabs` + `base/Splitter` (+ tests), `InspectorPanel` 6 onglets vides, branchement `table | splitter | inspecteur` dans `+page.svelte`, Pistes = `TrackPanel` existant tel quel, retrait de l'expansion inline.

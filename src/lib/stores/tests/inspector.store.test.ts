@@ -1,0 +1,134 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { filesStore } from "../files/files.store.svelte";
+import { InspectorStore, inspector } from "../app/inspector.store.svelte";
+import { INSPECTOR_PREFS_KEY } from "$lib/inspector/inspectorPrefs";
+import type { AppFile } from "../types";
+
+const file = (path: string): AppFile => ({
+  path, filename: path, size_mb: 1, duration_secs: 60, fps: 24, audio_langs: [], sub_langs: [],
+  streams: [], status: "ready", output_name: path, output_ext: "mkv", sub_extract_status: "none", external_subs: [],
+});
+
+beforeEach(() => {
+  filesStore.clearAll();
+  filesStore.files = ["a", "b", "c", "d"].map(file);
+  inspector.setFocusedPath(null);
+});
+
+describe("inspector.targets (store réel)", () => {
+  it("vide", () => {
+    expect(inspector.targets).toEqual([]);
+    expect(inspector.mode).toBe("empty");
+  });
+
+  it("mono : le fichier focalisé", () => {
+    inspector.setFocusedPath("b");
+    expect(inspector.targets).toEqual(["b"]);
+    expect(inspector.mode).toBe("single");
+  });
+
+  it("multi-encoding", () => {
+    inspector.setFocusedPath("a");
+    filesStore.setEncodeSelection(["c", "b"]);
+    expect(inspector.targets).toEqual(["b", "c"]);
+    expect(inspector.mode).toBe("multi");
+  });
+
+  it("multi-state", () => {
+    filesStore.setStateSelection(["d", "a"]);
+    expect(inspector.targets).toEqual(["a", "d"]);
+    expect(inspector.mode).toBe("multi");
+  });
+
+  it("union encodage ∪ état", () => {
+    filesStore.setEncodeSelection(["a", "b"]);
+    filesStore.setStateSelection(["b", "d"]);
+    expect(inspector.targets).toEqual(["a", "b", "d"]);
+  });
+
+  it("n'inclut JAMAIS la sélection d'extraction", () => {
+    filesStore.setExtractSelection(["a", "b", "c"]);
+    expect(inspector.targets).toEqual([]);
+    inspector.setFocusedPath("d");
+    expect(inspector.targets).toEqual(["d"]);
+    filesStore.setEncodeSelection(["a"]);
+    expect(inspector.targets).toEqual(["a"]);
+  });
+
+  it("réactif : suit la désélection et la suppression d'un fichier", () => {
+    filesStore.setEncodeSelection(["a", "b"]);
+    expect(inspector.mode).toBe("multi");
+    filesStore.clearEncodeSelection();
+    inspector.setFocusedPath("c");
+    expect(inspector.targets).toEqual(["c"]);
+    filesStore.files = filesStore.files.filter((f) => f.path !== "c"); // focus périmé
+    expect(inspector.targets).toEqual([]);
+  });
+});
+
+describe("onglet actif (session)", () => {
+  it("défaut Infos, changement validé", () => {
+    const s = new InspectorStore();
+    expect(s.activeTab).toBe("infos");
+    s.setActiveTab("pistes");
+    expect(s.activeTab).toBe("pistes");
+    s.setActiveTab("nope" as never);
+    expect(s.activeTab).toBe("pistes");
+  });
+  it("n'écrit rien dans localStorage", () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem });
+    new InspectorStore().setActiveTab("configuration");
+    expect(setItem).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("largeur (globale, persistée)", () => {
+  const store = () => {
+    const data = new Map<string, string>();
+    const ls = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    vi.stubGlobal("localStorage", ls);
+    return data;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("défaut selon la fenêtre", () => {
+    store();
+    const s = new InspectorStore();
+    expect(s.width).toBe(380); // 1366 supposé
+    s.setViewportWidth(1150);
+    expect(s.width).toBe(320);
+    s.setViewportWidth(0); // ignoré
+    s.setViewportWidth(NaN); // ignoré
+    expect(s.width).toBe(320);
+  });
+
+  it("setWidth : borné, persisté, relu par une nouvelle instance", () => {
+    const data = store();
+    const s = new InspectorStore();
+    s.setWidth(430);
+    expect(s.width).toBe(430);
+    expect(JSON.parse(data.get(INSPECTOR_PREFS_KEY)!)).toEqual({ width: 430 });
+    expect(new InspectorStore().width).toBe(430);
+    s.setWidth(9999);
+    expect(s.width).toBe(480);
+    s.setWidth(10);
+    expect(s.width).toBe(320);
+  });
+
+  it("resetWidth revient au défaut", () => {
+    store();
+    const s = new InspectorStore();
+    s.setWidth(450);
+    s.resetWidth();
+    expect(s.width).toBe(380);
+    expect(new InspectorStore().width).toBe(380);
+  });
+
+  it("valeur stockée corrompue → défaut", () => {
+    const data = store();
+    data.set(INSPECTOR_PREFS_KEY, '{"width":"abc"}');
+    expect(new InspectorStore().width).toBe(380);
+  });
+});
