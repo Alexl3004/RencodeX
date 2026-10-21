@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  INSPECTOR_PREFS_KEY, INSPECTOR_MIN_WIDTH, INSPECTOR_MAX_WIDTH, INSPECTOR_NARROW_MAX_WIDTH,
+  INSPECTOR_PREFS_KEY, INSPECTOR_MIN_WIDTH, INSPECTOR_MAX_WIDTH, INSPECTOR_NARROW_MIN_WIDTH, INSPECTOR_NARROW_MAX_WIDTH,
   defaultInspectorPrefs, defaultInspectorWidth, inspectorWidthBounds, clampInspectorWidth,
   resolveInspectorWidth, sanitizeInspectorPrefs, loadInspectorPrefs, saveInspectorPrefs,
 } from "$lib/inspector/inspectorPrefs";
@@ -20,9 +20,10 @@ describe("seuils 320 / 380", () => {
   it("fenêtre invalide → défaut large", () => {
     expect(defaultInspectorWidth(NaN)).toBe(380);
   });
-  it("bornes : min 320 partout, max réduit sous le seuil", () => {
+  it("bornes : 320–480 dès 1200 px, 280–400 en dessous", () => {
     expect(inspectorWidthBounds(1366)).toEqual({ min: INSPECTOR_MIN_WIDTH, max: INSPECTOR_MAX_WIDTH });
-    expect(inspectorWidthBounds(1100)).toEqual({ min: INSPECTOR_MIN_WIDTH, max: INSPECTOR_NARROW_MAX_WIDTH });
+    expect(inspectorWidthBounds(1100)).toEqual({ min: INSPECTOR_NARROW_MIN_WIDTH, max: INSPECTOR_NARROW_MAX_WIDTH });
+    expect([INSPECTOR_MIN_WIDTH, INSPECTOR_MAX_WIDTH, INSPECTOR_NARROW_MIN_WIDTH, INSPECTOR_NARROW_MAX_WIDTH]).toEqual([320, 480, 280, 400]);
   });
 });
 
@@ -30,7 +31,8 @@ describe("clampInspectorWidth", () => {
   it("borne et arrondit", () => {
     expect(clampInspectorWidth(100, 1366)).toBe(320);
     expect(clampInspectorWidth(999, 1366)).toBe(480);
-    expect(clampInspectorWidth(999, 1100)).toBe(380);
+    expect(clampInspectorWidth(100, 1100)).toBe(280);
+    expect(clampInspectorWidth(999, 1100)).toBe(400);
     expect(clampInspectorWidth(400.6, 1366)).toBe(401);
   });
   it("non fini → défaut de la fenêtre", () => {
@@ -47,7 +49,7 @@ describe("resolveInspectorWidth", () => {
   it("réglage 450 : respecté en grand, borné en petit (sans être perdu)", () => {
     const p = { width: 450 };
     expect(resolveInspectorWidth(p, 1366)).toBe(450);
-    expect(resolveInspectorWidth(p, 1100)).toBe(380);
+    expect(resolveInspectorWidth(p, 1100)).toBe(400);
     expect(resolveInspectorWidth(p, 1366)).toBe(450);
   });
 });
@@ -60,7 +62,7 @@ describe("sanitizeInspectorPrefs", () => {
   });
   it("valide, borne aux limites absolues et arrondit", () => {
     expect(sanitizeInspectorPrefs({ width: 400 })).toEqual({ width: 400 });
-    expect(sanitizeInspectorPrefs({ width: 10 })).toEqual({ width: 320 });
+    expect(sanitizeInspectorPrefs({ width: 10 })).toEqual({ width: 280 });
     expect(sanitizeInspectorPrefs({ width: 5000 })).toEqual({ width: 480 });
     expect(sanitizeInspectorPrefs({ width: 399.5 })).toEqual({ width: 400 });
   });

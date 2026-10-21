@@ -37,9 +37,8 @@
   import QualityBadge from "$components/verify/QualityBadge.svelte";
   import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
-  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { fileEditParts, fileEditTitle } from "$lib/stores/encoding/fileEdits";
-  import { AlertTriangle, CircleCheck, SlidersHorizontal, ChevronRight } from "@lucide/svelte";
+  import { AlertTriangle, CircleCheck, SlidersHorizontal } from "@lucide/svelte";
   import { isStateSelectable } from "$lib/fileTable/selection";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { dotPulse } from "ldrs";
@@ -58,9 +57,6 @@
     reorderable: boolean;
     /** Renommage inline en cours sur cette ligne. */
     editing: boolean;
-    /** Panneau de pistes déplié sous cette ligne. */
-    expanded: boolean;
-    ontoggleexpand: (file: AppFile) => void;
     showSize: boolean;
     showAudio: boolean;
     showSubs: boolean;
@@ -78,7 +74,7 @@
 
   let {
     file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
-    reorderable, editing, expanded, ontoggleexpand, showSize, showAudio, showSubs, showTime, showPreset,
+    reorderable, editing, showSize, showAudio, showSubs, showTime, showPreset,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
@@ -194,7 +190,6 @@
     {file.status === 'done' && (file.result?.encode_secs ?? 0) > 0 ? 'row-done' : ''}
     {copyWarn?.tint ? 'row-copy-warn' : ''}
     {isFocused ? 'row-focused' : ''}
-    {expanded ? 'row-expanded' : ''}
     {canDrag ? 'row-draggable' : ''}
     {isDragOver ? 'row-drag-over' : ''}
     {isBeingDragged ? 'row-being-dragged' : ''}"
@@ -219,23 +214,6 @@
     }}
   >
     <div class="td-name-inner">
-      <!-- Chevron : déplie le panneau de pistes sous la ligne (sans lancer le glisser-déposer). -->
-      {#if file.streams.length > 0}
-        <button
-          type="button"
-          class="chevron {expanded ? 'chevron--open' : ''}"
-          aria-expanded={expanded}
-          aria-label={expanded ? "Replier les pistes" : "Déplier les pistes"}
-          title={withShortcut(expanded ? "Replier les pistes" : "Pistes du fichier", "file-expand")}
-          onpointerdown={(e) => e.stopPropagation()}
-          onclick={(e) => { e.stopPropagation(); ontoggleexpand(file); }}
-          ondblclick={(e) => e.stopPropagation()}
-        >
-          <ChevronRight class="w-3.5 h-3.5" />
-        </button>
-      {:else}
-        <span class="chevron-spacer" aria-hidden="true"></span>
-      {/if}
       {#if editing}
         <InlineRename
           initialValue={file.output_name}
@@ -500,15 +478,6 @@
   }
   .name-verify { flex: 0 0 auto; display: inline-flex; }
   /* Chevron de dépliage du panneau de pistes. */
-  .chevron, .chevron-spacer { flex: 0 0 auto; width: 18px; height: 18px; }
-  .chevron {
-    display: inline-flex; align-items: center; justify-content: center;
-    padding: 0; border: none; border-radius: var(--radius-xs);
-    background: transparent; color: var(--color-subtext2); cursor: pointer;
-    transition: transform calc(0.12s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
-  }
-  .chevron:hover { color: var(--color-text); background: var(--color-panel2); }
-  .chevron--open { transform: rotate(90deg); color: var(--color-accent); }
   .override-dot {
     display: inline-block;
     width: 5px;
@@ -522,13 +491,6 @@
   }
 
   /* ── États de ligne ── */
-  /* Ligne dont le panneau de pistes est déplié : légère teinte, sans bordure
-     basse pour qu'elle se lise comme un seul bloc avec son panneau. Placé avant encodage / sélection /
-     focus : ceux-ci gardent la priorité. */
-  .row-expanded td {
-    background: color-mix(in srgb, var(--color-text) 4%, transparent);
-    border-bottom-color: transparent;
-  }
   .row-encoding {
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
   }

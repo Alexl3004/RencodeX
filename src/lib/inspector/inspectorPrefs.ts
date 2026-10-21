@@ -5,8 +5,7 @@
 // Ce qui ne l'est PAS : l'onglet actif (mémoire du lancement, voir inspector.store).
 //
 // Seuils (décision 8) : fenêtre ≥ 1200 px → inspecteur 380 ; 1100–1200 px → 320.
-// ⚠️ Le CONTEXT ne fixe pas de maximum pour le séparateur déplaçable : choix par défaut
-// 480 px (≥ 1200) et 380 px (< 1200, pour laisser de la place à la table). À valider.
+// Bornes du séparateur (spec A1) : ≥ 1200 px → 320–480 (défaut 380) ; 1100–1200 px → 280–400 (défaut 320).
 //
 // On stocke la largeur DEMANDÉE (non bornée par la fenêtre courante) : réduire puis
 // ré-agrandir la fenêtre ne perd pas le réglage. Le bornage se fait à la lecture.
@@ -15,8 +14,10 @@ const KEY = "rencodex.inspector.v1";
 
 export const INSPECTOR_PREFS_KEY = KEY;
 
-/** Largeur minimale, toutes fenêtres confondues. */
+/** Largeur minimale à partir du seuil large. */
 export const INSPECTOR_MIN_WIDTH = 320;
+/** Largeur minimale sous le seuil large (c'est aussi le minimum absolu d'une valeur stockée). */
+export const INSPECTOR_NARROW_MIN_WIDTH = 280;
 /** Défaut sous le seuil large. */
 export const INSPECTOR_NARROW_WIDTH = 320;
 /** Défaut à partir du seuil large. */
@@ -26,7 +27,7 @@ export const INSPECTOR_WIDE_BREAKPOINT = 1200;
 /** Maximum absolu (valeur stockée valide au plus). */
 export const INSPECTOR_MAX_WIDTH = 480;
 /** Maximum sous le seuil large. */
-export const INSPECTOR_NARROW_MAX_WIDTH = 380;
+export const INSPECTOR_NARROW_MAX_WIDTH = 400;
 
 export interface InspectorPrefs {
   /** Largeur choisie (px) ; null = suivre le défaut selon la fenêtre. */
@@ -52,10 +53,9 @@ export function defaultInspectorWidth(viewportWidth: number): number {
 
 /** Bornes du séparateur pour cette fenêtre. */
 export function inspectorWidthBounds(viewportWidth: number): { min: number; max: number } {
-  return {
-    min: INSPECTOR_MIN_WIDTH,
-    max: isWide(viewportWidth) ? INSPECTOR_MAX_WIDTH : INSPECTOR_NARROW_MAX_WIDTH,
-  };
+  return isWide(viewportWidth)
+    ? { min: INSPECTOR_MIN_WIDTH, max: INSPECTOR_MAX_WIDTH }
+    : { min: INSPECTOR_NARROW_MIN_WIDTH, max: INSPECTOR_NARROW_MAX_WIDTH };
 }
 
 /** Borne et arrondit une largeur ; non fini → défaut de la fenêtre. */
@@ -78,7 +78,7 @@ export function sanitizeInspectorPrefs(o: unknown): InspectorPrefs {
   if (!o || typeof o !== "object") return out;
   const w = (o as { width?: unknown }).width;
   if (typeof w === "number" && Number.isFinite(w)) {
-    out.width = Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_MIN_WIDTH, Math.round(w)));
+    out.width = Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_NARROW_MIN_WIDTH, Math.round(w)));
   }
   return out;
 }

@@ -26,7 +26,6 @@
     "src/ui/fileTable/ChapterTimeEdit.svelte": 1,
     "src/ui/fileTable/ChapterTitleEdit.svelte": 1,
     "src/ui/fileTable/EmptyState.svelte": 1,
-    "src/ui/fileTable/FileRow.svelte": 1,
     "src/ui/fileTable/FileTableHeader.svelte": 8,
     "src/ui/fileTable/ResultSummary.svelte": 4,
     "src/ui/fileTable/TrackPanel.svelte": 32,

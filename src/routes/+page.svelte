@@ -9,6 +9,10 @@
   import TopBar from "$components/TopBar.svelte";
   import FileToolbar from "$components/FileToolbar.svelte";
   import FileTable from "$components/FileTable.svelte";
+  import InspectorPanel from "$components/inspector/InspectorPanel.svelte";
+  import { Splitter } from "$components/base";
+  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { inspectorWidthBounds } from "$lib/inspector/inspectorPrefs";
   import FilesSummary from "$components/FilesSummary.svelte";
   import ProgressStrip from "$components/ProgressStrip.svelte";
   import EncodingSettings from "$components/encoding/EncodingSettings.svelte"
@@ -31,6 +35,11 @@
   import TourOverlay from "$components/TourOverlay.svelte";
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
   import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
+
+  // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
+  let viewportWidth = $state(0);
+  $effect(() => { inspector.setViewportWidth(viewportWidth); });
+  let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
   let activeTab = $derived(topbar?.activeTab ?? "home");
@@ -56,7 +65,7 @@
   // FileTable.svelte (qui pilote aussi l'overlay visuel) — pas de double écoute.
 </script>
 
-<svelte:window ondragover={(e) => e.preventDefault()} />
+<svelte:window ondragover={(e) => e.preventDefault()} bind:innerWidth={viewportWidth} />
 
 <div class="app-shell">
   <!-- TopBar : barre de titre + onglets + status + utils + contrôles fenêtre (une seule ligne) -->
@@ -79,18 +88,30 @@
       {#if activeTab === "home"}
         <div class="main-content" role="tabpanel" aria-label="Accueil">
           <div class="fileToolbar-slot"><FileToolbar /></div>
-          <section class="filetable-slot">
-            <div class="files-head mb-1">
-              <span class="section-label">
-                Fichiers
-                {#if encoder.files.length > 0}
-                  <span class="text-accent ml-1"><Num value={encoder.files.length} /></span>
-                {/if}
-              </span>
-              <FilesSummary {activeTab} />
-            </div>
-            <div class="filetable-wrap"><FileTable /></div>
-          </section>
+          <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
+          <div class="workspace">
+            <section class="filetable-slot">
+              <div class="files-head mb-1">
+                <span class="section-label">
+                  Fichiers
+                  {#if encoder.files.length > 0}
+                    <span class="text-accent ml-1"><Num value={encoder.files.length} /></span>
+                  {/if}
+                </span>
+                <FilesSummary {activeTab} />
+              </div>
+              <div class="filetable-wrap"><FileTable /></div>
+            </section>
+            <Splitter
+              bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
+              min={inspectorBounds.min}
+              max={inspectorBounds.max}
+              invert
+              label="Largeur de l'inspecteur"
+              ondblclick={() => inspector.resetWidth()}
+            />
+            <InspectorPanel />
+          </div>
         </div>
 
       {:else if activeTab === "encoding"}
@@ -178,6 +199,15 @@
     overflow: hidden;
   }
   .fileToolbar-slot  { flex: 0 0 auto; }
+  /* Ligne table | séparateur | inspecteur : la table prend le reste, l'inspecteur sa largeur (store). */
+  .workspace {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+  }
   /* Ligne « Fichiers N » + résumé de la liste (ex-barre d'état) */
   .files-head {
     flex: 0 0 auto;
@@ -199,9 +229,11 @@
   }
   .filetable-slot {
     flex: 1 1 0;
+    min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    padding-right: 8px; /* respiration avant le séparateur */
   }
   .filetable-wrap {
     flex: 1 1 0;

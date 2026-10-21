@@ -8,6 +8,8 @@
   } from "$lib/fileTable/columnWidths";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
   import { type AppFile } from "$lib/stores/types";
   import FileRenameModal from "$components/modals/FileRenameModal.svelte";
   import FileInfoModal from "$components/modals/FileInfoModal.svelte";
@@ -15,10 +17,6 @@
   import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "$components/modals/FileErrorModal.svelte";
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import TrackPanel from "$components/fileTable/TrackPanel.svelte";
-  import ResultSummary from "$components/fileTable/ResultSummary.svelte";
-  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
-  import { toggleExpanded, pruneExpanded } from "$lib/fileTable/expandedRows";
   import { chapterActions, type ChapterAction } from "$lib/fileTable/chapterActions.svelte";
   import ExternalSubModal from "$components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "$components/menus/FileContextMenu.svelte";
@@ -48,8 +46,6 @@
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "$lib/fileTable/fileDrop";
   import { scrollBehavior, motionMs, motionReduced, playClearAnimation } from "$lib/motion";
-  import { slide, fade } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
   // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
@@ -251,8 +247,9 @@
 
   // ── Curseur clavier & ancre Shift+Clic ────────────────────────────────────
   // focusedPath : « curseur » clavier, indépendant de la sélection d'encodage
-  // (encoder.selectedForEncoding).
-  let focusedPath = $state<string | null>(null);
+  // (encoder.selectedForEncoding). L'état vit dans le store de l'inspecteur (qui suit le fichier
+  // focalisé) ; ici lecture seule, toute écriture passe par `inspector.setFocusedPath`.
+  let focusedPath = $derived(inspector.focusedPath);
   let lastSelectedPath = $state<string | null>(null);
   let focusedIndex = $derived(
     focusedPath ? filteredFiles.findIndex((f) => f.path === focusedPath) : -1,
@@ -339,7 +336,7 @@
       selectedForState: encoder.selectedForState,
     });
 
-    focusedPath = plan.focusPath;
+    inspector.setFocusedPath(plan.focusPath);
     if (plan.enableEncodeMode) encoder.setEncodeSelectionMode(true);
     if (plan.setEncodeSelection) encoder.setEncodeSelection(plan.setEncodeSelection);
     if (plan.toggleEncode) encoder.toggleEncodeSelection(file.path);
@@ -370,7 +367,7 @@
       filteredFiles.filter((f) => f.status === "ready").map((f) => f.path)
     );
     // Focaliser le premier fichier
-    if (filteredFiles.length > 0) focusedPath = filteredFiles[0].path;
+    if (filteredFiles.length > 0) inspector.setFocusedPath(filteredFiles[0].path);
   }
 
   // Suppr (configurable) et Retour arrière (alias fixe) → ShortcutManager
@@ -383,7 +380,7 @@
         ? [focusedPath]
         : [];
     if (toDelete.length > 0) deleteFiles(toDelete);
-    focusedPath = null;
+    inspector.setFocusedPath(null);
   }
 
   // F2 (configurable) → renommage inline du fichier focalisé
@@ -395,7 +392,7 @@
 
   function handleDeselectAll() {
     encoder.clearEncodeSelection();
-    focusedPath = null;
+    inspector.setFocusedPath(null);
   }
 
   function handleKeyboardNav(e: KeyboardEvent) {
@@ -436,7 +433,7 @@
         if (plan.stateSelection) encoder.setStateSelection(plan.stateSelection);
         lastSelectedPath = plan.anchorPath;
       }
-      focusedPath = targetPath;
+      inspector.setFocusedPath(targetPath);
       scrollToFocused(target);
       return;
     }
@@ -445,7 +442,7 @@
       e.preventDefault();
       const nextIndex = nextFocusIndex(focusedIndex, files.length, e.key === "ArrowDown" ? 1 : -1);
       const nextFile = files[nextIndex];
-      focusedPath = nextFile.path;
+      inspector.setFocusedPath(nextFile.path);
 
       // Shift+Flèche → étendre la sélection
       if (e.shiftKey && nextFile.status === "ready") {
@@ -523,19 +520,22 @@
     };
   }
 
-  // Déplie / replie le panneau de pistes de la ligne focalisée (comme le chevron).
-  function toggleExpandFocused() {
+  // « Pistes du fichier » (ex-déplier la ligne) : ouvre l'onglet Pistes de l'inspecteur sur la ligne focalisée.
+  function openTracksFocused() {
     const t = focusedRow();
     if (!t || t.file.streams.length === 0) return;
-    toggleRowExpand(t.file);
+    inspector.setFocusedPath(t.file.path);
+    inspector.setActiveTab("pistes");
   }
 
-  // Raccourcis chapitres : déplie la ligne focalisée (si besoin) puis demande l'action à son panneau.
-  // Sans panneau éditable (fichier terminé → résumé du résultat, ou sans piste), rien ne se passe.
+  // Raccourcis chapitres : ouvre l'onglet Pistes sur la ligne focalisée, puis demande l'action à son panneau
+  // (monté dans l'inspecteur ; la demande expire après CHAPTER_REQUEST_TTL_MS).
+  // Sans panneau éditable (fichier terminé / en erreur → résumé du résultat, ou sans piste), rien ne se passe.
   function chapterActionFocused(action: ChapterAction) {
     const t = focusedRow();
     if (!t || t.file.streams.length === 0 || resultSummaryKind(t.file)) return;
-    if (!expandedPaths.has(t.file.path)) expandedPaths = toggleExpanded(expandedPaths, t.file.path);
+    inspector.setFocusedPath(t.file.path);
+    inspector.setActiveTab("pistes");
     chapterActions.request(t.file.path, action);
   }
 
@@ -586,7 +586,7 @@
       "shortcut:file-ffmpeg": openFfmpegFocused,
       "shortcut:file-rename": openRenameFocused,
       "shortcut:file-menu": openMenuFocused,
-      "shortcut:file-expand": toggleExpandFocused,
+      "shortcut:file-expand": openTracksFocused,
       "shortcut:file-chapter-add": () => chapterActionFocused("add"),
       "shortcut:file-chapter-import": () => chapterActionFocused("import"),
       "shortcut:file-chapter-export": () => chapterActionFocused("export"),
@@ -646,20 +646,6 @@
   let ffmpegPath = $state<string | null>(null);
   let ffmpegPosition = $state<Pos | null>(null);
   let ffmpegFile = $derived(byPath(ffmpegPath));
-
-  // Lignes dépliées (panneau de pistes sous la ligne). Le nombre maximal de lignes ouvertes en
-  // même temps se règle dans `lib/fileTable/expandedRows.ts` (MAX_EXPANDED_ROWS).
-  let expandedPaths = $state<Set<string>>(new Set());
-  function toggleRowExpand(file: AppFile) {
-    expandedPaths = toggleExpanded(expandedPaths, file.path);
-  }
-  // Un fichier retiré de la liste ne doit pas laisser de ligne dépliée orpheline.
-  $effect(() => {
-    const alive = new Set(encoder.files.map((f) => f.path));
-    if ([...expandedPaths].some((p) => !alive.has(p))) expandedPaths = pruneExpanded(expandedPaths, alive);
-  });
-  /** Modifiable seulement quand le fichier est prêt (comme l'ancienne modale). */
-  const tracksEditable = (f: AppFile) => f.status === "ready";
 
   // Fenêtre « Ajouter un sous-titre » : ouverte juste après le choix du fichier .srt / .ass.
   let addSubPath = $state<string | null>(null);
@@ -1021,7 +1007,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class="flex-1 overflow-auto flex flex-col" onclick={() => {
       encoder.setDetailFile(null);
-      focusedPath = null;
+      inspector.setFocusedPath(null);
     }}>
     {#if encoder.files.length === 0}
       <EmptyState variant="empty" />
@@ -1057,8 +1043,6 @@
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canReorder()}
               editing={editingPath === file.path}
-              expanded={expandedPaths.has(file.path)}
-              ontoggleexpand={toggleRowExpand}
               {showSize}
               {showAudio}
               {showSubs}
@@ -1072,24 +1056,6 @@
               oncommitrename={commitInlineRename}
               oncancelrename={cancelInlineRename}
             />
-            {#if expandedPaths.has(file.path)}
-              <tr class="track-detail-row">
-                <td colspan={visibleCols.length}>
-                  <!-- Ouverture / fermeture : la hauteur se déploie (la zone de détail porte son propre
-                       padding pour s'animer avec), le contenu fond à l'ouverture seulement (un fondu de sortie plus court que `slide` ferait réapparaître le contenu). -->
-                  <div class="detail-wrap" transition:slide={{ duration: motionMs(motionReduced() ? 0 : 240), easing: cubicOut }}>
-                    <div in:fade={{ duration: motionMs(180), delay: motionMs(50) }}>
-                      {#if resultSummaryKind(file)}
-                        <!-- Fichier terminé : résumé du résultat au lieu du panneau en lecture seule -->
-                        <ResultSummary {file} onopenerror={(x, y) => { errorPath = file.path; errorPosition = { x, y }; }} />
-                      {:else}
-                        <TrackPanel {file} readonly={!tracksEditable(file)} />
-                      {/if}
-                    </div>
-                  </div>
-                </td>
-              </tr>
-            {/if}
           {/each}
         </tbody>
       </table>
@@ -1104,19 +1070,6 @@
     padding: 8px 12px;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
-  }
-  /* Ligne de détail (panneau de pistes) : sans bordure propre, collée à sa ligne de fichier. */
-  /* Zone de détail : fond en retrait (plus sombre en thème sombre, plus clair en thème clair) dans lequel
-     le panneau ressort comme une carte ; trait de fermeture plus marqué que les séparateurs de lignes. */
-  .track-detail-row > td {
-    padding: 0;
-    background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
-    border-bottom: 1px solid var(--color-border2);
-  }
-  /* overflow: hidden seulement pendant la transition (posé par `slide`), pour ne pas rogner les menus du panneau. */
-  .detail-wrap { padding: 5px 10px 9px 12px; }
-  .file-table .track-detail-row:hover > td {
-    background: color-mix(in srgb, var(--color-field) 55%, var(--color-surface));
   }
   .bar-sep { width: 1px; height: 18px; flex-shrink: 0; background: var(--color-border); }
 
