@@ -59,6 +59,18 @@ export class InspectorStore {
     this.focusedPath = path;
   }
 
+  /**
+   * Réduit les cibles à UN fichier (« Éditer ce fichier » de la vue multi de l'onglet Pistes).
+   * `targets` est DÉRIVÉ (sélection ∪ fichier focalisé) : seule voie pour la réduire = vider la
+   * sélection de la table puis focaliser le fichier. Effet de bord assumé : les cases cochées de
+   * la table sont décochées. La sélection d'extraction n'est pas touchée. Chemin inconnu : ignoré.
+   */
+  focusSingle(path: string) {
+    if (!filesStore.files.some((f) => f.path === path)) return;
+    filesStore.clearEncodeSelection();
+    this.focusedPath = path;
+  }
+
   /** Onglet inconnu : ignoré. */
   setActiveTab(tab: InspectorTab) {
     if (isInspectorTab(tab)) this.activeTab = tab;

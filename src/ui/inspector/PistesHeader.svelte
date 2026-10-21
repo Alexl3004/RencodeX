@@ -2,6 +2,8 @@
   PistesHeader — en-tête de l'onglet Pistes (lot B2b-3a, mono).
   Résumé · mode Avant / Après / Diff · Tout déplier / replier · Filtrer · « Appliquer aux fichiers de
   même structure ». Sous 340 px de large : boutons en icônes seules (l'infobulle reprend le libellé).
+  Multi (`mono` = false) : résumé « N fichiers · … », select « Tous les fichiers / fichier X » à
+  gauche de Filtrer, « même structure » désactivé (jamais masqué).
   Composant de présentation : aucun accès aux stores, tout arrive par les props.
   Écart avec la spec (additions) : `languages` (langues proposées par le filtre), `sameStructureTitle`
   (raison de l'état désactivé) ; `onApplySameStructure` reçoit le point d'ancrage de l'aperçu.
@@ -29,12 +31,17 @@
     mono: boolean;
     sameStructureAvailable: boolean;
     sameStructureTitle?: string;
+    /** Multi : fichier affiché (`null` = tous) et choix proposés (un par fichier cible). */
+    fileFilter?: string | null;
+    fileFilterOptions?: readonly { value: string; label: string }[];
+    onFileFilterChange?: (value: string | null) => void;
     onApplySameStructure: (anchor: { x: number; y: number }) => void;
   };
 
   let {
     mode, onModeChange, trackCount, langCount, warningCount, onExpandAll, onCollapseAll,
     filter, onFilterChange, languages, mono, sameStructureAvailable, sameStructureTitle, onApplySameStructure,
+    fileFilter = null, fileFilterOptions = [], onFileFilterChange = () => {},
   }: Props = $props();
 
   const MODES = [
@@ -47,9 +54,17 @@
   const compact = $derived(width > 0 && width < 340);
 
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+  // Mono : « N pistes · M langues · W avertissements » ; multi : « N fichiers · … » (un fichier par
+  // option du filtre). Le segment « avertissements » disparaît à zéro.
   const summary = $derived(
-    [plural(trackCount, "piste"), plural(langCount, "langue"), ...(warningCount > 0 ? [plural(warningCount, "avertissement")] : [])].join(" · "),
+    [
+      ...(mono ? [] : [plural(fileFilterOptions.length, "fichier")]),
+      plural(trackCount, "piste"),
+      plural(langCount, "langue"),
+      ...(warningCount > 0 ? [plural(warningCount, "avertissement")] : []),
+    ].join(" · "),
   );
+  const sameDisabledTitle = "Disponible avec un seul fichier : sélectionnez-en un seul, ou utilisez « Éditer » sur un fichier";
 
   // ── Filtre ──
   let menu = $state<{ x: number; y: number } | null>(null);
@@ -89,7 +104,20 @@
   <div class="flex flex-wrap items-center gap-2">
     <Segmented options={MODES} value={mode} onchange={onModeChange} label="Affichage des pistes" />
 
-    <div class="ml-auto flex items-center gap-1">
+    <div class="ml-auto flex min-w-0 items-center gap-1">
+      {#if !mono && fileFilterOptions.length > 1}
+        <select
+          class="ctl-input ctl-input--sm min-w-0 max-w-32 truncate"
+          aria-label="Fichier affiché"
+          value={fileFilter ?? ""}
+          onchange={(e) => onFileFilterChange(e.currentTarget.value === "" ? null : e.currentTarget.value)}
+        >
+          <option value="">Tous les fichiers</option>
+          {#each fileFilterOptions as o (o.value)}
+            <option value={o.value} title={o.label}>{o.label}</option>
+          {/each}
+        </select>
+      {/if}
       <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={onExpandAll}>
         <ChevronsUpDown size={14} aria-hidden="true" />{#if !compact}Tout déplier{/if}
       </Button>
@@ -111,19 +139,17 @@
     </div>
   </div>
 
-  {#if mono}
-    <Button
-      size="sm"
-      variant="secondary"
-      class="self-start"
-      disabled={!sameStructureAvailable}
-      title={sameStructureTitle ?? "Appliquer ces corrections aux fichiers de même structure"}
-      aria-label="Appliquer aux fichiers de même structure"
-      onclick={applySame}
-    >
-      <CopyCheck size={14} aria-hidden="true" />{#if !compact}Appliquer aux fichiers de même structure{/if}
-    </Button>
-  {/if}
+  <Button
+    size="sm"
+    variant="secondary"
+    class="self-start"
+    disabled={!mono || !sameStructureAvailable}
+    title={mono ? (sameStructureTitle ?? "Appliquer ces corrections aux fichiers de même structure") : sameDisabledTitle}
+    aria-label="Appliquer aux fichiers de même structure"
+    onclick={applySame}
+  >
+    <CopyCheck size={14} aria-hidden="true" />{#if !compact}Appliquer aux fichiers de même structure{/if}
+  </Button>
 </header>
 
 {#if menu}

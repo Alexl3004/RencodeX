@@ -150,3 +150,26 @@ describe("showTracks (lot B1)", () => {
     expect(inspector.activeTab).toBe("pistes");
   });
 });
+
+describe("focusSingle (lot B2b-3b)", () => {
+  it("multi → mono sur le fichier choisi, sélection vidée", () => {
+    filesStore.setEncodeSelection(["a", "b", "c"]);
+    expect(inspector.mode).toBe("multi");
+    inspector.focusSingle("b");
+    expect(inspector.targets).toEqual(["b"]);
+    expect(inspector.mode).toBe("single");
+    expect(filesStore.selectedForEncoding.size + filesStore.selectedForState.size).toBe(0);
+  });
+  it("vide aussi la sélection « état » ; n'écarte pas la sélection d'extraction", () => {
+    filesStore.setStateSelection(["a", "d"]);
+    filesStore.setExtractSelection(["c"]);
+    inspector.focusSingle("d");
+    expect(inspector.targets).toEqual(["d"]);
+    expect(filesStore.selectedForExtraction.has("c")).toBe(true);
+  });
+  it("chemin inconnu : rien ne change", () => {
+    filesStore.setEncodeSelection(["a", "b"]);
+    inspector.focusSingle("zzz");
+    expect(inspector.targets).toEqual(["a", "b"]);
+  });
+});
