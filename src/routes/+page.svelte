@@ -84,6 +84,10 @@
 
     <!-- ── Contenu principal ──────────────────────────────────────────────── -->
     <div class="view-area">
+      <!-- Ligne : contenu de l'onglet | drawer d'extraction (4e colonne, pousse le contenu). Le bandeau de
+           progression reste dessous, sur toute la largeur. -->
+      <div class="view-row">
+      <div class="view-main">
 
       {#if activeTab === "home"}
         <div class="main-content" role="tabpanel" aria-label="Accueil">
@@ -139,13 +143,15 @@
           <Settings />
         </div>
       {/if}
+      </div>
+
+      <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->
+      <ExtractionDrawer />
+      </div>
 
       <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
       <div class="progress-dock"><ProgressStrip onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} /></div>
-
-      <!-- Drawer d'extraction de sous-titres (non modal, superposé au contenu) -->
-      <ExtractionDrawer />
     </div>
   </div>
 </div>
@@ -179,7 +185,6 @@
 
   /* ── Zone de contenu ────────────────────────────────────────────────────── */
   .view-area {
-    position: relative; /* ancre du drawer d'extraction */
     flex: 1 1 0;
     min-width: 0;
     display: flex;
@@ -187,6 +192,9 @@
     overflow: hidden;
     background: var(--color-content, var(--color-surface));
   }
+
+  .view-row { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: row; }
+  .view-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
   /* ── Onglet Accueil ─────────────────────────────────────────────────────── */
   .main-content {
