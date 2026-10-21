@@ -22,6 +22,6 @@ describe("tableView.filters", () => {
 
   it("is not part of the persisted snapshot", () => {
     tableView.filters = { ...defaultTableFilters(), text: "x" };
-    expect(Object.keys(tableView.snapshot()).sort()).toEqual(["colWidths", "sort"]);
+    expect(Object.keys(tableView.snapshot()).sort()).toEqual(["sort"]);
   });
 });

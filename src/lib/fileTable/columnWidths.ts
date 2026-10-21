@@ -1,98 +1,89 @@
-// columnWidths.ts — largeurs (en %) des colonnes du tableau : valeurs par défaut,
-// normalisation sur les colonnes visibles et redimensionnement. Logique pure, sans UI.
+// columnWidths.ts — largeurs (px) des colonnes du tableau, modèle « Explorateur » :
+// Nom est flexible et absorbe l'espace restant ; les autres colonnes ont une largeur fixe.
+// Fonctions pures, sans effet de bord ni dépendance UI / stockage.
 
-export type ColKey = "name" | "size" | "audio" | "subs" | "time" | "preset" | "status";
-export type ColWidths = Record<ColKey, number>;
+import { COLUMNS, COLUMN_IDS, FLEX_COLUMN_ID, columnDef, type ColumnId } from "./columns";
 
-/** Ordre d'affichage. « name » et « status » sont toujours visibles, les autres sont masquables. */
-export const COL_ORDER: readonly ColKey[] = ["name", "size", "audio", "subs", "time", "preset", "status"];
+export type ColumnWidths = Record<ColumnId, number>;
 
-/** Largeurs d'usine (somme = 100). */
-export const DEFAULT_COL_WIDTHS: Readonly<ColWidths> = {
-  name: 40, size: 8, audio: 10, subs: 10, time: 8, preset: 10, status: 14,
-};
-
-/** Largeur minimale d'une colonne (%) : en dessous, le contenu serait rogné. */
-export const MIN_COL_WIDTHS: Readonly<ColWidths> = {
-  name: 20, size: 6, audio: 8, subs: 8, time: 6, preset: 9, status: 10,
-};
-
-const MAX_COL_WIDTH = 100;
-const EPSILON = 0.05;
-
-export function defaultColWidths(): ColWidths {
-  return { ...DEFAULT_COL_WIDTHS };
-}
+/** Largeur minimale de Nom (px). */
+export const NAME_MIN = columnDef(FLEX_COLUMN_ID).min;
 
 /**
- * Largeurs réellement appliquées : les colonnes visibles se partagent 100 %,
- * en gardant leurs proportions. Une colonne masquée libère sa place, et la retrouve
- * (avec sa largeur mémorisée) quand elle réapparaît.
+ * Bordure verticale entre deux colonnes (px), retirée de la place de Nom pour chaque colonne
+ * visible. 0 tant que le tableau n'a pas de séparateur qui prend de la place (à fixer en A2b).
  */
-export function effectiveWidths(widths: ColWidths, visible: readonly ColKey[]): Partial<ColWidths> {
-  const total = visible.reduce((sum, k) => sum + widths[k], 0);
-  const out: Partial<ColWidths> = {};
-  for (const k of visible) out[k] = total > 0 ? (widths[k] / total) * 100 : 100 / visible.length;
+export const COLUMN_BORDER_PX = 0;
+
+export interface ComputeOptions {
+  /** Colonnes affichées. Défaut : toutes. Une colonne masquée ne prend aucune place. */
+  visible?: readonly ColumnId[];
+  /** Bordure par colonne visible (px). Défaut : `COLUMN_BORDER_PX`. */
+  borderPx?: number;
+}
+
+const isFiniteNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Largeurs d'usine (Nom = 0 : sa largeur est toujours calculée). */
+export function defaultWidths(): ColumnWidths {
+  const out = {} as ColumnWidths;
+  for (const c of COLUMNS) out[c.id] = c.default;
   return out;
 }
 
-/**
- * Poignée située à droite de `key` : la colonne gagne `delta` (%, négatif pour réduire)
- * aux dépens de la colonne visible suivante, le total reste donc à 100. Le déplacement
- * est borné par les largeurs minimales des deux colonnes. La dernière colonne visible
- * n'a pas de poignée (renvoie `widths` tel quel).
- *
- * `widths` doit être l'état au début du glissement : `delta` est le déplacement total
- * depuis ce moment, pas un incrément.
- */
-export function resizeColumn(
-  widths: ColWidths,
-  visible: readonly ColKey[],
-  key: ColKey,
-  delta: number,
-): ColWidths {
-  const i = visible.indexOf(key);
-  if (i < 0 || i >= visible.length - 1 || !Number.isFinite(delta)) return widths;
-  const next = visible[i + 1];
-  const eff = effectiveWidths(widths, visible);
-  const a = eff[key] ?? 0;
-  const b = eff[next] ?? 0;
-  // Une colonne déjà sous son minimum (ex. après réaffichage d'une autre) ne « saute » pas.
-  const lo = Math.min(0, MIN_COL_WIDTHS[key] - a);
-  const hi = Math.max(0, b - MIN_COL_WIDTHS[next]);
-  const d = Math.max(lo, Math.min(hi, delta));
-  return { ...widths, ...eff, [key]: a + d, [next]: b - d } as ColWidths;
-}
-
-/** Même répartition que celle d'usine ? (comparée sur les colonnes visibles) */
-export function isDefaultWidths(widths: ColWidths, visible: readonly ColKey[]): boolean {
-  const cur = effectiveWidths(widths, visible);
-  const def = effectiveWidths(DEFAULT_COL_WIDTHS, visible);
-  return visible.every((k) => Math.abs((cur[k] ?? 0) - (def[k] ?? 0)) < EPSILON);
-}
-
-/** Valide des largeurs lues du stockage : toute valeur invalide retombe sur le défaut de sa colonne. */
-export function sanitizeColWidths(raw: unknown): ColWidths {
-  const out = defaultColWidths();
-  if (!raw || typeof raw !== "object") return out;
-  for (const k of COL_ORDER) {
-    const v = (raw as Record<string, unknown>)[k];
-    if (typeof v === "number" && Number.isFinite(v)) {
-      out[k] = Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTHS[k], v));
-    }
+/** Remonte chaque colonne à son minimum. Nom n'est pas concernée (voir `computeWidths`). */
+export function clampWidths(widths: ColumnWidths): ColumnWidths {
+  const out = { ...widths };
+  for (const c of COLUMNS) {
+    const v = widths[c.id];
+    out[c.id] = isFiniteNum(v) ? Math.max(c.min, v) : c.flex ? c.min : c.default;
   }
   return out;
 }
 
 /**
- * Ancien format : seule la largeur de « Fichier de sortie » était mémorisée, les autres
- * colonnes se partageaient le reste. On reproduit cette répartition.
+ * Largeurs appliquées pour un conteneur de `totalAvailable` px.
+ *  - colonnes fixes : override (borné au min) ou défaut ;
+ *  - Nom = max(180, total − somme des fixes visibles − bordures).
+ * Si le conteneur est trop étroit, Nom reste à 180 et la somme dépasse `totalAvailable` : le
+ * parent gère le défilement horizontal. Les colonnes masquées gardent leur largeur mémorisée
+ * (elle sert à leur réapparition) mais ne comptent pas dans le calcul de Nom.
  */
-export function widthsFromLegacyName(name: number): ColWidths {
-  const n = Math.min(70, Math.max(MIN_COL_WIDTHS.name, name));
-  const others = 100 - DEFAULT_COL_WIDTHS.name;
-  const scale = (100 - n) / others;
-  const out = defaultColWidths();
-  for (const k of COL_ORDER) out[k] = k === "name" ? n : DEFAULT_COL_WIDTHS[k] * scale;
+export function computeWidths(
+  totalAvailable: number,
+  overrides: Partial<Record<ColumnId, number>> = {},
+  opts: ComputeOptions = {},
+): ColumnWidths {
+  const visible = opts.visible ?? COLUMN_IDS;
+  const borderPx = isFiniteNum(opts.borderPx) ? Math.max(0, opts.borderPx) : COLUMN_BORDER_PX;
+  const out = {} as ColumnWidths;
+  let fixedSum = 0;
+  for (const c of COLUMNS) {
+    if (c.flex) continue;
+    const o = overrides[c.id];
+    out[c.id] = Math.max(c.min, isFiniteNum(o) ? o : c.default);
+    if (visible.includes(c.id)) fixedSum += out[c.id];
+  }
+  const borders = borderPx * visible.length;
+  const total = isFiniteNum(totalAvailable) ? totalAvailable : 0;
+  out[FLEX_COLUMN_ID] = Math.max(NAME_MIN, total - fixedSum - borders);
   return out;
+}
+
+/**
+ * Redimensionne une colonne fixe de `deltaPx` (négatif pour réduire). Nom compense : elle perd
+ * ce que la colonne gagne (et inversement). Bornes : la colonne ne passe pas sous son min, et
+ * Nom ne passe pas sous 180 (le delta est alors réduit). `current` est l'état de départ, `deltaPx`
+ * le déplacement TOTAL depuis cet état. Nom ou id inconnu : `current` renvoyé tel quel.
+ */
+export function resizeColumn(id: ColumnId, deltaPx: number, current: ColumnWidths): ColumnWidths {
+  const def = COLUMNS.find((c) => c.id === id);
+  if (!def || def.flex || !isFiniteNum(deltaPx)) return current;
+  const width = current[id];
+  const name = current[FLEX_COLUMN_ID];
+  const lo = def.min - width; // ≤ 0 si la colonne est au-dessus de son min
+  const hi = Math.max(0, name - NAME_MIN); // place que Nom peut céder
+  // Une colonne déjà sous son min ne « saute » pas : lo est borné à 0 par le haut.
+  const d = Math.max(Math.min(lo, 0), Math.min(hi, deltaPx));
+  return { ...current, [id]: width + d, [FLEX_COLUMN_ID]: name - d };
 }

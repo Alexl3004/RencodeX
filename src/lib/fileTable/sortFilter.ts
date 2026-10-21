@@ -1,8 +1,11 @@
 // Tri / filtre / compteurs du tableau de fichiers — logique pure, sans UI ni store.
 import type { AppFile } from "$lib/stores/types";
 import { sourceVideoInfo, RESOLUTION_BUCKETS } from "$lib/stores/encoding/autoPreset";
+import { PROFILE_KEYS, detectProfileKey, type ProfileKey } from "$lib/stores/encoding/contentProfiles";
+import type { ColumnId } from "./columns";
 
-export type SortKey = "name" | "size" | "duration" | "status" | "preset";
+/** Une clé de tri = une colonne (les 7 sont triables). */
+export type SortKey = ColumnId;
 export type SortDir = "asc" | "desc";
 export type StatusFilter =
   | "all" | "ready" | "queued" | "encoding" | "done" | "skipped" | "cancelled" | "error";
@@ -76,8 +79,8 @@ export interface FilterOptions {
   /** Id de préréglage, `PRESET_GLOBAL` ou `FACET_ALL`. */
   preset?: string;
   /**
-   * Libellé du préréglage effectif d'un fichier (celui affiché dans la colonne) :
-   * sert au tri de la colonne Préréglage et à la recherche texte.
+   * Libellé du préréglage effectif d'un fichier : sert à la recherche texte
+   * (la colonne Préréglage et son tri n'existent plus ; le filtre `preset` reste).
    */
   presetLabel?: (f: AppFile) => string;
   /** Ids de préréglages existants — un id supprimé compte comme « global ». */
@@ -87,6 +90,16 @@ export interface FilterOptions {
 /** Codec vidéo normalisé de la source (null tant que le fichier n'est pas analysé). */
 export function fileCodec(f: AppFile): string | null {
   return sourceVideoInfo(f.streams).codec;
+}
+
+/** Type de média du fichier (5 clés de profil) : détection automatique ou correction manuelle. */
+export function fileMediaKind(f: AppFile): ProfileKey {
+  return detectProfileKey(f);
+}
+
+/** Rang d'un type de média : ordre de `PROFILE_LABELS` (Film, Série, Animé, Film d'animation, Série d'animation). */
+export function mediaKindRank(k: ProfileKey): number {
+  return PROFILE_KEYS.indexOf(k);
 }
 
 /** Famille de résolution de la source (null tant que le fichier n'est pas analysé). */
@@ -154,28 +167,48 @@ export function filterAndSortFiles(files: AppFile[], opts: FilterOptions): AppFi
     );
   }
 
-  if (sort.key) {
-    const key = sort.key;
-    const dir = sort.dir === "asc" ? 1 : -1;
-    result = [...result].sort((a, b) => {
-      if (key === "name") {
-        return dir * (a.output_name + a.output_ext).localeCompare(b.output_name + b.output_ext);
-      }
-      if (key === "size") return dir * (a.size_mb - b.size_mb);
-      if (key === "duration") {
-        const da = a.result?.duration_secs ?? a.duration_secs ?? 0;
-        const db = b.result?.duration_secs ?? b.duration_secs ?? 0;
-        return dir * (da - db);
-      }
-      if (key === "preset") {
-        const la = presetLabel?.(a) ?? "";
-        const lb = presetLabel?.(b) ?? "";
-        return dir * la.localeCompare(lb, undefined, { sensitivity: "base" });
-      }
-      const sa = STATUS_ORDER[pending.has(a.path) ? "queued" : a.status] ?? 99;
-      const sb = STATUS_ORDER[pending.has(b.path) ? "queued" : b.status] ?? 99;
-      return dir * (sa - sb);
-    });
-  }
+  if (sort.key) result = sortFiles(result, sort, pending);
   return result;
+}
+
+type SortValue = number | string | null;
+
+/** Valeur de tri d'un fichier pour une colonne ; `null` = inconnue (toujours en fin de liste). */
+function sortValue(f: AppFile, key: SortKey, pending: ReadonlySet<string>): SortValue {
+  switch (key) {
+    case "name": return f.output_name + f.output_ext;
+    case "status": return STATUS_ORDER[pending.has(f.path) ? "queued" : f.status] ?? 99;
+    case "size": return f.size_mb;
+    case "mediaKind": return mediaKindRank(fileMediaKind(f));
+    case "codec": return fileCodec(f);
+    case "audio": return f.audio_langs.length;
+    case "subs": return f.sub_langs.length;
+  }
+}
+
+function compareValues(key: SortKey, a: number | string, b: number | string): number {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  // Nom : comparaison historique (sensibilité par défaut). Codec : insensible à la casse.
+  return key === "name"
+    ? String(a).localeCompare(String(b))
+    : String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+}
+
+/**
+ * Tri d'une colonne, stable. Valeurs calculées une seule fois par fichier (la détection du type de
+ * média n'est pas gratuite). Les valeurs inconnues (codec d'un fichier non analysé) restent en fin
+ * de liste dans les deux sens.
+ */
+export function sortFiles(files: AppFile[], sort: SortState, pending: ReadonlySet<string>): AppFile[] {
+  if (!sort.key) return files;
+  const key = sort.key;
+  const dir = sort.dir === "asc" ? 1 : -1;
+  const values = new Map<AppFile, SortValue>();
+  for (const f of files) values.set(f, sortValue(f, key, pending));
+  return [...files].sort((a, b) => {
+    const va = values.get(a) ?? null;
+    const vb = values.get(b) ?? null;
+    if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
+    return dir * compareValues(key, va, vb);
+  });
 }
