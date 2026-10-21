@@ -2,8 +2,11 @@
   InfosTab — onglet « Infos » de l'inspecteur (lecture seule).
   Mono : une fiche (chemin, taille, durée, conteneur, vidéo, débit, type, préréglage effectif,
   avertissement cliquable → onglet Pistes filtré sur la piste vidéo).
-  Multi : agrégat (taille / durée totales, codecs, types, préréglages, avertissements) puis liste
-  compacte des fichiers. Aucune cible : rien (l'invite est dans l'en-tête de l'inspecteur).
+  Multi (C1, lecture seule) : en-tête « N fichiers · taille · durée » + Copier, lignes « distincts »
+  (codec, type, préréglage + tag ; tronquées + infobulle au-delà de 3), ligne d'avertissements cliquable
+  (→ onglet Pistes, mode multi conservé), puis une ligne par fichier (nom, taille, codec, type, statut).
+  Clic sur une ligne → `inspector.focusSingle` (la cible devient ce fichier, l'onglet Infos reste actif).
+  Aucune cible : rien (l'invite est dans l'en-tête de l'inspecteur).
   Toute la logique est dans $lib/inspector/infosModel (pure, testée).
 -->
 <script lang="ts">
@@ -16,10 +19,11 @@
   import { detectProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { presetLabel } from "$lib/stores/encoding/progressView";
-  import { mediaKindBadge } from "$lib/fileTable/rowSignals";
+  import { codecShortLabel, mediaKindBadge } from "$lib/fileTable/rowSignals";
+  import { getStatusLabel, getStatusTone } from "$lib/fileTable/statusView";
   import type { AppFile } from "$lib/stores/types";
   import {
-    aggregateInfos, aggregateRows, copyWarningMessage, formatFileInfo, infosToPlainText,
+    aggregateDistinctRows, aggregateHeadline, aggregateInfos, copyWarningMessage, warningsText, formatFileInfo, infosToPlainText,
     type FileInfoView, type InfoContext,
   } from "$lib/inspector/infosModel";
 
@@ -33,11 +37,17 @@
       ? computeCopyAlert(file, appearance.codecAlert, settings.videoCodec)
       : NO_COPY_HINT;
     const warn = alert.codec && alert.suggest && settings.videoMode !== "copy";
+    const presetState = encoder.filePresetState(file);
+    const tone = getStatusTone(file.status, encoder.paused, false);
     return {
       kindBadge: mediaKindBadge(key).label,
       kindLabel: PROFILE_LABELS[key],
-      presetLabel: filePresetCell(encoder.filePresetState(file), globalPresetLabel, null).text,
+      presetLabel: filePresetCell(presetState, globalPresetLabel, null).text,
+      presetTag: presetState.kind !== "preset" ? "Par défaut" : file.preset_auto ? "Auto" : "Personnalisé",
       warning: warn ? copyWarningMessage(alert.codec as string, settings.videoCodec) : null,
+      statusLabel: getStatusLabel(file.status, encoder.paused, false),
+      statusTone: tone === "accent" ? "on" : tone,
+      codecShort: codecShortLabel(file),
     };
   }
 
@@ -91,7 +101,8 @@
 
 {#if views.length > 0}
   <div class="flex flex-col gap-2 p-3">
-    <div class="flex items-center justify-end">
+    <div class="flex items-center justify-between gap-2">
+      {#if agg}<span class="min-w-0 truncate text-text text-body" title={aggregateHeadline(agg)}>{aggregateHeadline(agg)}</span>{:else}<span></span>{/if}
       <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
         {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
       </Button>
@@ -114,21 +125,46 @@
       </div>
     {:else if agg}
       <div class="flex flex-col gap-2">
-        {#each aggregateRows(agg) as r (r.key)}
-          {@render row(r.label, r.value)}
+        {#each aggregateDistinctRows(agg) as r (r.key)}
+          <div class="flex gap-3" title={r.title}>
+            <span class="w-24 shrink-0 text-subtext text-meta">{r.label}</span>
+            <span class="min-w-0 break-words text-text text-body select-text">{r.value}</span>
+          </div>
         {/each}
+        {#if agg.warningCount > 0}
+          <Button
+            variant="warn"
+            size="sm"
+            class="self-start"
+            title="Afficher l'onglet Pistes"
+            onclick={() => inspector.showTracks(null)}
+          >
+            <TriangleAlert class="w-3 h-3" /> {warningsText(agg)}
+          </Button>
+        {/if}
       </div>
 
       <div class="mt-1 flex flex-col gap-1 border-t border-border pt-2">
         {#each views as v (v.path)}
-          <div class="flex items-center gap-2 text-meta">
-            <span class="min-w-0 flex-1 truncate text-text" title={v.path}>{v.filename}</span>
-            <span class="shrink-0 text-subtext">{v.size}</span>
-            <span class="shrink-0 text-subtext">{v.videoCodec}</span>
-            {#if v.warning}
-              <Badge tone="warn" title={v.warning}><TriangleAlert class="w-3 h-3" /></Badge>
-            {/if}
-          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="h-auto w-full flex-col items-stretch gap-0 py-1 text-left"
+            title="Inspecter ce fichier seul"
+            onclick={() => inspector.focusSingle(v.path)}
+          >
+            <span class="truncate text-text text-body" title={v.path}>{v.filename}</span>
+            <span class="flex items-center gap-2 text-meta text-subtext">
+              <span class="shrink-0">{v.size}</span>
+              <span class="shrink-0">{v.codecShort}</span>
+              <Badge tone="muted" title={v.kindLabel}>{v.kindBadge}</Badge>
+              <span class="flex-1"></span>
+              {#if v.warning}
+                <Badge tone="warn" title={v.warning}><TriangleAlert class="w-3 h-3" /></Badge>
+              {/if}
+              {#if v.statusLabel}<Badge pill tone={v.statusTone}>{v.statusLabel}</Badge>{/if}
+            </span>
+          </Button>
         {/each}
       </div>
     {/if}

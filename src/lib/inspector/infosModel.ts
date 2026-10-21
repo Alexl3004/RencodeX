@@ -55,6 +55,13 @@ export interface InfoContext {
   presetLabel: string;
   /** Message d'avertissement de codec (copie recommandée), ou null. */
   warning: string | null;
+  /** Tag du préréglage : « Par défaut » (hérite du global), « Auto » (règles), « Personnalisé ». Absent = aucun. */
+  presetTag?: string;
+  /** Statut compact de la ligne de liste (multi) : libellé + ton du Badge. */
+  statusLabel?: string;
+  statusTone?: "muted" | "success" | "warn" | "danger" | "on";
+  /** Codec vidéo court (« HEVC », « H.264 ») pour la liste. */
+  codecShort?: string;
 }
 
 export interface InfoRow {
@@ -78,7 +85,12 @@ export interface FileInfoView {
   kindBadge: string;
   kindLabel: string;
   presetLabel: string;
+  presetTag: string;
   warning: string | null;
+  statusLabel: string;
+  statusTone: "muted" | "success" | "warn" | "danger" | "on";
+  /** Codec court pour la liste (« HEVC »), « — » si inconnu. */
+  codecShort: string;
   /** Index de flux de la piste vidéo : cible du clic sur l'avertissement (onglet Pistes). */
   videoStreamIndex: number | null;
 }
@@ -115,7 +127,11 @@ export function formatFileInfo(file: AppFile, ctx: InfoContext): FileInfoView {
     kindBadge: ctx.kindBadge,
     kindLabel: ctx.kindLabel,
     presetLabel: ctx.presetLabel,
+    presetTag: ctx.presetTag ?? "",
     warning: ctx.warning,
+    statusLabel: ctx.statusLabel ?? "",
+    statusTone: ctx.statusTone ?? "muted",
+    codecShort: ctx.codecShort ?? (videoCodec || "—"),
     videoStreamIndex: video ? video.index : null,
   };
 }
@@ -155,7 +171,7 @@ export function aggregateInfos(views: readonly FileInfoView[]): InfosAggregate {
     totalDuration: formatDuration(totalDurationSecs),
     codecs: distinct(views.map((v) => v.videoCodec)),
     kinds: distinct(views.map((v) => v.kindLabel)),
-    presets: distinct(views.map((v) => v.presetLabel)),
+    presets: distinct(views.map((v) => (v.presetTag ? `${v.presetLabel} · ${v.presetTag}` : v.presetLabel))),
     warningCount: views.filter((v) => v.warning).length,
   };
 }
@@ -171,6 +187,60 @@ export function aggregateRows(agg: InfosAggregate): InfoRow[] {
     { key: "presets", label: "Préréglages", value: agg.presets.join(", ") },
     { key: "warnings", label: "Avertissements", value: agg.warningCount > 0 ? String(agg.warningCount) : "" },
   ].filter((r) => r.value);
+}
+
+// ── Affichage de l'agrégat (multi) ───────────────────────────────────────────
+
+/** Au-delà, la liste des valeurs distinctes est tronquée (le détail passe en infobulle). */
+export const MAX_SHOWN_DISTINCT = 3;
+
+export interface DistinctSummary {
+  /** Texte affiché ; vide si aucune valeur. */
+  text: string;
+  /** Liste complète (infobulle), seulement si le texte est tronqué. */
+  title?: string;
+}
+
+/**
+ * Résume des valeurs distinctes : une seule → la valeur telle quelle ; 2 à 3 → « 2 distincts (A, B) » ;
+ * plus → « 5 distincts (A, B, C…) » avec la liste complète en infobulle.
+ */
+export function summarizeDistinct(values: readonly string[]): DistinctSummary {
+  if (values.length === 0) return { text: "" };
+  if (values.length === 1) return { text: values[0] };
+  if (values.length <= MAX_SHOWN_DISTINCT) return { text: `${values.length} distincts (${values.join(", ")})` };
+  return {
+    text: `${values.length} distincts (${values.slice(0, MAX_SHOWN_DISTINCT).join(", ")}…)`,
+    title: values.join("\n"),
+  };
+}
+
+/** « 3 fichiers · 24,60 GB · 3h 42m 11s » (durée omise si inconnue). */
+export function aggregateHeadline(agg: InfosAggregate): string {
+  const n = `${agg.count} fichier${agg.count > 1 ? "s" : ""}`;
+  return [n, agg.totalSize, agg.totalDuration].filter(Boolean).join(" · ");
+}
+
+/** « 1 fichier avec avertissement » / « 2 fichiers avec avertissements » ; vide à 0. */
+export function warningsText(agg: InfosAggregate): string {
+  const n = agg.warningCount;
+  if (n <= 0) return "";
+  return `${n} fichier${n > 1 ? "s" : ""} avec avertissement${n > 1 ? "s" : ""}`;
+}
+
+/** Lignes « distincts » de l'agrégat (codecs, types, préréglages), valeurs vides écartées. */
+export function aggregateDistinctRows(agg: InfosAggregate): (InfoRow & { title?: string })[] {
+  const rows: { key: string; label: string; values: string[] }[] = [
+    { key: "codecs", label: "Codec", values: agg.codecs },
+    { key: "kinds", label: "Type", values: agg.kinds },
+    { key: "presets", label: "Préréglage", values: agg.presets },
+  ];
+  const out: (InfoRow & { title?: string })[] = [];
+  for (const r of rows) {
+    const d = summarizeDistinct(r.values);
+    if (d.text) out.push({ key: r.key, label: r.label, value: d.text, title: d.title });
+  }
+  return out;
 }
 
 // ── Texte brut (bouton « Copier ») ───────────────────────────────────────────
