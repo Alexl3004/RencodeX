@@ -216,7 +216,7 @@ export interface LangChips {
 }
 
 /** Largeur approximative (px) d'une étiquette de 3 lettres + espacement, utilisée pour décider combien tiennent. */
-export const LANG_CHIP_PX = 34;
+export const LANG_CHIP_PX = 28;
 /** Marge intérieure horizontale d'une cellule (2 × 8 px). */
 export const CELL_PAD_PX = 16;
 

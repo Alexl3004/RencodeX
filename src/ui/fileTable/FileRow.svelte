@@ -203,7 +203,7 @@
     langChips(audioLangs, {
       excluded: audioLangs.filter((l) => !audioActive.has(l)),
       note: hasAudioOverride ? "pistes personnalisées" : undefined,
-      capacity: langChipCapacity(columnsStore.widths.audio),
+      capacity: langChipCapacity(columnsStore.fitted.audio),
       noun: "audio",
     }),
   );
@@ -220,7 +220,7 @@
     langChips(subLangs, {
       excluded: subLangs.filter((l) => !subActive.has(l)),
       note: hasSubOverride ? "pistes personnalisées" : undefined,
-      capacity: langChipCapacity(columnsStore.widths.subs),
+      capacity: langChipCapacity(columnsStore.fitted.subs),
       noun: "sous-titre",
     }),
   );
@@ -240,9 +240,9 @@
   {:else}
     <span class="lang-chips" title={b.title}>
       {#each b.chips as c (c.code)}
-        <Badge tone={c.excluded ? "off" : "on"} class={c.excluded ? "lang-chip--excluded" : ""}>{c.code}</Badge>
+        <Badge tone={c.excluded ? "off" : "on"} class={c.excluded ? "badge--compact lang-chip--excluded" : "badge--compact"}>{c.code}</Badge>
       {/each}
-      {#if b.more > 0}<Badge tone="muted">+{b.more}</Badge>{/if}
+      {#if b.more > 0}<Badge tone="muted" class="badge--compact">+{b.more}</Badge>{/if}
     </span>
   {/if}
 {/snippet}
@@ -389,7 +389,7 @@
 
     {:else if id === "mediaKind"}
       <td class="cell cell-{COLUMN_ALIGN[id]}">
-        <Badge title={kind.title}>{kind.label}</Badge>
+        <Badge class="badge--compact" title={kind.title}>{kind.label}</Badge>
       </td>
 
     {:else if id === "codec"}
@@ -472,6 +472,8 @@
   .lang-chips { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; vertical-align: middle; }
   .lang-chips :global(.badge) { font-family: var(--font-mono), monospace; letter-spacing: 0.02em; }
   .lang-chips :global(.lang-chip--excluded) { text-decoration: line-through; opacity: 0.55; }
+  /* Badges réduits (Type / Audio / Sous-titres) : 16 px de haut au lieu de 20. */
+  td :global(.badge--compact) { height: 16px; padding: 0 4px; font-size: var(--fs-xs); border-radius: 3px; }
   .lang-none { color: var(--color-subtext2); }
 
   /* ── Colonne nom ── */

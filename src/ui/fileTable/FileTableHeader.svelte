@@ -32,7 +32,10 @@
   const headerLabel = (id: ColumnId) => COLUMN_HEADER_LABEL[id] ?? columnDef(id).label;
   /** Double-clic sur la poignée : retour à la largeur par défaut de la colonne. */
   function resetWidth(id: ColumnId) {
-    columnsStore.resize(id, columnDef(id).default - columnsStore.widths[id]);
+    const o = { ...columnsStore.widthOverrides };
+    for (const v of columnsStore.visibleIds) o[v] = Math.round(columnsStore.fitted[v]);
+    o[id] = columnDef(id).default;
+    columnsStore.widthOverrides = o;
     columnsStore.save();
   }
   const ariaSort = (id: ColumnId) => (sortKey === id ? (sortDir === "asc" ? "ascending" : "descending") : "none");
@@ -45,7 +48,7 @@
   let prevBodyCursor = "";
   let prevBodySelect = "";
 
-  const snapshotWidths = () => ({ ...columnsStore.widths });
+  const snapshotWidths = () => ({ ...columnsStore.fitted });
 
   function lockBody() {
     prevBodyCursor = document.body.style.cursor;
@@ -70,12 +73,12 @@
 
   function onHandleMove(e: PointerEvent) {
     if (!drag) return;
-    columnsStore.resize(drag.id, e.clientX - drag.startX, drag.base);
+    columnsStore.resizeFit(drag.id, e.clientX - drag.startX, drag.base);
   }
 
   function endDrag(e: PointerEvent) {
     if (!drag) return;
-    columnsStore.resize(drag.id, e.clientX - drag.startX, drag.base);
+    columnsStore.resizeFit(drag.id, e.clientX - drag.startX, drag.base);
     const el = e.currentTarget as HTMLElement;
     if (el.hasPointerCapture(drag.pointerId)) el.releasePointerCapture(drag.pointerId);
     columnsStore.save(); // écrit tout de suite : pas d'attente du délai de sauvegarde
@@ -90,7 +93,7 @@
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const step = e.shiftKey ? KEY_STEP_FINE : KEY_STEP;
-    columnsStore.resize(id, e.key === "ArrowRight" ? step : -step);
+    columnsStore.resizeFit(id, e.key === "ArrowRight" ? step : -step);
   }
 
   // Démontage pendant un glissement (changement d'onglet) : rendre le curseur et la sélection.
@@ -134,7 +137,7 @@
           role="separator"
           aria-orientation="vertical"
           aria-label={`Largeur de la colonne ${def.label.toLowerCase()}`}
-          aria-valuenow={Math.round(columnsStore.widths[id])}
+          aria-valuenow={Math.round(columnsStore.fitted[id])}
           aria-valuemin={def.min}
           title="Glisser pour redimensionner · double-clic : largeur par défaut"
           tabindex="0"

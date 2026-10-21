@@ -6,7 +6,7 @@
 // L'API historique (`hidden`, `toggle`, `set`) est conservée pour ces consommateurs.
 
 import { columnDef, type ColumnId } from "./columns";
-import { computeWidths, resizeColumn, totalWidth, type ColumnWidths } from "./columnWidths";
+import { computeWidths, fitWidths, resizeColumn, resizeFitted, totalWidth, type ColumnWidths } from "./columnWidths";
 import {
   defaultColumnsPrefs, hiddenFromVisibility, loadColumnsPrefs, reorderColumns, saveColumnsPrefs,
   visibilityFromHidden, type ColumnsPrefs,
@@ -17,6 +17,8 @@ const browserStorage = (): Store | null => (typeof localStorage !== "undefined" 
 
 /** Délai d'écriture après un redimensionnement : le glisser émet un delta à chaque mouvement. */
 const SAVE_DEBOUNCE_MS = 200;
+/** Colonne vide de fin (menu des colonnes) : réservée à droite, hors du partage. */
+export const FILLER_PX = 32;
 
 export class ColumnsStore {
   visibility = $state<Record<ColumnId, boolean>>(defaultColumnsPrefs().visibility);
@@ -30,6 +32,10 @@ export class ColumnsStore {
   visibleIds = $derived(this.order.filter((id) => this.visibility[id]));
   /** Largeurs appliquées (px) : override ou défaut, colonne par colonne. */
   widths = $derived<ColumnWidths>(computeWidths(this.widthOverrides));
+  /** Largeurs ajustées (px) : les colonnes affichées remplissent exactement la zone utile (moins la colonne de fin). */
+  fitted = $derived<ColumnWidths>(
+    fitWidths(this.widths, this.visibleIds, this.containerWidth - FILLER_PX),
+  );
   /** Largeur de la table (somme des colonnes affichées). */
   tableWidth = $derived(totalWidth(this.widths, this.visibleIds));
   /** Colonnes masquées (compatibilité sauvegardes / import). */
@@ -82,6 +88,20 @@ export class ColumnsStore {
     const next = resizeColumn(id, deltaPx, base);
     if (next === base) return;
     this.widthOverrides = { ...this.widthOverrides, [id]: Math.round(next[id]) };
+    this.#saveSoon();
+  }
+
+  /**
+   * Redimensionnement à largeur totale constante (la colonne voisine compense). `base` = largeurs
+   * ajustées au début du geste. Mémorise les largeurs ajustées de TOUTES les colonnes affichées
+   * (même échelle → le prorata reste cohérent quand la fenêtre change).
+   */
+  resizeFit(id: ColumnId, deltaPx: number, base: ColumnWidths = this.fitted) {
+    const next = resizeFitted(id, deltaPx, base, this.visibleIds);
+    if (next === base) return;
+    const o = { ...this.widthOverrides };
+    for (const v of this.visibleIds) o[v] = Math.round(next[v]);
+    this.widthOverrides = o;
     this.#saveSoon();
   }
 

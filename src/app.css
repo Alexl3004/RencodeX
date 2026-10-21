@@ -189,6 +189,7 @@ body {
   font-family: inherit; font-size: var(--fs-sm); font-weight: 500; line-height: 1;
   white-space: nowrap;
 }
+.badge--compact { height: 16px; padding: 0 4px; font-size: var(--fs-xs); }
 .badge--pill  { border-radius: 999px; padding: 0 8px; }           /* pastilles de statut */
 .badge--muted { background: transparent; }
 .badge--off   { background: transparent; border-color: transparent; color: var(--color-subtext2); opacity: .6; }

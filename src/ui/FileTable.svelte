@@ -37,7 +37,7 @@
   import { runStateAction, isRunnable } from "$lib/fileTable/stateRunner";
   import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { COLUMN_IDS } from "$lib/fileTable/columns";
-  import { columnsStore } from "$lib/fileTable/columns.store.svelte";
+  import { columnsStore, FILLER_PX } from "$lib/fileTable/columns.store.svelte";
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "$lib/fileTable/fileDrop";
@@ -91,8 +91,11 @@
   // Largeur de la table = somme des colonnes affichées + une colonne vide de fin (≥ 32 px : elle porte le
   // menu des colonnes). Plus étroite que le conteneur : la colonne vide absorbe le reste ; plus large :
   // le conteneur défile horizontalement. `max(100%, …)` : jamais plus étroite que la zone visible.
-  const FILLER_MIN_PX = 32;
-  let tableWidthCss = $derived(`max(100%, ${columnsStore.tableWidth + FILLER_MIN_PX}px)`);
+  // Largeur FIXE calée sur la zone disponible (fenêtre / inspecteur) : les colonnes se partagent la place
+  // (`columnsStore.fitted`) ; le tableau ne défile horizontalement que si les minimums ne tiennent plus.
+  let tableWidthCss = $derived(
+    `max(100%, ${Math.ceil(visibleCols.reduce((n, id) => n + columnsStore.fitted[id], 0)) + FILLER_PX}px)`,
+  );
 
   // Fichiers « prêts » déjà dans la file. Le Set est réutilisé tant que son contenu
   // ne change pas : sans ça, chaque tick de progression relancerait filtre + tri.
@@ -1010,8 +1013,8 @@
         onclick={(e) => e.stopPropagation()}
       >
         <colgroup>
-          {#each visibleCols as id (id)}<col style:width="{columnsStore.widths[id]}px" />{/each}
-          <col />
+          {#each visibleCols as id (id)}<col style:width="{columnsStore.fitted[id]}px" />{/each}
+          <col style:width="{FILLER_PX}px" />
         </colgroup>
         <FileTableHeader
           sortKey={sort.key}

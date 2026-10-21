@@ -63,3 +63,63 @@ export function resizeColumn(id: ColumnId, deltaPx: number, current: ColumnWidth
   const next = Math.max(def.min, width + deltaPx);
   return next === width ? current : { ...current, [id]: next };
 }
+
+/**
+ * Largeurs « ajustées » : les colonnes affichées se partagent EXACTEMENT `available` px (zone utile
+ * du tableau, fenêtre et inspecteur déduits), au prorata de leurs largeurs de référence, sans passer
+ * sous leur minimum. Si même les minimums ne tiennent pas, ils sont renvoyés tels quels (le conteneur
+ * défile alors horizontalement). `available` invalide (≤ 0) : largeurs de référence inchangées.
+ */
+export function fitWidths(
+  widths: ColumnWidths,
+  visible: readonly ColumnId[],
+  available: number,
+): ColumnWidths {
+  const out = { ...widths };
+  if (!isFiniteNum(available) || available <= 0 || visible.length === 0) return out;
+  const minSum = visible.reduce((n, id) => n + columnDef(id).min, 0);
+  if (available <= minSum) {
+    for (const id of visible) out[id] = columnDef(id).min;
+    return out;
+  }
+  // Répartition proportionnelle avec colonnes « bloquées » à leur minimum (itératif).
+  const locked = new Set<ColumnId>();
+  for (let guard = 0; guard <= visible.length; guard++) {
+    const free = visible.filter((id) => !locked.has(id));
+    const lockedPx = [...locked].reduce((n, id) => n + columnDef(id).min, 0);
+    const refSum = free.reduce((n, id) => n + widths[id], 0);
+    const k = (available - lockedPx) / refSum;
+    let changed = false;
+    for (const id of free) {
+      const w = widths[id] * k;
+      if (w < columnDef(id).min) { locked.add(id); changed = true; }
+      else out[id] = w;
+    }
+    if (!changed) break;
+  }
+  for (const id of locked) out[id] = columnDef(id).min;
+  return out;
+}
+
+/**
+ * Redimensionne une colonne à largeur totale CONSTANTE : la colonne suivante absorbe la différence
+ * (la précédente pour la dernière colonne). `fitted` = largeurs ajustées au début du geste,
+ * `deltaPx` = déplacement total. Renvoie `fitted` si rien ne change.
+ */
+export function resizeFitted(
+  id: ColumnId,
+  deltaPx: number,
+  fitted: ColumnWidths,
+  visible: readonly ColumnId[],
+): ColumnWidths {
+  const i = visible.indexOf(id);
+  if (i < 0 || visible.length < 2 || !isFiniteNum(deltaPx)) return fitted;
+  const lastCol = i === visible.length - 1;
+  const other = visible[lastCol ? i - 1 : i + 1];
+  const d = lastCol ? -deltaPx : deltaPx; // dernière colonne : bord gauche mobile
+  const lo = -(fitted[id] - columnDef(id).min);
+  const hi = fitted[other] - columnDef(other).min;
+  const c = Math.min(hi, Math.max(lo, d));
+  if (c === 0) return fitted;
+  return { ...fitted, [id]: fitted[id] + c, [other]: fitted[other] - c };
+}
