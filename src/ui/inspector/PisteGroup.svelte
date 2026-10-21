@@ -2,8 +2,8 @@
   PisteGroup — un fichier cible dans la vue multi de l'onglet Pistes (lot B2b-3b).
   En-tête cliquable (replie / déplie le groupe) : nom (tronqué, infobulle), taille, nombre de pistes,
   avertissements (omis à zéro) ; bouton « Éditer » à droite (« Éditer ce fichier » : bascule en mono).
-  Cartes : PisteCard `editable={false}` + `expanded` : lecture seule, AUCUN handler d'édition (no-op).
-  L'avertissement reste visible sur chaque carte (icône + infobulle), comme en mono.
+  Pistes : PisteTable en lecture seule (ni sélection ni édition) : mêmes colonnes qu'en mono.
+  L'avertissement reste visible sur chaque ligne (icône + infobulle), comme en mono.
   Écart avec la spec (additions optionnelles, nécessaires aux modes Avant / Diff et aux infobulles) :
   `before` (vues source par index de flux) et `warningsOf` (messages d'une piste).
   En-tête sur deux lignes (nom / méta) : à 320 px, une seule ligne ne laisserait rien au nom.
@@ -13,9 +13,8 @@
   import { Button } from "$components/base";
   import { slide } from "svelte/transition";
   import { motionMs } from "$lib/motion";
-  import PisteCard from "./PisteCard.svelte";
+  import PisteTable from "./PisteTable.svelte";
   import type { PisteCardMode } from "$lib/inspector/pisteCardModel";
-  import { computeDelta } from "$lib/inspector/trackDelta";
   import type { TrackView } from "$lib/inspector/tracksModel";
   import type { AppFile } from "$lib/stores/types";
 
@@ -42,8 +41,6 @@
   const compact = $derived(width > 0 && width < 340);
   const total = $derived(trackTotal ?? tracks.length);
   const bodyId = $derived(`groupe-${file.path}`.replace(/\s+/g, "_"));
-
-  const noop = () => {};
 </script>
 
 <section class="rounded-card border border-border bg-panel" bind:clientWidth={width} aria-label={file.filename}>
@@ -86,22 +83,7 @@
 
   {#if expanded}
     <div id={bodyId} class="flex flex-col border-t border-border" transition:slide={{ duration: motionMs(120) }}>
-      {#each tracks as t (t.index)}
-        {@const b = before?.get(t.index)}
-        <PisteCard
-          track={mode === "before" ? (b ?? t) : t}
-          {mode}
-          delta={mode === "diff" && b ? computeDelta(b, t) : undefined}
-          editable={false}
-          onChange={noop}
-          onLangChange={noop}
-          onNameChange={noop}
-          onFlagChange={noop}
-          warnings={mode === "before" ? undefined : warningsOf?.(t)}
-        />
-      {:else}
-        <p class="m-0 py-2 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>
-      {/each}
+      <PisteTable {tracks} {mode} {before} {warningsOf} label={`Pistes de ${file.filename}`} />
     </div>
   {/if}
 </section>

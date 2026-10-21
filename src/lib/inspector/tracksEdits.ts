@@ -8,6 +8,7 @@
 import type { AudioCodec, FileTrackEdits, StreamInfo } from "$lib/stores/types";
 import {
   ATTR_FLAGS,
+  autoIncludedIndexes,
   clearDefaultMany,
   keepIncludedOnLangChange,
   patchEdit,
@@ -15,6 +16,7 @@ import {
   setAttrFlagMany,
   setDefaultFlag,
   setForcedMany,
+  setIncluded,
   setIncludedMany,
   sourceFlags,
   type AttrFlag,
@@ -107,6 +109,23 @@ export function planBulkLang(
     langChanges.push({ index: s.index, kind, lang });
   }
   return { edits: next, changed: !sameEdits(next, ctx.edits), langChanges };
+}
+
+// ── Inclusion ────────────────────────────────────────────────────────────────
+
+/**
+ * Inclut / exclut UNE piste (audio ou sous-titre) de la sortie. Revenir à ce que donnerait la règle de
+ * langue retire la correction (la règle automatique reprend la main) ; sinon le choix est figé.
+ */
+export function setIncludedEdits(ctx: TrackContext, s: StreamInfo, on: boolean): FileTrackEdits {
+  const kind = kindOf(s);
+  const auto = autoIncludedIndexes(
+    ctx.streams,
+    kind,
+    kind === "audio" ? ctx.audioSel : ctx.subSel,
+    kind === "audio" ? ctx.audioLangOv : ctx.subLangOv,
+  );
+  return setIncluded(ctx.edits, s.index, on, auto);
 }
 
 // ── Titre, drapeaux, attributs ───────────────────────────────────────────────

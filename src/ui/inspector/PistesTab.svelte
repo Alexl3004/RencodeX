@@ -1,17 +1,18 @@
 <!--
   PistesTab — onglet Pistes de l'inspecteur (lot B2b-3a) : remplace TrackPanel.svelte dans InspectorPanel.
-  · Mono (1 cible) : PistesHeader + les pistes À PLAT, groupées par type (Vidéo / Audio / Sous-titres) comme
-    MKVToolNix : toutes les propriétés sont visibles et éditables, sans repli.
+  · Mono (1 cible) : PistesHeader + PisteTable (une ligne par piste, façon « Pistes, chapitres et balises » de
+    MKVToolNix : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé) ; Défaut / Forcé s'éditent dans
+    la ligne, et PisteProps (sous le tableau) montre Langue, Nom et indicateurs de la piste sélectionnée.
   · Multi (≥ 2, B2b-3b) : un PisteGroup par fichier cible, LECTURE SEULE (aucune écriture dans le
     store). Groupes repliés d'office au-delà de 3 fichiers. « Éditer » → `inspector.focusSingle`.
     Le mode Avant / Après / Diff et le filtre de pistes sont globaux (tous les groupes).
+  · Inline dans le tableau : activer / désactiver une piste (colonne Copier), Défaut / Forcé, renommer au
+    double-clic (ou F2) sur le nom.
   · Fichier terminé / en erreur : le résumé du résultat (comme avant), jamais l'édition.
   · Contexte et vues : `pistesContext.ts` (même construction que l'ancien `ctx_` de TrackPanel).
   · Effets : INLINE (≈ 10 lignes, voir `commit` / `changeLang`) — l'historique est tenu par les
     wrappers `recorded()` du store. Mêmes écritures que TrackPanel : corrections de pistes
     (`setFileTrackEdits`) et langues corrigées (`setAudioOverride` / `setSubOverride`).
-  · Seuls les callbacks dédiés de PisteCard sont câblés ; `onChange(patch)` (doublon, valeurs
-    absolues) est un no-op volontaire pour ne pas écrire deux fois.
   · `inspector.trackFilter` (posé par l'avertissement de l'onglet Infos) : une seule piste est
     affichée, avec un bouton « Tout afficher ».
 -->
@@ -20,7 +21,8 @@
   import { Badge, Button } from "$components/base";
   import SimilarApplyModal from "$components/modals/SimilarApplyModal.svelte";
   import ResultSummary from "$components/fileTable/ResultSummary.svelte";
-  import PisteCard from "./PisteCard.svelte";
+  import PisteProps from "./PisteProps.svelte";
+  import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
   import PistesHeader from "./PistesHeader.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -34,9 +36,8 @@
   import type { PisteCardMode, TrackFlag } from "$lib/inspector/pisteCardModel";
   import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "$lib/inspector/pistesContext";
   import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "$lib/inspector/tracksModel";
-  import { planSetLang, setTitleEdits } from "$lib/inspector/tracksEdits";
+  import { planSetLang, setIncludedEdits, setTitleEdits } from "$lib/inspector/tracksEdits";
   import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "$lib/inspector/tracksFilters";
-  import { computeDelta } from "$lib/inspector/trackDelta";
 
   // ── Cible ──
   const multi = $derived(inspector.targets.length > 1);
@@ -87,15 +88,15 @@
   });
   const filterLangs = $derived(agg ? sortedLangs(Object.keys(agg.byLang)) : []);
 
-  // ── Groupes par type (ordre MKVToolNix : vidéo, audio, sous-titres) ──
-  const KIND_GROUPS = [
-    { kind: "video", label: "Vidéo" },
-    { kind: "audio", label: "Audio" },
-    { kind: "subtitle", label: "Sous-titres" },
-  ] as const;
-  const monoGroups = $derived(
-    KIND_GROUPS.map((g) => ({ ...g, tracks: visible.filter((t) => t.kind === g.kind) })).filter((g) => g.tracks.length > 0),
-  );
+  // ── Sélection (ligne dont PisteProps affiche les propriétés) ──
+  // Repart de zéro au changement de fichier ; par défaut (ou si la piste sélectionnée est filtrée) : la 1ʳᵉ visible.
+  let selectedIndex = $state<number | null>(null);
+  const selectedTrack = $derived(visible.find((t) => t.index === selectedIndex) ?? visible[0] ?? null);
+  const selectedBefore = $derived(selectedTrack ? views?.before.get(selectedTrack.index) : undefined);
+  $effect(() => {
+    void path; // dépendance : nouveau fichier ⇒ nouvelle sélection
+    selectedIndex = null;
+  });
 
   // ── Même structure ──
   const similarCount = $derived(file ? encoder.similarFiles(file.path).length : 0);
@@ -189,6 +190,12 @@
     else commit(setTitleEdits(ctx, s, name));
   }
 
+  function changeIncluded(t: TrackView, on: boolean) {
+    if (!file || !ctx || readonly || t.kind === "video") return;
+    const s = file.streams.find((x) => x.index === t.index);
+    if (s) commit(setIncludedEdits(ctx, s, on));
+  }
+
   function changeFlag(t: TrackView, flag: TrackFlag, value: boolean) {
     if (!file || !ctx || !views || readonly) return;
     const s = file.streams.find((x) => x.index === t.index);
@@ -268,30 +275,29 @@
         {/if}
 
         {#key file.path}
-          <div class="list">
-            {#each monoGroups as g (g.kind)}
-              <div class="list-head">
-                <span>{g.label}</span>
-                <Badge tone="muted" pill>{g.tracks.length}</Badge>
-              </div>
-              {#each g.tracks as t (t.index)}
-                {@const before = views.before.get(t.index)}
-                <PisteCard
-                  track={mode === "before" ? (before ?? t) : t}
-                  {mode}
-                  delta={mode === "diff" && before ? computeDelta(before, t) : undefined}
-                  editable={!readonly}
-                  onChange={() => {}}
-                  onLangChange={(lang) => changeLang(t, lang)}
-                  onNameChange={(name) => changeName(t, name)}
-                  onFlagChange={(flag, value) => changeFlag(t, flag, value)}
-                  warnings={mode === "before" ? undefined : trackWarningMessages(views.model, t)}
-                />
-              {/each}
-            {:else}
-              <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>
-            {/each}
-          </div>
+          <PisteTable
+            tracks={visible}
+            {mode}
+            before={views.before}
+            editable={!readonly}
+            selected={selectedTrack?.index ?? null}
+            onSelect={(i) => (selectedIndex = i)}
+            onFlagChange={changeFlag}
+            onIncludedChange={changeIncluded}
+            onNameChange={changeName}
+            warningsOf={(t) => trackWarningMessages(views.model, t)}
+            label="Pistes de {file.filename}"
+          />
+          {#if selectedTrack}
+            <PisteProps
+              track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
+              {mode}
+              editable={!readonly}
+              onLangChange={(lang) => changeLang(selectedTrack, lang)}
+              onNameChange={(name) => changeName(selectedTrack, name)}
+              onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
+            />
+          {/if}
         {/key}
       </div>
     {/if}
@@ -301,15 +307,3 @@
     <SimilarApplyModal {file} position={similar} onclose={() => (similar = null)} />
   {/if}
 {/if}
-
-<style>
-  /* Liste de pistes : bord à bord, en-têtes de groupe sur le modèle de l'en-tête du tableau (32 px, fond panneau). */
-  .list { display: flex; flex-direction: column; }
-  .list-head {
-    display: flex; align-items: center; gap: var(--sp-4);
-    height: 32px; padding: 0 var(--sp-5);
-    font-size: var(--fs-sm); font-weight: 500; color: var(--color-subtext);
-    background: var(--color-panel);
-    box-shadow: inset 0 -1px 0 var(--color-border2, var(--color-border));
-  }
-</style>
