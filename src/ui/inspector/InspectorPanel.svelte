@@ -5,11 +5,14 @@
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
   Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
   Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Commande, Aperçu (B1), Chapitre et Configuration
-  (B3 ; mono, multi = placeholder « Lot C » dans chaque onglet).
+  (B3 ; mono et multi, C). États vides (E1) : voir $lib/inspector/emptyStates.
 -->
 <script lang="ts">
   import { Info, ListMusic, Flag, Terminal, Image, Settings2 } from "@lucide/svelte";
-  import { Badge, Tabs } from "$components/base";
+  import { Badge, EmptyState, Tabs } from "$components/base";
+  import { LoaderCircle, TriangleAlert, ListX } from "@lucide/svelte";
+  import { inspectorEmpty, NO_SELECTION_TITLE } from "$lib/inspector/emptyStates";
+  import { cycleIndex } from "$lib/ui/focusZones";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
   import {
@@ -48,9 +51,25 @@
   }
 
   const tab = $derived<InspectorTab>(inspector.activeTab);
+
+  // États vides (E1) : A aucune cible, B fichier en analyse / en erreur, C fichier sans piste.
+  const monoFile = $derived(
+    inspector.targets.length === 1 ? (encoder.files.find((f) => f.path === inspector.targets[0]) ?? null) : null,
+  );
+  const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
+
+  // Ctrl+Tab / Ctrl+Maj+Tab : onglet suivant / précédent, seulement quand le focus est DANS l'inspecteur
+  // (les onglets principaux de l'app sont sur Ctrl+1…6 : aucun conflit).
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key !== "Tab" || !e.ctrlKey || e.altKey || !hasTargets) return;
+    e.preventDefault();
+    const next = INSPECTOR_TABS[cycleIndex(INSPECTOR_TABS.indexOf(tab), e.shiftKey ? -1 : 1, INSPECTOR_TABS.length)];
+    inspector.setActiveTab(next);
+  }
 </script>
 
-<aside class="flex h-full min-h-0 shrink-0 flex-col bg-content" aria-label="Inspecteur" style:width="{inspector.width}px">
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<aside class="flex h-full min-h-0 shrink-0 flex-col bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" onkeydown={onKeydown}>
   <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
        à droite, badge « N sélectionnés » en multi. -->
   <div class="flex h-7 shrink-0 items-center justify-between gap-2 bg-panel px-3">
@@ -80,8 +99,15 @@
     aria-labelledby={tabDomId(ID_PREFIX, tab)}
     tabindex={hasTargets && tab === "pistes" ? undefined : 0}
   >
-    {#if !hasTargets}
-      <!-- Aucune cible : onglets désactivés, invite dans l'en-tête ; rien dans le corps. -->
+    {#if empty === "none"}
+      <!-- Aucune cible : onglets désactivés ; l'invite générale est dans l'en-tête, le corps explique l'onglet. -->
+      <EmptyState icon={ICONS[tab]} title={NO_SELECTION_TITLE[tab]} />
+    {:else if empty === "loading"}
+      <EmptyState icon={LoaderCircle} title="Analyse en cours…" />
+    {:else if empty === "error"}
+      <EmptyState icon={TriangleAlert} title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
+    {:else if empty === "no-tracks"}
+      <EmptyState icon={ListX} title="Aucune piste détectée" />
     {:else if tab === "pistes"}
       <!-- PistesTab : cible, résumé du résultat (fichier terminé / en erreur) et placeholder multi inclus. -->
       <PistesTab />

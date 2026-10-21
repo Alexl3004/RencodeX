@@ -15,3 +15,4 @@ export { default as MenuItem } from "./MenuItem.svelte";
 export { default as MenuSeparator } from "./MenuSeparator.svelte";
 export { default as Tabs } from "./Tabs.svelte";
 export { default as Splitter } from "./Splitter.svelte";
+export { default as EmptyState } from "./EmptyState.svelte";

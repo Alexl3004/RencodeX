@@ -337,12 +337,12 @@ button:focus-visible,
 input:focus-visible,
 a:focus-visible,
 [role="switch"]:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}
+[tabindex]:focus-visible,
 select:focus-visible,
-textarea:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+textarea:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
 
 /* ── Respect des préférences de mouvement réduit (Windows) ───────────────
    Réglable dans Paramètres › Animations : « Toujours animer » pose

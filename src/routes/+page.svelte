@@ -34,12 +34,46 @@
   import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "$components/TourOverlay.svelte";
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
+  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
+  import { isEditableTarget, nextZone, type ZoneId } from "$lib/ui/focusZones";
   import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
 
   // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
   let viewportWidth = $state(0);
   $effect(() => { inspector.setViewportWidth(viewportWidth); });
   let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
+
+  // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
+  const ZONE_SELECTOR: Record<ZoneId, string> = {
+    table: ".filetable-slot",
+    inspector: 'aside[aria-label="Inspecteur"]',
+    toolbar: ".fileToolbar-slot",
+  };
+  const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
+  const zoneEl = (z: ZoneId) => document.querySelector<HTMLElement>(ZONE_SELECTOR[z]);
+  function zoneOf(t: EventTarget | null): ZoneId | null {
+    for (const z of ["table", "inspector", "toolbar"] as const) if (zoneEl(z)?.contains(t as Node)) return z;
+    return null;
+  }
+  function focusZone(z: ZoneId) {
+    const root = zoneEl(z);
+    const target = z === "inspector"
+      ? (root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? root?.querySelector<HTMLElement>(FOCUSABLE))
+      : root?.querySelector<HTMLElement>(FOCUSABLE);
+    target?.focus();
+  }
+  function onZoneKeys(e: KeyboardEvent) {
+    if (activeTab !== "home" || e.defaultPrevented) return;
+    if (e.key === "F6" && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      focusZone(nextZone(zoneOf(document.activeElement), e.shiftKey));
+    } else if (
+      e.key === "Escape" && zoneOf(e.target) === "inspector" && !isEditableTarget(e.target)
+      && !extraction.open && !document.querySelector('[role="menu"], [aria-modal="true"]')
+    ) {
+      focusZone("table"); // sans toucher à la sélection
+    }
+  }
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
   let activeTab = $derived(topbar?.activeTab ?? "home");
@@ -65,7 +99,7 @@
   // FileTable.svelte (qui pilote aussi l'overlay visuel) — pas de double écoute.
 </script>
 
-<svelte:window ondragover={(e) => e.preventDefault()} bind:innerWidth={viewportWidth} />
+<svelte:window ondragover={(e) => e.preventDefault()} onkeydown={onZoneKeys} bind:innerWidth={viewportWidth} />
 
 <div class="app-shell">
   <!-- TopBar : barre de titre + onglets + status + utils + contrôles fenêtre (une seule ligne) -->
