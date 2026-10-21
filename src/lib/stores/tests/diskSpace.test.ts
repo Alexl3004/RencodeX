@@ -8,7 +8,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 const { preflightDiskSpace, summarizeDiskReport, formatBytes, formatApproxDuration, describeBatchEstimate, estimateBatch, diskJobsPayload } = await import("../encoding/diskSpace");
 
-import type { BatchEstimate, DiskCheckReport, VolumeReport } from "../encoding/diskSpace";
+import type { DiskCheckReport, VolumeReport } from "../encoding/diskSpace";
 import type { EncodeJob } from "../types";
 
 const GB = 1024 ** 3;

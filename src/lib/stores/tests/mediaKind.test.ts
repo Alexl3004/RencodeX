@@ -1,12 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  ANIME_THRESHOLD,
-  detectContentKind,
-  detectContentKindAuto,
-  isAnimeContent,
-  scoreAnime,
-  type KindInput,
-} from "../files/mediaKind";
+import { detectContentKind, isAnimeContent, scoreAnime, type KindInput } from "../files/mediaKind";
 
 const MIN = 60;
 const f = (audio_langs: string[], extra: Partial<KindInput> = {}): KindInput => ({ audio_langs, ...extra });

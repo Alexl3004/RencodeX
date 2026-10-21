@@ -30,18 +30,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 const { encodingStore } = await import("../encoding/encoding.store.svelte");
 const { filesStore } = await import("../files/files.store.svelte");
 const { prefs } = await import("../prefs/prefs.store.svelte");
-import {
-  QUALITY_METRICS,
-  QUALITY_THRESHOLD_MODES,
-  ATTACHMENTS_MODES,
-  SIZE_GUARD_MODES,
-  SOURCE_ACTIONS,
-  CHAPTERS_MODES,
-  ENCODER_TAG_MODES,
-  METADATA_MODES,
-  TITLE_MODES,
-  TRACK_TITLE_MODES,
-} from "../types";
+import { ENCODER_TAG_MODES, TITLE_MODES } from "../types";
 
 import type { AppFile } from "../types";
 

@@ -25,7 +25,7 @@
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
   import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
   import { overridesFromProfileKey, profileSelectOptions } from "$lib/inspector/profileOverrides";
-  import { resolveFilePreset } from "$lib/stores/encoding/filePreset";
+  
   import { presetLabel } from "$lib/stores/encoding/progressView";
   import { profileRecap } from "$lib/stores/encoding/profileRecap";
   import type { AppFile } from "$lib/stores/types";

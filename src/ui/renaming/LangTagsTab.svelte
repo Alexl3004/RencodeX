@@ -14,16 +14,7 @@
     normalizeAliasKey,
   } from "$lib/stores/files/langTags";
   import type { LangTagMapping, LangTagWhen } from "$lib/stores/types";
-  import {
-    GripVertical,
-    Trash2,
-    Plus,
-    RotateCcw,
-    ChevronDown,
-    Headphones,
-    MessageSquare,
-    MapPin,
-  } from "@lucide/svelte";
+  import { GripVertical, Trash2, Plus, RotateCcw, ChevronDown, Headphones, MessageSquare } from "@lucide/svelte";
 
   const LANGS = [
     "fre",

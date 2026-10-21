@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  resolutionBucket, codecBucket, sourceVideoInfo, pickAutoPreset,
-  sanitizeAutoRules, defaultAutoRules, audioCodecBucket, sourceInfo, type AutoPresetRule,
-  shadowedBy, sameRules, moveRule,
-} from "../encoding/autoPreset";
+import { resolutionBucket, sourceVideoInfo, pickAutoPreset, sanitizeAutoRules, defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
 import type { StreamInfo } from "../types";
 
 const video = (codec_name: string, width: number, height: number, audio: string[] = ["aac"]): StreamInfo[] => [

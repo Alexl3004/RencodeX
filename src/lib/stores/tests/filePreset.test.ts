@@ -1,11 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  overlayPreset,
-  resolveFilePreset,
-  presetSummary,
-  filePresetCell,
-  type EncodeSettings,
-} from "../encoding/filePreset";
+import { overlayPreset, resolveFilePreset, type EncodeSettings } from "../encoding/filePreset";
 import type { EncodePreset } from "../types";
 
 const base: EncodeSettings = {

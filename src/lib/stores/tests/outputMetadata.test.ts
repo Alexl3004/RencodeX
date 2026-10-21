@@ -1,20 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import {
-  DEFAULT_ENCODER_TAG,
-  DEFAULT_TITLE_MODE,
-  ENCODER_BRAND,
-  ENCODER_OPTIONS,
-  TITLE_OPTIONS,
-  cleanedTitleOf,
-  encoderTagLabel,
-  isEncoderTagMode,
-  isTitleMode,
-  metadataSummary,
-  sanitizeEncoderTag,
-  sanitizeTitleMode,
-  titleModeLabel,
-} from "../encoding/outputMetadata";
-import { ENCODER_TAG_MODES, TITLE_MODES } from "../types";
+import { DEFAULT_ENCODER_TAG, DEFAULT_TITLE_MODE, sanitizeEncoderTag, sanitizeTitleMode } from "../encoding/outputMetadata";
+
 
 /**
  * Métadonnées de sortie : titre du fichier + mention « encodeur ».

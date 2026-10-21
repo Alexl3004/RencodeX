@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { VERIFY_CHECK_LABEL, parseTolerance, sanitizeTolerance, summarizeVerify, verifyTooltip } from "../encoding/verify";
-import type { VerifyCheckId, VerifyReport } from "../types";
+import { parseTolerance, summarizeVerify } from "../encoding/verify";
+import type { VerifyReport } from "../types";
 
 const rep = (status: VerifyReport["status"]): VerifyReport => ({
   status,
@@ -42,10 +42,7 @@ describe("parseTolerance", () => {
 });
 
 
-import {
-  countChecks, filesWithReport, formatVerifyReport, groupVerifyChecks, verifyHeadline, worstStatus,
-  VERIFY_CHECK_GROUP, sanitizeCheckOverrides, withCheckOverride,
-} from "../encoding/verify";
+import { countChecks, verifyHeadline, worstStatus, sanitizeCheckOverrides } from "../encoding/verify";
 
 const mixed: VerifyReport = {
   status: "failed",

@@ -1,12 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  SCHEMA_VERSION, SECTIONS,
-  checkExportFile, hasPlainToken, readUiData,
-  uniqueName, countConflicts, mergePresets,
-  sanitizeShortcutOverrides, buildSectionPreviews, defaultSelection,
-  isBackendSection, filterExport, readExportedSections,
-  type SectionId,
-} from "../prefs/configTransfer";
+import { SCHEMA_VERSION, checkExportFile, hasPlainToken, readUiData, mergePresets, sanitizeShortcutOverrides, filterExport, type SectionId } from "../prefs/configTransfer";
 
 const IDS = new Set(["add-files", "scan-folder", "focus-search"]);
 const NONE = { audioPresets: [], encodePresets: [] };

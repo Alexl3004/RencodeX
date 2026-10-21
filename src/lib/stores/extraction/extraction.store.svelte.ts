@@ -16,18 +16,7 @@ import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { encodingStore } from "../encoding/encoding.store.svelte";
 import { appLogFail } from "../app/appLog";
-import {
-  trackId,
-  type ExtractEvent,
-  type ExtractOptions,
-  type ExtractPhase,
-  type ExtractSummary,
-  type ExistsPolicy,
-  type ImageMode,
-  type PlanFile,
-  type PlanTrack,
-  type TrackRunStatus,
-} from "./extraction.types";
+import { trackId, type ExtractEvent, type ExtractOptions, type ExtractPhase, type ExtractSummary, type PlanFile, type PlanTrack, type TrackRunStatus } from "./extraction.types";
 import {
   baseNameFor,
   countPlan,

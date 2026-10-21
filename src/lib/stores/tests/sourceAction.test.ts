@@ -1,13 +1,8 @@
 import { describe, it, expect } from "vitest";
-import {
-  DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR, SOURCE_ACTION_OPTIONS,
-  isSourceAction, isSourceActionEffective, sanitizeSourceAction, sanitizeSourceMoveDir,
-  sourceActionFeedback, canApplySourceLater, isSourceGone, sourceLaterBlockedReason,
-  moveDirLabel, laterConfirmText,
-} from "../encoding/sourceAction";
-import { SOURCE_ACTIONS } from "../types";
+import { DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR, isSourceAction, isSourceActionEffective, sanitizeSourceAction, canApplySourceLater, isSourceGone, sourceLaterBlockedReason } from "../encoding/sourceAction";
+
 import type { FileResult, SourceActionResult, VerifyReport } from "../types";
-import { searchEncoding } from "../prefs/sectionsIndex";
+
 
 describe("valeurs par défaut = comportement actuel", () => {
   it("la source est conservée, le dossier est _originals", () => {

@@ -1,20 +1,4 @@
-import type {
-  CleanedName,
-  NamingOptions,
-  SeasonEpisodeFormat,
-  EpisodeOnlyFormat,
-  StreamInfo,
-  AppFile,
-  AudioMode,
-  VideoMode,
-  VideoCodec,
-  TagId,
-  AudioCodecRules,
-  MediaKind,
-  NamingTemplate,
-  LangEntry,
-  LangTagMapping,
-} from "./types";
+import type { CleanedName, NamingOptions, SeasonEpisodeFormat, EpisodeOnlyFormat, StreamInfo, AppFile, VideoMode, VideoCodec, TagId, AudioCodecRules, MediaKind, NamingTemplate, LangEntry, LangTagMapping } from "./types";
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
 import { isAnimeContent } from "./files/mediaKind";
 

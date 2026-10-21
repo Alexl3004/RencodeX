@@ -1,8 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  explainError, errorText, formatExplained,
-  summarizeFfmpegError, summarizeFailure, formatFailureLog,
-} from "../encoding/errorExplain";
+import { explainError, errorText, summarizeFfmpegError } from "../encoding/errorExplain";
 
 describe("errorText", () => {
   it("gère string, Error, objet et valeurs vides", () => {

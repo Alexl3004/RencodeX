@@ -9,7 +9,7 @@
 <script lang="ts">
   import { encoder } from "$lib/stores/encoder.svelte";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
-  import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
+  
   import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
   import { buildBatchSummary, type BatchRowKind } from "$lib/stores/encoding/batchSummary";
   import { outputName } from "$lib/stores/encoding/progressView";

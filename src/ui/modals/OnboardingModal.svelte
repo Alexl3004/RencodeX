@@ -5,7 +5,7 @@
   import { ffmpegSetup as ff } from "$lib/stores/app/ffmpegSetup.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-  import { theme, DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
+  import { DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
   import { langName } from "$lib/stores/naming";
   import {
     Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, X, Check,
