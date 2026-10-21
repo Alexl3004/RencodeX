@@ -9,14 +9,18 @@
   · Suppression : sans modale ; bandeau « Chapitre supprimé · Annuler » (≈ 8 s) en plus de Ctrl+Z.
   · Recharger : confirmation en ligne (pas de modale) ; désactivé tant que rien n'est édité.
   · Import / export : reportés (bouton désactivé, « À venir »).
-  · Multi (≥ 2 cibles) : placeholder — la vue agrégée est traitée au lot C.
+  · Multi (≥ 2 cibles, lot C3) : LECTURE SEULE, un ChapitreGroup par fichier (même architecture que la
+    vue multi de Pistes : Set de groupes basculés, repliés d'office au-delà de 3 fichiers, « Éditer » →
+    `inspector.focusSingle`), résumé « N fichiers · M chapitres · K sans chapitre » + Tout déplier / replier.
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { Plus, RotateCcw, Trash2, Merge, Ellipsis } from "@lucide/svelte";
+  import { Plus, RotateCcw, Trash2, Merge, Ellipsis, ChevronsUpDown, ChevronsDownUp } from "@lucide/svelte";
   import { Badge, Button, Note } from "$components/base";
   import ChapterTimeEdit from "$components/fileTable/ChapterTimeEdit.svelte";
   import ChapterTitleEdit from "$components/fileTable/ChapterTitleEdit.svelte";
+  import ChapitreGroup from "./ChapitreGroup.svelte";
+  import { aggregateChapters, chaptersSummary, formatFileChapters } from "$lib/inspector/chaptersModel";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
   import {
@@ -28,6 +32,8 @@
   const ADD_STEP_SECS = 300;
   const UNDO_LABEL = "Modification des chapitres";
   const UNDO_HINT_MS = 8000;
+  /** Au-delà de ce nombre de fichiers, les groupes de la vue multi sont repliés d'office. */
+  const OPEN_BY_DEFAULT_MAX = 3;
 
   const multi = $derived(inspector.targets.length > 1);
   const path = $derived(inspector.targets[0] ?? null);
@@ -53,6 +59,39 @@
     hideUndo();
   });
   onDestroy(() => clearTimeout(undoTimer));
+
+  // ── Multi (lecture seule) ──
+  const entries = $derived.by(() => {
+    if (!multi) return [];
+    const byPath = new Map(encoder.files.map((f) => [f.path, f]));
+    return inspector.targets.flatMap((p) => {
+      const f = byPath.get(p);
+      return f ? [{ file: f, chapters: effectiveChapters(f) }] : [];
+    });
+  });
+  const multiAgg = $derived(aggregateChapters(entries));
+
+  /** Groupes dont l'état diffère du défaut (même mécanisme que PistesTab). */
+  let toggledGroups = $state<Set<string>>(new Set());
+  let lastKey = "";
+  $effect(() => {
+    const k = inspector.targets.join("\u0000");
+    if (k === lastKey) return;
+    lastKey = k;
+    toggledGroups = new Set();
+  });
+  const groupsOpenByDefault = $derived(inspector.targets.length <= OPEN_BY_DEFAULT_MAX);
+  const groupOpen = (p: string) => groupsOpenByDefault !== toggledGroups.has(p);
+  function toggleGroup(p: string) {
+    const next = new Set(toggledGroups);
+    if (!next.delete(p)) next.add(p);
+    toggledGroups = next;
+  }
+  const setAllGroups = (openAll: boolean) =>
+    (toggledGroups = openAll === groupsOpenByDefault ? new Set() : new Set(inspector.targets));
+
+  let multiWidth = $state(0);
+  const compact = $derived(multiWidth > 0 && multiWidth < 340);
 
   function hideUndo() {
     clearTimeout(undoTimer);
@@ -113,8 +152,27 @@
 </script>
 
 {#if multi}
-  <div class="flex h-full items-center justify-center p-4">
-    <p class="text-subtext text-meta">Vue multi-fichiers — Lot C</p>
+  <div class="flex flex-col gap-2 p-2" bind:clientWidth={multiWidth}>
+    <header class="flex items-center justify-between gap-2">
+      <span class="min-w-0 truncate text-subtext text-meta" title={chaptersSummary(multiAgg)}>{chaptersSummary(multiAgg)}</span>
+      <span class="flex shrink-0 items-center gap-1">
+        <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={() => setAllGroups(true)}>
+          <ChevronsUpDown size={14} aria-hidden="true" />{#if !compact}Tout déplier{/if}
+        </Button>
+        <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={() => setAllGroups(false)}>
+          <ChevronsDownUp size={14} aria-hidden="true" />{#if !compact}Tout replier{/if}
+        </Button>
+      </span>
+    </header>
+    {#each entries as e (e.file.path)}
+      <ChapitreGroup
+        file={e.file}
+        chapters={formatFileChapters(e.chapters)}
+        expanded={groupOpen(e.file.path)}
+        onToggle={() => toggleGroup(e.file.path)}
+        onEditFile={() => inspector.focusSingle(e.file.path)}
+      />
+    {/each}
   </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">
