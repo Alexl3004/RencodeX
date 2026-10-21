@@ -21,10 +21,11 @@ describe("ColumnsStore", () => {
     store.setContainerWidth(960);
   });
 
-  it("premier lancement : défauts, Nom = reste du conteneur", () => {
+  it("premier lancement : défauts", () => {
     expect(store.visibleIds).toEqual(["name", "status", "size", "mediaKind", "codec", "audio", "subs"]);
     expect(store.hidden).toEqual([]);
-    expect(store.widths.name).toBe(530);
+    expect(store.widths.name).toBe(300);
+    expect(store.tableWidth).toBe(300 + 90 + 70 + 90 + 80 + 100 + 100);
   });
 
   it("ignore une v1 présente dans le stockage", () => {
@@ -32,17 +33,19 @@ describe("ColumnsStore", () => {
     expect(s.widthOverrides).toEqual({});
   });
 
-  it("widths suit la largeur du conteneur", () => {
+  it("la largeur du conteneur est mémorisée (valeur invalide ignorée) sans changer les colonnes", () => {
     store.setContainerWidth(1200);
-    expect(store.widths.name).toBe(770);
+    expect(store.widths.name).toBe(300);
     store.setContainerWidth(Number.NaN);
     expect(store.containerWidth).toBe(1200);
   });
 
-  it("resize : la colonne grandit, Nom compense, l'override est mémorisé", () => {
+  it("resize : la colonne grandit seule (la table s'allonge), l'override est mémorisé", () => {
+    const before = store.tableWidth;
     store.resize("status", 30);
     expect(store.widths.status).toBe(120);
-    expect(store.widths.name).toBe(500);
+    expect(store.widths.name).toBe(300);
+    expect(store.tableWidth).toBe(before + 30);
     expect(store.widthOverrides).toEqual({ status: 120 });
   });
 
@@ -53,15 +56,16 @@ describe("ColumnsStore", () => {
     expect(store.widths.status).toBe(125);
   });
 
-  it("resize : borné pour garder Nom ≥ 180 ; sans effet sur Nom", () => {
-    store.resize("status", 5000);
+  it("resize : borné au minimum ; Nom est redimensionnable", () => {
+    store.resize("status", -5000);
+    expect(store.widths.status).toBe(70);
+    store.resize("name", -5000);
     expect(store.widths.name).toBe(NAME_MIN);
-    const before = { ...store.widthOverrides };
-    store.resize("name", 50);
-    expect(store.widthOverrides).toEqual(before);
+    store.resize("name", 80);
+    expect(store.widths.name).toBe(NAME_MIN + 80);
   });
 
-  it("resize : écriture différée, puis persistée sans Nom", () => {
+  it("resize : écriture différée, puis persistée", () => {
     vi.useFakeTimers();
     try {
       store.resize("codec", 10);
@@ -69,17 +73,16 @@ describe("ColumnsStore", () => {
       vi.advanceTimersByTime(250);
       const saved = JSON.parse(storage.data[COLUMNS_PREFS_KEY]);
       expect(saved.widthOverrides).toEqual({ codec: 90 });
-      expect("name" in saved.widthOverrides).toBe(false);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("toggleVisibility : masque, Nom récupère la place ; Nom refusée", () => {
+  it("toggleVisibility : masque, la table raccourcit ; Nom refusée", () => {
     expect(store.toggleVisibility("mediaKind")).toBe(true);
     expect(store.visibleIds).not.toContain("mediaKind");
     expect(store.hidden).toEqual(["mediaKind"]);
-    expect(store.widths.name).toBe(530 + 90);
+    expect(store.tableWidth).toBe(300 + 90 + 70 + 80 + 100 + 100);
     expect(store.toggleVisibility("name")).toBe(false);
     expect(store.visibility.name).toBe(true);
   });

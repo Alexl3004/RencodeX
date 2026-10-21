@@ -22,11 +22,9 @@ export interface ColumnDef {
   sortable: boolean;
   hideable: boolean;
   defaultVisible: boolean;
-  /** Vrai uniquement pour Nom : absorbe l'espace restant, jamais redimensionnée à la main. */
-  flex: boolean;
   /** Largeur minimale en px. */
   min: number;
-  /** Largeur par défaut en px (0 pour la colonne flexible : elle est toujours calculée). */
+  /** Largeur par défaut en px. */
   default: number;
 }
 
@@ -35,48 +33,45 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     id: "name", label: "Nom",
     accessor: (f) => f.output_name + f.output_ext,
-    sortable: true, hideable: false, defaultVisible: true, flex: true, min: 180, default: 0,
+    sortable: true, hideable: false, defaultVisible: true, min: 160, default: 300,
   },
   {
     id: "status", label: "Statut",
     accessor: (f) => f.status,
-    sortable: true, hideable: true, defaultVisible: true, flex: false, min: 70, default: 90,
+    sortable: true, hideable: true, defaultVisible: true, min: 70, default: 90,
   },
   {
     id: "size", label: "Taille",
     accessor: (f) => f.size_mb,
-    sortable: true, hideable: true, defaultVisible: true, flex: false, min: 60, default: 70,
+    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 70,
   },
   {
     id: "mediaKind", label: "Type de média",
     accessor: (f) => detectProfileKey(f),
-    sortable: true, hideable: true, defaultVisible: true, flex: false, min: 70, default: 90,
+    sortable: true, hideable: true, defaultVisible: true, min: 70, default: 90,
   },
   {
     id: "codec", label: "Codec",
     // Codec vidéo de la SOURCE, normalisé (« hevc », « h264 »…) ; null tant que non analysé.
     accessor: (f) => sourceVideoInfo(f.streams).codec,
-    sortable: true, hideable: true, defaultVisible: true, flex: false, min: 60, default: 80,
+    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 80,
   },
   {
     id: "audio", label: "Audio",
     accessor: (f) => f.audio_langs,
-    sortable: true, hideable: true, defaultVisible: true, flex: false, min: 40, default: 50,
+    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 100,
   },
   {
     id: "subs", label: "Sous-titres",
     accessor: (f) => f.sub_langs,
-    sortable: true, hideable: true, defaultVisible: true, flex: false, min: 40, default: 50,
+    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 100,
   },
 ];
 
 export const COLUMN_IDS: readonly ColumnId[] = COLUMNS.map((c) => c.id);
 
-/** Colonne flexible (Nom). */
-export const FLEX_COLUMN_ID: ColumnId = "name";
-
-/** Colonnes à largeur fixe (toutes sauf Nom), dans l'ordre par défaut. */
-export const FIXED_COLUMN_IDS: readonly ColumnId[] = COLUMNS.filter((c) => !c.flex).map((c) => c.id);
+/** Colonne épinglée en tête (Nom) : ni masquable ni déplaçable. Elle se redimensionne comme les autres. */
+export const PINNED_COLUMN_ID: ColumnId = "name";
 
 const BY_ID: Readonly<Record<ColumnId, ColumnDef>> = Object.fromEntries(
   COLUMNS.map((c) => [c.id, c]),

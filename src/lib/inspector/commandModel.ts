@@ -145,3 +145,54 @@ export function batFilename(entries: readonly CommandEntry[]): string {
   }
   return "rencodex-commandes.bat";
 }
+
+// ── Sections lisibles (affichage repliable) ──────────────────────────────────
+
+export type CommandSectionId = "input" | "map" | "video" | "audio" | "subs" | "meta" | "output";
+
+export interface CommandSection {
+  id: CommandSectionId;
+  label: string;
+  /** Lignes d'options (une option + sa valeur par ligne), dans l'ordre d'origine. */
+  lines: string[];
+}
+
+const SECTION_LABELS: Record<CommandSectionId, string> = {
+  input: "Entrée",
+  map: "Mappage des pistes",
+  video: "Vidéo",
+  audio: "Audio",
+  subs: "Sous-titres",
+  meta: "Métadonnées et chapitres",
+  output: "Sortie",
+};
+const SECTION_ORDER: CommandSectionId[] = ["input", "map", "video", "audio", "subs", "meta", "output"];
+
+/** Section d'une option ffmpeg (`-c:v`, `-b:a`…) d'après son nom. */
+export function optionSection(option: string): CommandSectionId {
+  const o = option.toLowerCase();
+  if (/^-(map_metadata|map_chapters|metadata(:|$)|disposition(:|$)|id3v2_version)/.test(o)) return "meta";
+  if (/^-map(:|$)/.test(o)) return "map";
+  if (/^-(i|y|n|hide_banner|loglevel|stats|progress|nostdin|hwaccel\w*|ss|t|to|analyzeduration|probesize|ffmpeg)$/.test(o)) return "input";
+  if (/:s(:|$)|^-sn$/.test(o)) return "subs";
+  if (/:a(:|$)|^-(ac|ar|af|an)$/.test(o)) return "audio";
+  if (/:v(:|$)|^-(crf|preset|vf|pix_fmt|tune|profile|level|r|g|maxrate|bufsize|x26\dparams|x26\d-params|vsync|fps_mode|vn|color\w*)$/.test(o)) return "video";
+  return "output";
+}
+
+/**
+ * Découpe la commande « une option par ligne » en sections nommées, dans un ordre fixe
+ * (entrée → mappage → vidéo → audio → sous-titres → métadonnées → sortie). La première ligne
+ * (le programme) rejoint « Entrée ». Sections vides omises. Texte vide → [].
+ */
+export function commandSections(multiline: string): CommandSection[] {
+  const lines = multiline.split("\n").map((l) => l.trimEnd()).filter((l) => l.trim() !== "");
+  if (lines.length === 0) return [];
+  const buckets = new Map<CommandSectionId, string[]>();
+  lines.forEach((line, i) => {
+    const token = line.trim().split(/\s+/)[0] ?? "";
+    const id: CommandSectionId = i === 0 ? "input" : token.startsWith("-") ? optionSection(token) : "output";
+    buckets.set(id, [...(buckets.get(id) ?? []), line.trim()]);
+  });
+  return SECTION_ORDER.filter((id) => buckets.has(id)).map((id) => ({ id, label: SECTION_LABELS[id], lines: buckets.get(id)! }));
+}

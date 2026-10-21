@@ -22,8 +22,10 @@
     trackCount: number;
     langCount: number;
     warningCount: number;
-    onExpandAll: () => void;
-    onCollapseAll: () => void;
+    /** Boutons « Tout déplier / replier » (groupes de fichiers en multi). Absents en mono : les pistes sont à plat. */
+    showExpand?: boolean;
+    onExpandAll?: () => void;
+    onCollapseAll?: () => void;
     filter: TrackFilter;
     onFilterChange: (filter: TrackFilter) => void;
     /** Codes de langue présents dans le fichier (« und » compris) : choix du filtre Langue. */
@@ -39,7 +41,7 @@
   };
 
   let {
-    mode, onModeChange, trackCount, langCount, warningCount, onExpandAll, onCollapseAll,
+    mode, onModeChange, trackCount, langCount, warningCount, showExpand = true, onExpandAll = () => {}, onCollapseAll = () => {},
     filter, onFilterChange, languages, mono, sameStructureAvailable, sameStructureTitle, onApplySameStructure,
     fileFilter = null, fileFilterOptions = [], onFileFilterChange = () => {},
   }: Props = $props();
@@ -98,7 +100,7 @@
   }
 </script>
 
-<header class="flex flex-col gap-2" bind:clientWidth={width}>
+<header class="header flex flex-col gap-2" bind:clientWidth={width}>
   <p class="m-0 text-meta text-subtext">{summary}</p>
 
   <div class="flex flex-wrap items-center gap-2">
@@ -119,12 +121,14 @@
           {/each}
         </select>
       {/if}
-      <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={onExpandAll}>
-        <ChevronsUpDown size={14} aria-hidden="true" />{#if !compact}Tout déplier{/if}
-      </Button>
-      <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={onCollapseAll}>
-        <ChevronsDownUp size={14} aria-hidden="true" />{#if !compact}Tout replier{/if}
-      </Button>
+      {#if showExpand}
+        <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={onExpandAll}>
+          <ChevronsUpDown size={14} aria-hidden="true" />{#if !compact}Tout déplier{/if}
+        </Button>
+        <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={onCollapseAll}>
+          <ChevronsDownUp size={14} aria-hidden="true" />{#if !compact}Tout replier{/if}
+        </Button>
+      {/if}
       <Button
         size="sm"
         variant={activeCriteria > 0 ? "secondary" : "ghost"}
@@ -152,6 +156,10 @@
     <CopyCheck size={14} aria-hidden="true" />{#if !compact}Appliquer aux fichiers de même structure{/if}
   </Button>
 </header>
+
+<style>
+  .header { padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+</style>
 
 {#if menu}
   <Menu x={menu.x} y={menu.y} label="Filtrer les pistes" onclose={() => (menu = null)}>

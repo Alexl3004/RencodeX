@@ -195,3 +195,61 @@ export function trackCountBadge(
   if (opts.excluded && opts.excluded.length > 0) title += `\nExclues de la sortie : ${up(opts.excluded)}`;
   return { text: `${prefix}${n}`, empty: n === 0, title };
 }
+
+// ── Étiquettes de langue (colonnes Audio / Sous-titres) ──────────────────────
+
+export interface LangChip {
+  /** Code en majuscules (« FRE », « ENG », « UND »). */
+  code: string;
+  /** Langue présente dans la source mais absente de la sortie : étiquette grisée. */
+  excluded: boolean;
+}
+
+export interface LangChips {
+  chips: LangChip[];
+  /** Nombre de langues masquées faute de place (« +2 »). 0 = tout tient. */
+  more: number;
+  /** Infobulle : toutes les langues, puis celles exclues de la sortie / la précision éventuelle. */
+  title: string;
+  /** Aucune langue (colonne vide : tiret). */
+  empty: boolean;
+}
+
+/** Largeur approximative (px) d'une étiquette de 3 lettres + espacement, utilisée pour décider combien tiennent. */
+export const LANG_CHIP_PX = 34;
+/** Marge intérieure horizontale d'une cellule (2 × 8 px). */
+export const CELL_PAD_PX = 16;
+
+/** Nombre d'étiquettes qui tiennent dans une colonne de `widthPx` (au moins 1). */
+export function langChipCapacity(widthPx: number): number {
+  if (!Number.isFinite(widthPx)) return 1;
+  return Math.max(1, Math.floor((widthPx - CELL_PAD_PX) / LANG_CHIP_PX));
+}
+
+/**
+ * Étiquettes de langue d'une colonne. `langs` = langues effectives (déjà triées), `excluded` = celles
+ * qui ne seront pas dans la sortie. Si tout ne tient pas dans `capacity`, la dernière place devient
+ * « +N » (les langues actives passent avant les exclues).
+ */
+export function langChips(
+  langs: readonly string[],
+  opts: { excluded?: readonly string[]; note?: string; capacity?: number; noun?: "audio" | "sous-titre" } = {},
+): LangChips {
+  const excl = new Set(opts.excluded ?? []);
+  const up = (l: readonly string[]) => l.map((x) => x.toUpperCase()).join(" · ");
+  const noun = opts.noun ?? "audio";
+  let title = langs.length === 0 ? `Aucune piste ${noun}` : up(langs);
+  if (opts.note) title += ` — ${opts.note}`;
+  if (excl.size > 0) title += `\nExclues de la sortie : ${up([...excl])}`;
+
+  const ordered = [...langs.filter((l) => !excl.has(l)), ...langs.filter((l) => excl.has(l))];
+  const cap = Math.max(1, opts.capacity ?? ordered.length);
+  const fits = ordered.length <= cap;
+  const shown = fits ? ordered : ordered.slice(0, Math.max(1, cap - 1));
+  return {
+    chips: shown.map((l) => ({ code: l.toUpperCase(), excluded: excl.has(l) })),
+    more: ordered.length - shown.length,
+    title,
+    empty: langs.length === 0,
+  };
+}

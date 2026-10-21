@@ -96,12 +96,12 @@ describe("largeur (globale, persistée)", () => {
   it("défaut selon la fenêtre", () => {
     store();
     const s = new InspectorStore();
-    expect(s.width).toBe(380); // 1366 supposé
+    expect(s.width).toBe(460); // 1366 supposé
     s.setViewportWidth(1150);
-    expect(s.width).toBe(320);
+    expect(s.width).toBe(360);
     s.setViewportWidth(0); // ignoré
     s.setViewportWidth(NaN); // ignoré
-    expect(s.width).toBe(320);
+    expect(s.width).toBe(360);
   });
 
   it("setWidth : borné, persisté, relu par une nouvelle instance", () => {
@@ -112,9 +112,9 @@ describe("largeur (globale, persistée)", () => {
     expect(JSON.parse(data.get(INSPECTOR_PREFS_KEY)!)).toEqual({ width: 430 });
     expect(new InspectorStore().width).toBe(430);
     s.setWidth(9999);
-    expect(s.width).toBe(480);
+    expect(s.width).toBe(640);
     s.setWidth(10);
-    expect(s.width).toBe(320);
+    expect(s.width).toBe(360);
   });
 
   it("resetWidth revient au défaut", () => {
@@ -122,14 +122,14 @@ describe("largeur (globale, persistée)", () => {
     const s = new InspectorStore();
     s.setWidth(450);
     s.resetWidth();
-    expect(s.width).toBe(380);
-    expect(new InspectorStore().width).toBe(380);
+    expect(s.width).toBe(460);
+    expect(new InspectorStore().width).toBe(460);
   });
 
   it("valeur stockée corrompue → défaut", () => {
     const data = store();
     data.set(INSPECTOR_PREFS_KEY, '{"width":"abc"}');
-    expect(new InspectorStore().width).toBe(380);
+    expect(new InspectorStore().width).toBe(460);
   });
 });
 

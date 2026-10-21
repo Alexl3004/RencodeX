@@ -34,7 +34,7 @@ describe("sanitizeColumnsPrefs", () => {
     for (const bad of [null, undefined, 42, "x", []]) expect(sanitizeColumnsPrefs(bad)).toEqual(defaultColumnsPrefs());
   });
 
-  it("Nom : toujours visible, toujours en tête, jamais de largeur persistée", () => {
+  it("Nom : toujours visible, toujours en tête, largeur persistée comme les autres", () => {
     const p = sanitizeColumnsPrefs({
       visibility: { name: false, codec: false },
       order: ["codec", "name", "status"],
@@ -43,7 +43,7 @@ describe("sanitizeColumnsPrefs", () => {
     expect(p.visibility.name).toBe(true);
     expect(p.visibility.codec).toBe(false);
     expect(p.order[0]).toBe("name");
-    expect(p.widthOverrides).toEqual({ status: 120 });
+    expect(p.widthOverrides).toEqual({ name: 400, status: 120 });
   });
 
   it("ordre : ids inconnus et doublons écartés, colonnes manquantes ajoutées", () => {
@@ -66,13 +66,13 @@ describe("sanitizeColumnsPrefs", () => {
 });
 
 describe("persistance", () => {
-  it("aller-retour, et Nom n'est jamais écrite en largeur", () => {
+  it("aller-retour, Nom comprise", () => {
     let stored = "";
     const p = defaultColumnsPrefs();
     p.widthOverrides = { status: 120, name: 500 } as typeof p.widthOverrides;
     saveColumnsPrefs(p, { setItem: (_k, v) => { stored = v; } });
-    expect(JSON.parse(stored).widthOverrides).toEqual({ status: 120 });
-    expect(loadColumnsPrefs({ getItem: () => stored }).widthOverrides).toEqual({ status: 120 });
+    expect(JSON.parse(stored).widthOverrides).toEqual({ status: 120, name: 500 });
+    expect(loadColumnsPrefs({ getItem: () => stored }).widthOverrides).toEqual({ status: 120, name: 500 });
   });
 
   it("JSON invalide / stockage absent → défauts, sans exception", () => {

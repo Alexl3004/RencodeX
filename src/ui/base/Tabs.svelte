@@ -11,8 +11,9 @@
   Roving tabindex : `0` sur l'onglet actif seulement, `-1` sur les autres → Tab sort de la liste et
   entre dans le contenu. Onglet désactivé : `aria-disabled`, ignoré par le clavier et le clic.
 
-  Compact : sous `compactBelow` px de large, l'onglet actif garde icône + libellé, les autres sont
-  réduits à l'icône (nom accessible = aria-label ; infobulle = `title`, relayé par GlobalTooltip).
+  Affichage : chaque onglet montre TOUJOURS son icône (au-dessus) et son libellé (dessous), sur une
+  largeur égale : rien ne bouge ni ne change de taille quand on change d'onglet. Un libellé trop long
+  se tronque (infobulle = `title`, relayé par GlobalTooltip).
 -->
 <script lang="ts">
   import { tick, type Component } from "svelte";
@@ -34,20 +35,15 @@
     label: string;
     /** Préfixe des ids DOM (onglets et panneaux). Unique par instance. */
     idPrefix?: string;
-    /** Largeur (px) sous laquelle seuls l'onglet actif garde son libellé. */
-    compactBelow?: number;
     class?: string;
   }
 
   const uid = $props.id();
   let {
-    tabs, activeId, onChange, label, idPrefix = `tabs-${uid}`, compactBelow = 340, class: cls = "",
+    tabs, activeId, onChange, label, idPrefix = `tabs-${uid}`, class: cls = "",
   }: Props = $props();
 
   let listEl = $state<HTMLDivElement | null>(null);
-  let width = $state(0);
-  // Largeur pas encore mesurée (0) : on suppose étroit, pour ne pas déborder au premier rendu.
-  let compact = $derived(width <= 0 || width < compactBelow);
   let stopId = $derived(tabStopId(tabs, activeId));
 
   function select(t: TabItem) {
@@ -72,7 +68,6 @@
 
 <div
   bind:this={listEl}
-  bind:clientWidth={width}
   class={["tabs", cls]}
   role="tablist"
   aria-label={label}
@@ -82,26 +77,23 @@
 >
   {#each tabs as t (t.id)}
     {@const active = t.id === activeId}
-    {@const iconOnly = compact && !active}
     {@const Icon = t.icon}
     <!-- style-allow : primitive d'onglet (rôle tab, roving tabindex), non couverte par Button --><button
       type="button"
       id={tabDomId(idPrefix, t.id)}
       class="tab"
       class:tab--on={active}
-      class:tab--icon={iconOnly}
       class:tab--off={t.disabled}
       role="tab"
       aria-selected={active}
       aria-controls={panelDomId(idPrefix, t.id)}
       aria-disabled={t.disabled ? true : undefined}
-      aria-label={iconOnly ? t.label : undefined}
-      title={iconOnly ? t.label : undefined}
+      title={t.label}
       tabindex={t.id === stopId ? 0 : -1}
       onclick={() => select(t)}
     >
-      <Icon size={14} aria-hidden="true" />
-      {#if !iconOnly}<span class="tab-label">{t.label}</span>{/if}
+      <Icon size={16} aria-hidden="true" />
+      <span class="tab-label">{t.label}</span>
     </button>
   {/each}
 </div>
@@ -110,23 +102,26 @@
   .tabs {
     display: flex;
     align-items: stretch;
-    gap: 1px;
+    gap: 0;
     min-width: 0;
     overflow: hidden;
     background: var(--color-panel);
     border-bottom: 1px solid var(--color-border);
   }
+  /* Largeur égale pour tous (flex: 1 1 0) : le passage d'un onglet à l'autre ne déplace rien. */
   .tab {
-    display: inline-flex;
-    flex: 1 1 auto;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--sp-3);
+    gap: 3px;
     min-width: 0;
-    height: var(--ctl-h-lg);
-    padding: 0 var(--sp-5);
+    height: 48px;
+    padding: 0 var(--sp-2);
     font-family: inherit;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-xs);
+    line-height: 1.1;
     white-space: nowrap;
     color: var(--color-subtext);
     background: transparent;
@@ -139,8 +134,7 @@
       box-shadow calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .tab > :global(svg) { flex: 0 0 auto; }
-  .tab--icon { flex: 0 0 auto; padding: 0 var(--sp-4); }
-  .tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tab-label { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tab:hover { color: var(--color-text); background: var(--color-field); }
   .tab--on,
   .tab--on:hover {

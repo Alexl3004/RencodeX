@@ -1,10 +1,9 @@
 <!--
-  PisteCard — carte compacte d'UNE piste pour l'inspecteur (lot B2b-2). Tient à 320 px.
-  Composant isolé : branché en B2b-3 (PistesTab), utilisé nulle part ici.
+  PisteCard — UNE piste, à plat, façon MKVToolNix : l'en-tête (type · codec · langue · #id · avertissement)
+  et les propriétés (Langue, Nom, drapeaux) sont TOUJOURS visibles, sans repli. Tient à 360 px.
 
   · `track` = la vue À AFFICHER. Le parent passe la vue « avant » en mode `before`, la vue « après »
     en `after` et `diff` ; en `diff` il fournit aussi `delta` (= computeDelta(avant, après)).
-  · `expanded` / `onToggle` : état de dépliage CONTRÔLÉ par le parent (aucun état local).
   · Les valeurs émises sont ABSOLUES (jamais « bascule »). Chaque modification appelle son callback
     dédié (`onLangChange` / `onNameChange` / `onFlagChange`) ; `onChange(patch)` reçoit en plus le
     patch équivalent pour le titre et les drapeaux (pas pour la langue, voir pisteCardModel.ts).
@@ -13,11 +12,9 @@
     (Entrée / sortie du champ) pour ne pas écrire dans le store à chaque touche ; Échap annule.
 -->
 <script lang="ts">
-  import { slide } from "svelte/transition";
-  import { ChevronDown, TriangleAlert } from "@lucide/svelte";
+  import { TriangleAlert } from "@lucide/svelte";
 
-  import { Badge, Button, Field, Switch } from "$components/base";
-  import { motionMs } from "$lib/motion";
+  import { Badge, Field, Switch } from "$components/base";
   import { LANG_ORDER, langName } from "$lib/stores/naming";
   import type { TrackFlag } from "$lib/inspector/pisteCardModel";
   import {
@@ -47,8 +44,6 @@
     mode: PisteCardMode;
     delta?: TrackDelta[];
     editable: boolean;
-    expanded: boolean;
-    onToggle: () => void;
     onChange: (patch: TrackEditPatch) => void;
     onLangChange: (lang: string) => void;
     onNameChange: (name: string) => void;
@@ -57,7 +52,7 @@
     warnings?: readonly string[];
   };
 
-  let { track, mode, delta, editable, expanded, onToggle, onChange, onLangChange, onNameChange, onFlagChange, warnings }: Props =
+  let { track, mode, delta, editable, onChange, onLangChange, onNameChange, onFlagChange, warnings }: Props =
     $props();
 
   const diff = $derived(mode === "diff");
@@ -68,9 +63,8 @@
 
   const chips = $derived(flagChips(track, mode, delta));
   const excluded = $derived(isExcluded(track));
-  const editors = $derived(showEditors(editable, expanded, mode));
+  const editors = $derived(showEditors(editable, true, mode));
   const editableFlags = $derived(applicableFlags(track.kind));
-  const bodyId = $derived(`piste-${track.index}-body`);
 
   // ── Langue ──
   const langs = $derived(langOptions(LANG_ORDER, track.lang));
@@ -112,75 +106,54 @@
 </script>
 
 <section
-  class={["rounded-card border border-border bg-panel", excluded && "opacity-60"]}
+  class={["piste", excluded && "piste--excluded"]}
   data-track-key={track.index}
   aria-label={`Piste ${track.index} — ${KIND_LABEL[track.kind]}`}
 >
-  <!-- Ligne 1 : type · codec · langue · ID · avertissement · chevron -->
-  <Button
-    variant="ghost"
-    size="sm"
-    class="w-full"
-    aria-expanded={expanded}
-    aria-controls={bodyId}
-    onclick={onToggle}
-  >
-    <span class="flex w-full min-w-0 items-center gap-2 text-left">
-      <Badge tone="muted" title={KIND_LABEL[track.kind]}>{KIND_LETTER[track.kind]}</Badge>
+  <!-- En-tête : type · codec · langue · ID · état -->
+  <div class="piste-head">
+    <Badge tone="muted" title={KIND_LABEL[track.kind]}>{KIND_LETTER[track.kind]}</Badge>
 
-      <span class={["truncate text-body", dCodec ? "text-accent" : diff ? "text-subtext" : ""]}>
-        {#if dCodec}
-          <span class="text-subtext line-through">{fmtDelta(dCodec.from)}</span> {fmtDelta(dCodec.to)}
-        {:else}
-          {displayCodec(track, mode)}
-        {/if}
-      </span>
-
-      <span class={["shrink-0 text-meta", dLang ? "text-accent" : "text-subtext"]}>
-        {#if dLang}
-          <span class="line-through">{langCode(fmtDelta(dLang.from))}</span> {langCode(fmtDelta(dLang.to))}
-        {:else}
-          {langCode(track.lang)}
-        {/if}
-      </span>
-
-      <span class="shrink-0 text-meta text-subtext">#{track.index}</span>
-
-      <span class="ml-auto flex shrink-0 items-center gap-1.5">
-        {#if excluded || dIncluded}
-          <Badge tone={dIncluded ? "on" : "off"} pill>{excluded ? "Exclue" : "Incluse"}</Badge>
-        {/if}
-        {#if track.warned}
-          <span class="text-warning" role="img" aria-label="Avertissement" title={warningTip(warnings)}>
-            <TriangleAlert size={14} aria-hidden="true" />
-          </span>
-        {/if}
-        <ChevronDown
-          size={14}
-          aria-hidden="true"
-          class={["text-subtext transition-transform", expanded && "rotate-180"]}
-        />
-      </span>
-    </span>
-  </Button>
-
-  <!-- Ligne 2 : titre (si présent) -->
-  {#if dTitle || track.title !== ""}
-    <p
-      class={["truncate px-2 pb-1 text-meta", dTitle ? "text-accent" : "text-subtext"]}
-      title={dTitle ? `${fmtDelta(dTitle.from)} → ${fmtDelta(dTitle.to)}` : track.title}
-    >
-      {#if dTitle}
-        {#if fmtDelta(dTitle.from) !== ""}<span class="text-subtext line-through">{fmtDelta(dTitle.from)}</span> {/if}{fmtDelta(dTitle.to) || "Sans titre"}
+    <span class={["truncate text-body", dCodec ? "text-accent" : diff ? "text-subtext" : ""]}>
+      {#if dCodec}
+        <span class="text-subtext line-through">{fmtDelta(dCodec.from)}</span> {fmtDelta(dCodec.to)}
       {:else}
-        {track.title}
+        {displayCodec(track, mode)}
       {/if}
+    </span>
+
+    <span class={["shrink-0 text-meta", dLang ? "text-accent" : "text-subtext"]}>
+      {#if dLang}
+        <span class="line-through">{langCode(fmtDelta(dLang.from))}</span> {langCode(fmtDelta(dLang.to))}
+      {:else}
+        {langCode(track.lang)}
+      {/if}
+    </span>
+
+    <span class="shrink-0 text-meta text-subtext">#{track.index}</span>
+
+    <span class="ml-auto flex shrink-0 items-center gap-1.5">
+      {#if excluded || dIncluded}
+        <Badge tone={dIncluded ? "on" : "off"} pill>{excluded ? "Exclue" : "Incluse"}</Badge>
+      {/if}
+      {#if track.warned}
+        <span class="text-warning" role="img" aria-label="Avertissement" title={warningTip(warnings)}>
+          <TriangleAlert size={14} aria-hidden="true" />
+        </span>
+      {/if}
+    </span>
+  </div>
+
+  <!-- Diff : titre modifié, avec l'ancien barré -->
+  {#if dTitle}
+    <p class="piste-diff truncate text-meta text-accent" title={`${fmtDelta(dTitle.from)} → ${fmtDelta(dTitle.to)}`}>
+      {#if fmtDelta(dTitle.from) !== ""}<span class="text-subtext line-through">{fmtDelta(dTitle.from)}</span> {/if}{fmtDelta(dTitle.to) || "Sans titre"}
     </p>
   {/if}
 
-  <!-- Ligne 3 : drapeaux actifs uniquement (rien si aucun) -->
-  {#if chips.length > 0}
-    <ul class="m-0 flex list-none flex-wrap gap-1 px-2 pb-2">
+  <!-- Diff : drapeaux ajoutés / retirés -->
+  {#if diff && chips.length > 0}
+    <ul class="piste-diff m-0 flex list-none flex-wrap gap-1 p-0">
       {#each chips as chip (chip.flag)}
         <li>
           <Badge tone={chip.status === "removed" ? "off" : "on"} class={chipClass(chip.status)} title={chip.hint}>
@@ -191,74 +164,95 @@
     </ul>
   {/if}
 
-  <!-- Ligne 4+ : déployé -->
-  {#if expanded}
-    <div
-      id={bodyId}
-      class="flex flex-col gap-2 border-t border-border px-2 py-2"
-      transition:slide={{ duration: motionMs(120) }}
-    >
-      {#if editors}
-        <div class="flex flex-col gap-1">
-          <label class="text-meta text-subtext" for={`piste-${track.index}-lang`}>Langue</label>
-          <select
-            id={`piste-${track.index}-lang`}
-            class="ctl-input"
-            aria-invalid={langError !== "" || undefined}
-            value={langCode(track.lang)}
-            onchange={commitLang}
-          >
-            {#each langs as code (code)}
-              <option value={code}>{langName(code)} ({code})</option>
-            {/each}
-          </select>
-          {#if langError}<p class="m-0 text-2xs text-danger" role="alert">{langError}</p>{/if}
-        </div>
+  <!-- Propriétés : toujours visibles -->
+  {#if editors}
+    <div class="fields">
+      <label class="field-label" for={`piste-${track.index}-lang`}>Langue</label>
+      <div class="field-ctl">
+        <select
+          id={`piste-${track.index}-lang`}
+          class="ctl-input w-full"
+          aria-invalid={langError !== "" || undefined}
+          value={langCode(track.lang)}
+          onchange={commitLang}
+        >
+          {#each langs as code (code)}
+            <option value={code}>{langName(code)} ({code})</option>
+          {/each}
+        </select>
+        {#if langError}<p class="m-0 text-2xs text-danger" role="alert">{langError}</p>{/if}
+      </div>
 
-        <div class="flex flex-col gap-1">
-          <label class="text-meta text-subtext" for={`piste-${track.index}-name`}>Nom</label>
-          <Field
-            id={`piste-${track.index}-name`}
-            placeholder="Sans titre"
-            invalid={!nameCheck.valid}
-            value={nameValue}
-            oninput={(e) => (draft = e.currentTarget.value)}
-            onblur={commitName}
-            onkeydown={onNameKey}
-          />
-          {#if !nameCheck.valid}<p class="m-0 text-2xs text-danger" role="alert">{nameCheck.message}</p>{/if}
-        </div>
+      <label class="field-label" for={`piste-${track.index}-name`}>Nom</label>
+      <div class="field-ctl">
+        <Field
+          id={`piste-${track.index}-name`}
+          placeholder="Sans titre"
+          invalid={!nameCheck.valid}
+          value={nameValue}
+          oninput={(e) => (draft = e.currentTarget.value)}
+          onblur={commitName}
+          onkeydown={onNameKey}
+        />
+        {#if !nameCheck.valid}<p class="m-0 text-2xs text-danger" role="alert">{nameCheck.message}</p>{/if}
+      </div>
 
-        {#if editableFlags.length > 0}
-          <div class="flex flex-wrap gap-x-3 gap-y-1.5" role="group" aria-label="Drapeaux">
-            {#each editableFlags as flag (flag)}
-              {@const def = flagDef(flag)}
-              <label class="flex cursor-pointer items-center gap-1.5 text-meta" title={def.hint}>
-                <Switch label={def.label} checked={flagValue(track, flag)} onchange={(v) => setFlag(flag, v)} />
-                <span>{def.short}</span>
-              </label>
-            {/each}
-          </div>
-        {/if}
-      {:else}
-        <!-- Lecture seule (multi, ou mode « avant ») : détail complet de la piste -->
-        <dl class="m-0 flex flex-col gap-1 text-meta">
-          <div class="flex gap-3"><dt class="w-16 shrink-0 text-subtext">Langue</dt><dd class="m-0">{track.langLabel} ({langCode(track.lang)})</dd></div>
-          <div class="flex gap-3"><dt class="w-16 shrink-0 text-subtext">Titre</dt><dd class="m-0 truncate" title={track.title}>{track.title || "Sans titre"}</dd></div>
-          <div class="flex gap-3"><dt class="w-16 shrink-0 text-subtext">Codec</dt><dd class="m-0">{displayCodec(track, mode)}</dd></div>
-          {#if track.delayMs !== 0}
-            <div class="flex gap-3"><dt class="w-16 shrink-0 text-subtext">Décalage</dt><dd class="m-0">{track.delayMs} ms</dd></div>
-          {/if}
-        </dl>
-        {#if track.kind !== "video"}
+      {#if editableFlags.length > 0}
+        <span class="field-label" id={`piste-${track.index}-flags`}>Drapeaux</span>
+        <div class="field-ctl flags" role="group" aria-labelledby={`piste-${track.index}-flags`}>
+          {#each editableFlags as flag (flag)}
+            {@const def = flagDef(flag)}
+            <label class="flex cursor-pointer items-center gap-1.5 text-meta" title={def.hint}>
+              <Switch label={def.label} checked={flagValue(track, flag)} onchange={(v) => setFlag(flag, v)} />
+              <span>{def.short}</span>
+            </label>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {:else}
+    <!-- Lecture seule (multi, ou mode « avant ») : mêmes lignes, sans contrôle -->
+    <dl class="fields m-0">
+      <dt class="field-label">Langue</dt><dd class="field-ctl m-0 text-meta">{track.langLabel} ({langCode(track.lang)})</dd>
+      <dt class="field-label">Nom</dt><dd class="field-ctl m-0 truncate text-meta" title={track.title}>{track.title || "Sans titre"}</dd>
+      {#if track.delayMs !== 0}
+        <dt class="field-label">Décalage</dt><dd class="field-ctl m-0 text-meta">{track.delayMs} ms</dd>
+      {/if}
+      {#if track.kind !== "video" && editableFlags.length > 0}
+        <dt class="field-label">Drapeaux</dt>
+        <dd class="field-ctl m-0">
           <ul class="m-0 flex list-none flex-wrap gap-1 p-0">
             {#each editableFlags as flag (flag)}
               {@const def = flagDef(flag)}
               <li><Badge tone={flagValue(track, flag) ? "on" : "off"} title={def.hint}>{def.short}</Badge></li>
             {/each}
           </ul>
-        {/if}
+        </dd>
       {/if}
-    </div>
+    </dl>
   {/if}
 </section>
+
+<style>
+  /* Ligne de liste, comme une ligne du tableau : fond de panneau, filet fin dessous, pas de carte. */
+  .piste {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    padding: var(--sp-4) var(--sp-5);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+  }
+  .piste--excluded { opacity: 0.6; }
+  .piste-head { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; min-height: 20px; }
+  .piste-diff { margin: 0; }
+  /* Propriétés : libellé à gauche, contrôle à droite (grille de formulaire MKVToolNix). */
+  .fields {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--sp-3) var(--sp-4);
+  }
+  .field-label { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .field-ctl { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .flags { flex-direction: row; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); }
+</style>

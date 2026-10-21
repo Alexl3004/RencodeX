@@ -67,9 +67,9 @@
   let visibleCols = $derived(columnsStore.visibleIds);
 
   // ── Largeur du tableau ─────────────────────────────────────────────────────
-  // Largeur utile du conteneur de défilement (scrollbar verticale déduite) → `columnsStore.widths`
-  // (Nom absorbe le reste). ResizeObserver sur le CONTENEUR, pas sur `window` : la largeur de la
-  // table change aussi quand le Splitter déplace l'inspecteur, sans que la fenêtre bouge.
+  // Largeur utile du conteneur de défilement (scrollbar verticale déduite) → `columnsStore.containerWidth`.
+  // ResizeObserver sur le CONTENEUR, pas sur `window` : la largeur change aussi quand le Splitter
+  // déplace l'inspecteur, sans que la fenêtre bouge.
   const RESIZE_THROTTLE_MS = 16;
   let scrollEl = $state<HTMLDivElement | null>(null);
   $effect(() => {
@@ -88,13 +88,11 @@
     measure();
     return () => { ro.disconnect(); if (timer) clearTimeout(timer); };
   });
-  // Somme des colonnes affichées : égale à la largeur du conteneur, sauf si Nom est à son minimum
-  // (la somme dépasse alors le conteneur → défilement horizontal). 0 = pas encore mesuré.
-  let tableWidthPx = $derived(
-    columnsStore.containerWidth > 0
-      ? visibleCols.reduce((n, id) => n + columnsStore.widths[id], 0)
-      : 0,
-  );
+  // Largeur de la table = somme des colonnes affichées + une colonne vide de fin (≥ 32 px : elle porte le
+  // menu des colonnes). Plus étroite que le conteneur : la colonne vide absorbe le reste ; plus large :
+  // le conteneur défile horizontalement. `max(100%, …)` : jamais plus étroite que la zone visible.
+  const FILLER_MIN_PX = 32;
+  let tableWidthCss = $derived(`max(100%, ${columnsStore.tableWidth + FILLER_MIN_PX}px)`);
 
   // Fichiers « prêts » déjà dans la file. Le Set est réutilisé tant que son contenu
   // ne change pas : sans ça, chaque tick de progression relancerait filtre + tri.
@@ -1008,11 +1006,12 @@
            partagent les mêmes colonnes, donc restent alignés, y compris en défilement horizontal. -->
       <table
         class="text-body file-table table-fixed"
-        style:width={tableWidthPx > 0 ? `${tableWidthPx}px` : "100%"}
+        style:width={tableWidthCss}
         onclick={(e) => e.stopPropagation()}
       >
         <colgroup>
           {#each visibleCols as id (id)}<col style:width="{columnsStore.widths[id]}px" />{/each}
+          <col />
         </colgroup>
         <FileTableHeader
           sortKey={sort.key}

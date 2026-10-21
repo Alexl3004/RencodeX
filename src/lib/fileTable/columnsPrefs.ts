@@ -2,16 +2,16 @@
 // Le store (`columns.store.svelte.ts`) ne fait que brancher ces fonctions sur l'état réactif.
 //
 // Clé `rencodex.fileTable.v2`. AUCUNE lecture de la v1 (ancien moteur en %) : au premier
-// lancement, tout retombe sur les défauts. Nom n'est JAMAIS persistée en largeur (toujours calculée).
+// lancement, tout retombe sur les défauts. Toutes les colonnes, Nom comprise, mémorisent leur largeur (px).
 
-import { COLUMNS, COLUMN_IDS, FLEX_COLUMN_ID, columnDef, isColumnId, type ColumnId } from "./columns";
+import { COLUMNS, COLUMN_IDS, PINNED_COLUMN_ID, columnDef, isColumnId, type ColumnId } from "./columns";
 
 export const COLUMNS_PREFS_KEY = "rencodex.fileTable.v2";
 
 export interface ColumnsPrefs {
   visibility: Record<ColumnId, boolean>;
   order: ColumnId[];
-  /** Largeurs (px) des colonnes fixes modifiées à la main. Jamais `name`. */
+  /** Largeurs (px) des colonnes modifiées à la main (Nom comprise). */
   widthOverrides: Partial<Record<ColumnId, number>>;
 }
 
@@ -34,9 +34,9 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 export function sanitizeOrder(raw: unknown): ColumnId[] {
   const seen = new Set<ColumnId>();
   if (Array.isArray(raw)) for (const k of raw) if (isColumnId(k)) seen.add(k);
-  seen.delete(FLEX_COLUMN_ID);
-  const rest = [...seen, ...COLUMN_IDS.filter((id) => id !== FLEX_COLUMN_ID && !seen.has(id))];
-  return [FLEX_COLUMN_ID, ...rest];
+  seen.delete(PINNED_COLUMN_ID);
+  const rest = [...seen, ...COLUMN_IDS.filter((id) => id !== PINNED_COLUMN_ID && !seen.has(id))];
+  return [PINNED_COLUMN_ID, ...rest];
 }
 
 /** Booléen invalide → défaut de la colonne ; une colonne non masquable reste visible. */
@@ -51,12 +51,11 @@ export function sanitizeVisibility(raw: unknown): Record<ColumnId, boolean> {
   return out;
 }
 
-/** Colonnes fixes uniquement, nombres finis, bornés au min, arrondis au px. Nom écartée. */
+/** Nombres finis, bornés au min, arrondis au px. */
 export function sanitizeWidthOverrides(raw: unknown): Partial<Record<ColumnId, number>> {
   const out: Partial<Record<ColumnId, number>> = {};
   if (!isObj(raw)) return out;
   for (const c of COLUMNS) {
-    if (c.flex) continue;
     const v = raw[c.id];
     if (typeof v === "number" && Number.isFinite(v)) out[c.id] = Math.max(c.min, Math.round(v));
   }
@@ -83,7 +82,7 @@ export function loadColumnsPrefs(storage: ReadStorage | null): ColumnsPrefs {
 
 export function saveColumnsPrefs(p: ColumnsPrefs, storage: WriteStorage | null): void {
   try {
-    // Nom exclue de la persistance : on réassainit à l'écriture par sécurité.
+    // On réassainit à l'écriture par sécurité.
     const safe: ColumnsPrefs = { ...p, widthOverrides: sanitizeWidthOverrides(p.widthOverrides) };
     storage?.setItem(COLUMNS_PREFS_KEY, JSON.stringify(safe));
   } catch {
@@ -115,5 +114,5 @@ export function reorderColumns(order: readonly ColumnId[], from: number, to: num
   const next = [...order];
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved);
-  return next[0] === FLEX_COLUMN_ID ? next : [...order];
+  return next[0] === PINNED_COLUMN_ID ? next : [...order];
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   COLUMN_ALIGN, COLUMN_HEADER_LABEL, STATUS_SIGNAL_KINDS, codecShortLabel, mediaKindBadge, pickStatusSignal,
-  signalReplacesStatusText, trackCountBadge, type StatusSignalInput,
+  signalReplacesStatusText, trackCountBadge, langChips, langChipCapacity, type StatusSignalInput,
 } from "../rowSignals";
 import { COLUMNS, columnDef } from "../columns";
 import { PROFILE_KEYS } from "$lib/stores/encoding/contentProfiles";
@@ -176,5 +176,38 @@ describe("disposition des colonnes", () => {
     expect(COLUMN_HEADER_LABEL.subs).toBe("Sub");
     expect(columnDef("mediaKind").label).toBe("Type de média");
     expect(columnDef("subs").label).toBe("Sous-titres");
+  });
+});
+
+describe("langChips", () => {
+  it("une étiquette par langue, en majuscules, actives d'abord", () => {
+    const r = langChips(["eng", "fre", "jpn"], { excluded: ["eng"] });
+    expect(r.chips).toEqual([
+      { code: "FRE", excluded: false },
+      { code: "JPN", excluded: false },
+      { code: "ENG", excluded: true },
+    ]);
+    expect(r.more).toBe(0);
+    expect(r.title).toBe("ENG · FRE · JPN\nExclues de la sortie : ENG");
+  });
+
+  it("trop de langues : la dernière place devient « +N »", () => {
+    const r = langChips(["fre", "eng", "jpn", "ger"], { capacity: 3 });
+    expect(r.chips.map((c) => c.code)).toEqual(["FRE", "ENG"]);
+    expect(r.more).toBe(2);
+  });
+
+  it("aucune langue : vide, infobulle explicite", () => {
+    const r = langChips([], { noun: "sous-titre" });
+    expect(r.empty).toBe(true);
+    expect(r.title).toBe("Aucune piste sous-titre");
+    expect(r.chips).toEqual([]);
+  });
+
+  it("capacité d'une colonne : au moins 1, croît avec la largeur", () => {
+    expect(langChipCapacity(60)).toBe(1);
+    expect(langChipCapacity(100)).toBe(2);
+    expect(langChipCapacity(150)).toBe(3);
+    expect(langChipCapacity(Number.NaN)).toBe(1);
   });
 });

@@ -85,7 +85,7 @@
   </div>
 
   {#if expanded}
-    <div id={bodyId} class="flex flex-col gap-2 border-t border-border p-2" transition:slide={{ duration: motionMs(120) }}>
+    <div id={bodyId} class="flex flex-col border-t border-border" transition:slide={{ duration: motionMs(120) }}>
       {#each tracks as t (t.index)}
         {@const b = before?.get(t.index)}
         <PisteCard
@@ -93,8 +93,6 @@
           {mode}
           delta={mode === "diff" && b ? computeDelta(b, t) : undefined}
           editable={false}
-          expanded={true}
-          onToggle={noop}
           onChange={noop}
           onLangChange={noop}
           onNameChange={noop}

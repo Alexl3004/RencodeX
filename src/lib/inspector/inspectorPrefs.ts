@@ -4,8 +4,9 @@
 // Ce qui est persisté ICI : la largeur choisie par l'utilisateur (globale, tous lancements).
 // Ce qui ne l'est PAS : l'onglet actif (mémoire du lancement, voir inspector.store).
 //
-// Seuils (décision 8) : fenêtre ≥ 1200 px → inspecteur 380 ; 1100–1200 px → 320.
-// Bornes du séparateur (spec A1) : ≥ 1200 px → 320–480 (défaut 380) ; 1100–1200 px → 280–400 (défaut 320).
+// Seuils : fenêtre ≥ 1200 px → inspecteur 460 ; 1100–1200 px → 360. Plus large qu'à l'origine (380 / 320) :
+// les 6 onglets (icône + libellé fixes) et l'éditeur de pistes y respirent, et le tableau reste compact.
+// Bornes du séparateur : ≥ 1200 px → 360–640 (défaut 460) ; 1100–1200 px → 320–480 (défaut 360).
 //
 // On stocke la largeur DEMANDÉE (non bornée par la fenêtre courante) : réduire puis
 // ré-agrandir la fenêtre ne perd pas le réglage. Le bornage se fait à la lecture.
@@ -15,19 +16,19 @@ const KEY = "rencodex.inspector.v1";
 export const INSPECTOR_PREFS_KEY = KEY;
 
 /** Largeur minimale à partir du seuil large. */
-export const INSPECTOR_MIN_WIDTH = 320;
+export const INSPECTOR_MIN_WIDTH = 360;
 /** Largeur minimale sous le seuil large (c'est aussi le minimum absolu d'une valeur stockée). */
-export const INSPECTOR_NARROW_MIN_WIDTH = 280;
+export const INSPECTOR_NARROW_MIN_WIDTH = 320;
 /** Défaut sous le seuil large. */
-export const INSPECTOR_NARROW_WIDTH = 320;
+export const INSPECTOR_NARROW_WIDTH = 360;
 /** Défaut à partir du seuil large. */
-export const INSPECTOR_WIDE_WIDTH = 380;
-/** Seuil (px de fenêtre) entre 320 et 380. */
+export const INSPECTOR_WIDE_WIDTH = 460;
+/** Seuil (px de fenêtre) entre 360 et 460. */
 export const INSPECTOR_WIDE_BREAKPOINT = 1200;
 /** Maximum absolu (valeur stockée valide au plus). */
-export const INSPECTOR_MAX_WIDTH = 480;
+export const INSPECTOR_MAX_WIDTH = 640;
 /** Maximum sous le seuil large. */
-export const INSPECTOR_NARROW_MAX_WIDTH = 400;
+export const INSPECTOR_NARROW_MAX_WIDTH = 480;
 
 export interface InspectorPrefs {
   /** Largeur choisie (px) ; null = suivre le défaut selon la fenêtre. */
@@ -46,7 +47,7 @@ export function defaultInspectorPrefs(): InspectorPrefs {
   return { width: null };
 }
 
-/** Défaut selon la largeur de fenêtre (380 si ≥ 1200 px, sinon 320). Valeur invalide → large. */
+/** Défaut selon la largeur de fenêtre (460 si ≥ 1200 px, sinon 360). Valeur invalide → large. */
 export function defaultInspectorWidth(viewportWidth: number): number {
   return isWide(viewportWidth) ? INSPECTOR_WIDE_WIDTH : INSPECTOR_NARROW_WIDTH;
 }

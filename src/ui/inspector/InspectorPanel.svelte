@@ -27,13 +27,6 @@
   import ConfigurationTab from "./ConfigurationTab.svelte";
 
   const ID_PREFIX = "inspector";
-  /**
-   * Largeur sous laquelle seul l'onglet actif garde son libellé. Les 6 libellés + icônes demandent
-   * ≈ 460 px : à 320 ET 380 px (largeurs par défaut) ils ne tiennent pas côte à côte → on reste en
-   * mode compact sur toute la plage 280–480 du séparateur. (Spec A1 : 340 — voir rapport.)
-   */
-  const COMPACT_BELOW = 480;
-
   const ICONS = { infos: Info, pistes: ListMusic, chapitre: Flag, commande: Terminal, apercu: Image, configuration: Settings2 } as const;
 
   let hasTargets = $derived(inspector.targets.length >= 1);
@@ -93,7 +86,6 @@
     {onChange}
     label="Sections de l'inspecteur"
     idPrefix={ID_PREFIX}
-    compactBelow={COMPACT_BELOW}
   />
 
   <!-- E3 : le panneau est recréé à chaque changement d'onglet → fondu + léger glissement (120 ms). Remonte aussi le défilement à 0. -->

@@ -20,10 +20,11 @@
   import { formatDuration } from "$lib/stores/naming";
   import { formatSize, formatTime } from "$lib/utils";
   import { effectiveLangs, activeLangs } from "$lib/fileTable/langs";
+  import { columnsStore } from "$lib/fileTable/columns.store.svelte";
   import type { ColumnId } from "$lib/fileTable/columns";
   import {
     COLUMN_ALIGN, codecShortLabel, mediaKindBadge, pickStatusSignal, signalReplacesStatusText,
-    trackCountBadge, type StatusSignalKind,
+    langChips, langChipCapacity, type StatusSignalKind,
   } from "$lib/fileTable/rowSignals";
   import {
     getStatusLabel,
@@ -199,9 +200,11 @@
     activeLangs(file, "audio", audioSel, encoder.audioOverrides[file.path], encoder.trackEdits[file.path]),
   );
   let audioBadge = $derived(
-    trackCountBadge("A", audioLangs, {
+    langChips(audioLangs, {
       excluded: audioLangs.filter((l) => !audioActive.has(l)),
       note: hasAudioOverride ? "pistes personnalisées" : undefined,
+      capacity: langChipCapacity(columnsStore.widths.audio),
+      noun: "audio",
     }),
   );
 
@@ -214,9 +217,11 @@
     activeLangs(file, "subtitle", subSel, encoder.subOverrides[file.path], encoder.trackEdits[file.path]),
   );
   let subBadge = $derived(
-    trackCountBadge("S", subLangs, {
+    langChips(subLangs, {
       excluded: subLangs.filter((l) => !subActive.has(l)),
       note: hasSubOverride ? "pistes personnalisées" : undefined,
+      capacity: langChipCapacity(columnsStore.widths.subs),
+      noun: "sous-titre",
     }),
   );
 
@@ -228,6 +233,19 @@
       : isSelectable ? "Ctrl+Clic pour sélectionner" : "",
   );
 </script>
+
+{#snippet langCell(b: ReturnType<typeof langChips>)}
+  {#if b.empty}
+    <span class="lang-none" title={b.title}>—</span>
+  {:else}
+    <span class="lang-chips" title={b.title}>
+      {#each b.chips as c (c.code)}
+        <Badge tone={c.excluded ? "off" : "on"} class={c.excluded ? "lang-chip--excluded" : ""}>{c.code}</Badge>
+      {/each}
+      {#if b.more > 0}<Badge tone="muted">+{b.more}</Badge>{/if}
+    </span>
+  {/if}
+{/snippet}
 
 <tr
   style:--row-delay="{Math.min(rank, 40) * 35}ms"
@@ -384,7 +402,7 @@
         {#if file.status === "analysing"}
           <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
         {:else}
-          <Badge tone={audioBadge.empty ? "muted" : "on"} title={audioBadge.title}>{audioBadge.text}</Badge>
+          {@render langCell(audioBadge)}
         {/if}
       </td>
 
@@ -393,11 +411,13 @@
         {#if file.status === "analysing"}
           <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
         {:else}
-          <Badge tone={subBadge.empty ? "muted" : "on"} title={subBadge.title}>{subBadge.text}</Badge>
+          {@render langCell(subBadge)}
         {/if}
       </td>
     {/if}
   {/each}
+  <!-- Colonne vide de fin (voir FileTable) : prolonge le fond de la ligne sur toute la largeur. -->
+  <td class="cell cell-filler" aria-hidden="true"></td>
 </tr>
 
 <style>
@@ -446,6 +466,13 @@
   td.cell-end    { text-align: right; }
   .td-num { font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .td-meta { color: var(--color-subtext); }
+  .cell-filler { padding: 0; }
+
+  /* Étiquettes de langue (Audio / Sous-titres) : une ligne, jamais de retour à la ligne. */
+  .lang-chips { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; vertical-align: middle; }
+  .lang-chips :global(.badge) { font-family: var(--font-mono), monospace; letter-spacing: 0.02em; }
+  .lang-chips :global(.lang-chip--excluded) { text-decoration: line-through; opacity: 0.55; }
+  .lang-none { color: var(--color-subtext2); }
 
   /* ── Colonne nom ── */
   .file-name { color: var(--color-text); font-size: var(--fs-md); }

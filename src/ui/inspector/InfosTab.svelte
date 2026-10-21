@@ -79,8 +79,8 @@
 </script>
 
 {#snippet row(label: string, value: string)}
-  <div class="flex gap-3">
-    <span class="w-24 shrink-0 text-subtext text-meta">{label}</span>
+  <div class="irow">
+    <span class="ilabel">{label}</span>
     <span class="min-w-0 break-all text-text text-body select-text">{value}</span>
   </div>
 {/snippet}
@@ -100,8 +100,8 @@
 {/snippet}
 
 {#if views.length > 0}
-  <div class="flex flex-col gap-2 p-3">
-    <div class="flex items-center justify-between gap-2">
+  <div class="flex flex-col">
+    <div class="ibar">
       {#if agg}<span class="min-w-0 truncate text-text text-body" title={aggregateHeadline(agg)}>{aggregateHeadline(agg)}</span>{:else}<span></span>{/if}
       <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
         {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
@@ -109,30 +109,30 @@
     </div>
 
     {#if single}
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col">
         {#each single.rows as r (r.key)}
           {@render row(r.label, r.value)}
         {/each}
-        <div class="flex items-center gap-3">
-          <span class="w-24 shrink-0 text-subtext text-meta">Type</span>
+        <div class="irow">
+          <span class="ilabel">Type</span>
           <span class="flex min-w-0 items-center gap-2 text-text text-body">
             <Badge tone="muted">{single.kindBadge}</Badge>
             {#if single.kindLabel !== single.kindBadge}<span>{single.kindLabel}</span>{/if}
           </span>
         </div>
         {@render row("Préréglage", single.presetLabel)}
-        {@render warningLine(single)}
+        {#if single.warning}<div class="irow">{@render warningLine(single)}</div>{/if}
       </div>
     {:else if agg}
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col">
         {#each aggregateDistinctRows(agg) as r (r.key)}
-          <div class="flex gap-3" title={r.title}>
-            <span class="w-24 shrink-0 text-subtext text-meta">{r.label}</span>
+          <div class="irow" title={r.title}>
+            <span class="ilabel">{r.label}</span>
             <span class="min-w-0 break-words text-text text-body select-text">{r.value}</span>
           </div>
         {/each}
         {#if agg.warningCount > 0}
-          <Button
+          <div class="irow"><Button
             variant="warn"
             size="sm"
             class="self-start"
@@ -140,11 +140,11 @@
             onclick={() => inspector.showTracks(null)}
           >
             <TriangleAlert class="w-3 h-3" /> {warningsText(agg)}
-          </Button>
+          </Button></div>
         {/if}
       </div>
 
-      <div class="mt-1 flex flex-col gap-1 border-t border-border pt-2">
+      <div class="flex flex-col gap-1 border-t border-border p-2">
         {#each views as v (v.path)}
           <Button
             variant="ghost"
@@ -170,3 +170,17 @@
     {/if}
   </div>
 {/if}
+
+<style>
+  /* Mêmes gabarits que le tableau et les autres onglets : barre d'actions, puis lignes à filet fin. */
+  .ibar {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
+    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
+  }
+  .irow {
+    display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;
+    padding: var(--sp-3) var(--sp-5);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+  }
+  .ilabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
+</style>

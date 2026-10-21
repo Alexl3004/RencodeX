@@ -1,12 +1,12 @@
 // columns.store.svelte.ts — état des colonnes du tableau de fichiers : visibilité, ordre,
 // largeurs fixes mémorisées (px) et largeurs calculées pour le conteneur courant.
-// Persisté sous `rencodex.fileTable.v2` (voir `columnsPrefs.ts`). Nom : jamais de largeur persistée.
+// Persisté sous `rencodex.fileTable.v2` (voir `columnsPrefs.ts`).
 //
 // Partagé entre FileTable, l'import de configuration, les sauvegardes et la remise à zéro.
 // L'API historique (`hidden`, `toggle`, `set`) est conservée pour ces consommateurs.
 
 import { columnDef, type ColumnId } from "./columns";
-import { computeWidths, resizeColumn, type ColumnWidths } from "./columnWidths";
+import { computeWidths, resizeColumn, totalWidth, type ColumnWidths } from "./columnWidths";
 import {
   defaultColumnsPrefs, hiddenFromVisibility, loadColumnsPrefs, reorderColumns, saveColumnsPrefs,
   visibilityFromHidden, type ColumnsPrefs,
@@ -21,17 +21,17 @@ const SAVE_DEBOUNCE_MS = 200;
 export class ColumnsStore {
   visibility = $state<Record<ColumnId, boolean>>(defaultColumnsPrefs().visibility);
   order = $state<ColumnId[]>(defaultColumnsPrefs().order);
-  /** Largeurs (px) des colonnes fixes déplacées à la main. Nom n'y figure jamais. */
+  /** Largeurs (px) des colonnes redimensionnées à la main (Nom comprise). */
   widthOverrides = $state<Partial<Record<ColumnId, number>>>({});
-  /** Largeur utile du conteneur (px), fournie par le parent (mesure en A2b). 0 = pas encore mesurée. */
+  /** Largeur utile du conteneur (px), fournie par le parent. 0 = pas encore mesurée. */
   containerWidth = $state(0);
 
   /** Colonnes affichées, dans l'ordre. */
   visibleIds = $derived(this.order.filter((id) => this.visibility[id]));
-  /** Largeurs appliquées (px). Nom absorbe le reste ; débordement possible si le conteneur est étroit. */
-  widths = $derived<ColumnWidths>(
-    computeWidths(this.containerWidth, this.widthOverrides, { visible: this.visibleIds }),
-  );
+  /** Largeurs appliquées (px) : override ou défaut, colonne par colonne. */
+  widths = $derived<ColumnWidths>(computeWidths(this.widthOverrides));
+  /** Largeur de la table (somme des colonnes affichées). */
+  tableWidth = $derived(totalWidth(this.widths, this.visibleIds));
   /** Colonnes masquées (compatibilité sauvegardes / import). */
   hidden = $derived(hiddenFromVisibility(this.visibility));
 
@@ -74,12 +74,11 @@ export class ColumnsStore {
   }
 
   /**
-   * Redimensionne une colonne fixe. `deltaPx` = déplacement TOTAL depuis `base` (les largeurs au
-   * début du glissement ; défaut : largeurs courantes, donc `deltaPx` incrémental). Nom compense
-   * et reste ≥ 180. Sans effet pour Nom. Écriture différée.
+   * Redimensionne une colonne. `deltaPx` = déplacement TOTAL depuis `base` (les largeurs au début du
+   * glissement ; défaut : largeurs courantes, donc `deltaPx` incrémental). Les autres colonnes ne
+   * bougent pas (elles se décalent). Écriture différée.
    */
   resize(id: ColumnId, deltaPx: number, base: ColumnWidths = this.widths) {
-    if (columnDef(id).flex) return;
     const next = resizeColumn(id, deltaPx, base);
     if (next === base) return;
     this.widthOverrides = { ...this.widthOverrides, [id]: Math.round(next[id]) };

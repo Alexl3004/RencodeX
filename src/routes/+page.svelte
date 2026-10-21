@@ -5,7 +5,6 @@
   // ── Étape 2 : import ShortcutManager ─────────────────────────────────────
   import ShortcutManager from "$components/ShortcutManager.svelte";
 
-  import Num from "$components/Num.svelte";
   import TopBar from "$components/TopBar.svelte";
   import FileToolbar from "$components/FileToolbar.svelte";
   import FileTable from "$components/FileTable.svelte";
@@ -13,7 +12,7 @@
   import { Splitter } from "$components/base";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
   import { inspectorWidthBounds } from "$lib/inspector/inspectorPrefs";
-  import FilesSummary from "$components/FilesSummary.svelte";
+  import DockAlerts from "$components/DockAlerts.svelte";
   import ProgressStrip from "$components/ProgressStrip.svelte";
   import EncodingSettings from "$components/encoding/EncodingSettings.svelte"
   import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
@@ -129,15 +128,6 @@
           <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
           <div class="workspace">
             <section class="filetable-slot">
-              <div class="files-head mb-1">
-                <span class="section-label">
-                  Fichiers
-                  {#if encoder.files.length > 0}
-                    <span class="text-accent ml-1"><Num value={encoder.files.length} /></span>
-                  {/if}
-                </span>
-                <FilesSummary {activeTab} />
-              </div>
               <div class="filetable-wrap"><FileTable /></div>
             </section>
             <Splitter
@@ -185,7 +175,10 @@
 
       <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
-      <div class="progress-dock"><ProgressStrip onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} /></div>
+      <div class="progress-dock">
+        <ProgressStrip onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
+        <DockAlerts />
+      </div>
     </div>
   </div>
 </div>
@@ -250,19 +243,11 @@
     flex-direction: row;
     align-items: stretch;
   }
-  /* Ligne « Fichiers N » + résumé de la liste (ex-barre d'état) */
-  .files-head {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-width: 0;
-    padding: 0 2px;
-  }
-  .files-head .section-label { flex-shrink: 0; }
   .progress-dock {
     display: flex;
-    align-items: stretch;
+    align-items: center;
+    gap: 4px;
+    padding-right: 8px;
     box-sizing: border-box;
     height: 30px;
     flex-shrink: 0;

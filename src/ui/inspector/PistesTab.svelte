@@ -1,6 +1,7 @@
 <!--
   PistesTab — onglet Pistes de l'inspecteur (lot B2b-3a) : remplace TrackPanel.svelte dans InspectorPanel.
-  · Mono (1 cible) : PistesHeader + une PisteCard par piste (inchangé depuis B2b-3a).
+  · Mono (1 cible) : PistesHeader + les pistes À PLAT, groupées par type (Vidéo / Audio / Sous-titres) comme
+    MKVToolNix : toutes les propriétés sont visibles et éditables, sans repli.
   · Multi (≥ 2, B2b-3b) : un PisteGroup par fichier cible, LECTURE SEULE (aucune écriture dans le
     store). Groupes repliés d'office au-delà de 3 fichiers. « Éditer » → `inspector.focusSingle`.
     Le mode Avant / Après / Diff et le filtre de pistes sont globaux (tous les groupes).
@@ -46,8 +47,6 @@
   // ── État local ──
   let mode = $state<PisteCardMode>("after");
   let filter = $state<TrackFilter>(emptyFilter());
-  /** Pistes dépliées ; `null` = toutes (défaut en mono). */
-  let open = $state<Set<number> | null>(null);
   let similar = $state<{ x: number; y: number } | null>(null);
 
   // Filtre, dépliage et aperçu repartent de zéro quand le fichier cible change. Le filtre de piste
@@ -58,7 +57,6 @@
     if (p === lastPath) return;
     const hadPrevious = lastPath !== null;
     lastPath = p;
-    open = null;
     filter = emptyFilter();
     similar = null;
     if (hadPrevious) inspector.clearTrackFilter();
@@ -89,13 +87,15 @@
   });
   const filterLangs = $derived(agg ? sortedLangs(Object.keys(agg.byLang)) : []);
 
-  // ── Dépliage (contrôlé : PisteCard n'a pas d'état) ──
-  const isOpen = (index: number) => open === null || open.has(index);
-  function toggle(index: number) {
-    const next = new Set(open ?? views?.after.map((t) => t.index) ?? []);
-    if (!next.delete(index)) next.add(index);
-    open = next;
-  }
+  // ── Groupes par type (ordre MKVToolNix : vidéo, audio, sous-titres) ──
+  const KIND_GROUPS = [
+    { kind: "video", label: "Vidéo" },
+    { kind: "audio", label: "Audio" },
+    { kind: "subtitle", label: "Sous-titres" },
+  ] as const;
+  const monoGroups = $derived(
+    KIND_GROUPS.map((g) => ({ ...g, tracks: visible.filter((t) => t.kind === g.kind) })).filter((g) => g.tracks.length > 0),
+  );
 
   // ── Même structure ──
   const similarCount = $derived(file ? encoder.similarFiles(file.path).length : 0);
@@ -237,19 +237,18 @@
     {/each}
   </div>
 {:else if file && ctx && views && agg}
-  <div class="p-2">
+  <div>
     {#if resultSummaryKind(file)}
-      <ResultSummary {file} />
+      <div class="p-2"><ResultSummary {file} /></div>
     {:else}
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col">
         <PistesHeader
           {mode}
           onModeChange={(m) => (mode = m)}
+          showExpand={false}
           trackCount={agg.count}
           langCount={agg.languages.length}
           warningCount={trackWarningCount(views.model)}
-          onExpandAll={() => (open = null)}
-          onCollapseAll={() => (open = new Set())}
           {filter}
           onFilterChange={(f) => (filter = f)}
           languages={filterLangs}
@@ -260,7 +259,7 @@
         />
 
         {#if focusIndex !== null}
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 px-3 pb-2">
             <Badge tone="muted">Piste #{focusIndex} seulement</Badge>
             <Button size="sm" variant="ghost" onclick={() => inspector.clearTrackFilter()}>
               <X size={12} aria-hidden="true" /> Tout afficher
@@ -269,22 +268,26 @@
         {/if}
 
         {#key file.path}
-          <div class="flex flex-col gap-2">
-            {#each visible as t (t.index)}
-              {@const before = views.before.get(t.index)}
-              <PisteCard
-                track={mode === "before" ? (before ?? t) : t}
-                {mode}
-                delta={mode === "diff" && before ? computeDelta(before, t) : undefined}
-                editable={!readonly}
-                expanded={isOpen(t.index)}
-                onToggle={() => toggle(t.index)}
-                onChange={() => {}}
-                onLangChange={(lang) => changeLang(t, lang)}
-                onNameChange={(name) => changeName(t, name)}
-                onFlagChange={(flag, value) => changeFlag(t, flag, value)}
-                warnings={mode === "before" ? undefined : trackWarningMessages(views.model, t)}
-              />
+          <div class="list">
+            {#each monoGroups as g (g.kind)}
+              <div class="list-head">
+                <span>{g.label}</span>
+                <Badge tone="muted" pill>{g.tracks.length}</Badge>
+              </div>
+              {#each g.tracks as t (t.index)}
+                {@const before = views.before.get(t.index)}
+                <PisteCard
+                  track={mode === "before" ? (before ?? t) : t}
+                  {mode}
+                  delta={mode === "diff" && before ? computeDelta(before, t) : undefined}
+                  editable={!readonly}
+                  onChange={() => {}}
+                  onLangChange={(lang) => changeLang(t, lang)}
+                  onNameChange={(name) => changeName(t, name)}
+                  onFlagChange={(flag, value) => changeFlag(t, flag, value)}
+                  warnings={mode === "before" ? undefined : trackWarningMessages(views.model, t)}
+                />
+              {/each}
             {:else}
               <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>
             {/each}
@@ -298,3 +301,15 @@
     <SimilarApplyModal {file} position={similar} onclose={() => (similar = null)} />
   {/if}
 {/if}
+
+<style>
+  /* Liste de pistes : bord à bord, en-têtes de groupe sur le modèle de l'en-tête du tableau (32 px, fond panneau). */
+  .list { display: flex; flex-direction: column; }
+  .list-head {
+    display: flex; align-items: center; gap: var(--sp-4);
+    height: 32px; padding: 0 var(--sp-5);
+    font-size: var(--fs-sm); font-weight: 500; color: var(--color-subtext);
+    background: var(--color-panel);
+    box-shadow: inset 0 -1px 0 var(--color-border2, var(--color-border));
+  }
+</style>
