@@ -4,8 +4,8 @@
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
   Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
-  Réels : Pistes (TrackPanel existant, tel quel — B2), Infos, Commande, Aperçu (B1). Stubs : Chapitre
-  et Configuration (B3).
+  Réels : Pistes (PistesTab — B2b-3a ; mono, multi = placeholder jusqu'à B2b-3b), Infos, Commande,
+  Aperçu (B1). Stubs : Chapitre et Configuration (B3).
 -->
 <script lang="ts">
   import { Info, ListMusic, Flag, Terminal, Image, Settings2 } from "@lucide/svelte";
@@ -16,9 +16,7 @@
     INSPECTOR_TABS, INSPECTOR_TAB_LABELS, isInspectorTab, type InspectorTab,
   } from "$lib/inspector/inspectorModel";
   import { panelDomId, tabDomId } from "$lib/ui/tabsModel";
-  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
-  import TrackPanel from "$components/fileTable/TrackPanel.svelte";
-  import ResultSummary from "$components/fileTable/ResultSummary.svelte";
+  import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
   import ChapitreTab from "./ChapitreTab.svelte";
   import CommandeTab from "./CommandeTab.svelte";
@@ -44,15 +42,6 @@
       id, label: INSPECTOR_TAB_LABELS[id], icon: ICONS[id], disabled: !hasTargets,
     })),
   );
-
-  // Fichier dont le panneau de pistes est affiché. A1 (pas de vue multi : lot C) : le fichier focalisé
-  // s'il fait partie des cibles, sinon la première cible.
-  let activePath = $derived(
-    inspector.focusedPath && inspector.targets.includes(inspector.focusedPath)
-      ? inspector.focusedPath
-      : (inspector.targets[0] ?? null),
-  );
-  let activeFile = $derived(activePath ? (encoder.files.find((f) => f.path === activePath) ?? null) : null);
 
   function onChange(id: string) {
     if (isInspectorTab(id)) inspector.setActiveTab(id);
@@ -94,19 +83,8 @@
     {#if !hasTargets}
       <!-- Aucune cible : onglets désactivés, invite dans l'en-tête ; rien dans le corps. -->
     {:else if tab === "pistes"}
-      <!-- TrackPanel existant, TEL QUEL (réécriture compacte = B2). Fichier terminé / en erreur : le
-           résumé du résultat, comme dans l'ancienne expansion de ligne (aucune régression d'accès). -->
-      {#if activeFile}
-        <div class="p-2">
-          {#key activeFile.path}
-            {#if resultSummaryKind(activeFile)}
-              <ResultSummary file={activeFile} />
-            {:else}
-              <TrackPanel file={activeFile} readonly={activeFile.status !== "ready"} />
-            {/if}
-          {/key}
-        </div>
-      {/if}
+      <!-- PistesTab : cible, résumé du résultat (fichier terminé / en erreur) et placeholder multi inclus. -->
+      <PistesTab />
     {:else if tab === "infos"}
       <InfosTab />
     {:else if tab === "chapitre"}
