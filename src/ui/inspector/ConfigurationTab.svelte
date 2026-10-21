@@ -13,8 +13,8 @@
   (Langues : chips + assignation UND groupée, en Forcer seulement), valeurs actuelles agrégées (format « distincts »
   de C1), récapitulatif agrégé avec aperçu du brouillon.
   Le brouillon `pending` est local, perdu quand la sélection change (signature des cibles) ou en retour mono.
-  C4c-1 : le bouton « Appliquer à la sélection » (ConfigApplyBar) est le SEUL point d'écriture ; il n'applique que
-  Type + Préréglage (Langues / UND restent dans le brouillon, sans effet : C4c-2). Une seule entrée d'historique
+  C4c-1/2 : le bouton « Appliquer à la sélection » (ConfigApplyBar) est le SEUL point d'écriture ; il applique
+  Type, Préréglage, Langues et assignation UND. Une seule entrée d'historique
   (`encoder.recordHistory`) pour tout le lot. Logique : $lib/inspector/configApply.
   Logique pure : $lib/inspector/configModel.
 -->
@@ -39,7 +39,7 @@
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import { tick, onDestroy } from "svelte";
-  import { applyConfig, canApply as checkCanApply } from "$lib/inspector/configApply";
+  import { appliedFields, applyConfig, canApply as checkCanApply } from "$lib/inspector/configApply";
   import { filesLabel } from "$lib/stores/files/sessionHistory";
   import { LANG_NAMES } from "$lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "$components/menus/fileContext/contextHelpers";
@@ -245,7 +245,7 @@
         encoder.log(`${n} appliqué${n > 1 ? "s" : ""}, ${r.failed.length} en échec`, "warn", detail);
         return; // brouillon conservé : l'utilisateur peut réessayer
       }
-      encoder.log(`${filesLabel(n)} : type et préréglage mis à jour`, "success");
+      encoder.log(`${filesLabel(n)} : ${appliedFields(snapshotPending).join(", ")} mis à jour`, "success");
       if (sig === startSig) {
         setPending({});
         undoId = id;

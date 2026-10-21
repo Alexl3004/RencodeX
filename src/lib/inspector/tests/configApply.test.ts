@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { applyConfig, canApply, hasApplicableChanges, type ConfigApplyActions } from "$lib/inspector/configApply";
+import { appliedFields, applyConfig, canApply, hasApplicableChanges, type ConfigApplyActions } from "$lib/inspector/configApply";
 import type { AppFile } from "$lib/stores/types";
 
 const f = (path: string, status: AppFile["status"] = "ready"): AppFile =>
@@ -11,10 +11,15 @@ describe("hasApplicableChanges", () => {
     expect(hasApplicableChanges({ typeOverride: "auto" })).toBe(true);
     expect(hasApplicableChanges({ presetOverride: null })).toBe(true);
   });
-  it("langues / UND ignorés en C4c-1", () => {
-    expect(hasApplicableChanges({ langsOverride: { audio: ["fre"], subs: [] } })).toBe(false);
-    expect(hasApplicableChanges({ undAudioLang: "fre", undSubsLang: "eng" })).toBe(false);
+  it("langues seules", () => expect(hasApplicableChanges({ langsOverride: { audio: ["fre"], subs: [] } })).toBe(true));
+  it("langues vides {audio:[], subs:[]} → changement", () =>
+    expect(hasApplicableChanges({ langsOverride: { audio: [], subs: [] } })).toBe(true));
+  it("UND audio seul / subs seul", () => {
+    expect(hasApplicableChanges({ undAudioLang: "fre" })).toBe(true);
+    expect(hasApplicableChanges({ undSubsLang: "eng" })).toBe(true);
   });
+  it("UND null → pas de changement", () =>
+    expect(hasApplicableChanges({ undAudioLang: null, undSubsLang: null })).toBe(false));
 });
 
 describe("canApply", () => {
@@ -38,8 +43,22 @@ describe("canApply", () => {
     expect(canApply([f("a", "done"), f("b", "encoding")], p).countEncoding).toBe(1));
 });
 
-const mockActions = () =>
-  ({ setContentKind: vi.fn(), setAnimation: vi.fn(), setFilePreset: vi.fn() }) satisfies ConfigApplyActions;
+const mockActions = (audioOverrides: ConfigApplyActions["audioOverrides"] = {}) => ({
+  setContentKind: vi.fn(), setAnimation: vi.fn(), setFilePreset: vi.fn(),
+  setBatchFileLangSel: vi.fn(), setAudioOverride: vi.fn(), setSubOverride: vi.fn(),
+  audioOverrides, subOverrides: {} as ConfigApplyActions["subOverrides"],
+});
+const withStreams = (path: string): AppFile => ({
+  ...f(path),
+  streams: [
+    { index: 0, codec_type: "video", language: "und" },
+    { index: 1, codec_type: "audio", language: "fre" },
+    { index: 2, codec_type: "audio", language: "und" },
+    { index: 3, codec_type: "audio", language: "" },
+    { index: 4, codec_type: "audio", language: "und" },
+    { index: 5, codec_type: "subtitle", language: "und" },
+  ],
+} as unknown as AppFile);
 
 describe("applyConfig", () => {
   it("Type profil → 2 champs, par fichier", () => {
@@ -65,15 +84,50 @@ describe("applyConfig", () => {
   it("type écrit avant préréglage", () => {
     const order: string[] = [];
     applyConfig([f("a")], { typeOverride: "movie", presetOverride: "x" }, {
+      ...mockActions(),
       setContentKind: () => order.push("kind"), setAnimation: () => order.push("anim"), setFilePreset: () => order.push("preset"),
     });
     expect(order).toEqual(["kind", "anim", "preset"]);
   });
-  it("langues / UND jamais écrits", () => {
+  it("langues : remplace la sélection (audio + subs)", () => {
     const a = mockActions();
-    applyConfig([f("a")], { langsOverride: { audio: ["fre"], subs: [] }, undAudioLang: "fre" }, a);
-    expect(a.setContentKind).not.toHaveBeenCalled();
-    expect(a.setFilePreset).not.toHaveBeenCalled();
+    applyConfig([f("a"), f("b")], { langsOverride: { audio: ["fre", "eng"], subs: ["fre"] } }, a);
+    expect(a.setBatchFileLangSel.mock.calls).toEqual([
+      [["a"], new Set(["fre", "eng"]), new Set(["fre"])],
+      [["b"], new Set(["fre", "eng"]), new Set(["fre"])],
+    ]);
+  });
+  it("langues vides : Set vides transmis (le store y voit un retour au global)", () => {
+    const a = mockActions();
+    applyConfig([f("a")], { langsOverride: { audio: [], subs: [] } }, a);
+    expect(a.setBatchFileLangSel).toHaveBeenCalledWith(["a"], new Set(), new Set());
+  });
+  it("UND audio : pistes und/vides seulement, hors déjà corrigées", () => {
+    const a = mockActions({ a: { 4: "eng" } });
+    applyConfig([withStreams("a")], { undAudioLang: "fre" }, a);
+    expect(a.setAudioOverride.mock.calls).toEqual([["a", 2, "fre"], ["a", 3, "fre"]]);
+    expect(a.setSubOverride).not.toHaveBeenCalled();
+  });
+  it("UND subs", () => {
+    const a = mockActions();
+    applyConfig([withStreams("a")], { undSubsLang: "eng" }, a);
+    expect(a.setSubOverride.mock.calls).toEqual([["a", 5, "eng"]]);
+    expect(a.setAudioOverride).not.toHaveBeenCalled();
+  });
+  it("UND : index invalide ignoré sans erreur", () => {
+    const a = mockActions();
+    const bad = { ...f("a"), streams: [{ codec_type: "audio", language: "und" }, { index: -1, codec_type: "audio", language: "und" }] } as unknown as AppFile;
+    const r = applyConfig([bad], { undAudioLang: "fre" }, a);
+    expect(a.setAudioOverride).not.toHaveBeenCalled();
+    expect(r.failed).toHaveLength(0);
+  });
+  it("ordre Type → Préréglage → Langues → UND", () => {
+    const order: string[] = [];
+    const a = { ...mockActions(),
+      setContentKind: () => order.push("kind"), setAnimation: () => order.push("anim"), setFilePreset: () => order.push("preset"),
+      setBatchFileLangSel: () => order.push("langs"), setAudioOverride: () => order.push("und") };
+    applyConfig([withStreams("a")], { typeOverride: "movie", presetOverride: "x", langsOverride: { audio: ["fre"], subs: [] }, undAudioLang: "fre" }, a);
+    expect(order).toEqual(["kind", "anim", "preset", "langs", "und", "und", "und"]);
   });
   it("erreur partielle : les autres fichiers continuent", () => {
     const a = mockActions();
@@ -82,5 +136,13 @@ describe("applyConfig", () => {
     expect(r.applied.map((x) => x.path)).toEqual(["a", "c"]);
     expect(r.failed).toHaveLength(1);
     expect(r.failed[0].file.path).toBe("b");
+  });
+});
+
+describe("appliedFields", () => {
+  it("liste les champs écrits", () => {
+    expect(appliedFields({ typeOverride: "auto", langsOverride: { audio: [], subs: [] }, undSubsLang: "fre" }))
+      .toEqual(["type", "langues", "langues indéterminées"]);
+    expect(appliedFields({ presetOverride: null })).toEqual(["préréglage"]);
   });
 });
