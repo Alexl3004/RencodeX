@@ -147,6 +147,12 @@ export interface FileAnalysis {
 export type AudioCodec = "aac" | "ac3" | "opus";
 export type AudioMode = "reencode" | "copy";
 export type VideoMode = "encode" | "copy";
+/** Codec vidéo cible du réencodage NVENC : HEVC (10 bits, HDR/DV possibles) ou H.264 (8 bits, SDR). */
+export type VideoCodec = "hevc" | "h264";
+/** Un codec inconnu / absent (ancienne sauvegarde, ancien préréglage) retombe sur HEVC. */
+export function normalizeVideoCodec(v: unknown): VideoCodec {
+  return v === "h264" ? "h264" : "hevc";
+}
 
 // ─── Règles sous-titres par codec source ─────────────────────────────────────
 
@@ -286,6 +292,8 @@ export interface EncodeJob {
   crf: number;
   preset: string;
   video_mode: VideoMode;
+  /** Codec cible du réencodage (« hevc » par défaut) ; sans objet en mode copie. */
+  video_codec: VideoCodec;
   audio_bitrate: number;
   spatial_aq: boolean;
   temporal_aq: boolean;
@@ -642,6 +650,8 @@ export type NamingTemplate = Record<MediaKind, string>;
 export type ResolutionCase  = "upper" | "lower";
 export type TitleCaseMode   = "original" | "upper" | "lower" | "title";
 export type CodecFormat     = "H265" | "H.265" | "HEVC";
+/** Tag codec réellement inséré dans le nom : variante HEVC choisie, ou son équivalent H.264. */
+export type CodecTag        = CodecFormat | "H264" | "H.264" | "AVC";
 export type SourceCase      = "original" | "upper" | "lower";
 export type WebSourceFormat = "WEB-DL" | "WEBDL" | "Web-DL";
 export type TagSeparator    = " " | "." | "_";
@@ -652,7 +662,7 @@ export interface NamingOptions {
   disabledTags?:    Set<TagId>;
   resolutionCase?:  ResolutionCase;
   titleCase?:       TitleCaseMode;
-  codecFormat?:     CodecFormat;
+  codecFormat?:     CodecTag;
   sourceCase?:      SourceCase;
   yearFormat?:      YearFormat;
   webSourceFormat?: WebSourceFormat;
@@ -661,6 +671,8 @@ export interface NamingOptions {
   keepJapaneseVer?: boolean;
   /** "copy" → pas de tag bitdepth (la profondeur réelle du flux source est inconnue). */
   videoMode?:       VideoMode;
+  /** Codec du réencodage : en H.264, le tag codec devient « H264 » et le tag « 10bit » disparaît (8 bits). */
+  videoCodec?:      VideoCodec;
   /** Mapping des tags de langue (VF/VFQ/VOSTFR…). Défaut : mapping intégré. */
   langTagMapping?:  LangTagMapping;
   /** Format des épisodes sans saison détectée (ex: "EP1180"). Voir `EpisodeOnlyFormat`. */
@@ -675,6 +687,8 @@ export interface EncodePreset {
   crf:             number;
   preset:          string;
   videoMode:       VideoMode;
+  /** Codec vidéo (HEVC / H.264). Optionnel pour compat. ascendante : absent = HEVC. */
+  videoCodec?:     VideoCodec;
   /** Règles audio par codec source embarquées dans le préréglage. */
   audioCodecRules: AudioCodecRules;
   audioBitrate:    number;

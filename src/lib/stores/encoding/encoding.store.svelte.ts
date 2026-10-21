@@ -12,6 +12,7 @@ import { formatMb } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { preflightDiskSpace } from "./diskSpace";
+import { sessionVideoCodec } from "./sessionCodec";
 import { sourceActionFeedback } from "./sourceAction";
 import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
@@ -270,8 +271,13 @@ function createEncodingStore() {
    * sélection d'encodage si elle est active). Sert aux contrôles avant lancement ; rien n'est lancé ni modifié.
    * `job_id` = chemin source : stable d'un appel à l'autre (pas d'identifiant aléatoire).
    */
-  function previewJobs(outputDir: string): EncodeJob[] {
+  function previewJobs(outputDir: string, paths?: readonly string[]): EncodeJob[] {
     const ready = filesStore.files.filter((f) => f.status === "ready");
+    // `paths` (optionnel) : jobs de CES fichiers seulement (inspecteur › Aperçu), sans tenir compte de la sélection d'encodage.
+    if (paths) {
+      const wanted = new Set(paths);
+      return ready.filter((f) => wanted.has(f.path)).map((f) => buildJob(f, f.path, outputDir));
+    }
     const targets =
       filesStore.encodeSelectionMode && filesStore.selectedForEncoding.size > 0
         ? ready.filter((f) => filesStore.selectedForEncoding.has(f.path))
@@ -355,7 +361,7 @@ function createEncodingStore() {
         // (`opts.onExists` : un ré-encodage depuis le rapport doit remplacer la sortie précédente.)
         onExists: opts?.onExists ?? prefs.onOutputExists,
       });
-      await stats.recordSummary(summary);
+      await stats.recordSummary(summary, sessionVideoCodec(jobs, summary));
 
       const out = summarizeBatch(summary, jobs.length);
       log(out.logMsg, out.logLevel);

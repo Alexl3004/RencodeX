@@ -154,3 +154,14 @@ describe("AppearanceSettings.codecAlert", () => {
     expect(sanitizeAppearance(null).codecAlert.hevc).toBe(true);
   });
 });
+
+describe("source HEVC/AV1 réencodée en H.264", () => {
+  it("suggère la copie même à fort débit (cas le plus défavorable)", () => {
+    const hint = computeCopyHint(file("hevc", HIGH), GOOD_BPP_THRESHOLD, "h264");
+    expect(hint.suggest).toBe(true);
+    expect(hint.reason).toContain("H.264");
+  });
+  it("reste muet à fort débit en HEVC cible", () => {
+    expect(computeCopyHint(file("hevc", HIGH)).suggest).toBe(false);
+  });
+});

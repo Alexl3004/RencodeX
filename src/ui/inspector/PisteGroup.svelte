@@ -1,0 +1,96 @@
+<!--
+  PisteGroup — un fichier cible dans la vue multi de l'onglet Pistes (lot B2b-3b).
+  En-tête cliquable (replie / déplie le groupe) : nom (tronqué, infobulle), taille, nombre de pistes,
+  avertissements (omis à zéro) ; bouton « Éditer » à droite (« Éditer ce fichier » : bascule en mono).
+  Pistes : PisteTable en lecture seule (ni sélection ni édition) : mêmes colonnes qu'en mono.
+  L'avertissement reste visible sur chaque ligne (icône + infobulle), comme en mono.
+  Écart avec la spec (additions optionnelles, nécessaires aux modes Avant / Diff et aux infobulles) :
+  `before` (vues source par index de flux) et `warningsOf` (messages d'une piste).
+  En-tête sur deux lignes (nom / méta) : à 320 px, une seule ligne ne laisserait rien au nom.
+-->
+<script lang="ts">
+  import { ChevronDown, Pencil } from "@lucide/svelte";
+  import { Button } from "$components/base";
+  import { slide } from "svelte/transition";
+  import { motionMs } from "$lib/motion";
+  import PisteTable from "./PisteTable.svelte";
+  import type { PisteCardMode } from "$lib/inspector/pisteCardModel";
+  import type { TrackView } from "$lib/inspector/tracksModel";
+  import type { AppFile } from "$lib/stores/types";
+
+  type Props = {
+    file: AppFile;
+    tracks: TrackView[];
+    mode: PisteCardMode;
+    expanded: boolean;
+    onToggleGroup: () => void;
+    onEditFile: () => void;
+    warningsCount: number;
+    /** Taille déjà formatée par le parent. */
+    size: string;
+    before?: ReadonlyMap<number, TrackView>;
+    warningsOf?: (track: TrackView) => readonly string[];
+    /** Nombre de pistes du fichier avant filtrage (l'en-tête annonce le fichier, pas le filtre). */
+    trackTotal?: number;
+  };
+
+  let { file, tracks, mode, expanded, onToggleGroup, onEditFile, warningsCount, size, before, warningsOf, trackTotal }: Props =
+    $props();
+
+  let width = $state(0);
+  const compact = $derived(width > 0 && width < 340);
+  const total = $derived(trackTotal ?? tracks.length);
+  const bodyId = $derived(`groupe-${file.path}`.replace(/\s+/g, "_"));
+</script>
+
+<section class="grp" bind:clientWidth={width} aria-label={file.filename}>
+  <div class="grp-head">
+    <Button
+      variant="ghost"
+      size="sm"
+      class="min-w-0 flex-1"
+      aria-expanded={expanded}
+      aria-controls={bodyId}
+      onclick={onToggleGroup}
+    >
+      <span class="flex w-full min-w-0 items-center gap-2 text-left">
+        <ChevronDown
+          size={14}
+          aria-hidden="true"
+          class={["shrink-0 text-subtext transition-transform", !expanded && "-rotate-90"]}
+        />
+        <span class="flex min-w-0 flex-1 flex-col">
+          <span class="truncate text-body" title={file.filename}>{file.filename}</span>
+          <span class="truncate text-meta text-subtext">
+            {size} · {total} piste{total > 1 ? "s" : ""}{#if warningsCount > 0}
+              · <span class="text-warning">{warningsCount} avertissement{warningsCount > 1 ? "s" : ""}</span>{/if}
+          </span>
+        </span>
+      </span>
+    </Button>
+
+    <Button
+      variant="ghost"
+      size="sm"
+      class="shrink-0"
+      title="Éditer ce fichier"
+      aria-label={`Éditer ${file.filename}`}
+      onclick={onEditFile}
+    >
+      <Pencil size={14} aria-hidden="true" />{#if !compact}Éditer{/if}
+    </Button>
+  </div>
+
+  {#if expanded}
+    <div id={bodyId} class="flex flex-col" transition:slide={{ duration: motionMs(120) }}>
+      <PisteTable {tracks} {mode} {before} {warningsOf} label={`Pistes de ${file.filename}`} />
+    </div>
+  {/if}
+</section>
+
+<style>
+  /* Groupe par fichier : même gabarit que les sections de l'onglet Commande (pleine largeur, filet fin). */
+  .grp { border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .grp-head { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4) 0 var(--sp-3); background: var(--color-panel); min-height: 40px; }
+  .grp-head :global(.btn) { border-radius: 0; }
+</style>

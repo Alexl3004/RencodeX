@@ -30,7 +30,7 @@
 
 <SettingGroup
   title="Sources déjà en HEVC / AV1"
-  description="Réencoder une vidéo déjà en HEVC ou AV1 ajoute une seconde compression avec perte, pour un gain de taille souvent faible. Ces alertes signalent ces fichiers et proposent le mode copie."
+  description="Réencoder une vidéo déjà en HEVC ou AV1 ajoute une seconde compression avec perte, pour un gain de taille souvent faible. Ces alertes signalent ces fichiers et proposent le mode copie. Une source HEVC / AV1 réencodée en H.264 est toujours signalée : le fichier sera plus gros, avec deux pertes."
 >
   <SettingRow title="Alerter pour les sources HEVC" description="H.265 / HEVC.">
     <Switch checked={prefs.hevc} label="Alerter pour les sources HEVC" onchange={(v) => appearance.setCodecAlert({ hevc: v })} />
@@ -42,7 +42,7 @@
 
   <SettingRow
     title="Quand alerter"
-    description="« Toutes les sources » signale chaque fichier HEVC / AV1 dont le profil réencode. « Faible débit seulement » ne signale que ceux pour lesquels la copie est réellement conseillée."
+    description="« Toutes les sources » signale chaque fichier HEVC / AV1 dont le profil réencode. « Faible débit seulement » ne signale que ceux pour lesquels la copie est réellement conseillée (réencodage en H.264 compris, quel que soit le débit)."
   >
     <Segmented label="Quand alerter" options={SCOPES} value={prefs.scope} onchange={(id) => appearance.setCodecAlert({ scope: id })} />
   </SettingRow>

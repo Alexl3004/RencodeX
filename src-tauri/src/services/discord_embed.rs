@@ -167,6 +167,74 @@ fn embed(title: String, color: u32, footer: &str, fields: Vec<Value>) -> Value {
     })
 }
 
+/// Mention à ajouter à un message (erreur / résumé). IDs numériques (snowflakes) uniquement :
+/// toute autre saisie est ignorée, ce qui empêche d'injecter `@everyone` ou un tag arbitraire.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Mention {
+    pub user_id: String,
+    pub role_id: String,
+}
+
+fn clean_snowflake(raw: &str) -> String {
+    let t = raw.trim();
+    if (1..=20).contains(&t.len()) && t.chars().all(|c| c.is_ascii_digit()) {
+        t.to_string()
+    } else {
+        String::new()
+    }
+}
+
+impl Mention {
+    pub fn new(user_id: &str, role_id: &str) -> Self {
+        Self { user_id: clean_snowflake(user_id), role_id: clean_snowflake(role_id) }
+    }
+    pub fn is_empty(&self) -> bool {
+        self.user_id.is_empty() && self.role_id.is_empty()
+    }
+}
+
+/// Mention configurée pour un type de notification (`"error"` ou `"summary"`).
+/// Vide si l'option est désactivée ou si aucun ID valide n'est renseigné.
+pub fn mention_for(cfg: &crate::models::AppConfig, notif_type: &str) -> Mention {
+    let on = match notif_type {
+        "error"   => cfg.discord_mention_on_error,
+        "summary" => cfg.discord_mention_on_summary,
+        _ => false,
+    };
+    if on {
+        Mention::new(&cfg.discord_mention_user_id, &cfg.discord_mention_role_id)
+    } else {
+        Mention::default()
+    }
+}
+
+/// Ajoute la mention au début du `content` et l'autorise explicitement dans
+/// `allowed_mentions` (seuls cet utilisateur / ce rôle peuvent être notifiés).
+pub fn with_mention(mut p: Value, m: &Mention) -> Value {
+    if m.is_empty() {
+        return p;
+    }
+    let mut tags = Vec::new();
+    let mut users = Vec::new();
+    let mut roles = Vec::new();
+    if !m.user_id.is_empty() {
+        tags.push(format!("<@{}>", m.user_id));
+        users.push(m.user_id.clone());
+    }
+    if !m.role_id.is_empty() {
+        tags.push(format!("<@&{}>", m.role_id));
+        roles.push(m.role_id.clone());
+    }
+    let prefix = tags.join(" ");
+    let content = match p["content"].as_str() {
+        Some(c) if !c.is_empty() => format!("{prefix} {c}"),
+        _ => prefix,
+    };
+    p["content"] = json!(content);
+    p["allowed_mentions"] = json!({ "parse": [], "users": users, "roles": roles });
+    p
+}
+
 fn payload(embed: Value, content: Option<&str>) -> Value {
     let mut p = json!({
         "embeds": [embed],
@@ -188,6 +256,17 @@ pub struct StartInfo<'a> {
     pub preset: &'a str,
     /// Config audio réelle, ex. `AAC 192k`, `EAC3 copy`.
     pub audio_label: &'a str,
+    /// Codec vidéo du lot : `hevc` | `h264` (ré-encodage) ; `copy` si la vidéo est copiée.
+    pub video_codec: &'a str,
+}
+
+/// Libellé du champ « Codec » : suit le codec réellement utilisé (`hevc` par défaut, comme `build_ffmpeg_args`).
+fn codec_display(video_codec: &str) -> String {
+    match video_codec.trim().to_ascii_lowercase().as_str() {
+        "h264" => "H.264 NVENC".into(),
+        "copy" => "Copie (sans ré-encodage)".into(),
+        _ => "H.265 NVENC".into(),
+    }
 }
 
 /// Champs : `files`, `size`, `crf`, `preset`, `audio`, `codec`.
@@ -202,7 +281,7 @@ pub fn build_start(info: &StartInfo, enabled: &[String], note: &str) -> Value {
     if on.has("crf")    { f.push(field("CRF", inline_code(&info.crf.to_string()), true)); }
     if on.has("preset") { f.push(field("Preset", inline_code(&preset), true)); }
     if on.has("audio")  { f.push(field("Audio", inline_code(info.audio_label), true)); }
-    if on.has("codec")  { f.push(field("Codec", inline_code("H.265 NVENC"), true)); }
+    if on.has("codec")  { f.push(field("Codec", inline_code(&codec_display(info.video_codec)), true)); }
     push_note(&mut f, note, &[
         ("files",  info.total_files.to_string()),
         ("size",   size.clone()),
@@ -491,7 +570,7 @@ fn sample_summary() -> Option<EncodeSummary> {
 pub fn sample_payload(notif_type: &str, enabled: &[String], note: &str) -> Option<Value> {
     match notif_type {
         "start" => Some(build_start(&StartInfo {
-            total_files: 12, total_size_mb: 49_766.0, crf: 24, preset: "p5", audio_label: "AAC 192k",
+            total_files: 12, total_size_mb: 49_766.0, crf: 24, preset: "p5", audio_label: "AAC 192k", video_codec: "hevc",
         }, enabled, note)),
         "progress" => Some(build_progress(&ProgressInfo {
             file_name: SAMPLE_FILE, file_index: 1, file_total: 12,

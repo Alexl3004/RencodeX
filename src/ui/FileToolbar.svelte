@@ -2,6 +2,11 @@
   import Loader from "$components/Loader.svelte";
   import ShortcutKbd from "$components/ShortcutKbd.svelte";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
+  import { presetCodecBadge } from "$lib/stores/encoding/filePreset";
+  import { presetDetailRows } from "$lib/stores/encoding/presetCompare";
+  import { computeCrfRange, describeCrfValues, formatCrfSegment } from "$lib/fileTable/presetInfo";
+  import PresetInfoSegment from "$components/toolbar/PresetInfoSegment.svelte";
+  import type { EncodePreset } from "$lib/stores/types";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { audioSummary, videoSummary } from "$lib/stores/encoding/progressView";
@@ -31,6 +36,8 @@
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
 
   let dragging = $state(false);
+  // Largeur réelle du champ préréglage : remplace les @container (qui imposent une taille indépendante du contenu).
+  let presetW = $state(999);
   let scanning = $state(false);
   let scanFound = $state(0);
 
@@ -50,6 +57,18 @@
     if (!id) return "Personnalisé";
     return allPresets.find((p) => p.id === id)?.label ?? "Personnalisé";
   });
+
+  // Segment « codec · CRF » (lecture seule). Mode « none » : réglages globaux (= préréglage actif). Modes auto :
+  // préréglage résolu de chaque fichier analysé de la liste (hors en attente / en analyse / en erreur).
+  const UNRESOLVED = new Set(["pending", "analysing", "error"]);
+  let videoItems = $derived(
+    assignMode === "none"
+      ? [encoder.settingsFor(null)]
+      : encoder.files.filter((f) => !UNRESOLVED.has(f.status)).map((f) => encoder.settingsFor(f.preset_id)),
+  );
+  let crfInfo = $derived(computeCrfRange(videoItems, assignMode));
+  let crfText = $derived(formatCrfSegment(crfInfo));
+  let crfTitle = $derived(describeCrfValues(videoItems, assignMode));
 
   // Résumé des réglages d'encodage (ex-barre d'état) : pied du menu, ouvre l'onglet Encodage.
   let settingsSummary = $derived([
@@ -78,8 +97,23 @@
       : `CRF ${p.crf} · ${p.preset.toUpperCase()}`;
   }
 
+  // ── Détail au survol d'une ligne de préréglage ─────────────────────────────
+  // Panneau « fixed » hors du popover (qui défile et rognerait un enfant absolu).
+  let hoverDetail = $state<{ preset: EncodePreset; left: number; top: number } | null>(null);
+  const DETAIL_W = 270;
+
+  function showDetail(e: Event, p: EncodePreset) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const right = r.right + 8;
+    const left = right + DETAIL_W <= window.innerWidth ? right : Math.max(8, r.left - 8 - DETAIL_W);
+    const top = Math.max(8, Math.min(r.top, window.innerHeight - 340));
+    hoverDetail = { preset: p, left, top };
+  }
+  const hideDetail = () => { hoverDetail = null; };
+
   /** Choisir un préréglage fixe quitte les modes automatiques. */
   function applyQuickPreset(id: string) {
+    hideDetail();
     encoder.applyPreset(id);
     encoder.setAssignMode("none");
   }
@@ -273,8 +307,8 @@
 
     <!-- Préréglage + sortie -->
     <div class="tb-settings">
-      <div class="preset-wrap">
-        <Popover positioning={{ placement: "bottom-start" }}>
+      <div class="preset-wrap" class:preset-narrow={presetW <= 96} bind:clientWidth={presetW}>
+        <Popover positioning={{ placement: "bottom-start" }} onOpenChange={(d) => { if (!d.open) hideDetail(); }}>
           <Popover.Trigger
             disabled={encoder.encoding}
             aria-label="Préréglage d'encodage"
@@ -296,6 +330,7 @@
             <span class="preset-trigger-label">{activePresetLabel}</span>
             {#if assignMode !== "none"}<span class="preset-auto-tag">Auto</span
               >{/if}
+            {#if crfText}<PresetInfoSegment text={crfText} title={crfTitle || undefined} />{/if}
             <ChevronDown class="chevron-icon" />
           </Popover.Trigger>
           <Portal>
@@ -348,7 +383,11 @@
                     p.id === encoder.activePresetId
                       ? 'history-item--active'
                       : ''}"
-                    title={`${p.label} — ${quickPresetSummary(p)}`}
+                    aria-label={`${p.label} — ${quickPresetSummary(p)}`}
+                    onmouseenter={(e: MouseEvent) => showDetail(e, p)}
+                    onfocus={(e: FocusEvent) => showDetail(e, p)}
+                    onmouseleave={hideDetail}
+                    onblur={hideDetail}
                   >
                     {#if presetIconByKey(p.icon)}
                       {@const ItemIcon = presetIconByKey(p.icon)!.component}
@@ -362,11 +401,15 @@
                         >{quickPresetSummary(p)}</span
                       >
                     </span>
+                    {#if presetCodecBadge(p)}
+                      <span class="preset-codec" class:preset-codec--h264={p.videoCodec === "h264"}>{presetCodecBadge(p)}</span>
+                    {/if}
                     {#if assignMode === "none" && p.id === encoder.activePresetId}
                       <Check class="history-check" />
                     {/if}
                   </Popover.CloseTrigger>
                 {/each}
+                <div class="more-sep" aria-hidden="true"></div>
                 <Popover.CloseTrigger
                   onclick={openEncodingTab}
                   class="history-item preset-item preset-settings"
@@ -374,7 +417,7 @@
                 >
                   <SlidersHorizontal class="preset-item-icon" />
                   <span class="preset-item-text">
-                    <span class="preset-item-label">Réglages d'encodage…</span>
+                    <span class="preset-item-label">Ouvrir l'onglet Encodage…</span>
                     <span class="preset-item-hint">{settingsSummary.map((x) => x.val).join(" · ")}</span>
                   </span>
                 </Popover.CloseTrigger>
@@ -383,6 +426,22 @@
                 </p>
               </Popover.Content>
             </Popover.Positioner>
+            {#if hoverDetail}
+              <div class="preset-detail" style:left="{hoverDetail.left}px" style:top="{hoverDetail.top}px" style:width="{DETAIL_W}px" role="tooltip">
+                <p class="preset-detail-title">
+                  {hoverDetail.preset.label}
+                  {#if presetCodecBadge(hoverDetail.preset)}
+                    <span class="preset-codec" class:preset-codec--h264={hoverDetail.preset.videoCodec === "h264"}>{presetCodecBadge(hoverDetail.preset)}</span>
+                  {/if}
+                </p>
+                {#if hoverDetail.preset.description}<p class="preset-detail-desc">{hoverDetail.preset.description}</p>{/if}
+                <dl class="preset-detail-list">
+                  {#each presetDetailRows(hoverDetail.preset) as r (r.id)}
+                    <dt>{r.label}</dt><dd>{r.value}</dd>
+                  {/each}
+                </dl>
+              </div>
+            {/if}
           </Portal>
         </Popover>
       </div>
@@ -437,6 +496,8 @@
       </Popover>
     </div>
 
+    <!-- Saut de ligne (barre < 1000 px) : Plus + action primaire passent sur la 2e ligne -->
+    <div class="tb-break" aria-hidden="true"></div>
     <div class="tb-spacer"></div>
 
     {#if showExtract}
@@ -771,6 +832,7 @@
 
   /* ── Préréglage / sortie ── */
   .tb-spacer { flex: 1 1 0; min-width: 0; }
+  .tb-break { display: none; }
   .tb-settings {
     display: flex;
     flex-wrap: nowrap;
@@ -794,8 +856,10 @@
   .preset-wrap {
     display: flex;
     align-items: stretch;
-    flex: 0 1 220px;
+    /* Largeur selon le contenu (nom + Auto + « codec · CRF » entiers), plafonnée ; rétrécit seulement si la barre manque de place. */
+    flex: 0 1 auto;
     min-width: 110px;
+    max-width: 480px;
   }
   :global(.preset-trigger) {
     display: flex;
@@ -825,12 +889,11 @@
     cursor: not-allowed;
   }
   /* Champ étroit + icône personnalisée : l'icône suffit (le nom est dans l'infobulle). */
-  .preset-wrap { container-type: inline-size; }
-  @container (max-width: 96px) {
-    :global(.preset-trigger--icon) .preset-trigger-label,
-    :global(.preset-trigger--icon) .preset-auto-tag { display: none; }
-    :global(.preset-trigger--icon) { justify-content: center; }
-  }
+  .preset-narrow :global(.preset-trigger--icon .preset-trigger-label),
+  .preset-narrow :global(.preset-trigger--icon .preset-auto-tag) { display: none; }
+  .preset-narrow :global(.preset-trigger--icon) { justify-content: center; }
+  /* Manque de place : le détail « codec · CRF » rétrécit (ellipse) avant le nom. */
+  :global(.preset-trigger .preset-info.preset-info) { flex-shrink: 4; }
   .preset-trigger-label {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -906,11 +969,6 @@
     border-top: 1px solid var(--color-border);
     padding-top: 4px;
   }
-  :global(.preset-settings) {
-    margin-top: 2px;
-    border-top: 1px solid var(--color-border);
-    border-radius: 0 0 var(--r-ctl) var(--r-ctl);
-  }
   :global(.preset-settings .preset-item-hint) { max-width: 150px; }
   .preset-item-label {
     flex: 1;
@@ -919,6 +977,57 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .preset-codec {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border-radius: var(--r-ctl);
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    line-height: 14px;
+    color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  .preset-codec--h264 {
+    color: var(--color-subtext);
+    background: color-mix(in srgb, var(--color-subtext) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-subtext) 35%, transparent);
+  }
+  .preset-detail {
+    position: fixed;
+    z-index: 40;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: var(--r-card);
+    background: var(--color-panel);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--sh-menu);
+    pointer-events: none;
+  }
+  .preset-detail-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 2px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--color-text);
+  }
+  .preset-detail-desc {
+    margin: 0 0 6px;
+    font-size: var(--fs-2xs);
+    color: var(--color-subtext);
+  }
+  .preset-detail-list {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    margin: 0;
+    font-size: var(--fs-2xs);
+  }
+  .preset-detail-list dt { color: var(--color-subtext2); white-space: nowrap; }
+  .preset-detail-list dd { margin: 0; color: var(--color-text); text-align: right; min-width: 0; overflow-wrap: anywhere; }
   .preset-item-hint {
     flex-shrink: 0;
     font-size: var(--fs-2xs);
@@ -970,7 +1079,7 @@
   :global(.out-trigger:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   /* Sortie : nom du dossier + chemin parent atténué */
-  :global(.out-trigger) { flex: 0 1 300px; min-width: 120px; }
+  :global(.out-trigger) { flex: 0 1 auto; min-width: 120px; max-width: 440px; }
   :global(.out-icon) { color: var(--color-subtext); }
   :global(.out-text) { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; overflow: hidden; }
   :global(.out-name) { font-weight: 500; flex-shrink: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
@@ -985,6 +1094,13 @@
     word-break: break-all;
   }
 
+  /* ── Barre < 1000 px : 2 lignes. Ligne 1 : Fichiers · Préréglage · Sortie ; ligne 2 : Plus · action primaire
+     (à droite, le séparateur flexible reste devant). ── */
+  @container (max-width: 999px) {
+    .tb-actions { flex-wrap: wrap; row-gap: 6px; }
+    .tb-break { display: block; flex: 0 0 100%; height: 0; }
+  }
+
   /* ── Écran réduit : les libellés restent toujours visibles, seuls les champs rétrécissent ── */
   @container (max-width: 680px) {
     .tb-actions {
@@ -993,11 +1109,23 @@
     .tb-wide {
       padding: 0 6px;
     }
-    .preset-wrap { flex-basis: 140px; min-width: 70px; }
-    :global(.out-trigger) { flex-basis: 200px; min-width: 90px; }
+    .preset-wrap { max-width: 240px; min-width: 70px; }
+    :global(.out-trigger) { max-width: 240px; min-width: 90px; }
   }
 
   /* ── History popover ─────────────────────────── */
+  /* Ouverture / fermeture (E3) : fondu + échelle 0.98 → 1, 120 ms. `scale` (propriété individuelle) pour ne pas
+     écraser le `transform` posé par le positionneur ; « Réduit » : fondu seul (scale neutralisé). */
+  :global(.history-popover[data-state="open"]) {
+    animation: popover-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
+  }
+  :global(.history-popover[data-state="closed"]) {
+    animation: popover-out calc(0.1s * var(--motion-scale, 1)) var(--ease) both;
+  }
+  @keyframes popover-in  { from { opacity: 0; scale: 0.98; } to { opacity: 1; scale: 1; } }
+  @keyframes popover-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 0.98; } }
+  :global(html[data-motion="reduced"] .history-popover) { scale: none; }
+
   :global(.history-popover) {
     min-width: 240px;
     z-index: 30;

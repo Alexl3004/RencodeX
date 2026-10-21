@@ -117,7 +117,7 @@ async fn memory_db() -> DatabaseConnection {
 }
 
 async fn insert(db: &DatabaseConnection, name: &str, metric: Option<&str>, score: Option<f32>) {
-    db::insert_encoded_file(db, name, 1000.0, 400.0, 3600.0, 600.0, 20, "p6", "encode", metric, score)
+    db::insert_encoded_file(db, name, 1000.0, 400.0, 3600.0, 600.0, 20, "p6", "encode", "hevc", metric, score)
         .await
         .expect("insertion");
 }
@@ -181,6 +181,10 @@ async fn migration_upgrades_an_existing_database_and_keeps_its_rows() {
     let old = last_file(&db).await;
     assert_eq!(old.name, "ancien.mkv");
     assert_eq!((old.quality_metric, old.quality_score), (None, None));
+    // Migration 000003 : une ligne d'avant reçoit le codec par défaut 'hevc'.
+    assert_eq!(old.video_codec, "hevc");
+    // Idempotence : rejouer toutes les migrations sur une base déjà migrée ne casse rien.
+    db::apply_migrations(&db).await.expect("migrations rejouables");
 }
 
 #[tokio::test]

@@ -165,7 +165,7 @@ pub fn video_codec_label(codec: &str) -> String {
 }
 
 /// Titre normalisé d'une piste vidéo : « 1080p HEVC ». `codec` = codec de la SORTIE (celui de la
-/// source en copie, `hevc` si la vidéo est ré-encodée). Dimensions inconnues → `None` : le titre
+/// source en copie, `hevc` ou `h264` selon le codec choisi si la vidéo est ré-encodée). Dimensions inconnues → `None` : le titre
 /// de la source est alors conservé (on n'invente pas de libellé).
 pub fn normalized_video_title(width: Option<u32>, height: Option<u32>, codec: &str) -> Option<String> {
     let res = video_resolution_label(width, height)?;
@@ -546,5 +546,24 @@ mod chapters_edit_tests {
         let name = p.file_name().unwrap().to_string_lossy().to_string();
         assert_eq!(name, "rencodex_chapters_job____x_1.ffmeta");
         assert_ne!(chapters_meta_path("a"), chapters_meta_path("b"));
+    }
+}
+
+#[cfg(test)]
+mod video_title_tests {
+    use super::{normalized_video_title as t, video_codec_label as l};
+
+    #[test]
+    fn libelle_du_codec_de_sortie() {
+        assert_eq!(l("hevc"), "HEVC");
+        assert_eq!(l("h264"), "H.264");
+        assert_eq!(l("H264"), "H.264");
+    }
+
+    #[test]
+    fn titre_normalise_suit_le_codec_de_sortie() {
+        assert_eq!(t(Some(1920), Some(1080), "hevc").as_deref(), Some("1080p HEVC"));
+        assert_eq!(t(Some(1920), Some(1080), "h264").as_deref(), Some("1080p H.264"));
+        assert_eq!(t(None, None, "h264"), None); // dimensions inconnues : titre de la source conservé
     }
 }

@@ -24,12 +24,18 @@ export interface PreflightJob {
   job_id: string;
   input_path: string;
   output_path: string;
+  /** Pour l'avertissement HDR + H.264 (absents = pas de contrôle). */
+  video_mode?: string;
+  video_codec?: string;
+  /** Tag HDR de la source (« HDR10 », « DV »… ; vide = SDR). */
+  hdr_tag?: string;
+  color_transfer?: string;
 }
 
 export type PreflightSeverity = "info" | "warn" | "error";
 export type PreflightLevel = "ok" | PreflightSeverity;
 
-export type PreflightItemId = "disk" | "unreadable" | "blocked" | "overwrite" | "renamed";
+export type PreflightItemId = "disk" | "unreadable" | "blocked" | "overwrite" | "renamed" | "hdr_h264";
 
 export interface PreflightItem {
   id: PreflightItemId;
@@ -58,6 +64,17 @@ export function worstLevel(levels: readonly PreflightLevel[]): PreflightLevel {
 /** Faut-il alerter l'utilisateur (pastille visible) ? Les simples infos restent dans le popover. */
 export function needsAttention(level: PreflightLevel): boolean {
   return level === "warn" || level === "error";
+}
+
+/** Source HDR / Dolby Vision : tag HDR renseigné, ou fonction de transfert PQ / HLG. */
+export function isHdrSource(j: Pick<PreflightJob, "hdr_tag" | "color_transfer">): boolean {
+  const trc = (j.color_transfer ?? "").toLowerCase();
+  return (j.hdr_tag ?? "").trim() !== "" || trc === "smpte2084" || trc === "arib-std-b67";
+}
+
+/** Réencodage H.264 (NVENC 8 bits) d'une source HDR / DV : la sortie perd le HDR, sans tone-mapping. */
+export function isHdrToH264(j: Pick<PreflightJob, "video_mode" | "video_codec" | "hdr_tag" | "color_transfer">): boolean {
+  return j.video_mode !== "copy" && (j.video_codec ?? "").trim().toLowerCase() === "h264" && isHdrSource(j);
 }
 
 const normalize = (p: string) => p.replace(/\//g, "\\").toLowerCase();
@@ -174,6 +191,18 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
         ...capped(renamed),
       });
     }
+  }
+
+  // ── HDR / Dolby Vision encodé en H.264 : sortie 8 bits sans HDR, aucun tone-mapping ──
+  const hdrToH264 = input.jobs.filter(isHdrToH264);
+  if (hdrToH264.length > 0) {
+    const n = hdrToH264.length;
+    items.push({
+      id: "hdr_h264",
+      severity: "warn",
+      title: `${n} ${plural(n, "source HDR / Dolby Vision sera encodée", "sources HDR / Dolby Vision seront encodées")} en H.264 (8 bits, sans HDR)`,
+      ...capped(hdrToH264.map((j) => `${fileNameOf(j.input_path)} — sortie 8 bits sans HDR ni Dolby Vision, sans tone-mapping : couleurs potentiellement ternes`)),
+    });
   }
 
   return { level: worstLevel(items.map((i) => i.severity)), items };

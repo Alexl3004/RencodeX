@@ -18,6 +18,7 @@
   import { PRESET_ICONS, presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import AutoAssignment from "./AutoAssignment.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
+  import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "$lib/stores/encoding/crfScale";
   import { hasMetadataSettings, metadataSummary } from "$lib/stores/encoding/outputMetadata";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
@@ -50,12 +51,13 @@
 
   const AUDIO_BITRATES = [128, 192, 256, 320];
 
-  const crfBands = [
-    { range: [18, 20], label: "Archivage", color: "var(--color-success)" },
-    { range: [21, 23], label: "Home cinéma", color: "color-mix(in srgb, var(--color-success) 60%, var(--color-warning))" },
-    { range: [24, 26], label: "Général", color: "var(--color-warning)" },
-    { range: [27, 29], label: "Web / Mobile", color: "color-mix(in srgb, var(--color-warning) 55%, var(--color-danger))" },
-    { range: [30, 35], label: "Compact", color: "var(--color-danger)" },
+  /** Couleurs des tranches de qualité (mêmes 5 teintes pour tous les codecs, du meilleur au plus compact). */
+  const CRF_BAND_COLORS = [
+    "var(--color-success)",
+    "color-mix(in srgb, var(--color-success) 60%, var(--color-warning))",
+    "var(--color-warning)",
+    "color-mix(in srgb, var(--color-warning) 55%, var(--color-danger))",
+    "var(--color-danger)",
   ];
 
   const speedMeta: Record<string, { label: string; speed: number }> = {
@@ -79,8 +81,12 @@
   ];
 
   const VIDEO_MODES = [
-    { id: "encode", label: "Encoder", hint: "H.265" },
+    { id: "encode", label: "Encoder" },
     { id: "copy", label: "Copier (Remux)" },
+  ] as const;
+  const VIDEO_CODECS = [
+    { id: "hevc", label: "H.265", hint: "HEVC" },
+    { id: "h264", label: "H.264", hint: "AVC" },
   ] as const;
   const SPEEDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((p) => ({ id: p, label: p.toUpperCase() }));
   const BITRATE_OPTIONS = AUDIO_BITRATES.map((b) => ({ id: b, label: `${b}k` }));
@@ -109,11 +115,12 @@
   );
   let defaultIsFactory = $derived(defaultId === "balanced");
 
-  let currentBand = $derived(
-    crfBands.find(
-      (b) => encoder.crf >= b.range[0] && encoder.crf <= b.range[1],
-    ) ?? crfBands[2],
-  );
+  // Échelle propre au codec : en H.264 les tranches sont décalées de 3 points vers le bas.
+  let scale = $derived(crfScale(encoder.videoCodec));
+  let currentBand = $derived.by(() => {
+    const i = crfBandIndex(encoder.crf, encoder.videoCodec);
+    return { label: scale.bands[i].label, color: CRF_BAND_COLORS[i] };
+  });
 
   let activeLabel = $derived.by(() => {
     if (!activeId) return "Personnalisé";
@@ -135,6 +142,9 @@
   // ── Comparaison de deux préréglages ──────────────────────────────────────
   let compareOpen = $state(false);
   // Dolby Vision : détection dans les fichiers chargés (information, ne bloque rien)
+  /** Réencodage en H.264 (NVENC 8 bits) : ni HDR ni Dolby Vision en sortie. */
+  let isH264 = $derived(encoder.videoMode !== "copy" && encoder.videoCodec === "h264");
+
   let hasDvFiles = $derived(
     encoder.files.some((f) => f.hdr_format?.includes("DV") || f.hdr_format?.includes("Dolby")),
   );
@@ -178,6 +188,7 @@
     crf: number;
     preset: string;
     videoMode: string;
+    videoCodec?: string;
     spatialAq: boolean;
     temporalAq: boolean;
     multipass: string;
@@ -187,10 +198,12 @@
   }): string[] {
     // En mode copie, l'audio est le seul flux traité : on l'affiche dans le résumé.
     if (p.videoMode === "copy") return ["Vidéo copy", audioTag(p.audioCodecRules, p.audioBitrate)];
+    const h264 = p.videoCodec === "h264";
     const tags = [`CRF ${p.crf}`, p.preset.toUpperCase()];
+    tags.unshift(h264 ? "H.264" : "H.265");   // codec toujours affiché (un ancien préréglage sans champ vaut HEVC)
     if (p.spatialAq || p.temporalAq) tags.push("AQ");
     if (p.multipass !== "disabled") tags.push("Multipass");
-    if (p.preserveDv) tags.push("DV");
+    if (p.preserveDv && !h264) tags.push("DV");   // sans objet en H.264 (SDR 8 bits)
     return tags;
   }
 
@@ -214,6 +227,7 @@
       crf: encoder.crf,
       preset: encoder.preset,
       videoMode: encoder.videoMode,
+      videoCodec: encoder.videoCodec,
       spatialAq: encoder.spatialAq,
       temporalAq: encoder.temporalAq,
       multipass: encoder.multipass,
@@ -551,20 +565,41 @@
         title="Mode vidéo"
         description={encoder.videoMode === "copy"
           ? "Mode copie : CRF, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
-          : "Ré-encode en H.265 (CRF, vitesse, AQ)."}
+          : "Ré-encode la vidéo avec NVENC (CRF, vitesse, AQ). Le codec se choisit ci-dessous."}
       >
         <Segmented options={VIDEO_MODES} value={encoder.videoMode} onchange={(m) => encoder.setVideoMode(m)} label="Mode vidéo" />
       </SettingRow>
+
+      <!-- Codec : sans objet en copie (la vidéo n'est pas réencodée) -->
+      {#if encoder.videoMode !== "copy"}
+        <SettingRow
+          title="Codec"
+          description={isH264
+            ? "H.264 / AVC (h264_nvenc) : compatibilité maximale, fichiers plus lourds qu'en H.265 à qualité égale."
+            : "H.265 / HEVC (hevc_nvenc) : meilleure compression, 10 bits, HDR et Dolby Vision possibles."}
+        >
+          <Segmented options={VIDEO_CODECS} value={encoder.videoCodec} onchange={(c) => encoder.setVideoCodec(c)} label="Codec vidéo" />
+        </SettingRow>
+        {#if isH264}
+          <Note tone="warn">
+            H.264 : sortie en 8 bits uniquement, sans HDR ni Dolby Vision. Aucun tone-mapping n'est appliqué :
+            réservez ce codec aux sources SDR. Une carte NVIDIA compatible h264_nvenc est requise
+            (test dans Réglages › FFmpeg).
+          </Note>
+        {/if}
+      {/if}
 
       <!-- Dolby Vision : mémorisé avec le préréglage -->
       <SettingRow
         title="Dolby Vision"
         description={encoder.videoMode === "copy"
           ? "Préserver Dolby Vision : en mode copie, les métadonnées sont conservées nativement."
+          : isH264
+          ? "Sans objet en H.264 : la sortie est en 8 bits, sans HDR ni Dolby Vision."
           : "Préserver Dolby Vision (réencodage NVENC : ajoute -dolbyvision_profile 8 -strict experimental). Certains pilotes ou versions de FFmpeg ne le supportent pas — en cas d'erreur, désactivez-le."}
       >
         {#if hasDvFiles}<Badge tone="on">DV détecté</Badge>{/if}
-        <Switch checked={encoder.preserveDv} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
+        <Switch checked={encoder.preserveDv && !isH264} disabled={isH264} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
       </SettingRow>
     </SettingGroup>
 
@@ -583,20 +618,26 @@
     {#if encoder.videoMode !== "copy"}
       <!-- Qualité vidéo -->
       <SettingGroup title="Qualité vidéo">
-        <SettingRow title="Qualité (CRF)" description="18 · meilleure qualité — 35 · fichier plus petit">
+        <SettingRow title="Qualité (CRF)" description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit">
           <div class="slider-row">
             <input
               type="range"
               value={encoder.crf}
               oninput={(e: Event) => encoder.setCrf(parseInt((e.target as HTMLInputElement).value))}
-              min="18"
-              max="35"
+              min={Math.min(scale.min, encoder.crf)}
+              max={Math.max(scale.max, encoder.crf)}
               step="1"
               aria-label="Valeur CRF"
             />
             <span class="slider-val band" style="--c: {currentBand.color}">{encoder.crf} · {currentBand.label}</span>
           </div>
         </SettingRow>
+        {#if isH264}
+          <Note>
+            Échelle H.264 : à qualité égale, il faut un CRF environ {H264_CRF_OFFSET} points plus bas qu'en H.265
+            (les tranches ci-dessus sont déjà décalées). Le fichier restera plus lourd.
+          </Note>
+        {/if}
 
         <SettingRow title="Vitesse d'encodage" description="{speedMeta[encoder.preset]?.label ?? encoder.preset} — P1 le plus rapide, P7 le plus lent et le plus fin.">
           <Segmented options={SPEEDS} value={encoder.preset} onchange={(p) => encoder.setPreset(p)} label="Vitesse d'encodage" />

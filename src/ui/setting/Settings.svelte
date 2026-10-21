@@ -80,6 +80,11 @@
     output_dir_presets: string[];
     default_output_dir: string;
     discord_bot_stopped: boolean;
+    /** ID Discord (chaîne de chiffres) de l'utilisateur / du rôle à mentionner. */
+    discord_mention_user_id: string;
+    discord_mention_role_id: string;
+    discord_mention_on_error: boolean;
+    discord_mention_on_summary: boolean;
     /** IDs Discord (snowflakes) en chaînes : un snowflake dépasse 2^53. */
     allowed_user_ids: string[];
     restrict_access: boolean;
@@ -219,6 +224,10 @@
     output_dir_presets: [],
     default_output_dir: "",
     discord_bot_stopped: false,
+    discord_mention_user_id: "",
+    discord_mention_role_id: "",
+    discord_mention_on_error: false,
+    discord_mention_on_summary: false,
     allowed_user_ids: [],
     restrict_access: false,
     nav_layout: "horizontal",
@@ -323,6 +332,18 @@
         discord_bot_stopped:
           g("discord_bot_stopped", "discordBotStopped") ??
           form.discord_bot_stopped,
+        discord_mention_user_id:
+          g("discord_mention_user_id", "discordMentionUserId") ??
+          form.discord_mention_user_id,
+        discord_mention_role_id:
+          g("discord_mention_role_id", "discordMentionRoleId") ??
+          form.discord_mention_role_id,
+        discord_mention_on_error:
+          g("discord_mention_on_error", "discordMentionOnError") ??
+          form.discord_mention_on_error,
+        discord_mention_on_summary:
+          g("discord_mention_on_summary", "discordMentionOnSummary") ??
+          form.discord_mention_on_summary,
         allowed_user_ids: (
           g("allowed_user_ids", "allowedUserIds") ?? form.allowed_user_ids
         ).map(String),
@@ -386,6 +407,10 @@
         ? overrideDefaultOutputDir
         : form.default_output_dir,
       discord_bot_stopped: form.discord_bot_stopped,
+      discord_mention_user_id: form.discord_mention_user_id,
+      discord_mention_role_id: form.discord_mention_role_id,
+      discord_mention_on_error: form.discord_mention_on_error,
+      discord_mention_on_summary: form.discord_mention_on_summary,
       allowed_user_ids: form.allowed_user_ids,
       restrict_access: form.restrict_access,
       nav_layout: "horizontal", // navigation verticale supprimée : champ conservé pour la compatibilité du fichier de config
@@ -1033,8 +1058,6 @@
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
-    max-width: 760px;
-    margin: 0 auto;
     width: 100%;
   }
 
@@ -1146,9 +1169,6 @@
 
   .page-root--horizontal .content-panel > *,
   .page-root--horizontal .content-inner {
-    max-width: 760px;
-    margin-left: auto;
-    margin-right: auto;
     width: 100%;
   }
 </style>

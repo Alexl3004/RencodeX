@@ -3,6 +3,7 @@
 // l'attribution automatique. Reçoit l'état en paramètre (voir prefsState.svelte.ts).
 
 import type { EncodePreset, StreamInfo } from "../types";
+import { normalizeVideoCodec } from "../types";
 import { cloneDefaultAudioRules } from "../encoding/defaultAudio";
 import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 import { hasMetadataSettings } from "../encoding/outputMetadata";
@@ -96,6 +97,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       crf:             s.crf,
       preset:          s.preset,
       videoMode:       s.videoMode,
+      videoCodec:      s.videoCodec,
       audioCodecRules: { ...s.audioCodecRules },
       audioBitrate:    s.audioBitrate,
       spatialAq:       s.spatialAq,
@@ -123,7 +125,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       includeNaming: existing.useTemplate !== undefined || existing.namingTemplates !== undefined,
     };
     const patch = {
-      crf: s.crf, preset: s.preset, videoMode: s.videoMode,
+      crf: s.crf, preset: s.preset, videoMode: s.videoMode, videoCodec: s.videoCodec,
       audioCodecRules: { ...s.audioCodecRules },
       audioBitrate: s.audioBitrate, spatialAq: s.spatialAq, temporalAq: s.temporalAq,
       aqStrength: s.aqStrength, multipass: s.multipass, preserveDv: s.preserveDv,
@@ -323,7 +325,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
   /** Réglages d'encodage globaux (ceux de l'onglet Encodage). */
   function currentSettings(): EncodeSettings {
     return {
-      crf: s.crf, preset: s.preset, videoMode: s.videoMode,
+      crf: s.crf, preset: s.preset, videoMode: s.videoMode, videoCodec: s.videoCodec,
       audioCodecRules: s.audioCodecRules, audioBitrate: s.audioBitrate,
       spatialAq: s.spatialAq, temporalAq: s.temporalAq, aqStrength: s.aqStrength,
       multipass: s.multipass, preserveDv: s.preserveDv,
@@ -353,6 +355,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     s.crf             = p.crf;
     s.preset          = p.preset;
     s.videoMode       = p.videoMode;
+    s.videoCodec      = normalizeVideoCodec(p.videoCodec);   // préréglage ancien sans le champ → HEVC
     // Appliquer les règles audio du préréglage (copie profonde)
     s.audioCodecRules = { ...p.audioCodecRules };
     s.audioBitrate    = p.audioBitrate;

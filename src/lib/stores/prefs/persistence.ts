@@ -102,6 +102,7 @@ export function sanitizePresetPatch(p: any): Partial<EncodePreset> {
   if (typeof p.crf === "number") out.crf = Math.min(51, Math.max(0, Math.round(p.crf)));
   if (typeof p.preset === "string") out.preset = p.preset;
   if (p.videoMode === "copy" || p.videoMode === "encode") out.videoMode = p.videoMode;
+  if (p.videoCodec === "hevc" || p.videoCodec === "h264") out.videoCodec = p.videoCodec;
   if (p.audioCodecRules && typeof p.audioCodecRules === "object") out.audioCodecRules = { ...p.audioCodecRules };
   if (typeof p.audioBitrate === "number") out.audioBitrate = p.audioBitrate;
   if (typeof p.spatialAq === "boolean") out.spatialAq = p.spatialAq;
@@ -197,6 +198,7 @@ export function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
       crf:             Math.min(51, Math.max(0, Math.round(p.crf))),
       preset:          p.preset,
       videoMode:       p.videoMode === "copy" ? "copy" : "encode",
+      videoCodec:      p.videoCodec === "h264" ? "h264" : undefined,   // absent = HEVC (ancien préréglage)
       audioCodecRules: p.audioCodecRules && typeof p.audioCodecRules === "object"
                          ? { ...p.audioCodecRules }
                          : { ...AUDIO_RULES_SMART },

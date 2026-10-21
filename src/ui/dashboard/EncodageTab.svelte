@@ -27,6 +27,7 @@
     ratio_pct: number;
     saved_mb: number;
     encode_secs: number;
+    video_codec?: string;
   };
 
   let {

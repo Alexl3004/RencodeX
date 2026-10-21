@@ -364,10 +364,21 @@ fn finalize_title(base: &str) -> String {
 
 // ── Phase 10 : nom suggéré ───────────────────────────────────────────────
 
+/// Tags techniques fixes du nom suggéré selon le codec de sortie : HEVC → « H265 10bit AAC » ;
+/// H.264 (`h264_nvenc`, 8 bits) → « H264 AAC », sans « 10bit ». Tout codec autre que « h264 »
+/// (vide, inconnu, « hevc ») garde le comportement historique.
+fn codec_tags(video_codec: &str) -> &'static [&'static str] {
+    if video_codec.trim().eq_ignore_ascii_case("h264") {
+        &["H264", "AAC"]
+    } else {
+        &["H265", "10bit", "AAC"]
+    }
+}
+
 /// Assemble le nom suggéré à partir des champs déjà calculés de `c`
 /// (`c.suggested` est ignoré). `is_movie` : suffixe « (année) » au lieu du
-/// marqueur d'épisode.
-fn build_suggested(c: &CleanedName, is_movie: bool) -> String {
+/// marqueur d'épisode. `video_codec` : « hevc » | « h264 » (voir `codec_tags`).
+fn build_suggested(c: &CleanedName, is_movie: bool, video_codec: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
     let year_paren = format!("({})", c.year);
     if !c.title.is_empty() { parts.push(&c.title); }
@@ -379,7 +390,7 @@ fn build_suggested(c: &CleanedName, is_movie: bool) -> String {
     for field in [&c.audio_tags, &c.resolution, &c.hdr, &c.provider, &c.source, &c.edition] {
         if !field.is_empty() { parts.push(field); }
     }
-    parts.extend(["H265", "10bit", "AAC"]);
+    parts.extend(codec_tags(video_codec).iter().copied());
 
     let joined = parts.join(" ");
     let joined = regex::MULTI_SP.replace_all(&joined, " ");
@@ -396,10 +407,23 @@ fn build_suggested(c: &CleanedName, is_movie: bool) -> String {
 /// * `raw`         – Nom de fichier brut (avec ou sans extension).
 /// * `audio_langs` – Codes de langue des pistes audio (ISO 639-1 ou 639-2).
 /// * `sub_langs`   – Codes de langue des pistes de sous-titres.
+#[allow(dead_code)] 
 pub fn clean_filename(
     raw: String,
     audio_langs: Vec<String>,
     sub_langs: Vec<String>,
+) -> CleanedName {
+    clean_filename_with_codec(raw, audio_langs, sub_langs, "hevc")
+}
+
+/// Comme `clean_filename`, mais le nom suggéré porte le tag du codec de sortie
+/// (`video_codec` : « hevc » → « H265 10bit », « h264 » → « H264 », sans « 10bit »).
+/// L'analyse du nom d'origine (titre, année, épisode…) ne dépend jamais du codec choisi.
+pub fn clean_filename_with_codec(
+    raw: String,
+    audio_langs: Vec<String>,
+    sub_langs: Vec<String>,
+    video_codec: &str,
 ) -> CleanedName {
     let audio_langs: Vec<String> = audio_langs.iter().map(|l| normalize_lang(l)).collect();
     let sub_langs:   Vec<String> = sub_langs.iter().map(|l| normalize_lang(l)).collect();
@@ -468,6 +492,6 @@ pub fn clean_filename(
         audio_tags,
         suggested: String::new(),
     };
-    cleaned.suggested = build_suggested(&cleaned, is_movie);
+    cleaned.suggested = build_suggested(&cleaned, is_movie, video_codec);
     cleaned
 }

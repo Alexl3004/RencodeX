@@ -4,7 +4,7 @@
 use crate::models::EncodeSummary;
 use super::discord_embed::{
     build_error, build_file_done, build_progress, build_start, build_stats, build_summary,
-    explain_http_error, FileDoneInfo, ProgressInfo, StartInfo,
+    explain_http_error, with_mention, FileDoneInfo, Mention, ProgressInfo, StartInfo,
 };
 use once_cell::sync::Lazy;
 use std::time::Duration;
@@ -82,25 +82,27 @@ fn configured(token: &str, channel_id: &str) -> bool {
 }
 
 /// Bilan de fin de session. Champs : `files`, `gain`, `duration`, `saved`, `quality`, `detail`.
-pub async fn discord_notify(token: &str, channel_id: &str, summary: &EncodeSummary, enabled_fields: &[String], custom_note: &str) {
+pub async fn discord_notify(token: &str, channel_id: &str, summary: &EncodeSummary, enabled_fields: &[String], custom_note: &str, mention: &Mention) {
     if !configured(token, channel_id) { return; }
-    send_discord_message(token, channel_id, &build_summary(summary, enabled_fields, custom_note)).await;
+    let payload = with_mention(build_summary(summary, enabled_fields, custom_note), mention);
+    send_discord_message(token, channel_id, &payload).await;
 }
 
 /// Démarrage d'un lot. Champs : `files`, `size`, `crf`, `preset`, `audio`, `codec`.
 ///
 /// `audio_label` : config audio réelle (ex. `"AAC 192k"`, `"EAC3 copy"`), construite par
 /// l'appelant depuis la config effective — ce module n'a pas accès aux préférences.
-pub async fn discord_notify_start(token: &str, channel_id: &str, total_files: usize, total_size_mb: f64, crf: u32, preset: &str, audio_label: &str, enabled_fields: &[String], custom_note: &str) {
+pub async fn discord_notify_start(token: &str, channel_id: &str, total_files: usize, total_size_mb: f64, crf: u32, preset: &str, audio_label: &str, video_codec: &str, enabled_fields: &[String], custom_note: &str) {
     if !configured(token, channel_id) { return; }
-    let info = StartInfo { total_files, total_size_mb, crf, preset, audio_label };
+    let info = StartInfo { total_files, total_size_mb, crf, preset, audio_label, video_codec };
     send_discord_message(token, channel_id, &build_start(&info, enabled_fields, custom_note)).await;
 }
 
 /// Échec d'un fichier. Champs : `file`, `error`.
-pub async fn discord_notify_error(token: &str, channel_id: &str, file_name: &str, error_msg: &str, enabled_fields: &[String], custom_note: &str) {
+pub async fn discord_notify_error(token: &str, channel_id: &str, file_name: &str, error_msg: &str, enabled_fields: &[String], custom_note: &str, mention: &Mention) {
     if !configured(token, channel_id) { return; }
-    send_discord_message(token, channel_id, &build_error(file_name, error_msg, enabled_fields, custom_note)).await;
+    let payload = with_mention(build_error(file_name, error_msg, enabled_fields, custom_note), mention);
+    send_discord_message(token, channel_id, &payload).await;
 }
 
 /// Fin d'un fichier. Champs : `file`, `size`, `gain`, `duration`, `crf`, `preset`.

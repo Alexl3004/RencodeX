@@ -19,8 +19,10 @@ import type {
   MultipassMode,
   TitleMode,
   TrackTitleMode,
+  VideoCodec,
   VideoMode,
 } from "../types";
+import { normalizeVideoCodec } from "../types";
 import { cloneDefaultAudioRules, type DefaultAudioRules } from "./defaultAudio";
 
 /** Réglages d'encodage effectifs d'un fichier. */
@@ -28,6 +30,8 @@ export interface EncodeSettings {
   crf:               number;
   preset:            string;
   videoMode:         VideoMode;
+  /** Codec du réencodage NVENC (HEVC par défaut). */
+  videoCodec:        VideoCodec;
   audioCodecRules:   AudioCodecRules;
   audioBitrate:      number;
   spatialAq:         boolean;
@@ -60,6 +64,7 @@ export function overlayPreset(base: EncodeSettings, p: EncodePreset | null | und
     crf:             p.crf,
     preset:          p.preset,
     videoMode:       p.videoMode,
+    videoCodec:      normalizeVideoCodec(p.videoCodec),   // ancien préréglage sans le champ → HEVC
     audioCodecRules: { ...p.audioCodecRules },
     audioBitrate:    p.audioBitrate,
     spatialAq:       p.spatialAq,
@@ -95,6 +100,12 @@ export function resolveFilePreset(
   if (!presetId) return { kind: "global" };
   const preset = presets.find((p) => p.id === presetId);
   return preset ? { kind: "preset", preset } : { kind: "missing", id: presetId };
+}
+
+/** Badge de codec d'un préréglage : « H.265 » / « H.264 », ou null en copie (aucun réencodage). */
+export function presetCodecBadge(p: Pick<EncodePreset, "videoMode" | "videoCodec">): "H.265" | "H.264" | null {
+  if (p.videoMode === "copy") return null;
+  return p.videoCodec === "h264" ? "H.264" : "H.265";
 }
 
 /** Courte description d'un préréglage pour l'infobulle : « CRF 24 · P7 » ou « Copie vidéo ». */

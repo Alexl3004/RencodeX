@@ -46,10 +46,10 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "interface", label: "Couleurs d'état",         section: I, keywords: "succès erreur avertissement vert rouge orange danger warning" },
   { tab: "interface", label: "Mes thèmes",              section: I, keywords: "personnalisé enregistrer exporter importer partager thème" },
   { tab: "notifications", label: "Synthèse de fin de lot : ouverture automatique", section: N, anchor: "Synthèse de fin de lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
-  { tab: "notifications", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 avertissement copie désactiver couper alerte source déjà encodée efficace" },
-  { tab: "notifications", label: "Alertes HEVC / AV1 : quand alerter",   section: N, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1" },
-  { tab: "notifications", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1" },
-  { tab: "notifications", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie" },
+  { tab: "notifications", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },
+  { tab: "notifications", label: "Alertes HEVC / AV1 : quand alerter",   section: N, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1 h264 h.264 réencodage" },
+  { tab: "notifications", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
+  { tab: "notifications", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie h264 h.264 réencoder" },
 
   // ── Animations ─────────────────────────────────────────────────────────
   { tab: "animations", label: "Niveau d'animation",              section: `${A} › Général`, keywords: "complet réduit aucun mouvement animations désactiver couper supprimer accessibilité processeur cpu léger" },
@@ -98,7 +98,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   // ── Transfert / À propos ───────────────────────────────
   { tab: "transfer", label: "Exporter la configuration",  section: "Transfert", keywords: "sauvegarde backup json fichier" },
   { tab: "transfer", label: "Importer une configuration", section: "Transfert", keywords: "restaurer json fichier synchroniser machines" },
-  { tab: "about", label: "À propos",          section: "À propos", keywords: "version rencodex runtime tauri hevc nvenc" },
+  { tab: "about", label: "À propos",          section: "À propos", keywords: "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc" },
   { tab: "about", label: "Mises à jour",      section: "À propos", keywords: "update vérifier version téléchargement" },
   { tab: "about", label: "Notes de version",  section: "À propos", keywords: "changelog nouveautés release" },
 ];

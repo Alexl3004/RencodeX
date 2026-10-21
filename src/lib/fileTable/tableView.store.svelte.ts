@@ -1,13 +1,11 @@
-// tableView.store.svelte.ts — tri et largeurs de colonnes du tableau de fichiers.
+// tableView.store.svelte.ts — tri et filtres du tableau de fichiers (largeurs : `columnsStore`).
 // Partagé entre FileTable, l'export / import de configuration, les sauvegardes et la
 // remise à zéro (comme `columnsStore` pour les colonnes masquées).
 //
-// FileTable écrit directement `sort` / `colWidths` (sauvegarde différée de son côté, le
-// glisser d'une poignée change la valeur en continu) ; `set()` et `reset()` persistent
+// FileTable écrit directement `sort` (sauvegarde différée de son côté) ; `set()` et `reset()` persistent
 // tout de suite, car ils peuvent s'exécuter alors que le tableau n'est pas affiché.
 
 import { FACET_ALL, type SortState, type StatusFilter } from "./sortFilter";
-import type { ColWidths } from "./columnWidths";
 import {
   defaultTablePrefs, loadTablePrefs, sanitizeTablePrefs, saveTablePrefs, type TablePrefs,
 } from "./tablePrefs";
@@ -33,17 +31,15 @@ class TableViewStore {
    * partie de `snapshot()` (ni de la sauvegarde, de l'export ou de l'import de configuration).
    */
   filters = $state<TableFilters>(defaultTableFilters());
-  colWidths = $state<ColWidths>(defaultTablePrefs().colWidths);
 
   constructor() {
     const p = loadTablePrefs();
     this.sort = p.sort;
-    this.colWidths = p.colWidths;
   }
 
   /** Copie détachée de l'état (export, sauvegarde). */
   snapshot(): TablePrefs {
-    return { sort: { ...this.sort }, colWidths: { ...this.colWidths } };
+    return { sort: { ...this.sort } };
   }
 
   save() {
@@ -54,7 +50,6 @@ class TableViewStore {
   set(raw: unknown) {
     const p = sanitizeTablePrefs(raw);
     this.sort = p.sort;
-    this.colWidths = p.colWidths;
     this.save();
   }
 
@@ -63,7 +58,7 @@ class TableViewStore {
     this.filters = defaultTableFilters();
   }
 
-  /** Tri et largeurs d'usine, persistés. */
+  /** Tri d'usine, persisté. */
   reset() {
     this.set(defaultTablePrefs());
   }

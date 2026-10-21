@@ -1,15 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  cloneDefaultAudioRules,
-  defaultAudioRules,
-  detectAudioContentKind,
-  isCommentaryOrAdTitle,
-  pickDefaultAudio,
-  sanitizeDefaultAudioRules,
-  type AudioTrackInfo,
-  type DefaultAudioRule,
-  type DefaultAudioRules,
-} from "../encoding/defaultAudio";
+import { defaultAudioRules, detectAudioContentKind, pickDefaultAudio, sanitizeDefaultAudioRules, type AudioTrackInfo, type DefaultAudioRule, type DefaultAudioRules } from "../encoding/defaultAudio";
 import type { MediaKind } from "../types";
 
 const cfg = defaultAudioRules();

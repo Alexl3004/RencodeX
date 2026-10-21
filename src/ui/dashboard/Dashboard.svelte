@@ -7,6 +7,7 @@
   import { BarChart3, Subtitles, History, FileVideo } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { Segmented } from "$components/base";
+  import { filterByCodec, type CodecFilter } from "$lib/stores/files/encodedFiles";
   import { onMount } from "svelte";
 
   import EncodageTab from "./EncodageTab.svelte";
@@ -34,8 +35,28 @@
   let period = $state<Period>(navMemory.dashboardPeriod as Period);
   $effect(() => { navMemory.dashboardPeriod = period; });
 
-  let isFiltered = $derived(period !== "all");
+  // ── Codec ───────────────────────────────────────────────────────────────
+  // Les cumuls (gain moyen, records) mélangent H.265 et H.264 : leur gain n'est pas comparable.
+  // Choisir un codec recalcule tout à partir de l'historique par fichier (`encoded_files`) et des
+  // sessions de ce codec ; les fichiers en copie n'appartiennent à aucun codec et sont exclus.
+  let codec = $state<CodecFilter>("all");
+  const CODECS: { id: CodecFilter; label: string }[] = [
+    { id: "all",  label: "Tous" },
+    { id: "hevc", label: "H.265" },
+    { id: "h264", label: "H.264" },
+  ];
+  let codecFiltered = $derived(codec !== "all");
+
+  // `periodFiltered` : seule la période concerne l'extraction (le codec ne s'applique qu'à l'encodage).
+  let periodFiltered = $derived(period !== "all");
+  let isFiltered = $derived(periodFiltered || codecFiltered);
   let periodLabel = $derived(PERIODS.find((p) => p.id === period)?.label ?? "");
+  let codecLabel  = $derived(CODECS.find((c) => c.id === codec)?.label ?? "");
+  /** Libellé du filtre actif pour les messages « aucune donnée ». */
+  let filterLabel = $derived(
+    [period !== "all" ? `les ${periodLabel.toLowerCase()} écoulés` : "", codecFiltered ? `en ${codecLabel}` : ""]
+      .filter(Boolean).join(" · "),
+  );
   let cutoff = $derived.by(() => {
     const days = PERIODS.find((p) => p.id === period)?.days;
     return days ? Date.now() - days * 86_400_000 : null;
@@ -43,11 +64,15 @@
   const inPeriod = (iso: string) => cutoff === null || new Date(iso).getTime() >= cutoff;
 
   // Données filtrées
-  let encodeSessions  = $derived(stats.encodeSessions.filter((s) => inPeriod(s.date)));
+  let encodeSessions  = $derived(
+    stats.encodeSessions.filter(
+      (s) => inPeriod(s.date) && (!codecFiltered || (s.video_codec ?? "hevc") === codec),
+    ),
+  );
   let extractSessions = $derived(stats.extractSessions.filter((s) => inPeriod(s.date)));
   let periodRows = $derived(
     isFiltered
-      ? stats.encodedFiles.filter((r) => r.original_mb > 0 && inPeriod(r.encoded_at))
+      ? filterByCodec(stats.encodedFiles, codec).filter((r) => r.original_mb > 0 && inPeriod(r.encoded_at))
       : stats.encodedFiles,
   );
 
@@ -87,19 +112,19 @@
 
   // Extraction
   let totalExtractedFiles  = $derived(
-    isFiltered ? extractSessions.reduce((a, s) => a + s.files, 0) : stats.totalExtractedFiles,
+    periodFiltered ? extractSessions.reduce((a, s) => a + s.files, 0) : stats.totalExtractedFiles,
   );
   let totalTracksExtracted = $derived(
-    isFiltered ? extractSessions.reduce((a, s) => a + s.tracks, 0) : stats.totalTracksExtracted,
+    periodFiltered ? extractSessions.reduce((a, s) => a + s.tracks, 0) : stats.totalTracksExtracted,
   );
-  let totalExtractLaunched = $derived(isFiltered ? totalExtractedFiles : stats.totalExtractLaunched);
+  let totalExtractLaunched = $derived(periodFiltered ? totalExtractedFiles : stats.totalExtractLaunched);
   let avgTracksPerFile = $derived(
     totalExtractedFiles > 0 ? totalTracksExtracted / totalExtractedFiles : 0,
   );
 
   let hasData = $derived(totalFiles > 0);
   let lastSession = $derived(encodeSessions.length > 0 ? encodeSessions[0] : null);
-  let hasExtractData = $derived(isFiltered ? extractSessions.length > 0 : totalExtractLaunched > 0);
+  let hasExtractData = $derived(periodFiltered ? extractSessions.length > 0 : totalExtractLaunched > 0);
 
   // ── Navigation ──────────────────────────────────────────────────────────
   type SectionId = "encodage" | "historique" | "fichiers" | "extraction";
@@ -182,16 +207,23 @@
         value={period}
         onchange={(id) => (period = id)}
       />
+      <span class="period-label">Codec</span>
+      <Segmented
+        label="Codec des statistiques"
+        options={CODECS}
+        value={codec}
+        onchange={(id) => (codec = id)}
+      />
     </div>
 
     {#if stats.loaded && isFiltered && (
-      (activeSection === "extraction" && !hasExtractData) ||
+      (activeSection === "extraction" && periodFiltered && !hasExtractData) ||
       (activeSection === "fichiers" && periodRows.length === 0) ||
       ((activeSection === "encodage" || activeSection === "historique") && !hasData)
     )}
       <DashEmpty
         label="Aucune donnée sur cette période"
-        sub="Rien n'a été enregistré sur les {periodLabel.toLowerCase()} écoulés. Choisis « Tout » pour voir l'historique complet."
+        sub="Rien n'a été enregistré {filterLabel}. Choisis « Tout » / « Tous » pour voir l'historique complet."
       />
     {:else if activeSection === "encodage"}
       <EncodageTab
@@ -228,7 +260,7 @@
         {totalExtractLaunched}
         {avgTracksPerFile}
         {extractSessions}
-        showSuccess={!isFiltered}
+        showSuccess={!periodFiltered}
       />
     {/if}
 

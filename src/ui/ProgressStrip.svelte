@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import Num from "$components/Num.svelte";
+  import FilesSummary from "$components/FilesSummary.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatTime, gainPct } from "$lib/utils";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
@@ -364,16 +365,8 @@
   {:else}
     <div class="line line--idle">
       <span class="dot dot--idle" class:dot--ready={readyCount > 0} aria-hidden="true"></span>
-      <span class="idle-state">
-        {#if encoder.files.length === 0}
-          Aucun fichier
-        {:else if readyCount > 0}
-          Prêt · <b><Num value={readyCount} /></b> fichier{readyCount > 1 ? "s" : ""} à encoder
-        {:else}
-          Rien à encoder
-        {/if}
-      </span>
-      <span class="spacer"></span>
+      <!-- Résumé de la liste (fichiers, taille, estimations, erreurs) : ex-bandeau au-dessus du tableau. -->
+      <FilesSummary />
       <button
         type="button"
         class="settings-btn"
@@ -564,8 +557,6 @@
   /* ── Repos ── */
   .dot--idle { background: var(--color-subtext2); opacity: 0.6; }
   .dot--ready { background: var(--color-success); opacity: 1; }
-  .idle-state { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
-  .idle-state b { color: var(--color-text); font-family: var(--font-mono), monospace; }
   .settings-btn {
     display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1;
     padding: 2px 8px; cursor: pointer; font: inherit;
@@ -580,12 +571,11 @@
   .setting-val { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
 
   @container (max-width: 1000px) { .setting-label { display: none; } }
-  @container (max-width: 760px)  { .opt-set { display: none; } }
-  @container (max-width: 560px)  {
+  @container (max-width: 900px)  { .opt-set { display: none; } }
+  @container (max-width: 640px)  {
     .setting:not(.setting--keep), .settings-btn .sep { display: none; }
     .setting--keep .setting-val { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
   }
-  @container (max-width: 380px)  { .idle-state { display: none; } }
 
   @container (max-width: 860px) {
     .opt-xwide { display: none; }

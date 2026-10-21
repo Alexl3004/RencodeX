@@ -68,8 +68,8 @@
       { label: "Durée", desc: "proche de celle de la source (tolérance ci-dessus)", severity: "failed", ids: ["duration"] },
     ] },
     { title: "Vidéo", rows: [
-      { label: "Codec et profil", desc: "HEVC Main 10 en encodage ; codec de la source en copie", severity: "failed", ids: ["video_codec"] },
-      { label: "Espace pixel", desc: "4:2:0 10 bits (encodage seulement)", severity: "failed", ids: ["video_pixfmt"] },
+      { label: "Codec et profil", desc: "HEVC Main 10 ou H.264 High selon le codec choisi en encodage ; codec de la source en copie", severity: "failed", ids: ["video_codec"] },
+      { label: "Espace pixel", desc: "4:2:0 10 bits en HEVC, 8 bits en H.264 (encodage seulement)", severity: "failed", ids: ["video_pixfmt"] },
       { label: "Résolution et images/s", desc: "identiques à la source", severity: "failed", ids: ["video_resolution", "video_fps"] },
       { label: "HDR", desc: "primaires, transfert et espace colorimétrique conservés (source HDR)", severity: "failed", ids: ["hdr"] },
       { label: "Dolby Vision", desc: "données RPU présentes si « préserver DV » est activé", severity: "warning", ids: ["dolby_vision"] },

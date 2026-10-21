@@ -27,6 +27,7 @@
     speedX,
     formatSpeed,
     settingsLabel,
+    rowCodec,
     isLegacy,
     SUBLINE_FIELDS,
     DEFAULT_SUBLINE_FIELDS,
@@ -278,6 +279,7 @@
             <tr>
               <th>Fichier</th>
               <th class="col-wide">Date</th>
+              <th class="col-wide">Codec</th>
               <th class="col-wide">Réglage</th>
               <th class="dt-r">Taille</th>
               <th class="dt-r">Gain</th>
@@ -293,6 +295,7 @@
                   {#if subLine(r)}<span class="name-sub">{subLine(r)}</span>{/if}
                 </td>
                 <td class="dt-muted col-wide">{shortDate(r.encoded_at)}</td>
+                <td class="dt-muted col-wide">{r.video_mode === "copy" ? "—" : rowCodec(r) === "h264" ? "H.264" : "H.265"}</td>
                 <td class={["col-wide", isLegacy(r) ? "dt-muted" : "dt-text"]}>{settingsLabel(r)}</td>
                 <td class="dt-r">{formatSize(r.original_mb)} → {formatSize(r.encoded_mb)}</td>
                 <td class="dt-r dt-strong">{gain(r.ratio_pct)}</td>
@@ -300,7 +303,7 @@
                 <td class="dt-r col-wide">{formatSpeed(speedX(r))}</td>
               </tr>
             {:else}
-              <tr><td colspan="7" class="td-empty">Aucun fichier ne correspond au filtre.</td></tr>
+              <tr><td colspan="8" class="td-empty">Aucun fichier ne correspond au filtre.</td></tr>
             {/each}
           </tbody>
         </table>

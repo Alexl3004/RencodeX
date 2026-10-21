@@ -1,0 +1,175 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { filesStore } from "../files/files.store.svelte";
+import { InspectorStore, inspector } from "../app/inspector.store.svelte";
+import { INSPECTOR_PREFS_KEY } from "$lib/inspector/inspectorPrefs";
+import type { AppFile } from "../types";
+
+const file = (path: string): AppFile => ({
+  path, filename: path, size_mb: 1, duration_secs: 60, fps: 24, audio_langs: [], sub_langs: [],
+  streams: [], status: "ready", output_name: path, output_ext: "mkv", sub_extract_status: "none", external_subs: [],
+});
+
+beforeEach(() => {
+  filesStore.clearAll();
+  filesStore.files = ["a", "b", "c", "d"].map(file);
+  inspector.setFocusedPath(null);
+});
+
+describe("inspector.targets (store réel)", () => {
+  it("vide", () => {
+    expect(inspector.targets).toEqual([]);
+    expect(inspector.mode).toBe("empty");
+  });
+
+  it("mono : le fichier focalisé", () => {
+    inspector.setFocusedPath("b");
+    expect(inspector.targets).toEqual(["b"]);
+    expect(inspector.mode).toBe("single");
+  });
+
+  it("multi-encoding", () => {
+    inspector.setFocusedPath("a");
+    filesStore.setEncodeSelection(["c", "b"]);
+    expect(inspector.targets).toEqual(["b", "c"]);
+    expect(inspector.mode).toBe("multi");
+  });
+
+  it("multi-state", () => {
+    filesStore.setStateSelection(["d", "a"]);
+    expect(inspector.targets).toEqual(["a", "d"]);
+    expect(inspector.mode).toBe("multi");
+  });
+
+  it("union encodage ∪ état", () => {
+    filesStore.setEncodeSelection(["a", "b"]);
+    filesStore.setStateSelection(["b", "d"]);
+    expect(inspector.targets).toEqual(["a", "b", "d"]);
+  });
+
+  it("n'inclut JAMAIS la sélection d'extraction", () => {
+    filesStore.setExtractSelection(["a", "b", "c"]);
+    expect(inspector.targets).toEqual([]);
+    inspector.setFocusedPath("d");
+    expect(inspector.targets).toEqual(["d"]);
+    filesStore.setEncodeSelection(["a"]);
+    expect(inspector.targets).toEqual(["a"]);
+  });
+
+  it("réactif : suit la désélection et la suppression d'un fichier", () => {
+    filesStore.setEncodeSelection(["a", "b"]);
+    expect(inspector.mode).toBe("multi");
+    filesStore.clearEncodeSelection();
+    inspector.setFocusedPath("c");
+    expect(inspector.targets).toEqual(["c"]);
+    filesStore.files = filesStore.files.filter((f) => f.path !== "c"); // focus périmé
+    expect(inspector.targets).toEqual([]);
+  });
+});
+
+describe("onglet actif (session)", () => {
+  it("défaut Infos, changement validé", () => {
+    const s = new InspectorStore();
+    expect(s.activeTab).toBe("pistes");
+    s.setActiveTab("pistes");
+    expect(s.activeTab).toBe("pistes");
+    s.setActiveTab("nope" as never);
+    expect(s.activeTab).toBe("pistes");
+  });
+  it("n'écrit rien dans localStorage", () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem });
+    new InspectorStore().setActiveTab("configuration");
+    expect(setItem).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("largeur (globale, persistée)", () => {
+  const store = () => {
+    const data = new Map<string, string>();
+    const ls = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    vi.stubGlobal("localStorage", ls);
+    return data;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("défaut selon la fenêtre", () => {
+    store();
+    const s = new InspectorStore();
+    expect(s.width).toBe(460); // 1366 supposé
+    s.setViewportWidth(1150);
+    expect(s.width).toBe(360);
+    s.setViewportWidth(0); // ignoré
+    s.setViewportWidth(NaN); // ignoré
+    expect(s.width).toBe(360);
+  });
+
+  it("setWidth : borné, persisté, relu par une nouvelle instance", () => {
+    const data = store();
+    const s = new InspectorStore();
+    s.setWidth(430);
+    expect(s.width).toBe(430);
+    expect(JSON.parse(data.get(INSPECTOR_PREFS_KEY)!)).toEqual({ width: 430 });
+    expect(new InspectorStore().width).toBe(430);
+    s.setWidth(9999);
+    expect(s.width).toBe(640);
+    s.setWidth(10);
+    expect(s.width).toBe(360);
+  });
+
+  it("resetWidth revient au défaut", () => {
+    store();
+    const s = new InspectorStore();
+    s.setWidth(450);
+    s.resetWidth();
+    expect(s.width).toBe(460);
+    expect(new InspectorStore().width).toBe(460);
+  });
+
+  it("valeur stockée corrompue → défaut", () => {
+    const data = store();
+    data.set(INSPECTOR_PREFS_KEY, '{"width":"abc"}');
+    expect(new InspectorStore().width).toBe(460);
+  });
+});
+
+describe("showTracks (lot B1)", () => {
+  it("bascule sur l'onglet Pistes et pose le filtre de piste", () => {
+    inspector.setActiveTab("infos");
+    inspector.showTracks(3);
+    expect(inspector.activeTab).toBe("pistes");
+    expect(inspector.trackFilter).toBe(3);
+  });
+  it("sans argument : Pistes sans filtre ; clearTrackFilter l'efface", () => {
+    inspector.showTracks(2);
+    inspector.showTracks();
+    expect(inspector.trackFilter).toBeNull();
+    inspector.showTracks(1);
+    inspector.clearTrackFilter();
+    expect(inspector.trackFilter).toBeNull();
+    expect(inspector.activeTab).toBe("pistes");
+  });
+});
+
+describe("focusSingle (lot B2b-3b)", () => {
+  it("multi → mono sur le fichier choisi, sélection vidée", () => {
+    filesStore.setEncodeSelection(["a", "b", "c"]);
+    expect(inspector.mode).toBe("multi");
+    inspector.focusSingle("b");
+    expect(inspector.targets).toEqual(["b"]);
+    expect(inspector.mode).toBe("single");
+    expect(filesStore.selectedForEncoding.size + filesStore.selectedForState.size).toBe(0);
+  });
+  it("vide aussi la sélection « état » ; n'écarte pas la sélection d'extraction", () => {
+    filesStore.setStateSelection(["a", "d"]);
+    filesStore.setExtractSelection(["c"]);
+    inspector.focusSingle("d");
+    expect(inspector.targets).toEqual(["d"]);
+    expect(filesStore.selectedForExtraction.has("c")).toBe(true);
+  });
+  it("chemin inconnu : rien ne change", () => {
+    filesStore.setEncodeSelection(["a", "b"]);
+    inspector.focusSingle("zzz");
+    expect(inspector.targets).toEqual(["a", "b"]);
+  });
+});

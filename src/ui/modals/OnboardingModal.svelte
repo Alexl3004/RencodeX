@@ -5,7 +5,7 @@
   import { ffmpegSetup as ff } from "$lib/stores/app/ffmpegSetup.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-  import { theme, DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
+  import { DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
   import { langName } from "$lib/stores/naming";
   import {
     Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, X, Check,
@@ -75,7 +75,7 @@
         <p class="sub">Quelques questions simples, une minute au plus. Aucun choix n'est définitif : tout se modifie plus tard dans les Paramètres, et vous pouvez passer l'assistant à tout moment.</p>
         <div class="features">
           <div class="feature"><Zap class="w-4 h-4 shrink-0" />
-            <span><strong>Alléger vos vidéos</strong><small>Réduit la taille des fichiers en gardant une belle qualité (format H.265, avec votre carte NVIDIA).</small></span></div>
+            <span><strong>Alléger vos vidéos</strong><small>Réduit la taille des fichiers en gardant une belle qualité (format H.265 ou H.264 au choix, avec votre carte NVIDIA).</small></span></div>
           <div class="feature"><Tag class="w-4 h-4 shrink-0" />
             <span><strong>Renommer proprement</strong><small>Les fichiers terminés reçoivent un nom clair : titre, résolution, langues…</small></span></div>
           <div class="feature"><ListVideo class="w-4 h-4 shrink-0" />

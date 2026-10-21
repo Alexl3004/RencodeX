@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Eye, EyeOff, Plus, X } from "@lucide/svelte";
+  import { Eye, EyeOff, Plus, X, Pencil, Check } from "@lucide/svelte";
   import { Button, Field, Note, SettingGroup, SettingRow, Switch } from "$components/base";
   import { Save, RefreshCw } from "@lucide/svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
@@ -18,6 +18,12 @@
   } = $props();
 
   let showToken = $state(false);
+
+  /** Donne le focus au champ d'édition et sélectionne son contenu à l'ouverture. */
+  function focusSelect(node: HTMLInputElement) {
+    node.focus();
+    node.select();
+  }
 </script>
 
 <SettingGroup title="Identifiants du bot" description="Token et salons Discord utilisés par le bot de commandes.">
@@ -108,7 +114,29 @@
       {#if form.ids.length > 0}
         <ul class="access-chips" aria-label="Utilisateurs autorisés">
           {#each form.ids as id (id)}
-            <li class="access-chip">
+            <li class="access-chip" class:access-chip--editing={form.editingId === id}>
+              {#if form.editingId === id}
+                <input
+                  class="access-chip-input"
+                  bind:value={form.editValue}
+                  oninput={() => form.clearAccessError()}
+                  onkeydown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); form.commitEdit(); }
+                    else if (e.key === "Escape") { e.preventDefault(); form.cancelEdit(); }
+                  }}
+                  autocomplete="off"
+                  inputmode="numeric"
+                  maxlength={20}
+                  aria-label={`Nouvel ID pour ${id}`}
+                  use:focusSelect
+                />
+                <button type="button" class="access-chip-ok" onclick={() => form.commitEdit()} aria-label="Valider la modification" title="Valider (Entrée)">
+                  <Check class="w-3 h-3" />
+                </button>
+                <button type="button" class="access-chip-x" onclick={() => form.cancelEdit()} aria-label="Annuler la modification" title="Annuler (Échap)">
+                  <X class="w-3 h-3" />
+                </button>
+              {:else}
               {#if form.userNames[id]}
                 <span class="access-chip-name">{form.userNames[id]}</span>
               {/if}
@@ -129,9 +157,13 @@
                   >{diag.results[`access:${id}`] ? "✓" : "✗"}</span>
                 {/if}
               </button>
+              <button type="button" class="access-chip-edit" onclick={() => form.startEdit(id)} aria-label={`Modifier ${id}`} title="Modifier l'ID">
+                <Pencil class="w-3 h-3" />
+              </button>
               <button type="button" class="access-chip-x" onclick={() => form.removeId(id)} aria-label={`Retirer ${id}`} title="Retirer">
                 <X class="w-3 h-3" />
               </button>
+              {/if}
             </li>
           {/each}
         </ul>

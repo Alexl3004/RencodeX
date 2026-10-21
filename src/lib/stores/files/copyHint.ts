@@ -58,7 +58,11 @@ function estimateVideoBitrate(f: CopyHintInput, videoIndex: number): number | nu
 }
 
 /** `bppThreshold` : seuil de « faible débit » (réglable dans Paramètres › Notifications). */
-export function computeCopyHint(f: CopyHintInput, bppThreshold: number = GOOD_BPP_THRESHOLD): CopyHint {
+export function computeCopyHint(
+  f: CopyHintInput,
+  bppThreshold: number = GOOD_BPP_THRESHOLD,
+  targetCodec: string = "hevc",
+): CopyHint {
   const video = f.streams.find((s) => s.codec_type === "video");
   if (!video) return NO_HINT;
 
@@ -68,14 +72,21 @@ export function computeCopyHint(f: CopyHintInput, bppThreshold: number = GOOD_BP
   const label = codec === "av1" ? "AV1" : "HEVC";
   const base: CopyHint = { ...NO_HINT, codec: label };
 
+  // Cas le plus défavorable : source HEVC/AV1 réencodée en H.264 (codec moins efficace) →
+  // fichier plus gros ET deux compressions avec perte, quel que soit le débit.
+  const toH264 = targetCodec.trim().toLowerCase() === "h264";
+  const h264Reason = `Source en ${label} réencodée en H.264 : codec moins efficace, fichier plus gros et deux compressions avec perte.`;
+
   const w = video.width ?? 0;
   const h = video.height ?? 0;
-  if (w <= 0 || h <= 0 || !f.fps || f.fps <= 0) return base;
+  const worst = (extra: Partial<CopyHint> = {}): CopyHint => ({ ...base, ...extra, suggest: true, reason: h264Reason });
+  if (w <= 0 || h <= 0 || !f.fps || f.fps <= 0) return toH264 ? worst() : base;
 
   const bitrate = estimateVideoBitrate(f, video.index);
-  if (!bitrate) return base;
+  if (!bitrate) return toH264 ? worst() : base;
 
   const bpp = bitrate / (w * h * f.fps);
+  if (toH264) return worst({ bpp, bitrate });
   if (bpp > bppThreshold) return { ...base, bpp, bitrate };
 
   return {
@@ -96,8 +107,9 @@ export function computeCopyHint(f: CopyHintInput, bppThreshold: number = GOOD_BP
 export function computeCopyAlert(
   f: CopyHintInput,
   prefs: Pick<CodecAlertPrefs, "hevc" | "av1" | "scope" | "bppThreshold">,
+  targetCodec: string = "hevc",
 ): CopyHint {
-  const hint = computeCopyHint(f, prefs.bppThreshold);
+  const hint = computeCopyHint(f, prefs.bppThreshold, targetCodec);
   if (hint.codec === "HEVC" && !prefs.hevc) return NO_HINT;
   if (hint.codec === "AV1" && !prefs.av1) return NO_HINT;
   if (prefs.scope === "lowBitrate" && !hint.suggest) return NO_HINT;

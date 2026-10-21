@@ -1,12 +1,14 @@
 <!--
   ExtractionDrawer — panneau latéral d'extraction de sous-titres.
-  Non modal : la table de fichiers reste visible/utilisable derrière.
+  Non modal : la table reste utilisable. D2 : le panneau est une colonne du layout (à droite de l'inspecteur,
+  voir +page.svelte) : il POUSSE le contenu au lieu de le recouvrir ; la largeur est prise sur la table.
   Ouvert depuis la barre d'outils, le menu contextuel ou le raccourci clavier.
   Étapes : plan (options + pistes) → progression → résultat.
 -->
 <script lang="ts">
   import { Button } from "$components/base";
-  import { fly } from "svelte/transition";
+  import { slide } from "svelte/transition";
+  import { motionMs } from "$lib/motion";
   import { tick } from "svelte";
   import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward } from "@lucide/svelte";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
@@ -66,8 +68,9 @@
     role="dialog"
     aria-modal="false"
     aria-labelledby="extraction-title"
-    transition:fly={{ x: 40, duration: 160 }}
+    transition:slide={{ axis: "x", duration: motionMs(150) }}
   >
+   <div class="drawer-inner">
     <header class="head">
       <h2 id="extraction-title" tabindex="-1" bind:this={titleEl}>Extraction de sous-titres</h2>
       <button type="button" class="icon-btn" aria-label="Fermer le panneau (Échap)" onclick={() => extraction.close()}>
@@ -157,16 +160,20 @@
         </Button>
       {/if}
     </footer>
+   </div>
   </div>
 {/if}
 
 <style>
+  /* Colonne du layout (plus d'ancrage absolu). Le `slide` anime la largeur de cette coque ; le contenu garde une
+     largeur fixe (`.drawer-inner`) pour ne pas se recomposer pendant l'animation. */
   .drawer {
-    position: absolute; top: 0; right: 0; bottom: 30px; /* au-dessus du .progress-dock (30px) */
-    width: clamp(360px, 34vw, 460px); z-index: 30;
-    display: flex; flex-direction: column;
+    flex: 0 0 auto; min-height: 0; overflow: hidden;
     background: var(--color-panel); border-left: 1px solid var(--color-border);
-    box-shadow: -8px 0 24px rgb(0 0 0 / 0.25);
+  }
+  .drawer-inner {
+    width: clamp(360px, 34vw, 460px); height: 100%;
+    display: flex; flex-direction: column;
   }
   .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--color-border); }
   .head h2 { flex: 1; margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text); outline: none; }

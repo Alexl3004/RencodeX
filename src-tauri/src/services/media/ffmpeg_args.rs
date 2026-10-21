@@ -818,8 +818,8 @@ fn video_language(edit: &TrackEdit) -> Option<String> {
 ///
 /// - langue : seulement si elle est imposée à la main (panneau « Pistes ») ;
 /// - titre : la correction manuelle l'emporte ; sinon il suit le mode des titres de pistes
-///   (`track_title_mode`) : `clear` → titre effacé ; `normalize` → « 1080p HEVC » (codec de la
-///   sortie ; dimensions inconnues → titre de la source) ; `keep` → titre de la source reporté.
+///   (`track_title_mode`) : `clear` → titre effacé ; `normalize` → « 1080p HEVC » ou « 1080p H.264 »
+///   (codec de la sortie ; dimensions inconnues → titre de la source) ; `keep` → titre de la source reporté.
 fn video_tag_args(job: &EncodeJob) -> Vec<String> {
     let edit = video_edit(job);
     let mut args: Vec<String> = Vec::new();
@@ -830,7 +830,13 @@ fn video_tag_args(job: &EncodeJob) -> Vec<String> {
         Some(t) => Some(sanitize_metadata_text(t)),
         None if job.track_title_mode == TRACK_TITLE_CLEAR => Some(String::new()),
         None if job.track_title_mode == TRACK_TITLE_NORMALIZE => video_stream(job).and_then(|s| {
-            let codec = if job.video_mode == "copy" { s.codec_name.as_str() } else { "hevc" };
+            let codec = if job.video_mode == "copy" {
+                s.codec_name.as_str()
+            } else if is_h264(job) {
+                "h264"
+            } else {
+                "hevc"
+            };
             normalized_video_title(s.width, s.height, codec)
         }),
         None => None,
@@ -841,7 +847,13 @@ fn video_tag_args(job: &EncodeJob) -> Vec<String> {
     args
 }
 
-/// Codec vidéo : copie ou réencodage NVENC.
+/// Le job demande-t-il du H.264 (`h264_nvenc`) ? Toute autre valeur (« hevc », vide, inconnue)
+/// garde le comportement historique : HEVC. Sans effet en mode copie (aucun encodeur lancé).
+fn is_h264(job: &EncodeJob) -> bool {
+    job.video_codec.trim().eq_ignore_ascii_case("h264")
+}
+
+/// Codec vidéo : copie ou réencodage NVENC (`hevc_nvenc` main10 / `h264_nvenc` high 8 bits).
 fn build_video_section(job: &EncodeJob) -> VideoSection {
     let mut args: Vec<String> = Vec::new();
     let mut encoder_meta: Vec<String> = Vec::new();
@@ -854,10 +866,22 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
         ]);
     } else {
         // Paramètres d'encodage DYNAMIQUES (CRF et Preset depuis le job)
+        let h264 = is_h264(job);
+        if h264 {
+            // NVENC H.264 ne sait PAS encoder en 10 bits : High 4:2:0 8 bits (ni main10, ni p010le).
+            args.extend([
+                "-c:v".into(), "h264_nvenc".into(),
+                "-profile:v".into(), "high".into(),
+                "-pix_fmt".into(), "yuv420p".into(),
+            ]);
+        } else {
+            args.extend([
+                "-c:v".into(), "hevc_nvenc".into(),
+                "-profile:v".into(), "main10".into(),
+                "-pix_fmt".into(), "p010le".into(),
+            ]);
+        }
         args.extend([
-            "-c:v".into(), "hevc_nvenc".into(),
-            "-profile:v".into(), "main10".into(),
-            "-pix_fmt".into(), "p010le".into(),
             "-preset".into(), job.preset.clone(),
             "-cq".into(), job.crf.to_string(),
         ]);
@@ -867,6 +891,8 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
         // Préservation des métadonnées de couleur HDR
         // Si les champs sont remplis (source HDR), on les copie explicitement.
         // Si vides (source SDR), on ne touche pas — FFmpeg utilisera ses propres défauts.
+        // Identique en H.264 : on reporte les tags de la source tels quels (jamais de tone-mapping
+        // silencieux) ; une source SDR BT.709 n'ajoute donc ni tags ni `-color_range`.
         if !job.color_primaries.is_empty() {
             args.extend([
                 "-color_primaries".into(), job.color_primaries.clone(),
@@ -903,7 +929,9 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
         //   • Container MKV recommandé — MP4 ne supporte pas le DV RPU natif.
         //
         // Si la source ne contient pas de DV, le flag est inoffensif.
-        if job.preserve_dv {
+        //
+        // H.264 : pas de Dolby Vision (`preserve_dv` ignoré) et jamais de `-strict experimental`.
+        if job.preserve_dv && !h264 {
             args.extend(["-strict".into(), "experimental".into()]);
         }
 

@@ -1,19 +1,4 @@
-import type {
-  CleanedName,
-  NamingOptions,
-  SeasonEpisodeFormat,
-  EpisodeOnlyFormat,
-  StreamInfo,
-  AppFile,
-  AudioMode,
-  VideoMode,
-  TagId,
-  AudioCodecRules,
-  MediaKind,
-  NamingTemplate,
-  LangEntry,
-  LangTagMapping,
-} from "./types";
+import type { CleanedName, NamingOptions, SeasonEpisodeFormat, EpisodeOnlyFormat, StreamInfo, AppFile, VideoMode, VideoCodec, TagId, AudioCodecRules, MediaKind, NamingTemplate, LangEntry, LangTagMapping } from "./types";
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
 import { isAnimeContent } from "./files/mediaKind";
 
@@ -317,12 +302,22 @@ export function computeAudioTag(
   return [...resultCodecs].sort().join("-");
 }
 
+/** Équivalent H.264 de la variante HEVC choisie : H265 → H264, H.265 → H.264, HEVC → AVC. */
+export function h264TagFor(codecFormat: string): string {
+  switch (codecFormat) {
+    case "H.265": return "H.264";
+    case "HEVC":  return "AVC";
+    default:      return "H264";
+  }
+}
+
 export function computeVideoCodecTag(
   streams: StreamInfo[],
   videoMode: VideoMode,
   codecFormat: string,
+  videoCodec: VideoCodec = "hevc",
 ): string {
-  if (videoMode === "encode") return codecFormat;
+  if (videoMode === "encode") return videoCodec === "h264" ? h264TagFor(codecFormat) : codecFormat;
   const video = streams.find((s) => s.codec_type === "video");
   if (!video) return codecFormat;
   const MAP: Record<string, string> = {
@@ -370,6 +365,7 @@ export function buildTagValues(
     providerCase    = "upper",
     keepJapaneseVer = false,
     videoMode       = "encode",
+    videoCodec      = "hevc",
     episodeFormat   = "EP1180",
   } = options;
 
@@ -439,7 +435,8 @@ export function buildTagValues(
     source:     applySourceCase(cleaned.source),
     hdr: hdrOverride ?? cleaned.hdr ?? "",
     codec:      codecFormat,
-    bitdepth:   videoMode === "copy" ? "" : "10bit",
+    // Copie : profondeur inconnue ; H.264 NVENC : 8 bits → aucun tag « 10bit ».
+    bitdepth:   videoMode === "copy" || videoCodec === "h264" ? "" : "10bit",
     audioCodec: audioTag,
     team:       team.trim(),
     japver:     keepJapaneseVer ? "(Japanese ver.)" : "",

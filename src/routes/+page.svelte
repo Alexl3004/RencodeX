@@ -5,11 +5,14 @@
   // ── Étape 2 : import ShortcutManager ─────────────────────────────────────
   import ShortcutManager from "$components/ShortcutManager.svelte";
 
-  import Num from "$components/Num.svelte";
   import TopBar from "$components/TopBar.svelte";
   import FileToolbar from "$components/FileToolbar.svelte";
   import FileTable from "$components/FileTable.svelte";
-  import FilesSummary from "$components/FilesSummary.svelte";
+  import InspectorPanel from "$components/inspector/InspectorPanel.svelte";
+  import { Splitter } from "$components/base";
+  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { inspectorWidthBounds } from "$lib/inspector/inspectorPrefs";
+  import DockAlerts from "$components/DockAlerts.svelte";
   import ProgressStrip from "$components/ProgressStrip.svelte";
   import EncodingSettings from "$components/encoding/EncodingSettings.svelte"
   import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
@@ -30,7 +33,46 @@
   import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "$components/TourOverlay.svelte";
   import { onboarding } from "$lib/stores/app/onboarding.svelte";
+  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
+  import { isEditableTarget, nextZone, type ZoneId } from "$lib/ui/focusZones";
   import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
+
+  // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
+  let viewportWidth = $state(0);
+  $effect(() => { inspector.setViewportWidth(viewportWidth); });
+  let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
+
+  // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
+  const ZONE_SELECTOR: Record<ZoneId, string> = {
+    table: ".filetable-slot",
+    inspector: 'aside[aria-label="Inspecteur"]',
+    toolbar: ".fileToolbar-slot",
+  };
+  const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
+  const zoneEl = (z: ZoneId) => document.querySelector<HTMLElement>(ZONE_SELECTOR[z]);
+  function zoneOf(t: EventTarget | null): ZoneId | null {
+    for (const z of ["table", "inspector", "toolbar"] as const) if (zoneEl(z)?.contains(t as Node)) return z;
+    return null;
+  }
+  function focusZone(z: ZoneId) {
+    const root = zoneEl(z);
+    const target = z === "inspector"
+      ? (root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? root?.querySelector<HTMLElement>(FOCUSABLE))
+      : root?.querySelector<HTMLElement>(FOCUSABLE);
+    target?.focus();
+  }
+  function onZoneKeys(e: KeyboardEvent) {
+    if (activeTab !== "home" || e.defaultPrevented) return;
+    if (e.key === "F6" && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      focusZone(nextZone(zoneOf(document.activeElement), e.shiftKey));
+    } else if (
+      e.key === "Escape" && zoneOf(e.target) === "inspector" && !isEditableTarget(e.target)
+      && !extraction.open && !document.querySelector('[role="menu"], [aria-modal="true"]')
+    ) {
+      focusZone("table"); // sans toucher à la sélection
+    }
+  }
 
   let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
   let activeTab = $derived(topbar?.activeTab ?? "home");
@@ -56,7 +98,7 @@
   // FileTable.svelte (qui pilote aussi l'overlay visuel) — pas de double écoute.
 </script>
 
-<svelte:window ondragover={(e) => e.preventDefault()} />
+<svelte:window ondragover={(e) => e.preventDefault()} onkeydown={onZoneKeys} bind:innerWidth={viewportWidth} />
 
 <div class="app-shell">
   <!-- TopBar : barre de titre + onglets + status + utils + contrôles fenêtre (une seule ligne) -->
@@ -75,22 +117,29 @@
 
     <!-- ── Contenu principal ──────────────────────────────────────────────── -->
     <div class="view-area">
+      <!-- Ligne : contenu de l'onglet | drawer d'extraction (4e colonne, pousse le contenu). Le bandeau de
+           progression reste dessous, sur toute la largeur. -->
+      <div class="view-row">
+      <div class="view-main">
 
       {#if activeTab === "home"}
         <div class="main-content" role="tabpanel" aria-label="Accueil">
           <div class="fileToolbar-slot"><FileToolbar /></div>
-          <section class="filetable-slot">
-            <div class="files-head mb-1">
-              <span class="section-label">
-                Fichiers
-                {#if encoder.files.length > 0}
-                  <span class="text-accent ml-1"><Num value={encoder.files.length} /></span>
-                {/if}
-              </span>
-              <FilesSummary {activeTab} />
-            </div>
-            <div class="filetable-wrap"><FileTable /></div>
-          </section>
+          <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
+          <div class="workspace">
+            <section class="filetable-slot">
+              <div class="filetable-wrap"><FileTable /></div>
+            </section>
+            <Splitter
+              bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
+              min={inspectorBounds.min}
+              max={inspectorBounds.max}
+              invert
+              label="Largeur de l'inspecteur"
+              ondblclick={() => inspector.resetWidth()}
+            />
+            <InspectorPanel />
+          </div>
         </div>
 
       {:else if activeTab === "encoding"}
@@ -118,13 +167,18 @@
           <Settings />
         </div>
       {/if}
+      </div>
+
+      <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->
+      <ExtractionDrawer />
+      </div>
 
       <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
-      <div class="progress-dock"><ProgressStrip onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} /></div>
-
-      <!-- Drawer d'extraction de sous-titres (non modal, superposé au contenu) -->
-      <ExtractionDrawer />
+      <div class="progress-dock">
+        <ProgressStrip onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
+        <DockAlerts />
+      </div>
     </div>
   </div>
 </div>
@@ -158,7 +212,6 @@
 
   /* ── Zone de contenu ────────────────────────────────────────────────────── */
   .view-area {
-    position: relative; /* ancre du drawer d'extraction */
     flex: 1 1 0;
     min-width: 0;
     display: flex;
@@ -166,6 +219,9 @@
     overflow: hidden;
     background: var(--color-content, var(--color-surface));
   }
+
+  .view-row { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: row; }
+  .view-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
   /* ── Onglet Accueil ─────────────────────────────────────────────────────── */
   .main-content {
@@ -178,19 +234,20 @@
     overflow: hidden;
   }
   .fileToolbar-slot  { flex: 0 0 auto; }
-  /* Ligne « Fichiers N » + résumé de la liste (ex-barre d'état) */
-  .files-head {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 14px;
+  /* Ligne table | séparateur | inspecteur : la table prend le reste, l'inspecteur sa largeur (store). */
+  .workspace {
+    flex: 1 1 0;
+    min-height: 0;
     min-width: 0;
-    padding: 0 2px;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
   }
-  .files-head .section-label { flex-shrink: 0; }
   .progress-dock {
     display: flex;
-    align-items: stretch;
+    align-items: center;
+    gap: 4px;
+    padding-right: 8px;
     box-sizing: border-box;
     height: 30px;
     flex-shrink: 0;
@@ -199,9 +256,11 @@
   }
   .filetable-slot {
     flex: 1 1 0;
+    min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    padding-right: 8px; /* respiration avant le séparateur */
   }
   .filetable-wrap {
     flex: 1 1 0;

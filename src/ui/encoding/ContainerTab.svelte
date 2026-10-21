@@ -81,7 +81,7 @@
   let trackNote = $derived<NoteInfo>(
     trackTitleMode === "normalize"
       ? {
-          text: "Exemple : « Français 5.1 », « Anglais 2.0 ». La langue suit celle retenue pour la piste (« und » corrigée à la main incluse). Langue inconnue : titre d'origine gardé. Vidéo : « 1080p HEVC » (résolution + codec de la sortie).",
+          text: "Exemple : « Français 5.1 », « Anglais 2.0 ». La langue suit celle retenue pour la piste (« und » corrigée à la main incluse). Langue inconnue : titre d'origine gardé. Vidéo : « 1080p HEVC » ou « 1080p H.264 » (résolution + codec de la sortie).",
           warn: false,
         }
       : null,
@@ -186,7 +186,7 @@
   <SettingGroup title="Métadonnées de sortie" description="Mémorisables par préréglage.">
     {@render field("Titre du fichier", "Affiché par certains lecteurs à la place du nom.", TITLE_OPTIONS, titleMode, (id) => encoder.setTitleMode(id as TitleMode))}
     {@render field("Mention de l'encodeur", "Logiciel indiqué comme producteur du fichier.", ENCODER_OPTIONS, encoderTag, (id) => encoder.setEncoderTag(id as EncoderTagMode))}
-    {@render field("Titres des pistes", "Audio : visibles dans le menu de langues. Vidéo : effacés ou « 1080p HEVC ». Sous-titres jamais modifiés.", TRACK_TITLE_OPTIONS, trackTitleMode, (id) => encoder.setTrackTitleMode(id as TrackTitleMode), trackNote)}
+    {@render field("Titres des pistes", "Audio : visibles dans le menu de langues. Vidéo : effacés ou « 1080p HEVC » / « 1080p H.264 ». Sous-titres jamais modifiés.", TRACK_TITLE_OPTIONS, trackTitleMode, (id) => encoder.setTrackTitleMode(id as TrackTitleMode), trackNote)}
     {@render field("Chapitres", "Marqueurs de navigation du fichier source.", CHAPTERS_OPTIONS, chaptersMode, (id) => encoder.setChaptersMode(id as ChaptersMode), chaptersNote)}
     {@render field("Tags globaux", "Titre, date de création, commentaire… Pistes non touchées.", METADATA_OPTIONS, metadataMode, (id) => encoder.setMetadataMode(id as MetadataMode), metadataNote)}
     {@render field("Pièces jointes", "Polices des sous-titres ASS, jaquette. Sans polices, ASS dégradé.", ATTACHMENTS_OPTIONS, attachmentsMode, (id) => encoder.setAttachmentsMode(id as AttachmentsMode), attachmentsNote)}

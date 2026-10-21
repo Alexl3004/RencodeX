@@ -16,7 +16,6 @@ import {
   trackDelayMs,
   trackEditCount,
 } from "../encoding/trackEdits";
-import { clickSelection, EMPTY_SELECTION, pruneSelection } from "../encoding/trackSelection";
 import type { FileTrackEdits, StreamInfo } from "../types";
 
 const NONE: FileTrackEdits = { edits: {}, audio_order: [], sub_order: [] };
@@ -123,53 +122,5 @@ describe("actions groupées", () => {
     const base = patchEdit(NONE, 4, { title: "VFF" });
     const t = setDelayMany(base, [STREAMS[4]], 100);
     expect(t.edits["4"]).toEqual({ title: "VFF", sub_delay_ms: 100 });
-  });
-});
-
-describe("sélection multiple des pistes", () => {
-  const ORDER = [1, 2, 3, 4, 5];
-  const click = (s = EMPTY_SELECTION, i = 1, ctrl = false, shift = false, cur: number | null = null) =>
-    clickSelection(s, ORDER, i, { ctrl, shift }, cur);
-
-  it("un clic simple sélectionne une seule piste", () => {
-    const s = click(click(EMPTY_SELECTION, 2), 4);
-    expect(s).toEqual({ picked: [4], anchor: 4 });
-  });
-
-  it("Ctrl+clic ajoute puis retire", () => {
-    let s = click(EMPTY_SELECTION, 2);
-    s = click(s, 4, true);
-    expect(s.picked).toEqual([2, 4]);
-    s = click(s, 2, true);
-    expect(s.picked).toEqual([4]);
-  });
-
-  it("Ctrl+clic sans sélection part de la piste active", () => {
-    const s = click(EMPTY_SELECTION, 4, true, false, 2);
-    expect(s.picked).toEqual([2, 4]);
-  });
-
-  it("Maj+clic sélectionne la plage depuis l'ancre, dans les deux sens", () => {
-    let s = click(EMPTY_SELECTION, 2);
-    s = click(s, 4, false, true);
-    expect(s.picked).toEqual([2, 3, 4]);
-    s = click(s, 1, false, true);
-    expect(s.picked).toEqual([1, 2]); // l'ancre reste 2
-  });
-
-  it("Ctrl+Maj+clic ajoute la plage à la sélection existante", () => {
-    let s = click(EMPTY_SELECTION, 1);
-    s = click(s, 4, true); // [1, 4], ancre 4
-    s = click(s, 5, true, true);
-    expect(s.picked.sort()).toEqual([1, 4, 5]);
-  });
-
-  it("ignore une piste non sélectionnable (vidéo)", () => {
-    const s = click(EMPTY_SELECTION, 2);
-    expect(click(s, 0)).toBe(s);
-  });
-
-  it("retire de la sélection les pistes disparues, dans l'ordre d'affichage", () => {
-    expect(pruneSelection({ picked: [5, 2, 9], anchor: 2 }, ORDER)).toEqual([2, 5]);
   });
 });

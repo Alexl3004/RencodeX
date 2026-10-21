@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { formatMb } from "../naming";
-import type { EncodeJob } from "../types";
+import type { EncodeJob, VideoCodec } from "../types";
 
 // ─── Types (miroir de services/disk_space.rs) ────────────────────────────────
 
@@ -46,6 +46,8 @@ export interface EstimateJobInput {
   video_mode:    string;
   crf:           number;
   preset:        string;
+  /** Codec cible : l'historique d'estimation est filtré par codec (H.264 ≫ HEVC en taille). */
+  video_codec:   VideoCodec;
   duration_secs: number;
 }
 
@@ -306,6 +308,7 @@ export function diskJobsPayload(jobs: EncodeJob[]) {
     video_mode:  j.video_mode,
     crf:         j.crf,
     preset:      j.preset,
+    video_codec: j.video_codec,
     duration_secs: j.duration_secs,
   }));
 }

@@ -93,6 +93,9 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     // si le nom côté front ≠ côté Rust, on retomberait sur "" / false / vec![].
     let j = fixture_job();
 
+    // Codec vidéo : la fixture porte la valeur par défaut explicite (le front l'envoie toujours).
+    assert_eq!(j.video_codec, "hevc");
+
     assert_eq!(j.color_primaries, "bt2020");
     assert_eq!(j.color_transfer, "smpte2084");
     assert_eq!(j.color_space, "bt2020nc");
@@ -177,6 +180,45 @@ fn legacy_job_without_source_action_never_touches_the_source() {
         &j.source_action, true, Some(rencodex::models::VerifyStatus::Ok), false, true,
     );
     assert_eq!(plan, rencodex::services::source_action::Plan::Nothing);
+}
+
+#[test]
+fn video_codec_is_in_the_contract_and_defaults_to_hevc() {
+    // Le champ est bien présent dans la fixture ET sérialisé par Rust.
+    let fx = fixture_value();
+    assert_eq!(fx["video_codec"], "hevc");
+    assert_eq!(serde_json::to_value(fixture_job()).unwrap()["video_codec"], "hevc");
+
+    // Ancienne file persistée / ancien front : sans `video_codec` → "hevc", pas d'erreur.
+    let mut v = fixture_value();
+    v.as_object_mut().unwrap().remove("video_codec");
+    let j: EncodeJob = serde_json::from_value(v).expect("video_codec est optionnel");
+    assert_eq!(j.video_codec, "hevc");
+
+    // Une valeur explicite traverse le contrat sans être écrasée.
+    let mut v = fixture_value();
+    v["video_codec"] = serde_json::json!("h264");
+    let j: EncodeJob = serde_json::from_value(v).unwrap();
+    assert_eq!(j.video_codec, "h264");
+}
+
+#[test]
+fn legacy_encoding_prefs_without_video_codec_fall_back_to_hevc() {
+    use rencodex::models::EncodingPrefs;
+    // Ancien préréglage : aucun champ `video_codec` (ni les autres champs récents).
+    let old: EncodingPrefs = serde_json::from_str(r#"{ "crf": 22, "preset": "p6", "video_mode": "encode" }"#)
+        .expect("un ancien préréglage doit rester lisible");
+    assert_eq!(old.video_codec, "hevc");
+    assert_eq!((old.crf, old.preset.as_str()), (22, "p6")); // le reste est inchangé
+
+    // Préréglage vide et valeur par défaut de la struct : même repli.
+    let empty: EncodingPrefs = serde_json::from_str("{}").unwrap();
+    assert_eq!(empty.video_codec, "hevc");
+    assert_eq!(EncodingPrefs::default().video_codec, "hevc");
+
+    // Une valeur explicite est conservée.
+    let h264: EncodingPrefs = serde_json::from_str(r#"{ "video_codec": "h264" }"#).unwrap();
+    assert_eq!(h264.video_codec, "h264");
 }
 
 #[test]

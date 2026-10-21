@@ -501,7 +501,6 @@
   }
   .page-root--horizontal .content-scroll :global(.sp) {
     width: 100%;
-    margin-inline: auto;
     box-sizing: border-box;
   }
 </style>

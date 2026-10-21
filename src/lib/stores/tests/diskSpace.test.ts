@@ -6,9 +6,9 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
 }));
 
-const { preflightDiskSpace, summarizeDiskReport, formatBytes, formatApproxDuration, describeBatchEstimate, estimateBatch } = await import("../encoding/diskSpace");
+const { preflightDiskSpace, summarizeDiskReport, formatBytes, formatApproxDuration, describeBatchEstimate, estimateBatch, diskJobsPayload } = await import("../encoding/diskSpace");
 
-import type { BatchEstimate, DiskCheckReport, VolumeReport } from "../encoding/diskSpace";
+import type { DiskCheckReport, VolumeReport } from "../encoding/diskSpace";
 import type { EncodeJob } from "../types";
 
 const GB = 1024 ** 3;
@@ -122,7 +122,22 @@ describe("preflightDiskSpace", () => {
 // ─── Aperçu du lot (panneau « Prêt ») ─────────────────────────────────────────
 
 describe("estimateBatch", () => {
-  const input = [{ size_mb: 1000, video_mode: "encode", crf: 28, preset: "p5", duration_secs: 3600 }];
+  const input = [{ size_mb: 1000, video_mode: "encode", crf: 28, preset: "p5", video_codec: "h264" as const, duration_secs: 3600 }];
+
+  it("transmet le codec de chaque job au backend (estimation filtrée par codec)", async () => {
+    invokeMock.mockReset();
+    invokeMock.mockResolvedValue({ source_bytes: 1, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
+    await estimateBatch(input);
+    const sent = invokeMock.mock.calls[0][1].jobs;
+    expect(sent[0].video_codec).toBe("h264");
+  });
+
+  it("le contrôle d'espace disque envoie aussi le codec du job", () => {
+    const payload = diskJobsPayload([
+      { input_path: "a.mkv", output_path: "b.mkv", video_mode: "encode", video_codec: "h264", crf: 22, preset: "p5", duration_secs: 60 },
+    ] as never);
+    expect(payload[0].video_codec).toBe("h264");
+  });
 
   it("n'appelle pas le backend pour un lot vide", async () => {
     invokeMock.mockReset();

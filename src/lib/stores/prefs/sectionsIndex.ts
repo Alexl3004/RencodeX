@@ -30,7 +30,8 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
   { tab: "presets", label: "Préréglages intégrés",   section: `${P} › Préréglages`, keywords: "profils qualité vitesse presets" },
   { tab: "presets", label: "Créer un préréglage",    section: `${P} › Préréglages`, anchor: "Préréglages", keywords: "nouveau dupliquer supprimer éditeur nom" },
-  { tab: "presets", label: "Mode vidéo du préréglage", section: `${P} › Préréglages`, anchor: "Mode vidéo", keywords: "encoder copier remux h265 hevc nvenc réencodage" },
+  { tab: "presets", label: "Mode vidéo du préréglage", section: `${P} › Préréglages`, anchor: "Mode vidéo", keywords: "encoder copier remux codec vidéo h265 hevc h264 avc nvenc réencodage" },
+  { tab: "presets", label: "Codec vidéo (H.265 / H.264)", section: `${P} › Préréglages`, anchor: "Codec", keywords: "codec vidéo h265 hevc h264 avc hevc_nvenc h264_nvenc 8 bits 10 bits compatibilité" },
   { tab: "presets", label: "Préserver Dolby Vision",   section: `${P} › Préréglages`, anchor: "Dolby Vision", keywords: "dv hdr hdr10 métadonnées" },
   { tab: "presets", label: "Bitrate audio (réencodage)", section: `${P} › Préréglages`, keywords: "débit kbps aac" },
   { tab: "presets", label: "Qualité vidéo (CRF)",    section: `${P} › Préréglages`, anchor: "Qualité vidéo", keywords: "crf cq constant quality" },
@@ -95,7 +96,7 @@ export const RENAMING_INDEX: RenamingEntry[] = [
   { tab: "format", label: "Résolution", section: `${R} › Format`, keywords: "1080p 720p casse majuscules minuscules" },
   { tab: "format", label: "Titre", section: `${R} › Format`, keywords: "casse majuscules minuscules" },
   { tab: "format", label: "Format saison / épisode", section: `${R} › Format`, anchor: "S/E format", keywords: "s01e01 1x01 numérotation" },
-  { tab: "format", label: "Codec vidéo", section: `${R} › Format`, keywords: "x265 h265 hevc h264 avc" },
+  { tab: "format", label: "Codec vidéo", section: `${R} › Format`, keywords: "codec x265 x264 h265 hevc h264 avc" },
   { tab: "format", label: "Séparateur de tags", section: `${R} › Format`, anchor: "Séparateur", keywords: "point espace tiret underscore" },
   { tab: "format", label: "Provider", section: `${R} › Format`, keywords: "amzn nf netflix plateforme source web" },
   { tab: "format", label: "Version japonaise", section: `${R} › Format`, anchor: "(Japanese ver.)", keywords: "japanese ver jap" },

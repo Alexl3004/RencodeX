@@ -21,7 +21,7 @@
 </section>
 
 <style>
-  .sp { max-width: 760px; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 24px; }
+  .sp { width: 100%; box-sizing: border-box; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 24px; }
   .sp-head { padding-bottom: 20px; border-bottom: 1px solid var(--color-border); }
   .sp-title { margin: 0 0 6px; font-size: var(--fs-lg); font-weight: 600; letter-spacing: -0.02em; color: var(--color-text); }
   .sp-desc { margin: 0; max-width: 560px; font-size: var(--fs-sm); line-height: 1.6; color: var(--color-subtext); }

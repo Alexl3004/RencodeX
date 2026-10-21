@@ -387,6 +387,10 @@ pub struct EncodeJob {
     pub crf:             u32,
     pub preset:          String,
     pub video_mode:      String,   // "encode" | "copy"
+    /// Codec vidéo cible : "hevc" (`hevc_nvenc`) | "h264" (`h264_nvenc`).
+    /// Absent d'un ancien job / d'une file persistée → "hevc" (comportement historique).
+    #[serde(default = "default_video_codec")]
+    pub video_codec:     String,
     /// Map stream_index → { action: "copy"|"reencode", target_codec: "aac"|"ac3"|"opus" }
     pub stream_audio_rules: HashMap<String, StreamAudioRule>,
     pub stream_subtitle_rules: HashMap<String, StreamSubtitleRule>,
@@ -692,6 +696,18 @@ pub struct AppConfig {
     /// true = l'utilisateur a arrêté le bot manuellement ; ne pas redémarrer au prochain lancement.
     #[serde(default)]
     pub discord_bot_stopped: bool,
+    /// ID Discord (snowflake) de l'utilisateur à mentionner. Vide = personne.
+    #[serde(default)]
+    pub discord_mention_user_id: String,
+    /// ID Discord (snowflake) du rôle à mentionner. Vide = aucun rôle.
+    #[serde(default)]
+    pub discord_mention_role_id: String,
+    /// Mentionner sur les notifications d'erreur.
+    #[serde(default)]
+    pub discord_mention_on_error: bool,
+    /// Mentionner sur le résumé de fin de file.
+    #[serde(default)]
+    pub discord_mention_on_summary: bool,
     /// Whitelist : ID Discord (snowflakes) autorisés à piloter le bot.
     /// Sérialisé en chaînes pour ne pas perdre de précision côté JS
     /// (un snowflake dépasse 2^53). Accepte aussi des nombres à la lecture.
@@ -768,6 +784,10 @@ impl Default for AppConfig {
             default_output_dir: String::new(),
             discord_custom_notes: HashMap::new(),
             discord_bot_stopped: false,
+            discord_mention_user_id: String::new(),
+            discord_mention_role_id: String::new(),
+            discord_mention_on_error: false,
+            discord_mention_on_summary: false,
             allowed_user_ids: Vec::new(),
             restrict_access: false,
         }
@@ -801,6 +821,9 @@ pub struct EncodingPrefs {
     pub team: String,
     #[serde(default = "default_video_mode")]
     pub video_mode: String,
+    /// "hevc" | "h264" — un ancien préréglage sans ce champ retombe sur "hevc".
+    #[serde(default = "default_video_codec")]
+    pub video_codec: String,
     #[serde(default = "default_audio_mode")]
     pub audio_mode: String,
     /// Map codec source → { action, targetCodec } — sérialisé depuis le frontend
@@ -971,6 +994,7 @@ fn default_tag_order() -> Vec<String> {
     ].into_iter().map(String::from).collect()
 }
 fn default_video_mode() -> String { "encode".to_string() }
+fn default_video_codec() -> String { "hevc".to_string() }
 fn default_audio_mode() -> String { "reencode".to_string() }
 fn default_audio_bitrate() -> u32 { 192 }
 fn default_aq_strength() -> u32 { 8 }
@@ -1017,6 +1041,7 @@ impl Default for EncodingPrefs {
             tag_order: default_tag_order(),
             team: String::new(),
             video_mode: default_video_mode(),
+            video_codec: default_video_codec(),
             audio_mode: default_audio_mode(),
             audio_codec_rules: std::collections::HashMap::new(),
             subtitle_codec_rules: std::collections::HashMap::new(),
@@ -1108,6 +1133,9 @@ pub struct EncodeSession {
     #[serde(default)] pub ratio_pct: f64,
     #[serde(default)] pub saved_mb:  f64,
     #[serde(default)] pub encode_secs: f64,
+    /// Codec de la session : "hevc" | "h264" | "mixed" (préréglages par fichier différents).
+    /// Absent d'un ancien `stats.json` / d'une ancienne session → "hevc" (comportement historique).
+    #[serde(default = "default_video_codec")] pub video_codec: String,
     /// Métrique de qualité de la session (`"vmaf"` | `"ssim"`), `None` = non calculée.
     #[serde(default, skip_serializing_if = "Option::is_none")] pub quality_metric: Option<String>,
     /// Score moyen de la session, `None` = non calculé.
@@ -1136,6 +1164,9 @@ pub struct EncodedFileRow {
     pub crf: i32,
     pub preset: String,
     pub video_mode: String,
+    /// "hevc" | "h264" ; "hevc" pour les fichiers encodés avant l'ajout de la colonne.
+    #[serde(default = "default_video_codec")]
+    pub video_codec: String,
     /// `None` pour les fichiers encodés sans calcul de qualité (ou avant l'ajout de la colonne).
     #[serde(default)]
     pub quality_metric: Option<String>,

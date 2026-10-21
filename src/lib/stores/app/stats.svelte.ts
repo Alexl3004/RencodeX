@@ -17,6 +17,8 @@ interface EncodeSession {
   ratio_pct:   number;
   saved_mb:    number;
   encode_secs: number;
+  /** Codec de la session (« mixed » = préréglages par fichier différents) ; absent = « hevc » (anciennes sessions). */
+  video_codec?: "hevc" | "h264" | "mixed";
   /** Score de qualité moyen de la session ; absents si aucun fichier n'a été noté. */
   quality_metric?: "vmaf" | "ssim";
   quality_score?:  number;
@@ -158,7 +160,7 @@ function createStats() {
 
   // ── Encodage ─────────────────────────────────────────────────────────────
 
-  async function recordSummary(summary: EncodeSummary) {
+  async function recordSummary(summary: EncodeSummary, videoCodec: EncodeSession["video_codec"] = "hevc") {
     const okFiles = summary.files.filter(f => f.status === "ok" && f.original_mb > 0);
 
     totalLaunched += summary.files.length;
@@ -193,6 +195,7 @@ function createStats() {
         ratio_pct:   sessionRatio,
         saved_mb:    Math.max(0, sessionOriginalMb - sessionEncodedMb),
         encode_secs: summary.total_secs,
+        video_codec: videoCodec,
         // Clés ajoutées seulement si un score existe : la session reste identique à avant sinon.
         ...(summary.quality_metric && typeof summary.quality_score === "number"
           ? { quality_metric: summary.quality_metric, quality_score: summary.quality_score }

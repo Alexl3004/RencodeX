@@ -1,9 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  pickContentProfile, pickPreset, sanitizeContentProfiles, profilesFromLegacyRules, defaultContentProfiles,
-  stripLegacyKindRules,
-} from "../encoding/contentProfiles";
-import { defaultAutoRules, sanitizeAutoRules } from "../encoding/autoPreset";
+import { pickContentProfile, pickPreset, profilesFromLegacyRules } from "../encoding/contentProfiles";
+import { defaultAutoRules } from "../encoding/autoPreset";
 import type { StreamInfo } from "../types";
 
 const presets = [{ id: "quality" }, { id: "remux" }, { id: "fast" }];

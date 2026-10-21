@@ -143,6 +143,16 @@ pub static REMAINING: AtomicU64 = AtomicU64::new(0);
 pub static FILE_INDEX: AtomicUsize = AtomicUsize::new(0);
 /// Nombre total de fichiers dans la file.
 pub static FILE_TOTAL: AtomicUsize = AtomicUsize::new(0);
+/// Taille cumulée (Mo) des sources des fichiers déjà encodés avec succès, encodée en bits IEEE 754.
+pub static DONE_ORIGINAL_MB: AtomicU64 = AtomicU64::new(0);
+/// Taille cumulée (Mo) des sorties des fichiers déjà encodés avec succès, encodée en bits IEEE 754.
+pub static DONE_ENCODED_MB: AtomicU64 = AtomicU64::new(0);
+
+/// Ajoute un fichier réussi aux totaux cumulés de la session (une seule écriture par fichier).
+pub fn add_done_sizes(original_mb: f64, encoded_mb: f64) {
+    store_f64(&DONE_ORIGINAL_MB, load_f64(&DONE_ORIGINAL_MB) + original_mb);
+    store_f64(&DONE_ENCODED_MB, load_f64(&DONE_ENCODED_MB) + encoded_mb);
+}
 
 // ─── État du bot Discord ──────────────────────────────────────────────────────
 
@@ -312,6 +322,10 @@ pub struct EncoderSnapshot {
     /// Secondes écoulées depuis le début de la session (`start_time.elapsed()`).
     /// Vaut 0 si aucun encodage n'est en cours.
     pub elapsed_secs: u64,
+    /// Taille cumulée des sources des fichiers déjà encodés avec succès (Mo).
+    pub done_original_mb: f64,
+    /// Taille cumulée des sorties de ces mêmes fichiers (Mo).
+    pub done_encoded_mb: f64,
 }
 
 /// Construit un `EncoderSnapshot` en lisant d'abord les atomiques (sans lock),
@@ -342,6 +356,8 @@ pub fn snapshot() -> EncoderSnapshot {
         current_out:  meta.current_out.clone(),
         queue_names:  meta.queue_names.clone(),
         elapsed_secs,
+        done_original_mb: load_f64(&DONE_ORIGINAL_MB),
+        done_encoded_mb: load_f64(&DONE_ENCODED_MB),
     }
 }
 
@@ -361,6 +377,8 @@ pub fn reset_encoder_state() {
     store_f64(&PERCENT, 0.0);
     store_f64(&SPEED, 0.0);
     store_f64(&REMAINING, 0.0);
+    store_f64(&DONE_ORIGINAL_MB, 0.0);
+    store_f64(&DONE_ENCODED_MB, 0.0);
     FILE_INDEX.store(0, Ordering::Relaxed);
     FILE_TOTAL.store(0, Ordering::Relaxed);
     {

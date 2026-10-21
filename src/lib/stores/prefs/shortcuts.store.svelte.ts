@@ -42,6 +42,7 @@ export type ShortcutId =
   | "file-open-output"
   | "file-expand"
   | "file-chapter-add"
+  | "file-config"
   | "file-chapter-import"
   | "file-chapter-export";
 
@@ -80,14 +81,16 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "goto-tab-5",      group: "Navigation", description: "Aller à l'onglet Logs",                      binding: { ctrl: true, key: "5" } },
   { id: "goto-tab-6",      group: "Navigation", description: "Aller à l'onglet Paramètres",                binding: { ctrl: true, key: "6" } },
   // Actions sur le fichier focalisé de la liste (anciennes touches fixes I / A / R / M).
-  { id: "file-info",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir les infos du fichier",          binding: { key: "i" } },
-  { id: "file-thumbnail", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir l'aperçu (thumbnail)",          binding: { key: "a" } },
-  { id: "file-ffmpeg",    group: "Sélection clavier (liste de fichiers)", description: "Afficher la commande FFmpeg",          binding: { key: "f" } },
+  { id: "file-info",      group: "Inspecteur", description: "Ouvrir l'onglet Infos",          binding: { key: "i" } },
+  { id: "file-thumbnail", group: "Inspecteur", description: "Ouvrir l'onglet Aperçu",          binding: { key: "a" } },
+  { id: "file-ffmpeg",    group: "Inspecteur", description: "Ouvrir l'onglet Commande",          binding: { key: "f" } },
   { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer le fichier (fenêtre)",         binding: { key: "r" } },
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
-  { id: "file-expand",    group: "Sélection clavier (liste de fichiers)", description: "Déplier / replier les pistes de la ligne",             binding: { key: "p" } },
-  // Chapitres du fichier focalisé : déplient son panneau de pistes puis agissent dessus.
-  { id: "file-chapter-add",    group: "Sélection clavier (liste de fichiers)", description: "Ajouter un chapitre (timecode précis)",        binding: { key: "c" } },
+  { id: "file-expand",    group: "Inspecteur", description: "Ouvrir l'onglet Pistes",             binding: { key: "p" } },
+  // Onglets de l'inspecteur (E2). L'id « file-chapter-add » est conservé (réglages utilisateur déjà enregistrés).
+  { id: "file-chapter-add",    group: "Inspecteur", description: "Ouvrir l'onglet Chapitre",        binding: { key: "c" } },
+  { id: "file-config",         group: "Inspecteur", description: "Ouvrir l'onglet Configuration",   binding: { key: "s" } },
+  // Chapitres du fichier focalisé : import / export (inchangés en E2).
   { id: "file-chapter-import", group: "Sélection clavier (liste de fichiers)", description: "Importer les chapitres depuis un fichier texte", binding: { shift: true, key: "i" } },
   { id: "file-chapter-export", group: "Sélection clavier (liste de fichiers)", description: "Exporter les chapitres vers un fichier texte",   binding: { shift: true, key: "e" } },
   // Actions d'ÉTAT : les mêmes que l'en-tête du menu clic droit, sur le fichier focalisé — ou sur

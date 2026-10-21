@@ -71,6 +71,7 @@
 
   $effect(() => {
     const raw = testInput.trim();
+    const videoCodec = encoder.videoCodec;   // lu hors du timer : le nom suggéré suit le codec choisi
     if (!raw) {
       testCleaned = null;
       testError = "";
@@ -84,6 +85,7 @@
         raw,
         audioLangs: [],
         subLangs: [],
+        videoCodec,
       })
         .then((r) => {
           if (seq !== testSeq) return;

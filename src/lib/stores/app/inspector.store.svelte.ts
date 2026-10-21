@@ -1,0 +1,142 @@
+// inspector.store.svelte.ts
+// État de l'inspecteur (panneau de droite) : cibles, onglet actif, largeur, fichier focalisé.
+// Lecture : InspectorPanel et ses onglets · Écriture : FileTable (focus), séparateur (largeur),
+// liste d'onglets (onglet actif).
+//
+// - `focusedPath` : le « curseur » clavier, auparavant local à FileTable.svelte. Il est remonté
+//   ici pour que l'inspecteur suive le fichier focalisé. (Le câblage de FileTable = lot A1.)
+// - `targets` : union selectedForEncoding ∪ selectedForState si une sélection existe, sinon
+//   le fichier focalisé. JAMAIS selectedForExtraction. Logique dans inspectorModel (pure, testée).
+// - `activeTab` : non persisté ; démarre sur « pistes » (DEFAULT_INSPECTOR_TAB) à chaque lancement.
+// - `width` : globale, persistée via inspectorPrefs (localStorage).
+
+import { tick } from "svelte";
+import { panelDomId } from "../../ui/tabsModel";
+import { filesStore } from "../files/files.store.svelte";
+import {
+  DEFAULT_INSPECTOR_TAB, computeInspectorTargets, inspectorMode, isInspectorTab,
+  type InspectorMode, type InspectorTab,
+} from "../../inspector/inspectorModel";
+import {
+  clampInspectorWidth, loadInspectorPrefs, resolveInspectorWidth,
+  saveInspectorPrefs, type InspectorPrefs,
+} from "../../inspector/inspectorPrefs";
+
+/** Id DOM du préfixe des onglets de l'inspecteur (doit rester celui d'InspectorPanel). */
+const INSPECTOR_ID_PREFIX = "inspector";
+/** Éléments focalisables au clavier (hors tabindex négatif, hors désactivés). */
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Largeur de fenêtre supposée tant que la page n'a rien déclaré (défaut Tauri : 1366). */
+const ASSUMED_VIEWPORT = 1366;
+
+export class InspectorStore {
+  /** Fichier focalisé dans la table (clavier / dernier clic). */
+  focusedPath = $state<string | null>(null);
+  /** Onglet actif — mémoire du lancement uniquement. */
+  activeTab = $state<InspectorTab>(DEFAULT_INSPECTOR_TAB);
+  /**
+   * Piste (index de flux) sur laquelle l'onglet Pistes doit se concentrer, posée par un clic sur un
+   * avertissement (onglet Infos). `null` = aucun filtre. B1 ne fait que POSER ce filtre : l'onglet
+   * Pistes (TrackPanel, tel quel) ne le lit pas encore — branchement prévu en B2.
+   */
+  trackFilter = $state<number | null>(null);
+  /** Largeur de la fenêtre (px), déclarée par la page ; sert aux seuils 360 / 460. */
+  viewportWidth = $state<number>(ASSUMED_VIEWPORT);
+
+  #prefs = $state<InspectorPrefs>(loadInspectorPrefs());
+
+  /** Cibles : chemins dans l'ordre de la file, sans doublon, sans fichier supprimé. */
+  targets = $derived(
+    computeInspectorTargets({
+      selectedForEncoding: filesStore.selectedForEncoding,
+      selectedForState: filesStore.selectedForState,
+      focusedPath: this.focusedPath,
+      order: filesStore.files.map((f) => f.path),
+    }),
+  );
+
+  /** vide / mono (1 cible) / multi (≥ 2). */
+  mode: InspectorMode = $derived(inspectorMode(this.targets));
+
+  /** Largeur effective (px) : réglage utilisateur borné, sinon défaut selon la fenêtre. */
+  width = $derived(resolveInspectorWidth(this.#prefs, this.viewportWidth));
+
+  setFocusedPath(path: string | null) {
+    this.focusedPath = path;
+  }
+
+  /**
+   * Réduit les cibles à UN fichier (« Éditer ce fichier » de la vue multi de l'onglet Pistes).
+   * `targets` est DÉRIVÉ (sélection ∪ fichier focalisé) : seule voie pour la réduire = vider la
+   * sélection de la table puis focaliser le fichier. Effet de bord assumé : les cases cochées de
+   * la table sont décochées. La sélection d'extraction n'est pas touchée. Chemin inconnu : ignoré.
+   */
+  focusSingle(path: string) {
+    if (!filesStore.files.some((f) => f.path === path)) return;
+    filesStore.clearEncodeSelection();
+    this.focusedPath = path;
+  }
+
+  /** Onglet inconnu : ignoré. */
+  setActiveTab(tab: InspectorTab) {
+    if (isInspectorTab(tab)) this.activeTab = tab;
+  }
+
+  /**
+   * Active l'onglet PUIS, si le focus est dans la table, dans l'inspecteur ou nulle part (corps de la page,
+   * ex. après la palette de commandes), le déplace dans le contenu : premier élément focalisable, sinon le
+   * panneau lui-même (tabindex -1 posé au besoin). Focus ailleurs (barre d'outils, champ…) : l'onglet change,
+   * le focus ne bouge pas. Déjà dans le panneau de cet onglet : rien à faire (pas de bascule).
+   * `setActiveTab` n'est pas modifié.
+   */
+  async focusTab(tab: InspectorTab) {
+    if (!isInspectorTab(tab)) return;
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    const inZone =
+      !active || active === document.body ||
+      !!active.closest('table, aside[aria-label="Inspecteur"]');
+    this.setActiveTab(tab);
+    if (!inZone) return;
+    await tick();
+    const panel = document.getElementById(panelDomId(INSPECTOR_ID_PREFIX, tab));
+    if (!panel || panel.contains(document.activeElement)) return;
+    const first = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
+      (el) => el.getClientRects().length > 0,
+    );
+    if (first) { first.focus(); return; }
+    if (!panel.hasAttribute("tabindex")) panel.setAttribute("tabindex", "-1");
+    panel.focus();
+  }
+
+  /** Bascule sur l'onglet Pistes, filtré sur une piste (index de flux) ; sans argument, sans filtre. */
+  showTracks(trackIndex: number | null = null) {
+    this.trackFilter = trackIndex;
+    this.activeTab = "pistes";
+  }
+
+  /** Efface le filtre de piste (fermeture du filtre, changement de cibles…). */
+  clearTrackFilter() {
+    this.trackFilter = null;
+  }
+
+  setViewportWidth(px: number) {
+    if (Number.isFinite(px) && px > 0) this.viewportWidth = px;
+  }
+
+  /** Largeur choisie au séparateur : bornée pour la fenêtre courante, persistée. */
+  setWidth(px: number) {
+    this.#prefs = { width: clampInspectorWidth(px, this.viewportWidth) };
+    saveInspectorPrefs(this.#prefs);
+  }
+
+  /** Revient au défaut (460 / 360 selon la fenêtre). */
+  resetWidth() {
+    this.#prefs = { width: null };
+    saveInspectorPrefs(this.#prefs);
+  }
+}
+
+export const inspector = new InspectorStore();
+

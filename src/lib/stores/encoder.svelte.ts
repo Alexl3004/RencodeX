@@ -173,8 +173,9 @@ function createEncoder() {
   // ─── Helpers nommage ──────────────────────────────────────────────────────
 
   function getDisplayName(file: AppFile): string {
-    const fileVideoMode = prefs.settingsFor(file.preset_id).videoMode;   // préréglage propre au fichier, sinon global
-    const codecTag = computeVideoCodecTag(file.streams, fileVideoMode, prefs.codecFormat);
+    const fileSettings  = prefs.settingsFor(file.preset_id);   // préréglage propre au fichier, sinon global
+    const fileVideoMode = fileSettings.videoMode;
+    const codecTag = computeVideoCodecTag(file.streams, fileVideoMode, prefs.codecFormat, fileSettings.videoCodec);
     return applySeFormat(file, prefs.seasonEpisodeFormat, prefs.tagOrder, prefs.team, {
       disabledTags:    prefs.disabledTags,
       resolutionCase:  prefs.resolutionCase,
@@ -187,6 +188,7 @@ function createEncoder() {
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
       videoMode:       fileVideoMode,
+      videoCodec:      fileSettings.videoCodec,
       episodeFormat:   prefs.episodeFormat,
     } satisfies NamingOptions, {
       enabled:   prefs.useTemplate,
@@ -541,7 +543,7 @@ function createEncoder() {
     /** Ré-encode un fichier déjà encodé avec un autre CRF / préréglage (rapport de vérification). */
     reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeFile(outputDir, path, opts),
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),
-    previewJobs:              () => encodingStore.previewJobs(outputDir),
+    previewJobs:              (paths?: readonly string[]) => encodingStore.previewJobs(outputDir, paths),
     cancelEncoding:           () => encodingStore.cancelEncoding(),
     pauseEncoding:            () => encodingStore.pauseEncoding(),
     resumeEncoding:           () => encodingStore.resumeEncoding(),
@@ -579,6 +581,7 @@ function createEncoder() {
     get preserveDv()           { return prefs.preserveDv; },
     get onOutputExists()       { return prefs.onOutputExists; },
     get videoMode()            { return prefs.videoMode; },
+    get videoCodec()           { return prefs.videoCodec; },
     get audioCodecRules()      { return prefs.audioCodecRules; },
     get subtitleCodecRules()   { return prefs.subtitleCodecRules; },
     get audioBitrate()         { return prefs.audioBitrate; },
@@ -696,6 +699,7 @@ function createEncoder() {
     setPreserveDv:           prefs.setPreserveDv,
     setOnOutputExists:       prefs.setOnOutputExists,
     setVideoMode:            prefs.setVideoMode,
+    setVideoCodec:           prefs.setVideoCodec,
     setAudioCodecRule:       prefs.setAudioCodecRule,
     setSubtitleCodecRule:    prefs.setSubtitleCodecRule,
     setAudioBitrate:         prefs.setAudioBitrate,

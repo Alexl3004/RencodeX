@@ -13,6 +13,7 @@ export interface EncodedFileRow {
   crf:         number;   // 0 sur les anciennes lignes
   preset:      string;   // "" sur les anciennes lignes
   video_mode:  string;   // "encode" | "copy" | "" (anciennes lignes)
+  video_codec?: string;  // "hevc" | "h264" ; absent / vide = "hevc" (lignes d'avant la colonne)
   quality_metric?: string | null; // "vmaf" | "ssim" | null (non calculé / anciennes lignes)
   quality_score?:  number | null; // VMAF 0–100, SSIM 0–1 ; null si non calculé
 }
@@ -38,18 +39,23 @@ export function formatSpeed(x: number | null): string {
   return `${x >= 10 ? x.toFixed(0) : x.toFixed(2).replace(/\.?0+$/, "")}×`;
 }
 
-/** Libellé court des réglages d'une ligne : « CRF 28 · SLOW », « Copie », « Non enregistré ». */
-export function settingsLabel(r: Pick<EncodedFileRow, "video_mode" | "crf" | "preset">): string {
-  if (r.video_mode === "") return "Non enregistré";
-  if (r.video_mode === "copy") return "Copie";
-  return `CRF ${r.crf} · ${r.preset.toUpperCase()}`;
+/** Codec d'une ligne : « h264 » ou « hevc » (champ absent, vide ou inconnu → « hevc », comme en base). */
+export function rowCodec(r: Pick<EncodedFileRow, "video_codec">): "hevc" | "h264" {
+  return r.video_codec?.trim().toLowerCase() === "h264" ? "h264" : "hevc";
 }
 
-/** Clé de regroupement : les fichiers en copie ignorent crf/preset (sans effet). */
-export function settingsKey(r: Pick<EncodedFileRow, "video_mode" | "crf" | "preset">): string {
+/** Libellé court des réglages d'une ligne : « HEVC · CRF 28 · SLOW », « Copie », « Non enregistré ». */
+export function settingsLabel(r: Pick<EncodedFileRow, "video_mode" | "crf" | "preset" | "video_codec">): string {
+  if (r.video_mode === "") return "Non enregistré";
+  if (r.video_mode === "copy") return "Copie";
+  return `${rowCodec(r) === "h264" ? "H.264" : "HEVC"} · CRF ${r.crf} · ${r.preset.toUpperCase()}`;
+}
+
+/** Clé de regroupement : codec + CRF + preset ; les fichiers en copie ignorent ces trois (sans effet). */
+export function settingsKey(r: Pick<EncodedFileRow, "video_mode" | "crf" | "preset" | "video_codec">): string {
   if (r.video_mode === "") return "legacy";
   if (r.video_mode === "copy") return "copy";
-  return `encode|${r.crf}|${r.preset}`;
+  return `encode|${rowCodec(r)}|${r.crf}|${r.preset}`;
 }
 
 export interface SettingsGroup {
@@ -138,6 +144,17 @@ export function summarize(rows: EncodedFileRow[], minFiles = 2): FilesSummary {
 }
 
 /** Filtre par mode et par fragment de nom (insensible à la casse). */
+export type CodecFilter = "all" | "hevc" | "h264";
+
+/**
+ * Lignes d'un codec donné. Une ligne en copie n'a pas été ré-encodée : elle n'appartient à aucun
+ * codec et n'est donc gardée que pour « all » (sinon elle fausserait les cumuls et les records).
+ */
+export function filterByCodec(rows: EncodedFileRow[], codec: CodecFilter): EncodedFileRow[] {
+  if (codec === "all") return rows;
+  return rows.filter((r) => r.video_mode !== "copy" && rowCodec(r) === codec);
+}
+
 export function filterRows(rows: EncodedFileRow[], mode: ModeFilter, query: string): EncodedFileRow[] {
   const q = query.trim().toLowerCase();
   return rows.filter(
@@ -163,7 +180,7 @@ export interface SublineField {
 }
 
 export const SUBLINE_FIELDS: readonly SublineField[] = [
-  { id: "settings",        label: "Réglage",            example: "CRF 28 · SLOW" },
+  { id: "settings",        label: "Réglage",            example: "HEVC · CRF 28 · SLOW" },
   { id: "mode",            label: "Mode vidéo",         example: "Encodage / Copie" },
   { id: "date",            label: "Date d'encodage",    example: "17/10 18:43" },
   { id: "encode_time",     label: "Temps d'encodage",   example: "12m 04s" },

@@ -1,5 +1,6 @@
-// tablePrefs.ts — mémorise le tri et les largeurs de colonnes du tableau
-// (localStorage, valeurs validées : une valeur corrompue retombe sur le défaut).
+// tablePrefs.ts — mémorise le tri du tableau (localStorage, valeurs validées : une valeur
+// corrompue retombe sur le défaut). Les largeurs / visibilité / ordre des colonnes ne sont plus
+// ici : voir `columnsPrefs.ts` (clé v2). Un ancien `colWidths` (%) est simplement ignoré.
 //
 // Les filtres (statut, codec, résolution, préréglage, recherche) ne sont volontairement
 // PAS écrits ici : la liste de fichiers restaurée au lancement n'est pas forcément
@@ -8,16 +9,14 @@
 // d'onglet pendant la session.
 
 import type { SortKey, SortState } from "./sortFilter";
-import {
-  defaultColWidths, sanitizeColWidths, widthsFromLegacyName, type ColWidths,
-} from "./columnWidths";
+import { COLUMNS } from "./columns";
 
 const KEY = "rencodex.fileTable.v1";
-const SORT_KEYS: readonly SortKey[] = ["name", "size", "duration", "status", "preset"];
+// Anciennes clés de tri (« duration », « preset ») : absentes, donc retombent sur « pas de tri ».
+const SORT_KEYS: readonly SortKey[] = COLUMNS.filter((c) => c.sortable).map((c) => c.id);
 
 export interface TablePrefs {
   sort: SortState;
-  colWidths: ColWidths;
 }
 
 type ReadStorage = Pick<Storage, "getItem">;
@@ -26,12 +25,12 @@ type WriteStorage = Pick<Storage, "setItem">;
 const browserStorage = (): Storage | null => (typeof localStorage !== "undefined" ? localStorage : null);
 
 export function defaultTablePrefs(): TablePrefs {
-  return { sort: { key: null, dir: "asc" }, colWidths: defaultColWidths() };
+  return { sort: { key: null, dir: "asc" } };
 }
 
 /**
  * Valide des préférences lues du stockage ou d'un fichier d'import : toute valeur
- * invalide retombe sur le défaut. Accepte l'ancien format (`colNameWidth` seul).
+ * invalide retombe sur le défaut. Les champs de largeur de l'ancien format sont ignorés.
  */
 export function sanitizeTablePrefs(o: any): TablePrefs {
   const out = defaultTablePrefs();
@@ -39,11 +38,6 @@ export function sanitizeTablePrefs(o: any): TablePrefs {
   {
     if (o?.sort && SORT_KEYS.includes(o.sort.key)) {
       out.sort = { key: o.sort.key, dir: o.sort.dir === "desc" ? "desc" : "asc" };
-    }
-    if (o?.colWidths && typeof o.colWidths === "object") {
-      out.colWidths = sanitizeColWidths(o.colWidths);
-    } else if (typeof o?.colNameWidth === "number" && Number.isFinite(o.colNameWidth)) {
-      out.colWidths = widthsFromLegacyName(o.colNameWidth); // format antérieur
     }
   }
   return out;

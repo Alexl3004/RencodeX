@@ -10,6 +10,8 @@ pub struct Model {
     pub ratio_pct: f64,
     pub saved_mb: f64,
     pub encode_secs: f64,
+    /// "hevc" | "h264" | "mixed" ; "hevc" pour les sessions d'avant l'ajout de la colonne.
+    pub video_codec: String,
     pub quality_metric: Option<String>,
     pub quality_score: Option<f32>,
 }

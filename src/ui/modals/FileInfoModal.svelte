@@ -2,6 +2,7 @@
   import type { AppFile, StreamExtra } from "$lib/stores/types";
   import { formatDuration, LANG_NAMES } from "$lib/stores/naming";
   import { formatSize } from "$lib/utils";
+  import { formatBitrate, videoCodecLabel } from "$lib/inspector/infosModel";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { Modal } from "$components/base";
   import { computeCopyHint, computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
@@ -38,6 +39,7 @@
 
   // Mode vidéo effectif de ce fichier (préréglage propre, sinon réglages globaux).
   let fileVideoMode = $derived(encoder.settingsFor(file.preset_id).videoMode);
+  let fileVideoCodec = $derived(encoder.settingsFor(file.preset_id).videoCodec);
 
   // ── Helpers ──────────────────────────────────────────────────────────────
   function langLabel(code: string): string {
@@ -53,33 +55,8 @@
   }
 
   // ── Détails techniques (ffprobe) ─────────────────────────────────────────
-  const VIDEO_CODEC_NAMES: Record<string, string> = {
-    av1: "AV1",
-    hevc: "HEVC (H.265)",
-    h265: "HEVC (H.265)",
-    h264: "AVC (H.264)",
-    vp9: "VP9",
-    vp8: "VP8",
-    mpeg2video: "MPEG-2",
-    mpeg4: "MPEG-4",
-    vc1: "VC-1",
-    wmv3: "WMV",
-  };
-
-  function videoCodecLabel(name: string | undefined): string {
-    if (!name) return "?";
-    return VIDEO_CODEC_NAMES[name.toLowerCase()] ?? name.toUpperCase();
-  }
-
   function extraOf(index: number): StreamExtra | undefined {
     return file.stream_extras?.find((e) => e.index === index);
-  }
-
-  /** « 3,52 Mb/s » / « 640 kb/s » */
-  function formatBitrate(bps: number | null | undefined): string {
-    if (!bps || bps <= 0) return "";
-    if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(2).replace(".", ",")} Mb/s`;
-    return `${Math.round(bps / 1000)} kb/s`;
   }
 
   /** Niveau ffprobe → notation habituelle (4.0, 5.1…), selon le codec. */
@@ -236,7 +213,7 @@
   // le bandeau ; il est vide si le codec est désactivé, hors portée « faible débit », ou bandeau coupé.
   let copyHint = $derived(computeCopyHint(file));
   let copyAlert = $derived(
-    appearance.codecAlert.infoBanner ? computeCopyAlert(file, appearance.codecAlert) : NO_COPY_HINT,
+    appearance.codecAlert.infoBanner ? computeCopyAlert(file, appearance.codecAlert, fileVideoCodec) : NO_COPY_HINT,
   );
 
   let containerLine = $derived(file.container ?? "");
@@ -317,7 +294,7 @@
         <div class="codec-banner codec-banner--warn" role="alert">
           <TriangleAlert class="w-4 h-4 shrink-0" />
           <div class="codec-banner-text">
-            <strong>{copyAlert.codec} à faible débit — copie recommandée</strong>
+            <strong>{copyAlert.codec}{fileVideoCodec === "h264" ? " réencodé en H.264" : " à faible débit"} — copie recommandée</strong>
             <span>{copyAlert.reason}</span>
             <span class="codec-banner-sub">
               {formatBitrate(copyAlert.bitrate)}{copyAlert.bpp != null ? ` · ${copyAlert.bpp.toFixed(3)} bit/px` : ""}

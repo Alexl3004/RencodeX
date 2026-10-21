@@ -1,0 +1,144 @@
+<!--
+  CommandeTab — onglet « Commande » de l'inspecteur.
+  v1 : COPIER + EXPORTER .bat uniquement (pas d'édition). Mono : une commande ; multi : à plat, nom du
+  fichier source au-dessus de chaque commande, « Tout copier » / « Tout exporter .bat ».
+  Source : encoder.previewFfmpegCommand (asynchrone, commande Tauri existante) via commandModel.
+  Multi (C2) : « Tout copier » = blocs « # nom » + commande ; « Tout exporter .bat » = REM + commande ;
+  un fichier en erreur y est remplacé par « … — erreur » (voir commandModel).
+  Affichage : par fichier, une section repliable « Commande » découpée en familles (Entrée, Mappage, Vidéo,
+  Audio, Sous-titres, Métadonnées, Sortie), chacune repliable. La copie et le .bat utilisent la version une ligne.
+-->
+<script lang="ts">
+  import { Check, Copy, Download, TriangleAlert } from "@lucide/svelte";
+  import { Button } from "$components/base";
+  import { encoder } from "$lib/stores/encoder.svelte";
+  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { saveBatFile } from "$lib/inspector/batExport";
+  import {
+    batFilename, commandSections, commandsToBatch, commandsToPlainText, exportAsBat, usableCommands, type CommandEntry,
+  } from "$lib/inspector/commandModel";
+  import CommandeSection from "./CommandeSection.svelte";
+
+  let entries = $state<CommandEntry[]>([]);
+  let loading = $state(false);
+  let seq = 0;
+
+  // Régénère quand les cibles changent OU quand les réglages effectifs d'une cible changent
+  // (lecture de settingsFor dans l'effet = abonnement). L'onglet est aussi remonté à chaque retour
+  // dessus, donc toujours frais à l'ouverture. `seq` écarte les réponses périmées.
+  $effect(() => {
+    const byPath = new Map(encoder.files.map((f) => [f.path, f]));
+    const files = inspector.targets.map((p) => byPath.get(p)).filter((f) => !!f);
+    for (const f of files) void JSON.stringify(encoder.settingsFor(f.preset_id));
+
+    const mine = ++seq;
+    loading = true;
+    commandsToBatch(files, encoder.previewFfmpegCommand).then((res) => {
+      if (mine !== seq) return;
+      entries = res;
+      loading = false;
+    });
+  });
+
+  let multi = $derived(entries.length > 1);
+
+  // Sections repliées : mémorisées par clé (« chemin » pour un fichier, « chemin|famille » pour une famille).
+  // Défaut : fichiers dépliés si ≤ 3, familles dépliées.
+  let toggled = $state<Set<string>>(new Set());
+  let lastKey = "";
+  $effect(() => {
+    const k = inspector.targets.join("\u0000");
+    if (k === lastKey) return;
+    lastKey = k;
+    toggled = new Set();
+  });
+  const fileOpenByDefault = $derived(entries.length <= 3);
+  const fileOpen = (path: string) => fileOpenByDefault !== toggled.has(path);
+  const famOpen = (key: string) => !toggled.has(key);
+  function flip(key: string) {
+    const next = new Set(toggled);
+    if (!next.delete(key)) next.add(key);
+    toggled = next;
+  }
+  let usable = $derived(usableCommands(entries));
+
+  let copied = $state(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  async function copyAll() {
+    try {
+      await navigator.clipboard.writeText(commandsToPlainText(entries));
+      copied = true;
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copied = false), 1200);
+    } catch {
+      // presse-papiers indisponible — ignoré silencieusement
+    }
+  }
+
+  let exporting = $state(false);
+  async function exportBat() {
+    exporting = true;
+    try {
+      await saveBatFile(exportAsBat(entries), batFilename(entries));
+    } finally {
+      exporting = false;
+    }
+  }
+</script>
+
+{#snippet block(e: CommandEntry)}
+  {#if e.error}
+    <p class="flex items-start gap-1 text-meta text-danger"><TriangleAlert class="w-3 h-3 shrink-0" /> {e.error}</p>
+  {:else}
+    {#if e.warning}
+      <p class="mb-2 flex items-start gap-1 text-meta text-warning"><TriangleAlert class="w-3 h-3 shrink-0" /> {e.warning}</p>
+    {/if}
+    {#each commandSections(e.multiline || e.command) as sec (sec.id)}
+      {@const key = `${e.path}|${sec.id}`}
+      <div class="fam">
+        <CommandeSection title={sec.label} count={sec.lines.length} open={famOpen(key)} onToggle={() => flip(key)}>
+          <pre class="code">{sec.lines.join("\n")}</pre>
+        </CommandeSection>
+      </div>
+    {/each}
+  {/if}
+{/snippet}
+
+{#if entries.length > 0}
+  <div class="bar">
+    <Button size="sm" variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
+      title={multi ? "Copier toutes les commandes (une par ligne)" : "Copier la commande sur une seule ligne"}>
+      {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> {multi ? "Tout copier" : "Copier"}{/if}
+    </Button>
+    <Button size="sm" variant="secondary" onclick={exportBat} disabled={loading || exporting || usable.length === 0}
+      title="Enregistrer un script .bat Windows">
+      <Download class="w-3 h-3" /> {multi ? "Tout exporter .bat" : "Exporter .bat"}
+    </Button>
+  </div>
+
+  {#each entries as e (e.path)}
+    {#if multi}
+      <CommandeSection title={e.file} hint={e.path} open={fileOpen(e.path)} onToggle={() => flip(e.path)}>
+        {@render block(e)}
+      </CommandeSection>
+    {:else}
+      {@render block(e)}
+    {/if}
+  {/each}
+{/if}
+
+<style>
+  /* Barre d'actions : même gabarit que l'en-tête des autres onglets. */
+  .bar {
+    display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4);
+    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
+  }
+  .code {
+    margin: 0; overflow-x: auto; white-space: pre; user-select: text;
+    padding: var(--sp-4); background: var(--color-field);
+    border: 1px solid var(--color-border); border-radius: var(--r-ctl);
+    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
+  }
+  /* Dans un fichier (multi) : les familles sont imbriquées, sans filet doublé. */
+  .fam :global(.sec-head) { background: transparent; }
+</style>

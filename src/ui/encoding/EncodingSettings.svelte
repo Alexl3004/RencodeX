@@ -70,7 +70,7 @@
     <div class="sidebar-header">
       <span class="sidebar-title">Encodage</span>
       <span class="sidebar-sub">
-        {encoder.videoMode === "copy" ? "Copie · Remux" : "H.265 · NVENC"}
+        {encoder.videoMode === "copy" ? "Copie · Remux" : encoder.videoCodec === "h264" ? "H.264 · NVENC" : "H.265 · NVENC"}
       </span>
       <SidebarToggle />
     </div>
@@ -334,11 +334,9 @@
     min-width: 0;
     overflow-y: auto;
   }
-  /* Contenu centré et pleine largeur (max 760 px), comme Paramètres : la page remplit l'espace
-     disponible au lieu de rester collée à gauche. */
+  /* Contenu pleine largeur : la page remplit tout l'espace disponible. */
   .root--horizontal .content :global(.sp) {
     width: 100%;
-    margin-inline: auto;
     box-sizing: border-box;
   }
 </style>
