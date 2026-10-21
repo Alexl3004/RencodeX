@@ -20,9 +20,7 @@
     EMPTY_TRACK_EDITS,
     activeAttrLabels,
     attrFlagsFor,
-    autoIncludedIndexes,
     clearAudioSettings,
-    clearDefaultMany,
     clearVideoSettings,
     clearIncluded,
     effectiveAudio,
@@ -30,30 +28,18 @@
     hasAudioSettings,
     hasVideoSettings,
     indexesWithLang,
-    setAttrFlag,
-    setAttrFlagMany,
     setDelayMany,
-    setForcedMany,
-    shownAttrFlag,
     sourceAttrFlag,
     type AttrFlag,
-    setIncludedMany,
     setTrackDelay,
     setVideoLanguage,
     setVideoTitle,
     videoLanguage,
-    trackDelayMs,
     type DetailLine,
-    includedIndexes,
-    keepIncludedOnLangChange,
     moveItem,
     normalizeTrackEdits,
-    orderedIndexes,
     patchEdit,
-    setDefaultFlag,
     setIncluded,
-    shownFlag,
-    sourceFlags,
     trackEditCount,
     type TrackKind,
   } from "$lib/stores/encoding/trackEdits";
@@ -63,11 +49,47 @@
     pruneSelection,
     type TrackSelection,
   } from "$lib/stores/encoding/trackSelection";
-  import { autoTrackTitle, CHANNELS } from "$lib/stores/encoding/trackTitles";
+  import {
+    AUDIO_CODEC_LABEL,
+    bulkSummaryText,
+    deriveTracksForFile,
+    kindOf,
+    sharedValue,
+    trackAttr,
+    trackAutoTitle,
+    trackDelay,
+    trackFlag,
+    trackLang,
+    trackLangOverridden,
+    trackNormalized,
+    trackOutputTech,
+    trackTitle,
+    trackTitleHint,
+    type TrackContext,
+  } from "$lib/inspector/tracksModel";
+  import {
+    attrTargetTracks,
+    bulkAttrEdits,
+    bulkDefaultOffEdits,
+    bulkDefaultOnEdits,
+    bulkForcedEdits,
+    bulkIncludeEdits,
+    canBulkDefault as canBulkDefaultFor,
+    flaggableTracks,
+    planBulkLang,
+    planSetLang,
+    setAudioActionEdits,
+    setAudioCodecEdits,
+    setNormalizeEdits,
+    setTitleEdits,
+    targetsOfKind,
+    toggleAttrEdits,
+    toggleDefaultEdits,
+    toggleForcedEdits,
+  } from "$lib/inspector/tracksEdits";
   import { profileRecap, profileRecapLine } from "$lib/stores/encoding/profileRecap";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
   import { audioOutputFormat, videoOutputLines } from "$lib/stores/encoding/trackViews";
-  import { trackWarnings, subDefaultIsAutomatic, type TrackWarning, type WarnTrack } from "$lib/stores/encoding/trackWarnings";
   import TrackSourceView from "./TrackSourceView.svelte";
   import ChapterTitleEdit from "./ChapterTitleEdit.svelte";
   import ChapterTimeEdit from "./ChapterTimeEdit.svelte";
@@ -266,21 +288,6 @@
   let audioSel = $derived(encoder.fileSelAudio.get(file.path) ?? encoder.selAudio);
   let subSel = $derived(encoder.fileSelSubs.get(file.path) ?? encoder.selSubs);
 
-  // Règle de langue seule (sert à savoir si une case cochée « s'écarte » de l'automatique)…
-  let audioAuto = $derived(
-    autoIncludedIndexes(file.streams, "audio", audioSel, encoder.audioOverrides[file.path]),
-  );
-  let subAuto = $derived(
-    autoIncludedIndexes(file.streams, "subtitle", subSel, encoder.subOverrides[file.path]),
-  );
-  // … et ce qui part réellement dans la sortie (cases cochées à la main comprises).
-  let audioIncluded = $derived(
-    includedIndexes(file.streams, "audio", audioSel, encoder.audioOverrides[file.path], edits),
-  );
-  let subIncluded = $derived(
-    includedIndexes(file.streams, "subtitle", subSel, encoder.subOverrides[file.path], edits),
-  );
-
   // Réglages EFFECTIFS du fichier : préréglage propre au fichier, sinon réglages globaux.
   let settings = $derived(encoder.settingsFor(file.preset_id));
   let recapLine = $derived(profileRecapLine(settings));
@@ -323,6 +330,29 @@
   let audioRules = $derived(resolveAudioRules(file.streams, settings.audioCodecRules));
   let subRules = $derived(resolveSubtitleRules(file.streams, encoder.subtitleCodecRules));
 
+  // Contexte PUR du fichier (tout ce que lisent les dérivations) → modèle calculé dans `lib/inspector/`.
+  const ctx_ = $derived<TrackContext>({
+    streams: file.streams,
+    extras: file.stream_extras,
+    edits,
+    audioLangOv: encoder.audioOverrides[file.path],
+    subLangOv: encoder.subOverrides[file.path],
+    audioSel,
+    subSel,
+    audioRules,
+    subRules,
+    settings,
+    externalSubLangs: (file.external_subs ?? []).map((e) => e.language),
+    langLabel: langName,
+  });
+  const model = $derived(deriveTracksForFile(ctx_));
+  // Règle de langue seule (sert à savoir si une case cochée « s'écarte » de l'automatique)…
+  let audioAuto = $derived(model.audio.auto);
+  let subAuto = $derived(model.subtitle.auto);
+  // … et ce qui part réellement dans la sortie (cases cochées à la main comprises).
+  let audioIncluded = $derived(model.audio.incl);
+  let subIncluded = $derived(model.subtitle.incl);
+
   let video = $derived(file.streams.find((s) => s.codec_type === "video"));
   // Titre et langue de la piste vidéo (corrigeables ; la vidéo reste toujours incluse).
   let videoEdit = $derived(video ? edits.edits[String(video.index)] : undefined);
@@ -337,83 +367,24 @@
     }
     return list;
   });
-  let audioRows = $derived(rowsOf("audio", edits.audio_order));
-  let subRows = $derived(rowsOf("subtitle", edits.sub_order));
-
-  function rowsOf(kind: TrackKind, order: number[]): StreamInfo[] {
-    return orderedIndexes(file.streams, kind, order)
-      .map((i) => file.streams.find((s) => s.index === i))
-      .filter((s): s is StreamInfo => !!s);
-  }
-
+  let audioRows = $derived(model.audio.rows);
+  let subRows = $derived(model.subtitle.rows);
   /** Aucune langue ne correspond et rien n'a été décidé à la main : le backend inclut tout l'audio. */
-  let audioFallback = $derived(
-    audioRows.length > 0 &&
-      audioAuto.size === 0 &&
-      !audioRows.some((s) => edits.edits[String(s.index)]?.included !== undefined),
-  );
+  let audioFallback = $derived(model.audioFallback);
 
   let editCount = $derived(trackEditCount(edits));
   let extRows = $derived(file.external_subs ?? []);
 
-  const groups = $derived([
-    { kind: "audio" as TrackKind, label: "Audio", rows: audioRows, incl: audioIncluded, auto: audioAuto },
-    { kind: "subtitle" as TrackKind, label: "Sous-titres", rows: subRows, incl: subIncluded, auto: subAuto },
-  ]);
+  const groups = $derived(model.groups);
 
   // ── Avertissements (informatifs, ne bloquent rien) ────────────────────────
-  // Calculés sur ce qui PART dans la sortie : drapeaux et titres effectifs, langues corrigées comprises.
-  let warnings = $derived.by<Record<TrackKind, TrackWarning[]>>(() => {
-    const build = (g: (typeof groups)[number]): TrackWarning[] => {
-      const tracks: WarnTrack[] = g.rows
-        .filter((s) => g.incl.has(s.index))
-        .map((s) => ({
-          index: s.index,
-          lang: langOf(s),
-          title: titleOf(s),
-          isDefault: flagOf(s, "default"),
-          isForced: flagOf(s, "forced"),
-          // « Par défaut » posé à la main : le backend en fait alors la seule piste par défaut.
-          defaultManual: edits.edits[String(s.index)]?.default === true,
-          isHearingImpaired: attrOf(s, "hearing_impaired"),
-          isVisualImpaired: attrOf(s, "visual_impaired"),
-          isCommentary: attrOf(s, "commentary"),
-        }));
-      return trackWarnings(g.kind, tracks, langName, {
-        // Audio : règle « piste par défaut » active. Sous-titres : langue par défaut présente en
-        // sortie (ou « aucun »). Dans les deux cas c'est le backend qui désigne / retire le flag.
-        defaultIsAutomatic: defaultIsAuto(g, tracks),
-      });
-    };
-    return { audio: build(groups[0]), subtitle: build(groups[1]) };
-  });
-  /** Le backend désigne-t-il lui-même la piste par défaut de ce groupe (règle audio / langue de sous-titres) ? */
-  function defaultIsAuto(g: (typeof groups)[number], tracks: readonly { lang: string }[]): boolean {
-    return g.kind === "audio"
-      ? settings.defaultAudioRules?.enabled === true
-      : subDefaultIsAutomatic(settings.defaultSubLang, [...tracks.map((t) => t.lang), ...extRows.map((e) => e.language)]);
-  }
-  // Vue « Après » : les cases « Défaut » reflètent les drapeaux de la SOURCE. Quand une règle automatique va trancher
-  // (et qu'aucune piste n'est désignée à la main) alors que la source en marque plusieurs, on le dit au lieu de
-  // laisser croire que deux pistes sortiront « par défaut ».
-  let autoDefaultHint = $derived.by<Record<TrackKind, boolean>>(() => {
-    const f = (g: (typeof groups)[number]): boolean => {
-      const inc = g.rows.filter((s) => g.incl.has(s.index));
-      const manual = inc.some((s) => edits.edits[String(s.index)]?.default === true);
-      const flagged = inc.filter((s) => flagOf(s, "default")).length;
-      return !manual && flagged >= 2 && defaultIsAuto(g, inc.map((s) => ({ lang: langOf(s) })));
-    };
-    return { audio: f(groups[0]), subtitle: f(groups[1]) };
-  });
+  // Calculés sur ce qui PART dans la sortie (voir `deriveTracksForFile`).
+  let warnings = $derived(model.warnings);
+  // Vue « Après » : une règle automatique va trancher alors que la source marque plusieurs pistes « défaut ».
+  let autoDefaultHint = $derived(model.autoDefaultHint);
   /** La vidéo est toujours incluse : sa langue « Indéfini » est signalée aussi. */
-  let videoWarning = $derived<TrackWarning | null>(
-    video && videoLang.trim().toLowerCase() in { und: 1, "": 1 }
-      ? { code: "undefined_language", indexes: [video.index], message: "La piste vidéo a la langue « Indéfini » : attribuez-lui une langue." }
-      : null,
-  );
-  let warnedIndexes = $derived(
-    new Set(Object.values(warnings).flatMap((l) => l.flatMap((w) => w.indexes))),
-  );
+  let videoWarning = $derived(model.videoWarning);
+  let warnedIndexes = $derived(model.warnedIndexes);
 
   // ── Écriture directe dans le store ────────────────────────────────────────
   function commit(next: FileTrackEdits) {
@@ -421,15 +392,10 @@
     encoder.setFileTrackEdits(file.path, normalizeTrackEdits(next, file.streams));
   }
 
-  function langOf(s: StreamInfo): string {
-    const ov = s.codec_type === "audio" ? encoder.audioOverrides : encoder.subOverrides;
-    return ov[file.path]?.[s.index] ?? s.language;
-  }
+  function langOf(s: StreamInfo): string { return trackLang(s, ctx_); }
 
   /** La langue a été corrigée à la main (≠ langue lue dans la source). */
-  function langOverridden(s: StreamInfo): boolean {
-    return langOf(s) !== s.language;
-  }
+  function langOverridden(s: StreamInfo): boolean { return trackLangOverridden(s, ctx_); }
 
   // Langues proposées (sans « und »), dans l'ordre habituel de l'application.
   const ASSIGNABLE_LANGS = Object.entries(LANG_NAMES)
@@ -458,15 +424,18 @@
    * (c'est le but de la manœuvre).
    */
   function setTrackLang(s: StreamInfo, lang: string, wasIncluded: boolean) {
-    if (readonly || lang === langOf(s)) return;
-    const kind: TrackKind = s.codec_type === "audio" ? "audio" : "subtitle";
-    const sel = kind === "audio" ? audioSel : subSel;
-    const ov = kind === "audio" ? encoder.audioOverrides[file.path] : encoder.subOverrides[file.path];
-    const keep = s.language === "und" && lang !== "und" ? true : wasIncluded;
-    const next = keepIncludedOnLangChange(edits, file.streams, kind, s.index, keep, sel, ov, lang);
-    if (kind === "audio") encoder.setAudioOverride(file.path, s.index, lang);
-    else encoder.setSubOverride(file.path, s.index, lang);
-    if (JSON.stringify(next) !== JSON.stringify(edits)) commit(next);
+    if (readonly) return;
+    const plan = planSetLang(ctx_, s, lang, wasIncluded);
+    if (!plan) return;
+    applyLangChanges(plan.langChanges);
+    if (plan.changed) commit(plan.edits);
+  }
+  /** Écrit les langues corrigées (mêmes `audioOverrides` / `subOverrides` que le menu contextuel). */
+  function applyLangChanges(changes: { index: number; kind: TrackKind; lang: string }[]) {
+    for (const c of changes) {
+      if (c.kind === "audio") encoder.setAudioOverride(file.path, c.index, c.lang);
+      else encoder.setSubOverride(file.path, c.index, c.lang);
+    }
   }
 
   /**
@@ -474,28 +443,7 @@
    * sinon le codec cible de la règle du profil / de la correction de la piste (AC3 → AAC…).
    * `changed` = la piste est ré-encodée / convertie (le codec affiché diffère alors de la source).
    */
-  function outputTech(s: StreamInfo): { text: string; changed: boolean; title: string } {
-    const source = s.codec_name.toUpperCase();
-    let codec = source;
-    if (s.codec_type === "audio") {
-      const rule = audioRules[String(s.index)];
-      if (rule) {
-        const eff = effectiveAudio(edits.edits[String(s.index)], rule);
-        if (eff.action === "reencode") codec = CODEC_LABEL[eff.targetCodec];
-      }
-    } else if (s.codec_type === "subtitle") {
-      const rule = subRules[String(s.index)];
-      if (rule && rule.action !== "copy") codec = rule.targetCodec.toUpperCase();
-    }
-    const parts = [codec];
-    if (s.codec_type === "audio" && s.channels) parts.push(CHANNELS[s.channels] ?? `${s.channels} ch`);
-    const changed = codec !== source;
-    return {
-      text: parts.join(" · "),
-      changed,
-      title: changed ? `Ré-encodé : ${source} (source) → ${codec}` : `Copié tel quel (${source})`,
-    };
-  }
+  function outputTech(s: StreamInfo) { return trackOutputTech(s, ctx_); }
 
   // ── Inclusion ─────────────────────────────────────────────────────────────
   function toggleInclude(s: StreamInfo, incl: Set<number>, auto: Set<number>) {
@@ -560,22 +508,11 @@
   // ── Titre ─────────────────────────────────────────────────────────────────
   // Titre AUTOMATIQUE : celui que la sortie aura sans correction (mode des titres du profil,
   // codec mis à jour si la piste est ré-encodée : « JP FLAC 2.0 » → « JP AAC 2.0 »).
-  function autoTitleOf(s: StreamInfo): string {
-    return autoTrackTitle(s, {
-      lang: langOf(s),
-      mode: settings.trackTitleMode,
-      videoMode: settings.videoMode,
-      videoCodec: settings.videoCodec,
-      audioRule: audioRules[String(s.index)],
-      subtitleRule: subRules[String(s.index)],
-    });
-  }
-  function titleOf(s: StreamInfo): string {
-    return edits.edits[String(s.index)]?.title ?? autoTitleOf(s);
-  }
+  function autoTitleOf(s: StreamInfo): string { return trackAutoTitle(s, ctx_); }
+  function titleOf(s: StreamInfo): string { return trackTitle(s, ctx_); }
   function setTitle(s: StreamInfo, value: string) {
     // Identique au titre automatique → plus de correction (la règle automatique reprend la main).
-    commit(patchEdit(edits, s.index, { title: value === autoTitleOf(s) ? undefined : value }));
+    commit(setTitleEdits(ctx_, s, value));
   }
   // Édition par double-clic : le titre est affiché en texte, un champ n'apparaît que le temps
   // de la modification (Entrée / clic ailleurs = valider, Échap = annuler).
@@ -599,34 +536,23 @@
   function resetTitle(s: StreamInfo) {
     commit(patchEdit(edits, s.index, { title: undefined }));
   }
-  function titleHint(s: StreamInfo): string {
-    if (edits.edits[String(s.index)]?.title !== undefined) return "Titre imposé à la main";
-    const auto = autoTitleOf(s);
-    return auto !== (s.title ?? "") ? `Mis à jour selon le profil (source : « ${s.title ?? ""} »)` : "Titre de la source";
-  }
+  function titleHint(s: StreamInfo): string { return trackTitleHint(s, ctx_); }
 
   // ── Drapeaux ──────────────────────────────────────────────────────────────
-  function flagOf(s: StreamInfo, field: "default" | "forced"): boolean {
-    return shownFlag(edits.edits[String(s.index)], field, sourceFlags(file.stream_extras, s.index));
-  }
+  function flagOf(s: StreamInfo, field: "default" | "forced"): boolean { return trackFlag(s, field, ctx_); }
   function toggleDefault(s: StreamInfo, incl: Set<number>, rows: StreamInfo[]) {
     // La piste « défaut » est la seule de son type : seules les pistes de la sortie sont concernées.
-    const siblings = rows.filter((r) => incl.has(r.index)).map((r) => r.index);
-    commit(setDefaultFlag(edits, s.index, !flagOf(s, "default"), siblings));
+    commit(toggleDefaultEdits(ctx_, s, incl, rows));
   }
   function toggleForced(s: StreamInfo) {
-    const next = !flagOf(s, "forced");
-    const src = sourceFlags(file.stream_extras, s.index).forced ?? false;
-    commit(patchEdit(edits, s.index, { forced: next === src ? undefined : next }));
+    commit(toggleForcedEdits(ctx_, s));
   }
 
   /** Drapeau d'attribut (SDH, audiodescription, commentaire, langue originale) tel que sorti. */
-  function attrOf(s: StreamInfo, attr: AttrFlag): boolean {
-    return shownAttrFlag(edits.edits[String(s.index)], attr, file.stream_extras, s.index);
-  }
+  function attrOf(s: StreamInfo, attr: AttrFlag): boolean { return trackAttr(s, attr, ctx_); }
   function toggleAttr(s: StreamInfo, attr: AttrFlag) {
     if (readonly) return;
-    commit(setAttrFlag(edits, s.index, attr, !attrOf(s, attr), file.stream_extras));
+    commit(toggleAttrEdits(ctx_, s, attr));
   }
 
   function isEdited(s: StreamInfo): boolean {
@@ -813,105 +739,64 @@
   });
 
   // ── Réglages audio par piste ──────────────────────────────────────────────
-  const CODEC_LABEL: Record<AudioCodec, string> = { aac: "AAC", ac3: "AC-3", opus: "Opus" };
+  const CODEC_LABEL = AUDIO_CODEC_LABEL;
 
   /** Copier / ré-encoder. Revenir à l'action de la règle du profil retire la correction. */
   function setAudioAction(s: StreamInfo, action: "copy" | "reencode") {
-    const rule = audioRules[String(s.index)];
-    if (!rule) return;
-    commit(
-      patchEdit(edits, s.index, {
-        audio_action: action === rule.action ? undefined : action,
-        // Copier n'a pas de codec cible : un choix de codec antérieur n'a plus de sens.
-        ...(action === "copy" ? { audio_codec: undefined } : {}),
-      }),
-    );
+    const next = setAudioActionEdits(ctx_, s, action);
+    if (next) commit(next);
   }
   function setAudioCodec(s: StreamInfo, codec: AudioCodec) {
-    const rule = audioRules[String(s.index)];
-    if (!rule) return;
-    commit(patchEdit(edits, s.index, { audio_codec: codec === rule.targetCodec ? undefined : codec }));
+    const next = setAudioCodecEdits(ctx_, s, codec);
+    if (next) commit(next);
   }
   function setNormalize(s: StreamInfo, on: boolean) {
-    commit(patchEdit(edits, s.index, { normalize: on ? true : undefined }));
+    commit(setNormalizeEdits(ctx_, s, on));
   }
   /** Décalage de synchronisation (ms) d'une piste audio ou d'un sous-titre interne. */
   function setDelay(s: StreamInfo, ms: number) {
     commit(setTrackDelay(edits, s.index, s.codec_type, ms));
   }
-  function delayOf(s: StreamInfo): number {
-    return trackDelayMs(edits.edits[String(s.index)], s.codec_type);
-  }
+  function delayOf(s: StreamInfo): number { return trackDelay(s, ctx_); }
   /** Normalisation du volume demandée sur cette piste (petite pastille dans la colonne Codec). */
-  function isNormalized(s: StreamInfo): boolean {
-    return s.codec_type === "audio" && edits.edits[String(s.index)]?.normalize === true;
-  }
+  function isNormalized(s: StreamInfo): boolean { return trackNormalized(s, ctx_); }
 
   // ── Actions groupées (sélection multiple) ─────────────────────────────────
   // Chaque action reprend la règle de son équivalent « une piste » et n'écrit qu'UNE fois dans
   // le store (un seul `commit`, donc un seul recalcul / une seule entrée d'historique).
-  const kindOf = (s: StreamInfo): TrackKind => (s.codec_type === "audio" ? "audio" : "subtitle");
-  const targetsOf = (kind: TrackKind, from: StreamInfo[] = bulkTargets) => from.filter((s) => kindOf(s) === kind);
-  const idxOf = (list: StreamInfo[]) => list.map((s) => s.index);
+  const targetsOf = (kind: TrackKind, from: StreamInfo[] = bulkTargets) => targetsOfKind(kind, from);
 
   function bulkInclude(on: boolean, from: StreamInfo[] = bulkTargets) {
     if (readonly) return;
-    let next = edits;
-    for (const g of groups) next = setIncludedMany(next, idxOf(targetsOf(g.kind, from)), on, g.auto);
-    commit(next);
+    commit(bulkIncludeEdits(ctx_, model, from, on));
   }
   /** Seules les pistes de la sortie portent des drapeaux (même règle que les boutons de ligne). */
-  const flaggable = (from: StreamInfo[]) =>
-    from.filter((s) => (kindOf(s) === "audio" ? audioIncluded : subIncluded).has(s.index));
+  function flaggable(from: StreamInfo[]) { return flaggableTracks(model, from); }
   function bulkForced(on: boolean, from: StreamInfo[] = bulkTargets) {
     if (readonly) return;
-    commit(setForcedMany(edits, idxOf(flaggable(from)), on, file.stream_extras));
+    commit(bulkForcedEdits(ctx_, model, from, on));
   }
   /** Pistes de la sortie auxquelles ce drapeau d'attribut s'applique (selon leur type). */
-  const attrTargets = (attr: AttrFlag, from: StreamInfo[]) => {
-    const def = ATTR_FLAGS.find((a) => a.field === attr);
-    return flaggable(from).filter((s) => (def?.kinds as readonly string[] | undefined)?.includes(s.codec_type));
-  };
+  function attrTargets(attr: AttrFlag, from: StreamInfo[]) { return attrTargetTracks(model, attr, from); }
   function bulkAttr(attr: AttrFlag, on: boolean, from: StreamInfo[] = bulkTargets) {
     if (readonly) return;
-    commit(setAttrFlagMany(edits, idxOf(attrTargets(attr, from)), attr, on, file.stream_extras));
+    commit(bulkAttrEdits(ctx_, model, from, attr, on));
   }
   function bulkDefaultOff(from: StreamInfo[] = bulkTargets) {
     if (readonly) return;
-    commit(clearDefaultMany(edits, idxOf(flaggable(from))));
+    commit(bulkDefaultOffEdits(ctx_, model, from));
   }
   /** Une seule piste « par défaut » par type : possible si chaque type n'a qu'une piste visée. */
-  function canBulkDefault(from: StreamInfo[] = bulkTargets): boolean {
-    const f = flaggable(from);
-    return f.length > 0 && f.length === from.length && groups.every((g) => targetsOf(g.kind, f).length <= 1);
-  }
+  function canBulkDefault(from: StreamInfo[] = bulkTargets): boolean { return canBulkDefaultFor(model, from); }
   function bulkDefaultOn(from: StreamInfo[] = bulkTargets) {
     if (readonly || !canBulkDefault(from)) return;
-    let next = edits;
-    for (const g of groups) {
-      const pick = targetsOf(g.kind, from)[0];
-      if (!pick) continue;
-      const siblings = g.rows.filter((r) => g.incl.has(r.index)).map((r) => r.index);
-      next = setDefaultFlag(next, pick.index, true, siblings);
-    }
-    commit(next);
+    commit(bulkDefaultOnEdits(ctx_, model, from));
   }
   function bulkLang(lang: string, from: StreamInfo[] = bulkTargets) {
     if (readonly) return;
-    let next = edits;
-    for (const s of from) {
-      if (lang === langOf(s)) continue;
-      const kind = kindOf(s);
-      const ov = kind === "audio" ? encoder.audioOverrides[file.path] : encoder.subOverrides[file.path];
-      const wasIncluded = (kind === "audio" ? audioIncluded : subIncluded).has(s.index);
-      // Même règle qu'une piste seule : ce qui part dans la sortie ne bouge pas tout seul ;
-      // une piste « und » qui reçoit une langue est incluse.
-      const keep = s.language === "und" && lang !== "und" ? true : wasIncluded;
-      next = keepIncludedOnLangChange(next, file.streams, kind, s.index, keep, kind === "audio" ? audioSel : subSel, ov, lang);
-      if (kind === "audio") encoder.setAudioOverride(file.path, s.index, lang);
-      else encoder.setSubOverride(file.path, s.index, lang);
-    }
-    if (JSON.stringify(next) !== JSON.stringify(edits)) commit(next);
+    const plan = planBulkLang(ctx_, model, from, lang);
+    applyLangChanges(plan.langChanges);
+    if (plan.changed) commit(plan.edits);
   }
   function bulkDelay(ms: number, from: StreamInfo[] = bulkTargets) {
     if (readonly) return;
@@ -919,20 +804,10 @@
   }
 
   /** Décalage commun de la sélection (null = valeurs différentes) — pour pré-remplir le champ. */
-  let bulkDelayShared = $derived.by<number | null>(() => {
-    const vals = bulkTargets.map((s) => delayOf(s));
-    return vals.length > 0 && vals.every((v) => v === vals[0]) ? vals[0] : null;
-  });
+  let bulkDelayShared = $derived(sharedValue(bulkTargets.map((s) => delayOf(s))));
   /** Langue commune de la sélection (null = langues différentes). */
-  let bulkLangShared = $derived.by<string | null>(() => {
-    const langs = bulkTargets.map((s) => langOf(s));
-    return langs.length > 0 && langs.every((l) => l === langs[0]) ? langs[0] : null;
-  });
-  let bulkSummary = $derived.by(() => {
-    const a = targetsOf("audio").length;
-    const s = targetsOf("subtitle").length;
-    return [a ? `${a} audio` : "", s ? `${s} sous-titre${s > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
-  });
+  let bulkLangShared = $derived(sharedValue(bulkTargets.map((s) => langOf(s))));
+  let bulkSummary = $derived(bulkSummaryText(bulkTargets));
 
   // ── Menu contextuel (clic droit sur une piste) ────────────────────────────
   // Agit sur la sélection : clic droit sur une piste hors sélection → elle devient la sélection.
