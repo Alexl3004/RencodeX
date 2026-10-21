@@ -64,9 +64,21 @@ export function usableCommands(entries: readonly CommandEntry[]): CommandEntry[]
   return entries.filter((e) => !e.error && e.command);
 }
 
-/** Texte brut copié : une commande par ligne (une seule en mono). */
+/** Un fichier en erreur : « # nom — erreur » (copie) / « REM nom — erreur » (.bat). */
+const errorMark = (e: CommandEntry) => `${e.file} — erreur`;
+
+/**
+ * Texte brut copié. Mono : la commande seule, sur une ligne. Multi : un bloc par fichier,
+ * « # nom » puis la commande, séparés par une ligne vide ; un fichier en erreur est remplacé par
+ * « # nom — erreur » (sa commande n'existe pas).
+ */
 export function commandsToPlainText(entries: readonly CommandEntry[]): string {
-  return usableCommands(entries).map((e) => e.command).join("\n");
+  if (entries.length <= 1) return usableCommands(entries).map((e) => e.command).join("\n");
+  const comment = (text: string) => `# ${text.replace(/[\r\n]+/g, " ")}`;
+  return entries
+    .filter((e) => e.error || e.command)
+    .map((e) => (e.error ? comment(errorMark(e)) : `${comment(e.file)}\n${e.command}`))
+    .join("\n\n");
 }
 
 // ── Export .bat ──────────────────────────────────────────────────────────────
@@ -107,15 +119,19 @@ function remLine(text: string): string {
 
 /**
  * Contenu d'un .bat : UTF-8 (`chcp 65001`, pour les noms accentués), fins de ligne CRLF, une
- * commande par fichier précédée d'un REM avec le nom source, `pause` final.
+ * commande par fichier précédée d'un REM avec le nom source (« REM nom — erreur » à la place de la
+ * commande d'un fichier dont la génération a échoué), `pause` final.
  * Pas de BOM : il casserait la première ligne (`@echo off`) sous cmd.
  */
 export function exportAsBat(entries: readonly CommandEntry[]): string {
   const lines: string[] = ["@echo off", "chcp 65001 >nul", ""];
-  for (const e of usableCommands(entries)) {
-    lines.push(remLine(e.file));
-    lines.push(escapeForBat(e.command));
-    lines.push("");
+  for (const e of entries) {
+    if (e.error) {
+      // Pas de commande pour ce fichier : trace dans le script plutôt qu'un silence.
+      lines.push(remLine(errorMark(e)), "");
+    } else if (e.command) {
+      lines.push(remLine(e.file), escapeForBat(e.command), "");
+    }
   }
   lines.push("pause", "");
   return lines.join("\r\n");

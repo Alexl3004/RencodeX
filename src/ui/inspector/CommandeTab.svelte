@@ -3,6 +3,8 @@
   v1 : COPIER + EXPORTER .bat uniquement (pas d'édition). Mono : une commande ; multi : à plat, nom du
   fichier source au-dessus de chaque commande, « Tout copier » / « Tout exporter .bat ».
   Source : encoder.previewFfmpegCommand (asynchrone, commande Tauri existante) via commandModel.
+  Multi (C2) : « Tout copier » = blocs « # nom » + commande ; « Tout exporter .bat » = REM + commande ;
+  un fichier en erreur y est remplacé par « … — erreur » (voir commandModel).
   Affichage multi-ligne (une option par ligne) ; la copie et le .bat utilisent la version une ligne.
 -->
 <script lang="ts">
@@ -64,7 +66,10 @@
 </script>
 
 {#snippet block(e: CommandEntry)}
-  {#if e.error}
+  {#if e.error && multi}
+    <!-- Multi : nom (au-dessus) + message court discret, pas de bloc commande. -->
+    <p class="m-0 text-subtext text-meta italic">{e.error.split("\n")[0]}</p>
+  {:else if e.error}
     <p class="flex items-start gap-1 text-meta text-danger"><TriangleAlert class="w-3 h-3 shrink-0" /> {e.error}</p>
   {:else}
     {#if e.warning}

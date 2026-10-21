@@ -51,12 +51,34 @@ describe("commandsToBatch", () => {
 });
 
 describe("commandsToPlainText", () => {
-  it("une commande par ligne, erreurs écartées", async () => {
-    const r = await commandsToBatch([f("a.mkv"), f("b.mkv")], async (file) => {
-      if (file.filename === "b.mkv") throw new Error("x");
-      return ok(file);
-    });
-    expect(commandsToPlainText(r).split("\n")).toHaveLength(1);
+  const failB: PreviewFn = async (file) => {
+    if (file.filename === "b.mkv") throw new Error("x");
+    return ok(file);
+  };
+  it("mono : la commande seule, sans préfixe", async () => {
+    const r = await commandsToBatch([f("a.mkv")], ok);
+    expect(commandsToPlainText(r)).toBe('ffmpeg -i "D:\\a.mkv" out.mkv');
+  });
+  it("mono en erreur : chaîne vide", async () => {
+    const r = await commandsToBatch([f("b.mkv")], failB);
+    expect(commandsToPlainText(r)).toBe("");
+  });
+  it("multi : « # nom » + commande, blocs séparés par une ligne vide", async () => {
+    const r = await commandsToBatch([f("a.mkv"), f("c.mkv")], ok);
+    expect(commandsToPlainText(r)).toBe(
+      '# a.mkv\nffmpeg -i "D:\\a.mkv" out.mkv\n\n# c.mkv\nffmpeg -i "D:\\c.mkv" out.mkv',
+    );
+  });
+  it("multi avec une erreur : « # nom — erreur » à la place, ordre conservé", async () => {
+    const r = await commandsToBatch([f("a.mkv"), f("b.mkv"), f("c.mkv")], failB);
+    const blocks = commandsToPlainText(r).split("\n\n");
+    expect(blocks).toHaveLength(3);
+    expect(blocks[1]).toBe("# b.mkv — erreur");
+    expect(blocks[0].startsWith("# a.mkv\nffmpeg")).toBe(true);
+  });
+  it("un nom avec retour à la ligne ne casse pas le commentaire", async () => {
+    const r = await commandsToBatch([f("a\nb.mkv"), f("c.mkv")], ok);
+    expect(commandsToPlainText(r).startsWith("# a b.mkv\n")).toBe(true);
   });
 });
 
@@ -90,14 +112,23 @@ describe("exportAsBat", () => {
     expect(bat.endsWith("pause\r\n")).toBe(true);
     expect(bat.replace(/\r\n/g, "")).not.toContain("\n");
   });
-  it("les fichiers en erreur sont omis", async () => {
-    const r = await commandsToBatch([f("a.mkv"), f("b.mkv")], async (file) => {
+  it("un fichier en erreur : REM « nom — erreur » à sa place, sans commande", async () => {
+    const r = await commandsToBatch([f("a.mkv"), f("b.mkv"), f("c.mkv")], async (file) => {
       if (file.filename === "b.mkv") throw new Error("x");
       return ok(file);
     });
     const bat = exportAsBat(r);
-    expect(bat).toContain("REM a.mkv");
-    expect(bat).not.toContain("b.mkv");
+    expect(bat).toContain("REM a.mkv\r\n");
+    expect(bat).toContain("REM b.mkv — erreur\r\n");
+    expect(bat).not.toContain("D:\\b.mkv");
+    expect(bat.indexOf("REM a.mkv")).toBeLessThan(bat.indexOf("REM b.mkv"));
+    expect(bat.indexOf("REM b.mkv")).toBeLessThan(bat.indexOf("REM c.mkv"));
+  });
+  it("multi : même en-tête et même échappement que le mono", async () => {
+    const mono = exportAsBat(await commandsToBatch([f("a.mkv")], ok));
+    const multi = exportAsBat(await commandsToBatch([f("a.mkv"), f("b.mkv")], ok));
+    expect(multi.startsWith("@echo off\r\nchcp 65001 >nul\r\n")).toBe(true);
+    expect(multi.startsWith(mono.split("REM")[0])).toBe(true);
   });
   it("un nom de fichier avec retour à la ligne ne casse pas le REM", async () => {
     const r = await commandsToBatch([f("a\nb.mkv")], ok);
