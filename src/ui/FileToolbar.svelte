@@ -4,6 +4,8 @@
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import { presetCodecBadge } from "$lib/stores/encoding/filePreset";
   import { presetDetailRows } from "$lib/stores/encoding/presetCompare";
+  import { computeCrfRange, describeCrfValues, formatCrfSegment } from "$lib/fileTable/presetInfo";
+  import PresetInfoSegment from "$components/toolbar/PresetInfoSegment.svelte";
   import type { EncodePreset } from "$lib/stores/types";
   import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
@@ -53,6 +55,18 @@
     if (!id) return "Personnalisé";
     return allPresets.find((p) => p.id === id)?.label ?? "Personnalisé";
   });
+
+  // Segment « codec · CRF » (lecture seule). Mode « none » : réglages globaux (= préréglage actif). Modes auto :
+  // préréglage résolu de chaque fichier analysé de la liste (hors en attente / en analyse / en erreur).
+  const UNRESOLVED = new Set(["pending", "analysing", "error"]);
+  let videoItems = $derived(
+    assignMode === "none"
+      ? [encoder.settingsFor(null)]
+      : encoder.files.filter((f) => !UNRESOLVED.has(f.status)).map((f) => encoder.settingsFor(f.preset_id)),
+  );
+  let crfInfo = $derived(computeCrfRange(videoItems, assignMode));
+  let crfText = $derived(formatCrfSegment(crfInfo));
+  let crfTitle = $derived(describeCrfValues(videoItems, assignMode));
 
   // Résumé des réglages d'encodage (ex-barre d'état) : pied du menu, ouvre l'onglet Encodage.
   let settingsSummary = $derived([
@@ -314,6 +328,7 @@
             <span class="preset-trigger-label">{activePresetLabel}</span>
             {#if assignMode !== "none"}<span class="preset-auto-tag">Auto</span
               >{/if}
+            {#if crfText}<PresetInfoSegment text={crfText} title={crfTitle || undefined} />{/if}
             <ChevronDown class="chevron-icon" />
           </Popover.Trigger>
           <Portal>
@@ -478,6 +493,8 @@
       </Popover>
     </div>
 
+    <!-- Saut de ligne (barre < 1000 px) : Plus + action primaire passent sur la 2e ligne -->
+    <div class="tb-break" aria-hidden="true"></div>
     <div class="tb-spacer"></div>
 
     {#if showExtract}
@@ -812,6 +829,7 @@
 
   /* ── Préréglage / sortie ── */
   .tb-spacer { flex: 1 1 0; min-width: 0; }
+  .tb-break { display: none; }
   .tb-settings {
     display: flex;
     flex-wrap: nowrap;
@@ -835,7 +853,7 @@
   .preset-wrap {
     display: flex;
     align-items: stretch;
-    flex: 0 1 220px;
+    flex: 0 1 300px;
     min-width: 110px;
   }
   :global(.preset-trigger) {
@@ -1075,6 +1093,13 @@
     color: var(--color-subtext);
     font-size: var(--fs-xs);
     word-break: break-all;
+  }
+
+  /* ── Barre < 1000 px : 2 lignes. Ligne 1 : Fichiers · Préréglage · Sortie ; ligne 2 : Plus · action primaire
+     (à droite, le séparateur flexible reste devant). ── */
+  @container (max-width: 999px) {
+    .tb-actions { flex-wrap: wrap; row-gap: 6px; }
+    .tb-break { display: block; flex: 0 0 100%; height: 0; }
   }
 
   /* ── Écran réduit : les libellés restent toujours visibles, seuls les champs rétrécissent ── */
