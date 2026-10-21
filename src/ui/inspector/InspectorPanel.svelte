@@ -1,6 +1,7 @@
 <!--
   InspectorPanel — panneau de droite : travail sur le(s) fichier(s) actif(s).
   Largeur pilotée par le parent (`inspector.width`, via le Splitter) : ce composant remplit la zone reçue.
+  Cadre identique à celui du tableau (FileTable) : bordure 1 px `border-border` + coins `rounded-md`, contenu clippé.
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
   Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
@@ -66,12 +67,12 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<aside class="flex h-full min-h-0 shrink-0 flex-col bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
   <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
        à droite, badge « N sélectionnés » en multi. -->
-  <div class="flex h-7 shrink-0 items-center justify-between gap-2 bg-panel px-3">
+  <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 px-3 py-2.5">
     {#if !hasTargets}
-      <span class="text-subtext text-meta">Sélectionnez un fichier</span>
+      <span class="text-subtext text-meta opacity-70">Sélectionnez un fichier</span>
     {:else}
       <span></span>
     {/if}
