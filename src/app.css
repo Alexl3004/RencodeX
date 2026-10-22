@@ -37,7 +37,8 @@
   --color-subtext: #a6a6a6;
   --color-subtext2: #8c8c8c;
 
-  /* Couches (z-index) : menus contextuels < modales. Utilisation : z-(--z-modal). */
+  /* Couches (z-index) : fenêtres d'outils non modales < menus contextuels < modales. Utilisation : z-(--z-modal). */
+  --z-window: 9950;
   --z-ctx-backdrop: 9960;
   --z-ctx: 9961;
   --z-modal-backdrop: 9980;

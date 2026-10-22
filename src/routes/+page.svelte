@@ -14,12 +14,10 @@
   import { inspectorWidthBounds } from "$lib/inspector/inspectorPrefs";
   import DockAlerts from "$components/DockAlerts.svelte";
   import ProgressStrip from "$components/ProgressStrip.svelte";
-  import EncodingSettings from "$components/encoding/EncodingSettings.svelte"
-  import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
-  import Dashboard from "$components/dashboard/Dashboard.svelte";
-  import LogConsole from "$components/Log/LogConsole.svelte";
+  import AppWindow from "$components/AppWindow.svelte";
   import ExtractionDrawer from "$components/extraction/ExtractionDrawer.svelte";
-  import Settings from "$components/setting/Settings.svelte";
+  import { windows } from "$lib/stores/app/windows.svelte";
+  import { isWindowId } from "$lib/stores/app/windowsModel";
   import { stats } from "$lib/stores/app/stats.svelte";
   import { saveNavMemory } from "$lib/stores/app/nav.svelte";
   import { showMainWindow } from "$lib/window";
@@ -74,8 +72,21 @@
     }
   }
 
-  let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
-  let activeTab = $derived(topbar?.activeTab ?? "home");
+  // ── Adaptateur de compatibilité (lot 1) ───────────────────────────────────
+  // Il n'y a plus d'onglets : l'Accueil est toujours affiché et un outil s'ouvre en fenêtre. ShortcutManager,
+  // le menu contextuel global et les gardes « Accueil » parlent encore en onglets (`activeTab`, `Ctrl+1..6`) :
+  // cet objet traduit. `activeTab` vaut « home » tant qu'aucune fenêtre n'est ouverte, sinon l'id de la
+  // fenêtre → les raccourcis propres à la table (Suppr, Retour arrière, Ctrl+A, F2…) sont suspendus
+  // pendant qu'une fenêtre est ouverte. Supprimé au lot 2 (raccourcis dédiés).
+  const topbar = {
+    TABS: [{ id: "home" }, { id: "encoding" }, { id: "renaming" }, { id: "stats" }, { id: "logs" }, { id: "settings" }],
+    get activeTab(): string { return windows.current?.id ?? "home"; },
+    set activeTab(id: string) {
+      if (id === "home") windows.close();
+      else if (isWindowId(id)) windows.open({ id });
+    },
+  };
+  let activeTab = $derived(topbar.activeTab);
 
   onMount(async () => {
   try {
@@ -102,13 +113,11 @@
 
 <div class="app-shell">
   <!-- TopBar : barre de titre + onglets + status + utils + contrôles fenêtre (une seule ligne) -->
-  <TopBar bind:this={topbar} />
+  <TopBar />
 
   <!--
     ── Étape 2 : ShortcutManager ──────────────────────────────────────────
-    Composant invisible. Reçoit la référence topbar pour changer d'onglet.
-    Doit être placé APRÈS <TopBar bind:this={topbar} /> pour que topbar
-    soit défini dès le premier render.
+    Composant invisible. Reçoit l'adaptateur `topbar` (voir plus haut) pour ouvrir / fermer les fenêtres.
   -->
   <ShortcutManager {topbar} />
 
@@ -117,72 +126,48 @@
 
     <!-- ── Contenu principal ──────────────────────────────────────────────── -->
     <div class="view-area">
-      <!-- Ligne : contenu de l'onglet | drawer d'extraction (4e colonne, pousse le contenu). Le bandeau de
+      <!-- Ligne : Accueil | drawer d'extraction (4e colonne, pousse le contenu). Le bandeau de
            progression reste dessous, sur toute la largeur. -->
       <div class="view-row">
       <div class="view-main">
 
-      {#if activeTab === "home"}
-        <div class="main-content" role="tabpanel" aria-label="Accueil">
-          <div class="fileToolbar-slot"><FileToolbar /></div>
-          <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
-          <div class="workspace">
-            <section class="filetable-slot">
-              <div class="filetable-wrap"><FileTable /></div>
-            </section>
-            <Splitter
-              bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
-              min={inspectorBounds.min}
-              max={inspectorBounds.max}
-              invert
-              label="Largeur de l'inspecteur"
-              ondblclick={() => inspector.resetWidth()}
-            />
-            <InspectorPanel />
-          </div>
+      <!-- Accueil : toujours monté (table, défilement et inspecteur conservés). Les outils s'ouvrent en fenêtres. -->
+      <main class="main-content" aria-label="Accueil">
+        <div class="fileToolbar-slot"><FileToolbar /></div>
+        <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
+        <div class="workspace">
+          <section class="filetable-slot">
+            <div class="filetable-wrap"><FileTable /></div>
+          </section>
+          <Splitter
+            bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
+            min={inspectorBounds.min}
+            max={inspectorBounds.max}
+            invert
+            label="Largeur de l'inspecteur"
+            ondblclick={() => inspector.resetWidth()}
+          />
+          <InspectorPanel />
         </div>
-
-      {:else if activeTab === "encoding"}
-        <div class="tab-page" role="tabpanel" aria-label="Encodage">
-          <EncodingSettings />
-        </div>
-
-      {:else if activeTab === "renaming"}
-        <div class="tab-page" role="tabpanel" aria-label="Nommage">
-          <RenamingSettings onClose={() => {}} />
-        </div>
-
-      {:else if activeTab === "stats"}
-        <div class="tab-page" role="tabpanel" aria-label="Statistiques">
-          <Dashboard />
-        </div>
-
-      {:else if activeTab === "logs"}
-        <div class="tab-page" role="tabpanel" aria-label="Logs">
-          <LogConsole />
-        </div>
-
-      {:else if activeTab === "settings"}
-        <div class="tab-page" role="tabpanel" aria-label="Paramètres">
-          <Settings />
-        </div>
-      {/if}
+      </main>
       </div>
 
       <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->
       <ExtractionDrawer />
       </div>
 
-      <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
+      <!-- Bandeau de progression : toujours visible. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
       <div class="progress-dock">
-        <ProgressStrip onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
+        <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding" })} />
         <DockAlerts />
       </div>
     </div>
   </div>
 </div>
 
+<!-- Fenêtre d'outil (non modale) : avant les vraies modales, qui restent au-dessus (--z-window < --z-modal). -->
+<AppWindow />
 <FfmpegSetupModal />
 <OnboardingModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
@@ -191,7 +176,7 @@
 {#if verifyReportUi.path && encoder.files.find((f) => f.path === verifyReportUi.path)?.result?.verify}
   <VerifyReportModal path={verifyReportUi.path} onclose={() => verifyReportUi.close()} />
 {/if}
-<TourOverlay goHome={() => { if (topbar) topbar.activeTab = "home"; }} />
+<TourOverlay goHome={() => windows.close()} />
 
 <style>
   .app-shell {
@@ -223,7 +208,7 @@
   .view-row { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: row; }
   .view-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-  /* ── Onglet Accueil ─────────────────────────────────────────────────────── */
+  /* ── Accueil ────────────────────────────────────────────────────────────── */
   .main-content {
     flex: 1 1 0;
     min-height: 0;
@@ -266,22 +251,5 @@
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
-  }
-
-  /* ── Pages génériques ───────────────────────────────────────────────────── */
-  .tab-page {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    animation: tab-in calc(0.15s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  @keyframes tab-in {
-    from { opacity: 0; transform: translateX(-6px); }
-    to   { opacity: 1; transform: translateX(0); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global(html:not([data-motion-os="always"])) .tab-page { animation: none; }
   }
 </style>

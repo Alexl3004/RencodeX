@@ -1,54 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { withShortcut, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import Num from "./Num.svelte";
+  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { playClearAnimation } from "$lib/motion";
-  import { restoreTab, readSavedTab, saveTab } from "$lib/stores/app/activeTab";
   import { about } from "$lib/stores/app/about.svelte";
   import { summarizeGlobalStatus } from "$lib/stores/encoding/globalStatus";
   import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
   import TasksPopover from "./TasksPopover.svelte";
-  import {
-    SlidersHorizontal, Tags,
-    Terminal , RefreshCw, Cpu, ChartColumnDecreasing, Home, Settings, Keyboard,
-  } from "@lucide/svelte";
-
-  export { activeTab, TABS };
-  // ── Onglets ───────────────────────────────────────────────────────────────
-  type TabId = "home" | "encoding" | "renaming" | "stats" | "logs" | "settings";
-
-  // svelte-ignore non_reactive_update (constante, jamais réassignée ; exportée pour ShortcutManager)
-  const TABS: { id: TabId; label: string; icon: any; badge?: () => number | null }[] = [
-    { id: "home",     label: "Accueil",      icon: Home },
-    { id: "encoding", label: "Encodage",     icon: SlidersHorizontal },
-    { id: "renaming", label: "Nommage",      icon: Tags },
-    { id: "stats",    label: "Statistiques", icon: ChartColumnDecreasing },
-    { id: "logs",     label: "Logs",         icon: Terminal ,
-      badge: () => (errorCount + warnCount) || null },
-    { id: "settings", label: "Paramètres",  icon: Settings },
-  ];
-
-  // Onglet restauré depuis le dernier lancement (« home » si absent ou invalide).
-  let activeTab = $state<TabId>(restoreTab(readSavedTab(), TABS.map((t) => t.id), "home"));
-  $effect(() => { saveTab(activeTab); });
-
-  function setTab(id: TabId) {
-    activeTab = id;
-  }
-
-  // Infobulle d'un onglet = libellé + raccourci(s) ACTUEL(S) (configurables).
-  // Ctrl+N suit la position de l'onglet (même logique que ShortcutManager.gotoTab) ;
-  // Logs / Paramètres ont en plus leur raccourci dédié.
-  function tabTip(tab: { id: string; label: string }): string {
-    const idx = TABS.findIndex((t) => t.id === tab.id);
-    const ids: ShortcutId[] = [];
-    if (idx >= 0 && idx < 6) ids.push(`goto-tab-${idx + 1}` as ShortcutId);
-    if (tab.id === "logs") ids.push("goto-logs");
-    if (tab.id === "settings") ids.push("goto-settings");
-    return withShortcut(tab.label, ...ids);
-  }
+  import MenuBar from "./MenuBar.svelte";
+  import LogsButton from "./LogsButton.svelte";
+  import { RefreshCw, Cpu, Keyboard } from "@lucide/svelte";
 
   // ── Refresh ───────────────────────────────────────────────────────────────
   // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
@@ -84,9 +46,6 @@
   });
 
   // ── Métriques ─────────────────────────────────────────────────────────────
-  let errorCount = $derived(encoder.logs.filter(e => e.level === "error").length);
-  let warnCount  = $derived(encoder.logs.filter(e => e.level === "warn").length);
-
   let globalStatus = $derived(summarizeGlobalStatus({
     files: encoder.files,
     encoding: encoder.encoding,
@@ -118,23 +77,8 @@
       {#if about.version}<span class="logo-version" title="Version installée" data-tauri-drag-region>v{about.version}</span>{/if}
     </div>
 
-    <!-- Onglets : l'onglet actif libellé, les autres en icône seule -->
-    <div class="tabs" role="tablist" aria-label="Navigation">
-      {#each TABS.filter((t) => t.id !== "settings") as tab (tab.id)}
-        {@const isActive = activeTab === tab.id}
-        {@const badge = tab.badge?.()}
-        <button type="button" role="tab" aria-selected={isActive}
-          data-tour={tab.id === "home" ? undefined : `tab-${tab.id}`}
-          aria-label={tab.label}
-          title={!isActive ? tabTip(tab) : undefined}
-          class="nav-tab" class:nav-tab--active={isActive}
-          onclick={() => setTab(tab.id)}>
-          <tab.icon class="nav-icon" aria-hidden="true" />
-          {#if isActive}<span class="nav-label">{tab.label}</span>{/if}
-          {#if badge}<span class="nav-badge" aria-label="{badge} alertes"><Num value={badge} /></span>{/if}
-        </button>
-      {/each}
-    </div>
+    <!-- Menus : chaque entrée ouvre une fenêtre d'outil au-dessus de l'Accueil -->
+    <MenuBar />
 
     <!-- Zone de drag + status -->
     <div class="status-zone" aria-live="polite" aria-atomic="true" data-tauri-drag-region>
@@ -154,20 +98,8 @@
       {/if}
     </div>
 
-    <!-- Paramètres (épinglé à droite) -->
-    <div class="tabs tabs--end" role="tablist" aria-label="Paramètres">
-      {#each TABS.filter((t) => t.id === "settings") as tab (tab.id)}
-        {@const isActive = activeTab === tab.id}
-        <button type="button" role="tab" aria-selected={isActive} data-tour="settings"
-          aria-label={tab.label}
-          title={!isActive ? tabTip(tab) : undefined}
-          class="nav-tab" class:nav-tab--active={isActive}
-          onclick={() => setTab(tab.id)}>
-          <tab.icon class="nav-icon" aria-hidden="true" />
-          {#if isActive}<span class="nav-label">{tab.label}</span>{/if}
-        </button>
-      {/each}
-    </div>
+    <!-- Logs : bouton à badge d'alertes, toujours visible -->
+    <LogsButton />
 
     <!-- Utilitaires -->
     <div class="utils-zone">
@@ -359,54 +291,6 @@
     50%       { opacity: 0.2; }
   }
 
-  /* ── Onglets (dans la barre de titre, façon Explorateur) ─────────────────── */
-  /* Tous les éléments de la barre (logo, onglets, statut, utilitaires) partagent la même ligne centrale. */
-  .tabs { display: flex; align-items: center; align-self: center; gap: 2px; }
-  .tabs--end { margin-left: 4px; }
-  .nav-tab {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    min-width: 34px;
-    padding: 0 10px;
-    justify-content: center;
-    border: none;
-    border-radius: var(--r-card);
-    background: transparent;
-    color: var(--color-subtext);
-    font-family: inherit;
-    font-size: var(--fs-sm);
-    cursor: pointer;
-    transition: background 100ms var(--ease), color 100ms var(--ease);
-  }
-  .nav-tab:hover { background: color-mix(in srgb, var(--color-text) 6%, transparent); color: var(--color-text); }
-  /* L'onglet actif se fond avec la zone de contenu (#191919), comme l'Explorateur */
-  .nav-tab--active,
-  .nav-tab--active:hover { background: var(--color-content, var(--color-surface)); color: var(--color-text); }
-  :global(.nav-icon) { width: 14px; height: 14px; flex-shrink: 0; }
-  .nav-label { font-weight: 500; line-height: 1; white-space: nowrap; }
-  .nav-badge {
-    position: absolute;
-    top: 3px;
-    right: 2px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 14px;
-    height: 14px;
-    padding: 0 3px;
-    border-radius: 999px;
-    background: var(--color-danger);
-    color: var(--color-on-danger);
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    font-family: var(--font-mono), monospace;
-    line-height: 1;
-  }
-
-  .nav-tab:focus-visible,
   .util-btn:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;

@@ -37,6 +37,12 @@
     dismissible?: boolean;
     /** Clic en dehors ferme la fenêtre (défaut : oui ; non pour un assistant ou une installation). */
     closeOnBackdrop?: boolean;
+    /**
+     * Fenêtre non modale (fenêtre d'outil) : pas de fond qui capte le clic, pas d'`aria-modal`, pas de piège
+     * de focus ; Échap ne ferme que si le focus est dans la fenêtre et qu'aucune vraie modale n'est ouverte.
+     * Placée sous les menus contextuels et les vraies modales (--z-window).
+     */
+    modeless?: boolean;
     /** Opération en cours : bloque toute fermeture (Échap, clic en dehors, bouton ×). */
     busy?: boolean;
     /** Ancrage (ex. position du clic) : la fenêtre s'y place en restant visible. Sans ça : centrée. */
@@ -72,6 +78,7 @@
     dismissible = true,
     closeOnBackdrop = true,
     busy = false,
+    modeless = false,
     position,
     gap = 0,
     flip = false,
@@ -129,7 +136,7 @@
   }
 
   onMount(() => {
-    stack.push(id);
+    if (!modeless) stack.push(id); // une fenêtre non modale ne masque pas Échap des vraies modales
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const target =
@@ -147,6 +154,14 @@
   });
 
   function onWindowKeydown(e: KeyboardEvent) {
+    if (modeless) {
+      // Échap : seulement depuis la fenêtre elle-même, et jamais par-dessus une vraie modale ouverte.
+      if (e.key === "Escape" && canClose && !e.defaultPrevented && stack.length === 0 && dialogEl?.contains(document.activeElement)) {
+        e.preventDefault();
+        onclose();
+      }
+      return;
+    }
     if (stack[stack.length - 1] !== id) return; // une modale plus haute est ouverte
     if (e.key === "Escape") {
       if (canClose && !e.defaultPrevented) {
@@ -180,29 +195,32 @@
 
 <svelte:window onkeydown={onWindowKeydown} />
 
-<!-- Fond transparent : un clic (ou clic droit) en dehors ferme, comme un menu Windows. -->
-<div
-  class="modal-backdrop"
-  class:modal-backdrop--dim={dim}
-  role="presentation"
-  data-surface="modal-backdrop"
-  onclick={() => canClose && closeOnBackdrop && onclose()}
-  oncontextmenu={(e) => {
-    e.preventDefault();
-    if (canClose && closeOnBackdrop) onclose();
-  }}
-></div>
+<!-- Fond transparent : un clic (ou clic droit) en dehors ferme, comme un menu Windows. Absent en mode non modal. -->
+{#if !modeless}
+  <div
+    class="modal-backdrop"
+    class:modal-backdrop--dim={dim}
+    role="presentation"
+    data-surface="modal-backdrop"
+    onclick={() => canClose && closeOnBackdrop && onclose()}
+    oncontextmenu={(e) => {
+      e.preventDefault();
+      if (canClose && closeOnBackdrop) onclose();
+    }}
+  ></div>
+{/if}
 
 <div
   bind:this={dialogEl}
   class="modal {cls}"
   class:modal--centered={!anchored}
+  class:modal--modeless={modeless}
   style:--modal-w="{width ?? WIDTH[size]}px"
   style:--modal-h={height ? `${height}px` : undefined}
   style:left={anchored ? `${anchored.left}px` : undefined}
   style:top={anchored ? `${anchored.top}px` : undefined}
   role="dialog"
-  aria-modal="true"
+  aria-modal={modeless ? undefined : "true"}
   aria-labelledby="modal-title-{id}"
   tabindex="-1"
   data-surface="modal"
@@ -267,6 +285,7 @@
     /* Entrée : fondu seul, sans rebond (l'animation globale de app.css la remplace selon le réglage). */
     animation: modal-in calc(0.12s * var(--motion-scale, 1)) ease-out backwards;
   }
+  .modal--modeless { z-index: var(--z-window); }
   .modal:focus { outline: none; }
   /* Centrage via `translate` (propriété individuelle) : `draggable` écrit `transform`, les deux se cumulent. */
   .modal--centered {

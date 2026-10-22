@@ -11,7 +11,7 @@
     "src/ui/Log/LogConsole.svelte": 7,
     "src/ui/ProgressStrip.svelte": 4,
     "src/ui/SidebarToggle.svelte": 1,
-    "src/ui/TopBar.svelte": 4,
+    "src/ui/TopBar.svelte": 2,
     "src/ui/TourOverlay.svelte": 2,
     "src/ui/WindowControls.svelte": 3,
     "src/ui/base/Button.svelte": 1,
