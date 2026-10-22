@@ -61,7 +61,7 @@
     DOMPurify.sanitize(marked.parse(md, { async: false }) as string);
 </script>
 
-<section class="content-section">
+<section class="content-section" data-anchor-root>
   <header class="section-header">
     <div>
       <h2 class="section-title">À propos</h2>
@@ -206,10 +206,10 @@
     </div>
   </div>
 
-  <!-- ── Historique des versions ─────────────────────────────────────────── -->
+  <!-- ── Journal des modifications ─────────────────────────────────────────── -->
   <div class="card">
     <div class="card-head">
-      <span class="section-label">Historique des versions</span>
+      <span class="section-label">Journal des modifications</span>
     </div>
 
     {#if changelog.listLoading}

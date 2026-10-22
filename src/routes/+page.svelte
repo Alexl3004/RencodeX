@@ -161,7 +161,7 @@
 {#if verifyReportUi.path && encoder.files.find((f) => f.path === verifyReportUi.path)?.result?.verify}
   <VerifyReportModal path={verifyReportUi.path} onclose={() => verifyReportUi.close()} />
 {/if}
-<TourOverlay closeAllWindows={() => windows.closeAllWindows()} />
+<TourOverlay goHome={() => windows.close()} />
 
 <style>
   .app-shell {

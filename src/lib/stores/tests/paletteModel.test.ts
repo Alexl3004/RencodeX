@@ -51,7 +51,7 @@ describe("paletteModel — recherche", () => {
   it("le fil d'Ariane suit les menus : sans les groupes de la barre latérale", () => {
     const e = searchNav("conteneur de sortie").find((x) => x.label === "Conteneur de sortie");
     expect(e?.breadcrumb).toBe("Encodage › Préréglages › Conteneur");
-    expect(searchNav("ordre des tags")[0].breadcrumb).toBe("Nommage › Template › Ordre des tags");
+    expect(searchNav("ordre des tags")[0].breadcrumb).toBe("Nommage › Modèle › Ordre des tags");
     for (const x of buildNavEntries()) expect(x.breadcrumb, x.label).not.toMatch(/(Profil|Contrôle|Règles|Résultat) ›/);
   });
 
@@ -90,8 +90,8 @@ describe("paletteModel — anciens libellés conservés (mots-clés)", () => {
     ["sous-titres", "encoding", "presets"],
     ["sous titres", "encoding", "presets"],
     ["langues", "renaming", "langtags"],
-    ["a propos", "settings", "about"],
-    ["à propos", "settings", "about"],
+    ["a propos", "about"],
+    ["à propos", "about"],
     ["tableau de bord", "stats"],
     ["renommage", "renaming"],
     ["reglages", "settings"],

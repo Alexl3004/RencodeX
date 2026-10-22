@@ -12,37 +12,28 @@
   import { encoder } from "$lib/stores/encoder.svelte";
   import ThemePicker from "./ThemePicker.svelte";
   import AppearanceSizeGroup from "./AppearanceSizeGroup.svelte";
-  import AppearanceNavGroup from "./AppearanceNavGroup.svelte";
   import AppearanceStatusGroup from "./AppearanceStatusGroup.svelte";
   import AppearanceMotionGroup from "./AppearanceMotionGroup.svelte";
   import ResetPanel from "./ResetPanel.svelte";
 
-  type SavedConfig = {
-    inner_nav_layout: "vertical" | "horizontal";
-  };
-
   let {
-    form,
     confirmReset,
     resetting = false,
     onReset,
     onResetPartDone,
-    onSave,
   }: {
-    form: SavedConfig;
     confirmReset: boolean;
     /** Remise à zéro totale en cours (redémarrage imminent). */
     resetting?: boolean;
     onReset: () => void;
     /** Une ou plusieurs parties viennent d'être remises à zéro : recharger l'écran. */
     onResetPartDone?: () => void;
-    onSave: () => void;
   } = $props();
 </script>
 
 <SettingPage
   title="Apparence"
-  description="Personnalisez l'aspect de l'application : couleurs, tailles, navigation et animations."
+  description="Personnalisez l'aspect de l'application : couleurs, tailles et animations."
 >
   <SettingGroup
     title="Thème"
@@ -53,7 +44,6 @@
   </SettingGroup>
 
   <AppearanceSizeGroup />
-  <AppearanceNavGroup {form} {onSave} />
   <AppearanceStatusGroup />
   <AppearanceMotionGroup />
 

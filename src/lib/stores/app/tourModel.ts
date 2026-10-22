@@ -1,9 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // tourModel.ts — logique pure de la visite guidée (testable, sans DOM ni Svelte).
 //
-// La visite pointe des éléments de l'Accueil (barre d'outils) et de la barre de titre (boutons de menu, bouton Logs)
-// via des attributs `data-tour="…"`. Aucune fenêtre d'outil n'est ouverte pendant la visite : les étapes `menu-*`
-// visent le bouton du menu FERMÉ (le bouton parent), jamais une entrée de menu ni une fenêtre.
+// La visite pointe des éléments de l'Accueil et de la barre d'onglets via des attributs `data-tour="…"`.
 // Ce module décrit les étapes et calcule où poser la bulle d'explication par rapport à
 // l'élément visé, sans jamais sortir de la fenêtre.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,40 +36,34 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
     text: "Ce bouton se débloque dès qu'un fichier est prêt. Une fois lancé, vous pouvez mettre en pause ou annuler à tout moment.",
   },
   {
-    id: "menu-encoding",
-    target: "menu-encoding",
+    id: "tab-encoding",
+    target: "tab-encoding",
     title: "Encodage : la qualité de vos vidéos",
     text: "Choisissez un préréglage, ou ajustez la vidéo, le son, les sous-titres et les langues conservées. Les réglages s'appliquent aux prochains traitements.",
   },
   {
-    id: "menu-renaming",
-    target: "menu-renaming",
+    id: "tab-renaming",
+    target: "tab-renaming",
     title: "Nommage : des fichiers bien rangés",
     text: "Définissez comment les fichiers terminés sont nommés (modèle, étiquettes de langue, groupe) et vérifiez le résultat dans l'aperçu avant de lancer.",
   },
   {
-    id: "menu-stats",
-    target: "menu-stats",
+    id: "tab-stats",
+    target: "tab-stats",
     title: "Statistiques : le bilan",
     text: "Retrouvez l'historique de vos traitements, l'espace gagné et le détail par fichier, sur 7 jours, 30 jours ou depuis le début.",
   },
   {
-    id: "logs",
-    target: "logs",
+    id: "tab-logs",
+    target: "tab-logs",
     title: "Logs : si quelque chose coince",
     text: "Le journal détaille ce qui se passe en coulisses. Un badge rouge apparaît ici quand une erreur ou un avertissement mérite votre attention.",
   },
   {
-    id: "menu-settings",
-    target: "menu-settings",
+    id: "settings",
+    target: "settings",
     title: "Retrouvez tous les réglages",
     text: "Qualité, noms de fichiers, notifications, Discord… tout se règle ici. Cette visite se rejoue depuis Paramètres › FFmpeg.",
-  },
-  {
-    id: "menu-help",
-    target: "menu-help",
-    title: "Aide : à propos et visite guidée",
-    text: "Retrouvez ici la version de l'application et ses mises à jour, ainsi que cette visite guidée, que vous pouvez rejouer à tout moment.",
   },
 ] as const;
 

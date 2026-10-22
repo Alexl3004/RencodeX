@@ -43,15 +43,15 @@ describe("windows store — ancres en attente", () => {
   });
 
   it("consumeAnchor ignore une demande plus ancienne que la courante", () => {
-    windows.open({ id: "settings", section: "about", anchor: "Mises à jour" });
+    windows.open({ id: "about", anchor: "Mises à jour" });
     const old = windows.pendingAnchor!.nonce;
-    windows.open({ id: "settings", section: "about", anchor: "Notes de version" });
+    windows.open({ id: "about", anchor: "Journal des modifications" });
     windows.consumeAnchor(old);
-    expect(windows.pendingAnchor?.anchor).toBe("Notes de version");
+    expect(windows.pendingAnchor?.anchor).toBe("Journal des modifications");
   });
 
   it("fermer la fenêtre abandonne la demande", () => {
-    windows.open({ id: "settings", section: "about", anchor: "À propos" });
+    windows.open({ id: "about", anchor: "À propos" });
     windows.close();
     expect(windows.pendingAnchor).toBeNull();
   });

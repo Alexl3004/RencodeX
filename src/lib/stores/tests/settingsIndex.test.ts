@@ -30,7 +30,7 @@ describe("settingsIndex — onglet Apparence", () => {
   });
 
   it("aucune ancre orpheline : le texte visé existe dans la page Apparence", () => {
-    expect(Object.keys(raw).length).toBeGreaterThanOrEqual(6);
+    expect(Object.keys(raw).length).toBeGreaterThanOrEqual(5);
     for (const e of appearance) {
       expect(appearanceSource, `« ${e.label} » : ancre « ${e.anchor ?? e.label} »`).toContain(norm(e.anchor ?? e.label));
     }
@@ -48,10 +48,17 @@ describe("settingsIndex — onglet Apparence", () => {
     for (const e of anim) expect(e.section).toBe("Apparence › Animations");
   });
 
-  it("la barre latérale d'animation ne partage pas son ancre avec le réglage de largeur", () => {
-    const width = appearance.find((e) => e.label === "Barre latérale")!;
-    const anim = appearance.find((e) => e.label === "Animation de la barre latérale")!;
-    expect(norm(anim.anchor ?? anim.label).startsWith(norm(width.anchor ?? width.label))).toBe(false);
+  it("lot 7 : plus d'entrée « Navigation globale » / « Navigation des pages » / « Barre latérale », ni de groupe « Navigation »", () => {
+    const gone = ["navigation globale", "navigation des pages", "barre laterale"];
+    for (const e of SETTINGS_INDEX) {
+      expect(gone, `${e.tab} / ${e.label}`).not.toContain(norm(e.label));
+      expect(e.section, `${e.tab} / ${e.label}`).not.toBe("Apparence › Navigation");
+    }
+  });
+
+  it("lot 7 : plus d'entrée « À propos » dans Paramètres (fenêtre du menu Aide)", () => {
+    for (const e of SETTINGS_INDEX) expect(e.tab as string).not.toBe("about");
+    expect(NAV_ALLOWED.settings).not.toContain("about");
   });
 });
 
@@ -75,7 +82,9 @@ describe("settingsIndex — anciens libellés encore trouvables", () => {
     expect(searchSettings("vitesse animations", 3)[0]?.label).toBe("Vitesse globale des animations");
   });
 
-  it("« navigation globale » reste utile (renvoie vers Navigation des pages)", () => {
-    expect(searchSettings("navigation globale", 3).map((e) => e.label)).toContain("Navigation des pages");
+  it("« navigation globale » / « sidebar » ne renvoient plus vers un réglage supprimé", () => {
+    const labels = [...searchSettings("navigation globale", 20), ...searchSettings("sidebar", 20)].map((e) => e.label);
+    expect(labels).not.toContain("Navigation des pages");
+    expect(labels).not.toContain("Barre latérale");
   });
 });

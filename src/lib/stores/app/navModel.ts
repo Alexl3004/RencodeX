@@ -24,7 +24,7 @@ export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
   encoding: ["presets", "audio", "verify"],
   dashboard: ["encodage", "historique", "fichiers", "extraction"],
   dashboardPeriod: ["7d", "30d", "all"],
-  settings: ["appearance", "notifications", "ffmpeg", "presets", "discord", "transfer", "shortcuts", "about"],
+  settings: ["appearance", "notifications", "ffmpeg", "presets", "discord", "transfer", "shortcuts"],
   settingsDiscord: ["bot", "notifs"],
 };
 
@@ -37,7 +37,8 @@ export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
  * Renommage : « tags » (ordre des tags) est un groupe de Template, « team » (Groupe) un groupe de Format.
  * Encodage : Conteneur, Sous-titres et Pistes (Langues / Audio par défaut / Sous-titres par défaut) sont
  * des groupes de l'éditeur de préréglage.
- * Paramètres : « interface » et « animations » ont fusionné dans « appearance » (Apparence).
+ * Paramètres : « interface » et « animations » ont fusionné dans « appearance » (Apparence) ; « about » a quitté
+ * Paramètres (fenêtre « À propos » du menu Aide) : une ancienne valeur retombe sur « appearance ».
  */
 export const NAV_LEGACY: { [K in keyof NavState]?: Readonly<Record<string, string>> } = {
   renaming: { tags: "template", team: "format" },
@@ -49,7 +50,7 @@ export const NAV_LEGACY: { [K in keyof NavState]?: Readonly<Record<string, strin
     defaultAudio: "presets",
     defaultSubs: "presets",
   },
-  settings: { interface: "appearance", animations: "appearance" },
+  settings: { interface: "appearance", animations: "appearance", about: "appearance" },
 };
 
 export function restoreNav(

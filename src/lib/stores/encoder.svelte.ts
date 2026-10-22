@@ -24,7 +24,6 @@ type FfmpegCheckResult = {
 
 function createEncoder() {
   let outputDir        = $state("");
-  let innerNavLayout   = $state<"vertical" | "horizontal">("vertical");
   let outputDirPresets = $state<string[]>([]);
   // Dossier de sortie par défaut choisi par l'utilisateur (persisté), utilisé
   // au démarrage à la place du dossier Téléchargements système. Vide = pas
@@ -115,7 +114,6 @@ function createEncoder() {
   async function loadDirConfig() {
     try {
       const cfg = await invoke<Record<string, any>>("load_config");
-      if (cfg.inner_nav_layout) innerNavLayout = cfg.inner_nav_layout as "vertical" | "horizontal";
       const g = (snake: string, camel: string) => cfg[snake] ?? cfg[camel];
       outputDirPresets =
         (g("output_dir_presets", "outputDirPresets") as string[] | undefined) ?? [];
@@ -428,10 +426,8 @@ function createEncoder() {
     get defaultOutputDir() { return defaultOutputDir; },
     setDefaultOutputDir,
     resetOutputDirToDefault: async () => { outputDir = await resolveStartupOutputDir(); },
-    get innerNavLayout()   { return innerNavLayout; },
     get selectedDetailPath() { return selectedDetailPath; },
     setDetailFile(path: string | null) { selectedDetailPath = path === selectedDetailPath ? null : path; },
-    set innerNavLayout(v: "vertical" | "horizontal") { innerNavLayout = v; },
     get forceUpdateCounter() { return forceUpdateCounter; },
     loadDirConfig,
 

@@ -180,7 +180,9 @@ describe("raccourcis par défaut", () => {
     for (const [id, req] of Object.entries(WINDOW_SHORTCUT_TARGETS)) {
       expect(ids, id).toContain(id);
       expect(isWindowId(req.id), id).toBe(true);
-      if ("section" in req) expect(resolveSection(req.id, req.section), `${id} → section invalide`).toBe(req.section);
+      // Aucune cible n'a plus de section (open-help vise la fenêtre À propos) : on garde la vérification si une revient.
+      const section = (req as { section?: string }).section;
+      if (section !== undefined) expect(resolveSection(req.id, section), `${id} → section invalide`).toBe(section);
     }
     expect(WINDOW_SHORTCUT_TARGETS["open-encoding"]).toEqual({ id: "encoding" });
     expect(WINDOW_SHORTCUT_TARGETS["open-renaming"]).toEqual({ id: "renaming" });

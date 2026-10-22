@@ -78,17 +78,17 @@ export const ENCODING_INDEX: EncodingEntry[] = [
 const R  = "Règles";
 
 export const RENAMING_INDEX: RenamingEntry[] = [
-  // ── Règles › Template › Ordre des tags (ex-onglet Tags) ────────────────
-  { tab: "template", label: "Ordre des tags", section: `${R} › Template › Ordre des tags`, anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
+  // ── Règles › Modèle › Ordre des tags (ex-onglet Tags) ────────────────
+  { tab: "template", label: "Ordre des tags", section: `${R} › Modèle › Ordre des tags`, anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
 
-  // ── Règles › Langues ───────────────────────────────────────────────────
-  { tab: "langtags", label: "Tag produit des langues", section: `${R} › Langues`, anchor: "Tag produit", keywords: "vf vfq vostfr vo multi alias règles" },
-  { tab: "langtags", label: "Aperçu en direct (langues)", section: `${R} › Langues`, anchor: "Aperçu en direct", keywords: "simulation pistes" },
+  // ── Règles › Étiquettes ───────────────────────────────────────────────────
+  { tab: "langtags", label: "Tag produit des langues", section: `${R} › Étiquettes`, anchor: "Tag produit", keywords: "vf vfq vostfr vo multi alias règles" },
+  { tab: "langtags", label: "Aperçu en direct (langues)", section: `${R} › Étiquettes`, anchor: "Aperçu en direct", keywords: "simulation pistes" },
 
-  // ── Règles › Template ──────────────────────────────────────────────────
-  { tab: "template", label: "Utiliser le template", section: `${R} › Template`, anchor: "Utiliser le template", keywords: "mode tags template activer désactiver remplace ordre des tags" },
-  { tab: "template", label: "Template de nommage", section: `${R} › Template`, anchor: "Modèle", keywords: "nom libre variables blocs séparateur team" },
-  { tab: "template", label: "Éditer le template en texte brut", section: `${R} › Template`, keywords: "avancé variables" },
+  // ── Règles › Modèle ──────────────────────────────────────────────────
+  { tab: "template", label: "Utiliser le template", section: `${R} › Modèle`, anchor: "Utiliser le template", keywords: "mode tags template activer désactiver remplace ordre des tags" },
+  { tab: "template", label: "Template de nommage", section: `${R} › Modèle`, anchor: "Modèle", keywords: "nom libre variables blocs séparateur team" },
+  { tab: "template", label: "Éditer le template en texte brut", section: `${R} › Modèle`, keywords: "avancé variables" },
 
   // ── Règles › Format ────────────────────────────────────────────────────
   { tab: "format", label: "Format des noms", section: `${R} › Format`, anchor: "Format", keywords: "casse séparateurs options" },

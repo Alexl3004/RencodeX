@@ -116,6 +116,15 @@ describe("navModel — Paramètres : Interface + Animations → Apparence", () =
     expect(restoreNav(saved({ settings: "animations" })).settings).toBe("appearance");
   });
 
+  it("lot 7 : l'ancien onglet « about » de Paramètres migre vers appearance", () => {
+    expect(NAV_LEGACY.settings?.about).toBe("appearance");
+    expect(restoreNav(saved({ settings: "about" })).settings).toBe("appearance");
+    expect(NAV_ALLOWED.settings).not.toContain("about");
+    // Les autres clés mémorisées ne bougent pas.
+    expect(restoreNav(saved({ settings: "about", encoding: "audio", settingsDiscord: "notifs" })))
+      .toMatchObject({ settings: "appearance", encoding: "audio", settingsDiscord: "notifs" });
+  });
+
   it("ne touche pas aux autres onglets des Paramètres, ni aux autres clés", () => {
     expect(restoreNav(saved({ settings: "ffmpeg", encoding: "audio" }))).toMatchObject({ settings: "ffmpeg", encoding: "audio" });
     expect(restoreNav(saved({ settings: "animations", settingsDiscord: "notifs", dashboard: "fichiers" })))

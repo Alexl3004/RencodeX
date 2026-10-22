@@ -43,7 +43,7 @@
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
     if (action.kind === "window") {
       // `open` consulte la garde de la fenêtre remplacée / remontée (ex. token Discord non enregistré).
-      void windows.open({ id: action.id, section: action.section });
+      void windows.open({ id: action.id, section: action.section, anchor: action.anchor });
     } else if (await windows.requestClose()) {
       tour.start(); // la visite part de l'Accueil : seulement si la fenêtre ouverte a pu être fermée
     }

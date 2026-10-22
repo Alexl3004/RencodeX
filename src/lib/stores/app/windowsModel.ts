@@ -11,9 +11,9 @@
 
 import { NAV_ALLOWED, type NavState } from "./navModel";
 
-export type WindowId = "encoding" | "renaming" | "stats" | "settings" | "logs";
+export type WindowId = "encoding" | "renaming" | "stats" | "settings" | "logs" | "about";
 
-export const WINDOW_IDS: readonly WindowId[] = ["encoding", "renaming", "stats", "settings", "logs"];
+export const WINDOW_IDS: readonly WindowId[] = ["encoding", "renaming", "stats", "settings", "logs", "about"];
 
 export interface WindowRequest {
   id: WindowId;
@@ -35,7 +35,7 @@ export interface WindowsState {
 
 export const INITIAL_WINDOWS_STATE: WindowsState = { current: null, seq: 0 };
 
-/** Clé de `navMemory` qui porte la section active de chaque fenêtre (Logs : aucune). */
+/** Clé de `navMemory` qui porte la section active de chaque fenêtre (Logs et À propos : aucune). */
 export const WINDOW_NAV_KEY: Readonly<Partial<Record<WindowId, keyof NavState>>> = {
   encoding: "encoding",
   renaming: "renaming",
@@ -169,6 +169,8 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   stats:    { title: "Statistiques", width: 860, height: 520, minWidth: 560, minHeight: 320 },
   settings: { title: "Paramètres",   width: 860, height: 520, minWidth: 560, minHeight: 320 },
   logs:     { title: "Logs",         width: 760, height: 440, minWidth: 480, minHeight: 280 },
+  // Ouverte uniquement par le menu Aide (plus d'onglet « À propos » dans Paramètres).
+  about:    { title: "À propos",     width: 640, height: 520, minWidth: 480, minHeight: 320 },
 };
 
 // ─── Barre de menus ──────────────────────────────────────────────────────────
@@ -176,7 +178,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
 export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
 
 export type MenuAction =
-  | { kind: "window"; id: WindowId; section?: string }
+  | { kind: "window"; id: WindowId; section?: string; /** Texte de la ligne à retrouver (voir `WindowRequest.anchor`). */ anchor?: string }
   | { kind: "tour" };
 
 export interface MenuEntry {
@@ -187,17 +189,17 @@ export interface MenuEntry {
 export interface MenuDef {
   id: MenuId;
   label: string;
-  /** Valeur de `data-tour` du bouton de menu (menu fermé) : cible des étapes `menu-*` de la visite guidée (tourModel.ts). */
+  /** Valeur de `data-tour` du déclencheur (la visite guidée pointe encore ces noms jusqu'au lot 6). */
   dataTour?: string;
   entries: MenuEntry[];
 }
 
-const win = (id: WindowId, section?: string): MenuAction => ({ kind: "window", id, section });
+const win = (id: WindowId, section?: string, anchor?: string): MenuAction => ({ kind: "window", id, section, anchor });
 
 // Libellés = ceux de la barre latérale de chaque page (pas de second vocabulaire).
 export const MENUS: readonly MenuDef[] = [
   {
-    id: "encoding", label: "Encodage", dataTour: "menu-encoding",
+    id: "encoding", label: "Encodage", dataTour: "tab-encoding",
     entries: [
       { label: "Préréglages",  action: win("encoding", "presets") },
       { label: "Audio",        action: win("encoding", "audio") },
@@ -205,26 +207,26 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "renaming", label: "Nommage", dataTour: "menu-renaming",
+    id: "renaming", label: "Nommage", dataTour: "tab-renaming",
     entries: [
-      { label: "Template",   action: win("renaming", "template") },
-      { label: "Langues",    action: win("renaming", "langtags") },
-      { label: "Format",     action: win("renaming", "format") },
+      { label: "Modèle",     action: win("renaming", "template") },
+      { label: "Étiquettes", action: win("renaming", "langtags") },
+      { label: "Format et groupe", action: win("renaming", "format") },
       { label: "Exclusions", action: win("renaming", "groups") },
       { label: "Aperçu",     action: win("renaming", "preview") },
     ],
   },
   {
-    id: "stats", label: "Statistiques", dataTour: "menu-stats",
+    id: "stats", label: "Statistiques", dataTour: "tab-stats",
     entries: [
       { label: "Encodage",   action: win("stats", "encodage") },
       { label: "Extraction", action: win("stats", "extraction") },
       { label: "Historique", action: win("stats", "historique") },
-      { label: "Fichiers",   action: win("stats", "fichiers") },
+      { label: "Historique par fichier", action: win("stats", "fichiers") },
     ],
   },
   {
-    id: "settings", label: "Paramètres", dataTour: "menu-settings",
+    id: "settings", label: "Paramètres", dataTour: "settings",
     entries: [
       { label: "Apparence",     action: win("settings", "appearance") },
       { label: "Notifications", action: win("settings", "notifications") },
@@ -236,11 +238,11 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "help", label: "Aide", dataTour: "menu-help",
+    id: "help", label: "Aide",
     entries: [
-      // « À propos » vit encore dans Paramètres (déplacement au lot 7).
-      { label: "À propos",       action: win("settings", "about") },
-      { label: "Visite guidée",  action: { kind: "tour" } },
+      { label: "À propos",                action: win("about") },
+      { label: "Visite guidée",           action: { kind: "tour" } },
+      { label: "Journal des modifications", action: win("about", undefined, "Journal des modifications") },
     ],
   },
 ];

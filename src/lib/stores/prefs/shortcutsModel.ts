@@ -30,14 +30,13 @@ export function bindingEquals(a: Binding, b: Binding): boolean {
 
 /**
  * Fenêtre ouverte par chaque raccourci de navigation. Sans `section` : la dernière section vue est conservée.
- * ⚠️ `open-help` ouvre « À propos » (première entrée du menu Aide), qui vit encore dans Paramètres jusqu'au lot 7 :
- * c'est le seul endroit à changer quand l'aide aura sa propre fenêtre.
+ * `open-help` (F1) ouvre la fenêtre « À propos » (première entrée du menu Aide).
  */
 export const WINDOW_SHORTCUT_TARGETS = {
   "open-encoding": { id: "encoding" },
   "open-renaming": { id: "renaming" },
   "open-stats":    { id: "stats" },
-  "open-help":     { id: "settings", section: "about" },
+  "open-help":     { id: "about" },
   "goto-settings": { id: "settings" },
   "goto-logs":     { id: "logs" },
 } as const satisfies Record<string, WindowRequest>;

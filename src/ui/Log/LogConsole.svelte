@@ -97,10 +97,10 @@
   }
 </script>
 
-<div class="page-root" class:page-root--horizontal={encoder.innerNavLayout === "horizontal"}>
+<div class="page-root">
 
   <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed(encoder.innerNavLayout)}>
+  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed()}>
     <div class="sidebar-header">
       <span class="sidebar-title">Journal</span>
       <span class="sidebar-sub">Logs · Activité</span>
@@ -115,7 +115,7 @@
           class="nav-item {activeFilter === sec.id ? 'nav-item--active' : ''}"
           onclick={() => (activeFilter = sec.id)}
           aria-label={sec.label}
-          title={sidebarCollapsed(encoder.innerNavLayout) ? sec.label : undefined}
+          title={sidebarCollapsed() ? sec.label : undefined}
           aria-current={activeFilter === sec.id ? "page" : undefined}
         >
           <div class="nav-item-icon nav-item-icon--{sec.id}">
@@ -743,94 +743,5 @@
     color: var(--color-subtext2);
     max-width: 260px;
     line-height: 1.5;
-  }
-
-  /* ── Layout horizontal ──────────────────────────────────────────────────── */
-  .page-root--horizontal {
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-  .page-root--horizontal .sidebar {
-    width: 100%;
-    height: auto;
-    flex-direction: column;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    padding: 0;
-    gap: 0;
-    overflow: visible;
-    flex-shrink: 0;
-  }
-  .page-root--horizontal .sidebar-header {
-    display: none;
-  }
-
-  /* Ligne 1 : filtres — centrés */
-  .page-root--horizontal .sidebar-nav {
-    flex-direction: row;
-    padding: 0 12px;
-    gap: 2px;
-    overflow-x: auto;
-    overflow-y: visible;
-    border-bottom: 1px solid var(--color-border);
-    justify-content: center;
-  }
-  .page-root--horizontal .nav-item {
-    flex-direction: row;
-    min-height: 34px;
-    width: auto;
-    padding: 5px 12px;
-    gap: 6px;
-    border-left: none;
-    border-bottom: none;
-    border-radius: var(--radius-sm);
-    white-space: nowrap;
-  }
-  .page-root--horizontal .nav-item--active {
-    border-left-color: transparent;
-  }
-  .page-root--horizontal .nav-item-indicator {
-    display: none;
-  }
-  .page-root--horizontal .nav-item-text {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  .page-root--horizontal .nav-item-desc {
-    display: none;
-  }
-
-  /* Ligne 2 : auto-scroll + actions — alignés à droite */
-  .page-root--horizontal .sidebar-footer {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 4px 12px;
-    gap: 8px;
-    border-top: none;
-  }
-  .page-root--horizontal .autoscroll-toggle {
-    width: fit-content;
-    padding: 4px 10px;
-    min-height: 28px;
-  }
-  .page-root--horizontal .footer-actions {
-    flex-direction: row;
-    gap: 6px;
-  }
-  .page-root--horizontal .footer-btn {
-    flex: none;
-    padding: 4px 10px;
-    font-size: var(--fs-xs);
-  }
-
-  .page-root--horizontal .content-panel {
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
   }
 </style>

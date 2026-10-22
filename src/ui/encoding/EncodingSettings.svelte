@@ -52,12 +52,9 @@
   }
 </script>
 
-<div
-  class="root"
-  class:root--horizontal={encoder.innerNavLayout === "horizontal"}
->
+<div class="root">
   <!-- Sidebar -->
-  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed(encoder.innerNavLayout)}>
+  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed()}>
     <div class="sidebar-header">
       <span class="sidebar-title">Encodage</span>
       <span class="sidebar-sub">
@@ -78,7 +75,7 @@
             class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
             onclick={() => (activeSection = sec.id)}
             aria-label={sec.label}
-            title={sidebarCollapsed(encoder.innerNavLayout) ? sec.label : undefined}
+            title={sidebarCollapsed() ? sec.label : undefined}
             aria-current={activeSection === sec.id ? "page" : undefined}
           >
             <div class="nav-item-icon">
@@ -263,65 +260,5 @@
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
-  }
-
-  /* ── Layout horizontal ──────────────────────────────────────────────────── */
-  .root--horizontal {
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-  .root--horizontal .sidebar {
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    padding: 0 10px;
-    overflow-x: auto;
-    overflow-y: visible;
-    flex-shrink: 0;
-  }
-  .root--horizontal .sidebar-header { display: none; }
-  .root--horizontal .sidebar-nav {
-    flex-direction: row;
-    padding: 0;
-    gap: 2px;
-    overflow: visible;
-    flex: 1;
-    justify-content: center;
-  }
-  .root--horizontal .nav-item {
-    flex-direction: row;
-    min-height: 36px;
-    width: auto;
-    padding: 6px 14px;
-    gap: 6px;
-    border-left: none;
-    border-bottom: none;
-    border-radius: var(--radius-sm);
-    white-space: nowrap;
-  }
-  .root--horizontal .nav-item--active {
-    border-left-color: transparent;
-  }
-  .root--horizontal .nav-item-indicator { display: none; }
-  .root--horizontal .nav-item-text {
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  .root--horizontal .nav-item-desc { display: none; }
-  .root--horizontal .content {
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
-  }
-  /* Contenu pleine largeur : la page remplit tout l'espace disponible. */
-  .root--horizontal .content :global(.sp) {
-    width: 100%;
-    box-sizing: border-box;
   }
 </style>

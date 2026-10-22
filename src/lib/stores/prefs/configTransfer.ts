@@ -446,7 +446,7 @@ const APP_CONFIG_FIELDS: Partial<Record<SectionId, readonly string[]>> = {
     "discord_mention_user_id", "discord_mention_role_id",
     "discord_mention_on_error", "discord_mention_on_summary",
   ],
-  interface: ["dark_mode", "nav_layout", "inner_nav_layout"],
+  interface: ["dark_mode", "nav_layout"],
 };
 
 /** Clés racine du fichier propres à chaque section (listes, `#[serde(default)]` côté Rust). */

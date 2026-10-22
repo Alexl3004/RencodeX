@@ -8,7 +8,7 @@
 
 export type SettingsTabId =
   | "appearance" | "notifications" | "ffmpeg" | "presets" | "shortcuts"
-  | "discord" | "transfer" | "about";
+  | "discord" | "transfer";
 
 export type DiscordSubTab = "bot" | "notifs";
 
@@ -26,7 +26,6 @@ export interface SettingsEntry {
 const AP = "Apparence";
 const AP_THEME = `${AP} › Thème`;
 const AP_SIZE  = `${AP} › Taille & densité`;
-const AP_NAV   = `${AP} › Navigation`;
 const AP_STATE = `${AP} › Couleurs d'état`;
 const AP_ANIM  = `${AP} › Animations`;
 const N = "Notifications";
@@ -47,8 +46,6 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "appearance", label: "Densité",                 section: AP_SIZE, keywords: "interface compact confortable espacement hauteur lignes marges" },
   { tab: "appearance", label: "Arrondi des coins",       section: AP_SIZE, keywords: "interface rayon radius carré arrondi bordures style" },
   { tab: "appearance", label: "Polices",                 section: AP_SIZE, keywords: "interface font typographie texte monospace code" },
-  { tab: "appearance", label: "Navigation des pages",    section: AP_NAV,  keywords: "interface sous-menu latéral sidebar verticale horizontale disposition layout menu onglets barre navigation globale" },
-  { tab: "appearance", label: "Barre latérale",          section: AP_NAV,  keywords: "interface largeur sidebar description onglets menu" },
   { tab: "appearance", label: "Couleurs d'état",         section: AP_STATE, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },
 
   // Animations : niveau, vitesse et réglage Windows toujours visibles ; le reste est dans « Réglages par famille » (replié,
@@ -108,9 +105,6 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   // ── Transfert / À propos ───────────────────────────────
   { tab: "transfer", label: "Exporter la configuration",  section: "Transfert", keywords: "sauvegarde backup json fichier" },
   { tab: "transfer", label: "Importer une configuration", section: "Transfert", keywords: "restaurer json fichier synchroniser machines" },
-  { tab: "about", label: "À propos",          section: "À propos", keywords: "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc" },
-  { tab: "about", label: "Mises à jour",      section: "À propos", keywords: "update vérifier version téléchargement" },
-  { tab: "about", label: "Notes de version",  section: "À propos", keywords: "changelog nouveautés release" },
 ];
 
 /** Minuscules + sans accents. */

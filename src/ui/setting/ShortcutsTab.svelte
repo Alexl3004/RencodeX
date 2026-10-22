@@ -155,7 +155,7 @@
 </section>
 
 <style>
-  /* Repris de AppearanceNavGroup.svelte pour rester cohérent */
+  /* Mise en page alignée sur les autres pages de réglages */
   .content-section {
     padding: 28px 32px;
     display: flex;

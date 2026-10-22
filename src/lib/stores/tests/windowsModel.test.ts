@@ -139,7 +139,8 @@ describe("windowsModel — cohérence avec la navigation", () => {
   it("resolveSection valide contre NAV_ALLOWED (stats → dashboard)", () => {
     expect(resolveSection("stats", "fichiers")).toBe("fichiers");
     expect(resolveSection("stats", "audio")).toBeUndefined();
-    expect(resolveSection("settings", "about")).toBe("about");
+    expect(resolveSection("settings", "about")).toBeUndefined(); // « about » a quitté Paramètres (lot 7)
+    expect(resolveSection("about", "about")).toBeUndefined(); // la fenêtre À propos n'a pas de sections
     expect(resolveSection("logs", "all")).toBeUndefined();
   });
 });
@@ -180,7 +181,7 @@ describe("windowsModel — menus", () => {
   });
 
   it("les cibles de la visite guidée (data-tour) sont conservées jusqu'au lot 6", () => {
-    expect(MENUS.filter((m) => m.dataTour).map((m) => m.dataTour)).toEqual(["menu-encoding", "menu-renaming", "menu-stats", "menu-settings", "menu-help"]);
+    expect(MENUS.filter((m) => m.dataTour).map((m) => m.dataTour)).toEqual(["tab-encoding", "tab-renaming", "tab-stats", "settings"]);
   });
 });
 

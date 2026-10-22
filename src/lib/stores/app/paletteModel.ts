@@ -49,6 +49,15 @@ const WINDOW_KEYWORDS: Readonly<Record<WindowId, string>> = {
   settings: "réglages settings options configuration",
   // Dock bas au lot 4 : la fenêtre « Logs » porte aussi les anciens noms (journal, console).
   logs:     "log journal journaux console événements",
+  about:    "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc mises à jour update aide help",
+};
+
+/** Fil d'Ariane d'une fenêtre qui n'est pas un outil de premier niveau (ouverte par le menu Aide). */
+const WINDOW_BREADCRUMB: Readonly<Partial<Record<WindowId, string>>> = { about: "Aide › À propos" };
+
+/** Mots-clés des entrées du menu Aide (pas de `SECTIONS` : ces entrées n'ont pas de section). */
+const HELP_KEYWORDS: Readonly<Record<string, string>> = {
+  "Journal des modifications": "changelog nouveautés release notes de version historique des versions",
 };
 
 // ─── Sections ────────────────────────────────────────────────────────────────
@@ -64,9 +73,9 @@ const SECTIONS: Readonly<Partial<Record<WindowId, Readonly<Record<string, Sectio
     verify:  { label: "Vérification", keywords: "contrôle ffprobe intégrité taille source garde-fou" },
   },
   renaming: {
-    template: { label: "Template",   keywords: "tags ordre des tags nom libre modèle variables" },
-    langtags: { label: "Langues",    keywords: "vf vfq vostfr multi tag produit alias" },
-    format:   { label: "Format",     keywords: "team groupe casse séparateurs saison épisode codec provider année" },
+    template: { label: "Modèle",     keywords: "template tags ordre des tags nom libre variables" },
+    langtags: { label: "Étiquettes", keywords: "langues vf vfq vostfr multi tag produit alias" },
+    format:   { label: "Format et groupe", keywords: "format team groupe casse séparateurs saison épisode codec provider année" },
     groups:   { label: "Exclusions", keywords: "groupes tags providers ignorer liste noire" },
     preview:  { label: "Aperçu",     keywords: "nom généré résultat simulation" },
   },
@@ -74,7 +83,7 @@ const SECTIONS: Readonly<Partial<Record<WindowId, Readonly<Record<string, Sectio
     encodage:   { label: "Encodage",   keywords: "dashboard graphiques gain taille" },
     extraction: { label: "Extraction", keywords: "sous-titres extraits" },
     historique: { label: "Historique", keywords: "sessions anciens encodages" },
-    fichiers:   { label: "Fichiers",   keywords: "liste fichiers encodés" },
+    fichiers:   { label: "Historique par fichier", keywords: "fichiers liste fichiers encodés détail réglages ancien nom détail fichier" },
   },
   settings: {
     appearance:    { label: "Apparence",     keywords: "interface animations thème couleurs police densité taille mouvement" },
@@ -84,7 +93,6 @@ const SECTIONS: Readonly<Partial<Record<WindowId, Readonly<Record<string, Sectio
     shortcuts:     { label: "Raccourcis",    keywords: "touches clavier ctrl bindings" },
     discord:       { label: "Discord",       keywords: "bot token salon notifications connexion" },
     transfer:      { label: "Transfert",     keywords: "export import configuration sauvegarde backup" },
-    about:         { label: "À propos",      keywords: "version mises à jour notes de version changelog aide" },
   },
 };
 
@@ -93,7 +101,7 @@ const SECTIONS: Readonly<Partial<Record<WindowId, Readonly<Record<string, Sectio
 function windowEntries(): NavEntry[] {
   return WINDOW_IDS.map((id) => ({
     label: WINDOW_META[id].title,
-    breadcrumb: WINDOW_META[id].title,
+    breadcrumb: WINDOW_BREADCRUMB[id] ?? WINDOW_META[id].title,
     keywords: WINDOW_KEYWORDS[id],
     target: { id },
   }));
@@ -107,14 +115,15 @@ function sectionEntries(): NavEntry[] {
   for (const menu of MENUS) {
     for (const entry of menu.entries) {
       if (entry.action.kind !== "window") continue; // « Visite guidée » : une action, pas une destination
-      const { id, section } = entry.action;
+      const { id, section, anchor } = entry.action;
+      if (!section && !anchor) continue; // fenêtre entière (ex. À propos) : déjà couverte par windowEntries()
       const def = section ? SECTIONS[id]?.[section] : undefined;
       seen.add(`${id}|${section ?? ""}`);
       out.push({
         label: entry.label,
         breadcrumb: `${menu.label} › ${entry.label}`,
-        keywords: [def?.keywords, menu.id === "help" ? "aide help" : ""].filter(Boolean).join(" "),
-        target: { id, section },
+        keywords: [def?.keywords, menu.id === "help" ? `aide help ${HELP_KEYWORDS[entry.label] ?? ""}` : ""].filter(Boolean).join(" "),
+        target: { id, section, ...(anchor ? { anchor } : {}) },
       });
     }
   }
@@ -161,7 +170,13 @@ function indexEntries(): NavEntry[] {
     keywords: e.keywords ?? "",
     target: { id: "settings", section: e.tab, ...(e.sub ? { sub: e.sub } : {}), anchor: e.anchor ?? e.label },
   }));
-  return [...enc, ...ren, ...set];
+  const about: NavEntry = {
+    label: "Mises à jour",
+    breadcrumb: "Aide › À propos › Mises à jour",
+    keywords: "update vérifier version téléchargement installer",
+    target: { id: "about", anchor: "Mises à jour" },
+  };
+  return [...enc, ...ren, ...set, about];
 }
 
 /** Toutes les destinations, dans l'ordre de départage de la recherche : fenêtres, sections, puis réglages. */

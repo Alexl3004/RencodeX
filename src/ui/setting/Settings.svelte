@@ -20,7 +20,6 @@
     Wifi,
     Bell,
     Keyboard,
-    Info,
   } from "@lucide/svelte";
 
   import AppearanceTab from "./AppearanceTab.svelte";
@@ -32,7 +31,6 @@
   import BotTab from "./BotTab.svelte";
   import ConfigTransfer from "./ConfigTransfer.svelte";
   import ShortcutsTab from "./ShortcutsTab.svelte";
-  import AboutTab from "./AboutTab.svelte";
   import SettingsSearch from "./SettingsSearch.svelte";
   import { searchSettings, type SettingsEntry } from "$lib/stores/prefs/settingsIndex";
   import { highlight } from "$lib/searchHighlight";
@@ -41,7 +39,7 @@
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "appearance" | "notifications" | "ffmpeg" | "presets" | "discord" | "transfer" | "shortcuts" | "about";
+  type TabId = "appearance" | "notifications" | "ffmpeg" | "presets" | "discord" | "transfer" | "shortcuts";
   type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string; default?: boolean };
@@ -75,7 +73,6 @@
     discord_notify_progress: boolean;
     discord_progress_interval: number;
     nav_layout: "vertical" | "horizontal";
-    inner_nav_layout: "vertical" | "horizontal";
     discord_fields: Record<string, string[]>;
     discord_custom_notes: Record<string, string>;
     output_dir_presets: string[];
@@ -124,7 +121,6 @@
       label: "Système",
       tabs: [
         { id: "transfer",  label: "Transfert",     icon: ArrowLeftRight, desc: "Export · Import"   },
-        { id: "about",     label: "À propos",      icon: Info,           desc: "Version · mises à jour" },
       ],
     },
   ];
@@ -231,7 +227,6 @@
     allowed_user_ids: [],
     restrict_access: false,
     nav_layout: "horizontal",
-    inner_nav_layout: "vertical",
   });
 
   // Une variable d'environnement agit quand la valeur effective diffère de la valeur
@@ -350,8 +345,6 @@
         restrict_access:
           g("restrict_access", "restrictAccess") ?? form.restrict_access,
         nav_layout: "horizontal",
-        inner_nav_layout:
-          g("inner_nav_layout", "innerNavLayout") ?? form.inner_nav_layout,
       };
 
       // Types jamais configurés : champs par défaut du catalogue (mêmes que ceux du backend).
@@ -414,7 +407,6 @@
       allowed_user_ids: form.allowed_user_ids,
       restrict_access: form.restrict_access,
       nav_layout: "horizontal", // navigation verticale supprimée : champ conservé pour la compatibilité du fichier de config
-      inner_nav_layout: form.inner_nav_layout,
     };
   }
 
@@ -422,7 +414,6 @@
     saving = true;
     try {
       await invoke("save_config", { config: buildConfigPayload() });
-      encoder.innerNavLayout = form.inner_nav_layout;
       savedFfmpegPath = form.ffmpeg_path;
       effective = await invoke<EffectiveConfig>("get_effective_config");
       encoder.log("Configuration sauvegardée", "success");
@@ -631,12 +622,9 @@
   onMount(() => loadSettings());
 </script>
 
-<div
-  class="page-root"
-  class:page-root--horizontal={encoder.innerNavLayout === "horizontal"}
->
+<div class="page-root">
   <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed(encoder.innerNavLayout)}>
+  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed()}>
     <div class="sidebar-header">
       <span class="sidebar-title">Paramètres</span>
       <span class="sidebar-sub">Config · Outils</span>
@@ -655,7 +643,7 @@
             onclick={() => selectTab(tab.id)}
             class="nav-item {activeTab === tab.id ? 'nav-item--active' : ''}"
             aria-label={tab.label}
-            title={sidebarCollapsed(encoder.innerNavLayout) ? tab.label : undefined}
+            title={sidebarCollapsed() ? tab.label : undefined}
             aria-current={activeTab === tab.id ? "page" : undefined}
           >
             <div class="nav-item-icon">
@@ -761,12 +749,10 @@
       <div class="content-inner" data-anchor-root>
         {#if activeTab === "appearance"}
           <AppearanceTab
-            {form}
             {confirmReset}
             {resetting}
             onReset={handleReset}
             onResetPartDone={loadSettings}
-            onSave={save}
           />
         {:else if activeTab === "notifications"}
           <NotificationsTab />
@@ -803,8 +789,6 @@
             </header>
             <ConfigTransfer onImported={loadSettings} />
           </div>
-        {:else if activeTab === "about"}
-          <AboutTab />
         {/if}
       </div>
     {/if}
@@ -1100,83 +1084,6 @@
     margin: 0;
     max-width: 420px;
     line-height: 1.6;
-  }
-
-  /* ── Layout horizontal ──────────────────────────────────────────────────── */
-
-  .page-root--horizontal {
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-
-  .page-root--horizontal .sidebar {
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    padding: 0 12px;
-    gap: 0;
-    overflow-x: auto;
-    overflow-y: visible;
-    flex-shrink: 0;
-  }
-
-  .page-root--horizontal .sidebar-header,
-  .page-root--horizontal .sidebar-footer {
-    display: none;
-  }
-
-  .page-root--horizontal .sidebar-nav {
-    flex-direction: row;
-    padding: 0;
-    gap: 2px;
-    overflow: visible;
-    flex: 1;
-    justify-content: center;
-  }
-
-  .page-root--horizontal .nav-item {
-    flex-direction: row;
-    min-height: 36px;
-    width: auto;
-    padding: 6px 14px;
-    gap: 6px;
-    border-left: none;
-    border-bottom: none;
-    border-radius: var(--radius-sm);
-    white-space: nowrap;
-  }
-
-  .page-root--horizontal .nav-item--active {
-    border-left-color: transparent;
-  }
-  .page-root--horizontal .nav-item-indicator {
-    display: none;
-  }
-
-  .page-root--horizontal .nav-item-text {
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .page-root--horizontal .nav-item-desc {
-    display: none;
-  }
-
-  .page-root--horizontal .content-panel {
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
-  }
-
-  .page-root--horizontal .content-panel > *,
-  .page-root--horizontal .content-inner {
-    width: 100%;
   }
   .paths-extra { padding: 0 32px 40px; }
 </style>

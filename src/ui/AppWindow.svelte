@@ -1,5 +1,5 @@
 <!--
-  AppWindow.svelte — fenêtre d'outil (Encodage, Nommage, Statistiques, Paramètres, Logs) au-dessus de l'Accueil.
+  AppWindow.svelte — fenêtre d'outil (Encodage, Nommage, Statistiques, Paramètres, Logs, À propos) au-dessus de l'Accueil.
 
   Wrapper de <Modal modeless> : déplaçable, redimensionnable, sans voile ni capture de clic ; l'Accueil
   (table, inspecteur, progression) reste utilisable derrière. Une seule fenêtre à la fois : en ouvrir une
@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import { tick, type Component } from "svelte";
-  import { SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal } from "@lucide/svelte";
+  import { SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info } from "@lucide/svelte";
   import { Modal } from "$components/base";
   import { windows } from "$lib/stores/app/windows.svelte";
   import { WINDOW_META, type WindowId } from "$lib/stores/app/windowsModel";
@@ -25,6 +25,7 @@
   import Dashboard from "$components/dashboard/Dashboard.svelte";
   import Settings from "$components/setting/Settings.svelte";
   import LogConsole from "$components/Log/LogConsole.svelte";
+  import AboutTab from "$components/setting/AboutTab.svelte";
 
   const ICONS: Record<WindowId, Component<any>> = {
     encoding: SlidersHorizontal,
@@ -32,6 +33,7 @@
     stats: ChartColumnDecreasing,
     settings: SettingsIcon,
     logs: Terminal,
+    about: Info,
   };
 
   const GAP = 8; // marge sous la barre de titre
@@ -90,6 +92,8 @@
             <Settings />
           {:else if id === "logs"}
             <LogConsole />
+          {:else if id === "about"}
+            <AboutTab />
           {/if}
         {/key}
       </div>

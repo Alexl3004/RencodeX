@@ -146,18 +146,15 @@
       label: "Sessions",
       tabs: [
         { id: "historique", label: "Historique", icon: History,   desc: "Sessions · records"     },
-        { id: "fichiers",   label: "Fichiers",   icon: FileVideo, desc: "Détail · réglages"      },
+        { id: "fichiers",   label: "Historique par fichier", icon: FileVideo, desc: "Détail · réglages" },
       ],
     },
   ];
 </script>
 
-<div
-  class="page-root"
-  class:page-root--horizontal={encoder.innerNavLayout === "horizontal"}
->
+<div class="page-root">
   <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed(encoder.innerNavLayout)}>
+  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed()}>
     <div class="sidebar-header">
       <span class="sidebar-title">Dashboard</span>
       <span class="sidebar-sub">Statistiques cumulées</span>
@@ -176,7 +173,7 @@
             class="nav-item {activeSection === sec.id ? 'nav-item--active' : ''}"
             onclick={() => (activeSection = sec.id)}
             aria-label={sec.label}
-            title={sidebarCollapsed(encoder.innerNavLayout) ? sec.label : undefined}
+            title={sidebarCollapsed() ? sec.label : undefined}
             aria-current={activeSection === sec.id ? "page" : undefined}
           >
             <div class="nav-item-icon">
@@ -464,10 +461,10 @@
   }
   /* ── Layout narrow (petite fenêtre) ── */
   @container (max-width: 380px) {
-    .page-root:not(.page-root--horizontal) {
+    .page-root.page-root {
       flex-direction: column-reverse;
     }
-    .page-root:not(.page-root--horizontal) .sidebar {
+    .page-root.page-root .sidebar {
       width: 100%;
       height: auto;
       flex-direction: row;
@@ -478,11 +475,11 @@
       flex-shrink: 0;
       overflow-x: auto;
     }
-    .page-root:not(.page-root--horizontal) .sidebar-header,
-    .page-root:not(.page-root--horizontal) .sidebar-footer {
+    .page-root.page-root .sidebar-header,
+    .page-root.page-root .sidebar-footer {
       display: none;
     }
-    .page-root:not(.page-root--horizontal) .sidebar-nav {
+    .page-root.page-root .sidebar-nav {
       flex-direction: row;
       padding: 0;
       gap: 2px;
@@ -490,7 +487,7 @@
       flex: 1;
       justify-content: space-around;
     }
-    .page-root:not(.page-root--horizontal) .nav-item {
+    .page-root.page-root .nav-item {
       flex-direction: column;
       min-height: 44px;
       width: auto;
@@ -503,95 +500,26 @@
       justify-content: center;
       align-items: center;
     }
-    .page-root:not(.page-root--horizontal) .nav-item--active {
+    .page-root.page-root .nav-item--active {
       border-left-color: transparent;
       border-top-color: var(--color-accent);
     }
-    .page-root:not(.page-root--horizontal) .nav-item-indicator {
+    .page-root.page-root .nav-item-indicator {
       display: none;
     }
-    .page-root:not(.page-root--horizontal) .nav-item-text {
+    .page-root.page-root .nav-item-text {
       align-items: center;
     }
-    .page-root:not(.page-root--horizontal) .nav-item-desc {
+    .page-root.page-root .nav-item-desc {
       display: none;
     }
-    .page-root:not(.page-root--horizontal) .nav-item-label {
+    .page-root.page-root .nav-item-label {
       font-size: var(--fs-2xs);
     }
-    .page-root:not(.page-root--horizontal) .content-panel {
+    .page-root.page-root .content-panel {
       flex: 1 1 0;
       min-height: 0;
       overflow-y: auto;
     }
-  }
-
-  /* ── Layout horizontal ── */
-  .page-root--horizontal {
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-  .page-root--horizontal .sidebar {
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    padding: 0 12px;
-    gap: 0;
-    overflow-x: auto;
-    overflow-y: visible;
-    flex-shrink: 0;
-  }
-  .page-root--horizontal .sidebar-header {
-    display: none;
-  }
-  .page-root--horizontal .sidebar-nav {
-    flex-direction: row;
-    padding: 0;
-    gap: 2px;
-    overflow: visible;
-    flex: 1;
-    justify-content: center;
-  }
-  .page-root--horizontal .sidebar-footer {
-    display: none;
-  }
-  .page-root--horizontal .nav-item {
-    flex-direction: row;
-    min-height: 36px;
-    width: auto;
-    padding: 6px 14px;
-    gap: 6px;
-    border-left: none;
-    border-bottom: none;
-    border-radius: var(--radius-sm);
-    white-space: nowrap;
-  }
-  .page-root--horizontal .nav-item--active {
-    border-left-color: transparent;
-  }
-  .page-root--horizontal .nav-item-indicator {
-    display: none;
-  }
-  .page-root--horizontal .nav-item-text {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  .page-root--horizontal .nav-item-desc {
-    display: none;
-  }
-  .page-root--horizontal .content-panel {
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
   }
 </style>
