@@ -1,37 +1,104 @@
 import { describe, expect, it } from "vitest";
-import { NAV_ALLOWED, NAV_DEFAULTS, restoreNav } from "../app/navModel";
+import { NAV_ALLOWED, NAV_DEFAULTS, NAV_LEGACY, restoreNav } from "../app/navModel";
 
 const saved = (o: Record<string, unknown>) => JSON.stringify(o);
 
-describe("navModel — onglet Conteneur fusionné dans Préréglages", () => {
-  it("n'autorise plus container, mais garde audio", () => {
-    expect(NAV_ALLOWED.encoding).toEqual(["presets", "audio", "subtitles", "tracks", "verify"]);
+describe("navModel — identifiants autorisés", () => {
+  it("Renommage : Tags et Groupe n'existent plus", () => {
+    expect(NAV_ALLOWED.renaming).toEqual(["langtags", "template", "format", "groups", "preview"]);
   });
 
-  it("migre l'ancien onglet « container » vers presets", () => {
-    expect(restoreNav(saved({ encoding: "container" })).encoding).toBe("presets");
+  it("Encodage : Sous-titres et Pistes n'existent plus (groupes de Préréglages)", () => {
+    expect(NAV_ALLOWED.encoding).toEqual(["presets", "audio", "verify"]);
+  });
+
+  it("plus de clé encodingTracks", () => {
+    expect("encodingTracks" in NAV_DEFAULTS).toBe(false);
+    expect("encodingTracks" in NAV_ALLOWED).toBe(false);
+  });
+
+  it("chaque valeur par défaut est autorisée", () => {
+    for (const k of Object.keys(NAV_DEFAULTS) as (keyof typeof NAV_DEFAULTS)[]) {
+      expect(NAV_ALLOWED[k]).toContain(NAV_DEFAULTS[k]);
+    }
+  });
+
+  it("chaque cible de migration est un identifiant autorisé, et aucun ancien id n'est encore autorisé", () => {
+    for (const [key, map] of Object.entries(NAV_LEGACY) as [keyof typeof NAV_ALLOWED, Record<string, string>][]) {
+      for (const [old, now] of Object.entries(map)) {
+        expect(NAV_ALLOWED[key], `${key}.${old} → ${now}`).toContain(now);
+        expect(NAV_ALLOWED[key], `${key}.${old} ne doit plus être autorisé`).not.toContain(old);
+      }
+    }
+  });
+});
+
+describe("navModel — migration des onglets supprimés", () => {
+  it.each([
+    ["renaming", "tags", "template"],
+    ["renaming", "team", "format"],
+    ["encoding", "subtitles", "presets"],
+    ["encoding", "tracks", "presets"],
+    ["encoding", "container", "presets"],
+    ["encoding", "languages", "presets"],
+    ["encoding", "defaultAudio", "presets"],
+    ["encoding", "defaultSubs", "presets"],
+  ])("%s « %s » → « %s »", (key, old, now) => {
+    expect(restoreNav(saved({ [key]: old }))[key as "renaming" | "encoding"]).toBe(now);
   });
 
   it("ne touche pas aux autres clés lors de la migration", () => {
-    const out = restoreNav(saved({ encoding: "container", renaming: "format", settings: "ffmpeg" }));
+    const out = restoreNav(saved({ renaming: "tags", encoding: "subtitles", settings: "ffmpeg", dashboard: "historique" }));
+    expect(out.renaming).toBe("template");
     expect(out.encoding).toBe("presets");
-    expect(out.renaming).toBe("format");
     expect(out.settings).toBe("ffmpeg");
+    expect(out.dashboard).toBe("historique");
   });
 
-  it.each(["presets", "audio", "subtitles", "tracks", "verify"])("conserve l'onglet valide « %s »", (tab) => {
+  it("l'ancienne clé encodingTracks est ignorée sans erreur", () => {
+    const out = restoreNav(saved({ encoding: "tracks", encodingTracks: "defaultSubs" }));
+    expect(out.encoding).toBe("presets");
+    expect("encodingTracks" in out).toBe(false);
+  });
+
+  it.each(["langtags", "template", "format", "groups", "preview"])("Renommage : conserve l'onglet valide « %s »", (tab) => {
+    expect(restoreNav(saved({ renaming: tab })).renaming).toBe(tab);
+  });
+
+  it.each(["presets", "audio", "verify"])("Encodage : conserve l'onglet valide « %s »", (tab) => {
     expect(restoreNav(saved({ encoding: tab })).encoding).toBe(tab);
   });
 
-  it("garde la migration des anciens sous-onglets Pistes", () => {
-    const out = restoreNav(saved({ encoding: "defaultAudio" }));
-    expect(out.encoding).toBe("tracks");
-    expect(out.encodingTracks).toBe("defaultAudio");
+  it("idempotent : relire sa propre sortie ne change rien (tous les anciens ids)", () => {
+    const olds = ["tags", "team", "subtitles", "tracks", "container", "languages", "defaultAudio", "defaultSubs", "nope", ""];
+    for (const r of olds) {
+      for (const e of olds) {
+        const once = restoreNav(saved({ renaming: r, encoding: e }));
+        const twice = restoreNav(saved(once));
+        expect(twice).toEqual(once);
+        expect(NAV_ALLOWED.renaming).toContain(once.renaming);
+        expect(NAV_ALLOWED.encoding).toContain(once.encoding);
+      }
+    }
+  });
+
+  it("stockage complet d'une ancienne version : tout est valide après migration", () => {
+    const legacy = saved({
+      renaming: "team", encoding: "tracks", encodingTracks: "defaultAudio",
+      dashboard: "fichiers", dashboardPeriod: "7d", settings: "discord", settingsDiscord: "notifs",
+    });
+    const out = restoreNav(legacy);
+    for (const k of Object.keys(NAV_DEFAULTS) as (keyof typeof NAV_DEFAULTS)[]) {
+      expect(NAV_ALLOWED[k]).toContain(out[k]);
+    }
+    expect(out).toMatchObject({ renaming: "format", encoding: "presets", dashboard: "fichiers", settings: "discord", settingsDiscord: "notifs" });
   });
 
   it("valeur inconnue, JSON invalide ou absent : défaut", () => {
     expect(restoreNav(saved({ encoding: "nope" })).encoding).toBe(NAV_DEFAULTS.encoding);
+    expect(restoreNav(saved({ renaming: 42 })).renaming).toBe(NAV_DEFAULTS.renaming);
     expect(restoreNav("{oops").encoding).toBe(NAV_DEFAULTS.encoding);
-    expect(restoreNav(null).encoding).toBe(NAV_DEFAULTS.encoding);
+    expect(restoreNav("null").renaming).toBe(NAV_DEFAULTS.renaming);
+    expect(restoreNav(null).renaming).toBe("template");
   });
 });

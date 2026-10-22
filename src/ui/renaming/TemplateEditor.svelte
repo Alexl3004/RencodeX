@@ -3,6 +3,7 @@
   import { tick, untrack } from "svelte";
   import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import TagOrderGroups from "./TagOrderGroups.svelte";
   import {
     buildOutputNameFromTemplate,
     computeVideoCodecTag,
@@ -255,14 +256,14 @@
 
 <SettingPage
   title="Template de nommage"
-  description="Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un. La casse et le séparateur de l'onglet Format s'appliquent toujours."
+  description="Deux façons de composer le nom : l'ordre des tags (par défaut) ou un template libre. La casse et le séparateur de l'onglet Format s'appliquent dans les deux cas."
 >
   <SettingGroup title="Activation">
     <SettingRow
       title="Utiliser le template"
       description={encoder.useTemplate
-        ? "Template actif : il remplace l'ordre et l'activation des tags de l'onglet Tags."
-        : "Template désactivé : les noms suivent l'onglet Tags."}
+        ? "Template actif : il remplace l'ordre et l'activation des tags (groupe « Ordre des tags », en bas de page)."
+        : "Template désactivé : les noms suivent l'ordre des tags (groupe « Ordre des tags », ci-dessous)."}
     >
       <Switch
         checked={encoder.useTemplate}
@@ -272,7 +273,10 @@
     </SettingRow>
   </SettingGroup>
 
-  <SettingGroup title="Modèle" description="Un template par type de média.">
+  <!-- Moteur « tags » (ex-onglet Tags) : placé avant le modèle quand il est actif, après sinon. -->
+  {#if !encoder.useTemplate}<TagOrderGroups />{/if}
+
+  <SettingGroup title="Modèle" description="Un template par type de média. Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un.">
     <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
       <Segmented
         options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
@@ -410,6 +414,8 @@
       {/snippet}
     </SettingRow>
   </SettingGroup>
+
+  {#if encoder.useTemplate}<TagOrderGroups />{/if}
 </SettingPage>
 
 <style>

@@ -313,8 +313,8 @@ Six onglets principaux (`Ctrl+1` … `Ctrl+6`) :
 | Onglet           | Contenu                                                                                                                                                                               |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Accueil**      | Barre d'outils (ajout, scan, dossier de sortie, Encoder / Pause / Reprendre / Skip / Annuler / Extraire), tableau des fichiers, barre de progression, barre de statut (estimations)   |
-| **Encodage**     | Profil : Préréglages, Vidéo, Audio, Conteneur · Pistes : Sous-titres, Langues · Par défaut : Audio, Sous-titres                                                                       |
-| **Nommage**      | Règles : Tags, Langues, Template, Format, Groupe, Exclusions · Résultat : Aperçu                                                                                                      |
+| **Encodage**     | Profil : Préréglages (éditeur : Vidéo, Audio, Conteneur, Pistes, Sous-titres), Audio · Contrôle : Vérification                                                                            |
+| **Nommage**      | Règles : Template (tags + template libre), Langues, Format (team incluse), Exclusions · Résultat : Aperçu                                                                                                    |
 | **Statistiques** | Encodage, Extraction, Historique (sessions, records), Fichiers (détail par fichier et réglages) — périodes 7 j / 30 j / tout                                                          |
 | **Logs**         | Console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées                   |
 | **Paramètres**   | Application : Interface, Notifications, Animations, FFmpeg, Chemins, Raccourcis · Intégrations : Discord (Connexion, Notifications) · Système : Transfert, À propos ; recherche dans les réglages |
@@ -564,7 +564,7 @@ Cibles de conversion : `srt`, `ass` (MKV uniquement), `mov_text` (MP4 uniquement
 - **Externes** : un `.srt` / `.ass` s'ajoute par fichier (menu contextuel ou fenêtre d'infos), avec langue et titre modifiables.
 - **Import** : après le choix du fichier, une fenêtre permet de vérifier la langue (devinée depuis le nom, ex. `Film.fr.forced.srt`), le titre et le décalage, avec un aperçu des premières répliques. Rien n'est ajouté avant « Ajouter ».
 - **Décalage de synchronisation** : chaque sous-titre externe a un champ « décalage » (secondes, positif = plus tard, négatif = plus tôt ; ±10 min), appliqué via `-itsoffset` sur son entrée. Les pistes internes ne sont pas décalables.
-- **Piste par défaut** (Encodage → Par défaut → Sous-titres) : vide = flags de la source conservés ; `__none__` = aucune piste par défaut ; une langue = première piste de cette langue (en évitant forcée/SDH si possible).
+- **Piste par défaut** (Encodage → Préréglages → Pistes → Sous-titres par défaut) : vide = flags de la source conservés ; `__none__` = aucune piste par défaut ; une langue = première piste de cette langue (en évitant forcée/SDH si possible).
 - **Extraction** : bouton _Extraire_ → `<nom>.<langue>.<ext>`. Options : format SRT/ASS, nommage (nom source ou nettoyé), dossier (source, Téléchargements ou personnalisé). Annulable à tout moment (FFmpeg tué immédiatement). Les sous-titres image ne peuvent pas être extraits en texte.
 
 ---

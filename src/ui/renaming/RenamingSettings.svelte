@@ -7,11 +7,9 @@
   import SettingsSearch from "$components/setting/SettingsSearch.svelte";
   import { searchRenaming, type RenamingEntry } from "$lib/stores/prefs/sectionsIndex";
   import { highlight } from "$lib/searchHighlight";
-  import { Tag, AlignLeft, Users, Eye, ListFilter, Braces, Languages } from "@lucide/svelte";
+  import { AlignLeft, Eye, ListFilter, Braces, Languages } from "@lucide/svelte";
 
-  import TagsTab from "./TagsTab.svelte";
   import FormatTab from "./FormatTab.svelte";
-  import TeamTab from "./TeamTab.svelte";
   import GroupsTab from "./GroupsTab.svelte";
   import PreviewTab from "./PreviewTab.svelte";
   import TemplateEditor from "./TemplateEditor.svelte";
@@ -21,7 +19,7 @@
 
   // ── Navigation ─────────────────────────────────────────────────────────────
 
-  type SectionId = "tags" | "langtags" | "template" | "format" | "team" | "groups" | "preview";
+  type SectionId = "langtags" | "template" | "format" | "groups" | "preview";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -30,11 +28,9 @@
     {
       label: "Règles",
       tabs: [
-        { id: "tags",    label: "Tags",   icon: Tag,      desc: "Glisser · activer"  },
+        { id: "template", label: "Template", icon: Braces,  desc: "Tags · nom libre"    },
         { id: "langtags", label: "Langues", icon: Languages, desc: "VF · VFQ · VOSTFR…" },
-        { id: "template", label: "Template", icon: Braces,  desc: "Nom libre · variables" },
-        { id: "format",  label: "Format", icon: AlignLeft, desc: "Casse · séparateurs" },
-        { id: "team",    label: "Groupe", icon: Users,    desc: "non définie"         },
+        { id: "format",  label: "Format", icon: AlignLeft, desc: "Casse · séparateurs · team" },
         { id: "groups", label: "Exclusions", icon: ListFilter, desc: "Groupes · tags · providers"  },
       ],
     },
@@ -175,7 +171,7 @@
             </div>
             <div class="nav-item-text">
               <span class="nav-item-label">{sec.label}</span>
-              <span class="nav-item-desc">{sec.id === "team" ? team || "non définie" : sec.id === "tags" && useTemplate ? "Ignoré (mode template)" : sec.id === "template" ? (useTemplate ? "Actif" : "Désactivé") : sec.desc}</span>
+              <span class="nav-item-desc">{sec.id === "template" ? (useTemplate ? "Template libre actif" : `${activeTagCount} tag${activeTagCount > 1 ? "s" : ""} actif${activeTagCount > 1 ? "s" : ""}`) : sec.id === "format" && team ? `Team : ${team}` : sec.desc}</span>
             </div>
             {#if activeSection === sec.id}
               <div class="nav-item-indicator" aria-hidden="true"></div>
@@ -210,9 +206,7 @@
       ariaLabel="Rechercher dans les réglages de renommage"
     />
     <div class="content-scroll" bind:this={contentEl}>
-    {#if activeSection === "tags"}
-      <TagsTab {tagOrder} {disabledTags} />
-    {:else if activeSection === "langtags"}
+    {#if activeSection === "langtags"}
       <LangTagsTab />
     {:else if activeSection === "template"}
       <TemplateEditor />
@@ -231,9 +225,8 @@
         {seFormat}
         {epFormat}
         {japVer}
+        {team}
       />
-    {:else if activeSection === "team"}
-      <TeamTab {team} {previewSeries} />
     {:else if activeSection === "groups"}
       <GroupsTab />
     {:else if activeSection === "preview"}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch } from "$components/base";
   import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
   import {
@@ -196,11 +196,7 @@
   ] as const;
 </script>
 
-<SettingPage
-  title="Audio par défaut"
-  description="Choisissez la piste audio que les lecteurs jouent d'office dans le fichier encodé."
->
-  <SettingGroup title="Piste audio par défaut">
+<SettingGroup title="Audio par défaut" description="Piste audio que les lecteurs jouent d'office dans le fichier encodé.">
     <SettingRow
       title="Choisir la piste audio par défaut"
       description={audioRules.enabled
@@ -452,7 +448,6 @@
       pistes audio (japonais sans anglais, ou en première position → animé).
     </Note>
   {/if}
-</SettingPage>
 
 <style>
   .muted { font-size: var(--fs-xs); color: var(--color-subtext2); }

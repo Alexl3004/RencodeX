@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "$lib/stores/naming";
   import type {
@@ -14,7 +14,7 @@
     SeasonEpisodeFormat,
     EpisodeOnlyFormat,
   } from "$lib/stores/types";
-  import { RotateCcw } from "@lucide/svelte";
+  import { RotateCcw, X } from "@lucide/svelte";
 
   let {
     previewSeries,
@@ -30,6 +30,7 @@
     seFormat,
     epFormat,
     japVer,
+    team,
   }: {
     previewSeries: string;
     previewMovie: string;
@@ -44,6 +45,8 @@
     seFormat: SeasonEpisodeFormat;
     epFormat: EpisodeOnlyFormat;
     japVer: boolean;
+    /** Nom de la team (ex-onglet Groupe), édité dans le groupe « Team » de cette page. */
+    team: string;
   } = $props();
 
   const RES_OPTIONS: { id: ResolutionCase; label: string }[] = [
@@ -161,8 +164,43 @@
     </SettingRow>
   </SettingGroup>
 
+  <!-- Team (ex-onglet Groupe) : valeur saisie, pas un format → hors de « Réinitialisation ». -->
+  <SettingGroup
+    title="Team"
+    description="Tag inséré dans le nom de fichier, à la position définie dans Template (ordre des tags, ou bloc {'{team}'} du template). Laissez vide pour l'exclure."
+  >
+    <SettingRow title="Nom de la team" description="Insensible à la casse, repris tel quel dans le nom." for="team-input">
+      <Field
+        mono
+        class="w-64"
+        id="team-input"
+        value={team}
+        oninput={(e: Event) => encoder.setTeam((e.target as HTMLInputElement).value)}
+        placeholder="ex : SubsPlease, Erai-raws…"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      {#if team}
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Effacer le nom de la team"
+          title="Effacer"
+          onclick={() => encoder.setTeam("")}
+        >
+          <X class="ico-sm" />
+        </Button>
+      {/if}
+      {#snippet below()}
+        {#if !team}
+          <Note>Aucune team définie : le tag est ignoré même s'il est activé dans l'ordre. L'aperçu ci-dessus montre l'effet dès qu'un nom est saisi.</Note>
+        {/if}
+      {/snippet}
+    </SettingRow>
+  </SettingGroup>
+
   <SettingGroup title="Réinitialisation">
-    <SettingRow title="Valeurs par défaut" description="Remet la casse et les formats de cette page à leur état d'origine.">
+    <SettingRow title="Valeurs par défaut" description="Remet la casse et les formats de cette page à leur état d'origine (le nom de la team n'est pas touché).">
       <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser</Button>
     </SettingRow>
   </SettingGroup>

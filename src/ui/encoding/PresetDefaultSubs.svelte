@@ -1,7 +1,7 @@
 <script lang="ts">
   import { prefs, DEFAULT_SUB_NONE } from "$lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
-  import { Note, SettingGroup, SettingPage } from "$components/base";
+  import { Note, SettingGroup } from "$components/base";
 
   let langOrder = $state<string[]>([...prefs.langOrder]);
   $effect(() => { langOrder = [...prefs.langOrder]; });
@@ -30,12 +30,8 @@
   );
 </script>
 
-<SettingPage
-  title="Sous-titres par défaut"
-  description="Piste de sous-titres que les lecteurs affichent d'office dans le fichier encodé."
->
   <SettingGroup
-    title="Sous-titres activés d'office dans le fichier"
+    title="Sous-titres par défaut"
     description="La piste choisie est marquée « par défaut » : les lecteurs l'affichent directement, sans devoir la sélectionner. Une seule piste est marquée."
     padded
   >
@@ -84,7 +80,6 @@
       {/if}
     </div>
   </SettingGroup>
-</SettingPage>
 
 <style>
   .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }

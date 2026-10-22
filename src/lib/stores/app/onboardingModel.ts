@@ -215,10 +215,8 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
   {
     title: "Nommage",
     items: [
-      { key: "tags",       label: "Tags",        where: "Nommage › Tags",       desc: "14 tags du nom de sortie : ordre et activation." },
-      { key: "template",   label: "Template",    where: "Nommage › Template",   desc: "Nom libre pour films, séries et animes, à la place des tags." },
-      { key: "format",     label: "Format",      where: "Nommage › Format",     desc: "Casse, séparateur, format saison/épisode, année, source web." },
-      { key: "group",      label: "Groupe",      where: "Nommage › Groupe",     desc: "Votre team et la liste des groupes de release reconnus." },
+      { key: "template",   label: "Template",    where: "Nommage › Template",   desc: "Ordre et activation des 14 tags du nom de sortie, ou nom libre pour films, séries et animes." },
+      { key: "format",     label: "Format",      where: "Nommage › Format",     desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
       { key: "exclusions", label: "Exclusions",  where: "Nommage › Exclusions", desc: "Mots et tags à retirer du nom source (providers, sources, tags techniques)." },
       { key: "lang-tags",  label: "Tags de langue", where: "Nommage › Langues", desc: "Règles, alias et régions (VFF / VFQ) pour le tag de langue." },
       { key: "preview",    label: "Aperçu",      where: "Nommage › Aperçu",     desc: "Résultat du nommage sur vos fichiers avant encodage." },
@@ -228,10 +226,8 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
     title: "Encodage",
     items: [
       { key: "audio",      label: "Audio",       where: "Encodage › Audio",       desc: "Règles par codec source (copie / AAC, AC3, Opus) et débit." },
-      { key: "container",  label: "Conteneur",   where: "Encodage › Conteneur",   desc: "MKV ou MP4." },
-      { key: "subs",       label: "Sous-titres", where: "Encodage › Sous-titres", desc: "Règles par codec (copie / SRT, ASS, mov_text) et extraction." },
-      { key: "defaults",   label: "Pistes par défaut", where: "Encodage › Par défaut", desc: "Règles ordonnées pour la piste audio et la piste de sous-titres par défaut." },
-      { key: "presets",    label: "Préréglages perso", where: "Encodage › Préréglages", desc: "Vidéo (CQ, preset NVENC, AQ, multipass, mode copie, Dolby Vision) ; créer, dupliquer, comparer et masquer des préréglages." },
+      { key: "presets",    label: "Préréglages perso", where: "Encodage › Préréglages", desc: "Vidéo (CQ, preset NVENC, AQ, multipass, mode copie, Dolby Vision), conteneur MKV / MP4 ; créer, dupliquer, comparer et masquer des préréglages." },
+      { key: "tracks",     label: "Pistes & sous-titres", where: "Encodage › Préréglages (éditeur)", desc: "Langues conservées, piste audio et sous-titres par défaut, règles par codec (copie / SRT, ASS, mov_text) et extraction." },
     ],
   },
   {

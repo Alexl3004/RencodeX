@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Note, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
+  import { Badge, Button, Note, SettingGroup, SettingRow, Switch } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { TAG_LABELS } from "$lib/stores/naming";
   import type { TagId } from "$lib/stores/types";
@@ -10,13 +10,10 @@
     RotateCcw,
   } from "@lucide/svelte";
 
-  let {
-    tagOrder,
-    disabledTags,
-  }: {
-    tagOrder: TagId[];
-    disabledTags: Set<TagId>;
-  } = $props();
+  // Pas de props : l'ordre et l'activation des tags viennent du store. Ces réglages (`tagOrder`,
+  // `disabledTags`) restent la source de vérité du nommage tant que « Utiliser le template » est coupé.
+  let tagOrder = $derived(encoder.tagOrder);
+  let disabledTags = $derived(encoder.disabledTags);
 
   // Aperçu calculé ici (pas de prop) : il suit tagOrder / disabledTags /
   // team / format / template via les getters réactifs de `encoder`.
@@ -131,95 +128,91 @@
   }
 </script>
 
-<SettingPage
+{#if useTemplate}
+  <Note tone="warn">
+    Le template est actif : l'ordre et l'activation des tags sont ignorés. Désactivez « Utiliser le template » pour les appliquer.
+  </Note>
+{/if}
+
+<SettingGroup title="Aperçu du mode tags" description="Nom généré par l'ordre des tags ci-dessous." class={useTemplate ? "opacity-50" : ""} padded>
+  <div class="pv-name font-mono">{preview || "—"}</div>
+</SettingGroup>
+
+<SettingGroup
   title="Ordre des tags"
-  description="Glissez les tags pour réorganiser leur ordre dans le nom de fichier. Désactivez ceux que vous ne souhaitez pas inclure."
+  description="Glissez les tags pour réorganiser leur ordre dans le nom de fichier ; désactivez ceux que vous ne souhaitez pas inclure. {activeCount} / {tagOrder.length} actifs. Les tags vides (ex : team non définie) sont ignorés même s'ils sont activés."
+  class={useTemplate ? "opacity-50" : ""}
 >
-  {#if useTemplate}
-    <Note tone="warn">
-      Le mode template est actif : l'ordre et l'activation des tags sont ignorés. Modifiez le nom via l'onglet « Template ».
-    </Note>
-  {/if}
-
-  <SettingGroup title="Aperçu en direct" class={useTemplate ? "opacity-50" : ""} padded>
-    <div class="pv-name font-mono">{preview || "—"}</div>
-  </SettingGroup>
-
-  <SettingGroup
-    title="Tags"
-    description="{activeCount} / {tagOrder.length} actifs. Les tags vides (ex : team non définie) sont ignorés même s'ils sont activés."
-    class={useTemplate ? "opacity-50" : ""}
+  <ol
+    class="rules"
+    bind:this={listEl}
+    onpointermove={onHandlePointerMove}
+    onpointerup={onHandlePointerUp}
+    onpointercancel={onHandlePointerUp}
   >
-    <ol
-      class="rules"
-      bind:this={listEl}
-      onpointermove={onHandlePointerMove}
-      onpointerup={onHandlePointerUp}
-      onpointercancel={onHandlePointerUp}
-    >
-      {#each localOrder as id, i (id)}
-        {@const disabled = disabledTags.has(id)}
-        <li
-          class="rule"
-          class:rule--off={disabled}
-          class:rule--dragging={dragIndex === i}
-          class:rule--over={dragOverIndex === i && dragIndex !== null && dragIndex !== i}
+    {#each localOrder as id, i (id)}
+      {@const disabled = disabledTags.has(id)}
+      <li
+        class="rule"
+        class:rule--off={disabled}
+        class:rule--dragging={dragIndex === i}
+        class:rule--over={dragOverIndex === i && dragIndex !== null && dragIndex !== i}
+      >
+        <button
+          type="button"
+          class="grip"
+          aria-label="Déplacer {TAG_LABELS[id]}"
+          onpointerdown={(e) => onHandlePointerDown(e, i)}
         >
-          <button
-            type="button"
-            class="grip"
-            aria-label="Déplacer {TAG_LABELS[id]}"
-            onpointerdown={(e) => onHandlePointerDown(e, i)}
+          <GripVertical class="ico" />
+        </button>
+
+        <span class="rank">{disabled ? "—" : rankOf(i)}</span>
+
+        <Switch
+          checked={!disabled}
+          onchange={() => encoder.toggleTag(id)}
+          label={disabled ? `Activer ${TAG_LABELS[id]}` : `Désactiver ${TAG_LABELS[id]}`}
+        />
+
+        <span class="tag-label">
+          {TAG_LABELS[id]}
+          {#if id === "team" && !encoder.team}
+            <Badge tone="muted">vide</Badge>
+          {/if}
+        </span>
+
+        <div class="tag-actions">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={i === 0}
+            onclick={() => encoder.moveTag(id, -1)}
+            aria-label="Monter"
           >
-            <GripVertical class="ico" />
-          </button>
+            <ArrowUp class="ico-sm" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={i === localOrder.length - 1}
+            onclick={() => encoder.moveTag(id, 1)}
+            aria-label="Descendre"
+          >
+            <ArrowDown class="ico-sm" />
+          </Button>
+        </div>
+      </li>
+    {/each}
+  </ol>
+</SettingGroup>
 
-          <span class="rank">{disabled ? "—" : rankOf(i)}</span>
+<SettingGroup title="Réinitialisation">
+  <SettingRow title="Valeurs par défaut" description="Remet l'ordre et l'activation des tags à leur état d'origine.">
+    <Button onclick={() => encoder.resetTagOrder()}><RotateCcw class="ico" /> Réinitialiser</Button>
+  </SettingRow>
+</SettingGroup>
 
-          <Switch
-            checked={!disabled}
-            onchange={() => encoder.toggleTag(id)}
-            label={disabled ? `Activer ${TAG_LABELS[id]}` : `Désactiver ${TAG_LABELS[id]}`}
-          />
-
-          <span class="tag-label">
-            {TAG_LABELS[id]}
-            {#if id === "team" && !encoder.team}
-              <Badge tone="muted">vide</Badge>
-            {/if}
-          </span>
-
-          <div class="tag-actions">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={i === 0}
-              onclick={() => encoder.moveTag(id, -1)}
-              aria-label="Monter"
-            >
-              <ArrowUp class="ico-sm" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={i === localOrder.length - 1}
-              onclick={() => encoder.moveTag(id, 1)}
-              aria-label="Descendre"
-            >
-              <ArrowDown class="ico-sm" />
-            </Button>
-          </div>
-        </li>
-      {/each}
-    </ol>
-  </SettingGroup>
-
-  <SettingGroup title="Réinitialisation">
-    <SettingRow title="Valeurs par défaut" description="Remet l'ordre et l'activation des tags à leur état d'origine.">
-      <Button onclick={() => encoder.resetTagOrder()}><RotateCcw class="ico" /> Réinitialiser</Button>
-    </SettingRow>
-  </SettingGroup>
-</SettingPage>
 
 <style>
   .pv-name {

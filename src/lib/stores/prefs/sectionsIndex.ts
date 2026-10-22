@@ -8,11 +8,9 @@
 
 import { searchEntries, type SearchableEntry } from "./settingsIndex";
 
-export type EncodingSectionId = "presets" | "audio" | "subtitles" | "tracks" | "verify";
-export type EncodingTrackSubId = "languages" | "defaultAudio" | "defaultSubs";
+export type EncodingSectionId = "presets" | "audio" | "verify";
 
-export type RenamingSectionId =
-  | "tags" | "langtags" | "template" | "format" | "team" | "groups" | "preview";
+export type RenamingSectionId = "langtags" | "template" | "format" | "groups" | "preview";
 
 export interface SectionEntry<T extends string> extends SearchableEntry {
   tab:     T;
@@ -20,15 +18,15 @@ export interface SectionEntry<T extends string> extends SearchableEntry {
 }
 
 /**
- * `sub` : sous-onglet à ouvrir dans l'onglet « Pistes ».
- * `editor` : la ligne vit dans l'éditeur de préréglage (Conteneur) → il est ouvert avant le scroll.
+ * `editor` : la ligne vit dans l'éditeur de préréglage (Conteneur, Pistes, Sous-titres) → il est ouvert avant le scroll.
  */
-export type EncodingEntry = SectionEntry<EncodingSectionId> & { sub?: EncodingTrackSubId; editor?: boolean };
+export type EncodingEntry = SectionEntry<EncodingSectionId> & { editor?: boolean };
 export type RenamingEntry = SectionEntry<RenamingSectionId>;
 
 const P  = "Profil";
-const PI = "Pistes";
 const PC = `${P} › Préréglages › Conteneur`;
+const PT = `${P} › Préréglages › Pistes`;
+const PS = `${P} › Préréglages › Sous-titres`;
 
 export const ENCODING_INDEX: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
@@ -42,7 +40,7 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   { tab: "presets", label: "Vitesse d'encodage",     section: `${P} › Préréglages`, keywords: "preset p1 p7 lent rapide nvenc" },
   { tab: "presets", label: "Quantification adaptative (AQ)", section: `${P} › Préréglages`, keywords: "aq spatiale temporelle force" },
   { tab: "presets", label: "Multipass",              section: `${P} › Préréglages`, keywords: "deux passes qualité" },
-  { tab: "presets", label: "Options avancées",       section: `${P} › Préréglages`, keywords: "conteneur langues conserver renommage en masse" },
+  { tab: "presets", label: "Options avancées",       section: `${P} › Préréglages`, keywords: "renommage en masse nommage mémoriser" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
   { tab: "audio", label: "Préréglages audio",       section: `${P} › Audio`, anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },
@@ -54,13 +52,12 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   { tab: "presets", editor: true, label: "Mention de l'encodeur", section: `${PC}`, anchor: "Mention de l'encodeur", keywords: "conteneur encodeur encoder lavf lavc ffmpeg rencodex bitexact version tag métadonnées" },
   { tab: "presets", editor: true, label: "Titres des pistes, chapitres, tags et pièces jointes", section: `${PC}`, anchor: "Métadonnées de sortie", keywords: "conteneur titres pistes chapitres tags globaux pièces jointes polices jaquette métadonnées" },
 
-  // ── Pistes › Sous-titres ───────────────────────────────────────────────
-  { tab: "subtitles", label: "Règles par codec source",  section: `${PI} › Sous-titres`, keywords: "srt ass pgs vobsub copie conversion image texte" },
-  { tab: "subtitles", label: "Extraction des sous-titres", section: `${PI} › Sous-titres`, anchor: "Extraction", keywords: "extraire exporter" },
-  { tab: "subtitles", label: "Bouton d'extraction dans la barre de contrôle", section: `${PI} › Sous-titres`, anchor: "Bouton dans la barre de contrôle", keywords: "afficher masquer" },
-  { tab: "subtitles", label: "Format de sortie des sous-titres", section: `${PI} › Sous-titres`, anchor: "Format de sortie", keywords: "srt ass vtt extension" },
-  { tab: "subtitles", label: "Nommage des sous-titres",  section: `${PI} › Sous-titres`, anchor: "Nommage", keywords: "nom fichier langue" },
-  { tab: "subtitles", label: "Dossier de destination des sous-titres", section: `${PI} › Sous-titres`, anchor: "Dossier de destination", keywords: "chemin parcourir" },
+  // ── Préréglages › Sous-titres (ex-onglet Sous-titres) — réglages globaux ──────────
+  { tab: "presets", editor: true, label: "Règles par codec source (sous-titres)", section: PS, anchor: "Règles par codec source", keywords: "onglet sous-titres srt ass pgs vobsub copie conversion image texte mov_text" },
+  { tab: "presets", editor: true, label: "Extraction des sous-titres", section: PS, anchor: "Extraction des sous-titres", keywords: "onglet sous-titres extraire exporter" },
+  { tab: "presets", editor: true, label: "Format des sous-titres extraits", section: PS, anchor: "Format des sous-titres extraits", keywords: "onglet sous-titres srt ass vtt extension format de sortie" },
+  { tab: "presets", editor: true, label: "Nommage des sous-titres", section: PS, anchor: "Nommage des sous-titres", keywords: "onglet sous-titres nom fichier langue" },
+  { tab: "presets", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
 
   // ── Contrôle › Vérification ────────────────────────────────────────────
   { tab: "verify", label: "Vérifier chaque fichier après l'encodage", section: "Contrôle › Vérification", anchor: "Vérifier chaque fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage codec hevc main10 résolution fps hdr langues pistes défaut titres chapitres débit bitrate" },
@@ -68,31 +65,29 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   { tab: "verify", label: "Action sur le fichier source", section: "Contrôle › Vérification", anchor: "Fichier source", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
   { tab: "verify", label: "Tolérance sur la durée", section: "Contrôle › Vérification", anchor: "Tolérance sur la durée", keywords: "durée écart secondes pourcentage source sortie tronqué" },
 
-  // ── Pistes › Langues conservées ───────────────────────────────────────────────────
-  { tab: "tracks", sub: "languages", label: "Langues sélectionnées", section: `${PI} › Langues conservées`, keywords: "audio sous-titres priorité ordre conserver fre eng jpn" },
-
-  // ── Pistes › Audio par défaut ─────────────────────────────────────────────────
-  { tab: "tracks", sub: "defaultAudio", label: "Piste audio par défaut", section: `${PI} › Audio par défaut`, anchor: "Audio par défaut", keywords: "lue d'office disposition flag" },
-  { tab: "tracks", sub: "defaultAudio", label: "Règles de la piste audio par défaut", section: `${PI} › Audio par défaut`, anchor: "Règles", keywords: "conditions type contenu langue réordonner" },
-  { tab: "tracks", sub: "defaultAudio", label: "Aperçu en direct (audio par défaut)", section: `${PI} › Audio par défaut`, anchor: "Aperçu en direct", keywords: "simulation pistes" },
-  { tab: "tracks", sub: "defaultAudio", label: "Si aucune règle ne désigne de piste", section: `${PI} › Audio par défaut`, keywords: "comportement repli source" },
-
-  // ── Pistes › Sous-titres par défaut ───────────────────────────────────────────
-  { tab: "tracks", sub: "defaultSubs", label: "Sous-titres par défaut", section: `${PI} › Sous-titres par défaut`, keywords: "forcés piste affichée d'office aucun" },
+  // ── Préréglages › Pistes (ex-onglet Pistes) ───────────────────────────────────
+  { tab: "presets", editor: true, label: "Mémoriser les pistes avec le préréglage", section: PT, anchor: "Mémoriser avec ce préréglage", keywords: "onglet pistes langues audio sous-titres par défaut embarquer global" },
+  { tab: "presets", editor: true, label: "Langues sélectionnées", section: `${PT} › Langues conservées`, anchor: "Langues conservées", keywords: "onglet pistes langues audio sous-titres priorité ordre conserver fre eng jpn" },
+  { tab: "presets", editor: true, label: "Piste audio par défaut", section: `${PT} › Audio par défaut`, anchor: "Audio par défaut", keywords: "onglet pistes lue d'office disposition flag" },
+  { tab: "presets", editor: true, label: "Règles de la piste audio par défaut", section: `${PT} › Audio par défaut`, anchor: "Règles de la piste audio par défaut", keywords: "onglet pistes conditions type contenu langue réordonner" },
+  { tab: "presets", editor: true, label: "Aperçu en direct (audio par défaut)", section: `${PT} › Audio par défaut`, anchor: "Aperçu en direct", keywords: "onglet pistes simulation pistes" },
+  { tab: "presets", editor: true, label: "Si aucune règle ne désigne de piste", section: `${PT} › Audio par défaut`, anchor: "Si aucune règle ne désigne de piste", keywords: "onglet pistes comportement repli source" },
+  { tab: "presets", editor: true, label: "Sous-titres par défaut", section: `${PT} › Sous-titres par défaut`, anchor: "Sous-titres par défaut", keywords: "onglet pistes forcés piste affichée d'office aucun" },
 ];
 
 const R  = "Règles";
 
 export const RENAMING_INDEX: RenamingEntry[] = [
-  // ── Règles › Tags ──────────────────────────────────────────────────────
-  { tab: "tags", label: "Ordre des tags", section: `${R} › Tags`, keywords: "glisser activer désactiver résolution source codec audio provider année" },
+  // ── Règles › Template › Ordre des tags (ex-onglet Tags) ────────────────
+  { tab: "template", label: "Ordre des tags", section: `${R} › Template › Ordre des tags`, anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
 
   // ── Règles › Langues ───────────────────────────────────────────────────
   { tab: "langtags", label: "Tag produit des langues", section: `${R} › Langues`, anchor: "Tag produit", keywords: "vf vfq vostfr vo multi alias règles" },
   { tab: "langtags", label: "Aperçu en direct (langues)", section: `${R} › Langues`, anchor: "Aperçu en direct", keywords: "simulation pistes" },
 
   // ── Règles › Template ──────────────────────────────────────────────────
-  { tab: "template", label: "Template de nommage", section: `${R} › Template`, keywords: "nom libre variables blocs séparateur team" },
+  { tab: "template", label: "Utiliser le template", section: `${R} › Template`, anchor: "Utiliser le template", keywords: "mode tags template activer désactiver remplace ordre des tags" },
+  { tab: "template", label: "Template de nommage", section: `${R} › Template`, anchor: "Modèle", keywords: "nom libre variables blocs séparateur team" },
   { tab: "template", label: "Éditer le template en texte brut", section: `${R} › Template`, keywords: "avancé variables" },
 
   // ── Règles › Format ────────────────────────────────────────────────────
@@ -106,8 +101,8 @@ export const RENAMING_INDEX: RenamingEntry[] = [
   { tab: "format", label: "Version japonaise", section: `${R} › Format`, anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
   { tab: "format", label: "Année (films)", section: `${R} › Format`, keywords: "parenthèses crochets" },
 
-  // ── Règles › Groupe ────────────────────────────────────────────────────
-  { tab: "team", label: "Nom de la team", section: `${R} › Groupe`, keywords: "groupe tag inséré subsplease erai-raws release" },
+  // ── Règles › Format › Team (ex-onglet Groupe) ──────────────────────────
+  { tab: "format", label: "Nom de la team", section: `${R} › Format › Team`, anchor: "Nom de la team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
 
   // ── Règles › Exclusions ────────────────────────────────────────────────
   { tab: "groups", label: "Exclusions", section: `${R} › Exclusions`, keywords: "groupes tags providers ignorer ajouts personnalisés liste noire" },

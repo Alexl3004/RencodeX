@@ -1,7 +1,7 @@
 <!--
   ExtractionOptions — options de l'extraction (format, nommage, dossier,
   si le fichier existe, cases à cocher). Format/nommage/dossier sont les mêmes
-  réglages que l'onglet Encodage › Sous-titres.
+  réglages que Encodage › Préréglages › Sous-titres.
 -->
 <script lang="ts">
   import { Field } from "$components/base";

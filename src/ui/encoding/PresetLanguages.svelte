@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, SettingGroup, SettingPage } from "$components/base";
+  import { Badge, Button, Field, SettingGroup } from "$components/base";
   import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "$lib/stores/naming";
   import { Check, Search, Subtitles, Volume2, X } from "@lucide/svelte";
@@ -37,15 +37,11 @@
   }
 
   const COLUMNS: { kind: Kind; title: string; sub: string }[] = [
-    { kind: "audio", title: "Audio",       sub: "Pistes audio cochées à l'ouverture" },
-    { kind: "sub",   title: "Sous-titres", sub: "Pistes de sous-titres cochées à l'ouverture" },
+    { kind: "audio", title: "Langues conservées · Audio",       sub: "Pistes audio cochées à l'ouverture d'un fichier" },
+    { kind: "sub",   title: "Langues conservées · Sous-titres", sub: "Pistes de sous-titres cochées à l'ouverture d'un fichier" },
   ];
 </script>
 
-<SettingPage
-  title="Langues sélectionnées"
-  description="Langues cochées automatiquement à l'ouverture d'un fichier. La piste lue d'office se règle dans « Audio par défaut » et « Sous-titres par défaut »."
->
   <div class="search">
     <Search size={13} class="search-ico" aria-hidden="true" />
     <Field class="w-full"
@@ -76,7 +72,7 @@
       {#if visible.length === 0}
         <p class="empty">Aucune langue ne correspond à « {query} ».</p>
       {:else}
-        <ul class="chips" aria-label="Langues {col.title.toLowerCase()} sélectionnées par défaut">
+        <ul class="chips" aria-label="{col.title} : langues sélectionnées par défaut">
           {#each visible as code (code)}
             {@const on = sel.includes(code)}
             <li>
@@ -91,7 +87,6 @@
       {/if}
     </SettingGroup>
   {/each}
-</SettingPage>
 
 <style>
   .search { position: relative; display: flex; align-items: center; }

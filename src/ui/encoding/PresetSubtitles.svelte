@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import type { SubExtractFormat, SubExtractNaming, SubExtractPathMode, SubtitleTargetCodec } from "$lib/stores/types";
   import { ChevronDown, FolderOpen } from "@lucide/svelte";
@@ -133,14 +133,10 @@
   </SettingRow>
 {/snippet}
 
-<SettingPage
-  title="Sous-titres"
-  description="Pour chaque codec source : conserver la piste telle quelle, ou la convertir. Configure aussi l'extraction des pistes intégrées."
->
   <!-- ── Règles par codec ──────────────────────────────────────────────────── -->
   <SettingGroup
     title="Règles par codec source"
-    description="{copyCount} conservé{copyCount > 1 ? 's' : ''} · {convertCount} converti{convertCount > 1 ? 's' : ''}"
+    description="Pour chaque codec source : conserver la piste telle quelle, ou la convertir. {copyCount} conservé{copyCount > 1 ? 's' : ''} · {convertCount} converti{convertCount > 1 ? 's' : ''}. Réglage global, commun à tous les préréglages."
   >
     {#each presentList as src (src.id)}{@render ruleRow(src, true)}{/each}
 
@@ -159,17 +155,17 @@
   </SettingGroup>
 
   <!-- ── Extraction ────────────────────────────────────────────────────────── -->
-  <SettingGroup title="Extraction des pistes" description="Réglages de l'extraction des sous-titres intégrés.">
-    <SettingRow title="Format de sortie">
-      <Segmented options={FORMATS} value={encoder.subExtractFormat} onchange={(v) => encoder.setSubExtractFormat(v)} label="Format de sortie" />
+  <SettingGroup title="Extraction des sous-titres" description="Réglages de l'extraction des sous-titres intégrés. Globaux : communs à tous les préréglages et à l'extraction depuis le tableau.">
+    <SettingRow title="Format des sous-titres extraits">
+      <Segmented options={FORMATS} value={encoder.subExtractFormat} onchange={(v) => encoder.setSubExtractFormat(v)} label="Format des sous-titres extraits" />
     </SettingRow>
 
-    <SettingRow title="Nommage" description={encoder.subExtractNaming === "source" ? "Nom du fichier d'origine" : "Nom nettoyé, comme la sortie vidéo"}>
-      <Segmented options={NAMINGS} value={encoder.subExtractNaming} onchange={(v) => encoder.setSubExtractNaming(v)} label="Nommage" />
+    <SettingRow title="Nommage des sous-titres" description={encoder.subExtractNaming === "source" ? "Nom du fichier d'origine" : "Nom nettoyé, comme la sortie vidéo"}>
+      <Segmented options={NAMINGS} value={encoder.subExtractNaming} onchange={(v) => encoder.setSubExtractNaming(v)} label="Nommage des sous-titres" />
     </SettingRow>
 
-    <SettingRow title="Dossier de destination">
-      <Segmented options={DESTS} value={encoder.subExtractPathMode} onchange={(v) => encoder.setSubExtractPathMode(v)} label="Dossier de destination" />
+    <SettingRow title="Dossier des sous-titres extraits">
+      <Segmented options={DESTS} value={encoder.subExtractPathMode} onchange={(v) => encoder.setSubExtractPathMode(v)} label="Dossier des sous-titres extraits" />
       {#snippet below()}
         {#if encoder.subExtractPathMode === "custom"}
           <div class="path">
@@ -190,7 +186,6 @@
       {/snippet}
     </SettingRow>
   </SettingGroup>
-</SettingPage>
 
 <style>
   .ctl { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; }

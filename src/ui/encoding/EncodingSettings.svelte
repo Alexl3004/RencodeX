@@ -8,17 +8,15 @@
   import SettingsSearch from "$components/setting/SettingsSearch.svelte";
   import { searchEncoding, type EncodingEntry } from "$lib/stores/prefs/sectionsIndex";
   import { highlight } from "$lib/searchHighlight";
-  import { Zap, Volume2, Subtitles, ListMusic, ShieldCheck } from "@lucide/svelte";
+  import { Zap, Volume2, ShieldCheck } from "@lucide/svelte";
 
   import PresetsTab   from "./PresetsTab.svelte";
   import AudioTab     from "./AudioTab.svelte";
-  import SubtitlesTab from "./SubtitlesTab.svelte";
-  import PistesTab    from "./PistesTab.svelte";
   import VerifyTab    from "./VerifyTab.svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
-  type SectionId = "presets" | "audio" | "subtitles" | "tracks" | "verify";
+  type SectionId = "presets" | "audio" | "verify";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -27,15 +25,8 @@
     {
       label: "Profil",
       tabs: [
-        { id: "presets",   label: "Préréglages", icon: Zap,       desc: "Vidéo, qualité & conteneur" },
+        { id: "presets",   label: "Préréglages", icon: Zap,       desc: "Vidéo, pistes & sous-titres" },
         { id: "audio",     label: "Audio",       icon: Volume2,   desc: "Codec & débit"      },
-      ],
-    },
-    {
-      label: "Pistes & sous-titres",
-      tabs: [
-        { id: "subtitles", label: "Sous-titres", icon: Subtitles, desc: "Extraction"                },
-        { id: "tracks",    label: "Pistes",      icon: ListMusic, desc: "Langues & pistes par défaut" },
       ],
     },
     {
@@ -54,8 +45,7 @@
 
   async function goToEntry(e: EncodingEntry) {
     activeSection = e.tab;
-    if (e.sub) navMemory.encodingTracks = e.sub;
-    // Le groupe Conteneur vit dans l'éditeur de préréglage : on l'ouvre avant de chercher la ligne.
+    // Conteneur, Pistes et Sous-titres vivent dans l'éditeur de préréglage : on l'ouvre avant de chercher la ligne.
     if (e.editor) requestPresetsEditor();
     await tick();
     highlight(() => contentEl, e.anchor ?? e.label);
@@ -119,10 +109,6 @@
       <PresetsTab />
     {:else if activeSection === "audio"}
       <AudioTab />
-    {:else if activeSection === "subtitles"}
-      <SubtitlesTab />
-    {:else if activeSection === "tracks"}
-      <PistesTab />
     {:else if activeSection === "verify"}
       <VerifyTab />
     {/if}

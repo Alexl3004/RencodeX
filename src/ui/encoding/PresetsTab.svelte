@@ -5,6 +5,8 @@
   import { revealElement } from "$lib/searchHighlight";
   import { presetsEditorRequest } from "$lib/stores/app/presetsEditor.svelte";
   import PresetContainer from "./PresetContainer.svelte";
+  import PresetTracks from "./PresetTracks.svelte";
+  import PresetSubtitles from "./PresetSubtitles.svelte";
   import { listAnimate } from "$lib/actions/listAnimate";
   import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "$lib/stores/types";
   import {
@@ -284,6 +286,22 @@
     else beginNew();
   }
 
+    /** Sections de l'éditeur : navigation interne (l'éditeur est long) — saute au groupe, avec surbrillance. */
+  const EDITOR_SECTIONS = [
+    { id: "ed-video",     label: "Vidéo" },
+    { id: "ed-audio",     label: "Audio" },
+    { id: "ed-quality",   label: "Qualité", encodeOnly: true },
+    { id: "ed-container", label: "Conteneur" },
+    { id: "ed-tracks",    label: "Pistes" },
+    { id: "ed-subtitles", label: "Sous-titres" },
+    { id: "ed-advanced",  label: "Nommage" },
+  ] as const;
+
+  function jumpTo(id: string) {
+    const el = editorEl?.querySelector<HTMLElement>(`#${id}`);
+    if (el) revealElement(el, { block: "start" });
+  }
+
   $effect(() => {
     if (!presetsEditorRequest.pending) return;
     presetsEditorRequest.pending = false;
@@ -398,13 +416,6 @@
     audioPresets.find((ap: AudioPreset) => ap.id === activeAudioPresetId)
       ? (AUDIO_PRESET_HINTS[activeAudioPresetId as string] ?? "règles personnalisées")
       : "règles personnalisées",
-  );
-  let langsSummary = $derived(
-    `Audio : ${encoder.defaultAudioLangs.join(", ") || "—"} · Sous-titres : ${encoder.defaultSubLangs.join(", ") || "—"} · Sous-titres par défaut : ${
-      encoder.defaultSubLang === "" ? "inchangé" : encoder.defaultSubLang === "__none__" ? "aucun" : encoder.defaultSubLang
-    } · Audio par défaut : ${
-      encoder.defaultAudioRules.enabled ? `${encoder.defaultAudioRules.rules.filter((r) => r.enabled).length} règle(s)` : "inchangé"
-    }`,
   );
 </script>
 
@@ -601,7 +612,16 @@
       </SettingRow>
     </SettingGroup>
 
+    <!-- Navigation interne : l'éditeur regroupe vidéo, audio, conteneur, pistes et sous-titres. -->
+    <nav class="ed-nav" aria-label="Sections de l'éditeur de préréglage">
+      {#each EDITOR_SECTIONS as sec (sec.id)}
+        {#if !("encodeOnly" in sec) || encoder.videoMode !== "copy"}
+          <Button variant="ghost" size="sm" onclick={() => jumpTo(sec.id)}>{sec.label}</Button>
+        {/if}
+      {/each}
+    </nav>
     <!-- Mode vidéo -->
+    <div class="ed-block" id="ed-video">
     <SettingGroup title="Mode vidéo">
       <SettingRow
         title="Mode vidéo"
@@ -644,8 +664,10 @@
         <Switch checked={encoder.preserveDv && !isH264} disabled={isH264} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
       </SettingRow>
     </SettingGroup>
+    </div>
 
     <!-- Audio : copie ou réencodage (indépendant du mode vidéo) -->
+    <div class="ed-block" id="ed-audio">
     <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans l'onglet Audio.">
       <SettingRow title="Traitement de l'audio" description={audioHint}>
         <Segmented options={audioSegOptions} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} label="Traitement de l'audio" />
@@ -654,10 +676,11 @@
         <SettingRow title="Bitrate audio (réencodage)">
           <Segmented options={BITRATE_OPTIONS} value={encoder.audioBitrate} onchange={(b) => encoder.setAudioBitrate(b)} label="Bitrate audio" />
         </SettingRow>
-      {/if}
+            {/if}
     </SettingGroup>
-
+    </div>
     {#if encoder.videoMode !== "copy"}
+      <div class="ed-block" id="ed-quality">
       <!-- Qualité vidéo -->
       <SettingGroup title="Qualité vidéo">
         <SettingRow title="Qualité (CRF)" description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit">
@@ -718,19 +741,21 @@
           <Segmented options={MULTIPASS_SEG} value={encoder.multipass} onchange={(m) => encoder.setMultipass(m)} label="Multipass" />
         </SettingRow>
       </SettingGroup>
+      </div>
     {/if}
 
     <!-- Conteneur : format, métadonnées de sortie (ex-onglet Conteneur) -->
-    <PresetContainer bind:includeContainer bind:includeMetadata />
-
+    <div class="ed-block" id="ed-container"><PresetContainer bind:includeContainer bind:includeMetadata /></div>
+    <!-- Pistes (ex-onglet Pistes) : langues conservées, audio par défaut, sous-titres par défaut -->
+    <div class="ed-block" id="ed-tracks"><PresetTracks bind:includeLangs /></div>
+    <!-- Sous-titres (ex-onglet Sous-titres) : règles par codec, extraction — réglages globaux -->
+    <div class="ed-block" id="ed-subtitles"><PresetSubtitles /></div>
     <!-- Options avancées : ce que le préréglage embarque en plus -->
+    <div class="ed-block" id="ed-advanced">
     <SettingGroup
       title="Options avancées"
-      description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi retirer des pistes et renommer en masse). Décoché : le préréglage n'y touche pas. Conteneur et métadonnées se mémorisent dans leurs groupes ci-dessus."
+      description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi renommer en masse). Décoché : le préréglage n'y touche pas. Conteneur, métadonnées et pistes se mémorisent dans leurs groupes ci-dessus."
     >
-      <SettingRow title="Langues à conserver" description={langsSummary}>
-        <Switch checked={includeLangs} label="Mémoriser les langues à conserver" onchange={(v) => (includeLangs = v)} />
-      </SettingRow>
       <SettingRow
         title="Renommage en masse"
         description={encoder.useTemplate ? "Modèle de nommage libre actif." : "Tags de nommage standards."}
@@ -738,9 +763,11 @@
         <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
       </SettingRow>
     </SettingGroup>
-
+    </div>
     <Note>
       Le préréglage enregistre le mode vidéo choisi ci-dessus, ainsi que les règles audio et le bitrate audio en cours (onglet Audio).
+      Les réglages « globaux » (règles par codec et extraction des sous-titres) et ceux d'un groupe dont « Mémoriser avec ce préréglage » est coupé
+      s'appliquent immédiatement et ne sont pas annulés par « Annuler ».
     </Note>
 
     <!-- Actions -->
@@ -763,7 +790,12 @@
 </SettingPage>
 
 <style>
-  .editor { display: flex; flex-direction: column; gap: 24px; }
+    .editor { display: flex; flex-direction: column; gap: 24px; }
+  .ed-block { display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 52px; }
+  .ed-nav {
+    position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
+    padding: 6px 0; background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+  }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-4); }
   :global(.chev--closed) { transform: rotate(-90deg); }
