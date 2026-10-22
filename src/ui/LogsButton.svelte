@@ -24,7 +24,7 @@
   variant="ghost"
   size="sm"
   class="logs-btn"
-  data-tour="tab-logs"
+  data-tour="logs"
   aria-pressed={active}
   aria-label={view.ariaLabel}
   title={withShortcut("Logs", "goto-logs")}

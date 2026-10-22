@@ -180,7 +180,7 @@ describe("windowsModel — menus", () => {
   });
 
   it("les cibles de la visite guidée (data-tour) sont conservées jusqu'au lot 6", () => {
-    expect(MENUS.filter((m) => m.dataTour).map((m) => m.dataTour)).toEqual(["tab-encoding", "tab-renaming", "tab-stats", "settings"]);
+    expect(MENUS.filter((m) => m.dataTour).map((m) => m.dataTour)).toEqual(["menu-encoding", "menu-renaming", "menu-stats", "menu-settings", "menu-help"]);
   });
 });
 

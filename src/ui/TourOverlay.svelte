@@ -1,5 +1,6 @@
 <!-- TourOverlay.svelte — visite guidée : met un élément en surbrillance et affiche une bulle
-     d'explication. Les étapes sont dans `tourModel.ts`, l'état dans `tour.svelte.ts`. -->
+     d'explication. Les étapes sont dans `tourModel.ts`, l'état dans `tour.svelte.ts`.
+     Une étape de menu met en évidence le bouton du menu (fermé), pas une fenêtre ni une entrée. -->
 <script lang="ts">
   import { Button } from "$components/base";
   import { tick, untrack } from "svelte";
@@ -7,8 +8,11 @@
   import { tourSelector, computePlacement, spotlightRect, type Placement, type Rect } from "$lib/stores/app/tourModel";
   import { ChevronLeft, ChevronRight, X } from "@lucide/svelte";
 
-  /** Ramène l'interface sur l'Accueil, où se trouvent les éléments des premières étapes. */
-  let { goHome }: { goHome: () => void } = $props();
+  /**
+   * Ferme les fenêtres d'outil avant de commencer (la visite part de l'Accueil, où se trouvent les éléments visés) ;
+   * `false` = une garde refuse (ex. modifications Discord non enregistrées) : la visite n'est pas lancée.
+   */
+  let { closeAllWindows }: { closeAllWindows: () => Promise<boolean> } = $props();
 
   let bubbleEl = $state<HTMLElement | null>(null);
   let nextBtn  = $state<HTMLButtonElement | null>(null);
@@ -38,9 +42,10 @@
     return null;
   }
 
-  // Au démarrage : retour à l'Accueil.
+  // Au démarrage : retour à l'Accueil. Les étapes `menu-*` visent le bouton du menu fermé : aucune fenêtre n'est ouverte.
   $effect(() => {
-    if (tour.visible) untrack(() => goHome());
+    if (!tour.visible) return;
+    untrack(() => { void closeAllWindows().then((ok) => { if (!ok) tour.cancel(); }); });
   });
 
   // À chaque étape : trouve l'élément, le met en évidence, place la bulle.

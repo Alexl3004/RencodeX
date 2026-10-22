@@ -115,6 +115,12 @@ function createWindows() {
     return true;
   }
 
+  /**
+   * Ferme toute fenêtre d'outil ouverte (il n'y en a qu'une à la fois), gardes comprises. `false` = une garde refuse,
+   * la fenêtre reste ouverte. Sert à la visite guidée, qui part toujours de l'Accueil.
+   */
+  const closeAllWindows = (): Promise<boolean> => requestClose();
+
   function registerGuard(id: WindowId, fn: CloseGuard): void { guards.register(id, fn); }
   function unregisterGuard(id: WindowId, fn?: CloseGuard): void { guards.unregister(id, fn); }
 
@@ -124,7 +130,7 @@ function createWindows() {
     get anyOpen() { return anyOpen(state); },
     get pendingAnchor() { return pending; },
     isOpen: (id: WindowId) => isOpen(state, id),
-    open, close, requestClose, consumeAnchor, registerGuard, unregisterGuard,
+    open, close, requestClose, closeAllWindows, consumeAnchor, registerGuard, unregisterGuard,
   };
 }
 
