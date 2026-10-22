@@ -83,7 +83,7 @@
   // Une action retourne `false` quand sa garde métier échoue : la touche n'est
   // alors ni consommée ni preventDefault-ée (comportement identique à avant).
   function openWindowFor(id: WindowShortcutId): void {
-    windows.open({ ...WINDOW_SHORTCUT_TARGETS[id] });
+    void windows.open({ ...WINDOW_SHORTCUT_TARGETS[id] }); // garde de la fenêtre remplacée consultée par `open`
   }
 
   // Actions sur le fichier focalisé : exécutées par FileTable (qui connaît le fichier focalisé et la position de

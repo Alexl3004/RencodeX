@@ -60,7 +60,7 @@
     onclose();
     await tick();
     if (it.kind === "action") window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: it.action.id }));
-    else windows.open({ ...it.entry.target });
+    else void windows.open({ ...it.entry.target }); // garde de la fenêtre remplacée consultée par `open`
   }
 
   function scrollActive() {

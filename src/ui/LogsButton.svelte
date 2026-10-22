@@ -16,7 +16,7 @@
 
   function toggle() {
     if (active) void windows.requestClose("logs");
-    else windows.open({ id: "logs" });
+    else void windows.open({ id: "logs" }); // peut être refusé par la garde de la fenêtre remplacée
   }
 </script>
 

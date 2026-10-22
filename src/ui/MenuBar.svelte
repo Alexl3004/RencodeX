@@ -39,13 +39,13 @@
     }
   }
 
-  function pick(action: MenuAction) {
+  async function pick(action: MenuAction) {
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
     if (action.kind === "window") {
-      windows.open({ id: action.id, section: action.section });
-    } else {
-      windows.close();
-      tour.start();
+      // `open` consulte la garde de la fenêtre remplacée / remontée (ex. token Discord non enregistré).
+      void windows.open({ id: action.id, section: action.section });
+    } else if (await windows.requestClose()) {
+      tour.start(); // la visite part de l'Accueil : seulement si la fenêtre ouverte a pu être fermée
     }
   }
 
@@ -123,7 +123,7 @@
   {#key openMenu.id}
     <Menu x={openMenu.x} y={openMenu.y} label={def.label} onclose={() => void hide(true)}>
       {#each def.entries as entry (entry.label)}
-        <MenuItem onclick={() => pick(entry.action)}>{entry.label}</MenuItem>
+        <MenuItem onclick={() => void pick(entry.action)}>{entry.label}</MenuItem>
       {/each}
     </Menu>
   {/key}

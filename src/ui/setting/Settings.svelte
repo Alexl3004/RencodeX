@@ -36,6 +36,8 @@
   import SettingsSearch from "./SettingsSearch.svelte";
   import { searchSettings, type SettingsEntry } from "$lib/stores/prefs/settingsIndex";
   import { highlight } from "$lib/searchHighlight";
+  import { windows } from "$lib/stores/app/windows.svelte";
+  import { canLeaveBot as botMayLeave, switchGuarded } from "$lib/stores/app/botGuard";
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -583,26 +585,34 @@
   // BotTab se démonte quand on change d'onglet ; ses champs seraient perdus.
   let botDirty = $state(false);
 
-  /** true = on peut quitter l'onglet Bot (rien à perdre, ou l'utilisateur a confirmé). */
-  async function canLeaveBot(): Promise<boolean> {
-    if (!botDirty || activeTab !== "discord" || discordSubTab !== "bot") return true;
-    return ask("Des modifications du bot Discord ne sont pas sauvegardées. Quitter quand même ?", {
-      title: "Modifications non sauvegardées",
-      kind: "warning",
-      okLabel: "Quitter",
-      cancelLabel: "Rester",
-    });
-  }
+  /**
+   * true = on peut quitter l'onglet Bot (rien à perdre, ou l'utilisateur a confirmé). Même garde pour le changement
+   * d'onglet ET pour la fermeture / le remplacement de la fenêtre (enregistrée ci-dessous, voir windows.svelte.ts).
+   */
+  const canLeaveBot = (): Promise<boolean> =>
+    botMayLeave({ dirty: botDirty, tab: activeTab, sub: discordSubTab }, () =>
+      ask("Des modifications du bot Discord ne sont pas sauvegardées. Quitter quand même ?", {
+        title: "Modifications non sauvegardées",
+        kind: "warning",
+        okLabel: "Quitter",
+        cancelLabel: "Rester",
+      }),
+    );
 
   async function selectTab(id: TabId) {
-    if (id !== activeTab && !(await canLeaveBot())) return;
-    activeTab = id;
+    activeTab = await switchGuarded(activeTab, id, canLeaveBot);
   }
 
   async function selectDiscordSub(id: DiscordSubTab) {
-    if (id !== discordSubTab && !(await canLeaveBot())) return;
-    discordSubTab = id;
+    discordSubTab = await switchGuarded(discordSubTab, id, canLeaveBot);
   }
+
+  // Garde de la fenêtre Paramètres : seule garde de l'app (Discord › Connexion). Désinscrite au démontage ; `canLeaveBot`
+  // est passée à `unregisterGuard` pour ne retirer que la garde de CETTE instance (remontage de la page).
+  onMount(() => {
+    windows.registerGuard("settings", canLeaveBot);
+    return () => windows.unregisterGuard("settings", canLeaveBot);
+  });
 
   // ── Recherche globale : navigation + surlignage ─────────────────────────────
   let contentEl = $state<HTMLDivElement | null>(null);

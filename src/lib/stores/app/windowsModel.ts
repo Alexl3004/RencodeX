@@ -97,6 +97,51 @@ export function openWindow(
   return { current: { id: req.id, section, anchor: req.anchor }, seq: state.seq + 1 };
 }
 
+/**
+ * L'ouverture `next` fait-elle PERDRE le contenu actuellement affiché ? Oui si la fenêtre est remplacée par une
+ * autre, ou si la même est remontée (autre section / sous-onglet). Dans ces cas, la garde de la fenêtre
+ * courante doit être consultée avant d'appliquer `next`. Ouvrir sans rien changer (`next === state`) ou
+ * naviguer à l'intérieur de la page déjà montée (ancre seule) ne perd rien.
+ */
+export function discardsCurrent(state: WindowsState, next: WindowsState): boolean {
+  const cur = state.current;
+  if (!cur || next === state) return false;
+  return next.current?.id !== cur.id || next.seq !== state.seq;
+}
+
+// ─── Gardes de fermeture ─────────────────────────────────────────────────────
+
+/** `true` = la fenêtre peut être fermée / remplacée ; `false` = l'utilisateur reste (rien n'est perdu). */
+export type CloseGuard = () => Promise<boolean>;
+
+/**
+ * Registre des gardes, une par fenêtre. Une fenêtre sans garde se ferme toujours. Une garde qui lève une
+ * exception ne bloque pas la fermeture (une fenêtre impossible à fermer serait pire) : l'erreur est journalisée.
+ */
+export function createGuardRegistry() {
+  const guards = new Map<WindowId, CloseGuard>();
+  return {
+    register(id: WindowId, fn: CloseGuard): void { guards.set(id, fn); },
+    /** Avec `fn` : ne retire que sa propre garde (un remontage qui a déjà réenregistré la sienne n'est pas touché). */
+    unregister(id: WindowId, fn?: CloseGuard): void {
+      if (fn === undefined || guards.get(id) === fn) guards.delete(id);
+    },
+    has: (id: WindowId): boolean => guards.has(id),
+    async check(id: WindowId): Promise<boolean> {
+      const guard = guards.get(id);
+      if (!guard) return true;
+      try {
+        return (await guard()) !== false;
+      } catch (e) {
+        console.error(`[windows] garde « ${id} » en erreur, fermeture autorisée :`, e);
+        return true;
+      }
+    },
+  };
+}
+
+export type GuardRegistry = ReturnType<typeof createGuardRegistry>;
+
 /** Ferme la fenêtre courante (ou seulement `id` s'il est donné et correspond). */
 export function closeWindow(state: WindowsState, id?: WindowId): WindowsState {
   if (!state.current) return state;
