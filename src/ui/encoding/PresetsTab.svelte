@@ -1,6 +1,10 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { revealElement } from "$lib/searchHighlight";
+  import { presetsEditorRequest } from "$lib/stores/app/presetsEditor.svelte";
+  import PresetContainer from "./PresetContainer.svelte";
   import { listAnimate } from "$lib/actions/listAnimate";
   import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "$lib/stores/types";
   import {
@@ -19,7 +23,7 @@
   import AutoAssignment from "./AutoAssignment.svelte";
   import { audioSummary } from "$lib/stores/encoding/presetCompare";
   import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "$lib/stores/encoding/crfScale";
-  import { hasMetadataSettings, metadataSummary } from "$lib/stores/encoding/outputMetadata";
+  import { hasMetadataSettings } from "$lib/stores/encoding/outputMetadata";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
   const PRESET_META: Record<string, { desc: string; tags: string[] }> = {
@@ -49,7 +53,6 @@
     },
   };
 
-  const AUDIO_BITRATES = [128, 192, 256, 320];
 
   /** Couleurs des tranches de qualité (mêmes 5 teintes pour tous les codecs, du meilleur au plus compact). */
   const CRF_BAND_COLORS = [
@@ -89,8 +92,10 @@
     { id: "h264", label: "H.264", hint: "AVC" },
   ] as const;
   const SPEEDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((p) => ({ id: p, label: p.toUpperCase() }));
+  const AUDIO_BITRATES = [128, 192, 256, 320];
   const BITRATE_OPTIONS = AUDIO_BITRATES.map((b) => ({ id: b, label: `${b}k` }));
   const MULTIPASS_SEG = MULTIPASS_OPTIONS.map((o) => ({ id: o.val, label: o.label }));
+
   const AUDIO_PRESET_HINTS: Record<string, string> = {
     audio_copy_all: "aucune perte",
     audio_reencode_all: "toutes les pistes en AAC",
@@ -259,8 +264,39 @@
     confirmDelete = null;
   }
 
+  // ── Éditeur : scroll + surbrillance ──────────────────────────────────────
+  // L'éditeur s'affiche sous les listes de préréglages : sans ce scroll, « Modifier » semble ne rien faire.
+  let editorEl = $state<HTMLDivElement | null>(null);
+
+  /** Amène l'éditeur à l'écran (1er groupe surligné) ; focus sur « Nom » sauf saisie en cours ailleurs. */
+  async function revealEditor() {
+    await tick();
+    const first = editorEl?.querySelector<HTMLElement>(":scope > section");
+    if (!first) return;
+    revealElement(first, { block: "start", focus: editorEl?.querySelector<HTMLElement>("#preset-name") });
+  }
+
+  /** Ouvre l'éditeur à la demande d'une recherche (groupes Audio / Conteneur) : sans changer le préréglage actif. */
+  function openEditorForCurrent() {
+    if (editorOpen) return;
+    const current = activeId ? allPresetsFlat.find((p) => p.id === activeId) : undefined;
+    if (current) beginEdit(current);
+    else beginNew();
+  }
+
+  $effect(() => {
+    if (!presetsEditorRequest.pending) return;
+    presetsEditorRequest.pending = false;
+    openEditorForCurrent();
+  });
+
   /** Ouvre l'éditeur pour créer un nouveau préréglage à partir des réglages actuels. */
   function startNew() {
+    beginNew();
+    void revealEditor();
+  }
+
+  function beginNew() {
     if (activeId !== null) encoder.markCustom();
     editTargetId = null;
     nameInput = "";
@@ -275,6 +311,11 @@
 
   /** Charge un préréglage dans l'éditeur pour le modifier (intégré ou créé). */
   function startEdit(p: EncodePreset) {
+    beginEdit(p);
+    void revealEditor();
+  }
+
+  function beginEdit(p: EncodePreset) {
     encoder.applyPreset(p.id);
     editTargetId = p.id;
     nameInput = p.label;
@@ -509,6 +550,7 @@
 
   <!-- ── Éditeur ──────────────────────────────────────────────────────────── -->
   {#if editorOpen}
+  <div class="editor" bind:this={editorEl}>
     <SettingGroup
       title={editTarget ? `Modifier « ${editTarget.label} »` : "Nouveau préréglage"}
       description="Les changements s'appliquent tout de suite à l'encodage. Enregistrez-les pour les retrouver plus tard."
@@ -678,20 +720,14 @@
       </SettingGroup>
     {/if}
 
+    <!-- Conteneur : format, métadonnées de sortie (ex-onglet Conteneur) -->
+    <PresetContainer bind:includeContainer bind:includeMetadata />
+
     <!-- Options avancées : ce que le préréglage embarque en plus -->
     <SettingGroup
       title="Options avancées"
-      description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi retirer des pistes et renommer en masse). Décoché : le préréglage n'y touche pas."
+      description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi retirer des pistes et renommer en masse). Décoché : le préréglage n'y touche pas. Conteneur et métadonnées se mémorisent dans leurs groupes ci-dessus."
     >
-      <SettingRow title="Conteneur de sortie" description="Mémorise {encoder.container.toUpperCase()} avec ce préréglage.">
-        <Switch checked={includeContainer} label="Mémoriser le conteneur de sortie" onchange={(v) => (includeContainer = v)} />
-      </SettingRow>
-      <SettingRow
-        title="Métadonnées de sortie"
-        description={metadataSummary(encoder.titleMode, encoder.encoderTag, encoder.trackTitleMode, encoder.chaptersMode, encoder.metadataMode, encoder.attachmentsMode)}
-      >
-        <Switch checked={includeMetadata} label="Mémoriser les métadonnées de sortie" onchange={(v) => (includeMetadata = v)} />
-      </SettingRow>
       <SettingRow title="Langues à conserver" description={langsSummary}>
         <Switch checked={includeLangs} label="Mémoriser les langues à conserver" onchange={(v) => (includeLangs = v)} />
       </SettingRow>
@@ -722,10 +758,12 @@
         </Button>
       {/if}
     </div>
+  </div>
   {/if}
 </SettingPage>
 
 <style>
+  .editor { display: flex; flex-direction: column; gap: 24px; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-4); }
   :global(.chev--closed) { transform: rotate(-90deg); }

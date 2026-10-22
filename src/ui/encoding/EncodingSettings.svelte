@@ -3,22 +3,22 @@
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { navMemory } from "$lib/stores/app/nav.svelte";
+  import { requestPresetsEditor } from "$lib/stores/app/presetsEditor.svelte";
   import { tick } from "svelte";
   import SettingsSearch from "$components/setting/SettingsSearch.svelte";
   import { searchEncoding, type EncodingEntry } from "$lib/stores/prefs/sectionsIndex";
   import { highlight } from "$lib/searchHighlight";
-  import { Zap, Volume2, Box, Subtitles, ListMusic, ShieldCheck } from "@lucide/svelte";
+  import { Zap, Volume2, Subtitles, ListMusic, ShieldCheck } from "@lucide/svelte";
 
   import PresetsTab   from "./PresetsTab.svelte";
   import AudioTab     from "./AudioTab.svelte";
-  import ContainerTab from "./ContainerTab.svelte";
   import SubtitlesTab from "./SubtitlesTab.svelte";
   import PistesTab    from "./PistesTab.svelte";
   import VerifyTab    from "./VerifyTab.svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
-  type SectionId = "presets" | "audio" | "container" | "subtitles" | "tracks" | "verify";
+  type SectionId = "presets" | "audio" | "subtitles" | "tracks" | "verify";
 
   type SectionDef = { id: SectionId; label: string; icon: any; desc: string };
   type GroupDef   = { label: string; tabs: SectionDef[] };
@@ -27,9 +27,8 @@
     {
       label: "Profil",
       tabs: [
-        { id: "presets",   label: "Préréglages", icon: Zap,       desc: "Vidéo, qualité & vitesse" },
+        { id: "presets",   label: "Préréglages", icon: Zap,       desc: "Vidéo, qualité & conteneur" },
         { id: "audio",     label: "Audio",       icon: Volume2,   desc: "Codec & débit"      },
-        { id: "container", label: "Conteneur",   icon: Box,       desc: "MKV / MP4"          },
       ],
     },
     {
@@ -56,6 +55,8 @@
   async function goToEntry(e: EncodingEntry) {
     activeSection = e.tab;
     if (e.sub) navMemory.encodingTracks = e.sub;
+    // Le groupe Conteneur vit dans l'éditeur de préréglage : on l'ouvre avant de chercher la ligne.
+    if (e.editor) requestPresetsEditor();
     await tick();
     highlight(() => contentEl, e.anchor ?? e.label);
   }
@@ -118,8 +119,6 @@
       <PresetsTab />
     {:else if activeSection === "audio"}
       <AudioTab />
-    {:else if activeSection === "container"}
-      <ContainerTab />
     {:else if activeSection === "subtitles"}
       <SubtitlesTab />
     {:else if activeSection === "tracks"}

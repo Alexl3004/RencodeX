@@ -3,7 +3,8 @@
 // définie dans app.css). Partagé par Paramètres, Encodage et Renommage.
 
 import { norm } from "./stores/prefs/settingsIndex";
-import { hitDurationMs, hitStyle, scrollBehavior } from "./motion";
+import { hitDurationMs, hitStyle, motionMs, scrollBehavior } from "./motion";
+import { canTakeFocus } from "./focusPolicy";
 
 /** Premier élément dont le texte commence par `text` (accents/casse ignorés). */
 export function findByText(root: HTMLElement, text: string): HTMLElement | null {
@@ -14,6 +15,37 @@ export function findByText(root: HTMLElement, text: string): HTMLElement | null 
     if (t && t.startsWith(needle)) return n.parentElement;
   }
   return null;
+}
+
+export interface RevealOptions {
+  /** Alignement vertical du scroll (défaut : centre). */
+  block?: ScrollLogicalPosition;
+  /** Élément à focaliser après le scroll — seulement si l'utilisateur ne tape pas ailleurs. */
+  focus?: HTMLElement | null;
+}
+
+/**
+ * Scrolle jusqu'à `el` puis le surligne brièvement (classe `settings-hit`).
+ * Respecte Paramètres › Animations : défilement instantané si les animations sont coupées
+ * (niveau « Aucun » ou Windows en mouvement réduit) ou si le défilement fluide est désactivé ;
+ * style « Aucun » = scroll sans surlignage ; durée = `hitDurationMs()`.
+ */
+export function revealElement(el: HTMLElement, opts: RevealOptions = {}): void {
+  const behavior: ScrollBehavior = motionMs(1) === 0 ? "auto" : scrollBehavior();
+  el.scrollIntoView({ block: opts.block ?? "center", behavior });
+
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  if (opts.focus && canTakeFocus(active as HTMLElement | null, opts.focus)) {
+    opts.focus.focus({ preventScroll: true });
+  }
+
+  // Style « Aucun » (Paramètres › Animations) : on se contente de scroller.
+  if (hitStyle() === "none") return;
+  // Relance l'animation si l'élément est déjà surligné.
+  el.classList.remove("settings-hit");
+  void el.offsetWidth;
+  el.classList.add("settings-hit");
+  setTimeout(() => el.classList.remove("settings-hit"), hitDurationMs());
 }
 
 /**
@@ -27,9 +59,5 @@ export function highlight(getRoot: () => HTMLElement | null | undefined, text: s
     if (retries > 0) setTimeout(() => highlight(getRoot, text, retries - 1), 120);
     return;
   }
-  el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
-  // Style « Aucun » (Paramètres › Animations) : on se contente de scroller.
-  if (hitStyle() === "none") return;
-  el.classList.add("settings-hit");
-  setTimeout(() => el.classList.remove("settings-hit"), hitDurationMs());
+  revealElement(el);
 }

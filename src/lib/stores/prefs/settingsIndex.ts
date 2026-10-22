@@ -72,6 +72,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   // ── Chemins ────────────────────────────────────────────────────────────
   { tab: "presets", label: "Chemins de sortie",          section: "Chemins", keywords: "dossier destination presets dropzone historique" },
   { tab: "presets", label: "Dossier de sortie par défaut", section: "Chemins", anchor: "Chemins de sortie", keywords: "téléchargements démarrage défaut" },
+  { tab: "presets", label: "Si la sortie existe déjà", section: "Chemins", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
 
   // ── Raccourcis ─────────────────────────────────────────────────────────
   { tab: "shortcuts", label: "Raccourcis clavier", section: "Raccourcis", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },

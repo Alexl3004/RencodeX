@@ -29,6 +29,7 @@
   import NotificationsTab from "./NotificationsTab.svelte";
   import FfmpegTab from "./FfmpegTab.svelte";
   import PresetsTab from "./PresetsTab.svelte";
+  import OutputExistsGroup from "./OutputExistsGroup.svelte";
   import DiscordTab from "./DiscordTab.svelte";
   import BotTab from "./BotTab.svelte";
   import ConfigTransfer from "./ConfigTransfer.svelte";
@@ -784,6 +785,7 @@
             onRemove={removePreset}
             onSetDefault={setDefaultOutputPreset}
           />
+          <div class="paths-extra"><OutputExistsGroup /></div>
         {:else if activeTab === "shortcuts"}
           <ShortcutsTab />
         {:else if activeTab === "transfer"}
@@ -1171,4 +1173,5 @@
   .page-root--horizontal .content-inner {
     width: 100%;
   }
+  .paths-extra { padding: 0 32px 40px; }
 </style>

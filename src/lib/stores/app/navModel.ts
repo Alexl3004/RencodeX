@@ -22,7 +22,7 @@ export type NavState = typeof NAV_DEFAULTS;
 /** Identifiants valides par clé. À mettre à jour si un sous-onglet est ajouté. */
 export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
   renaming: ["tags", "langtags", "template", "format", "team", "groups", "preview"],
-  encoding: ["presets", "audio", "container", "subtitles", "tracks", "verify"],
+  encoding: ["presets", "audio", "subtitles", "tracks", "verify"],
   encodingTracks: ["languages", "defaultAudio", "defaultSubs"],
   dashboard: ["encodage", "historique", "fichiers", "extraction"],
   dashboardPeriod: ["7d", "30d", "all"],
@@ -32,6 +32,9 @@ export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
 
 /** Anciens onglets Encodage fusionnés dans « Pistes » → sous-onglet équivalent. */
 const LEGACY_TRACK_TABS: readonly string[] = ["languages", "defaultAudio", "defaultSubs"];
+
+/** Ancien onglet Encodage fusionné dans « Préréglages » (éditeur : groupe Conteneur). */
+const LEGACY_PRESET_TABS: readonly string[] = ["container"];
 
 export function restoreNav(
   raw: string | null,
@@ -52,6 +55,9 @@ export function restoreNav(
   if (typeof legacy === "string" && LEGACY_TRACK_TABS.includes(legacy)) {
     out.encoding = "tracks";
     out.encodingTracks = legacy;
+  }
+  if (typeof legacy === "string" && LEGACY_PRESET_TABS.includes(legacy)) {
+    out.encoding = "presets";
   }
   return out;
 }

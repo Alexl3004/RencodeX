@@ -8,7 +8,7 @@
 
 import { searchEntries, type SearchableEntry } from "./settingsIndex";
 
-export type EncodingSectionId = "presets" | "audio" | "container" | "subtitles" | "tracks" | "verify";
+export type EncodingSectionId = "presets" | "audio" | "subtitles" | "tracks" | "verify";
 export type EncodingTrackSubId = "languages" | "defaultAudio" | "defaultSubs";
 
 export type RenamingSectionId =
@@ -19,12 +19,16 @@ export interface SectionEntry<T extends string> extends SearchableEntry {
   anchor?: string;
 }
 
-/** `sub` : sous-onglet à ouvrir dans l'onglet « Pistes ». */
-export type EncodingEntry = SectionEntry<EncodingSectionId> & { sub?: EncodingTrackSubId };
+/**
+ * `sub` : sous-onglet à ouvrir dans l'onglet « Pistes ».
+ * `editor` : la ligne vit dans l'éditeur de préréglage (Conteneur) → il est ouvert avant le scroll.
+ */
+export type EncodingEntry = SectionEntry<EncodingSectionId> & { sub?: EncodingTrackSubId; editor?: boolean };
 export type RenamingEntry = SectionEntry<RenamingSectionId>;
 
 const P  = "Profil";
 const PI = "Pistes";
+const PC = `${P} › Préréglages › Conteneur`;
 
 export const ENCODING_INDEX: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
@@ -44,11 +48,11 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   { tab: "audio", label: "Préréglages audio",       section: `${P} › Audio`, anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },
   { tab: "audio", label: "Débit de réencodage",     section: `${P} › Audio`, keywords: "bitrate kbps canaux" },
 
-  // ── Profil › Conteneur ─────────────────────────────────────────────────
-  { tab: "container", label: "Conteneur de sortie", section: `${P} › Conteneur`, anchor: "Conteneur", keywords: "mkv mp4 matroska mpeg-4 format" },
-  { tab: "container", label: "Titre du fichier", section: `${P} › Conteneur`, anchor: "Titre du fichier", keywords: "titre title métadonnées metadata nom nettoyé vider conserver supprimer" },
-  { tab: "container", label: "Mention de l'encodeur", section: `${P} › Conteneur`, anchor: "Mention de l'encodeur", keywords: "encodeur encoder lavf lavc ffmpeg rencodex bitexact version tag métadonnées" },
-  { tab: "container", label: "Si la sortie existe déjà", section: `${P} › Conteneur`, anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà" },
+  // ── Profil › Préréglages › Conteneur (ex-onglet Conteneur) ─────────────
+  { tab: "presets", editor: true, label: "Conteneur de sortie", section: `${PC}`, anchor: "Format de sortie", keywords: "conteneur onglet conteneur mkv mp4 matroska mpeg-4 format mémoriser" },
+  { tab: "presets", editor: true, label: "Titre du fichier", section: `${PC}`, anchor: "Titre du fichier", keywords: "conteneur titre title métadonnées metadata nom nettoyé vider conserver supprimer" },
+  { tab: "presets", editor: true, label: "Mention de l'encodeur", section: `${PC}`, anchor: "Mention de l'encodeur", keywords: "conteneur encodeur encoder lavf lavc ffmpeg rencodex bitexact version tag métadonnées" },
+  { tab: "presets", editor: true, label: "Titres des pistes, chapitres, tags et pièces jointes", section: `${PC}`, anchor: "Métadonnées de sortie", keywords: "conteneur titres pistes chapitres tags globaux pièces jointes polices jaquette métadonnées" },
 
   // ── Pistes › Sous-titres ───────────────────────────────────────────────
   { tab: "subtitles", label: "Règles par codec source",  section: `${PI} › Sous-titres`, keywords: "srt ass pgs vobsub copie conversion image texte" },

@@ -12,7 +12,7 @@
     "src/ui/dashboard/FilesTab.svelte": 2,
     "src/ui/dashboard/parts/SortButton.svelte": 1,
     "src/ui/encoding/AudioTab.svelte": 3,
-    "src/ui/encoding/ContainerTab.svelte": 1,
+    "src/ui/encoding/PresetContainer.svelte": 1,
     "src/ui/encoding/DefaultAudioTab.svelte": 3,
     "src/ui/encoding/DefaultSubsTab.svelte": 3,
     "src/ui/encoding/EncodingSettings.svelte": 1,
