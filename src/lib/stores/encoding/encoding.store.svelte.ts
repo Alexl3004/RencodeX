@@ -16,6 +16,7 @@ import { sessionVideoCodec } from "./sessionCodec";
 import { sourceActionFeedback } from "./sourceAction";
 import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
+import { inspector } from "../app/inspector.store.svelte";
 import type { AppFile, OutputExistsPolicy } from "../types";
 import { clampCrf, reencodeBlockedReason } from "./reencode";
 import { canEncodeOnly } from "$lib/fileTable/contextActions";
@@ -129,6 +130,8 @@ function createEncodingStore() {
 
       const isCopy = copyJobIds.has(p.job_id);
       filesStore.files = applyFileDone(filesStore.files, targetPath, p, isCopy);
+      // Bascule sur l'onglet Infos de l'inspecteur si le fichier est celui qu'on regarde (réglable).
+      inspector.onFileFinished(targetPath);
 
       const line = fileDoneLog(p, isCopy);
       log(line.msg, line.level, line.detail);

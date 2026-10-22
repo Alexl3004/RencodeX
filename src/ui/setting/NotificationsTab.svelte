@@ -5,13 +5,14 @@
   import CodecAlertSettings from "./CodecAlertSettings.svelte";
   import { SettingGroup, SettingRow, Switch } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
+  import { inspector } from "$lib/stores/app/inspector.store.svelte";
 </script>
 
 <section class="content-section">
   <header class="section-header">
     <div>
       <h2 class="section-title">Notifications</h2>
-      <p class="section-desc">Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1 (surtout si elles sont réencodées en H.264).</p>
+      <p class="section-desc">Synthèse de fin de lot, rapport de fin de fichier et alertes sur les sources déjà en HEVC / AV1 (surtout si elles sont réencodées en H.264).</p>
     </div>
   </header>
 
@@ -24,6 +25,19 @@
         checked={encoder.batchSummaryAuto}
         label="Ouvrir automatiquement la synthèse à la fin d'un lot"
         onchange={(v) => encoder.setBatchSummaryAuto(v)}
+      />
+    </SettingRow>
+  </SettingGroup>
+
+  <SettingGroup title="Rapport de fin de fichier">
+    <SettingRow
+      title="Ouvrir l'onglet Infos quand le fichier inspecté se termine"
+      description="Affiche le rapport (vérification, tailles, durée…) dès la fin du fichier, seulement s'il est le seul fichier inspecté et que l'inspecteur est sur « Pistes ». Rien ne bouge si vous êtes sur un autre onglet, dans une fenêtre ou en train de saisir."
+    >
+      <Switch
+        checked={inspector.autoOpenInfos}
+        label="Ouvrir l'onglet Infos quand le fichier inspecté se termine"
+        onchange={(v) => inspector.setAutoOpenInfos(v)}
       />
     </SettingRow>
   </SettingGroup>

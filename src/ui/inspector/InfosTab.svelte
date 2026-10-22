@@ -6,12 +6,16 @@
   (codec, type, préréglage + tag ; tronquées + infobulle au-delà de 3), ligne d'avertissements cliquable
   (→ onglet Pistes, mode multi conservé), puis une ligne par fichier (nom, taille, codec, type, statut).
   Clic sur une ligne → `inspector.focusSingle` (la cible devient ce fichier, l'onglet Infos reste actif).
+  Mono + fichier terminé / en erreur : le rapport de fin (ResultReport) passe EN TÊTE, la fiche du fichier
+  source suit. Le lot reste dans BatchSummaryModal ; ici, vue fichier uniquement.
   Aucune cible : rien (l'invite est dans l'en-tête de l'inspecteur).
   Toute la logique est dans $lib/inspector/infosModel (pure, testée).
 -->
 <script lang="ts">
   import { Check, Copy, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button } from "$components/base";
+  import ResultReport from "./ResultReport.svelte";
+  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
@@ -62,6 +66,12 @@
   });
 
   let single = $derived(views.length === 1 ? views[0] : null);
+  // Fichier terminé / en erreur (mono) : le rapport de fin s'affiche au-dessus de la fiche.
+  let reportFile = $derived.by<AppFile | null>(() => {
+    if (!single) return null;
+    const f = encoder.files.find((x) => x.path === single.path);
+    return f && resultSummaryKind(f) ? f : null;
+  });
   let agg = $derived(views.length > 1 ? aggregateInfos(views) : null);
 
   let copied = $state(false);
@@ -109,6 +119,10 @@
     </div>
 
     {#if single}
+      {#if reportFile}
+        <ResultReport file={reportFile} />
+        <h3 class="m-0 px-5 pt-1 pb-2 text-body font-semibold text-text">Fichier source</h3>
+      {/if}
       <div class="flex flex-col">
         {#each single.rows as r (r.key)}
           {@render row(r.label, r.value)}

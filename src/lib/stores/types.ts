@@ -479,7 +479,10 @@ export interface SourceActionResult {
 
 export interface FileResult {
   job_id: string;
+  /** Chemin de la SOURCE (`input_path` côté Rust), pas de la sortie. */
   path: string;
+  /** Chemin réel du fichier encodé (après renommage « numéroter ») ; absent des anciennes sessions. */
+  output_path?: string;
   name: string;
   status: "ok" | "error" | "cancelled" | "skipped";
   original_mb: number;

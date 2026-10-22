@@ -33,6 +33,8 @@ export const INSPECTOR_NARROW_MAX_WIDTH = 480;
 export interface InspectorPrefs {
   /** Largeur choisie (px) ; null = suivre le défaut selon la fenêtre. */
   width: number | null;
+  /** Ouvrir l'onglet Infos (rapport de fin) quand le fichier inspecté se termine. Activé par défaut. */
+  autoOpenInfos: boolean;
 }
 
 type ReadStorage = Pick<Storage, "getItem">;
@@ -44,7 +46,7 @@ const isWide = (viewportWidth: number): boolean =>
   Number.isFinite(viewportWidth) ? viewportWidth >= INSPECTOR_WIDE_BREAKPOINT : true;
 
 export function defaultInspectorPrefs(): InspectorPrefs {
-  return { width: null };
+  return { width: null, autoOpenInfos: true };
 }
 
 /** Défaut selon la largeur de fenêtre (460 si ≥ 1200 px, sinon 360). Valeur invalide → large. */
@@ -81,6 +83,9 @@ export function sanitizeInspectorPrefs(o: unknown): InspectorPrefs {
   if (typeof w === "number" && Number.isFinite(w)) {
     out.width = Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_NARROW_MIN_WIDTH, Math.round(w)));
   }
+  // Booléen strict : toute autre valeur (corrompue, ancienne version sans le champ) → défaut (activé).
+  const a = (o as { autoOpenInfos?: unknown }).autoOpenInfos;
+  if (typeof a === "boolean") out.autoOpenInfos = a;
   return out;
 }
 

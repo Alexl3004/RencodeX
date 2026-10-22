@@ -1049,6 +1049,8 @@ pub async fn start_encoding(
             "job_id":      job.job_id,                   
             "index":       idx,
             "path":        job.input_path,                
+            // Sortie réelle (déjà renumérotée si la sortie existait) : « Ouvrir la destination » de l'inspecteur.
+            "output_path": job.output_path,
             "name":        filename_of(&job.input_path),
             "status":      if ok      { "ok" }
                            else if skipped { "skipped" }

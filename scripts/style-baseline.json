@@ -28,7 +28,6 @@
     "src/ui/fileTable/ChapterTitleEdit.svelte": 1,
     "src/ui/fileTable/EmptyState.svelte": 1,
     "src/ui/fileTable/FileTableHeader.svelte": 4,
-    "src/ui/fileTable/ResultSummary.svelte": 4,
     "src/ui/FileToolbar.svelte": 8,
     "src/ui/inspector/PisteTable.svelte": 1,
     "src/ui/KeyCapture.svelte": 1,

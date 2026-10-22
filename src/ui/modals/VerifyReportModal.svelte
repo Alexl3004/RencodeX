@@ -30,6 +30,7 @@
   } from "$lib/stores/encoding/reencode";
   import { presetSummary } from "$lib/stores/encoding/filePreset";
   import { formatSize } from "$lib/utils";
+  import { destinationOf } from "$lib/inspector/resultReportModel";
   import {
     ShieldCheck, ShieldAlert, ShieldX, Copy, Check, FolderOpen, FolderInput, Trash2, ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal,
   } from "@lucide/svelte";
@@ -93,7 +94,8 @@
     } catch { /* presse-papiers indisponible : ignoré */ }
   }
   async function reveal() {
-    const out = file?.result?.path;
+    // `result.path` est la SOURCE : on vise la sortie réelle (`output_path`), à défaut le dossier de sortie.
+    const out = file ? destinationOf(file, encoder.outputDir)?.path : undefined;
     if (!out) return;
     try { await invoke("reveal_in_explorer", { path: out }); }
     catch (e) { console.error("reveal_in_explorer", e); }
@@ -405,7 +407,7 @@
         <Button size="sm" onclick={copyReport} disabled={!report}>
           {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier<span class="opt">&nbsp;le rapport</span>{/if}
         </Button>
-        <Button size="sm" onclick={reveal} disabled={!result?.path} title="Afficher le fichier encodé dans l'explorateur">
+        <Button size="sm" onclick={reveal} disabled={!file || !destinationOf(file, encoder.outputDir)} title="Afficher le fichier encodé dans l'explorateur">
           <FolderOpen class="w-3 h-3" /> <span class="opt">Ouvrir le&nbsp;</span>dossier
         </Button>
       </div>

@@ -18,10 +18,9 @@
 -->
 <script lang="ts">
   import { X } from "@lucide/svelte";
-  import { Badge, Button } from "$components/base";
+  import { Badge, Button, Note } from "$components/base";
   import SimilarApplyModal from "$components/modals/SimilarApplyModal.svelte";
-  import ResultSummary from "$components/fileTable/ResultSummary.svelte";
-  import PisteProps from "./PisteProps.svelte";
+    import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
   import PistesHeader from "./PistesHeader.svelte";
@@ -246,7 +245,11 @@
 {:else if file && ctx && views && agg}
   <div>
     {#if resultSummaryKind(file)}
-      <div class="p-3"><ResultSummary {file} /></div>
+      <!-- Le rapport de fin vit dans l'onglet Infos (ResultReport) : ici, un simple renvoi. -->
+      <div class="flex flex-col items-start gap-2 p-3">
+        <Note>{file.status === "error" ? "Cet encodage a échoué" : "Ce fichier est encodé"} : ses pistes ne sont plus modifiables. Le résultat est dans l'onglet Infos.</Note>
+        <Button size="sm" variant="secondary" onclick={() => inspector.setActiveTab("infos")}>Voir le résultat</Button>
+      </div>
     {:else}
       <div class="flex flex-col">
         <PistesHeader

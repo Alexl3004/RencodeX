@@ -43,8 +43,8 @@ describe("clampInspectorWidth", () => {
 
 describe("resolveInspectorWidth", () => {
   it("sans réglage : défaut selon la fenêtre", () => {
-    expect(resolveInspectorWidth({ width: null }, 1366)).toBe(460);
-    expect(resolveInspectorWidth({ width: null }, 1150)).toBe(360);
+    expect(resolveInspectorWidth({ width: null, autoOpenInfos: true }, 1366)).toBe(460);
+    expect(resolveInspectorWidth({ width: null, autoOpenInfos: true }, 1150)).toBe(360);
   });
   it("réglage 600 : respecté en grand, borné en petit (sans être perdu)", () => {
     const p = { width: 600 };
@@ -61,29 +61,29 @@ describe("sanitizeInspectorPrefs", () => {
     }
   });
   it("valide, borne aux limites absolues et arrondit", () => {
-    expect(sanitizeInspectorPrefs({ width: 400 })).toEqual({ width: 400 });
-    expect(sanitizeInspectorPrefs({ width: 10 })).toEqual({ width: 320 });
-    expect(sanitizeInspectorPrefs({ width: 5000 })).toEqual({ width: 640 });
-    expect(sanitizeInspectorPrefs({ width: 399.5 })).toEqual({ width: 400 });
+    expect(sanitizeInspectorPrefs({ width: 400 })).toEqual({ width: 400, autoOpenInfos: true });
+    expect(sanitizeInspectorPrefs({ width: 10 })).toEqual({ width: 320, autoOpenInfos: true });
+    expect(sanitizeInspectorPrefs({ width: 5000 })).toEqual({ width: 640, autoOpenInfos: true });
+    expect(sanitizeInspectorPrefs({ width: 399.5 })).toEqual({ width: 400, autoOpenInfos: true });
   });
 });
 
 describe("load / save", () => {
   it("aller-retour", () => {
     const s = memory();
-    saveInspectorPrefs({ width: 420 }, s);
-    expect(JSON.parse(s.value!)).toEqual({ width: 420 });
-    expect(loadInspectorPrefs(s)).toEqual({ width: 420 });
+    saveInspectorPrefs({ width: 420, autoOpenInfos: true }, s);
+    expect(JSON.parse(s.value!)).toEqual({ width: 420, autoOpenInfos: true });
+    expect(loadInspectorPrefs(s)).toEqual({ width: 420, autoOpenInfos: true });
   });
   it("stockage vide, null, JSON corrompu ou qui jette → défaut", () => {
-    expect(loadInspectorPrefs(memory())).toEqual({ width: null });
-    expect(loadInspectorPrefs(null)).toEqual({ width: null });
-    expect(loadInspectorPrefs(memory("{pas du json"))).toEqual({ width: null });
-    expect(loadInspectorPrefs({ getItem: () => { throw new Error("boom"); } })).toEqual({ width: null });
+    expect(loadInspectorPrefs(memory())).toEqual({ width: null, autoOpenInfos: true });
+    expect(loadInspectorPrefs(null)).toEqual({ width: null, autoOpenInfos: true });
+    expect(loadInspectorPrefs(memory("{pas du json"))).toEqual({ width: null, autoOpenInfos: true });
+    expect(loadInspectorPrefs({ getItem: () => { throw new Error("boom"); } })).toEqual({ width: null, autoOpenInfos: true });
   });
   it("écriture impossible : ne jette pas", () => {
-    expect(() => saveInspectorPrefs({ width: 400 }, { setItem: () => { throw new Error("quota"); } })).not.toThrow();
-    expect(() => saveInspectorPrefs({ width: 400 }, null)).not.toThrow();
+    expect(() => saveInspectorPrefs({ width: 400, autoOpenInfos: true }, { setItem: () => { throw new Error("quota"); } })).not.toThrow();
+    expect(() => saveInspectorPrefs({ width: 400, autoOpenInfos: true }, null)).not.toThrow();
   });
   it("clé versionnée, distincte de celle du tableau", () => {
     expect(INSPECTOR_PREFS_KEY).toBe("rencodex.inspector.v1");
