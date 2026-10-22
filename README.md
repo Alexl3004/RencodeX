@@ -185,7 +185,7 @@ RencodeX/
 │   │   ├── encoding/  Presets · Video · Audio · Container · Subtitles · Languages · DefaultAudio · DefaultSubs · PresetCompare
 │   │   ├── renaming/  Tags · LangTags · Template · Format · Team · Groups(Exclusions/Sources) · Preview
 │   │   ├── dashboard/ Encodage · Extraction · Historique · Fichiers · CompressionChart
-│   │   └── setting/   Interface · Notifications · Animations · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Transfert · À propos
+│   │   └── setting/   Apparence (thème, taille, navigation, couleurs d'état, animations) · Notifications · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Transfert · À propos
 │   └── lib/
 │       ├── actions/draggable.ts   # Modales déplaçables / redimensionnables
 │       ├── fileTable/             # Logique pure testée : sortFilter · selection · columns · langs · statusView · queueOrder · rowDrag · fileDrop
@@ -317,7 +317,7 @@ Six onglets principaux (`Ctrl+1` … `Ctrl+6`) :
 | **Nommage**      | Règles : Template (tags + template libre), Langues, Format (team incluse), Exclusions · Résultat : Aperçu                                                                                                    |
 | **Statistiques** | Encodage, Extraction, Historique (sessions, records), Fichiers (détail par fichier et réglages) — périodes 7 j / 30 j / tout                                                          |
 | **Logs**         | Console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées                   |
-| **Paramètres**   | Application : Interface, Notifications, Animations, FFmpeg, Chemins, Raccourcis · Intégrations : Discord (Connexion, Notifications) · Système : Transfert, À propos ; recherche dans les réglages |
+| **Paramètres**   | Application : Apparence, Notifications, FFmpeg, Chemins, Raccourcis · Intégrations : Discord (Connexion, Notifications) · Système : Transfert, À propos ; recherche dans les réglages |
 
 Le tableau de fichiers offre tri, filtre, surlignage de recherche, colonnes masquables, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. La barre du haut affiche un **statut global** (inactif, prêt, en cours avec pourcentage, en pause, terminé, erreurs). Pendant un encodage, « Encoder » est remplacé par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; pendant une extraction, « Extraire » devient « Annuler ». La progression tient dans une **bande d'une ligne** (`ProgressStrip`) et les estimations sont dans la barre de statut. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Les menus latéraux internes se réduisent en icônes seules (`Ctrl+B`). Le tableau affiche des pastilles de statut (`StatusPill`) et une colonne **Préréglage** (masquable) qui indique le préréglage appliqué à chaque fichier ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
 
@@ -327,7 +327,7 @@ Une fenêtre fait 800 × 850 px par défaut (minimum 800 × 700) ; sa taille et 
 
 ## Apparence & thèmes
 
-Paramètres → Interface. Les réglages sont persistés dans le `localStorage` (`rencodex.appearance`, `theme`, `accentColor`, `bgColor`) et inclus dans l'export de configuration (section `appearance`).
+Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` (`rencodex.appearance`, `theme`, `accentColor`, `bgColor`) et inclus dans l'export de configuration (section `appearance`).
 
 | Réglage                                                           | Valeurs                                                                           | Défaut                    |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------- |
@@ -346,7 +346,7 @@ Paramètres → Interface. Les réglages sont persistés dans le `localStorage` 
 
 ## Animations
 
-Paramètres → Animations. Même stockage que l'apparence (`rencodex.appearance`, clé `motion`) et même export de configuration (section `appearance`). Le niveau global plafonne les autres réglages ; `resolveMotion()` (`motionModel.ts`) calcule ce qui est réellement appliqué.
+Paramètres → Apparence › Animations (niveau, vitesse et réglage Windows visibles ; détail par famille dans « Réglages par famille », replié par défaut). Même stockage que l'apparence (`rencodex.appearance`, clé `motion`) et même export de configuration (section `appearance`). Le niveau global plafonne les autres réglages ; `resolveMotion()` (`motionModel.ts`) calcule ce qui est réellement appliqué.
 
 | Réglage                                      | Valeurs                                        | Défaut     |
 | -------------------------------------------- | ---------------------------------------------- | ---------- |

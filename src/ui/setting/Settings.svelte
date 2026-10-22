@@ -21,11 +21,9 @@
     Bell,
     Keyboard,
     Info,
-    Sparkles,
   } from "@lucide/svelte";
 
-  import InterfaceTab from "./InterfaceTab.svelte";
-  import AnimationsTab from "./AnimationsTab.svelte";
+  import AppearanceTab from "./AppearanceTab.svelte";
   import NotificationsTab from "./NotificationsTab.svelte";
   import FfmpegTab from "./FfmpegTab.svelte";
   import PresetsTab from "./PresetsTab.svelte";
@@ -41,7 +39,7 @@
 
   // ── Types ──────────────────────────────────────────────────────────────────
 
-  type TabId = "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "discord" | "transfer" | "shortcuts" | "about";
+  type TabId = "appearance" | "notifications" | "ffmpeg" | "presets" | "discord" | "transfer" | "shortcuts" | "about";
   type DiscordSubTab = "bot" | "notifs";
 
   type FieldDef = { id: string; label: string; default?: boolean };
@@ -107,9 +105,8 @@
     {
       label: "Application",
       tabs: [
-        { id: "interface", label: "Interface", icon: Monitor,      desc: "Thème · apparence"   },
+        { id: "appearance", label: "Apparence", icon: Monitor,     desc: "Thème · animations"  },
         { id: "notifications", label: "Notifications", icon: Bell, desc: "Bulles · position · durée" },
-        { id: "animations", label: "Animations", icon: Sparkles,    desc: "Transitions · vitesse" },
         { id: "ffmpeg",    label: "FFmpeg",    icon: Cpu,          desc: "Binaire · version"   },
         { id: "presets",   label: "Chemins",   icon: FolderOpen,   desc: "Dossiers de sortie"  },
         { id: "shortcuts", label: "Raccourcis", icon: Keyboard,    desc: "Touches · bindings"  },
@@ -752,8 +749,8 @@
       </div>
     {:else}
       <div class="content-inner">
-        {#if activeTab === "interface"}
-          <InterfaceTab
+        {#if activeTab === "appearance"}
+          <AppearanceTab
             {form}
             {confirmReset}
             {resetting}
@@ -763,8 +760,6 @@
           />
         {:else if activeTab === "notifications"}
           <NotificationsTab />
-        {:else if activeTab === "animations"}
-          <AnimationsTab />
         {:else if activeTab === "ffmpeg"}
           <FfmpegTab
             bind:ffmpegPath={form.ffmpeg_path}

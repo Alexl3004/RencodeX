@@ -102,3 +102,28 @@ describe("navModel — migration des onglets supprimés", () => {
     expect(restoreNav(null).renaming).toBe("template");
   });
 });
+
+describe("navModel — Paramètres : Interface + Animations → Apparence", () => {
+  it("« appearance » remplace « interface » et « animations », valeur par défaut comprise", () => {
+    expect(NAV_ALLOWED.settings).toContain("appearance");
+    expect(NAV_ALLOWED.settings).not.toContain("interface");
+    expect(NAV_ALLOWED.settings).not.toContain("animations");
+    expect(NAV_DEFAULTS.settings).toBe("appearance");
+  });
+
+  it("migre l'ancienne mémoire interface / animations vers appearance", () => {
+    expect(restoreNav(saved({ settings: "interface" })).settings).toBe("appearance");
+    expect(restoreNav(saved({ settings: "animations" })).settings).toBe("appearance");
+  });
+
+  it("ne touche pas aux autres onglets des Paramètres, ni aux autres clés", () => {
+    expect(restoreNav(saved({ settings: "ffmpeg", encoding: "audio" }))).toMatchObject({ settings: "ffmpeg", encoding: "audio" });
+    expect(restoreNav(saved({ settings: "animations", settingsDiscord: "notifs", dashboard: "fichiers" })))
+      .toMatchObject({ settings: "appearance", settingsDiscord: "notifs", dashboard: "fichiers" });
+  });
+
+  it("idempotent : relire sa propre sortie ne change rien", () => {
+    const once = restoreNav(saved({ settings: "animations" }));
+    expect(restoreNav(saved(once))).toEqual(once);
+  });
+});

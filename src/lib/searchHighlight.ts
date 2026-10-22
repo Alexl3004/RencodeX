@@ -25,12 +25,23 @@ export interface RevealOptions {
 }
 
 /**
+ * Déplie les groupes repliables (<details>) qui contiennent `el` : un élément replié n'a pas de boîte,
+ * `scrollIntoView` n'aurait aucun effet (ex. Paramètres › Apparence › Animations › Réglages par famille).
+ */
+function openAncestorDetails(el: HTMLElement): void {
+  for (let d = el.closest?.("details") ?? null; d; d = d.parentElement?.closest("details") ?? null) {
+    if (!d.open) d.open = true;
+  }
+}
+
+/**
  * Scrolle jusqu'à `el` puis le surligne brièvement (classe `settings-hit`).
- * Respecte Paramètres › Animations : défilement instantané si les animations sont coupées
+ * Respecte Paramètres › Apparence › Animations : défilement instantané si les animations sont coupées
  * (niveau « Aucun » ou Windows en mouvement réduit) ou si le défilement fluide est désactivé ;
  * style « Aucun » = scroll sans surlignage ; durée = `hitDurationMs()`.
  */
 export function revealElement(el: HTMLElement, opts: RevealOptions = {}): void {
+  openAncestorDetails(el);
   const behavior: ScrollBehavior = motionMs(1) === 0 ? "auto" : scrollBehavior();
   el.scrollIntoView({ block: opts.block ?? "center", behavior });
 
@@ -39,7 +50,7 @@ export function revealElement(el: HTMLElement, opts: RevealOptions = {}): void {
     opts.focus.focus({ preventScroll: true });
   }
 
-  // Style « Aucun » (Paramètres › Animations) : on se contente de scroller.
+  // Style « Aucun » (Paramètres › Apparence › Animations) : on se contente de scroller.
   if (hitStyle() === "none") return;
   // Relance l'animation si l'élément est déjà surligné.
   el.classList.remove("settings-hit");

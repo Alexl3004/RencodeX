@@ -1,9 +1,9 @@
 // listAnimate.ts — action Svelte : anime l'ajout, le retrait et le déplacement des enfants d'une
-// liste (paquet `@formkit/auto-animate`), en suivant les réglages Paramètres › Animations :
+// liste (paquet `@formkit/auto-animate`), en suivant les réglages Paramètres › Apparence › Animations :
 //   · niveau « Aucun »   → instantané ;  « Réduit » → fondus seulement (« Glissement » devient « Fondu ») ;
 //   · style, durée et vitesse globale → relus à chaque animation, donc appliqués en direct.
 // Réglage Windows « animations coupées » : respecté dans le plugin (voir `osReduced`), sauf si
-// « Toujours animer » est choisi dans Paramètres › Animations.
+// « Toujours animer » est choisi dans Paramètres › Apparence › Animations.
 //
 // Usage :  <ul use:listAnimate>            liste classique (retrait en absolu, les voisins se referment)
 //          <tbody use:listAnimate={{ table: true, add: false }}>   lignes de tableau
@@ -21,7 +21,7 @@ export interface ListAnimateOptions {
   add?: boolean;
 }
 
-// Style (Paramètres › Animations › Listes) :
+// Style (Paramètres › Apparence › Animations › Listes) :
 //   none  → rien ;  fade → fondu seulement (ajout / retrait) ;  slide → fondu + déplacement des voisins
 //   (+ léger zoom hors tableau). Durée de base et vitesse : `resolvedMotion.listMs` × `scale`.
 function makePlugin(o: ListAnimateOptions): AutoAnimationPlugin {

@@ -2,7 +2,7 @@
 // Les réglages sont posés sur <html> par appearance.svelte.ts (attributs data-*) :
 // ce module n'importe donc aucun store et reste utilisable partout (y compris en test).
 
-/** `smooth` si le défilement animé est actif (Paramètres › Animations), `auto` sinon. */
+/** `smooth` si le défilement animé est actif (Paramètres › Apparence › Animations), `auto` sinon. */
 export function scrollBehavior(): ScrollBehavior {
   if (typeof document === "undefined") return "auto";
   return document.documentElement.getAttribute("data-smooth-scroll") === "off" ? "auto" : "smooth";

@@ -1,4 +1,4 @@
-<!-- MotionOption.svelte — une ligne de réglage de Paramètres › Animations (SettingRow + Segmented) :
+<!-- MotionOption.svelte — une ligne de réglage de Paramètres › Apparence › Animations (SettingRow + Segmented) :
      libellé, choix segmentés, aide et mention « limité par le niveau ».
      Générique : `value` et `onpick` portent le type de l'option (« fade », « slide »…). -->
 <script lang="ts" generics="T extends string | boolean">

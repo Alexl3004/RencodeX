@@ -236,7 +236,7 @@
       {:else if id === "appearance"}
         <!-- ── Apparence ── -->
         <p class="lead">Choisissez l'apparence de l'application.</p>
-        <p class="sub">Cliquez pour voir le résultat tout de suite. Rien d'important ici : c'est une question de goût, et ça se change dans Paramètres › Interface.</p>
+        <p class="sub">Cliquez pour voir le résultat tout de suite. Rien d'important ici : c'est une question de goût, et ça se change dans Paramètres › Apparence.</p>
         <div class="swatches" role="radiogroup" aria-label="Palette">
           {#each combos as c (c.id)}
             <button type="button" role="radio" aria-checked={o.comboId === c.id} class="swatch" class:on={o.comboId === c.id}

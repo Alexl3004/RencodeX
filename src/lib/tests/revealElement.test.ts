@@ -94,4 +94,16 @@ describe("revealElement", () => {
     expect(el.scrolls).toHaveLength(1); // le scroll et la surbrillance restent
     expect(el.classes.has("settings-hit")).toBe(true);
   });
+
+  it("déplie les <details> repliés qui contiennent l'élément avant de scroller", () => {
+    stubDom();
+    const el = fakeEl();
+    const outer = { open: false, parentElement: null as unknown };
+    const inner = { open: false, parentElement: { closest: () => outer } };
+    (el as unknown as { closest: () => unknown }).closest = () => inner;
+    revealElement(asEl(el));
+    expect(inner.open).toBe(true);
+    expect(outer.open).toBe(true);
+    expect(el.scrolls.length).toBe(1);
+  });
 });

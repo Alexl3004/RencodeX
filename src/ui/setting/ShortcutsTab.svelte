@@ -155,7 +155,7 @@
 </section>
 
 <style>
-  /* Repris de InterfaceTab.svelte pour rester cohérent */
+  /* Repris de AppearanceNavGroup.svelte pour rester cohérent */
   .content-section {
     padding: 28px 32px;
     display: flex;

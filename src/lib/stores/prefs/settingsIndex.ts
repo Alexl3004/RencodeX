@@ -7,7 +7,7 @@
 // surligner la ligne après navigation (défaut : `label`).
 
 export type SettingsTabId =
-  | "interface" | "notifications" | "animations" | "ffmpeg" | "presets" | "shortcuts"
+  | "appearance" | "notifications" | "ffmpeg" | "presets" | "shortcuts"
   | "discord" | "transfer" | "about";
 
 export type DiscordSubTab = "bot" | "notifs";
@@ -23,48 +23,56 @@ export interface SettingsEntry {
   anchor?:   string;
 }
 
-const I = "Interface";
-const A = "Animations";
+const AP = "Apparence";
+const AP_THEME = `${AP} › Thème`;
+const AP_SIZE  = `${AP} › Taille & densité`;
+const AP_NAV   = `${AP} › Navigation`;
+const AP_STATE = `${AP} › Couleurs d'état`;
+const AP_ANIM  = `${AP} › Animations`;
 const N = "Notifications";
 const D_BOT = "Discord › Connexion";
 const D_NOT = "Discord › Notifications";
 
 export const SETTINGS_INDEX: SettingsEntry[] = [
-  // ── Interface ──────────────────────────────────────────────────────────
-  { tab: "interface", label: "Navigation globale",      section: I, keywords: "menu onglets barre verticale horizontale disposition layout" },
-  { tab: "interface", label: "Navigation des pages",    section: I, keywords: "sous-menu latéral sidebar verticale horizontale disposition layout" },
-  { tab: "interface", label: "Apparence : sombre / clair", section: I, anchor: "Apparence", keywords: "mode thème dark light nuit jour" },
-  { tab: "interface", label: "Thèmes prédéfinis",       section: I, anchor: "Thèmes", keywords: "palettes combinaisons couleurs preset" },
-  { tab: "interface", label: "Couleur primaire",        section: I, keywords: "accent couleur hexadécimal personnalisée" },
-  { tab: "interface", label: "Couleur de fond",         section: I, keywords: "background arrière-plan hexadécimal personnalisée" },
-  { tab: "interface", label: "Taille de l'interface",   section: I, keywords: "zoom échelle agrandir réduire texte police grande petite" },
-  { tab: "interface", label: "Taille du texte",       section: I, keywords: "police texte agrandir réduire lisibilité petit grand caractères taille" },
-  { tab: "interface", label: "Densité",                 section: I, keywords: "compact confortable espacement hauteur lignes marges" },
-  { tab: "interface", label: "Arrondi des coins",       section: I, keywords: "rayon radius carré arrondi bordures style" },
-  { tab: "interface", label: "Barre latérale",          section: I, keywords: "largeur sidebar description onglets menu" },
-  { tab: "interface", label: "Polices",                 section: I, keywords: "font typographie texte monospace code" },
-  { tab: "interface", label: "Couleurs d'état",         section: I, keywords: "succès erreur avertissement vert rouge orange danger warning" },
-  { tab: "interface", label: "Mes thèmes",              section: I, keywords: "personnalisé enregistrer exporter importer partager thème" },
+  // ── Apparence (ex-Interface) ───────────────────────────────────────────
+  // Anciens libellés « Interface » / « Animations » conservés en mots-clés : la recherche d'avant la fusion marche toujours.
+  // `anchor` = texte VISIBLE de l'écran (titre de groupe ou de ligne) : voir settingsIndex.test.ts.
+  { tab: "appearance", label: "Apparence : sombre / clair", section: AP_THEME, anchor: "Thème actuel", keywords: "interface mode thème dark light nuit jour" },
+  { tab: "appearance", label: "Thèmes prédéfinis",       section: AP_THEME, anchor: "Thème", keywords: "interface palettes combinaisons couleurs preset" },
+  { tab: "appearance", label: "Couleur primaire",        section: AP_THEME, keywords: "interface accent couleur hexadécimal personnalisée" },
+  { tab: "appearance", label: "Couleur de fond",         section: AP_THEME, anchor: "Fond", keywords: "interface background arrière-plan hexadécimal personnalisée" },
+  { tab: "appearance", label: "Mes thèmes",              section: AP_THEME, anchor: "Nouveau thème", keywords: "interface personnalisé enregistrer exporter importer partager thème" },
+  { tab: "appearance", label: "Taille de l'interface",   section: AP_SIZE, keywords: "interface zoom échelle agrandir réduire texte police grande petite" },
+  { tab: "appearance", label: "Taille du texte",         section: AP_SIZE, keywords: "interface police texte agrandir réduire lisibilité petit grand caractères taille" },
+  { tab: "appearance", label: "Densité",                 section: AP_SIZE, keywords: "interface compact confortable espacement hauteur lignes marges" },
+  { tab: "appearance", label: "Arrondi des coins",       section: AP_SIZE, keywords: "interface rayon radius carré arrondi bordures style" },
+  { tab: "appearance", label: "Polices",                 section: AP_SIZE, keywords: "interface font typographie texte monospace code" },
+  { tab: "appearance", label: "Navigation des pages",    section: AP_NAV,  keywords: "interface sous-menu latéral sidebar verticale horizontale disposition layout menu onglets barre navigation globale" },
+  { tab: "appearance", label: "Barre latérale",          section: AP_NAV,  keywords: "interface largeur sidebar description onglets menu" },
+  { tab: "appearance", label: "Couleurs d'état",         section: AP_STATE, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },
+
+  // Animations : niveau, vitesse et réglage Windows toujours visibles ; le reste est dans « Réglages par famille » (replié,
+  // déplié automatiquement par revealElement avant le scroll).
+  { tab: "appearance", label: "Niveau d'animation",              section: AP_ANIM, keywords: "animations complet réduit aucun mouvement désactiver couper supprimer accessibilité processeur cpu léger" },
+  { tab: "appearance", label: "Vitesse globale des animations",  section: AP_ANIM, anchor: "Vitesse globale", keywords: "animations rapide normale lente durée transitions accélérer ralentir multiplicateur motion scale" },
+  { tab: "appearance", label: "Réglage de Windows (réduire les animations)", section: AP_ANIM, anchor: "Réglage de Windows", keywords: "animations suivre windows toujours animer accessibilité effets d'animation prefers-reduced-motion" },
+  { tab: "appearance", label: "Animation de changement d'onglet", section: AP_ANIM, anchor: "Changement d'onglet", keywords: "animations page transition fondu glissement aucune navigation" },
+  { tab: "appearance", label: "Animation de la barre latérale",  section: AP_ANIM, keywords: "animations réduire déplier menu largeur instantanée sidebar navigation" },
+  { tab: "appearance", label: "Défilement fluide",               section: AP_ANIM, keywords: "animations smooth scroll défilement animé liste fichiers recherche éditeur thème" },
+  { tab: "appearance", label: "Animation des fenêtres (modales)", section: AP_ANIM, anchor: "Ouverture des fenêtres", keywords: "animations modale popup dialogue fondu zoom aucune ouverture" },
+  { tab: "appearance", label: "Animation des menus contextuels",  section: AP_ANIM, anchor: "Ouverture des menus contextuels", keywords: "animations clic droit menu fondu zoom aucune sous-menu" },
+  { tab: "appearance", label: "Effets de survol",                 section: AP_ANIM, keywords: "animations hover boutons lignes liens transitions immédiat instantané retours visuels" },
+  { tab: "appearance", label: "Mise en évidence après une recherche", section: AP_ANIM, keywords: "animations surlignage contour clignotement fixe fondu durée settings-hit résultat retours visuels" },
+  { tab: "appearance", label: "Animation des listes et du tableau", section: AP_ANIM, anchor: "Tableau de fichiers", keywords: "animations listes tableau fichiers fondu glissement durée ajout retrait" },
+  { tab: "appearance", label: "Barres de progression",            section: AP_ANIM, keywords: "animations largeur fluide instantanée encodage cpu mises à jour pourcentage" },
+  { tab: "appearance", label: "Indicateurs pulsants",             section: AP_ANIM, keywords: "animations pulse point état battement clignotement encodage actif progression activité" },
+
   { tab: "notifications", label: "Synthèse de fin de lot : ouverture automatique", section: N, anchor: "Synthèse de fin de lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
   { tab: "notifications", label: "Rapport de fin de fichier : ouvrir l'onglet Infos automatiquement", section: N, anchor: "Rapport de fin de fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : quand alerter",   section: N, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1 h264 h.264 réencodage" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
   { tab: "notifications", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie h264 h.264 réencoder" },
-
-  // ── Animations ─────────────────────────────────────────────────────────
-  { tab: "animations", label: "Niveau d'animation",              section: `${A} › Général`, keywords: "complet réduit aucun mouvement animations désactiver couper supprimer accessibilité processeur cpu léger" },
-  { tab: "animations", label: "Vitesse globale des animations",  section: `${A} › Général`, anchor: "Vitesse globale", keywords: "rapide normale lente durée transitions accélérer ralentir multiplicateur motion scale" },
-  { tab: "animations", label: "Réglage de Windows (réduire les animations)", section: `${A} › Général`, anchor: "Réglage de Windows", keywords: "suivre windows toujours animer accessibilité effets d'animation prefers-reduced-motion" },
-  { tab: "animations", label: "Animation de changement d'onglet", section: `${A} › Navigation`, anchor: "Changement d'onglet", keywords: "page transition fondu glissement aucune" },
-  { tab: "animations", label: "Animation de la barre latérale",  section: `${A} › Navigation`, anchor: "Barre latérale", keywords: "réduire déplier menu largeur instantanée sidebar" },
-  { tab: "animations", label: "Défilement fluide",               section: `${A} › Navigation`, keywords: "smooth scroll défilement animé liste fichiers recherche éditeur thème" },
-  { tab: "animations", label: "Animation des fenêtres (modales)", section: `${A} › Fenêtres et menus`, anchor: "Ouverture des fenêtres", keywords: "modale popup dialogue fondu zoom aucune ouverture" },
-  { tab: "animations", label: "Animation des menus contextuels",  section: `${A} › Fenêtres et menus`, anchor: "Ouverture des menus contextuels", keywords: "clic droit menu fondu zoom aucune sous-menu" },
-  { tab: "animations", label: "Effets de survol",                 section: `${A} › Retours visuels`, keywords: "hover boutons lignes liens transitions immédiat instantané" },
-  { tab: "animations", label: "Mise en évidence après une recherche", section: `${A} › Retours visuels`, keywords: "surlignage contour clignotement fixe fondu durée settings-hit résultat" },
-  { tab: "animations", label: "Barres de progression",            section: `${A} › Progression et activité`, keywords: "largeur fluide instantanée encodage cpu mises à jour pourcentage" },
-  { tab: "animations", label: "Indicateurs pulsants",             section: `${A} › Progression et activité`, keywords: "pulse point état battement clignotement encodage actif" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
   { tab: "ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },

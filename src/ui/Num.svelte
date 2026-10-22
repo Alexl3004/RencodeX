@@ -1,6 +1,6 @@
 <!-- Num.svelte — nombre dont les chiffres « roulent » quand la valeur change
      (paquet `@number-flow/svelte`). Pour pourcentages, vitesses, gains, compteurs.
-     Suit Paramètres › Animations : instantané si le niveau est « Aucun » ou si la famille
+     Suit Paramètres › Apparence › Animations : instantané si le niveau est « Aucun » ou si la famille
      « Progression » est coupée ; durées × vitesse globale. Décimale en point, comme `toFixed`.
      `countUp` : à l'affichage, les chiffres partent de 0 (ou de `from`) et roulent jusqu'à la valeur
      (cartes de statistiques, bilan de lot). Sans animation, la valeur finale est posée d'emblée. -->
@@ -34,7 +34,7 @@
   const m = $derived(appearance.resolvedMotion);
   const animated = $derived(m.level !== "none" && m.progress);
   const t = (ms: number) => ({ duration: Math.max(1, Math.round(ms * m.scale)), easing: "ease-out" });
-  // « Toujours animer » (Paramètres › Animations) : on ignore le réglage Windows. Réactif.
+  // « Toujours animer » (Paramètres › Apparence › Animations) : on ignore le réglage Windows. Réactif.
   const ignoreOs = $derived(appearance.motion.os === "always");
 
   const safe = $derived(Number.isFinite(value) ? value : 0);

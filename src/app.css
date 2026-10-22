@@ -346,7 +346,7 @@ textarea:focus-visible {
 }
 
 /* ── Respect des préférences de mouvement réduit (Windows) ───────────────
-   Réglable dans Paramètres › Animations : « Toujours animer » pose
+   Réglable dans Paramètres › Apparence › Animations : « Toujours animer » pose
    data-motion-os="always" sur <html> et neutralise cette règle. */
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion-os="always"]) *,
@@ -364,7 +364,7 @@ textarea:focus-visible {
    navigation interne verticale). `aside.sidebar` ne cible PAS la navigation
    globale (un <div class="sidebar"> dans +page.svelte). */
 aside.sidebar { transition: width calc(0.15s * var(--motion-scale, 1)) ease; }
-/* Largeur / densité réglables (Paramètres › Interface). En layout horizontal les
+/* Largeur / densité réglables (Paramètres › Apparence). En layout horizontal les
    règles propres à chaque page, plus spécifiques, reprennent la main. */
 aside.sidebar:not(.sidebar--collapsed) { width: var(--sidebar-w, 200px); }
 aside.sidebar .nav-item { min-height: var(--nav-item-h, 48px); }
@@ -418,7 +418,7 @@ aside.sidebar.sidebar--collapsed .sidebar-footer button { padding-left: 0; paddi
 aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }
 
 /* ── Surlignage d'un résultat de recherche (Paramètres / Encodage / Renommage) ──
-   Style et durée : Paramètres › Animations (`data-m-hit`, `--hit-duration`).
+   Style et durée : Paramètres › Apparence › Animations (`data-m-hit`, `--hit-duration`).
    La classe est retirée par searchHighlight.ts au bout de la même durée. */
 .settings-hit {
   border-radius: var(--radius-xs);
@@ -462,7 +462,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   Animations — Paramètres › Animations (motionModel.ts / appearance.svelte.ts)
+   Animations — Paramètres › Apparence › Animations (motionModel.ts / appearance.svelte.ts)
    ──────────────────────────────────────────────────────────────────────────
    • `--motion-scale` (posée sur <html>) multiplie TOUTES les durées : chaque
      transition / animation de l'application s'écrit
