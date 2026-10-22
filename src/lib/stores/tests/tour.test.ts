@@ -92,13 +92,13 @@ describe("visite guidée — plus de navigation par onglets", () => {
 
 describe("closeAllWindows / démarrage de la visite", () => {
   beforeEach(() => {
-    windows.unregisterGuard("settings");
+    windows.unregisterGuard("settings-discord");
     windows.close();
     tour.close();
   });
 
   it("ferme la fenêtre ouverte, sans garde", async () => {
-    windows.open({ id: "renaming" });
+    windows.open({ id: "renaming-template" });
     expect(await windows.closeAllWindows()).toBe(true);
     expect(windows.anyOpen).toBe(false);
   });
@@ -108,12 +108,12 @@ describe("closeAllWindows / démarrage de la visite", () => {
   });
 
   it("passe par la garde : refus → la fenêtre reste ouverte", async () => {
-    windows.open({ id: "settings", section: "discord" });
+    windows.open({ id: "settings-discord" });
     const guard = vi.fn(async () => false);
-    windows.registerGuard("settings", guard);
+    windows.registerGuard("settings-discord", guard);
     expect(await windows.closeAllWindows()).toBe(false);
     expect(guard).toHaveBeenCalledOnce();
-    expect(windows.isOpen("settings")).toBe(true);
+    expect(windows.isOpen("settings-discord")).toBe(true);
   });
 
   it("tour.cancel masque la visite sans la marquer comme vue", () => {

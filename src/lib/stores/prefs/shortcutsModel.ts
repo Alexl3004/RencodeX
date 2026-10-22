@@ -29,15 +29,15 @@ export function bindingEquals(a: Binding, b: Binding): boolean {
 // ── Raccourcis → fenêtres d'outils ──────────────────────────────────────────
 
 /**
- * Fenêtre ouverte par chaque raccourci de navigation. Sans `section` : la dernière section vue est conservée.
- * `open-help` (F1) ouvre la fenêtre « À propos » (première entrée du menu Aide).
+ * Fenêtre ouverte par chaque raccourci de navigation : une SECTION (une fenêtre = une section), la première de
+ * son menu — il n'y a plus de « dernière section vue » à rouvrir. `open-help` (F1) ouvre « À propos ».
  */
 export const WINDOW_SHORTCUT_TARGETS = {
-  "open-encoding": { id: "encoding" },
-  "open-renaming": { id: "renaming" },
-  "open-stats":    { id: "stats" },
-  "open-help":     { id: "about" },
-  "goto-settings": { id: "settings" },
+  "open-encoding": { id: "encoding-presets" },
+  "open-renaming": { id: "renaming-template" },
+  "open-stats":    { id: "stats-encoding" },
+  "open-help":     { id: "help-about" },
+  "goto-settings": { id: "settings-appearance" },
   "goto-logs":     { id: "logs" },
 } as const satisfies Record<string, WindowRequest>;
 

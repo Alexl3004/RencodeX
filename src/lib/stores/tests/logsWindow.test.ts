@@ -11,7 +11,7 @@ describe("fenêtre Logs — trois chemins d'ouverture", () => {
     windows.open({ id: "logs" });
     expect(windows.current?.id).toBe("logs");
     expect(windows.isOpen("logs")).toBe(true);
-    expect(windows.pendingAnchor).toBeNull(); // pas de section ni d'ancre : rien à positionner
+    expect(windows.pendingAnchor).toBeNull(); // pas d'ancre : rien à positionner
   });
 
   it("Ctrl+L (goto-logs) ouvre la même fenêtre", () => {
@@ -40,20 +40,22 @@ describe("fenêtre Logs — trois chemins d'ouverture", () => {
   });
 });
 
-describe("fenêtre Logs — remplacement et fermeture", () => {
-  it("ouvrir une autre fenêtre remplace Logs, et inversement", () => {
+describe("fenêtre Logs — second id refusé et fermeture", () => {
+  it("Logs ouverte : une section est refusée ; fermée, l'une et l'autre s'ouvrent à tour de rôle", async () => {
     windows.open({ id: "logs" });
-    windows.open({ id: "settings", section: "ffmpeg" });
+    await expect(windows.open({ id: "settings-ffmpeg" })).resolves.toBe(false);
+    expect(windows.isOpen("settings-ffmpeg")).toBe(false);
+    expect(windows.current?.id).toBe("logs");
+    await windows.requestClose("logs");
+    await expect(windows.open({ id: "settings-ffmpeg" })).resolves.toBe(true);
+    await expect(windows.open({ id: "logs" })).resolves.toBe(false);
     expect(windows.isOpen("logs")).toBe(false);
-    expect(windows.current?.id).toBe("settings");
-    windows.open({ id: "logs" });
-    expect(windows.isOpen("settings")).toBe(false);
-    expect(windows.isOpen("logs")).toBe(true);
+    expect(windows.isOpen("settings-ffmpeg")).toBe(true);
   });
 
   it("× / bouton (requestClose) ferme Logs ; fermer une autre fenêtre n'y touche pas", async () => {
     windows.open({ id: "logs" });
-    await windows.requestClose("encoding");
+    await windows.requestClose("encoding-presets");
     expect(windows.isOpen("logs")).toBe(true);
     expect(await windows.requestClose("logs")).toBe(true);
     expect(windows.anyOpen).toBe(false);

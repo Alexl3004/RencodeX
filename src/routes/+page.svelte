@@ -144,7 +144,7 @@
       <!-- Bandeau de progression : toujours visible. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
       <div class="progress-dock">
-        <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding" })} />
+        <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding-presets" })} />
         <DockAlerts />
       </div>
     </div>

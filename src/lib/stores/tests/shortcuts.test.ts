@@ -5,7 +5,7 @@ import {
   normalizeOverrides, parseStoredOverrides, pickSearchField, routeKey, runShortcut,
   type ActionMap, type Binding, type EscapeContext, type SearchCandidate,
 } from "../prefs/shortcutsModel";
-import { isWindowId, resolveSection } from "../app/windowsModel";
+import { isWindowId } from "../app/windowsModel";
 import { windows } from "../app/windows.svelte";
 
 // ─── Utilitaires ──────────────────────────────────────────────────────────────
@@ -176,17 +176,17 @@ describe("raccourcis par défaut", () => {
     expect(find("goto-logs").binding).toEqual({ ctrl: true, key: "l" });
   });
 
-  it("chaque raccourci de navigation vise une fenêtre valide (section d'« Aide » comprise)", () => {
+  it("chaque raccourci de navigation vise une SECTION valide (un WindowId), jamais un groupe", () => {
     for (const [id, req] of Object.entries(WINDOW_SHORTCUT_TARGETS)) {
       expect(ids, id).toContain(id);
       expect(isWindowId(req.id), id).toBe(true);
-      // Aucune cible n'a plus de section (open-help vise la fenêtre À propos) : on garde la vérification si une revient.
-      const section = (req as { section?: string }).section;
-      if (section !== undefined) expect(resolveSection(req.id, section), `${id} → section invalide`).toBe(section);
+      expect(Object.keys(req), id).toEqual(["id"]);
     }
-    expect(WINDOW_SHORTCUT_TARGETS["open-encoding"]).toEqual({ id: "encoding" });
-    expect(WINDOW_SHORTCUT_TARGETS["open-renaming"]).toEqual({ id: "renaming" });
-    expect(WINDOW_SHORTCUT_TARGETS["open-stats"]).toEqual({ id: "stats" });
+    expect(WINDOW_SHORTCUT_TARGETS["open-encoding"]).toEqual({ id: "encoding-presets" });
+    expect(WINDOW_SHORTCUT_TARGETS["open-renaming"]).toEqual({ id: "renaming-template" });
+    expect(WINDOW_SHORTCUT_TARGETS["open-stats"]).toEqual({ id: "stats-encoding" });
+    expect(WINDOW_SHORTCUT_TARGETS["goto-settings"]).toEqual({ id: "settings-appearance" });
+    expect(WINDOW_SHORTCUT_TARGETS["open-help"]).toEqual({ id: "help-about" });
   });
 
   it("la liste suspendue ne cite que des ids existants et couvre tout le groupe « Inspecteur » / « Sélection clavier »", () => {
@@ -367,7 +367,7 @@ describe("Échap — ferme la fenêtre au premier plan", () => {
   });
 
   it("vise la fenêtre au premier plan", () => {
-    expect(escapeTarget(free("settings"))).toBe("settings");
+    expect(escapeTarget(free("settings-ffmpeg"))).toBe("settings-ffmpeg");
     expect(escapeTarget(free("logs"))).toBe("logs");
   });
 
@@ -382,17 +382,17 @@ describe("Échap — ferme la fenêtre au premier plan", () => {
     ["menu ou modale ouverts", { overlayOpen: true }],
     ["champ de saisie focalisé", { editableFocused: true }],
   ])("s'efface devant : %s", (_n, patch) => {
-    expect(escapeTarget({ ...free("encoding"), ...patch })).toBeNull();
+    expect(escapeTarget({ ...free("encoding-presets"), ...patch })).toBeNull();
   });
 
   it("intégré au store windows : un Échap ferme la fenêtre au premier plan via requestClose, pas plus", async () => {
     windows.close();
-    windows.open({ id: "encoding" });
-    windows.open({ id: "settings" }); // remplace : une seule fenêtre à la fois
-    expect(windows.current?.id).toBe("settings");
+    windows.open({ id: "encoding-presets" });
+    windows.open({ id: "settings-appearance" }); // refusé : une seule fenêtre à la fois
+    expect(windows.current?.id).toBe("encoding-presets");
 
     const target = escapeTarget(free(windows.current?.id ?? null));
-    expect(target).toBe("settings");
+    expect(target).toBe("encoding-presets");
     await expect(windows.requestClose(target!)).resolves.toBe(true);
     expect(windows.anyOpen).toBe(false);
 
@@ -404,7 +404,7 @@ describe("Échap — ferme la fenêtre au premier plan", () => {
   it("une requête de fermeture visant une autre fenêtre que la courante ne ferme rien", async () => {
     windows.close();
     windows.open({ id: "logs" });
-    await windows.requestClose("encoding");
+    await windows.requestClose("encoding-presets");
     expect(windows.isOpen("logs")).toBe(true);
     windows.close();
   });

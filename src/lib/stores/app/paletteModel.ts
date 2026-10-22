@@ -2,30 +2,28 @@
 // paletteModel.ts — destinations de la palette « Aller à » (Ctrl+K). Logique pure, testable
 // (aucune dépendance Svelte / Tauri / DOM).
 //
-// La palette liste déjà les ACTIONS (raccourcis). Ce modèle ajoute les DESTINATIONS : une fenêtre
-// d'outil, une de ses sections, ou une ligne précise (ancre). Il fusionne, sans second index :
-//   1. les fenêtres (Encodage, Nommage, Statistiques, Paramètres, Logs) ;
-//   2. les entrées des menus (MENUS) et, au besoin, les sections de NAV_ALLOWED sans entrée de menu ;
-//   3. les trois index de recherche existants : ENCODING_INDEX, RENAMING_INDEX, SETTINGS_INDEX.
+// La palette liste déjà les ACTIONS (raccourcis). Ce modèle ajoute les DESTINATIONS : une SECTION (= une fenêtre,
+// un `WindowId`) ou une ligne précise de cette section (ancre). Il n'existe plus de destination « fenêtre
+// entière » regroupant plusieurs sections. Il fusionne, sans second index :
+//   1. une entrée par `WindowId` (les 23), libellée comme son entrée de menu (MENUS) ; Logs : son bouton du dock ;
+//   2. les trois index de recherche existants : ENCODING_INDEX, RENAMING_INDEX, SETTINGS_INDEX (leur `window`).
 // La recherche réutilise `searchEntries` (accents et casse ignorés ; tous les mots doivent correspondre).
 //
-// Les entrées de fenêtre / section passent AVANT les index : à score égal, `searchEntries` départage par
-// ordre d'index, donc « audio » ou « discord » renvoie la section avant ses réglages.
+// Les entrées de section passent AVANT les index : à score égal, `searchEntries` départage par ordre d'index,
+// donc « audio » ou « discord » renvoie la section avant ses réglages.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { ENCODING_INDEX, RENAMING_INDEX } from "../prefs/sectionsIndex";
 import { SETTINGS_INDEX, searchEntries, type SearchableEntry } from "../prefs/settingsIndex";
-import { NAV_ALLOWED } from "./navModel";
-import { MENUS, WINDOW_IDS, WINDOW_META, WINDOW_NAV_KEY, type WindowId } from "./windowsModel";
+import { MENUS, WINDOW_IDS, WINDOW_META, menuOf, type WindowId } from "./windowsModel";
 
 /** Où mène une destination. Compatible avec `WindowRequest` : `windows.open(target)` suffit. */
 export interface NavTarget {
+  /** Section visée (un `WindowId` par section : jamais un groupe). */
   id: WindowId;
-  /** Section de la fenêtre (identifiant de `NAV_ALLOWED`). */
-  section?: string;
-  /** Texte de la ligne à retrouver, scrollée et surlignée. Absent → haut de la fenêtre. */
+  /** Texte de la ligne à retrouver, scrollée et surlignée. Absent → haut de la fenêtre (ou ancre par défaut de l'id). */
   anchor?: string;
-  /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`). */
+  /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`), pour `settings-discord`. */
   sub?: string;
   /** La ligne vit dans l'éditeur de préréglage (ouvert avant le scroll). */
   editor?: boolean;
@@ -40,148 +38,103 @@ export interface NavEntry {
   target: NavTarget;
 }
 
-// ─── Fenêtres ────────────────────────────────────────────────────────────────
-
-const WINDOW_KEYWORDS: Readonly<Record<WindowId, string>> = {
-  encoding: "encoding profil réglages encodage",
-  renaming: "renommage renaming rename noms fichiers",
-  stats:    "stats dashboard tableau de bord",
-  settings: "réglages settings options configuration",
-  // Dock bas au lot 4 : la fenêtre « Logs » porte aussi les anciens noms (journal, console).
-  logs:     "log journal journaux console événements",
-  about:    "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc mises à jour update aide help",
-};
-
-/** Fil d'Ariane d'une fenêtre qui n'est pas un outil de premier niveau (ouverte par le menu Aide). */
-const WINDOW_BREADCRUMB: Readonly<Partial<Record<WindowId, string>>> = { about: "Aide › À propos" };
-
-/** Mots-clés des entrées du menu Aide (pas de `SECTIONS` : ces entrées n'ont pas de section). */
-const HELP_KEYWORDS: Readonly<Record<string, string>> = {
-  "Journal des modifications": "changelog nouveautés release notes de version historique des versions",
-};
-
 // ─── Sections ────────────────────────────────────────────────────────────────
-// Libellés = ceux de la barre latérale (comme MENUS). Mots-clés = anciens libellés d'onglets
-// (cf. NAV_LEGACY) et contenu de la section. Une section de NAV_ALLOWED absente d'ici est un bug (test d'intégrité).
+// Libellés et fil d'Ariane = ceux des menus (MENUS : pas de second vocabulaire). Mots-clés = anciens libellés d'onglets
+// (cf. NAV_LEGACY) et contenu de la section. Un `WindowId` absent d'ici est un bug (test d'intégrité).
 
-interface SectionDef { label: string; keywords: string }
-
-const SECTIONS: Readonly<Partial<Record<WindowId, Readonly<Record<string, SectionDef>>>>> = {
-  encoding: {
-    presets: { label: "Préréglages",  keywords: "profil profils conteneur pistes sous-titres langues audio par défaut éditeur mkv mp4 codec vidéo crf" },
-    audio:   { label: "Audio",        keywords: "codec aac ac3 eac3 opus débit bitrate" },
-    verify:  { label: "Vérification", keywords: "contrôle ffprobe intégrité taille source garde-fou" },
-  },
-  renaming: {
-    template: { label: "Modèle",     keywords: "template tags ordre des tags nom libre variables" },
-    langtags: { label: "Étiquettes", keywords: "langues vf vfq vostfr multi tag produit alias" },
-    format:   { label: "Format et groupe", keywords: "format team groupe casse séparateurs saison épisode codec provider année" },
-    groups:   { label: "Exclusions", keywords: "groupes tags providers ignorer liste noire" },
-    preview:  { label: "Aperçu",     keywords: "nom généré résultat simulation" },
-  },
-  stats: {
-    encodage:   { label: "Encodage",   keywords: "dashboard graphiques gain taille" },
-    extraction: { label: "Extraction", keywords: "sous-titres extraits" },
-    historique: { label: "Historique", keywords: "sessions anciens encodages" },
-    fichiers:   { label: "Historique par fichier", keywords: "fichiers liste fichiers encodés détail réglages ancien nom détail fichier" },
-  },
-  settings: {
-    appearance:    { label: "Apparence",     keywords: "interface animations thème couleurs police densité taille mouvement" },
-    notifications: { label: "Notifications", keywords: "alertes synthèse fin de lot hevc av1" },
-    ffmpeg:        { label: "FFmpeg",        keywords: "binaire ffmpeg.exe chemin version" },
-    presets:       { label: "Chemins",       keywords: "dossier de sortie destination doublon existe déjà" },
-    shortcuts:     { label: "Raccourcis",    keywords: "touches clavier ctrl bindings" },
-    discord:       { label: "Discord",       keywords: "bot token salon notifications connexion" },
-    transfer:      { label: "Transfert",     keywords: "export import configuration sauvegarde backup" },
-  },
+const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
+  "encoding-presets": "encoding profil profils conteneur pistes sous-titres langues audio par défaut éditeur mkv mp4 codec vidéo crf réglages encodage",
+  "encoding-audio": "codec aac ac3 eac3 opus débit bitrate",
+  "encoding-verify": "contrôle ffprobe intégrité taille source garde-fou",
+  "renaming-template": "renommage renaming rename template tags ordre des tags nom libre variables noms fichiers",
+  "renaming-langtags": "langues vf vfq vostfr multi tag produit alias",
+  "renaming-format-team": "format team groupe casse séparateurs saison épisode codec provider année",
+  "renaming-exclusions": "groupes tags providers ignorer liste noire",
+  "renaming-preview": "nom généré résultat simulation",
+  "stats-encoding": "stats dashboard tableau de bord graphiques gain taille",
+  "stats-extraction": "sous-titres extraits",
+  "stats-history": "sessions anciens encodages",
+  "stats-files": "fichiers liste fichiers encodés détail réglages ancien nom détail fichier",
+  "settings-appearance": "réglages settings options configuration interface animations thème couleurs police densité taille mouvement",
+  "settings-notifications": "alertes synthèse fin de lot hevc av1",
+  "settings-ffmpeg": "binaire ffmpeg.exe chemin version",
+  "settings-paths": "dossier de sortie destination doublon existe déjà",
+  "settings-shortcuts": "touches clavier ctrl bindings",
+  "settings-discord": "bot token salon notifications connexion",
+  "settings-transfer": "export import configuration sauvegarde backup",
+  "help-about": "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc mises à jour update",
+  "help-tour": "visite guidée tour découverte bienvenue premier lancement",
+  "help-changelog": "changelog nouveautés release notes de version historique des versions",
+  // Dock bas : la fenêtre « Logs » porte aussi les anciens noms (journal, console).
+  logs: "log journal journaux console événements",
 };
+
+/** Mots-clés communs aux entrées du menu Aide (comme avant : « aide help » est cherchable). */
+const HELP_COMMON = "aide help";
 
 // ─── Construction ────────────────────────────────────────────────────────────
 
-function windowEntries(): NavEntry[] {
-  return WINDOW_IDS.map((id) => ({
-    label: WINDOW_META[id].title,
-    breadcrumb: WINDOW_BREADCRUMB[id] ?? WINDOW_META[id].title,
-    keywords: WINDOW_KEYWORDS[id],
-    target: { id },
-  }));
-}
-
-/** Entrées de menu (une par fenêtre/section) puis sections sans entrée de menu : chaque section est joignable. */
+/** Une entrée par `WindowId`, dans l'ordre des menus puis Logs. */
 function sectionEntries(): NavEntry[] {
   const out: NavEntry[] = [];
-  const seen = new Set<string>();
-
   for (const menu of MENUS) {
     for (const entry of menu.entries) {
-      if (entry.action.kind !== "window") continue; // « Visite guidée » : une action, pas une destination
-      const { id, section, anchor } = entry.action;
-      if (!section && !anchor) continue; // fenêtre entière (ex. À propos) : déjà couverte par windowEntries()
-      const def = section ? SECTIONS[id]?.[section] : undefined;
-      seen.add(`${id}|${section ?? ""}`);
       out.push({
         label: entry.label,
         breadcrumb: `${menu.label} › ${entry.label}`,
-        keywords: [def?.keywords, menu.id === "help" ? `aide help ${HELP_KEYWORDS[entry.label] ?? ""}` : ""].filter(Boolean).join(" "),
-        target: { id, section, ...(anchor ? { anchor } : {}) },
+        keywords: [SECTION_KEYWORDS[entry.windowId], menu.id === "help" ? HELP_COMMON : ""].filter(Boolean).join(" "),
+        target: { id: entry.windowId },
       });
     }
   }
-
   for (const id of WINDOW_IDS) {
-    const key = WINDOW_NAV_KEY[id];
-    if (!key) continue;
-    for (const section of NAV_ALLOWED[key]) {
-      const def = SECTIONS[id]?.[section];
-      if (!def || seen.has(`${id}|${section}`)) continue;
-      out.push({
-        label: def.label,
-        breadcrumb: `${WINDOW_META[id].title} › ${def.label}`,
-        keywords: def.keywords,
-        target: { id, section },
-      });
-    }
+    if (menuOf(id)) continue; // Logs : seule fenêtre sans menu
+    out.push({
+      label: WINDOW_META[id].title,
+      breadcrumb: WINDOW_META[id].title,
+      keywords: SECTION_KEYWORDS[id],
+      target: { id },
+    });
   }
   return out;
 }
 
 /** Groupes de la barre latérale (Encodage : Profil, Contrôle · Nommage : Règles, Résultat) : retirés du fil d'Ariane. */
 const SIDEBAR_GROUP = /^(Profil|Contrôle|Règles|Résultat) › /;
-const crumb = (windowId: WindowId, section: string): string =>
-  `${WINDOW_META[windowId].title} › ${section.replace(SIDEBAR_GROUP, "")}`;
+const crumb = (prefix: string, section: string): string => `${prefix} › ${section.replace(SIDEBAR_GROUP, "")}`;
 
 function indexEntries(): NavEntry[] {
   // `anchor ?? label` : même règle que goToEntry des pages (l'ancre par défaut est le libellé).
   const enc = ENCODING_INDEX.map<NavEntry>((e) => ({
     label: e.label,
-    breadcrumb: crumb("encoding", e.section),
+    breadcrumb: crumb("Encodage", e.section),
     keywords: e.keywords ?? "",
-    target: { id: "encoding", section: e.tab, anchor: e.anchor ?? e.label, ...(e.editor ? { editor: true } : {}) },
+    target: { id: e.window, anchor: e.anchor ?? e.label, ...(e.editor ? { editor: true } : {}) },
   }));
   const ren = RENAMING_INDEX.map<NavEntry>((e) => ({
     label: e.label,
-    breadcrumb: crumb("renaming", e.section),
+    breadcrumb: crumb("Nommage", e.section),
     keywords: e.keywords ?? "",
-    target: { id: "renaming", section: e.tab, anchor: e.anchor ?? e.label },
+    target: { id: e.window, anchor: e.anchor ?? e.label },
   }));
   const set = SETTINGS_INDEX.map<NavEntry>((e) => ({
     label: e.label,
-    breadcrumb: `${WINDOW_META.settings.title} › ${e.section}`,
+    breadcrumb: `Paramètres › ${e.section}`,
     keywords: e.keywords ?? "",
-    target: { id: "settings", section: e.tab, ...(e.sub ? { sub: e.sub } : {}), anchor: e.anchor ?? e.label },
+    target: { id: e.window, ...(e.sub ? { sub: e.sub } : {}), anchor: e.anchor ?? e.label },
   }));
   const about: NavEntry = {
     label: "Mises à jour",
     breadcrumb: "Aide › À propos › Mises à jour",
     keywords: "update vérifier version téléchargement installer",
-    target: { id: "about", anchor: "Mises à jour" },
+    target: { id: "help-about", anchor: "Mises à jour" },
   };
   return [...enc, ...ren, ...set, about];
 }
 
-/** Toutes les destinations, dans l'ordre de départage de la recherche : fenêtres, sections, puis réglages. */
+/** Toutes les destinations, dans l'ordre de départage de la recherche : sections, puis réglages. */
 export function buildNavEntries(): NavEntry[] {
-  return [...windowEntries(), ...sectionEntries(), ...indexEntries()];
+  return [...sectionEntries(), ...indexEntries()];
 }
 
 // ─── Recherche ───────────────────────────────────────────────────────────────

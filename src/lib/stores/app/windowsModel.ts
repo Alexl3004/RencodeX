@@ -1,29 +1,44 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // windowsModel.ts — logique pure des fenêtres d'outils (testable, sans DOM ni Svelte).
 //
-// Une seule fenêtre d'outil est ouverte à la fois : en ouvrir une autre REMPLACE la
-// courante. L'Accueil reste toujours affiché derrière (fenêtres non modales).
+// UNE FENÊTRE = UNE SECTION (1/2). Chaque section a son propre `WindowId` (« encoding-audio »,
+// « settings-ffmpeg »…) : il n'y a plus de fenêtre « Encodage » qui contiendrait plusieurs sections.
 //
-// `seq` est une « époque de montage » : elle ne change que si le contenu de la fenêtre doit
-// être (re)monté — fenêtre différente, ou section différente de celle déjà affichée. Rouvrir la
-// fenêtre déjà visible sur la même section ne remonte rien (aucun état local perdu).
+// Une seule fenêtre est ouverte à la fois, et en ouvrir une SECONDE est REFUSÉE tant que la première n'est pas
+// fermée (l'Accueil reste affiché derrière, fenêtres non modales). Rouvrir la fenêtre déjà visible est permis :
+// ancre, sous-onglet Discord.
+//
+// `seq` est une « époque de montage » : elle ne change que si le contenu doit être (re)monté — fenêtre
+// différente, ou sous-onglet Discord différent de celui déjà affiché. Rouvrir la même fenêtre ne remonte rien.
+//
+// Ce fichier reste PUR : les composants Svelte ne sont pas importés ici (ils ne se chargent pas sous Vitest).
+// `WINDOWS_CONTENT` désigne le composant par une clé ; AppWindow.svelte résout clé → composant.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { NAV_ALLOWED, type NavState } from "./navModel";
+import { NAV_ALLOWED } from "./navModel";
 
-export type WindowId = "encoding" | "renaming" | "stats" | "settings" | "logs" | "about";
+export const WINDOW_IDS = [
+  "encoding-presets", "encoding-audio", "encoding-verify",
+  "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
+  "stats-encoding", "stats-extraction", "stats-history", "stats-files",
+  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths",
+  "settings-shortcuts", "settings-discord", "settings-transfer",
+  "help-about", "help-tour", "help-changelog",
+  "logs",
+] as const;
 
-export const WINDOW_IDS: readonly WindowId[] = ["encoding", "renaming", "stats", "settings", "logs", "about"];
+export type WindowId = (typeof WINDOW_IDS)[number];
+
+/** Fenêtres Paramètres : la page `Settings` (encore unique, prompt 2/2) enregistre sa garde sur chacune. */
+export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
   id: WindowId;
-  /** Section à afficher (identifiant de `NAV_ALLOWED`). Inconnue → ignorée (la dernière section mémorisée reste). */
-  section?: string;
-  /** Ancre (texte de la ligne à retrouver dans la page) : scroll + surlignage après ouverture (lot 3). Absente → haut de la fenêtre. */
+  /** Ancre (texte de la ligne à retrouver dans la page) : scroll + surlignage après ouverture. Absente → ancre par défaut de la fenêtre (`WINDOW_DEFAULT_ANCHOR`), sinon haut de la fenêtre. */
   anchor?: string;
-  /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`), seulement pour Paramètres › Discord. Inconnu → ignoré. */
+  /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`), seulement pour `settings-discord`. Inconnu → ignoré. */
   sub?: string;
-  /** La ligne vit dans l'éditeur de préréglage (Encodage › Préréglages) : il doit être ouvert avant le scroll. */
+  /** La ligne vit dans l'éditeur de préréglage (`encoding-presets`) : il doit être ouvert avant le scroll. */
   editor?: boolean;
 }
 
@@ -35,72 +50,60 @@ export interface WindowsState {
 
 export const INITIAL_WINDOWS_STATE: WindowsState = { current: null, seq: 0 };
 
-/** Clé de `navMemory` qui porte la section active de chaque fenêtre (Logs et À propos : aucune). */
-export const WINDOW_NAV_KEY: Readonly<Partial<Record<WindowId, keyof NavState>>> = {
-  encoding: "encoding",
-  renaming: "renaming",
-  stats: "dashboard",
-  settings: "settings",
-};
-
 export function isWindowId(v: unknown): v is WindowId {
   return typeof v === "string" && (WINDOW_IDS as readonly string[]).includes(v);
 }
 
-/** Section demandée si elle est valide pour cette fenêtre, sinon `undefined`. */
-export function resolveSection(
-  id: WindowId,
-  section: string | undefined,
-  allowed: Record<keyof NavState, readonly string[]> = NAV_ALLOWED,
-): string | undefined {
-  const key = WINDOW_NAV_KEY[id];
-  if (!section || !key) return undefined;
-  return allowed[key].includes(section) ? section : undefined;
-}
-
-/** Sous-onglet Discord demandé s'il est valide (fenêtre Paramètres uniquement), sinon `undefined`. */
+/** Sous-onglet Discord demandé s'il est valide (`settings-discord` uniquement), sinon `undefined`. */
 export function resolveSub(
   id: WindowId,
   sub: string | undefined,
-  allowed: Record<keyof NavState, readonly string[]> = NAV_ALLOWED,
+  allowed: Readonly<Record<"settingsDiscord", readonly string[]>> = NAV_ALLOWED,
 ): string | undefined {
-  if (id !== "settings" || !sub) return undefined;
+  if (id !== "settings-discord" || !sub) return undefined;
   return allowed.settingsDiscord.includes(sub) ? sub : undefined;
 }
 
-/**
- * Ouvre `req.id` (remplace la fenêtre courante). `shownSection` / `shownSub` = section et sous-onglet
- * Discord actuellement affichés par la fenêtre de même id, si elle est ouverte : ils servent à décider
- * d'un remontage. Retourne le MÊME objet d'état quand rien ne change.
- */
-export function openWindow(
-  state: WindowsState,
-  req: WindowRequest,
-  shownSection?: string,
-  shownSub?: string,
-): WindowsState {
-  if (!isWindowId(req.id)) return state;
-  const section = resolveSection(req.id, req.section);
-  const sub = resolveSub(req.id, req.sub);
-  const cur = state.current;
-
-  if (cur && cur.id === req.id) {
-    const remount =
-      (section !== undefined && section !== shownSection) ||
-      (sub !== undefined && sub !== shownSub);
-    if (!remount && req.anchor === cur.anchor) return state;
-    return {
-      current: { id: req.id, section: section ?? cur.section, anchor: req.anchor },
-      seq: remount ? state.seq + 1 : state.seq,
-    };
-  }
-  return { current: { id: req.id, section, anchor: req.anchor }, seq: state.seq + 1 };
+/** Ancre effective d'une demande : celle demandée, sinon l'ancre par défaut de la fenêtre (ex. Journal des modifications). */
+export function resolveAnchor(req: WindowRequest): string | undefined {
+  return req.anchor ?? WINDOW_DEFAULT_ANCHOR[req.id];
 }
 
 /**
- * L'ouverture `next` fait-elle PERDRE le contenu actuellement affiché ? Oui si la fenêtre est remplacée par une
- * autre, ou si la même est remontée (autre section / sous-onglet). Dans ces cas, la garde de la fenêtre
- * courante doit être consultée avant d'appliquer `next`. Ouvrir sans rien changer (`next === state`) ou
+ * Ouvre `req.id`. Retourne le MÊME objet d'état quand rien ne change, et dans ces cas :
+ *   - id inconnu ;
+ *   - fenêtre-recouvrement (`help-tour` : la visite n'est pas une fenêtre, voir `isOverlayWindow`) ;
+ *   - une AUTRE fenêtre est déjà ouverte → REFUS (il faut la fermer d'abord) ;
+ *   - la même fenêtre est déjà affichée, sans nouvelle ancre ni nouveau sous-onglet.
+ * `shownSub` = sous-onglet Discord actuellement affiché (par défaut : celui de la demande précédente) ; il sert
+ * à décider d'un remontage.
+ */
+export function openWindow(state: WindowsState, req: WindowRequest, shownSub?: string): WindowsState {
+  if (!isWindowId(req.id) || isOverlayWindow(req.id)) return state;
+  const cur = state.current;
+  if (cur && cur.id !== req.id) return state;
+
+  const sub = resolveSub(req.id, req.sub);
+  const anchor = resolveAnchor(req);
+
+  if (cur) {
+    const remount = sub !== undefined && sub !== (shownSub ?? cur.sub);
+    if (!remount && anchor === cur.anchor) return state;
+    return { current: { id: req.id, anchor, sub: sub ?? cur.sub }, seq: remount ? state.seq + 1 : state.seq };
+  }
+  return { current: { id: req.id, anchor, sub }, seq: state.seq + 1 };
+}
+
+/** Une autre fenêtre que `id` est-elle ouverte ? (c'est ce qui motive le refus d'`openWindow`). */
+export function isBlockedBy(state: WindowsState, id: WindowId): WindowId | null {
+  const cur = state.current;
+  return cur && cur.id !== id ? cur.id : null;
+}
+
+/**
+ * L'ouverture `next` fait-elle PERDRE le contenu actuellement affiché ? Seul cas restant depuis que les fenêtres
+ * ne se remplacent plus : la même fenêtre est remontée (autre sous-onglet Discord). Dans ce cas, la garde de la
+ * fenêtre courante doit être consultée avant d'appliquer `next`. Ouvrir sans rien changer (`next === state`) ou
  * naviguer à l'intérieur de la page déjà montée (ancre seule) ne perd rien.
  */
 export function discardsCurrent(state: WindowsState, next: WindowsState): boolean {
@@ -163,86 +166,140 @@ export interface WindowMeta {
   minHeight: number;
 }
 
+const TOOL: Omit<WindowMeta, "title"> = { width: 860, height: 520, minWidth: 560, minHeight: 320 };
+const HELP: Omit<WindowMeta, "title"> = { width: 640, height: 520, minWidth: 480, minHeight: 320 };
+
+// Titre = « Groupe › Section » (même fil d'Ariane que la palette). Les dimensions restent celles d'avant : le contenu
+// est encore la page complète de son ancien groupe (prompt 2/2 : une page par section, dimensions à ajuster).
 export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
-  encoding: { title: "Encodage",     width: 860, height: 520, minWidth: 560, minHeight: 320 },
-  renaming: { title: "Nommage",      width: 860, height: 520, minWidth: 560, minHeight: 320 },
-  stats:    { title: "Statistiques", width: 860, height: 520, minWidth: 560, minHeight: 320 },
-  settings: { title: "Paramètres",   width: 860, height: 520, minWidth: 560, minHeight: 320 },
-  logs:     { title: "Logs",         width: 760, height: 440, minWidth: 480, minHeight: 280 },
-  // Ouverte uniquement par le menu Aide (plus d'onglet « À propos » dans Paramètres).
-  about:    { title: "À propos",     width: 640, height: 520, minWidth: 480, minHeight: 320 },
+  "encoding-presets":     { title: "Encodage › Préréglages",     ...TOOL },
+  "encoding-audio":       { title: "Encodage › Audio",           ...TOOL },
+  "encoding-verify":      { title: "Encodage › Vérification",    ...TOOL },
+  "renaming-template":    { title: "Nommage › Modèle",           ...TOOL },
+  "renaming-langtags":    { title: "Nommage › Étiquettes",       ...TOOL },
+  "renaming-format-team": { title: "Nommage › Format et groupe", ...TOOL },
+  "renaming-exclusions":  { title: "Nommage › Exclusions",       ...TOOL },
+  "renaming-preview":     { title: "Nommage › Aperçu",           ...TOOL },
+  "stats-encoding":       { title: "Statistiques › Encodage",    ...TOOL },
+  "stats-extraction":     { title: "Statistiques › Extraction",  ...TOOL },
+  "stats-history":        { title: "Statistiques › Historique",  ...TOOL },
+  "stats-files":          { title: "Statistiques › Historique par fichier", ...TOOL },
+  "settings-appearance":    { title: "Paramètres › Apparence",     ...TOOL },
+  "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
+  "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
+  "settings-paths":         { title: "Paramètres › Chemins",       ...TOOL },
+  "settings-shortcuts":     { title: "Paramètres › Raccourcis",    ...TOOL },
+  "settings-discord":       { title: "Paramètres › Discord",       ...TOOL },
+  "settings-transfer":      { title: "Paramètres › Transfert",     ...TOOL },
+  "help-about":     { title: "Aide › À propos",                    ...HELP },
+  "help-tour":      { title: "Aide › Visite guidée",               ...HELP },
+  "help-changelog": { title: "Aide › Journal des modifications",   ...HELP },
+  logs:             { title: "Logs", width: 760, height: 440, minWidth: 480, minHeight: 280 },
+};
+
+// ─── Contenu : WindowId → composant ──────────────────────────────────────────
+
+/**
+ * Composant affiché par une fenêtre, désigné par une CLÉ (ce fichier ne peut pas importer de `.svelte` : voir en-tête).
+ * Pour l'instant, ce sont les composants de page existants : plusieurs fenêtres partagent le même (la section visée
+ * est posée par AppWindow avant le montage). Prompt 2/2 : un composant par section, mêmes ids.
+ *   - `tour` : pas de fenêtre ; la visite guidée est un recouvrement (TourOverlay), lancé par le store.
+ */
+export type WindowContentKey =
+  | "EncodingSettings" | "RenamingSettings" | "Dashboard" | "Settings" | "LogConsole" | "AboutTab" | "tour";
+
+export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
+  "encoding-presets": "EncodingSettings", "encoding-audio": "EncodingSettings", "encoding-verify": "EncodingSettings",
+  "renaming-template": "RenamingSettings", "renaming-langtags": "RenamingSettings", "renaming-format-team": "RenamingSettings",
+  "renaming-exclusions": "RenamingSettings", "renaming-preview": "RenamingSettings",
+  "stats-encoding": "Dashboard", "stats-extraction": "Dashboard", "stats-history": "Dashboard", "stats-files": "Dashboard",
+  "settings-appearance": "Settings", "settings-notifications": "Settings", "settings-ffmpeg": "Settings", "settings-paths": "Settings",
+  "settings-shortcuts": "Settings", "settings-discord": "Settings", "settings-transfer": "Settings",
+  "help-about": "AboutTab", "help-changelog": "AboutTab",
+  "help-tour": "tour",
+  logs: "LogConsole",
+};
+
+/** `true` pour les ids qui ne sont pas des fenêtres mais des recouvrements (visite guidée). */
+export const isOverlayWindow = (id: WindowId): boolean => WINDOWS_CONTENT[id] === "tour";
+
+/** Ancre appliquée quand la demande n'en porte pas (la page À propos contient aussi le journal : on y descend). */
+export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> = {
+  "help-changelog": "Journal des modifications",
 };
 
 // ─── Barre de menus ──────────────────────────────────────────────────────────
 
 export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
 
-export type MenuAction =
-  | { kind: "window"; id: WindowId; section?: string; /** Texte de la ligne à retrouver (voir `WindowRequest.anchor`). */ anchor?: string }
-  | { kind: "tour" };
-
 export interface MenuEntry {
   label: string;
-  action: MenuAction;
+  /** Section (ou fenêtre d'Aide) ouverte par l'entrée. */
+  windowId: WindowId;
 }
 
 export interface MenuDef {
   id: MenuId;
   label: string;
-  /** Valeur de `data-tour` du déclencheur. */
+  /** Valeur de `data-tour` du déclencheur (la visite guidée pointe encore ces noms jusqu'au lot 6). */
   dataTour?: string;
   entries: MenuEntry[];
 }
 
-const win = (id: WindowId, section?: string, anchor?: string): MenuAction => ({ kind: "window", id, section, anchor });
+const item = (label: string, windowId: WindowId): MenuEntry => ({ label, windowId });
 
 // Libellés = ceux de la barre latérale de chaque page (pas de second vocabulaire).
 export const MENUS: readonly MenuDef[] = [
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
-      { label: "Préréglages",  action: win("encoding", "presets") },
-      { label: "Audio",        action: win("encoding", "audio") },
-      { label: "Vérification", action: win("encoding", "verify") },
+      item("Préréglages", "encoding-presets"),
+      item("Audio", "encoding-audio"),
+      item("Vérification", "encoding-verify"),
     ],
   },
   {
     id: "renaming", label: "Nommage", dataTour: "menu-renaming",
     entries: [
-      { label: "Modèle",     action: win("renaming", "template") },
-      { label: "Étiquettes", action: win("renaming", "langtags") },
-      { label: "Format et groupe", action: win("renaming", "format") },
-      { label: "Exclusions", action: win("renaming", "groups") },
-      { label: "Aperçu",     action: win("renaming", "preview") },
+      item("Modèle", "renaming-template"),
+      item("Étiquettes", "renaming-langtags"),
+      item("Format et groupe", "renaming-format-team"),
+      item("Exclusions", "renaming-exclusions"),
+      item("Aperçu", "renaming-preview"),
     ],
   },
   {
     id: "stats", label: "Statistiques", dataTour: "menu-stats",
     entries: [
-      { label: "Encodage",   action: win("stats", "encodage") },
-      { label: "Extraction", action: win("stats", "extraction") },
-      { label: "Historique", action: win("stats", "historique") },
-      { label: "Historique par fichier", action: win("stats", "fichiers") },
+      item("Encodage", "stats-encoding"),
+      item("Extraction", "stats-extraction"),
+      item("Historique", "stats-history"),
+      item("Historique par fichier", "stats-files"),
     ],
   },
   {
     id: "settings", label: "Paramètres", dataTour: "menu-settings",
     entries: [
-      { label: "Apparence",     action: win("settings", "appearance") },
-      { label: "Notifications", action: win("settings", "notifications") },
-      { label: "FFmpeg",        action: win("settings", "ffmpeg") },
-      { label: "Chemins",       action: win("settings", "presets") },
-      { label: "Raccourcis",    action: win("settings", "shortcuts") },
-      { label: "Discord",       action: win("settings", "discord") },
-      { label: "Transfert",     action: win("settings", "transfer") },
+      item("Apparence", "settings-appearance"),
+      item("Notifications", "settings-notifications"),
+      item("FFmpeg", "settings-ffmpeg"),
+      item("Chemins", "settings-paths"),
+      item("Raccourcis", "settings-shortcuts"),
+      item("Discord", "settings-discord"),
+      item("Transfert", "settings-transfer"),
     ],
   },
   {
     id: "help", label: "Aide", dataTour: "menu-help",
     entries: [
-      { label: "À propos",                action: win("about") },
-      { label: "Visite guidée",           action: { kind: "tour" } },
-      { label: "Journal des modifications", action: win("about", undefined, "Journal des modifications") },
+      item("À propos", "help-about"),
+      item("Visite guidée", "help-tour"),
+      item("Journal des modifications", "help-changelog"),
     ],
   },
 ];
+
+/** Menu qui porte `id` (Logs : aucun, il s'ouvre par son bouton du dock). */
+export function menuOf(id: WindowId): MenuDef | null {
+  return MENUS.find((m) => m.entries.some((e) => e.windowId === id)) ?? null;
+}

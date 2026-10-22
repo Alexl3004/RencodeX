@@ -35,6 +35,7 @@
   import { searchSettings, type SettingsEntry } from "$lib/stores/prefs/settingsIndex";
   import { highlight } from "$lib/searchHighlight";
   import { windows } from "$lib/stores/app/windows.svelte";
+  import { SETTINGS_WINDOW_IDS } from "$lib/stores/app/windowsModel";
   import { canLeaveBot as botMayLeave, switchGuarded } from "$lib/stores/app/botGuard";
 
   // ── Types ──────────────────────────────────────────────────────────────────
@@ -598,11 +599,12 @@
     discordSubTab = await switchGuarded(discordSubTab, id, canLeaveBot);
   }
 
-  // Garde de la fenêtre Paramètres : seule garde de l'app (Discord › Connexion). Désinscrite au démontage ; `canLeaveBot`
-  // est passée à `unregisterGuard` pour ne retirer que la garde de CETTE instance (remontage de la page).
+  // Garde des fenêtres Paramètres : seule garde de l'app (Discord › Connexion). Cette page sert encore toutes les
+  // fenêtres `settings-*` (prompt 2/2 : une page par section) : la garde est posée sur chacune. Désinscrite au
+  // démontage ; `canLeaveBot` est passée à `unregisterGuard` pour ne retirer que la garde de CETTE instance.
   onMount(() => {
-    windows.registerGuard("settings", canLeaveBot);
-    return () => windows.unregisterGuard("settings", canLeaveBot);
+    for (const id of SETTINGS_WINDOW_IDS) windows.registerGuard(id, canLeaveBot);
+    return () => { for (const id of SETTINGS_WINDOW_IDS) windows.unregisterGuard(id, canLeaveBot); };
   });
 
   // ── Recherche globale : navigation + surlignage ─────────────────────────────

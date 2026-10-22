@@ -6,6 +6,7 @@
 // la liste correspondante. `anchor` = texte à retrouver dans la page pour
 // scroller et surligner la ligne après navigation (défaut : `label`).
 
+import type { WindowId } from "../app/windowsModel";
 import { searchEntries, type SearchableEntry } from "./settingsIndex";
 
 export type EncodingSectionId = "presets" | "audio" | "verify";
@@ -13,9 +14,15 @@ export type EncodingSectionId = "presets" | "audio" | "verify";
 export type RenamingSectionId = "langtags" | "template" | "format" | "groups" | "preview";
 
 export interface SectionEntry<T extends string> extends SearchableEntry {
+  /** Onglet interne de la page existante (lu par EncodingSettings / RenamingSettings) : disparaît au prompt 2/2. */
   tab:     T;
+  /** Fenêtre (une section = une fenêtre) qui porte cette ligne : cible de la palette « Aller à ». */
+  window:  WindowId;
   anchor?: string;
 }
+
+/** Une entrée telle qu'écrite dans l'index : `window` est dérivé de `tab` (une seule table, pas de recopie ligne à ligne). */
+type Raw<E extends SectionEntry<string>> = Omit<E, "window">;
 
 /**
  * `editor` : la ligne vit dans l'éditeur de préréglage (Conteneur, Pistes, Sous-titres) → il est ouvert avant le scroll.
@@ -23,12 +30,21 @@ export interface SectionEntry<T extends string> extends SearchableEntry {
 export type EncodingEntry = SectionEntry<EncodingSectionId> & { editor?: boolean };
 export type RenamingEntry = SectionEntry<RenamingSectionId>;
 
+export const ENCODING_WINDOW: Readonly<Record<EncodingSectionId, WindowId>> = {
+  presets: "encoding-presets", audio: "encoding-audio", verify: "encoding-verify",
+};
+
+export const RENAMING_WINDOW: Readonly<Record<RenamingSectionId, WindowId>> = {
+  template: "renaming-template", langtags: "renaming-langtags", format: "renaming-format-team",
+  groups: "renaming-exclusions", preview: "renaming-preview",
+};
+
 const P  = "Profil";
 const PC = `${P} › Préréglages › Conteneur`;
 const PT = `${P} › Préréglages › Pistes`;
 const PS = `${P} › Préréglages › Sous-titres`;
 
-export const ENCODING_INDEX: EncodingEntry[] = [
+const ENCODING_RAW: Raw<EncodingEntry>[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
   { tab: "presets", label: "Préréglages intégrés",   section: `${P} › Préréglages`, keywords: "profils qualité vitesse presets" },
   { tab: "presets", label: "Créer un préréglage",    section: `${P} › Préréglages`, anchor: "Préréglages", keywords: "nouveau dupliquer supprimer éditeur nom" },
@@ -75,9 +91,11 @@ export const ENCODING_INDEX: EncodingEntry[] = [
   { tab: "presets", editor: true, label: "Sous-titres par défaut", section: `${PT} › Sous-titres par défaut`, anchor: "Sous-titres par défaut", keywords: "onglet pistes forcés piste affichée d'office aucun" },
 ];
 
+export const ENCODING_INDEX: EncodingEntry[] = ENCODING_RAW.map((e) => ({ ...e, window: ENCODING_WINDOW[e.tab] }));
+
 const R  = "Règles";
 
-export const RENAMING_INDEX: RenamingEntry[] = [
+const RENAMING_RAW: Raw<RenamingEntry>[] = [
   // ── Règles › Modèle › Ordre des tags (ex-onglet Tags) ────────────────
   { tab: "template", label: "Ordre des tags", section: `${R} › Modèle › Ordre des tags`, anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
 
@@ -111,6 +129,8 @@ export const RENAMING_INDEX: RenamingEntry[] = [
   { tab: "preview", label: "Aperçu du nom", section: "Résultat › Aperçu", keywords: "nom généré série film" },
   { tab: "preview", label: "Tester un nom de fichier brut", section: "Résultat › Aperçu", keywords: "coller nom suggéré backend" },
 ];
+
+export const RENAMING_INDEX: RenamingEntry[] = RENAMING_RAW.map((e) => ({ ...e, window: RENAMING_WINDOW[e.tab] }));
 
 export function searchEncoding(query: string, limit = 8): EncodingEntry[] {
   return searchEntries(query, ENCODING_INDEX, limit);

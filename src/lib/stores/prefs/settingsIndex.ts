@@ -6,14 +6,25 @@
 // cette liste. `anchor` = texte à retrouver dans la page pour scroller et
 // surligner la ligne après navigation (défaut : `label`).
 
+import type { WindowId } from "../app/windowsModel";
+
 export type SettingsTabId =
   | "appearance" | "notifications" | "ffmpeg" | "presets" | "shortcuts"
   | "discord" | "transfer";
 
 export type DiscordSubTab = "bot" | "notifs";
 
+/** Section = fenêtre : `settings-paths` porte l'onglet interne « presets » (ex-Chemins). Table unique, `window` en dérive. */
+export const SETTINGS_WINDOW: Readonly<Record<SettingsTabId, WindowId>> = {
+  appearance: "settings-appearance", notifications: "settings-notifications", ffmpeg: "settings-ffmpeg",
+  presets: "settings-paths", shortcuts: "settings-shortcuts", discord: "settings-discord", transfer: "settings-transfer",
+};
+
 export interface SettingsEntry {
+  /** Onglet interne de la page Paramètres existante (lu par Settings.svelte) : disparaît au prompt 2/2. */
   tab:       SettingsTabId;
+  /** Fenêtre (une section = une fenêtre) qui porte ce réglage : cible de la palette « Aller à ». */
+  window:    WindowId;
   sub?:      DiscordSubTab;
   label:     string;
   /** Fil d'Ariane affiché sous le libellé : « Discord › Notifications ». */
@@ -32,7 +43,7 @@ const N = "Notifications";
 const D_BOT = "Discord › Connexion";
 const D_NOT = "Discord › Notifications";
 
-export const SETTINGS_INDEX: SettingsEntry[] = [
+const SETTINGS_RAW: Omit<SettingsEntry, "window">[] = [
   // ── Apparence (ex-Interface) ───────────────────────────────────────────
   // Anciens libellés « Interface » / « Animations » conservés en mots-clés : la recherche d'avant la fusion marche toujours.
   // `anchor` = texte VISIBLE de l'écran (titre de groupe ou de ligne) : voir settingsIndex.test.ts.
@@ -106,6 +117,8 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { tab: "transfer", label: "Exporter la configuration",  section: "Transfert", keywords: "sauvegarde backup json fichier" },
   { tab: "transfer", label: "Importer une configuration", section: "Transfert", keywords: "restaurer json fichier synchroniser machines" },
 ];
+
+export const SETTINGS_INDEX: SettingsEntry[] = SETTINGS_RAW.map((e) => ({ ...e, window: SETTINGS_WINDOW[e.tab] }));
 
 /** Minuscules + sans accents. */
 export function norm(s: string): string {

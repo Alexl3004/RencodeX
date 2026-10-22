@@ -5,9 +5,10 @@
   métier que le clavier (pas de « Vider la session » pendant un encodage, etc.).
   Les actions propres à la ligne focalisée (touches I, A, F…) n'y figurent pas.
 
-  « Aller à » (lot 3) : dès qu'une requête est saisie, les destinations (fenêtre, section, réglage — voir
-  paletteModel.ts) suivent les actions, avec leur fil d'Ariane sous le libellé. Les choisir ouvre la fenêtre
-  et positionne l'ancre (windows.open). Requête vide : actions seules, comme avant.
+  « Aller à » (lot 3) : dès qu'une requête est saisie, les destinations (une SECTION = un `WindowId`, ou un réglage
+  de cette section — voir paletteModel.ts) suivent les actions, avec leur fil d'Ariane sous le libellé. Les choisir
+  ouvre la fenêtre de la section et positionne l'ancre (windows.open) ; refusé si une autre fenêtre est ouverte.
+  Requête vide : actions seules, comme avant.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
@@ -60,7 +61,7 @@
     onclose();
     await tick();
     if (it.kind === "action") window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: it.action.id }));
-    else void windows.open({ ...it.entry.target }); // garde de la fenêtre remplacée consultée par `open`
+    else void windows.open({ ...it.entry.target }); // refus si une autre fenêtre est ouverte ; garde consultée par `open`
   }
 
   function scrollActive() {

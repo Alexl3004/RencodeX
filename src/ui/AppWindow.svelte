@@ -1,24 +1,32 @@
 <!--
-  AppWindow.svelte — fenêtre d'outil (Encodage, Nommage, Statistiques, Paramètres, Logs, À propos) au-dessus de l'Accueil.
+  AppWindow.svelte — fenêtre d'outil (une fenêtre = une section, voir windowsModel.ts) au-dessus de l'Accueil.
 
   Wrapper de <Modal modeless> : déplaçable, redimensionnable, sans voile ni capture de clic ; l'Accueil
   (table, inspecteur, progression) reste utilisable derrière. Une seule fenêtre à la fois : en ouvrir une
-  autre remplace celle-ci (voir windowsModel.ts).
+  seconde est refusée par le store tant que la première n'est pas fermée.
+
+  Contenu : `WINDOWS_CONTENT[id]` désigne un composant par clé ; `COMPONENTS` (ici) résout clé → composant. Pour
+  l'instant, ce sont les pages existantes (barre latérale encore visible).
+
+  Pont transitoire (prompt 2/2 : à supprimer avec la barre latérale) : ces pages lisent leur onglet de départ dans
+  `navMemory` à l'initialisation. Avant tout (re)montage, `SECTION_TAB[id]` (navModel.ts) y est donc écrit, ainsi que
+  le sous-onglet Discord demandé : la fenêtre s'ouvre sur LA section de son id.
 
   Clés de montage :
-    - `id`  : la fenêtre est recréée (taille, focus, titre) quand on passe d'un outil à un autre ;
-    - `seq` : seul le CONTENU est remonté quand la même fenêtre est rouverte sur une autre section
-      (les pages lisent `navMemory` à leur initialisation), sans déplacer la fenêtre.
+    - `id`  : la fenêtre est recréée (taille, focus, titre) quand on ouvre un autre id ;
+    - `seq` : seul le CONTENU est remonté (autre sous-onglet Discord), sans déplacer la fenêtre.
 
   Ancres (lot 3) : `windows.pendingAnchor` est consommée ici, une fois le contenu (re)monté ou si la fenêtre
   était déjà affichée : scroll + surlignage de l'ancre, ou haut de la fenêtre si elle est absente.
 -->
 <script lang="ts">
-  import { tick, type Component } from "svelte";
+  import { tick, untrack, type Component } from "svelte";
   import { SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info } from "@lucide/svelte";
   import { Modal } from "$components/base";
   import { windows } from "$lib/stores/app/windows.svelte";
-  import { WINDOW_META, type WindowId } from "$lib/stores/app/windowsModel";
+  import { navMemory } from "$lib/stores/app/nav.svelte";
+  import { SECTION_TAB } from "$lib/stores/app/navModel";
+  import { WINDOWS_CONTENT, WINDOW_META, menuOf, type MenuId, type WindowContentKey, type WindowId } from "$lib/stores/app/windowsModel";
   import { goToAnchor } from "$lib/searchHighlight";
   import EncodingSettings from "$components/encoding/EncodingSettings.svelte";
   import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
@@ -27,14 +35,20 @@
   import LogConsole from "$components/Log/LogConsole.svelte";
   import AboutTab from "$components/setting/AboutTab.svelte";
 
-  const ICONS: Record<WindowId, Component<any>> = {
+  /** Composant de chaque clé de `WINDOWS_CONTENT` (« tour » : recouvrement, jamais monté ici). */
+  const COMPONENTS: Record<Exclude<WindowContentKey, "tour">, Component<any>> = {
+    EncodingSettings, RenamingSettings, Dashboard, Settings, LogConsole, AboutTab,
+  };
+
+  /** Icône par menu d'origine de la section ; Logs n'a pas de menu. */
+  const MENU_ICONS: Record<MenuId, Component<any>> = {
     encoding: SlidersHorizontal,
     renaming: Tags,
     stats: ChartColumnDecreasing,
     settings: SettingsIcon,
-    logs: Terminal,
-    about: Info,
+    help: Info,
   };
+  const iconFor = (id: WindowId): Component<any> => { const m = menuOf(id); return m ? MENU_ICONS[m.id] : Terminal; };
 
   const GAP = 8; // marge sous la barre de titre
 
@@ -45,6 +59,17 @@
   }
 
   const cur = $derived(windows.current);
+
+  // Pont transitoire (voir en-tête) : s'exécute AVANT le montage du contenu, et seulement quand le contenu change
+  // (`seq`) : réouvrir la même fenêtre pour une ancre ne touche pas à l'onglet que l'utilisateur a déplacé.
+  $effect.pre(() => {
+    void windows.seq;
+    const c = untrack(() => windows.current);
+    if (!c) return;
+    const t = SECTION_TAB[c.id];
+    if (t) navMemory[t.key] = t.tab;
+    if (c.sub) navMemory.settingsDiscord = c.sub;
+  });
 
   let hostEl = $state<HTMLElement | null>(null);
 
@@ -67,13 +92,15 @@
 {#if cur}
   {@const id = cur.id}
   {@const meta = WINDOW_META[id]}
+  {@const key = WINDOWS_CONTENT[id]}
+  {@const Content = key === "tour" ? null : COMPONENTS[key]}
   {@const width = Math.min(meta.width, window.innerWidth - 24)}
   {#key id}
     <Modal
       modeless
       flush
       title={meta.title}
-      icon={ICONS[id]}
+      icon={iconFor(id)}
       {width}
       height={meta.height}
       resizable={{ minWidth: meta.minWidth, minHeight: meta.minHeight }}
@@ -82,18 +109,9 @@
     >
       <div class="window-host" role="region" aria-label={meta.title} data-app-window={id} bind:this={hostEl}>
         {#key windows.seq}
-          {#if id === "encoding"}
-            <EncodingSettings />
-          {:else if id === "renaming"}
-            <RenamingSettings onClose={() => void windows.requestClose("renaming")} />
-          {:else if id === "stats"}
-            <Dashboard />
-          {:else if id === "settings"}
-            <Settings />
-          {:else if id === "logs"}
-            <LogConsole />
-          {:else if id === "about"}
-            <AboutTab />
+          {#if Content}
+            <!-- `onClose` : seule la page Nommage le reçoit (comme avant) ; les autres n'ont pas de bouton « Fermer » interne. -->
+            <Content {...(key === "RenamingSettings" ? { onClose: () => void windows.requestClose() } : {})} />
           {/if}
         {/key}
       </div>

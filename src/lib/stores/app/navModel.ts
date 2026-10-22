@@ -5,6 +5,8 @@
 // ultérieure, stockage corrompu) retombe sur la valeur par défaut.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { WindowId } from "./windowsModel";
+
 export const NAV_KEY = "rencodex.navMemory";
 
 export const NAV_DEFAULTS = {
@@ -75,4 +77,48 @@ export function restoreNav(
     if (target && allowed[key].includes(target)) out[key] = target;
   }
   return out;
+}
+
+// ─── Pont transitoire : WindowId de section → onglet interne des pages existantes ──────────────────────────
+//
+// Une fenêtre = une section (windowsModel.ts), mais Encodage / Nommage / Statistiques / Paramètres sont encore des
+// pages à barre latérale qui lisent leur onglet de départ dans `navMemory` (valeurs de NAV_ALLOWED, inchangées).
+// AppWindow écrit cet onglet AVANT de monter la page. Prompt 2/2 : une page par section → cette table et AppWindow
+// n'en ont plus besoin (elle disparaît avec la barre latérale). Les ids ci-dessous sont les seuls qui existent.
+
+export interface SectionTab {
+  /** Clé de `navMemory` portant l'onglet. */
+  key: keyof NavState;
+  /** Valeur de `NAV_ALLOWED[key]`. */
+  tab: string;
+}
+
+export const SECTION_TAB: Readonly<Partial<Record<WindowId, SectionTab>>> = {
+  "encoding-presets":       { key: "encoding",  tab: "presets" },
+  "encoding-audio":         { key: "encoding",  tab: "audio" },
+  "encoding-verify":        { key: "encoding",  tab: "verify" },
+  "renaming-template":      { key: "renaming",  tab: "template" },
+  "renaming-langtags":      { key: "renaming",  tab: "langtags" },
+  "renaming-format-team":   { key: "renaming",  tab: "format" },
+  "renaming-exclusions":    { key: "renaming",  tab: "groups" },
+  "renaming-preview":       { key: "renaming",  tab: "preview" },
+  "stats-encoding":         { key: "dashboard", tab: "encodage" },
+  "stats-extraction":       { key: "dashboard", tab: "extraction" },
+  "stats-history":          { key: "dashboard", tab: "historique" },
+  "stats-files":            { key: "dashboard", tab: "fichiers" },
+  "settings-appearance":    { key: "settings",  tab: "appearance" },
+  "settings-notifications": { key: "settings",  tab: "notifications" },
+  "settings-ffmpeg":        { key: "settings",  tab: "ffmpeg" },
+  "settings-paths":         { key: "settings",  tab: "presets" },
+  "settings-shortcuts":     { key: "settings",  tab: "shortcuts" },
+  "settings-discord":       { key: "settings",  tab: "discord" },
+  "settings-transfer":      { key: "settings",  tab: "transfer" },
+};
+
+/** Fenêtre de section qui porte l'onglet `tab` de `navMemory[key]` (sens inverse de `SECTION_TAB`). */
+export function windowForTab(key: keyof NavState, tab: string, table: Readonly<Partial<Record<WindowId, SectionTab>>> = SECTION_TAB): WindowId | undefined {
+  for (const [id, t] of Object.entries(table) as [WindowId, SectionTab][]) {
+    if (t.key === key && t.tab === tab) return id;
+  }
+  return undefined;
 }

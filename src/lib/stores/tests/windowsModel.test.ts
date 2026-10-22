@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  INITIAL_WINDOWS_STATE, MENUS, WINDOW_IDS, WINDOW_META, WINDOW_NAV_KEY,
-  anyOpen, closeWindow, isOpen, isWindowId, openWindow, resolveSection, resolveSub,
-  type WindowsState,
+  INITIAL_WINDOWS_STATE, MENUS, SETTINGS_WINDOW_IDS, WINDOWS_CONTENT, WINDOW_DEFAULT_ANCHOR, WINDOW_IDS, WINDOW_META,
+  anyOpen, closeWindow, isBlockedBy, isOpen, isOverlayWindow, isWindowId, menuOf, openWindow, resolveAnchor, resolveSub,
+  type WindowId, type WindowsState,
 } from "../app/windowsModel";
-import { NAV_ALLOWED } from "../app/navModel";
 
 const S0 = INITIAL_WINDOWS_STATE;
 
@@ -14,12 +13,12 @@ describe("windowsModel — ouverture", () => {
     expect(S0.current).toBeNull();
   });
 
-  it("ouvre une fenêtre et incrémente l'époque de montage", () => {
-    const s = openWindow(S0, { id: "settings", section: "ffmpeg" });
-    expect(s.current).toEqual({ id: "settings", section: "ffmpeg", anchor: undefined });
+  it("ouvre une fenêtre de section et incrémente l'époque de montage", () => {
+    const s = openWindow(S0, { id: "settings-ffmpeg" });
+    expect(s.current).toEqual({ id: "settings-ffmpeg", anchor: undefined, sub: undefined });
     expect(s.seq).toBe(S0.seq + 1);
     expect(anyOpen(s)).toBe(true);
-    expect(isOpen(s, "settings")).toBe(true);
+    expect(isOpen(s, "settings-ffmpeg")).toBe(true);
     expect(isOpen(s, "logs")).toBe(false);
   });
 
@@ -29,65 +28,64 @@ describe("windowsModel — ouverture", () => {
     expect(JSON.stringify(S0)).toBe(before);
   });
 
-  it("une section inconnue est ignorée (la fenêtre s'ouvre quand même)", () => {
-    const s = openWindow(S0, { id: "encoding", section: "nope" });
-    expect(s.current?.id).toBe("encoding");
-    expect(s.current?.section).toBeUndefined();
+  it("un id inconnu ne change rien (même objet) — les anciens ids de groupe n'existent plus", () => {
+    expect(openWindow(S0, { id: "home" as never })).toBe(S0);
+    for (const old of ["encoding", "renaming", "stats", "settings", "about"]) {
+      expect(isWindowId(old), old).toBe(false);
+      expect(openWindow(S0, { id: old as never }), old).toBe(S0);
+    }
   });
 
-  it("un id inconnu ne change rien (même objet)", () => {
-    const s = openWindow(S0, { id: "home" as never });
-    expect(s).toBe(S0);
-  });
-
-  it("Logs n'a pas de section : celle demandée est ignorée", () => {
-    expect(openWindow(S0, { id: "logs", section: "all" }).current?.section).toBeUndefined();
+  it("la demande ne porte plus de `section` : une propriété `section` éventuelle est ignorée", () => {
+    const s = openWindow(S0, { id: "encoding-audio", section: "verify" } as never);
+    expect(s.current).toEqual({ id: "encoding-audio", anchor: undefined, sub: undefined });
+    expect(s.current).not.toHaveProperty("section");
   });
 });
 
-describe("windowsModel — remplacement (une seule fenêtre à la fois)", () => {
-  it("ouvrir une autre fenêtre remplace la courante", () => {
-    const a = openWindow(S0, { id: "encoding", section: "audio" });
-    const b = openWindow(a, { id: "renaming", section: "preview" });
-    expect(b.current?.id).toBe("renaming");
-    expect(isOpen(b, "encoding")).toBe(false);
-    expect(b.seq).toBe(a.seq + 1);
-  });
-
-  it("même fenêtre, même section affichée : aucun changement (même objet, rien de remonté)", () => {
-    const a = openWindow(S0, { id: "settings", section: "discord" });
-    expect(openWindow(a, { id: "settings", section: "discord" }, "discord")).toBe(a);
-  });
-
-  it("même fenêtre sans section demandée : aucun changement", () => {
-    const a = openWindow(S0, { id: "stats", section: "historique" });
-    expect(openWindow(a, { id: "stats" }, "historique")).toBe(a);
-  });
-
-  it("même fenêtre, autre section que celle affichée : remontage (seq + 1), fenêtre conservée", () => {
-    const a = openWindow(S0, { id: "encoding", section: "presets" });
-    const b = openWindow(a, { id: "encoding", section: "verify" }, "presets");
-    expect(b.current).toMatchObject({ id: "encoding", section: "verify" });
-    expect(b.seq).toBe(a.seq + 1);
-  });
-
-  it("l'utilisateur a changé de section dans la page : redemander l'ancienne la restaure", () => {
-    const a = openWindow(S0, { id: "encoding", section: "presets" });
-    // La page affiche maintenant « audio » (navMemory) alors que l'état garde « presets ».
-    const b = openWindow(a, { id: "encoding", section: "presets" }, "audio");
-    expect(b.seq).toBe(a.seq + 1);
-  });
-
-  it("une section invalide sur la même fenêtre ne remonte rien", () => {
-    const a = openWindow(S0, { id: "renaming", section: "format" });
-    expect(openWindow(a, { id: "renaming", section: "zzz" }, "format")).toBe(a);
-  });
-
-  it("l'ancre seule met à jour la demande sans remonter la page", () => {
-    const a = openWindow(S0, { id: "settings", section: "appearance" });
-    const b = openWindow(a, { id: "settings", anchor: "Densité" }, "appearance");
-    expect(b.current).toMatchObject({ id: "settings", section: "appearance", anchor: "Densité" });
+describe("windowsModel — une seule fenêtre : un second id est REFUSÉ", () => {
+  it("une autre fenêtre ouverte : même objet d'état, rien ne change", () => {
+    const a = openWindow(S0, { id: "encoding-audio" });
+    const b = openWindow(a, { id: "renaming-preview" });
+    expect(b).toBe(a);
+    expect(b.current?.id).toBe("encoding-audio");
     expect(b.seq).toBe(a.seq);
+  });
+
+  it("refus pour toute paire d'ids distincts (23 × 22)", () => {
+    for (const first of WINDOW_IDS) {
+      if (isOverlayWindow(first)) continue;
+      const open = openWindow(S0, { id: first });
+      for (const second of WINDOW_IDS) {
+        if (second === first) continue;
+        expect(openWindow(open, { id: second }), `${first} → ${second}`).toBe(open);
+      }
+    }
+  });
+
+  it("isBlockedBy : nomme la fenêtre qui bloque, null si libre ou si c'est la même", () => {
+    const a = openWindow(S0, { id: "stats-files" });
+    expect(isBlockedBy(S0, "logs")).toBeNull();
+    expect(isBlockedBy(a, "stats-files")).toBeNull();
+    expect(isBlockedBy(a, "logs")).toBe("stats-files");
+  });
+
+  it("après fermeture, un autre id peut s'ouvrir", () => {
+    const a = openWindow(S0, { id: "stats-files" });
+    const b = openWindow(closeWindow(a), { id: "logs" });
+    expect(b.current?.id).toBe("logs");
+  });
+
+  it("même id : permis, sans remontage si seule l'ancre change", () => {
+    const a = openWindow(S0, { id: "settings-appearance" });
+    const b = openWindow(a, { id: "settings-appearance", anchor: "Densité" });
+    expect(b.current).toMatchObject({ id: "settings-appearance", anchor: "Densité" });
+    expect(b.seq).toBe(a.seq);
+  });
+
+  it("même id, rien de nouveau : même objet", () => {
+    const a = openWindow(S0, { id: "logs" });
+    expect(openWindow(a, { id: "logs" })).toBe(a);
   });
 });
 
@@ -101,7 +99,7 @@ describe("windowsModel — fermeture", () => {
   });
 
   it("ferme seulement si l'id correspond", () => {
-    expect(closeWindow(open, "settings")).toBe(open);
+    expect(closeWindow(open, "settings-ffmpeg")).toBe(open);
     expect(closeWindow(open, "logs").current).toBeNull();
   });
 
@@ -116,32 +114,62 @@ describe("windowsModel — fermeture", () => {
   });
 });
 
-describe("windowsModel — cohérence avec la navigation", () => {
+describe("windowsModel — ids, métadonnées, contenu", () => {
+  it("23 ids uniques, un par section", () => {
+    expect(WINDOW_IDS).toHaveLength(23);
+    expect(new Set(WINDOW_IDS).size).toBe(23);
+  });
+
   it("isWindowId", () => {
     for (const id of WINDOW_IDS) expect(isWindowId(id)).toBe(true);
     expect(isWindowId("home")).toBe(false);
     expect(isWindowId(undefined)).toBe(false);
   });
 
-  it("chaque fenêtre a ses dimensions par défaut", () => {
+  it("chaque fenêtre a un titre et des dimensions cohérentes", () => {
     for (const id of WINDOW_IDS) {
       const m = WINDOW_META[id];
-      expect(m.title.length).toBeGreaterThan(0);
-      expect(m.width).toBeGreaterThanOrEqual(m.minWidth);
-      expect(m.height).toBeGreaterThanOrEqual(m.minHeight);
+      expect(m.title.length, id).toBeGreaterThan(0);
+      expect(m.width, id).toBeGreaterThanOrEqual(m.minWidth);
+      expect(m.height, id).toBeGreaterThanOrEqual(m.minHeight);
     }
+    expect(new Set(WINDOW_IDS.map((id) => WINDOW_META[id].title)).size).toBe(WINDOW_IDS.length);
   });
 
-  it("les clés navMemory des fenêtres existent dans NAV_ALLOWED", () => {
-    for (const key of Object.values(WINDOW_NAV_KEY)) expect(NAV_ALLOWED).toHaveProperty(key!);
+  it("WINDOWS_CONTENT : tous les ids sont mappés, aucun id en trop", () => {
+    expect(Object.keys(WINDOWS_CONTENT).sort()).toEqual([...WINDOW_IDS].sort());
   });
 
-  it("resolveSection valide contre NAV_ALLOWED (stats → dashboard)", () => {
-    expect(resolveSection("stats", "fichiers")).toBe("fichiers");
-    expect(resolveSection("stats", "audio")).toBeUndefined();
-    expect(resolveSection("settings", "about")).toBeUndefined(); // « about » a quitté Paramètres (lot 7)
-    expect(resolveSection("about", "about")).toBeUndefined(); // la fenêtre À propos n'a pas de sections
-    expect(resolveSection("logs", "all")).toBeUndefined();
+  it("les sections d'un même groupe partagent encore la page existante (pas de wrapper)", () => {
+    expect(WINDOWS_CONTENT["encoding-presets"]).toBe("EncodingSettings");
+    expect(WINDOWS_CONTENT["renaming-preview"]).toBe("RenamingSettings");
+    expect(WINDOWS_CONTENT["stats-files"]).toBe("Dashboard");
+    expect(WINDOWS_CONTENT["settings-discord"]).toBe("Settings");
+    expect(WINDOWS_CONTENT["help-about"]).toBe("AboutTab");
+    expect(WINDOWS_CONTENT["help-changelog"]).toBe("AboutTab");
+    expect(WINDOWS_CONTENT.logs).toBe("LogConsole");
+  });
+
+  it("help-tour n'est pas une fenêtre : recouvrement, openWindow ne le monte jamais", () => {
+    expect(isOverlayWindow("help-tour")).toBe(true);
+    expect(WINDOW_IDS.filter(isOverlayWindow)).toEqual(["help-tour"]);
+    expect(openWindow(S0, { id: "help-tour" })).toBe(S0);
+  });
+
+  it("SETTINGS_WINDOW_IDS : les 7 sections Paramètres", () => {
+    expect([...SETTINGS_WINDOW_IDS].sort()).toEqual([
+      "settings-appearance", "settings-discord", "settings-ffmpeg", "settings-notifications",
+      "settings-paths", "settings-shortcuts", "settings-transfer",
+    ]);
+  });
+
+  it("ancre par défaut : le journal des modifications descend dans la page À propos", () => {
+    expect(WINDOW_DEFAULT_ANCHOR["help-changelog"]).toBe("Journal des modifications");
+    expect(resolveAnchor({ id: "help-changelog" })).toBe("Journal des modifications");
+    expect(resolveAnchor({ id: "help-changelog", anchor: "Mises à jour" })).toBe("Mises à jour");
+    expect(resolveAnchor({ id: "help-about" })).toBeUndefined();
+    const s = openWindow(S0, { id: "help-changelog" });
+    expect(s.current?.anchor).toBe("Journal des modifications");
   });
 });
 
@@ -150,66 +178,84 @@ describe("windowsModel — menus", () => {
     expect(MENUS.map((m) => m.label)).toEqual(["Encodage", "Nommage", "Statistiques", "Paramètres", "Aide"]);
   });
 
-  it("chaque entrée de fenêtre vise une fenêtre connue et une section valide", () => {
-    for (const m of MENUS) {
-      for (const e of m.entries) {
-        if (e.action.kind !== "window") continue;
-        expect(isWindowId(e.action.id), `${m.label} › ${e.label}`).toBe(true);
-        if (e.action.section !== undefined) {
-          expect(resolveSection(e.action.id, e.action.section), `${m.label} › ${e.label}`).toBe(e.action.section);
-        }
-      }
+  it("chaque entrée porte un WindowId de section valide, et un seul", () => {
+    for (const m of MENUS) for (const e of m.entries) {
+      expect(isWindowId(e.windowId), `${m.label} › ${e.label}`).toBe(true);
+      expect(Object.keys(e).sort(), `${m.label} › ${e.label}`).toEqual(["label", "windowId"]);
     }
   });
 
-  it("les menus d'outils couvrent toutes les sections (rien d'inaccessible), à part « about » (Aide)", () => {
-    const reached = new Map<string, Set<string>>();
-    for (const m of MENUS) for (const e of m.entries) {
-      if (e.action.kind !== "window" || !e.action.section) continue;
-      const key = WINDOW_NAV_KEY[e.action.id]!;
-      (reached.get(key) ?? reached.set(key, new Set()).get(key)!).add(e.action.section);
-    }
-    for (const key of ["renaming", "encoding", "dashboard", "settings"] as const) {
-      for (const sec of NAV_ALLOWED[key]) {
-        expect(reached.get(key)?.has(sec), `${key}/${sec} sans entrée de menu`).toBe(true);
-      }
-    }
+  it("chaque WindowId est dans un menu, une seule fois — sauf Logs (bouton du dock, inchangé)", () => {
+    const ids = MENUS.flatMap((m) => m.entries.map((e) => e.windowId));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(WINDOW_IDS.filter((id) => !ids.includes(id))).toEqual(["logs"]);
   });
 
   it("libellés uniques par menu", () => {
     for (const m of MENUS) expect(new Set(m.entries.map((e) => e.label)).size).toBe(m.entries.length);
   });
 
-  it("les cibles de la visite guidée (data-tour) : une valeur menu-* par menu", () => {
+  it("ordre et libellés des menus d'outils", () => {
+    const labels = (id: string) => MENUS.find((m) => m.id === id)!.entries.map((e) => e.label);
+    expect(labels("encoding")).toEqual(["Préréglages", "Audio", "Vérification"]);
+    expect(labels("renaming")).toEqual(["Modèle", "Étiquettes", "Format et groupe", "Exclusions", "Aperçu"]);
+    expect(labels("stats")).toEqual(["Encodage", "Extraction", "Historique", "Historique par fichier"]);
+    expect(labels("settings")).toEqual(["Apparence", "Notifications", "FFmpeg", "Chemins", "Raccourcis", "Discord", "Transfert"]);
+    expect(labels("help")).toEqual(["À propos", "Visite guidée", "Journal des modifications"]);
+  });
+
+  it("menuOf : menu d'origine de chaque section ; Logs n'en a pas", () => {
+    expect(menuOf("encoding-audio")?.id).toBe("encoding");
+    expect(menuOf("settings-paths")?.id).toBe("settings");
+    expect(menuOf("help-tour")?.id).toBe("help");
+    expect(menuOf("logs")).toBeNull();
+    for (const id of WINDOW_IDS as readonly WindowId[]) if (id !== "logs") expect(menuOf(id), id).not.toBeNull();
+  });
+
+  it("les cibles de la visite guidée (data-tour) : un menu-* par menu", () => {
     expect(MENUS.filter((m) => m.dataTour).map((m) => m.dataTour)).toEqual(["menu-encoding", "menu-renaming", "menu-stats", "menu-settings", "menu-help"]);
   });
 });
 
-describe("windowsModel — sous-onglet Discord et ancres (lot 3)", () => {
-  it("resolveSub : valide seulement pour Paramètres et un sous-onglet connu", () => {
-    expect(resolveSub("settings", "notifs")).toBe("notifs");
-    expect(resolveSub("settings", "bot")).toBe("bot");
-    expect(resolveSub("settings", "nope")).toBeUndefined();
-    expect(resolveSub("settings", undefined)).toBeUndefined();
-    expect(resolveSub("encoding", "bot")).toBeUndefined();
+describe("windowsModel — sous-onglet Discord et ancres", () => {
+  it("resolveSub : valide seulement pour settings-discord et un sous-onglet connu", () => {
+    expect(resolveSub("settings-discord", "notifs")).toBe("notifs");
+    expect(resolveSub("settings-discord", "bot")).toBe("bot");
+    expect(resolveSub("settings-discord", "nope")).toBeUndefined();
+    expect(resolveSub("settings-discord", undefined)).toBeUndefined();
+    expect(resolveSub("settings-ffmpeg", "bot")).toBeUndefined();
+    expect(resolveSub("encoding-presets", "bot")).toBeUndefined();
   });
 
-  it("même section, autre sous-onglet : le contenu est remonté", () => {
-    const a = openWindow(S0, { id: "settings", section: "discord", sub: "bot" });
-    const b = openWindow(a, { id: "settings", section: "discord", sub: "notifs" }, "discord", "bot");
+  it("autre sous-onglet que celui affiché : le contenu est remonté, la fenêtre conservée", () => {
+    const a = openWindow(S0, { id: "settings-discord", sub: "bot" });
+    const b = openWindow(a, { id: "settings-discord", sub: "notifs" });
     expect(b).not.toBe(a);
     expect(b.seq).toBe(a.seq + 1);
+    expect(b.current).toMatchObject({ id: "settings-discord", sub: "notifs" });
   });
 
-  it("même section, même sous-onglet : pas de remontage (l'ancre suffit)", () => {
-    const a = openWindow(S0, { id: "settings", section: "discord", sub: "notifs" });
-    const b = openWindow(a, { id: "settings", section: "discord", sub: "notifs", anchor: "Erreur" }, "discord", "notifs");
+  it("`shownSub` (sous-onglet réellement affiché) prime sur le dernier demandé", () => {
+    const a = openWindow(S0, { id: "settings-discord", sub: "notifs" });
+    expect(openWindow(a, { id: "settings-discord", sub: "notifs" }, "bot").seq).toBe(a.seq + 1);
+    expect(openWindow(a, { id: "settings-discord", sub: "notifs" }, "notifs")).toBe(a);
+  });
+
+  it("même sous-onglet : pas de remontage (l'ancre suffit)", () => {
+    const a = openWindow(S0, { id: "settings-discord", sub: "notifs" });
+    const b = openWindow(a, { id: "settings-discord", sub: "notifs", anchor: "Erreur" });
     expect(b.seq).toBe(a.seq);
     expect(b.current?.anchor).toBe("Erreur");
   });
 
   it("un sous-onglet inconnu est ignoré", () => {
-    const a = openWindow(S0, { id: "settings", section: "discord" });
-    expect(openWindow(a, { id: "settings", section: "discord", sub: "nope" }, "discord", "bot")).toBe(a);
+    const a = openWindow(S0, { id: "settings-discord", sub: "bot" });
+    expect(openWindow(a, { id: "settings-discord", sub: "nope" })).toBe(a);
+  });
+
+  it("sans sous-onglet demandé, celui de la fenêtre est conservé", () => {
+    const a = openWindow(S0, { id: "settings-discord", sub: "notifs" });
+    const b = openWindow(a, { id: "settings-discord", anchor: "Erreur" });
+    expect(b.current?.sub).toBe("notifs");
   });
 });

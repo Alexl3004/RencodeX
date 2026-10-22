@@ -1,23 +1,28 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // windows.svelte.ts — fenêtre d'outil ouverte (une seule à la fois) au-dessus de l'Accueil.
 //
-// Fine couche réactive sur windowsModel.ts. La section demandée est écrite dans `navMemory` AVANT
-// le (re)montage de la page : chaque page lit `navMemory` à son initialisation.
+// Une fenêtre = une section (voir windowsModel.ts). Fine couche réactive sur le modèle pur : le store ne connaît
+// ni `navMemory` ni les onglets internes des pages (le pont transitoire vit dans AppWindow, voir navModel.ts).
+//
+// Une SECONDE fenêtre ne s'ouvre pas : `open` retourne `false` tant qu'une autre est ouverte (règle des lots
+// précédents : on ferme d'abord). Rouvrir la fenêtre déjà affichée reste permis (ancre, sous-onglet Discord).
 //
 // Gardes (lot 5) : une fenêtre peut enregistrer une garde de fermeture (registerGuard). `requestClose` et
-// `open` (quand il remplace ou remonte la fenêtre affichée) la consultent AVANT d'agir ; refus → rien ne change.
+// `open` (quand il remonte la fenêtre affichée) la consultent AVANT d'agir ; refus → rien ne change.
 // `close()` reste le chemin SANS garde (fermeture forcée) : ne l'utiliser que quand la perte est voulue.
 //
-// Ancres (lot 3) : `open({ id, section, anchor })` dépose aussi une demande `pendingAnchor`
-// (avec un `nonce` : choisir deux fois la même destination la relance). AppWindow la consomme une
-// fois le contenu monté — ou tout de suite si la fenêtre était déjà affichée — puis la vide.
+// Ancres (lot 3) : `open({ id, anchor })` dépose une demande `pendingAnchor` (avec un `nonce` : choisir deux fois
+// la même destination la relance). AppWindow la consomme une fois le contenu monté — ou tout de suite si la
+// fenêtre était déjà affichée — puis la vide.
+//
+// `help-tour` n'est pas une fenêtre : `open` ferme la fenêtre courante (garde consultée) puis lance la visite.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { navMemory } from "./nav.svelte";
 import { requestPresetsEditor } from "./presetsEditor.svelte";
+import { tour } from "./tour.svelte";
 import {
-  INITIAL_WINDOWS_STATE, WINDOW_NAV_KEY, anyOpen, closeWindow, createGuardRegistry, discardsCurrent, isOpen,
-  isWindowId, openWindow, resolveSection, resolveSub,
+  INITIAL_WINDOWS_STATE, anyOpen, closeWindow, createGuardRegistry, discardsCurrent, isBlockedBy, isOpen,
+  isOverlayWindow, isWindowId, openWindow, resolveAnchor, resolveSub,
   type CloseGuard, type WindowId, type WindowRequest, type WindowsState,
 } from "./windowsModel";
 
@@ -46,26 +51,22 @@ function createWindows() {
     try { return await guards.check(id); } finally { confirming = false; }
   }
 
-  /** Section affichée par la fenêtre `id` si elle est ouverte (miroir `navMemory`, écrit par la page). */
-  function shownSection(id: WindowId): string | undefined {
-    const key = WINDOW_NAV_KEY[id];
-    return key && isOpen(state, id) ? navMemory[key] : undefined;
-  }
-
-  /** Sous-onglet Discord affiché si Paramètres est ouverte (miroir `navMemory`). */
-  function shownSub(id: WindowId): string | undefined {
-    return id === "settings" && isOpen(state, id) ? navMemory.settingsDiscord : undefined;
-  }
-
   /**
-   * Ouvre `req.id`. Retourne `true` si la demande a été appliquée, `false` si elle a été refusée (id inconnu, ou
-   * garde de la fenêtre remplacée / remontée qui refuse). Sans garde à consulter, tout est appliqué de façon
-   * SYNCHRONE (aucun `await` avant) : l'état est à jour dès le retour de l'appel.
+   * Ouvre `req.id`. Retourne `true` si la demande a été appliquée, `false` si elle a été refusée : id inconnu,
+   * UNE AUTRE FENÊTRE EST OUVERTE, ou garde de la fenêtre remontée qui refuse. Sans garde à consulter, tout est
+   * appliqué de façon SYNCHRONE (aucun `await` avant) : l'état est à jour dès le retour de l'appel.
+   * `help-tour` : ferme la fenêtre ouverte (garde consultée) puis démarre la visite depuis l'Accueil.
    */
   async function open(req: WindowRequest): Promise<boolean> {
     if (!isWindowId(req.id)) return false;
+    if (isOverlayWindow(req.id)) {
+      if (!(await requestClose())) return false;
+      tour.start();
+      return true;
+    }
+    if (isBlockedBy(state, req.id)) return false;
     const cur = state.current;
-    if (cur && guards.has(cur.id) && discardsCurrent(state, openWindow(state, req, shownSection(req.id), shownSub(req.id)))) {
+    if (cur && guards.has(cur.id) && discardsCurrent(state, openWindow(state, req))) {
       if (!(await guardAllows(cur.id))) return false;
     }
     apply(req);
@@ -73,20 +74,15 @@ function createWindows() {
   }
 
   function apply(req: WindowRequest): void {
-    const next = openWindow(state, req, shownSection(req.id), shownSub(req.id));
-    const key = WINDOW_NAV_KEY[req.id];
-    const section = resolveSection(req.id, req.section);
-    const sub = resolveSub(req.id, req.sub);
-    if (next !== state) {
-      if (key && section) navMemory[key] = section;
-      if (sub) navMemory.settingsDiscord = sub;
-      state = next;
-    }
-    // L'éditeur de préréglage est ouvert par l'onglet Préréglages (monté ou non au moment de l'appel).
-    if (req.editor && req.id === "encoding") requestPresetsEditor();
-    // Navigation explicite (section, sous-onglet ou ancre) : la fenêtre se positionne, même si l'état est inchangé.
-    if (req.section !== undefined || req.anchor !== undefined || req.sub !== undefined) {
-      pending = { id: req.id, anchor: req.anchor, nonce: ++nonce };
+    const reopened = state.current?.id === req.id;
+    const next = openWindow(state, req);
+    if (next !== state) state = next;
+    // L'éditeur de préréglage est ouvert par la section Préréglages (montée ou non au moment de l'appel).
+    if (req.editor && req.id === "encoding-presets") requestPresetsEditor();
+    // Navigation explicite (ancre, sous-onglet) ou fenêtre déjà affichée que l'on redemande : elle se positionne
+    // (ancre, ou haut de la fenêtre), même si l'état est inchangé.
+    if (resolveAnchor(req) !== undefined || resolveSub(req.id, req.sub) !== undefined || reopened) {
+      pending = { id: req.id, anchor: resolveAnchor(req), nonce: ++nonce };
     }
   }
 

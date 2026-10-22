@@ -1,7 +1,8 @@
 <!--
   MenuBar.svelte — barre de menus (Encodage · Nommage · Statistiques · Paramètres · Aide), dans la barre de titre.
 
-  Chaque entrée ouvre une fenêtre d'outil (voir windows.svelte.ts) sur la section voulue. Les menus sont des <Menu>
+  Chaque entrée porte le `WindowId` d'UNE section (une fenêtre = une section, voir windowsModel.ts) et l'ouvre via
+  windows.open ; « Visite guidée » (`help-tour`) lance la visite, aussi via windows.open. Les menus sont des <Menu>
   du design system ; ce composant ajoute le comportement d'une barre de menus Windows :
     - un menu ouvert : le survol d'un autre titre bascule dessus, ← / → aussi ;
     - ↓ sur un titre ouvre son menu ; ← / → déplacent le focus entre titres (menus fermés) ;
@@ -12,8 +13,7 @@
   import { tick } from "svelte";
   import { Button, Menu, MenuItem } from "$components/base";
   import { windows } from "$lib/stores/app/windows.svelte";
-  import { tour } from "$lib/stores/app/tour.svelte";
-  import { MENUS, type MenuAction, type MenuId } from "$lib/stores/app/windowsModel";
+  import { MENUS, type MenuId, type WindowId } from "$lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);
@@ -39,14 +39,11 @@
     }
   }
 
-  async function pick(action: MenuAction) {
+  function pick(id: WindowId) {
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
-    if (action.kind === "window") {
-      // `open` consulte la garde de la fenêtre remplacée / remontée (ex. token Discord non enregistré).
-      void windows.open({ id: action.id, section: action.section, anchor: action.anchor });
-    } else if (await windows.requestClose()) {
-      tour.start(); // la visite part de l'Accueil : seulement si la fenêtre ouverte a pu être fermée
-    }
+    // `open` refuse si une AUTRE fenêtre est ouverte, et consulte la garde de la fenêtre remontée (ex. token Discord
+    // non enregistré). `help-tour` ferme d'abord la fenêtre ouverte (garde consultée) puis lance la visite.
+    void windows.open({ id });
   }
 
   function neighbour(id: MenuId, delta: number): MenuId {
@@ -122,8 +119,8 @@
 {#if openMenu && def}
   {#key openMenu.id}
     <Menu x={openMenu.x} y={openMenu.y} label={def.label} onclose={() => void hide(true)}>
-      {#each def.entries as entry (entry.label)}
-        <MenuItem onclick={() => void pick(entry.action)}>{entry.label}</MenuItem>
+      {#each def.entries as entry (entry.windowId)}
+        <MenuItem onclick={() => pick(entry.windowId)}>{entry.label}</MenuItem>
       {/each}
     </Menu>
   {/key}
