@@ -11,6 +11,10 @@
 // `seq` est une « époque de montage » : elle ne change que si le contenu doit être (re)monté — fenêtre
 // différente, ou sous-onglet Discord différent de celui déjà affiché. Rouvrir la même fenêtre ne remonte rien.
 //
+// UN COMPOSANT PAR FENÊTRE (2/3) : chaque `WindowId` est rendu par SON wrapper (`src/ui/windows/<Id>Window.svelte`), qui
+// affiche une seule section, sans barre latérale ni onglets. Les anciennes pages à barre latérale (EncodingSettings,
+// RenamingSettings, Dashboard, Settings) n'existent plus.
+//
 // Ce fichier reste PUR : les composants Svelte ne sont pas importés ici (ils ne se chargent pas sous Vitest).
 // `WINDOWS_CONTENT` désigne le composant par une clé ; AppWindow.svelte résout clé → composant.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,7 +33,7 @@ export const WINDOW_IDS = [
 
 export type WindowId = (typeof WINDOW_IDS)[number];
 
-/** Fenêtres Paramètres : la page `Settings` (encore unique, prompt 2/2) enregistre sa garde sur chacune. */
+/** Les 7 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
 export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
@@ -169,8 +173,7 @@ export interface WindowMeta {
 const TOOL: Omit<WindowMeta, "title"> = { width: 860, height: 520, minWidth: 560, minHeight: 320 };
 const HELP: Omit<WindowMeta, "title"> = { width: 640, height: 520, minWidth: 480, minHeight: 320 };
 
-// Titre = « Groupe › Section » (même fil d'Ariane que la palette). Les dimensions restent celles d'avant : le contenu
-// est encore la page complète de son ancien groupe (prompt 2/2 : une page par section, dimensions à ajuster).
+// Titre = « Groupe › Section » (même fil d'Ariane que la palette). Dimensions inchangées par ce lot (à ajuster au 3/3).
 export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "encoding-presets":     { title: "Encodage › Préréglages",     ...TOOL },
   "encoding-audio":       { title: "Encodage › Audio",           ...TOOL },
@@ -201,21 +204,28 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
 
 /**
  * Composant affiché par une fenêtre, désigné par une CLÉ (ce fichier ne peut pas importer de `.svelte` : voir en-tête).
- * Pour l'instant, ce sont les composants de page existants : plusieurs fenêtres partagent le même (la section visée
- * est posée par AppWindow avant le montage). Prompt 2/2 : un composant par section, mêmes ids.
- *   - `tour` : pas de fenêtre ; la visite guidée est un recouvrement (TourOverlay), lancé par le store.
+ * Une clé = un wrapper `src/ui/windows/<Clé>.svelte`, jamais partagée entre deux ids. Exceptions assumées :
+ *   - `LogConsole` : la console de logs, inchangée (`src/ui/Log/LogConsole.svelte`) ;
+ *   - `tour`       : pas de fenêtre ; la visite guidée est un recouvrement (TourOverlay), lancé par le store.
  */
 export type WindowContentKey =
-  | "EncodingSettings" | "RenamingSettings" | "Dashboard" | "Settings" | "LogConsole" | "AboutTab" | "tour";
+  | "EncodingPresetsWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
+  | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
+  | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
+  | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow"
+  | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsTransferWindow"
+  | "HelpAboutWindow" | "HelpChangelogWindow"
+  | "LogConsole" | "tour";
 
 export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
-  "encoding-presets": "EncodingSettings", "encoding-audio": "EncodingSettings", "encoding-verify": "EncodingSettings",
-  "renaming-template": "RenamingSettings", "renaming-langtags": "RenamingSettings", "renaming-format-team": "RenamingSettings",
-  "renaming-exclusions": "RenamingSettings", "renaming-preview": "RenamingSettings",
-  "stats-encoding": "Dashboard", "stats-extraction": "Dashboard", "stats-history": "Dashboard", "stats-files": "Dashboard",
-  "settings-appearance": "Settings", "settings-notifications": "Settings", "settings-ffmpeg": "Settings", "settings-paths": "Settings",
-  "settings-shortcuts": "Settings", "settings-discord": "Settings", "settings-transfer": "Settings",
-  "help-about": "AboutTab", "help-changelog": "AboutTab",
+  "encoding-presets": "EncodingPresetsWindow", "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow",
+  "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
+  "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
+  "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
+  "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
+  "settings-paths": "SettingsPathsWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
+  "settings-transfer": "SettingsTransferWindow",
+  "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour",
   logs: "LogConsole",
 };
@@ -223,7 +233,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
 /** `true` pour les ids qui ne sont pas des fenêtres mais des recouvrements (visite guidée). */
 export const isOverlayWindow = (id: WindowId): boolean => WINDOWS_CONTENT[id] === "tour";
 
-/** Ancre appliquée quand la demande n'en porte pas (la page À propos contient aussi le journal : on y descend). */
+/** Ancre appliquée quand la demande n'en porte pas. Le Journal est désormais sa propre fenêtre : l'ancre ne fait plus que surligner son titre. */
 export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> = {
   "help-changelog": "Journal des modifications",
 };

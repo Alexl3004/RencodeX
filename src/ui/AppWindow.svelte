@@ -5,12 +5,9 @@
   (table, inspecteur, progression) reste utilisable derrière. Une seule fenêtre à la fois : en ouvrir une
   seconde est refusée par le store tant que la première n'est pas fermée.
 
-  Contenu : `WINDOWS_CONTENT[id]` désigne un composant par clé ; `COMPONENTS` (ici) résout clé → composant. Pour
-  l'instant, ce sont les pages existantes (barre latérale encore visible).
-
-  Pont transitoire (prompt 2/2 : à supprimer avec la barre latérale) : ces pages lisent leur onglet de départ dans
-  `navMemory` à l'initialisation. Avant tout (re)montage, `SECTION_TAB[id]` (navModel.ts) y est donc écrit, ainsi que
-  le sous-onglet Discord demandé : la fenêtre s'ouvre sur LA section de son id.
+  Contenu : `WINDOWS_CONTENT[id]` désigne le wrapper de la fenêtre (un composant par WindowId, `src/ui/windows/`) ;
+  `COMPONENTS` (ici) résout clé → composant. Chaque wrapper affiche UNE section : plus de barre latérale, plus de
+  pont `navMemory` (les anciennes pages à onglets n'existent plus).
 
   Clés de montage :
     - `id`  : la fenêtre est recréée (taille, focus, titre) quand on ouvre un autre id ;
@@ -20,24 +17,43 @@
   était déjà affichée : scroll + surlignage de l'ancre, ou haut de la fenêtre si elle est absente.
 -->
 <script lang="ts">
-  import { tick, untrack, type Component } from "svelte";
+  import { tick, type Component } from "svelte";
   import { SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info } from "@lucide/svelte";
   import { Modal } from "$components/base";
   import { windows } from "$lib/stores/app/windows.svelte";
-  import { navMemory } from "$lib/stores/app/nav.svelte";
-  import { SECTION_TAB } from "$lib/stores/app/navModel";
   import { WINDOWS_CONTENT, WINDOW_META, menuOf, type MenuId, type WindowContentKey, type WindowId } from "$lib/stores/app/windowsModel";
   import { goToAnchor } from "$lib/searchHighlight";
-  import EncodingSettings from "$components/encoding/EncodingSettings.svelte";
-  import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
-  import Dashboard from "$components/dashboard/Dashboard.svelte";
-  import Settings from "$components/setting/Settings.svelte";
+  import EncodingPresetsWindow from "$components/windows/EncodingPresetsWindow.svelte";
+  import EncodingAudioWindow from "$components/windows/EncodingAudioWindow.svelte";
+  import EncodingVerifyWindow from "$components/windows/EncodingVerifyWindow.svelte";
+  import RenamingTemplateWindow from "$components/windows/RenamingTemplateWindow.svelte";
+  import RenamingLangtagsWindow from "$components/windows/RenamingLangtagsWindow.svelte";
+  import RenamingFormatTeamWindow from "$components/windows/RenamingFormatTeamWindow.svelte";
+  import RenamingExclusionsWindow from "$components/windows/RenamingExclusionsWindow.svelte";
+  import RenamingPreviewWindow from "$components/windows/RenamingPreviewWindow.svelte";
+  import StatsEncodingWindow from "$components/windows/StatsEncodingWindow.svelte";
+  import StatsExtractionWindow from "$components/windows/StatsExtractionWindow.svelte";
+  import StatsHistoryWindow from "$components/windows/StatsHistoryWindow.svelte";
+  import StatsFilesWindow from "$components/windows/StatsFilesWindow.svelte";
+  import SettingsAppearanceWindow from "$components/windows/SettingsAppearanceWindow.svelte";
+  import SettingsNotificationsWindow from "$components/windows/SettingsNotificationsWindow.svelte";
+  import SettingsFfmpegWindow from "$components/windows/SettingsFfmpegWindow.svelte";
+  import SettingsPathsWindow from "$components/windows/SettingsPathsWindow.svelte";
+  import SettingsShortcutsWindow from "$components/windows/SettingsShortcutsWindow.svelte";
+  import SettingsDiscordWindow from "$components/windows/SettingsDiscordWindow.svelte";
+  import SettingsTransferWindow from "$components/windows/SettingsTransferWindow.svelte";
+  import HelpAboutWindow from "$components/windows/HelpAboutWindow.svelte";
+  import HelpChangelogWindow from "$components/windows/HelpChangelogWindow.svelte";
   import LogConsole from "$components/Log/LogConsole.svelte";
-  import AboutTab from "$components/setting/AboutTab.svelte";
 
   /** Composant de chaque clé de `WINDOWS_CONTENT` (« tour » : recouvrement, jamais monté ici). */
   const COMPONENTS: Record<Exclude<WindowContentKey, "tour">, Component<any>> = {
-    EncodingSettings, RenamingSettings, Dashboard, Settings, LogConsole, AboutTab,
+    EncodingPresetsWindow, EncodingAudioWindow, EncodingVerifyWindow,
+    RenamingTemplateWindow, RenamingLangtagsWindow, RenamingFormatTeamWindow, RenamingExclusionsWindow, RenamingPreviewWindow,
+    StatsEncodingWindow, StatsExtractionWindow, StatsHistoryWindow, StatsFilesWindow,
+    SettingsAppearanceWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsPathsWindow,
+    SettingsShortcutsWindow, SettingsDiscordWindow, SettingsTransferWindow,
+    HelpAboutWindow, HelpChangelogWindow, LogConsole,
   };
 
   /** Icône par menu d'origine de la section ; Logs n'a pas de menu. */
@@ -59,17 +75,6 @@
   }
 
   const cur = $derived(windows.current);
-
-  // Pont transitoire (voir en-tête) : s'exécute AVANT le montage du contenu, et seulement quand le contenu change
-  // (`seq`) : réouvrir la même fenêtre pour une ancre ne touche pas à l'onglet que l'utilisateur a déplacé.
-  $effect.pre(() => {
-    void windows.seq;
-    const c = untrack(() => windows.current);
-    if (!c) return;
-    const t = SECTION_TAB[c.id];
-    if (t) navMemory[t.key] = t.tab;
-    if (c.sub) navMemory.settingsDiscord = c.sub;
-  });
 
   let hostEl = $state<HTMLElement | null>(null);
 
@@ -110,8 +115,7 @@
       <div class="window-host" role="region" aria-label={meta.title} data-app-window={id} bind:this={hostEl}>
         {#key windows.seq}
           {#if Content}
-            <!-- `onClose` : seule la page Nommage le reçoit (comme avant) ; les autres n'ont pas de bouton « Fermer » interne. -->
-            <Content {...(key === "RenamingSettings" ? { onClose: () => void windows.requestClose() } : {})} />
+            <Content />
           {/if}
         {/key}
       </div>

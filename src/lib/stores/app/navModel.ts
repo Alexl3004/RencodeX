@@ -79,12 +79,11 @@ export function restoreNav(
   return out;
 }
 
-// ─── Pont transitoire : WindowId de section → onglet interne des pages existantes ──────────────────────────
+// ─── Table WindowId de section → ancien onglet interne (TRANSITOIRE, plus lue par l'interface) ─────────────
 //
-// Une fenêtre = une section (windowsModel.ts), mais Encodage / Nommage / Statistiques / Paramètres sont encore des
-// pages à barre latérale qui lisent leur onglet de départ dans `navMemory` (valeurs de NAV_ALLOWED, inchangées).
-// AppWindow écrit cet onglet AVANT de monter la page. Prompt 2/2 : une page par section → cette table et AppWindow
-// n'en ont plus besoin (elle disparaît avec la barre latérale). Les ids ci-dessous sont les seuls qui existent.
+// Depuis le 2/3, chaque fenêtre est son propre wrapper : plus aucune page ne lit `navMemory` pour choisir son onglet de
+// départ et AppWindow n'écrit plus rien. La table reste uniquement parce que la recherche (prompt 2b) et les tests
+// d'index s'appuient encore sur les ids d'onglet de NAV_ALLOWED. À supprimer avec `NAV_ALLOWED`/`NAV_LEGACY` (3/3).
 
 export interface SectionTab {
   /** Clé de `navMemory` portant l'onglet. */

@@ -140,14 +140,18 @@ describe("windowsModel — ids, métadonnées, contenu", () => {
     expect(Object.keys(WINDOWS_CONTENT).sort()).toEqual([...WINDOW_IDS].sort());
   });
 
-  it("les sections d'un même groupe partagent encore la page existante (pas de wrapper)", () => {
-    expect(WINDOWS_CONTENT["encoding-presets"]).toBe("EncodingSettings");
-    expect(WINDOWS_CONTENT["renaming-preview"]).toBe("RenamingSettings");
-    expect(WINDOWS_CONTENT["stats-files"]).toBe("Dashboard");
-    expect(WINDOWS_CONTENT["settings-discord"]).toBe("Settings");
-    expect(WINDOWS_CONTENT["help-about"]).toBe("AboutTab");
-    expect(WINDOWS_CONTENT["help-changelog"]).toBe("AboutTab");
+  it("chaque section a SON wrapper (clé unique) ; Logs garde la console, la visite reste un recouvrement", () => {
+    expect(WINDOWS_CONTENT["encoding-presets"]).toBe("EncodingPresetsWindow");
+    expect(WINDOWS_CONTENT["encoding-audio"]).toBe("EncodingAudioWindow");
+    expect(WINDOWS_CONTENT["renaming-format-team"]).toBe("RenamingFormatTeamWindow");
+    expect(WINDOWS_CONTENT["stats-files"]).toBe("StatsFilesWindow");
+    expect(WINDOWS_CONTENT["settings-discord"]).toBe("SettingsDiscordWindow");
+    expect(WINDOWS_CONTENT["help-about"]).toBe("HelpAboutWindow");
+    expect(WINDOWS_CONTENT["help-changelog"]).toBe("HelpChangelogWindow");
     expect(WINDOWS_CONTENT.logs).toBe("LogConsole");
+    expect(WINDOWS_CONTENT["help-tour"]).toBe("tour");
+    const keys = Object.values(WINDOWS_CONTENT).filter((k) => k !== "tour");
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it("help-tour n'est pas une fenêtre : recouvrement, openWindow ne le monte jamais", () => {
@@ -163,7 +167,7 @@ describe("windowsModel — ids, métadonnées, contenu", () => {
     ]);
   });
 
-  it("ancre par défaut : le journal des modifications descend dans la page À propos", () => {
+  it("ancre par défaut : le journal des modifications surligne son titre (le Journal est sa propre fenêtre)", () => {
     expect(WINDOW_DEFAULT_ANCHOR["help-changelog"]).toBe("Journal des modifications");
     expect(resolveAnchor({ id: "help-changelog" })).toBe("Journal des modifications");
     expect(resolveAnchor({ id: "help-changelog", anchor: "Mises à jour" })).toBe("Mises à jour");

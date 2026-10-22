@@ -80,15 +80,3 @@ describe("index de recherche — aucune ancre orpheline", () => {
     }
   });
 });
-
-describe("navigation — onglets déclarés dans les écrans = NAV_ALLOWED", () => {
-  const declared = (file: string) =>
-    [...source(file).matchAll(/\{\s*id:\s*"(\w+)"\s*,\s*label:/g)].map((m) => m[1]).sort();
-
-  it("Renommage", () => {
-    expect(declared("RenamingSettings.svelte")).toEqual([...NAV_ALLOWED.renaming].sort());
-  });
-  it("Encodage", () => {
-    expect(declared("EncodingSettings.svelte")).toEqual([...NAV_ALLOWED.encoding].sort());
-  });
-});

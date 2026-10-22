@@ -1,6 +1,6 @@
 // botGuard.ts — garde « modifications du bot Discord non sauvegardées » (Paramètres › Discord › Connexion).
 // Pur (aucune dépendance Svelte / Tauri) : la confirmation est injectée, donc testable seul.
-// Utilisée par Settings.svelte pour le changement d'onglet / de sous-onglet ET, via la garde de fenêtre
+// Utilisée par SettingsDiscordWindow.svelte pour le changement de vue ET, via la garde de fenêtre
 // (windows.registerGuard), pour ×, Échap, menus, palette et raccourcis qui fermeraient ou remonteraient la page.
 
 export interface BotGuardState {

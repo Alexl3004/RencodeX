@@ -179,13 +179,14 @@ RencodeX/
 │   ├── routes/                   # +layout.svelte/.ts · +page.svelte (shell : Accueil + fenêtres d'outils, barre de menus)
 │   ├── ui/                       # Composants (alias $components)
 │   │   ├── TopBar · FileToolbar · FileTable · ProgressStrip · FilesSummary · OutputDirPicker
-│   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle
+│   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle (Logs uniquement)
+│   │   ├── windows/   un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody · SaveBar
 │   │   ├── Log/LogConsole · menus/FileContextMenu · popovers/LangSelector · fileTable/*
 │   │   ├── modals/    FileInfoModal · FileFfmpegModal · FileLangModal · FileRenameModal · ThumbnailModal
 │   │   ├── encoding/  Presets · Video · Audio · Container · Subtitles · Languages · DefaultAudio · DefaultSubs · PresetCompare
 │   │   ├── renaming/  Tags · LangTags · Template · Format · Team · Groups(Exclusions/Sources) · Preview
 │   │   ├── dashboard/ Encodage · Extraction · Historique · Fichiers · CompressionChart
-│   │   └── setting/   Apparence (thème, taille, couleurs d'état, animations) · Notifications · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Transfert  (« À propos » : fenêtre du menu Aide, `AboutTab`)
+│   │   └── setting/   Apparence (thème, taille, couleurs d'état, animations) · Notifications · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Transfert  (Aide : « À propos » = `AboutTab`, « Journal des modifications » = `Changelog`)
 │   └── lib/
 │       ├── actions/draggable.ts   # Modales déplaçables / redimensionnables
 │       ├── fileTable/             # Logique pure testée : sortFilter · selection · columns · langs · statusView · queueOrder · rowDrag · fileDrop

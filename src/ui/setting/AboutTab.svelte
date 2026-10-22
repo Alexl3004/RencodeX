@@ -6,17 +6,12 @@
     CircleCheck,
     CircleArrowUp,
     AlertTriangle,
-    ChevronDown,
   } from "@lucide/svelte";
   import { about } from "$lib/stores/app/about.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { changelog } from "$lib/stores/app/changelog.svelte";
-  import { marked } from "marked";
-  import DOMPurify from "dompurify";
 
   onMount(async () => {
     await about.init();
-    changelog.loadAll();
     // Ouverture de l'onglet : on vérifie si rien n'a encore été fait (ou si la
     // vérification du démarrage a échoué, ex. hors-ligne). Une mise à jour déjà
     // détectée au démarrage est conservée et affichée telle quelle.
@@ -56,9 +51,6 @@
 
   const published = $derived(formatPublished(about.publishedAt));
 
-  // Les notes viennent du réseau : toujours nettoyées par DOMPurify avant affichage.
-  const renderNotes = (md: string) =>
-    DOMPurify.sanitize(marked.parse(md, { async: false }) as string);
 </script>
 
 <section class="content-section" data-anchor-root>
@@ -204,57 +196,6 @@
         </button>
       {/if}
     </div>
-  </div>
-
-  <!-- ── Journal des modifications ─────────────────────────────────────────── -->
-  <div class="card">
-    <div class="card-head">
-      <span class="section-label">Journal des modifications</span>
-    </div>
-
-    {#if changelog.listLoading}
-      <span class="status--muted history-state">
-        <RefreshCw class="w-3.5 h-3.5 spin" aria-hidden="true" />
-        Chargement…
-      </span>
-    {:else if changelog.listError}
-      <span class="status--error history-state">
-        <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        {changelog.listError}
-      </span>
-      <div class="actions">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          onclick={() => changelog.loadAll(true)}
-        >
-          <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
-          Réessayer
-        </button>
-      </div>
-    {:else if changelog.releases.length === 0}
-      <span class="status--muted history-state"
-        >Aucune note de version publiée.</span
-      >
-    {:else}
-      <div class="releases">
-        {#each changelog.releases as r (r.version)}
-          {@const date = formatPublished(r.published_at)}
-          <details class="release" open={r.version === about.version}>
-            <summary>
-              <span class="rel-ver">v{r.version}</span>
-              {#if r.version === about.version}<span class="rel-current"
-                  >installée</span
-                >{/if}
-              {#if date}<span class="rel-date">{date}</span>{/if}
-              <ChevronDown class="chev w-3.5 h-3.5" aria-hidden="true" />
-            </summary>
-            <!-- Contenu nettoyé par DOMPurify -->
-            <div class="rel-body">{@html renderNotes(r.body)}</div>
-          </details>
-        {/each}
-      </div>
-    {/if}
   </div>
 </section>
 
@@ -430,107 +371,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-  }
-
-  .history-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--fs-sm);
-    line-height: 1.5;
-  }
-  .history-state.status--error {
-    color: var(--color-danger);
-  }
-
-  .releases {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .release {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-  }
-  .release summary {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    padding: 8px 12px;
-    text-align: left;
-    cursor: pointer;
-    list-style: none;
-    user-select: none;
-  }
-  .release summary::-webkit-details-marker {
-    display: none;
-  }
-  .release summary:hover {
-    background: var(--color-panel);
-  }
-  .release summary:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: -2px;
-  }
-  .release summary :global(.chev) {
-    color: var(--color-subtext);
-    transition: transform calc(0.12s * var(--motion-scale, 1)) ease;
-    flex-shrink: 0;
-  }
-  .release[open] summary :global(.chev) {
-    transform: rotate(180deg);
-  }
-  .rel-ver {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--color-text);
-  }
-  .rel-current {
-    font-size: var(--fs-xs);
-    padding: 1px 7px;
-    border-radius: var(--r-ctl);
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
-  .rel-date {
-    margin-left: auto;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-
-  .rel-body {
-    padding: 4px 14px 12px;
-    font-size: var(--fs-sm);
-    line-height: 1.55;
-    color: var(--color-text);
-    border-top: 1px solid var(--color-border);
-  }
-  .rel-body :global(p) {
-    margin: 6px 0;
-  }
-  .rel-body :global(h1),
-  .rel-body :global(h2),
-  .rel-body :global(h3) {
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    margin: 10px 0 4px;
-  }
-  .rel-body :global(ul) {
-    margin: 4px 0;
-    padding-left: 18px;
-    list-style: disc;
-  }
-  .rel-body :global(a) {
-    color: var(--color-accent);
-    text-decoration: underline;
-  }
-  .rel-body :global(code) {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
   }
 
   :global(.spin) {

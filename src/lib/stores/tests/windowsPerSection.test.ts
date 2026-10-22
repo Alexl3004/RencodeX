@@ -34,26 +34,28 @@ describe("WindowId — un par section", () => {
     expect([...WINDOW_IDS].sort()).toEqual([...EXPECTED_IDS].sort());
   });
 
-  it("chaque WindowId est mappé dans WINDOWS_CONTENT sur une clé de composant connue", () => {
-    const known: WindowContentKey[] = ["EncodingSettings", "RenamingSettings", "Dashboard", "Settings", "LogConsole", "AboutTab", "tour"];
-    for (const id of WINDOW_IDS) expect(known, id).toContain(WINDOWS_CONTENT[id]);
+  it("chaque WindowId est mappé dans WINDOWS_CONTENT sur un wrapper, « logs » (LogConsole) ou « tour » (recouvrement)", () => {
+    const known: WindowContentKey[] = ["LogConsole", "tour"];
+    for (const id of WINDOW_IDS) {
+      const k = WINDOWS_CONTENT[id];
+      expect(known.includes(k) || /Window$/.test(k), id).toBe(true);
+    }
   });
 
-  it("AppWindow résout chaque clé de contenu en un composant existant (importé), sans wrapper", () => {
+  it("AppWindow résout chaque clé de contenu en un composant importé (le détail wrapper par wrapper : windowsComponents.test.ts)", () => {
     const app = code(src("/ui/AppWindow.svelte"));
     const keys = new Set(Object.values(WINDOWS_CONTENT).filter((k) => k !== "tour"));
     for (const k of keys) {
-      expect(app, `import de ${k}`).toMatch(new RegExp(`import ${k} from "\\$components/[^"]+/${k === "LogConsole" ? "LogConsole" : k}\\.svelte"`));
+      expect(app, `import de ${k}`).toMatch(new RegExp(`import ${k} from "\\$components/[^"]+/${k}\\.svelte"`));
       expect(app, `${k} dans COMPONENTS`).toMatch(new RegExp(`COMPONENTS[^=]*=\\s*\\{[^}]*\\b${k}\\b`));
     }
     expect(app).toContain("WINDOWS_CONTENT[id]");
   });
 
-  it("les composants de groupe existent toujours (prompt 2) et aucun wrapper n'a été créé", () => {
+  it("les coquilles à barre latérale (EncodingSettings, RenamingSettings, Dashboard, Settings) n'existent plus", () => {
     for (const f of ["/ui/encoding/EncodingSettings.svelte", "/ui/renaming/RenamingSettings.svelte", "/ui/setting/Settings.svelte", "/ui/dashboard/Dashboard.svelte"]) {
-      expect(Object.keys(raw).some((p) => p.endsWith(f)), f).toBe(true);
+      expect(Object.keys(raw).some((p) => p.endsWith(f)), f).toBe(false);
     }
-    expect(Object.keys(raw).filter((p) => /Window\.svelte$/.test(p) && !p.endsWith("/AppWindow.svelte") && !p.endsWith("/WindowControls.svelte"))).toEqual([]);
   });
 });
 
@@ -109,9 +111,10 @@ describe("aucun id multi-section ne subsiste", () => {
     }
   });
 
-  it("le pont navMemory n'existe que dans AppWindow (transitoire) : lui seul écrit les onglets internes", () => {
+  it("plus aucun pont navMemory : aucun fichier n'écrit un onglet interne (`navMemory[clé] = …`), AppWindow n'y touche plus", () => {
     const writers = Object.entries(raw).filter(([p, s]) => /navMemory\[[^\]]+\]\s*=/.test(code(s)) && !p.includes("/tests/")).map(([p]) => p);
-    expect(writers.map((p) => p.replace(/^.*\/src/, ""))).toEqual(["/ui/AppWindow.svelte"]);
+    expect(writers).toEqual([]);
+    expect(code(src("/ui/AppWindow.svelte"))).not.toMatch(/navMemory|SECTION_TAB/);
   });
 });
 
@@ -123,7 +126,7 @@ describe("palette = destinations par section", () => {
     expect(bySection.sort()).toEqual([...WINDOW_IDS].sort());
   });
 
-  it("chaque ligne d'un index pointe la fenêtre de SA section, cohérente avec le pont", () => {
+  it("chaque ligne d'un index pointe la fenêtre de SA section, cohérente avec SECTION_TAB (table transitoire, utilisée par la recherche 2b)", () => {
     for (const e of ENCODING_INDEX) expect(e.window, e.label).toBe(ENCODING_WINDOW[e.tab]);
     for (const e of RENAMING_INDEX) expect(e.window, e.label).toBe(RENAMING_WINDOW[e.tab]);
     for (const e of SETTINGS_INDEX) expect(e.window, e.label).toBe(SETTINGS_WINDOW[e.tab]);
