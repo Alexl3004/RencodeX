@@ -8,9 +8,10 @@
   import Num from "./Num.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { windows } from "$lib/stores/app/windows.svelte";
+  import { logsButtonView } from "$lib/stores/app/logsModel";
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
 
-  const count = $derived(encoder.logs.filter((e) => e.level === "error" || e.level === "warn").length);
+  const view = $derived(logsButtonView(encoder.logs));
   const active = $derived(windows.isOpen("logs"));
 
   function toggle() {
@@ -25,13 +26,13 @@
   class="logs-btn"
   data-tour="tab-logs"
   aria-pressed={active}
-  aria-label={count > 0 ? `Logs, ${count} alertes` : "Logs"}
+  aria-label={view.ariaLabel}
   title={withShortcut("Logs", "goto-logs")}
   onclick={toggle}
 >
   <Terminal class="logs-icon" aria-hidden="true" />
   <span class="logs-label">Logs</span>
-  {#if count > 0}<span class="logs-badge" aria-hidden="true"><Num value={count} /></span>{/if}
+  {#if view.showBadge}<span class="logs-badge" aria-hidden="true"><Num value={view.count} /></span>{/if}
 </Button>
 
 <style>
