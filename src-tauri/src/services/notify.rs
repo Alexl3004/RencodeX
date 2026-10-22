@@ -105,7 +105,9 @@ pub async fn discord_notify_error(token: &str, channel_id: &str, file_name: &str
     send_discord_message(token, channel_id, &payload).await;
 }
 
-/// Fin d'un fichier. Champs : `file`, `size`, `gain`, `duration`, `crf`, `preset`.
+/// Fin d'un fichier. Champs : `file`, `size`, `gain`, `duration`, `crf`, `preset`, `codec`.
+///
+/// `video_codec` : `hevc` | `h264`, ou `copy` si la vidéo a été copiée sans ré-encodage.
 pub async fn discord_notify_file_done(
     token: &str,
     channel_id: &str,
@@ -115,11 +117,12 @@ pub async fn discord_notify_file_done(
     duration_secs: f64,
     crf: u32,
     preset: &str,
+    video_codec: &str,
     enabled_fields: &[String],
     custom_note: &str,
 ) {
     if !configured(token, channel_id) { return; }
-    let info = FileDoneInfo { file_name, original_mb, encoded_mb, duration_secs, crf, preset };
+    let info = FileDoneInfo { file_name, original_mb, encoded_mb, duration_secs, crf, preset, video_codec };
     send_discord_message(token, channel_id, &build_file_done(&info, enabled_fields, custom_note)).await;
 }
 

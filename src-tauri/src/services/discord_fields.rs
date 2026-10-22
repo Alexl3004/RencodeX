@@ -52,6 +52,7 @@ const FILE_DONE: &[FieldDef] = &[
     def("duration", "Durée d'encodage",  true),
     def("crf",      "CRF",               false),
     def("preset",   "Preset",            false),
+    def("codec",    "Codec vidéo",       false),
 ];
 
 const ERROR: &[FieldDef] = &[

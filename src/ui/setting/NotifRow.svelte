@@ -46,6 +46,7 @@
       "{duration}",
       "{crf}",
       "{preset}",
+      "{codec}",
     ],
     error: ["{file}", "{error}"],
     progress: [
@@ -56,6 +57,12 @@
       "{speed}",
       "{remaining}",
     ],
+  };
+
+  /** Précisions affichées au survol d'une puce (clé : `notifType.fieldId`). */
+  const FIELD_HINTS: Record<string, string> = {
+    "file_done.codec":
+      "Codec vidéo de sortie : H265 (HEVC) ou H264 ; « Copie » si la vidéo n'est pas ré-encodée. Variable de note : {codec}.",
   };
 
   let {
@@ -263,6 +270,7 @@
             class:field-chip--on={enabled}
             aria-pressed={enabled}
             aria-label={field.label}
+            title={FIELD_HINTS[`${row.notifType}.${field.id}`]}
             onclick={() => onToggleField(row.notifType, field.id)}
           >
             {#if enabled}

@@ -28,6 +28,10 @@ mod tests_default_sub;
 #[path = "tests_disk_space.rs"]
 mod tests_disk_space;
 
+// Champ `codec` de la notif Discord « fichier terminé » : fonctions pures, aucun global.
+#[path = "tests_discord_file_done_codec.rs"]
+mod tests_discord_file_done_codec;
+
 // Garde-fous anti-perte de données de `start_encoding` (collisions de sortie
 // + suppression du fichier partiel) : fonctions pures, aucun global.
 #[path = "tests_output_guards.rs"]

@@ -79,13 +79,15 @@ pub async fn send_discord_file_done_notification(
     duration_secs: f64,
     crf: u32,
     preset: String,
+    video_codec: Option<String>,
 ) -> Result<(), String> {
     let (token, chan) = resolve_discord_creds(bot_token, log_channel_id)?;
     let cfg = load_config();
+    let video_codec = video_codec.unwrap_or_else(|| "hevc".to_string());
     discord_notify_file_done(
         &token, &chan, &file_name,
         original_mb, encoded_mb, duration_secs,
-        crf, &preset, &fields_for(&cfg, "file_done"), &note_for(&cfg, "file_done"),
+        crf, &preset, &video_codec, &fields_for(&cfg, "file_done"), &note_for(&cfg, "file_done"),
     ).await;
     Ok(())
 }
