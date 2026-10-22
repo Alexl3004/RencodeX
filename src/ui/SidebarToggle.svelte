@@ -6,7 +6,6 @@
 <script lang="ts">
   import { PanelLeftClose, PanelLeftOpen } from "@lucide/svelte";
   import { sidebar } from "$lib/stores/app/sidebar.svelte";
-  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
 </script>
 
@@ -15,7 +14,7 @@
     type="button"
     class="sb-toggle"
     onclick={() => sidebar.toggle()}
-    title={withShortcut(sidebar.collapsed ? "Déplier le menu" : "Réduire le menu (icônes seules)", "toggle-sidebar")}
+    title={sidebar.collapsed ? "Déplier le menu" : "Réduire le menu (icônes seules)"}
     aria-label={sidebar.collapsed ? "Déplier le menu latéral" : "Réduire le menu latéral"}
     aria-pressed={sidebar.collapsed}
   >

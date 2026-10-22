@@ -78,7 +78,7 @@
     { label: "Sous-titres", val: String(encoder.subExtractFormat) },
   ]);
   function openEncodingTab() {
-    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "goto-tab-2" }));
+    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "open-encoding" }));
   }
 
   /** Libellé du préréglage fixe, utilisé quand un mode automatique ne trouve aucune correspondance. */

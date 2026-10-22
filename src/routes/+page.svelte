@@ -17,7 +17,6 @@
   import AppWindow from "$components/AppWindow.svelte";
   import ExtractionDrawer from "$components/extraction/ExtractionDrawer.svelte";
   import { windows } from "$lib/stores/app/windows.svelte";
-  import { isWindowId } from "$lib/stores/app/windowsModel";
   import { stats } from "$lib/stores/app/stats.svelte";
   import { saveNavMemory } from "$lib/stores/app/nav.svelte";
   import { showMainWindow } from "$lib/window";
@@ -60,7 +59,9 @@
     target?.focus();
   }
   function onZoneKeys(e: KeyboardEvent) {
-    if (activeTab !== "home" || e.defaultPrevented) return;
+    // Ces zones sont celles de l'Accueil : suspendues tant qu'une fenêtre d'outil est ouverte (comme les
+    // raccourcis de fichier de ShortcutManager). Échap n'agit que depuis l'inspecteur.
+    if (windows.anyOpen || e.defaultPrevented) return;
     if (e.key === "F6" && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       focusZone(nextZone(zoneOf(document.activeElement), e.shiftKey));
@@ -71,22 +72,6 @@
       focusZone("table"); // sans toucher à la sélection
     }
   }
-
-  // ── Adaptateur de compatibilité (lot 1) ───────────────────────────────────
-  // Il n'y a plus d'onglets : l'Accueil est toujours affiché et un outil s'ouvre en fenêtre. ShortcutManager,
-  // le menu contextuel global et les gardes « Accueil » parlent encore en onglets (`activeTab`, `Ctrl+1..6`) :
-  // cet objet traduit. `activeTab` vaut « home » tant qu'aucune fenêtre n'est ouverte, sinon l'id de la
-  // fenêtre → les raccourcis propres à la table (Suppr, Retour arrière, Ctrl+A, F2…) sont suspendus
-  // pendant qu'une fenêtre est ouverte. Supprimé au lot 2 (raccourcis dédiés).
-  const topbar = {
-    TABS: [{ id: "home" }, { id: "encoding" }, { id: "renaming" }, { id: "stats" }, { id: "logs" }, { id: "settings" }],
-    get activeTab(): string { return windows.current?.id ?? "home"; },
-    set activeTab(id: string) {
-      if (id === "home") windows.close();
-      else if (isWindowId(id)) windows.open({ id });
-    },
-  };
-  let activeTab = $derived(topbar.activeTab);
 
   onMount(async () => {
   try {
@@ -116,10 +101,10 @@
   <TopBar />
 
   <!--
-    ── Étape 2 : ShortcutManager ──────────────────────────────────────────
-    Composant invisible. Reçoit l'adaptateur `topbar` (voir plus haut) pour ouvrir / fermer les fenêtres.
+    ── ShortcutManager ────────────────────────────────────────────────────
+    Composant invisible : raccourcis globaux, lit `windows` (ouvrir une fenêtre, suspendre les raccourcis de fichier).
   -->
-  <ShortcutManager {topbar} />
+  <ShortcutManager />
 
   <!-- Corps : contenu -->
   <div class="body-row">

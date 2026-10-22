@@ -12,6 +12,7 @@
   import { onMount } from "svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { appLog } from "$lib/stores/app/appLog";
+  import { windows } from "$lib/stores/app/windows.svelte";
   import { isEditableTarget } from "$lib/nativeGuard";
   import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
   import ShortcutKbd from "$components/ShortcutKbd.svelte";
@@ -32,13 +33,14 @@
   const readOnly = $derived(!!editable && ("readOnly" in editable ? editable.readOnly : false));
   const hasSelection = $derived(!!menu?.selection);
 
-  const TABS: { n: number; label: string; icon: typeof House }[] = [
-    { n: 1, label: "Accueil",      icon: House },
-    { n: 2, label: "Encodage",     icon: SlidersHorizontal },
-    { n: 3, label: "Nommage",      icon: Tag },
-    { n: 4, label: "Statistiques", icon: ChartColumn },
-    { n: 5, label: "Logs",         icon: ScrollText },
-    { n: 6, label: "Paramètres",   icon: Settings },
+  // « Accueil » = fermer la fenêtre d'outil ouverte (l'Accueil est toujours affiché derrière) : sans raccourci.
+  const TABS: { id: ShortcutId | "home"; label: string; icon: typeof House }[] = [
+    { id: "home",          label: "Accueil",      icon: House },
+    { id: "open-encoding", label: "Encodage",     icon: SlidersHorizontal },
+    { id: "open-renaming", label: "Nommage",      icon: Tag },
+    { id: "open-stats",    label: "Statistiques", icon: ChartColumn },
+    { id: "goto-logs",     label: "Logs",         icon: ScrollText },
+    { id: "goto-settings", label: "Paramètres",   icon: Settings },
   ];
 
   const busy = $derived(encoder.encoding || encoder.extractingSubs);
@@ -115,7 +117,10 @@
     close();
     window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
   }
-  function gotoTab(n: number) { run(`goto-tab-${n}` as ShortcutId); }
+  function goto(id: ShortcutId | "home") {
+    if (id === "home") { close(); void windows.requestClose(); }
+    else run(id);
+  }
 
   const hasFiles = $derived(encoder.files.length > 0);
 </script>
@@ -192,10 +197,11 @@
     {/if}
 
     {#snippet fly()}
-      {#each TABS as t (t.n)}
+      {#each TABS as t (t.id)}
         {@const Icon = t.icon}
-        <MenuItem onclick={() => gotoTab(t.n)}>
-          <Icon class="w-3.5 h-3.5 shrink-0" /> {t.label} <ShortcutKbd id={`goto-tab-${t.n}` as ShortcutId} />
+        <MenuItem onclick={() => goto(t.id)}>
+          <Icon class="w-3.5 h-3.5 shrink-0" /> {t.label}
+          {#if t.id !== "home"}<ShortcutKbd id={t.id} />{/if}
         </MenuItem>
       {/each}
     {/snippet}

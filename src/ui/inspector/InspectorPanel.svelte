@@ -53,7 +53,7 @@
   const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
 
   // Ctrl+Tab / Ctrl+Maj+Tab : onglet suivant / précédent, seulement quand le focus est DANS l'inspecteur
-  // (les onglets principaux de l'app sont sur Ctrl+1…6 : aucun conflit).
+  // (les fenêtres d'outils sont sur Ctrl+Maj+E / N / S : aucun conflit).
   let asideEl = $state<HTMLElement | null>(null);
   function onKeydown(e: KeyboardEvent) {
     if (e.key !== "Tab" || !e.ctrlKey || e.altKey || !hasTargets) return;

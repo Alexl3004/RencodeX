@@ -2,13 +2,17 @@
 // Source de vérité des raccourcis clavier configurables.
 // Lecture : ShortcutManager · Écriture : ShortcutsTab.
 
-import { sanitizeShortcutOverrides } from "./configTransfer";
+import {
+  bindingEquals, normKey, normalizeOverrides, parseStoredOverrides,
+  type Binding,
+} from "./shortcutsModel";
 
-export type Binding = { ctrl?: boolean; shift?: boolean; alt?: boolean; key: string };
+// Défini dans shortcutsModel.ts (logique pure) ; ré-exporté ici : les composants importent toujours depuis le store.
+export { bindingEquals };
+export type { Binding };
 
 export type ShortcutId =
   | "command-palette"
-  | "toggle-sidebar"
   | "add-files"
   | "scan-folder"
   | "extract-subs"
@@ -17,14 +21,12 @@ export type ShortcutId =
   | "pause-resume"
   | "cycle-preset"
   | "cycle-output"
+  | "open-encoding"
+  | "open-renaming"
+  | "open-stats"
+  | "open-help"
   | "goto-settings"
   | "goto-logs"
-  | "goto-tab-1"
-  | "goto-tab-2"
-  | "goto-tab-3"
-  | "goto-tab-4"
-  | "goto-tab-5"
-  | "goto-tab-6"
   | "rename-file"
   | "select-all"
   | "deselect-all"
@@ -60,26 +62,25 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "add-files",       group: "Fichiers",   description: "Ajouter des fichiers",                       binding: { ctrl: true, key: "o" } },
   { id: "scan-folder",     group: "Fichiers",   description: "Scanner un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
   { id: "extract-subs",    group: "Fichiers",   description: "Extraire les sous-titres (ouvre le panneau d'extraction)", binding: { ctrl: true, key: "e" } },
-  { id: "focus-search",    group: "Fichiers",   description: "Rechercher / filtrer (champ de l'onglet actif)",  binding: { ctrl: true, key: "f" } },
+  { id: "focus-search",    group: "Fichiers",   description: "Rechercher / filtrer (fenêtre ouverte, sinon liste de fichiers)", binding: { ctrl: true, key: "f" } },
   { id: "delete-selected", group: "Fichiers",   description: "Supprimer le(s) fichier(s) sélectionné(s)", binding: { key: "Delete" } },
   { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },
   { id: "undo",           group: "Fichiers",   description: "Annuler (suppression, pistes, chapitres, session vidée)", binding: { ctrl: true, key: "z" } },
   { id: "redo",           group: "Fichiers",   description: "Rétablir (Ctrl+Y fonctionne aussi)",         binding: { ctrl: true, shift: true, key: "z" } },
   { id: "rename-file",     group: "Fichiers",   description: "Renommer le fichier focalisé (inline)",      binding: { key: "F2" } },
-  { id: "select-all",      group: "Fichiers",   description: "Tout sélectionner (onglet Accueil)",         binding: { ctrl: true, key: "a" } },
+  { id: "select-all",      group: "Fichiers",   description: "Tout sélectionner (liste de fichiers)",        binding: { ctrl: true, key: "a" } },
   { id: "deselect-all",    group: "Fichiers",   description: "Tout désélectionner",                        binding: { ctrl: true, shift: true, key: "a" } },
   { id: "start-encoding",  group: "Encodage",   description: "Lancer l'encodage",                          binding: { ctrl: true, key: "Enter" } },
   { id: "pause-resume",    group: "Encodage",   description: "Pause / Reprendre",                          binding: { key: " " } },
   { id: "cycle-preset",    group: "Encodage",   description: "Changer de préréglage (suivant)",             binding: { ctrl: true, key: "p" } },
   { id: "cycle-output",    group: "Encodage",   description: "Changer de dossier de sortie (suivant)",      binding: { ctrl: true, shift: true, key: "p" } },
+  // Navigation : une seule fenêtre d'outil à la fois (voir windowsModel.ts). Ctrl+1…6 et Ctrl+B n'existent plus.
+  { id: "open-encoding",   group: "Navigation", description: "Ouvrir Encodage",                            binding: { ctrl: true, shift: true, key: "e" } },
+  { id: "open-renaming",   group: "Navigation", description: "Ouvrir Nommage",                             binding: { ctrl: true, shift: true, key: "n" } },
+  { id: "open-stats",      group: "Navigation", description: "Ouvrir Statistiques",                        binding: { ctrl: true, shift: true, key: "s" } },
   { id: "goto-settings",   group: "Navigation", description: "Aller aux Paramètres",                       binding: { ctrl: true, key: "," } },
+  { id: "open-help",       group: "Navigation", description: "Ouvrir l'Aide",                              binding: { key: "F1" } },
   { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
-  { id: "goto-tab-1",      group: "Navigation", description: "Aller à l'onglet Accueil",                   binding: { ctrl: true, key: "1" } },
-  { id: "goto-tab-2",      group: "Navigation", description: "Aller à l'onglet Encodage",                  binding: { ctrl: true, key: "2" } },
-  { id: "goto-tab-3",      group: "Navigation", description: "Aller à l'onglet Nommage",                   binding: { ctrl: true, key: "3" } },
-  { id: "goto-tab-4",      group: "Navigation", description: "Aller à l'onglet Statistiques",              binding: { ctrl: true, key: "4" } },
-  { id: "goto-tab-5",      group: "Navigation", description: "Aller à l'onglet Logs",                      binding: { ctrl: true, key: "5" } },
-  { id: "goto-tab-6",      group: "Navigation", description: "Aller à l'onglet Paramètres",                binding: { ctrl: true, key: "6" } },
   // Actions sur le fichier focalisé de la liste (anciennes touches fixes I / A / R / M).
   { id: "file-info",      group: "Inspecteur", description: "Ouvrir l'onglet Infos",          binding: { key: "i" } },
   { id: "file-thumbnail", group: "Inspecteur", description: "Ouvrir l'onglet Aperçu",          binding: { key: "a" } },
@@ -100,12 +101,9 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-retry",       group: "Sélection clavier (liste de fichiers)", description: "Réessayer le fichier en échec (ou la sélection)",       binding: { shift: true, key: "r" } },
   { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
   { id: "command-palette", group: "Interface",  description: "Palette de commandes",                       binding: { ctrl: true, key: "k" } },
-  { id: "toggle-sidebar",  group: "Interface",  description: "Réduire / déplier le menu latéral",          binding: { ctrl: true, key: "b" } },
 ];
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-
-const normKey = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 
 /**
  * Touche « logique » d'un évènement clavier, indépendante de la disposition.
@@ -118,15 +116,6 @@ export function eventKey(e: KeyboardEvent): string {
   const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   if (m) return m[1];
   return normKey(e.key);
-}
-
-export function bindingEquals(a: Binding, b: Binding): boolean {
-  return (
-    !!a.ctrl === !!b.ctrl &&
-    !!a.shift === !!b.shift &&
-    !!a.alt === !!b.alt &&
-    normKey(a.key) === normKey(b.key)
-  );
 }
 
 const KEY_LABELS: Record<string, string> = {
@@ -152,19 +141,30 @@ export function bindingLabel(b: Binding): string[] {
 
 // ── Store ──────────────────────────────────────────────────────────────────
 
-class ShortcutsStore {
+type StorageLike = Pick<Storage, "getItem" | "setItem">;
+
+const defaultStorage = (): StorageLike | null => (typeof localStorage !== "undefined" ? localStorage : null);
+
+export class ShortcutsStore {
   #overrides = $state<Partial<Record<ShortcutId, Binding>>>({});
+  #storage: StorageLike | null;
 
   /** true pendant qu'un <KeyCapture> écoute : le ShortcutManager doit se taire. */
   capturing = $state(false);
 
-  constructor() {
+  constructor(storage: StorageLike | null = defaultStorage()) {
+    this.#storage = storage;
+    let text: string | null = null;
     try {
-      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
-      if (raw) this.#overrides = JSON.parse(raw);
+      text = storage?.getItem(STORAGE_KEY) ?? null;
     } catch {
-      /* JSON corrompu → defaults */
+      /* stockage indisponible → defaults */
     }
+    // Relecture tolérante : JSON corrompu → defaults ; ids supprimés (goto-tab-*, toggle-sidebar…) ou mal formés
+    // ignorés — jamais d'exception, jamais de raccourci fantôme. Le stockage est alors réécrit nettoyé.
+    const { overrides, dropped } = parseStoredOverrides(text, DEFAULTS);
+    this.#overrides = overrides as Partial<Record<ShortcutId, Binding>>;
+    if (dropped.length > 0) this.#persist();
   }
 
   /** Defaults fusionnés avec les overrides. */
@@ -174,7 +174,7 @@ class ShortcutsStore {
 
   #persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.#overrides));
+      this.#storage?.setItem(STORAGE_KEY, JSON.stringify(this.#overrides));
     } catch {
       /* quota / indisponible : on garde l'état en mémoire */
     }
@@ -192,10 +192,7 @@ class ShortcutsStore {
 
   /** Remplace les raccourcis personnalisés (import de config). Entrées inconnues/invalides ignorées. */
   importOverrides(raw: unknown) {
-    this.#overrides = sanitizeShortcutOverrides(
-      raw,
-      new Set(DEFAULTS.map((d) => d.id)),
-    ) as Partial<Record<ShortcutId, Binding>>;
+    this.#overrides = normalizeOverrides(raw, DEFAULTS).overrides as Partial<Record<ShortcutId, Binding>>;
     this.#persist();
   }
 
@@ -254,7 +251,7 @@ export function shortcutLabel(id: ShortcutId): string | null {
 /**
  * Ajoute le(s) raccourci(s) actuel(s) à un libellé d'infobulle :
  *   withShortcut("Ajouter des fichiers", "add-files") → "Ajouter des fichiers (Ctrl+O)"
- * Plusieurs ids → « (Ctrl+5 / Ctrl+L) » (doublons retirés). Sans raccourci → libellé inchangé.
+ * Plusieurs ids → « (Ctrl+, / Ctrl+L) » (doublons retirés). Sans raccourci → libellé inchangé.
  */
 export function withShortcut(text: string, ...ids: ShortcutId[]): string {
   const labels = [...new Set(ids.map(shortcutLabel).filter((l): l is string => !!l))];

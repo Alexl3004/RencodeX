@@ -57,7 +57,7 @@
       position={initialPosition(width)}
       onclose={() => void windows.requestClose(id)}
     >
-      <div class="window-host" role="region" aria-label={meta.title}>
+      <div class="window-host" role="region" aria-label={meta.title} data-app-window={id}>
         {#key windows.seq}
           {#if id === "encoding"}
             <EncodingSettings />
