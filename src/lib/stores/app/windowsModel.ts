@@ -19,8 +19,12 @@ export interface WindowRequest {
   id: WindowId;
   /** Section à afficher (identifiant de `NAV_ALLOWED`). Inconnue → ignorée (la dernière section mémorisée reste). */
   section?: string;
-  /** Ancre (ligne à retrouver dans la page). Mémorisée seulement : exploitée par la palette (lot 3). */
+  /** Ancre (texte de la ligne à retrouver dans la page) : scroll + surlignage après ouverture (lot 3). Absente → haut de la fenêtre. */
   anchor?: string;
+  /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`), seulement pour Paramètres › Discord. Inconnu → ignoré. */
+  sub?: string;
+  /** La ligne vit dans l'éditeur de préréglage (Encodage › Préréglages) : il doit être ouvert avant le scroll. */
+  editor?: boolean;
 }
 
 export interface WindowsState {
@@ -54,18 +58,36 @@ export function resolveSection(
   return allowed[key].includes(section) ? section : undefined;
 }
 
+/** Sous-onglet Discord demandé s'il est valide (fenêtre Paramètres uniquement), sinon `undefined`. */
+export function resolveSub(
+  id: WindowId,
+  sub: string | undefined,
+  allowed: Record<keyof NavState, readonly string[]> = NAV_ALLOWED,
+): string | undefined {
+  if (id !== "settings" || !sub) return undefined;
+  return allowed.settingsDiscord.includes(sub) ? sub : undefined;
+}
+
 /**
- * Ouvre `req.id` (remplace la fenêtre courante). `shownSection` = section actuellement affichée
- * par la fenêtre de même id, si elle est ouverte : elle sert à décider d'un remontage.
- * Retourne le MÊME objet d'état quand rien ne change.
+ * Ouvre `req.id` (remplace la fenêtre courante). `shownSection` / `shownSub` = section et sous-onglet
+ * Discord actuellement affichés par la fenêtre de même id, si elle est ouverte : ils servent à décider
+ * d'un remontage. Retourne le MÊME objet d'état quand rien ne change.
  */
-export function openWindow(state: WindowsState, req: WindowRequest, shownSection?: string): WindowsState {
+export function openWindow(
+  state: WindowsState,
+  req: WindowRequest,
+  shownSection?: string,
+  shownSub?: string,
+): WindowsState {
   if (!isWindowId(req.id)) return state;
   const section = resolveSection(req.id, req.section);
+  const sub = resolveSub(req.id, req.sub);
   const cur = state.current;
 
   if (cur && cur.id === req.id) {
-    const remount = section !== undefined && section !== shownSection;
+    const remount =
+      (section !== undefined && section !== shownSection) ||
+      (sub !== undefined && sub !== shownSub);
     if (!remount && req.anchor === cur.anchor) return state;
     return {
       current: { id: req.id, section: section ?? cur.section, anchor: req.anchor },

@@ -72,3 +72,26 @@ export function highlight(getRoot: () => HTMLElement | null | undefined, text: s
   }
   revealElement(el);
 }
+
+
+/** Zone de contenu où chercher une ancre (exclut sidebar et champ de recherche) : posée par chaque page. */
+export const ANCHOR_ROOT_SELECTOR = "[data-anchor-root]";
+
+/** Remet en haut tout bloc défilant de la fenêtre (respecte le mouvement réduit / le défilement fluide). */
+export function scrollWindowToTop(host: HTMLElement): void {
+  const behavior: ScrollBehavior = motionMs(1) === 0 ? "auto" : scrollBehavior();
+  for (const el of host.querySelectorAll<HTMLElement>("*")) {
+    if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior });
+  }
+}
+
+/**
+ * Positionne une fenêtre d'outil sur une destination de la palette « Aller à » :
+ *  - `anchor` présent → scroll + surlignage de la ligne (`highlight` : mêmes réglages d'animation que la recherche,
+ *    contenu pas encore chargé → quelques nouvelles tentatives) ;
+ *  - `anchor` absent → haut de la fenêtre.
+ */
+export function goToAnchor(host: HTMLElement, anchor: string | undefined, retries = 8): void {
+  if (!anchor) { scrollWindowToTop(host); return; }
+  highlight(() => host.querySelector<HTMLElement>(ANCHOR_ROOT_SELECTOR), anchor, retries);
+}

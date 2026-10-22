@@ -703,7 +703,7 @@
             </button>
           {/each}
         </nav>
-        <div class="discord-content">
+        <div class="discord-content" data-anchor-root>
           {#if discordSubTab === "bot"}
             <BotTab
               discordEnabled={form.discord_enabled}
@@ -748,7 +748,7 @@
         </div>
       </div>
     {:else}
-      <div class="content-inner">
+      <div class="content-inner" data-anchor-root>
         {#if activeTab === "appearance"}
           <AppearanceTab
             {form}

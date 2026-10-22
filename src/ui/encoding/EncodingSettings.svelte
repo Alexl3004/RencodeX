@@ -104,7 +104,7 @@
       onSelect={goToEntry}
       ariaLabel="Rechercher dans les réglages d'encodage"
     />
-    <div class="content" bind:this={contentEl}>
+    <div class="content" bind:this={contentEl} data-anchor-root>
     {#if activeSection === "presets"}
       <PresetsTab />
     {:else if activeSection === "audio"}

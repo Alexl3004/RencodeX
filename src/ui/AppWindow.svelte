@@ -9,13 +9,17 @@
     - `id`  : la fenêtre est recréée (taille, focus, titre) quand on passe d'un outil à un autre ;
     - `seq` : seul le CONTENU est remonté quand la même fenêtre est rouverte sur une autre section
       (les pages lisent `navMemory` à leur initialisation), sans déplacer la fenêtre.
+
+  Ancres (lot 3) : `windows.pendingAnchor` est consommée ici, une fois le contenu (re)monté ou si la fenêtre
+  était déjà affichée : scroll + surlignage de l'ancre, ou haut de la fenêtre si elle est absente.
 -->
 <script lang="ts">
-  import type { Component } from "svelte";
+  import { tick, type Component } from "svelte";
   import { SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal } from "@lucide/svelte";
   import { Modal } from "$components/base";
   import { windows } from "$lib/stores/app/windows.svelte";
   import { WINDOW_META, type WindowId } from "$lib/stores/app/windowsModel";
+  import { goToAnchor } from "$lib/searchHighlight";
   import EncodingSettings from "$components/encoding/EncodingSettings.svelte";
   import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
   import Dashboard from "$components/dashboard/Dashboard.svelte";
@@ -39,6 +43,23 @@
   }
 
   const cur = $derived(windows.current);
+
+  let hostEl = $state<HTMLElement | null>(null);
+
+  // Une demande d'ancre en attente est appliquée dès que la fenêtre cible et son contenu sont montés.
+  $effect(() => {
+    const p = windows.pendingAnchor;
+    void windows.seq; // un remontage du contenu relance l'application
+    const host = hostEl;
+    if (!p || !host || windows.current?.id !== p.id) return;
+    let cancelled = false;
+    void tick().then(() => {
+      if (cancelled) return;
+      windows.consumeAnchor(p.nonce);
+      goToAnchor(host, p.anchor);
+    });
+    return () => { cancelled = true; };
+  });
 </script>
 
 {#if cur}
@@ -57,7 +78,7 @@
       position={initialPosition(width)}
       onclose={() => void windows.requestClose(id)}
     >
-      <div class="window-host" role="region" aria-label={meta.title} data-app-window={id}>
+      <div class="window-host" role="region" aria-label={meta.title} data-app-window={id} bind:this={hostEl}>
         {#key windows.seq}
           {#if id === "encoding"}
             <EncodingSettings />

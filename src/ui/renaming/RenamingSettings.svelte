@@ -205,7 +205,7 @@
       onSelect={goToEntry}
       ariaLabel="Rechercher dans les réglages de renommage"
     />
-    <div class="content-scroll" bind:this={contentEl}>
+    <div class="content-scroll" bind:this={contentEl} data-anchor-root>
     {#if activeSection === "langtags"}
       <LangTagsTab />
     {:else if activeSection === "template"}

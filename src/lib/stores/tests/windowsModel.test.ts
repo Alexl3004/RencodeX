@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   INITIAL_WINDOWS_STATE, MENUS, WINDOW_IDS, WINDOW_META, WINDOW_NAV_KEY,
-  anyOpen, closeWindow, isOpen, isWindowId, openWindow, resolveSection,
+  anyOpen, closeWindow, isOpen, isWindowId, openWindow, resolveSection, resolveSub,
   type WindowsState,
 } from "../app/windowsModel";
 import { NAV_ALLOWED } from "../app/navModel";
@@ -181,5 +181,34 @@ describe("windowsModel — menus", () => {
 
   it("les cibles de la visite guidée (data-tour) sont conservées jusqu'au lot 6", () => {
     expect(MENUS.filter((m) => m.dataTour).map((m) => m.dataTour)).toEqual(["tab-encoding", "tab-renaming", "tab-stats", "settings"]);
+  });
+});
+
+describe("windowsModel — sous-onglet Discord et ancres (lot 3)", () => {
+  it("resolveSub : valide seulement pour Paramètres et un sous-onglet connu", () => {
+    expect(resolveSub("settings", "notifs")).toBe("notifs");
+    expect(resolveSub("settings", "bot")).toBe("bot");
+    expect(resolveSub("settings", "nope")).toBeUndefined();
+    expect(resolveSub("settings", undefined)).toBeUndefined();
+    expect(resolveSub("encoding", "bot")).toBeUndefined();
+  });
+
+  it("même section, autre sous-onglet : le contenu est remonté", () => {
+    const a = openWindow(S0, { id: "settings", section: "discord", sub: "bot" });
+    const b = openWindow(a, { id: "settings", section: "discord", sub: "notifs" }, "discord", "bot");
+    expect(b).not.toBe(a);
+    expect(b.seq).toBe(a.seq + 1);
+  });
+
+  it("même section, même sous-onglet : pas de remontage (l'ancre suffit)", () => {
+    const a = openWindow(S0, { id: "settings", section: "discord", sub: "notifs" });
+    const b = openWindow(a, { id: "settings", section: "discord", sub: "notifs", anchor: "Erreur" }, "discord", "notifs");
+    expect(b.seq).toBe(a.seq);
+    expect(b.current?.anchor).toBe("Erreur");
+  });
+
+  it("un sous-onglet inconnu est ignoré", () => {
+    const a = openWindow(S0, { id: "settings", section: "discord" });
+    expect(openWindow(a, { id: "settings", section: "discord", sub: "nope" }, "discord", "bot")).toBe(a);
   });
 });

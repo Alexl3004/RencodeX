@@ -4,11 +4,17 @@
   avec leur raccourci actuel. Exécution via l'évènement `app:run-shortcut` : mêmes gardes
   métier que le clavier (pas de « Vider la session » pendant un encodage, etc.).
   Les actions propres à la ligne focalisée (touches I, A, F…) n'y figurent pas.
+
+  « Aller à » (lot 3) : dès qu'une requête est saisie, les destinations (fenêtre, section, réglage — voir
+  paletteModel.ts) suivent les actions, avec leur fil d'Ariane sous le libellé. Les choisir ouvre la fenêtre
+  et positionne l'ancre (windows.open). Requête vide : actions seules, comme avant.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { Search } from "@lucide/svelte";
   import { shortcutsStore, bindingLabel, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { windows } from "$lib/stores/app/windows.svelte";
+  import { mergePaletteItems, searchNav, type PaletteItem } from "$lib/stores/app/paletteModel";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -34,7 +40,7 @@
   let inputEl: HTMLInputElement | undefined = $state();
   let listEl: HTMLUListElement | undefined = $state();
 
-  const results = $derived.by<Cmd[]>(() => {
+  const actions = $derived.by<Cmd[]>(() => {
     const tokens = norm(query).split(/\s+/).filter(Boolean);
     if (tokens.length === 0) return all;
     return all
@@ -42,13 +48,19 @@
       .sort((a, b) => a.hay.indexOf(tokens[0]) - b.hay.indexOf(tokens[0]));
   });
 
+  /** Actions d'abord, puis destinations « Aller à » (aucune si la requête est vide). */
+  const results = $derived<PaletteItem<Cmd>[]>(mergePaletteItems(actions, searchNav(query)));
+
+  const rowId = (it: PaletteItem<Cmd>, i: number) => (it.kind === "action" ? `cp-${it.action.id}` : `cp-nav-${i}`);
+
   $effect(() => { void results; active = 0; });
 
-  async function run(c: Cmd | undefined) {
-    if (!c) return;
+  async function run(it: PaletteItem<Cmd> | undefined) {
+    if (!it) return;
     onclose();
     await tick();
-    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: c.id }));
+    if (it.kind === "action") window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: it.action.id }));
+    else windows.open({ ...it.entry.target });
   }
 
   function scrollActive() {
@@ -79,37 +91,47 @@
         role="combobox"
         aria-expanded="true"
         aria-controls="cp-list"
-        aria-activedescendant={results[active] ? `cp-${results[active].id}` : undefined}
-        placeholder="Taper une commande…"
+        aria-activedescendant={results[active] ? rowId(results[active], active) : undefined}
+        placeholder="Taper une commande ou une destination…"
         autocomplete="off"
         spellcheck="false"
       />
     </div>
 
     <ul class="list" id="cp-list" role="listbox" bind:this={listEl}>
-      {#each results as c, i (c.id)}
+      {#each results as it, i (it.kind === "action" ? `a:${it.action.id}` : `n:${i}`)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
-          id={`cp-${c.id}`}
+          id={rowId(it, i)}
           role="option"
           aria-selected={i === active}
           class="row"
+          class:row--nav={it.kind === "nav"}
           class:row--on={i === active}
           onmousemove={() => (active = i)}
-          onclick={() => run(c)}
+          onclick={() => run(it)}
         >
-          <span class="grp">{c.group}</span>
-          <span class="lbl">{c.label}</span>
-          <span class="keys">
-            {#each c.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
-          </span>
+          {#if it.kind === "action"}
+            <span class="grp">{it.action.group}</span>
+            <span class="lbl">{it.action.label}</span>
+            <span class="keys">
+              {#each it.action.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
+            </span>
+          {:else}
+            <span class="grp">Aller à</span>
+            <span class="lbl lbl--nav">
+              <span class="lbl-main">{it.entry.label}</span>
+              <span class="crumb">{it.entry.breadcrumb}</span>
+            </span>
+            <span class="keys"></span>
+          {/if}
         </li>
       {:else}
-        <li class="none">Aucune commande ne correspond.</li>
+        <li class="none">Aucune commande ni destination ne correspond.</li>
       {/each}
     </ul>
 
-    <footer class="foot"><kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>↵</kbd> exécuter · <kbd>Échap</kbd> fermer</footer>
+    <footer class="foot"><kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>↵</kbd> exécuter / ouvrir · <kbd>Échap</kbd> fermer</footer>
   </div>
 </div>
 
@@ -149,9 +171,13 @@
     border-radius: var(--r-ctl); cursor: default;
     font-size: var(--fs-sm); color: var(--color-text);
   }
+  .row--nav { height: 42px; }
   .row--on { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
   .grp { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lbl--nav { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; }
+  .lbl-main, .crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumb { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .keys { display: inline-flex; align-items: center; gap: 2px; }
   .plus { color: var(--color-subtext2); font-size: var(--fs-2xs); }
   kbd {
