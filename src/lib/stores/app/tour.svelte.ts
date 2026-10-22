@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// tour.svelte.ts — visite guidée de l'application (8 bulles), proposée une seule fois après
+// tour.svelte.ts — visite guidée de l'application (9 bulles), proposée une seule fois après
 // l'assistant de premier lancement (« Terminer »). Rejouable depuis Paramètres › FFmpeg.
 //
 // Un utilisateur existant, ou qui a passé l'assistant, ne la voit pas d'office.
@@ -33,6 +33,9 @@ function createTour() {
     visible = false;
   }
 
+  /** Masque la visite sans la marquer comme vue (elle sera reproposée). */
+  function cancel() { visible = false; }
+
   function next() { if (index >= TOUR_STEP_COUNT - 1) close(); else index = clampTourIndex(index + 1); }
   function back() { index = clampTourIndex(index - 1); }
 
@@ -43,7 +46,7 @@ function createTour() {
     get count()   { return TOUR_STEP_COUNT; },
     get isFirst() { return index === 0; },
     get isLast()  { return index >= TOUR_STEP_COUNT - 1; },
-    start, maybeStart, next, back,
+    start, maybeStart, next, back, cancel,
     /** « Passer la visite » ou fin de parcours : ne se rouvre plus tout seul. */
     close,
   };

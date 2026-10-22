@@ -115,6 +115,11 @@ function createWindows() {
     return true;
   }
 
+  /** Ferme toute fenêtre ouverte (via sa garde). `false` si la garde refuse ; rien d'ouvert → `true`. */
+  async function closeAllWindows(): Promise<boolean> {
+    return requestClose();
+  }
+
   function registerGuard(id: WindowId, fn: CloseGuard): void { guards.register(id, fn); }
   function unregisterGuard(id: WindowId, fn?: CloseGuard): void { guards.unregister(id, fn); }
 
@@ -124,7 +129,7 @@ function createWindows() {
     get anyOpen() { return anyOpen(state); },
     get pendingAnchor() { return pending; },
     isOpen: (id: WindowId) => isOpen(state, id),
-    open, close, requestClose, consumeAnchor, registerGuard, unregisterGuard,
+    open, close, requestClose, closeAllWindows, consumeAnchor, registerGuard, unregisterGuard,
   };
 }
 

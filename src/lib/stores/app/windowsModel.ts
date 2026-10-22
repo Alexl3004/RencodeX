@@ -189,7 +189,7 @@ export interface MenuEntry {
 export interface MenuDef {
   id: MenuId;
   label: string;
-  /** Valeur de `data-tour` du déclencheur (la visite guidée pointe encore ces noms jusqu'au lot 6). */
+  /** Valeur de `data-tour` du déclencheur. */
   dataTour?: string;
   entries: MenuEntry[];
 }
@@ -199,7 +199,7 @@ const win = (id: WindowId, section?: string, anchor?: string): MenuAction => ({ 
 // Libellés = ceux de la barre latérale de chaque page (pas de second vocabulaire).
 export const MENUS: readonly MenuDef[] = [
   {
-    id: "encoding", label: "Encodage", dataTour: "tab-encoding",
+    id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
       { label: "Préréglages",  action: win("encoding", "presets") },
       { label: "Audio",        action: win("encoding", "audio") },
@@ -207,7 +207,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "renaming", label: "Nommage", dataTour: "tab-renaming",
+    id: "renaming", label: "Nommage", dataTour: "menu-renaming",
     entries: [
       { label: "Modèle",     action: win("renaming", "template") },
       { label: "Étiquettes", action: win("renaming", "langtags") },
@@ -217,7 +217,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "stats", label: "Statistiques", dataTour: "tab-stats",
+    id: "stats", label: "Statistiques", dataTour: "menu-stats",
     entries: [
       { label: "Encodage",   action: win("stats", "encodage") },
       { label: "Extraction", action: win("stats", "extraction") },
@@ -226,7 +226,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "settings", label: "Paramètres", dataTour: "settings",
+    id: "settings", label: "Paramètres", dataTour: "menu-settings",
     entries: [
       { label: "Apparence",     action: win("settings", "appearance") },
       { label: "Notifications", action: win("settings", "notifications") },
@@ -238,7 +238,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "help", label: "Aide",
+    id: "help", label: "Aide", dataTour: "menu-help",
     entries: [
       { label: "À propos",                action: win("about") },
       { label: "Visite guidée",           action: { kind: "tour" } },

@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // tourModel.ts — logique pure de la visite guidée (testable, sans DOM ni Svelte).
 //
-// La visite pointe des éléments de l'Accueil et de la barre d'onglets via des attributs `data-tour="…"`.
+// La visite pointe des éléments de l'Accueil et de la barre de menus via des attributs `data-tour="…"`.
 // Ce module décrit les étapes et calcule où poser la bulle d'explication par rapport à
 // l'élément visé, sans jamais sortir de la fenêtre.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -36,34 +36,40 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
     text: "Ce bouton se débloque dès qu'un fichier est prêt. Une fois lancé, vous pouvez mettre en pause ou annuler à tout moment.",
   },
   {
-    id: "tab-encoding",
-    target: "tab-encoding",
+    id: "menu-encoding",
+    target: "menu-encoding",
     title: "Encodage : la qualité de vos vidéos",
     text: "Choisissez un préréglage, ou ajustez la vidéo, le son, les sous-titres et les langues conservées. Les réglages s'appliquent aux prochains traitements.",
   },
   {
-    id: "tab-renaming",
-    target: "tab-renaming",
+    id: "menu-renaming",
+    target: "menu-renaming",
     title: "Nommage : des fichiers bien rangés",
     text: "Définissez comment les fichiers terminés sont nommés (modèle, étiquettes de langue, groupe) et vérifiez le résultat dans l'aperçu avant de lancer.",
   },
   {
-    id: "tab-stats",
-    target: "tab-stats",
+    id: "menu-stats",
+    target: "menu-stats",
     title: "Statistiques : le bilan",
     text: "Retrouvez l'historique de vos traitements, l'espace gagné et le détail par fichier, sur 7 jours, 30 jours ou depuis le début.",
   },
   {
-    id: "tab-logs",
-    target: "tab-logs",
+    id: "logs",
+    target: "logs",
     title: "Logs : si quelque chose coince",
     text: "Le journal détaille ce qui se passe en coulisses. Un badge rouge apparaît ici quand une erreur ou un avertissement mérite votre attention.",
   },
   {
-    id: "settings",
-    target: "settings",
+    id: "menu-settings",
+    target: "menu-settings",
     title: "Retrouvez tous les réglages",
     text: "Qualité, noms de fichiers, notifications, Discord… tout se règle ici. Cette visite se rejoue depuis Paramètres › FFmpeg.",
+  },
+  {
+    id: "menu-help",
+    target: "menu-help",
+    title: "Aide et visite guidée",
+    text: "« À propos », le journal des modifications, et la possibilité de relancer cette visite quand vous voulez.",
   },
 ] as const;
 

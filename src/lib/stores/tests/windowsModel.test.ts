@@ -180,8 +180,8 @@ describe("windowsModel — menus", () => {
     for (const m of MENUS) expect(new Set(m.entries.map((e) => e.label)).size).toBe(m.entries.length);
   });
 
-  it("les cibles de la visite guidée (data-tour) sont conservées jusqu'au lot 6", () => {
-    expect(MENUS.filter((m) => m.dataTour).map((m) => m.dataTour)).toEqual(["tab-encoding", "tab-renaming", "tab-stats", "settings"]);
+  it("les cibles de la visite guidée (data-tour) : une valeur menu-* par menu", () => {
+    expect(MENUS.filter((m) => m.dataTour).map((m) => m.dataTour)).toEqual(["menu-encoding", "menu-renaming", "menu-stats", "menu-settings", "menu-help"]);
   });
 });
 

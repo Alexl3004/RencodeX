@@ -8,7 +8,7 @@
   import { ChevronLeft, ChevronRight, X } from "@lucide/svelte";
 
   /** Ramène l'interface sur l'Accueil, où se trouvent les éléments des premières étapes. */
-  let { goHome }: { goHome: () => void } = $props();
+  let { closeAllWindows }: { closeAllWindows: () => Promise<boolean> } = $props();
 
   let bubbleEl = $state<HTMLElement | null>(null);
   let nextBtn  = $state<HTMLButtonElement | null>(null);
@@ -40,7 +40,7 @@
 
   // Au démarrage : retour à l'Accueil.
   $effect(() => {
-    if (tour.visible) untrack(() => goHome());
+    if (tour.visible) untrack(() => { void closeAllWindows().then((ok) => { if (!ok) tour.cancel(); }); });
   });
 
   // À chaque étape : trouve l'élément, le met en évidence, place la bulle.
