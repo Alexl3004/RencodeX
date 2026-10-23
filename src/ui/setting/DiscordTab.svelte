@@ -315,7 +315,7 @@
   /* ── Layout ──────────────────────────────────────────────────────────────── */
 
   .content-section {
-    padding: 24px 28px;
+    padding: var(--win-pad-page, 24px 28px);
     display: flex;
     flex-direction: column;
     gap: 14px;

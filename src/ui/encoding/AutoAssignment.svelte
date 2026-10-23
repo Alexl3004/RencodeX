@@ -36,5 +36,5 @@
 </div>
 
 <style>
-  .assign { display: flex; flex-direction: column; gap: 24px; margin: 0 0 24px; min-width: 0; }
+  .assign { display: flex; flex-direction: column; gap: var(--win-gap, 24px); margin: 0 0 var(--win-gap, 24px); min-width: 0; }
 </style>

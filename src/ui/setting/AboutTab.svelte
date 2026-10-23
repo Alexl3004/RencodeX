@@ -201,7 +201,7 @@
 
 <style>
   .content-section {
-    padding: 28px 32px;
+    padding: var(--win-pad-page, 28px 32px);
     display: flex;
     flex-direction: column;
     gap: 20px;

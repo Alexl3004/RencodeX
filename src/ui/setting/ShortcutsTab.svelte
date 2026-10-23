@@ -157,10 +157,10 @@
 <style>
   /* Mise en page alignée sur les autres pages de réglages */
   .content-section {
-    padding: 28px 32px;
+    padding: var(--win-pad-page, 28px 32px);
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: var(--win-gap, 24px);
   }
   .section-header {
     display: flex;

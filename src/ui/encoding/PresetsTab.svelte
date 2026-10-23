@@ -790,8 +790,8 @@
 </SettingPage>
 
 <style>
-    .editor { display: flex; flex-direction: column; gap: 24px; }
-  .ed-block { display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 52px; }
+    .editor { display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
+  .ed-block { display: flex; flex-direction: column; gap: var(--win-gap, 24px); scroll-margin-top: 52px; }
   .ed-nav {
     position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
     padding: 6px 0; background: var(--color-surface); border-bottom: 1px solid var(--color-border);

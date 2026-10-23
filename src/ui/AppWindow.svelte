@@ -13,13 +13,21 @@
     - `id`  : la fenêtre est recréée (taille, focus, titre) quand on ouvre un autre id ;
     - `seq` : seul le CONTENU est remonté (autre sous-onglet Discord), sans déplacer la fenêtre.
 
+  Taille (auto-size) : la fenêtre est MESURÉE avant d'être affichée (`win-pending` = visibility:hidden), puis affichée
+  directement à sa taille finale (voir `lib/ui/autoSizer.ts` pour l'ordre mesure → apply → reveal, et
+  `lib/ui/windowSizing.ts` pour les bornes). Un redimensionnement manuel devient un override par WindowId
+  (`windowSizes`) qui gagne sur l'auto-size ; « Réinitialiser la taille » le supprime.
+
   Ancres (lot 3) : `windows.pendingAnchor` est consommée ici, une fois le contenu (re)monté ou si la fenêtre
   était déjà affichée : scroll + surlignage de l'ancre, ou haut de la fenêtre si elle est absente.
 -->
 <script lang="ts">
   import { tick, type Component } from "svelte";
-  import { SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info } from "@lucide/svelte";
-  import { Modal } from "$components/base";
+  import { RotateCcw, SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info } from "@lucide/svelte";
+  import { Modal, Button } from "$components/base";
+  import { windowSizes } from "$lib/stores/app/windowSizes.svelte";
+  import { createAutoSizer } from "$lib/ui/autoSizer";
+  import { placeWindow, type Size } from "$lib/ui/windowSizing";
   import { windows } from "$lib/stores/app/windows.svelte";
   import { WINDOWS_CONTENT, WINDOW_META, menuOf, type MenuId, type WindowContentKey, type WindowId } from "$lib/stores/app/windowsModel";
   import { goToAnchor } from "$lib/searchHighlight";
@@ -78,6 +86,86 @@
 
   let hostEl = $state<HTMLElement | null>(null);
 
+  // ── Auto-size : mesure avant affichage, override manuel, reset ──────────────
+  /** Tant que `false`, la fenêtre est masquée (visibility:hidden) : aucune taille intermédiaire n'est jamais visible. */
+  let revealed = $state(false);
+  let pos = $state<{ x: number; y: number }>({ x: 12, y: 48 });
+  let sizer: ReturnType<typeof createAutoSizer> | null = null;
+  /** Fenêtres dont la taille reste celle de `WINDOW_META` (la console Logs a sa propre mise en page pleine hauteur). */
+  const FIXED_SIZE: ReadonlySet<WindowId> = new Set<WindowId>(["logs"]);
+  /** Fenêtres à sous-vues (Discord : Connexion / Notifications) : la taille suit le chargement initial puis ne bouge plus au changement de vue. */
+  const SETTLE_MS: Partial<Record<WindowId, number>> = { "settings-discord": 1000 };
+  /** Délai sans interaction avant que l'auto-size reprenne (croissance seulement). */
+  const IDLE_MS = 800;
+
+  /** Action posée sur l'hôte : crée le dimensionneur de CETTE fenêtre (une instance par `{#key id}`). */
+  function autoSize(node: HTMLElement, id: WindowId) {
+    const modal = node.closest<HTMLElement>(".modal");
+    const meta = WINDOW_META[id];
+    if (!modal || FIXED_SIZE.has(id)) { revealed = true; return; }
+    const vp = () => ({ width: window.innerWidth, height: window.innerHeight });
+    const top = () => (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h")) || 40) + GAP;
+    const scroller = () => node.querySelector<HTMLElement>(".win-scroll");
+
+    const s = createAutoSizer({
+      id,
+      limits: { minWidth: meta.minWidth, minHeight: meta.minHeight, maxWidth: meta.width },
+      overrides: windowSizes.store,
+      viewport: vp,
+      beginMeasure: () => { modal.dataset.winMeasuring = ""; },
+      endMeasure: () => { delete modal.dataset.winMeasuring; },
+      // Contenu non contraint (voir CSS `data-win-measuring`) : la taille du cadre = taille naturelle du contenu.
+      // Le défilement est conservé : basculer overflow le remettrait à zéro.
+      measure: () => {
+        const sc = scroller(); const y = sc?.scrollTop ?? 0;
+        const size = { width: modal.offsetWidth, height: modal.offsetHeight };
+        if (sc) sc.scrollTop = y;
+        return size;
+      },
+      apply: (size: Size) => {
+        modal.style.width = `${size.width}px`;
+        modal.style.height = `${size.height}px`;
+        pos = placeWindow(size, vp(), top());
+      },
+      reveal: () => { revealed = true; },
+    });
+    sizer = s;
+    s.start(); // AVANT le premier paint : mesure → taille → affichage
+
+    // Contenu qui change (chargement asynchrone, vue Discord) ou viewport (2ᵉ écran, zoom) : recalcul — sans effet si override.
+    let raf = 0;
+    const refresh = (force = false) => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => s.refresh({ force })); };
+    const onViewport = () => refresh(true);
+    // Interaction : figé tant que l'utilisateur agit (+ IDLE_MS), puis croissance seulement.
+    let idle = 0;
+    const onInteract = () => { s.freeze(); clearTimeout(idle); idle = window.setTimeout(() => s.thaw(), IDLE_MS); };
+    const INTERACT = ["pointerdown", "keydown", "wheel"] as const;
+    for (const t of INTERACT) modal.addEventListener(t, onInteract, { passive: true });
+    const settle = SETTLE_MS[id];
+    const settleTimer = settle ? window.setTimeout(() => s.stopFollowing(), settle) : 0;
+    const ro = new ResizeObserver(() => refresh());
+    const watch = () => { ro.disconnect(); for (const c of scroller()?.children ?? []) ro.observe(c); };
+    watch();
+    const mo = new MutationObserver(watch);
+    const sc0 = scroller();
+    if (sc0) mo.observe(sc0, { childList: true });
+    window.addEventListener("resize", onViewport);
+    if (import.meta.env.DEV) void import("$lib/dev/windowMetrics").then((m) => m.recordWindow(id, node, modal, vp()));
+
+    return {
+      destroy() {
+        cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect();
+        clearTimeout(idle); clearTimeout(settleTimer);
+        for (const t of INTERACT) modal.removeEventListener(t, onInteract);
+        window.removeEventListener("resize", onViewport);
+        if (sizer === s) sizer = null;
+      },
+    };
+  }
+
+  function onResized(id: WindowId, size: Size) { sizer?.userResized(size); windowSizes.set(id, size); }
+  function resetSize(id: WindowId) { windowSizes.clear(id); sizer?.reset(); }
+
   // Une demande d'ancre en attente est appliquée dès que la fenêtre cible et son contenu sont montés.
   $effect(() => {
     const p = windows.pendingAnchor;
@@ -104,15 +192,23 @@
     <Modal
       modeless
       flush
+      class={revealed ? "" : "win-pending"}
       title={meta.title}
       icon={iconFor(id)}
       {width}
-      height={meta.height}
       resizable={{ minWidth: meta.minWidth, minHeight: meta.minHeight }}
-      position={initialPosition(width)}
+      position={FIXED_SIZE.has(id) ? initialPosition(width) : pos}
+      onresized={(size) => onResized(id, size)}
       onclose={() => void windows.requestClose(id)}
     >
-      <div class="window-host" role="region" aria-label={meta.title} data-app-window={id} bind:this={hostEl}>
+      {#snippet headerActions()}
+        {#if windowSizes.has(id)}
+          <Button variant="ghost" size="sm" title="Réinitialiser la taille" aria-label="Réinitialiser la taille" onclick={() => resetSize(id)}>
+            <RotateCcw class="w-3.5 h-3.5" />
+          </Button>
+        {/if}
+      {/snippet}
+      <div class="window-host" role="region" aria-label={meta.title} data-app-window={id} data-surface="window" bind:this={hostEl} use:autoSize={id}>
         {#key windows.seq}
           {#if Content}
             <Content />
@@ -130,6 +226,13 @@
     min-height: 0;
     display: flex;
   }
+  /* Mesure (le temps d'une lecture, sans paint) : le cadre prend la taille NATURELLE de son contenu. */
+  :global(.modal[data-win-measuring]) { width: max-content !important; height: auto !important; max-width: none !important; max-height: none !important; }
+  :global(.modal[data-win-measuring]) .window-host { flex: 0 0 auto; }
+  :global(.modal[data-win-measuring] .win) { height: auto; overflow: visible; }
+  :global(.modal[data-win-measuring] .win-scroll) { flex: 0 0 auto; overflow: visible; }
+  /* Pas de flash : masquée jusqu'à la première mesure (ne change ni la mise en page ni le focus). */
+  :global(.modal.win-pending) { visibility: hidden; }
   .window-host > :global(*) {
     flex: 1 1 0;
     min-width: 0;

@@ -138,7 +138,7 @@
 </section>
 
 <style>
-  .content-section { padding: 28px 32px; display: flex; flex-direction: column; gap: 16px; }
+  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: 16px; }
   .section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 4px; padding-bottom: 20px; border-bottom: 1px solid var(--color-border); }
   .section-title { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); letter-spacing: -0.02em; margin: 0 0 6px; }
   .section-desc { font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.6; max-width: 380px; margin: 0; }

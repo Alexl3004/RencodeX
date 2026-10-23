@@ -46,7 +46,7 @@
 </section>
 
 <style>
-  .content-section { padding: 28px 32px; display: flex; flex-direction: column; gap: 24px; }
+  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
   .section-header {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
     margin-bottom: 4px; padding-bottom: 20px; border-bottom: 1px solid var(--color-border);

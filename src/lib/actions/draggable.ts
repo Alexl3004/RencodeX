@@ -48,6 +48,8 @@ export interface DraggableOptions {
   ignoreFrom?: string;
   bounds?: HTMLElement;
   resizable?: boolean | ResizableOptions;
+  /** Appelé à la FIN d'un redimensionnement manuel (relâchement de la souris) avec la taille finale en px. */
+  onResizeEnd?: (size: { width: number; height: number }) => void;
 }
 
 const ALL_DIRS: ResizeDir[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
@@ -348,6 +350,8 @@ export function draggable(node: HTMLElement, options: DraggableOptions = {}) {
     if (!resizing) return;
     resizing = false;
     resizeDir = null;
+    const r = node.getBoundingClientRect();
+    opts.onResizeEnd?.({ width: Math.round(r.width), height: Math.round(r.height) });
 
     window.removeEventListener("pointermove", onResizeMove);
     window.removeEventListener("pointerup", onResizeUp);

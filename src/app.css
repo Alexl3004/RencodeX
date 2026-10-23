@@ -107,6 +107,28 @@
   --titlebar-h: 40px;
 }
 
+/* ── Densité compacte des FENÊTRES d'outils (AppWindow pose data-surface="window" sur son hôte) ──
+   Uniquement ces variables : le reste de l'app (Accueil, inspecteur, modales) garde les valeurs par défaut des composants.
+   24→16 : paddings de page · 24→16 : marge entre groupes · SettingRow 48→40. */
+[data-surface="window"] {
+  --win-pad-page: 12px 16px;
+  --win-gap: 16px;
+  --win-head-pb: 8px;
+  --sr-min-h: 40px;
+  --win-search-py: 6px;
+  --win-search-px: 16px;
+  --win-search-in-py: 5px;
+}
+/* Hors-groupes : la barre de titre de la fenêtre porte déjà « Groupe › Section » ; le titre h2 de la page ne fait que le répéter.
+   Il reste dans le DOM et l'arbre d'accessibilité (nom de région, lecteurs d'écran), seulement masqué à l'œil. Les sélecteurs portent
+   un qualificatif d'élément (h2, header, p) pour passer devant les styles scopés de chaque composant (0,2,1 > 0,2,0). */
+[data-surface="window"] h2:is(.section-title, .sp-title, .dp-title, .transfer-page-title) {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+[data-surface="window"] header:is(.section-header, .sp-head, .dp-head, .transfer-page-header) { padding-bottom: var(--win-head-pb); margin-bottom: 0; }
+[data-surface="window"] :is(p, div):is(.section-desc, .sp-desc, .dp-desc, .transfer-page-desc) { font-size: var(--fs-xs); line-height: 1.4; margin-top: 0; }
+/* Scrollbar : déjà fine (3 px visibles, zone de saisie 8 px) partout, et absente tant que rien ne dépasse : rien à ajouter ici. */
+
 /* ── Base ─────────────────────────────────────────────────────────── */
 html, body { background: transparent; }
 body {

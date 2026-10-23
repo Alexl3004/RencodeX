@@ -24,7 +24,7 @@
 
 <style>
   .transfer-wrapper {
-    padding: 28px 32px;
+    padding: var(--win-pad-page, 28px 32px);
     display: flex;
     flex-direction: column;
     gap: 16px;

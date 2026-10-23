@@ -124,7 +124,7 @@
 <style>
   .ss-wrap {
     position: relative;
-    padding: 10px 32px;
+    padding: var(--win-search-py, 10px) var(--win-search-px, 32px);
     border-bottom: 1px solid var(--color-border);
     flex-shrink: 0;
   }
@@ -142,7 +142,7 @@
   }
   .ss-input {
     width: 100%;
-    padding: 7px 30px;
+    padding: var(--win-search-in-py, 7px) 30px;
   }
   .ss-clear {
     position: absolute;
@@ -160,8 +160,8 @@
   .ss-results {
     position: absolute;
     z-index: 30;
-    left: 32px;
-    right: 32px;
+    left: var(--win-search-px, 32px);
+    right: var(--win-search-px, 32px);
     max-width: 420px;
     top: calc(100% - 4px);
     margin: 0;
