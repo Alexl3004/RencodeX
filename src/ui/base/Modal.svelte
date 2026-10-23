@@ -56,6 +56,8 @@
     flush?: boolean;
     /** Sélecteur CSS de l'élément à focaliser à l'ouverture (défaut : premier champ du corps). */
     initialFocus?: string;
+    /** Début d'un redimensionnement manuel. */
+    onresizestart?: () => void;
     /** Fin d'un redimensionnement manuel (taille finale en px). */
     onresized?: (size: { width: number; height: number }) => void;
     /** Boutons d'action à droite de la barre de titre, avant le ×. */
@@ -87,6 +89,7 @@
     dim = false,
     flush = false,
     initialFocus,
+    onresizestart,
     onresized,
     headerActions,
     footer,
@@ -231,6 +234,7 @@
     handle: ".modal-titlebar",
     ignoreFrom: "button, input, select, textarea, a, summary",
     resizable: resizeOpts || undefined,
+    onResizeStart: onresizestart,
     onResizeEnd: onresized,
   }}
 >

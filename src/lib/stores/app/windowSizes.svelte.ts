@@ -7,7 +7,7 @@ function createWindowSizes() {
   const store = createSizeOverrides(typeof localStorage !== "undefined" ? localStorage : null);
   let version = $state(0);
   return {
-    /** Le store pur, passé tel quel à `createAutoSizer`. */
+    /** Le store pur (lecture des overrides au montage de la fenêtre). */
     store,
     /** Réactif : une taille manuelle est-elle mémorisée pour `id` ? (affiche « Réinitialiser la taille ») */
     has(id: string): boolean { void version; return store.has(id); },

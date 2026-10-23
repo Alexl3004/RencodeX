@@ -7,7 +7,9 @@
       `revealElement` (searchHighlight.ts) envoie REVEAL_TAB_EVENT au panneau caché, qui active son onglet
       de façon synchrone (flushSync) avant le défilement ;
     · les `aria-controls` de la liste pointent toujours vers un panneau existant.
-  Un panneau caché n'a pas de boîte : la hauteur de la fenêtre est celle de l'onglet affiché.
+  Hors fenêtre, un panneau caché n'a pas de boîte. Dans une fenêtre d'outil (`data-surface="window"`), les panneaux sont
+  EMPILÉS dans la même cellule de grille et les inactifs sont seulement invisibles : la hauteur de la fenêtre est celle
+  de l'onglet le plus haut, donc elle ne saute plus au changement d'onglet (aucune mesure JS).
 
   La liste reste collée en haut de la zone qui défile (sticky), pour rester atteignable sur un petit viewport.
   Usage :
@@ -53,6 +55,7 @@
   <div class="tv-bar">
     <Tabs tabs={tabs} activeId={current} onChange={select} {label} idPrefix={prefix} />
   </div>
+  <div class="tv-panels">
   {#each tabs as t (t.id)}
     <div
       class="tv-panel"
@@ -66,6 +69,7 @@
       {@render t.content()}
     </div>
   {/each}
+  </div>
 </div>
 
 <style>
@@ -74,4 +78,8 @@
   .tv-bar { position: sticky; top: 0; z-index: 2; background: var(--color-surface); }
   .tv-panel { display: flex; flex-direction: column; gap: var(--win-gap, 24px); min-width: 0; }
   .tv-panel[hidden] { display: none; }
+  .tv-panels { display: contents; }
+  :global([data-surface="window"]) .tv-panels { display: grid; min-width: 0; }
+  :global([data-surface="window"]) .tv-panels > .tv-panel { grid-area: 1 / 1; }
+  :global([data-surface="window"]) .tv-panels > .tv-panel[hidden] { display: flex; visibility: hidden; pointer-events: none; }
 </style>

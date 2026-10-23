@@ -122,10 +122,11 @@ describe("branchement des onglets (sources)", () => {
     expect(c).toMatch(/closest\('\[role="tablist"\]'\)/);
   });
 
-  it("AppWindow : les fenêtres à onglets ne sautent pas de taille au changement d'onglet (SETTLE_MS)", () => {
-    const c = code(src("/ui/AppWindow.svelte"));
-    expect(c).toMatch(/Object\.keys\(WINDOW_TABS\)/);
-    expect(c).toContain('"settings-discord": 1000');
+  it("TabView : en fenêtre, les panneaux sont empilés → la hauteur ne saute pas au changement d'onglet (sans JS)", () => {
+    const c = code(src("/ui/base/TabView.svelte"));
+    expect(c).toContain('data-surface="window"');
+    expect(c).toMatch(/grid-area: 1 \/ 1/);
+    expect(c).toMatch(/visibility: hidden/);
   });
 
   it("Vérification : les pastilles de synthèse activent l'onglet de leur étape avant de défiler", () => {
@@ -180,8 +181,8 @@ describe("Modèle de nommage : accordéon dans une page unique (pas d'onglets)",
     // les deux ordres d'affichage (actif d'abord) rendent les deux moteurs
     expect(c).toMatch(/\{#if encoder\.useTemplate\}\s*\{@render engineTemplate\(\)\}\s*\{@render engineTags\(\)\}\s*\{:else\}\s*\{@render engineTags\(\)\}\s*\{@render engineTemplate\(\)\}\s*\{\/if\}/);
   });
-  it("AppWindow : la taille ne suit pas un pli / dépli (SETTLE_MS)", () => {
-    expect(code(src("/ui/AppWindow.svelte"))).toContain('"renaming-template": 1000');
+  it("AppWindow : pas de mesure JS, donc un pli / dépli ne peut pas redimensionner par un calcul", () => {
+    expect(code(src("/ui/AppWindow.svelte"))).not.toMatch(/ResizeObserver|SETTLE_MS/);
   });
 });
 

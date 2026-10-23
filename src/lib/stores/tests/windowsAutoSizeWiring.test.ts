@@ -1,21 +1,21 @@
-// Câblage de l'auto-size (sources lues en texte brut : les .svelte ne se chargent pas sous Vitest).
+// Câblage de la taille des fenêtres (sources lues en texte brut : les .svelte ne se chargent pas sous Vitest).
 import { describe, expect, it } from "vitest";
 
 const raw = import.meta.glob<string>(["/src/ui/AppWindow.svelte", "/src/ui/base/SettingRow.svelte", "/src/ui/base/SettingPage.svelte"], { query: "?raw", import: "default", eager: true });
 const get = (suffix: string) => Object.entries(raw).find(([k]) => k.endsWith(suffix))![1];
 
-describe("AppWindow — câblage auto-size", () => {
+describe("AppWindow — taille par CSS (plus de mesure JS)", () => {
   const src = get("ui/AppWindow.svelte");
-  it("masque la fenêtre tant qu'elle n'est pas mesurée (win-pending) et la mesure avant paint", () => {
-    expect(src).toMatch(/revealed \? "" : "win-pending"/);
-    expect(src).toMatch(/visibility: hidden/);
-    expect(src).toMatch(/s\.start\(\)/);
+  it("la hauteur auto vient du CSS : classe win-auto, plafond = écran moins la barre de titre", () => {
+    expect(src).toMatch(/win-auto/);
+    expect(src).toMatch(/max-height: calc\(100dvh/);
   });
-  it("n'impose plus de hauteur fixe à la Modal (height auto jusqu'à la mesure)", () => {
-    expect(src).not.toMatch(/height=\{meta\.height\}/);
+  it("plus de mesure ni de minuteries : pas d'autoSizer, de ResizeObserver ni de win-pending", () => {
+    expect(src).not.toMatch(/createAutoSizer|ResizeObserver|MutationObserver|win-pending|win-measuring|SETTLE_MS/);
   });
   it("override : mémorisé à la fin du redimensionnement, bouton de reset présent", () => {
     expect(src).toMatch(/onresized=/);
+    expect(src).toMatch(/onresizestart=/);
     expect(src).toMatch(/Réinitialiser la taille/);
     expect(src).toMatch(/windowSizes\.clear\(id\)/);
   });

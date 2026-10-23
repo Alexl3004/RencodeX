@@ -26,7 +26,7 @@
   .win {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    flex: 1 1 auto;   /* hauteur du contenu (fenêtre auto) ; remplit la fenêtre si elle a une taille imposée */
     min-width: 0;
     min-height: 0;
     overflow: hidden;
@@ -38,14 +38,15 @@
     --win-pad-page: 8px 12px;
     --win-gap: 10px;
     --sr-min-h: 32px;
-    --win-list-max: 180px;  /* listes de chips bornées (Exclusions) : 280 → 180 px */
-    --win-rules-max: 220px; /* liste de règles audio par défaut : 340 → 220 px */
-    --win-rows-max: 260px;  /* listes de lignes bornées (Sources, cartes de préréglages) : 420 → 260 px */
+    /* Plus de plafonds internes en px : la fenêtre grandit avec son contenu et n'a qu'UN défilement, au-delà de la hauteur de l'écran. */
+    --win-list-max: none;
+    --win-rules-max: none;
+    --win-rows-max: none;
   }
   .win--dense :global(.sg) { gap: var(--sp-2); }
   .win--dense :global(.setting-row) { padding-block: var(--sp-2); }
   .win-scroll {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
   }
