@@ -1,8 +1,8 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
-  import { Archive, FolderOpen, RotateCcw, Trash2, Save, CheckCircle, XCircle } from "@lucide/svelte";
-  import { Badge, Button, SettingGroup, SettingRow, Switch } from "$components/base";
+  import { FolderOpen, RotateCcw, Trash2, Save, CheckCircle, XCircle } from "@lucide/svelte";
+  import { Badge, Button, EmptyState, SettingGroup, SettingRow, Switch } from "$components/base";
   import {
     createBackup, getBackupsDir, getBackupSettings, setBackupSettings, listBackups, runAutoBackup,
     DEFAULT_BACKUP_SETTINGS,
@@ -182,11 +182,14 @@
 
 <SettingGroup title="Sauvegardes disponibles">
   {#if loading}
-    <SettingRow title="Chargement…" />
+    <EmptyState title="Chargement…" busy delay={200} />
   {:else if backups.length === 0}
-    <SettingRow title="Aucune sauvegarde pour le moment.">
-      {#snippet icon()}<Archive class="w-3.5 h-3.5" />{/snippet}
-    </SettingRow>
+    <SettingRow
+      title="Aucune sauvegarde pour le moment"
+      description={settings.enabled
+        ? "Une sauvegarde est créée automatiquement quand la configuration change, avant chaque import ou réinitialisation, ou à la demande."
+        : "La sauvegarde automatique est désactivée. Une sauvegarde reste créée avant chaque import ou réinitialisation, ou à la demande."}
+    />
   {:else}
     {#each backups as b (b.name)}
       <SettingRow title={formatDate(b.createdAt)} description={formatSize(b.size)}>

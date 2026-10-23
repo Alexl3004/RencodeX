@@ -1,32 +1,22 @@
+<!--
+  DashEmpty — état vide / chargement des fenêtres Statistiques : EmptyState « zone », sans icône.
+  `label` = titre (sinon `sub` sert de titre). `loading` : rien pendant 200 ms, puis « Chargement… ».
+-->
 <script lang="ts">
-  import type { Component } from "svelte";
+  import { EmptyState } from "$components/base";
 
   interface Props {
-    icon?: Component<any>;
     label?: string;
-    sub: string;
+    sub?: string;
+    action?: { label: string; onClick: () => void };
+    loading?: boolean;
   }
 
-  let { icon: Icon, label, sub }: Props = $props();
+  let { label, sub, action, loading = false }: Props = $props();
 </script>
 
-<div class="de">
-  {#if Icon}<Icon class="w-10 h-10 text-subtext2" />{/if}
-  {#if label}<span class="de-label">{label}</span>{/if}
-  <span class="de-sub">{sub}</span>
-</div>
-
-<style>
-  .de {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 64px 24px;
-    text-align: center;
-  }
-  .de-label { margin-top: 6px; font-size: var(--fs-lg); font-weight: 500; color: var(--color-subtext); }
-  .de-sub { max-width: 320px; font-size: var(--fs-sm); line-height: 1.6; color: var(--color-subtext2); }
-</style>
+{#if loading}
+  <EmptyState variant="zone" title="Chargement…" busy delay={200} />
+{:else}
+  <EmptyState variant="zone" title={label ?? sub ?? ""} description={label ? sub : undefined} {action} />
+{/if}

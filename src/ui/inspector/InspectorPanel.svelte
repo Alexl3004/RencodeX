@@ -100,7 +100,7 @@
       {#if empty === "none"}
         <!-- Aucune cible : onglets désactivés ; l'unique invite (« Sélectionnez un fichier ») est dans l'en-tête, le corps reste vide. -->
       {:else if empty === "loading"}
-        <EmptyState title="Analyse en cours…" />
+        <EmptyState title="Analyse en cours…" busy delay={200} />
       {:else if empty === "error"}
         <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
       {:else if empty === "no-tracks"}

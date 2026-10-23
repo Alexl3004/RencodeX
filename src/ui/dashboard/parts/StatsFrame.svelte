@@ -33,8 +33,9 @@
 
   {#if statsEmpty(section)}
     <DashEmpty
-      label="Aucune donnée sur cette période"
-      sub="Rien n'a été enregistré {v.filterLabel}. Choisissez « Tout » / « Tous » pour voir l'historique complet."
+      label="Aucune donnée pour ces filtres"
+      sub="Rien n'a été enregistré {v.filterLabel}."
+      action={{ label: "Afficher tout l'historique", onClick: () => { v.setPeriod("all"); v.setCodec("all"); } }}
     />
   {:else}
     {@render children()}

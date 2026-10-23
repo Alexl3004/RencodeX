@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     TrendingDown,
-    HardDrive,
     Clock,
     FileCheck2,
     Timer,
@@ -116,12 +115,11 @@
   {/snippet}
 
   {#if !loaded}
-    <DashEmpty sub="Chargement…" />
+    <DashEmpty loading />
   {:else if !hasData}
     <DashEmpty
-      icon={HardDrive}
       label="Aucun encodage enregistré"
-      sub="Lancez un premier encodage pour voir apparaître les statistiques."
+      sub="Les statistiques se construisent après le premier encodage terminé."
     />
   {:else}
     <StatGrid min={240}>

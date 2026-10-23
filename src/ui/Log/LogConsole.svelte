@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Field } from "$components/base";
+  import { EmptyState, Field } from "$components/base";
   import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
   import SidebarToggle from "$components/SidebarToggle.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
@@ -244,18 +244,14 @@
       }}
     >
       {#if filteredLogs.length === 0}
-        <div class="empty-state">
-          <ScrollText class="w-8 h-8 text-subtext2" />
-          <span class="empty-label">
-            {encoder.logs.length === 0 ? "Aucune activité" : q ? "Aucun résultat" : "Aucune entrée pour ce filtre"}
-          </span>
-          <span class="empty-sub">
-            {encoder.logs.length === 0
-              ? "Les logs apparaîtront ici lors d'un encodage."
-              : q ? "Modifiez la recherche ou changez de filtre."
-              : "Sélectionnez un autre filtre pour voir les entrées."}
-          </span>
-        </div>
+        {#if encoder.logs.length === 0}
+          <EmptyState title="Aucune entrée" description="Les événements apparaîtront ici (ajouts de fichiers, encodages, erreurs)." />
+        {:else}
+          <EmptyState
+            title={q ? "Aucun résultat" : "Aucune entrée pour ce filtre"}
+            description={q ? "Modifiez la recherche ou changez de filtre." : "Sélectionnez un autre filtre pour voir les entrées."}
+          />
+        {/if}
       {:else}
         {#each filteredLogs as entry (entry.id)}
           {@const open = expanded.has(entry.id)}
@@ -714,28 +710,4 @@
     border-color: color-mix(in srgb, var(--color-success) 12%, transparent);
   }
   .log-success .log-dot { background: var(--color-success); }
-
-  /* ── Empty state ─────────────────────────────────────────────────────────── */
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    flex: 1;
-    padding: 48px 24px;
-    gap: 8px;
-    text-align: center;
-  }
-  .empty-label {
-    font-size: var(--fs-md);
-    font-weight: 500;
-    color: var(--color-subtext);
-    margin-top: 4px;
-  }
-  .empty-sub {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    max-width: 260px;
-    line-height: 1.5;
-  }
 </style>

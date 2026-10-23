@@ -138,10 +138,9 @@
   description="Historique détaillé de chaque fichier encodé, et résultats obtenus selon les réglages utilisés."
 >
   {#if !loaded}
-    <DashEmpty sub="Chargement…" />
+    <DashEmpty loading />
   {:else if rows.length === 0}
     <DashEmpty
-      icon={FileVideo}
       label="Aucun fichier enregistré"
       sub="Chaque fichier encodé avec succès apparaîtra ici avec ses réglages."
     />

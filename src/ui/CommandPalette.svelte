@@ -128,7 +128,10 @@
           {/if}
         </li>
       {:else}
-        <li class="none">Aucune commande ni destination ne correspond.</li>
+        <li class="none">
+          Aucune commande ni destination ne correspond.
+          <span class="try">Essayez par exemple : thème, statistiques, raccourcis, sauvegarde.</span>
+        </li>
       {/each}
     </ul>
 
@@ -188,6 +191,7 @@
     color: var(--color-subtext);
   }
   .none { padding: var(--sp-6); text-align: center; color: var(--color-subtext); font-size: var(--fs-sm); }
+  .none .try { display: block; margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); }
   .foot {
     display: flex; align-items: center; gap: var(--sp-2);
     padding: var(--sp-3) var(--sp-5);

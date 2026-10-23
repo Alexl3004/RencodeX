@@ -82,9 +82,8 @@
 >
   {#if !hasExtractData}
     <DashEmpty
-      icon={Subtitles}
       label="Aucune extraction enregistrée"
-      sub={'Utilisez le bouton "Extraire" pour lancer une extraction de sous-titres.'}
+      sub={'Les statistiques apparaîtront après la première extraction de sous-titres (bouton « Extraire »).'}
     />
   {:else}
     <StatGrid min={150}>

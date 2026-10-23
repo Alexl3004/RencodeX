@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { History } from "@lucide/svelte";
   import { Chart, Svg, Spline } from "layerchart";
   import { formatSize } from "$lib/utils";
   import { Badge, SettingGroup, SettingRow } from "$components/base";
@@ -94,9 +93,8 @@
 <DashPage title="Historique" description="Sessions d'encodage et records personnels.">
   {#if !hasData}
     <DashEmpty
-      icon={History}
       label="Aucun historique disponible"
-      sub="Lancez un premier encodage pour voir apparaître l'historique."
+      sub="L'historique se remplit à chaque encodage terminé."
     />
   {:else}
     <div class="row-top">
