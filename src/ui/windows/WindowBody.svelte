@@ -38,6 +38,9 @@
     --win-pad-page: 8px 12px;
     --win-gap: 10px;
     --sr-min-h: 32px;
+    --win-list-max: 180px;  /* listes de chips bornées (Exclusions) : 280 → 180 px */
+    --win-rules-max: 220px; /* liste de règles audio par défaut : 340 → 220 px */
+    --win-rows-max: 260px;  /* listes de lignes bornées (Sources, cartes de préréglages) : 420 → 260 px */
   }
   .win--dense :global(.sg) { gap: var(--sp-2); }
   .win--dense :global(.setting-row) { padding-block: var(--sp-2); }

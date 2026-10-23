@@ -112,7 +112,7 @@
 
 {#if data.custom.length}
   <SettingGroup title="Sources personnalisées" description="{data.custom.length} ajoutée{data.custom.length > 1 ? 's' : ''}">
-    <div class="items" use:listAnimate>
+    <div class="items items--scroll items--custom" use:listAnimate>
       {#each data.custom.filter((c) => match(c.label, c.aliases)) as c (c.label)}
         <div class="item">
           <div class="item-head">
@@ -144,7 +144,7 @@
   title="Sources intégrées"
   description="{data.builtin.filter(enabled).length}/{data.builtin.length} actives. Désactivée, une source n'est plus reconnue dans les noms."
 >
-  <div class="items">
+  <div class="items items--scroll">
     {#each data.builtin.filter((b) => match(b.label, b.aliases)) as b (b.label)}
       {@const on = enabled(b)}
       <div class="item" class:item--off={!on}>
@@ -194,6 +194,10 @@
 
   /* ── Lignes ────────────────────────────────────────────────────────────── */
   .items { display: flex; flex-direction: column; }
+  /* Listes bornées (comme .builtin-box d'ExclusionList) : la fenêtre ne grandit plus avec le nombre de sources.
+     --win-rows-max : 420 px par défaut ; WindowBody dense le réduit. Les sources perso ont la moitié de la place. */
+  .items--scroll { max-height: var(--win-rows-max, 420px); overflow-y: auto; }
+  .items--custom { max-height: calc(var(--win-rows-max, 420px) * 0.5); }
   .item {
     display: flex;
     flex-direction: column;

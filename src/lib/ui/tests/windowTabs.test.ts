@@ -2,7 +2,7 @@
 // Les .svelte ne se chargent pas sous Vitest : on teste la logique pure (tabsModel, windowTabs) et on lit les sources en texte brut.
 import { describe, expect, it } from "vitest";
 import { REVEAL_TAB_EVENT, resolveActiveTab } from "$lib/ui/tabsModel";
-import { DISCORD_TABS, SHORTCUTS_FILTER_TAB, WINDOW_TABS, tabLabel } from "$lib/ui/windowTabs";
+import { DISCORD_TABS, PRESET_EDITOR_TABS, SHORTCUTS_FILTER_TAB, WINDOW_TABS, tabLabel } from "$lib/ui/windowTabs";
 import { SHORTCUT_GROUP_TAB, shortcutTabOf } from "$lib/ui/shortcutsTabs";
 import { DEFAULTS as SHORTCUT_DEFAULTS } from "$lib/stores/prefs/shortcuts.store.svelte";
 import { WINDOW_IDS } from "$lib/stores/app/windowsModel";
@@ -19,8 +19,10 @@ const code = (s: string) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S
 describe("WINDOW_TABS — découpages validés", () => {
   const expected: Record<string, string[]> = {
     "encoding-verify": ["Contrôle", "Taille et source"],
+    "encoding-presets": ["Actuel", "Attribution", "Intégrés", "Mes préréglages"],
     "renaming-langtags": ["Aperçu et règles", "Alias"],
     "renaming-format-team": ["Format", "Qualité et source", "Team"],
+    "renaming-exclusions": ["Groupes", "Tags", "Providers", "Sources"],
     "renaming-preview": ["Test", "Noms générés"],
     "settings-appearance": ["Thème", "Interface", "Animations", "Réinitialisation"],
     "settings-transfer": ["Exporter", "Importer"],
@@ -32,6 +34,13 @@ describe("WINDOW_TABS — découpages validés", () => {
     }
     expect(Object.keys(WINDOW_TABS).sort()).toEqual(Object.keys(expected).sort());
   });
+  it("Préréglages : éditeur en 9 onglets, ids uniques, « Qualité » masquable", () => {
+    expect(PRESET_EDITOR_TABS.map((t) => t.label)).toEqual([
+      "Général", "Vidéo & audio", "Qualité", "Format", "Métadonnées", "Pistes", "Audio : règles", "Audio : démarrage", "Sous-titres",
+    ]);
+    const ids = PRESET_EDITOR_TABS.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
   it("chaque clé est un WindowId ; ids d'onglet uniques par fenêtre", () => {
     for (const [id, tabs] of Object.entries(WINDOW_TABS)) {
       expect(WINDOW_IDS as readonly string[], id).toContain(id);
@@ -42,7 +51,7 @@ describe("WINDOW_TABS — découpages validés", () => {
   it("jamais d'onglets pour les fenêtres qui tiennent (< 700 px) ni pour celles en attente de mesure", () => {
     const NOT_TABBED = [
       "settings-paths", "settings-ffmpeg", "encoding-audio", "help-about",           // < 700 px : pas d'onglets
-      "encoding-presets", "renaming-exclusions", "settings-notifications",            // adaptatives : en attente du viewport final
+      "settings-notifications",                                                         // adaptatives : en attente du viewport final
       "renaming-template",                                                            // accordéon (mode template / mode tags), pas d'onglets
       "stats-encoding", "stats-extraction", "stats-history", "stats-files", "help-tour", // mesure requise
       "help-changelog",                                                               // accordéon, pas d'onglets

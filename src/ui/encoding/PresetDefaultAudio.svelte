@@ -19,6 +19,16 @@
   } from "$lib/stores/encoding/defaultAudio";
   import type { MediaKind } from "$lib/stores/types";
 
+  let {
+    part,
+  }: {
+    /** « rules » : interrupteur + règles + « si aucune règle » ; « start » : démarrage rapide + aperçu (accordéons) + note. */
+    part: "rules" | "start";
+  } = $props();
+
+  let quickOpen = $state(false);
+  let previewOpen = $state(false);
+
   let langOrder = $state<string[]>([...prefs.langOrder]);
   $effect(() => { langOrder = [...prefs.langOrder]; });
 
@@ -196,6 +206,7 @@
   ] as const;
 </script>
 
+{#if part === "rules"}
 <SettingGroup title="Audio par défaut" description="Piste audio que les lecteurs jouent d'office dans le fichier encodé.">
     <SettingRow
       title="Choisir la piste audio par défaut"
@@ -207,96 +218,8 @@
     </SettingRow>
   </SettingGroup>
 
+
   {#if audioRules.enabled}
-    <!-- 1 · Démarrage rapide -->
-    <SettingGroup title="Démarrage rapide" description="Remplace la liste de règles par un jeu prêt à l'emploi.">
-      {#each QUICK as q (q.id)}
-        <SettingRow title={q.label} description={q.hint}>
-          <Button variant="secondary" onclick={() => applyQuick(q)}>Appliquer</Button>
-        </SettingRow>
-      {/each}
-    </SettingGroup>
-
-    <!-- 2 · Aperçu -->
-    <SettingGroup title="Aperçu en direct" description="Simulez des pistes pour voir laquelle serait choisie." padded>
-      <div class="chip-row">
-        {#each SCENARIOS as s (s.label)}
-          <Button variant="secondary" size="sm" onclick={() => loadScenario(s)}>{s.label}</Button>
-        {/each}
-      </div>
-
-      <div class="pv-grid">
-        <span class="pv-label">Contenu</span>
-        <Segmented
-          options={MEDIA_KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
-          value={pvKind}
-          onchange={(k) => (pvKind = k)}
-          label="Type de contenu simulé"
-        />
-
-        <span class="pv-label">Sous-titres</span>
-        <div class="chip-row">
-          {#each ["fre", "eng", "jpn"] as l (l)}
-            <button type="button" class="chip" class:chip--on={pvSubs.includes(l)}
-              aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</button>
-          {/each}
-          {#if pvSubs.length === 0}<span class="muted">aucun</span>{/if}
-        </div>
-      </div>
-
-      <ul class="tracks" aria-label="Pistes audio simulées">
-        {#each pvAudio as a, i}
-          {@const chosen = pvChoice.index === i}
-          <li class="track" class:track--chosen={chosen}>
-            <span class="track-idx">{i + 1}</span>
-            <select class="ctl-input ctl-input--sm sel" bind:value={a.lang} aria-label="Langue">
-              {#each langOrder as code (code)}<option value={code}>{langLabel(code)}</option>{/each}
-            </select>
-            <select class="ctl-input ctl-input--sm sel" bind:value={a.region} aria-label="Région">
-              <option value="">Région —</option>
-              {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
-            </select>
-            <button type="button" class="chip" class:chip--on={a.commentary}
-              aria-pressed={a.commentary} title="Piste de commentaire / audiodescription"
-              onclick={() => (a.commentary = !a.commentary)}>Commentaire</button>
-            <span class="track-badge" aria-live="polite">
-              {#if chosen}<Play class="w-2.5 h-2.5" /> Par défaut{/if}
-            </span>
-            {#if pvAudio.length > 1}
-              <Button variant="ghost" size="sm" aria-label="Retirer la piste" title="Retirer la piste"
-                onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))}>
-                <Trash2 class="w-3 h-3" />
-              </Button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-      <div>
-        <Button variant="secondary" size="sm"
-          onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "", commentary: false }])}
-        >
-          <Plus class="w-3 h-3" /> Ajouter une piste
-        </Button>
-      </div>
-
-      <div class="pv-result" class:pv-result--none={pvChoice.index === null}>
-        {#if pvChoice.index === null}
-          <strong>Inchangé</strong>
-          <span class="muted">Aucune règle ne correspond : les flags de la source sont conservés.</span>
-        {:else}
-          {@const t = pvAudio[pvChoice.index]}
-          <strong>Piste {pvChoice.index + 1} · {langLabel(t.lang)}{t.region ? ` ${t.region}` : ""}</strong>
-          <span class="muted">
-            {#if pvRuleIndex >= 0}
-              Règle n°{pvRuleIndex + 1} : {ruleSentence(audioRules.rules[pvRuleIndex])}
-            {:else}
-              Aucune règle ne correspond : première piste utilisée.
-            {/if}
-          </span>
-        {/if}
-      </div>
-    </SettingGroup>
-
     <!-- 3 · Règles -->
     <SettingGroup
       title="Règles de la piste audio par défaut"
@@ -442,12 +365,119 @@
       </SettingRow>
     </SettingGroup>
 
+  {/if}
+{:else}
+  {#if audioRules.enabled}
+    <!-- 1 · Démarrage rapide -->
+    <SettingGroup title="Démarrage rapide" description="Remplace la liste de règles par un jeu prêt à l'emploi.">
+      <SettingRow title="Jeux de règles prêts à l'emploi" description="{QUICK.length} propositions.">
+        <Button variant="secondary" size="sm" aria-expanded={quickOpen} onclick={() => (quickOpen = !quickOpen)}>
+          <ChevronDown size={13} class={quickOpen ? "" : "chev--closed"} /> {quickOpen ? "Masquer" : "Afficher"}
+        </Button>
+      </SettingRow>
+      {#if quickOpen}
+      {#each QUICK as q (q.id)}
+        <SettingRow title={q.label} description={q.hint}>
+          <Button variant="secondary" onclick={() => applyQuick(q)}>Appliquer</Button>
+        </SettingRow>
+      {/each}
+      {/if}
+    </SettingGroup>
+
+    <!-- 2 · Aperçu -->
+    <SettingGroup title="Aperçu en direct" description="Simulez des pistes pour voir laquelle serait choisie." padded>
+      <Button variant="secondary" size="sm" aria-expanded={previewOpen} onclick={() => (previewOpen = !previewOpen)}>
+        <ChevronDown size={13} class={previewOpen ? "" : "chev--closed"} /> {previewOpen ? "Masquer l'aperçu" : "Afficher l'aperçu"}
+      </Button>
+      {#if previewOpen}
+      <div class="chip-row">
+        {#each SCENARIOS as s (s.label)}
+          <Button variant="secondary" size="sm" onclick={() => loadScenario(s)}>{s.label}</Button>
+        {/each}
+      </div>
+
+      <div class="pv-grid">
+        <span class="pv-label">Contenu</span>
+        <Segmented
+          options={MEDIA_KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
+          value={pvKind}
+          onchange={(k) => (pvKind = k)}
+          label="Type de contenu simulé"
+        />
+
+        <span class="pv-label">Sous-titres</span>
+        <div class="chip-row">
+          {#each ["fre", "eng", "jpn"] as l (l)}
+            <button type="button" class="chip" class:chip--on={pvSubs.includes(l)}
+              aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</button>
+          {/each}
+          {#if pvSubs.length === 0}<span class="muted">aucun</span>{/if}
+        </div>
+      </div>
+
+      <ul class="tracks" aria-label="Pistes audio simulées">
+        {#each pvAudio as a, i}
+          {@const chosen = pvChoice.index === i}
+          <li class="track" class:track--chosen={chosen}>
+            <span class="track-idx">{i + 1}</span>
+            <select class="ctl-input ctl-input--sm sel" bind:value={a.lang} aria-label="Langue">
+              {#each langOrder as code (code)}<option value={code}>{langLabel(code)}</option>{/each}
+            </select>
+            <select class="ctl-input ctl-input--sm sel" bind:value={a.region} aria-label="Région">
+              <option value="">Région —</option>
+              {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
+            </select>
+            <button type="button" class="chip" class:chip--on={a.commentary}
+              aria-pressed={a.commentary} title="Piste de commentaire / audiodescription"
+              onclick={() => (a.commentary = !a.commentary)}>Commentaire</button>
+            <span class="track-badge" aria-live="polite">
+              {#if chosen}<Play class="w-2.5 h-2.5" /> Par défaut{/if}
+            </span>
+            {#if pvAudio.length > 1}
+              <Button variant="ghost" size="sm" aria-label="Retirer la piste" title="Retirer la piste"
+                onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))}>
+                <Trash2 class="w-3 h-3" />
+              </Button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <div>
+        <Button variant="secondary" size="sm"
+          onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "", commentary: false }])}
+        >
+          <Plus class="w-3 h-3" /> Ajouter une piste
+        </Button>
+      </div>
+
+      <div class="pv-result" class:pv-result--none={pvChoice.index === null}>
+        {#if pvChoice.index === null}
+          <strong>Inchangé</strong>
+          <span class="muted">Aucune règle ne correspond : les flags de la source sont conservés.</span>
+        {:else}
+          {@const t = pvAudio[pvChoice.index]}
+          <strong>Piste {pvChoice.index + 1} · {langLabel(t.lang)}{t.region ? ` ${t.region}` : ""}</strong>
+          <span class="muted">
+            {#if pvRuleIndex >= 0}
+              Règle n°{pvRuleIndex + 1} : {ruleSentence(audioRules.rules[pvRuleIndex])}
+            {:else}
+              Aucune règle ne correspond : première piste utilisée.
+            {/if}
+          </span>
+        {/if}
+      </div>
+      {/if}
+    </SettingGroup>
+
     <Note>
       Un commentaire ou une audiodescription n'est choisi que s'il n'existe pas de piste normale
       dans la même langue. Le type de contenu est détecté d'après le nom (saison/épisode) et les
       pistes audio (japonais sans anglais, ou en première position → animé).
     </Note>
+  {:else}
+    <Note>Activez « Choisir la piste audio par défaut » dans l'onglet « Audio : règles » pour accéder au démarrage rapide et à l'aperçu.</Note>
   {/if}
+{/if}
 
 <style>
   .muted { font-size: var(--fs-xs); color: var(--color-subtext2); }
@@ -481,7 +511,9 @@
   .pv-result strong { font-size: var(--fs-sm); color: var(--color-text); }
 
   /* Règles */
-  .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  /* Liste de règles bornée : elle grandit avec l'usage. --win-rules-max (WindowBody dense) la réduit. */
+  .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: var(--win-rules-max, 340px); overflow-y: auto; }
+  :global(.chev--closed) { transform: rotate(-90deg); }
   .rule {
     border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--r-ctl);
     background: var(--color-field); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);

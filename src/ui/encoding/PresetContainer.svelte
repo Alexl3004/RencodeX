@@ -22,7 +22,10 @@
   let {
     includeContainer = $bindable(false),
     includeMetadata = $bindable(false),
+    part = "all",
   }: {
+    /** « format » : Format de sortie seul ; « metadata » : Métadonnées seules ; « all » : les deux (éditeur en onglets : un onglet chacun). */
+    part?: "all" | "format" | "metadata";
     /** Mémoriser le conteneur de sortie avec le préréglage. */
     includeContainer?: boolean;
     /** Mémoriser les métadonnées de sortie avec le préréglage. */
@@ -124,6 +127,7 @@
 
 <!-- Conteneur du préréglage : format + métadonnées de sortie, avec les interrupteurs « mémoriser ».
      « Si la sortie existe déjà » est global : Paramètres › Chemins (OutputExistsGroup). -->
+{#if part !== "metadata"}
   <SettingGroup title="Format de sortie" description="Extension du fichier produit : .{container}">
     <SettingRow title="Conteneur de sortie" description="MKV garde tout ; MP4 est plus compatible." stacked>
       <div class="formats" role="radiogroup" aria-label="Format de sortie">
@@ -162,7 +166,9 @@
       <Switch checked={includeContainer} label="Mémoriser le conteneur de sortie" onchange={(v) => (includeContainer = v)} />
     </SettingRow>
   </SettingGroup>
+{/if}
 
+{#if part !== "format"}
   <SettingGroup title="Métadonnées de sortie" description="Titre, encodeur, pistes, chapitres, tags, pièces jointes.">
     {@render field("Titre du fichier", "Affiché par certains lecteurs à la place du nom.", TITLE_OPTIONS, titleMode, (id) => encoder.setTitleMode(id as TitleMode))}
     {@render field("Mention de l'encodeur", "Logiciel indiqué comme producteur du fichier.", ENCODER_OPTIONS, encoderTag, (id) => encoder.setEncoderTag(id as EncoderTagMode))}
@@ -174,6 +180,7 @@
       <Switch checked={includeMetadata} label="Mémoriser les métadonnées de sortie" onchange={(v) => (includeMetadata = v)} />
     </SettingRow>
   </SettingGroup>
+{/if}
 
 
 <style>

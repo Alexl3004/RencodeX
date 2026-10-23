@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Users, Tag, Tv, Disc3 } from "@lucide/svelte";
-  import { Button, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
+  import { Button, Note, SettingGroup, SettingPage, TabView } from "$components/base";
+  import { WINDOW_TABS } from "$lib/ui/windowTabs";
   import { onMount } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,
@@ -12,9 +12,8 @@
 
   type KnownGroups = { builtin: string[]; custom: string[] };
   type Toggleable = { builtin: string[]; custom: string[]; disabled: string[] };
-  type Mode = "groups" | "tags" | "providers" | "sources";
+  type ListMode = "groups" | "tags" | "providers";
 
-  let mode = $state<Mode>("groups");
   let loading = $state(true);
   let loadError = $state("");
 
@@ -30,109 +29,74 @@
   let pDisabled = $state<string[]>([]);
 
   // Les sources ont un modèle différent (libellé + alias) : SourceList a son
-  // propre composant et partage cet état pour le badge de l'onglet.
+  // propre composant et partage cet état avec cette page (chargé par get_sources).
   let sData = $state<Sources>({ builtin: [], custom: [], disabled: [], aliases: {} });
 
-  // ── Configuration des trois onglets ─────────────────────────────────────────
-  // Une seule source de vérité pour les libellés : le composant de liste est
+  // ── Configuration des trois listes ──────────────────────────────────────────
+  // Une seule source de vérité pour les textes : le composant de liste est
   // identique pour les trois types, seuls le texte et les commandes changent.
+  // Les libellés d'onglet viennent de WINDOW_TABS ; « Sources » est rendu par SourceList.
+  // `note` n'est renseignée que si elle apporte plus que la règle et l'exemple
+  // (tags / providers : le cas « mot entier » est déjà dit par la règle).
 
-  const MODES: {
-    id: Mode;
-    label: string;
-    icon: typeof Users;
-    sample: string;
-    /** Absent pour « sources » (rendu par SourceList). */
-    config?: ExclusionConfig;
-  }[] = [
-    {
-      id: "groups",
-      label: "Groupes de release",
-      icon: Users,
-      sample: "SubsPlease, YIFY…",
-      config: {
-        singular: "groupe",
-        plural: "groupes",
-        placeholder: "ex : MonGroupe, Kizuna…",
-        maxLen: 40, // miroir de MAX_CUSTOM_GROUP_LEN côté Rust
-        rule: "Le nom du groupe est retiré quand il termine le nom du fichier.",
-        note: "Reconnu après un tiret ou un codec (BluRay-MonGroupe, x264-MonGroupe).",
-        example: {
-          before: [
-            { text: "Show.S01E01.1080p.BluRay" },
-            { text: "-MonGroupe", removed: true },
-          ],
-          after: "Show S01E01 1080p BluRay",
-        },
-        addCmd: "add_custom_group",
-        removeCmd: "remove_custom_group",
-        stripBrackets: true,
+  const CONFIGS: Record<ListMode, ExclusionConfig> = {
+    groups: {
+      singular: "groupe",
+      plural: "groupes",
+      placeholder: "ex : MonGroupe, Kizuna…",
+      maxLen: 40, // miroir de MAX_CUSTOM_GROUP_LEN côté Rust
+      rule: "Le nom du groupe est retiré quand il termine le nom du fichier.",
+      note: "Reconnu après un tiret ou un codec (BluRay-MonGroupe, x264-MonGroupe).",
+      example: {
+        before: [
+          { text: "Show.S01E01.1080p.BluRay" },
+          { text: "-MonGroupe", removed: true },
+        ],
+        after: "Show S01E01 1080p BluRay",
       },
+      addCmd: "add_custom_group",
+      removeCmd: "remove_custom_group",
+      stripBrackets: true,
     },
-    {
-      id: "tags",
-      label: "Tags techniques",
-      icon: Tag,
-      sample: "x264, MULTI, REMUX…",
-      config: {
-        singular: "tag",
-        plural: "tags",
-        placeholder: "ex : DUAL, SUBBED…",
-        maxLen: 40, // miroir de MAX_CUSTOM_TECH_TAG_LEN côté Rust
-        rule: "Le tag est retiré partout dans le nom, à condition de former un mot entier.",
-        note: "DUAL est retiré de Film.DUAL.1080p, mais DUALITY n'est pas touché.",
-        example: {
-          before: [
-            { text: "Film.2010." },
-            { text: "DUAL", removed: true },
-            { text: ".1080p.BluRay" },
-          ],
-          after: "Film 2010 1080p BluRay",
-        },
-        addCmd: "add_custom_tech_tag",
-        removeCmd: "remove_custom_tech_tag",
-        toggleCmd: "set_tech_tag_enabled",
+    tags: {
+      singular: "tag",
+      plural: "tags",
+      placeholder: "ex : DUAL, SUBBED…",
+      maxLen: 40, // miroir de MAX_CUSTOM_TECH_TAG_LEN côté Rust
+      rule: "Le tag est retiré partout dans le nom, à condition de former un mot entier (DUALITY n'est pas touché).",
+      example: {
+        before: [
+          { text: "Film.2010." },
+          { text: "DUAL", removed: true },
+          { text: ".1080p.BluRay" },
+        ],
+        after: "Film 2010 1080p BluRay",
       },
+      addCmd: "add_custom_tech_tag",
+      removeCmd: "remove_custom_tech_tag",
+      toggleCmd: "set_tech_tag_enabled",
     },
-    {
-      id: "providers",
-      label: "Providers",
-      icon: Tv,
-      sample: "AMZN, NF, ATVP…",
-      config: {
-        singular: "provider",
-        plural: "providers",
-        placeholder: "ex : MAX, PARA, VIKI…",
-        maxLen: 15, // miroir de MAX_CUSTOM_PROVIDER_LEN côté Rust
-        rule: "Le sigle de la plateforme est retiré partout dans le nom, à condition de former un mot entier.",
-        note: "MAX est retiré de Show.S01E01.MAX.WEB-DL, mais MAXIME n'est pas touché.",
-        example: {
-          before: [
-            { text: "Show.S01E01.1080p." },
-            { text: "MAX", removed: true },
-            { text: ".WEB-DL" },
-          ],
-          after: "Show S01E01 1080p WEB-DL",
-        },
-        addCmd: "add_custom_provider",
-        removeCmd: "remove_custom_provider",
-        toggleCmd: "set_provider_enabled",
+    providers: {
+      singular: "provider",
+      plural: "providers",
+      placeholder: "ex : MAX, PARA, VIKI…",
+      maxLen: 15, // miroir de MAX_CUSTOM_PROVIDER_LEN côté Rust
+      rule: "Le sigle de la plateforme est retiré partout dans le nom, à condition de former un mot entier (MAXIME n'est pas touché).",
+      example: {
+        before: [
+          { text: "Show.S01E01.1080p." },
+          { text: "MAX", removed: true },
+          { text: ".WEB-DL" },
+        ],
+        after: "Show S01E01 1080p WEB-DL",
       },
+      addCmd: "add_custom_provider",
+      removeCmd: "remove_custom_provider",
+      toggleCmd: "set_provider_enabled",
     },
-    {
-      id: "sources",
-      label: "Sources",
-      icon: Disc3,
-      sample: "WEB-DL, BluRay, Remux…",
-    },
-  ];
+  };
 
-  let counts = $derived({
-    groups: gCustom.length,
-    tags: tCustom.length,
-    providers: pCustom.length,
-    sources: sData.custom.length,
-  });
+  const TABS = WINDOW_TABS["renaming-exclusions"];
 
   // ── Chargement ──────────────────────────────────────────────────────────────
 
@@ -163,29 +127,26 @@
   }
 
   onMount(load);
-
-  let active = $derived(MODES.find((m) => m.id === mode)!);
 </script>
+
+<!-- Un panneau par type. Les panneaux restent montés (TabView) : le filtre de chaque liste survit au changement d'onglet. -->
+{#snippet tabGroups()}
+  <ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} />
+{/snippet}
+{#snippet tabTags()}
+  <ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} />
+{/snippet}
+{#snippet tabProviders()}
+  <ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} />
+{/snippet}
+{#snippet tabSources()}
+  <SourceList bind:data={sData} />
+{/snippet}
 
 <SettingPage
   title="Exclusions"
-  description="Éléments retirés du titre quand un fichier est analysé. Choisissez le type d'élément à gérer, puis ajoutez ceux qui manquent."
+  description="Éléments retirés du titre quand un fichier est analysé. Un onglet par type : ajoutez ceux qui manquent."
 >
-  <SettingGroup title="Type d'élément">
-    <SettingRow title="Éléments à gérer" description="Exemples : {active.sample}">
-      <Segmented
-        options={MODES.map((m) => ({
-          id: m.id,
-          label: m.label,
-          hint: !loading && counts[m.id] > 0 ? `+${counts[m.id]}` : undefined,
-        }))}
-        value={mode}
-        onchange={(id) => (mode = id)}
-        label="Type d'exclusion"
-      />
-    </SettingRow>
-  </SettingGroup>
-
   {#if loading}
     <SettingGroup title="Chargement" padded>
       <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
@@ -200,26 +161,14 @@
       <Button size="sm" onclick={load}>Réessayer</Button>
     </Note>
   {:else}
-    {#key mode}
-      {#if mode === "groups"}
-        <ExclusionList config={active.config!} builtin={gBuiltin} bind:custom={gCustom} />
-      {:else if mode === "tags"}
-        <ExclusionList
-          config={active.config!}
-          builtin={tBuiltin}
-          bind:custom={tCustom}
-          bind:disabled={tDisabled}
-        />
-      {:else if mode === "providers"}
-        <ExclusionList
-          config={active.config!}
-          builtin={pBuiltin}
-          bind:custom={pCustom}
-          bind:disabled={pDisabled}
-        />
-      {:else}
-        <SourceList bind:data={sData} />
-      {/if}
-    {/key}
+    <TabView
+      label="Types d'exclusion"
+      tabs={[
+        { ...TABS[0], content: tabGroups },
+        { ...TABS[1], content: tabTags },
+        { ...TABS[2], content: tabProviders },
+        { ...TABS[3], content: tabSources },
+      ]}
+    />
   {/if}
 </SettingPage>

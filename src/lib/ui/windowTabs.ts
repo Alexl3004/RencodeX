@@ -12,6 +12,13 @@ export const WINDOW_TABS = {
     { id: "check", label: "Contrôle" },
     { id: "size", label: "Taille et source" },
   ],
+  // Préréglages, vue LISTE (4 onglets). La vue éditeur a ses propres onglets : PRESET_EDITOR_TABS.
+  "encoding-presets": [
+    { id: "current", label: "Actuel" },
+    { id: "assign", label: "Attribution" },
+    { id: "builtin", label: "Intégrés" },
+    { id: "custom", label: "Mes préréglages" },
+  ],
   "renaming-langtags": [
     { id: "rules", label: "Aperçu et règles" },
     { id: "aliases", label: "Alias" },
@@ -20,6 +27,13 @@ export const WINDOW_TABS = {
     { id: "format", label: "Format" },
     { id: "quality", label: "Qualité et source" },
     { id: "team", label: "Team" },
+  ],
+  // Exclusions : un onglet par type d'élément (un seul ExclusionList / SourceList affiché à la fois).
+  "renaming-exclusions": [
+    { id: "groups", label: "Groupes" },
+    { id: "tags", label: "Tags" },
+    { id: "providers", label: "Providers" },
+    { id: "sources", label: "Sources" },
   ],
   "renaming-preview": [
     { id: "test", label: "Test" },
@@ -45,6 +59,22 @@ export const WINDOW_TABS = {
     { id: "inspector", label: "Inspecteur" },
   ],
 } as const satisfies Record<string, readonly TabDef[]>;
+
+/**
+ * Préréglages, vue ÉDITEUR (affichée à la place de la liste) : 9 onglets. « Qualité » est masqué en mode copie.
+ * Conteneur y est scindé (Format / Métadonnées) et Audio par défaut aussi (règles / démarrage) : chacun dépasse seul le plafond de 653 px.
+ */
+export const PRESET_EDITOR_TABS = [
+  { id: "general", label: "Général" },
+  { id: "video", label: "Vidéo & audio" },
+  { id: "quality", label: "Qualité" },
+  { id: "format", label: "Format" },
+  { id: "metadata", label: "Métadonnées" },
+  { id: "tracks", label: "Pistes" },
+  { id: "audiorules", label: "Audio : règles" },
+  { id: "audiostart", label: "Audio : démarrage" },
+  { id: "subs", label: "Sous-titres" },
+] as const satisfies readonly TabDef[];
 
 export type TabbedWindowId = keyof typeof WINDOW_TABS;
 
