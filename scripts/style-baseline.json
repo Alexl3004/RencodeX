@@ -60,7 +60,6 @@
     "src/ui/verify/VerifySummary.svelte": 1,
     "src/ui/WindowControls.svelte": 3,
     "src/ui/windows/SaveBar.svelte": 1,
-    "src/ui/windows/SettingsDiscordWindow.svelte": 1,
     "src/ui/windows/WindowSearch.svelte": 2
   },
   "svelte-ignore": {

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
+  import { Badge, Button, Field, Note, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "$components/base";
+  import { WINDOW_TABS } from "$lib/ui/windowTabs";
   /**
    * Onglet « Langues » : règles ordonnées (la première qui correspond gagne),
    * alias de région, aperçu en direct, restauration des défauts.
@@ -186,10 +187,7 @@
   }
 </script>
 
-<SettingPage
-  title="Tags de langue"
-  description="La première règle activée qui correspond gagne. La région (FR, CA) est lue sur le tag langue ou le titre de la piste ; elle ne modifie jamais les métadonnées du fichier encodé."
->
+{#snippet tabRules()}
   <!-- ── Aperçu ──────────────────────────────────────────────────────────── -->
   <SettingGroup title="Aperçu en direct" description="Simulez des pistes pour voir le tag produit par les règles ci-dessous.">
     <SettingRow title="Audio" stacked>
@@ -390,7 +388,9 @@
       <Note>Une nouvelle règle est ajoutée en bas : remontez-la pour qu'elle passe avant les règles plus générales.</Note>
     </div>
   </SettingGroup>
+{/snippet}
 
+{#snippet tabAliases()}
   <!-- ── Alias ───────────────────────────────────────────────────────────── -->
   <SettingGroup
     title="Alias de région"
@@ -437,6 +437,19 @@
       <Button onclick={() => prefs.resetLangTagMapping()}><RotateCcw class="ico" /> Réinitialiser</Button>
     </SettingRow>
   </SettingGroup>
+{/snippet}
+
+<SettingPage
+  title="Tags de langue"
+  description="La première règle activée qui correspond gagne. La région (FR, CA) est lue sur le tag langue ou le titre de la piste ; elle ne modifie jamais les métadonnées du fichier encodé."
+>
+  <TabView
+    label="Sections des tags de langue"
+    tabs={[
+      { ...WINDOW_TABS["renaming-langtags"][0], content: tabRules },
+      { ...WINDOW_TABS["renaming-langtags"][1], content: tabAliases },
+    ]}
+  />
 </SettingPage>
 
 <style>

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "$components/base";
+  import { tick } from "svelte";
+  import { WINDOW_TABS } from "$lib/ui/windowTabs";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { parseTolerance, VERIFY_OVERRIDE_VALUES, VERIFY_OVERRIDE_LABEL } from "$lib/stores/encoding/verify";
   import type { VerifyCheckId, VerifyCheckOverride } from "$lib/stores/types";
@@ -40,7 +42,13 @@
     { id: "step-guard", label: "Taille", value: SIZE_GUARD_OPTIONS.find((o) => o.id === sizeGuard)?.label ?? "—", tone: sizeGuard === "off" ? "off" : sizeGuard === "discard" ? "warn" : "on" },
     { id: "step-source", label: "Source", value: SOURCE_ACTION_OPTIONS.find((o) => o.id === sourceAction)?.label ?? "—", tone: sourceAction === "keep" ? "off" : "warn" },
   ]);
-  function jump(id: string) {
+  /** Onglet qui porte chaque étape (contrôle + mesures d'un côté, garde-fou + source de l'autre). */
+  const STEP_TAB: Record<string, string> = { "step-check": "check", "step-measure": "check", "step-guard": "size", "step-source": "size" };
+  let tab = $state("check");
+  /** Une pastille de synthèse mène à son étape : on affiche d'abord son onglet, puis on défile. */
+  async function jump(id: string) {
+    tab = STEP_TAB[id] ?? tab;
+    await tick();
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -122,20 +130,8 @@
   }
 </script>
 
-<SettingPage
-  title="Vérification"
-  description="Après chaque encodage, le fichier produit est relu avec ffprobe et comparé à vos réglages. Le résultat s'affiche en badge dans la liste ; cliquez dessus pour ouvrir le rapport détaillé."
->
-  <!-- État des quatre étapes, cliquable -->
-  <nav class="recap" aria-label="Résumé des réglages de vérification">
-    {#each recap as r (r.id)}
-      <button type="button" class="recap-item recap-item--{r.tone}" onclick={() => jump(r.id)}>
-        <span class="recap-k">{r.label}</span>
-        <span class="recap-v">{r.value}</span>
-      </button>
-    {/each}
-  </nav>
 
+{#snippet tabCheck()}
   <!-- 1 · Contrôle -->
   <div id="step-check">
     <SettingGroup title="Contrôle du fichier produit" description="Le badge OK / avertissement / échec.">
@@ -296,7 +292,9 @@
       </SettingRow>
     </SettingGroup>
   </div>
+{/snippet}
 
+{#snippet tabSize()}
   <!-- 3 · Garde-fou taille -->
   <div id="step-guard">
     <SettingGroup title="Garde-fou de taille" description="Que faire si la sortie est plus lourde que la source.">
@@ -365,6 +363,30 @@
       </SettingRow>
     </SettingGroup>
   </div>
+{/snippet}
+
+<SettingPage
+  title="Vérification"
+  description="Après chaque encodage, le fichier produit est relu avec ffprobe et comparé à vos réglages. Le résultat s'affiche en badge dans la liste ; cliquez dessus pour ouvrir le rapport détaillé."
+>
+  <!-- État des quatre étapes, cliquable -->
+  <nav class="recap" aria-label="Résumé des réglages de vérification">
+    {#each recap as r (r.id)}
+      <button type="button" class="recap-item recap-item--{r.tone}" onclick={() => jump(r.id)}>
+        <span class="recap-k">{r.label}</span>
+        <span class="recap-v">{r.value}</span>
+      </button>
+    {/each}
+  </nav>
+
+  <TabView
+    label="Sections de la vérification"
+    tabs={[
+      { ...WINDOW_TABS["encoding-verify"][0], content: tabCheck },
+      { ...WINDOW_TABS["encoding-verify"][1], content: tabSize },
+    ]}
+    bind:active={tab}
+  />
 </SettingPage>
 
 <style>

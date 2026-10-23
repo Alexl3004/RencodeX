@@ -87,8 +87,12 @@ describe("index — aucune entrée orpheline (navigation supprimée)", () => {
 
 describe("NAV_ALLOWED — cohérent avec les fenêtres", () => {
   it("la vue Discord = exactement les deux vues rendues par la fenêtre Discord", () => {
+    // Les deux vues sont déclarées dans windowTabs.ts (DISCORD_TABS) et rendues par <Tabs> dans la fenêtre Discord.
     const w = code(raw[find("/ui/windows/SettingsDiscordWindow.svelte")[0]]);
-    expect([...w.matchAll(/\{ id: "(\w+)", label:/g)].map((m) => m[1])).toEqual([...NAV_ALLOWED.settingsDiscord]);
+    expect(w).toMatch(/tabs=\{DISCORD_SUBTABS\}/);
+    const t = code(raw[find("/lib/ui/windowTabs.ts")[0]]);
+    const discord = t.slice(t.indexOf("DISCORD_TABS ="));
+    expect([...discord.matchAll(/\{ id: "(\w+)", label:/g)].map((m) => m[1])).toEqual([...NAV_ALLOWED.settingsDiscord]);
   });
 
   it("les vues Discord visées par l'index existent dans NAV_ALLOWED, et seulement pour settings-discord", () => {

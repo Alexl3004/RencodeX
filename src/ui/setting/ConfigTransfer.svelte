@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { TabView } from "$components/base";
+  import { WINDOW_TABS } from "$lib/ui/windowTabs";
   import Loader from "$components/Loader.svelte";
   import { tick }                from "svelte";
   import { invoke }              from "@tauri-apps/api/core";
@@ -310,6 +312,7 @@
   }
 </script>
 
+{#snippet tabExport()}
 <!-- ── Export ──────────────────────────────────────────────────────────────── -->
 <section class="transfer-section">
   <div class="section-header">
@@ -409,7 +412,9 @@
     </div>
   {/if}
 </section>
+{/snippet}
 
+{#snippet tabImport()}
 <!-- ── Import ──────────────────────────────────────────────────────────────── -->
 <section class="transfer-section">
   <div class="section-header">
@@ -541,8 +546,17 @@
   {/if}
 </section>
 
-<!-- ── Sauvegardes ─────────────────────────────────────────────────────────── -->
+<!-- ── Sauvegardes (dans « Importer » : restaurer une sauvegarde ouvre l'aperçu d'import) ────────────────────────────────────────────────────────── -->
 <BackupsPanel onRestore={prepareImport} />
+{/snippet}
+
+<TabView
+  label="Transfert de configuration"
+  tabs={[
+    { ...WINDOW_TABS["settings-transfer"][0], content: tabExport },
+    { ...WINDOW_TABS["settings-transfer"][1], content: tabImport },
+  ]}
+/>
 
 <style>
   /* ── Layout ───────────────────────────────────────────────────────────────── */

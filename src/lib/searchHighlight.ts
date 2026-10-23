@@ -5,12 +5,15 @@
 import { norm } from "./stores/prefs/settingsIndex";
 import { hitDurationMs, hitStyle, motionMs, scrollBehavior } from "./motion";
 import { canTakeFocus } from "./focusPolicy";
+import { REVEAL_TAB_EVENT } from "./ui/tabsModel";
 
 /** Premier élément dont le texte commence par `text` (accents/casse ignorés). */
 export function findByText(root: HTMLElement, text: string): HTMLElement | null {
   const needle = norm(text);
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    // Les libellés d'onglets ne sont jamais une cible : « Format » doit mener à la ligne, pas à l'onglet du même nom.
+    if (n.parentElement?.closest('[role="tablist"]')) continue;
     const t = norm((n.nodeValue ?? "").trim());
     if (t && t.startsWith(needle)) return n.parentElement;
   }
@@ -35,12 +38,23 @@ function openAncestorDetails(el: HTMLElement): void {
 }
 
 /**
+ * Active les onglets internes (base/TabView) dont un panneau CACHÉ contient `el` : un panneau caché n'a pas de boîte,
+ * `scrollIntoView` n'aurait aucun effet. TabView écoute REVEAL_TAB_EVENT et bascule de façon synchrone.
+ */
+export function openAncestorTabs(el: HTMLElement): void {
+  for (let p = el.closest<HTMLElement>("[data-tab-panel]"); p; p = p.parentElement?.closest<HTMLElement>("[data-tab-panel]") ?? null) {
+    if (p.hidden) p.dispatchEvent(new CustomEvent(REVEAL_TAB_EVENT));
+  }
+}
+
+/**
  * Scrolle jusqu'à `el` puis le surligne brièvement (classe `settings-hit`).
  * Respecte Paramètres › Apparence › Animations : défilement instantané si les animations sont coupées
  * (niveau « Aucun » ou Windows en mouvement réduit) ou si le défilement fluide est désactivé ;
  * style « Aucun » = scroll sans surlignage ; durée = `hitDurationMs()`.
  */
 export function revealElement(el: HTMLElement, opts: RevealOptions = {}): void {
+  openAncestorTabs(el);
   openAncestorDetails(el);
   const behavior: ScrollBehavior = motionMs(1) === 0 ? "auto" : scrollBehavior();
   el.scrollIntoView({ block: opts.block ?? "center", behavior });

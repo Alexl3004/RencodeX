@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Badge, Field, Note, SettingGroup, SettingPage, SettingRow } from "$components/base";
+  import { Badge, Field, Note, SettingGroup, SettingPage, SettingRow, TabView } from "$components/base";
+  import { WINDOW_TABS } from "$lib/ui/windowTabs";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatSeasonEpisode } from "$lib/stores/naming";
@@ -143,7 +144,7 @@
   );
 </script>
 
-<SettingPage title="Aperçu du nom" description="Nom de fichier généré avec les paramètres actuels sur un exemple fictif.">
+{#snippet tabTest()}
   <SettingGroup
     title="Tester un nom de fichier brut"
     description="Collez un nom de fichier : le résultat utilise la liste de groupes de release actuelle du backend."
@@ -184,7 +185,9 @@
       </SettingRow>
     </SettingGroup>
   {/if}
+{/snippet}
 
+{#snippet tabNames()}
   <SettingGroup title="Noms générés">
     <SettingRow title="Série" stacked>
       <div class="name font-mono">{previewSeries}</div>
@@ -233,6 +236,16 @@
       <SettingRow title="Team"><span class="val font-mono">{team}</span></SettingRow>
     {/if}
   </SettingGroup>
+{/snippet}
+
+<SettingPage title="Aperçu du nom" description="Nom de fichier généré avec les paramètres actuels sur un exemple fictif.">
+  <TabView
+    label="Sections de l'aperçu"
+    tabs={[
+      { ...WINDOW_TABS["renaming-preview"][0], content: tabTest },
+      { ...WINDOW_TABS["renaming-preview"][1], content: tabNames },
+    ]}
+  />
 </SettingPage>
 
 <style>

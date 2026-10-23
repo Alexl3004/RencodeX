@@ -31,6 +31,7 @@
   import { windows } from "$lib/stores/app/windows.svelte";
   import { WINDOWS_CONTENT, WINDOW_META, menuOf, type MenuId, type WindowContentKey, type WindowId } from "$lib/stores/app/windowsModel";
   import { goToAnchor } from "$lib/searchHighlight";
+  import { WINDOW_TABS } from "$lib/ui/windowTabs";
   import EncodingPresetsWindow from "$components/windows/EncodingPresetsWindow.svelte";
   import EncodingAudioWindow from "$components/windows/EncodingAudioWindow.svelte";
   import EncodingVerifyWindow from "$components/windows/EncodingVerifyWindow.svelte";
@@ -93,8 +94,11 @@
   let sizer: ReturnType<typeof createAutoSizer> | null = null;
   /** Fenêtres dont la taille reste celle de `WINDOW_META` (la console Logs a sa propre mise en page pleine hauteur). */
   const FIXED_SIZE: ReadonlySet<WindowId> = new Set<WindowId>(["logs"]);
-  /** Fenêtres à sous-vues (Discord : Connexion / Notifications) : la taille suit le chargement initial puis ne bouge plus au changement de vue. */
-  const SETTLE_MS: Partial<Record<WindowId, number>> = { "settings-discord": 1000 };
+  /** Fenêtres à onglets (Discord : Connexion / Notifications ; onglets internes de WINDOW_TABS) : la taille suit le chargement initial puis ne bouge plus au changement d'onglet. */
+  const SETTLE_MS: Partial<Record<WindowId, number>> = {
+    "settings-discord": 1000,
+    ...Object.fromEntries(Object.keys(WINDOW_TABS).map((id) => [id, 1000])),
+  };
   /** Délai sans interaction avant que l'auto-size reprenne (croissance seulement). */
   const IDLE_MS = 800;
 

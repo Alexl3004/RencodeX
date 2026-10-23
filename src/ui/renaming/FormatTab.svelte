@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, TabView } from "$components/base";
+  import { WINDOW_TABS } from "$lib/ui/windowTabs";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "$lib/stores/naming";
   import type {
@@ -96,23 +97,7 @@
   ];
 </script>
 
-<SettingPage
-  title="Format"
-  description="Personnalisez la casse et le format de chaque composant du nom de fichier."
->
-  <SettingGroup title="Aperçu en direct" description="Nom généré avec les réglages ci-dessous." padded>
-    <div class="fp-rows">
-      <div class="fp-row">
-        <span class="fp-label">Série</span>
-        <span class="fp-name font-mono">{previewSeries}</span>
-      </div>
-      <div class="fp-row">
-        <span class="fp-label">Film</span>
-        <span class="fp-name font-mono">{previewMovie}</span>
-      </div>
-    </div>
-  </SettingGroup>
-
+{#snippet tabFormat()}
   <SettingGroup title="Numérotation et titre">
     <SettingRow title="Titre" description="Casse appliquée au titre de l'œuvre.">
       <Segmented options={TITLE_CASE_OPTIONS} value={titleCase} onchange={(v) => encoder.setTitleCase(v)} label="Titre" />
@@ -134,6 +119,20 @@
     </SettingRow>
   </SettingGroup>
 
+  <SettingGroup title="Assemblage">
+    <SettingRow title="Séparateur" description="Caractère placé entre les tags du nom de fichier.">
+      <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
+    </SettingRow>
+  </SettingGroup>
+
+  <SettingGroup title="Réinitialisation">
+    <SettingRow title="Valeurs par défaut" description="Remet la casse et les formats de cette page à leur état d'origine (le nom de la team n'est pas touché).">
+      <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser</Button>
+    </SettingRow>
+  </SettingGroup>
+{/snippet}
+
+{#snippet tabQuality()}
   <SettingGroup title="Qualité et source">
     <SettingRow title="Résolution" description="Casse du « p » dans 1080p, 2160p…">
       <Segmented options={RES_OPTIONS} value={resCase} onchange={(v) => encoder.setResolutionCase(v)} label="Résolution" />
@@ -157,13 +156,9 @@
       <Segmented options={PROVIDER_OPTIONS} value={provCase} onchange={(v) => encoder.setProviderCase(v)} label="Provider" />
     </SettingRow>
   </SettingGroup>
+{/snippet}
 
-  <SettingGroup title="Assemblage">
-    <SettingRow title="Séparateur" description="Caractère placé entre les tags du nom de fichier.">
-      <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
-    </SettingRow>
-  </SettingGroup>
-
+{#snippet tabTeam()}
   <!-- Team (ex-onglet Groupe) : valeur saisie, pas un format → hors de « Réinitialisation ». -->
   <SettingGroup
     title="Team"
@@ -198,12 +193,35 @@
       {/snippet}
     </SettingRow>
   </SettingGroup>
+{/snippet}
 
-  <SettingGroup title="Réinitialisation">
-    <SettingRow title="Valeurs par défaut" description="Remet la casse et les formats de cette page à leur état d'origine (le nom de la team n'est pas touché).">
-      <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser</Button>
-    </SettingRow>
+<SettingPage
+  title="Format"
+  description="Personnalisez la casse et le format de chaque composant du nom de fichier."
+>
+  <SettingGroup title="Aperçu en direct" description="Nom généré avec les réglages ci-dessous." padded>
+    <div class="fp-rows">
+      <div class="fp-row">
+        <span class="fp-label">Série</span>
+        <span class="fp-name font-mono">{previewSeries}</span>
+      </div>
+      <div class="fp-row">
+        <span class="fp-label">Film</span>
+        <span class="fp-name font-mono">{previewMovie}</span>
+      </div>
+    </div>
   </SettingGroup>
+
+  <!-- Aperçu en direct : AU-DESSUS des onglets, visible quel que soit l'onglet (la note de « Team » le désigne : « l'aperçu ci-dessus »).
+     Réinitialisation : dans « Format » — elle remet casse et formats (Format + Qualité et source), pas le nom de la team. -->
+  <TabView
+    label="Sections du format"
+    tabs={[
+      { ...WINDOW_TABS["renaming-format-team"][0], content: tabFormat },
+      { ...WINDOW_TABS["renaming-format-team"][1], content: tabQuality },
+      { ...WINDOW_TABS["renaming-format-team"][2], content: tabTeam },
+    ]}
+  />
 </SettingPage>
 
 <style>

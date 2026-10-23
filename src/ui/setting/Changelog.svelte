@@ -8,7 +8,7 @@
   import { onMount } from "svelte";
   import { RefreshCw, AlertTriangle, ChevronDown } from "@lucide/svelte";
   import { about } from "$lib/stores/app/about.svelte";
-  import { changelog } from "$lib/stores/app/changelog.svelte";
+  import { changelog, type ReleaseNotes } from "$lib/stores/app/changelog.svelte";
   import { marked } from "marked";
   import DOMPurify from "dompurify";
 
@@ -29,10 +29,29 @@
     });
   }
 
+  /** Dernières versions : toujours visibles (accordéon par version). Les autres sont dans « Versions précédentes ». */
+  const RECENT_COUNT = 3;
+  let recent = $derived(changelog.releases.slice(0, RECENT_COUNT));
+  let older = $derived(changelog.releases.slice(RECENT_COUNT));
+
   // Les notes viennent du réseau : toujours nettoyées par DOMPurify avant affichage.
   const renderNotes = (md: string) =>
     DOMPurify.sanitize(marked.parse(md, { async: false }) as string);
 </script>
+
+{#snippet release(r: ReleaseNotes, open: boolean)}
+  {@const date = formatPublished(r.published_at)}
+  <details class="release" {open}>
+    <summary>
+      <span class="rel-ver">v{r.version}</span>
+      {#if r.version === about.version}<span class="rel-current">installée</span>{/if}
+      {#if date}<span class="rel-date">{date}</span>{/if}
+      <ChevronDown class="chev w-3.5 h-3.5" aria-hidden="true" />
+    </summary>
+    <!-- Contenu nettoyé par DOMPurify -->
+    <div class="rel-body">{@html renderNotes(r.body)}</div>
+  </details>
+{/snippet}
 
 <section class="content-section" data-anchor-root>
   <!-- ── Journal des modifications ─────────────────────────────────────────── -->
@@ -67,21 +86,24 @@
       >
     {:else}
       <div class="releases">
-        {#each changelog.releases as r (r.version)}
-          {@const date = formatPublished(r.published_at)}
-          <details class="release" open={r.version === about.version}>
+        {#each recent as r (r.version)}
+          {@render release(r, r.version === about.version)}
+        {/each}
+        {#if older.length > 0}
+          <!-- Versions plus anciennes : repliées (un accordéon de 20 versions fait défiler toute la fenêtre). Ouvert d'office si la version installée s'y trouve. -->
+          <details class="older" open={older.some((r) => r.version === about.version)}>
             <summary>
-              <span class="rel-ver">v{r.version}</span>
-              {#if r.version === about.version}<span class="rel-current"
-                  >installée</span
-                >{/if}
-              {#if date}<span class="rel-date">{date}</span>{/if}
+              <span class="older-label">Versions précédentes</span>
+              <span class="older-count">{older.length}</span>
               <ChevronDown class="chev w-3.5 h-3.5" aria-hidden="true" />
             </summary>
-            <!-- Contenu nettoyé par DOMPurify -->
-            <div class="rel-body">{@html renderNotes(r.body)}</div>
+            <div class="releases older-list">
+              {#each older as r (r.version)}
+                {@render release(r, r.version === about.version)}
+              {/each}
+            </div>
           </details>
-        {/each}
+        {/if}
       </div>
     {/if}
   </div>
@@ -187,6 +209,28 @@
     font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
+
+  /* « Versions précédentes » : même gabarit qu'une version, en plus discret. */
+  .older {
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+  .older > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    list-style: none;
+    user-select: none;
+    color: var(--color-subtext);
+    font-size: var(--fs-sm);
+  }
+  .older > summary::-webkit-details-marker { display: none; }
+  .older > summary:hover { color: var(--color-text); background: var(--color-panel); }
+  .older > summary :global(.chev) { margin-left: auto; transition: transform calc(0.12s * var(--motion-scale, 1)) ease; }
+  .older[open] > summary :global(.chev) { transform: rotate(180deg); }
+  .older-count { font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .older-list { padding: 0 8px 8px; }
 
   .rel-body {
     padding: 4px 14px 12px;

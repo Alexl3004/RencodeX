@@ -7,7 +7,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { Wifi, Bell } from "@lucide/svelte";
+  import { Tabs } from "$components/base";
+  import { DISCORD_TABS } from "$lib/ui/windowTabs";
+  import { panelDomId, tabDomId } from "$lib/ui/tabsModel";
   import WindowBody from "./WindowBody.svelte";
   import WindowSearch from "./WindowSearch.svelte";
   import SaveBar from "./SaveBar.svelte";
@@ -19,10 +21,9 @@
   import { settingsConfig as cfg } from "$lib/stores/app/settingsConfig.svelte";
 
   type DiscordSubTab = "bot" | "notifs";
-  const DISCORD_SUBTABS: { id: DiscordSubTab; label: string; icon: any }[] = [
-    { id: "bot", label: "Connexion", icon: Wifi },
-    { id: "notifs", label: "Notifications", icon: Bell },
-  ];
+  /** Préfixe des ids DOM de la liste d'onglets et de son panneau (ARIA : tab ↔ tabpanel). */
+  const TABS_ID = "discord-tabs";
+  const DISCORD_SUBTABS = DISCORD_TABS;
 
   // Sous-onglet demandé à l'ouverture (`windows.open({ id, sub })`, déjà validé par le modèle), sinon le dernier utilisé.
   const requested = windows.current?.id === "settings-discord" ? windows.current.sub : undefined;
@@ -85,20 +86,18 @@
 <WindowBody>
   {#snippet header()}
     <WindowSearch windowId="settings-discord" />
-    <nav class="discord-subnav" aria-label="Vues Discord">
-      {#each DISCORD_SUBTABS as sub}
-        <button
-          type="button"
-          class="discord-subtab {discordSubTab === sub.id ? 'discord-subtab--active' : ''}"
-          onclick={() => selectDiscordSub(sub.id)}
-        >
-          <sub.icon class="w-3 h-3" />
-          {sub.label}
-        </button>
-      {/each}
-    </nav>
+    <div class="discord-tabs">
+      <Tabs
+        tabs={DISCORD_SUBTABS}
+        activeId={discordSubTab}
+        onChange={(id) => selectDiscordSub(id as DiscordSubTab)}
+        label="Vues Discord"
+        idPrefix={TABS_ID}
+      />
+    </div>
   {/snippet}
 
+  <div role="tabpanel" id={panelDomId(TABS_ID, discordSubTab)} aria-labelledby={tabDomId(TABS_ID, discordSubTab)}>
   {#if discordSubTab === "bot"}
     <BotTab
       discordEnabled={cfg.form.discord_enabled}
@@ -140,39 +139,12 @@
       bind:textareaRefs
     />
   {/if}
+  </div>
 
   {#snippet footer()}<SaveBar />{/snippet}
 </WindowBody>
 
 <style>
-  .discord-subnav {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 12px 32px 0;
-    border-bottom: 1px solid var(--color-border);
-    flex-shrink: 0;
-  }
-  .discord-subtab {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 6px 14px;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    margin-bottom: -1px;
-    transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .discord-subtab:hover {
-    color: var(--color-text);
-  }
-  .discord-subtab--active {
-    color: var(--color-accent);
-    border-bottom-color: var(--color-accent);
-  }
+  /* Liste d'onglets (base/Tabs) sous la recherche : hors du défilement, même marge latérale que la barre de recherche. */
+  .discord-tabs { flex-shrink: 0; padding: var(--sp-2) var(--win-search-px, 16px) 0; }
 </style>

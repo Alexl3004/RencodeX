@@ -7,7 +7,8 @@
      Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingPage, SettingRow } from "$components/base";
+  import { Button, SettingGroup, SettingPage, SettingRow, TabView } from "$components/base";
+  import { WINDOW_TABS } from "$lib/ui/windowTabs";
   import { appearance } from "$lib/stores/appearance/appearance.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import ThemePicker from "./ThemePicker.svelte";
@@ -31,10 +32,7 @@
   } = $props();
 </script>
 
-<SettingPage
-  title="Apparence"
-  description="Personnalisez l'aspect de l'application : couleurs, tailles et animations."
->
+{#snippet tabTheme()}
   <SettingGroup
     title="Thème"
     description="Cliquez sur un thème pour l'appliquer. Le menu « ⋯ » de chaque carte permet de le modifier, le dupliquer ou le supprimer."
@@ -42,11 +40,18 @@
   >
     <ThemePicker />
   </SettingGroup>
+{/snippet}
 
+{#snippet tabInterface()}
   <AppearanceSizeGroup />
   <AppearanceStatusGroup />
-  <AppearanceMotionGroup />
+{/snippet}
 
+{#snippet tabMotion()}
+  <AppearanceMotionGroup />
+{/snippet}
+
+{#snippet tabReset()}
   <!-- Remise à zéro : par parties, ou totale (redémarre l'application) -->
   <SettingGroup title="Réinitialisation" tone="danger">
     <SettingRow title="Réinitialiser l'apparence" description="Taille, densité, arrondi, polices, couleurs d'état…">
@@ -80,4 +85,19 @@
       </Button>
     </SettingRow>
   </SettingGroup>
+{/snippet}
+
+<SettingPage
+  title="Apparence"
+  description="Personnalisez l'aspect de l'application : couleurs, tailles et animations."
+>
+  <TabView
+    label="Sections de l'apparence"
+    tabs={[
+      { ...WINDOW_TABS["settings-appearance"][0], content: tabTheme },
+      { ...WINDOW_TABS["settings-appearance"][1], content: tabInterface },
+      { ...WINDOW_TABS["settings-appearance"][2], content: tabMotion },
+      { ...WINDOW_TABS["settings-appearance"][3], content: tabReset },
+    ]}
+  />
 </SettingPage>

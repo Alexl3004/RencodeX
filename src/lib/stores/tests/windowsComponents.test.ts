@@ -130,17 +130,17 @@ describe("chaque wrapper rend UNE section (et rien d'autre)", () => {
   });
 });
 
-describe("aucun wrapper ne rend de sidebar ni d'onglets internes", () => {
+describe("aucun wrapper ne rend de sidebar ni de navigation maison", () => {
   const FILES = [...wrapperFiles, ...HELPERS.flatMap((h) => find(h))];
   const FORBIDDEN =
-    /<aside|class="sidebar|sidebarCollapsed|SidebarToggle|sidebar\.svelte|nav-item|nav-group-label|<Tabs\b|role="tablist"|role="tab"|activeSection|activeTab|SettingsSearch|navMemory\.(encoding|renaming|dashboard|settings)\b|SECTION_TAB/;
+    /<aside|class="sidebar|sidebarCollapsed|SidebarToggle|sidebar\.svelte|nav-item|nav-group-label|activeSection|activeTab|SettingsSearch|navMemory\.(encoding|renaming|dashboard|settings)\b|SECTION_TAB/;
 
   it("la couche fenêtres existe (21 wrappers + 4 aides)", () => {
     expect(wrapperFiles).toHaveLength(21);
     expect(FILES).toHaveLength(25);
   });
 
-  it.each(FILES.map((p) => p.replace(/^.*\/src/, "")))("%s : ni barre latérale, ni onglets, ni ancien SettingsSearch", (p) => {
+  it.each(FILES.map((p) => p.replace(/^.*\/src/, "")))("%s : ni barre latérale, ni navigation maison, ni ancien SettingsSearch", (p) => {
     const full = paths.find((x) => x.endsWith(p))!;
     expect(code(raw[full])).not.toMatch(FORBIDDEN);
   });
@@ -153,11 +153,19 @@ describe("aucun wrapper ne rend de sidebar ni d'onglets internes", () => {
     }
   });
 
-  it("<nav> : seule la fenêtre Discord en a une (vues Connexion / Notifications, contrat `sub` du lot 1/3), avec exactement 2 entrées", () => {
-    const withNav = wrapperFiles.filter((p) => /<nav\b/.test(code(raw[p]))).map((p) => p.replace(/^.*\//, ""));
-    expect(withNav).toEqual(["SettingsDiscordWindow.svelte"]);
+  it("aucun wrapper n'a de <nav> ni de rôle tab écrit à la main : les onglets passent par base/Tabs (Discord) ou base/TabView (composants de section)", () => {
+    for (const p of wrapperFiles) expect(code(raw[p]), p).not.toMatch(/<nav\b|role="tablist"|role="tab"/);
+    const withTabs = wrapperFiles.filter((p) => /<Tabs\b/.test(code(raw[p]))).map((p) => p.replace(/^.*\//, ""));
+    expect(withTabs).toEqual(["SettingsDiscordWindow.svelte"]);
+  });
+
+  it("Discord : deux vues (Connexion / Notifications, contrat `sub` du lot 1/3) rendues par <Tabs>, pas de boutons maison", () => {
     const d = code(src("/ui/windows/SettingsDiscordWindow.svelte"));
-    expect([...d.matchAll(/\{ id: "(\w+)", label:/g)].map((m) => m[1])).toEqual(["bot", "notifs"]);
+    expect(d).toMatch(/<Tabs\b/);
+    expect(d).not.toMatch(/<button\b|discord-subtab/);
+    const t = code(src("/lib/ui/windowTabs.ts"));
+    const m = t.slice(t.indexOf("DISCORD_TABS"));
+    expect([...m.matchAll(/\{ id: "(\w+)", label:/g)].map((x) => x[1])).toEqual(["bot", "notifs"]);
   });
 
   it("chaque wrapper passe par WindowBody ou StatsFrame (un conteneur défilant, avec data-anchor-root)", () => {
