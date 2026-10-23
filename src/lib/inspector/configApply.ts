@@ -1,6 +1,6 @@
 // configApply.ts — application du brouillon « Configuration » (multi-sélection) aux fichiers ciblés.
 //
-// Écrit Type, Préréglage (C4c-1), puis Langues et assignation UND (C4c-2), dans cet ordre.
+// Écrit Type, Préréglage (C4c-1), Dossier de sortie, puis Langues et assignation UND (C4c-2), dans cet ordre.
 //
 // Séparation :
 //   · pur   : hasApplicableChanges, canApply
@@ -20,6 +20,8 @@ export interface ConfigApplyActions {
   setContentKind(paths: string[], kind: AppFile["content_kind_override"] | null): unknown;
   setAnimation(paths: string[], value: boolean | null): unknown;
   setFilePreset(paths: string[], presetId: string | null): unknown;
+  /** Dossier de sortie propre aux fichiers ; `null` = dossier global. */
+  setFileOutputDir(paths: string[], dir: string | null): unknown;
   /** Sélection de langues conservées ; `null` = ne pas toucher ; Set vide = retour à la sélection globale (store). */
   setBatchFileLangSel(paths: string[], audio: Set<string> | null, subs: Set<string> | null): unknown;
   setAudioOverride(path: string, streamIndex: number, lang: string): unknown;
@@ -37,6 +39,7 @@ export function hasApplicableChanges(pending: PendingConfig): boolean {
   return (
     pending.typeOverride !== undefined
     || pending.presetOverride !== undefined
+    || pending.outputDirOverride !== undefined
     || (pending.langsOverride ?? null) !== null
     || !!pending.undAudioLang
     || !!pending.undSubsLang
@@ -48,6 +51,7 @@ export function appliedFields(pending: PendingConfig): string[] {
   const out: string[] = [];
   if (pending.typeOverride !== undefined) out.push("type");
   if (pending.presetOverride !== undefined) out.push("préréglage");
+  if (pending.outputDirOverride !== undefined) out.push("dossier de sortie");
   if ((pending.langsOverride ?? null) !== null) out.push("langues");
   if (pending.undAudioLang || pending.undSubsLang) out.push("langues indéterminées");
   return out;
@@ -172,6 +176,7 @@ export function applyConfig(
         actions.setAnimation(paths, o.animation_override);
       }
       if (pending.presetOverride !== undefined) actions.setFilePreset(paths, pending.presetOverride);
+      if (pending.outputDirOverride !== undefined) actions.setFileOutputDir(paths, pending.outputDirOverride);
       // Langues : REMPLACE la sélection du fichier. Attention : pour le store, un Set vide n'est pas
       // « aucune piste » mais « plus de sélection propre au fichier » (retour à la sélection globale).
       const l = pending.langsOverride ?? null;

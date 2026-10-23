@@ -29,6 +29,7 @@
   import { copyWarningMessage } from "$lib/inspector/infosModel";
   import type { AppFile, EncodeJob } from "$lib/stores/types";
   import { formatSize } from "$lib/utils";
+  import { effectiveOutputDir } from "$lib/stores/files/outputDir";
   import {
     countOutcomes, describeActualSize, describeSize, localDuplicates, nameIssues,
     outputFileName, renameRows, renameRowsToText, sortAlerts, summarizeBatch,
@@ -251,7 +252,7 @@
         <span class="text-subtext text-body">Calcul en cours…</span>
       {/if}
     </div>
-    {#if encoder.outputDir}{@render row("Dossier", encoder.outputDir)}{/if}
+    {#if effectiveOutputDir(single, encoder.outputDir)}{@render row("Dossier", effectiveOutputDir(single, encoder.outputDir))}{/if}
     {#if issues.get(single.path)}
       {@const issue = issues.get(single.path)!}
       <div class="arow">{@render alertLine({ id: "issue", tone: issue.outcome === "blocked" ? "error" : issue.outcome === "overwritten" ? "warn" : "info", text: issue.label })}</div>

@@ -491,6 +491,9 @@ function createEncoder() {
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
+    // Dossier de sortie par fichier (onglet Configuration)
+    canSetFileOutputDir:       filesStore.canSetFileOutputDir,
+    setFileOutputDir:          (paths: string[], dir: string | null) => filesStore.setFileOutputDir(paths, dir),
     // Type de contenu (film / série / animé) : correction manuelle de la détection
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),

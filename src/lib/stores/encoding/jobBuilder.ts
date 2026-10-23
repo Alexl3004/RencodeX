@@ -88,7 +88,8 @@ export interface JobInput {
 export function buildEncodeJob(i: JobInput): EncodeJob {
   const { file: f, eff, selections: sel } = i;
   const outExt = eff.container === "mp4" ? ".mp4" : ".mkv";
-  const dir    = i.outputDir.replace(/[\\\/]+$/, "");
+  // Dossier propre au fichier (Configuration) sinon dossier global.
+  const dir    = (f.output_dir?.trim() || i.outputDir).replace(/[\\\/]+$/, "");
   // Copie : le job ne partage rien avec le store.
   const edits  = cloneTrackEdits(sel.trackEdits);
 

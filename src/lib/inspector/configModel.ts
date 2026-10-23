@@ -11,6 +11,7 @@ import type { AppFile, StreamInfo } from "$lib/stores/types";
 import { detectProfileKey, PROFILE_LABELS, type ProfileKey } from "$lib/stores/encoding/contentProfiles";
 import type { RecapItem } from "$lib/stores/encoding/profileRecap";
 import { effectiveLangs } from "$lib/fileTable/langs";
+import { cleanDir } from "$lib/stores/files/outputDir";
 import { MAX_SHOWN_DISTINCT, summarizeDistinct, type DistinctSummary } from "./infosModel";
 
 // ── Brouillon ────────────────────────────────────────────────────────────────
@@ -31,11 +32,14 @@ export interface PendingConfig {
   langsOverride?: { audio: string[]; subs: string[] };
   undAudioLang?: string | null;
   undSubsLang?: string | null;
+  /** Dossier de sortie imposé : absent = « Conserver par fichier » ; `null` = dossier global ; chaîne = ce dossier. */
+  outputDirOverride?: string | null;
 }
 
 export function hasPending(p: PendingConfig): boolean {
   return (
     p.typeOverride !== undefined || p.presetOverride !== undefined || p.langsOverride !== undefined
+    || p.outputDirOverride !== undefined
     || !!p.undAudioLang || !!p.undSubsLang
   );
 }
@@ -94,6 +98,14 @@ export function aggregatePresets(
   labelOf: (id: string | null) => string,
 ): AggregateOf<string | null> {
   return aggregateBy(files, (f) => ownPresetId(f, knownIds), labelOf);
+}
+
+/** Dossiers de sortie actuels : `null` = dossier global. `labelOf(null)` rend le libellé de « Par défaut ». */
+export function aggregateOutputDirs(
+  files: readonly AppFile[],
+  labelOf: (dir: string | null) => string,
+): AggregateOf<string | null> {
+  return aggregateBy(files, (f) => cleanDir(f.output_dir), labelOf);
 }
 
 /** Texte « distincts » (format C1) pour une liste de libellés. */

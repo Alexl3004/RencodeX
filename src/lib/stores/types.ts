@@ -583,6 +583,11 @@ export interface AppFile {
    */
   preset_id?: string | null;
   /**
+   * Dossier de sortie propre à ce fichier (onglet « Configuration »). Absent = dossier de sortie global.
+   * Ne change que le dossier : le nom et l'extension de sortie restent ceux du fichier. Persisté avec la session.
+   */
+  output_dir?: string | null;
+  /**
    * Vrai quand `preset_id` a été attribué par les règles automatiques (et non choisi à la main) :
    * il est alors recalculé si le type de contenu du fichier est corrigé. Absent = choix manuel.
    */
