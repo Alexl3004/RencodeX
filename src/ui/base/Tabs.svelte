@@ -127,7 +127,6 @@
     background: transparent;
     border: 0;
     border-radius: 0;
-    cursor: pointer;
     transition:
       background calc(0.12s * var(--motion-scale, 1)) var(--ease),
       color calc(0.12s * var(--motion-scale, 1)) var(--ease),
@@ -148,9 +147,5 @@
     background: transparent;
     opacity: 0.5;
     cursor: default;
-  }
-  .tab:focus-visible {
-    outline: 1px solid var(--color-accent);
-    outline-offset: -2px;
   }
 </style>

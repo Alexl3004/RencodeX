@@ -346,7 +346,6 @@
     background: transparent;
     border: none;
     border-left: 2px solid transparent;
-    cursor: pointer;
     text-align: left;
     transition:
       background calc(0.12s * var(--motion-scale, 1)),
@@ -414,14 +413,14 @@
     background: var(--color-accent);
   }
 
-  /* Nouvelles lignes : fondu + léger glissement. Limité aux dernières lignes pour ne pas animer
+  /* Nouvelles lignes : fondu seul. Limité aux dernières lignes pour ne pas animer
      un journal de plusieurs milliers d'entrées à chaque changement de filtre. */
   .log-row:nth-last-child(-n + 6) {
-    animation: log-in calc(0.2s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: log-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards;
   }
   @keyframes log-in {
-    from { opacity: 0; transform: translateY(4px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
 
   /* Badges de comptage */
@@ -460,7 +459,6 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     padding: 7px 10px;
-    cursor: pointer;
     width: 100%;
     transition: border-color calc(0.15s * var(--motion-scale, 1)), background calc(0.15s * var(--motion-scale, 1));
   }
@@ -518,7 +516,6 @@
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
-    cursor: pointer;
     transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), background calc(0.1s * var(--motion-scale, 1));
   }
   .footer-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
@@ -593,7 +590,6 @@
     background: transparent;
     border: none;
     color: var(--color-subtext);
-    cursor: pointer;
   }
   .log-search-clear:hover { color: var(--color-text); }
   .warn-badge {
@@ -618,7 +614,6 @@
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .close-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
@@ -673,7 +668,6 @@
     font-size: var(--fs-2xs);
     line-height: 1.5;
     opacity: 0.75;
-    cursor: pointer;
   }
   .log-toggle:hover { opacity: 1; }
   .log-detail {

@@ -99,5 +99,5 @@
 {/if}
 
 <style>
-  .reset-check { accent-color: var(--color-accent); width: 14px; height: 14px; cursor: pointer; }
+  .reset-check { accent-color: var(--color-accent); width: 14px; height: 14px; }
 </style>

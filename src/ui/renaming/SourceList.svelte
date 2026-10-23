@@ -232,7 +232,6 @@
     border: none;
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
   }
   .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
   .chip-remove:disabled { opacity: 0.4; cursor: default; }

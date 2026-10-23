@@ -182,7 +182,7 @@
   .formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
   .format {
     display: flex; flex-direction: column; gap: 10px; padding: 12px 14px;
-    text-align: left; cursor: pointer; font-family: inherit;
+    text-align: left; font-family: inherit;
     border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
@@ -197,7 +197,6 @@
   .format-features :global(svg) { flex-shrink: 0; color: var(--color-subtext2); }
   .format--on .format-features :global(svg) { color: var(--color-text); }
 
-  .format:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   @media (max-width: 560px) { .formats { grid-template-columns: 1fr; } }
 </style>

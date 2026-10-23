@@ -162,7 +162,7 @@
   }
   .q {
     flex: 1; min-width: 0; height: 100%;
-    border: none !important; background: transparent !important; outline: none !important;
+    border: none !important; background: transparent !important; box-shadow: none !important;
     font-family: inherit !important; font-size: var(--fs-md); color: var(--color-text);
   }
   .list { margin: 0; padding: var(--sp-2); list-style: none; overflow-y: auto; flex: 1; }

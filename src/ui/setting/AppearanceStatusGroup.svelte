@@ -43,9 +43,9 @@
   .status-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-4); }
   .status-item {
     display: inline-flex; align-items: center; gap: var(--sp-4); padding: 2px 10px 2px 3px;
-    font-size: var(--fs-sm); color: var(--color-text); cursor: pointer;
+    font-size: var(--fs-sm); color: var(--color-text);
     background: var(--color-field); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
   }
   .swatch { position: relative; width: 20px; height: 20px; overflow: hidden; flex-shrink: 0; border: 1px solid var(--color-border2); border-radius: 50%; }
-  .swatch input { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; cursor: pointer; border: none; padding: 0; }
+  .swatch input { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; border: none; padding: 0; }
 </style>

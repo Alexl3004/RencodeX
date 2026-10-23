@@ -10,6 +10,13 @@
  *   tw-arbitrary   valeur arbitraire Tailwind (w-[14px], text-[length:…]) : préférer un token ou une classe
  *   raw-button     <button> brut : utiliser <Button> (src/ui/base) ; la dette existante est figée, pas d'ajout
  *   svelte-ignore  suppression d'avertissement a11y/Svelte (<!-- svelte-ignore … -->) : à corriger plutôt que masquer
+ *   cursor-pointer `cursor: pointer` / `cursor-pointer` hors `a[href]` : le curseur est une flèche partout (style Explorateur)
+ *   select         <select> natif : à remplacer par le ComboBox Fluent (consolidation) ; la dette existante est figée
+ *   color-mix-badge `color-mix(` dans une règle de badge / chip / pill / tag : fonds teintés interdits (audit UI, quick win 5)
+ *   box-shadow     `box-shadow` hors tokens (`var(--shadow-*)` / `var(--sh-*)`) ou `none`
+ *
+ * Les quatre dernières règles (et cursor-pointer / box-shadow / color-mix-badge) scannent aussi les .css sous src/
+ * (hors src/app.css, qui DÉFINIT les tokens).
  *
  * Fonctionnement « cliquet » : scripts/style-baseline.json fige le nombre actuel de violations par
  * fichier. Le contrôle échoue si un fichier dépasse sa base (ou si un nouveau fichier en a).
@@ -26,6 +33,14 @@ const ROOT = join(fileURLToPath(import.meta.url), "..", "..");
 const SRC = join(ROOT, "src");
 const BASELINE = join(ROOT, "scripts", "style-baseline.json");
 const update = process.argv.includes("--update");
+
+/** Blocs de styles d'un fichier : <style> d'un .svelte, ou tout le .css. */
+function styleBlocks(file, text) {
+  if (file.endsWith(".css")) return [{ text, offset: 0 }];
+  const out = [];
+  for (const m of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) out.push({ text: m[1], offset: m.index + m[0].indexOf(m[1]) });
+  return out;
+}
 
 const RULES = {
   hex: {
@@ -51,13 +66,37 @@ const RULES = {
     re: /svelte-ignore\s+[a-z_]+/g,
     hint: "svelte-ignore → corriger la cause (label, rôle clavier…) plutôt que masquer l'avertissement",
   },
+  "cursor-pointer": {
+    css: true,
+    re: /\bcursor\s*:\s*pointer\b|\bcursor-pointer\b/g,
+    // Seul `a[href]` garde la main (même ligne ou sélecteur de la règle).
+    test: (m, ctx) => !/a\[href\]|a:(?:any-)?link/.test(ctx.line),
+    hint: "cursor: pointer interdit hors a[href] → laisser le curseur par défaut (flèche)",
+  },
+  select: {
+    re: /<select\b/g,
+    hint: "<select> natif → ComboBox Fluent (consolidation) ; ne pas en ajouter",
+  },
+  "color-mix-badge": {
+    css: true,
+    blocks: (text) => [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((m) => /badge|chip|pill|(?:^|[^a-z])tag(?:[^a-z]|$)/i.test(m[1]) && /color-mix\(/.test(m[2]))
+      .map((m) => ({ index: m.index + m[1].length - m[1].trimStart().length, text: m[1].trim().slice(-60) })),
+    hint: "color-mix dans un badge / chip / pill → fond neutre (token), pas de teinte sémantique",
+  },
+  "box-shadow": {
+    css: true,
+    re: /\bbox-shadow\s*:\s*([^;}\n]+)/g,
+    test: (m) => !/^(?:none|inherit|initial|unset)\b|^var\(--(?:shadow|sh)-/.test(m[1].trim()),
+    hint: "box-shadow hors tokens → var(--shadow-menu | --shadow-modal | --shadow-focus | --shadow-mark) ou none",
+  },
 };
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (p.endsWith(".svelte")) out.push(p);
+    else if ((p.endsWith(".svelte") || p.endsWith(".css")) && p !== join(SRC, "app.css")) out.push(p);
   }
   return out;
 }
@@ -80,13 +119,24 @@ for (const file of walk(SRC)) {
   const rawLines = raw.split("\n");
   const text = stripComments(raw);
   const allowFile = /style-allow-file/.test(raw);
+  const isCss = file.endsWith(".css");
   for (const [rule, def] of Object.entries(RULES)) {
+    if (isCss && !def.css) continue; // les règles historiques ne regardent que les .svelte
     const scanned = def.raw ? raw : text;
-    for (const m of scanned.matchAll(def.re)) {
-      if (def.test && !def.test(m)) continue;
-      const line = lineOf(scanned, m.index);
+    const hits = [];
+    if (def.blocks) {
+      for (const b of styleBlocks(file, scanned)) for (const h of def.blocks(b.text)) hits.push({ index: b.offset + h.index, text: h.text });
+    } else {
+      for (const m of scanned.matchAll(def.re)) {
+        const line = lineOf(scanned, m.index);
+        if (def.test && !def.test(m, { line: rawLines[line - 1] ?? "" })) continue;
+        hits.push({ index: m.index, text: m[0].replace(/\s+/g, " ").slice(0, 80) });
+      }
+    }
+    for (const h of hits) {
+      const line = lineOf(scanned, h.index);
       if (rule !== "style-color" && (allowFile || /style-allow/.test(rawLines[line - 1] ?? ""))) continue;
-      ((found[rule] ??= {})[rel] ??= []).push({ line, text: m[0].replace(/\s+/g, " ").slice(0, 80) });
+      ((found[rule] ??= {})[rel] ??= []).push({ line, text: h.text });
     }
   }
 }

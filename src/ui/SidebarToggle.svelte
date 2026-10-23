@@ -38,7 +38,6 @@
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .sb-toggle:hover {

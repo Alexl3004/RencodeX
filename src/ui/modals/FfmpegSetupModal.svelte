@@ -173,7 +173,7 @@
   .choice {
     display: flex; gap: 12px; align-items: flex-start; text-align: left;
     padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface); color: var(--color-text); cursor: pointer;
+    background: var(--color-surface); color: var(--color-text);
   }
 
   .choice:hover { border-color: var(--color-accent); }

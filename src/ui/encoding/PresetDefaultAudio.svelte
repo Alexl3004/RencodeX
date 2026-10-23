@@ -455,13 +455,12 @@
   .chip {
     display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0 10px; font-family: inherit;
     border-radius: var(--r-ctl); border: 1px solid var(--color-border2); background: var(--color-field);
-    color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500; cursor: pointer;
+    color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500;
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease), color calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .chip:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .chip--on { border-color: var(--color-subtext2); background: var(--color-muted); color: var(--color-text); }
-  .chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-  .sel { cursor: pointer; color-scheme: dark; }
+  .sel {color-scheme: dark; }
 
   /* Aperçu */
   .pv-grid { display: grid; grid-template-columns: 84px 1fr; gap: 8px 10px; align-items: center; margin: var(--sp-5) 0 var(--sp-4); }
@@ -498,7 +497,6 @@
   .word { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
   .chip-tag { padding: 2px 7px; border-radius: var(--r-ctl); border: none; font-family: inherit; font-size: var(--fs-xs); font-weight: 600; background: var(--color-border); color: var(--color-subtext); }
-  button.chip-tag { cursor: pointer; }
   .rule-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
   .state { margin-right: 4px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; color: var(--color-subtext2); }
   .state--hit { color: var(--color-text); }

@@ -1,7 +1,5 @@
 {
-  "hex": {
-    "src/ui/inspector/PisteTable.svelte": 2
-  },
+  "hex": {},
   "style-color": {},
   "tw-arbitrary": {},
   "raw-button": {
@@ -53,7 +51,6 @@
     "src/ui/setting/ConfigTransfer.svelte": 8,
     "src/ui/setting/DiscordTab.svelte": 3,
     "src/ui/setting/PathsTab.svelte": 4,
-    "src/ui/windows/WindowSearch.svelte": 2,
     "src/ui/setting/ShortcutsTab.svelte": 5,
     "src/ui/setting/ThemePicker.svelte": 9,
     "src/ui/SidebarToggle.svelte": 1,
@@ -63,12 +60,66 @@
     "src/ui/verify/VerifySummary.svelte": 1,
     "src/ui/WindowControls.svelte": 3,
     "src/ui/windows/SaveBar.svelte": 1,
-    "src/ui/windows/SettingsDiscordWindow.svelte": 1
+    "src/ui/windows/SettingsDiscordWindow.svelte": 1,
+    "src/ui/windows/WindowSearch.svelte": 2
   },
   "svelte-ignore": {
     "src/ui/CommandPalette.svelte": 3,
     "src/ui/FileTable.svelte": 5,
     "src/ui/fileTable/FileTableHeader.svelte": 1,
     "src/ui/inspector/PisteTable.svelte": 2
+  },
+  "cursor-pointer": {},
+  "select": {
+    "src/ui/encoding/AutoPresetRules.svelte": 3,
+    "src/ui/encoding/ContentKindProfiles.svelte": 1,
+    "src/ui/encoding/PresetCompare.svelte": 2,
+    "src/ui/encoding/PresetDefaultAudio.svelte": 7,
+    "src/ui/encoding/VerifyTab.svelte": 1,
+    "src/ui/inspector/ConfigLangsBlock.svelte": 1,
+    "src/ui/inspector/ConfigurationTab.svelte": 4,
+    "src/ui/inspector/PisteProps.svelte": 1,
+    "src/ui/inspector/PistesHeader.svelte": 1,
+    "src/ui/modals/ExternalSubModal.svelte": 1,
+    "src/ui/modals/SimilarApplyModal.svelte": 1,
+    "src/ui/modals/VerifyReportModal.svelte": 1,
+    "src/ui/renaming/LangTagsTab.svelte": 8,
+    "src/ui/setting/BackupsPanel.svelte": 1
+  },
+  "color-mix-badge": {
+    "src/ui/extraction/ExtractionDrawer.svelte": 1,
+    "src/ui/FileTable.svelte": 2,
+    "src/ui/FileToolbar.svelte": 1,
+    "src/ui/Log/LogConsole.svelte": 4,
+    "src/ui/menus/fileContext/fileContextMenu.css": 8,
+    "src/ui/modals/FileInfoModal.svelte": 2,
+    "src/ui/ProgressStrip.svelte": 3,
+    "src/ui/renaming/ExclusionList.svelte": 1,
+    "src/ui/renaming/SourceList.svelte": 1,
+    "src/ui/setting/AboutTab.svelte": 1,
+    "src/ui/setting/bot/bot.css": 6,
+    "src/ui/setting/ConfigTransfer.svelte": 2,
+    "src/ui/setting/DiscordTab.svelte": 2,
+    "src/ui/setting/PathsTab.svelte": 1,
+    "src/ui/setting/ThemePicker.svelte": 2,
+    "src/ui/TopBar.svelte": 4,
+    "src/ui/verify/QualitySummary.svelte": 1,
+    "src/ui/verify/VerifySummary.svelte": 3
+  },
+  "box-shadow": {
+    "src/ui/base/Tabs.svelte": 1,
+    "src/ui/FileTable.svelte": 1,
+    "src/ui/fileTable/FileRow.svelte": 4,
+    "src/ui/fileTable/FileTableHeader.svelte": 1,
+    "src/ui/GlobalTooltip.svelte": 1,
+    "src/ui/inspector/PisteTable.svelte": 2,
+    "src/ui/modals/OnboardingModal.svelte": 1,
+    "src/ui/PreflightPopover.svelte": 1,
+    "src/ui/renaming/LangTagsTab.svelte": 1,
+    "src/ui/renaming/TagOrderGroups.svelte": 1,
+    "src/ui/setting/ThemePicker.svelte": 1,
+    "src/ui/TasksPopover.svelte": 1,
+    "src/ui/TourOverlay.svelte": 2,
+    "src/ui/windows/WindowSearch.svelte": 1
   }
 }

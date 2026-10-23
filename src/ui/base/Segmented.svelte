@@ -55,7 +55,6 @@
     background: transparent;
     border: 0;
     border-radius: calc(var(--r-ctl) - 1px);
-    cursor: pointer;
     transition: background calc(0.1s * var(--motion-scale, 1)) var(--ease), color calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
   .segmented-btn:hover { color: var(--color-text); background: var(--color-muted); }

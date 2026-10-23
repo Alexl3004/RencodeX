@@ -272,11 +272,10 @@
   .mo-more { border-top: 1px solid var(--color-border); }
   .mo-summary {
     display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-6); min-height: 48px;
-    cursor: pointer; list-style: none; user-select: none;
+list-style: none; user-select: none;
   }
   .mo-summary::-webkit-details-marker { display: none; }
   .mo-summary:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
-  .mo-summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
   .mo-summary-title { font-size: var(--fs-md); color: var(--color-text); }
   .mo-summary-hint { flex: 1 1 0; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mo-summary :global(.mo-chevron) { flex-shrink: 0; color: var(--color-subtext); transition: transform calc(0.15s * var(--motion-scale, 1)); }

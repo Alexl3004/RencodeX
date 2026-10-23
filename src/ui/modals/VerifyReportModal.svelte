@@ -420,7 +420,7 @@
   .vr { container: vr / inline-size; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); flex-shrink: 0; }
   .seg { display: inline-flex; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-panel); }
-  .seg-btn { padding: 3px 10px; border: none; background: transparent; cursor: pointer; color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; }
+  .seg-btn { padding: 3px 10px; border: none; background: transparent; color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; }
   .seg-btn + .seg-btn { border-left: 1px solid var(--color-border); }
   .seg-btn b { font-family: var(--font-mono), monospace; font-weight: 600; margin-left: 3px; }
   .seg-btn:hover:not(:disabled):not(.seg-btn--on) { color: var(--color-text); }
@@ -434,7 +434,7 @@
 
   /* sans ça, les blocs (overflow:hidden) sont écrasés au lieu de défiler */
 
-  .win-body { flex: 1; min-height: 0; padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
+  .win-body { flex: 1; min-height: 0; padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
   .state-msg { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); opacity: 0.7; text-align: center; padding: 16px 0; margin: 0; }
   .hero { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid transparent; }
   .hero--ok      { background: color-mix(in srgb, var(--color-success) 9%, transparent); border-color: color-mix(in srgb, var(--color-success) 26%, transparent); }
@@ -530,5 +530,4 @@
     .hint { display: none; }
     .actions { padding: 4px 8px; }
   }
-  :is(.seg-btn, .picker-in):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 </style>

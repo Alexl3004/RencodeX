@@ -501,7 +501,6 @@
     border: 1px solid var(--color-border);
     background: var(--color-panel2, var(--color-panel));
     color: var(--color-subtext);
-    cursor: pointer;
     transition:
       background calc(0.1s * var(--motion-scale, 1)),
       color calc(0.1s * var(--motion-scale, 1));
@@ -528,7 +527,6 @@
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     transition:
       background calc(0.1s * var(--motion-scale, 1)),
       color calc(0.1s * var(--motion-scale, 1)),
@@ -575,7 +573,6 @@
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
     color: var(--color-accent);
-    cursor: pointer;
     transition:
       background calc(0.1s * var(--motion-scale, 1)),
       transform calc(0.08s * var(--motion-scale, 1));
@@ -599,7 +596,6 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-text);
-    outline: none;
     transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .custom-note-textarea:focus {
@@ -820,7 +816,6 @@
     border: 1px solid var(--color-border);
     color: var(--color-text);
     border-radius: var(--radius-sm);
-    outline: none;
     transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .field-input:focus {

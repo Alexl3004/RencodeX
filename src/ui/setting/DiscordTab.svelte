@@ -451,7 +451,6 @@
     background: transparent;
     border: none;
     border-right: 1px solid var(--color-border);
-    cursor: pointer;
     flex-shrink: 0;
     transition: background calc(0.1s * var(--motion-scale, 1));
   }
@@ -472,7 +471,6 @@
     padding: 9px 10px 9px 12px;
     background: transparent;
     border: none;
-    cursor: pointer;
     text-align: left;
     min-width: 0;
     transition: background calc(0.1s * var(--motion-scale, 1));
@@ -544,18 +542,12 @@
     border-top: 1px solid var(--color-border);
     background: color-mix(in srgb, var(--color-accent) 2%, var(--color-panel));
     padding: 12px 14px;
-    animation: expand-in calc(0.18s * var(--motion-scale, 1)) cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: expand-in calc(0.15s * var(--motion-scale, 1)) ease-out both;
   }
 
   @keyframes expand-in {
-    from {
-      opacity: 0;
-      transform: translateY(-6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
 
   /* ── Bouton test ─────────────────────────────────────────────────────────── */
@@ -575,7 +567,6 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-subtext);
-    cursor: pointer;
     transition: all calc(0.12s * var(--motion-scale, 1));
   }
 
@@ -674,7 +665,6 @@
     border: 1px solid var(--color-border);
     color: var(--color-text);
     border-radius: var(--radius-sm);
-    outline: none;
     min-width: 0;
     transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
@@ -687,7 +677,6 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-text);
-    cursor: pointer;
   }
   .mention-hint {
     margin: 0;

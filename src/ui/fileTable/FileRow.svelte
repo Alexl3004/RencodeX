@@ -1,16 +1,3 @@
-<script module lang="ts">
-  // Apparition progressive : les lignes montées dans le même lot (ajout de fichiers, scan d'un dossier)
-  // reçoivent un rang croissant → délai d'animation décalé. Le compteur repart à 0 au lot suivant.
-  let batchRank = 0;
-  let batchTimer: ReturnType<typeof setTimeout> | undefined;
-  function nextRank(): number {
-    const r = batchRank++;
-    clearTimeout(batchTimer);
-    batchTimer = setTimeout(() => { batchRank = 0; }, 120);
-    return r;
-  }
-</script>
-
 <script lang="ts">
   import { Badge } from "$components/base";
   import Num from "$components/Num.svelte";
@@ -75,8 +62,6 @@
     oncommitrename: (value: string) => void;
     oncancelrename: () => void;
   };
-  const rank = nextRank();
-
   let {
     file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
     reorderable, editing, columns,
@@ -248,7 +233,6 @@
 {/snippet}
 
 <tr
-  style:--row-delay="{Math.min(rank, 40) * 35}ms"
   class="group transition-colors
     {isCurrentEncoding ? 'row-encoding' : ''}
     {isSelected ? 'row-selected' : ''}
@@ -421,14 +405,8 @@
 </tr>
 
 <style>
-  /* ── Entrée des lignes ── */
-  @keyframes row-in {
-    from { opacity: 0; transform: translateY(-6px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
+  /* Pas d'animation d'entrée des lignes : elles apparaissent à leur place (audit UI, quick win 4). */
   :global(tbody) tr {
-    animation: row-in calc(0.26s * var(--motion-scale, 1)) ease-out both;
-    animation-delay: calc(var(--row-delay, 0ms) * var(--motion-scale, 1));
     height: var(--row-h, 44px);
     max-height: var(--row-h, 44px);
     /* Empêche la sélection de texte au Shift+clic / double-clic */
@@ -524,13 +502,11 @@
     box-shadow: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);
   }
   .row-clickable {
-    cursor: pointer;
   }
   .row-clickable:hover td {
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
   }
   .row-sel-mode {
-    cursor: pointer;
   }
   .row-sel-mode:hover td {
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);

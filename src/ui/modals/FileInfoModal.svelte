@@ -566,7 +566,6 @@
     color: var(--color-on-accent);
     font-size: var(--fs-xs);
     font-weight: 700;
-    cursor: pointer;
   }
   .codec-banner-btn:hover { filter: brightness(1.1); }
 
@@ -620,7 +619,6 @@
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     border-radius: var(--radius-xs);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }

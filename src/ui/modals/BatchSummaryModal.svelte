@@ -276,9 +276,9 @@
   .row-main:not(.row-main--inline) .row-msg { flex-shrink: 1; font-size: var(--fs-2xs); }
   .row--error .row-msg { color: var(--color-danger); }
   .row--warning .row-msg { color: var(--color-warning); }
-  .mini { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: var(--radius-xs); border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext); font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .mini { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: var(--radius-xs); border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext); font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
   .mini:hover { border-color: var(--color-accent); color: var(--color-accent); }
-  .more { align-self: center; padding: 4px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); background: transparent; color: var(--color-subtext); font-size: var(--fs-xs); cursor: pointer; }
+  .more { align-self: center; padding: 4px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); background: transparent; color: var(--color-subtext); font-size: var(--fs-xs); }
   .more:hover { color: var(--color-accent); border-color: var(--color-accent); }
   .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--color-border); background: var(--color-surface); flex-shrink: 0; }
   .export-grp { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -296,5 +296,4 @@
   @media (max-height: 520px) {
     .win-body { gap: 6px; padding: 6px 8px; }
   }
-  :is(.more, .mini):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 </style>

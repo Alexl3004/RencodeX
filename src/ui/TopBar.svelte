@@ -3,7 +3,6 @@
   import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
-  import { playClearAnimation } from "$lib/motion";
   import { about } from "$lib/stores/app/about.svelte";
   import { summarizeGlobalStatus } from "$lib/stores/encoding/globalStatus";
   import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
@@ -20,9 +19,6 @@
 
   async function handleRefresh() {
     if (sessionBusy) return;
-    // Sortie animée des lignes avant le vidage (sans effet si le tableau n'est pas affiché).
-    await playClearAnimation();
-    if (sessionBusy) return; // un encodage a démarré pendant l'animation
     const count = encoder.files.length;
     const prevDir = encoder.outputDir;
     // Pas d'annulation possible en plein encodage (recordHistory retourne alors null).
@@ -87,12 +83,12 @@
            à un état actif est toujours annoncé. -->
       {#if pillVisible && running.tasks.length > 0}
         <TasksPopover tasks={running.tasks} label={statusLabel} placement="bottom-end" triggerClass="status-pill status-pill--btn status-pill--{statusKind}">
-          <span class="status-dot {statusKind === 'encoding' ? 'dot-pulse' : ''}" aria-hidden="true"></span>
+          <span class="status-dot" aria-hidden="true"></span>
           {statusLabel}
         </TasksPopover>
       {:else if pillVisible}
         <span class="status-pill status-pill--{statusKind}" data-tauri-drag-region>
-          <span class="status-dot {statusKind === 'encoding' ? 'dot-pulse' : ''}" aria-hidden="true"></span>
+          <span class="status-dot" aria-hidden="true"></span>
           {statusLabel}
         </span>
       {/if}
@@ -230,9 +226,8 @@
   }
   /* Déclencheur du popover : un bouton qui ressemble à la pastille. */
   /* Même rendu que le badge statique : on neutralise seulement les styles par défaut d'un <button>. */
-  .status-zone :global(.status-pill--btn) { appearance: none; margin: 0; text-transform: none; cursor: pointer; }
+  .status-zone :global(.status-pill--btn) { appearance: none; margin: 0; text-transform: none; }
   .status-zone :global(.status-pill--btn:hover), .status-zone :global(.status-pill--btn[data-state="open"]) { filter: brightness(1.15); }
-  .status-zone :global(.status-pill--btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .status-dot {
     width: 5px;
     height: 5px;
@@ -241,7 +236,6 @@
     flex-shrink: 0;
     opacity: 0.7;
   }
-  .dot-pulse { animation: pulse 1.8s ease-in-out infinite; }
 
   /* Utilitaires */
   .utils-zone {
@@ -268,7 +262,6 @@
     border: 1px solid transparent;
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .util-btn:hover {
@@ -283,20 +276,5 @@
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     border-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
     color: var(--color-accent);
-  }
-
-  /* ── Animations ──────────────────────────────────────────────────────────── */
-  @keyframes pulse {
-    0%, 100% { opacity: 0.7; }
-    50%       { opacity: 0.2; }
-  }
-
-  .util-btn:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global(html:not([data-motion-os="always"])) .dot-pulse { animation: none; }
   }
 </style>

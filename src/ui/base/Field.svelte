@@ -22,7 +22,8 @@
   }: Props = $props();
 </script>
 
-<!-- Styles : .ctl-input dans app.css (≠ .field, conteneur de label utilisé ailleurs). -->
+<!-- Styles : .ctl-input dans app.css (≠ .field, conteneur de label utilisé ailleurs).
+     Focus : liseré bas 2 px accent (--shadow-focus), bordure inchangée, jamais d'outline : ne pas en ajouter ici. -->
 <input
   bind:this={el}
   bind:value

@@ -41,7 +41,7 @@
   import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
   import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "$lib/fileTable/fileDrop";
-  import { scrollBehavior, motionMs, motionReduced, playClearAnimation } from "$lib/motion";
+  import { scrollBehavior } from "$lib/motion";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
   // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
@@ -214,25 +214,6 @@
   }
 
   /** Vide recherche + filtres de statut et de facettes (sans toucher aux colonnes ni au tri). */
-  // Sortie animée des lignes avant un « Vider » (cf. playClearAnimation) : fondu + glissement décalés.
-  function animateRowsOut(e: Event) {
-    const rows = Array.from(tableBody?.querySelectorAll<HTMLElement>("tr") ?? []).slice(0, 24);
-    if (rows.length === 0) return;
-    const total = motionMs(modeMs());
-    const step = Math.min(18, total / rows.length);
-    const dx = motionReduced() ? "0px" : "-24px";
-    const anims = rows.map((r, i) => r.animate(
-      [{ opacity: 1, transform: "translateX(0)" }, { opacity: 0, transform: `translateX(${dx})` }],
-      { duration: total, delay: i * step, easing: "ease-in", fill: "forwards" },
-    ).finished.then(() => {}, () => {}));
-    (e as CustomEvent<{ promises: Promise<void>[] }>).detail.promises.push(Promise.all(anims).then(() => {}));
-  }
-  const modeMs = () => 220;
-  onMount(() => {
-    window.addEventListener("app:animate-clear", animateRowsOut);
-    return () => window.removeEventListener("app:animate-clear", animateRowsOut);
-  });
-
   function clearFilters() {
     filterText = "";
     filterStatus = "all";
@@ -780,7 +761,6 @@
           const paths = encoder.files.map((f) => f.path);
           if (paths.length === 0) return;
           const n = paths.length;
-          await playClearAnimation();
           encoder.removeFiles(paths);
           encoder.clearEncodeSelection();
           encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
@@ -1063,7 +1043,7 @@
   /* « Vider la liste » : bouton icône carré. */
   .clear-all-btn {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 28px; height: 28px; padding: 0; cursor: pointer;
+    width: 28px; height: 28px; padding: 0;
     color: var(--color-subtext); background: var(--color-field, var(--color-panel));
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
@@ -1080,7 +1060,7 @@
   .search-field:focus-within :global(.search-icon) { color: var(--color-accent); }
   .search-clear {
     position: absolute; right: 5px; display: inline-flex; align-items: center; justify-content: center;
-    width: 18px; height: 18px; border: none; border-radius: 50%; cursor: pointer;
+    width: 18px; height: 18px; border: none; border-radius: 50%;
     background: transparent; color: var(--color-subtext);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
@@ -1090,7 +1070,7 @@
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-panel); color: var(--color-subtext); cursor: pointer;
+    background: var(--color-panel); color: var(--color-subtext);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   :global(.facet-btn:hover), :global(.facet-btn[data-state="open"]) { border-color: var(--color-accent); color: var(--color-text); }
@@ -1099,7 +1079,6 @@
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
   }
-  :global(.facet-btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .facet-badge {
     min-width: 14px; height: 14px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
     border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-2xs); font-weight: 600;
@@ -1107,12 +1086,11 @@
   .facet-chip {
     display: inline-flex; align-items: center; gap: 4px; max-width: 160px; padding: 2px 6px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    border-radius: var(--r-ctl); cursor: pointer;
+    border-radius: var(--r-ctl);
     border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel)); color: var(--color-accent);
   }
   .facet-chip:hover { background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel)); }
-  .facet-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   :global(.facet-popover) {
     display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
     padding: 12px; border-radius: var(--radius-md, var(--radius-sm)); border: 1px solid var(--color-border);
@@ -1125,19 +1103,18 @@
   .facet-options { display: flex; flex-wrap: wrap; gap: 5px; }
   .facet-opt {
     display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 9px;
-    font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer;
+    font-size: var(--fs-xs); color: var(--color-subtext);
     border-radius: var(--r-ctl); border: 1px solid var(--color-border); background: var(--color-surface);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   .facet-opt:hover { border-color: var(--color-subtext2); color: var(--color-text); }
-  .facet-opt:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .facet-opt--on {
     border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border)); color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
   }
   .facet-opt-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .facet-foot { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--color-border); }
-  .facet-clear { background: transparent; border: none; padding: 0; cursor: pointer; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .facet-clear { background: transparent; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .facet-clear:hover { color: var(--color-danger); text-decoration: underline; }
   .file-table {
     table-layout: fixed;
@@ -1157,11 +1134,10 @@
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap;
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-panel); color: var(--color-subtext); cursor: pointer;
+    background: var(--color-panel); color: var(--color-subtext);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   .sel-main:hover, .sel-tool:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-text); }
-  .sel-main:focus-visible, .sel-tool:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .sel-group--on .sel-main {
     border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
     color: var(--color-accent);
@@ -1190,17 +1166,13 @@
   }
   @keyframes drop-in { from { opacity: 0; } to { opacity: 1; } }
   .drop-overlay-inner {
-    animation: drop-inner-in calc(0.3s * var(--motion-scale, 1)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation: drop-inner-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
   }
-  @keyframes drop-inner-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-  @keyframes drop-bounce {
-    from { transform: translateY(0px); }
-    to   { transform: translateY(-6px); }
-  }
+  @keyframes drop-inner-in { from { opacity: 0; } to { opacity: 1; } }
   .drop-label {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-md);

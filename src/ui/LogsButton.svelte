@@ -50,7 +50,6 @@
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
     color: var(--color-text);
   }
-  :global(.logs-btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   :global(.logs-icon) { width: 14px; height: 14px; flex-shrink: 0; }
   .logs-label { line-height: 1; white-space: nowrap; }
   .logs-badge {

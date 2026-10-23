@@ -223,7 +223,6 @@
     color: var(--color-accent);
     background: transparent;
     border: none;
-    cursor: pointer;
     padding: 0;
     opacity: 0.8;
     transition: opacity calc(0.1s * var(--motion-scale, 1));
@@ -253,7 +252,6 @@
     border: 1px solid var(--color-border);
     background: var(--color-surface);
     color: var(--color-subtext);
-    cursor: pointer;
     width: 100%;
     overflow: hidden;
     transition:

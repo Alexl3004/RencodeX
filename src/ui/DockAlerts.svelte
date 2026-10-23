@@ -70,12 +70,11 @@
     display: inline-flex; align-items: center; gap: 5px;
     padding: 2px 8px; min-width: 0;
     background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
-    color: var(--color-subtext); font: inherit; font-size: var(--fs-xs); cursor: pointer;
+    color: var(--color-subtext); font: inherit; font-size: var(--fs-xs);
     transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   :global(.tasks-btn .ico) { width: 12px; height: 12px; flex-shrink: 0; }
   :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--color-surface); border-color: var(--color-border); }
-  :global(.tasks-btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   :global(.preflight-btn--warn .ico) { color: var(--color-warning); }
   :global(.preflight-btn--error .ico) { color: var(--color-danger); }
   :global(.tasks-btn .tasks-spin) { animation: tasks-spin 1.2s linear infinite; }

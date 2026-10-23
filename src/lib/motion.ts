@@ -44,15 +44,3 @@ export function motionMs(base: number): number {
 export function motionReduced(): boolean {
   return typeof document !== "undefined" && document.documentElement.getAttribute("data-motion") === "reduced";
 }
-
-/**
- * Animation de sortie du tableau avant « Vider la session » / « Vider la liste ».
- * Dispatche `app:animate-clear` : le tableau (s'il est affiché) joue l'animation et ajoute sa promesse
- * à `detail.promises`. Résout immédiatement si rien n'est affiché ou si les animations sont coupées.
- */
-export async function playClearAnimation(): Promise<void> {
-  if (typeof window === "undefined" || motionMs(1) === 0) return;
-  const detail = { promises: [] as Promise<void>[] };
-  window.dispatchEvent(new CustomEvent("app:animate-clear", { detail }));
-  await Promise.all(detail.promises);
-}

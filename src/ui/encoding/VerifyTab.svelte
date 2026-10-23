@@ -374,13 +374,12 @@
   /* Récap cliquable */
   .recap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   @media (max-width: 560px) { .recap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .recap-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; cursor: pointer; font-family: inherit; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-panel); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease); }
+  .recap-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; font-family: inherit; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-panel); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease); }
   .recap-item:hover { border-color: var(--color-subtext2); }
   .recap-k { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .recap-v { font-size: var(--fs-sm); font-weight: 600; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .recap-item--on .recap-v { color: var(--color-text); }
   .recap-item--warn .recap-v { color: var(--color-warning); }
-  .recap-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   .tol { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
   .tol-item { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--color-subtext); }
@@ -390,7 +389,7 @@
 
   /* Liste des critères */
   .checks { border-top: 1px solid var(--color-border); padding-top: var(--sp-4); }
-  .checks-sum { cursor: pointer; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .checks-sum {font-size: var(--fs-sm); color: var(--color-subtext); }
   .checks-sum:hover { color: var(--color-text); }
   .legend { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin: var(--sp-4) 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tune-txt { margin: 0 0 var(--sp-4); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
@@ -402,5 +401,5 @@
   .row--off .row-main { opacity: 0.5; }
   .row-main { flex: 1; min-width: 0; line-height: 1.45; }
   .row-main strong { font-weight: 600; color: var(--color-text); }
-  .sev { flex: 0 0 150px; cursor: pointer; color-scheme: dark; }
+  .sev { flex: 0 0 150px; color-scheme: dark; }
 </style>

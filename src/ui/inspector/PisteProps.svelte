@@ -119,7 +119,7 @@
         <div class="field-ctl flags" role="group" aria-labelledby={`piste-${track.index}-flags`}>
           {#each flags as flag (flag)}
             {@const def = flagDef(flag)}
-            <label class="flex cursor-pointer items-center gap-1.5 text-meta" title={def.hint}>
+            <label class="flex items-center gap-1.5 text-meta" title={def.hint}>
               <Switch label={def.label} checked={flagValue(track, flag)} onchange={(v) => onFlagChange(flag, v)} />
               <span>{def.short}</span>
             </label>

@@ -67,7 +67,6 @@
     border: none;
     color: var(--color-text);
     text-align: left;
-    cursor: pointer;
     transition:
       background calc(0.08s * var(--motion-scale, 1)),
       color calc(0.08s * var(--motion-scale, 1));
@@ -77,7 +76,6 @@
   .menu-item[aria-expanded="true"] {
     background: var(--color-panel2);
     color: var(--color-accent);
-    outline: none;
   }
   .menu-item:disabled { opacity: 0.4; cursor: not-allowed; }
   .menu-item--section { font-weight: 500; }

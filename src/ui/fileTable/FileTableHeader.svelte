@@ -236,7 +236,6 @@
     padding: 0 8px; /* 8 px comme les cellules ; la poignée (6 px) se superpose au bord droit */
     background: transparent;
     border: none;
-    cursor: pointer;
     font-family: inherit;
     font-size: inherit;
     font-weight: inherit;
@@ -246,7 +245,6 @@
   .th-start .th-sort-btn { justify-content: flex-start; }
   .th-center .th-sort-btn { justify-content: center; }
   .th-end .th-sort-btn { justify-content: flex-end; }
-  .th-sort-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: var(--radius-sm); }
   /* Colonne étroite : le libellé se tronque (le libellé complet est dans l'infobulle), jamais l'icône de tri. */
   .th-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* Emplacement fixe (12 px) : l'apparition de la flèche ne décale rien. Fantôme au survol, pleine couleur si triée. */
@@ -298,7 +296,7 @@
   .col-menu-btn {
     display: inline-flex; align-items: center; justify-content: center;
     padding: 4px; border: 1px solid transparent; border-radius: var(--radius-sm);
-    background: transparent; color: var(--color-subtext2); cursor: pointer;
+    background: transparent; color: var(--color-subtext2);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
   .col-menu-btn:hover, .col-menu-btn[aria-expanded="true"] {
@@ -323,7 +321,7 @@
     display: flex; align-items: center; gap: 8px; width: 100%;
     padding: 6px 8px; border: none; border-radius: var(--radius-sm);
     background: transparent; color: var(--color-text);
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-sm); text-align: left; cursor: pointer;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-sm); text-align: left;
     transition: background calc(0.1s * var(--motion-scale, 1));
   }
   .col-menu-item:hover:not(:disabled) { background: color-mix(in srgb, var(--color-text) 8%, transparent); }

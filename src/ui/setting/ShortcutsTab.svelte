@@ -189,7 +189,6 @@
     color: var(--color-subtext);
     background: transparent;
     border: none;
-    cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -236,7 +235,6 @@
     color: var(--color-subtext);
     background: transparent;
     border: none;
-    cursor: pointer;
   }
   .search-clear:hover {
     color: var(--color-text);

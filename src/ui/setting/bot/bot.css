@@ -106,7 +106,6 @@
   color: var(--color-subtext);
   font-family: var(--font-mono), monospace;
   font-size: var(--fs-xs);
-  cursor: pointer;
   flex-shrink: 0;
   transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
 }
@@ -176,7 +175,6 @@
   color: var(--color-text);
   border-radius: var(--radius-sm);
   padding: 7px 36px 7px 10px;
-  outline: none;
   transition: border-color calc(0.12s * var(--motion-scale, 1));
 }
 
@@ -190,7 +188,6 @@
   color: var(--color-subtext);
   background: transparent;
   border: none;
-  cursor: pointer;
   display: inline-flex;
   align-items: center;
   transition: color calc(0.1s * var(--motion-scale, 1));
@@ -233,7 +230,6 @@
   color: var(--color-accent);
   font-family: var(--font-mono), monospace;
   font-size: var(--fs-xs);
-  cursor: pointer;
   flex-shrink: 0;
   transition: background calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
 }
@@ -255,7 +251,6 @@
   background: transparent;
   border: none;
   padding: 0;
-  cursor: pointer;
   display: inline-flex;
   align-items: center;
 }
@@ -352,7 +347,6 @@
   border: none;
   border-radius: 999px;
   color: var(--color-subtext);
-  cursor: pointer;
 }
 
 .bot-tab .access-chip-x:hover { color: var(--color-danger); }
@@ -366,7 +360,6 @@
   border: none;
   border-radius: 999px;
   color: var(--color-subtext);
-  cursor: pointer;
 }
 
 .bot-tab .access-chip-edit:hover { color: var(--color-accent); }
@@ -380,7 +373,6 @@
   padding: 1px 2px;
   background: transparent;
   border: none;
-  outline: none;
   font-family: var(--font-mono), monospace;
   font-size: var(--fs-xs);
   color: var(--color-text);
@@ -535,7 +527,6 @@
   font-family: var(--font-mono), monospace;
   font-size: var(--fs-xs);
   font-weight: 600;
-  cursor: pointer;
   transition: opacity calc(0.1s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   border: 1px solid transparent;
   position: relative;
@@ -589,7 +580,6 @@
   padding: 8px 14px;
   background: var(--color-panel);
   border: none;
-  cursor: pointer;
   text-align: left;
   transition: background calc(0.1s * var(--motion-scale, 1));
 }
@@ -672,7 +662,6 @@
   color: var(--color-subtext);
   background: transparent;
   border: none;
-  cursor: pointer;
   padding: 2px 4px;
   border-radius: 3px;
   transition: color calc(0.1s * var(--motion-scale, 1));
@@ -796,7 +785,7 @@
 .bot-tab .status-error-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .bot-tab .status-copy {
   display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
-  font-size: 11px; color: var(--color-subtext); background: none; cursor: pointer;
+  font-size: 11px; color: var(--color-subtext); background: none;
   border: 1px solid var(--color-border); border-radius: 6px; padding: 2px 6px;
 }
 .bot-tab .status-copy:hover { color: var(--color-text); }
@@ -804,7 +793,7 @@
 /* ── Accès : pastille cliquable (test direct) ─────────────────────────────── */
 .bot-tab .access-chip-test {
   display: inline-flex; align-items: center; gap: 6px; background: none; border: 0;
-  padding: 0; cursor: pointer; color: inherit; font: inherit;
+  padding: 0; color: inherit; font: inherit;
 }
 .bot-tab .access-chip-test:hover code { color: var(--color-accent); }
 .bot-tab .access-chip-test:disabled { cursor: default; opacity: 0.6; }

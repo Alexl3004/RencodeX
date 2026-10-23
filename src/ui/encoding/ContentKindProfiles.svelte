@@ -60,5 +60,5 @@
 </SettingGroup>
 
 <style>
-  .sel { min-width: 200px; max-width: 280px; cursor: pointer; color-scheme: dark; text-overflow: ellipsis; }
+  .sel { min-width: 200px; max-width: 280px; color-scheme: dark; text-overflow: ellipsis; }
 </style>

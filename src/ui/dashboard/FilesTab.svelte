@@ -375,7 +375,6 @@
     gap: 8px;
     padding: 4px 8px;
     text-align: left;
-    cursor: pointer;
     font-family: inherit;
     font-size: var(--fs-sm);
     color: var(--color-text);

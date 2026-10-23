@@ -467,7 +467,6 @@
     color: inherit;
     font-family: inherit;
     font-size: var(--fs-xs);
-    cursor: pointer;
   }
   .te-tok-body {
     padding: 4px 4px 4px 8px;
@@ -483,12 +482,12 @@
   .te-dot--off { background: var(--color-subtext2); }
 
   /* Blocs inactifs */
-  .te-tok--off { gap: var(--sp-3); align-items: center; padding: 4px 9px; opacity: 0.6; cursor: pointer; }
+  .te-tok--off { gap: var(--sp-3); align-items: center; padding: 4px 9px; opacity: 0.6; }
   .te-tok--off .te-tok-text { text-decoration: line-through; }
   .te-tok--off:hover { opacity: 1; }
 
   /* « Texte libre » + champ inline */
-  .te-tok--add { gap: var(--sp-3); align-items: center; padding: 4px 9px; cursor: pointer; border-style: dashed; background: transparent; }
+  .te-tok--add { gap: var(--sp-3); align-items: center; padding: 4px 9px; border-style: dashed; background: transparent; }
   .te-tok--add:hover { color: var(--color-text); }
   .te-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
 

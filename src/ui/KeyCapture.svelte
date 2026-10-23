@@ -56,7 +56,6 @@
     background: var(--color-panel2);
     border: 1px solid var(--color-border2);
     border-radius: var(--radius-xs);
-    cursor: pointer;
   }
   .capture.capturing {
     border-color: var(--color-accent);

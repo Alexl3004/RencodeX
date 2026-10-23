@@ -64,7 +64,7 @@
     padding: 20px 16px;
     animation: empty-in calc(0.15s * var(--motion-scale, 1)) var(--ease) backwards;
   }
-  @keyframes empty-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes empty-in { from { opacity: 0; } to { opacity: 1; } }
   .empty-badge {
     display: flex;
     align-items: center;
@@ -101,9 +101,7 @@
     background: transparent;
     border: 1px solid var(--color-border);
     border-radius: var(--r-ctl);
-    cursor: pointer;
     transition: background 100ms var(--ease), color 100ms var(--ease), border-color 100ms var(--ease);
   }
   .empty-btn:hover { background: var(--color-panel2); color: var(--color-text); }
-  .empty-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>

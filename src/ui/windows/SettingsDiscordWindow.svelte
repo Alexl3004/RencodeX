@@ -165,7 +165,6 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     font-weight: 500;
-    cursor: pointer;
     margin-bottom: -1px;
     transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }

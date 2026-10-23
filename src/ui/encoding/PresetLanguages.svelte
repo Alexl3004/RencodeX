@@ -92,7 +92,7 @@
   .search { position: relative; display: flex; align-items: center; }
   .search :global(.ctl-input) { width: 100%; padding: 0 28px; }
   .search :global(.search-ico) { position: absolute; left: 9px; color: var(--color-subtext2); pointer-events: none; }
-  .search-clear { position: absolute; right: 6px; display: inline-flex; padding: 3px; border: none; background: transparent; color: var(--color-subtext); cursor: pointer; border-radius: var(--r-ctl); }
+  .search-clear { position: absolute; right: 6px; display: inline-flex; padding: 3px; border: none; background: transparent; color: var(--color-subtext); border-radius: var(--r-ctl); }
   .search-clear:hover { color: var(--color-text); }
 
   .col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: var(--sp-4); }
@@ -101,7 +101,7 @@
 
   .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
-    display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: var(--ctl-h-sm); padding: 0 10px; cursor: pointer; user-select: none; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: var(--ctl-h-sm); padding: 0 10px; user-select: none; font-family: inherit;
     font-size: var(--fs-xs); color: var(--color-subtext); border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
@@ -111,5 +111,4 @@
   .chip-code { font-size: var(--fs-2xs); opacity: 0.6; }
   .empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
-  .chip:focus-visible, .search-clear:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 </style>

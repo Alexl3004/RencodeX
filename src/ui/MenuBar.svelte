@@ -143,8 +143,4 @@
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
     color: var(--color-text);
   }
-  .menubar :global(.menubar-trigger:focus-visible) {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
 </style>

@@ -124,22 +124,19 @@
   .seg-btn {
     padding: 7px 6px; border-radius: var(--radius-sm); border: 1px solid var(--color-border);
     background: var(--color-surface); font-size: var(--fs-xs); font-weight: 600;
-    color: var(--color-subtext); cursor: pointer; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--color-subtext); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     transition: border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .seg-btn--active { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface)); color: var(--color-accent); }
   .seg-btn--warn { border-color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface)); color: var(--color-warning); }
-  .seg-btn:focus-visible, .browse-btn:focus-visible, .check input:focus-visible {
-    outline: 2px solid var(--color-accent); outline-offset: 2px;
-  }
   .path-row { display: flex; gap: 6px; }
   .browse-btn {
     display: grid; place-items: center; width: 32px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext); cursor: pointer;
+    border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
   }
   .browse-btn:hover { color: var(--color-text); border-color: var(--color-subtext2); }
   .checks { display: flex; flex-direction: column; gap: 6px; }
-  .check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--color-subtext); }
   .check code { font-family: var(--font-mono), monospace; color: var(--color-text); }
 </style>

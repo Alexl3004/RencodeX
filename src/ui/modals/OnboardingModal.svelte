@@ -315,7 +315,7 @@
   .dot {
     width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
     border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext);
-    font-size: 10px; flex-shrink: 0; cursor: pointer; padding: 0;
+    font-size: 10px; flex-shrink: 0; padding: 0;
   }
 
   .dot:disabled { cursor: default; }
@@ -371,7 +371,7 @@
   .choice {
     display: flex; gap: 12px; align-items: flex-start; text-align: left;
     padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface); color: var(--color-text); cursor: pointer;
+    background: var(--color-surface); color: var(--color-text);
   }
 
   .choice:hover { border-color: var(--color-accent); }
@@ -440,7 +440,7 @@
 
   .mini {
     width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
-    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext); cursor: pointer;
+    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext);
   }
 
   .mini:hover:not(:disabled) { background: var(--color-surface-hover, rgba(255,255,255,0.06)); color: var(--color-text); }
@@ -452,7 +452,7 @@
   .chip {
     display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
     border: 1px dashed var(--color-border); border-radius: var(--r-ctl); background: transparent;
-    font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer;
+    font-size: var(--fs-xs); color: var(--color-subtext);
   }
 
   .chip:hover { border-color: var(--color-accent); color: var(--color-text); }
@@ -461,7 +461,7 @@
 
   .swatch {
     display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 6px;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface); cursor: pointer;
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface);
   }
 
   .swatch:hover { border-color: var(--color-accent); }
@@ -496,7 +496,7 @@
 
   .more { border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface); padding: 8px 12px; }
 
-  .more summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .more summary {font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
 
   .more-title { margin-top: 12px; }
 

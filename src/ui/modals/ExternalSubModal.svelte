@@ -234,14 +234,12 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    cursor: pointer;
     font-size: var(--fs-sm);
     color: var(--color-text);
   }
   .check input {
     margin-top: 2px;
     accent-color: var(--color-accent);
-    cursor: pointer;
   }
   .check-text {
     display: flex;

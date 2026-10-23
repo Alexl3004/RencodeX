@@ -40,7 +40,6 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     font-weight: 500;
-    cursor: pointer;
     transition:
       background calc(0.15s * var(--motion-scale, 1)),
       border-color calc(0.15s * var(--motion-scale, 1));

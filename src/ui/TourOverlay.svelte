@@ -128,7 +128,7 @@
   p { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
   .close {
     position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
-    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext); cursor: pointer;
+    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext);
   }
   .close:hover { background: var(--color-surface-hover, rgba(255,255,255,0.06)); color: var(--color-text); }
   .dots { display: flex; gap: 5px; }
@@ -136,7 +136,7 @@
   .d--on { background: var(--color-accent); }
   .foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .spacer { flex: 1; }
-  .link { background: none; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; text-decoration: underline; }
+  .link { background: none; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: underline; }
   .link:hover { color: var(--color-text); }
 
   /* Flèche : petit carré tourné sur le bord de la bulle tourné vers l'élément visé. */

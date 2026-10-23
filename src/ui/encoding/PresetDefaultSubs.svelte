@@ -86,11 +86,10 @@
   .chip {
     display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0 11px; font-family: inherit;
     border-radius: var(--r-ctl); border: 1px solid var(--color-border2); background: var(--color-field);
-    color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500; cursor: pointer;
+    color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500;
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease), color calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .chip:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .chip--on { border-color: var(--color-subtext2); background: var(--color-muted); color: var(--color-text); }
-  .chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .msg { margin-top: var(--sp-4); }
 </style>

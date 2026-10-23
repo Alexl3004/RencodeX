@@ -154,7 +154,6 @@
     color: var(--color-subtext);
     background: transparent;
     border: none;
-    cursor: pointer;
   }
   .ss-clear:hover { color: var(--color-text); }
 
@@ -185,7 +184,6 @@
     background: transparent;
     border: none;
     border-radius: var(--radius-xs);
-    cursor: pointer;
   }
   .ss-item--active {
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);

@@ -309,14 +309,14 @@
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
   .chip {
-    display: inline-flex; align-items: center; gap: 5px; min-height: var(--ctl-h-sm); padding: 0 11px; cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 5px; min-height: var(--ctl-h-sm); padding: 0 11px; font-family: inherit;
     font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext);
     border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .chip:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .chip--on { color: var(--color-text); border-color: var(--color-subtext2); background: var(--color-muted); }
-  .chip-act { display: inline-flex; padding: 4px; border: none; border-radius: var(--r-ctl); background: transparent; color: var(--color-subtext2); cursor: pointer; }
+  .chip-act { display: inline-flex; padding: 4px; border: none; border-radius: var(--r-ctl); background: transparent; color: var(--color-subtext2); }
   .chip-act:hover { color: var(--color-text); background: var(--color-muted); }
   .chip-act--del:hover { color: var(--color-danger); }
   .custom { padding: 2px 8px; font-size: var(--fs-2xs); border-radius: var(--r-ctl); color: var(--color-subtext); border: 1px dashed var(--color-border2); }
@@ -324,5 +324,4 @@
 
   :global(.chev--closed) { transform: rotate(-90deg); }
 
-  :is(.chip, .chip-act):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 </style>

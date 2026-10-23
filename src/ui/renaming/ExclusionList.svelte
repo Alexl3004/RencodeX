@@ -331,13 +331,12 @@
     border: none;
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
   }
   .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
   .chip-remove:disabled { opacity: 0.4; cursor: default; }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). */
-  .chip--toggle { cursor: pointer; color: var(--color-text); background: var(--color-muted); font-family: var(--font-mono), monospace; }
+  .chip--toggle {color: var(--color-text); background: var(--color-muted); font-family: var(--font-mono), monospace; }
   .chip--toggle:hover:not(:disabled) { border-color: var(--color-subtext2); }
   .chip--toggle:disabled { cursor: default; }
   .chip--off { color: var(--color-subtext); border-style: dashed; background: transparent; }

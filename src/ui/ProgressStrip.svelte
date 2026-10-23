@@ -174,7 +174,7 @@
       {#if paused}
         <PauseCircle class="ico text-warning"  aria-hidden="true" />
       {:else}
-        <span class="dot dot-pulse" aria-hidden="true"></span>
+        <span class="dot" aria-hidden="true"></span>
       {/if}
       {#if p && p.file_total > 1}
         <span class="counter">{p.file_index + 1}/{p.file_total}</span>
@@ -239,7 +239,7 @@
       {#if extractPaused}
         <PauseCircle class="ico text-warning"  aria-hidden="true" />
       {:else}
-        <span class="dot dot-pulse" aria-hidden="true"></span>
+        <span class="dot" aria-hidden="true"></span>
       {/if}
       {#if sp && sp.file_total > 1}
         <span class="counter">{sp.file_index + 1}/{sp.file_total}</span>
@@ -463,16 +463,6 @@
     width: 6px; height: 6px; border-radius: 50%;
     background: var(--color-accent); flex-shrink: 0;
   }
-  .dot-pulse { animation: pulse 1.8s ease-in-out infinite; }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.4; transform: scale(0.8); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global(html:not([data-motion-os="always"])) .dot-pulse { animation: none; }
-    :global(html:not([data-motion-os="always"])) .bar-fill { transition: none !important; }
-  }
-
   .bar {
     width: 150px;
     height: 5px;
@@ -491,13 +481,12 @@
   .bar--muted .bar-fill { background: var(--color-subtext); }
   .details-btn {
     display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: auto;
-    padding: 2px 8px; border-radius: var(--radius-sm); cursor: pointer;
+    padding: 2px 8px; border-radius: var(--radius-sm);
     border: 1px solid var(--color-border); background: var(--color-surface);
     color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 600;
   }
   .recap-btn { margin-left: 0; }
   .details-btn:hover { color: var(--color-text); border-color: var(--color-subtext2); }
-  .details-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .strip--paused .bar-fill { background: var(--color-warning); }
   .strip--paused .meta b,
   .strip--paused .pct { opacity: 0.6; }
@@ -534,10 +523,9 @@
     font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger);
     background: color-mix(in srgb, var(--color-danger) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-danger) 20%, transparent);
-    border-radius: var(--r-ctl); padding: 1px 8px; cursor: pointer;
+    border-radius: var(--r-ctl); padding: 1px 8px;
   }
   .fail-btn:hover { background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
-  .fail-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .fail-pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 30;
     min-width: 220px; max-width: 420px; max-height: 200px; overflow: auto;
@@ -545,7 +533,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--shadow-menu);
   }
   .fail-item {
     font-family: var(--font-mono), monospace;
@@ -559,13 +547,12 @@
   .dot--ready { background: var(--color-success); opacity: 1; }
   .settings-btn {
     display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1;
-    padding: 2px 8px; cursor: pointer; font: inherit;
+    padding: 2px 8px; font: inherit;
     font-family: var(--font-mono), monospace; color: var(--color-subtext);
     background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
     transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   .settings-btn:hover { background: var(--color-surface); border-color: var(--color-border); }
-  .settings-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .setting { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .setting-label { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .setting-val { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }

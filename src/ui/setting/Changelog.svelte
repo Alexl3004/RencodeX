@@ -151,7 +151,6 @@
     gap: 8px;
     padding: 8px 12px;
     text-align: left;
-    cursor: pointer;
     list-style: none;
     user-select: none;
   }
@@ -160,10 +159,6 @@
   }
   .release summary:hover {
     background: var(--color-panel);
-  }
-  .release summary:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: -2px;
   }
   .release summary :global(.chev) {
     color: var(--color-subtext);

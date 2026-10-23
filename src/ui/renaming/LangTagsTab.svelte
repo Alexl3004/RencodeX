@@ -452,7 +452,6 @@
     font-family: inherit;
     font-size: var(--fs-xs);
     border-radius: var(--r-ctl);
-    cursor: pointer;
     border: 1px solid var(--color-border2);
     background: var(--color-field);
     color: var(--color-subtext);
@@ -489,7 +488,6 @@
     border-radius: var(--r-ctl);
     background: transparent;
     border: 1px solid transparent;
-    cursor: pointer;
     color: inherit;
     text-align: left;
     transition: background calc(0.1s * var(--motion-scale, 1)) var(--ease), border-color calc(0.1s * var(--motion-scale, 1)) var(--ease);
@@ -537,7 +535,6 @@
     background: transparent;
     color: var(--color-subtext);
     font-size: var(--fs-md);
-    cursor: pointer;
   }
   .alias-x:hover { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 10%, transparent); }
   .alias-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }

@@ -372,7 +372,6 @@
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .modal-close:hover:not(:disabled) { background: var(--color-close); color: var(--color-on-danger); }
@@ -387,8 +386,6 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px 12px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border) transparent;
   }
   .modal-body--flush { padding: 0; gap: 0; }
 

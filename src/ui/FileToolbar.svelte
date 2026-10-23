@@ -716,7 +716,6 @@
     font-size: var(--fs-sm);
     font-weight: 500;
     white-space: nowrap;
-    cursor: pointer;
     flex-shrink: 0;
     transition:
       background calc(0.12s * var(--motion-scale, 1)),
@@ -727,10 +726,6 @@
   .tb-btn:hover:not(:disabled) {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
     color: var(--color-text);
-  }
-  .tb-btn:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
   }
   .tb-btn:disabled {
     opacity: 0.35;
@@ -756,7 +751,6 @@
     background: transparent;
     color: var(--color-subtext);
     font-size: var(--fs-sm);
-    cursor: pointer;
     flex-shrink: 0;
     transition: background 100ms var(--ease), color 100ms var(--ease);
   }
@@ -765,7 +759,6 @@
     color: var(--color-text);
   }
   :global(.tb-sq:disabled) { opacity: 0.35; cursor: not-allowed; }
-  :global(.tb-sq:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .tb-dot {
     position: absolute;
     top: 5px;
@@ -876,7 +869,6 @@
     color: var(--color-text);
     font-size: var(--fs-sm);
     font-weight: 400;
-    cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
     transition: background calc(0.12s * var(--motion-scale, 1));
@@ -1065,7 +1057,6 @@
     font-size: var(--fs-sm);
     line-height: 1;
     white-space: nowrap;
-    cursor: pointer;
     flex-shrink: 0;
     overflow: hidden;
     transition: background 100ms var(--ease), border-color 100ms var(--ease);
@@ -1075,8 +1066,6 @@
   .preset-wrap:hover { border-color: var(--color-subtext2); }
   :global(.tb-fbtn:disabled),
   :global(.out-trigger:disabled) { opacity: 0.35; cursor: not-allowed; }
-  :global(.tb-fbtn:focus-visible),
-  :global(.out-trigger:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   /* Sortie : nom du dossier + chemin parent atténué */
   :global(.out-trigger) { flex: 0 1 auto; min-width: 120px; max-width: 440px; }
@@ -1157,7 +1146,6 @@
     border-radius: var(--r-ctl);
     background: transparent;
     border: none;
-    cursor: pointer;
     gap: 8px;
     transition: background calc(0.1s * var(--motion-scale, 1));
   }

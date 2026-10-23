@@ -812,9 +812,8 @@
   .preset-card--editing { border-style: dashed; }
   .card-main {
     display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 10px 12px 6px; min-width: 0;
-    background: transparent; border: none; text-align: left; font-family: inherit; color: inherit; cursor: pointer;
+    background: transparent; border: none; text-align: left; font-family: inherit; color: inherit;
   }
-  .card-main:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: var(--r-card); }
   .preset-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .preset-name { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .preset-top-badges { display: inline-flex; align-items: center; gap: 4px; }
@@ -826,7 +825,7 @@
   .empty {
     display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 18px 12px;
     border: 1px dashed var(--color-border2); border-radius: var(--r-card); background: transparent;
-    color: var(--color-subtext); font-family: inherit; cursor: pointer;
+    color: var(--color-subtext); font-family: inherit;
   }
   .empty:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .empty-title { font-size: var(--fs-sm); font-weight: 600; }
@@ -837,11 +836,10 @@
   .icon-choice {
     display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-md); height: var(--ctl-h-md);
     border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
-    color: var(--color-subtext); cursor: pointer;
+    color: var(--color-subtext);
   }
   .icon-choice:hover { color: var(--color-text); border-color: var(--color-subtext2); }
   .icon-choice--on { color: var(--color-text); border-color: var(--color-accent); background: var(--color-muted); }
-  .icon-choice:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   .slider-row { display: flex; align-items: center; gap: var(--sp-5); width: 280px; max-width: 100%; }
   .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }

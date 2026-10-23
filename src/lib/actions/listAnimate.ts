@@ -10,7 +10,7 @@
 //
 // Tableau : un `<tr>` passé en `position: absolute` casserait la mise en page des colonnes. Avec
 // `table: true` la ligne retirée s'efface donc sur place ; les lignes suivantes glissent ensuite
-// vers le haut (animation « remain »). `add: false` laisse l'apparition au CSS existant (`row-in`).
+// vers le haut (animation « remain »). `add: false` : les lignes apparaissent sans animation d'entrée.
 import autoAnimate, { type AutoAnimationPlugin } from "@formkit/auto-animate";
 import { appearance } from "$lib/stores/appearance/appearance.svelte";
 

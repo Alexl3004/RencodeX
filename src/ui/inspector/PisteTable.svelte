@@ -11,13 +11,13 @@
   · Ligne sélectionnée (`selected`) : ses propriétés détaillées s'affichent dans PisteProps, sous le tableau.
     Clic ou ↑ / ↓ pour changer de ligne.
   · Mode « diff » : langue / codec modifiés en accent avec l'ancienne barrée ; un changement de nom ajoute
-    une sous-ligne « − ancien » (rouge, barré) / « + nouveau » (vert) ; une autre liste les indicateurs ajoutés / retirés. Mode « avant » : état source.
+    une sous-ligne « − ancien » (barré) / « + nouveau » ; une autre liste les indicateurs ajoutés / retirés. Mode « avant » : état source.
   · Largeur : conteneur (`container-type: inline-size`) — icônes seules à toute largeur, pas de défilement
     horizontal ; seules les colonnes Codec et Nom s'adaptent, et l'ID disparaît sous 400 px.
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
-  import { AudioLines, Captions, CircleCheck, CircleSlash, Film, TriangleAlert } from "@lucide/svelte";
+  import { AudioLines, Captions, Check, Film, Minus, TriangleAlert } from "@lucide/svelte";
   import { Badge } from "$components/base";
   import {
     KIND_LABEL,
@@ -279,11 +279,11 @@
               onclick={(e) => toggle(e, t, flag)}
               onkeydown={(e) => e.stopPropagation()}
             >
-              {#if on}<CircleCheck size={14} class="text-success" aria-hidden="true" />{:else}<CircleSlash size={14} class="text-danger" aria-hidden="true" />{/if}
+              {#if on}<Check size={14} class="text-text" aria-hidden="true" />{:else}<Minus size={14} class="text-subtext2" aria-hidden="true" />{/if}
             </button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
-              {#if on}<CircleCheck size={14} class="text-success" aria-label="Oui" />{:else}<CircleSlash size={14} class="text-danger" aria-label="Non" />{/if}
+              {#if on}<Check size={14} class="text-text" aria-label="Oui" />{:else}<Minus size={14} class="text-subtext2" aria-label="Non" />{/if}
             </span>
           {/if}
         </span>
@@ -348,7 +348,7 @@
   .body {
     min-height: 26px;
     border-bottom: 1px solid color-mix(in srgb, var(--color-border) 45%, transparent);
-    outline: none;
+    outline: none; /* ligne focalisable (role=row) : son focus est l'inset 1 px de .row--pick:focus-visible */
   }
   .row--pick { cursor: default; }
   .row--pick:hover { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
@@ -365,42 +365,34 @@
   .c-name { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
   .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
-  .kind--video { color: #6f93d1; }
-  .kind--audio { color: var(--color-success); }
-  .kind--subtitle { color: #c4a45a; }
+  /* Le type de piste n'est pas une anomalie : icônes neutres (la couleur est réservée aux vrais signaux). */
+  .kind--video, .kind--audio, .kind--subtitle { color: var(--color-subtext); }
   .renamable { cursor: text; }
   .rename { width: 100%; min-width: 0; height: 20px; min-height: 20px; padding: 0 var(--sp-3); font-size: var(--fs-xs); }
 
   .flag {
     display: inline-flex; align-items: center; gap: 4px;
     padding: 2px; margin: -2px; border: 0; border-radius: 3px;
-    background: transparent; color: inherit; font: inherit; cursor: pointer;
+    background: transparent; color: inherit; font: inherit;
   }
   .flag:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
-  .flag:focus-visible { outline: 1px solid var(--color-accent); }
   .flag--ro { cursor: default; }
   .flag--ro:hover { background: transparent; }
-  .flag--changed { outline: 1px solid color-mix(in srgb, var(--color-accent) 60%, transparent); }
+  .flag--changed { box-shadow: var(--shadow-mark); }
 
-  .chk { margin: 0; width: 14px; height: 14px; accent-color: var(--color-accent); cursor: pointer; }
+  .chk { margin: 0; width: 14px; height: 14px; accent-color: var(--color-accent); }
   .chk:disabled { cursor: default; opacity: 0.6; }
-  .chk--changed { outline: 1px solid var(--color-accent); outline-offset: 1px; }
+  .chk--changed { box-shadow: var(--shadow-mark); }
 
-  /* Diff du nom : deux lignes, ancien (rouge, barré) puis nouveau (vert), façon diff de code. */
+  /* Diff du nom : deux lignes, ancien (barré, grisé) puis nouveau (texte plein), signes − / +. Aucune teinte sémantique. */
   .sub--title { flex-direction: column; gap: 2px; }
   .sub--title .old, .sub--title .new {
     display: flex; align-items: center; gap: var(--sp-3); min-width: 0;
-    padding: 1px var(--sp-3); border-radius: 3px; border-left: 2px solid transparent;
+    padding: 1px var(--sp-3);
   }
   .sub--title .sign { width: 8px; text-align: center; font-weight: 600; flex: none; }
-  .sub--title .old {
-    color: var(--color-danger); text-decoration: line-through;
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent); border-left-color: var(--color-danger);
-  }
-  .sub--title .new {
-    color: var(--color-success);
-    background: color-mix(in srgb, var(--color-success) 14%, transparent); border-left-color: var(--color-success);
-  }
+  .sub--title .old { color: var(--color-subtext); text-decoration: line-through; }
+  .sub--title .new { color: var(--color-text); }
   .sub--title .old .sign { text-decoration: none; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

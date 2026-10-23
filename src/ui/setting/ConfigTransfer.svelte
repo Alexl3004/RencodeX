@@ -605,7 +605,6 @@
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 500;
-    cursor: pointer;
     border: 1px solid;
     transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1)), opacity calc(0.15s * var(--motion-scale, 1));
   }
@@ -697,7 +696,6 @@
     padding: 0;
     border: none;
     background: transparent;
-    cursor: pointer;
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-2xs);
     color: var(--color-subtext);
@@ -739,7 +737,6 @@
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 500;
-    cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
     background: color-mix(in srgb, var(--color-success) 12%, transparent);
     color: var(--color-success);
@@ -762,7 +759,6 @@
     border-radius: var(--radius-sm);
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
-    cursor: pointer;
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
@@ -806,7 +802,6 @@
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     color: var(--color-text);
-    cursor: pointer;
   }
   .section-item--off .section-check { cursor: not-allowed; }
 
@@ -844,7 +839,6 @@
     gap: 8px;
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
-    cursor: pointer;
   }
   .strategy-label { color: var(--color-text); font-weight: 500; }
   .strategy-desc  { color: var(--color-subtext); }

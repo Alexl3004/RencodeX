@@ -153,7 +153,7 @@
     flex: 1; min-width: 0; padding: 8px 12px;
     font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border);
-    color: var(--color-text); border-radius: var(--radius-sm); outline: none;
+    color: var(--color-text); border-radius: var(--radius-sm);
     transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .field-input:focus { border-color: var(--color-accent); }
@@ -173,7 +173,7 @@
   .preset-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
 
   .icon-btn-inline {
-    color: var(--color-subtext); background: transparent; border: none; cursor: pointer;
+    color: var(--color-subtext); background: transparent; border: none;
     display: inline-flex; align-items: center; justify-content: center;
     transition: color calc(0.1s * var(--motion-scale, 1));
   }
