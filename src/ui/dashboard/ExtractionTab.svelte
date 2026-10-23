@@ -84,7 +84,7 @@
     <DashEmpty
       icon={Subtitles}
       label="Aucune extraction enregistrée"
-      sub={'Utilise le bouton "Extraire" pour lancer une extraction de sous-titres.'}
+      sub={'Utilisez le bouton "Extraire" pour lancer une extraction de sous-titres.'}
     />
   {:else}
     <StatGrid min={150}>

@@ -5,9 +5,11 @@
 -->
 <script lang="ts">
   import Num from "$components/Num.svelte";
+  import { Button } from "$components/base";
   import FilesSummary from "$components/FilesSummary.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatTime, gainPct } from "$lib/utils";
+  import { donePaths } from "$lib/fileTable/doneFiles";
   import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
   import VerifySummary from "$components/verify/VerifySummary.svelte";
   import QualitySummary from "$components/verify/QualitySummary.svelte";
@@ -35,6 +37,7 @@
     CircleCheck,
     Clock,
     ListChecks,
+    ListX,
     PanelRightOpen,
     PauseCircle,
     Subtitles,
@@ -86,6 +89,9 @@
   );
 
   let view = $derived(s ? summarize(s) : null);
+
+  // « Vider les terminés » : visible seulement s'il reste des fichiers terminés dans la liste.
+  let doneCount = $derived(donePaths(encoder.files).length);
 
   // ── Repos : résumé des réglages d'encodage (ex-partie droite de la barre d'état) ──
   let ownPresetCount = $derived(
@@ -359,6 +365,19 @@
           <span class="ok-hint">Tous les fichiers encodés sans erreur</span>
         {/if}
     {/if}
+      {#if doneCount > 0}
+        <span class="spacer" aria-hidden="true"></span>
+        <Button
+          size="sm"
+          variant="secondary"
+          onclick={() => encoder.clearDone()}
+          title="Retirer de la liste les fichiers terminés (annulable)"
+          aria-label="Vider les terminés : retirer {doneCount} fichier{doneCount > 1 ? 's' : ''} terminé{doneCount > 1 ? 's' : ''} de la liste"
+        >
+          <ListX class="ico-sm" aria-hidden="true" />
+          <span class="opt-wide">Vider les terminés</span>
+        </Button>
+      {/if}
     </div>
 
   <!-- ══ REPOS : état + réglages d'encodage ══ -->

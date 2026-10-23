@@ -121,7 +121,7 @@
     <DashEmpty
       icon={HardDrive}
       label="Aucun encodage enregistré"
-      sub="Lance un premier encodage pour voir apparaître les statistiques."
+      sub="Lancez un premier encodage pour voir apparaître les statistiques."
     />
   {:else}
     <StatGrid min={240}>

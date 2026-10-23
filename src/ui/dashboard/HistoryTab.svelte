@@ -96,7 +96,7 @@
     <DashEmpty
       icon={History}
       label="Aucun historique disponible"
-      sub="Lance un premier encodage pour voir apparaître l'historique."
+      sub="Lancez un premier encodage pour voir apparaître l'historique."
     />
   {:else}
     <div class="row-top">

@@ -9,6 +9,7 @@ import type { AppFile, NamingOptions, MediaKind } from "./types";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
 import { setAppLogSink } from "./app/appLog";
+import { donePaths, clearDoneMessage } from "../fileTable/doneFiles";
 import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/sessionHistory";
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
@@ -378,6 +379,15 @@ function createEncoder() {
     for (const p of paths) filesStore.removeFile(p);
   }
 
+  /** Retire de la liste les fichiers terminés (annulable). Renvoie le nombre de fichiers retirés. */
+  function clearDone(): number {
+    const paths = donePaths(filesStore.files);
+    if (paths.length === 0) return 0;
+    removeFiles(paths);
+    encodingStore.log(clearDoneMessage(paths.length), "info");
+    return paths.length;
+  }
+
   /** Annule la dernière suppression si rien d'autre n'a été modifié depuis. */
   function undoLastDelete() { return undoEntry(_lastDeleteId); }
 
@@ -452,6 +462,7 @@ function createEncoder() {
     addFiles:                  (paths: string[]) => { clearHistory(); return filesStore.addFiles(paths); },
     removeFile:                (path: string)    => { _lastDeleteId = recordHistory("Retrait d'un fichier"); filesStore.removeFile(path); },
     removeFiles,
+    clearDone,
     undoLastDelete,
     // Historique Annuler / Rétablir
     /** L'historique enregistre-t-il en ce moment ? Non pendant un encodage, une analyse ou avec des fichiers en file. */

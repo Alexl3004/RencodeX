@@ -88,7 +88,7 @@
       {:else if extraction.probeError}
         <div class="empty empty--err">{extraction.probeError}</div>
       {:else if extraction.plan.length === 0}
-        <div class="empty">Sélectionne des fichiers dans la liste pour voir leurs sous-titres.</div>
+        <div class="empty">Sélectionnez des fichiers dans la liste pour voir leurs sous-titres.</div>
       {:else}
         {#if phase === "done"}
           <ExtractionResult />

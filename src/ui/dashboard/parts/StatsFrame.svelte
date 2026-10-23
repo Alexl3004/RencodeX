@@ -34,7 +34,7 @@
   {#if statsEmpty(section)}
     <DashEmpty
       label="Aucune donnée sur cette période"
-      sub="Rien n'a été enregistré {v.filterLabel}. Choisis « Tout » / « Tous » pour voir l'historique complet."
+      sub="Rien n'a été enregistré {v.filterLabel}. Choisissez « Tout » / « Tous » pour voir l'historique complet."
     />
   {:else}
     {@render children()}

@@ -232,14 +232,25 @@ const TEXT_KEY_LABELS: Record<string, string> = {
   ArrowRight: "→",
 };
 
-/** Binding → texte brut lisible : « Ctrl+Maj+O », « F2 », « Suppr ». */
-export function bindingText(b: Binding): string {
+/** Binding → touches séparées, prêtes pour une boucle de <kbd> : ["Ctrl", "Maj", "O"]. */
+export function bindingParts(b: Binding): string[] {
   const parts: string[] = [];
   if (b.ctrl) parts.push("Ctrl");
   if (b.alt) parts.push("Alt");
   if (b.shift) parts.push("Maj");
   parts.push(TEXT_KEY_LABELS[b.key] ?? (b.key.length === 1 ? b.key.toUpperCase() : b.key));
-  return parts.join("+");
+  return parts;
+}
+
+/** Binding → texte brut lisible : « Ctrl+Maj+O », « F2 », « Suppr ». */
+export function bindingText(b: Binding): string {
+  return bindingParts(b).join("+");
+}
+
+/** Touches actuelles (défaut ou personnalisé) d'une action, ou null si l'action n'a pas de raccourci. */
+export function shortcutKeys(id: ShortcutId): string[] | null {
+  const s = shortcutsStore.shortcuts.find((d) => d.id === id);
+  return s ? bindingParts(s.binding) : null;
 }
 
 /** Raccourci actuel (défaut ou personnalisé) d'une action, ou null si inconnu. */

@@ -30,6 +30,7 @@
   } from "$lib/fileTable/sortFilter";
   import { CODEC_LABELS, RESOLUTION_LABELS } from "$lib/stores/encoding/autoPreset";
   import { filePresetCell } from "$lib/stores/encoding/filePreset";
+  import { describeActiveFilters } from "$lib/fileTable/activeFilters";
   import { presetLabel as globalPresetLabel } from "$lib/stores/encoding/progressView";
   import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
   import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable } from "$lib/fileTable/selection";
@@ -161,6 +162,18 @@
   const resolutionLabel = (r: string) => RESOLUTION_LABELS[r as keyof typeof RESOLUTION_LABELS] ?? r;
   const presetFilterLabel = (id: string) => (id === PRESET_GLOBAL ? "Réglages globaux" : presetOptionLabel(id));
 
+  const STATUS_FILTER_LABELS: Record<string, string> = {
+    ready: "Prêt", queued: "En file", encoding: "En cours", done: "Terminé",
+    skipped: "Ignoré", cancelled: "Annulé", error: "Erreur",
+  };
+  /** Filtres actifs en clair, pour l'état « aucun résultat ». */
+  let activeFilterLabels = $derived(
+    describeActiveFilters(
+      { text: filterText, status: filterStatus, codec: filterCodec, resolution: filterResolution, preset: filterPreset },
+      { status: (st) => STATUS_FILTER_LABELS[st] ?? st, codec: codecLabel, resolution: resolutionLabel, preset: presetFilterLabel },
+    ),
+  );
+
   /** Groupes proposés dans le menu « Filtres » (uniquement ceux qui ont un vrai choix, ou déjà actifs). */
   let facetGroups = $derived.by(() => {
     const groups: { key: "codec" | "resolution" | "preset"; title: string; value: string; options: { value: string; label: string }[] }[] = [];
@@ -221,15 +234,16 @@
   }
 
   let statusCounts = $derived(computeStatusCounts(encoder.files, pendingPaths));
-  /** Retire de la liste les fichiers terminés (annulable avec Ctrl+Z). */
-  function clearDone() {
-    const paths = encoder.files.filter((f) => f.status === "done").map((f) => f.path);
-    if (paths.length === 0) return;
-    const n = paths.length;
-    encoder.removeFiles(paths);
-    if (filterStatus === "done") filterStatus = "all";
-    encoder.log(`${n} fichier${n > 1 ? "s" : ""} terminé${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, "info");
-  }
+  /** Retire de la liste les fichiers terminés (annulable avec Ctrl+Z). Logique dans le store : le bandeau du bas l'utilise aussi. */
+  function clearDone() { encoder.clearDone(); }
+
+  // Plus aucun fichier terminé (retirés ici ou depuis le bandeau du bas) : le filtre « Terminé » repasse sur « Tous ».
+  let prevDoneCount = 0; // non réactif : sert seulement à détecter le passage à zéro
+  $effect(() => {
+    const d = statusCounts.done;
+    if (d === 0 && prevDoneCount > 0 && filterStatus === "done") filterStatus = "all";
+    prevDoneCount = d;
+  });
 
   let filteredFiles = $derived(
     filterAndSortFiles(encoder.files, {
@@ -980,7 +994,7 @@
     {#if encoder.files.length === 0}
       <EmptyState variant="empty" />
     {:else if filteredFiles.length === 0}
-      <EmptyState variant="no-results" onClearFilters={clearFilters} />
+      <EmptyState variant="no-results" activeFilters={activeFilterLabels} onClearFilters={clearFilters} />
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
