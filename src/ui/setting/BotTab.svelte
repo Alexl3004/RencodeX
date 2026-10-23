@@ -89,12 +89,6 @@
 <svelte:window onbeforeunload={onBeforeUnload} />
 
 <section class="content-section bot-tab">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">Bot Discord</h2>
-      <p class="section-desc">Statut de connexion et contrôle direct du bot de commandes.</p>
-    </div>
-  </header>
 
   <BotStatusCard {conn} token={form.token} cmdChannel={form.cmd} />
   <BotConfig {form} {diag} {envToken} {envCmd} {envLog} canRestart={canRestartAfterSave(conn.status)} onSaveRestart={saveAndRestart} />

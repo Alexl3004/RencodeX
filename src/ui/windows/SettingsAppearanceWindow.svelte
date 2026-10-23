@@ -2,7 +2,6 @@
      Porte la « remise à zéro totale » (confirmation en deux clics) qui vivait dans l'ancienne page Paramètres. -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
-  import WindowSearch from "./WindowSearch.svelte";
   import AppearanceTab from "$components/setting/AppearanceTab.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { resetEverything } from "$lib/stores/prefs/resetApp";
@@ -31,6 +30,5 @@
 </script>
 
 <WindowBody>
-  {#snippet header()}<WindowSearch windowId="settings-appearance" />{/snippet}
   <AppearanceTab {confirmReset} {resetting} onReset={handleReset} onResetPartDone={cfg.load} />
 </WindowBody>

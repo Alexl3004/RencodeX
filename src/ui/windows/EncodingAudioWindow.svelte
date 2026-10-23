@@ -1,11 +1,9 @@
 <!-- EncodingAudioWindow.svelte — Encodage › Audio (Audio seul) : UNE section, sans coquille de navigation (voir windowsModel.ts, WINDOWS_CONTENT). -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
-  import WindowSearch from "./WindowSearch.svelte";
   import AudioTab from "$components/encoding/AudioTab.svelte";
 </script>
 
 <WindowBody>
-  {#snippet header()}<WindowSearch windowId="encoding-audio" />{/snippet}
   <AudioTab />
 </WindowBody>

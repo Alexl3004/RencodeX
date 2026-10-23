@@ -125,13 +125,6 @@
 
   <!-- ── Header ──────────────────────────────────────────────────────────────── -->
   <header class="section-header">
-    <div>
-      <h2 class="section-title">Notifications Discord</h2>
-      <p class="section-desc">
-        Messages envoyés dans votre salon lors des encodages.
-        Bot &amp; salon de commandes → onglet <strong>Bot</strong>.
-      </p>
-    </div>
 
     <div class="header-right">
       {#if !ready}
@@ -325,29 +318,13 @@
 
   .section-header {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-end;
     gap: 12px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--color-border);
   }
 
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 4px;
-  }
 
-  .section-desc {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    line-height: 1.55;
-    margin: 0;
-  }
 
-  .section-desc strong { color: var(--color-text); font-weight: 600; }
 
   .header-right {
     display: flex;

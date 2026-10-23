@@ -9,12 +9,6 @@
 </script>
 
 <section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">Notifications</h2>
-      <p class="section-desc">Synthèse de fin de lot, rapport de fin de fichier et alertes sur les sources déjà en HEVC / AV1 (surtout si elles sont réencodées en H.264).</p>
-    </div>
-  </header>
 
   <SettingGroup title="Synthèse de fin de lot">
     <SettingRow
@@ -47,10 +41,4 @@
 
 <style>
   .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
-  .section-header {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
-    margin-bottom: 4px; padding-bottom: 20px; border-bottom: 1px solid var(--color-border);
-  }
-  .section-title { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); letter-spacing: -0.02em; margin: 0 0 6px; }
-  .section-desc { font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.6; max-width: 380px; margin: 0; }
 </style>

@@ -11,7 +11,6 @@
   import { DISCORD_TABS } from "$lib/ui/windowTabs";
   import { panelDomId, tabDomId } from "$lib/ui/tabsModel";
   import WindowBody from "./WindowBody.svelte";
-  import WindowSearch from "./WindowSearch.svelte";
   import SaveBar from "./SaveBar.svelte";
   import BotTab from "$components/setting/BotTab.svelte";
   import DiscordTab from "$components/setting/DiscordTab.svelte";
@@ -85,7 +84,6 @@
 
 <WindowBody>
   {#snippet header()}
-    <WindowSearch windowId="settings-discord" />
     <div class="discord-tabs">
       <Tabs
         tabs={DISCORD_SUBTABS}

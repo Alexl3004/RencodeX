@@ -133,13 +133,6 @@
 
 <section class="content-section">
   <header class="section-header">
-    <div>
-      <h2 class="section-title">Raccourcis clavier</h2>
-      <p class="section-desc">
-        Personnalisez les raccourcis. Les modifications sont appliquées
-        immédiatement et enregistrées localement.
-      </p>
-    </div>
     <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
       <RotateCcw class="w-3.5 h-3.5 shrink-0" /> Réinitialiser tout
     </Button>
@@ -194,26 +187,9 @@
   }
   .section-header {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 4px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
-  }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 380px;
-    margin: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
   }
   .icon-btn-inline {
     color: var(--color-subtext);

@@ -59,8 +59,7 @@
     "src/ui/verify/VerifyBadge.svelte": 1,
     "src/ui/verify/VerifySummary.svelte": 1,
     "src/ui/WindowControls.svelte": 3,
-    "src/ui/windows/SaveBar.svelte": 1,
-    "src/ui/windows/WindowSearch.svelte": 2
+    "src/ui/windows/SaveBar.svelte": 1
   },
   "svelte-ignore": {
     "src/ui/CommandPalette.svelte": 3,
@@ -117,7 +116,6 @@
     "src/ui/renaming/TagOrderGroups.svelte": 1,
     "src/ui/setting/ThemePicker.svelte": 1,
     "src/ui/TasksPopover.svelte": 1,
-    "src/ui/TourOverlay.svelte": 2,
-    "src/ui/windows/WindowSearch.svelte": 1
+    "src/ui/TourOverlay.svelte": 2
   }
 }

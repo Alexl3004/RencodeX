@@ -43,19 +43,6 @@
 </script>
 
 <section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">Chemins de sortie</h2>
-      <p class="section-desc">
-        Ces chemins apparaîtront dans le menu de la DropZone, en plus de
-        l'historique récent. Marquez-en un comme dossier de sortie par
-        défaut pour qu'il soit utilisé automatiquement au démarrage — sans
-        défaut, l'application retombe sur Téléchargements. Si le dossier
-        par défaut a été supprimé ou déplacé, l'app revient aussi sur
-        Téléchargements et vous prévient.
-      </p>
-    </div>
-  </header>
 
   <!-- Champ d'ajout -->
   <div class="card">
@@ -118,7 +105,7 @@
             </button>
             <span class="preset-path" title={preset}>{preset}</span>
             {#if isDefault}
-              <span class="default-badge">Défaut</span>
+              <span class="default-badge" title="Utilisé au démarrage. Si le dossier a disparu, repli sur Téléchargements (vous êtes prévenu).">Défaut</span>
             {/if}
             <button
               type="button"
@@ -139,9 +126,6 @@
 
 <style>
   .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: 16px; }
-  .section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 4px; padding-bottom: 20px; border-bottom: 1px solid var(--color-border); }
-  .section-title { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); letter-spacing: -0.02em; margin: 0 0 6px; }
-  .section-desc { font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.6; max-width: 380px; margin: 0; }
 
   .card { padding: 18px 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
   .card-title { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--color-text); }

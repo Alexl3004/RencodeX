@@ -3,7 +3,6 @@
      Groupe) : il n'existe pas de TeamTab séparé, rien n'est fusionné ici. -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
-  import WindowSearch from "./WindowSearch.svelte";
   import FormatTab from "$components/renaming/FormatTab.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { previewName } from "$lib/renamingPreview";
@@ -13,7 +12,6 @@
 </script>
 
 <WindowBody>
-  {#snippet header()}<WindowSearch windowId="renaming-format-team" />{/snippet}
   <FormatTab
     {previewSeries}
     {previewMovie}

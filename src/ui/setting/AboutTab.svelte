@@ -54,14 +54,6 @@
 </script>
 
 <section class="content-section" data-anchor-root>
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">À propos</h2>
-      <p class="section-desc">
-        Version installée de RenCodeX et vérification des mises à jour.
-      </p>
-    </div>
-  </header>
 
   <!-- ── Version installée ───────────────────────────────────────────────── -->
   <div class="card">
@@ -205,24 +197,6 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
-  }
-  .section-header {
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
-  }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 380px;
-    margin: 0;
   }
 
   .card {

@@ -69,14 +69,6 @@
 </script>
 
 <section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">FFmpeg</h2>
-      <p class="section-desc">
-        Chemin vers le binaire ffmpeg utilisé pour l'encodage.
-      </p>
-    </div>
-  </header>
 
   <SettingGroup title="Binaire FFmpeg">
     <SettingRow title="Chemin vers ffmpeg.exe" for="ffmpeg-path" stacked>
@@ -289,29 +281,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--win-gap, 24px);
-  }
-  .section-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 4px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
-  }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 380px;
-    margin: 0;
   }
 
   .path-line { display: flex; gap: var(--sp-3); width: 100%; }
