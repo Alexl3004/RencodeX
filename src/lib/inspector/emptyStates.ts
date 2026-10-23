@@ -1,6 +1,6 @@
 // emptyStates.ts — quel état vide l'inspecteur doit-il montrer ? (lot E1). Pur → testable seul.
 //
-//  none      : aucune cible (cas A) — message propre à l'onglet.
+//  none      : aucune cible (cas A) — l'invite unique « Sélectionnez un fichier » est dans l'en-tête, le corps reste vide.
 //  loading   : fichier en attente / en cours d'analyse (cas B).
 //  error     : erreur d'analyse, aucune piste lue (cas B).
 //  no-tracks : fichier prêt mais sans aucune piste (cas C, onglet Pistes).
@@ -16,15 +16,6 @@ import type { InspectorTab } from "./inspectorModel";
 export type InspectorEmpty = "none" | "loading" | "error" | "no-tracks";
 
 export const NEEDS_ANALYSIS: readonly InspectorTab[] = ["pistes", "chapitre", "commande", "apercu"];
-
-export const NO_SELECTION_TITLE: Record<InspectorTab, string> = {
-  infos: "Sélectionnez un fichier pour voir ses informations",
-  pistes: "Sélectionnez un fichier pour voir ses pistes",
-  chapitre: "Sélectionnez un fichier pour voir ses chapitres",
-  commande: "Sélectionnez un fichier pour voir la commande FFmpeg",
-  apercu: "Sélectionnez un fichier pour voir l'aperçu",
-  configuration: "Sélectionnez un fichier pour voir sa configuration",
-};
 
 export function inspectorEmpty(tab: InspectorTab, targetCount: number, file: AppFile | null): InspectorEmpty | null {
   if (targetCount === 0) return "none";

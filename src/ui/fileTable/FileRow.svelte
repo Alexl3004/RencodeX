@@ -320,7 +320,7 @@
           {:else if file.status === "analysing"}
             <StatusPill tone="accent" spinner="line" spinnerSpeed={1.4}>{statusLabel}</StatusPill>
           {:else if file.sub_extract_status === "paused"}
-            <StatusPill tone="warn">Extraction en pause</StatusPill>
+            <StatusPill tone="muted" paused>Extraction en pause</StatusPill>
           {:else if file.sub_extract_status === "extracting"}
             <StatusPill tone="accent" spinner="ring" spinnerSpeed={0.9}>Extraction…</StatusPill>
           {:else if shownSignal}
@@ -337,9 +337,8 @@
             {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
             <div class="status-cell">
               <span class="status-inline" title={doneTip}>
-                <!-- Une seule pastille « ✓ -75.8% » ; « Terminé » reste dans l'infobulle et pour les lecteurs d'écran. -->
+                <!-- Un seul statut « ✓ -75.8% » (glyphe + texte) ; « Terminé » reste dans l'infobulle et pour les lecteurs d'écran. -->
                 <StatusPill tone="success">
-                  <CircleCheck class="status-check w-3 h-3 shrink-0" aria-hidden="true" />
                   {#if gain === "—"}{statusLabel}{:else}<span class="sr-only">{statusLabel} </span>{gain}{/if}
                   {#if file.result.encode_secs > 0}
                     <span class="status-time"><span aria-hidden="true">·</span> <span class="sr-only">temps d'encodage </span><span class="time-full">{formatDuration(file.result.encode_secs)}</span><span class="time-short" aria-hidden="true">{shortDuration(file.result.encode_secs)}</span></span>
@@ -447,11 +446,9 @@
   .cell-filler { padding: 0; }
 
   /* Étiquettes de langue (Audio / Sous-titres) : une ligne, jamais de retour à la ligne. */
-  .lang-chips { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; vertical-align: middle; }
-  .lang-chips :global(.badge) { font-family: var(--font-mono), monospace; letter-spacing: 0.02em; }
-  .lang-chips :global(.lang-chip--excluded) { text-decoration: line-through; opacity: 0.55; }
-  /* Badges réduits (Type / Audio / Sous-titres) : 16 px de haut au lieu de 20. */
-  td :global(.badge--compact) { height: 16px; padding: 0 4px; font-size: var(--fs-xs); border-radius: 3px; }
+  /* Langues en texte brut (« jpn fre »), police de l'interface, séparées par un espace. */
+  .lang-chips { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: middle; }
+  .lang-chips :global(.lang-chip--excluded) { text-decoration: line-through; }
   .lang-none { color: var(--color-subtext2); }
 
   /* ── Colonne nom ── */
@@ -567,7 +564,7 @@
     max-width: 100%;
   }
   /* Temps d'encodage dans la pastille : même ligne que le gain, un ton plus discret. */
-  /* Colonne Statut étroite : le temps passe en format court (« 4m12 »), puis la pastille perd son ✓. */
+  /* Colonne Statut étroite : le temps passe en format court (« 4m12 »), puis le statut perd son glyphe. */
   .status-cell { container-type: inline-size; }
   .time-short { display: none; }
   @container (max-width: 130px) {
@@ -576,7 +573,7 @@
     .status-time { font-size: 0.92em; }
   }
   @container (max-width: 80px) {
-    .status-cell :global(.status-check) { display: none; }
+    .status-cell :global(.status-glyph) { display: none; }
   }
   .status-time { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }

@@ -1,7 +1,7 @@
 <!--
   InspectorPanel — panneau de droite : travail sur le(s) fichier(s) actif(s).
   Largeur pilotée par le parent (`inspector.width`, via le Splitter) : ce composant remplit la zone reçue.
-  Cadre identique à celui du tableau (FileTable) : bordure 1 px `border-border` + coins `rounded-md`, contenu clippé.
+  Même plan de contenu que le tableau : pas de carte, seulement un filet de 1 px à gauche (voir routes/+page.svelte).
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
   Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
@@ -9,10 +9,8 @@
   (B3 ; mono et multi, C). États vides (E1) : voir $lib/inspector/emptyStates.
 -->
 <script lang="ts">
-  import { Info, ListMusic, Flag, Terminal, Image, Settings2 } from "@lucide/svelte";
   import { Badge, EmptyState, Tabs } from "$components/base";
-  import { LoaderCircle, TriangleAlert, ListX } from "@lucide/svelte";
-  import { inspectorEmpty, NO_SELECTION_TITLE } from "$lib/inspector/emptyStates";
+  import { inspectorEmpty } from "$lib/inspector/emptyStates";
   import { cycleIndex } from "$lib/ui/focusZones";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
@@ -28,7 +26,6 @@
   import ConfigurationTab from "./ConfigurationTab.svelte";
 
   const ID_PREFIX = "inspector";
-  const ICONS = { infos: Info, pistes: ListMusic, chapitre: Flag, commande: Terminal, apercu: Image, configuration: Settings2 } as const;
 
   let hasTargets = $derived(inspector.targets.length >= 1);
   let multi = $derived(inspector.targets.length > 1);
@@ -36,7 +33,7 @@
   // Onglets désactivés (visuellement et au clic) tant qu'aucun fichier n'est ciblé.
   let tabs = $derived(
     INSPECTOR_TABS.map((id) => ({
-      id, label: INSPECTOR_TAB_LABELS[id], icon: ICONS[id], disabled: !hasTargets,
+      id, label: INSPECTOR_TAB_LABELS[id], disabled: !hasTargets,
     })),
   );
 
@@ -67,7 +64,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-l border-border bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
   <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
        nom du fichier (tronqué) en mono ; à droite, badge « N sélectionnés » en multi. -->
   <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 px-3 py-2.5">
@@ -79,7 +76,7 @@
       <span></span>
     {/if}
     {#if multi}
-      <Badge tone="muted" pill>{inspector.targets.length} sélectionnés</Badge>
+      <Badge tone="muted">{inspector.targets.length} sélectionnés</Badge>
     {/if}
   </div>
 
@@ -101,14 +98,13 @@
       tabindex={hasTargets && tab === "pistes" ? -1 : 0}
     >
       {#if empty === "none"}
-        <!-- Aucune cible : onglets désactivés ; l'invite générale est dans l'en-tête, le corps explique l'onglet. -->
-        <EmptyState icon={ICONS[tab]} title={NO_SELECTION_TITLE[tab]} />
+        <!-- Aucune cible : onglets désactivés ; l'unique invite (« Sélectionnez un fichier ») est dans l'en-tête, le corps reste vide. -->
       {:else if empty === "loading"}
-        <EmptyState icon={LoaderCircle} title="Analyse en cours…" />
+        <EmptyState title="Analyse en cours…" />
       {:else if empty === "error"}
-        <EmptyState icon={TriangleAlert} title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
+        <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
       {:else if empty === "no-tracks"}
-        <EmptyState icon={ListX} title="Aucune piste détectée" />
+        <EmptyState title="Aucune piste détectée" />
       {:else if tab === "pistes"}
         <!-- PistesTab : cible, résumé du résultat (fichier terminé / en erreur) et placeholder multi inclus. -->
         <PistesTab />

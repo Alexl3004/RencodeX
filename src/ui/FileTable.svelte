@@ -726,8 +726,7 @@
 <div
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
-  class="flex flex-col rounded-md h-full overflow-hidden relative border {isDragOver ? 'border-accent' : 'border-border'}"
-  style="transition: border-color calc(0.15s * var(--motion-scale, 1));"
+  class="flex flex-col h-full overflow-hidden relative {isDragOver ? 'outline-2 -outline-offset-2 outline-accent' : ''}"
   ondragenter={(e) => {
     e.preventDefault();
     dragEnterCount++;

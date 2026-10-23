@@ -9,7 +9,7 @@
   import TasksPopover from "./TasksPopover.svelte";
   import MenuBar from "./MenuBar.svelte";
   import LogsButton from "./LogsButton.svelte";
-  import { RefreshCw, Cpu, Keyboard } from "@lucide/svelte";
+  import { RefreshCw, Keyboard } from "@lucide/svelte";
 
   // ── Refresh ───────────────────────────────────────────────────────────────
   // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
@@ -66,9 +66,17 @@
   <header class="row-top" data-tauri-drag-region>
     <!-- Logo -->
     <div class="logo-zone" data-tauri-drag-region>
-      <div class="logo-icon" aria-hidden="true" data-tauri-drag-region>
-        <Cpu class="w-3.5 h-3.5" />
-      </div>
+      <!-- Icône réelle de l'app (frames 16/24/32 px extraites de src-tauri/icons/icon.ico) : nette à 100 / 150 / 200 % -->
+      <img
+        class="logo-icon"
+        src="/brand/icon-16.png"
+        srcset="/brand/icon-16.png 1x, /brand/icon-24.png 1.5x, /brand/icon-32.png 2x"
+        width="16"
+        height="16"
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+      />
       <span class="logo-name" data-tauri-drag-region>RenCodeX</span>
       {#if about.version}<span class="logo-version" title="Version installée" data-tauri-drag-region>v{about.version}</span>{/if}
     </div>
@@ -149,16 +157,12 @@
     flex-shrink: 0;
   }
   .logo-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 26%, var(--color-border));
-    color: var(--color-accent);
+    display: block;
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
+    pointer-events: none; /* le glisser de fenêtre passe par la zone parente */
+    user-select: none;
   }
   .logo-name {
     font-size: var(--fs-md);

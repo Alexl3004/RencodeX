@@ -181,6 +181,8 @@
   }
 
   /* ── Zone de contenu ────────────────────────────────────────────────────── */
+  /* UN seul plan de contenu (style Explorateur) : fond `content`, filet de 1 px en haut et à gauche,
+     seul le coin haut-gauche est arrondi. Barre d'outils, tableau et inspecteur y sont posés sans carte ni gouttière. */
   .view-area {
     flex: 1 1 0;
     min-width: 0;
@@ -188,6 +190,9 @@
     flex-direction: column;
     overflow: hidden;
     background: var(--color-content, var(--color-surface));
+    border-top: 1px solid var(--color-border);
+    border-left: 1px solid var(--color-border);
+    border-top-left-radius: var(--r-card);
   }
 
   .view-row { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: row; }
@@ -199,12 +204,16 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 8px;
     overflow: hidden;
   }
-  .fileToolbar-slot  { flex: 0 0 auto; }
-  /* Ligne table | séparateur | inspecteur : la table prend le reste, l'inspecteur sa largeur (store). */
+  /* Barre d'outils : même plan, filet de 1 px dessous. */
+  .fileToolbar-slot {
+    flex: 0 0 auto;
+    padding: var(--sp-3) var(--sp-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+  /* Ligne table | filet | inspecteur : la table prend le reste, l'inspecteur sa largeur (store).
+     Le filet de 1 px est celui du séparateur (voir Splitter) ; l'inspecteur n'a plus de cadre. */
   .workspace {
     flex: 1 1 0;
     min-height: 0;
@@ -230,7 +239,6 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding-right: 8px; /* respiration avant le séparateur */
   }
   .filetable-wrap {
     flex: 1 1 0;

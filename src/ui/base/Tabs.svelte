@@ -11,19 +11,18 @@
   Roving tabindex : `0` sur l'onglet actif seulement, `-1` sur les autres → Tab sort de la liste et
   entre dans le contenu. Onglet désactivé : `aria-disabled`, ignoré par le clavier et le clic.
 
-  Affichage : chaque onglet montre TOUJOURS son icône (au-dessus) et son libellé (dessous), sur une
-  largeur égale : rien ne bouge ni ne change de taille quand on change d'onglet. Un libellé trop long
-  se tronque (infobulle = `title`, relayé par GlobalTooltip).
+  Affichage : Pivot Windows 11, texte seul. Largeur = celle du libellé ; l'onglet actif a le texte
+  normal et un trait d'accent de 2 px arrondi dessous. Même graisse partout : rien ne bouge au
+  changement d'onglet. Si la liste dépasse la largeur (inspecteur étroit), elle défile horizontalement
+  (barre masquée) et l'onglet actif est ramené dans la vue.
 -->
 <script lang="ts">
-  import { tick, type Component } from "svelte";
+  import { tick } from "svelte";
   import { nextEnabledTab, tabDomId, panelDomId, tabStopId } from "$lib/ui/tabsModel";
 
   interface TabItem {
     id: string;
     label: string;
-    /** Composant d'icône Lucide. */
-    icon: Component<{ size?: number | string; "aria-hidden"?: "true" | "false" | boolean }>;
     disabled?: boolean;
   }
 
@@ -45,6 +44,17 @@
 
   let listEl = $state<HTMLDivElement | null>(null);
   let stopId = $derived(tabStopId(tabs, activeId));
+
+  // L'onglet actif reste visible quand la liste défile (clic, flèches, Ctrl+Tab de l'inspecteur).
+  $effect(() => {
+    activeId;
+    listEl?.querySelector<HTMLElement>(`[id="${tabDomId(idPrefix, activeId)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
+  // Molette verticale → défilement horizontal (souris sans molette latérale).
+  function onWheel(e: WheelEvent) {
+    if (listEl && listEl.scrollWidth > listEl.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) listEl.scrollLeft += e.deltaY;
+  }
 
   function select(t: TabItem) {
     if (t.disabled) return;
@@ -74,10 +84,10 @@
   aria-orientation="horizontal"
   tabindex="-1"
   onkeydown={onKeydown}
+  onwheel={onWheel}
 >
   {#each tabs as t (t.id)}
     {@const active = t.id === activeId}
-    {@const Icon = t.icon}
     <!-- style-allow : primitive d'onglet (rôle tab, roving tabindex), non couverte par Button --><button
       type="button"
       id={tabDomId(idPrefix, t.id)}
@@ -88,63 +98,61 @@
       aria-selected={active}
       aria-controls={panelDomId(idPrefix, t.id)}
       aria-disabled={t.disabled ? true : undefined}
-      title={t.label}
       tabindex={t.id === stopId ? 0 : -1}
       onclick={() => select(t)}
     >
-      <Icon size={16} aria-hidden="true" />
       <span class="tab-label">{t.label}</span>
     </button>
   {/each}
 </div>
 
 <style>
+  /* Plan unique : pas de fond propre, un filet de 1 px sous la liste. Défilement horizontal sans barre. */
   .tabs {
     display: flex;
     align-items: stretch;
     gap: 0;
     min-width: 0;
-    overflow: hidden;
-    background: var(--color-panel);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
     border-bottom: 1px solid var(--color-border);
   }
-  /* Largeur égale pour tous (flex: 1 1 0) : le passage d'un onglet à l'autre ne déplace rien. */
+  .tabs::-webkit-scrollbar { display: none; }
+  /* Pivot : 32 px de haut, texte seul, largeur du libellé. Trait d'accent de 2 px arrondi sous l'onglet actif. */
   .tab {
+    position: relative;
     display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
+    flex: 0 0 auto;
     align-items: center;
-    justify-content: center;
-    gap: 3px;
-    min-width: 0;
-    height: 48px;
-    padding: 0 var(--sp-2);
+    height: 32px;
+    padding: 0 var(--sp-4);
     font-family: inherit;
-    font-size: var(--fs-xs);
-    line-height: 1.1;
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    line-height: 1;
     white-space: nowrap;
     color: var(--color-subtext);
     background: transparent;
     border: 0;
     border-radius: 0;
-    transition:
-      background calc(0.12s * var(--motion-scale, 1)) var(--ease),
-      color calc(0.12s * var(--motion-scale, 1)) var(--ease),
-      box-shadow calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .tab > :global(svg) { flex: 0 0 auto; }
-  .tab-label { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .tab:hover { color: var(--color-text); background: var(--color-field); }
+  .tab:hover { color: var(--color-text); }
   .tab--on,
-  .tab--on:hover {
-    color: var(--color-text);
-    background: var(--color-content);
-    box-shadow: inset 0 -2px 0 var(--color-accent);
+  .tab--on:hover { color: var(--color-text); }
+  .tab--on::after {
+    content: "";
+    position: absolute;
+    left: var(--sp-4);
+    right: var(--sp-4);
+    bottom: 0;
+    height: 2px;
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
   }
   .tab--off,
   .tab--off:hover {
     color: var(--color-subtext2);
-    background: transparent;
     opacity: 0.5;
     cursor: default;
   }

@@ -199,7 +199,7 @@ export function trackCountBadge(
 // ── Étiquettes de langue (colonnes Audio / Sous-titres) ──────────────────────
 
 export interface LangChip {
-  /** Code en majuscules (« FRE », « ENG », « UND »). */
+  /** Code en minuscules, affiché tel quel en texte (« fre », « eng », « und »). */
   code: string;
   /** Langue présente dans la source mais absente de la sortie : étiquette grisée. */
   excluded: boolean;
@@ -247,7 +247,7 @@ export function langChips(
   const fits = ordered.length <= cap;
   const shown = fits ? ordered : ordered.slice(0, Math.max(1, cap - 1));
   return {
-    chips: shown.map((l) => ({ code: l.toUpperCase(), excluded: excl.has(l) })),
+    chips: shown.map((l) => ({ code: l.toLowerCase(), excluded: excl.has(l) })),
     more: ordered.length - shown.length,
     title,
     empty: langs.length === 0,

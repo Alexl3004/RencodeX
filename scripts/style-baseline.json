@@ -107,7 +107,6 @@
     "src/ui/verify/VerifySummary.svelte": 3
   },
   "box-shadow": {
-    "src/ui/base/Tabs.svelte": 1,
     "src/ui/FileTable.svelte": 1,
     "src/ui/fileTable/FileRow.svelte": 4,
     "src/ui/fileTable/FileTableHeader.svelte": 1,

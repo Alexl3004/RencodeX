@@ -1,30 +1,22 @@
 <!--
-  EmptyState — état vide centré (icône Lucide, titre, description, action secondaire). Lot E1.
-  Utilisé par l'inspecteur (aucune sélection, fichier non prêt, onglet sans contenu). Le vide de la TABLE
-  (`ui/fileTable/EmptyState.svelte`, grand format avec bouton d'ajout) reste distinct : autre gabarit.
+  EmptyState — état vide de l'inspecteur : UNE ligne grise en haut à gauche (style Explorateur),
+  sans icône ni centrage. Description et action restent optionnelles. Le vide de la TABLE
+  (`ui/fileTable/EmptyState.svelte`, grand format avec bouton d'ajout) reste distinct.
 -->
 <script lang="ts">
-  import type { Component } from "svelte";
   import Button from "./Button.svelte";
 
   interface Props {
-    icon: Component<{ size?: number; "aria-hidden"?: "true" }>;
     title: string;
     description?: string;
     action?: { label: string; onClick: () => void };
   }
 
-  let { icon: Icon, title, description, action }: Props = $props();
+  let { title, description, action }: Props = $props();
 </script>
 
-<div class="flex h-full min-h-32 flex-col items-center justify-center gap-2 p-4 text-center" role="status">
-  <Icon size={28} aria-hidden="true" />
-  <p class="text-subtext text-body">{title}</p>
-  {#if description}<p class="text-subtext text-meta">{description}</p>{/if}
+<div class="flex flex-col items-start gap-1 px-3 py-2" role="status">
+  <p class="m-0 text-subtext text-meta">{title}</p>
+  {#if description}<p class="m-0 text-subtext2 text-meta">{description}</p>{/if}
   {#if action}<Button size="sm" variant="ghost" onclick={action.onClick}>{action.label}</Button>{/if}
 </div>
-
-<style>
-  /* Icône discrète : même teinte que le texte secondaire (pas d'accent). */
-  div :global(svg) { color: var(--color-subtext); flex-shrink: 0; }
-</style>
