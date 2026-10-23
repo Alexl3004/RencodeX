@@ -9,6 +9,7 @@
   import TasksPopover from "./TasksPopover.svelte";
   import MenuBar from "./MenuBar.svelte";
   import LogsButton from "./LogsButton.svelte";
+  import UpdateBadge from "./UpdateBadge.svelte";
   import { RefreshCw, Keyboard } from "@lucide/svelte";
 
   // ── Refresh ───────────────────────────────────────────────────────────────
@@ -101,6 +102,9 @@
         </span>
       {/if}
     </div>
+
+    <!-- Mise à jour : visible seulement quand une nouvelle version est disponible -->
+    <UpdateBadge />
 
     <!-- Logs : bouton à badge d'alertes, toujours visible -->
     <LogsButton />
