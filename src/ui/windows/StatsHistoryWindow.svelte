@@ -1,4 +1,4 @@
-<!-- StatsHistoryWindow.svelte — Statistiques › Historique : UNE section, sans coquille de navigation. -->
+<!-- StatsHistoryWindow.svelte — Statistiques › Historique des encodages : UNE section, sans coquille de navigation. -->
 <script lang="ts">
   import StatsFrame from "$components/dashboard/parts/StatsFrame.svelte";
   import HistoryTab from "$components/dashboard/HistoryTab.svelte";

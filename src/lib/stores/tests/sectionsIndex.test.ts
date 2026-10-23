@@ -50,7 +50,7 @@ describe("sectionsIndex — Conteneur dans Préréglages, Audio séparé", () =>
     }
   });
 
-  it("« Si la sortie existe déjà » est passé dans Paramètres › Chemins", () => {
+  it("« Si la sortie existe déjà » est passé dans Paramètres › Dossiers et chemins", () => {
     expect(ENCODING_INDEX.some((e) => /sortie existe/i.test(e.label))).toBe(false);
     const hit = searchSettings("écraser").find((e) => e.label === "Si la sortie existe déjà");
     expect(hit).toBeDefined();

@@ -70,7 +70,7 @@ describe("index — aucune entrée orpheline (navigation supprimée)", () => {
   });
 
   it("les sections ne portent plus les groupes de l'ancienne barre latérale (Profil, Contrôle, Règles, Résultat)", () => {
-    for (const e of ALL) expect(e.section, e.label).not.toMatch(/^(Profil|Contrôle|Règles|Résultat)\b/);
+    for (const e of ALL) expect(e.section, e.label).not.toMatch(/^(Profil|Contrôle|Règles|Résultat)(?: ›|$)/);
   });
 
   it("aucune entrée n'est rattachée à l'Aide, à Statistiques ou à Logs (pas de ligne fantôme)", () => {

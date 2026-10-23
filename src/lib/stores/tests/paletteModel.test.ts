@@ -17,17 +17,17 @@ describe("paletteModel — recherche", () => {
     expect(searchNav("   ")).toEqual([]);
   });
 
-  it("« audio » → Encodage › Audio en premier", () => {
+  it("« audio » → Encodage › Règles audio en premier", () => {
     const r = searchNav("audio");
     expect(t(r[0])).toEqual({ id: "encoding-audio" });
-    expect(r[0].breadcrumb).toBe("Encodage › Audio");
+    expect(r[0].breadcrumb).toBe("Encodage › Règles audio");
   });
 
-  it("« discord » → Paramètres › Discord en premier", () => {
+  it("« discord » → Paramètres › Bot Discord en premier", () => {
     expect(t(searchNav("discord")[0])).toEqual({ id: "settings-discord" });
   });
 
-  it("« apercu » (sans accent) → Nommage › Aperçu", () => {
+  it("« apercu » (sans accent) → Nommage › Aperçu des noms générés", () => {
     const r = searchNav("apercu");
     expect(t(r[0])).toEqual({ id: "renaming-preview" });
     expect(searchNav("APERÇU")[0]).toBe(r[0]);
@@ -53,8 +53,8 @@ describe("paletteModel — recherche", () => {
 
   it("le fil d'Ariane suit les menus : sans les groupes de la barre latérale", () => {
     const e = searchNav("conteneur de sortie").find((x) => x.label === "Conteneur de sortie");
-    expect(e?.breadcrumb).toBe("Encodage › Préréglages › Conteneur");
-    expect(searchNav("ordre des tags")[0].breadcrumb).toBe("Nommage › Modèle › Ordre des tags");
+    expect(e?.breadcrumb).toBe("Encodage › Préréglages d'encodage › Conteneur");
+    expect(searchNav("ordre des tags")[0].breadcrumb).toBe("Nommage › Modèle du nom › Ordre des tags");
     for (const x of buildNavEntries()) expect(x.breadcrumb, x.label).not.toMatch(/(Profil|Contrôle|Règles|Résultat) ›/);
   });
 

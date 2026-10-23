@@ -1,4 +1,4 @@
-<!-- RenamingFormatTeamWindow.svelte — Nommage › Format et groupe : UNE section, sans coquille de navigation.
+<!-- RenamingFormatTeamWindow.svelte — Nommage › Format, qualité et team : UNE section, sans coquille de navigation.
      « Format » et « Team » sont déjà deux groupes d'un même composant (FormatTab : le groupe « Team » est l'ancien onglet
      Groupe) : il n'existe pas de TeamTab séparé, rien n'est fusionné ici. -->
 <script lang="ts">

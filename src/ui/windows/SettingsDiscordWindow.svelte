@@ -1,4 +1,4 @@
-<!-- SettingsDiscordWindow.svelte — Paramètres › Discord : UNE section, sans coquille de navigation.
+<!-- SettingsDiscordWindow.svelte — Paramètres › Bot Discord : UNE section, sans coquille de navigation.
 
      ⚠️ Seule exception « sous-navigation » : Discord garde ses deux vues (Connexion / Notifications). Ce n'est ni une
      barre latérale ni un remplacement de fenêtre : c'est le contrat du lot 1/3 (`WindowRequest.sub`, NAV_ALLOWED.settingsDiscord)

@@ -84,7 +84,7 @@ export type TabbedWindowId = keyof typeof WINDOW_TABS;
  */
 export const SHORTCUTS_FILTER_TAB = { id: "results", label: "Résultats filtrés" } as const satisfies TabDef;
 
-/** Onglets de Paramètres › Discord (valeurs de `NAV_ALLOWED.settingsDiscord`). */
+/** Onglets de Paramètres › Bot Discord (valeurs de `NAV_ALLOWED.settingsDiscord`). */
 export const DISCORD_TABS = [
   { id: "bot", label: "Connexion" },
   { id: "notifs", label: "Notifications" },

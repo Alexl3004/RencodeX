@@ -1,4 +1,4 @@
-<!-- RenamingPreviewWindow.svelte — Nommage › Aperçu : UNE section, sans coquille de navigation. -->
+<!-- RenamingPreviewWindow.svelte — Nommage › Aperçu des noms générés : UNE section, sans coquille de navigation. -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
   import PreviewTab from "$components/renaming/PreviewTab.svelte";

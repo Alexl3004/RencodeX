@@ -63,14 +63,14 @@ describe("index de recherche — aucune ancre orpheline", () => {
   });
 
   it("Pistes et Sous-titres : entrées marquées éditeur (ouvert avant le scroll)", () => {
-    const inEditor = ENCODING_INDEX.filter((e) => /^Préréglages › (Pistes|Sous-titres|Conteneur)/.test(e.section));
+    const inEditor = ENCODING_INDEX.filter((e) => /^Préréglages d'encodage › (Pistes|Sous-titres|Conteneur)/.test(e.section));
     expect(inEditor.length).toBeGreaterThan(0);
     expect(inEditor.every((e) => e.window === "encoding-presets" && e.editor === true)).toBe(true);
   });
 
   it("anciens libellés conservés en mots-clés", () => {
-    for (const e of ENCODING_INDEX.filter((x) => x.section.startsWith("Préréglages › Pistes"))) expect(e.keywords).toContain("onglet pistes");
-    for (const e of ENCODING_INDEX.filter((x) => x.section === "Préréglages › Sous-titres")) expect(e.keywords).toContain("onglet sous-titres");
+    for (const e of ENCODING_INDEX.filter((x) => x.section.startsWith("Préréglages d'encodage › Pistes"))) expect(e.keywords).toContain("onglet pistes");
+    for (const e of ENCODING_INDEX.filter((x) => x.section === "Préréglages d'encodage › Sous-titres")) expect(e.keywords).toContain("onglet sous-titres");
   });
 
   it("aucun doublon exact (fenêtre + libellé)", () => {

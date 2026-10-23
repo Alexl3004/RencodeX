@@ -3,7 +3,7 @@
 // Même contenu que l'export manuel (backend + données de la webview, token Discord
 // exclu), écrit dans <config>/RenCodeX/backups/ par la commande `save_config_backup`.
 //  - « pre-import » / « pre-reset » : filet de sécurité avant une action destructive ;
-//  - « manual » : bouton « Sauvegarder maintenant » (Paramètres › Transfert) ;
+//  - « manual » : bouton « Sauvegarder maintenant » (Paramètres › Export et import) ;
 //  - « auto » : sauvegarde périodique, réglable (activation + fréquence, par défaut
 //    une par 24 h), uniquement si la configuration a changé depuis la précédente.
 // Rotation (5 par groupe) côté backend : cf. commands/backups.rs.

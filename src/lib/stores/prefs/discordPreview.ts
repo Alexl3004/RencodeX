@@ -1,4 +1,4 @@
-// discordPreview.ts — rendu de l'aperçu des notifications Discord (Paramètres › Discord › Notifications).
+// discordPreview.ts — rendu de l'aperçu des notifications Discord (Paramètres › Bot Discord › Notifications).
 //
 // Le message affiché vient du backend (`preview_discord_embed`) : c'est exactement celui que
 // Discord recevrait. Ce module ne fait que l'habiller (Markdown Discord minimal → HTML sûr).

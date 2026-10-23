@@ -29,8 +29,8 @@ const AP_SIZE  = `${AP} › Taille & densité`;
 const AP_STATE = `${AP} › Couleurs d'état`;
 const AP_ANIM  = `${AP} › Animations`;
 const N = "Notifications";
-const D_BOT = "Discord › Connexion";
-const D_NOT = "Discord › Notifications";
+const D_BOT = "Bot Discord › Connexion";
+const D_NOT = "Bot Discord › Notifications";
 
 const SETTINGS_RAW: SettingsEntry[] = [
   // ── Apparence (ex-Interface) ───────────────────────────────────────────
@@ -75,9 +75,9 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },
 
   // ── Chemins ────────────────────────────────────────────────────────────
-  { window: "settings-paths", label: "Chemins de sortie",          section: "Chemins", keywords: "dossier destination presets dropzone historique" },
-  { window: "settings-paths", label: "Dossier de sortie par défaut", section: "Chemins", anchor: "Chemins de sortie", keywords: "téléchargements démarrage défaut" },
-  { window: "settings-paths", label: "Si la sortie existe déjà", section: "Chemins", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
+  { window: "settings-paths", label: "Chemins de sortie",          section: "Dossiers et chemins", keywords: "dossier destination presets dropzone historique" },
+  { window: "settings-paths", label: "Dossier de sortie par défaut", section: "Dossiers et chemins", anchor: "Chemins de sortie", keywords: "téléchargements démarrage défaut" },
+  { window: "settings-paths", label: "Si la sortie existe déjà", section: "Dossiers et chemins", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
 
   // ── Raccourcis ─────────────────────────────────────────────────────────
   { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
@@ -103,8 +103,8 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-discord", sub: "notifs", label: "Tester la notification",   section: D_NOT, anchor: "Tester", keywords: "test envoi" },
 
   // ── Transfert ──────────────────────────────────────────
-  { window: "settings-transfer", label: "Exporter la configuration",  section: "Transfert", keywords: "sauvegarde backup json fichier" },
-  { window: "settings-transfer", label: "Importer une configuration", section: "Transfert", keywords: "restaurer json fichier synchroniser machines" },
+  { window: "settings-transfer", label: "Exporter la configuration",  section: "Export et import", keywords: "sauvegarde backup json fichier" },
+  { window: "settings-transfer", label: "Importer une configuration", section: "Export et import", keywords: "restaurer json fichier synchroniser machines" },
 
   // ── Sauvegardes ────────────────────────────────────────
   { window: "settings-backups", label: "Sauvegarde automatique",    section: "Sauvegardes", keywords: "backup périodique activer désactiver" },

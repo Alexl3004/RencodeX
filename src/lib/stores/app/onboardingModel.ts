@@ -215,19 +215,19 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
   {
     title: "Nommage",
     items: [
-      { key: "template",   label: "Template",    where: "Nommage › Template",   desc: "Ordre et activation des 14 tags du nom de sortie, ou nom libre pour films, séries et animes." },
-      { key: "format",     label: "Format",      where: "Nommage › Format",     desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
-      { key: "exclusions", label: "Exclusions",  where: "Nommage › Exclusions", desc: "Mots et tags à retirer du nom source (providers, sources, tags techniques)." },
-      { key: "lang-tags",  label: "Tags de langue", where: "Nommage › Langues", desc: "Règles, alias et régions (VFF / VFQ) pour le tag de langue." },
-      { key: "preview",    label: "Aperçu",      where: "Nommage › Aperçu",     desc: "Résultat du nommage sur vos fichiers avant encodage." },
+      { key: "template",   label: "Template",    where: "Nommage › Modèle du nom",   desc: "Ordre et activation des 14 tags du nom de sortie, ou nom libre pour films, séries et animes." },
+      { key: "format",     label: "Format",      where: "Nommage › Format, qualité et team",     desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
+      { key: "exclusions", label: "Exclusions",  where: "Nommage › Mots exclus du nom", desc: "Mots et tags à retirer du nom source (providers, sources, tags techniques)." },
+      { key: "lang-tags",  label: "Tags de langue", where: "Nommage › Tags de langue", desc: "Règles, alias et régions (VFF / VFQ) pour le tag de langue." },
+      { key: "preview",    label: "Aperçu",      where: "Nommage › Aperçu des noms générés",     desc: "Résultat du nommage sur vos fichiers avant encodage." },
     ],
   },
   {
     title: "Encodage",
     items: [
-      { key: "audio",      label: "Audio",       where: "Encodage › Audio",       desc: "Règles par codec source (copie / AAC, AC3, Opus) et débit." },
-      { key: "presets",    label: "Préréglages perso", where: "Encodage › Préréglages", desc: "Vidéo (CQ, preset NVENC, AQ, multipass, mode copie, Dolby Vision), conteneur MKV / MP4 ; créer, dupliquer, comparer et masquer des préréglages." },
-      { key: "tracks",     label: "Pistes & sous-titres", where: "Encodage › Préréglages (éditeur)", desc: "Langues conservées, piste audio et sous-titres par défaut, règles par codec (copie / SRT, ASS, mov_text) et extraction." },
+      { key: "audio",      label: "Audio",       where: "Encodage › Règles audio",       desc: "Règles par codec source (copie / AAC, AC3, Opus) et débit." },
+      { key: "presets",    label: "Préréglages perso", where: "Encodage › Préréglages d'encodage", desc: "Vidéo (CQ, preset NVENC, AQ, multipass, mode copie, Dolby Vision), conteneur MKV / MP4 ; créer, dupliquer, comparer et masquer des préréglages." },
+      { key: "tracks",     label: "Pistes & sous-titres", where: "Encodage › Préréglages d'encodage (éditeur)", desc: "Langues conservées, piste audio et sous-titres par défaut, règles par codec (copie / SRT, ASS, mov_text) et extraction." },
     ],
   },
   {
@@ -235,10 +235,10 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
     items: [
       { key: "appearance", label: "Apparence",     where: "Paramètres › Apparence",     desc: "Thèmes perso, zoom, densité, taille du texte, polices, animations." },
       { key: "notifications", label: "Notifications", where: "Paramètres › Notifications", desc: "Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1." },
-      { key: "paths",      label: "Chemins",       where: "Paramètres › Chemins",       desc: "Dossiers de sortie récents et par défaut." },
+      { key: "paths",      label: "Chemins",       where: "Paramètres › Dossiers et chemins",       desc: "Dossiers de sortie récents et par défaut." },
       { key: "shortcuts",  label: "Raccourcis",    where: "Paramètres › Raccourcis",    desc: "Tous les raccourcis clavier sont modifiables." },
-      { key: "discord",    label: "Discord",       where: "Paramètres › Discord",       desc: "Notifications riches et bot de commandes (jeton chiffré)." },
-      { key: "transfer",   label: "Transfert",     where: "Paramètres › Transfert",     desc: "Export / import de la configuration par section." },
+      { key: "discord",    label: "Discord",       where: "Paramètres › Bot Discord",       desc: "Notifications riches et bot de commandes (jeton chiffré)." },
+      { key: "transfer",   label: "Transfert",     where: "Paramètres › Export et import",     desc: "Export / import de la configuration par section." },
     ],
   },
 ] as const;

@@ -4,7 +4,7 @@
 // Depuis le refactor « une fenêtre = une section », il n'existe plus d'onglets de section à mémoriser : chaque section
 // est son propre `WindowId` (windowsModel.ts) et s'ouvre par son entrée de menu. Il ne reste que deux états persistés,
 // tous deux INTERNES à UNE fenêtre :
-//   - `settingsDiscord`  : vue affichée par la fenêtre Paramètres › Discord (Connexion / Notifications) ;
+//   - `settingsDiscord`  : vue affichée par la fenêtre Paramètres › Bot Discord (Connexion / Notifications) ;
 //   - `dashboardPeriod`  : période des fenêtres Statistiques (7 j / 30 j / tout).
 // Chaque valeur sauvegardée est validée contre la liste des identifiants connus : une valeur inconnue (stockage corrompu,
 // ancienne version) retombe sur la valeur par défaut. Les anciennes clés (`renaming`, `encoding`, `dashboard`, `settings`)

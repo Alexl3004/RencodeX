@@ -104,13 +104,13 @@ describe("chaque wrapper rend UNE section (et rien d'autre)", () => {
     for (const name of Object.keys(expected)) expect(c, `${id} : <${name} /> rendu`).toMatch(new RegExp(`<${name}[\\s/>]`));
   });
 
-  it("Encodage › Audio = Audio seul (ni Préréglages ni Vérification)", () => {
+  it("Encodage › Règles audio = Audio seul (ni Préréglages ni Vérification)", () => {
     const c = code(src("/ui/windows/EncodingAudioWindow.svelte"));
     expect(c).toMatch(/<AudioTab\s*\/>/);
     expect(c).not.toMatch(/PresetsTab|VerifyTab/);
   });
 
-  it("Nommage › Format et groupe = FormatTab, qui contient déjà le groupe « Team » (aucun TeamTab, aucune fusion)", () => {
+  it("Nommage › Format, qualité et team = FormatTab, qui contient déjà le groupe « Team » (aucun TeamTab, aucune fusion)", () => {
     const w = code(src("/ui/windows/RenamingFormatTeamWindow.svelte"));
     expect(w).toMatch(/<FormatTab[\s/]/);
     expect(w).not.toMatch(/PreviewTab|GroupsTab|TemplateEditor|LangTagsTab/);
@@ -124,7 +124,7 @@ describe("chaque wrapper rend UNE section (et rien d'autre)", () => {
     expect(code(src("/ui/setting/Changelog.svelte"))).toMatch(/Journal des modifications/);
   });
 
-  it("Paramètres › Chemins : le composant « Chemins » s'appelle PathsTab (plus de PresetsTab dans setting/)", () => {
+  it("Paramètres › Dossiers et chemins : le composant « Chemins » s'appelle PathsTab (plus de PresetsTab dans setting/)", () => {
     expect(find("/ui/setting/PathsTab.svelte")).toHaveLength(1);
     expect(find("/ui/setting/PresetsTab.svelte")).toHaveLength(0);
     expect(find("/ui/encoding/PresetsTab.svelte")).toHaveLength(1);

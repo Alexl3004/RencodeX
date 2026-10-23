@@ -31,7 +31,7 @@ export interface NavTarget {
 
 export interface NavEntry {
   label: string;
-  /** Fil d'Ariane affiché sous le libellé : « Paramètres › Discord › Notifications ». */
+  /** Fil d'Ariane affiché sous le libellé : « Paramètres › Bot Discord › Notifications ». */
   breadcrumb: string;
   /** Recherche seulement : synonymes, anciens libellés (onglets fusionnés ou renommés), termes anglais. */
   keywords: string;
@@ -43,25 +43,25 @@ export interface NavEntry {
 // (Interface, Animations, Tags, Groupe…) et contenu de la section. Un `WindowId` absent d'ici est un bug (test d'intégrité).
 
 const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
-  "encoding-presets": "encoding profil profils conteneur pistes sous-titres langues audio par défaut éditeur mkv mp4 codec vidéo crf réglages encodage",
-  "encoding-audio": "codec aac ac3 eac3 opus débit bitrate",
-  "encoding-verify": "contrôle ffprobe intégrité taille source garde-fou",
-  "renaming-template": "renommage renaming rename template tags ordre des tags nom libre variables noms fichiers",
-  "renaming-langtags": "langues vf vfq vostfr multi tag produit alias",
-  "renaming-format-team": "format team groupe casse séparateurs saison épisode codec provider année",
-  "renaming-exclusions": "groupes tags providers ignorer liste noire",
-  "renaming-preview": "nom généré résultat simulation",
+  "encoding-presets": "préréglages encoding profil profils conteneur pistes sous-titres langues audio par défaut éditeur mkv mp4 codec vidéo crf réglages encodage",
+  "encoding-audio": "audio codec aac ac3 eac3 opus débit bitrate",
+  "encoding-verify": "vérification contrôle ffprobe intégrité taille source garde-fou",
+  "renaming-template": "modèle renommage renaming rename template tags ordre des tags nom libre variables noms fichiers",
+  "renaming-langtags": "étiquettes tags de langue langues vf vfq vostfr multi tag produit alias",
+  "renaming-format-team": "format et groupe qualité format team groupe casse séparateurs saison épisode codec provider année",
+  "renaming-exclusions": "exclusions mots exclus groupes tags providers ignorer liste noire",
+  "renaming-preview": "aperçu nom généré résultat simulation",
   "stats-encoding": "stats dashboard tableau de bord graphiques gain taille",
   "stats-extraction": "sous-titres extraits",
-  "stats-history": "sessions anciens encodages",
+  "stats-history": "historique sessions anciens encodages",
   "stats-files": "fichiers liste fichiers encodés détail réglages ancien nom détail fichier",
   "settings-appearance": "réglages settings options configuration interface animations thème couleurs police densité taille mouvement",
   "settings-notifications": "alertes synthèse fin de lot hevc av1",
   "settings-ffmpeg": "binaire ffmpeg.exe chemin version",
-  "settings-paths": "dossier de sortie destination doublon existe déjà",
+  "settings-paths": "chemins dossier de sortie destination doublon existe déjà",
   "settings-shortcuts": "touches clavier ctrl bindings",
-  "settings-discord": "bot token salon notifications connexion",
-  "settings-transfer": "export import configuration json synchroniser machines",
+  "settings-discord": "discord bot token salon notifications connexion",
+  "settings-transfer": "transfert export import configuration json synchroniser machines",
   "settings-backups": "sauvegarde backup restaurer fréquence automatique dossier historique",
   "help-about": "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc mises à jour update",
   "help-tour": "visite guidée tour découverte bienvenue premier lancement",
@@ -100,7 +100,7 @@ function sectionEntries(): NavEntry[] {
   return out;
 }
 
-/** Fil d'Ariane d'une ligne d'index : « Encodage › Préréglages › Conteneur ». */
+/** Fil d'Ariane d'une ligne d'index : « Encodage › Préréglages d'encodage › Conteneur ». */
 const crumb = (prefix: string, section: string): string => `${prefix} › ${section}`;
 
 function indexEntries(): NavEntry[] {

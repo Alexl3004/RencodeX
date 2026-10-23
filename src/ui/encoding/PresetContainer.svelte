@@ -126,7 +126,7 @@
 {/snippet}
 
 <!-- Conteneur du préréglage : format + métadonnées de sortie, avec les interrupteurs « mémoriser ».
-     « Si la sortie existe déjà » est global : Paramètres › Chemins (OutputExistsGroup). -->
+     « Si la sortie existe déjà » est global : Paramètres › Dossiers et chemins (OutputExistsGroup). -->
 {#if part !== "metadata"}
   <SettingGroup title="Format de sortie" description="Extension du fichier produit : .{container}">
     <SettingRow title="Conteneur de sortie" description="MKV garde tout ; MP4 est plus compatible." stacked>

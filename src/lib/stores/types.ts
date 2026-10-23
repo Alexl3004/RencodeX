@@ -708,7 +708,7 @@ export interface EncodePreset {
   container?:      ContainerFormat;
   /**
    * Métadonnées de sortie embarquées dans le préréglage (les deux vont ensemble).
-   * Absents = les réglages globaux s'appliquent (Encodage › Préréglages › Conteneur).
+   * Absents = les réglages globaux s'appliquent (Encodage › Préréglages d'encodage › Conteneur).
    */
   titleMode?:      TitleMode;
   encoderTag?:     EncoderTagMode;

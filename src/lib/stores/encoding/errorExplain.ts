@@ -36,7 +36,7 @@ const RULES: Rule[] = [
   // Sous-titres incompatibles avec le conteneur (ex. PGS/ASS dans un MP4).
   { test: /subtitle encoding currently only possible|could not find tag for codec (subrip|srt|ass|ssa|webvtt|mov_text|text|\w*subtitle\w*)|(subtitle|subrip|webvtt|mov_text|hdmv_pgs|dvd_subtitle|dvb_subtitle)[^\n]*(not (currently )?supported|incompatible)/i,
     message: "Un format de sous-titres est incompatible avec le conteneur de sortie.",
-    hint: "Le MP4 n'accepte que les sous-titres texte (mov_text). Passez la sortie en MKV, ou convertissez/retirez les sous-titres image (PGS, VobSub) dans Encodage › Préréglages › Sous-titres." },
+    hint: "Le MP4 n'accepte que les sous-titres texte (mov_text). Passez la sortie en MKV, ou convertissez/retirez les sous-titres image (PGS, VobSub) dans Encodage › Préréglages d'encodage › Sous-titres." },
   { test: /unknown encoder|encoder.*not found|unknown decoder|unsupported codec|codec not currently supported/i,
     message: "L'encodeur ou le codec demandé n'est pas disponible dans cette version de FFmpeg.",
     hint: "Choisissez un autre codec dans le profil, ou utilisez une version de FFmpeg qui l'inclut." },

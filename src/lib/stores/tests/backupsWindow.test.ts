@@ -22,7 +22,7 @@ describe("settings-backups : enregistrement", () => {
 
   it("MenuBar : entrée « Sauvegardes » dans Paramètres, juste après Transfert", () => {
     const entries = MENUS.find((m) => m.id === "settings")!.entries.map((e: any) => e.label);
-    expect(entries.indexOf("Sauvegardes")).toBe(entries.indexOf("Transfert") + 1);
+    expect(entries.indexOf("Sauvegardes")).toBe(entries.indexOf("Export et import") + 1);
   });
 
   it("palette Ctrl+K : l'entrée de fenêtre et les lignes ancrées existent", () => {

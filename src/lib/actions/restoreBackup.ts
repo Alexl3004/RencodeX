@@ -1,4 +1,4 @@
-// restoreBackup.ts — « Restaurer » une sauvegarde : l'aperçu d'import vit dans Paramètres › Transfert (onglet Importer).
+// restoreBackup.ts — « Restaurer » une sauvegarde : l'aperçu d'import vit dans Paramètres › Export et import (onglet Importer).
 // Une seule fenêtre à la fois : on dépose le JSON (importHandoff), on ferme Sauvegardes, puis on ouvre Transfert, qui
 // reprend le JSON à son montage. Hors des wrappers : une fenêtre n'ouvre jamais une autre fenêtre elle-même.
 import { windows } from "$lib/stores/app/windows.svelte";

@@ -121,7 +121,7 @@ function singleStateActions(f: StateFile, ctx: StateActionCtx): StateAction[] {
       if (f.skip_reason !== undefined) {
         return [{
           id: "retry", label: "Réessayer ce fichier",
-          hint: "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Paramètres › Chemins)",
+          hint: "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Paramètres › Dossiers et chemins)",
           disabled: busy,
         }];
       }

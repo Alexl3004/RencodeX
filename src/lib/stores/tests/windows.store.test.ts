@@ -77,7 +77,7 @@ describe("windows store — ouverture d'une section", () => {
     expect(windows.pendingAnchor).toBeNull();
   });
 
-  it("Paramètres › Discord › Notifications : le sous-onglet est retenu", () => {
+  it("Paramètres › Bot Discord › Notifications : le sous-onglet est retenu", () => {
     windows.open({ id: "settings-discord", sub: "notifs", anchor: "Erreur" });
     expect(windows.current).toMatchObject({ id: "settings-discord", sub: "notifs" });
   });

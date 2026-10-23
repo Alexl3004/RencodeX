@@ -1,4 +1,4 @@
-<!-- SettingsTransferWindow.svelte — Paramètres › Transfert : UNE section, sans coquille de navigation. -->
+<!-- SettingsTransferWindow.svelte — Paramètres › Export et import : UNE section, sans coquille de navigation. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import WindowBody from "./WindowBody.svelte";

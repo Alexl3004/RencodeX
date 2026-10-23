@@ -1,5 +1,5 @@
-// renamingPreview.ts — noms d'exemple (série / film) utilisés par les fenêtres Nommage › Format et groupe et
-// Nommage › Aperçu. Déplacé tel quel de l'ancienne page `RenamingSettings.svelte` (coquille supprimée au 2/3).
+// renamingPreview.ts — noms d'exemple (série / film) utilisés par les fenêtres Nommage › Format, qualité et team et
+// Nommage › Aperçu des noms générés. Déplacé tel quel de l'ancienne page `RenamingSettings.svelte` (coquille supprimée au 2/3).
 // Lire dans un `$derived` : `encoder.getDisplayName` lit les réglages réactifs.
 
 import { encoder } from "$lib/stores/encoder.svelte";

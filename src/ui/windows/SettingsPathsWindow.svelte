@@ -1,4 +1,4 @@
-<!-- SettingsPathsWindow.svelte — Paramètres › Chemins : UNE section, sans coquille de navigation.
+<!-- SettingsPathsWindow.svelte — Paramètres › Dossiers et chemins : UNE section, sans coquille de navigation.
      Dossiers de sortie (PathsTab) puis « Si le fichier existe » (OutputExistsGroup), comme dans l'ancienne page. -->
 <script lang="ts">
   import { onMount } from "svelte";
