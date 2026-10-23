@@ -134,8 +134,9 @@
   {@const key = WINDOWS_CONTENT[id]}
   {@const Content = key === "tour" ? null : COMPONENTS[key]}
   {@const fixed = FIXED_SIZE.has(id)}
-  {@const ov = fixed ? null : overrideFor(id)}
+  {@const ov = overrideFor(id)}
   {@const width = ov?.width ?? Math.min(meta.width, window.innerWidth - 24)}
+  {@const fixedHeight = ov?.height ?? (fixed ? Math.min(meta.height, window.innerHeight - titlebar() - 2 * GAP) : undefined)}
   {#key id}
     <Modal
       modeless
@@ -144,7 +145,8 @@
       title={meta.title}
       icon={iconFor(id)}
       {width}
-      height={ov?.height}
+      height={fixedHeight}
+      closeOnOutside={!fixed && key !== "tour"}
       resizable={{ minWidth: meta.minWidth, minHeight: meta.minHeight }}
       position={fixed ? initialPosition(width) : undefined}
       onresizestart={() => (resizing = true)}

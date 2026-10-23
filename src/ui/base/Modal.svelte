@@ -43,6 +43,8 @@
      * Placée sous les menus contextuels et les vraies modales (--z-window).
      */
     modeless?: boolean;
+    /** Fenêtre non modale : un clic en dehors la ferme (sauf sur un contrôle, un menu ou une vraie modale). */
+    closeOnOutside?: boolean;
     /** Opération en cours : bloque toute fermeture (Échap, clic en dehors, bouton ×). */
     busy?: boolean;
     /** Ancrage (ex. position du clic) : la fenêtre s'y place en restant visible. Sans ça : centrée. */
@@ -83,6 +85,7 @@
     closeOnBackdrop = true,
     busy = false,
     modeless = false,
+    closeOnOutside = false,
     position,
     gap = 0,
     flip = false,
@@ -157,6 +160,22 @@
       // Rend le focus à l'élément qui avait ouvert la fenêtre (s'il existe encore).
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
+  });
+
+  // Clic en dehors (fenêtres non modales). On ignore tout contrôle (bouton, champ, lien…), les menus/palette/tooltips et la
+  // barre de menus : leur propre action s'exécute, sans que la fenêtre se ferme puis se rouvre (bouton « Logs », menus).
+  const OUTSIDE_IGNORE =
+    '.menubar, button, a, input, select, textarea, label, summary, [role="button"], [role="menu"], [role="menuitem"], [role="listbox"], [role="option"], [role="dialog"], [aria-modal="true"], [data-surface="palette"], [data-surface="menu"], [data-surface="modal"], [data-surface="modal-backdrop"], [data-surface="tooltip"]';
+  $effect(() => {
+    if (!modeless || !closeOnOutside) return;
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 || e.defaultPrevented || !canClose || stack.length > 0) return;
+      const t = e.target as Element | null;
+      if (!t || !t.isConnected || dialogEl?.contains(t) || t.closest(OUTSIDE_IGNORE)) return;
+      onclose();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
   });
 
   function onWindowKeydown(e: KeyboardEvent) {

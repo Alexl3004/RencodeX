@@ -290,9 +290,9 @@
                   aria-expanded={openRules.has(rule.id)} aria-label="Conditions avancées" title="Conditions avancées">
                   <SlidersHorizontal class="w-3.5 h-3.5" />
                 </Button>
-                <Button variant="ghost" size="sm" disabled={i === 0} onclick={() => moveRule(i, i - 1)}
+                <Button variant="ghost" size="sm" class="rule-move" disabled={i === 0} onclick={() => moveRule(i, i - 1)}
                   aria-label="Monter" title="Monter"><ChevronUp class="w-3.5 h-3.5" /></Button>
-                <Button variant="ghost" size="sm" disabled={i === audioRules.rules.length - 1}
+                <Button variant="ghost" size="sm" class="rule-move" disabled={i === audioRules.rules.length - 1}
                   onclick={() => moveRule(i, i + 1)} aria-label="Descendre" title="Descendre">
                   <ChevronDown class="w-3.5 h-3.5" /></Button>
                 <Button variant="ghost" size="sm" onclick={() => removeRule(i)}
@@ -523,7 +523,10 @@
   .rule--off { opacity: 0.45; }
   .rule--over { border-color: var(--color-subtext); }
   .rule--dragging { opacity: 0.4; }
-  .rule-main { display: flex; align-items: center; gap: 6px; padding: 6px 8px; flex-wrap: wrap; }
+  .rule-main { display: flex; align-items: center; gap: 4px 6px; padding: 4px 8px; flex-wrap: wrap; }
+  /* Monter / Descendre n'apparaissent qu'au survol ou au focus (le glisser-déposer reste la voie principale) : ligne plus courte. */
+  .rule-actions :global(.rule-move) { display: none; }
+  .rule:hover .rule-actions :global(.rule-move), .rule:focus-within .rule-actions :global(.rule-move) { display: inline-flex; }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext2); }
   .rank { width: 14px; font-size: var(--fs-xs); color: var(--color-subtext2); text-align: center; }
   .word { font-size: var(--fs-xs); color: var(--color-subtext2); }
