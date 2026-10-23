@@ -2,7 +2,9 @@
 // Les .svelte ne se chargent pas sous Vitest : on teste la logique pure (tabsModel, windowTabs) et on lit les sources en texte brut.
 import { describe, expect, it } from "vitest";
 import { REVEAL_TAB_EVENT, resolveActiveTab } from "$lib/ui/tabsModel";
-import { DISCORD_TABS, WINDOW_TABS, tabLabel } from "$lib/ui/windowTabs";
+import { DISCORD_TABS, SHORTCUTS_FILTER_TAB, WINDOW_TABS, tabLabel } from "$lib/ui/windowTabs";
+import { SHORTCUT_GROUP_TAB, shortcutTabOf } from "$lib/ui/shortcutsTabs";
+import { DEFAULTS as SHORTCUT_DEFAULTS } from "$lib/stores/prefs/shortcuts.store.svelte";
 import { WINDOW_IDS } from "$lib/stores/app/windowsModel";
 import { NAV_ALLOWED } from "$lib/stores/app/navModel";
 
@@ -21,7 +23,8 @@ describe("WINDOW_TABS — découpages validés", () => {
     "renaming-format-team": ["Format", "Qualité et source", "Team"],
     "renaming-preview": ["Test", "Noms générés"],
     "settings-appearance": ["Thème", "Interface", "Animations", "Réinitialisation"],
-    "settings-transfer": ["Exporter", "Importer"],
+    "settings-transfer": ["Exporter", "Importer", "Sauvegardes"],
+    "settings-shortcuts": ["Navigation et interface", "Fichiers", "Encodage", "Sélection clavier", "Inspecteur"],
   };
   it("libellés et ordre figés", () => {
     for (const [id, labels] of Object.entries(expected)) {
@@ -40,7 +43,7 @@ describe("WINDOW_TABS — découpages validés", () => {
     const NOT_TABBED = [
       "settings-paths", "settings-ffmpeg", "encoding-audio", "help-about",           // < 700 px : pas d'onglets
       "encoding-presets", "renaming-exclusions", "settings-notifications",            // adaptatives : en attente du viewport final
-      "renaming-template", "settings-shortcuts",                                      // en attente de la mesure par groupe
+      "renaming-template",                                                            // accordéon (mode template / mode tags), pas d'onglets
       "stats-encoding", "stats-extraction", "stats-history", "stats-files", "help-tour", // mesure requise
       "help-changelog",                                                               // accordéon, pas d'onglets
     ];
@@ -75,14 +78,17 @@ describe("branchement des onglets (sources)", () => {
     ["renaming-format-team", "/ui/renaming/FormatTab.svelte", ["tabFormat", "tabQuality", "tabTeam"]],
     ["renaming-preview", "/ui/renaming/PreviewTab.svelte", ["tabTest", "tabNames"]],
     ["settings-appearance", "/ui/setting/AppearanceTab.svelte", ["tabTheme", "tabInterface", "tabMotion", "tabReset"]],
-    ["settings-transfer", "/ui/setting/ConfigTransfer.svelte", ["tabExport", "tabImport"]],
+    ["settings-transfer", "/ui/setting/ConfigTransfer.svelte", ["tabExport", "tabImport", "tabBackups"]],
+    // Filtre actif : l'onglet « Résultats filtrés » est déclaré en premier (branche `filtering ?` du tableau d'onglets).
+    ["settings-shortcuts", "/ui/setting/ShortcutsTab.svelte", ["tabResults", "tabNav", "tabFiles", "tabEncoding", "tabKeyboard", "tabInspector"]],
   ];
   it.each(SECTIONS)("%s : un <TabView> alimenté par WINDOW_TABS, un snippet par onglet, dans l'ordre", (win, file, snippets) => {
     const c = code(src(file));
     expect(c).toMatch(/<TabView\b/);
     expect(c).toContain(`WINDOW_TABS["${win}"]`);
     for (const n of snippets) expect(c, n).toMatch(new RegExp(`\\{#snippet ${n}\\(\\)\\}`));
-    const used = [...c.matchAll(/content: (\w+)/g)].map((m) => m[1]);
+    // Balisage seulement : `justify-content: …` des blocs <style> ne doit pas compter.
+    const used = [...c.replace(/<style[\s\S]*?<\/style>/g, "").matchAll(/content: (\w+)/g)].map((m) => m[1]);
     expect(used).toEqual(snippets);
     // Pas de rôle tab écrit à la main ni de boutons d'onglets maison.
     expect(c).not.toMatch(/role="tab(list)?"/);
@@ -129,12 +135,74 @@ describe("branchement des onglets (sources)", () => {
     expect(team).not.toContain('title="Réinitialisation"');
   });
 
-  it("Transfert : les Sauvegardes sont dans « Importer » (restaurer ouvre l'aperçu d'import)", () => {
+  it("Transfert : les Sauvegardes ont leur onglet, hors d'« Importer » ; restaurer bascule sur « Importer » (l'aperçu y vit)", () => {
     const c = code(src("/ui/setting/ConfigTransfer.svelte"));
-    const imp = c.slice(c.indexOf("{#snippet tabImport()}"), c.indexOf("<TabView"));
-    expect(imp).toContain("<BackupsPanel");
     const exp = c.slice(c.indexOf("{#snippet tabExport()}"), c.indexOf("{#snippet tabImport()}"));
+    const imp = c.slice(c.indexOf("{#snippet tabImport()}"), c.indexOf("{#snippet tabBackups()}"));
+    const bak = c.slice(c.indexOf("{#snippet tabBackups()}"), c.indexOf("<TabView"));
+    expect(bak).toContain("<BackupsPanel");
     expect(exp).not.toContain("<BackupsPanel");
+    expect(imp).not.toContain("<BackupsPanel");
+    expect(c).toMatch(/<TabView[^>]*bind:active=\{tab\}/);
+    // prepareImport (fichier choisi OU sauvegarde restaurée) active « Importer » avant de faire défiler jusqu'à l'aperçu.
+    expect(c).toMatch(/tab = WINDOW_TABS\["settings-transfer"\]\[1\]\.id;\s*await tick\(\);/);
+    expect(WINDOW_TABS["settings-transfer"][1].id).toBe("import");
+  });
+
+  it("Réinitialisations : les boutons disent ce qu'ils remettent à zéro (Format et Qualité ; règles et alias)", () => {
+    expect(code(src("/ui/renaming/FormatTab.svelte"))).toMatch(/resetFormatOptions\(\)\}>[^<]*<RotateCcw class="ico" \/> Réinitialiser Format et Qualité<\/Button>/);
+    expect(code(src("/ui/renaming/LangTagsTab.svelte"))).toMatch(/resetLangTagMapping\(\)\}>[^<]*<RotateCcw class="ico" \/> Réinitialiser règles et alias<\/Button>/);
+  });
+});
+
+describe("Modèle de nommage : accordéon dans une page unique (pas d'onglets)", () => {
+  const c = code(src("/ui/renaming/TemplateEditor.svelte"));
+  it("deux <details> : le moteur inactif est replié selon useTemplate, jamais supprimé", () => {
+    expect(c).toMatch(/<details class="eng" bind:open=\{tplOpen\}>/);
+    expect(c).toMatch(/<details class="eng" bind:open=\{tagsOpen\}>/);
+    expect(c).toMatch(/let tplOpen = \$state\(encoder\.useTemplate\)/);
+    expect(c).toMatch(/let tagsOpen = \$state\(!encoder\.useTemplate\)/);
+    expect(c).toMatch(/const on = encoder\.useTemplate;\s*tplOpen = on;\s*tagsOpen = !on;/);
+    expect(c).not.toMatch(/<TabView|<Tabs\b/);
+  });
+  it("les deux moteurs restent montés : TagOrderGroups n'est plus conditionné par useTemplate", () => {
+    expect(c.match(/<TagOrderGroups \/>/g)).toHaveLength(1);
+    expect(c).not.toMatch(/\{#if !?encoder\.useTemplate\}<TagOrderGroups/);
+    // les deux ordres d'affichage (actif d'abord) rendent les deux moteurs
+    expect(c).toMatch(/\{#if encoder\.useTemplate\}\s*\{@render engineTemplate\(\)\}\s*\{@render engineTags\(\)\}\s*\{:else\}\s*\{@render engineTags\(\)\}\s*\{@render engineTemplate\(\)\}\s*\{\/if\}/);
+  });
+  it("AppWindow : la taille ne suit pas un pli / dépli (SETTLE_MS)", () => {
+    expect(code(src("/ui/AppWindow.svelte"))).toContain('"renaming-template": 1000');
+  });
+});
+
+describe("Raccourcis : 5 onglets par groupe, un seul onglet « Résultats filtrés » quand le filtre est actif", () => {
+  const tabIds = WINDOW_TABS["settings-shortcuts"].map((t) => t.id as string);
+  const groups = [...new Set(SHORTCUT_DEFAULTS.map((d) => d.group))];
+  it("chaque groupe de raccourcis va dans un onglet existant ; aucun onglet n'est vide", () => {
+    for (const g of groups) expect(tabIds, g).toContain(shortcutTabOf(g));
+    for (const id of tabIds) expect(groups.some((g) => shortcutTabOf(g) === id), id).toBe(true);
+  });
+  it("aucun raccourci perdu : un groupe inconnu tombe dans le premier onglet", () => {
+    expect(shortcutTabOf("Groupe inventé")).toBe(tabIds[0]);
+    expect(Object.keys(SHORTCUT_GROUP_TAB).sort()).toEqual([...groups].sort());
+  });
+  it("« Encodage » garde son onglet (le fondre dans « Sélection clavier » dépasse le plafond de 653 px)", () => {
+    expect(shortcutTabOf("Encodage")).toBe("encoding");
+    expect(shortcutTabOf("Encodage")).not.toBe(shortcutTabOf("Sélection clavier (liste de fichiers)"));
+  });
+  it("filtre actif : un seul onglet « Résultats filtrés », qui n'est pas un des onglets permanents", () => {
+    expect(SHORTCUTS_FILTER_TAB.label).toBe("Résultats filtrés");
+    expect(tabIds).not.toContain(SHORTCUTS_FILTER_TAB.id);
+    const c = code(src("/ui/setting/ShortcutsTab.svelte"));
+    expect(c).toMatch(/const filtering = \$derived\(terms\.length > 0\)/);
+    expect(c).toMatch(/tabs=\{filtering\s*\?\s*\[\{ \.\.\.SHORTCUTS_FILTER_TAB, content: tabResults \}\]/);
+  });
+  it("le message « Aucun raccourci ne correspond » vit dans l'onglet des résultats", () => {
+    const c = code(src("/ui/setting/ShortcutsTab.svelte"));
+    const res = c.slice(c.indexOf("{#snippet tabResults()}"), c.indexOf("<section"));
+    expect(res).toContain("Aucun raccourci ne correspond");
+    expect(res).toContain("@render groupList(groups)");
   });
 });
 

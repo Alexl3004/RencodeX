@@ -34,10 +34,26 @@ export const WINDOW_TABS = {
   "settings-transfer": [
     { id: "export", label: "Exporter" },
     { id: "import", label: "Importer" },
+    { id: "backups", label: "Sauvegardes" },
+  ],
+  // Raccourcis : une seule liste de 35 raccourcis en 6 groupes → 5 onglets (groupe → onglet : `shortcutsTabs.ts`).
+  // « Encodage » a son propre onglet : le fondre dans « Sélection clavier » (7 + 4 lignes) dépasse le plafond de 653 px.
+  "settings-shortcuts": [
+    { id: "nav", label: "Navigation et interface" },
+    { id: "files", label: "Fichiers" },
+    { id: "encoding", label: "Encodage" },
+    { id: "keyboard", label: "Sélection clavier" },
+    { id: "inspector", label: "Inspecteur" },
   ],
 } as const satisfies Record<string, readonly TabDef[]>;
 
 export type TabbedWindowId = keyof typeof WINDOW_TABS;
+
+/**
+ * Raccourcis, filtre actif : les onglets disparaissent au profit d'UN seul onglet « Résultats filtrés » (toutes les
+ * correspondances, tous groupes confondus). Il n'est pas dans `WINDOW_TABS` : il n'existe que pendant le filtre.
+ */
+export const SHORTCUTS_FILTER_TAB = { id: "results", label: "Résultats filtrés" } as const satisfies TabDef;
 
 /** Onglets de Paramètres › Discord (valeurs de `NAV_ALLOWED.settingsDiscord`). */
 export const DISCORD_TABS = [

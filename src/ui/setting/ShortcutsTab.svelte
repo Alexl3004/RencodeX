@@ -8,7 +8,9 @@
     type ShortcutId,
     type Binding,
   } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, Field, SettingGroup, SettingRow } from "$components/base";
+  import { Button, Field, SettingGroup, SettingRow, TabView } from "$components/base";
+  import { SHORTCUTS_FILTER_TAB, WINDOW_TABS } from "$lib/ui/windowTabs";
+  import { shortcutTabOf } from "$lib/ui/shortcutsTabs";
   import KeyCapture from "$components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
@@ -42,6 +44,10 @@
       .filter((g) => g.shortcuts.length > 0),
   );
 
+  /** Filtre actif : un seul onglet « Résultats filtrés » remplace les onglets (le panneau sélectionné d'avant est restauré à l'effacement). */
+  const filtering = $derived(terms.length > 0);
+  const groupsOf = (tab: string) => groups.filter((g) => shortcutTabOf(g.label) === tab);
+
   const total = $derived(shortcutsStore.shortcuts.length);
   const shown = $derived(groups.reduce((n, g) => n + g.shortcuts.length, 0));
 
@@ -71,6 +77,59 @@
     cancelEdit();
   }
 </script>
+
+<!-- Un groupe de raccourcis = une SettingGroup ; chaque onglet montre les groupes qui lui sont attribués (shortcutsTabs.ts). -->
+{#snippet groupList(list: typeof groups)}
+  {#each list as group (group.label)}
+    <SettingGroup title={group.label}>
+      {#each group.shortcuts as s (s.id)}
+        <SettingRow title={s.description} class={editingId === s.id ? "row--editing" : ""}>
+          {#if editingId === s.id}
+            {#if conflictWith}
+              <span class="conflict">⚠ Conflit : {conflictWith.description}</span>
+            {/if}
+            <KeyCapture bind:value={pendingBind} />
+            <button type="button" class="icon-btn-inline" onclick={confirmEdit}
+              disabled={!pendingBind || !!conflictWith} title="Confirmer" aria-label="Confirmer">
+              <Check class="w-3.5 h-3.5" />
+            </button>
+            <button type="button" class="icon-btn-inline" onclick={cancelEdit}
+              title="Annuler" aria-label="Annuler">
+              <X class="w-3.5 h-3.5" />
+            </button>
+          {:else}
+            <span class="keys-wrap">
+              {#each bindingLabel(s.binding) as key, i}
+                {#if i > 0}<span class="plus">+</span>{/if}
+                <kbd class="key">{key}</kbd>
+              {/each}
+            </span>
+            <button type="button" class="icon-btn-inline" onclick={() => startEdit(s.id)}
+              title="Modifier" aria-label="Modifier">
+              <Pencil class="w-3.5 h-3.5" />
+            </button>
+            <button type="button" class="icon-btn-inline" onclick={() => shortcutsStore.reset(s.id)}
+              title="Réinitialiser ce raccourci" aria-label="Réinitialiser ce raccourci">
+              <RotateCcw class="w-3.5 h-3.5" />
+            </button>
+          {/if}
+        </SettingRow>
+      {/each}
+    </SettingGroup>
+  {/each}
+{/snippet}
+
+{#snippet tabNav()}{@render groupList(groupsOf("nav"))}{/snippet}
+{#snippet tabFiles()}{@render groupList(groupsOf("files"))}{/snippet}
+{#snippet tabEncoding()}{@render groupList(groupsOf("encoding"))}{/snippet}
+{#snippet tabKeyboard()}{@render groupList(groupsOf("keyboard"))}{/snippet}
+{#snippet tabInspector()}{@render groupList(groupsOf("inspector"))}{/snippet}
+{#snippet tabResults()}
+  {#if groups.length === 0}
+    <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
+  {/if}
+  {@render groupList(groups)}
+{/snippet}
 
 <section class="content-section">
   <header class="section-header">
@@ -111,47 +170,18 @@
     </span>
   </div>
 
-  {#if groups.length === 0}
-    <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
-  {/if}
-
-  {#each groups as group (group.label)}
-    <SettingGroup title={group.label}>
-      {#each group.shortcuts as s (s.id)}
-        <SettingRow title={s.description} class={editingId === s.id ? "row--editing" : ""}>
-          {#if editingId === s.id}
-            {#if conflictWith}
-              <span class="conflict">⚠ Conflit : {conflictWith.description}</span>
-            {/if}
-            <KeyCapture bind:value={pendingBind} />
-            <button type="button" class="icon-btn-inline" onclick={confirmEdit}
-              disabled={!pendingBind || !!conflictWith} title="Confirmer" aria-label="Confirmer">
-              <Check class="w-3.5 h-3.5" />
-            </button>
-            <button type="button" class="icon-btn-inline" onclick={cancelEdit}
-              title="Annuler" aria-label="Annuler">
-              <X class="w-3.5 h-3.5" />
-            </button>
-          {:else}
-            <span class="keys-wrap">
-              {#each bindingLabel(s.binding) as key, i}
-                {#if i > 0}<span class="plus">+</span>{/if}
-                <kbd class="key">{key}</kbd>
-              {/each}
-            </span>
-            <button type="button" class="icon-btn-inline" onclick={() => startEdit(s.id)}
-              title="Modifier" aria-label="Modifier">
-              <Pencil class="w-3.5 h-3.5" />
-            </button>
-            <button type="button" class="icon-btn-inline" onclick={() => shortcutsStore.reset(s.id)}
-              title="Réinitialiser ce raccourci" aria-label="Réinitialiser ce raccourci">
-              <RotateCcw class="w-3.5 h-3.5" />
-            </button>
-          {/if}
-        </SettingRow>
-      {/each}
-    </SettingGroup>
-  {/each}
+  <TabView
+    label="Sections des raccourcis"
+    tabs={filtering
+      ? [{ ...SHORTCUTS_FILTER_TAB, content: tabResults }]
+      : [
+          { ...WINDOW_TABS["settings-shortcuts"][0], content: tabNav },
+          { ...WINDOW_TABS["settings-shortcuts"][1], content: tabFiles },
+          { ...WINDOW_TABS["settings-shortcuts"][2], content: tabEncoding },
+          { ...WINDOW_TABS["settings-shortcuts"][3], content: tabKeyboard },
+          { ...WINDOW_TABS["settings-shortcuts"][4], content: tabInspector },
+        ]}
+  />
 </section>
 
 <style>

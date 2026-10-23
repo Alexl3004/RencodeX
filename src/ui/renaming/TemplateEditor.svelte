@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
   import { tick, untrack } from "svelte";
-  import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
+  import { GripVertical, X, RotateCcw, Plus, ChevronRight } from "@lucide/svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import TagOrderGroups from "./TagOrderGroups.svelte";
   import {
@@ -252,7 +252,183 @@
       options,
     );
   });
+
+  // ── Accordéon des deux moteurs (template / tags) ───────────────────────────
+  // Les deux restent MONTÉS (rien n'est supprimé, la recherche et la palette retrouvent chaque ligne : `revealElement` déplie
+  // le <details> avant de scroller). Seul le moteur INACTIF est replié ; changer « Utiliser le template » ouvre l'actif et replie
+  // l'autre. Un moteur replié à la main (ou déplié) le reste jusqu'au prochain changement d'interrupteur.
+  let tplOpen = $state(encoder.useTemplate);
+  let tagsOpen = $state(!encoder.useTemplate);
+  $effect(() => {
+    const on = encoder.useTemplate;
+    tplOpen = on;
+    tagsOpen = !on;
+  });
 </script>
+
+{#snippet engineTemplate()}
+  <details class="eng" bind:open={tplOpen}>
+    <summary class="eng-summary">
+      <ChevronRight size={14} class="eng-chevron" aria-hidden="true" />
+      <span class="eng-title">Mode template</span>
+      <Badge tone={encoder.useTemplate ? "on" : "muted"}>{encoder.useTemplate ? "Actif" : "Inactif"}</Badge>
+    </summary>
+    <div class="eng-body">
+      <SettingGroup title="Modèle" description="Un template par type de média. Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un.">
+        <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
+          <Segmented
+            options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
+            value={activeKind}
+            onchange={selectKind}
+            label="Type de média"
+          />
+        </SettingRow>
+
+        <SettingRow title="Aperçu" description="Rendu du template, qu'il soit actif ou non." stacked>
+          <div class="te-preview-name font-mono" class:te-preview-name--empty={!preview}>
+            {preview || "Nom vide"}<span class="te-ext">.mkv</span>
+          </div>
+        </SettingRow>
+
+        <SettingRow title="Blocs actifs" description="Glisser, ou ← → sur un bloc sélectionné." stacked>
+          <div
+            class="te-seq"
+            class:te-seq--dragging={dragIdx !== null}
+            role="list"
+            aria-label="Blocs actifs"
+            bind:this={seqEl}
+          >
+            {#each tokens as t, i (t.id)}
+              {@const pure = isPureVar(t.text)}
+              <div class="te-tok" class:te-tok--drag={dragIdx === i} role="listitem" data-tok={i}>
+                <button
+                  type="button"
+                  class="te-tok-body"
+                  title={pure ? (TEMPLATE_VARIABLES.find((v) => v.token === t.text)?.label ?? t.text) : t.text}
+                  aria-label="{t.text} : glisser ou utiliser les flèches gauche et droite pour déplacer"
+                  onpointerdown={(e) => startDrag(e, i)}
+                  onkeydown={(e) => onTokKey(e, i)}
+                >
+                  <GripVertical class="w-3 h-3" />
+                  <span class="te-tok-text">{t.text}</span>
+                </button>
+                <button
+                  type="button"
+                  class="te-tok-toggle"
+                  aria-label={pure ? `Désactiver ${t.text}` : `Supprimer ${t.text}`}
+                  title={pure ? "Désactiver" : "Supprimer"}
+                  onclick={() => removeToken(i)}
+                >
+                  {#if pure}
+                    <span class="te-dot"></span>
+                  {:else}
+                    <X class="w-3 h-3" />
+                  {/if}
+                </button>
+              </div>
+            {/each}
+            {#if tokens.length === 0}
+              <p class="te-empty">Template vide : activez un tag ci-dessous.</p>
+            {/if}
+          </div>
+        </SettingRow>
+
+        <SettingRow title="Ajouter un bloc" description="Cliquez sur un tag, ou ajoutez un texte libre." stacked>
+          <div class="te-pool" role="group" aria-label="Blocs disponibles">
+            {#each inactiveVars as v (v.id)}
+              <button type="button" class="te-tok te-tok--off" title={v.label} onclick={() => activateVar(v.id)}>
+                <span class="te-dot te-dot--off"></span>
+                <span class="te-tok-text">{v.token}</span>
+              </button>
+            {/each}
+
+            {#if addingBlock}
+              <span class="te-add-inline">
+                <Field
+                  size="sm"
+                  mono
+                  class="w-28"
+                  placeholder="ex : - ou [team]"
+                  aria-label="Texte libre"
+                  spellcheck="false"
+                  autocomplete="off"
+                  bind:el={newBlockEl}
+                  bind:value={newBlock}
+                  onkeydown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); addBlocks(); }
+                    if (e.key === "Escape") { e.preventDefault(); addingBlock = false; newBlock = ""; }
+                  }}
+                  onblur={() => { if (!newBlock.trim()) addingBlock = false; }}
+                />
+                <Button size="sm" onclick={addBlocks} disabled={!newBlock.trim()} aria-label="Ajouter ce bloc">
+                  <Plus class="w-3 h-3" />
+                </Button>
+              </span>
+            {:else}
+              <button type="button" class="te-tok te-tok--add" onclick={openAddBlock}>
+                <Plus class="w-3 h-3" />
+                <span class="te-tok-text">Texte libre</span>
+              </button>
+            {/if}
+          </div>
+        </SettingRow>
+      </SettingGroup>
+
+      <SettingGroup title="Édition avancée">
+        <SettingRow
+          title="Éditer le template en texte brut"
+          description="Variables entre accolades, par exemple {'{title}'} ou {'({year})'}. Rarement nécessaire."
+          for="te-input"
+          stacked
+        >
+          <div class="te-row">
+            <Field
+              size="lg"
+              mono
+              class="flex-1 min-w-0"
+              id="te-input"
+              spellcheck="false"
+              autocomplete="off"
+              value={draft}
+              oninput={onRawInput}
+            />
+            <Button size="lg" onclick={resetKind} disabled={isDefault} title="Rétablir le template par défaut">
+              <RotateCcw class="ico" /> Réinitialiser
+            </Button>
+          </div>
+          {#snippet below()}
+            {#if unknownVars.length > 0}
+              <Note tone="warn">
+                Variable{unknownVars.length > 1 ? "s" : ""} inconnue{unknownVars.length > 1 ? "s" : ""} :
+                {#each unknownVars as v, i}<code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}{/each}
+                : le texte sera conservé tel quel dans le nom.
+              </Note>
+            {/if}
+            <Note>
+              <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
+              Les caractères <code>{'< > : " / \\ | ? *'}</code> sont retirés automatiquement. Une variable vide disparaît avec les
+              <code>()</code> / <code>[]</code> qui l'entourent.
+            </Note>
+          {/snippet}
+        </SettingRow>
+      </SettingGroup>
+
+    </div>
+  </details>
+{/snippet}
+
+{#snippet engineTags()}
+  <details class="eng" bind:open={tagsOpen}>
+    <summary class="eng-summary">
+      <ChevronRight size={14} class="eng-chevron" aria-hidden="true" />
+      <span class="eng-title">Mode tags</span>
+      <Badge tone={encoder.useTemplate ? "muted" : "on"}>{encoder.useTemplate ? "Inactif" : "Actif"}</Badge>
+    </summary>
+    <div class="eng-body">
+      <TagOrderGroups />
+    </div>
+  </details>
+{/snippet}
 
 <SettingPage
   title="Template de nommage"
@@ -273,152 +449,33 @@
     </SettingRow>
   </SettingGroup>
 
-  <!-- Moteur « tags » (ex-onglet Tags) : placé avant le modèle quand il est actif, après sinon. -->
-  {#if !encoder.useTemplate}<TagOrderGroups />{/if}
 
-  <SettingGroup title="Modèle" description="Un template par type de média. Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un.">
-    <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
-      <Segmented
-        options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
-        value={activeKind}
-        onchange={selectKind}
-        label="Type de média"
-      />
-    </SettingRow>
-
-    <SettingRow title="Aperçu" description="Rendu du template, qu'il soit actif ou non." stacked>
-      <div class="te-preview-name font-mono" class:te-preview-name--empty={!preview}>
-        {preview || "Nom vide"}<span class="te-ext">.mkv</span>
-      </div>
-    </SettingRow>
-
-    <SettingRow title="Blocs actifs" description="Glisser, ou ← → sur un bloc sélectionné." stacked>
-      <div
-        class="te-seq"
-        class:te-seq--dragging={dragIdx !== null}
-        role="list"
-        aria-label="Blocs actifs"
-        bind:this={seqEl}
-      >
-        {#each tokens as t, i (t.id)}
-          {@const pure = isPureVar(t.text)}
-          <div class="te-tok" class:te-tok--drag={dragIdx === i} role="listitem" data-tok={i}>
-            <button
-              type="button"
-              class="te-tok-body"
-              title={pure ? (TEMPLATE_VARIABLES.find((v) => v.token === t.text)?.label ?? t.text) : t.text}
-              aria-label="{t.text} : glisser ou utiliser les flèches gauche et droite pour déplacer"
-              onpointerdown={(e) => startDrag(e, i)}
-              onkeydown={(e) => onTokKey(e, i)}
-            >
-              <GripVertical class="w-3 h-3" />
-              <span class="te-tok-text">{t.text}</span>
-            </button>
-            <button
-              type="button"
-              class="te-tok-toggle"
-              aria-label={pure ? `Désactiver ${t.text}` : `Supprimer ${t.text}`}
-              title={pure ? "Désactiver" : "Supprimer"}
-              onclick={() => removeToken(i)}
-            >
-              {#if pure}
-                <span class="te-dot"></span>
-              {:else}
-                <X class="w-3 h-3" />
-              {/if}
-            </button>
-          </div>
-        {/each}
-        {#if tokens.length === 0}
-          <p class="te-empty">Template vide : activez un tag ci-dessous.</p>
-        {/if}
-      </div>
-    </SettingRow>
-
-    <SettingRow title="Ajouter un bloc" description="Cliquez sur un tag, ou ajoutez un texte libre." stacked>
-      <div class="te-pool" role="group" aria-label="Blocs disponibles">
-        {#each inactiveVars as v (v.id)}
-          <button type="button" class="te-tok te-tok--off" title={v.label} onclick={() => activateVar(v.id)}>
-            <span class="te-dot te-dot--off"></span>
-            <span class="te-tok-text">{v.token}</span>
-          </button>
-        {/each}
-
-        {#if addingBlock}
-          <span class="te-add-inline">
-            <Field
-              size="sm"
-              mono
-              class="w-28"
-              placeholder="ex : - ou [team]"
-              aria-label="Texte libre"
-              spellcheck="false"
-              autocomplete="off"
-              bind:el={newBlockEl}
-              bind:value={newBlock}
-              onkeydown={(e) => {
-                if (e.key === "Enter") { e.preventDefault(); addBlocks(); }
-                if (e.key === "Escape") { e.preventDefault(); addingBlock = false; newBlock = ""; }
-              }}
-              onblur={() => { if (!newBlock.trim()) addingBlock = false; }}
-            />
-            <Button size="sm" onclick={addBlocks} disabled={!newBlock.trim()} aria-label="Ajouter ce bloc">
-              <Plus class="w-3 h-3" />
-            </Button>
-          </span>
-        {:else}
-          <button type="button" class="te-tok te-tok--add" onclick={openAddBlock}>
-            <Plus class="w-3 h-3" />
-            <span class="te-tok-text">Texte libre</span>
-          </button>
-        {/if}
-      </div>
-    </SettingRow>
-  </SettingGroup>
-
-  <SettingGroup title="Édition avancée">
-    <SettingRow
-      title="Éditer le template en texte brut"
-      description="Variables entre accolades, par exemple {'{title}'} ou {'({year})'}. Rarement nécessaire."
-      for="te-input"
-      stacked
-    >
-      <div class="te-row">
-        <Field
-          size="lg"
-          mono
-          class="flex-1 min-w-0"
-          id="te-input"
-          spellcheck="false"
-          autocomplete="off"
-          value={draft}
-          oninput={onRawInput}
-        />
-        <Button size="lg" onclick={resetKind} disabled={isDefault} title="Rétablir le template par défaut">
-          <RotateCcw class="ico" /> Réinitialiser
-        </Button>
-      </div>
-      {#snippet below()}
-        {#if unknownVars.length > 0}
-          <Note tone="warn">
-            Variable{unknownVars.length > 1 ? "s" : ""} inconnue{unknownVars.length > 1 ? "s" : ""} :
-            {#each unknownVars as v, i}<code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}{/each}
-            : le texte sera conservé tel quel dans le nom.
-          </Note>
-        {/if}
-        <Note>
-          <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
-          Les caractères <code>{'< > : " / \\ | ? *'}</code> sont retirés automatiquement. Une variable vide disparaît avec les
-          <code>()</code> / <code>[]</code> qui l'entourent.
-        </Note>
-      {/snippet}
-    </SettingRow>
-  </SettingGroup>
-
-  {#if encoder.useTemplate}<TagOrderGroups />{/if}
+  <!-- Actif d'abord : même ordre qu'avant (tags avant le modèle quand le template est inactif, après sinon). -->
+  {#if encoder.useTemplate}
+    {@render engineTemplate()}
+    {@render engineTags()}
+  {:else}
+    {@render engineTags()}
+    {@render engineTemplate()}
+  {/if}
 </SettingPage>
 
 <style>
+  /* Accordéon des moteurs : <details> (comme Animations › Réglages par famille). Le corps est un bloc flex à part : `display: flex`
+     sur <details> lui-même est évité (comportement du contenu replié variable selon le moteur). */
+  .eng-summary {
+    display: flex; align-items: center; gap: var(--sp-4);
+    min-height: 36px; padding: var(--sp-3) var(--sp-4);
+    list-style: none; user-select: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .eng-summary::-webkit-details-marker { display: none; }
+  .eng-summary:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
+  .eng-title { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .eng-summary :global(.eng-chevron) { flex-shrink: 0; color: var(--color-subtext); transition: transform calc(0.15s * var(--motion-scale, 1)); }
+  .eng[open] > .eng-summary :global(.eng-chevron) { transform: rotate(90deg); }
+  .eng-body { display: flex; flex-direction: column; gap: var(--win-gap, 24px); padding-top: var(--win-gap, 24px); }
+
   .te-preview-name {
     width: 100%;
     padding: var(--sp-4) var(--sp-5);

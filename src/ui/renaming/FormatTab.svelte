@@ -127,7 +127,7 @@
 
   <SettingGroup title="Réinitialisation">
     <SettingRow title="Valeurs par défaut" description="Remet la casse et les formats de cette page à leur état d'origine (le nom de la team n'est pas touché).">
-      <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser</Button>
+      <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser Format et Qualité</Button>
     </SettingRow>
   </SettingGroup>
 {/snippet}

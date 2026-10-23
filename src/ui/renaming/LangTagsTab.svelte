@@ -434,7 +434,7 @@
 
   <SettingGroup title="Réinitialisation">
     <SettingRow title="Valeurs par défaut" description="Rétablit les règles et les alias d'origine. Vos règles personnalisées sont perdues.">
-      <Button onclick={() => prefs.resetLangTagMapping()}><RotateCcw class="ico" /> Réinitialiser</Button>
+      <Button onclick={() => prefs.resetLangTagMapping()}><RotateCcw class="ico" /> Réinitialiser règles et alias</Button>
     </SettingRow>
   </SettingGroup>
 {/snippet}

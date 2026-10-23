@@ -97,6 +97,7 @@
   /** Fenêtres à onglets (Discord : Connexion / Notifications ; onglets internes de WINDOW_TABS) : la taille suit le chargement initial puis ne bouge plus au changement d'onglet. */
   const SETTLE_MS: Partial<Record<WindowId, number>> = {
     "settings-discord": 1000,
+    "renaming-template": 1000, // accordéon (mode template / mode tags) : replier ou déplier ne redimensionne pas la fenêtre
     ...Object.fromEntries(Object.keys(WINDOW_TABS).map((id) => [id, 1000])),
   };
   /** Délai sans interaction avant que l'auto-size reprenne (croissance seulement). */

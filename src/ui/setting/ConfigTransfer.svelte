@@ -35,6 +35,9 @@
   // ── État ───────────────────────────────────────────────────────────────────
   type Status = "idle" | "loading" | "ok" | "error";
 
+  /** Onglet affiché : « Sauvegardes » → « Importer » quand une sauvegarde est restaurée (l'aperçu d'import s'y trouve). */
+  let tab = $state<string>(WINDOW_TABS["settings-transfer"][0].id);
+
   let exportStatus  = $state<Status>("idle");
   let importStatus  = $state<Status>("idle");
   let statusMsg     = $state("");
@@ -207,7 +210,9 @@
     pendingImportJson = json;
     importStatus = "idle";
 
-    // L'aperçu est affiché plus haut que la liste des sauvegardes : on l'amène à l'écran.
+    // L'aperçu d'import vit dans l'onglet « Importer » (le panneau est monté mais caché ailleurs) : on y bascule
+    // — quel que soit l'onglet d'où vient l'appel (fichier choisi, sauvegarde restaurée) — puis on l'amène à l'écran.
+    tab = WINDOW_TABS["settings-transfer"][1].id;
     await tick();
     document.querySelector(".preview-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
     return true;
@@ -545,16 +550,20 @@
     </div>
   {/if}
 </section>
+{/snippet}
 
-<!-- ── Sauvegardes (dans « Importer » : restaurer une sauvegarde ouvre l'aperçu d'import) ────────────────────────────────────────────────────────── -->
+{#snippet tabBackups()}
+<!-- ── Sauvegardes : onglet à part. « Restaurer » ouvre l'aperçu d'import → prepareImport bascule sur « Importer ». ── -->
 <BackupsPanel onRestore={prepareImport} />
 {/snippet}
 
 <TabView
   label="Transfert de configuration"
+  bind:active={tab}
   tabs={[
     { ...WINDOW_TABS["settings-transfer"][0], content: tabExport },
     { ...WINDOW_TABS["settings-transfer"][1], content: tabImport },
+    { ...WINDOW_TABS["settings-transfer"][2], content: tabBackups },
   ]}
 />
 
