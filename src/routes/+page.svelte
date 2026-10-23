@@ -20,6 +20,7 @@
   import { stats } from "$lib/stores/app/stats.svelte";
   import { saveNavMemory } from "$lib/stores/app/nav.svelte";
   import { showMainWindow } from "$lib/window";
+  import { startTaskbarSync } from "$lib/taskbar.svelte";
   import { startBackupScheduler } from "$lib/stores/prefs/backup";
   import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
   import FfmpegSetupModal from "$components/modals/FfmpegSetupModal.svelte";
@@ -88,6 +89,7 @@
 });
 
   onMount(() => { stats.init(); });
+  onMount(() => startTaskbarSync()); // barre de progression + flash dans la barre des tâches Windows
   // Sous-onglets mémorisés entre deux lancements (relit toutes les clés → suit chaque changement).
   $effect(() => { saveNavMemory(); });
   // Le listener drag & drop tauri://file-drop est géré exclusivement dans
