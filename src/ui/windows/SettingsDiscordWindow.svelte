@@ -9,6 +9,7 @@
   import { ask } from "@tauri-apps/plugin-dialog";
   import { Wifi, Bell } from "@lucide/svelte";
   import WindowBody from "./WindowBody.svelte";
+  import WindowSearch from "./WindowSearch.svelte";
   import SaveBar from "./SaveBar.svelte";
   import BotTab from "$components/setting/BotTab.svelte";
   import DiscordTab from "$components/setting/DiscordTab.svelte";
@@ -27,6 +28,8 @@
   const requested = windows.current?.id === "settings-discord" ? windows.current.sub : undefined;
   let discordSubTab = $state<DiscordSubTab>((requested ?? navMemory.settingsDiscord) as DiscordSubTab);
   $effect(() => { navMemory.settingsDiscord = discordSubTab; });
+  // Déclare la vue affichée au store : `open({ sub })` (palette, recherche locale) ne remonte la fenêtre que si la vue demandée diffère.
+  $effect(() => { windows.reportSub(discordSubTab); });
 
   let textareaRefs = $state<Record<string, HTMLTextAreaElement>>({});
 
@@ -81,6 +84,7 @@
 
 <WindowBody>
   {#snippet header()}
+    <WindowSearch windowId="settings-discord" />
     <nav class="discord-subnav" aria-label="Vues Discord">
       {#each DISCORD_SUBTABS as sub}
         <button

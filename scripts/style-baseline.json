@@ -53,7 +53,7 @@
     "src/ui/setting/ConfigTransfer.svelte": 8,
     "src/ui/setting/DiscordTab.svelte": 3,
     "src/ui/setting/PathsTab.svelte": 4,
-    "src/ui/setting/SettingsSearch.svelte": 2,
+    "src/ui/windows/WindowSearch.svelte": 2,
     "src/ui/setting/ShortcutsTab.svelte": 5,
     "src/ui/setting/ThemePicker.svelte": 9,
     "src/ui/SidebarToggle.svelte": 1,

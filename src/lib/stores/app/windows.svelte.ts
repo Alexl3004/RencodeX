@@ -2,7 +2,7 @@
 // windows.svelte.ts — fenêtre d'outil ouverte (une seule à la fois) au-dessus de l'Accueil.
 //
 // Une fenêtre = une section (voir windowsModel.ts). Fine couche réactive sur le modèle pur : le store ne connaît
-// ni `navMemory` ni les onglets internes des pages (le pont transitoire vit dans AppWindow, voir navModel.ts).
+// ni `navMemory` ni onglets internes (la vue Discord et la période des Statistiques sont gérées par leurs fenêtres).
 //
 // Une SECONDE fenêtre ne s'ouvre pas : `open` retourne `false` tant qu'une autre est ouverte (règle des lots
 // précédents : on ferme d'abord). Rouvrir la fenêtre déjà affichée reste permis (ancre, sous-onglet Discord).
@@ -39,6 +39,8 @@ function createWindows() {
   let state = $state.raw<WindowsState>(INITIAL_WINDOWS_STATE);
   let pending = $state.raw<PendingAnchor | null>(null);
   let nonce = 0;
+  /** Vue Discord réellement affichée (la fenêtre Discord la déclare : l'utilisateur change de vue sans passer par `open`). */
+  let shownSub: string | undefined;
   const guards = createGuardRegistry();
   /** Une confirmation est en cours : toute autre demande qui en exigerait une est refusée (pas de double invite). */
   let confirming = false;
@@ -66,7 +68,7 @@ function createWindows() {
     }
     if (isBlockedBy(state, req.id)) return false;
     const cur = state.current;
-    if (cur && guards.has(cur.id) && discardsCurrent(state, openWindow(state, req))) {
+    if (cur && guards.has(cur.id) && discardsCurrent(state, openWindow(state, req, shownSub))) {
       if (!(await guardAllows(cur.id))) return false;
     }
     apply(req);
@@ -75,7 +77,7 @@ function createWindows() {
 
   function apply(req: WindowRequest): void {
     const reopened = state.current?.id === req.id;
-    const next = openWindow(state, req);
+    const next = openWindow(state, req, shownSub);
     if (next !== state) state = next;
     // L'éditeur de préréglage est ouvert par la section Préréglages (montée ou non au moment de l'appel).
     if (req.editor && req.id === "encoding-presets") requestPresetsEditor();
@@ -95,7 +97,7 @@ function createWindows() {
   function close(id?: WindowId): void {
     const before = state;
     state = closeWindow(state, id);
-    if (state !== before) pending = null;
+    if (state !== before) { pending = null; shownSub = undefined; }
   }
 
   /**
@@ -116,6 +118,9 @@ function createWindows() {
     return requestClose();
   }
 
+  /** La fenêtre Discord déclare la vue qu'elle affiche, pour que `open({ sub })` sache si un remontage est nécessaire. */
+  function reportSub(sub: string | undefined): void { shownSub = sub; }
+
   function registerGuard(id: WindowId, fn: CloseGuard): void { guards.register(id, fn); }
   function unregisterGuard(id: WindowId, fn?: CloseGuard): void { guards.unregister(id, fn); }
 
@@ -125,7 +130,7 @@ function createWindows() {
     get anyOpen() { return anyOpen(state); },
     get pendingAnchor() { return pending; },
     isOpen: (id: WindowId) => isOpen(state, id),
-    open, close, requestClose, closeAllWindows, consumeAnchor, registerGuard, unregisterGuard,
+    open, close, requestClose, closeAllWindows, consumeAnchor, reportSub, registerGuard, unregisterGuard,
   };
 }
 

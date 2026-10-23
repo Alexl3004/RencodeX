@@ -23,7 +23,7 @@ export interface NavTarget {
   id: WindowId;
   /** Texte de la ligne à retrouver, scrollée et surlignée. Absent → haut de la fenêtre (ou ancre par défaut de l'id). */
   anchor?: string;
-  /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`), pour `settings-discord`. */
+  /** Vue Discord (`NAV_ALLOWED.settingsDiscord`), pour `settings-discord`. */
   sub?: string;
   /** La ligne vit dans l'éditeur de préréglage (ouvert avant le scroll). */
   editor?: boolean;
@@ -40,7 +40,7 @@ export interface NavEntry {
 
 // ─── Sections ────────────────────────────────────────────────────────────────
 // Libellés et fil d'Ariane = ceux des menus (MENUS : pas de second vocabulaire). Mots-clés = anciens libellés d'onglets
-// (cf. NAV_LEGACY) et contenu de la section. Un `WindowId` absent d'ici est un bug (test d'intégrité).
+// (Interface, Animations, Tags, Groupe…) et contenu de la section. Un `WindowId` absent d'ici est un bug (test d'intégrité).
 
 const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "encoding-presets": "encoding profil profils conteneur pistes sous-titres langues audio par défaut éditeur mkv mp4 codec vidéo crf réglages encodage",
@@ -99,12 +99,11 @@ function sectionEntries(): NavEntry[] {
   return out;
 }
 
-/** Groupes de la barre latérale (Encodage : Profil, Contrôle · Nommage : Règles, Résultat) : retirés du fil d'Ariane. */
-const SIDEBAR_GROUP = /^(Profil|Contrôle|Règles|Résultat) › /;
-const crumb = (prefix: string, section: string): string => `${prefix} › ${section.replace(SIDEBAR_GROUP, "")}`;
+/** Fil d'Ariane d'une ligne d'index : « Encodage › Préréglages › Conteneur ». */
+const crumb = (prefix: string, section: string): string => `${prefix} › ${section}`;
 
 function indexEntries(): NavEntry[] {
-  // `anchor ?? label` : même règle que goToEntry des pages (l'ancre par défaut est le libellé).
+  // `anchor ?? label` : l'ancre par défaut est le libellé (même règle que `anchorOf`, windowSearch.ts).
   const enc = ENCODING_INDEX.map<NavEntry>((e) => ({
     label: e.label,
     breadcrumb: crumb("Encodage", e.section),

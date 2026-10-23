@@ -258,7 +258,7 @@ export interface MenuDef {
 
 const item = (label: string, windowId: WindowId): MenuEntry => ({ label, windowId });
 
-// Libellés = ceux de la barre latérale de chaque page (pas de second vocabulaire).
+// Libellés des sections : un seul vocabulaire, repris par la palette (paletteModel.ts) et les titres de fenêtre.
 export const MENUS: readonly MenuDef[] = [
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",

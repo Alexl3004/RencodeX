@@ -49,8 +49,8 @@ const SECTIONS: Record<string, Record<string, string>> = {
 
 /** Fichiers sous src/ui/windows/ qui sont des wrappers de fenêtre (…Window.svelte). */
 const wrapperFiles = paths.filter((p) => /\/ui\/windows\/[A-Za-z]+Window\.svelte$/.test(p));
-/** Aides partagées de la couche fenêtres (pas des wrappers) : cadre, pied, filtres Statistiques. */
-const HELPERS = ["/ui/windows/WindowBody.svelte", "/ui/windows/SaveBar.svelte", "/ui/dashboard/parts/StatsFrame.svelte"];
+/** Aides partagées de la couche fenêtres (pas des wrappers) : cadre, pied, recherche locale, filtres Statistiques. */
+const HELPERS = ["/ui/windows/WindowBody.svelte", "/ui/windows/SaveBar.svelte", "/ui/windows/WindowSearch.svelte", "/ui/dashboard/parts/StatsFrame.svelte"];
 
 describe("chaque WindowId correspond à exactement un wrapper", () => {
   it("le tableau SECTIONS couvre tous les ids, sauf Logs et la visite", () => {
@@ -135,12 +135,12 @@ describe("aucun wrapper ne rend de sidebar ni d'onglets internes", () => {
   const FORBIDDEN =
     /<aside|class="sidebar|sidebarCollapsed|SidebarToggle|sidebar\.svelte|nav-item|nav-group-label|<Tabs\b|role="tablist"|role="tab"|activeSection|activeTab|SettingsSearch|navMemory\.(encoding|renaming|dashboard|settings)\b|SECTION_TAB/;
 
-  it("la couche fenêtres existe (21 wrappers + 3 aides)", () => {
+  it("la couche fenêtres existe (21 wrappers + 4 aides)", () => {
     expect(wrapperFiles).toHaveLength(21);
-    expect(FILES).toHaveLength(24);
+    expect(FILES).toHaveLength(25);
   });
 
-  it.each(FILES.map((p) => p.replace(/^.*\/src/, "")))("%s : ni barre latérale, ni onglets, ni recherche", (p) => {
+  it.each(FILES.map((p) => p.replace(/^.*\/src/, "")))("%s : ni barre latérale, ni onglets, ni ancien SettingsSearch", (p) => {
     const full = paths.find((x) => x.endsWith(p))!;
     expect(code(raw[full])).not.toMatch(FORBIDDEN);
   });
@@ -207,16 +207,15 @@ describe("composants partagés : rien de cassé, orphelins connus", () => {
     expect(paths.filter((p) => /AppearanceNavGroup/.test(code(raw[p])))).toEqual([]);
   });
 
-  it("SettingsSearch : plus utilisé par aucune fenêtre (orphelin TEMPORAIRE, la recherche revient au prompt 2b)", () => {
-    expect(find("/ui/setting/SettingsSearch.svelte")).toHaveLength(1);
-    expect(importers("SettingsSearch")).toEqual([]);
+  it("SettingsSearch n'existe plus : la recherche locale est WindowSearch, utilisée par les wrappers indexés (voir windowSearch.test.ts)", () => {
+    expect(find("/ui/setting/SettingsSearch.svelte")).toHaveLength(0);
+    expect(find("/ui/windows/WindowSearch.svelte")).toHaveLength(1);
+    expect(paths.filter((p) => /SettingsSearch/.test(code(raw[p])))).toEqual([]);
+    expect(importers("WindowSearch").length).toBeGreaterThan(0);
   });
 
   it("tout composant .svelte de src/ui est importé quelque part, sauf les orphelins connus et assumés", () => {
-    const KNOWN_ORPHANS = new Set([
-      "/ui/setting/SettingsSearch.svelte", // 2b : recherche
-      "/ui/encoding/ContainerTab.svelte",  // fichier vide, antérieur à ce lot (à supprimer au 3/3)
-    ]);
+    const KNOWN_ORPHANS = new Set<string>(); // aucun : tout composant est importé (ContainerTab, fichier vide, supprimé au 3/3)
     const ENTRY = new Set(["/routes/+layout.svelte", "/routes/+page.svelte"]);
     const orphans = paths
       .filter((p) => p.endsWith(".svelte"))

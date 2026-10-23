@@ -3,6 +3,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import WindowBody from "./WindowBody.svelte";
+  import WindowSearch from "./WindowSearch.svelte";
   import SaveBar from "./SaveBar.svelte";
   import FfmpegTab from "$components/setting/FfmpegTab.svelte";
   import { settingsConfig as cfg } from "$lib/stores/app/settingsConfig.svelte";
@@ -17,6 +18,7 @@
 </script>
 
 <WindowBody>
+  {#snippet header()}<WindowSearch windowId="settings-ffmpeg" />{/snippet}
   <FfmpegTab
     bind:ffmpegPath={cfg.form.ffmpeg_path}
     envOverride={cfg.envSource.ffmpeg}

@@ -360,7 +360,7 @@ textarea:focus-visible {
 }
 
 /* ── Barres latérales internes : mode réduit (icônes seules) ─────────────
-   Partagé par Dashboard, Paramètres, Encodage, Nommage et Logs.
+   Seule la console Logs en porte encore une (les fenêtres de section n'ont plus de barre latérale).
    Classe posée par chaque composant : `sidebar--collapsed` (uniquement en
    navigation interne verticale). `aside.sidebar` ne cible PAS la navigation
    globale (un <div class="sidebar"> dans +page.svelte). */

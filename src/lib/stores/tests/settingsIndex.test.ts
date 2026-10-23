@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SETTINGS_INDEX, norm, searchSettings } from "../prefs/settingsIndex";
+import { SETTINGS_INDEX, norm, searchEntries } from "../prefs/settingsIndex";
+import { WINDOW_IDS } from "../app/windowsModel";
 import { NAV_ALLOWED } from "../app/navModel";
+
+const searchSettings = (q: string, limit = 8) => searchEntries(q, SETTINGS_INDEX, limit);
 
 // Sources Svelte lues en texte brut : garde-fou « aucune ancre orpheline » pour l'onglet Apparence
 // (ex-Interface + ex-Animations) — chaque ancre doit exister dans un composant de la page.
@@ -17,16 +20,26 @@ const appearanceSource = norm(
     .join("\n"),
 );
 
-const appearance = SETTINGS_INDEX.filter((e) => e.tab === "appearance");
+const appearance = SETTINGS_INDEX.filter((e) => e.window === "settings-appearance");
 
 describe("settingsIndex — onglet Apparence", () => {
-  it("plus aucune entrée vers les anciens onglets interface / animations", () => {
-    for (const e of SETTINGS_INDEX) expect(["interface", "animations"]).not.toContain(e.tab);
+  it("plus aucune entrée vers les anciennes sections interface / animations (fusionnées dans Apparence)", () => {
+    for (const e of SETTINGS_INDEX) expect(["interface", "animations"]).not.toContain(e.window as string);
   });
 
-  it("chaque entrée vise un onglet autorisé (NAV_ALLOWED.settings)", () => {
-    for (const e of SETTINGS_INDEX) expect(NAV_ALLOWED.settings, `${e.tab} / ${e.label}`).toContain(e.tab);
+  it("chaque entrée vise une fenêtre Paramètres existante", () => {
+    for (const e of SETTINGS_INDEX) {
+      expect(WINDOW_IDS as readonly string[], e.label).toContain(e.window);
+      expect(e.window.startsWith("settings-"), e.label).toBe(true);
+    }
     expect(appearance.length).toBeGreaterThan(0);
+  });
+
+  it("une vue Discord n'est portée que par settings-discord, et existe dans NAV_ALLOWED.settingsDiscord", () => {
+    for (const e of SETTINGS_INDEX.filter((x) => x.sub !== undefined)) {
+      expect(e.window, e.label).toBe("settings-discord");
+      expect(NAV_ALLOWED.settingsDiscord, e.label).toContain(e.sub);
+    }
   });
 
   it("aucune ancre orpheline : le texte visé existe dans la page Apparence", () => {
@@ -36,8 +49,8 @@ describe("settingsIndex — onglet Apparence", () => {
     }
   });
 
-  it("aucun doublon exact (onglet + libellé)", () => {
-    const keys = SETTINGS_INDEX.map((e) => `${e.tab}|${e.sub ?? ""}|${e.label}`);
+  it("aucun doublon exact (fenêtre + libellé)", () => {
+    const keys = SETTINGS_INDEX.map((e) => `${e.window}|${e.sub ?? ""}|${e.label}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
@@ -51,31 +64,31 @@ describe("settingsIndex — onglet Apparence", () => {
   it("lot 7 : plus d'entrée « Navigation globale » / « Navigation des pages » / « Barre latérale », ni de groupe « Navigation »", () => {
     const gone = ["navigation globale", "navigation des pages", "barre laterale"];
     for (const e of SETTINGS_INDEX) {
-      expect(gone, `${e.tab} / ${e.label}`).not.toContain(norm(e.label));
-      expect(e.section, `${e.tab} / ${e.label}`).not.toBe("Apparence › Navigation");
+      expect(gone, `${e.window} / ${e.label}`).not.toContain(norm(e.label));
+      expect(e.section, `${e.window} / ${e.label}`).not.toBe("Apparence › Navigation");
     }
   });
 
   it("lot 7 : plus d'entrée « À propos » dans Paramètres (fenêtre du menu Aide)", () => {
-    for (const e of SETTINGS_INDEX) expect(e.tab as string).not.toBe("about");
-    expect(NAV_ALLOWED.settings).not.toContain("about");
+    for (const e of SETTINGS_INDEX) expect(e.window as string).not.toBe("settings-about");
+    expect(SETTINGS_INDEX.some((e) => e.window.startsWith("help-"))).toBe(false);
   });
 });
 
 describe("settingsIndex — anciens libellés encore trouvables", () => {
-  const first = (q: string) => searchSettings(q, 20).map((e) => `${e.tab}:${e.label}`);
+  const first = (q: string) => searchSettings(q, 20).map((e) => `${e.window}:${e.label}`);
 
   it("« interface » retrouve les réglages d'apparence", () => {
     const hits = first("interface");
-    expect(hits).toContain("appearance:Taille de l'interface");
-    expect(hits).toContain("appearance:Densité");
-    expect(hits.every((h) => !h.startsWith("interface:"))).toBe(true);
+    expect(hits).toContain("settings-appearance:Taille de l'interface");
+    expect(hits).toContain("settings-appearance:Densité");
+    expect(hits.every((h) => !h.startsWith("settings-interface:"))).toBe(true);
   });
 
   it("« animations » retrouve les réglages d'animation, tous dans Apparence", () => {
     const res = searchSettings("animations", 30);
     expect(res.length).toBeGreaterThan(8);
-    expect(res.every((e) => e.tab === "appearance")).toBe(true);
+    expect(res.every((e) => e.window === "settings-appearance")).toBe(true);
   });
 
   it("« vitesse animations » → Vitesse globale", () => {

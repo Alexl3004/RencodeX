@@ -1,6 +1,6 @@
 // sidebar.svelte.ts
-// État « barre latérale réduite (icônes seules) » partagé par toutes les barres
-// internes (Dashboard, Paramètres, Encodage, Nommage, Logs). Persisté localement.
+// État « barre latérale réduite (icônes seules) ». Seule la console Logs a encore une barre
+// latérale interne (les fenêtres de section n'en ont plus). Persisté localement.
 // Lecture : composants de barre latérale · Écriture : SidebarToggle.
 
 export const SIDEBAR_STORAGE_KEY = "rencodex.sidebar.collapsed";

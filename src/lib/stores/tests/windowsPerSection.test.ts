@@ -4,10 +4,9 @@ import {
   INITIAL_WINDOWS_STATE, MENUS, WINDOWS_CONTENT, WINDOW_IDS, isOverlayWindow, openWindow,
   type WindowContentKey, type WindowId,
 } from "../app/windowsModel";
-import { NAV_ALLOWED, SECTION_TAB, windowForTab } from "../app/navModel";
 import { buildNavEntries } from "../app/paletteModel";
-import { ENCODING_INDEX, ENCODING_WINDOW, RENAMING_INDEX, RENAMING_WINDOW } from "../prefs/sectionsIndex";
-import { SETTINGS_INDEX, SETTINGS_WINDOW } from "../prefs/settingsIndex";
+import { ENCODING_INDEX, RENAMING_INDEX } from "../prefs/sectionsIndex";
+import { SETTINGS_INDEX } from "../prefs/settingsIndex";
 import { windows } from "../app/windows.svelte";
 
 // Sources lues en texte brut (les .svelte ne se chargent pas sous Vitest : `ldrs` enregistre des éléments personnalisés).
@@ -126,33 +125,17 @@ describe("palette = destinations par section", () => {
     expect(bySection.sort()).toEqual([...WINDOW_IDS].sort());
   });
 
-  it("chaque ligne d'un index pointe la fenêtre de SA section, cohérente avec SECTION_TAB (table transitoire, utilisée par la recherche 2b)", () => {
-    for (const e of ENCODING_INDEX) expect(e.window, e.label).toBe(ENCODING_WINDOW[e.tab]);
-    for (const e of RENAMING_INDEX) expect(e.window, e.label).toBe(RENAMING_WINDOW[e.tab]);
-    for (const e of SETTINGS_INDEX) expect(e.window, e.label).toBe(SETTINGS_WINDOW[e.tab]);
-    for (const e of [...ENCODING_INDEX, ...RENAMING_INDEX, ...SETTINGS_INDEX]) {
-      const t = SECTION_TAB[e.window];
-      expect(t, `${e.label} : ${e.window} sans onglet`).toBeDefined();
-      expect(t!.tab, e.label).toBe(e.tab);
-    }
-  });
-
-  it("les tables window ↔ tab couvrent tous les onglets de NAV_ALLOWED, sans trou ni doublon", () => {
-    const tables: [keyof typeof NAV_ALLOWED, Record<string, WindowId>][] = [
-      ["encoding", ENCODING_WINDOW], ["renaming", RENAMING_WINDOW], ["settings", SETTINGS_WINDOW],
+  it("chaque ligne d'un index pointe une fenêtre de section existante, de SON menu (Encodage / Nommage / Paramètres)", () => {
+    const menuOfIndex: [readonly { window: WindowId; label: string }[], string][] = [
+      [ENCODING_INDEX, "encoding"], [RENAMING_INDEX, "renaming"], [SETTINGS_INDEX, "settings"],
     ];
-    for (const [key, table] of tables) {
-      expect(Object.keys(table).sort(), key).toEqual([...NAV_ALLOWED[key]].sort());
-      expect(new Set(Object.values(table)).size, key).toBe(Object.values(table).length);
+    for (const [index, menuId] of menuOfIndex) {
+      const ids = new Set(MENUS.find((m) => m.id === menuId)!.entries.map((e) => e.windowId as string));
+      for (const e of index) {
+        expect(WINDOW_IDS as readonly string[], e.label).toContain(e.window);
+        expect(ids.has(e.window), `${e.label} : ${e.window} n'est pas dans le menu ${menuId}`).toBe(true);
+      }
     }
-  });
-
-  it("windowForTab : sens inverse de SECTION_TAB, tous onglets de pages couverts", () => {
-    for (const [id, t] of Object.entries(SECTION_TAB)) expect(windowForTab(t!.key, t!.tab), id).toBe(id);
-    for (const key of ["encoding", "renaming", "dashboard", "settings"] as const) {
-      for (const tab of NAV_ALLOWED[key]) expect(windowForTab(key, tab), `${key}/${tab}`).toBeDefined();
-    }
-    expect(windowForTab("settings", "about")).toBeUndefined();
   });
 
   it("CommandPalette ouvre la destination telle quelle (windows.open(target))", () => {

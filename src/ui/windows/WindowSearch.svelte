@@ -1,20 +1,24 @@
-<!-- SettingsSearch.svelte — recherche globale d'une page à onglets
-     (Paramètres, Encodage, Renommage). Saisie → liste de réglages (tous onglets
-     de la page) ; choisir un résultat navigue vers l'onglet et surligne la
-     ligne (cf. goToEntry dans chaque page). -->
-<script lang="ts" generics="T extends SearchableEntry & { tab: string; sub?: string }">
+<!--
+  WindowSearch.svelte — recherche LOCALE d'une fenêtre de section : ne propose que les lignes de SA fenêtre
+  (`searchInWindow`, voir windowSearch.ts), jamais celles d'une autre section — la palette « Aller à » (Ctrl+K) reste
+  la seule recherche transversale. Choisir un résultat repositionne la fenêtre déjà ouverte (`windows.open` sur le même
+  id : scroll + surlignage de l'ancre ; éditeur de préréglage ou vue Discord au besoin), sans en ouvrir une autre.
+  À poser dans le `header` de WindowBody (fixe, hors du défilement). `data-search-global` : le filtre propre à une
+  section (liste de raccourcis, exclusions…) garde la priorité pour Ctrl+F.
+-->
+<script lang="ts">
   import { Search, X, CornerDownLeft } from "@lucide/svelte";
-  import type { SearchableEntry } from "$lib/stores/prefs/settingsIndex";
+  import { windows } from "$lib/stores/app/windows.svelte";
+  import type { WindowId } from "$lib/stores/app/windowsModel";
+  import { anchorOf, searchInWindow, type LocalEntry } from "$lib/stores/prefs/windowSearch";
 
   let {
-    search,
-    onSelect,
-    placeholder = "Rechercher un réglage…",
-    ariaLabel = "Rechercher dans les paramètres",
-    emptyLabel = "Aucun réglage ne correspond à",
+    windowId,
+    placeholder = "Rechercher dans cette section…",
+    ariaLabel = "Rechercher dans cette section",
+    emptyLabel = "Aucune ligne de cette section ne correspond à",
   }: {
-    search:       (query: string) => T[];
-    onSelect:     (entry: T) => void;
+    windowId:     WindowId;
     placeholder?: string;
     ariaLabel?:   string;
     emptyLabel?:  string;
@@ -25,14 +29,20 @@
   let active  = $state(0);
   let input   = $state<HTMLInputElement | null>(null);
 
-  const results = $derived(search(query));
+  const results = $derived(searchInWindow(windowId, query));
   const open    = $derived(focused && query.trim().length > 0);
 
   // La sélection revient en haut quand la requête change.
   $effect(() => { query; active = 0; });
 
-  function choose(e: T) {
-    onSelect(e);
+  function choose(e: LocalEntry) {
+    // Toujours l'id de CETTE fenêtre : la recherche locale ne change jamais de section.
+    void windows.open({
+      id: windowId,
+      anchor: anchorOf(e),
+      ...(e.sub ? { sub: e.sub } : {}),
+      ...(e.editor ? { editor: true } : {}),
+    });
     query = "";
     input?.blur();
   }
@@ -90,7 +100,7 @@
       {#if results.length === 0}
         <li class="ss-empty">{emptyLabel} « {query.trim()} ».</li>
       {:else}
-        {#each results as r, i (r.tab + (r.sub ?? "") + r.label)}
+        {#each results as r, i (`${r.sub ?? ""}|${r.label}`)}
           <li role="option" aria-selected={i === active}>
             <button
               type="button"

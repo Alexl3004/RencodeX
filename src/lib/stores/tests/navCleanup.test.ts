@@ -1,6 +1,6 @@
 // Lot 7 — nettoyage de la navigation héritée et alignement des menus sur la cible (récap §2).
 import { describe, expect, it } from "vitest";
-import { NAV_ALLOWED, NAV_LEGACY, SECTION_TAB, type NavState } from "../app/navModel";
+import { NAV_ALLOWED, type NavState } from "../app/navModel";
 import { MENUS, WINDOW_IDS } from "../app/windowsModel";
 import { DEFAULTS } from "../prefs/shortcuts.store.svelte";
 import { WINDOW_SHORTCUT_TARGETS } from "../prefs/shortcutsModel";
@@ -47,39 +47,19 @@ describe("lot 7 — plus de navigation héritée dans le code", () => {
   });
 });
 
-describe("lot 7 — intégrité de NAV_ALLOWED", () => {
+describe("lot 7 — intégrité de NAV_ALLOWED (3/3 : plus d'identifiant multi-sections)", () => {
   const keys = Object.keys(NAV_ALLOWED) as (keyof NavState)[];
 
-  it("chaque onglet de NAV_ALLOWED porté par une page est joignable par UNE fenêtre de section, elle-même dans un menu", () => {
-    const inMenu = new Set(MENUS.flatMap((m) => m.entries.map((e) => e.windowId as string)));
-    const reached = new Map<string, Set<string>>();
-    for (const [id, t] of Object.entries(SECTION_TAB)) {
-      expect(inMenu.has(id), `${id} sans entrée de menu`).toBe(true);
-      (reached.get(t!.key) ?? reached.set(t!.key, new Set()).get(t!.key)!).add(t!.tab);
-    }
-    for (const key of ["renaming", "encoding", "dashboard", "settings"] as const) {
-      for (const tab of NAV_ALLOWED[key]) expect(reached.get(key)?.has(tab), `${key}/${tab} sans fenêtre de section`).toBe(true);
-    }
+  it("NAV_ALLOWED ne porte que des sous-états d'une fenêtre : période des Statistiques et vue Discord", () => {
+    expect(keys.sort()).toEqual(["dashboardPeriod", "settingsDiscord"]);
   });
 
-  it("chaque fenêtre de section vise un identifiant de NAV_ALLOWED", () => {
-    for (const [id, t] of Object.entries(SECTION_TAB)) expect(NAV_ALLOWED[t!.key], id).toContain(t!.tab);
-  });
-
-  it("chaque clé de NAV_ALLOWED est portée par une fenêtre (ou est le sous-état d'une fenêtre)", () => {
-    const owned = new Set<string>(Object.values(SECTION_TAB).map((t) => t!.key));
-    const sub = new Set(["dashboardPeriod", "settingsDiscord"]); // périodes des stats · sous-onglets Discord
-    for (const k of keys) expect(owned.has(k) || sub.has(k), `NAV_ALLOWED.${k} orphelin`).toBe(true);
-  });
-
-  it("aucun identifiant en double, et NAV_LEGACY ne cible que des identifiants autorisés et jamais un identifiant encore valide", () => {
+  it("aucun identifiant en double", () => {
     for (const k of keys) expect(new Set(NAV_ALLOWED[k]).size, k).toBe(NAV_ALLOWED[k].length);
-    for (const [key, map] of Object.entries(NAV_LEGACY) as [keyof NavState, Record<string, string>][]) {
-      for (const [from, to] of Object.entries(map)) {
-        expect(NAV_ALLOWED[key], `${key}: ${from} → ${to}`).toContain(to);
-        expect(NAV_ALLOWED[key], `${key}: « ${from} » est encore valide`).not.toContain(from);
-      }
-    }
+  });
+
+  it("aucune table de transition ne subsiste (NAV_LEGACY, SECTION_TAB, windowForTab)", () => {
+    expect(hits(/NAV_LEGACY|SECTION_TAB|windowForTab|SectionTab\b/)).toEqual([]);
   });
 });
 
@@ -107,7 +87,6 @@ describe("lot 7 — menus alignés sur la cible (récap §2)", () => {
   it("F1 (open-help) ouvre la fenêtre À propos, qui n'a pas d'onglet de navigation", () => {
     expect(WINDOW_SHORTCUT_TARGETS["open-help"]).toEqual({ id: "help-about" });
     expect(WINDOW_IDS).toContain("help-about");
-    expect(SECTION_TAB["help-about"]).toBeUndefined();
   });
 
   it("palette : « À propos » n'apparaît qu'une fois, et « Journal des modifications » est joignable", () => {
