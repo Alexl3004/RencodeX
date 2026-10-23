@@ -13,7 +13,7 @@
   <SettingGroup title="Synthèse de fin de lot">
     <SettingRow
       title="Ouvrir automatiquement la synthèse à la fin d'un lot"
-      description="Lots de plusieurs fichiers, hors annulation. Sinon, elle reste accessible depuis le bouton « Synthèse » du bandeau du bas."
+      description="Lots de plusieurs fichiers, hors annulation (sinon : bouton « Synthèse » du bandeau)."
     >
       <Switch
         checked={encoder.batchSummaryAuto}

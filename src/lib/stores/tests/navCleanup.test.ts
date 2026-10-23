@@ -70,7 +70,7 @@ describe("lot 7 — menus alignés sur la cible (récap §2)", () => {
     expect(labels("encoding")).toEqual(["Préréglages", "Audio", "Vérification"]);
     expect(labels("renaming")).toEqual(["Modèle", "Étiquettes", "Format et groupe", "Exclusions", "Aperçu"]);
     expect(labels("stats")).toEqual(["Encodage", "Extraction", "Historique", "Historique par fichier"]);
-    expect(labels("settings")).toEqual(["Apparence", "Notifications", "FFmpeg", "Chemins", "Raccourcis", "Discord", "Transfert"]);
+    expect(labels("settings")).toEqual(["Apparence", "Notifications", "FFmpeg", "Chemins", "Raccourcis", "Discord", "Transfert", "Sauvegardes"]);
     expect(labels("help")).toEqual(["À propos", "Visite guidée", "Journal des modifications"]);
   });
 

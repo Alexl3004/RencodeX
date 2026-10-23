@@ -180,7 +180,7 @@
   description="Pour chaque codec source : conserver la piste telle quelle, ou la réencoder."
 >
   <!-- ── Préréglages ──────────────────────────────────────────────────────── -->
-  <SettingGroup title="Préréglages audio" description="Appliquent d'un clic un jeu de règles par codec." padded>
+  <SettingGroup title="Préréglages audio" padded>
     <div class="chips">
       {#each allAudioPresets as p (p.id)}
         {#if editingId === p.id}
@@ -274,7 +274,7 @@
     {#each presentList as src (src.id)}{@render ruleRow(src, true)}{/each}
 
     {#if presentList.length > 0}
-      <SettingRow title="Autres codecs ({otherList.length})" description="Codecs absents de vos fichiers.">
+      <SettingRow title="Autres codecs ({otherList.length})">
         <Button variant="secondary" size="sm" aria-expanded={showOthers} onclick={() => (othersOpen = !othersOpen)}>
           <ChevronDown size={13} class={showOthers ? "" : "chev--closed"} />
           {showOthers ? "Masquer" : "Afficher"}

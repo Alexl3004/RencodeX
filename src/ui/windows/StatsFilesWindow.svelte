@@ -6,6 +6,6 @@
   import { statsView as v } from "$lib/stores/app/statsView.svelte";
 </script>
 
-<StatsFrame section="fichiers">
+<StatsFrame section="fichiers" dense>
   <FilesTab loaded={stats.loaded} rows={v.periodRows} />
 </StatsFrame>

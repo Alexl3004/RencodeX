@@ -99,10 +99,10 @@
 
 {#snippet tabFormat()}
   <SettingGroup title="Numérotation et titre">
-    <SettingRow title="Titre" description="Casse appliquée au titre de l'œuvre.">
+    <SettingRow title="Titre">
       <Segmented options={TITLE_CASE_OPTIONS} value={titleCase} onchange={(v) => encoder.setTitleCase(v)} label="Titre" />
     </SettingRow>
-    <SettingRow title="S/E format" description="Numérotation des saisons et épisodes.">
+    <SettingRow title="S/E format">
       <Segmented options={SE_OPTIONS} value={seFormat} onchange={(v) => encoder.setSeasonEpisodeFormat(v)} label="S/E format" />
     </SettingRow>
     <SettingRow
@@ -111,7 +111,7 @@
     >
       <Segmented options={EP_OPTIONS} value={epFormat} onchange={(v) => encoder.setEpisodeFormat(v)} label="Épisode sans saison" />
     </SettingRow>
-    <SettingRow title="Année (films)" description="Présentation de l'année dans le nom des films.">
+    <SettingRow title="Année (films)">
       <Segmented options={YEAR_OPTIONS} value={yearFormat} onchange={(v) => encoder.setYearFormat(v)} label="Année (films)" />
     </SettingRow>
     <SettingRow title="(Japanese ver.)" description="Garder ou retirer la mention « (Japanese ver.) » du titre.">
@@ -120,13 +120,13 @@
   </SettingGroup>
 
   <SettingGroup title="Assemblage">
-    <SettingRow title="Séparateur" description="Caractère placé entre les tags du nom de fichier.">
+    <SettingRow title="Séparateur">
       <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
     </SettingRow>
   </SettingGroup>
 
   <SettingGroup title="Réinitialisation">
-    <SettingRow title="Valeurs par défaut" description="Remet la casse et les formats de cette page à leur état d'origine (le nom de la team n'est pas touché).">
+    <SettingRow title="Valeurs par défaut" description="Casse et formats de cette page (le nom de la team n'est pas touché).">
       <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser Format et Qualité</Button>
     </SettingRow>
   </SettingGroup>
@@ -137,7 +137,7 @@
     <SettingRow title="Résolution" description="Casse du « p » dans 1080p, 2160p…">
       <Segmented options={RES_OPTIONS} value={resCase} onchange={(v) => encoder.setResolutionCase(v)} label="Résolution" />
     </SettingRow>
-    <SettingRow title="Codec vidéo" description="Libellé du codec dans le nom.">
+    <SettingRow title="Codec vidéo">
       <Segmented options={CODEC_OPTIONS} value={codecFmt} onchange={(v) => encoder.setCodecFormat(v)} label="Codec vidéo" />
     </SettingRow>
     <SettingRow
@@ -152,7 +152,7 @@
     >
       <Segmented options={WEB_OPTIONS} value={webSourceFmt} onchange={(v) => encoder.setWebSourceFormat(v)} label="Source WEB" />
     </SettingRow>
-    <SettingRow title="Provider" description="Plateforme d'origine (Amazon, Netflix…).">
+    <SettingRow title="Provider">
       <Segmented options={PROVIDER_OPTIONS} value={provCase} onchange={(v) => encoder.setProviderCase(v)} label="Provider" />
     </SettingRow>
   </SettingGroup>
@@ -162,7 +162,7 @@
   <!-- Team (ex-onglet Groupe) : valeur saisie, pas un format → hors de « Réinitialisation ». -->
   <SettingGroup
     title="Team"
-    description="Tag inséré dans le nom de fichier, à la position définie dans Template (ordre des tags, ou bloc {'{team}'} du template). Laissez vide pour l'exclure."
+    description="Tag inséré à la position définie dans Modèle. Vide = exclu."
   >
     <SettingRow title="Nom de la team" description="Insensible à la casse, repris tel quel dans le nom." for="team-input">
       <Field
@@ -199,7 +199,7 @@
   title="Format"
   description="Personnalisez la casse et le format de chaque composant du nom de fichier."
 >
-  <SettingGroup title="Aperçu en direct" description="Nom généré avec les réglages ci-dessous." padded>
+  <SettingGroup title="Aperçu en direct" padded>
     <div class="fp-rows">
       <div class="fp-row">
         <span class="fp-label">Série</span>

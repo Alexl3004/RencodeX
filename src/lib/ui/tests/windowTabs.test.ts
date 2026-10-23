@@ -23,7 +23,7 @@ describe("WINDOW_TABS — découpages validés", () => {
     "renaming-format-team": ["Format", "Qualité et source", "Team"],
     "renaming-preview": ["Test", "Noms générés"],
     "settings-appearance": ["Thème", "Interface", "Animations", "Réinitialisation"],
-    "settings-transfer": ["Exporter", "Importer", "Sauvegardes"],
+    "settings-transfer": ["Exporter", "Importer"],
     "settings-shortcuts": ["Navigation et interface", "Fichiers", "Encodage", "Sélection clavier", "Inspecteur"],
   };
   it("libellés et ordre figés", () => {
@@ -78,7 +78,7 @@ describe("branchement des onglets (sources)", () => {
     ["renaming-format-team", "/ui/renaming/FormatTab.svelte", ["tabFormat", "tabQuality", "tabTeam"]],
     ["renaming-preview", "/ui/renaming/PreviewTab.svelte", ["tabTest", "tabNames"]],
     ["settings-appearance", "/ui/setting/AppearanceTab.svelte", ["tabTheme", "tabInterface", "tabMotion", "tabReset"]],
-    ["settings-transfer", "/ui/setting/ConfigTransfer.svelte", ["tabExport", "tabImport", "tabBackups"]],
+    ["settings-transfer", "/ui/setting/ConfigTransfer.svelte", ["tabExport", "tabImport"]],
     // Filtre actif : l'onglet « Résultats filtrés » est déclaré en premier (branche `filtering ?` du tableau d'onglets).
     ["settings-shortcuts", "/ui/setting/ShortcutsTab.svelte", ["tabResults", "tabNav", "tabFiles", "tabEncoding", "tabKeyboard", "tabInspector"]],
   ];
@@ -138,11 +138,11 @@ describe("branchement des onglets (sources)", () => {
   it("Transfert : les Sauvegardes ont leur onglet, hors d'« Importer » ; restaurer bascule sur « Importer » (l'aperçu y vit)", () => {
     const c = code(src("/ui/setting/ConfigTransfer.svelte"));
     const exp = c.slice(c.indexOf("{#snippet tabExport()}"), c.indexOf("{#snippet tabImport()}"));
-    const imp = c.slice(c.indexOf("{#snippet tabImport()}"), c.indexOf("{#snippet tabBackups()}"));
-    const bak = c.slice(c.indexOf("{#snippet tabBackups()}"), c.indexOf("<TabView"));
-    expect(bak).toContain("<BackupsPanel");
-    expect(exp).not.toContain("<BackupsPanel");
-    expect(imp).not.toContain("<BackupsPanel");
+    const imp = c.slice(c.indexOf("{#snippet tabImport()}"), c.indexOf("<TabView"));
+    // Sauvegardes a sa propre fenêtre (settings-backups) : plus de panneau ni d'onglet ici.
+    expect(c).not.toContain("BackupsPanel");
+    expect(c).not.toContain("tabBackups");
+    expect(exp).not.toContain("Sauvegardes");
     expect(c).toMatch(/<TabView[^>]*bind:active=\{tab\}/);
     // prepareImport (fichier choisi OU sauvegarde restaurée) active « Importer » avant de faire défiler jusqu'à l'aperçu.
     expect(c).toMatch(/tab = WINDOW_TABS\["settings-transfer"\]\[1\]\.id;\s*await tick\(\);/);

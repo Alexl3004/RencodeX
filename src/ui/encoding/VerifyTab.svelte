@@ -134,15 +134,15 @@
 {#snippet tabCheck()}
   <!-- 1 · Contrôle -->
   <div id="step-check">
-    <SettingGroup title="Contrôle du fichier produit" description="Le badge OK / avertissement / échec.">
+    <SettingGroup title="Contrôle du fichier produit">
       <SettingRow
         title="Vérifier chaque fichier après l'encodage"
-        description="Désactivé par défaut. N'affecte jamais l'encodage lui-même."
+        description="Désactivé par défaut ; sans effet sur l'encodage."
       >
         <Switch checked={enabled} label="Vérifier chaque fichier après l'encodage" onchange={(v) => encoder.setVerifyEnabled(v)} />
       </SettingRow>
 
-      <SettingRow title="Tolérance sur la durée" description="Le plus large des deux s'applique (le % porte sur la durée de la source). Une valeur à 0 la neutralise." disabled={!enabled}>
+      <SettingRow title="Tolérance sur la durée" description="Le plus large des deux s'applique (% de la durée source) ; 0 = neutralisé." disabled={!enabled}>
         <div class="tol">
           <label class="tol-item">
             <span>±</span>
@@ -233,17 +233,13 @@
 
   <!-- 2 · Mesures optionnelles -->
   <div id="step-measure">
-    <SettingGroup title="Mesures complémentaires" description="Plus lentes, désactivées par défaut.">
-      <SettingRow title="Score de qualité" description="Sortie comparée à la source.">
+    <SettingGroup title="Mesures complémentaires (plus lentes)">
+      <SettingRow title="Score de qualité">
         <Segmented options={QUALITY_OPTIONS} value={quality} onchange={(id) => encoder.setQualityMetric(id)} label="Score de qualité" />
         {#snippet below()}
           <p class="current">{qualityDesc}</p>
           <Note tone={quality !== "none" ? "warn" : "info"}>{QUALITY_COST_WARNING}</Note>
-          <Note>
-            Indépendant du contrôle ci-dessus. Le score s'affiche à côté du badge de chaque fichier et en moyenne
-            dans le résumé de fin d'encodage. S'il ne peut pas être calculé (FFmpeg sans libvmaf, par exemple),
-            l'encodage n'est jamais affecté : un avertissement est affiché.
-          </Note>
+          <Note>Indépendant du contrôle ci-dessus ; non calculable (FFmpeg sans libvmaf) : simple avertissement.</Note>
         {/snippet}
       </SettingRow>
 
@@ -271,23 +267,14 @@
               {thresholdDefault === null ? "choisissez d'abord une métrique" : `vide = ${quality === "vmaf" ? "VMAF ≥ 93" : "SSIM ≥ 0,98"}`}
             </span>
           </div>
-          <Note>
-            Le résultat devient un critère du rapport : le contrôle doit donc être activé (sinon seul un avertissement
-            est émis). Avec une source à « déplacer » ou « mettre à la corbeille », un score sous le seuil empêche
-            l'action : la source est conservée. Le détail propose un CRF plus bas, sauf si la taille estimée
-            dépasserait celle de la source.
-          </Note>
+          <Note>Critère du rapport (contrôle activé requis). Sous le seuil, une source à déplacer / mettre à la corbeille est conservée.</Note>
         {/snippet}
       </SettingRow>
 
-      <SettingRow title="Contrôler le volume audio" description="Détecte une piste entièrement muette ou écrêtée.">
+      <SettingRow title="Contrôler le volume audio" description="Détecte une piste muette ou écrêtée.">
         <Switch checked={audioCheck} label="Contrôler le volume audio de chaque piste" onchange={(v) => encoder.setAudioCheckEnabled(v)} />
         {#snippet below()}
-          <Note>
-            Décode l'audio de chaque piste de sortie (quelques secondes à quelques dizaines de secondes par piste).
-            Un défaut donne un avertissement, jamais un échec : une piste de commentaire muette dans la source
-            n'est pas une erreur d'encodage.
-          </Note>
+          <Note>Décode chaque piste de sortie (quelques secondes à dizaines de secondes). Un défaut = avertissement, jamais un échec.</Note>
         {/snippet}
       </SettingRow>
     </SettingGroup>
@@ -297,8 +284,8 @@
 {#snippet tabSize()}
   <!-- 3 · Garde-fou taille -->
   <div id="step-guard">
-    <SettingGroup title="Garde-fou de taille" description="Que faire si la sortie est plus lourde que la source.">
-      <SettingRow title="Taille de la sortie" description="Garde-fou « sortie ≥ source ».">
+    <SettingGroup title="Garde-fou de taille">
+      <SettingRow title="Si la sortie est plus lourde que la source">
         <Segmented options={SIZE_GUARD_OPTIONS} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id)} label="Taille de la sortie" />
         {#snippet below()}
           <p class="current">{sizeGuardDesc}</p>
@@ -314,8 +301,8 @@
 
   <!-- 4 · Source -->
   <div id="step-source">
-    <SettingGroup title="Après la vérification" description="Ranger la source automatiquement.">
-      <SettingRow title="Fichier source" description="Action une fois la vérification OK." disabled={!enabled}>
+    <SettingGroup title="Après la vérification">
+      <SettingRow title="Fichier source (vérification OK)" disabled={!enabled}>
         <fieldset class="bare" disabled={!enabled}>
           <Segmented options={SOURCE_ACTION_OPTIONS} value={sourceAction} onchange={(id) => encoder.setSourceAction(id)} label="Fichier source" />
         </fieldset>

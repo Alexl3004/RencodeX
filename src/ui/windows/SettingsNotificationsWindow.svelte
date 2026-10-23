@@ -4,6 +4,6 @@
   import NotificationsTab from "$components/setting/NotificationsTab.svelte";
 </script>
 
-<WindowBody>
+<WindowBody dense>
   <NotificationsTab />
 </WindowBody>

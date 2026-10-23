@@ -23,13 +23,13 @@ const EXPECTED_IDS = [
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
   "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths",
-  "settings-shortcuts", "settings-discord", "settings-transfer",
+  "settings-shortcuts", "settings-discord", "settings-transfer", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
 ];
 
 describe("WindowId — un par section", () => {
-  it("les 23 ids de la spec, ni plus ni moins", () => {
+  it("les 24 ids de la spec, ni plus ni moins", () => {
     expect([...WINDOW_IDS].sort()).toEqual([...EXPECTED_IDS].sort());
   });
 

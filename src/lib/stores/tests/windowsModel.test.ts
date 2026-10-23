@@ -52,7 +52,7 @@ describe("windowsModel — une seule fenêtre : un second id est REFUSÉ", () =>
     expect(b.seq).toBe(a.seq);
   });
 
-  it("refus pour toute paire d'ids distincts (23 × 22)", () => {
+  it("refus pour toute paire d'ids distincts (24 × 23)", () => {
     for (const first of WINDOW_IDS) {
       if (isOverlayWindow(first)) continue;
       const open = openWindow(S0, { id: first });
@@ -115,9 +115,9 @@ describe("windowsModel — fermeture", () => {
 });
 
 describe("windowsModel — ids, métadonnées, contenu", () => {
-  it("23 ids uniques, un par section", () => {
-    expect(WINDOW_IDS).toHaveLength(23);
-    expect(new Set(WINDOW_IDS).size).toBe(23);
+  it("24 ids uniques, un par section", () => {
+    expect(WINDOW_IDS).toHaveLength(24);
+    expect(new Set(WINDOW_IDS).size).toBe(24);
   });
 
   it("isWindowId", () => {
@@ -160,9 +160,9 @@ describe("windowsModel — ids, métadonnées, contenu", () => {
     expect(openWindow(S0, { id: "help-tour" })).toBe(S0);
   });
 
-  it("SETTINGS_WINDOW_IDS : les 7 sections Paramètres", () => {
+  it("SETTINGS_WINDOW_IDS : les 8 sections Paramètres", () => {
     expect([...SETTINGS_WINDOW_IDS].sort()).toEqual([
-      "settings-appearance", "settings-discord", "settings-ffmpeg", "settings-notifications",
+      "settings-appearance", "settings-backups", "settings-discord", "settings-ffmpeg", "settings-notifications",
       "settings-paths", "settings-shortcuts", "settings-transfer",
     ]);
   });
@@ -204,7 +204,7 @@ describe("windowsModel — menus", () => {
     expect(labels("encoding")).toEqual(["Préréglages", "Audio", "Vérification"]);
     expect(labels("renaming")).toEqual(["Modèle", "Étiquettes", "Format et groupe", "Exclusions", "Aperçu"]);
     expect(labels("stats")).toEqual(["Encodage", "Extraction", "Historique", "Historique par fichier"]);
-    expect(labels("settings")).toEqual(["Apparence", "Notifications", "FFmpeg", "Chemins", "Raccourcis", "Discord", "Transfert"]);
+    expect(labels("settings")).toEqual(["Apparence", "Notifications", "FFmpeg", "Chemins", "Raccourcis", "Discord", "Transfert", "Sauvegardes"]);
     expect(labels("help")).toEqual(["À propos", "Visite guidée", "Journal des modifications"]);
   });
 

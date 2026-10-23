@@ -26,14 +26,14 @@ export const WINDOW_IDS = [
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
   "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths",
-  "settings-shortcuts", "settings-discord", "settings-transfer",
+  "settings-shortcuts", "settings-discord", "settings-transfer", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
 ] as const;
 
 export type WindowId = (typeof WINDOW_IDS)[number];
 
-/** Les 7 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
+/** Les 8 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
 export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
@@ -194,6 +194,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-shortcuts":     { title: "Paramètres › Raccourcis",    ...TOOL },
   "settings-discord":       { title: "Paramètres › Discord",       ...TOOL },
   "settings-transfer":      { title: "Paramètres › Transfert",     ...TOOL },
+  "settings-backups":       { title: "Paramètres › Sauvegardes",   ...TOOL },
   "help-about":     { title: "Aide › À propos",                    ...HELP },
   "help-tour":      { title: "Aide › Visite guidée",               ...HELP },
   "help-changelog": { title: "Aide › Journal des modifications",   ...HELP },
@@ -213,7 +214,7 @@ export type WindowContentKey =
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow"
-  | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsTransferWindow"
+  | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsTransferWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
 
@@ -224,7 +225,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
   "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
   "settings-paths": "SettingsPathsWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
-  "settings-transfer": "SettingsTransferWindow",
+  "settings-transfer": "SettingsTransferWindow", "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour",
   logs: "LogConsole",
@@ -297,6 +298,7 @@ export const MENUS: readonly MenuDef[] = [
       item("Raccourcis", "settings-shortcuts"),
       item("Discord", "settings-discord"),
       item("Transfert", "settings-transfer"),
+      item("Sauvegardes", "settings-backups"),
     ],
   },
   {

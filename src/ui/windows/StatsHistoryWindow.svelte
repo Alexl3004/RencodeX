@@ -5,7 +5,7 @@
   import { statsView as v } from "$lib/stores/app/statsView.svelte";
 </script>
 
-<StatsFrame section="historique">
+<StatsFrame section="historique" dense>
   <HistoryTab
     hasData={v.hasData}
     lastSession={v.lastSession}

@@ -5,7 +5,7 @@
   import { statsView as v } from "$lib/stores/app/statsView.svelte";
 </script>
 
-<StatsFrame section="extraction">
+<StatsFrame section="extraction" dense>
   <ExtractionTab
     hasExtractData={v.hasExtractData}
     totalTracksExtracted={v.totalTracksExtracted}

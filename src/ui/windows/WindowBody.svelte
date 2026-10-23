@@ -1,6 +1,8 @@
 <!--
   WindowBody.svelte — corps d'une fenêtre d'outil : UNE section, qui défile. Aucune navigation.
 
+  `dense` : voir `.win--dense` (opt-in lot 2).
+
   Remplace le rôle « zone de contenu » des anciennes pages à barre latérale (EncodingSettings, RenamingSettings,
   Dashboard, Settings) : un conteneur qui remplit la fenêtre, défile verticalement et porte `data-anchor-root`
   (ancres de la palette : `goToAnchor`, voir searchHighlight.ts). `header` / `footer` (facultatifs) restent fixes
@@ -9,10 +11,10 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { header, footer, children }: { header?: Snippet; footer?: Snippet; children?: Snippet } = $props();
+  let { header, footer, dense = false, children }: { header?: Snippet; footer?: Snippet; dense?: boolean; children?: Snippet } = $props();
 </script>
 
-<div class="win">
+<div class={["win", dense && "win--dense"]}>
   {#if header}{@render header()}{/if}
   <div class="win-scroll" data-anchor-root>
     {@render children?.()}
@@ -30,6 +32,15 @@
     overflow: hidden;
     background: var(--color-surface);
   }
+  /* Densité « dense » (lot 2) : opt-in par fenêtre, jamais global. Lignes 40→32 px, marges entre groupes 16→10 px,
+     padding de page 12/16→8/12 px, espace titre de groupe ↔ carte 8→4 px. Les autres fenêtres gardent la densité de app.css. */
+  .win--dense {
+    --win-pad-page: 8px 12px;
+    --win-gap: 10px;
+    --sr-min-h: 32px;
+  }
+  .win--dense :global(.sg) { gap: var(--sp-2); }
+  .win--dense :global(.setting-row) { padding-block: var(--sp-2); }
   .win-scroll {
     flex: 1 1 0;
     min-height: 0;

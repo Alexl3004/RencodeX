@@ -105,6 +105,12 @@ const SETTINGS_RAW: SettingsEntry[] = [
   // ── Transfert ──────────────────────────────────────────
   { window: "settings-transfer", label: "Exporter la configuration",  section: "Transfert", keywords: "sauvegarde backup json fichier" },
   { window: "settings-transfer", label: "Importer une configuration", section: "Transfert", keywords: "restaurer json fichier synchroniser machines" },
+
+  // ── Sauvegardes ────────────────────────────────────────
+  { window: "settings-backups", label: "Sauvegarde automatique",    section: "Sauvegardes", keywords: "backup périodique activer désactiver" },
+  { window: "settings-backups", label: "Fréquence",                 section: "Sauvegardes", keywords: "heures jours semaine intervalle backup" },
+  { window: "settings-backups", label: "Sauvegarder maintenant",    section: "Sauvegardes", keywords: "créer backup manuelle dossier ouvrir" },
+  { window: "settings-backups", label: "Sauvegardes disponibles",   section: "Sauvegardes", keywords: "restaurer supprimer liste date taille raison" },
 ];
 
 export const SETTINGS_INDEX: readonly SettingsEntry[] = SETTINGS_RAW;

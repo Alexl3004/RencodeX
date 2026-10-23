@@ -2,7 +2,7 @@
   import { TabView } from "$components/base";
   import { WINDOW_TABS } from "$lib/ui/windowTabs";
   import Loader from "$components/Loader.svelte";
-  import { tick }                from "svelte";
+  import { tick, onMount }        from "svelte";
   import { invoke }              from "@tauri-apps/api/core";
   import { save, open }          from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
@@ -17,7 +17,7 @@
   import { tableView }           from "$lib/fileTable/tableView.store.svelte";
   import { sidebar }             from "$lib/stores/app/sidebar.svelte";
   import { buildExportJson, createBackup, getBackupsDir } from "$lib/stores/prefs/backup";
-  import BackupsPanel from "./BackupsPanel.svelte";
+  import { takeImportHandoff } from "$lib/stores/app/importHandoff";
   import {
     SCHEMA_VERSION, STRATEGIES,
     checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection,
@@ -35,7 +35,7 @@
   // ── État ───────────────────────────────────────────────────────────────────
   type Status = "idle" | "loading" | "ok" | "error";
 
-  /** Onglet affiché : « Sauvegardes » → « Importer » quand une sauvegarde est restaurée (l'aperçu d'import s'y trouve). */
+  /** Onglet affiché : « Importer » s'active quand un fichier est choisi ou qu'une sauvegarde est restaurée (l'aperçu d'import s'y trouve). */
   let tab = $state<string>(WINDOW_TABS["settings-transfer"][0].id);
 
   let exportStatus  = $state<Status>("idle");
@@ -217,6 +217,15 @@
     document.querySelector(".preview-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
     return true;
   }
+
+  // « Restaurer » (fenêtre Sauvegardes) dépose le JSON dans `importHandoff` puis ouvre cette fenêtre : on affiche l'aperçu d'import.
+  onMount(() => {
+    const json = takeImportHandoff();
+    if (json === null) return;
+    void prepareImport(json).then((ok) => {
+      if (ok === false) flashStatus("import", "error", "Cette sauvegarde n'est pas exploitable.");
+    });
+  });
 
   // ── Import — étape 2 : confirmer ──────────────────────────────────────────
 
@@ -552,18 +561,12 @@
 </section>
 {/snippet}
 
-{#snippet tabBackups()}
-<!-- ── Sauvegardes : onglet à part. « Restaurer » ouvre l'aperçu d'import → prepareImport bascule sur « Importer ». ── -->
-<BackupsPanel onRestore={prepareImport} />
-{/snippet}
-
 <TabView
   label="Transfert de configuration"
   bind:active={tab}
   tabs={[
     { ...WINDOW_TABS["settings-transfer"][0], content: tabExport },
     { ...WINDOW_TABS["settings-transfer"][1], content: tabImport },
-    { ...WINDOW_TABS["settings-transfer"][2], content: tabBackups },
   ]}
 />
 

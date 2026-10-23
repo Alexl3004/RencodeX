@@ -87,19 +87,17 @@
       sub={'Utilise le bouton "Extraire" pour lancer une extraction de sous-titres.'}
     />
   {:else}
-    <StatGrid min={240}>
+    <StatGrid min={150}>
       <StatCard
-        size="lg"
         tone="accent"
         icon={Subtitles}
-        label="Pistes extraites au total"
-        sub="{totalExtractedFiles} fichier{totalExtractedFiles > 1 ? 's' : ''} traité{totalExtractedFiles > 1 ? 's' : ''} avec succès"
+        label="Pistes extraites"
+        sub="{totalExtractedFiles} fichier{totalExtractedFiles > 1 ? 's' : ''} traité{totalExtractedFiles > 1 ? 's' : ''}"
       >
-        {totalTracksExtracted}
+        <Num value={totalTracksExtracted} countUp grouping />
       </StatCard>
       {#if showSuccess}
         <StatCard
-          size="lg"
           icon={FileCheck2}
           label="Taux de succès"
           sub="{totalExtractedFiles} / {totalExtractLaunched} fichiers"
@@ -107,20 +105,8 @@
           {successRate}%
         </StatCard>
       {/if}
-    </StatGrid>
-
-    <StatGrid>
-      <StatCard icon={FileCheck2} label="Fichiers traités">
-        <Num value={totalExtractedFiles} countUp grouping />
-        {#snippet unit()}
-          {#if showSuccess}/ <Num value={totalExtractLaunched} countUp grouping />{/if}
-        {/snippet}
-      </StatCard>
-      <StatCard icon={Subtitles} tone="accent" label="Moy. pistes / fichier">
+      <StatCard icon={Subtitles} label="Moy. pistes / fichier">
         <Num value={avgTracksPerFile} decimals={1} countUp />
-      </StatCard>
-      <StatCard icon={Subtitles} label="Total pistes extraites">
-        <Num value={totalTracksExtracted} countUp grouping />
       </StatCard>
     </StatGrid>
 

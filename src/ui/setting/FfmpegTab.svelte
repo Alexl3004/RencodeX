@@ -127,7 +127,7 @@
       {/snippet}
     </SettingRow>
 
-    <SettingRow title="Détecter ou télécharger FFmpeg" description="Cherche une installation existante ou installe la dernière version stable.">
+    <SettingRow title="Détecter ou télécharger FFmpeg">
       <Button variant="secondary" onclick={() => ffmpegSetup.open()}>
         <Download class="w-3.5 h-3.5" aria-hidden="true" /> Détecter ou télécharger FFmpeg…
       </Button>
@@ -135,17 +135,17 @@
   </SettingGroup>
 
   <SettingGroup title="Assistants">
-    <SettingRow title="Assistant de configuration" description="Rouvre les étapes de premier démarrage (FFmpeg, dossier de sortie…).">
+    <SettingRow title="Assistant de configuration" description="Rouvre les étapes de premier démarrage.">
       <Button variant="secondary" onclick={() => onboarding.reopen()}>Relancer l'assistant de configuration</Button>
     </SettingRow>
-    <SettingRow title="Visite guidée" description="Présentation des principales zones de l'application.">
+    <SettingRow title="Visite guidée">
       <Button variant="secondary" onclick={() => tour.start()}>Revoir la visite guidée</Button>
     </SettingRow>
   </SettingGroup>
 
   <!-- Test de l'encodeur : 1 s d'encodage (hevc_nvenc ou h264_nvenc), pour détecter un pilote NVIDIA manquant -->
   <SettingGroup title="Encodeur vidéo (NVENC)">
-    <SettingRow title="Tester l'encodeur" description="Encode 1 s avec hevc_nvenc (H.265) ou h264_nvenc (H.264) pour détecter un pilote NVIDIA manquant ou incompatible.">
+    <SettingRow title="Tester l'encodeur" description="Encode 1 s (hevc_nvenc / h264_nvenc) pour détecter un pilote NVIDIA manquant.">
       {#each ENCODERS as enc (enc.codec)}
         <Button
           variant="secondary"
@@ -192,7 +192,7 @@
 
   <!-- Mise à jour du FFmpeg utilisé (externe ou installé par RenCodeX) -->
   <SettingGroup title="Mise à jour">
-    <SettingRow title="Version de FFmpeg" description="Compare la version utilisée à la dernière build stable.">
+    <SettingRow title="Version de FFmpeg">
       <Button
         variant="secondary"
         disabled={ffmpegSetup.updateChecking || ffmpegSetup.busy}

@@ -12,14 +12,14 @@
   import { CODECS, PERIODS, statsEmpty, statsView as v, type StatsSection } from "$lib/stores/app/statsView.svelte";
   import DashEmpty from "./DashEmpty.svelte";
 
-  let { section, children }: { section: StatsSection; children: Snippet } = $props();
+  let { section, dense = false, children }: { section: StatsSection; dense?: boolean; children: Snippet } = $props();
 
   onMount(() => {
     stats.init();
   });
 </script>
 
-<div class="frame">
+<div class={["frame", dense && "frame--dense"]}>
   <div class="period-bar">
     <span class="period-label">Période</span>
     <Segmented label="Période des statistiques" options={PERIODS} value={v.period} onchange={(id) => v.setPeriod(id)} />
@@ -87,4 +87,20 @@
     align-items: center;
     flex-shrink: 0;
   }
+
+  /* Densité « dense » (lot 2) : opt-in (Extraction, Historique, Historique par fichier) ; Stats Encodage garde la sienne.
+     Barres 10/32 → 4/12 px, marge de page 12/16 → 8/12 px, cartes KPI plus basses, lignes de tableau 36 → 28 px,
+     tableaux plafonnés (défilement interne) pour que la fenêtre n'ait pas à défiler. */
+  .frame--dense { --win-pad-page: 8px 12px; --win-gap: 10px; --sr-min-h: 32px; }
+  .frame--dense .period-bar { padding: 4px 12px; }
+  .frame--dense .content-reset-bar { padding: 6px 12px; }
+  .frame--dense :global(.sg) { gap: var(--sp-2); }
+  .frame--dense :global(.sc) { padding: 6px 10px; gap: 2px; }
+  .frame--dense :global(.sc .sc-value) { font-size: 16px; }
+  .frame--dense :global(.sc--lg .sc-value) { font-size: 18px; }
+  .frame--dense :global(.dt th) { height: 26px; }
+  .frame--dense :global(.dt td) { height: 28px; }
+  .frame--dense :global(.dt-wrap) { max-height: 200px; }
+  .frame--dense :global(.dt-wrap--tall) { max-height: 260px; }
+  .frame--dense :global(.spark .spark-chart) { height: 32px; }
 </style>

@@ -43,6 +43,7 @@ const SECTIONS: Record<string, Record<string, string>> = {
   "settings-shortcuts": { ShortcutsTab: "setting/ShortcutsTab" },
   "settings-discord": { BotTab: "setting/BotTab", DiscordTab: "setting/DiscordTab" },
   "settings-transfer": { ConfigTransfer: "setting/ConfigTransfer" },
+  "settings-backups": { BackupsPanel: "setting/BackupsPanel" },
   "help-about": { AboutTab: "setting/AboutTab" },
   "help-changelog": { Changelog: "setting/Changelog" },
 };
@@ -135,9 +136,9 @@ describe("aucun wrapper ne rend de sidebar ni de navigation maison", () => {
   const FORBIDDEN =
     /<aside|class="sidebar|sidebarCollapsed|SidebarToggle|sidebar\.svelte|nav-item|nav-group-label|activeSection|activeTab|SettingsSearch|navMemory\.(encoding|renaming|dashboard|settings)\b|SECTION_TAB/;
 
-  it("la couche fenêtres existe (21 wrappers + 3 aides)", () => {
-    expect(wrapperFiles).toHaveLength(21);
-    expect(FILES).toHaveLength(24);
+  it("la couche fenêtres existe (22 wrappers + 3 aides)", () => {
+    expect(wrapperFiles).toHaveLength(22);
+    expect(FILES).toHaveLength(25);
   });
 
   it.each(FILES.map((p) => p.replace(/^.*\/src/, "")))("%s : ni barre latérale, ni navigation maison, ni ancien SettingsSearch", (p) => {
