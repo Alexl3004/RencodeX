@@ -82,7 +82,7 @@
   });
 </script>
 
-<WindowBody>
+<WindowBody dense>
   {#snippet header()}
     <div class="discord-tabs">
       <Tabs
@@ -143,6 +143,6 @@
 </WindowBody>
 
 <style>
-  /* Liste d'onglets (base/Tabs) sous la recherche : hors du défilement, même marge latérale que la barre de recherche. */
+  /* Liste d'onglets (base/Tabs) : en-tête de WindowBody, hors du défilement ; marge latérale alignée sur le contenu. */
   .discord-tabs { flex-shrink: 0; padding: var(--sp-2) var(--win-search-px, 16px) 0; }
 </style>

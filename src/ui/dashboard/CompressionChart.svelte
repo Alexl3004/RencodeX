@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { getContext } from "svelte";
   import { SettingGroup } from "$components/base";
+  import { DENSE_KEY, type DenseCtx } from "./parts/denseContext";
 
   // ── Types ────────────────────────────────────────────────────────────────────
   type Session = {
@@ -15,13 +17,16 @@
   // ── Constantes SVG ───────────────────────────────────────────────────────────
   const DAYS   = 30;
   const W      = 556; // largeur de la zone de tracé
-  const H      = 120; // hauteur de la zone de tracé
+  // Hauteur de la zone de tracé : 120 par défaut, 80 en mode dense (contexte de StatsFrame). Dérivée, car elle entre
+  // dans les coordonnées : un `height` CSS seul étirerait le texte et les points (viewBox en preserveAspectRatio="none").
+  const denseCtx = getContext<DenseCtx | undefined>(DENSE_KEY);
+  const H      = $derived(denseCtx?.dense ? 80 : 120);
   const PAD_L  = 36;
   const PAD_R  = 8;
   const PAD_T  = 10;
   const PAD_B  = 26;
   const TOTAL_W = PAD_L + W + PAD_R;   // 600
-  const TOTAL_H = PAD_T + H + PAD_B;   // 156
+  const TOTAL_H = $derived(PAD_T + H + PAD_B);   // 156 (116 en dense)
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
   function isoDate(d: Date): string {
@@ -171,6 +176,7 @@
         viewBox="0 0 {TOTAL_W} {TOTAL_H}"
         preserveAspectRatio="none"
         class="chart-svg"
+        style:--chart-h="{TOTAL_H}px"
         aria-hidden="true"
       >
         <!-- Grille horizontale -->
@@ -298,7 +304,7 @@
   }
   .chart-svg {
     width: 100%;
-    height: 156px;   /* = TOTAL_H */
+    height: var(--chart-h, 156px);   /* = TOTAL_H (posée par le composant) */
     display: block;
     overflow: visible;
   }

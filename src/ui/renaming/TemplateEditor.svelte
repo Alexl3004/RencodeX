@@ -465,7 +465,7 @@
      sur <details> lui-même est évité (comportement du contenu replié variable selon le moteur). */
   .eng-summary {
     display: flex; align-items: center; gap: var(--sp-4);
-    min-height: 36px; padding: var(--sp-3) var(--sp-4);
+    min-height: min(var(--sr-min-h, 36px), 36px); padding: var(--sp-3) var(--sp-4);
     list-style: none; user-select: none;
     border-bottom: 1px solid var(--color-border);
   }

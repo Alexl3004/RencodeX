@@ -4,6 +4,6 @@
   import TemplateEditor from "$components/renaming/TemplateEditor.svelte";
 </script>
 
-<WindowBody>
+<WindowBody dense>
   <TemplateEditor />
 </WindowBody>

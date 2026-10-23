@@ -1,11 +1,13 @@
 /* bot.css — styles de l'onglet Bot Discord.
    Tout est préfixé par .bot-tab (racine de BotTab) pour ne pas fuiter vers les autres onglets. */
 
+/* Marge de page et écart entre blocs : variables de fenêtre (app.css : 12px 16px / 16px ; WindowBody dense : 8px 12px / 10px).
+   Les valeurs de repli sont les anciennes (28px 32px / 16px). */
 .bot-tab {
-  padding: 28px 32px;
+  padding: var(--win-pad-page, 28px 32px);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--win-gap, 16px);
 }
 
 .bot-tab .section-header {
@@ -800,3 +802,19 @@
 
 /* ── Sauvegarde ───────────────────────────────────────────────────────────── */
 .bot-tab .creds-actions { display: flex; gap: 8px; align-items: center; }
+
+/* ── Densité « dense » (fenêtre Discord, WindowBody dense) ───────────────────
+   Retraits internes seulement : aucun contenu, aucune structure, aucun état ne change.
+   Les blocs repliables (commandes, diagnostic, journal) partagent .commands-toggle / .commands-body. */
+.win--dense .bot-tab .status-card { padding: 8px 12px; gap: 10px; }
+.win--dense .bot-tab .status-body { gap: 1px; }
+.win--dense .bot-tab .commands-toggle { padding: 5px 12px; }
+.win--dense .bot-tab .commands-body { padding: 2px 0; }
+.win--dense .bot-tab .cmd-row { padding: 3px 12px; }
+.win--dense .bot-tab .cmd-note { padding: 4px 12px 6px; margin-top: 2px; }
+.win--dense .bot-tab .diag-body { padding: 8px 12px; gap: 8px; }
+.win--dense .bot-tab .log-body { padding: 4px 0; }
+.win--dense .bot-tab .log-entry { padding: 2px 12px; }
+.win--dense .bot-tab .control-header { padding: 5px 12px; }
+.win--dense .bot-tab .control-btns { padding: 8px 12px; }
+.win--dense .bot-tab .progress-block { padding: 8px 12px; gap: 6px; }

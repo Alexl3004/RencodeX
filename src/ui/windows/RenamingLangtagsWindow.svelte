@@ -4,6 +4,6 @@
   import LangTagsTab from "$components/renaming/LangTagsTab.svelte";
 </script>
 
-<WindowBody>
+<WindowBody dense>
   <LangTagsTab />
 </WindowBody>

@@ -46,9 +46,9 @@
   .sc {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-4);
+    gap: var(--sc-gap, var(--sp-4));
     min-width: 0;
-    padding: var(--sp-5) 14px;
+    padding: var(--sc-pad, var(--sp-5) 14px);
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--r-card);
@@ -61,16 +61,16 @@
     color: var(--color-subtext);
   }
   .sc-value {
-    font-size: 20px;
+    font-size: var(--sc-value-size, 20px);
     font-weight: 600;
     line-height: 1.1;
     color: var(--color-text);
     font-variant-numeric: tabular-nums;
     transition: color calc(0.15s * var(--motion-scale, 1));
   }
-  .sc--lg .sc-value { font-size: clamp(22px, 4cqi, 32px); }
+  .sc--lg .sc-value { font-size: var(--sc-value-size-lg, clamp(22px, 4cqi, 32px)); }
   .sc--text .sc-value {
-    font-size: var(--fs-lg);
+    font-size: var(--sc-value-size, var(--fs-lg));
     line-height: 1.3;
     overflow: hidden;
     text-overflow: ellipsis;

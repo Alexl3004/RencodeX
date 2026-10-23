@@ -78,8 +78,9 @@
   }
 
   let barMaxVal = $derived(Math.max(avgInputMb, 0.001));
-  let barInH = $derived(Math.round((avgInputMb / barMaxVal) * 120));
-  let barOutH = $derived(Math.round((avgOutputMb / barMaxVal) * 120));
+  // En % de la piste (`.bar-track`, hauteur = --bar-h) : la même valeur sert quelle que soit la densité.
+  let barInPct = $derived(Math.round((avgInputMb / barMaxVal) * 100));
+  let barOutPct = $derived(Math.round((avgOutputMb / barMaxVal) * 100));
 
   async function exportData(format: "csv" | "json") {
     try {
@@ -175,14 +176,14 @@
           <div class="bar-col">
             <span class="bar-val">{formatSize(avgInputMb)}</span>
             <div class="bar-track">
-              <div class="size-bar size-bar--input" style="height:{barInH}px;"></div>
+              <div class="size-bar size-bar--input" style="height:{barInPct}%;"></div>
             </div>
             <span class="bar-col-label">Entrée</span>
           </div>
           <div class="bar-col">
             <span class="bar-val bar-val--accent">{formatSize(avgOutputMb)}</span>
             <div class="bar-track">
-              <div class="size-bar size-bar--output" style="height:{barOutH}px;"></div>
+              <div class="size-bar size-bar--output" style="height:{barOutPct}%;"></div>
             </div>
             <span class="bar-col-label">Sortie</span>
           </div>
@@ -233,7 +234,7 @@
   .bar-val--accent { color: var(--color-accent); }
   .bar-track {
     width: 100%;
-    height: 120px;
+    height: var(--bar-h, 120px);
     display: flex;
     align-items: flex-end;
     border-bottom: 1px solid var(--color-border);

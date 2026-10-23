@@ -484,7 +484,13 @@
   .rule--off .arrow { opacity: 0.5; }
   .rule--dragging { opacity: 0.4; }
   .rule--over { box-shadow: inset 0 2px 0 0 var(--color-border2); }
-  .rule-main { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-6); min-height: 44px; }
+  /* Une ligne par règle. Hauteur de ligne = --sr-min-h (fenêtre : 40 px, dense : 32 px ; 44 px hors fenêtre = valeur d'origine) ;
+     le retrait vertical est déduit de la hauteur des champs (--ctl-h-sm), de sorte que la ligne ne dépasse jamais ce minimum. */
+  .rule-main {
+    display: flex; align-items: center; gap: var(--sp-5);
+    padding: calc((var(--sr-min-h, 44px) - var(--ctl-h-sm)) / 2) var(--sp-6);
+    min-height: var(--sr-min-h, 44px);
+  }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
   .grip:hover { opacity: 1; }
   .grip:active { cursor: grabbing; }
@@ -525,7 +531,7 @@
   .rules-foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); }
 
   /* ── Alias ─────────────────────────────────────────────────────────────── */
-  .alias-body { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .alias-body { display: flex; flex-direction: column; gap: min(var(--win-gap, var(--sp-5)), var(--sp-5)); }
   .aliases { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
   .alias {
     display: inline-flex;

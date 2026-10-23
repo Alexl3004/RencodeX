@@ -14,7 +14,7 @@
   let { header, footer, dense = false, children }: { header?: Snippet; footer?: Snippet; dense?: boolean; children?: Snippet } = $props();
 </script>
 
-<div class={["win", dense && "win--dense"]}>
+<div class="win" class:win--dense={dense}>
   {#if header}{@render header()}{/if}
   <div class="win-scroll" data-anchor-root>
     {@render children?.()}

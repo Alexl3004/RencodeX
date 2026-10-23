@@ -6,7 +6,7 @@
   import { statsView as v } from "$lib/stores/app/statsView.svelte";
 </script>
 
-<StatsFrame section="encodage">
+<StatsFrame section="encodage" dense>
   <EncodageTab
     loaded={stats.loaded}
     hasData={v.hasData}

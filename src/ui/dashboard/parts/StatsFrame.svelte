@@ -5,21 +5,25 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { onMount } from "svelte";
+  import { onMount, setContext } from "svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { Segmented } from "$components/base";
   import { stats } from "$lib/stores/app/stats.svelte";
   import { CODECS, PERIODS, statsEmpty, statsView as v, type StatsSection } from "$lib/stores/app/statsView.svelte";
   import DashEmpty from "./DashEmpty.svelte";
+  import { DENSE_KEY, type DenseCtx } from "./denseContext";
 
   let { section, dense = false, children }: { section: StatsSection; dense?: boolean; children: Snippet } = $props();
+
+  // Getter (pas la valeur) : reste fidèle à la prop. Lu par CompressionChart (hauteur du tracé).
+  setContext<DenseCtx>(DENSE_KEY, { get dense() { return dense; } });
 
   onMount(() => {
     stats.init();
   });
 </script>
 
-<div class={["frame", dense && "frame--dense"]}>
+<div class="frame" class:frame--dense={dense}>
   <div class="period-bar">
     <span class="period-label">Période</span>
     <Segmented label="Période des statistiques" options={PERIODS} value={v.period} onchange={(id) => v.setPeriod(id)} />
@@ -88,16 +92,17 @@
     flex-shrink: 0;
   }
 
-  /* Densité « dense » (lot 2) : opt-in (Extraction, Historique, Historique par fichier) ; Stats Encodage garde la sienne.
-     Barres 10/32 → 4/12 px, marge de page 12/16 → 8/12 px, cartes KPI plus basses, lignes de tableau 36 → 28 px,
-     tableaux plafonnés (défilement interne) pour que la fenêtre n'ait pas à défiler. */
-  .frame--dense { --win-pad-page: 8px 12px; --win-gap: 10px; --sr-min-h: 32px; }
+  /* Densité « dense » : opt-in, activée sur les quatre Stats. Barres 10/32 → 4/12 px, marge de page 12/16 → 8/12 px,
+     lignes de tableau 36 → 28 px, tableaux plafonnés (défilement interne). Cartes KPI, grilles, blocs et barres
+     lisent des VARIABLES (--sc-*, --bar-h, --win-gap) : ce sont les composants qui réagissent, pas des surcharges globales. */
+  .frame--dense {
+    --win-pad-page: 8px 12px; --win-gap: 10px; --sr-min-h: 32px;
+    --sc-pad: 6px 10px; --sc-gap: 2px; --sc-value-size: 16px; --sc-value-size-lg: 18px;
+    --bar-h: 72px;
+  }
   .frame--dense .period-bar { padding: 4px 12px; }
   .frame--dense .content-reset-bar { padding: 6px 12px; }
   .frame--dense :global(.sg) { gap: var(--sp-2); }
-  .frame--dense :global(.sc) { padding: 6px 10px; gap: 2px; }
-  .frame--dense :global(.sc .sc-value) { font-size: 16px; }
-  .frame--dense :global(.sc--lg .sc-value) { font-size: 18px; }
   .frame--dense :global(.dt th) { height: 26px; }
   .frame--dense :global(.dt td) { height: 28px; }
   .frame--dense :global(.dt-wrap) { max-height: 200px; }

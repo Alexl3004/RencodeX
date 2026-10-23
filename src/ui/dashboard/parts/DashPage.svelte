@@ -28,7 +28,7 @@
     padding: var(--win-pad-page, 24px 24px 32px);
     display: flex;
     flex-direction: column;
-    gap: var(--sp-7);
+    gap: var(--win-gap, var(--sp-7));
     container-type: inline-size;
   }
   .dp-actions { display: flex; align-items: center; gap: var(--sp-3); flex-shrink: 0; align-self: flex-end; }
