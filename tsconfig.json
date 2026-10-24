@@ -1,5 +1,6 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
+  "extends": "$app/tsconfig",
+  "exclude": ["build", "scripts", "update-proxy", "src-tauri", "node_modules", ".svelte-kit"],
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -10,7 +11,7 @@
     "sourceMap": true,
     "strict": true,
     "moduleResolution": "bundler",
-    "types": ["svelte", "vite/client"],
+    "types": ["svelte", "vite/client", "$app/types"],
     "verbatimModuleSyntax": true
   }
 }
