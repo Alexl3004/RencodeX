@@ -175,7 +175,7 @@ const HELP: Omit<WindowMeta, "title"> = { width: 640, height: 520, minWidth: 480
 
 // Titre = « Groupe › Section » (même fil d'Ariane que la palette). Dimensions inchangées par ce lot (à ajuster au 3/3).
 export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
-  "encoding-presets":     { title: "Encodage › Préréglages d'encodage",     ...TOOL },
+  "encoding-presets":     { title: "Encodage › Liste des presets",     ...TOOL },
   "encoding-audio":       { title: "Encodage › Règles audio",           ...TOOL },
   "encoding-verify":      { title: "Encodage › Vérification des encodages",    ...TOOL },
   "renaming-template":    { title: "Nommage › Modèle du nom",           ...TOOL },
@@ -243,10 +243,15 @@ export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> 
 
 export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
 
+/** Sous-menus d'un menu de la barre (seul « Presets », dans Encodage, existe pour l'instant). */
+export type SubmenuId = "presets";
+
 export interface MenuEntry {
   label: string;
   /** Section (ou fenêtre d'Aide) ouverte par l'entrée. */
   windowId: WindowId;
+  /** Absent : l'entrée est au niveau du menu. Présent : elle est rangée dans ce sous-menu (après ses entrées dynamiques). */
+  parent?: SubmenuId;
 }
 
 export interface MenuDef {
@@ -257,14 +262,18 @@ export interface MenuDef {
   entries: MenuEntry[];
 }
 
-const item = (label: string, windowId: WindowId): MenuEntry => ({ label, windowId });
+const item = (label: string, windowId: WindowId, parent?: SubmenuId): MenuEntry =>
+  parent ? { label, windowId, parent } : { label, windowId };
+
+/** Libellé du sous-menu « Presets » (1re entrée du menu Encodage). Son contenu est dynamique : voir presetsMenuModel.ts. */
+export const PRESETS_SUBMENU_LABEL = "Presets";
 
 // Libellés des sections : un seul vocabulaire, repris par la palette (paletteModel.ts) et les titres de fenêtre.
 export const MENUS: readonly MenuDef[] = [
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
-      item("Préréglages d'encodage", "encoding-presets"),
+      item("Liste des presets…", "encoding-presets", "presets"),
       item("Règles audio", "encoding-audio"),
       item("Vérification des encodages", "encoding-verify"),
     ],
@@ -310,6 +319,10 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
 ];
+
+/** Entrées posées directement dans le menu / rangées dans un sous-menu. */
+export const topEntries = (m: MenuDef): MenuEntry[] => m.entries.filter((e) => !e.parent);
+export const submenuEntries = (m: MenuDef, sub: SubmenuId): MenuEntry[] => m.entries.filter((e) => e.parent === sub);
 
 /** Menu qui porte `id` (Logs : aucun, il s'ouvre par son bouton du dock). */
 export function menuOf(id: WindowId): MenuDef | null {

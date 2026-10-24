@@ -7,14 +7,21 @@
     - un menu ouvert : le survol d'un autre titre bascule dessus, ← / → aussi ;
     - ↓ sur un titre ouvre son menu ; ← / → déplacent le focus entre titres (menus fermés) ;
     - Échap / clic en dehors referme et rend le focus au titre.
+  Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
+  (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Liste des presets… » (ouvre la section).
   Le fond du <Menu> couvre la barre : le survol est donc détecté par position (pointermove), pas par les boutons.
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { Button, Menu, MenuItem } from "#components/base";
+  import { Check, ChevronRight } from "@lucide/svelte";
+  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
+  import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { buildPresetMenuItems } from "#lib/stores/app/presetsMenuModel";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { about } from "#lib/stores/app/about.svelte";
-  import { MENUS, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
+  import { MENUS, PRESETS_SUBMENU_LABEL, submenuEntries, topEntries, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);
@@ -22,6 +29,13 @@
   /** Nouvelle version disponible : point sur « Aide » et pastille sur « À propos » (plus de notification). */
   const updateAvailable = $derived(about.status === "available");
   const def = $derived(openMenu ? MENUS.find((m) => m.id === openMenu!.id) ?? null : null);
+  /** Sous-menu latéral ouvert (nom de l'entrée parente, `bind:sub` de <Menu>). */
+  let sub = $state<string | null>(null);
+  /** Sous-menu « Presets » : seulement dans le menu qui porte des entrées `parent: "presets"` (Encodage). */
+  const presetsSubEntries = $derived(def ? submenuEntries(def, "presets") : []);
+  const presetItems = $derived(
+    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, shortcutLabel("cycle-preset")),
+  );
 
   function trigger(id: MenuId): HTMLElement | null {
     return barEl?.querySelector<HTMLElement>(`[data-menu-trigger="${id}"]`) ?? null;
@@ -29,13 +43,17 @@
 
   function show(id: MenuId) {
     const r = trigger(id)?.getBoundingClientRect();
-    if (r) openMenu = { id, x: r.left, y: r.bottom + 2 };
+    if (r) {
+      openMenu = { id, x: r.left, y: r.bottom + 2 };
+      sub = null;
+    }
   }
 
   /** Ferme le menu ; `restore` rend le focus à son titre (Échap, clic en dehors). */
   async function hide(restore: boolean) {
     const id = openMenu?.id;
     openMenu = null;
+    sub = null;
     if (restore && id) {
       await tick();
       trigger(id)?.focus({ preventScroll: true });
@@ -44,9 +62,18 @@
 
   function pick(id: WindowId) {
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
+    sub = null;
     // `open` refuse si une AUTRE fenêtre est ouverte, et consulte la garde de la fenêtre remontée (ex. token Discord
     // non enregistré). `help-tour` ferme d'abord la fenêtre ouverte (garde consultée) puis lance la visite.
     void windows.open({ id });
+  }
+
+  /** Choisir un preset fixe quitte les modes automatiques (comme l'ancien sélecteur de la barre d'outils) ; ferme le menu. */
+  function pickPreset(id: string) {
+    openMenu = null;
+    sub = null;
+    encoder.applyPreset(id);
+    encoder.setAssignMode("none");
   }
 
   function neighbour(id: MenuId, delta: number): MenuId {
@@ -69,6 +96,9 @@
     };
     const onKey = (e: KeyboardEvent) => {
       if (!openMenu || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      // Dans le sous-menu (← revient à l'entrée) ou sur l'entrée qui l'ouvre (→ y entre) : <Menu> gère la flèche.
+      const a = document.activeElement as HTMLElement | null;
+      if (a?.closest(".menu-fly") || (e.key === "ArrowRight" && a?.dataset.sub)) return;
       e.preventDefault();
       e.stopPropagation();
       show(neighbour(openMenu.id, e.key === "ArrowRight" ? 1 : -1));
@@ -122,13 +152,40 @@
 
 {#if openMenu && def}
   {#key openMenu.id}
-    <Menu x={openMenu.x} y={openMenu.y} label={def.label} onclose={() => void hide(true)}>
-      {#each def.entries as entry (entry.windowId)}
-        <MenuItem onclick={() => pick(entry.windowId)}>
+    <Menu x={openMenu.x} y={openMenu.y} label={def.label} onclose={() => void hide(true)} bind:sub flyRole="menu" flyLabel={PRESETS_SUBMENU_LABEL}>
+      {#if presetsSubEntries.length > 0}
+        <MenuItem sub="presets" expanded={sub === "presets"} onpointerenter={() => (sub = "presets")} onclick={() => (sub = sub === "presets" ? null : "presets")}>
+          {PRESETS_SUBMENU_LABEL}
+          <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
+        </MenuItem>
+      {/if}
+      {#each topEntries(def) as entry (entry.windowId)}
+        <MenuItem onpointerenter={() => (sub = null)} onclick={() => pick(entry.windowId)}>
           {entry.label}
           {#if entry.windowId === "help-about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
         </MenuItem>
       {/each}
+
+      {#snippet fly()}
+        {#each presetItems as p (p.id)}
+          {@const PIcon = presetIconByKey(p.iconKey)?.component}
+          <MenuItem
+            aria-label={p.active ? `${p.label}, preset actif` : undefined}
+            disabled={encoder.encoding}
+            hint={p.hint ?? undefined}
+            title={p.label}
+            onclick={() => pickPreset(p.id)}
+          >
+            <span class="preset-check" aria-hidden="true">{#if p.active}<Check class="w-3.5 h-3.5" />{/if}</span>
+            {#if PIcon}<PIcon class="w-3.5 h-3.5 shrink-0" />{/if}
+            <span class="preset-label">{p.label}</span>
+          </MenuItem>
+        {/each}
+        <MenuSeparator />
+        {#each presetsSubEntries as entry (entry.windowId)}
+          <MenuItem onclick={() => pick(entry.windowId)}>{entry.label}</MenuItem>
+        {/each}
+      {/snippet}
     </Menu>
   {/key}
 {/if}
@@ -165,6 +222,9 @@
     font-weight: 700;
     white-space: nowrap;
   }
+  /* Sous-menu Presets : colonne de coche à largeur fixe (les libellés restent alignés), libellé tronqué si trop long. */
+  :global(.menu-fly .preset-check) { display: inline-flex; width: 14px; flex-shrink: 0; color: var(--color-accent); }
+  :global(.menu-fly .preset-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .menubar :global(.menubar-trigger:hover),
   .menubar :global(.menubar-trigger[aria-expanded="true"]) {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);

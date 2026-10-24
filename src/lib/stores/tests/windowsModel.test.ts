@@ -185,7 +185,7 @@ describe("windowsModel — menus", () => {
   it("chaque entrée porte un WindowId de section valide, et un seul", () => {
     for (const m of MENUS) for (const e of m.entries) {
       expect(isWindowId(e.windowId), `${m.label} › ${e.label}`).toBe(true);
-      expect(Object.keys(e).sort(), `${m.label} › ${e.label}`).toEqual(["label", "windowId"]);
+      expect(Object.keys(e).sort(), `${m.label} › ${e.label}`).toEqual(e.parent ? ["label", "parent", "windowId"] : ["label", "windowId"]);
     }
   });
 
@@ -201,7 +201,7 @@ describe("windowsModel — menus", () => {
 
   it("ordre et libellés des menus d'outils", () => {
     const labels = (id: string) => MENUS.find((m) => m.id === id)!.entries.map((e) => e.label);
-    expect(labels("encoding")).toEqual(["Préréglages d'encodage", "Règles audio", "Vérification des encodages"]);
+    expect(labels("encoding")).toEqual(["Liste des presets…", "Règles audio", "Vérification des encodages"]);
     expect(labels("renaming")).toEqual(["Modèle du nom", "Tags de langue", "Format, qualité et team", "Mots exclus du nom", "Aperçu des noms générés"]);
     expect(labels("stats")).toEqual(["Encodage", "Extraction", "Historique des encodages", "Historique par fichier"]);
     expect(labels("settings")).toEqual(["Apparence", "Notifications", "FFmpeg", "Dossiers et chemins", "Raccourcis", "Bot Discord", "Export et import", "Sauvegardes"]);
