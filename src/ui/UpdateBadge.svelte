@@ -35,9 +35,9 @@
     border-radius: var(--r-card);
     font-size: var(--fs-sm);
     color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+    background: var(--color-field);
   }
-  :global(.update-badge:hover) { background: color-mix(in srgb, var(--color-accent) 22%, transparent); }
+  :global(.update-badge:hover) { background: var(--color-border2); }
   :global(.update-badge-icon) { width: 14px; height: 14px; flex-shrink: 0; }
   .update-badge-label { line-height: 1; white-space: nowrap; font-weight: 600; }
 </style>

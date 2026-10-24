@@ -1,7 +1,7 @@
 // Onglets internes des fenêtres d'outils (lot « internal tabs », partie 2).
 // Les .svelte ne se chargent pas sous Vitest : on teste la logique pure (tabsModel, windowTabs) et on lit les sources en texte brut.
 import { describe, expect, it } from "vitest";
-import { REVEAL_TAB_EVENT, resolveActiveTab } from "$lib/ui/tabsModel";
+import { resolveActiveTab } from "$lib/ui/tabsModel";
 import { DISCORD_TABS, PRESET_EDITOR_TABS, SHORTCUTS_FILTER_TAB, WINDOW_TABS, tabLabel } from "$lib/ui/windowTabs";
 import { SHORTCUT_GROUP_TAB, shortcutTabOf } from "$lib/ui/shortcutsTabs";
 import { DEFAULTS as SHORTCUT_DEFAULTS } from "$lib/stores/prefs/shortcuts.store.svelte";
@@ -118,7 +118,8 @@ describe("branchement des onglets (sources)", () => {
     expect(c).toMatch(/export function openAncestorTabs/);
     expect(c.indexOf("openAncestorTabs(el)")).toBeGreaterThan(c.indexOf("export function revealElement"));
     expect(c).toContain("[data-tab-panel]");
-    expect(c).toContain(REVEAL_TAB_EVENT);
+    expect(c).toMatch(/import \{[^}]*REVEAL_TAB_EVENT[^}]*\} from "\.\/ui\/tabsModel"/);
+    expect(c).toContain("new CustomEvent(REVEAL_TAB_EVENT)");
     expect(c).toMatch(/closest\('\[role="tablist"\]'\)/);
   });
 

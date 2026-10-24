@@ -42,7 +42,7 @@ function openAncestorDetails(el: HTMLElement): void {
  * `scrollIntoView` n'aurait aucun effet. TabView écoute REVEAL_TAB_EVENT et bascule de façon synchrone.
  */
 export function openAncestorTabs(el: HTMLElement): void {
-  for (let p = el.closest<HTMLElement>("[data-tab-panel]"); p; p = p.parentElement?.closest<HTMLElement>("[data-tab-panel]") ?? null) {
+  for (let p = el.closest?.<HTMLElement>("[data-tab-panel]") ?? null; p; p = p.parentElement?.closest<HTMLElement>("[data-tab-panel]") ?? null) {
     if (p.hidden) p.dispatchEvent(new CustomEvent(REVEAL_TAB_EVENT));
   }
 }
