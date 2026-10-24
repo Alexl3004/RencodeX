@@ -1,10 +1,17 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, onMount } from "svelte";
   import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
   import { WINDOW_TABS, PRESET_EDITOR_TABS } from "#lib/ui/windowTabs";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { revealElement } from "#lib/searchHighlight";
   import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { ask } from "@tauri-apps/plugin-dialog";
+  import PresetWizard from "./PresetWizard.svelte";
+  import {
+    initialWizard, goNext, goPrev, goTo, canCreate, canAbandon,
+    type WizardContext,
+  } from "#lib/stores/app/presetWizardModel";
   import PresetContainer from "./PresetContainer.svelte";
   import PresetTracks from "./PresetTracks.svelte";
   import PresetSubtitles from "./PresetSubtitles.svelte";
@@ -192,6 +199,32 @@
   );
   let canSave = $derived(trimmedName.length > 0 && !nameTaken);
 
+  // ── Assistant de création ────────────────────────────────────────────────
+  // Création (aucun préréglage ciblé) = assistant par étapes ; modification = éditeur classique, inchangé.
+  let wiz = $state(initialWizard());
+  let wizardActive = $derived(editorOpen && editTargetId === null);
+  let wizCtx = $derived<WizardContext>({ name: nameInput, nameTaken, icon: iconInput });
+
+  function wizNext() { wiz = goNext(wiz, wizCtx); }
+  function wizPrev() { wiz = goPrev(wiz); }
+  function wizGoto(i: number) { wiz = goTo(wiz, i); }
+
+  /** « Abandonner la création ? » — seule confirmation, partagée par la fermeture de la fenêtre et une nouvelle demande de création. */
+  const confirmAbandon = (): Promise<boolean> =>
+    ask("Le préréglage ne sera pas créé. Les réglages déjà modifiés restent appliqués à l'encodage.", {
+      title: "Abandonner la création ?",
+      kind: "warning",
+      okLabel: "Abandonner",
+      cancelLabel: "Continuer",
+    });
+  const mayAbandon = (): Promise<boolean> => canAbandon(wizardActive, wiz, wizCtx, confirmAbandon);
+
+  // Fermer la fenêtre (×, Échap, menus) = abandonner : la garde est consultée AVANT la fermeture ; refus → on reste.
+  onMount(() => {
+    windows.registerGuard("encoding-presets", mayAbandon);
+    return () => windows.unregisterGuard("encoding-presets", mayAbandon);
+  });
+
   // ── Helpers d'affichage ──────────────────────────────────────────────────
   /** Résumé court du traitement audio d'un préréglage (copie / réencodage / mixte). */
   function audioTag(rules: AudioCodecRules | undefined, bitrate: number | undefined): string {
@@ -303,8 +336,9 @@
     else openEditorForCurrent();
   });
 
-  /** Ouvre l'éditeur pour créer un nouveau préréglage à partir des réglages actuels. */
-  function startNew() {
+  /** Ouvre l'assistant de création à partir des réglages actuels (confirmation si un assistant entamé serait écrasé). */
+  async function startNew() {
+    if (!(await mayAbandon())) return;
     beginNew();
     void revealEditor();
   }
@@ -320,6 +354,7 @@
     includeLangs = false;
     includeNaming = false;
     edTab = "general";
+    wiz = initialWizard();
     editorOpen = true;
   }
 
@@ -343,8 +378,9 @@
     editorOpen = true;
   }
 
+  /** Bouton « Annuler » de la MODIFICATION (la création n'en a pas : fermer la fenêtre l'abandonne). */
   function cancelEditor() {
-    // En modification : on revient aux valeurs enregistrées du préréglage.
+    // On revient aux valeurs enregistrées du préréglage.
     if (editTargetId && editTarget) encoder.applyPreset(editTargetId);
     editorOpen = false;
     editTargetId = null;
@@ -357,12 +393,15 @@
 
   function saveAsNew() {
     if (!canSave) return;
+    // Création : toutes les étapes de l'assistant doivent avoir été visitées (« Enregistrer comme nouveau » en modification : non concerné).
+    if (wizardActive && !canCreate(wiz, wizCtx)) return;
     const created = encoder.saveEncodePreset(trimmedName, currentExtraOpts());
     if (created && iconInput) encoder.setEncodePresetIcon(created.id, iconInput);
     iconInput = null;
     editorOpen = false;
     editTargetId = null;
     nameInput = "";
+    wiz = initialWizard();
   }
 
   function saveChanges() {
@@ -579,7 +618,7 @@
 {/snippet}
 
 <!-- ── Vue éditeur : un onglet par thème ; la barre d'actions reste visible sous les onglets. ── -->
-{#snippet edGeneral()}
+{#snippet grpIdentity()}
     <SettingGroup
       title={editTarget ? `Modifier « ${editTarget.label} »` : "Nouveau préréglage"}
       description="Les changements s'appliquent tout de suite à l'encodage. Enregistrez-les pour les retrouver plus tard."
@@ -593,7 +632,7 @@
           onkeydown={(e) => {
             if (e.key !== "Enter") return;
             if (editTarget) saveChanges();
-            else saveAsNew();
+            else wizNext(); // création : Entrée = « Suivant » (jamais de création directe sans avoir visité les étapes)
           }}
         />
         {#snippet below()}
@@ -629,7 +668,8 @@
         </div>
       </SettingRow>
     </SettingGroup>
-
+{/snippet}
+{#snippet grpAdvanced()}
     <SettingGroup
       title="Options avancées"
       description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi renommer en masse). Décoché : le préréglage n'y touche pas. Conteneur, métadonnées et pistes se mémorisent dans leurs groupes ci-dessus."
@@ -641,6 +681,10 @@
         <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
       </SettingRow>
     </SettingGroup>
+{/snippet}
+{#snippet edGeneral()}
+    {@render grpIdentity()}
+    {@render grpAdvanced()}
     <Note>
       Le préréglage enregistre le mode vidéo choisi ci-dessus, ainsi que les règles audio et le bitrate audio en cours (onglet Audio).
       Les réglages « globaux » (règles par codec et extraction des sous-titres) et ceux d'un groupe dont « Mémoriser avec ce préréglage » est coupé
@@ -648,7 +692,7 @@
     </Note>
 
 {/snippet}
-{#snippet edVideo()}
+{#snippet grpVideoMode()}
     <SettingGroup title="Mode vidéo">
       <SettingRow
         title="Mode vidéo"
@@ -691,6 +735,8 @@
         <Switch checked={encoder.preserveDv && !isH264} disabled={isH264} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
       </SettingRow>
     </SettingGroup>
+{/snippet}
+{#snippet grpAudio()}
     <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans l'onglet Audio.">
       <SettingRow title="Traitement de l'audio" description={audioHint}>
         <Segmented options={audioSegOptions} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} label="Traitement de l'audio" />
@@ -702,7 +748,11 @@
             {/if}
     </SettingGroup>
 {/snippet}
-{#snippet edQuality()}
+{#snippet edVideo()}
+    {@render grpVideoMode()}
+    {@render grpAudio()}
+{/snippet}
+{#snippet grpQuality()}
       <SettingGroup title="Qualité vidéo">
         <SettingRow title="Qualité (CRF)" description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit">
           <div class="slider-row">
@@ -729,7 +779,8 @@
           <Segmented options={SPEEDS} value={encoder.preset} onchange={(p) => encoder.setPreset(p)} label="Vitesse d'encodage" />
         </SettingRow>
       </SettingGroup>
-
+{/snippet}
+{#snippet grpAq()}
       <!-- Quantification adaptative -->
       <SettingGroup title="Quantification adaptative (AQ)">
         <SettingRow title="AQ spatiale" description="Zones complexes.">
@@ -755,13 +806,19 @@
           </SettingRow>
         {/if}
       </SettingGroup>
-
+{/snippet}
+{#snippet grpMultipass()}
       <!-- Multipass -->
       <SettingGroup title="Multipass">
         <SettingRow title="Multipass" description={MULTIPASS_OPTIONS.find((o) => o.val === encoder.multipass)?.hint}>
           <Segmented options={MULTIPASS_SEG} value={encoder.multipass} onchange={(m) => encoder.setMultipass(m)} label="Multipass" />
         </SettingRow>
       </SettingGroup>
+{/snippet}
+{#snippet edQuality()}
+      {@render grpQuality()}
+      {@render grpAq()}
+      {@render grpMultipass()}
 {/snippet}
 {#snippet edFormat()}
     <PresetContainer bind:includeContainer bind:includeMetadata part="format" />
@@ -782,24 +839,63 @@
     <PresetSubtitles />
 {/snippet}
 
+<!-- ── Assistant de création : une étape = un groupe de l'éditeur (mêmes snippets, même structure). ── -->
+{#snippet wizBody(i: number)}
+  {#if i === 0}
+    {@render grpIdentity()}
+  {:else if i === 1}
+    {@render grpVideoMode()}
+  {:else if i === 2}
+    {@render grpAudio()}
+  {:else if i === 3}
+    <!-- Mode copie : CRF, vitesse, AQ et multipass sont ignorés (l'éditeur classique masque l'onglet « Qualité »). L'étape reste à visiter. -->
+    {#if encoder.videoMode === "copy"}
+      <Note>Mode copie : la vidéo est copiée telle quelle, la qualité (CRF) et la vitesse ne s'appliquent pas. Passez à l'étape suivante.</Note>
+    {:else}
+      {@render grpQuality()}
+    {/if}
+  {:else if i === 4}
+    {#if encoder.videoMode === "copy"}
+      <Note>Mode copie : l'AQ et le multipass ne s'appliquent pas. Passez à l'étape suivante.</Note>
+    {:else}
+      {@render grpAq()}
+      {@render grpMultipass()}
+    {/if}
+  {:else}
+    {@render grpAdvanced()}
+    <Note>
+      Conteneur, métadonnées, langues et pistes se mémorisent depuis l'édition du préréglage une fois créé.
+      Les réglages choisis s'appliquent tout de suite à l'encodage, même si la création est abandonnée.
+    </Note>
+  {/if}
+{/snippet}
+
 <SettingPage title="Préréglages" description="Réglages d'encodage prêts à l'emploi : choisissez-en un, ou créez les vôtres.">
   {#if editorOpen}
     <div class="editor" bind:this={editorEl}>
-      <TabView label="Sections de l'éditeur de préréglage" tabs={edTabs} bind:active={edTab} />
-    <div class="editor-actions">
-      <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
-      <div class="spacer"></div>
-      {#if editTarget}
-        <Button disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
-        <Button variant="primary" disabled={!canSave} onclick={saveChanges}>
-          <Check size={13} /> Enregistrer les modifications
-        </Button>
+      {#if wizardActive}
+        <!-- Création : assistant par étapes, sans « Annuler » (fermer la fenêtre abandonne, avec confirmation). -->
+        <PresetWizard
+          wizard={wiz}
+          ctx={wizCtx}
+          onprev={wizPrev}
+          onnext={wizNext}
+          ongoto={wizGoto}
+          oncreate={saveAsNew}
+          body={wizBody}
+        />
       {:else}
-        <Button variant="primary" disabled={!canSave} onclick={saveAsNew}>
-          <Plus size={13} /> Créer le préréglage
-        </Button>
+        <!-- Modification d'un préréglage existant : éditeur classique, inchangé. -->
+        <TabView label="Sections de l'éditeur de préréglage" tabs={edTabs} bind:active={edTab} />
+        <div class="editor-actions">
+          <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
+          <div class="spacer"></div>
+          <Button disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
+          <Button variant="primary" disabled={!canSave} onclick={saveChanges}>
+            <Check size={13} /> Enregistrer les modifications
+          </Button>
+        </div>
       {/if}
-    </div>
     </div>
   {:else}
     <TabView label="Sections des préréglages" tabs={listTabs} bind:active={listTab} />
