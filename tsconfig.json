@@ -2,6 +2,11 @@
   "extends": "$app/tsconfig",
   "exclude": ["build", "scripts", "update-proxy", "src-tauri", "node_modules", ".svelte-kit"],
   "compilerOptions": {
+    "paths": {
+      "#components/base": ["./src/ui/base/index.ts"],
+      "#components/*": ["./src/ui/*"],
+      "#lib/*": ["./src/lib/*"]
+    },
     "allowJs": true,
     "checkJs": true,
     "esModuleInterop": true,
