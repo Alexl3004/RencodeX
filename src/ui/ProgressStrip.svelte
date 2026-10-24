@@ -6,6 +6,7 @@
 <script lang="ts">
   import Num from "$components/Num.svelte";
   import { Button } from "$components/base";
+  import { inspector } from "$lib/stores/app/inspector.store.svelte";
   import FilesSummary from "$components/FilesSummary.svelte";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { formatTime, gainPct } from "$lib/utils";
@@ -193,7 +194,17 @@
 
       {#if p}
         {@const name = currentFile ? outputName(currentFile) : p.file_name}
-        <span class="filename" title={name}>{name}</span>
+        {#if currentFile}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="h-auto min-w-0 shrink justify-start px-1 py-0.5"
+            title={`${name} — afficher les infos dans l'inspecteur`}
+            onclick={() => inspector.showFileInfos(currentFile.path)}
+          ><span class="filename">{name}</span></Button>
+        {:else}
+          <span class="filename" title={name}>{name}</span>
+        {/if}
         <span class="spacer"></span>
         {@render bar(p.percent, "Progression du fichier en cours")}
         <span class="pct"><Num value={Math.floor(p.percent)} suffix="%" /></span>
@@ -207,9 +218,17 @@
       {/if}
       {#if p}
         {#if nextFile}
-          <span class="next-chip opt-xwide" title="Fichier suivant">
-            <ChevronRight class="ico-sm" aria-hidden="true" />
-            <span class="trunc">{outputName(nextFile)}</span>
+          <span class="next-chip opt-xwide">
+            <Button
+              variant="ghost"
+              size="sm"
+              class="h-auto min-w-0 gap-0.5 p-0"
+              title={`Fichier suivant : ${outputName(nextFile)} — afficher les infos dans l'inspecteur`}
+              onclick={() => inspector.showFileInfos(nextFile.path)}
+            >
+              <ChevronRight class="ico-sm" aria-hidden="true" />
+              <span class="trunc">{outputName(nextFile)}</span>
+            </Button>
           </span>
         {/if}
         <span class="sep" aria-hidden="true"></span>

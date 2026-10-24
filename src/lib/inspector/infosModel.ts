@@ -95,6 +95,26 @@ export interface FileInfoView {
   videoStreamIndex: number | null;
 }
 
+/** Libellés des lignes génériques de la fiche mono (source unique : fiche réelle ET fantôme sans cible). */
+export const INFO_ROW_LABELS = {
+  path: "Chemin",
+  size: "Taille",
+  duration: "Durée",
+  container: "Conteneur",
+  video: "Vidéo",
+  bitrate: "Débit",
+} as const;
+
+/** Libellés des lignes propres à l'onglet (hors `rows`) : type de contenu et préréglage effectif. */
+export const INFO_KIND_LABEL = "Type";
+export const INFO_PRESET_LABEL = "Préréglage";
+
+/** Ordre exact des libellés affichés par la fiche mono complète ; le fantôme (aucune cible) les reprend. */
+export const INFO_GHOST_LABELS: readonly string[] = [
+  INFO_ROW_LABELS.path, INFO_ROW_LABELS.size, INFO_ROW_LABELS.duration, INFO_ROW_LABELS.container,
+  INFO_ROW_LABELS.video, INFO_ROW_LABELS.bitrate, INFO_KIND_LABEL, INFO_PRESET_LABEL,
+];
+
 /** Vue structurée d'un fichier pour l'affichage mono (lecture seule). */
 export function formatFileInfo(file: AppFile, ctx: InfoContext): FileInfoView {
   const video = file.streams.find((s) => s.codec_type === "video");
@@ -106,12 +126,12 @@ export function formatFileInfo(file: AppFile, ctx: InfoContext): FileInfoView {
   const container = file.container ?? "";
 
   const rows: InfoRow[] = [
-    { key: "path", label: "Chemin", value: file.path },
-    { key: "size", label: "Taille", value: size },
-    { key: "duration", label: "Durée", value: duration },
-    { key: "container", label: "Conteneur", value: container },
-    { key: "video", label: "Vidéo", value: videoLine },
-    { key: "bitrate", label: "Débit", value: formatBitrate(file.bit_rate) },
+    { key: "path", label: INFO_ROW_LABELS.path, value: file.path },
+    { key: "size", label: INFO_ROW_LABELS.size, value: size },
+    { key: "duration", label: INFO_ROW_LABELS.duration, value: duration },
+    { key: "container", label: INFO_ROW_LABELS.container, value: container },
+    { key: "video", label: INFO_ROW_LABELS.video, value: videoLine },
+    { key: "bitrate", label: INFO_ROW_LABELS.bitrate, value: formatBitrate(file.bit_rate) },
   ].filter((r) => r.value);
 
   return {

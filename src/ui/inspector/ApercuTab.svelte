@@ -36,6 +36,9 @@
     type ApercuAlert,
   } from "$lib/inspector/apercuModel";
 
+  // `ghost` : aucune cible → mêmes sections (Nom de sortie, Taille estimée), valeurs « — », rien d'actif.
+  let { ghost = false }: { ghost?: boolean } = $props();
+
   // ── Cibles ──────────────────────────────────────────────────────────────
   const files = $derived.by<AppFile[]>(() => {
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
@@ -195,7 +198,7 @@
 {#snippet row(label: string, value: string, title?: string)}
   <div class="arow" {title}>
     <span class="alabel">{label}</span>
-    <span class="min-w-0 break-all text-text text-body select-text">{value}</span>
+    <span class="min-w-0 break-all text-body select-text" class:text-text={!ghost} class:text-subtext2={ghost}>{value}</span>
   </div>
 {/snippet}
 
@@ -344,6 +347,15 @@
       {/each}
     </div>
   </div>
+{:else if ghost}
+  <div class="asec">Nom de sortie</div>
+  {@render row("Source", "—")}
+  {@render row("Sortie", "—")}
+  {@render row("Dossier", "—")}
+  <div class="asec">Taille estimée</div>
+  {@render row("Source", "—")}
+  {@render row("Sortie", "—")}
+  {@render row("Durée", "—")}
 {/if}
 
 <style>

@@ -85,6 +85,13 @@ export class InspectorStore {
     this.focusedPath = path;
   }
 
+  /** Cible UN fichier et ouvre son onglet Infos (clic sur le titre du fichier en cours, barre de progression). Chemin inconnu : ignoré. */
+  showFileInfos(path: string) {
+    if (!filesStore.files.some((f) => f.path === path)) return;
+    this.focusSingle(path);
+    this.setActiveTab("infos");
+  }
+
   /** Onglet inconnu : ignoré. */
   setActiveTab(tab: InspectorTab) {
     if (isInspectorTab(tab)) this.activeTab = tab;

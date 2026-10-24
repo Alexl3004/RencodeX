@@ -10,25 +10,43 @@
 -->
 <script lang="ts">
   import { Check, Copy, Download, TriangleAlert } from "@lucide/svelte";
-  import { Button } from "$components/base";
+  import { Button, Note } from "$components/base";
   import { encoder } from "$lib/stores/encoder.svelte";
   import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { liveCommand } from "$lib/inspector/liveModel";
   import { saveBatFile } from "$lib/inspector/batExport";
   import {
-    batFilename, commandSections, commandsToBatch, commandsToPlainText, exportAsBat, usableCommands, type CommandEntry,
+    COMMAND_SECTION_TITLES, batFilename, commandSections, commandsToBatch, commandsToPlainText, exportAsBat, usableCommands, type CommandEntry,
   } from "$lib/inspector/commandModel";
   import CommandeSection from "./CommandeSection.svelte";
 
+  // `ghost` : aucune cible → barre désactivée + 7 familles repliées à 0, sans génération de commande.
+  let { ghost = false }: { ghost?: boolean } = $props();
+
   let entries = $state<CommandEntry[]>([]);
   let loading = $state(false);
+  let liveRunning = $state(false);
   let seq = 0;
 
   // Régénère quand les cibles changent OU quand les réglages effectifs d'une cible changent
   // (lecture de settingsFor dans l'effet = abonnement). L'onglet est aussi remonté à chaque retour
   // dessus, donc toujours frais à l'ouverture. `seq` écarte les réponses périmées.
   $effect(() => {
+    if (ghost) return;
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     const files = inspector.targets.map((p) => byPath.get(p)).filter((f) => !!f);
+
+    // Mono + en cours d'encodage : on montre la commande RÉELLEMENT lancée (événement « encode-command »),
+    // pas un aperçu régénéré depuis des réglages qui ont pu changer depuis.
+    const running = files.length === 1 ? liveCommand(files[0], encoder.currentCommand) : null;
+    if (running) {
+      seq++;
+      entries = [{ path: files[0].path, file: files[0].filename, command: running, multiline: "", warning: null, error: null }];
+      liveRunning = true;
+      loading = false;
+      return;
+    }
+    liveRunning = false;
     for (const f of files) void JSON.stringify(encoder.settingsFor(f.preset_id));
 
     const mine = ++seq;
@@ -93,7 +111,11 @@
     {#if e.warning}
       <p class="mb-2 flex items-start gap-1 text-meta text-warning"><TriangleAlert class="w-3 h-3 shrink-0" /> {e.warning}</p>
     {/if}
-    {#each commandSections(e.multiline || e.command) as sec (sec.id)}
+    {#if liveRunning}
+      <div class="live-note"><Note>Commande en cours d'exécution (copie fidèle de ce qui a été lancé).</Note></div>
+      <pre class="code live-code">{e.command}</pre>
+    {/if}
+    {#each liveRunning ? [] : commandSections(e.multiline || e.command) as sec (sec.id)}
       {@const key = `${e.path}|${sec.id}`}
       <div class="fam">
         <CommandeSection title={sec.label} count={sec.lines.length} open={famOpen(key)} onToggle={() => flip(key)}>
@@ -125,6 +147,14 @@
       {@render block(e)}
     {/if}
   {/each}
+{:else if ghost}
+  <div class="bar">
+    <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier</Button>
+    <Button size="sm" variant="secondary" disabled><Download class="w-3 h-3" /> Exporter .bat</Button>
+  </div>
+  {#each COMMAND_SECTION_TITLES as title (title)}
+    <CommandeSection {title} count={0} open={false} onToggle={() => {}} />
+  {/each}
 {/if}
 
 <style>
@@ -140,5 +170,7 @@
     font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
   }
   /* Dans un fichier (multi) : les familles sont imbriquées, sans filet doublé. */
+  .live-note { padding: var(--sp-4) var(--sp-5) 0; }
+  .live-code { margin: var(--sp-4) var(--sp-5); white-space: pre-wrap; word-break: break-all; }
   .fam :global(.sec-head) { background: transparent; }
 </style>

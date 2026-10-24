@@ -6,8 +6,8 @@ import type { AppFile } from "$lib/stores/types";
 const f = (status: string, streams = 1): AppFile => ({ status, streams: Array.from({ length: streams }, (_, i) => ({ index: i })) }) as unknown as AppFile;
 
 describe("inspectorEmpty", () => {
-  it("aucune cible → none, quel que soit l'onglet (invite unique dans l'en-tête)", () => {
-    for (const t of INSPECTOR_TABS) expect(inspectorEmpty(t, 0, null)).toBe("none");
+  it("aucune cible → ghost, quel que soit l'onglet (invite unique dans l'en-tête)", () => {
+    for (const t of INSPECTOR_TABS) expect(inspectorEmpty(t, 0, null)).toBe("ghost");
   });
   it("multi → l'onglet gère", () => expect(inspectorEmpty("pistes", 3, f("pending"))).toBeNull());
   it("analyse en cours : onglets dépendants seulement", () => {

@@ -32,11 +32,15 @@
   import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "$lib/stores/encoding/trackEdits";
   import type { AppFile, FileTrackEdits } from "$lib/stores/types";
   import { formatSize } from "$lib/utils";
+  import { lockedNote } from "$lib/inspector/liveModel";
   import type { PisteCardMode, TrackFlag } from "$lib/inspector/pisteCardModel";
   import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "$lib/inspector/pistesContext";
   import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "$lib/inspector/tracksModel";
   import { planSetLang, setIncludedEdits, setTitleEdits } from "$lib/inspector/tracksEdits";
   import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "$lib/inspector/tracksFilters";
+
+  // `ghost` : aucune cible → PistesHeader + PisteTable vides (en-tête de colonnes seul), rien d'actif.
+  let { ghost = false }: { ghost?: boolean } = $props();
 
   // ── Cible ──
   const multi = $derived(inspector.targets.length > 1);
@@ -242,6 +246,25 @@
       <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>
     {/each}
   </div>
+{:else if ghost}
+  <div class="flex flex-col">
+    <PistesHeader
+      {mode}
+      onModeChange={() => {}}
+      showExpand={false}
+      trackCount={0}
+      langCount={0}
+      warningCount={0}
+      filter={emptyFilter()}
+      onFilterChange={() => {}}
+      languages={[]}
+      mono={true}
+      sameStructureAvailable={false}
+      onApplySameStructure={() => {}}
+      disabled
+    />
+    <PisteTable tracks={[]} {mode} label="Pistes" />
+  </div>
 {:else if file && ctx && views && agg}
   <div>
     {#if resultSummaryKind(file)}
@@ -267,6 +290,10 @@
           sameStructureTitle={sameTitle}
           onApplySameStructure={(pos) => (similar = pos)}
         />
+
+        {#if file && lockedNote(file.status)}
+          <div class="border-b border-border px-3 py-2"><Note>{lockedNote(file.status)}</Note></div>
+        {/if}
 
         {#if focusIndex !== null}
           <div class="flex items-center gap-2 border-b border-border px-3 py-2">

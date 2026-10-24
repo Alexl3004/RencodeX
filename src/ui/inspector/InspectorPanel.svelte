@@ -5,6 +5,8 @@
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
   Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
+  Sans cible : les 6 onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
+  vraie structure, valeurs « — », contrôles désactivés) dans un conteneur `inert` + `aria-hidden`.
   Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Commande, Aperçu (B1), Chapitre et Configuration
   (B3 ; mono et multi, C). États vides (E1) : voir $lib/inspector/emptyStates.
 -->
@@ -30,12 +32,8 @@
   let hasTargets = $derived(inspector.targets.length >= 1);
   let multi = $derived(inspector.targets.length > 1);
 
-  // Onglets désactivés (visuellement et au clic) tant qu'aucun fichier n'est ciblé.
-  let tabs = $derived(
-    INSPECTOR_TABS.map((id) => ({
-      id, label: INSPECTOR_TAB_LABELS[id], disabled: !hasTargets,
-    })),
-  );
+  // Onglets toujours actifs : sans cible, ils montrent la vue fantôme de chaque onglet.
+  const tabs = INSPECTOR_TABS.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] }));
 
   function onChange(id: string) {
     if (isInspectorTab(id)) inspector.setActiveTab(id);
@@ -53,7 +51,7 @@
   // (les fenêtres d'outils sont sur Ctrl+Maj+E / N / S : aucun conflit).
   let asideEl = $state<HTMLElement | null>(null);
   function onKeydown(e: KeyboardEvent) {
-    if (e.key !== "Tab" || !e.ctrlKey || e.altKey || !hasTargets) return;
+    if (e.key !== "Tab" || !e.ctrlKey || e.altKey) return;
     // Écouteur sur la fenêtre (pas de handler sur un <aside> non interactif) : on filtre sur la cible.
     if (!asideEl || !(e.target instanceof Node) || !asideEl.contains(e.target)) return;
     e.preventDefault();
@@ -95,10 +93,21 @@
       role="tabpanel"
       id={panelDomId(ID_PREFIX, tab)}
       aria-labelledby={tabDomId(ID_PREFIX, tab)}
-      tabindex={hasTargets && tab === "pistes" ? -1 : 0}
+      aria-label={empty === "ghost" ? "Aucun fichier sélectionné" : undefined}
+      tabindex={empty === "ghost" || tab === "pistes" ? -1 : 0}
     >
-      {#if empty === "none"}
-        <!-- Aucune cible : onglets désactivés ; l'unique invite (« Sélectionnez un fichier ») est dans l'en-tête, le corps reste vide. -->
+      {#if empty === "ghost"}
+        <!-- Aucune cible : vue fantôme de l'onglet courant, inerte et masquée aux lecteurs d'écran.
+             L'unique invite (« Sélectionnez un fichier ») est dans l'en-tête. -->
+        <div inert aria-hidden="true">
+          {#if tab === "pistes"}<PistesTab ghost />
+          {:else if tab === "infos"}<InfosTab ghost />
+          {:else if tab === "chapitre"}<ChapitreTab ghost />
+          {:else if tab === "commande"}<CommandeTab ghost />
+          {:else if tab === "apercu"}<ApercuTab ghost />
+          {:else if tab === "configuration"}<ConfigurationTab ghost />
+          {/if}
+        </div>
       {:else if empty === "loading"}
         <EmptyState title="Analyse en cours…" busy delay={200} />
       {:else if empty === "error"}

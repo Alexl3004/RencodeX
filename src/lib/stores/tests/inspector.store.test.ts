@@ -306,3 +306,21 @@ describe("autoOpenInfos — persistance du réglage", () => {
     expect(new InspectorStore().autoOpenInfos).toBe(true);
   });
 });
+
+describe("inspector.showFileInfos (clic sur le titre du fichier en cours)", () => {
+  it("cible ce fichier seul et ouvre l'onglet Infos, même depuis une multi-sélection", () => {
+    filesStore.setEncodeSelection(["a", "b"]);
+    inspector.setActiveTab("commande");
+    inspector.showFileInfos("c");
+    expect(inspector.targets).toEqual(["c"]);
+    expect(inspector.activeTab).toBe("infos");
+  });
+
+  it("chemin inconnu : rien ne change", () => {
+    inspector.setFocusedPath("b");
+    inspector.setActiveTab("pistes");
+    inspector.showFileInfos("zzz");
+    expect(inspector.targets).toEqual(["b"]);
+    expect(inspector.activeTab).toBe("pistes");
+  });
+});

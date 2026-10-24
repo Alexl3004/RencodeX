@@ -29,7 +29,7 @@
   import { overridesFromProfileKey, profileSelectOptions } from "$lib/inspector/profileOverrides";
   
   import { presetLabel } from "$lib/stores/encoding/progressView";
-  import { profileRecap } from "$lib/stores/encoding/profileRecap";
+  import { profileRecap, RECAP_GHOST_LABELS } from "$lib/stores/encoding/profileRecap";
   import type { AppFile } from "$lib/stores/types";
   import {
     aggregateAudioLangs, aggregateOutputDirs, aggregatePresets, aggregateSubLangs, aggregateTypes, applyLangsPending, applyPendingToRecap,
@@ -48,10 +48,15 @@
   import { slide } from "svelte/transition";
   import { motionMs } from "$lib/motion";
   import { appliedFields, applyConfig, canApply as checkCanApply, signatureOf, type ApplyResult } from "$lib/inspector/configApply";
+  import { lockedNote } from "$lib/inspector/liveModel";
   import { filesLabel } from "$lib/stores/files/sessionHistory";
   import { cleanDir, effectiveOutputDir } from "$lib/stores/files/outputDir";
   import { LANG_NAMES } from "$lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "$components/menus/fileContext/contextHelpers";
+
+  // `ghost` : aucune cible → mêmes sections que la vue mono, contrôles désactivés, valeurs « — ».
+  // Rien n'est éditable : aucune écriture possible vers des fichiers (le panneau est de plus `inert`).
+  let { ghost = false }: { ghost?: boolean } = $props();
 
   const AUTO = "auto";
   const DEFAULT_PRESET = "";
@@ -502,6 +507,36 @@
       onUndo={undoId !== null ? onUndoApply : null}
     />
   </div>
+{:else if ghost}
+  <div class="flex flex-col">
+    <ConfigSection title="Type de média">
+      <!-- Pas de <select> natif ajouté (check:style) : simple champ désactivé au même gabarit. -->
+      <div class="ctl-input ctl-input--sm flex w-full items-center opacity-60">Auto</div>
+    </ConfigSection>
+
+    <ConfigSection title="Préréglage du fichier">
+      <div class="flex items-center gap-2">
+        <div class="ctl-input ctl-input--sm flex min-w-0 flex-1 items-center text-subtext2 opacity-60">—</div>
+        <Button size="sm" variant="secondary" disabled>Voir le détail</Button>
+      </div>
+    </ConfigSection>
+
+    <ConfigSection title="Dossier de sortie">
+      <div class="flex items-center gap-2">
+        <span class="min-w-0 flex-1 truncate text-subtext2 text-body">—</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <Button size="sm" variant="secondary" disabled>Choisir…</Button>
+        <Button size="sm" variant="secondary" disabled>Par défaut</Button>
+      </div>
+    </ConfigSection>
+
+    <ConfigSection title="Récapitulatif d'encodage" flush>
+      {#each RECAP_GHOST_LABELS as label (label)}
+        <ConfigRow {label}><span class="min-w-0 text-body text-subtext2">—</span></ConfigRow>
+      {/each}
+    </ConfigSection>
+  </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">
     <p class="text-subtext text-meta">Fichier non chargé</p>
@@ -509,7 +544,7 @@
 {:else}
   <div class="flex flex-col">
     {#if (typeLocked || presetLocked || dirLocked) && lockReason}
-      <ConfigSection><Note>{lockReason} : la configuration n'est plus modifiable.</Note></ConfigSection>
+      <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
     {/if}
 
     <ConfigSection title="Type de média" labelFor="insp-cfg-type">

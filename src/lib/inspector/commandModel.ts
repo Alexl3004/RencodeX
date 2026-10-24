@@ -168,6 +168,9 @@ const SECTION_LABELS: Record<CommandSectionId, string> = {
 };
 const SECTION_ORDER: CommandSectionId[] = ["input", "map", "video", "audio", "subs", "meta", "output"];
 
+/** Titres des 7 familles, dans l'ordre d'affichage : le fantôme (aucune cible) les reprend tels quels. */
+export const COMMAND_SECTION_TITLES: readonly string[] = SECTION_ORDER.map((id) => SECTION_LABELS[id]);
+
 /** Section d'une option ffmpeg (`-c:v`, `-b:a`…) d'après son nom. */
 export function optionSection(option: string): CommandSectionId {
   const o = option.toLowerCase();

@@ -38,12 +38,14 @@
     fileFilterOptions?: readonly { value: string; label: string }[];
     onFileFilterChange?: (value: string | null) => void;
     onApplySameStructure: (anchor: { x: number; y: number }) => void;
+    /** Aperçu fantôme (aucune cible) : boutons visibles mais désactivés. */
+    disabled?: boolean;
   };
 
   let {
     mode, onModeChange, trackCount, langCount, warningCount, showExpand = true, onExpandAll = () => {}, onCollapseAll = () => {},
     filter, onFilterChange, languages, mono, sameStructureAvailable, sameStructureTitle, onApplySameStructure,
-    fileFilter = null, fileFilterOptions = [], onFileFilterChange = () => {},
+    fileFilter = null, fileFilterOptions = [], onFileFilterChange = () => {}, disabled = false,
   }: Props = $props();
 
   const MODES = [
@@ -132,6 +134,7 @@
       <Button
         size="sm"
         variant={activeCriteria > 0 ? "secondary" : "ghost"}
+        {disabled}
         title="Filtrer les pistes"
         aria-label="Filtrer les pistes"
         aria-haspopup="menu"
@@ -148,7 +151,7 @@
     size="sm"
     variant="secondary"
     class="self-start"
-    disabled={!mono || !sameStructureAvailable}
+    disabled={disabled || !mono || !sameStructureAvailable}
     title={mono ? (sameStructureTitle ?? "Appliquer ces corrections aux fichiers de même structure") : sameDisabledTitle}
     aria-label="Appliquer aux fichiers de même structure"
     onclick={applySame}
