@@ -295,8 +295,12 @@
 
   $effect(() => {
     if (!presetsEditorRequest.pending) return;
+    const create = presetsEditorRequest.create;
     presetsEditorRequest.pending = false;
-    openEditorForCurrent();
+    presetsEditorRequest.create = false;
+    // Création demandée (menu Presets) : nouvel éditeur vide, indépendamment de activePresetId.
+    if (create) startNew();
+    else openEditorForCurrent();
   });
 
   /** Ouvre l'éditeur pour créer un nouveau préréglage à partir des réglages actuels. */

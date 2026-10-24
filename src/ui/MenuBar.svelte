@@ -13,12 +13,14 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { Check, ChevronRight } from "@lucide/svelte";
+  import { Check, ChevronRight, Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { buildPresetMenuItems } from "#lib/stores/app/presetsMenuModel";
+  import { openPresetCreator } from "#lib/stores/app/presetsCreate";
+  import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { about } from "#lib/stores/app/about.svelte";
   import { MENUS, PRESETS_SUBMENU_LABEL, submenuEntries, topEntries, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
@@ -74,6 +76,13 @@
     sub = null;
     encoder.applyPreset(id);
     encoder.setAssignMode("none");
+  }
+
+  /** « Créer un preset… » : ferme l'éventuel autre outil (garde consultée), ouvre Préréglages avec l'éditeur en création. */
+  function createPreset() {
+    openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
+    sub = null;
+    void openPresetCreator(windows, requestNewPreset);
   }
 
   function neighbour(id: MenuId, delta: number): MenuId {
@@ -181,6 +190,12 @@
             <span class="preset-label">{p.label}</span>
           </MenuItem>
         {/each}
+        <MenuSeparator />
+        <MenuItem disabled={encoder.encoding} onclick={createPreset}>
+          <span class="preset-check" aria-hidden="true"></span>
+          <Plus class="w-3.5 h-3.5 shrink-0" />
+          <span class="preset-label">Créer un preset…</span>
+        </MenuItem>
         <MenuSeparator />
         {#each presetsSubEntries as entry (entry.windowId)}
           <MenuItem onclick={() => pick(entry.windowId)}>{entry.label}</MenuItem>
