@@ -4,6 +4,7 @@
   +page.svelte), visible sur tous les onglets. Une seule ligne compacte.
 -->
 <script lang="ts">
+  import { AUTO_ASSIGN_VALUE } from "#lib/stores/app/presetsMenuModel";
   import Num from "#components/Num.svelte";
   import { Button } from "#components/base";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -107,12 +108,20 @@
       icon: activePresetIcon?.component ?? Zap,
       label: "Préréglage",
       val:
-        (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom") +
+        // Attribution automatique : le mode remplace « Custom » (aucun preset fixe n'est appliqué à tous les fichiers).
+        (encoder.assignMode !== "none"
+          ? `Auto · ${AUTO_ASSIGN_VALUE[encoder.assignMode]}`
+          : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom")) +
         (ownPresetCount > 0 ? ` · ${ownPresetCount} perso` : ""),
     },
-    { icon: Video,     label: "Vidéo",       val: videoSummary(encoder.videoMode, encoder.crf, encoder.preset) },
-    { icon: Volume2,   label: "Audio",       val: audioSummary(encoder.audioCodecRules, encoder.audioBitrate) },
-    { icon: Box,       label: "Conteneur",   val: (encoder.container ?? "mkv").toUpperCase() },
+    // Attribution automatique : vidéo / audio / conteneur dépendent du preset de CHAQUE fichier, pas d'un réglage global.
+    ...(encoder.assignMode !== "none"
+      ? []
+      : [
+          { icon: Video,     label: "Vidéo",       val: videoSummary(encoder.videoMode, encoder.crf, encoder.preset) },
+          { icon: Volume2,   label: "Audio",       val: audioSummary(encoder.audioCodecRules, encoder.audioBitrate) },
+          { icon: Box,       label: "Conteneur",   val: (encoder.container ?? "mkv").toUpperCase() },
+        ]),
     { icon: Subtitles, label: "Sous-titres", val: String(encoder.subExtractFormat) },
   ]);
 
