@@ -89,8 +89,8 @@ describe("windows store — ouverture d'une section", () => {
     expect(windows.seq).toBe(seq + 1);
   });
 
-  it("ligne de l'éditeur de préréglage : demande l'ouverture de l'éditeur, seulement sur encoding-presets", () => {
-    windows.open({ id: "encoding-presets", anchor: "Format de sortie", editor: true });
+  it("ligne de l'éditeur de préréglage : demande l'ouverture de l'éditeur, seulement sur encoding-preset-editor", () => {
+    windows.open({ id: "encoding-preset-editor", anchor: "Format de sortie", editor: true });
     expect(presetsEditorRequest.pending).toBe(true);
     presetsEditorRequest.pending = false;
     windows.close();

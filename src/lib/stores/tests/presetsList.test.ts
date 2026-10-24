@@ -124,7 +124,7 @@ describe("Garde de forme des sources", () => {
   it("l'éditeur n'est pas dans la liste ; la liste n'a pas d'onglet « Actuel »", () => {
     const list = source("PresetsList.svelte");
     expect(list).not.toMatch(/PresetWizard|PresetContainer|PresetTracks|PresetSubtitles/);
-    expect(source("PresetsTab.svelte")).toContain("<PresetsList");
+    expect(source("PresetsTab.svelte")).not.toContain("<PresetsList");   // la liste a sa propre fenêtre
     expect(source("PresetsTab.svelte")).not.toMatch(/Réglages actuels/);
   });
 });

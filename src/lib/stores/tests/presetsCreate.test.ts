@@ -1,7 +1,7 @@
-// Lot 2 — Encodage › Presets › Créer un preset… : ouvre Préréglages en création.
+// Lot 2 — Encodage › Presets › Créer un preset… : ouvre la fenêtre de l'éditeur (distincte de la liste) en création.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openPresetCreator, type WindowsPort } from "../app/presetsCreate";
-import { presetsEditorRequest, requestNewPreset, requestPresetsEditor } from "../app/presetsEditor.svelte";
+import { presetsEditorRequest, requestEditPreset, requestNewPreset, requestPresetsEditor } from "../app/presetsEditor.svelte";
 import { windows } from "../app/windows.svelte";
 import { tour } from "../app/tour.svelte";
 import type { WindowId } from "../app/windowsModel";
@@ -19,6 +19,7 @@ beforeEach(() => {
   tour.close();
   presetsEditorRequest.pending = false;
   presetsEditorRequest.create = false;
+  presetsEditorRequest.editId = null;
 });
 
 /** Faux store de fenêtres : trace les appels, refus configurables. */
@@ -33,18 +34,18 @@ function fakeWindows(current: WindowId | null, o: { closeOk?: boolean; openOk?: 
 }
 
 describe("openPresetCreator — enchaînement", () => {
-  it("aucune fenêtre ouverte : ouvre Préréglages puis demande la création", async () => {
+  it("aucune fenêtre ouverte : ouvre l'éditeur puis demande la création", async () => {
     const { port, calls } = fakeWindows(null);
     const req = vi.fn(() => calls.push("flag"));
     await expect(openPresetCreator(port, req)).resolves.toBe(true);
-    expect(calls).toEqual(["open:encoding-presets", "flag"]);
+    expect(calls).toEqual(["open:encoding-preset-editor", "flag"]);
   });
 
   it("un autre outil est ouvert : requestClose, puis ouverture, puis création", async () => {
     const { port, calls } = fakeWindows("settings-ffmpeg");
     const req = vi.fn(() => calls.push("flag"));
     await expect(openPresetCreator(port, req)).resolves.toBe(true);
-    expect(calls).toEqual(["close", "open:encoding-presets", "flag"]);
+    expect(calls).toEqual(["close", "open:encoding-preset-editor", "flag"]);
   });
 
   it("la garde de l'autre outil refuse la fermeture : rien ne s'ouvre, aucun drapeau", async () => {
@@ -55,11 +56,11 @@ describe("openPresetCreator — enchaînement", () => {
     expect(req).not.toHaveBeenCalled();
   });
 
-  it("Préréglages déjà affichée : pas de fermeture (pas de remontage), création demandée", async () => {
-    const { port, calls } = fakeWindows("encoding-presets");
+  it("éditeur déjà affiché : pas de fermeture (pas de remontage), création demandée", async () => {
+    const { port, calls } = fakeWindows("encoding-preset-editor");
     const req = vi.fn(() => calls.push("flag"));
     await expect(openPresetCreator(port, req)).resolves.toBe(true);
-    expect(calls).toEqual(["open:encoding-presets", "flag"]);
+    expect(calls).toEqual(["open:encoding-preset-editor", "flag"]);
   });
 
   it("ouverture refusée : aucun drapeau qui traînerait jusqu'à la prochaine ouverture", async () => {
@@ -71,21 +72,28 @@ describe("openPresetCreator — enchaînement", () => {
 });
 
 describe("avec le vrai store des fenêtres", () => {
-  it("depuis un autre outil : il est fermé, Préréglages s'ouvre, la création est demandée", async () => {
+  it("depuis la LISTE des presets : elle est fermée, l'éditeur s'ouvre (deux fenêtres distinctes)", async () => {
+    await windows.open({ id: "encoding-presets" });
+    await expect(openPresetCreator(windows, requestNewPreset)).resolves.toBe(true);
+    expect(windows.current?.id).toBe("encoding-preset-editor");
+    expect(windows.isOpen("encoding-presets")).toBe(false);
+  });
+
+  it("depuis un autre outil : il est fermé, l'éditeur s'ouvre, la création est demandée", async () => {
     await windows.open({ id: "encoding-audio" });
     await expect(openPresetCreator(windows, requestNewPreset)).resolves.toBe(true);
-    expect(windows.current?.id).toBe("encoding-presets");
+    expect(windows.current?.id).toBe("encoding-preset-editor");
     expect(presetsEditorRequest).toMatchObject({ pending: true, create: true });
   });
 
-  it("depuis l'accueil : Préréglages s'ouvre en création", async () => {
+  it("depuis l'accueil : l'éditeur s'ouvre en création", async () => {
     await openPresetCreator(windows, requestNewPreset);
-    expect(windows.current?.id).toBe("encoding-presets");
+    expect(windows.current?.id).toBe("encoding-preset-editor");
     expect(presetsEditorRequest).toMatchObject({ pending: true, create: true });
   });
 
-  it("Préréglages déjà ouverte : elle reste ouverte et reçoit la demande", async () => {
-    await windows.open({ id: "encoding-presets" });
+  it("éditeur déjà ouvert : il reste ouvert et reçoit la demande", async () => {
+    await windows.open({ id: "encoding-preset-editor" });
     const seq = windows.seq;
     await openPresetCreator(windows, requestNewPreset);
     expect(windows.seq).toBe(seq);
@@ -94,6 +102,13 @@ describe("avec le vrai store des fenêtres", () => {
 });
 
 describe("presetsEditorRequest — création ≠ édition du preset courant", () => {
+  it("requestEditPreset : modification du preset visé, sans création", () => {
+    requestEditPreset("quality");
+    expect(presetsEditorRequest).toMatchObject({ pending: true, create: false, editId: "quality" });
+    requestNewPreset();
+    expect(presetsEditorRequest).toMatchObject({ create: true, editId: null });
+  });
+
   it("requestNewPreset : création forcée ; requestPresetsEditor la retire", () => {
     requestNewPreset();
     expect(presetsEditorRequest).toMatchObject({ pending: true, create: true });
@@ -102,7 +117,7 @@ describe("presetsEditorRequest — création ≠ édition du preset courant", ()
   });
 
   it("une ligne d'éditeur (ancre) ne demande pas la création", async () => {
-    await windows.open({ id: "encoding-presets", anchor: "Format de sortie", editor: true });
+    await windows.open({ id: "encoding-preset-editor", anchor: "Format de sortie", editor: true });
     expect(presetsEditorRequest).toMatchObject({ pending: true, create: false });
   });
 });
@@ -134,6 +149,14 @@ describe("câblage (sources)", () => {
     expect(eff).toContain("presetsEditorRequest.create");
     expect(eff).toMatch(/if \(create\) startNew\(\)/);
     expect(eff).not.toContain("activePresetId");
+  });
+
+  it("la liste des presets n'embarque ni éditeur ni attribution automatique : « Créer » / « Modifier » ouvrent la fenêtre de l'éditeur", () => {
+    const win = code(src("/ui/windows/EncodingPresetsWindow.svelte"));
+    expect(win).toContain("<PresetsList");
+    expect(win).not.toMatch(/PresetsTab|AutoAssignment/);
+    expect(win).toContain("openPresetEditor(windows, requestNewPreset)");
+    expect(win).toContain("requestEditPreset(p.id)");
   });
 
   it("lot 1 intact : « Liste des presets… » et la liste ne sont pas modifiées", () => {

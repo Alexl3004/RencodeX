@@ -23,11 +23,11 @@ function source(...files: string[]): string {
 }
 
 const ENCODING_SOURCES: Record<string, string> = {
-  "encoding-presets": source(
+  "encoding-presets": source("PresetsList.svelte"),   // liste compacte : onglets « Modifications » / « Comparaison » (légendes des tableaux)
+  "encoding-auto-assign": source("AutoAssignment.svelte", "AutoPresetRules.svelte", "ContentKindProfiles.svelte"),
+  "encoding-preset-editor": source(
     "PresetsTab.svelte", "PresetContainer.svelte", "PresetTracks.svelte", "PresetLanguages.svelte",
     "PresetDefaultAudio.svelte", "PresetDefaultSubs.svelte", "PresetSubtitles.svelte",
-    "AutoAssignment.svelte", "AutoPresetRules.svelte", "ContentKindProfiles.svelte",
-    "PresetsList.svelte",   // liste compacte (lot 3) : onglets « Modifications » / « Comparaison » (légendes des tableaux)
   ),
   "encoding-audio": source("AudioTab.svelte"),
   "encoding-verify": source("VerifyTab.svelte"),
@@ -66,7 +66,7 @@ describe("index de recherche — aucune ancre orpheline", () => {
   it("Pistes et Sous-titres : entrées marquées éditeur (ouvert avant le scroll)", () => {
     const inEditor = ENCODING_INDEX.filter((e) => /^Préréglages d'encodage › (Pistes|Sous-titres|Conteneur)/.test(e.section));
     expect(inEditor.length).toBeGreaterThan(0);
-    expect(inEditor.every((e) => e.window === "encoding-presets" && e.editor === true)).toBe(true);
+    expect(inEditor.every((e) => e.window === "encoding-preset-editor" && e.editor === true)).toBe(true);
   });
 
   it("anciens libellés conservés en mots-clés", () => {

@@ -22,7 +22,7 @@
 import { NAV_ALLOWED } from "./navModel";
 
 export const WINDOW_IDS = [
-  "encoding-presets", "encoding-audio", "encoding-verify",
+  "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
   "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths",
@@ -42,7 +42,7 @@ export interface WindowRequest {
   anchor?: string;
   /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`), seulement pour `settings-discord`. Inconnu → ignoré. */
   sub?: string;
-  /** La ligne vit dans l'éditeur de préréglage (`encoding-presets`) : il doit être ouvert avant le scroll. */
+  /** La ligne vit dans l'éditeur de préréglage (`encoding-preset-editor`) : il doit être ouvert avant le scroll. */
   editor?: boolean;
 }
 
@@ -176,6 +176,8 @@ const HELP: Omit<WindowMeta, "title"> = { width: 640, height: 520, minWidth: 480
 // Titre = « Groupe › Section » (même fil d'Ariane que la palette). Dimensions inchangées par ce lot (à ajuster au 3/3).
 export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "encoding-presets":     { title: "Encodage › Liste des presets",     ...TOOL },
+  "encoding-preset-editor": { title: "Encodage › Créer / modifier un preset", ...TOOL },
+  "encoding-auto-assign": { title: "Encodage › Attribution automatique", ...TOOL },
   "encoding-audio":       { title: "Encodage › Règles audio",           ...TOOL },
   "encoding-verify":      { title: "Encodage › Vérification des encodages",    ...TOOL },
   "renaming-template":    { title: "Nommage › Modèle du nom",           ...TOOL },
@@ -210,7 +212,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
  *   - `tour`       : pas de fenêtre ; la visite guidée est un recouvrement (TourOverlay), lancé par le store.
  */
 export type WindowContentKey =
-  | "EncodingPresetsWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
+  | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow"
@@ -219,7 +221,8 @@ export type WindowContentKey =
   | "LogConsole" | "tour";
 
 export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
-  "encoding-presets": "EncodingPresetsWindow", "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow",
+  "encoding-presets": "EncodingPresetsWindow", "encoding-preset-editor": "EncodingPresetEditorWindow", "encoding-auto-assign": "EncodingAutoAssignWindow",
+  "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow",
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
@@ -243,8 +246,12 @@ export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> 
 
 export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
 
-/** Sous-menus d'un menu de la barre (seul « Presets », dans Encodage, existe pour l'instant). */
-export type SubmenuId = "presets";
+/**
+ * Sous-menus d'un menu de la barre. « presets » : sous-menu déroulant d'Encodage. « presets-actions » : fenêtres
+ * ouvertes par un élément dédié du menu (« Créer un preset… », « Attribution automatique… ») : référencées ici pour
+ * la palette et les tests, mais jamais listées comme entrées génériques.
+ */
+export type SubmenuId = "presets" | "presets-actions";
 
 export interface MenuEntry {
   label: string;
@@ -274,6 +281,8 @@ export const MENUS: readonly MenuDef[] = [
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
       item("Liste des presets…", "encoding-presets", "presets"),
+      item("Créer un preset…", "encoding-preset-editor", "presets-actions"),
+      item("Attribution automatique…", "encoding-auto-assign", "presets-actions"),
       item("Règles audio", "encoding-audio"),
       item("Vérification des encodages", "encoding-verify"),
     ],

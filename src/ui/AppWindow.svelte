@@ -37,6 +37,8 @@
   import RenamingTemplateWindow from "#components/windows/RenamingTemplateWindow.svelte";
   import RenamingLangtagsWindow from "#components/windows/RenamingLangtagsWindow.svelte";
   import RenamingFormatTeamWindow from "#components/windows/RenamingFormatTeamWindow.svelte";
+  import EncodingPresetEditorWindow from "#components/windows/EncodingPresetEditorWindow.svelte";
+  import EncodingAutoAssignWindow from "#components/windows/EncodingAutoAssignWindow.svelte";
   import RenamingExclusionsWindow from "#components/windows/RenamingExclusionsWindow.svelte";
   import RenamingPreviewWindow from "#components/windows/RenamingPreviewWindow.svelte";
   import StatsEncodingWindow from "#components/windows/StatsEncodingWindow.svelte";
@@ -57,7 +59,7 @@
 
   /** Composant de chaque clé de `WINDOWS_CONTENT` (« tour » : recouvrement, jamais monté ici). */
   const COMPONENTS: Record<Exclude<WindowContentKey, "tour">, Component<any>> = {
-    EncodingPresetsWindow, EncodingAudioWindow, EncodingVerifyWindow,
+    EncodingPresetsWindow, EncodingPresetEditorWindow, EncodingAutoAssignWindow, EncodingAudioWindow, EncodingVerifyWindow,
     RenamingTemplateWindow, RenamingLangtagsWindow, RenamingFormatTeamWindow, RenamingExclusionsWindow, RenamingPreviewWindow,
     StatsEncodingWindow, StatsExtractionWindow, StatsHistoryWindow, StatsFilesWindow,
     SettingsAppearanceWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsPathsWindow,

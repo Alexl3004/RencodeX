@@ -116,8 +116,8 @@ describe("windowsModel — fermeture", () => {
 
 describe("windowsModel — ids, métadonnées, contenu", () => {
   it("24 ids uniques, un par section", () => {
-    expect(WINDOW_IDS).toHaveLength(24);
-    expect(new Set(WINDOW_IDS).size).toBe(24);
+    expect(WINDOW_IDS).toHaveLength(26);
+    expect(new Set(WINDOW_IDS).size).toBe(26);
   });
 
   it("isWindowId", () => {
@@ -201,7 +201,7 @@ describe("windowsModel — menus", () => {
 
   it("ordre et libellés des menus d'outils", () => {
     const labels = (id: string) => MENUS.find((m) => m.id === id)!.entries.map((e) => e.label);
-    expect(labels("encoding")).toEqual(["Liste des presets…", "Règles audio", "Vérification des encodages"]);
+    expect(labels("encoding")).toEqual(["Liste des presets…", "Créer un preset…", "Attribution automatique…", "Règles audio", "Vérification des encodages"]);
     expect(labels("renaming")).toEqual(["Modèle du nom", "Tags de langue", "Format, qualité et team", "Mots exclus du nom", "Aperçu des noms générés"]);
     expect(labels("stats")).toEqual(["Encodage", "Extraction", "Historique des encodages", "Historique par fichier"]);
     expect(labels("settings")).toEqual(["Apparence", "Notifications", "FFmpeg", "Dossiers et chemins", "Raccourcis", "Bot Discord", "Export et import", "Sauvegardes"]);

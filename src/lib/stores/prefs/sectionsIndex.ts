@@ -31,33 +31,38 @@ const ENCODING_RAW: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
   { window: "encoding-presets", label: "Presets modifiés",       section: P, anchor: "Modifications", keywords: "presets préréglages personnels intégrés modifiés liste tri nom date défaut" },
   { window: "encoding-presets", label: "Comparer deux presets",  section: P, anchor: "Comparaison", keywords: "presets préréglages comparer comparaison différences côte à côte" },
-  { window: "encoding-presets", label: "Créer un préréglage",    section: P, anchor: "Préréglages", keywords: "nouveau dupliquer supprimer éditeur nom" },
-  { window: "encoding-presets", label: "Mode vidéo du préréglage", section: P, anchor: "Mode vidéo", keywords: "encoder copier remux codec vidéo h265 hevc h264 avc nvenc réencodage" },
-  { window: "encoding-presets", label: "Codec vidéo (H.265 / H.264)", section: P, anchor: "Codec", keywords: "codec vidéo h265 hevc h264 avc hevc_nvenc h264_nvenc 8 bits 10 bits compatibilité" },
-  { window: "encoding-presets", label: "Préserver Dolby Vision",   section: P, anchor: "Dolby Vision", keywords: "dv hdr hdr10 métadonnées" },
-  { window: "encoding-presets", label: "Bitrate audio (réencodage)", section: P, keywords: "débit kbps aac" },
-  { window: "encoding-presets", label: "Qualité vidéo (CRF)",    section: P, anchor: "Qualité vidéo", keywords: "crf cq constant quality" },
-  { window: "encoding-presets", label: "Vitesse d'encodage",     section: P, keywords: "preset p1 p7 lent rapide nvenc" },
-  { window: "encoding-presets", label: "Quantification adaptative (AQ)", section: P, keywords: "aq spatiale temporelle force" },
-  { window: "encoding-presets", label: "Multipass",              section: P, keywords: "deux passes qualité" },
-  { window: "encoding-presets", label: "Options avancées",       section: P, keywords: "renommage en masse nommage mémoriser" },
+  { window: "encoding-preset-editor", editor: true, label: "Créer un préréglage",    section: P, anchor: "Nouveau préréglage", keywords: "nouveau dupliquer supprimer éditeur nom" },
+  { window: "encoding-preset-editor", editor: true, label: "Mode vidéo du préréglage", section: P, anchor: "Mode vidéo", keywords: "encoder copier remux codec vidéo h265 hevc h264 avc nvenc réencodage" },
+  { window: "encoding-preset-editor", editor: true, label: "Codec vidéo (H.265 / H.264)", section: P, anchor: "Codec", keywords: "codec vidéo h265 hevc h264 avc hevc_nvenc h264_nvenc 8 bits 10 bits compatibilité" },
+  { window: "encoding-preset-editor", editor: true, label: "Préserver Dolby Vision",   section: P, anchor: "Dolby Vision", keywords: "dv hdr hdr10 métadonnées" },
+  { window: "encoding-preset-editor", editor: true, label: "Bitrate audio (réencodage)", section: P, keywords: "débit kbps aac" },
+  { window: "encoding-preset-editor", editor: true, label: "Qualité vidéo (CRF)",    section: P, anchor: "Qualité vidéo", keywords: "crf cq constant quality" },
+  { window: "encoding-preset-editor", editor: true, label: "Vitesse d'encodage",     section: P, keywords: "preset p1 p7 lent rapide nvenc" },
+  { window: "encoding-preset-editor", editor: true, label: "Quantification adaptative (AQ)", section: P, keywords: "aq spatiale temporelle force" },
+  { window: "encoding-preset-editor", editor: true, label: "Multipass",              section: P, keywords: "deux passes qualité" },
+  { window: "encoding-preset-editor", editor: true, label: "Options avancées",       section: P, keywords: "renommage en masse nommage mémoriser" },
+
+  // ── Profil › Attribution automatique (fenêtre dédiée) ──────────────────
+  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Méthode d'attribution", keywords: "attribution automatique preset aucune type de contenu source film série animé" },
+  { window: "encoding-auto-assign", label: "Profils par type de contenu", section: "Attribution automatique", keywords: "attribution automatique film série animé preset par type" },
+  { window: "encoding-auto-assign", label: "Règles selon la source", section: "Attribution automatique", keywords: "attribution automatique résolution codec vidéo audio règles preset" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
   { window: "encoding-audio", label: "Préréglages audio",       section: "Règles audio", anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },
   { window: "encoding-audio", label: "Débit de réencodage",     section: "Règles audio", keywords: "bitrate kbps canaux" },
 
   // ── Profil › Préréglages › Conteneur (ex-onglet Conteneur) ─────────────
-  { window: "encoding-presets", editor: true, label: "Conteneur de sortie", section: PC, anchor: "Format de sortie", keywords: "conteneur onglet conteneur mkv mp4 matroska mpeg-4 format mémoriser" },
-  { window: "encoding-presets", editor: true, label: "Titre du fichier", section: PC, anchor: "Titre du fichier", keywords: "conteneur titre title métadonnées metadata nom nettoyé vider conserver supprimer" },
-  { window: "encoding-presets", editor: true, label: "Mention de l'encodeur", section: PC, anchor: "Mention de l'encodeur", keywords: "conteneur encodeur encoder lavf lavc ffmpeg rencodex bitexact version tag métadonnées" },
-  { window: "encoding-presets", editor: true, label: "Titres des pistes, chapitres, tags et pièces jointes", section: PC, anchor: "Métadonnées de sortie", keywords: "conteneur titres pistes chapitres tags globaux pièces jointes polices jaquette métadonnées" },
+  { window: "encoding-preset-editor", editor: true, label: "Conteneur de sortie", section: PC, anchor: "Format de sortie", keywords: "conteneur onglet conteneur mkv mp4 matroska mpeg-4 format mémoriser" },
+  { window: "encoding-preset-editor", editor: true, label: "Titre du fichier", section: PC, anchor: "Titre du fichier", keywords: "conteneur titre title métadonnées metadata nom nettoyé vider conserver supprimer" },
+  { window: "encoding-preset-editor", editor: true, label: "Mention de l'encodeur", section: PC, anchor: "Mention de l'encodeur", keywords: "conteneur encodeur encoder lavf lavc ffmpeg rencodex bitexact version tag métadonnées" },
+  { window: "encoding-preset-editor", editor: true, label: "Titres des pistes, chapitres, tags et pièces jointes", section: PC, anchor: "Métadonnées de sortie", keywords: "conteneur titres pistes chapitres tags globaux pièces jointes polices jaquette métadonnées" },
 
   // ── Préréglages › Sous-titres (ex-onglet Sous-titres) — réglages globaux ──────────
-  { window: "encoding-presets", editor: true, label: "Règles par codec source (sous-titres)", section: PS, anchor: "Règles par codec source", keywords: "onglet sous-titres srt ass pgs vobsub copie conversion image texte mov_text" },
-  { window: "encoding-presets", editor: true, label: "Extraction des sous-titres", section: PS, anchor: "Extraction des sous-titres", keywords: "onglet sous-titres extraire exporter" },
-  { window: "encoding-presets", editor: true, label: "Format des sous-titres extraits", section: PS, anchor: "Format des sous-titres extraits", keywords: "onglet sous-titres srt ass vtt extension format de sortie" },
-  { window: "encoding-presets", editor: true, label: "Nommage des sous-titres", section: PS, anchor: "Nommage des sous-titres", keywords: "onglet sous-titres nom fichier langue" },
-  { window: "encoding-presets", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
+  { window: "encoding-preset-editor", editor: true, label: "Règles par codec source (sous-titres)", section: PS, anchor: "Règles par codec source", keywords: "onglet sous-titres srt ass pgs vobsub copie conversion image texte mov_text" },
+  { window: "encoding-preset-editor", editor: true, label: "Extraction des sous-titres", section: PS, anchor: "Extraction des sous-titres", keywords: "onglet sous-titres extraire exporter" },
+  { window: "encoding-preset-editor", editor: true, label: "Format des sous-titres extraits", section: PS, anchor: "Format des sous-titres extraits", keywords: "onglet sous-titres srt ass vtt extension format de sortie" },
+  { window: "encoding-preset-editor", editor: true, label: "Nommage des sous-titres", section: PS, anchor: "Nommage des sous-titres", keywords: "onglet sous-titres nom fichier langue" },
+  { window: "encoding-preset-editor", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
 
   // ── Contrôle › Vérification ────────────────────────────────────────────
   { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: "Vérification des encodages", anchor: "Vérifier chaque fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage codec hevc main10 résolution fps hdr langues pistes défaut titres chapitres débit bitrate" },
@@ -66,13 +71,13 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-verify", label: "Tolérance sur la durée", section: "Vérification des encodages", anchor: "Tolérance sur la durée", keywords: "durée écart secondes pourcentage source sortie tronqué" },
 
   // ── Préréglages › Pistes (ex-onglet Pistes) ───────────────────────────────────
-  { window: "encoding-presets", editor: true, label: "Mémoriser les pistes avec le préréglage", section: PT, anchor: "Mémoriser avec ce préréglage", keywords: "onglet pistes langues audio sous-titres par défaut embarquer global" },
-  { window: "encoding-presets", editor: true, label: "Langues sélectionnées", section: `${PT} › Langues conservées`, anchor: "Langues conservées", keywords: "onglet pistes langues audio sous-titres priorité ordre conserver fre eng jpn" },
-  { window: "encoding-presets", editor: true, label: "Piste audio par défaut", section: `${PT} › Audio par défaut`, anchor: "Audio par défaut", keywords: "onglet pistes lue d'office disposition flag" },
-  { window: "encoding-presets", editor: true, label: "Règles de la piste audio par défaut", section: `${PT} › Audio par défaut`, anchor: "Règles de la piste audio par défaut", keywords: "onglet pistes conditions type contenu langue réordonner" },
-  { window: "encoding-presets", editor: true, label: "Aperçu en direct (audio par défaut)", section: `${PT} › Audio par défaut`, anchor: "Aperçu en direct", keywords: "onglet pistes simulation pistes" },
-  { window: "encoding-presets", editor: true, label: "Si aucune règle ne désigne de piste", section: `${PT} › Audio par défaut`, anchor: "Si aucune règle ne désigne de piste", keywords: "onglet pistes comportement repli source" },
-  { window: "encoding-presets", editor: true, label: "Sous-titres par défaut", section: `${PT} › Sous-titres par défaut`, anchor: "Sous-titres par défaut", keywords: "onglet pistes forcés piste affichée d'office aucun" },
+  { window: "encoding-preset-editor", editor: true, label: "Mémoriser les pistes avec le préréglage", section: PT, anchor: "Mémoriser avec ce préréglage", keywords: "onglet pistes langues audio sous-titres par défaut embarquer global" },
+  { window: "encoding-preset-editor", editor: true, label: "Langues sélectionnées", section: `${PT} › Langues conservées`, anchor: "Langues conservées", keywords: "onglet pistes langues audio sous-titres priorité ordre conserver fre eng jpn" },
+  { window: "encoding-preset-editor", editor: true, label: "Piste audio par défaut", section: `${PT} › Audio par défaut`, anchor: "Audio par défaut", keywords: "onglet pistes lue d'office disposition flag" },
+  { window: "encoding-preset-editor", editor: true, label: "Règles de la piste audio par défaut", section: `${PT} › Audio par défaut`, anchor: "Règles de la piste audio par défaut", keywords: "onglet pistes conditions type contenu langue réordonner" },
+  { window: "encoding-preset-editor", editor: true, label: "Aperçu en direct (audio par défaut)", section: `${PT} › Audio par défaut`, anchor: "Aperçu en direct", keywords: "onglet pistes simulation pistes" },
+  { window: "encoding-preset-editor", editor: true, label: "Si aucune règle ne désigne de piste", section: `${PT} › Audio par défaut`, anchor: "Si aucune règle ne désigne de piste", keywords: "onglet pistes comportement repli source" },
+  { window: "encoding-preset-editor", editor: true, label: "Sous-titres par défaut", section: `${PT} › Sous-titres par défaut`, anchor: "Sous-titres par défaut", keywords: "onglet pistes forcés piste affichée d'office aucun" },
 ];
 
 export const ENCODING_INDEX: readonly EncodingEntry[] = ENCODING_RAW;

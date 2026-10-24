@@ -28,8 +28,6 @@
   import VerifyReportModal from "#components/modals/VerifyReportModal.svelte";
   import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
-  import AutoAssignmentModal from "#components/modals/AutoAssignmentModal.svelte";
-  import { autoAssignUi } from "#lib/stores/app/autoAssignUi.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
@@ -161,9 +159,6 @@
 <OnboardingModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
-{/if}
-{#if autoAssignUi.opened}
-  <AutoAssignmentModal onclose={() => autoAssignUi.close()} />
 {/if}
 {#if verifyReportUi.path && encoder.files.find((f) => f.path === verifyReportUi.path)?.result?.verify}
   <VerifyReportModal path={verifyReportUi.path} onclose={() => verifyReportUi.close()} />

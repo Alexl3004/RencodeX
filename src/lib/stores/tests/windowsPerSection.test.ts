@@ -19,7 +19,7 @@ const src = (suffix: string): string => {
 const code = (s: string) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 const EXPECTED_IDS = [
-  "encoding-presets", "encoding-audio", "encoding-verify",
+  "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
   "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths",
@@ -29,7 +29,7 @@ const EXPECTED_IDS = [
 ];
 
 describe("WindowId — un par section", () => {
-  it("les 24 ids de la spec, ni plus ni moins", () => {
+  it("les 26 ids de la spec, ni plus ni moins", () => {
     expect([...WINDOW_IDS].sort()).toEqual([...EXPECTED_IDS].sort());
   });
 

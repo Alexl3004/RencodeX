@@ -23,7 +23,9 @@ const WRAPPED = WINDOW_IDS.filter((id) => id !== "logs" && !isOverlayWindow(id))
 
 /** Section(s) rendue(s) par chaque wrapper, selon la spec du lot 2/3 (nom du composant → fichier sous src/ui). */
 const SECTIONS: Record<string, Record<string, string>> = {
-  "encoding-presets": { PresetsTab: "encoding/PresetsTab" },
+  "encoding-presets": { PresetsList: "encoding/PresetsList" },
+  "encoding-preset-editor": { PresetsTab: "encoding/PresetsTab" },
+  "encoding-auto-assign": { AutoAssignment: "encoding/AutoAssignment" },
   "encoding-audio": { AudioTab: "encoding/AudioTab" },
   "encoding-verify": { VerifyTab: "encoding/VerifyTab" },
   "renaming-template": { TemplateEditor: "renaming/TemplateEditor" },
@@ -136,9 +138,9 @@ describe("aucun wrapper ne rend de sidebar ni de navigation maison", () => {
   const FORBIDDEN =
     /<aside|class="sidebar|sidebarCollapsed|SidebarToggle|sidebar\.svelte|nav-item|nav-group-label|activeSection|activeTab|SettingsSearch|navMemory\.(encoding|renaming|dashboard|settings)\b|SECTION_TAB/;
 
-  it("la couche fenêtres existe (22 wrappers + 3 aides)", () => {
-    expect(wrapperFiles).toHaveLength(22);
-    expect(FILES).toHaveLength(25);
+  it("la couche fenêtres existe (24 wrappers + 3 aides)", () => {
+    expect(wrapperFiles).toHaveLength(24);
+    expect(FILES).toHaveLength(27);
   });
 
   it.each(FILES.map((p) => p.replace(/^.*\/src/, "")))("%s : ni barre latérale, ni navigation maison, ni ancien SettingsSearch", (p) => {

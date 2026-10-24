@@ -26,7 +26,7 @@ function walkTo(n: number): WizardState {
 }
 
 beforeEach(() => {
-  windows.unregisterGuard("encoding-presets");
+  windows.unregisterGuard("encoding-preset-editor");
   windows.close();
 });
 
@@ -199,25 +199,25 @@ describe("garde d'abandon", () => {
   });
 
   it("fermeture de la fenêtre Préréglages : refus → elle reste ouverte ; acceptation → elle se ferme", async () => {
-    windows.open({ id: "encoding-presets" });
+    windows.open({ id: "encoding-preset-editor" });
     let answer = false;
     const confirm = vi.fn(async () => answer);
     const guard = () => canAbandon(true, walkTo(2), OK, confirm);
-    windows.registerGuard("encoding-presets", guard);
+    windows.registerGuard("encoding-preset-editor", guard);
 
-    expect(await windows.requestClose("encoding-presets")).toBe(false);
-    expect(windows.isOpen("encoding-presets")).toBe(true);
+    expect(await windows.requestClose("encoding-preset-editor")).toBe(false);
+    expect(windows.isOpen("encoding-preset-editor")).toBe(true);
 
     answer = true;
-    expect(await windows.requestClose("encoding-presets")).toBe(true);
+    expect(await windows.requestClose("encoding-preset-editor")).toBe(true);
     expect(windows.anyOpen).toBe(false);
     expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it("PresetsTab enregistre la garde sur la fenêtre Préréglages et pose la question « Abandonner la création ? »", () => {
     const tab = code(src("encoding/PresetsTab.svelte"));
-    expect(tab).toMatch(/windows\.registerGuard\("encoding-presets", mayAbandon\)/);
-    expect(tab).toMatch(/windows\.unregisterGuard\("encoding-presets", mayAbandon\)/);
+    expect(tab).toMatch(/windows\.registerGuard\("encoding-preset-editor", mayAbandon\)/);
+    expect(tab).toMatch(/windows\.unregisterGuard\("encoding-preset-editor", mayAbandon\)/);
     expect(tab).toContain('title: "Abandonner la création ?"');
     expect(tab).toMatch(/if \(!\(await mayAbandon\(\)\)\) return;/); // « Créer un preset… » ne jette pas un assistant entamé sans demander
   });

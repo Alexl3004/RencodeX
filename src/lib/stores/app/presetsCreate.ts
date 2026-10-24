@@ -17,24 +17,41 @@ export interface WindowsPort {
   open(req: WindowRequest): Promise<boolean>;
 }
 
+/** Fenêtre « Liste des presets » (liste + comparaison, rien d'autre). */
 export const PRESETS_WINDOW: WindowId = "encoding-presets";
+/** Fenêtre de l'éditeur : « Créer un preset… » (assistant) et « Modifier » (éditeur classique). */
+export const PRESET_EDITOR_WINDOW: WindowId = "encoding-preset-editor";
+/** Fenêtre des réglages d'« Attribution automatique ». */
+export const AUTO_ASSIGN_WINDOW: WindowId = "encoding-auto-assign";
 
-/** `true` si la section est ouverte et la création demandée. */
-export async function openPresetCreator(win: WindowsPort, requestNew: () => void): Promise<boolean> {
+/** Ferme une AUTRE fenêtre ouverte (garde consultée) ; `false` si elle refuse. */
+async function closeOther(win: WindowsPort, id: WindowId): Promise<boolean> {
   const cur = win.current;
-  if (cur && cur.id !== PRESETS_WINDOW && !(await win.requestClose())) return false;
-  if (!(await win.open({ id: PRESETS_WINDOW }))) return false;
-  requestNew();
-  return true;
+  return !(cur && cur.id !== id && !(await win.requestClose()));
 }
 
 /**
- * « Attribution automatique › Configurer… » : ouvre Préréglages (encoding-presets) sur la section `anchor`.
- * Même protocole que `openPresetCreator` : une AUTRE fenêtre ouverte est fermée par `requestClose` (garde consultée,
- * refus → rien ne change), puis `open` affiche la section et la positionne sur l'ancre. `true` si la section est ouverte.
+ * Ouvre l'éditeur de préréglage, puis pose la demande (`request`) — seulement une fois la fenêtre ouverte : une
+ * ouverture refusée ne laisse aucun drapeau (sinon la prochaine ouverture de l'éditeur s'ouvrirait en création).
+ * Si l'éditeur est déjà affiché on ne le ferme pas (pas de remontage) : l'éditeur monté consomme la demande.
+ * `true` si la fenêtre est ouverte et la demande posée.
  */
-export async function openPresetsSection(win: WindowsPort, anchor: string): Promise<boolean> {
-  const cur = win.current;
-  if (cur && cur.id !== PRESETS_WINDOW && !(await win.requestClose())) return false;
-  return win.open({ id: PRESETS_WINDOW, anchor });
+export async function openPresetEditor(win: WindowsPort, request: () => void): Promise<boolean> {
+  if (!(await closeOther(win, PRESET_EDITOR_WINDOW))) return false;
+  if (!(await win.open({ id: PRESET_EDITOR_WINDOW }))) return false;
+  request();
+  return true;
+}
+
+/** « Créer un preset… » : éditeur en création. */
+export const openPresetCreator = openPresetEditor;
+
+/**
+ * « Attribution automatique » (et « Configurer… ») : ouvre SA fenêtre de réglages, sur la section `anchor` si fournie.
+ * Même protocole : une AUTRE fenêtre ouverte est fermée par `requestClose` (refus → rien ne change).
+ * `true` si la fenêtre est ouverte.
+ */
+export async function openPresetsSection(win: WindowsPort, anchor?: string): Promise<boolean> {
+  if (!(await closeOther(win, AUTO_ASSIGN_WINDOW))) return false;
+  return win.open(anchor ? { id: AUTO_ASSIGN_WINDOW, anchor } : { id: AUTO_ASSIGN_WINDOW });
 }

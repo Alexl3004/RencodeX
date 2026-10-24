@@ -4,7 +4,7 @@
   import { PRESET_EDITOR_TABS } from "#lib/ui/windowTabs";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { revealElement } from "#lib/searchHighlight";
-  import { presetsAutoRequest, presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
+  import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
   import PresetWizard from "./PresetWizard.svelte";
@@ -17,10 +17,8 @@
   import PresetSubtitles from "./PresetSubtitles.svelte";
   import PresetDefaultAudio from "./PresetDefaultAudio.svelte";
   import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "#lib/stores/types";
-  import { ArrowLeft, Check, X } from "@lucide/svelte";
+  import { Check, X } from "@lucide/svelte";
   import { PRESET_ICONS } from "#lib/stores/encoding/presetIcons";
-  import PresetsList from "./PresetsList.svelte";
-  import AutoAssignment from "./AutoAssignment.svelte";
   import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "#lib/stores/encoding/crfScale";
   import { hasMetadataSettings } from "#lib/stores/encoding/outputMetadata";
 
@@ -86,8 +84,10 @@
   });
 
   // ── État local de l'éditeur ──────────────────────────────────────────────
-  // L'éditeur est ouvert d'office si les réglages sont déjà personnalisés.
-  let editorOpen = $state(encoder.activePresetId === null);
+  // Cette fenêtre ne montre que l'éditeur : il est toujours ouvert (création par défaut, ou modification d'un preset).
+  let editorOpen = $state(true);
+  /** `true` dès que `beginNew` / `beginEdit` ont initialisé l'éditeur (une demande ultérieure ne l'écrase pas). */
+  let started = false;
   let editTargetId = $state<string | null>(null); // préréglage en cours de modification
   let nameInput = $state("");
   let iconInput = $state<string | null>(null); // icône choisie dans l'éditeur (null = aucune)
@@ -147,8 +147,8 @@
 
   // Fermer la fenêtre (×, Échap, menus) = abandonner : la garde est consultée AVANT la fermeture ; refus → on reste.
   onMount(() => {
-    windows.registerGuard("encoding-presets", mayAbandon);
-    return () => windows.unregisterGuard("encoding-presets", mayAbandon);
+    windows.registerGuard("encoding-preset-editor", mayAbandon);
+    return () => windows.unregisterGuard("encoding-preset-editor", mayAbandon);
   });
 
   // ── Audio du préréglage (édité directement ici, synchronisé avec l'onglet Audio) ──
@@ -179,39 +179,33 @@
 
   /** Ouvre l'éditeur à la demande d'une recherche (groupes Audio / Conteneur) : sans changer le préréglage actif. */
   function openEditorForCurrent() {
-    if (editorOpen) return;
+    if (started) return; // éditeur déjà initialisé (création ou modification en cours)
     const current = activeId ? allPresetsFlat.find((p) => p.id === activeId) : undefined;
     if (current) beginEdit(current);
     else beginNew();
   }
 
-  // Vue « Attribution automatique » (lot 4) : remplace la liste comme le fait l'éditeur (pas un onglet de plus).
-  let autoOpen = $state(false);
-
-  $effect(() => {
-    if (!presetsAutoRequest.pending) return;
-    presetsAutoRequest.pending = false;
-    void showAuto();
-  });
-
-  /** Affiche la vue d'attribution ; un assistant de création entamé demande confirmation (même garde que la fermeture). */
-  async function showAuto() {
-    if (!(await mayAbandon())) return;
-    editorOpen = false;
-    editTargetId = null;
-    nameInput = "";
-    wiz = initialWizard();
-    autoOpen = true;
-  }
-
+  let requested = false; // une demande a été traitée au montage : pas d'assistant par défaut en plus
   $effect(() => {
     if (!presetsEditorRequest.pending) return;
-    const create = presetsEditorRequest.create;
+    const { create, editId } = presetsEditorRequest;
+    requested = true;
     presetsEditorRequest.pending = false;
     presetsEditorRequest.create = false;
+    presetsEditorRequest.editId = null;
     // Création demandée (menu Presets) : nouvel éditeur vide, indépendamment de activePresetId.
     if (create) startNew();
+    // Modification demandée (« Modifier » de la liste) : l'éditeur classique sur ce preset.
+    else if (editId) {
+      const target = allPresetsFlat.find((p) => p.id === editId);
+      if (target) startEdit(target); else startNew();
+    }
     else openEditorForCurrent();
+  });
+
+  // Ouverture sans demande (palette, raccourci) : assistant de création. Une demande en attente est traitée par l'effet ci-dessus.
+  onMount(() => {
+    if (!started && !requested && !presetsEditorRequest.pending) beginNew();
   });
 
   /** Ouvre l'assistant de création à partir des réglages actuels (confirmation si un assistant entamé serait écrasé). */
@@ -222,6 +216,7 @@
   }
 
   function beginNew() {
+    started = true;
     if (activeId !== null) encoder.markCustom();
     editTargetId = null;
     nameInput = "";
@@ -233,7 +228,6 @@
     includeNaming = false;
     edTab = "general";
     wiz = initialWizard();
-    autoOpen = false;
     editorOpen = true;
   }
 
@@ -244,6 +238,7 @@
   }
 
   function beginEdit(p: EncodePreset) {
+    started = true;
     encoder.applyPreset(p.id);
     editTargetId = p.id;
     nameInput = p.label;
@@ -254,7 +249,6 @@
     includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
     edTab = "general";
-    autoOpen = false;
     editorOpen = true;
   }
 
@@ -265,6 +259,7 @@
     editorOpen = false;
     editTargetId = null;
     nameInput = "";
+    windows.close("encoding-preset-editor");
   }
 
   function currentExtraOpts() {
@@ -282,6 +277,7 @@
     editTargetId = null;
     nameInput = "";
     wiz = initialWizard();
+    windows.close("encoding-preset-editor");
   }
 
   function saveChanges() {
@@ -292,6 +288,7 @@
     editorOpen = false;
     editTargetId = null;
     nameInput = "";
+    windows.close("encoding-preset-editor");
   }
 
   function removePreset(id: string) {
@@ -574,44 +571,34 @@
   {/if}
 {/snippet}
 
-<SettingPage title="Préréglages" description="Réglages d'encodage prêts à l'emploi : choisissez-en un, ou créez les vôtres.">
-  {#if autoOpen && !editorOpen}
-    <div class="auto-view">
-      <div><Button variant="ghost" size="sm" onclick={() => (autoOpen = false)}><ArrowLeft size={13} /> Liste des presets</Button></div>
-      <AutoAssignment />
-    </div>
-  {:else if editorOpen}
-    <div class="editor" bind:this={editorEl}>
-      {#if wizardActive}
-        <!-- Création : assistant par étapes, sans « Annuler » (fermer la fenêtre abandonne, avec confirmation). -->
-        <PresetWizard
-          wizard={wiz}
-          ctx={wizCtx}
-          onprev={wizPrev}
-          onnext={wizNext}
-          ongoto={wizGoto}
-          oncreate={saveAsNew}
-          body={wizBody}
-        />
-      {:else}
-        <!-- Modification d'un préréglage existant : éditeur classique, inchangé. -->
-        <TabView label="Sections de l'éditeur de préréglage" tabs={edTabs} bind:active={edTab} />
-        <div class="editor-actions">
-          <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
-          <div class="spacer"></div>
-          <Button disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
-          <Button variant="primary" disabled={!canSave} onclick={saveChanges}>
-            <Check size={13} /> Enregistrer les modifications
-          </Button>
-        </div>
-      {/if}
-    </div>
-  {:else}
-    <PresetsList onedit={startEdit} oncreate={startNew} />
-  {/if}
+<SettingPage title="Créer / modifier un preset" description="Réglages d'encodage prêts à l'emploi : l'assistant crée un nouveau preset, l'éditeur modifie un preset existant.">
+  <div class="editor" bind:this={editorEl}>
+    {#if wizardActive}
+      <!-- Création : assistant par étapes, sans « Annuler » (fermer la fenêtre abandonne, avec confirmation). -->
+      <PresetWizard
+        wizard={wiz}
+        ctx={wizCtx}
+        onprev={wizPrev}
+        onnext={wizNext}
+        ongoto={wizGoto}
+        oncreate={saveAsNew}
+        body={wizBody}
+      />
+    {:else}
+      <!-- Modification d'un préréglage existant : éditeur classique, inchangé. -->
+      <TabView label="Sections de l'éditeur de préréglage" tabs={edTabs} bind:active={edTab} />
+      <div class="editor-actions">
+        <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
+        <div class="spacer"></div>
+        <Button disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
+        <Button variant="primary" disabled={!canSave} onclick={saveChanges}>
+          <Check size={13} /> Enregistrer les modifications
+        </Button>
+      </div>
+    {/if}
+  </div>
 </SettingPage>
 <style>
-  .auto-view { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
   .editor { display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
   /* ── Éditeur ────────────────────────────────────────────────────────────── */
   .icon-grid { display: flex; flex-wrap: wrap; gap: 4px; }

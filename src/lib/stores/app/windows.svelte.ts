@@ -18,8 +18,7 @@
 // `help-tour` n'est pas une fenêtre : `open` ferme la fenêtre courante (garde consultée) puis lance la visite.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { requestPresetsAuto, requestPresetsEditor } from "./presetsEditor.svelte";
-import { isAutoViewAnchor } from "./autoAssignModalModel";
+import { requestPresetsEditor } from "./presetsEditor.svelte";
 import { tour } from "./tour.svelte";
 import {
   INITIAL_WINDOWS_STATE, anyOpen, closeWindow, createGuardRegistry, discardsCurrent, isBlockedBy, isOpen,
@@ -80,10 +79,8 @@ function createWindows() {
     const reopened = state.current?.id === req.id;
     const next = openWindow(state, req, shownSub);
     if (next !== state) state = next;
-    // L'éditeur de préréglage est ouvert par la section Préréglages (montée ou non au moment de l'appel).
-    if (req.editor && req.id === "encoding-presets") requestPresetsEditor();
-    // Attribution automatique : « Configurer… » (menu) et la modale visent une section de la vue dédiée, pas la liste.
-    else if (req.id === "encoding-presets" && isAutoViewAnchor(req.anchor)) requestPresetsAuto();
+    // L'éditeur de préréglage est ouvert par sa fenêtre (montée ou non au moment de l'appel).
+    if (req.editor && req.id === "encoding-preset-editor") requestPresetsEditor();
     // Navigation explicite (ancre, sous-onglet) ou fenêtre déjà affichée que l'on redemande : elle se positionne
     // (ancre, ou haut de la fenêtre), même si l'état est inchangé.
     if (resolveAnchor(req) !== undefined || resolveSub(req.id, req.sub) !== undefined || reopened) {

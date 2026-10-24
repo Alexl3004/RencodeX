@@ -48,7 +48,7 @@ describe("paletteModel — recherche", () => {
 
   it("un réglage de l'éditeur de préréglage porte `editor`", () => {
     const e = searchNav("conteneur de sortie").find((x) => x.label === "Conteneur de sortie");
-    expect(t(e)).toEqual({ id: "encoding-presets", anchor: "Format de sortie", editor: true });
+    expect(t(e)).toEqual({ id: "encoding-preset-editor", anchor: "Format de sortie", editor: true });
   });
 
   it("le fil d'Ariane suit les menus : sans les groupes de la barre latérale", () => {
@@ -88,11 +88,11 @@ describe("paletteModel — anciens libellés conservés (mots-clés)", () => {
     ["tags", "renaming-template"],
     ["team", "renaming-format-team"],
     ["groupe", "renaming-format-team"],
-    ["conteneur", "encoding-presets"],
+    ["conteneur", "encoding-preset-editor"],
     ["audio", "encoding-audio"],
-    ["pistes", "encoding-presets"],
-    ["sous-titres", "encoding-presets"],
-    ["sous titres", "encoding-presets"],
+    ["pistes", "encoding-preset-editor"],
+    ["sous-titres", "encoding-preset-editor"],
+    ["sous titres", "encoding-preset-editor"],
     ["langues", "renaming-langtags"],
     ["a propos", "help-about"],
     ["à propos", "help-about"],
@@ -183,13 +183,13 @@ describe("paletteModel — destinations = une par section (WindowId)", () => {
     }
   });
 
-  it("`editor` n'apparaît que sur encoding-presets", () => {
-    for (const e of entries.filter((x) => x.target.editor)) expect(e.target.id, e.breadcrumb).toBe("encoding-presets");
+  it("`editor` n'apparaît que sur encoding-preset-editor", () => {
+    for (const e of entries.filter((x) => x.target.editor)) expect(e.target.id, e.breadcrumb).toBe("encoding-preset-editor");
   });
 
   it("les 3 index sont repris en entier, chaque ligne sur la fenêtre de SA section, avec l'ancre de goToEntry (anchor ?? label)", () => {
     const withAnchor = (ids: readonly string[]) => entries.filter((e) => ids.includes(e.target.id) && e.target.anchor !== undefined);
-    expect(withAnchor(["encoding-presets", "encoding-audio", "encoding-verify"]).length).toBe(ENCODING_INDEX.length);
+    expect(withAnchor(["encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify"]).length).toBe(ENCODING_INDEX.length);
     expect(withAnchor(["renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview"]).length).toBe(RENAMING_INDEX.length);
     const settingsIds = WINDOW_IDS.filter((i) => i.startsWith("settings-"));
     expect(withAnchor(settingsIds).length).toBe(SETTINGS_INDEX.length + 0);

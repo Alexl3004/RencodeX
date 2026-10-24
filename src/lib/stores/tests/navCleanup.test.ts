@@ -67,7 +67,7 @@ describe("lot 7 — menus alignés sur la cible (récap §2)", () => {
   const labels = (id: string) => MENUS.find((m) => m.id === id)!.entries.map((e) => e.label);
 
   it("Encodage · Nommage · Statistiques · Paramètres · Aide : libellés et ordre cibles", () => {
-    expect(labels("encoding")).toEqual(["Liste des presets…", "Règles audio", "Vérification des encodages"]);
+    expect(labels("encoding")).toEqual(["Liste des presets…", "Créer un preset…", "Attribution automatique…", "Règles audio", "Vérification des encodages"]);
     expect(labels("renaming")).toEqual(["Modèle du nom", "Tags de langue", "Format, qualité et team", "Mots exclus du nom", "Aperçu des noms générés"]);
     expect(labels("stats")).toEqual(["Encodage", "Extraction", "Historique des encodages", "Historique par fichier"]);
     expect(labels("settings")).toEqual(["Apparence", "Notifications", "FFmpeg", "Dossiers et chemins", "Raccourcis", "Bot Discord", "Export et import", "Sauvegardes"]);

@@ -7,7 +7,7 @@ import {
   buildAutoAssignMenu,
   type AssignMode,
 } from "../app/presetsMenuModel";
-import { openPresetsSection, PRESETS_WINDOW, type WindowsPort } from "../app/presetsCreate";
+import { openPresetsSection, AUTO_ASSIGN_WINDOW, type WindowsPort } from "../app/presetsCreate";
 import { INITIAL_WINDOWS_STATE, openWindow, type WindowId, type WindowRequest } from "../app/windowsModel";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) }));
@@ -81,17 +81,17 @@ describe("openPresetsSection — lien vers la bonne section", () => {
     return { p, calls };
   }
 
-  it.each(MODES.filter((m) => m !== "none") as ("profiles" | "rules")[])("mode %s : ouvre encoding-presets sur l'ancre du mode", async (mode) => {
+  it.each(MODES.filter((m) => m !== "none") as ("profiles" | "rules")[])("mode %s : ouvre encoding-auto-assign sur l'ancre du mode", async (mode) => {
     const { p } = port(null);
     const cfg = buildAutoAssignMenu(mode).configure!;
     expect(await openPresetsSection(p, cfg.anchor)).toBe(true);
-    expect(p.open).toHaveBeenCalledWith({ id: PRESETS_WINDOW, anchor: AUTO_ASSIGN_ANCHORS[mode] });
+    expect(p.open).toHaveBeenCalledWith({ id: AUTO_ASSIGN_WINDOW, anchor: AUTO_ASSIGN_ANCHORS[mode] });
   });
 
   it("une AUTRE fenêtre ouverte est d'abord fermée (garde consultée), puis la section s'ouvre", async () => {
     const { p, calls } = port({ id: "encoding-audio" });
     expect(await openPresetsSection(p, AUTO_ASSIGN_ANCHORS.rules)).toBe(true);
-    expect(calls).toEqual(["close", "open:encoding-presets:Règles selon la source"]);
+    expect(calls).toEqual(["close", "open:encoding-auto-assign:Règles selon la source"]);
   });
 
   it("garde qui refuse la fermeture : rien n'est ouvert", async () => {
@@ -100,16 +100,16 @@ describe("openPresetsSection — lien vers la bonne section", () => {
     expect(p.open).not.toHaveBeenCalled();
   });
 
-  it("Préréglages déjà ouverte : pas de fermeture (pas de remontage), l'ancre est redemandée", async () => {
-    const { p } = port({ id: "encoding-presets" });
+  it("Attribution automatique déjà ouverte : pas de fermeture (pas de remontage), l'ancre est redemandée", async () => {
+    const { p } = port({ id: "encoding-auto-assign" });
     await openPresetsSection(p, AUTO_ASSIGN_ANCHORS.profiles);
     expect(p.requestClose).not.toHaveBeenCalled();
-    expect(p.open).toHaveBeenCalledWith({ id: "encoding-presets", anchor: "Profils par type de contenu" });
+    expect(p.open).toHaveBeenCalledWith({ id: "encoding-auto-assign", anchor: "Profils par type de contenu" });
   });
 
   it("modèle des fenêtres : l'ancre demandée est celle de l'état résultant", () => {
-    const s = openWindow(INITIAL_WINDOWS_STATE, { id: "encoding-presets", anchor: AUTO_ASSIGN_ANCHORS.rules });
-    expect(s.current).toMatchObject({ id: "encoding-presets", anchor: "Règles selon la source" });
+    const s = openWindow(INITIAL_WINDOWS_STATE, { id: "encoding-auto-assign", anchor: AUTO_ASSIGN_ANCHORS.rules });
+    expect(s.current).toMatchObject({ id: "encoding-auto-assign", anchor: "Règles selon la source" });
   });
 });
 
@@ -155,13 +155,15 @@ describe("encoder.setAssignMode — sélection + réapplication", () => {
 describe("MenuBar / Menu / MenuItem — câblage (sources)", () => {
   const bar = code(src("/ui/MenuBar.svelte"));
 
-  it("entrée « Attribution automatique ▸ » : après « Créer un preset… », avant « Liste des presets… »", () => {
-    const iCreate = bar.indexOf("onclick={createPreset}");
-    const iAuto = bar.indexOf('sub="auto-assign"');
-    const iList = bar.indexOf("{#each presetsSubEntries as entry (entry.windowId)}\n          <MenuItem");
-    expect(iCreate).toBeGreaterThan(-1);
-    expect(iCreate).toBeLessThan(iAuto);
-    expect(iAuto).toBeLessThan(iList);
+  it("entrée « Attribution automatique ▸ » : sous-menu de 1er niveau, après « Presets ▸ », avant « Règles audio » ; plus dans Presets", () => {
+    const iPresets = bar.indexOf('sub="presets"');
+    const iAuto = bar.indexOf('<MenuItem sub="auto-assign"');
+    const iTop = bar.indexOf("{#each topEntries(def)");
+    const iFly = bar.indexOf("{#snippet fly()}");
+    expect(iPresets).toBeLessThan(iAuto);
+    expect(iAuto).toBeLessThan(iTop);
+    expect(iTop).toBeLessThan(iFly); // l'entrée n'est pas dans le contenu du sous-menu Presets
+    expect(bar).not.toMatch(/onclick=\{openAutoAssign\}/);
   });
 
   it("icône Sparkles (lucide) + chevron ▸ ; libellé issu de AUTO_ASSIGN_LABEL", () => {
@@ -179,10 +181,11 @@ describe("MenuBar / Menu / MenuItem — câblage (sources)", () => {
   });
 
   it("sous-sous-menu : 3 radios (checked), séparateur + « Configurer… » seulement si défini", () => {
-    const fly2 = bar.match(/\{#snippet fly2\(\)\}[\s\S]*?\{\/snippet\}/)?.[0] ?? "";
-    expect(fly2).toContain("{#each autoAssign.radios as r (r.mode)}");
-    expect(fly2).toContain("checked={r.checked}");
-    expect(fly2).toMatch(/\{#if autoAssign\.configure\}[\s\S]*<MenuSeparator \/>[\s\S]*configureAutoAssign\(cfg\.anchor\)/);
+    const fly = bar.match(/\{#snippet fly\(\)\}[\s\S]*?\{\/snippet\}/)?.[0] ?? "";
+    expect(fly).toContain('{#if sub === "auto-assign"}');
+    expect(fly).toContain("{#each autoAssign.radios as r (r.mode)}");
+    expect(fly).toContain("checked={r.checked}");
+    expect(fly).toMatch(/<MenuSeparator \/>[\s\S]*configureAutoAssign\(autoAssign\.configure\?\.anchor\)/);
   });
 
   it("choix d'un mode : menu fermé + encoder.setAssignMode(mode) (qui réapplique les presets auto)", () => {
@@ -193,17 +196,16 @@ describe("MenuBar / Menu / MenuItem — câblage (sources)", () => {
     expect(enc.match(/setAssignMode:[\s\S]*?\n    \},/)?.[0] ?? "").toContain("filesStore.reapplyAutoPresets()");
   });
 
-  it("« Configurer… » : menu fermé + openPresetsSection(windows, anchor)", () => {
+  it("« Configurer… » : menu fermé + openPresetsSection(windows, anchor) (anchor facultatif)", () => {
     const fn = bar.match(/function configureAutoAssign\([^)]*\)\s*\{[\s\S]*?\n  \}/)?.[0] ?? "";
     expect(fn).toContain("openMenu = null");
     expect(fn).toContain("openPresetsSection(windows, anchor)");
   });
 
-  it("<Menu> : 2e niveau opt-in (bind:sub2 / fly2) ; MenuItem : rôle radio via `checked`", () => {
-    expect(bar).toMatch(/bind:sub2/);
+  it("<Menu> : un seul niveau de sous-menu dans la barre (le 2e niveau reste opt-in dans Menu) ; MenuItem : rôle radio via `checked`", () => {
+    expect(bar).not.toMatch(/bind:sub2/);
     const menu = code(src("/ui/base/Menu.svelte"));
     expect(menu).toContain("{@render fly2()}");
-    expect(menu).toMatch(/\{#if sub && sub2 && fly && fly2\}/);
     const item = code(src("/ui/base/MenuItem.svelte"));
     expect(item).toContain('role={checked === undefined ? "menuitem" : "menuitemradio"}');
     expect(item).toContain("aria-checked={checked}");

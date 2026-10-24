@@ -22,7 +22,7 @@ const searchSettings = (q: string) => searchEntries(q, SETTINGS_INDEX, 8);
 
 describe("sectionsIndex — Conteneur dans Préréglages, Audio séparé", () => {
   it("n'a d'entrée que pour les trois fenêtres Encodage", () => {
-    expect(ENCODING_INDEX.every((e) => ["encoding-presets", "encoding-audio", "encoding-verify"].includes(e.window))).toBe(true);
+    expect(ENCODING_INDEX.every((e) => ["encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify"].includes(e.window))).toBe(true);
   });
 
   it("Audio reste une fenêtre à part, sans ouvrir l'éditeur", () => {
@@ -34,12 +34,12 @@ describe("sectionsIndex — Conteneur dans Préréglages, Audio séparé", () =>
   it("« Conteneur » mène à Préréglages, éditeur ouvert", () => {
     const hit = searchEncoding("conteneur").find((e) => e.label === "Conteneur de sortie");
     expect(hit).toBeDefined();
-    expect(hit!.window).toBe("encoding-presets");
+    expect(hit!.window).toBe("encoding-preset-editor");
     expect(hit!.editor).toBe(true);
   });
 
   it("les anciens libellés restent trouvables (keywords)", () => {
-    expect(searchEncoding("onglet conteneur").some((e) => e.window === "encoding-presets")).toBe(true);
+    expect(searchEncoding("onglet conteneur").some((e) => e.window === "encoding-preset-editor")).toBe(true);
   });
 
   it("chaque ancre Conteneur existe dans PresetContainer", () => {
@@ -62,7 +62,7 @@ describe("sectionsIndex — Conteneur dans Préréglages, Audio séparé", () =>
 describe("sectionsIndex — Pistes, Sous-titres, Tags et Groupe fusionnés", () => {
   it("« Pistes / Sous-titres » mène à Préréglages, éditeur ouvert", () => {
     for (const q of ["onglet pistes", "onglet sous-titres", "audio par défaut", "langues conservées", "extraction"]) {
-      const hits = searchEncoding(q).filter((e) => e.window === "encoding-presets" && e.editor);
+      const hits = searchEncoding(q).filter((e) => e.window === "encoding-preset-editor" && e.editor);
       expect(hits.length, q).toBeGreaterThan(0);
     }
   });

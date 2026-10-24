@@ -43,7 +43,9 @@ export interface NavEntry {
 // (Interface, Animations, Tags, Groupe…) et contenu de la section. Un `WindowId` absent d'ici est un bug (test d'intégrité).
 
 const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
-  "encoding-presets": "presets liste préréglages préréglage encoding profil profils conteneur pistes sous-titres langues audio par défaut éditeur mkv mp4 codec vidéo crf réglages encodage",
+  "encoding-presets": "presets liste préréglages préréglage modifications comparaison comparer encoding",
+  "encoding-preset-editor": "créer nouveau preset préréglage éditeur modifier profil conteneur pistes sous-titres langues audio par défaut mkv mp4 codec vidéo crf réglages encodage",
+  "encoding-auto-assign": "attribution automatique presets profils type de contenu règles source film série animé résolution codec",
   "encoding-audio": "audio codec aac ac3 eac3 opus débit bitrate",
   "encoding-verify": "vérification contrôle ffprobe intégrité taille source garde-fou",
   "renaming-template": "modèle renommage renaming rename template tags ordre des tags nom libre variables noms fichiers",
