@@ -21,7 +21,7 @@
   import FileRow from "#components/fileTable/FileRow.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
-  import { onMount, onDestroy, tick } from "svelte";
+  import { onMount, onDestroy } from "svelte";
   import { X, Search, ListChecks, Upload, ListFilter, Check } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
@@ -44,6 +44,7 @@
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "#lib/fileTable/fileDrop";
   import { scrollBehavior } from "#lib/motion";
+  import { computeWindow, scrollTargetForRow } from "#lib/fileTable/virtualWindow";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
   // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
@@ -74,13 +75,23 @@
   // déplace l'inspecteur, sans que la fenêtre bouge.
   const RESIZE_THROTTLE_MS = 16;
   let scrollEl = $state<HTMLDivElement | null>(null);
+  // Fenêtre visible (virtualisation des lignes, cf. plus bas) : position de défilement, hauteur utile du
+  // conteneur, hauteur d'une ligne et de l'en-tête collant.
+  let scrollTop = $state(0);
+  let viewH = $state(600);
+  let rowH = $state(44);
+  let headH = $state(36);
   $effect(() => {
     const el = scrollEl;
     if (!el) return;
     let last = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     // `clientWidth` exclut la barre de défilement verticale (contrairement à `offsetWidth`).
-    const measure = () => { last = performance.now(); columnsStore.setContainerWidth(el.clientWidth); };
+    const measure = () => {
+      last = performance.now();
+      columnsStore.setContainerWidth(el.clientWidth);
+      viewH = el.clientHeight;
+    };
     const ro = new ResizeObserver(() => {
       const wait = RESIZE_THROTTLE_MS - (performance.now() - last);
       if (wait <= 0) measure();
@@ -254,25 +265,47 @@
     }),
   );
 
-  // ── Rendu des lignes par tranches ─────────────────────────────────────────
-  // Monter des centaines de <FileRow> dans la même image gèle l'interface (annulation de « Vider la
-  // session », ajout d'un gros lot, retour sur l'onglet). On en monte donc ROW_FIRST tout de suite,
-  // puis ROW_CHUNK de plus à chaque image jusqu'à tout afficher : quelques dizaines de ms au total,
-  // sans jamais bloquer. Tri, filtres et sélections travaillent sur `filteredFiles` (liste complète) ;
-  // seul le DOM est étalé. La limite repart de zéro quand la liste est vide (le tableau est démonté).
-  const ROW_FIRST = 60;
-  const ROW_CHUNK = 60;
-  let renderLimit = $state(ROW_FIRST);
-  let renderedFiles = $derived(
-    filteredFiles.length > renderLimit ? filteredFiles.slice(0, renderLimit) : filteredFiles,
-  );
-  $effect(() => {
-    const total = filteredFiles.length;
-    if (total === 0) { renderLimit = ROW_FIRST; return; }
-    if (renderLimit >= total) return;
-    const id = requestAnimationFrame(() => { renderLimit = Math.min(total, renderLimit + ROW_CHUNK); });
-    return () => cancelAnimationFrame(id);
-  });
+  // ── Virtualisation des lignes ─────────────────────────────────────────────
+  // Au-delà de VIRTUAL_MIN lignes, seules celles proches de la zone visible sont montées (+ OVERSCAN de
+  // marge de chaque côté) ; deux lignes vides gardent la hauteur totale, donc la barre de défilement
+  // reste juste. Défilement et vidage de la liste ne coûtent plus que ~50 lignes, pas 900+.
+  // Les lignes ont toutes la même hauteur (`--row-h`), mesurée sur une ligne réelle. Tri, filtres et
+  // sélections travaillent sur `filteredFiles` (liste complète) ; seul le DOM est fenêtré.
+  let win = $derived(computeWindow({ total: filteredFiles.length, scrollTop, viewH, rowH, headH }));
+  let virtual = $derived(win.virtual);
+  let renderedFiles = $derived(win.virtual ? filteredFiles.slice(win.start, win.end) : filteredFiles);
+  let padTop = $derived(win.padTop);
+  let padBottom = $derived(win.padBottom);
+
+  // Hauteurs réelles (ligne, en-tête) : relues quand la fenêtre change (densité, police…).
+  function measureLayout() {
+    const row = tableBody?.querySelector<HTMLElement>("tr[data-file-path]");
+    const h = row?.getBoundingClientRect().height ?? 0;
+    if (h > 0 && Math.abs(h - rowH) > 0.5) rowH = h;
+    const head = scrollEl?.querySelector<HTMLElement>("thead");
+    const hh = head?.getBoundingClientRect().height ?? 0;
+    if (hh > 0 && Math.abs(hh - headH) > 0.5) headH = hh;
+  }
+  $effect(() => { renderedFiles; queueMicrotask(measureLayout); });
+
+  // Défilement : une mise à jour par image, pas par évènement.
+  let scrollRaf = 0;
+  function onScroll() {
+    if (scrollRaf || !scrollEl) return;
+    scrollRaf = requestAnimationFrame(() => {
+      scrollRaf = 0;
+      if (scrollEl) scrollTop = scrollEl.scrollTop;
+    });
+  }
+  onDestroy(() => { if (scrollRaf) cancelAnimationFrame(scrollRaf); });
+
+  // Liste vide : le tableau est démonté, son défilement repart de 0 au prochain montage.
+  $effect(() => { if (filteredFiles.length === 0) scrollTop = 0; });
+
+  /** Ligne `path` si elle est montée (hors fenêtre : null). */
+  function rowElement(path: string): HTMLElement | null {
+    return tableBody?.querySelector<HTMLElement>(`tr[data-file-path="${CSS.escape(path)}"]`) ?? null;
+  }
 
   // ── Curseur clavier & ancre Shift+Clic ────────────────────────────────────
   // focusedPath : « curseur » clavier, indépendant de la sélection d'encodage
@@ -505,7 +538,7 @@
     if (!focusedPath) return null;
     const file = filteredFiles[focusedIndex];
     if (!file) return null;
-    const row = tableBody?.querySelectorAll("tr[data-file-path]")[focusedIndex] as HTMLElement | undefined;
+    const row = rowElement(file.path);
     return { file, rect: row?.getBoundingClientRect() };
   }
 
@@ -591,10 +624,14 @@
     runStateAction(actionId, action.paths ?? [t.file.path]);
   }
 
-  async function scrollToFocused(index: number) {
-    // Ligne pas encore montée (rendu par tranches) : on l'ajoute avant de défiler.
-    if (index >= renderLimit) { renderLimit = index + 1; await tick(); }
-    if (!tableBody) return;
+  function scrollToFocused(index: number) {
+    if (!tableBody || !scrollEl) return;
+    if (virtual) {
+      // Ligne peut-être hors fenêtre (donc pas dans le DOM) : on calcule sa position.
+      const target = scrollTargetForRow(index, { scrollTop: scrollEl.scrollTop, clientHeight: scrollEl.clientHeight, rowH, headH });
+      if (target !== null) scrollEl.scrollTo({ top: target, behavior: scrollBehavior() });
+      return;
+    }
     const row = tableBody.querySelectorAll("tr[data-file-path]")[index] as HTMLElement | undefined;
     row?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }
@@ -1015,7 +1052,7 @@
   <!-- Table -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div bind:this={scrollEl} class="flex-1 overflow-auto flex flex-col" onclick={() => {
+  <div bind:this={scrollEl} class="flex-1 overflow-auto flex flex-col" onscroll={onScroll} onclick={() => {
       encoder.setDetailFile(null);
       inspector.setFocusedPath(null);
     }}>
@@ -1048,7 +1085,10 @@
           onreset={resetView}
           canReset={!isDefaultView}
         />
-        <tbody bind:this={tableBody} use:listAnimate={{ table: true, add: false }}>
+        <tbody bind:this={tableBody} use:listAnimate={{ table: true, add: false, disabled: virtual }}>
+          {#if padTop > 0}
+            <tr class="vspacer" aria-hidden="true" style:height="{padTop}px"><td colspan={visibleCols.length + 1}></td></tr>
+          {/if}
           {#each renderedFiles as file (file.path)}
             <FileRow
               {file}
@@ -1069,6 +1109,9 @@
               oncancelrename={cancelInlineRename}
             />
           {/each}
+          {#if padBottom > 0}
+            <tr class="vspacer" aria-hidden="true" style:height="{padBottom}px"><td colspan={visibleCols.length + 1}></td></tr>
+          {/if}
         </tbody>
       </table>
     {/if}
@@ -1165,6 +1208,9 @@
     table-layout: fixed;
     width: 100%;
   }
+  /* Lignes d'espacement de la virtualisation : pas de fond, de bordure ni de marge, juste la hauteur. */
+  :global(tbody tr.vspacer) { max-height: none; pointer-events: none; }
+  :global(tbody tr.vspacer td) { padding: 0; border: 0; height: inherit; }
 
   /* Curseur « grabbing » pendant le réordonnancement d'une ligne (classe posée par RowDragController) */
   :global(body.row-dragging), :global(body.row-dragging) * {
