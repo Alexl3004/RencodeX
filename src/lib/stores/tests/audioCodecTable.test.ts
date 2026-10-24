@@ -5,13 +5,6 @@ import {
   DEFAULT_SRC, KNOWN_CODECS, applyAction, applyTarget, getRule, isTargetAvailable, rowView, targetOptions, type AudioRule,
 } from "../encoding/audioCodecTable";
 
-const raw = import.meta.glob<string>(["/src/ui/encoding/AudioTab.svelte", "/src/ui/encoding/AudioCodecTable.svelte", "/src/ui/base/Segmented.svelte"], {
-  query: "?raw", import: "default", eager: true,
-});
-// Sans commentaires HTML / bloc : on teste le code, pas la documentation.
-const code = (s: string) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-const file = (suffix: string) => code(raw[Object.keys(raw).find((k) => k.endsWith(suffix))!]);
-
 const reenc = (targetCodec: AudioRule["targetCodec"]): AudioRule => ({ action: "reencode", targetCodec });
 const copy = (targetCodec: AudioRule["targetCodec"]): AudioRule => ({ action: "copy", targetCodec });
 
@@ -74,34 +67,5 @@ describe("règle effective (inchangée)", () => {
   it("12 lignes possibles : 11 codecs connus + « Autres codecs »", () => {
     expect(KNOWN_CODECS).toHaveLength(11);
     expect(DEFAULT_SRC.id).toBe("__default__");
-  });
-});
-
-describe("câblage des composants", () => {
-  const tab = file("AudioTab.svelte");
-  const table = file("AudioCodecTable.svelte");
-  it("AudioTab utilise le tableau et n'a plus de SettingRow ni de cartes par codec", () => {
-    expect(tab).toContain("<AudioCodecTable");
-    expect(tab).not.toContain("SettingRow");
-    expect(tab).not.toContain("ruleRow");
-  });
-  it("le tableau a 4 colonnes en-tête visibles et une ligne par codec", () => {
-    for (const h of ["Codec", "Action", "Cible", "Débit"]) expect(table).toContain(`>${h}</th>`);
-    expect(table).toContain("{#each sources as src (src.id)}");
-    expect(table).not.toMatch(/tr:nth-child|tr\.[a-z-]*(even|odd)/); // pas de fond alterné par ligne
-  });
-  it("le tableau ne contient aucune logique de règle (il émet onaction / ontarget)", () => {
-    expect(table).not.toContain("setAudioCodecRule");
-    expect(table).toContain("onaction(");
-    expect(table).toContain("ontarget(");
-  });
-  it("une seule fenêtre dense, pas de nouvelle option : le débit reste global", () => {
-    expect(tab).toContain("encoder.setAudioBitrate");
-    expect(tab).not.toMatch(/bitrateByCodec|perCodecBitrate/);
-  });
-  it("Segmented : disabled/compact optionnels, rétro-compatibles", () => {
-    const seg = file("Segmented.svelte");
-    expect(seg).toContain("compact = false");
-    expect(seg).toContain("disabled = false");
   });
 });

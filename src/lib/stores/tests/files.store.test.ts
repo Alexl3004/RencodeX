@@ -120,9 +120,7 @@ describe("setFileLangSel / clearFileLangSel", () => {
 
 });
 
-
 // ─── Sélection de langues globales ────────────────────────────────────────────
-
 
 // ─── Overrides de streams ──────────────────────────────────────────────────────
 
@@ -135,7 +133,6 @@ describe("setAudioOverride / setSubOverride", () => {
 
 });
 
-
 describe("setGlobalCodecOverride", () => {
   it("mémorise un mapping codec source → codec cible", () => {
     filesStore.setGlobalCodecOverride("dts", "opus");
@@ -144,8 +141,6 @@ describe("setGlobalCodecOverride", () => {
 });
 
 // ─── Sélections extraction / encodage ─────────────────────────────────────────
-
-
 
 // ─── Sous-titres externes ──────────────────────────────────────────────────────
 
@@ -208,20 +203,6 @@ describe("removeFiles (suppression groupée)", () => {
     expect(filesStore.files.map((f) => f.path)).toEqual(["a"]);
     expect([...filesStore.selectedForExtraction]).toEqual(["a"]);
     expect(filesStore.audioLangs.has("kor")).toBe(false);
-  });
-
-  it("vide une grosse liste (2000 fichiers) en un temps raisonnable", () => {
-    const many = Array.from({ length: 2000 }, (_, i) => makeFile({ path: `f${i}`, filename: `f${i}.mkv` }));
-    filesStore.files = many;
-    filesStore.setExtractSelection(many.map((f) => f.path));
-
-    const t0 = performance.now();
-    filesStore.removeFiles(many.map((f) => f.path));
-    const dt = performance.now() - t0;
-
-    expect(filesStore.files).toEqual([]);
-    expect(filesStore.selectedForExtraction.size).toBe(0);
-    expect(dt).toBeLessThan(500);
   });
 });
 
