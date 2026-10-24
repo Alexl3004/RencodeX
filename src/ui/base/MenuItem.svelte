@@ -3,7 +3,8 @@
   aux flèches, gérée par <Menu>).
   Le contenu (icône, libellé, raccourci, chevron de sous-menu…) est libre. `hint` affiche un
   raccourci textuel à droite ; pour un raccourci configurable, mettre <ShortcutKbd> dans le contenu.
-  Pour une entrée qui ouvre le sous-menu latéral : `sub="nom"` (ancre du sous-menu) + `expanded`.
+  `checked` (défini) : l'entrée devient un radio de menu (`menuitemradio`, `aria-checked`) ; la coche visuelle est
+  au contenu. Pour une entrée qui ouvre le sous-menu latéral : `sub="nom"` (ancre du sous-menu) + `expanded`.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -20,6 +21,8 @@
     sub?: string;
     /** Sous-menu ouvert. */
     expanded?: boolean;
+    /** Radio de menu : `true` / `false` = coché / non coché ; absent = entrée ordinaire. */
+    checked?: boolean;
     /** Raccourci textuel affiché à droite (ex. « Ctrl+C »). */
     hint?: string;
     class?: string;
@@ -32,6 +35,7 @@
     wrap = false,
     sub,
     expanded,
+    checked,
     hint,
     type = "button",
     class: cls = "",
@@ -42,7 +46,8 @@
 
 <!-- style-allow : entrée de menu (survol/focus Windows 11), non couverte par Button --><button
   {type}
-  role="menuitem"
+  role={checked === undefined ? "menuitem" : "menuitemradio"}
+  aria-checked={checked}
   tabindex="-1"
   class={["menu-item", danger && "menu-item--danger", section && "menu-item--section", wrap && "menu-item--wrap", cls]}
   data-sub={sub}

@@ -14,6 +14,9 @@
     {/if}
   Le composant est monté à l'ouverture et démonté à la fermeture (pas de prop `open`).
 
+  Sous-sous-menu (2e niveau, optionnel) : `bind:sub2`, une entrée DU SOUS-MENU porte `sub="nom"` ; même clavier
+  (→ / Entrée ouvre et entre, ← / Échap revient à l'entrée). Contenu dans le snippet `fly2`. Fermé d'office avec `sub`.
+
   Sous-menu : `bind:sub`, l'entrée parente porte `sub="nom"` ; → ou Entrée l'ouvre et y place le
   focus, ← ou Échap revient à l'entrée. Le contenu du sous-menu va dans le snippet `fly`.
 -->
@@ -38,6 +41,11 @@
     /** Marge verticale interne de 3 px (désactiver si le contenu gère la sienne). */
     padded?: boolean;
     flyPadded?: boolean;
+    /** Sous-sous-menu ouvert (nom de l'entrée `sub` parente, située dans le sous-menu), `null` si aucun. */
+    sub2?: string | null;
+    fly2?: Snippet;
+    fly2Label?: string;
+    fly2Role?: "menu" | "group";
     /** Largeur fixe en px ; sinon entre 200 et 280 px selon le contenu. */
     width?: number;
     /** Focus à l'ouverture : la 1re entrée, ou le menu seul (aucune entrée mise en avant). */
@@ -60,6 +68,10 @@
     flyClass = "",
     padded = true,
     flyPadded = true,
+    sub2 = $bindable(null),
+    fly2,
+    fly2Label,
+    fly2Role = "menu",
     width,
     initialFocus = "first",
     class: cls = "",
@@ -76,6 +88,8 @@
 
   let menuEl = $state<HTMLDivElement | null>(null);
   let flyEl = $state<HTMLDivElement | null>(null);
+  let fly2El = $state<HTMLDivElement | null>(null);
+  let fly2FocusPending = false;
   let flyFocusPending = false;
 
   const MARGIN = 6;
@@ -128,6 +142,51 @@
     flyEl.style.top = `${top}px`;
     flyEl.style.visibility = "";
   }
+
+  // Sous-sous-menu : à droite du sous-menu (à gauche sans place), aligné sur son entrée, toujours visible.
+  function positionFly2() {
+    if (!flyEl || !fly2El || !sub2) return;
+    const trigger = flyEl.querySelector<HTMLElement>(`[data-sub="${sub2}"]`);
+    if (!trigger) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const f = flyEl.getBoundingClientRect();
+    const fw = fly2El.offsetWidth;
+    const fh = fly2El.offsetHeight;
+    const t = trigger.getBoundingClientRect();
+
+    let left: number;
+    if (f.right + GAP + fw + MARGIN <= vw) left = f.right + GAP;
+    else if (f.left - GAP - fw >= MARGIN) left = f.left - GAP - fw;
+    else left = Math.max(MARGIN, vw - fw - MARGIN);
+
+    let top = t.top - 4;
+    if (top + fh + MARGIN > vh) top = vh - fh - MARGIN;
+    top = Math.max(MARGIN, top);
+
+    fly2El.style.left = `${left}px`;
+    fly2El.style.top = `${top}px`;
+    fly2El.style.visibility = "";
+  }
+
+  // Sous-menu fermé → son sous-sous-menu l'est aussi.
+  $effect(() => {
+    if (!sub && sub2) sub2 = null;
+  });
+
+  $effect(() => {
+    const f2 = fly2El;
+    if (!flyEl || !f2 || !sub2) return;
+    positionFly2();
+    if (fly2FocusPending) {
+      fly2FocusPending = false;
+      fly2Controls()[0]?.focus();
+    }
+    const ro = new ResizeObserver(positionFly2);
+    ro.observe(f2);
+    ro.observe(flyEl);
+    return () => ro.disconnect();
+  });
 
   $effect(() => {
     if (!menuEl) return;
@@ -187,6 +246,9 @@
   function flyControls(): HTMLElement[] {
     return flyEl ? Array.from(flyEl.querySelectorAll<HTMLElement>(FLY_CONTROLS)) : [];
   }
+  function fly2Controls(): HTMLElement[] {
+    return fly2El ? Array.from(fly2El.querySelectorAll<HTMLElement>(FLY_CONTROLS)) : [];
+  }
   /** Déplace le focus de `delta` dans la liste (boucle) ; depuis nulle part : premier / dernier. */
   function step(list: HTMLElement[], delta: number) {
     if (list.length === 0) return;
@@ -212,6 +274,21 @@
   function closeSub() {
     const t = sub ? triggerOf(sub) : null;
     sub = null;
+    t?.focus();
+  }
+
+  /** Ouvre le sous-sous-menu (ou y entre s'il est déjà ouvert) et y place le focus. */
+  function enterSub2(name: string) {
+    if (sub2 === name) {
+      fly2Controls()[0]?.focus();
+      return;
+    }
+    fly2FocusPending = true;
+    sub2 = name;
+  }
+  function closeSub2() {
+    const t = sub2 ? (flyEl?.querySelector<HTMLElement>(`[data-sub="${sub2}"]`) ?? null) : null;
+    sub2 = null;
     t?.focus();
   }
 
@@ -247,12 +324,38 @@
     const target = e.target as HTMLElement;
     const isSelect = target instanceof HTMLSelectElement;
     const controls = flyControls();
+    const name2 = target.dataset?.sub;
+
+    // Entrée du sous-menu qui porte un sous-sous-menu : → / Entrée / Espace l'ouvrent ; Échap ne ferme que lui.
+    if (fly2 && name2 && (e.key === "ArrowRight" || e.key === "Enter" || e.key === " ")) {
+      swallow(e);
+      if (e.key === "ArrowRight" || sub2 !== name2) enterSub2(name2);
+      else sub2 = null;
+      return;
+    }
+    if (e.key === "Escape" && sub2) { swallow(e); sub2 = null; return; }
 
     if (e.key === "Escape" || (e.key === "ArrowLeft" && !isSelect)) { swallow(e); closeSub(); return; }
     if (e.key === "Tab") { swallow(e); step(controls, e.shiftKey ? -1 : 1); return; }
     if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
     if (isSelect) return; // ↑/↓ changent la valeur, Entrée / Espace ouvrent la liste
 
+    if (e.key === "ArrowDown") { swallow(e); step(controls, 1); }
+    else if (e.key === "ArrowUp") { swallow(e); step(controls, -1); }
+    else if (e.key === "Home") { swallow(e); controls[0]?.focus(); }
+    else if (e.key === "End") { swallow(e); controls[controls.length - 1]?.focus(); }
+    else if ((e.key === "Enter" || e.key === " ") && target instanceof HTMLButtonElement) {
+      swallow(e);
+      target.click();
+    }
+  }
+
+  function onFly2Keydown(e: KeyboardEvent) {
+    const target = e.target as HTMLElement;
+    const controls = fly2Controls();
+    if (e.key === "Escape" || e.key === "ArrowLeft") { swallow(e); closeSub2(); return; }
+    if (e.key === "Tab") { swallow(e); step(controls, e.shiftKey ? -1 : 1); return; }
+    if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
     if (e.key === "ArrowDown") { swallow(e); step(controls, 1); }
     else if (e.key === "ArrowUp") { swallow(e); step(controls, -1); }
     else if (e.key === "Home") { swallow(e); controls[0]?.focus(); }
@@ -316,6 +419,25 @@
     oncontextmenu={(e) => e.preventDefault()}
   >
     {@render fly()}
+  </div>
+{/if}
+
+<!-- Sous-sous-menu : hors des deux autres, ancré à l'entrée du sous-menu. -->
+{#if sub && sub2 && fly && fly2}
+  <div
+    bind:this={fly2El}
+    use:portal
+    class={["menu menu-fly menu-fly2", flyPadded && "menu--padded", fly2Role === "menu" && "menu--auto"]}
+    style="left:0; top:0; visibility:hidden;"
+    role={fly2Role}
+    aria-label={fly2Label}
+    tabindex="-1"
+    data-surface="menu"
+    data-menu-root
+    use:listen={onFly2Keydown}
+    oncontextmenu={(e) => e.preventDefault()}
+  >
+    {@render fly2()}
   </div>
 {/if}
 

@@ -139,6 +139,5 @@ describe("câblage (sources)", () => {
   it("lot 1 intact : « Liste des presets… » et la liste ne sont pas modifiées", () => {
     expect(bar).toContain("{#each presetsSubEntries as entry (entry.windowId)}");
     expect(bar).toContain("{#each presetItems as p (p.id)}");
-    expect(bar).not.toMatch(/Attribution automatique/);
   });
 });

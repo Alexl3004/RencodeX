@@ -27,3 +27,14 @@ export async function openPresetCreator(win: WindowsPort, requestNew: () => void
   requestNew();
   return true;
 }
+
+/**
+ * « Attribution automatique › Configurer… » : ouvre Préréglages (encoding-presets) sur la section `anchor`.
+ * Même protocole que `openPresetCreator` : une AUTRE fenêtre ouverte est fermée par `requestClose` (garde consultée,
+ * refus → rien ne change), puis `open` affiche la section et la positionne sur l'ancre. `true` si la section est ouverte.
+ */
+export async function openPresetsSection(win: WindowsPort, anchor: string): Promise<boolean> {
+  const cur = win.current;
+  if (cur && cur.id !== PRESETS_WINDOW && !(await win.requestClose())) return false;
+  return win.open({ id: PRESETS_WINDOW, anchor });
+}
