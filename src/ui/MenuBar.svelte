@@ -21,6 +21,7 @@
   import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { AUTO_ASSIGN_LABEL, buildAutoAssignMenu, buildPresetMenuItems, type AssignMode } from "#lib/stores/app/presetsMenuModel";
   import { openPresetCreator, openPresetsSection } from "#lib/stores/app/presetsCreate";
+  import { autoAssignUi } from "#lib/stores/app/autoAssignUi.svelte";
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { about } from "#lib/stores/app/about.svelte";
@@ -108,6 +109,14 @@
     sub = null;
     sub2 = null;
     void openPresetsSection(windows, anchor);
+  }
+
+  /** « Attribution automatique… » : ferme le menu, ouvre la modale d'accès détaillé (le sous-menu reste la bascule rapide). */
+  function openAutoAssignModal() {
+    openMenu = null; // sans rendre le focus : la modale le prend
+    sub = null;
+    sub2 = null;
+    autoAssignUi.open();
   }
 
   /** « Créer un preset… » : ferme l'éventuel autre outil (garde consultée), ouvre Préréglages avec l'éditeur en création. */
@@ -198,6 +207,13 @@
         <MenuItem sub="presets" expanded={sub === "presets"} onpointerenter={() => (sub = "presets")} onclick={() => (sub = sub === "presets" ? null : "presets")}>
           {PRESETS_SUBMENU_LABEL}
           <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
+        </MenuItem>
+      {/if}
+      <!-- Après « Presets ▸ », avant « Règles audio » : seulement dans le menu qui porte le sous-menu Presets (Encodage). -->
+      {#if presetsSubEntries.length > 0}
+        <MenuItem onpointerenter={() => (sub = null)} onclick={openAutoAssignModal}>
+          <Sparkles class="w-3.5 h-3.5 shrink-0" />
+          {AUTO_ASSIGN_LABEL}…
         </MenuItem>
       {/if}
       {#each topEntries(def) as entry (entry.windowId)}

@@ -19,7 +19,7 @@ const code = (s: string) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S
 describe("WINDOW_TABS — découpages validés", () => {
   const expected: Record<string, string[]> = {
     "encoding-verify": ["Contrôle", "Taille et source"],
-    "encoding-presets": ["Actuel", "Attribution", "Intégrés", "Mes préréglages"],
+    "encoding-presets": ["Modifications", "Comparaison"],
     "renaming-langtags": ["Aperçu et règles", "Alias"],
     "renaming-format-team": ["Format", "Qualité et source", "Team"],
     "renaming-exclusions": ["Groupes", "Tags", "Providers", "Sources"],

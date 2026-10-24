@@ -128,6 +128,7 @@ export function sanitizePresetPatch(p: any): Partial<EncodePreset> {
   if (p.namingTemplates && typeof p.namingTemplates === "object") out.namingTemplates = { ...p.namingTemplates };
   if (typeof p.description === "string") out.description = p.description.slice(0, 160);
   if (isPresetIconKey(p.icon)) out.icon = p.icon;
+  if (typeof p.modifiedAt === "number" && Number.isFinite(p.modifiedAt) && p.modifiedAt > 0) out.modifiedAt = p.modifiedAt;
   return out;
 }
 
@@ -231,6 +232,7 @@ export function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
         : undefined,
       description:     typeof p.description === "string" ? p.description.slice(0, 160) : undefined,
       icon:            isPresetIconKey(p.icon) ? p.icon : undefined,
+      modifiedAt:      typeof p.modifiedAt === "number" && Number.isFinite(p.modifiedAt) && p.modifiedAt > 0 ? p.modifiedAt : undefined,
     });
   }
   return out;

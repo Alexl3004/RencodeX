@@ -223,7 +223,9 @@ describe("composants partagés : rien de cassé, orphelins connus", () => {
   });
 
   it("tout composant .svelte de src/ui est importé quelque part, sauf les orphelins connus et assumés", () => {
-    const KNOWN_ORPHANS = new Set<string>(); // aucun : tout composant est importé (ContainerTab, fichier vide, supprimé au 3/3)
+    // Lot 3 (liste compacte) : la vue liste ne montre plus l'attribution automatique ni l'ancien comparateur en carte.
+    // AutoAssignment est de nouveau affiché (lot 4) : vue « Attribution automatique » de Préréglages.
+    const KNOWN_ORPHANS = new Set<string>(["/ui/encoding/PresetCompare.svelte"]);
     const ENTRY = new Set(["/routes/+layout.svelte", "/routes/+page.svelte"]);
     const orphans = paths
       .filter((p) => p.endsWith(".svelte"))

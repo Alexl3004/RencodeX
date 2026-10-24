@@ -105,6 +105,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       aqStrength:      s.aqStrength,
       multipass:       s.multipass,
       preserveDv:      s.preserveDv,
+      modifiedAt:      Date.now(),
       ...extraFields(opts),
     };
     s.customPresets = [...s.customPresets, newPreset];
@@ -129,6 +130,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       audioCodecRules: { ...s.audioCodecRules },
       audioBitrate: s.audioBitrate, spatialAq: s.spatialAq, temporalAq: s.temporalAq,
       aqStrength: s.aqStrength, multipass: s.multipass, preserveDv: s.preserveDv,
+      modifiedAt: Date.now(),
       ...extraFields(resolvedOpts),
     };
     if (s.customPresets.some((p) => p.id === id)) {
@@ -160,10 +162,10 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     const name = newLabel.trim().slice(0, 40);
     if (!name) return;
     if (s.customPresets.some((p) => p.id === id)) {
-      s.customPresets = s.customPresets.map((p) => (p.id === id ? { ...p, label: name } : p));
+      s.customPresets = s.customPresets.map((p) => (p.id === id ? { ...p, label: name, modifiedAt: Date.now() } : p));
       saveCustomEncodePresets(s.customPresets);
     } else if (BUILTIN_PRESETS.some((b) => b.id === id)) {
-      s.builtinOverrides = { ...s.builtinOverrides, [id]: { ...(s.builtinOverrides[id] ?? {}), label: name } };
+      s.builtinOverrides = { ...s.builtinOverrides, [id]: { ...(s.builtinOverrides[id] ?? {}), label: name, modifiedAt: Date.now() } };
       saveBuiltinOverrides(s.builtinOverrides);
     }
   }
@@ -172,10 +174,10 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
   function setEncodePresetIcon(id: string, icon: string | null) {
     const value = icon ?? undefined;
     if (s.customPresets.some((p) => p.id === id)) {
-      s.customPresets = s.customPresets.map((p) => (p.id === id ? { ...p, icon: value } : p));
+      s.customPresets = s.customPresets.map((p) => (p.id === id ? { ...p, icon: value, modifiedAt: Date.now() } : p));
       saveCustomEncodePresets(s.customPresets);
     } else if (BUILTIN_PRESETS.some((b) => b.id === id)) {
-      s.builtinOverrides = { ...s.builtinOverrides, [id]: { ...(s.builtinOverrides[id] ?? {}), icon: value } };
+      s.builtinOverrides = { ...s.builtinOverrides, [id]: { ...(s.builtinOverrides[id] ?? {}), icon: value, modifiedAt: Date.now() } };
       saveBuiltinOverrides(s.builtinOverrides);
     }
   }
@@ -213,6 +215,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       ...src,
       id:                `enc_custom_${Date.now()}`,
       label:             `${src.label} (copie)`.slice(0, 40),
+      modifiedAt:        Date.now(),
       audioCodecRules:   { ...src.audioCodecRules },
       defaultAudioLangs: src.defaultAudioLangs ? [...src.defaultAudioLangs] : undefined,
       defaultSubLangs:   src.defaultSubLangs ? [...src.defaultSubLangs] : undefined,

@@ -27,6 +27,7 @@ const ENCODING_SOURCES: Record<string, string> = {
     "PresetsTab.svelte", "PresetContainer.svelte", "PresetTracks.svelte", "PresetLanguages.svelte",
     "PresetDefaultAudio.svelte", "PresetDefaultSubs.svelte", "PresetSubtitles.svelte",
     "AutoAssignment.svelte", "AutoPresetRules.svelte", "ContentKindProfiles.svelte",
+    "PresetsList.svelte",   // liste compacte (lot 3) : onglets « Modifications » / « Comparaison » (légendes des tableaux)
   ),
   "encoding-audio": source("AudioTab.svelte"),
   "encoding-verify": source("VerifyTab.svelte"),

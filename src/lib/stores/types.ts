@@ -744,6 +744,8 @@ export interface EncodePreset {
   description?:    string;
   /** Clé d'icône (voir presetIcons.ts) affichée dans la colonne « Préréglage ». Absent = aucune. */
   icon?:           string;
+  /** Dernière modification (ms epoch). Absent = jamais daté (ancien préréglage) : l'affichage retombe sur la date de création de l'id. */
+  modifiedAt?:     number;
 }
 
 // ─── Préréglage audio custom (persisté en localStorage) ──────────────────────

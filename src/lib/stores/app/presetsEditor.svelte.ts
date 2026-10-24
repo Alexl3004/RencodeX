@@ -6,6 +6,13 @@
 
 export const presetsEditorRequest = $state({ pending: false, create: false });
 
+// Vue « Attribution automatique » de Préréglages (lot 4) : demandée par « Configurer… » du menu et par la modale.
+export const presetsAutoRequest = $state({ pending: false });
+
+export function requestPresetsAuto(): void {
+  presetsAutoRequest.pending = true;
+}
+
 export function requestPresetsEditor(): void {
   presetsEditorRequest.pending = true;
   presetsEditorRequest.create = false;

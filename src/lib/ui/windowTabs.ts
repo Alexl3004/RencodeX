@@ -12,12 +12,11 @@ export const WINDOW_TABS = {
     { id: "check", label: "Contrôle" },
     { id: "size", label: "Taille et source" },
   ],
-  // Préréglages, vue LISTE (4 onglets). La vue éditeur a ses propres onglets : PRESET_EDITOR_TABS.
+  // Préréglages, vue LISTE compacte (lot 3) : 2 onglets, pas d'onglet « Actuel » (le preset sélectionné porte une coche ✓).
+  // La vue éditeur a ses propres onglets : PRESET_EDITOR_TABS.
   "encoding-presets": [
-    { id: "current", label: "Actuel" },
-    { id: "assign", label: "Attribution" },
-    { id: "builtin", label: "Intégrés" },
-    { id: "custom", label: "Mes préréglages" },
+    { id: "mods", label: "Modifications" },
+    { id: "compare", label: "Comparaison" },
   ],
   "renaming-langtags": [
     { id: "rules", label: "Aperçu et règles" },
