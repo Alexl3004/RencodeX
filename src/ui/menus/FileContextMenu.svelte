@@ -262,7 +262,6 @@
     y={menu.y}
     {onclose}
     class="ctx-menu"
-    padded={false}
   >
     <!-- En-tête : nom du fichier + badges -->
     <div class="ctx-filename">

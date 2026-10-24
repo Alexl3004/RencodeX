@@ -1,9 +1,11 @@
 <!--
   Menu — surface commune des menus contextuels et popovers de type menu.
-  Fournit : fond transparent qui capte le clic en dehors (ferme), position ancrée à (x, y) en
-  restant dans la fenêtre, navigation clavier (↑ ↓ Début Fin, Échap, Tab neutralisé), sous-menu
-  latéral optionnel (snippet `fly`) ancré à l'entrée `data-sub`, fermeture au redimensionnement,
-  à la perte de focus et au défilement hors du menu.
+  Fournit : fond transparent qui capte le clic en dehors (ferme), position ancrée à (x, y) avec bascule
+  (gauche / haut) puis borne dans la fenêtre, navigation clavier (↑ ↓ Début Fin, Échap, saisie de lettres,
+  Tab neutralisé), sous-menu latéral optionnel (snippet `fly`) ancré à l'entrée `data-sub` et ouvert au
+  survol après 200 ms (clic / → : immédiat), fermeture au redimensionnement, à la perte de focus et au
+  défilement hors du menu. Le survol d'une entrée lui donne le focus : un seul repère (survol = clavier).
+  Placement et temporisation : logique pure dans `#lib/menu/menuBehavior.ts` (testée).
 
   Usage :
     {#if menu}
@@ -23,6 +25,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Snippet } from "svelte";
+  import {
+    createHoverIntent, createTypeahead, placeFly, placeMenu, typeaheadIndex,
+  } from "#lib/menu/menuBehavior";
 
   interface Props {
     /** Point d'ancrage (coordonnées du clic). */
@@ -53,6 +58,8 @@
     class?: string;
     /** Ancre (x) = bord DROIT du menu au lieu du bord gauche : le menu s'ouvre vers la gauche (déclencheur en bord de fenêtre). */
     alignEnd?: boolean;
+    /** `cursor` (défaut) : menu contextuel, bascule à gauche / au-dessus du point si la place manque. `element` : collé à un titre (barre de menus), seulement borné. */
+    anchor?: "cursor" | "element";
     children: Snippet;
   }
 
@@ -76,6 +83,7 @@
     initialFocus = "first",
     class: cls = "",
     alignEnd = false,
+    anchor = "cursor",
     children,
   }: Props = $props();
 
@@ -92,8 +100,8 @@
   let fly2FocusPending = false;
   let flyFocusPending = false;
 
-  const MARGIN = 6;
-  const GAP = 2;
+  /** Bordure (1) + marge interne (4) : la 1re entrée d'un sous-menu tombe pile en face de son déclencheur. */
+  const FLY_INSET = 5;
   const ITEMS = '[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled])';
   const FLY_CONTROLS = "button:not([disabled]), select:not([disabled])";
 
@@ -101,14 +109,13 @@
   // Mesure en offsetWidth/offsetHeight (indépendant d'une éventuelle transformation d'entrée).
   function reposition() {
     if (!menuEl) return;
-    const w = menuEl.offsetWidth;
-    const h = menuEl.offsetHeight; // déjà plafonné par max-height (CSS)
-    let left = alignEnd ? x - w : x;
-    let top = y;
-    if (left + w + MARGIN > window.innerWidth) left = window.innerWidth - w - MARGIN;
-    if (top + h + MARGIN > window.innerHeight) top = window.innerHeight - h - MARGIN;
-    menuEl.style.left = `${Math.max(MARGIN, left)}px`;
-    menuEl.style.top = `${Math.max(MARGIN, top)}px`;
+    const { left, top } = placeMenu(
+      { w: menuEl.offsetWidth, h: menuEl.offsetHeight }, // h déjà plafonné par max-height (CSS)
+      { w: window.innerWidth, h: window.innerHeight },
+      { x, y, anchor, alignEnd },
+    );
+    menuEl.style.left = `${left}px`;
+    menuEl.style.top = `${top}px`;
     positionFly();
   }
 
@@ -121,23 +128,12 @@
     if (!menuEl || !flyEl || !sub) return;
     const trigger = triggerOf(sub);
     if (!trigger) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const mLeft = parseFloat(menuEl.style.left) || 0;
-    const mW = menuEl.offsetWidth;
-    const fw = flyEl.offsetWidth;
-    const fh = flyEl.offsetHeight;
-    const t = trigger.getBoundingClientRect();
-
-    let left: number;
-    if (mLeft + mW + GAP + fw + MARGIN <= vw) left = mLeft + mW + GAP;
-    else if (mLeft - GAP - fw >= MARGIN) left = mLeft - GAP - fw;
-    else left = Math.max(MARGIN, vw - fw - MARGIN); // fenêtre étroite : recouvre
-
-    let top = t.top - 4;
-    if (top + fh + MARGIN > vh) top = vh - fh - MARGIN;
-    top = Math.max(MARGIN, top);
-
+    const m = menuEl.getBoundingClientRect();
+    const { left, top } = placeFly(
+      { w: flyEl.offsetWidth, h: flyEl.offsetHeight },
+      { w: window.innerWidth, h: window.innerHeight },
+      { parent: { left: m.left, right: m.right }, trigger: trigger.getBoundingClientRect(), inset: FLY_INSET },
+    );
     flyEl.style.left = `${left}px`;
     flyEl.style.top = `${top}px`;
     flyEl.style.visibility = "";
@@ -148,22 +144,12 @@
     if (!flyEl || !fly2El || !sub2) return;
     const trigger = flyEl.querySelector<HTMLElement>(`[data-sub="${sub2}"]`);
     if (!trigger) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
     const f = flyEl.getBoundingClientRect();
-    const fw = fly2El.offsetWidth;
-    const fh = fly2El.offsetHeight;
-    const t = trigger.getBoundingClientRect();
-
-    let left: number;
-    if (f.right + GAP + fw + MARGIN <= vw) left = f.right + GAP;
-    else if (f.left - GAP - fw >= MARGIN) left = f.left - GAP - fw;
-    else left = Math.max(MARGIN, vw - fw - MARGIN);
-
-    let top = t.top - 4;
-    if (top + fh + MARGIN > vh) top = vh - fh - MARGIN;
-    top = Math.max(MARGIN, top);
-
+    const { left, top } = placeFly(
+      { w: fly2El.offsetWidth, h: fly2El.offsetHeight },
+      { w: window.innerWidth, h: window.innerHeight },
+      { parent: { left: f.left, right: f.right }, trigger: trigger.getBoundingClientRect(), inset: FLY_INSET },
+    );
     fly2El.style.left = `${left}px`;
     fly2El.style.top = `${top}px`;
     fly2El.style.visibility = "";
@@ -239,9 +225,55 @@
     else requestAnimationFrame(() => items()[0]?.focus({ preventScroll: true }));
   });
 
+  // ── Survol : ouverture temporisée des sous-menus, focus = entrée survolée ────
+  // Clic / → / Entrée restent immédiats (voir enterSub). Au survol, un délai de 200 ms évite l'ouverture au passage
+  // de la souris ; survoler une autre entrée annule la précédente (un seul sous-menu à la fois).
+  const subIntent = createHoverIntent<string | null>((t) => (sub = t), () => sub);
+  const sub2Intent = createHoverIntent<string | null>((t) => (sub2 = t), () => sub2);
+
+  function onMenuPointerOver(e: PointerEvent) {
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(".menu-item");
+    if (!el || !menuEl?.contains(el)) return;
+    if (!el.hasAttribute("disabled") && document.activeElement !== el) el.focus({ preventScroll: true });
+    if (fly) subIntent.hover(el.dataset.sub ?? null);
+  }
+  function onFlyPointerOver(e: PointerEvent) {
+    subIntent.cancel(); // le pointeur a atteint le sous-menu : l'entrée parente reste ouverte
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(".menu-item");
+    if (!el || !flyEl?.contains(el)) return;
+    if (!el.hasAttribute("disabled") && document.activeElement !== el) el.focus({ preventScroll: true });
+    if (fly2) sub2Intent.hover(el.dataset.sub ?? null);
+  }
+  function onFly2PointerOver(e: PointerEvent) {
+    subIntent.cancel();
+    sub2Intent.cancel();
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(".menu-item");
+    if (el && !el.hasAttribute("disabled") && document.activeElement !== el) el.focus({ preventScroll: true });
+  }
+  // Un clic sur une entrée de sous-menu ouvre tout de suite : on annule l'échéance en cours.
+  $effect(() => () => {
+    subIntent.cancel();
+    sub2Intent.cancel();
+  });
+
+  // ── Saisie de lettres : saute à la prochaine entrée dont le libellé commence par les lettres tapées ──
+  const typeahead = createTypeahead();
+  function isTypeaheadKey(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return false;
+    return e.key !== " " || typeahead.active(); // Espace seul = activer l'entrée
+  }
+  function typeTo(list: HTMLElement[], e: KeyboardEvent) {
+    const buffer = typeahead.push(e.key);
+    const idx = typeaheadIndex(list.map((el) => el.textContent ?? ""), list.indexOf(document.activeElement as HTMLElement), buffer);
+    if (idx >= 0) list[idx].focus({ preventScroll: false });
+  }
+
   // ── Clavier ───────────────────────────────────────────────────────────────
   function items(): HTMLElement[] {
     return menuEl ? Array.from(menuEl.querySelectorAll<HTMLElement>(ITEMS)) : [];
+  }
+  function flyItems(): HTMLElement[] {
+    return flyEl ? Array.from(flyEl.querySelectorAll<HTMLElement>(ITEMS)) : [];
   }
   function flyControls(): HTMLElement[] {
     return flyEl ? Array.from(flyEl.querySelectorAll<HTMLElement>(FLY_CONTROLS)) : [];
@@ -306,6 +338,7 @@
     else if (e.key === "Home") { swallow(e); list[0]?.focus(); }
     else if (e.key === "End") { swallow(e); list[list.length - 1]?.focus(); }
     else if (e.key === "ArrowRight" && name) { swallow(e); enterSub(name); }
+    else if (isTypeaheadKey(e)) { swallow(e); typeTo(list, e); }
     else if (e.key === "Enter" || e.key === " ") {
       swallow(e);
       if (!active || !list.includes(active)) return;
@@ -339,6 +372,7 @@
     if (e.key === "Tab") { swallow(e); step(controls, e.shiftKey ? -1 : 1); return; }
     if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
     if (isSelect) return; // ↑/↓ changent la valeur, Entrée / Espace ouvrent la liste
+    if (flyRole === "menu" && isTypeaheadKey(e)) { swallow(e); typeTo(flyItems(), e); return; }
 
     if (e.key === "ArrowDown") { swallow(e); step(controls, 1); }
     else if (e.key === "ArrowUp") { swallow(e); step(controls, -1); }
@@ -356,7 +390,10 @@
     if (e.key === "Escape" || e.key === "ArrowLeft") { swallow(e); closeSub2(); return; }
     if (e.key === "Tab") { swallow(e); step(controls, e.shiftKey ? -1 : 1); return; }
     if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
-    if (e.key === "ArrowDown") { swallow(e); step(controls, 1); }
+    if (fly2Role === "menu" && isTypeaheadKey(e)) {
+      swallow(e);
+      typeTo(fly2El ? Array.from(fly2El.querySelectorAll<HTMLElement>(ITEMS)) : [], e);
+    } else if (e.key === "ArrowDown") { swallow(e); step(controls, 1); }
     else if (e.key === "ArrowUp") { swallow(e); step(controls, -1); }
     else if (e.key === "Home") { swallow(e); controls[0]?.focus(); }
     else if (e.key === "End") { swallow(e); controls[controls.length - 1]?.focus(); }
@@ -370,6 +407,10 @@
   function listen(node: HTMLElement, handler: (e: KeyboardEvent) => void) {
     node.addEventListener("keydown", handler);
     return { destroy: () => node.removeEventListener("keydown", handler) };
+  }
+  function hover(node: HTMLElement, handler: (e: PointerEvent) => void) {
+    node.addEventListener("pointerover", handler);
+    return { destroy: () => node.removeEventListener("pointerover", handler) };
   }
 </script>
 
@@ -398,6 +439,7 @@
   data-surface="menu"
   data-menu-root
   use:listen={onMenuKeydown}
+  use:hover={onMenuPointerOver}
   oncontextmenu={(e) => e.preventDefault()}
 >
   {@render children()}
@@ -416,6 +458,7 @@
     data-surface="menu"
     data-menu-root
     use:listen={onFlyKeydown}
+    use:hover={onFlyPointerOver}
     oncontextmenu={(e) => e.preventDefault()}
   >
     {@render fly()}
@@ -435,6 +478,7 @@
     data-surface="menu"
     data-menu-root
     use:listen={onFly2Keydown}
+    use:hover={onFly2PointerOver}
     oncontextmenu={(e) => e.preventDefault()}
   >
     {@render fly2()}
@@ -448,6 +492,8 @@
     z-index: var(--z-ctx-backdrop);
   }
 
+  /* Surface élevée : bordure --color-border2 + ombre à deux couches (contact + diffuse), identique pour la barre de menus,
+     les menus contextuels et leurs sous-menus. Entrée : fondu seul (--ease), sans échelle ni rebond. */
   .menu {
     position: fixed;
     z-index: var(--z-ctx);
@@ -460,13 +506,13 @@
     overflow-x: hidden;
     overflow-y: auto;
     background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border2);
+    border-radius: var(--r-ctl);
+    box-shadow: var(--sh-menu-elev);
     outline: none;
-    /* Entrée : fondu seul, sans rebond ni échelle (la position est mesurée en offsetWidth). */
-    animation: menu-in calc(0.1s * var(--motion-scale, 1)) ease-out both;
+    animation: menu-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
   }
-  .menu--padded { padding: 3px 0; }
+  .menu--padded { padding: 4px; }
   .menu--auto { min-width: 200px; max-width: 280px; }
   /* Les enfants ne se compressent pas : c'est le menu qui défile. */
   .menu > :global(*) { flex-shrink: 0; }

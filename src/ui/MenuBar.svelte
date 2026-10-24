@@ -14,13 +14,13 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { Check, ChevronRight, Plus, Sparkles } from "@lucide/svelte";
+  import { Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { shortcutForWindow } from "#lib/stores/prefs/shortcutsModel";
-  import { AUTO_ASSIGN_LABEL, buildAutoAssignMenu, buildPresetMenuItems, type AssignMode } from "#lib/stores/app/presetsMenuModel";
+  import { AUTO_ASSIGN_LABEL, AUTO_ASSIGN_VALUE, buildAutoAssignMenu, buildPresetMenuItems, presetsEntryValue, type AssignMode } from "#lib/stores/app/presetsMenuModel";
   import { openPresetCreator, openPresetsSection } from "#lib/stores/app/presetsCreate";
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -42,6 +42,9 @@
   );
 
   const autoAssign = $derived(buildAutoAssignMenu(encoder.assignMode));
+  /** Valeurs courantes affichées à droite des deux entrées de sous-menu (M3). */
+  const presetsValue = $derived(presetsEntryValue(presetItems) ?? undefined);
+  const autoAssignValue = $derived(AUTO_ASSIGN_VALUE[encoder.assignMode]);
 
   /** Indice de raccourci d'une entrée de menu qui ouvre `windowId` (ex. « Ctrl+Maj+E »), ou `undefined`. Suit les réglages utilisateur. */
   const hintOf = (windowId: WindowId): string | undefined => {
@@ -56,7 +59,7 @@
   function show(id: MenuId) {
     const r = trigger(id)?.getBoundingClientRect();
     if (r) {
-      openMenu = { id, x: r.left, y: r.bottom + 2 };
+      openMenu = { id, x: r.left, y: r.bottom + 4 }; // 4 px entre le titre et son menu
       sub = null;
     }
   }
@@ -188,22 +191,20 @@
 
 {#if openMenu && def}
   {#key openMenu.id}
-    <Menu x={openMenu.x} y={openMenu.y} label={def.label} onclose={() => void hide(true)} bind:sub flyRole="menu" flyLabel={sub === "auto-assign" ? AUTO_ASSIGN_LABEL : PRESETS_SUBMENU_LABEL}>
+    <Menu x={openMenu.x} y={openMenu.y} anchor="element" label={def.label} onclose={() => void hide(true)} bind:sub flyRole="menu" flyLabel={sub === "auto-assign" ? AUTO_ASSIGN_LABEL : PRESETS_SUBMENU_LABEL}>
       {#if presetsSubEntries.length > 0}
-        <MenuItem sub="presets" expanded={sub === "presets"} onpointerenter={() => (sub = "presets")} onclick={() => (sub = sub === "presets" ? null : "presets")}>
+        <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
           {PRESETS_SUBMENU_LABEL}
-          <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
         </MenuItem>
       {/if}
       <!-- Après « Presets ▸ », avant « Règles audio » : sous-menu de bascule rapide + « Configurer… » (ouvre ses réglages). -->
       {#if presetsSubEntries.length > 0}
-        <MenuItem sub="auto-assign" expanded={sub === "auto-assign"} onpointerenter={() => (sub = "auto-assign")} onclick={() => (sub = sub === "auto-assign" ? null : "auto-assign")}>
+        <MenuItem sub="auto-assign" expanded={sub === "auto-assign"} value={autoAssignValue} onclick={() => (sub = "auto-assign")}>
           {AUTO_ASSIGN_LABEL}
-          <ChevronRight class="w-3 h-3 shrink-0 ml-auto" />
         </MenuItem>
       {/if}
       {#each topEntries(def) as entry (entry.windowId)}
-        <MenuItem hint={hintOf(entry.windowId)} onpointerenter={() => (sub = null)} onclick={() => pick(entry.windowId)}>
+        <MenuItem hint={hintOf(entry.windowId)} onclick={() => pick(entry.windowId)}>
           {entry.label}
           {#if entry.windowId === "help-about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
         </MenuItem>
@@ -213,39 +214,35 @@
         {#if sub === "auto-assign"}
           {#each autoAssign.radios as r (r.mode)}
             <MenuItem checked={r.checked} disabled={encoder.encoding} onclick={() => pickAssignMode(r.mode)}>
-              <span class="preset-check" aria-hidden="true">{#if r.checked}<Check class="w-3.5 h-3.5" />{/if}</span>
               <span class="preset-label">{r.label}</span>
             </MenuItem>
           {/each}
           <MenuSeparator />
-          <MenuItem hint={shortcutLabel("open-auto-assign") ?? undefined} onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
-            <span class="preset-check" aria-hidden="true"></span>
+          <MenuItem reserve="check" hint={shortcutLabel("open-auto-assign") ?? undefined} onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
             <span class="preset-label">{autoAssign.configure?.label ?? "Configurer…"}</span>
           </MenuItem>
         {:else}
+          <!-- Colonnes : coche + icône. Pas de infobulle ni de raccourci qui n'est pas celui de l'entrée (M4). -->
           {#each presetItems as p (p.id)}
             {@const PIcon = presetIconByKey(p.iconKey)?.component}
-            <MenuItem
-              aria-label={p.active ? `${p.label}, preset actif` : undefined}
-              disabled={encoder.encoding}
-              hint={p.hint ?? undefined}
-              title={p.label}
-              onclick={() => pickPreset(p.id)}
-            >
-              <span class="preset-check" aria-hidden="true">{#if p.active}<Check class="w-3.5 h-3.5" />{/if}</span>
-              {#if PIcon}<PIcon class="w-3.5 h-3.5 shrink-0" />{/if}
-              <span class="preset-label">{p.label}</span>
-            </MenuItem>
+            {#if p.readOnly}
+              <MenuItem readonly checked={true} reserve="icon"><span class="preset-label">{p.label}</span></MenuItem>
+              <MenuSeparator />
+            {:else}
+              <MenuItem checked={p.active} reserve={PIcon ? undefined : "icon"} disabled={encoder.encoding} onclick={() => pickPreset(p.id)}>
+                {#if PIcon}<PIcon class="w-3.5 h-3.5 shrink-0" />{/if}
+                <span class="preset-label">{p.label}</span>
+              </MenuItem>
+            {/if}
           {/each}
           <MenuSeparator />
-          <MenuItem disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
-            <span class="preset-check" aria-hidden="true"></span>
+          <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
             <Plus class="w-3.5 h-3.5 shrink-0" />
             <span class="preset-label">Créer un preset…</span>
           </MenuItem>
           <MenuSeparator />
           {#each presetsSubEntries as entry (entry.windowId)}
-            <MenuItem hint={hintOf(entry.windowId)} onclick={() => pick(entry.windowId)}>{entry.label}</MenuItem>
+            <MenuItem reserve="both" hint={hintOf(entry.windowId)} onclick={() => pick(entry.windowId)}><span class="preset-label">{entry.label}</span></MenuItem>
           {/each}
         {/if}
       {/snippet}
@@ -285,8 +282,7 @@
     font-weight: 700;
     white-space: nowrap;
   }
-  /* Sous-menu Presets : colonne de coche à largeur fixe (les libellés restent alignés), libellé tronqué si trop long. */
-  :global(.menu-fly .preset-check) { display: inline-flex; width: 14px; flex-shrink: 0; color: var(--color-accent); }
+  /* Sous-menu Presets : libellé tronqué si trop long (la coche et l'icône ont leur colonne dans <MenuItem>). */
   :global(.menu-fly .preset-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .menubar :global(.menubar-trigger:hover),
   .menubar :global(.menubar-trigger[aria-expanded="true"]) {

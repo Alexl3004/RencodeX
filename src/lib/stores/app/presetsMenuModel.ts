@@ -26,7 +26,13 @@ export interface PresetMenuItem {
   active: boolean;
   /** Raccourci affiché à droite (entrée active uniquement), sinon `null`. */
   hint: string | null;
+  /** Ligne d'état « Personnalisé » : cochée, non activable. */
+  readOnly?: boolean;
 }
+
+/** Libellé de la ligne d'état affichée en tête quand le préréglage global a été modifié à la main (aucun preset actif). */
+export const CUSTOM_PRESET_LABEL = "Personnalisé";
+export const CUSTOM_PRESET_ID = "__custom__";
 
 export function buildPresetMenuItems(
   presets: readonly PresetMenuSource[],
@@ -34,10 +40,21 @@ export function buildPresetMenuItems(
   assignMode: AssignMode,
   cycleShortcut: string | null,
 ): PresetMenuItem[] {
-  return presets.map((p) => {
+  const items = presets.map((p) => {
     const active = assignMode === "none" && activePresetId !== null && p.id === activePresetId;
     return { id: p.id, label: p.label, iconKey: p.icon ?? null, active, hint: active ? cycleShortcut : null };
   });
+  // « Custom » (préréglage fixe modifié à la main : `activePresetId` nul) : aucun preset n'est coché, ce qui
+  // ressemblait à un menu cassé. On ajoute en tête une ligne d'état « Personnalisé », cochée et en lecture seule.
+  const custom = assignMode === "none" && activePresetId === null;
+  return custom
+    ? [{ id: CUSTOM_PRESET_ID, label: CUSTOM_PRESET_LABEL, iconKey: null, active: true, hint: null, readOnly: true }, ...items]
+    : items;
+}
+
+/** Valeur courante affichée à droite de « Presets ▸ » : preset actif (ou « Personnalisé »), `null` en mode automatique. */
+export function presetsEntryValue(items: readonly PresetMenuItem[]): string | null {
+  return items.find((i) => i.active)?.label ?? null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -79,6 +96,9 @@ const AUTO_ASSIGN_RADIOS: ReadonlyArray<{ mode: AssignMode; label: string }> = [
   { mode: "profiles", label: "Profils par type de contenu" },
   { mode: "rules", label: "Règles selon la source" },
 ];
+
+/** Valeur courante affichée à droite de « Attribution automatique ▸ » (version courte des libellés des radios). */
+export const AUTO_ASSIGN_VALUE: Readonly<Record<AssignMode, string>> = { none: "Aucune", profiles: "Profils", rules: "Règles" };
 
 export function buildAutoAssignMenu(assignMode: AssignMode): AutoAssignModel {
   const radios = AUTO_ASSIGN_RADIOS.map((r) => ({ ...r, checked: r.mode === assignMode }));

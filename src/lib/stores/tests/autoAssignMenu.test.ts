@@ -166,18 +166,18 @@ describe("MenuBar / Menu / MenuItem — câblage (sources)", () => {
     expect(bar).not.toMatch(/onclick=\{openAutoAssign\}/);
   });
 
-  it("icône Sparkles (lucide) + chevron ▸ ; libellé issu de AUTO_ASSIGN_LABEL", () => {
-    expect(bar).toMatch(/import \{[^}]*\bSparkles\b[^}]*\} from "@lucide\/svelte"/);
+  it("entrée sans icône (menu principal : texte seul, M2) ; chevron ▸ dessiné par MenuItem ; libellé issu de AUTO_ASSIGN_LABEL", () => {
     const entry = bar.match(/<MenuItem sub="auto-assign"[\s\S]*?<\/MenuItem>/)?.[0] ?? "";
-    expect(entry).toContain("<Sparkles");
-    expect(entry).toContain("<ChevronRight");
+    expect(entry).not.toContain("<Sparkles");
+    expect(entry).not.toContain("<ChevronRight"); // le chevron vient de la prop `sub` de MenuItem
     expect(entry).toContain("{AUTO_ASSIGN_LABEL}");
     expect(AUTO_ASSIGN_LABEL).toBe("Attribution automatique");
   });
 
-  it("aucun badge sur l'entrée parente (décision validée)", () => {
+  it("pas de badge sur l'entrée parente ; M3 : seule la valeur courante, courte, s'affiche à droite (prop `value`)", () => {
     const entry = bar.match(/<MenuItem sub="auto-assign"[\s\S]*?<\/MenuItem>/)?.[0] ?? "";
     expect(entry).not.toMatch(/Badge|menu-update|assignMode|autoAssign\./);
+    expect(entry).toContain("value={autoAssignValue}");
   });
 
   it("sous-sous-menu : 3 radios (checked), séparateur + « Configurer… » seulement si défini", () => {

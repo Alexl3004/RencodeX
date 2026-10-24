@@ -1,14 +1,20 @@
 <!--
   MenuItem — entrée d'un <Menu> (bouton `role="menuitem"` hors tabulation : la navigation se fait
   aux flèches, gérée par <Menu>).
-  Le contenu (icône, libellé, raccourci, chevron de sous-menu…) est libre. `hint` affiche un
-  raccourci textuel à droite ; pour un raccourci configurable, mettre <ShortcutKbd> dans le contenu.
-  `checked` (défini) : l'entrée devient un radio de menu (`menuitemradio`, `aria-checked`) ; la coche visuelle est
-  au contenu. Pour une entrée qui ouvre le sous-menu latéral : `sub="nom"` (ancre du sous-menu) + `expanded`.
+  Le contenu (icône, libellé, raccourci…) est libre. `hint` affiche un raccourci textuel à droite (uniquement un
+  raccourci RÉEL de cette entrée) ; pour un raccourci configurable, mettre <ShortcutKbd> dans le contenu.
+  `checked` (défini) : l'entrée devient un radio de menu (`menuitemradio`, `aria-checked`) ; la coche (colonne de
+  14 px) est dessinée ici.
+  Alignement « icône partout ou nulle part » dans un même menu : une entrée qui n'a pas la coche / l'icône de ses
+  voisines réserve sa colonne avec `reserve` (« check », « icon » ou « both ») ; les libellés restent alignés.
+  `value` : valeur courante affichée à droite d'une entrée de sous-menu.
+  `readonly` : ligne d'état (ex. « Personnalisé » cochée) : non activable, non focalisable, pleine opacité.
+  Entrée qui ouvre le sous-menu latéral : `sub="nom"` (ancre de positionnement) + `expanded` ; le chevron est dessiné ici.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
+  import { Check, ChevronRight } from "@lucide/svelte";
 
   interface Props extends Omit<HTMLButtonAttributes, "class" | "children" | "role" | "tabindex"> {
     /** Action destructive (rouge). */
@@ -25,6 +31,12 @@
     checked?: boolean;
     /** Raccourci textuel affiché à droite (ex. « Ctrl+C »). */
     hint?: string;
+    /** Valeur courante affichée à droite (« Équilibré », « Aucune »…), en sous-texte. */
+    value?: string;
+    /** Colonnes de tête à réserver (14 px chacune) quand l'entrée n'a pas la coche / l'icône de ses voisines. */
+    reserve?: "check" | "icon" | "both";
+    /** Ligne d'état en lecture seule : non activable, pleine opacité. */
+    readonly?: boolean;
     class?: string;
     children?: Snippet;
   }
@@ -37,7 +49,11 @@
     expanded,
     checked,
     hint,
+    value,
+    reserve,
+    readonly = false,
     type = "button",
+    disabled,
     class: cls = "",
     children,
     ...rest
@@ -49,57 +65,82 @@
   role={checked === undefined ? "menuitem" : "menuitemradio"}
   aria-checked={checked}
   tabindex="-1"
-  class={["menu-item", danger && "menu-item--danger", section && "menu-item--section", wrap && "menu-item--wrap", cls]}
+  disabled={disabled || readonly}
+  class={["menu-item", readonly && "menu-item--readonly", danger && "menu-item--danger", section && "menu-item--section", wrap && "menu-item--wrap", cls]}
   data-sub={sub}
   aria-haspopup={sub ? "menu" : undefined}
   aria-expanded={sub ? !!expanded : undefined}
   {...rest}
 >
+  {#if checked !== undefined}<span class="menu-item-check" aria-hidden="true">{#if checked}<Check class="w-3.5 h-3.5" />{/if}</span>{/if}
+  {#if reserve === "check" || reserve === "both"}<span class="menu-item-check" aria-hidden="true"></span>{/if}
+  {#if reserve === "icon" || reserve === "both"}<span class="menu-item-check" aria-hidden="true"></span>{/if}
   {@render children?.()}
+  {#if value}<span class="menu-item-value">{value}</span>{/if}
   {#if hint}<span class="menu-item-hint">{hint}</span>{/if}
+  {#if sub}<ChevronRight class="menu-item-chevron w-3 h-3 shrink-0" />{/if}
 </button>
 
 <style>
+  /* Entrée « Windows 11 » : le menu a 4 px de marge, l'entrée a des coins --r-ctl et un voile uniforme au survol. */
   .menu-item {
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 4px 12px;
+    min-height: 28px;
+    padding: 4px 8px;
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-sm);
     background: transparent;
     border: none;
+    border-radius: var(--r-ctl);
     color: var(--color-text);
     text-align: left;
-    transition:
-      background calc(0.08s * var(--motion-scale, 1)),
-      color calc(0.08s * var(--motion-scale, 1));
+    outline: none;
+    transition: background calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
+  /* Survol et focus clavier partagent le même repère : <Menu> donne le focus à l'entrée survolée. */
   .menu-item:hover:not(:disabled),
   .menu-item:focus:not(:disabled),
   .menu-item[aria-expanded="true"] {
-    background: var(--color-panel2);
-    color: var(--color-accent);
+    background: var(--menu-item-hover);
   }
-  .menu-item:disabled { opacity: 0.4; cursor: not-allowed; }
+  .menu-item:focus-visible:not(:disabled) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+  .menu-item:disabled { opacity: 0.38; cursor: default; }
+  .menu-item--readonly:disabled { opacity: 1; color: var(--color-subtext); }
   .menu-item--section { font-weight: 500; }
   .menu-item--wrap { padding-block: 5px; }
 
   .menu-item--danger { color: var(--color-danger); }
-  .menu-item--danger:hover:not(:disabled),
-  .menu-item--danger:focus:not(:disabled) {
-    background: color-mix(in srgb, var(--color-danger) 10%, var(--color-panel2));
-    color: var(--color-danger);
-  }
 
+  /* Colonne de tête de 14 px : coche (ou espace réservé) ; l'icône de l'entrée a la même largeur (w-3.5). */
+  .menu-item-check { display: inline-flex; align-items: center; width: 14px; height: 14px; flex-shrink: 0; }
+  .menu-item > :global(svg) { flex-shrink: 0; }
+
+  .menu-item-value {
+    margin-left: auto;
+    padding-left: 16px;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-xs);
+    color: var(--color-subtext);
+  }
   .menu-item-hint {
     margin-left: auto;
     padding-left: 16px;
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
-    opacity: 0.8;
     white-space: nowrap;
   }
+  /* Chevron : poussé à droite s'il est seul, collé à la valeur / au raccourci sinon. */
+  .menu-item > :global(.menu-item-chevron) { margin-left: auto; color: var(--color-subtext); }
+  .menu-item-value + :global(.menu-item-chevron),
+  .menu-item-hint + :global(.menu-item-chevron) { margin-left: 0; }
 </style>

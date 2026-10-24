@@ -74,6 +74,10 @@
   --r-ctl: 4px;
   --r-card: 8px;
   --sh-menu: 0 4px 16px rgba(0,0,0,.4);
+  /* Menus (barre de menus, contextuels, sous-menus) : contact + diffuse. `--sh-menu` reste pour les autres popovers. */
+  --sh-menu-elev: 0 2px 4px rgba(0,0,0,.30), 0 8px 24px rgba(0,0,0,.45);
+  /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-panel). */
+  --menu-item-hover: color-mix(in srgb, var(--color-text) 8%, var(--color-panel));
   --sh-modal: 0 16px 48px rgba(0,0,0,.5);
   --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus : liseré bas 2 px (champs, boutons) */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
