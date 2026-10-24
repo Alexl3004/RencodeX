@@ -26,7 +26,7 @@
   import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
   import StatusPill from "./StatusPill.svelte";
   import VerifyBadge from "#components/verify/VerifyBadge.svelte";
-  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
@@ -293,7 +293,7 @@
             <!-- Rapport de vérification : à droite du nom (1 seule ligne, ne gonfle pas la colonne Statut). -->
             {#if file.status === "done" && file.result?.verify}
               <span class="name-verify">
-                <VerifyBadge report={file.result.verify} compact onopen={() => verifyReportUi.open(file.path)} />
+                <VerifyBadge report={file.result.verify} compact onopen={() => inspector.showVerification(file.path)} />
               </span>
             {/if}
           {/if}

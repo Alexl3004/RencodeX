@@ -17,7 +17,6 @@
   import QualitySummary from "#components/verify/QualitySummary.svelte";
   import { summarizeQuality } from "#lib/stores/encoding/qualityMetric";
   import { summarizeVerify, filesWithReport } from "#lib/stores/encoding/verify";
-  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import {
     computeExtractPercent,
@@ -359,7 +358,7 @@
           onopen={(st) => {
             const first = filesWithReport(encoder.files, st === "ok" ? "all" : st)
               .find((f) => st !== "ok" || f.result?.verify?.status === "ok");
-            if (first) verifyReportUi.open(first.path);
+            if (first) inspector.showVerification(first.path);
           }}
         />
       {/if}

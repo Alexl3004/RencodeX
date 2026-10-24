@@ -3,8 +3,8 @@
 // Aucune nouvelle logique métier : tout est composé à partir des helpers existants
 // (`resultSummary`, `verify`, `qualityMetric`, `errorExplain`, `sizeGuard`). Ce module ne fait que
 // les ASSEMBLER en sections prêtes à afficher, par état, pour que le composant reste un simple rendu
-// et que chaque état soit testable sans DOM. VerifyReportModal garde les actions lourdes
-// (ré-encodage ciblé, action différée sur la source, navigation entre fichiers).
+// et que chaque état soit testable sans DOM. Les critères détaillés et les actions lourdes
+// (ré-encodage ciblé, action différée sur la source) vivent dans l'onglet Vérification.
 
 import type { AppFile, VerifyStatus } from "../stores/types";
 import {
@@ -144,7 +144,7 @@ export interface ReportActions {
   openDestination: { visible: boolean; path: string | null; title: string };
   copyPath: { visible: boolean; path: string | null; label: string; title: string };
   retry: { visible: boolean; enabled: boolean; title: string };
-  /** Ouvre la modale de vérification : ré-encodage ciblé, déplacer / corbeille la source. */
+  /** Renvoi vers l'onglet Vérification : critères, ré-encodage ciblé, déplacer / corbeille la source. */
   advanced: { visible: boolean };
 }
 

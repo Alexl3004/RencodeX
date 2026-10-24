@@ -4,10 +4,10 @@
   Même plan de contenu que le tableau : pas de carte, seulement un filet de 1 px à gauche (voir routes/+page.svelte).
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
-  Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
-  Sans cible : les 6 onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
+  Onglets, ordre figé : Infos, Vérification, Pistes, Chapitre, Commande, Aperçu, Configuration.
+  Sans cible : les 7 onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
   vraie structure, valeurs « — », contrôles désactivés) dans un conteneur `inert` + `aria-hidden`.
-  Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Commande, Aperçu (B1), Chapitre et Configuration
+  Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Vérification, Commande, Aperçu (B1), Chapitre et Configuration
   (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
@@ -22,6 +22,7 @@
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
+  import VerificationTab from "./VerificationTab.svelte";
   import ChapitreTab from "./ChapitreTab.svelte";
   import CommandeTab from "./CommandeTab.svelte";
   import ApercuTab from "./ApercuTab.svelte";
@@ -102,6 +103,7 @@
         <div inert aria-hidden="true">
           {#if tab === "pistes"}<PistesTab ghost />
           {:else if tab === "infos"}<InfosTab ghost />
+          {:else if tab === "verification"}<VerificationTab ghost />
           {:else if tab === "chapitre"}<ChapitreTab ghost />
           {:else if tab === "commande"}<CommandeTab ghost />
           {:else if tab === "apercu"}<ApercuTab ghost />
@@ -119,6 +121,8 @@
         <PistesTab />
       {:else if tab === "infos"}
         <InfosTab />
+      {:else if tab === "verification"}
+        <VerificationTab />
       {:else if tab === "chapitre"}
         <ChapitreTab />
       {:else if tab === "commande"}

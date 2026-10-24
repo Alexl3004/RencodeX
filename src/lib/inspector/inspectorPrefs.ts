@@ -5,7 +5,7 @@
 // Ce qui ne l'est PAS : l'onglet actif (mémoire du lancement, voir inspector.store).
 //
 // Seuils : fenêtre ≥ 1200 px → inspecteur 460 ; 1100–1200 px → 360. Plus large qu'à l'origine (380 / 320) :
-// les 6 onglets (icône + libellé fixes) et l'éditeur de pistes y respirent, et le tableau reste compact.
+// les 7 onglets (icône + libellé fixes) et l'éditeur de pistes y respirent, et le tableau reste compact.
 // Bornes du séparateur : ≥ 1200 px → 360–640 (défaut 460) ; 1100–1200 px → 320–480 (défaut 360).
 //
 // On stocke la largeur DEMANDÉE (non bornée par la fenêtre courante) : réduire puis

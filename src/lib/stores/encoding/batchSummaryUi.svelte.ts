@@ -1,4 +1,4 @@
-// État d'ouverture de la synthèse de fin de lot. Store séparé (comme verifyReportUi) pour que
+// État d'ouverture de la synthèse de fin de lot. Store séparé (comme l'état de la table) pour que
 // le footer (ProgressStrip) et le store d'encodage puissent l'ouvrir
 // sans se connaître.
 

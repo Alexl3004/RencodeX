@@ -12,8 +12,7 @@
   import FileInfoModal from "#components/modals/FileInfoModal.svelte";
   import FileFfmpegModal from "#components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "#components/modals/FileErrorModal.svelte";
-  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
-  import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
+    import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
   import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
@@ -779,7 +778,7 @@
   onrename={(file, x, y) => { renamePath = file.path; renamePosition = { x, y }; }}
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
-  onverify={(file) => verifyReportUi.open(file.path)}
+  onverify={(file) => inspector.showVerification(file.path)}
   onsimilar={(file, x, y) => { similarPath = file.path; similarPosition = { x, y }; }}
   onaddsub={(file, subPath) => { addSubPath = file.path; addSubSource = subPath; }}
   onmovefirst={(file) => moveFile(file, "first")}

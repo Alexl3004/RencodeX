@@ -133,10 +133,10 @@
     {#if single}
       {#if encodingFile}
         <EncodingProgress file={encodingFile} />
-        <h3 class="m-0 px-5 pt-3 pb-2 text-body font-semibold text-text">Fichier source</h3>
+        <h3 class="m-0 px-3 pt-2 pb-1 text-meta font-semibold uppercase tracking-wide text-subtext2">Fichier source</h3>
       {:else if reportFile}
         <ResultReport file={reportFile} />
-        <h3 class="m-0 px-5 pt-1 pb-2 text-body font-semibold text-text">Fichier source</h3>
+        <h3 class="m-0 px-3 pt-1 pb-1 text-meta font-semibold uppercase tracking-wide text-subtext2">Fichier source</h3>
       {/if}
       <div class="flex flex-col">
         {#each single.rows as r (r.key)}
@@ -216,11 +216,11 @@
   /* Mêmes gabarits que le tableau et les autres onglets : barre d'actions, puis lignes à filet fin. */
   .ibar {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
-    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
+    padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--color-border);
   }
   .irow {
     display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;
-    padding: var(--sp-3) var(--sp-5);
+    padding: var(--sp-2) var(--sp-5);
     border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
   }
   .ilabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }

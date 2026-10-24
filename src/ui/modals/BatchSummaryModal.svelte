@@ -10,7 +10,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   
-  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { buildBatchSummary, type BatchRowKind } from "#lib/stores/encoding/batchSummary";
   import { outputName } from "#lib/stores/encoding/progressView";
   import { formatSize, formatTime } from "#lib/utils";
@@ -88,7 +88,7 @@
   }
 
   function openReport(path: string, hasReport: boolean) {
-    if (hasReport && encoder.files.find((f) => f.path === path)?.result?.verify) verifyReportUi.open(path);
+    if (hasReport && encoder.files.find((f) => f.path === path)?.result?.verify) { inspector.showVerification(path); onclose(); }
   }
 
   // Taille initiale bornée à la fenêtre de l'app (petite fenêtre : la synthèse la remplit presque).

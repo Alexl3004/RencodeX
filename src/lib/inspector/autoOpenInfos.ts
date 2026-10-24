@@ -7,7 +7,7 @@
 //   2. l'événement porte un état FINAL affichable (terminé / en erreur) ;
 //   3. le fichier est LA cible de l'inspecteur : focalisé ou seul sélectionné (targets === [path]) ;
 //   4. l'onglet actif est « passif » (Pistes, l'onglet par défaut) : l'utilisateur qui travaille sur
-//      Chapitre / Commande / Aperçu / Configuration n'est jamais déplacé ;
+//      Vérification / Chapitre / Commande / Aperçu / Configuration n'est jamais déplacé ;
 //   5. aucun filtre de piste actif (l'utilisateur est en train d'inspecter une piste précise) ;
 //   6. rien d'« occupé » : pas de fenêtre modale ouverte, pas de champ de saisie ayant le focus.
 
