@@ -214,14 +214,11 @@
     },
     "undo": () => {
       // Sans effet (touche non consommée) quand il n'y a rien à annuler ou pendant un encodage.
-      const label = encoder.undo();
-      if (label === null) return false;
-      encoder.log(`Annulé : ${label}`, "info");
+      // `encoder.undo()` écrit déjà « Annulé : … » dans le journal.
+      if (encoder.undo() === null) return false;
     },
     "redo": () => {
-      const label = encoder.redo();
-      if (label === null) return false;
-      encoder.log(`Rétabli : ${label}`, "info");
+      if (encoder.redo() === null) return false;
     },
     "file-info":      () => fileAction("file-info"),
     "file-thumbnail": () => fileAction("file-thumbnail"),

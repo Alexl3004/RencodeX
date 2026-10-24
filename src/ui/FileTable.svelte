@@ -21,7 +21,7 @@
   import FileRow from "#components/fileTable/FileRow.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy, tick } from "svelte";
   import { X, Search, ListChecks, Upload, ListFilter, Check } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
@@ -253,6 +253,26 @@
       presetLabel: presetLabelOf, knownPresetIds,
     }),
   );
+
+  // ── Rendu des lignes par tranches ─────────────────────────────────────────
+  // Monter des centaines de <FileRow> dans la même image gèle l'interface (annulation de « Vider la
+  // session », ajout d'un gros lot, retour sur l'onglet). On en monte donc ROW_FIRST tout de suite,
+  // puis ROW_CHUNK de plus à chaque image jusqu'à tout afficher : quelques dizaines de ms au total,
+  // sans jamais bloquer. Tri, filtres et sélections travaillent sur `filteredFiles` (liste complète) ;
+  // seul le DOM est étalé. La limite repart de zéro quand la liste est vide (le tableau est démonté).
+  const ROW_FIRST = 60;
+  const ROW_CHUNK = 60;
+  let renderLimit = $state(ROW_FIRST);
+  let renderedFiles = $derived(
+    filteredFiles.length > renderLimit ? filteredFiles.slice(0, renderLimit) : filteredFiles,
+  );
+  $effect(() => {
+    const total = filteredFiles.length;
+    if (total === 0) { renderLimit = ROW_FIRST; return; }
+    if (renderLimit >= total) return;
+    const id = requestAnimationFrame(() => { renderLimit = Math.min(total, renderLimit + ROW_CHUNK); });
+    return () => cancelAnimationFrame(id);
+  });
 
   // ── Curseur clavier & ancre Shift+Clic ────────────────────────────────────
   // focusedPath : « curseur » clavier, indépendant de la sélection d'encodage
@@ -571,7 +591,9 @@
     runStateAction(actionId, action.paths ?? [t.file.path]);
   }
 
-  function scrollToFocused(index: number) {
+  async function scrollToFocused(index: number) {
+    // Ligne pas encore montée (rendu par tranches) : on l'ajoute avant de défiler.
+    if (index >= renderLimit) { renderLimit = index + 1; await tick(); }
     if (!tableBody) return;
     const row = tableBody.querySelectorAll("tr[data-file-path]")[index] as HTMLElement | undefined;
     row?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
@@ -1027,7 +1049,7 @@
           canReset={!isDefaultView}
         />
         <tbody bind:this={tableBody} use:listAnimate={{ table: true, add: false }}>
-          {#each filteredFiles as file (file.path)}
+          {#each renderedFiles as file (file.path)}
             <FileRow
               {file}
               isCurrentEncoding={file.path === currentEncodingPath}
