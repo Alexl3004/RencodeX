@@ -1,27 +1,29 @@
 <script lang="ts">
-  import Loader from "$components/Loader.svelte";
-  import { tick }                from "svelte";
+  import { TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import Loader from "#components/Loader.svelte";
+  import { tick, onMount }        from "svelte";
   import { invoke }              from "@tauri-apps/api/core";
   import { save, open }          from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
   import { Download, Upload, CheckCircle, XCircle, TriangleAlert } from "@lucide/svelte";
-  import { encoder }             from "$lib/stores/encoder.svelte";
-  import { prefs }               from "$lib/stores/prefs/prefs.store.svelte";
-  import { shortcutsStore, DEFAULTS as SHORTCUT_DEFAULTS } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { theme }               from "$lib/stores/appearance/theme.svelte";
-  import { appearance }          from "$lib/stores/appearance/appearance.svelte";
-  import { extraction }          from "$lib/stores/extraction/extraction.store.svelte";
-  import { columnsStore }        from "$lib/fileTable/columns.store.svelte";
-  import { tableView }           from "$lib/fileTable/tableView.store.svelte";
-  import { sidebar }             from "$lib/stores/app/sidebar.svelte";
-  import { buildExportJson, createBackup, getBackupsDir } from "$lib/stores/prefs/backup";
-  import BackupsPanel from "./BackupsPanel.svelte";
+  import { encoder }             from "#lib/stores/encoder.svelte";
+  import { prefs }               from "#lib/stores/prefs/prefs.store.svelte";
+  import { shortcutsStore, DEFAULTS as SHORTCUT_DEFAULTS } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { theme }               from "#lib/stores/appearance/theme.svelte";
+  import { appearance }          from "#lib/stores/appearance/appearance.svelte";
+  import { extraction }          from "#lib/stores/extraction/extraction.store.svelte";
+  import { columnsStore }        from "#lib/fileTable/columns.store.svelte";
+  import { tableView }           from "#lib/fileTable/tableView.store.svelte";
+  import { sidebar }             from "#lib/stores/app/sidebar.svelte";
+  import { buildExportJson, createBackup, getBackupsDir } from "#lib/stores/prefs/backup";
+  import { takeImportHandoff } from "#lib/stores/app/importHandoff";
   import {
     SCHEMA_VERSION, STRATEGIES,
     checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection,
     isBackendSection, filterExport,
     type ConflictStrategy, type SectionId, type SectionPreview,
-  } from "$lib/stores/prefs/configTransfer";
+  } from "#lib/stores/prefs/configTransfer";
 
   // ── Props ──────────────────────────────────────────────────────────────────
   interface Props {
@@ -32,6 +34,9 @@
 
   // ── État ───────────────────────────────────────────────────────────────────
   type Status = "idle" | "loading" | "ok" | "error";
+
+  /** Onglet affiché : « Importer » s'active quand un fichier est choisi ou qu'une sauvegarde est restaurée (l'aperçu d'import s'y trouve). */
+  let tab = $state<string>(WINDOW_TABS["settings-transfer"][0].id);
 
   let exportStatus  = $state<Status>("idle");
   let importStatus  = $state<Status>("idle");
@@ -205,11 +210,22 @@
     pendingImportJson = json;
     importStatus = "idle";
 
-    // L'aperçu est affiché plus haut que la liste des sauvegardes : on l'amène à l'écran.
+    // L'aperçu d'import vit dans l'onglet « Importer » (le panneau est monté mais caché ailleurs) : on y bascule
+    // — quel que soit l'onglet d'où vient l'appel (fichier choisi, sauvegarde restaurée) — puis on l'amène à l'écran.
+    tab = WINDOW_TABS["settings-transfer"][1].id;
     await tick();
     document.querySelector(".preview-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
     return true;
   }
+
+  // « Restaurer » (fenêtre Sauvegardes) dépose le JSON dans `importHandoff` puis ouvre cette fenêtre : on affiche l'aperçu d'import.
+  onMount(() => {
+    const json = takeImportHandoff();
+    if (json === null) return;
+    void prepareImport(json).then((ok) => {
+      if (ok === false) flashStatus("import", "error", "Cette sauvegarde n'est pas exploitable.");
+    });
+  });
 
   // ── Import — étape 2 : confirmer ──────────────────────────────────────────
 
@@ -310,6 +326,7 @@
   }
 </script>
 
+{#snippet tabExport()}
 <!-- ── Export ──────────────────────────────────────────────────────────────── -->
 <section class="transfer-section">
   <div class="section-header">
@@ -409,7 +426,9 @@
     </div>
   {/if}
 </section>
+{/snippet}
 
+{#snippet tabImport()}
 <!-- ── Import ──────────────────────────────────────────────────────────────── -->
 <section class="transfer-section">
   <div class="section-header">
@@ -540,9 +559,16 @@
     </div>
   {/if}
 </section>
+{/snippet}
 
-<!-- ── Sauvegardes ─────────────────────────────────────────────────────────── -->
-<BackupsPanel onRestore={prepareImport} />
+<TabView
+  label="Transfert de configuration"
+  bind:active={tab}
+  tabs={[
+    { ...WINDOW_TABS["settings-transfer"][0], content: tabExport },
+    { ...WINDOW_TABS["settings-transfer"][1], content: tabImport },
+  ]}
+/>
 
 <style>
   /* ── Layout ───────────────────────────────────────────────────────────────── */
@@ -605,7 +631,6 @@
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 500;
-    cursor: pointer;
     border: 1px solid;
     transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1)), opacity calc(0.15s * var(--motion-scale, 1));
   }
@@ -697,7 +722,6 @@
     padding: 0;
     border: none;
     background: transparent;
-    cursor: pointer;
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-2xs);
     color: var(--color-subtext);
@@ -739,7 +763,6 @@
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     font-weight: 500;
-    cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
     background: color-mix(in srgb, var(--color-success) 12%, transparent);
     color: var(--color-success);
@@ -762,7 +785,6 @@
     border-radius: var(--radius-sm);
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
-    cursor: pointer;
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
@@ -806,7 +828,6 @@
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     color: var(--color-text);
-    cursor: pointer;
   }
   .section-item--off .section-check { cursor: not-allowed; }
 
@@ -844,7 +865,6 @@
     gap: 8px;
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
-    cursor: pointer;
   }
   .strategy-label { color: var(--color-text); font-weight: 500; }
   .strategy-desc  { color: var(--color-subtext); }

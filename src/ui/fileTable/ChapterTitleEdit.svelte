@@ -98,7 +98,6 @@
   .cte-text--editable:focus-visible {
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
     border-color: color-mix(in srgb, var(--color-accent) 25%, transparent);
-    outline: none;
   }
   .cte-input {
     flex: 0 1 220px;
@@ -106,7 +105,6 @@
     color: var(--color-text);
     background: var(--color-surface);
     border-color: var(--color-accent);
-    outline: none;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 18%, transparent);
+    box-shadow: var(--shadow-focus);
   }
 </style>

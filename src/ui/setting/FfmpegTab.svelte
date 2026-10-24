@@ -1,11 +1,11 @@
 <script lang="ts">
-  import Loader from "$components/Loader.svelte";
+  import Loader from "#components/Loader.svelte";
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { onboarding } from "$lib/stores/app/onboarding.svelte";
-  import { tour } from "$lib/stores/app/tour.svelte";
-  import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
-  import { Button, Field, Note, SettingGroup, SettingRow } from "$components/base";
+  import { onboarding } from "#lib/stores/app/onboarding.svelte";
+  import { tour } from "#lib/stores/app/tour.svelte";
+  import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
+  import { Button, Field, Note, SettingGroup, SettingRow } from "#components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   type FfmpegCheckResult = {
@@ -69,14 +69,6 @@
 </script>
 
 <section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">FFmpeg</h2>
-      <p class="section-desc">
-        Chemin vers le binaire ffmpeg utilisé pour l'encodage.
-      </p>
-    </div>
-  </header>
 
   <SettingGroup title="Binaire FFmpeg">
     <SettingRow title="Chemin vers ffmpeg.exe" for="ffmpeg-path" stacked>
@@ -135,7 +127,7 @@
       {/snippet}
     </SettingRow>
 
-    <SettingRow title="Détecter ou télécharger FFmpeg" description="Cherche une installation existante ou installe la dernière version stable.">
+    <SettingRow title="Détecter ou télécharger FFmpeg">
       <Button variant="secondary" onclick={() => ffmpegSetup.open()}>
         <Download class="w-3.5 h-3.5" aria-hidden="true" /> Détecter ou télécharger FFmpeg…
       </Button>
@@ -143,17 +135,17 @@
   </SettingGroup>
 
   <SettingGroup title="Assistants">
-    <SettingRow title="Assistant de configuration" description="Rouvre les étapes de premier démarrage (FFmpeg, dossier de sortie…).">
+    <SettingRow title="Assistant de configuration" description="Rouvre les étapes de premier démarrage.">
       <Button variant="secondary" onclick={() => onboarding.reopen()}>Relancer l'assistant de configuration</Button>
     </SettingRow>
-    <SettingRow title="Visite guidée" description="Présentation des principales zones de l'application.">
+    <SettingRow title="Visite guidée">
       <Button variant="secondary" onclick={() => tour.start()}>Revoir la visite guidée</Button>
     </SettingRow>
   </SettingGroup>
 
   <!-- Test de l'encodeur : 1 s d'encodage (hevc_nvenc ou h264_nvenc), pour détecter un pilote NVIDIA manquant -->
   <SettingGroup title="Encodeur vidéo (NVENC)">
-    <SettingRow title="Tester l'encodeur" description="Encode 1 s avec hevc_nvenc (H.265) ou h264_nvenc (H.264) pour détecter un pilote NVIDIA manquant ou incompatible.">
+    <SettingRow title="Tester l'encodeur" description="Encode 1 s (hevc_nvenc / h264_nvenc) pour détecter un pilote NVIDIA manquant.">
       {#each ENCODERS as enc (enc.codec)}
         <Button
           variant="secondary"
@@ -200,7 +192,7 @@
 
   <!-- Mise à jour du FFmpeg utilisé (externe ou installé par RenCodeX) -->
   <SettingGroup title="Mise à jour">
-    <SettingRow title="Version de FFmpeg" description="Compare la version utilisée à la dernière build stable.">
+    <SettingRow title="Version de FFmpeg">
       <Button
         variant="secondary"
         disabled={ffmpegSetup.updateChecking || ffmpegSetup.busy}
@@ -285,33 +277,10 @@
 
 <style>
   .content-section {
-    padding: 28px 32px;
+    padding: var(--win-pad-page, 28px 32px);
     display: flex;
     flex-direction: column;
-    gap: 24px;
-  }
-  .section-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 4px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
-  }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 380px;
-    margin: 0;
+    gap: var(--win-gap, 24px);
   }
 
   .path-line { display: flex; gap: var(--sp-3); width: 100%; }

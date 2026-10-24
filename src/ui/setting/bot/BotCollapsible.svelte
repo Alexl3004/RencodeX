@@ -3,7 +3,7 @@
   import { ChevronDown } from "@lucide/svelte";
   import { slide, fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
-  import { motionMs, motionReduced } from "$lib/motion";
+  import { motionMs, motionReduced } from "#lib/motion";
 
   let { icon: Icon, label, open = $bindable(false), children }: {
     icon: Component<any>;

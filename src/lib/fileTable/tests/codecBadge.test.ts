@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { getCodecBadge } from "../statusView";
-import type { AppFile } from "$lib/stores/types";
+import type { AppFile } from "#lib/stores/types";
 
 const file = (o: Partial<AppFile> = {}) => ({ status: "ready", ...o }) as AppFile;
 const h264 = { videoMode: "encode", videoCodec: "h264" };

@@ -1,14 +1,14 @@
 <!-- TourOverlay.svelte — visite guidée : met un élément en surbrillance et affiche une bulle
      d'explication. Les étapes sont dans `tourModel.ts`, l'état dans `tour.svelte.ts`. -->
 <script lang="ts">
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { tick, untrack } from "svelte";
-  import { tour } from "$lib/stores/app/tour.svelte";
-  import { tourSelector, computePlacement, spotlightRect, type Placement, type Rect } from "$lib/stores/app/tourModel";
+  import { tour } from "#lib/stores/app/tour.svelte";
+  import { tourSelector, computePlacement, spotlightRect, type Placement, type Rect } from "#lib/stores/app/tourModel";
   import { ChevronLeft, ChevronRight, X } from "@lucide/svelte";
 
   /** Ramène l'interface sur l'Accueil, où se trouvent les éléments des premières étapes. */
-  let { goHome }: { goHome: () => void } = $props();
+  let { closeAllWindows }: { closeAllWindows: () => Promise<boolean> } = $props();
 
   let bubbleEl = $state<HTMLElement | null>(null);
   let nextBtn  = $state<HTMLButtonElement | null>(null);
@@ -40,7 +40,7 @@
 
   // Au démarrage : retour à l'Accueil.
   $effect(() => {
-    if (tour.visible) untrack(() => goHome());
+    if (tour.visible) untrack(() => { void closeAllWindows().then((ok) => { if (!ok) tour.cancel(); }); });
   });
 
   // À chaque étape : trouve l'élément, le met en évidence, place la bulle.
@@ -128,7 +128,7 @@
   p { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
   .close {
     position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
-    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext); cursor: pointer;
+    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext);
   }
   .close:hover { background: var(--color-surface-hover, rgba(255,255,255,0.06)); color: var(--color-text); }
   .dots { display: flex; gap: 5px; }
@@ -136,7 +136,7 @@
   .d--on { background: var(--color-accent); }
   .foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .spacer { flex: 1; }
-  .link { background: none; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; text-decoration: underline; }
+  .link { background: none; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: underline; }
   .link:hover { color: var(--color-text); }
 
   /* Flèche : petit carré tourné sur le bord de la bulle tourné vers l'élément visé. */

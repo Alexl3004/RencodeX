@@ -3,8 +3,8 @@ import {
   aggregateTracks, bulkSummaryText, deriveTrackViews, deriveTracksForFile, kindOf, orderedRows, sharedValue,
   trackAttr, trackAutoTitle, trackDelay, trackFlag, trackLang, trackLangOverridden, trackNormalized,
   trackOutputTech, trackSummaryLine, trackTitle, trackTitleHint, trackWarningCount,
-} from "$lib/inspector/tracksModel";
-import type { TrackSettings } from "$lib/inspector/tracksModel";
+} from "#lib/inspector/tracksModel";
+import type { TrackSettings } from "#lib/inspector/tracksModel";
 import { EXTRAS, STREAMS, SETTINGS, ctxOf, withEdits } from "./tracksFixtures";
 
 const [V, A1, A2, S1, S2] = STREAMS;

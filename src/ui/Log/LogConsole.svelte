@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Field } from "$components/base";
-  import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
-  import SidebarToggle from "$components/SidebarToggle.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import Num from "$components/Num.svelte";
+  import { EmptyState, Field } from "#components/base";
+  import { sidebarCollapsed } from "#lib/stores/app/sidebar.svelte";
+  import SidebarToggle from "#components/SidebarToggle.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import Num from "#components/Num.svelte";
   import { tick } from "svelte";
   import {
     Copy, CircleCheck, Trash2, X, AlertTriangle,
@@ -97,10 +97,10 @@
   }
 </script>
 
-<div class="page-root" class:page-root--horizontal={encoder.innerNavLayout === "horizontal"}>
+<div class="page-root">
 
   <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
-  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed(encoder.innerNavLayout)}>
+  <aside class="sidebar" class:sidebar--collapsed={sidebarCollapsed()}>
     <div class="sidebar-header">
       <span class="sidebar-title">Journal</span>
       <span class="sidebar-sub">Logs · Activité</span>
@@ -115,7 +115,7 @@
           class="nav-item {activeFilter === sec.id ? 'nav-item--active' : ''}"
           onclick={() => (activeFilter = sec.id)}
           aria-label={sec.label}
-          title={sidebarCollapsed(encoder.innerNavLayout) ? sec.label : undefined}
+          title={sidebarCollapsed() ? sec.label : undefined}
           aria-current={activeFilter === sec.id ? "page" : undefined}
         >
           <div class="nav-item-icon nav-item-icon--{sec.id}">
@@ -244,18 +244,14 @@
       }}
     >
       {#if filteredLogs.length === 0}
-        <div class="empty-state">
-          <ScrollText class="w-8 h-8 text-subtext2" />
-          <span class="empty-label">
-            {encoder.logs.length === 0 ? "Aucune activité" : q ? "Aucun résultat" : "Aucune entrée pour ce filtre"}
-          </span>
-          <span class="empty-sub">
-            {encoder.logs.length === 0
-              ? "Les logs apparaîtront ici lors d'un encodage."
-              : q ? "Modifiez la recherche ou changez de filtre."
-              : "Sélectionnez un autre filtre pour voir les entrées."}
-          </span>
-        </div>
+        {#if encoder.logs.length === 0}
+          <EmptyState title="Aucune entrée" description="Les événements apparaîtront ici (ajouts de fichiers, encodages, erreurs)." />
+        {:else}
+          <EmptyState
+            title={q ? "Aucun résultat" : "Aucune entrée pour ce filtre"}
+            description={q ? "Modifiez la recherche ou changez de filtre." : "Sélectionnez un autre filtre pour voir les entrées."}
+          />
+        {/if}
       {:else}
         {#each filteredLogs as entry (entry.id)}
           {@const open = expanded.has(entry.id)}
@@ -346,7 +342,6 @@
     background: transparent;
     border: none;
     border-left: 2px solid transparent;
-    cursor: pointer;
     text-align: left;
     transition:
       background calc(0.12s * var(--motion-scale, 1)),
@@ -414,14 +409,14 @@
     background: var(--color-accent);
   }
 
-  /* Nouvelles lignes : fondu + léger glissement. Limité aux dernières lignes pour ne pas animer
+  /* Nouvelles lignes : fondu seul. Limité aux dernières lignes pour ne pas animer
      un journal de plusieurs milliers d'entrées à chaque changement de filtre. */
   .log-row:nth-last-child(-n + 6) {
-    animation: log-in calc(0.2s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: log-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards;
   }
   @keyframes log-in {
-    from { opacity: 0; transform: translateY(4px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
 
   /* Badges de comptage */
@@ -460,7 +455,6 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     padding: 7px 10px;
-    cursor: pointer;
     width: 100%;
     transition: border-color calc(0.15s * var(--motion-scale, 1)), background calc(0.15s * var(--motion-scale, 1));
   }
@@ -518,7 +512,6 @@
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-subtext);
-    cursor: pointer;
     transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), background calc(0.1s * var(--motion-scale, 1));
   }
   .footer-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
@@ -593,7 +586,6 @@
     background: transparent;
     border: none;
     color: var(--color-subtext);
-    cursor: pointer;
   }
   .log-search-clear:hover { color: var(--color-text); }
   .warn-badge {
@@ -618,7 +610,6 @@
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .close-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
@@ -673,7 +664,6 @@
     font-size: var(--fs-2xs);
     line-height: 1.5;
     opacity: 0.75;
-    cursor: pointer;
   }
   .log-toggle:hover { opacity: 1; }
   .log-detail {
@@ -720,117 +710,4 @@
     border-color: color-mix(in srgb, var(--color-success) 12%, transparent);
   }
   .log-success .log-dot { background: var(--color-success); }
-
-  /* ── Empty state ─────────────────────────────────────────────────────────── */
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    flex: 1;
-    padding: 48px 24px;
-    gap: 8px;
-    text-align: center;
-  }
-  .empty-label {
-    font-size: var(--fs-md);
-    font-weight: 500;
-    color: var(--color-subtext);
-    margin-top: 4px;
-  }
-  .empty-sub {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    max-width: 260px;
-    line-height: 1.5;
-  }
-
-  /* ── Layout horizontal ──────────────────────────────────────────────────── */
-  .page-root--horizontal {
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-  .page-root--horizontal .sidebar {
-    width: 100%;
-    height: auto;
-    flex-direction: column;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    padding: 0;
-    gap: 0;
-    overflow: visible;
-    flex-shrink: 0;
-  }
-  .page-root--horizontal .sidebar-header {
-    display: none;
-  }
-
-  /* Ligne 1 : filtres — centrés */
-  .page-root--horizontal .sidebar-nav {
-    flex-direction: row;
-    padding: 0 12px;
-    gap: 2px;
-    overflow-x: auto;
-    overflow-y: visible;
-    border-bottom: 1px solid var(--color-border);
-    justify-content: center;
-  }
-  .page-root--horizontal .nav-item {
-    flex-direction: row;
-    min-height: 34px;
-    width: auto;
-    padding: 5px 12px;
-    gap: 6px;
-    border-left: none;
-    border-bottom: none;
-    border-radius: var(--radius-sm);
-    white-space: nowrap;
-  }
-  .page-root--horizontal .nav-item--active {
-    border-left-color: transparent;
-  }
-  .page-root--horizontal .nav-item-indicator {
-    display: none;
-  }
-  .page-root--horizontal .nav-item-text {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  .page-root--horizontal .nav-item-desc {
-    display: none;
-  }
-
-  /* Ligne 2 : auto-scroll + actions — alignés à droite */
-  .page-root--horizontal .sidebar-footer {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 4px 12px;
-    gap: 8px;
-    border-top: none;
-  }
-  .page-root--horizontal .autoscroll-toggle {
-    width: fit-content;
-    padding: 4px 10px;
-    min-height: 28px;
-  }
-  .page-root--horizontal .footer-actions {
-    flex-direction: row;
-    gap: 6px;
-  }
-  .page-root--horizontal .footer-btn {
-    flex: none;
-    padding: 4px 10px;
-    font-size: var(--fs-xs);
-  }
-
-  .page-root--horizontal .content-panel {
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
-  }
 </style>

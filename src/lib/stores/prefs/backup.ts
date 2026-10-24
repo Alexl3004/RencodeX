@@ -3,21 +3,21 @@
 // Même contenu que l'export manuel (backend + données de la webview, token Discord
 // exclu), écrit dans <config>/RenCodeX/backups/ par la commande `save_config_backup`.
 //  - « pre-import » / « pre-reset » : filet de sécurité avant une action destructive ;
-//  - « manual » : bouton « Sauvegarder maintenant » (Paramètres › Transfert) ;
+//  - « manual » : bouton « Sauvegarder maintenant » (Paramètres › Export et import) ;
 //  - « auto » : sauvegarde périodique, réglable (activation + fréquence, par défaut
 //    une par 24 h), uniquement si la configuration a changé depuis la précédente.
 // Rotation (5 par groupe) côté backend : cf. commands/backups.rs.
 
 import { invoke } from "@tauri-apps/api/core";
-import { encoder } from "$lib/stores/encoder.svelte";
+import { encoder } from "#lib/stores/encoder.svelte";
 import { prefs } from "./prefs.store.svelte";
 import { shortcutsStore } from "./shortcuts.store.svelte";
-import { theme } from "$lib/stores/appearance/theme.svelte";
-import { appearance } from "$lib/stores/appearance/appearance.svelte";
-import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-import { columnsStore } from "$lib/fileTable/columns.store.svelte";
-import { tableView } from "$lib/fileTable/tableView.store.svelte";
-import { sidebar } from "$lib/stores/app/sidebar.svelte";
+import { theme } from "#lib/stores/appearance/theme.svelte";
+import { appearance } from "#lib/stores/appearance/appearance.svelte";
+import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+import { columnsStore } from "#lib/fileTable/columns.store.svelte";
+import { tableView } from "#lib/fileTable/tableView.store.svelte";
+import { sidebar } from "#lib/stores/app/sidebar.svelte";
 import { SCHEMA_VERSION } from "./configTransfer";
 
 export type BackupReason = "auto" | "manual" | "pre-import" | "pre-reset";

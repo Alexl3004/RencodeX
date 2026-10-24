@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { COLUMNS, COLUMN_IDS } from "$lib/fileTable/columns";
+import { COLUMNS, COLUMN_IDS } from "#lib/fileTable/columns";
 import {
   clampWidths, computeWidths, defaultWidths, resizeColumn, totalWidth, NAME_MIN, type ColumnWidths,
-} from "$lib/fileTable/columnWidths";
+} from "#lib/fileTable/columnWidths";
 
 describe("defaultWidths", () => {
   it("reprend les défauts de COLUMNS (Nom comprise)", () => {

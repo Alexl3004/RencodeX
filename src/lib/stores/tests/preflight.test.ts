@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   buildPreflight, collisionOutcome, worstLevel, needsAttention, attentionCount, MAX_LINES,
   type PreflightJob, type OutputCollisionReport,
-} from "$lib/stores/encoding/preflight";
-import type { DiskCheckReport } from "$lib/stores/encoding/diskSpace";
+} from "#lib/stores/encoding/preflight";
+import type { DiskCheckReport } from "#lib/stores/encoding/diskSpace";
 
 const job = (id: string, input: string, output: string): PreflightJob => ({ job_id: id, input_path: input, output_path: output });
 const col = (id: string, duplicate: boolean, already_exists: boolean): OutputCollisionReport => ({ job_id: id, duplicate, already_exists });

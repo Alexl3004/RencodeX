@@ -1,6 +1,6 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup } from "$components/base";
-  import { listAnimate } from "$lib/actions/listAnimate";
+  import { Button, Field, Note, SettingGroup } from "#components/base";
+  import { listAnimate } from "#lib/actions/listAnimate";
   export type Segment = { text: string; removed?: boolean };
 
   export type ExclusionConfig = {
@@ -26,7 +26,7 @@
 
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { appLog, appLogFail } from "$lib/stores/app/appLog";
+  import { appLog, appLogFail } from "#lib/stores/app/appLog";
   import { Plus, X, Search, Check, ArrowRight } from "@lucide/svelte";
 
   let {
@@ -130,26 +130,11 @@
   }
 </script>
 
-<!-- Fragment de groupes : à poser dans un <SettingPage>. -->
-<SettingGroup title="Comment ça marche" padded>
-  <div class="how">
-    <p class="how-rule">{config.rule}</p>
-    <div class="how-example" aria-label="Exemple avant et après nettoyage">
-      <code class="ex ex--before">
-        {#each config.example.before as seg}
-          {#if seg.removed}<span class="ex-removed">{seg.text}</span>{:else}{seg.text}{/if}
-        {/each}
-      </code>
-      <ArrowRight class="ico how-arrow" />
-      <code class="ex ex--after">{config.example.after}</code>
-    </div>
-    {#if config.note}<Note>{config.note}</Note>{/if}
-  </div>
-</SettingGroup>
-
+<!-- Fragment de groupes : à poser dans un <SettingPage>.
+     « Ajouter » porte aussi l'explication (règle en description, exemple avant / après en ligne). -->
 <SettingGroup
   title="Ajouter un {config.singular}"
-  description="Insensible à la casse. S'applique aux fichiers ajoutés ensuite."
+  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite."
   padded
 >
   <div class="add">
@@ -171,6 +156,17 @@
       </Button>
     </div>
     {#if error}<Note tone="warn">{error}</Note>{/if}
+    <div class="how-example" aria-label="Exemple avant et après nettoyage">
+      <span class="ex-label">Exemple</span>
+      <code class="ex ex--before">
+        {#each config.example.before as seg}
+          {#if seg.removed}<span class="ex-removed">{seg.text}</span>{:else}{seg.text}{/if}
+        {/each}
+      </code>
+      <ArrowRight class="ico how-arrow" />
+      <code class="ex ex--after">{config.example.after}</code>
+    </div>
+    {#if config.note}<Note>{config.note}</Note>{/if}
   </div>
 </SettingGroup>
 
@@ -282,12 +278,11 @@
 <style>
   code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
 
-  /* ── Comment ça marche ─────────────────────────────────────────────────── */
-  .how { display: flex; flex-direction: column; gap: var(--sp-5); }
-  .how-rule { margin: 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--color-text); }
-  .how-example { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-5); }
+  /* ── Exemple avant / après (dans « Ajouter ») ──────────────────────────── */
+  .how-example { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
+  .ex-label { font-size: var(--fs-xs); color: var(--color-subtext); }
   .ex {
-    padding: var(--sp-3) var(--sp-5);
+    padding: 2px var(--sp-4);
     border-radius: var(--r-ctl);
     background: var(--color-field);
     border: 1px solid var(--color-border2);
@@ -331,13 +326,12 @@
     border: none;
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
   }
   .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
   .chip-remove:disabled { opacity: 0.4; cursor: default; }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). */
-  .chip--toggle { cursor: pointer; color: var(--color-text); background: var(--color-muted); font-family: var(--font-mono), monospace; }
+  .chip--toggle {color: var(--color-text); background: var(--color-muted); font-family: var(--font-mono), monospace; }
   .chip--toggle:hover:not(:disabled) { border-color: var(--color-subtext2); }
   .chip--toggle:disabled { cursor: default; }
   .chip--off { color: var(--color-subtext); border-style: dashed; background: transparent; }
@@ -359,8 +353,9 @@
     color: var(--color-subtext2);
     pointer-events: none;
   }
+  /* Plafond de la liste intégrée : 280 px par défaut ; --win-list-max (WindowBody dense) le réduit. */
   .builtin-box {
-    max-height: 280px;
+    max-height: var(--win-list-max, 280px);
     overflow-y: auto;
     padding: var(--sp-5);
     border-radius: var(--r-ctl);

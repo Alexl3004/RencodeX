@@ -176,16 +176,17 @@ RencodeX/
 │       ├── entities/             # stats · encode_sessions · extract_sessions · file_records · encoded_files
 │       └── migrations/m20240101_000001_init.sql
 ├── src/
-│   ├── routes/                   # +layout.svelte/.ts · +page.svelte (shell, onglets, navigation)
-│   ├── ui/                       # Composants (alias $components)
+│   ├── routes/                   # +layout.svelte/.ts · +page.svelte (shell : Accueil + fenêtres d'outils, barre de menus)
+│   ├── ui/                       # Composants (import #components)
 │   │   ├── TopBar · FileToolbar · FileTable · ProgressStrip · FilesSummary · OutputDirPicker
-│   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle
+│   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle (Logs uniquement)
+│   │   ├── windows/   un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody · SaveBar
 │   │   ├── Log/LogConsole · menus/FileContextMenu · popovers/LangSelector · fileTable/*
 │   │   ├── modals/    FileInfoModal · FileFfmpegModal · FileLangModal · FileRenameModal · ThumbnailModal
 │   │   ├── encoding/  Presets · Video · Audio · Container · Subtitles · Languages · DefaultAudio · DefaultSubs · PresetCompare
 │   │   ├── renaming/  Tags · LangTags · Template · Format · Team · Groups(Exclusions/Sources) · Preview
 │   │   ├── dashboard/ Encodage · Extraction · Historique · Fichiers · CompressionChart
-│   │   └── setting/   Interface · Notifications · Animations · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Transfert · À propos
+│   │   └── setting/   Apparence (thème, taille, couleurs d'état, animations) · Notifications · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Transfert  (Aide : « À propos » = `AboutTab`, « Journal des modifications » = `Changelog`)
 │   └── lib/
 │       ├── actions/draggable.ts   # Modales déplaçables / redimensionnables
 │       ├── fileTable/             # Logique pure testée : sortFilter · selection · columns · langs · statusView · queueOrder · rowDrag · fileDrop
@@ -288,7 +289,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Notifications Discord riches (5 types, champs et notes configurables)                                                                             | ✅                                                       |
 | Bot Discord (commandes `!…`, panneau à boutons, liste blanche, rate limit, reconnexion)                                                           | ✅                                                       |
 | Thème sombre/clair, 14 palettes, thèmes personnalisés, couleur de barre de titre                                                                  | ✅ (barre de titre : Windows 11 build 22000+ uniquement) |
-| Réglages d'apparence : zoom, densité, taille du texte, arrondi, largeur du menu, polices, couleurs d'état                                         | ✅                                                       |
+| Réglages d'apparence : zoom, densité, taille du texte, arrondi, polices, couleurs d'état                                         | ✅                                                       |
 | Statut global dans la barre du haut (« 1 en cours · 2 en attente… »)                                                                              | ✅                                                       |
 | Retours d'action dans le journal, sans bulle (erreurs expliquées avec piste d'action) ; annulation au clavier (Ctrl+Z)                            | ✅                                                       |
 | Annulation de « Vider la session » et de la dernière suppression de fichiers                                                                      | ✅                                                       |
@@ -296,7 +297,7 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 | Recherche et filtre par niveau dans les logs                                                                                                      | ✅                                                       |
 | Menus latéraux réductibles (icônes seules)                                                                                                        | ✅                                                       |
 | Recherche globale dans les réglages (Paramètres, Encodage, Nommage)                                                                               | ✅                                                       |
-| Navigation verticale/horizontale (globale et interne)                                                                                             | ✅                                                       |
+| Barre de menus (Encodage · Nommage · Statistiques · Paramètres · Aide) + palette « Aller à » ; une seule fenêtre d'outil à la fois                                                                                             | ✅                                                       |
 | Raccourcis clavier entièrement configurables                                                                                                      | ✅                                                       |
 | Mise à jour avec confirmation + notes de version dans « À propos »                                                                                | ✅                                                       |
 | Release GitHub Actions signée                                                                                                                     | ✅ (secrets requis)                                      |
@@ -308,18 +309,22 @@ Lancement ─► check_disk_space (avertit / demande confirmation) ─► start_
 
 ## Interface
 
-Six onglets principaux (`Ctrl+1` … `Ctrl+6`) :
+L'**Accueil** (barre d'outils, tableau des fichiers, inspecteur, barre de progression, barre de statut) reste toujours affiché. Les outils s'ouvrent dans une **fenêtre déplaçable et redimensionnable** par-dessus l'Accueil, **une seule à la fois** : en ouvrir une autre remplace la courante (une garde de fermeture demande confirmation si des modifications seraient perdues, ex. token Discord non enregistré). Il n'y a plus d'onglets principaux, de `Ctrl+1…6` ni de navigation verticale/horizontale.
 
-| Onglet           | Contenu                                                                                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accueil**      | Barre d'outils (ajout, scan, dossier de sortie, Encoder / Pause / Reprendre / Skip / Annuler / Extraire), tableau des fichiers, barre de progression, barre de statut (estimations)   |
-| **Encodage**     | Profil : Préréglages, Vidéo, Audio, Conteneur · Pistes : Sous-titres, Langues · Par défaut : Audio, Sous-titres                                                                       |
-| **Nommage**      | Règles : Tags, Langues, Template, Format, Groupe, Exclusions · Résultat : Aperçu                                                                                                      |
-| **Statistiques** | Encodage, Extraction, Historique (sessions, records), Fichiers (détail par fichier et réglages) — périodes 7 j / 30 j / tout                                                          |
-| **Logs**         | Console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées                   |
-| **Paramètres**   | Application : Interface, Notifications, Animations, FFmpeg, Chemins, Raccourcis · Intégrations : Discord (Connexion, Notifications) · Système : Transfert, À propos ; recherche dans les réglages |
+La **barre de menus** (dans la barre de titre) mène directement à chaque section :
 
-Le tableau de fichiers offre tri, filtre, surlignage de recherche, colonnes masquables, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. La barre du haut affiche un **statut global** (inactif, prêt, en cours avec pourcentage, en pause, terminé, erreurs). Pendant un encodage, « Encoder » est remplacé par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; pendant une extraction, « Extraire » devient « Annuler ». La progression tient dans une **bande d'une ligne** (`ProgressStrip`) et les estimations sont dans la barre de statut. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Les menus latéraux internes se réduisent en icônes seules (`Ctrl+B`). Le tableau affiche des pastilles de statut (`StatusPill`) et une colonne **Préréglage** (masquable) qui indique le préréglage appliqué à chaque fichier ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
+| Menu             | Entrées                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Encodage**     | Préréglages (éditeur : Vidéo, Audio, Conteneur, Pistes, Sous-titres) · Audio · Vérification                                  |
+| **Nommage**      | Modèle (tags + modèle libre) · Étiquettes (langues) · Format et groupe (team incluse) · Exclusions · Aperçu                  |
+| **Statistiques** | Encodage · Extraction · Historique (sessions, records) · Historique par fichier (détail et réglages) — périodes 7 j / 30 j / tout |
+| **Paramètres**   | Apparence · Notifications · FFmpeg · Chemins · Raccourcis · Discord (Connexion, Notifications) · Transfert ; recherche dans les réglages |
+| **Aide**         | À propos (version, mises à jour) · Visite guidée · Journal des modifications (notes de chaque version)                      |
+
+**Logs** s'ouvre en fenêtre (`Ctrl+L`, bouton Logs) : console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées. La palette de commandes (`Ctrl+K`) propose aussi « Aller à… » vers n'importe quelle fenêtre, section ou réglage. `F1` ouvre « À propos ».
+
+
+Le tableau de fichiers offre tri, filtre, surlignage de recherche, colonnes masquables, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. La barre du haut affiche un **statut global** (inactif, prêt, en cours avec pourcentage, en pause, terminé, erreurs). Pendant un encodage, « Encoder » est remplacé par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; pendant une extraction, « Extraire » devient « Annuler ». La progression tient dans une **bande d'une ligne** (`ProgressStrip`) et les estimations sont dans la barre de statut. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Les menus latéraux internes se réduisent en icônes seules (bouton en haut du menu, sans raccourci). Le tableau affiche des pastilles de statut (`StatusPill`) et une colonne **Préréglage** (masquable) qui indique le préréglage appliqué à chaque fichier ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
 
 Une fenêtre fait 800 × 850 px par défaut (minimum 800 × 700) ; sa taille et sa position sont mémorisées.
 
@@ -327,7 +332,7 @@ Une fenêtre fait 800 × 850 px par défaut (minimum 800 × 700) ; sa taille et 
 
 ## Apparence & thèmes
 
-Paramètres → Interface. Les réglages sont persistés dans le `localStorage` (`rencodex.appearance`, `theme`, `accentColor`, `bgColor`) et inclus dans l'export de configuration (section `appearance`).
+Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` (`rencodex.appearance`, `theme`, `accentColor`, `bgColor`) et inclus dans l'export de configuration (section `appearance`).
 
 | Réglage                                                           | Valeurs                                                                           | Défaut                    |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------- |
@@ -335,8 +340,6 @@ Paramètres → Interface. Les réglages sont persistés dans le `localStorage` 
 | Taille du texte (échelle `--fs-*`, sans toucher icônes ni marges) | petit (×0,92) · normal · grand (×1,1) · très grand (×1,2)                         | normal                    |
 | Densité                                                           | compacte (×0,85) · normale · confortable (×1,15)                                  | normale                   |
 | Arrondi des coins                                                 | 0 à 16 px                                                                         | 6                         |
-| Largeur du menu latéral déplié                                    | 160 à 320 px                                                                      | 200                       |
-| Descriptions dans la navigation                                   | oui / non                                                                         | oui                       |
 | Police de l'interface / police monospace                          | nom libre (nettoyé), vide = police par défaut (Segoe UI Variable / Cascadia Mono) | par défaut                |
 | Couleurs d'état (succès, danger, avertissement)                   | couleur libre, différente en sombre et en clair                                   | voir `appearanceModel.ts` |
 
@@ -346,7 +349,7 @@ Paramètres → Interface. Les réglages sont persistés dans le `localStorage` 
 
 ## Animations
 
-Paramètres → Animations. Même stockage que l'apparence (`rencodex.appearance`, clé `motion`) et même export de configuration (section `appearance`). Le niveau global plafonne les autres réglages ; `resolveMotion()` (`motionModel.ts`) calcule ce qui est réellement appliqué.
+Paramètres → Apparence › Animations (niveau, vitesse et réglage Windows visibles ; détail par famille dans « Réglages par famille », replié par défaut). Même stockage que l'apparence (`rencodex.appearance`, clé `motion`) et même export de configuration (section `appearance`). Le niveau global plafonne les autres réglages ; `resolveMotion()` (`motionModel.ts`) calcule ce qui est réellement appliqué.
 
 | Réglage                                      | Valeurs                                        | Défaut     |
 | -------------------------------------------- | ---------------------------------------------- | ---------- |
@@ -386,8 +389,8 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 | Encodage                    | `Ctrl+Entrée`                           | Lancer l'encodage                                                |
 |                             | `Espace`                                | Pause / reprise (seulement pendant un encodage)                  |
 |                             | `Ctrl+P`                                | Préréglage suivant (jamais pendant un encodage)                  |
-| Navigation                  | `Ctrl+,` / `Ctrl+L`                     | Paramètres / Logs                                                |
-|                             | `Ctrl+1` … `Ctrl+6`                     | Accueil, Encodage, Nommage, Statistiques, Logs, Paramètres       |
+| Navigation                  | `Ctrl+Maj+E` / `Ctrl+Maj+N` / `Ctrl+Maj+S` | Ouvrir Encodage / Nommage / Statistiques                      |
+|                             | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Logs / À propos                                     |
 | Liste de fichiers (Accueil) | `↑` `↓` / `Maj+↑↓`                      | Déplacer le curseur / étendre la sélection (non configurable)    |
 |                             | `I`                                     | Infos du fichier                                                 |
 |                             | `A`                                     | Aperçu (miniatures)                                              |
@@ -399,8 +402,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `O`                                     | Ouvrir le dossier de destination (fichier terminé ou sélection)  |
 |                             | `C`                                     | Ajouter un chapitre (déplie la ligne, ouvre le formulaire)       |
 |                             | `Maj+I` / `Maj+E`                       | Importer / exporter les chapitres en fichier texte               |
-| Interface                   | `Ctrl+B`                                | Réduire / déplier le menu latéral (navigation interne verticale) |
-|                             | `Ctrl+K`                                | Palette de commandes                                             |
+| Interface                   | `Ctrl+K`                                | Palette de commandes                                             |
 
 ### Actions d'état et sélection multiple
 
@@ -564,7 +566,7 @@ Cibles de conversion : `srt`, `ass` (MKV uniquement), `mov_text` (MP4 uniquement
 - **Externes** : un `.srt` / `.ass` s'ajoute par fichier (menu contextuel ou fenêtre d'infos), avec langue et titre modifiables.
 - **Import** : après le choix du fichier, une fenêtre permet de vérifier la langue (devinée depuis le nom, ex. `Film.fr.forced.srt`), le titre et le décalage, avec un aperçu des premières répliques. Rien n'est ajouté avant « Ajouter ».
 - **Décalage de synchronisation** : chaque sous-titre externe a un champ « décalage » (secondes, positif = plus tard, négatif = plus tôt ; ±10 min), appliqué via `-itsoffset` sur son entrée. Les pistes internes ne sont pas décalables.
-- **Piste par défaut** (Encodage → Par défaut → Sous-titres) : vide = flags de la source conservés ; `__none__` = aucune piste par défaut ; une langue = première piste de cette langue (en évitant forcée/SDH si possible).
+- **Piste par défaut** (Encodage → Préréglages → Pistes → Sous-titres par défaut) : vide = flags de la source conservés ; `__none__` = aucune piste par défaut ; une langue = première piste de cette langue (en évitant forcée/SDH si possible).
 - **Extraction** : bouton _Extraire_ → `<nom>.<langue>.<ext>`. Options : format SRT/ASS, nommage (nom source ou nettoyé), dossier (source, Téléchargements ou personnalisé). Annulable à tout moment (FFmpeg tué immédiatement). Les sous-titres image ne peuvent pas être extraits en texte.
 
 ---
@@ -739,7 +741,7 @@ Connexion : reconnexion automatique avec backoff (5 s doublées jusqu'à 300 s) 
 | `rencodex.shortcuts.v1`                                                                             | Raccourcis personnalisés                                  |
 | `rencodex.session.v1`                                                                               | Session de fichiers (sauvegarde différée de 400 ms)       |
 | `rencodex.fileTable.v1`                                                                             | Tri et largeurs des colonnes du tableau (filtres non mémorisés ; « Réinitialiser l'affichage » dans le menu Colonnes). Inclus dans l'export (`ui.table_view`, section _Extraction & espace de travail_) et remis à zéro avec elle |
-| `rencodex.activeTab` · `rencodex.navMemory` · `rencodex.sidebar.collapsed` · `filetable.hiddenCols` | État de navigation et du tableau                          |
+| `rencodex.navMemory` · `rencodex.sidebar.collapsed` · `filetable.hiddenCols` | État de navigation et du tableau                          |
 | `rencodex:bot:status` · `rencodex:bot:name` · `rencodex:bot:since`                                  | Cache d'affichage du bot (la vérité est `get_bot_status`) |
 
 ⚠️ Emplacement exact du dossier de données WebView2 et du fichier d'état de fenêtre (`tauri-plugin-window-state`) non vérifié : ce sont les emplacements par défaut de Tauri.

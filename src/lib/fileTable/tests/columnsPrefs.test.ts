@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { COLUMN_IDS, sanitizeHiddenCols } from "$lib/fileTable/columns";
+import { COLUMN_IDS, sanitizeHiddenCols } from "#lib/fileTable/columns";
 import {
   COLUMNS_PREFS_KEY, defaultColumnsPrefs, hiddenFromVisibility, loadColumnsPrefs, reorderColumns,
   sanitizeColumnsPrefs, saveColumnsPrefs, visibilityFromHidden,
-} from "$lib/fileTable/columnsPrefs";
+} from "#lib/fileTable/columnsPrefs";
 
 const V1_KEY = "rencodex.fileTable.v1";
 

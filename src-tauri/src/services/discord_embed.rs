@@ -356,15 +356,28 @@ pub struct FileDoneInfo<'a> {
     pub duration_secs: f64,
     pub crf: u32,
     pub preset: &'a str,
+    /// Codec vidéo du job : `hevc` | `h264` ; `copy` si la vidéo n'a pas été ré-encodée.
+    pub video_codec: &'a str,
 }
 
-/// Champs : `file`, `size`, `gain`, `duration`, `crf`, `preset`.
+/// Valeur du champ « Codec vidéo » de la notification « fichier terminé » : `H265` / `H264`
+/// (nommage du reste de l'app). Toute valeur autre que `h264`/`copy` = HEVC, comme `build_ffmpeg_args`.
+pub fn file_done_codec_label(video_codec: &str) -> &'static str {
+    match video_codec.trim().to_ascii_lowercase().as_str() {
+        "h264" => "H264",
+        "copy" => "Copie",
+        _ => "H265",
+    }
+}
+
+/// Champs : `file`, `size`, `gain`, `duration`, `crf`, `preset`, `codec`.
 pub fn build_file_done(info: &FileDoneInfo, enabled: &[String], note: &str) -> Value {
     let on = Enabled(enabled);
     let gain = gain_pct(info.original_mb, info.encoded_mb);
     let saved = fmt_size(info.original_mb - info.encoded_mb);
     let duration = fmt_duration_f(info.duration_secs);
     let preset = info.preset.to_uppercase();
+    let codec = file_done_codec_label(info.video_codec);
 
     let (icon, title) = if gain < 0.0 {
         ("⚠️", "Fichier encodé (plus volumineux que la source)")
@@ -385,6 +398,7 @@ pub fn build_file_done(info: &FileDoneInfo, enabled: &[String], note: &str) -> V
     if on.has("duration") { f.push(field("Durée", inline_code(&duration), true)); }
     if on.has("crf")      { f.push(field("CRF", inline_code(&info.crf.to_string()), true)); }
     if on.has("preset")   { f.push(field("Preset", inline_code(&preset), true)); }
+    if on.has("codec")    { f.push(field("Codec", inline_code(codec), true)); }
     push_note(&mut f, note, &[
         ("file",        info.file_name.to_string()),
         ("size_before", fmt_size(info.original_mb)),
@@ -394,6 +408,7 @@ pub fn build_file_done(info: &FileDoneInfo, enabled: &[String], note: &str) -> V
         ("duration",    duration.clone()),
         ("crf",         info.crf.to_string()),
         ("preset",      preset.clone()),
+        ("codec",       codec.to_string()),
     ]);
 
     payload(embed(format!("{icon} {title}"), color::SUCCESS, "Fichier terminé", f), None)
@@ -578,7 +593,7 @@ pub fn sample_payload(notif_type: &str, enabled: &[String], note: &str) -> Optio
         }, enabled, note)),
         "file_done" => Some(build_file_done(&FileDoneInfo {
             file_name: SAMPLE_FILE, original_mb: 8_420.0, encoded_mb: 3_150.0,
-            duration_secs: 1_325.0, crf: 24, preset: "p5",
+            duration_secs: 1_325.0, crf: 24, preset: "p5", video_codec: "hevc",
         }, enabled, note)),
         "error" => Some(build_error(
             SAMPLE_FILE,

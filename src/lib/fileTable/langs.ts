@@ -1,6 +1,6 @@
-import type { AppFile, FileTrackEdits } from "$lib/stores/types";
-import { includedIndexes } from "$lib/stores/encoding/trackEdits";
-import { sortedLangs } from "$lib/stores/naming";
+import type { AppFile, FileTrackEdits } from "#lib/stores/types";
+import { includedIndexes } from "#lib/stores/encoding/trackEdits";
+import { sortedLangs } from "#lib/stores/naming";
 
 type Overrides = Record<string, Record<number, string> | undefined>;
 

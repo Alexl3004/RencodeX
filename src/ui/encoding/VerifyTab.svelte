@@ -1,16 +1,18 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { parseTolerance, VERIFY_OVERRIDE_VALUES, VERIFY_OVERRIDE_LABEL } from "$lib/stores/encoding/verify";
-  import type { VerifyCheckId, VerifyCheckOverride } from "$lib/stores/types";
-  import { SIZE_GUARD_OPTIONS } from "$lib/stores/encoding/sizeGuard";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
+  import { tick } from "svelte";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { parseTolerance, VERIFY_OVERRIDE_VALUES, VERIFY_OVERRIDE_LABEL } from "#lib/stores/encoding/verify";
+  import type { VerifyCheckId, VerifyCheckOverride } from "#lib/stores/types";
+  import { SIZE_GUARD_OPTIONS } from "#lib/stores/encoding/sizeGuard";
   import {
     SOURCE_ACTION_OPTIONS, DEFAULT_SOURCE_MOVE_DIR, isSourceActionEffective,
-  } from "$lib/stores/encoding/sourceAction";
+  } from "#lib/stores/encoding/sourceAction";
   import {
     QUALITY_OPTIONS, QUALITY_COST_WARNING, QUALITY_THRESHOLD_OPTIONS,
     defaultQualityThreshold, parseQualityThreshold,
-  } from "$lib/stores/encoding/qualityMetric";
+  } from "#lib/stores/encoding/qualityMetric";
   import { FolderOpen } from "@lucide/svelte";
 
   let enabled = $derived(encoder.verifyEnabled);
@@ -40,7 +42,13 @@
     { id: "step-guard", label: "Taille", value: SIZE_GUARD_OPTIONS.find((o) => o.id === sizeGuard)?.label ?? "—", tone: sizeGuard === "off" ? "off" : sizeGuard === "discard" ? "warn" : "on" },
     { id: "step-source", label: "Source", value: SOURCE_ACTION_OPTIONS.find((o) => o.id === sourceAction)?.label ?? "—", tone: sourceAction === "keep" ? "off" : "warn" },
   ]);
-  function jump(id: string) {
+  /** Onglet qui porte chaque étape (contrôle + mesures d'un côté, garde-fou + source de l'autre). */
+  const STEP_TAB: Record<string, string> = { "step-check": "check", "step-measure": "check", "step-guard": "size", "step-source": "size" };
+  let tab = $state("check");
+  /** Une pastille de synthèse mène à son étape : on affiche d'abord son onglet, puis on défile. */
+  async function jump(id: string) {
+    tab = STEP_TAB[id] ?? tab;
+    await tick();
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -122,31 +130,19 @@
   }
 </script>
 
-<SettingPage
-  title="Vérification"
-  description="Après chaque encodage, le fichier produit est relu avec ffprobe et comparé à vos réglages. Le résultat s'affiche en badge dans la liste ; cliquez dessus pour ouvrir le rapport détaillé."
->
-  <!-- État des quatre étapes, cliquable -->
-  <nav class="recap" aria-label="Résumé des réglages de vérification">
-    {#each recap as r (r.id)}
-      <button type="button" class="recap-item recap-item--{r.tone}" onclick={() => jump(r.id)}>
-        <span class="recap-k">{r.label}</span>
-        <span class="recap-v">{r.value}</span>
-      </button>
-    {/each}
-  </nav>
 
+{#snippet tabCheck()}
   <!-- 1 · Contrôle -->
   <div id="step-check">
-    <SettingGroup title="Contrôle du fichier produit" description="Le badge OK / avertissement / échec.">
+    <SettingGroup title="Contrôle du fichier produit">
       <SettingRow
         title="Vérifier chaque fichier après l'encodage"
-        description="Désactivé par défaut. N'affecte jamais l'encodage lui-même."
+        description="Désactivé par défaut ; sans effet sur l'encodage."
       >
         <Switch checked={enabled} label="Vérifier chaque fichier après l'encodage" onchange={(v) => encoder.setVerifyEnabled(v)} />
       </SettingRow>
 
-      <SettingRow title="Tolérance sur la durée" description="Le plus large des deux s'applique (le % porte sur la durée de la source). Une valeur à 0 la neutralise." disabled={!enabled}>
+      <SettingRow title="Tolérance sur la durée" description="Le plus large des deux s'applique (% de la durée source) ; 0 = neutralisé." disabled={!enabled}>
         <div class="tol">
           <label class="tol-item">
             <span>±</span>
@@ -237,17 +233,13 @@
 
   <!-- 2 · Mesures optionnelles -->
   <div id="step-measure">
-    <SettingGroup title="Mesures complémentaires" description="Plus lentes, désactivées par défaut.">
-      <SettingRow title="Score de qualité" description="Sortie comparée à la source.">
+    <SettingGroup title="Mesures complémentaires (plus lentes)">
+      <SettingRow title="Score de qualité">
         <Segmented options={QUALITY_OPTIONS} value={quality} onchange={(id) => encoder.setQualityMetric(id)} label="Score de qualité" />
         {#snippet below()}
           <p class="current">{qualityDesc}</p>
           <Note tone={quality !== "none" ? "warn" : "info"}>{QUALITY_COST_WARNING}</Note>
-          <Note>
-            Indépendant du contrôle ci-dessus. Le score s'affiche à côté du badge de chaque fichier et en moyenne
-            dans le résumé de fin d'encodage. S'il ne peut pas être calculé (FFmpeg sans libvmaf, par exemple),
-            l'encodage n'est jamais affecté : un avertissement est affiché.
-          </Note>
+          <Note>Indépendant du contrôle ci-dessus ; non calculable (FFmpeg sans libvmaf) : simple avertissement.</Note>
         {/snippet}
       </SettingRow>
 
@@ -275,32 +267,25 @@
               {thresholdDefault === null ? "choisissez d'abord une métrique" : `vide = ${quality === "vmaf" ? "VMAF ≥ 93" : "SSIM ≥ 0,98"}`}
             </span>
           </div>
-          <Note>
-            Le résultat devient un critère du rapport : le contrôle doit donc être activé (sinon seul un avertissement
-            est émis). Avec une source à « déplacer » ou « mettre à la corbeille », un score sous le seuil empêche
-            l'action : la source est conservée. Le détail propose un CRF plus bas, sauf si la taille estimée
-            dépasserait celle de la source.
-          </Note>
+          <Note>Critère du rapport (contrôle activé requis). Sous le seuil, une source à déplacer / mettre à la corbeille est conservée.</Note>
         {/snippet}
       </SettingRow>
 
-      <SettingRow title="Contrôler le volume audio" description="Détecte une piste entièrement muette ou écrêtée.">
+      <SettingRow title="Contrôler le volume audio" description="Détecte une piste muette ou écrêtée.">
         <Switch checked={audioCheck} label="Contrôler le volume audio de chaque piste" onchange={(v) => encoder.setAudioCheckEnabled(v)} />
         {#snippet below()}
-          <Note>
-            Décode l'audio de chaque piste de sortie (quelques secondes à quelques dizaines de secondes par piste).
-            Un défaut donne un avertissement, jamais un échec : une piste de commentaire muette dans la source
-            n'est pas une erreur d'encodage.
-          </Note>
+          <Note>Décode chaque piste de sortie (quelques secondes à dizaines de secondes). Un défaut = avertissement, jamais un échec.</Note>
         {/snippet}
       </SettingRow>
     </SettingGroup>
   </div>
+{/snippet}
 
+{#snippet tabSize()}
   <!-- 3 · Garde-fou taille -->
   <div id="step-guard">
-    <SettingGroup title="Garde-fou de taille" description="Que faire si la sortie est plus lourde que la source.">
-      <SettingRow title="Taille de la sortie" description="Garde-fou « sortie ≥ source ».">
+    <SettingGroup title="Garde-fou de taille">
+      <SettingRow title="Si la sortie est plus lourde que la source">
         <Segmented options={SIZE_GUARD_OPTIONS} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id)} label="Taille de la sortie" />
         {#snippet below()}
           <p class="current">{sizeGuardDesc}</p>
@@ -316,8 +301,8 @@
 
   <!-- 4 · Source -->
   <div id="step-source">
-    <SettingGroup title="Après la vérification" description="Ranger la source automatiquement.">
-      <SettingRow title="Fichier source" description="Action une fois la vérification OK." disabled={!enabled}>
+    <SettingGroup title="Après la vérification">
+      <SettingRow title="Fichier source (vérification OK)" disabled={!enabled}>
         <fieldset class="bare" disabled={!enabled}>
           <Segmented options={SOURCE_ACTION_OPTIONS} value={sourceAction} onchange={(id) => encoder.setSourceAction(id)} label="Fichier source" />
         </fieldset>
@@ -365,6 +350,30 @@
       </SettingRow>
     </SettingGroup>
   </div>
+{/snippet}
+
+<SettingPage
+  title="Vérification"
+  description="Après chaque encodage, le fichier produit est relu avec ffprobe et comparé à vos réglages. Le résultat s'affiche en badge dans la liste ; cliquez dessus pour ouvrir le rapport détaillé."
+>
+  <!-- État des quatre étapes, cliquable -->
+  <nav class="recap" aria-label="Résumé des réglages de vérification">
+    {#each recap as r (r.id)}
+      <button type="button" class="recap-item recap-item--{r.tone}" onclick={() => jump(r.id)}>
+        <span class="recap-k">{r.label}</span>
+        <span class="recap-v">{r.value}</span>
+      </button>
+    {/each}
+  </nav>
+
+  <TabView
+    label="Sections de la vérification"
+    tabs={[
+      { ...WINDOW_TABS["encoding-verify"][0], content: tabCheck },
+      { ...WINDOW_TABS["encoding-verify"][1], content: tabSize },
+    ]}
+    bind:active={tab}
+  />
 </SettingPage>
 
 <style>
@@ -374,13 +383,12 @@
   /* Récap cliquable */
   .recap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   @media (max-width: 560px) { .recap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .recap-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; cursor: pointer; font-family: inherit; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-panel); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease); }
+  .recap-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; font-family: inherit; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-panel); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease); }
   .recap-item:hover { border-color: var(--color-subtext2); }
   .recap-k { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .recap-v { font-size: var(--fs-sm); font-weight: 600; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .recap-item--on .recap-v { color: var(--color-text); }
   .recap-item--warn .recap-v { color: var(--color-warning); }
-  .recap-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   .tol { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
   .tol-item { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--color-subtext); }
@@ -390,7 +398,7 @@
 
   /* Liste des critères */
   .checks { border-top: 1px solid var(--color-border); padding-top: var(--sp-4); }
-  .checks-sum { cursor: pointer; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .checks-sum {font-size: var(--fs-sm); color: var(--color-subtext); }
   .checks-sum:hover { color: var(--color-text); }
   .legend { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin: var(--sp-4) 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tune-txt { margin: 0 0 var(--sp-4); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
@@ -402,5 +410,5 @@
   .row--off .row-main { opacity: 0.5; }
   .row-main { flex: 1; min-width: 0; line-height: 1.45; }
   .row-main strong { font-weight: 600; color: var(--color-text); }
-  .sev { flex: 0 0 150px; cursor: pointer; color-scheme: dark; }
+  .sev { flex: 0 0 150px; color-scheme: dark; }
 </style>

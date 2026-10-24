@@ -1,7 +1,7 @@
 // Helpers purs partagés par FileContextMenu et ses sous-menus.
-import { encoder } from "$lib/stores/encoder.svelte";
-import { LANG_NAMES, LANG_ORDER, sortedLangs } from "$lib/stores/naming";
-import type { AppFile, StreamInfo } from "$lib/stores/types";
+import { encoder } from "#lib/stores/encoder.svelte";
+import { LANG_NAMES, LANG_ORDER, sortedLangs } from "#lib/stores/naming";
+import type { AppFile, StreamInfo } from "#lib/stores/types";
 
 /** Position du clic + fichier ciblé (null côté parent = menu fermé). */
 export type CtxMenuState = { x: number; y: number; file: AppFile };

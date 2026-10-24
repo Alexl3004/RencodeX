@@ -3,7 +3,7 @@
 // Aucune dépendance Svelte / Tauri / store : tout part de `TrackView[]` (déjà résolu, corrections
 // appliquées) et renvoie un NOUVEAU tableau. Rien n'est branché ici ; consommé en B2b-2 / B2b-3.
 
-import type { TrackKind } from "$lib/stores/encoding/trackEdits";
+import type { TrackKind } from "#lib/stores/encoding/trackEdits";
 import type { TrackView } from "./tracksModel";
 
 export type TrackFilter = {

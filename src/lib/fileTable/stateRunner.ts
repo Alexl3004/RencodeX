@@ -2,8 +2,8 @@
 // « Réessayer », « Ouvrir la destination ». Partagée par le menu clic droit et les raccourcis clavier,
 // pour que les deux fassent exactement la même chose.
 import { invoke } from "@tauri-apps/api/core";
-import { encoder } from "$lib/stores/encoder.svelte";
-import { appLog } from "$lib/stores/app/appLog";
+import { encoder } from "#lib/stores/encoder.svelte";
+import { appLog } from "#lib/stores/app/appLog";
 import { REVEAL_MAX_FOLDERS, revealTargets, type StateActionId } from "./contextActions";
 
 /** Actions que ce module sait exécuter. */

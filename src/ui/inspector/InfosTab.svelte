@@ -6,26 +6,36 @@
   (codec, type, préréglage + tag ; tronquées + infobulle au-delà de 3), ligne d'avertissements cliquable
   (→ onglet Pistes, mode multi conservé), puis une ligne par fichier (nom, taille, codec, type, statut).
   Clic sur une ligne → `inspector.focusSingle` (la cible devient ce fichier, l'onglet Infos reste actif).
-  Aucune cible : rien (l'invite est dans l'en-tête de l'inspecteur).
-  Toute la logique est dans $lib/inspector/infosModel (pure, testée).
+  Mono + fichier terminé / en erreur : le rapport de fin (ResultReport) passe EN TÊTE, la fiche du fichier
+  source suit. Le lot reste dans BatchSummaryModal ; ici, vue fichier uniquement.
+  Mono + fichier en cours d'encodage : bloc « Progression » (EncodingProgress, lecture seule) en tête.
+  Aucune cible : fantôme (prop `ghost`).
+  Toute la logique est dans #lib/inspector/infosModel (pure, testée).
 -->
 <script lang="ts">
   import { Check, Copy, TriangleAlert } from "@lucide/svelte";
-  import { Badge, Button } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
-  import { detectProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
-  import { filePresetCell } from "$lib/stores/encoding/filePreset";
-  import { presetLabel } from "$lib/stores/encoding/progressView";
-  import { codecShortLabel, mediaKindBadge } from "$lib/fileTable/rowSignals";
-  import { getStatusLabel, getStatusTone } from "$lib/fileTable/statusView";
-  import type { AppFile } from "$lib/stores/types";
+  import { Badge, Button } from "#components/base";
+  import ResultReport from "./ResultReport.svelte";
+  import EncodingProgress from "./EncodingProgress.svelte";
+  import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
+  import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { presetLabel } from "#lib/stores/encoding/progressView";
+  import { codecShortLabel, mediaKindBadge } from "#lib/fileTable/rowSignals";
+  import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
+  import type { AppFile } from "#lib/stores/types";
   import {
+    INFO_GHOST_LABELS, INFO_KIND_LABEL, INFO_PRESET_LABEL,
     aggregateDistinctRows, aggregateHeadline, aggregateInfos, copyWarningMessage, warningsText, formatFileInfo, infosToPlainText,
     type FileInfoView, type InfoContext,
-  } from "$lib/inspector/infosModel";
+  } from "#lib/inspector/infosModel";
+
+  // `ghost` : aucune cible → même structure (barre + 8 lignes), valeurs « — », rien d'actif ni d'éditable.
+  let { ghost = false }: { ghost?: boolean } = $props();
 
   let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
 
@@ -62,6 +72,18 @@
   });
 
   let single = $derived(views.length === 1 ? views[0] : null);
+  // Fichier terminé / en erreur (mono) : le rapport de fin s'affiche au-dessus de la fiche.
+  let reportFile = $derived.by<AppFile | null>(() => {
+    if (!single) return null;
+    const f = encoder.files.find((x) => x.path === single.path);
+    return f && resultSummaryKind(f) ? f : null;
+  });
+  // Fichier en cours d'encodage (mono) : le bloc « Progression » passe en tête (remplacé par le rapport à la fin).
+  let encodingFile = $derived.by<AppFile | null>(() => {
+    if (!single) return null;
+    const f = encoder.files.find((x) => x.path === single.path);
+    return f?.status === "encoding" ? f : null;
+  });
   let agg = $derived(views.length > 1 ? aggregateInfos(views) : null);
 
   let copied = $state(false);
@@ -81,7 +103,7 @@
 {#snippet row(label: string, value: string)}
   <div class="irow">
     <span class="ilabel">{label}</span>
-    <span class="min-w-0 break-all text-text text-body select-text">{value}</span>
+    <span class="min-w-0 break-all text-body select-text" class:text-text={!ghost} class:text-subtext2={ghost}>{value}</span>
   </div>
 {/snippet}
 
@@ -109,18 +131,25 @@
     </div>
 
     {#if single}
+      {#if encodingFile}
+        <EncodingProgress file={encodingFile} />
+        <h3 class="m-0 px-5 pt-3 pb-2 text-body font-semibold text-text">Fichier source</h3>
+      {:else if reportFile}
+        <ResultReport file={reportFile} />
+        <h3 class="m-0 px-5 pt-1 pb-2 text-body font-semibold text-text">Fichier source</h3>
+      {/if}
       <div class="flex flex-col">
         {#each single.rows as r (r.key)}
           {@render row(r.label, r.value)}
         {/each}
         <div class="irow">
-          <span class="ilabel">Type</span>
+          <span class="ilabel">{INFO_KIND_LABEL}</span>
           <span class="flex min-w-0 items-center gap-2 text-text text-body">
             <Badge tone="muted">{single.kindBadge}</Badge>
             {#if single.kindLabel !== single.kindBadge}<span>{single.kindLabel}</span>{/if}
           </span>
         </div>
-        {@render row("Préréglage", single.presetLabel)}
+        {@render row(INFO_PRESET_LABEL, single.presetLabel)}
         {#if single.warning}<div class="irow">{@render warningLine(single)}</div>{/if}
       </div>
     {:else if agg}
@@ -168,6 +197,18 @@
         {/each}
       </div>
     {/if}
+  </div>
+{:else if ghost}
+  <div class="flex flex-col">
+    <div class="ibar">
+      <span></span>
+      <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier</Button>
+    </div>
+    <div class="flex flex-col">
+      {#each INFO_GHOST_LABELS as label (label)}
+        {@render row(label, "—")}
+      {/each}
+    </div>
   </div>
 {/if}
 

@@ -1,16 +1,16 @@
 <!-- CodecAlertSettings.svelte — Paramètres › Notifications › Sources HEVC / AV1.
      Alertes affichées quand un fichier est déjà en HEVC ou AV1 (réencoder ajoute une seconde
      compression avec perte) : codecs concernés, portée, seuil de « faible débit », affichage dans
-     le tableau et dans la fenêtre d'infos. Même mécanique que AppearanceSection : appearance.setCodecAlert()
+     le tableau et dans la fenêtre d'infos. Même mécanique que AppearanceSizeGroup : appearance.setCodecAlert()
      assainit, persiste et suit l'export / import « Thème & apparence ». -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingRow, Segmented, Switch } from "$components/base";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { Button, SettingGroup, SettingRow, Segmented, Switch } from "#components/base";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import {
     BPP_PRESETS, DEFAULT_CODEC_ALERT_PREFS, isCodecAlertOff,
     type CodecAlertRow, type CodecAlertScope,
-  } from "$lib/stores/appearance/codecAlertPrefsModel";
+  } from "#lib/stores/appearance/codecAlertPrefsModel";
 
   const prefs = $derived(appearance.codecAlert);
   const off = $derived(isCodecAlertOff(prefs));

@@ -1,16 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { inspectorEmpty, NO_SELECTION_TITLE } from "$lib/inspector/emptyStates";
-import { INSPECTOR_TABS } from "$lib/inspector/inspectorModel";
-import type { AppFile } from "$lib/stores/types";
+import { inspectorEmpty } from "#lib/inspector/emptyStates";
+import { INSPECTOR_TABS } from "#lib/inspector/inspectorModel";
+import type { AppFile } from "#lib/stores/types";
 
 const f = (status: string, streams = 1): AppFile => ({ status, streams: Array.from({ length: streams }, (_, i) => ({ index: i })) }) as unknown as AppFile;
 
 describe("inspectorEmpty", () => {
-  it("aucune cible → none, avec un titre par onglet", () => {
-    for (const t of INSPECTOR_TABS) {
-      expect(inspectorEmpty(t, 0, null)).toBe("none");
-      expect(NO_SELECTION_TITLE[t]).toMatch(/^Sélectionnez un fichier/);
-    }
+  it("aucune cible → ghost, quel que soit l'onglet (invite unique dans l'en-tête)", () => {
+    for (const t of INSPECTOR_TABS) expect(inspectorEmpty(t, 0, null)).toBe("ghost");
   });
   it("multi → l'onglet gère", () => expect(inspectorEmpty("pistes", 3, f("pending"))).toBeNull());
   it("analyse en cours : onglets dépendants seulement", () => {

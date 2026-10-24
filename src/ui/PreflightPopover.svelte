@@ -8,7 +8,7 @@
   import type { Snippet } from "svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import { CircleAlert, Info, TriangleAlert } from "@lucide/svelte";
-  import type { PreflightReport } from "$lib/stores/encoding/preflight";
+  import type { PreflightReport } from "#lib/stores/encoding/preflight";
 
   let {
     report,

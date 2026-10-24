@@ -9,6 +9,7 @@ import type { AppFile, NamingOptions, MediaKind } from "./types";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
 import { setAppLogSink } from "./app/appLog";
+import { donePaths, clearDoneMessage } from "../fileTable/doneFiles";
 import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/sessionHistory";
 
 // ─── Façade encoder ───────────────────────────────────────────────────────────
@@ -24,7 +25,6 @@ type FfmpegCheckResult = {
 
 function createEncoder() {
   let outputDir        = $state("");
-  let innerNavLayout   = $state<"vertical" | "horizontal">("vertical");
   let outputDirPresets = $state<string[]>([]);
   // Dossier de sortie par défaut choisi par l'utilisateur (persisté), utilisé
   // au démarrage à la place du dossier Téléchargements système. Vide = pas
@@ -115,7 +115,6 @@ function createEncoder() {
   async function loadDirConfig() {
     try {
       const cfg = await invoke<Record<string, any>>("load_config");
-      if (cfg.inner_nav_layout) innerNavLayout = cfg.inner_nav_layout as "vertical" | "horizontal";
       const g = (snake: string, camel: string) => cfg[snake] ?? cfg[camel];
       outputDirPresets =
         (g("output_dir_presets", "outputDirPresets") as string[] | undefined) ?? [];
@@ -380,6 +379,15 @@ function createEncoder() {
     for (const p of paths) filesStore.removeFile(p);
   }
 
+  /** Retire de la liste les fichiers terminés (annulable). Renvoie le nombre de fichiers retirés. */
+  function clearDone(): number {
+    const paths = donePaths(filesStore.files);
+    if (paths.length === 0) return 0;
+    removeFiles(paths);
+    encodingStore.log(clearDoneMessage(paths.length), "info");
+    return paths.length;
+  }
+
   /** Annule la dernière suppression si rien d'autre n'a été modifié depuis. */
   function undoLastDelete() { return undoEntry(_lastDeleteId); }
 
@@ -428,10 +436,8 @@ function createEncoder() {
     get defaultOutputDir() { return defaultOutputDir; },
     setDefaultOutputDir,
     resetOutputDirToDefault: async () => { outputDir = await resolveStartupOutputDir(); },
-    get innerNavLayout()   { return innerNavLayout; },
     get selectedDetailPath() { return selectedDetailPath; },
     setDetailFile(path: string | null) { selectedDetailPath = path === selectedDetailPath ? null : path; },
-    set innerNavLayout(v: "vertical" | "horizontal") { innerNavLayout = v; },
     get forceUpdateCounter() { return forceUpdateCounter; },
     loadDirConfig,
 
@@ -456,6 +462,7 @@ function createEncoder() {
     addFiles:                  (paths: string[]) => { clearHistory(); return filesStore.addFiles(paths); },
     removeFile:                (path: string)    => { _lastDeleteId = recordHistory("Retrait d'un fichier"); filesStore.removeFile(path); },
     removeFiles,
+    clearDone,
     undoLastDelete,
     // Historique Annuler / Rétablir
     /** L'historique enregistre-t-il en ce moment ? Non pendant un encodage, une analyse ou avec des fichiers en file. */
@@ -495,6 +502,9 @@ function createEncoder() {
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
+    // Dossier de sortie par fichier (onglet Configuration)
+    canSetFileOutputDir:       filesStore.canSetFileOutputDir,
+    setFileOutputDir:          (paths: string[], dir: string | null) => filesStore.setFileOutputDir(paths, dir),
     // Type de contenu (film / série / animé) : correction manuelle de la détection
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),

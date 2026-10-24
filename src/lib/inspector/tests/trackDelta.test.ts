@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { computeDelta, hasDelta } from "$lib/inspector/trackDelta";
-import { deriveTrackViews, deriveTracksForFile, type TrackView } from "$lib/inspector/tracksModel";
+import { computeDelta, hasDelta } from "#lib/inspector/trackDelta";
+import { deriveTrackViews, deriveTracksForFile, type TrackView } from "#lib/inspector/tracksModel";
 import { ctxOf, withEdits } from "./tracksFixtures";
 
 const viewsOf = (over = {}): TrackView[] => {

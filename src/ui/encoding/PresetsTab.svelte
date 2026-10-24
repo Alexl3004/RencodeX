@@ -1,8 +1,16 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { listAnimate } from "$lib/actions/listAnimate";
-  import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "$lib/stores/types";
+  import { tick } from "svelte";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
+  import { WINDOW_TABS, PRESET_EDITOR_TABS } from "#lib/ui/windowTabs";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { revealElement } from "#lib/searchHighlight";
+  import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
+  import PresetContainer from "./PresetContainer.svelte";
+  import PresetTracks from "./PresetTracks.svelte";
+  import PresetSubtitles from "./PresetSubtitles.svelte";
+  import PresetDefaultAudio from "./PresetDefaultAudio.svelte";
+  import { listAnimate } from "#lib/actions/listAnimate";
+  import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "#lib/stores/types";
   import {
     Pencil,
     Trash2,
@@ -15,11 +23,11 @@
     Copy,
     GitCompareArrows, ChevronDown } from "@lucide/svelte";
   import PresetCompare from "./PresetCompare.svelte";
-  import { PRESET_ICONS, presetIconByKey } from "$lib/stores/encoding/presetIcons";
+  import { PRESET_ICONS, presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import AutoAssignment from "./AutoAssignment.svelte";
-  import { audioSummary } from "$lib/stores/encoding/presetCompare";
-  import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "$lib/stores/encoding/crfScale";
-  import { hasMetadataSettings, metadataSummary } from "$lib/stores/encoding/outputMetadata";
+  import { audioSummary } from "#lib/stores/encoding/presetCompare";
+  import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "#lib/stores/encoding/crfScale";
+  import { hasMetadataSettings } from "#lib/stores/encoding/outputMetadata";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
   const PRESET_META: Record<string, { desc: string; tags: string[] }> = {
@@ -49,7 +57,6 @@
     },
   };
 
-  const AUDIO_BITRATES = [128, 192, 256, 320];
 
   /** Couleurs des tranches de qualité (mêmes 5 teintes pour tous les codecs, du meilleur au plus compact). */
   const CRF_BAND_COLORS = [
@@ -89,8 +96,10 @@
     { id: "h264", label: "H.264", hint: "AVC" },
   ] as const;
   const SPEEDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((p) => ({ id: p, label: p.toUpperCase() }));
+  const AUDIO_BITRATES = [128, 192, 256, 320];
   const BITRATE_OPTIONS = AUDIO_BITRATES.map((b) => ({ id: b, label: `${b}k` }));
   const MULTIPASS_SEG = MULTIPASS_OPTIONS.map((o) => ({ id: o.val, label: o.label }));
+
   const AUDIO_PRESET_HINTS: Record<string, string> = {
     audio_copy_all: "aucune perte",
     audio_reencode_all: "toutes les pistes en AAC",
@@ -149,7 +158,11 @@
     encoder.files.some((f) => f.hdr_format?.includes("DV") || f.hdr_format?.includes("Dolby")),
   );
 
-  let builtinsOpen = $state(false);
+  // Les intégrés ont leur propre onglet : dépliés d'office.
+  let builtinsOpen = $state(true);
+  // Onglets liés : « Mes préréglages » reçoit le comparateur ; « Général » est l'onglet d'ouverture de l'éditeur.
+  let listTab = $state("");
+  let edTab = $state("");
   let compareA = $state<string | null>(null);
   let compareB = $state<string | null>(null);
 
@@ -157,6 +170,7 @@
   function pickForCompare(id: string, e?: Event) {
     e?.stopPropagation();
     compareOpen = true;
+    listTab = "custom"; // le comparateur s'affiche dans « Mes préréglages »
     if (compareA === null || compareA === id) compareA = id;
     else compareB = id;
   }
@@ -259,8 +273,39 @@
     confirmDelete = null;
   }
 
+  // ── Éditeur : scroll + surbrillance ──────────────────────────────────────
+  // L'éditeur s'affiche sous les listes de préréglages : sans ce scroll, « Modifier » semble ne rien faire.
+  let editorEl = $state<HTMLDivElement | null>(null);
+
+  /** Amène l'éditeur à l'écran (onglet « Général », 1er groupe surligné) ; focus sur « Nom » sauf saisie en cours ailleurs. */
+  async function revealEditor() {
+    await tick();
+    const first = editorEl?.querySelector<HTMLElement>("section");
+    if (!first) return;
+    revealElement(first, { block: "start", focus: editorEl?.querySelector<HTMLElement>("#preset-name") });
+  }
+
+  /** Ouvre l'éditeur à la demande d'une recherche (groupes Audio / Conteneur) : sans changer le préréglage actif. */
+  function openEditorForCurrent() {
+    if (editorOpen) return;
+    const current = activeId ? allPresetsFlat.find((p) => p.id === activeId) : undefined;
+    if (current) beginEdit(current);
+    else beginNew();
+  }
+
+  $effect(() => {
+    if (!presetsEditorRequest.pending) return;
+    presetsEditorRequest.pending = false;
+    openEditorForCurrent();
+  });
+
   /** Ouvre l'éditeur pour créer un nouveau préréglage à partir des réglages actuels. */
   function startNew() {
+    beginNew();
+    void revealEditor();
+  }
+
+  function beginNew() {
     if (activeId !== null) encoder.markCustom();
     editTargetId = null;
     nameInput = "";
@@ -270,11 +315,17 @@
     includeMetadata = false;
     includeLangs = false;
     includeNaming = false;
+    edTab = "general";
     editorOpen = true;
   }
 
   /** Charge un préréglage dans l'éditeur pour le modifier (intégré ou créé). */
   function startEdit(p: EncodePreset) {
+    beginEdit(p);
+    void revealEditor();
+  }
+
+  function beginEdit(p: EncodePreset) {
     encoder.applyPreset(p.id);
     editTargetId = p.id;
     nameInput = p.label;
@@ -284,6 +335,7 @@
     includeMetadata = hasMetadataSettings(p);
     includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
+    edTab = "general";
     editorOpen = true;
   }
 
@@ -358,13 +410,23 @@
       ? (AUDIO_PRESET_HINTS[activeAudioPresetId as string] ?? "règles personnalisées")
       : "règles personnalisées",
   );
-  let langsSummary = $derived(
-    `Audio : ${encoder.defaultAudioLangs.join(", ") || "—"} · Sous-titres : ${encoder.defaultSubLangs.join(", ") || "—"} · Sous-titres par défaut : ${
-      encoder.defaultSubLang === "" ? "inchangé" : encoder.defaultSubLang === "__none__" ? "aucun" : encoder.defaultSubLang
-    } · Audio par défaut : ${
-      encoder.defaultAudioRules.enabled ? `${encoder.defaultAudioRules.rules.filter((r) => r.enabled).length} règle(s)` : "inchangé"
-    }`,
-  );
+  // ── Onglets ──────────────────────────────────────────────────────────────
+  // Liste : ids/libellés dans WINDOW_TABS["encoding-presets"] ; éditeur : PRESET_EDITOR_TABS (« Qualité » masqué en mode copie).
+  const LIST_TABS = WINDOW_TABS["encoding-presets"];
+  let listTabs = $derived([
+    { ...LIST_TABS[0], content: lsCurrent },
+    { ...LIST_TABS[1], content: lsAssign },
+    { ...LIST_TABS[2], content: lsBuiltin },
+    { ...LIST_TABS[3], content: lsCustom },
+  ]);
+  // Les snippets sont déclarés dans le gabarit : on ne les lit que dans ce $derived (évalué au rendu), jamais à l'initialisation du script.
+  let edTabs = $derived.by(() => {
+    const content = {
+      general: edGeneral, video: edVideo, quality: edQuality, format: edFormat, metadata: edMetadata,
+      tracks: edTracks, audiorules: edAudioRules, audiostart: edAudioStart, subs: edSubs,
+    };
+    return PRESET_EDITOR_TABS.filter((t) => t.id !== "quality" || encoder.videoMode !== "copy").map((t) => ({ ...t, content: content[t.id] }));
+  });
 </script>
 
 <!-- ── Carte de préréglage réutilisable (intégrés et créés partagent les mêmes actions) ── -->
@@ -418,8 +480,8 @@
   </div>
 {/snippet}
 
-<SettingPage title="Préréglages" description="Réglages d'encodage prêts à l'emploi : choisissez-en un, ou créez les vôtres.">
-  <!-- ── Réglages actuels ─────────────────────────────────────────────────── -->
+<!-- ── Vue liste : un onglet par bloc. Les panneaux restent montés (TabView). ── -->
+{#snippet lsCurrent()}
   <SettingGroup title="Réglages actuels">
     <SettingRow title={activeLabel} description="Réglages appliqués au prochain encodage.">
       {#if activeId === null}<Badge tone="warn">non enregistré</Badge>{/if}
@@ -440,10 +502,11 @@
     </SettingRow>
   </SettingGroup>
 
-  <!-- ── Attribution automatique : profils par type de contenu + règles selon la source ── -->
+{/snippet}
+{#snippet lsAssign()}
   <AutoAssignment />
-
-  <!-- ── Préréglages intégrés ─────────────────────────────────────────────── -->
+{/snippet}
+{#snippet lsBuiltin()}
   <SettingGroup title="Préréglages intégrés" description="{builtinPresets.length} préréglage{builtinPresets.length > 1 ? 's' : ''} fournis avec l'application." padded>
     <div class="bar">
       <Button variant="secondary" size="sm" aria-expanded={builtinsOpen} onclick={() => (builtinsOpen = !builtinsOpen)}>
@@ -461,7 +524,7 @@
           <span class="empty-hint">Cliquez ici pour les restaurer.</span>
         </button>
       {:else}
-        <div class="preset-grid">
+        <div class="preset-grid grid-scroll">
           {#each builtinPresets as p (p.id)}
             {@render presetCard(p)}
           {/each}
@@ -470,7 +533,8 @@
     {/if}
   </SettingGroup>
 
-  <!-- ── Mes préréglages ──────────────────────────────────────────────────── -->
+{/snippet}
+{#snippet lsCustom()}
   <SettingGroup
     title="Mes préréglages"
     description={customPresets.length > 0 ? `${customPresets.length} préréglage${customPresets.length > 1 ? "s" : ""} créé${customPresets.length > 1 ? "s" : ""}.` : "Réglez CRF, vitesse, AQ et multipass, puis enregistrez-les sous un nom."}
@@ -490,13 +554,14 @@
         <span class="empty-hint">Réglez CRF, vitesse, AQ et multipass, puis enregistrez-les sous un nom.</span>
       </button>
     {:else}
-      <div class="preset-grid" use:listAnimate>
+      <div class="preset-grid grid-scroll" use:listAnimate>
         {#each customPresets as p (p.id)}
           {@render presetCard(p)}
         {/each}
       </div>
     {/if}
   </SettingGroup>
+
 
   {#if compareOpen}
     <PresetCompare
@@ -507,8 +572,10 @@
     />
   {/if}
 
-  <!-- ── Éditeur ──────────────────────────────────────────────────────────── -->
-  {#if editorOpen}
+{/snippet}
+
+<!-- ── Vue éditeur : un onglet par thème ; la barre d'actions reste visible sous les onglets. ── -->
+{#snippet edGeneral()}
     <SettingGroup
       title={editTarget ? `Modifier « ${editTarget.label} »` : "Nouveau préréglage"}
       description="Les changements s'appliquent tout de suite à l'encodage. Enregistrez-les pour les retrouver plus tard."
@@ -559,7 +626,25 @@
       </SettingRow>
     </SettingGroup>
 
-    <!-- Mode vidéo -->
+    <SettingGroup
+      title="Options avancées"
+      description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi renommer en masse). Décoché : le préréglage n'y touche pas. Conteneur, métadonnées et pistes se mémorisent dans leurs groupes ci-dessus."
+    >
+      <SettingRow
+        title="Renommage en masse"
+        description={encoder.useTemplate ? "Modèle de nommage libre actif." : "Tags de nommage standards."}
+      >
+        <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
+      </SettingRow>
+    </SettingGroup>
+    <Note>
+      Le préréglage enregistre le mode vidéo choisi ci-dessus, ainsi que les règles audio et le bitrate audio en cours (onglet Audio).
+      Les réglages « globaux » (règles par codec et extraction des sous-titres) et ceux d'un groupe dont « Mémoriser avec ce préréglage » est coupé
+      s'appliquent immédiatement et ne sont pas annulés par « Annuler ».
+    </Note>
+
+{/snippet}
+{#snippet edVideo()}
     <SettingGroup title="Mode vidéo">
       <SettingRow
         title="Mode vidéo"
@@ -602,8 +687,6 @@
         <Switch checked={encoder.preserveDv && !isH264} disabled={isH264} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
       </SettingRow>
     </SettingGroup>
-
-    <!-- Audio : copie ou réencodage (indépendant du mode vidéo) -->
     <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans l'onglet Audio.">
       <SettingRow title="Traitement de l'audio" description={audioHint}>
         <Segmented options={audioSegOptions} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} label="Traitement de l'audio" />
@@ -612,11 +695,10 @@
         <SettingRow title="Bitrate audio (réencodage)">
           <Segmented options={BITRATE_OPTIONS} value={encoder.audioBitrate} onchange={(b) => encoder.setAudioBitrate(b)} label="Bitrate audio" />
         </SettingRow>
-      {/if}
+            {/if}
     </SettingGroup>
-
-    {#if encoder.videoMode !== "copy"}
-      <!-- Qualité vidéo -->
+{/snippet}
+{#snippet edQuality()}
       <SettingGroup title="Qualité vidéo">
         <SettingRow title="Qualité (CRF)" description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit">
           <div class="slider-row">
@@ -676,38 +758,30 @@
           <Segmented options={MULTIPASS_SEG} value={encoder.multipass} onchange={(m) => encoder.setMultipass(m)} label="Multipass" />
         </SettingRow>
       </SettingGroup>
-    {/if}
+{/snippet}
+{#snippet edFormat()}
+    <PresetContainer bind:includeContainer bind:includeMetadata part="format" />
+{/snippet}
+{#snippet edMetadata()}
+    <PresetContainer bind:includeContainer bind:includeMetadata part="metadata" />
+{/snippet}
+{#snippet edTracks()}
+    <PresetTracks bind:includeLangs />
+{/snippet}
+{#snippet edAudioRules()}
+    <PresetDefaultAudio part="rules" />
+{/snippet}
+{#snippet edAudioStart()}
+    <PresetDefaultAudio part="start" />
+{/snippet}
+{#snippet edSubs()}
+    <PresetSubtitles />
+{/snippet}
 
-    <!-- Options avancées : ce que le préréglage embarque en plus -->
-    <SettingGroup
-      title="Options avancées"
-      description="Coché : appliquer ce réglage à chaque activation du préréglage (utile pour un préréglage « copie » qui doit aussi retirer des pistes et renommer en masse). Décoché : le préréglage n'y touche pas."
-    >
-      <SettingRow title="Conteneur de sortie" description="Mémorise {encoder.container.toUpperCase()} avec ce préréglage.">
-        <Switch checked={includeContainer} label="Mémoriser le conteneur de sortie" onchange={(v) => (includeContainer = v)} />
-      </SettingRow>
-      <SettingRow
-        title="Métadonnées de sortie"
-        description={metadataSummary(encoder.titleMode, encoder.encoderTag, encoder.trackTitleMode, encoder.chaptersMode, encoder.metadataMode, encoder.attachmentsMode)}
-      >
-        <Switch checked={includeMetadata} label="Mémoriser les métadonnées de sortie" onchange={(v) => (includeMetadata = v)} />
-      </SettingRow>
-      <SettingRow title="Langues à conserver" description={langsSummary}>
-        <Switch checked={includeLangs} label="Mémoriser les langues à conserver" onchange={(v) => (includeLangs = v)} />
-      </SettingRow>
-      <SettingRow
-        title="Renommage en masse"
-        description={encoder.useTemplate ? "Modèle de nommage libre actif." : "Tags de nommage standards."}
-      >
-        <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
-      </SettingRow>
-    </SettingGroup>
-
-    <Note>
-      Le préréglage enregistre le mode vidéo choisi ci-dessus, ainsi que les règles audio et le bitrate audio en cours (onglet Audio).
-    </Note>
-
-    <!-- Actions -->
+<SettingPage title="Préréglages" description="Réglages d'encodage prêts à l'emploi : choisissez-en un, ou créez les vôtres.">
+  {#if editorOpen}
+    <div class="editor" bind:this={editorEl}>
+      <TabView label="Sections de l'éditeur de préréglage" tabs={edTabs} bind:active={edTab} />
     <div class="editor-actions">
       <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
       <div class="spacer"></div>
@@ -722,10 +796,15 @@
         </Button>
       {/if}
     </div>
+    </div>
+  {:else}
+    <TabView label="Sections des préréglages" tabs={listTabs} bind:active={listTab} />
   {/if}
 </SettingPage>
-
 <style>
+  .editor { display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
+  /* Listes de cartes bornées : la fenêtre ne grandit plus avec le nombre de préréglages (--win-rows-max : WindowBody dense). */
+  .grid-scroll { max-height: var(--win-rows-max, 420px); overflow-y: auto; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-4); }
   :global(.chev--closed) { transform: rotate(-90deg); }
@@ -742,9 +821,8 @@
   .preset-card--editing { border-style: dashed; }
   .card-main {
     display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 10px 12px 6px; min-width: 0;
-    background: transparent; border: none; text-align: left; font-family: inherit; color: inherit; cursor: pointer;
+    background: transparent; border: none; text-align: left; font-family: inherit; color: inherit;
   }
-  .card-main:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: var(--r-card); }
   .preset-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .preset-name { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .preset-top-badges { display: inline-flex; align-items: center; gap: 4px; }
@@ -756,7 +834,7 @@
   .empty {
     display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 18px 12px;
     border: 1px dashed var(--color-border2); border-radius: var(--r-card); background: transparent;
-    color: var(--color-subtext); font-family: inherit; cursor: pointer;
+    color: var(--color-subtext); font-family: inherit;
   }
   .empty:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .empty-title { font-size: var(--fs-sm); font-weight: 600; }
@@ -767,11 +845,10 @@
   .icon-choice {
     display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-md); height: var(--ctl-h-md);
     border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
-    color: var(--color-subtext); cursor: pointer;
+    color: var(--color-subtext);
   }
   .icon-choice:hover { color: var(--color-text); border-color: var(--color-subtext2); }
   .icon-choice--on { color: var(--color-text); border-color: var(--color-accent); background: var(--color-muted); }
-  .icon-choice:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
   .slider-row { display: flex; align-items: center; gap: var(--sp-5); width: 280px; max-width: 100%; }
   .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }
@@ -782,6 +859,10 @@
   }
   .band { border-left: 3px solid var(--c); }
 
-  .editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  /* Toujours visible en bas de la zone qui défile, sous les onglets. */
+  .editor-actions {
+    position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 8px 0; background: var(--color-surface); border-top: 1px solid var(--color-border);
+  }
   .editor-actions .spacer { flex: 1; }
 </style>

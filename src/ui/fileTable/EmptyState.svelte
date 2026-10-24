@@ -1,43 +1,62 @@
+<!--
+  EmptyState (table) — texte seul, façon Explorateur : pas de cadre, pas d'icône, pas de fondu.
+  « empty »      : aucun fichier — rappelle les raccourcis ACTUELS (personnalisables) et les formats.
+  « no-results » : des fichiers existent mais la recherche / les filtres les masquent — dit lesquels.
+-->
 <script lang="ts">
-  import { Upload, SearchX, FilePlus2, FilterX } from "@lucide/svelte";
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
+  import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
 
   type Props = {
     /** "empty" : aucun fichier — "no-results" : aucun résultat après filtrage. */
     variant: "empty" | "no-results";
+    /** Variante « no-results » : libellés des filtres actifs (« naruto », Terminé, HEVC…). */
+    activeFilters?: string[];
     /** Variante « no-results » : vide la recherche et les filtres (sinon pas de bouton). */
     onClearFilters?: () => void;
   };
-  let { variant, onClearFilters }: Props = $props();
+  let { variant, activeFilters = [], onClearFilters }: Props = $props();
 
   // Même chemin que le clavier / la palette : mêmes gardes (ex. encodage en cours).
   function addFiles() {
     window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "add-files" }));
   }
+
+  // Raccourcis lus dans le store : suivent les personnalisations, absents s'ils sont retirés.
+  let addKeys = $derived(shortcutKeys("add-files"));
+  let scanKeys = $derived(shortcutKeys("scan-folder"));
+  const formats = VIDEO_EXTENSIONS.map((e) => e.toUpperCase()).join(", ");
 </script>
+
+{#snippet keys(parts: string[])}
+  <span class="keys" aria-label={parts.join(" plus ")}>
+    {#each parts as k}<kbd>{k}</kbd>{/each}
+  </span>
+{/snippet}
 
 <!-- Remplit toute la hauteur du conteneur parent -->
 <div class="empty-state-full">
-  <div class="empty-state">
+  <div class="empty-state" role="status">
     {#if variant === "empty"}
-      <div class="empty-badge">
-        <Upload class="empty-icon" aria-hidden="true" />
-      </div>
-      <p class="empty-title">Aucun fichier</p>
-      <p class="empty-hint">Glissez des fichiers vidéo ici</p>
-      <button type="button" class="empty-btn" onclick={addFiles}>
-        <FilePlus2 class="w-3.5 h-3.5" aria-hidden="true" /> Ajouter des fichiers…
-      </button>
+      <p class="empty-title">Aucun fichier dans la liste</p>
+      <p class="empty-hint">
+        Glissez des vidéos ici{#if addKeys}, ou appuyez sur {@render keys(addKeys)}{/if}
+      </p>
+      {#if scanKeys}
+        <p class="empty-hint">Pour un dossier entier : {@render keys(scanKeys)}</p>
+      {/if}
+      <p class="empty-meta">Formats pris en charge : {formats}</p>
+      <button type="button" class="empty-btn" onclick={addFiles}>Ajouter des fichiers…</button>
     {:else}
-      <div class="empty-badge empty-badge--muted">
-        <SearchX class="empty-icon" aria-hidden="true" />
-      </div>
-      <p class="empty-title">Aucun résultat</p>
-      <p class="empty-hint">Aucun fichier ne correspond à la recherche ou aux filtres</p>
+      <p class="empty-title">Aucun fichier ne correspond</p>
+      {#if activeFilters.length > 0}
+        <p class="empty-hint">Filtres actifs : {activeFilters.join(" · ")}</p>
+      {:else}
+        <p class="empty-hint">La recherche ou les filtres masquent tous les fichiers</p>
+      {/if}
       {#if onClearFilters}
-        <Button variant="secondary" size="sm" onclick={onClearFilters}>
-          <FilterX class="w-3.5 h-3.5" aria-hidden="true" /> Effacer les filtres
-        </Button>
+        <Button variant="secondary" size="sm" onclick={onClearFilters}>Effacer les filtres</Button>
       {/if}
     {/if}
   </div>
@@ -62,38 +81,39 @@
     align-items: center;
     gap: 4px;
     padding: 20px 16px;
-    animation: empty-in calc(0.15s * var(--motion-scale, 1)) var(--ease) backwards;
-  }
-  @keyframes empty-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-  .empty-badge {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: var(--r-card);
-    background: var(--color-panel2);
-    border: 1px solid var(--color-border);
-    margin-bottom: 10px;
-  }
-  .empty-badge :global(.empty-icon) {
-    color: var(--color-subtext);
+    text-align: center;
   }
   .empty-title {
-        font-size: var(--fs-sm);
+    margin: 0;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--color-text);
   }
   .empty-hint {
-        font-size: var(--fs-sm);
+    margin: 0;
+    font-size: var(--fs-sm);
     color: var(--color-subtext);
-    margin: 2px 0 12px;
+  }
+  .empty-meta {
+    margin: 8px 0 12px;
+    font-size: var(--fs-xs);
+    color: var(--color-subtext2);
+  }
+  .keys { display: inline-flex; gap: 3px; vertical-align: baseline; }
+  kbd {
+    padding: 0 5px;
+    font-family: var(--font-mono), monospace;
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+    color: var(--color-text);
+    background: var(--color-panel2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-ctl);
   }
   /* Bouton discret : sans fond, texte secondaire, bordure fine ; se renforce au survol. */
   .empty-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
     padding: 4px 10px;
     font-family: inherit;
     font-size: var(--fs-sm);
@@ -101,9 +121,7 @@
     background: transparent;
     border: 1px solid var(--color-border);
     border-radius: var(--r-ctl);
-    cursor: pointer;
     transition: background 100ms var(--ease), color 100ms var(--ease), border-color 100ms var(--ease);
   }
   .empty-btn:hover { background: var(--color-panel2); color: var(--color-text); }
-  .empty-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 </style>

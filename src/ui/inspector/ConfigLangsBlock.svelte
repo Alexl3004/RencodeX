@@ -10,12 +10,12 @@
 <script lang="ts">
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
-  import { Button, Note, Segmented } from "$components/base";
+  import { Button, Note, Segmented } from "#components/base";
   import LangChip from "./LangChip.svelte";
   import {
     forcedLangsText, langsSummary, undCounterText, visibleLangs,
     COLLAPSE_ABOVE, type AvailableLang, type LangKind, type LangsAggregate,
-  } from "$lib/inspector/configModel";
+  } from "#lib/inspector/configModel";
 
   type Mode = "keep" | "force";
 

@@ -4,7 +4,7 @@
   taille, durée, temps d'encodage, CRF, preset, mode vidéo.
 -->
 <script lang="ts">
-  import { Button, Field, Segmented, SettingGroup } from "$components/base";
+  import { Button, Field, Segmented, SettingGroup } from "#components/base";
   import DashPage from "./parts/DashPage.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import StatCard from "./parts/StatCard.svelte";
@@ -19,7 +19,7 @@
     ListPlus,
     Check,
   } from "@lucide/svelte";
-  import { formatSize } from "$lib/utils";
+  import { formatSize } from "#lib/utils";
   import {
     groupBySettings,
     summarize,
@@ -34,9 +34,9 @@
     buildSubline,
     type EncodedFileRow,
     type ModeFilter,
-  } from "$lib/stores/files/encodedFiles";
+  } from "#lib/stores/files/encodedFiles";
 
-  import { sublineFields } from "$lib/stores/app/sublineFields.store.svelte";
+  import { sublineFields } from "#lib/stores/app/sublineFields.store.svelte";
   let { loaded, rows }: { loaded: boolean; rows: EncodedFileRow[] } = $props();
 
   // ── Agrégats ────────────────────────────────────────────────────────────
@@ -138,10 +138,9 @@
   description="Historique détaillé de chaque fichier encodé, et résultats obtenus selon les réglages utilisés."
 >
   {#if !loaded}
-    <DashEmpty sub="Chargement…" />
+    <DashEmpty loading />
   {:else if rows.length === 0}
     <DashEmpty
-      icon={FileVideo}
       label="Aucun fichier enregistré"
       sub="Chaque fichier encodé avec succès apparaîtra ici avec ses réglages."
     />
@@ -375,7 +374,6 @@
     gap: 8px;
     padding: 4px 8px;
     text-align: left;
-    cursor: pointer;
     font-family: inherit;
     font-size: var(--fs-sm);
     color: var(--color-text);

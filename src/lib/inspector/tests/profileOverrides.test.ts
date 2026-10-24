@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   AUTO_OVERRIDES, overridesFromProfileKey, profileKeyFromOverrides, profileSelectOptions,
-} from "$lib/inspector/profileOverrides";
-import { PROFILE_KEYS, PROFILE_LABELS, detectProfileKey, type ProfileKey } from "$lib/stores/encoding/contentProfiles";
-import type { KindInput } from "$lib/stores/files/mediaKind";
+} from "#lib/inspector/profileOverrides";
+import { PROFILE_KEYS, PROFILE_LABELS, detectProfileKey, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
+import type { KindInput } from "#lib/stores/files/mediaKind";
 
 const EXPECTED: Record<ProfileKey, { content_kind_override: string; animation_override: boolean | null }> = {
   movie:            { content_kind_override: "movie",  animation_override: false },

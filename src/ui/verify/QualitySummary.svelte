@@ -4,10 +4,10 @@
   Usage : <QualitySummary results={summary.files} />
 -->
 <script lang="ts">
-  import type { FileResult } from "$lib/stores/types";
+  import type { FileResult } from "#lib/stores/types";
   import {
     formatQualityScore, formatQualityScoreExact, summarizeQuality,
-  } from "$lib/stores/encoding/qualityMetric";
+  } from "#lib/stores/encoding/qualityMetric";
 
   interface Props { results: readonly FileResult[] }
   let { results }: Props = $props();

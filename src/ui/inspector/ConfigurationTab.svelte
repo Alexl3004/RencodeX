@@ -9,45 +9,54 @@
   · Récapitulatif : `profileRecap(settings)` (même source que TrackPanel) sur le préréglage EFFECTIF.
   · États : non analysé → récap « En attente d'analyse » ; en file / en cours / terminé → selects désactivés
     (règles `canSetContentKind` / `canSetFilePreset` du store).
-  Multi (≥ 2 cibles, lots C4a-b) : Type + Préréglage + Langues à conserver en « Conserver par fichier » / « Forcer »
+  · Dossier de sortie du fichier : « Par défaut » (dossier global de la barre d'outils) ou un dossier propre au fichier
+    (`file.output_dir`) ; écrit via `encoder.setFileOutputDir`. Ne change que le dossier, jamais le nom de sortie.
+  Multi (≥ 2 cibles, lots C4a-b) : Type + Préréglage + Dossier de sortie + Langues à conserver en « Conserver par fichier » / « Forcer »
   (Langues : chips + assignation UND groupée, en Forcer seulement), valeurs actuelles agrégées (format « distincts »
   de C1), récapitulatif agrégé avec aperçu du brouillon.
   Le brouillon `pending` est local, perdu quand la sélection change (signature des cibles) ou en retour mono.
   C4c-1/2 : le bouton « Appliquer à la sélection » (ConfigApplyBar) est le SEUL point d'écriture ; il applique
   Type, Préréglage, Langues et assignation UND. Une seule entrée d'historique
-  (`encoder.recordHistory`) pour tout le lot. Logique : $lib/inspector/configApply.
-  Logique pure : $lib/inspector/configModel.
+  (`encoder.recordHistory`) pour tout le lot. Logique : #lib/inspector/configApply.
+  Logique pure : #lib/inspector/configModel.
 -->
 <script lang="ts">
-  import { Badge, Button, Menu, Note, Segmented } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
-  import { overridesFromProfileKey, profileSelectOptions } from "$lib/inspector/profileOverrides";
+  import { Badge, Button, Menu, Note, Segmented } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+  import { overridesFromProfileKey, profileSelectOptions } from "#lib/inspector/profileOverrides";
   
-  import { presetLabel } from "$lib/stores/encoding/progressView";
-  import { profileRecap } from "$lib/stores/encoding/profileRecap";
-  import type { AppFile } from "$lib/stores/types";
+  import { presetLabel } from "#lib/stores/encoding/progressView";
+  import { profileRecap, RECAP_GHOST_LABELS } from "#lib/stores/encoding/profileRecap";
+  import type { AppFile } from "#lib/stores/types";
   import {
-    aggregateAudioLangs, aggregatePresets, aggregateSubLangs, aggregateTypes, applyLangsPending, applyPendingToRecap,
+    aggregateAudioLangs, aggregateOutputDirs, aggregatePresets, aggregateSubLangs, aggregateTypes, applyLangsPending, applyPendingToRecap,
     availableAudioLangs, availableSubLangs, countUndAudio, countUndSubs, formatDistinct, hasPending, isAnalysed,
     lockedSummary, lockedText, rowDisplay, targetsSignature, withoutLangs,
     type LangsContext, type PendingConfig, type PreviewDeps, type TypeChoice,
-  } from "$lib/inspector/configModel";
+  } from "#lib/inspector/configModel";
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
+  import { open } from "@tauri-apps/plugin-dialog";
   import { tick, onDestroy } from "svelte";
   import { slide } from "svelte/transition";
-  import { motionMs } from "$lib/motion";
-  import { appliedFields, applyConfig, canApply as checkCanApply, signatureOf, type ApplyResult } from "$lib/inspector/configApply";
-  import { filesLabel } from "$lib/stores/files/sessionHistory";
-  import { LANG_NAMES } from "$lib/stores/naming";
-  import { ASSIGNABLE_LANGS } from "$components/menus/fileContext/contextHelpers";
+  import { motionMs } from "#lib/motion";
+  import { appliedFields, applyConfig, canApply as checkCanApply, signatureOf, type ApplyResult } from "#lib/inspector/configApply";
+  import { lockedNote } from "#lib/inspector/liveModel";
+  import { filesLabel } from "#lib/stores/files/sessionHistory";
+  import { cleanDir, effectiveOutputDir } from "#lib/stores/files/outputDir";
+  import { LANG_NAMES } from "#lib/stores/naming";
+  import { ASSIGNABLE_LANGS } from "#components/menus/fileContext/contextHelpers";
+
+  // `ghost` : aucune cible → mêmes sections que la vue mono, contrôles désactivés, valeurs « — ».
+  // Rien n'est éditable : aucune écriture possible vers des fichiers (le panneau est de plus `inert`).
+  let { ghost = false }: { ghost?: boolean } = $props();
 
   const AUTO = "auto";
   const DEFAULT_PRESET = "";
@@ -106,6 +115,28 @@
     encoder.log(label ? `Préréglage « ${label} » appliqué` : "Réglages globaux rétablis", "success");
   }
 
+  // ── Dossier de sortie du fichier ──
+  const ownDir = $derived(file ? cleanDir(file.output_dir) : null);
+  const effectiveDir = $derived(file ? effectiveOutputDir(file, encoder.outputDir) : "");
+  const dirLocked = $derived(file === null || encoder.encoding || !encoder.canSetFileOutputDir(file));
+
+  async function pickDir(start: string): Promise<string | null> {
+    const dir = await open({ directory: true, defaultPath: start || encoder.outputDir || undefined });
+    return dir && typeof dir === "string" ? dir : null;
+  }
+  async function onPickFileDir() {
+    if (!file || dirLocked) return;
+    const dir = await pickDir(effectiveDir);
+    if (!dir) return;
+    encoder.setFileOutputDir([file.path], dir);
+    encoder.log(`Dossier de sortie de « ${file.filename} » : ${dir}`, "success");
+  }
+  function onResetFileDir() {
+    if (!file || dirLocked || !ownDir) return;
+    encoder.setFileOutputDir([file.path], null);
+    encoder.log(`Dossier de sortie global rétabli pour « ${file.filename} »`, "success");
+  }
+
   // ── Récapitulatif (préréglage effectif) ──
   const analysed = $derived(file !== null && file.status !== "pending" && file.status !== "analysing");
   const recap = $derived(file ? profileRecap(encoder.settingsFor(file.preset_id)) : []);
@@ -143,6 +174,26 @@
     ),
   );
   const presetCurrent = $derived(formatDistinct(presetAgg.labels));
+
+  const dirAgg = $derived(
+    aggregateOutputDirs(multiFiles, (d) => d ?? "Par défaut"),
+  );
+  const dirCurrent = $derived(formatDistinct(dirAgg.labels));
+  const dirForced = $derived(pending.outputDirOverride !== undefined);
+
+  function setDirMode(forced: boolean) {
+    if (!forced) {
+      const { outputDirOverride: _d, ...rest } = pending;
+      setPending(rest);
+      return;
+    }
+    // Départ sur la valeur commune s'il y en a une, sinon « Par défaut » (dossier global).
+    setPending({ ...pending, outputDirOverride: dirAgg.values.length === 1 ? dirAgg.values[0] : null });
+  }
+  async function onPickMultiDir() {
+    const dir = await pickDir(pending.outputDirOverride ?? "");
+    if (dir) setPending({ ...pending, outputDirOverride: dir });
+  }
 
   const typeForced = $derived(pending.typeOverride !== undefined);
   const presetForced = $derived(pending.presetOverride !== undefined);
@@ -369,6 +420,26 @@
       <span class="min-w-0 truncate text-subtext text-meta" title={presetCurrent.title}>Actuels : {presetCurrent.text}</span>
     </ConfigSection>
 
+    <ConfigSection title="Dossier de sortie">
+      <Segmented
+        label="Dossier de sortie"
+        options={MODE_OPTIONS}
+        value={dirForced ? "force" : "keep"}
+        onchange={(id) => setDirMode(id === "force")}
+      />
+      {#if dirForced}
+        <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
+          <span class="min-w-0 flex-1 truncate text-text text-body" title={pending.outputDirOverride ?? encoder.outputDir}>
+            {pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`}
+          </span>
+          <Button size="sm" variant="secondary" onclick={onPickMultiDir}>Choisir…</Button>
+          <Button size="sm" variant="secondary" disabled={pending.outputDirOverride === null}
+            onclick={() => setPending({ ...pending, outputDirOverride: null })}>Par défaut</Button>
+        </div>
+      {/if}
+      <span class="min-w-0 truncate text-subtext text-meta" title={dirCurrent.title}>Actuels : {dirCurrent.text}</span>
+    </ConfigSection>
+
     <ConfigLangsBlock
       mode={langsForced ? "force" : "keep"}
       onModeChange={setLangsMode}
@@ -436,14 +507,44 @@
       onUndo={undoId !== null ? onUndoApply : null}
     />
   </div>
+{:else if ghost}
+  <div class="flex flex-col">
+    <ConfigSection title="Type de média">
+      <!-- Pas de <select> natif ajouté (check:style) : simple champ désactivé au même gabarit. -->
+      <div class="ctl-input ctl-input--sm flex w-full items-center opacity-60">Auto</div>
+    </ConfigSection>
+
+    <ConfigSection title="Préréglage du fichier">
+      <div class="flex items-center gap-2">
+        <div class="ctl-input ctl-input--sm flex min-w-0 flex-1 items-center text-subtext2 opacity-60">—</div>
+        <Button size="sm" variant="secondary" disabled>Voir le détail</Button>
+      </div>
+    </ConfigSection>
+
+    <ConfigSection title="Dossier de sortie">
+      <div class="flex items-center gap-2">
+        <span class="min-w-0 flex-1 truncate text-subtext2 text-body">—</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <Button size="sm" variant="secondary" disabled>Choisir…</Button>
+        <Button size="sm" variant="secondary" disabled>Par défaut</Button>
+      </div>
+    </ConfigSection>
+
+    <ConfigSection title="Récapitulatif d'encodage" flush>
+      {#each RECAP_GHOST_LABELS as label (label)}
+        <ConfigRow {label}><span class="min-w-0 text-body text-subtext2">—</span></ConfigRow>
+      {/each}
+    </ConfigSection>
+  </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">
     <p class="text-subtext text-meta">Fichier non chargé</p>
   </div>
 {:else}
   <div class="flex flex-col">
-    {#if (typeLocked || presetLocked) && lockReason}
-      <ConfigSection><Note>{lockReason} : la configuration n'est plus modifiable.</Note></ConfigSection>
+    {#if (typeLocked || presetLocked || dirLocked) && lockReason}
+      <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
     {/if}
 
     <ConfigSection title="Type de média" labelFor="insp-cfg-type">
@@ -474,6 +575,18 @@
       {#if presetState.kind === "missing"}
         <Note tone="warn">Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.</Note>
       {/if}
+    </ConfigSection>
+
+    <ConfigSection title="Dossier de sortie">
+      <div class="flex items-center gap-2">
+        <span class="min-w-0 flex-1 truncate text-text text-body" title={effectiveDir}>{effectiveDir || "Non défini"}</span>
+        <Badge tone="muted">{ownDir ? "Personnalisé" : "Par défaut"}</Badge>
+      </div>
+      <div class="flex items-center gap-2">
+        <Button size="sm" variant="secondary" disabled={dirLocked} onclick={onPickFileDir}>Choisir…</Button>
+        <Button size="sm" variant="secondary" disabled={dirLocked || !ownDir} onclick={onResetFileDir}>Par défaut</Button>
+      </div>
+      <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
 
     <ConfigSection title="Récapitulatif d'encodage" flush>

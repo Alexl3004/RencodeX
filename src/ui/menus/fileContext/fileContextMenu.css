@@ -87,11 +87,6 @@
 .ctx-fly--list .ctx-batch-notice { margin-bottom: 3px; }
 .ctx-preset-pair { display: flex; gap: 1px; }
 .ctx-preset-pair .ctx-preset-row { flex: 1 1 0; min-width: 0; }
-.ctx-fly button:focus-visible,
-.ctx-fly select:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}
 .ctx-lang-group { display: flex; flex-direction: column; gap: 5px; }
 .ctx-lang-label {
   display: flex;
@@ -118,7 +113,6 @@
   border: 1px solid var(--color-border);
   background: var(--color-panel);
   color: var(--color-subtext);
-  cursor: pointer;
   transition: all calc(0.1s * var(--motion-scale, 1));
   white-space: nowrap;
 }
@@ -160,7 +154,6 @@
   border: 1px solid var(--color-border);
   background: transparent;
   color: var(--color-subtext);
-  cursor: pointer;
   transition: all calc(0.1s * var(--motion-scale, 1));
 }
 .ctx-action-btn--reset:hover {
@@ -203,8 +196,6 @@
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-subtext);
-  outline: none;
-  cursor: pointer;
   transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   appearance: auto;
 }
@@ -248,9 +239,7 @@
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-subtext2);
-  cursor: pointer;
   flex-shrink: 0;
-  outline: none;
   appearance: auto;
   transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   max-width: 52px;
@@ -267,7 +256,6 @@
   background: var(--color-surface);
   color: var(--color-subtext2);
   flex-shrink: 0;
-  outline: none;
   text-align: right;
   transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
 }
@@ -282,7 +270,6 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--color-subtext);
-  cursor: pointer;
   flex-shrink: 0;
   transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
 }
@@ -363,13 +350,11 @@
   font-family: var(--font-ui), sans-serif;
   font-size: var(--fs-sm);
   text-align: left;
-  cursor: pointer;
   transition: background calc(0.08s * var(--motion-scale, 1)), border-color calc(0.08s * var(--motion-scale, 1));
 }
 .ctx-preset-row:hover,
 .ctx-preset-row:focus {
   background: var(--color-panel2);
-  outline: none;
 }
 .ctx-preset-row:focus-visible { border-color: var(--color-accent); }
 .ctx-preset-row--on {

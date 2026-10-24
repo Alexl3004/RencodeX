@@ -18,26 +18,29 @@
 -->
 <script lang="ts">
   import { X } from "@lucide/svelte";
-  import { Badge, Button } from "$components/base";
-  import SimilarApplyModal from "$components/modals/SimilarApplyModal.svelte";
-  import ResultSummary from "$components/fileTable/ResultSummary.svelte";
-  import PisteProps from "./PisteProps.svelte";
+  import { Badge, Button, Note } from "#components/base";
+  import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
+    import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
   import PistesHeader from "./PistesHeader.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { langName, sortedLangs } from "$lib/stores/naming";
-  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
-  import { hasCorrections } from "$lib/stores/files/sameStructure";
-  import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "$lib/stores/encoding/trackEdits";
-  import type { AppFile, FileTrackEdits } from "$lib/stores/types";
-  import { formatSize } from "$lib/utils";
-  import type { PisteCardMode, TrackFlag } from "$lib/inspector/pisteCardModel";
-  import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "$lib/inspector/pistesContext";
-  import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "$lib/inspector/tracksModel";
-  import { planSetLang, setIncludedEdits, setTitleEdits } from "$lib/inspector/tracksEdits";
-  import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "$lib/inspector/tracksFilters";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { langName, sortedLangs } from "#lib/stores/naming";
+  import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
+  import { hasCorrections } from "#lib/stores/files/sameStructure";
+  import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "#lib/stores/encoding/trackEdits";
+  import type { AppFile, FileTrackEdits } from "#lib/stores/types";
+  import { formatSize } from "#lib/utils";
+  import { lockedNote } from "#lib/inspector/liveModel";
+  import type { PisteCardMode, TrackFlag } from "#lib/inspector/pisteCardModel";
+  import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "#lib/inspector/pistesContext";
+  import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "#lib/inspector/tracksModel";
+  import { planSetLang, setIncludedEdits, setTitleEdits } from "#lib/inspector/tracksEdits";
+  import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
+
+  // `ghost` : aucune cible → PistesHeader + PisteTable vides (en-tête de colonnes seul), rien d'actif.
+  let { ghost = false }: { ghost?: boolean } = $props();
 
   // ── Cible ──
   const multi = $derived(inspector.targets.length > 1);
@@ -243,10 +246,33 @@
       <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>
     {/each}
   </div>
+{:else if ghost}
+  <div class="flex flex-col">
+    <PistesHeader
+      {mode}
+      onModeChange={() => {}}
+      showExpand={false}
+      trackCount={0}
+      langCount={0}
+      warningCount={0}
+      filter={emptyFilter()}
+      onFilterChange={() => {}}
+      languages={[]}
+      mono={true}
+      sameStructureAvailable={false}
+      onApplySameStructure={() => {}}
+      disabled
+    />
+    <PisteTable tracks={[]} {mode} label="Pistes" />
+  </div>
 {:else if file && ctx && views && agg}
   <div>
     {#if resultSummaryKind(file)}
-      <div class="p-3"><ResultSummary {file} /></div>
+      <!-- Le rapport de fin vit dans l'onglet Infos (ResultReport) : ici, un simple renvoi. -->
+      <div class="flex flex-col items-start gap-2 p-3">
+        <Note>{file.status === "error" ? "Cet encodage a échoué" : "Ce fichier est encodé"} : ses pistes ne sont plus modifiables. Le résultat est dans l'onglet Infos.</Note>
+        <Button size="sm" variant="secondary" onclick={() => inspector.setActiveTab("infos")}>Voir le résultat</Button>
+      </div>
     {:else}
       <div class="flex flex-col">
         <PistesHeader
@@ -264,6 +290,10 @@
           sameStructureTitle={sameTitle}
           onApplySameStructure={(pos) => (similar = pos)}
         />
+
+        {#if file && lockedNote(file.status)}
+          <div class="border-b border-border px-3 py-2"><Note>{lockedNote(file.status)}</Note></div>
+        {/if}
 
         {#if focusIndex !== null}
           <div class="flex items-center gap-2 border-b border-border px-3 py-2">

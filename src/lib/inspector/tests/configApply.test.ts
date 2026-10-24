@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { appliedFields, applyConfig, canApply, hasApplicableChanges, signatureOf, type ConfigApplyActions } from "$lib/inspector/configApply";
-import type { AppFile } from "$lib/stores/types";
+import { appliedFields, applyConfig, canApply, hasApplicableChanges, signatureOf, type ConfigApplyActions } from "#lib/inspector/configApply";
+import type { AppFile } from "#lib/stores/types";
 
 const f = (path: string, status: AppFile["status"] = "ready"): AppFile =>
   ({ path, filename: path, status, streams: [], audio_langs: [], sub_langs: [] }) as unknown as AppFile;
@@ -61,7 +61,7 @@ describe("signatureOf", () => {
 });
 
 const mockActions = (audioOverrides: ConfigApplyActions["audioOverrides"] = {}) => ({
-  setContentKind: vi.fn(), setAnimation: vi.fn(), setFilePreset: vi.fn(),
+  setContentKind: vi.fn(), setAnimation: vi.fn(), setFilePreset: vi.fn(), setFileOutputDir: vi.fn(),
   setBatchFileLangSel: vi.fn(), setAudioOverride: vi.fn(), setSubOverride: vi.fn(),
   audioOverrides, subOverrides: {} as ConfigApplyActions["subOverrides"],
 });

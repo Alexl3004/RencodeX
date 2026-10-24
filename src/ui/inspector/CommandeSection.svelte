@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { ChevronDown } from "@lucide/svelte";
-  import { Badge, Button } from "$components/base";
+  import { Badge, Button } from "#components/base";
 
   type Props = { title: string; count?: number; open: boolean; onToggle: () => void; children?: Snippet; hint?: string };
   let { title, count, open, onToggle, children, hint }: Props = $props();

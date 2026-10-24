@@ -4,9 +4,9 @@
   Usage dans la table : <VerifyBadge report={file.result?.verify} compact />
 -->
 <script lang="ts">
-  import { Badge } from "$components/base";
-  import type { VerifyReport } from "$lib/stores/types";
-  import { VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, verifyTooltip } from "$lib/stores/encoding/verify";
+  import { Badge } from "#components/base";
+  import type { VerifyReport } from "#lib/stores/types";
+  import { VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, verifyTooltip } from "#lib/stores/encoding/verify";
 
   interface Props {
     report?: VerifyReport | null;
@@ -49,9 +49,8 @@
 {/if}
 
 <style>
-  .vbadge--btn { cursor: pointer; transition: filter calc(0.1s * var(--motion-scale, 1)); }
+  .vbadge--btn {transition: filter calc(0.1s * var(--motion-scale, 1)); }
   .vbadge--btn:hover { filter: brightness(1.25); }
-  .vbadge--btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .icon { font-weight: 700; }
   .open-hint { font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
   .vbadge--btn:hover .open-hint { text-decoration-color: currentColor; }

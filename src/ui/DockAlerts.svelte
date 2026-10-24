@@ -4,12 +4,12 @@
   quelque chose à signaler. (Ex-parties de FilesSummary, qui vivait au-dessus du tableau.)
 -->
 <script lang="ts">
-  import TasksPopover from "$components/TasksPopover.svelte";
-  import PreflightPopover from "$components/PreflightPopover.svelte";
-  import { collectPreflight } from "$lib/stores/encoding/preflightCheck";
-  import { attentionCount, needsAttention, type PreflightReport } from "$lib/stores/encoding/preflight";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
+  import TasksPopover from "#components/TasksPopover.svelte";
+  import PreflightPopover from "#components/PreflightPopover.svelte";
+  import { collectPreflight } from "#lib/stores/encoding/preflightCheck";
+  import { attentionCount, needsAttention, type PreflightReport } from "#lib/stores/encoding/preflight";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { useRunningTasks } from "#lib/stores/encoding/useRunningTasks.svelte";
   import { Loader, TriangleAlert } from "@lucide/svelte";
 
   const running = useRunningTasks();
@@ -70,12 +70,11 @@
     display: inline-flex; align-items: center; gap: 5px;
     padding: 2px 8px; min-width: 0;
     background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
-    color: var(--color-subtext); font: inherit; font-size: var(--fs-xs); cursor: pointer;
+    color: var(--color-subtext); font: inherit; font-size: var(--fs-xs);
     transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   :global(.tasks-btn .ico) { width: 12px; height: 12px; flex-shrink: 0; }
   :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--color-surface); border-color: var(--color-border); }
-  :global(.tasks-btn:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   :global(.preflight-btn--warn .ico) { color: var(--color-warning); }
   :global(.preflight-btn--error .ico) { color: var(--color-danger); }
   :global(.tasks-btn .tasks-spin) { animation: tasks-spin 1.2s linear infinite; }

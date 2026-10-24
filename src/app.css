@@ -25,9 +25,9 @@
   --color-accent: #cccccc;
   --color-accent2: #b3b3b3;
   --color-on-accent: #1a1a1a;
-  --color-danger: #c2504a;
-  --color-success: #5a9a6b;
-  --color-warning: #86744e;
+  --color-danger: #e57368;       /* 4,97:1 sur #272727 */
+  --color-success: #6fb383;      /* 6,01:1 sur #272727 */
+  --color-warning: #c4a25f;      /* 6,17:1 sur #272727 */
   --color-muted: #3a3a3a;
   --color-on-danger: #ffffff;
   --color-close: #c42b1c;          /* bouton Fermer au survol (Windows 11) */
@@ -37,7 +37,8 @@
   --color-subtext: #a6a6a6;
   --color-subtext2: #8c8c8c;
 
-  /* Couches (z-index) : menus contextuels < modales. Utilisation : z-(--z-modal). */
+  /* Couches (z-index) : fenêtres d'outils non modales < menus contextuels < modales. Utilisation : z-(--z-modal). */
+  --z-window: 9950;
   --z-ctx-backdrop: 9960;
   --z-ctx: 9961;
   --z-modal-backdrop: 9980;
@@ -52,6 +53,8 @@
   --radius-full: 999px;
 
   --shadow-menu: var(--sh-menu);
+  --shadow-focus: var(--sh-focus);
+  --shadow-mark: var(--sh-mark);
   --shadow-modal: var(--sh-modal);
 
   /* Polices système : rendu natif sur Windows, aucune ressource externe */
@@ -72,7 +75,10 @@
   --r-card: 8px;
   --sh-menu: 0 4px 16px rgba(0,0,0,.4);
   --sh-modal: 0 16px 48px rgba(0,0,0,.5);
+  --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus : liseré bas 2 px (champs, boutons) */
+  --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
   --ease: cubic-bezier(.2, 0, 0, 1);
+  --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
   --scrim: color-mix(in srgb, black 28%, transparent);  /* voile derrière les fenêtres flottantes */
 
   /* ── Échelle typographique (plancher de lisibilité : 10px pour les badges, 11px pour le texte) ── */
@@ -101,6 +107,17 @@
   --titlebar-h: 40px;
 }
 
+/* ── Densité compacte des FENÊTRES d'outils (AppWindow pose data-surface="window" sur son hôte) ──
+   Uniquement ces variables : le reste de l'app (Accueil, inspecteur, modales) garde les valeurs par défaut des composants.
+   24→16 : paddings de page · 24→16 : marge entre groupes · SettingRow 48→40. */
+[data-surface="window"] {
+  --win-pad-page: 12px 16px;
+  --win-gap: 16px;
+  --sr-min-h: 40px;
+  --win-search-px: 16px;
+}
+/* Scrollbar : déjà fine (3 px visibles, zone de saisie 8 px) partout, et absente tant que rien ne dépasse : rien à ajouter ici. */
+
 /* ── Base ─────────────────────────────────────────────────────────── */
 html, body { background: transparent; }
 body {
@@ -109,37 +126,33 @@ body {
   color: var(--color-text);
 }
 
-/* ── Scrollbars ───────────────────────────────────────────────────── */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+/* ── Curseur : flèche partout (comme l'Explorateur). Seuls les liens a[href] ont la main.
+   Les champs texte gardent leur I-beam ; les poignées de redimensionnement leurs propres curseurs. */
+html, body, :where(button, label, summary, select, [role="button"], [role="switch"], [role="tab"],
+  [role="menuitem"], [role="option"], input:not([type="text"], [type="email"], [type="password"], [type="search"], [type="number"])) {
+  cursor: default;
 }
-*:hover {
-  scrollbar-color: var(--color-border2) transparent;
-}
+a[href] { cursor: pointer; }
 
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+/* ── Scrollbars : fine ligne toujours visible (3 px), qui s'élargit à 8 px au survol du curseur ──
+   ⚠️ Ne PAS poser `scrollbar-width` / `scrollbar-color` : sur Chromium récent (WebView2), dès qu'une de ces
+   propriétés standard n'est pas `auto`, les règles ::-webkit-scrollbar sont ignorées — et seules ces
+   dernières permettent de fixer 3 px / 8 px. Zone de saisie = 8 px ; le tracé visible est réduit par une
+   bordure transparente (background-clip: padding-box). */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: transparent;
+  background-color: var(--color-subtext2);
+  background-clip: padding-box;
+  border: 0 solid transparent;
   border-radius: 999px;
-  transition: background calc(0.2s * var(--motion-scale, 1));
+  min-height: 24px;
+  min-width: 24px;
 }
-*:hover::-webkit-scrollbar-thumb {
-  background: var(--color-border2);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-subtext2);
-}
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
+::-webkit-scrollbar-thumb:vertical   { border-left-width: 5px; }
+::-webkit-scrollbar-thumb:horizontal { border-top-width: 5px; }
+::-webkit-scrollbar-thumb:hover      { border-width: 0; background-color: var(--color-subtext); }
 
 /* ── Drag-over highlight ──────────────────────────────────────────── */
 .drop-zone.dragging {
@@ -168,52 +181,45 @@ body {
   border: 1px solid var(--color-border);
   background: var(--color-panel2);
   color: var(--color-text);
-  cursor: pointer;
-  transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), transform calc(0.12s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   user-select: none;
 }
-.btn:hover   { background: var(--color-muted); border-color: var(--color-subtext2); }
+/* Survol : voile alpha par-dessus le fond propre à chaque variante ; la bordure ne bouge JAMAIS. */
+.btn:hover:not(:disabled) { background-image: linear-gradient(var(--hover-veil), var(--hover-veil)); }
 .btn-sm { min-height: var(--ctl-h-sm); padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); }
 .btn-lg { min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6); }
-.btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; }
 
 .btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 500; }
-.btn-primary:hover { background: color-mix(in srgb, var(--color-accent) 82%, white); }
+.btn-primary:hover:not(:disabled) { background-image: linear-gradient(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.12)); }
 
-/* ── Badges : UNE famille (langue, préréglage, statut, qualité, vérification) ── */
+/* ── Badges : UNE famille (langue, préréglage, statut, qualité, vérification) ──
+   Texte brut, comme l'Explorateur : ni fond, ni bordure, ni pastille. La couleur ne signale
+   qu'une anomalie (warn / danger) ; `success` reste neutre, un état nominal ne se colore pas. */
 .badge {
   display: inline-flex; align-items: center; gap: 4px;
-  box-sizing: border-box; height: 20px; padding: 0 6px;
-  border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
-  background: var(--color-field); color: var(--color-subtext);
-  font-family: inherit; font-size: var(--fs-sm); font-weight: 500; line-height: 1;
+  box-sizing: border-box; padding: 0;
+  border: 0; background: none; color: var(--color-subtext);
+  font-family: inherit; font-size: var(--fs-sm); font-weight: 400; line-height: 1.3;
   white-space: nowrap;
 }
-.badge--compact { height: 16px; padding: 0 4px; font-size: var(--fs-xs); }
-.badge--pill  { border-radius: 999px; padding: 0 8px; }           /* pastilles de statut */
-.badge--muted { background: transparent; }
-.badge--off   { background: transparent; border-color: transparent; color: var(--color-subtext2); opacity: .6; }
-.badge--on {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 10%, transparent);
-  border-color: color-mix(in srgb, var(--color-text) 22%, transparent);
-}
-.badge--success { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 12%, transparent); border-color: color-mix(in srgb, var(--color-success) 30%, transparent); }
-.badge--warn    { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 14%, transparent); border-color: color-mix(in srgb, var(--color-warning) 32%, transparent); }
-.badge--danger  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 12%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 30%, transparent); }
+.badge--compact { font-size: var(--fs-xs); }
+.badge--muted   { color: var(--color-subtext2); }
+.badge--off     { color: var(--color-subtext2); opacity: .6; }
+.badge--on      { color: var(--color-text); }
+.badge--success { color: var(--color-subtext); }
+.badge--warn    { color: var(--color-warning); }
+.badge--danger  { color: var(--color-danger); }
 
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
-.btn-danger:hover { background: var(--color-danger); color: #fff; }
 
 .btn-warn { border-color: var(--color-warning); color: var(--color-warning); }
-.btn-warn:hover { background: color-mix(in srgb, var(--color-warning) 14%, transparent); border-color: var(--color-warning); }
 
 .btn-ghost { background: transparent; border-color: transparent; }
-.btn-ghost:hover { background: var(--color-panel2); border-color: var(--color-border); }
 
 .btn-secondary { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
-.btn-secondary:hover { background: var(--color-panel2); border-color: var(--color-border2); color: var(--color-text); }
-.btn-secondary:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+.btn-secondary:hover:not(:disabled) { color: var(--color-text); }
+.btn-secondary:disabled { opacity: 0.35; cursor: not-allowed; }
 
 /* ── Section labels ───────────────────────────────────────────────── */
 .section-label {
@@ -242,19 +248,6 @@ body {
 }
 .file-table tr:hover td { background: color-mix(in srgb, var(--color-muted) 8%, transparent); }
 
-/* ── Language selector buttons ────────────────────────────────────── */
-.btn-lang-active {
-  background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-  border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
-  color: var(--color-accent);
-  font-weight: 500;
-}
-.btn-lang-active:hover {
-  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
-  color: var(--color-accent);
-}
-
 /* ── Progress bars ────────────────────────────────────────────────── */
 progress::-webkit-progress-bar   { background: var(--color-surface); border-radius: 1px; }
 progress::-webkit-progress-value { background: var(--color-accent);  border-radius: 1px; }
@@ -270,7 +263,6 @@ input[type="password"] {
   border-radius: var(--radius-sm);
   font-size: var(--fs-sm);
   transition: border-color calc(0.12s * var(--motion-scale, 1));
-  outline: none;
 }
 /* Champ de formulaire unifié (opt-in : ajouter class="field" sur input / select) */
 .field { min-height: var(--ctl-h-md); padding: 0 var(--sp-4); font-size: var(--fs-sm); }
@@ -286,19 +278,19 @@ input.ctl-input, select.ctl-input, textarea.ctl-input {
   background: var(--color-field);
   border: 1px solid var(--color-border2);
   border-radius: var(--r-ctl);
-  outline: none;
   transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
 }
 input.ctl-input::placeholder, textarea.ctl-input::placeholder { color: var(--color-subtext2); }
 input.ctl-input:hover:not(:disabled), select.ctl-input:hover:not(:disabled) { border-color: var(--color-subtext2); }
-input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus { border-color: var(--color-accent); }
+/* Focus champ : bordure inchangée + liseré bas 2 px accent (pas d'outline, pas de bordure accent). */
+input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus { box-shadow: var(--shadow-focus); }
 input.ctl-input[aria-invalid="true"], select.ctl-input[aria-invalid="true"] { border-color: var(--color-danger); }
 input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { opacity: .5; cursor: not-allowed; }
 .ctl-input--sm { min-height: var(--ctl-h-sm); }
 .ctl-input--lg { min-height: var(--ctl-h-lg); }
 input[type="text"]:focus,
 input[type="email"]:focus,
-input[type="password"]:focus { border-color: var(--color-accent); }
+input[type="password"]:focus { box-shadow: var(--shadow-focus); }
 
 /* ── Toggle switch ────────────────────────────────────────────────── */
 .toggle {
@@ -307,7 +299,6 @@ input[type="password"]:focus { border-color: var(--color-accent); }
   background: var(--color-muted);
   border-radius: var(--radius-full);
   border: 1px solid var(--color-border2);
-  cursor: pointer;
   flex-shrink: 0;
   transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
 }
@@ -334,19 +325,17 @@ html, body { overflow: visible !important; height: 100%; }
 .fixed { position: fixed; }
 
 /* ── Focus clavier visible ───────────────────────────────────────── */
-button:focus-visible,
-input:focus-visible,
-a:focus-visible,
-[role="switch"]:focus-visible,
-[tabindex]:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+/* Un seul indicateur pour tout élément focalisable : liseré bas 2 px accent, jamais d'outline.
+   `:where` = spécificité 0 : un composant peut le surcharger (ex. ligne de tableau : inset 1 px).
+   tabindex="-1" (focus programmatique : modales, titres) est exclu. */
+:where(button, input, textarea, select, a[href], summary, [role="button"], [role="switch"], [role="tab"],
+  [role="menuitem"], [role="option"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
 }
 
 /* ── Respect des préférences de mouvement réduit (Windows) ───────────────
-   Réglable dans Paramètres › Animations : « Toujours animer » pose
+   Réglable dans Paramètres › Apparence › Animations : « Toujours animer » pose
    data-motion-os="always" sur <html> et neutralise cette règle. */
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion-os="always"]) *,
@@ -359,12 +348,12 @@ textarea:focus-visible {
 }
 
 /* ── Barres latérales internes : mode réduit (icônes seules) ─────────────
-   Partagé par Dashboard, Paramètres, Encodage, Nommage et Logs.
+   Seule la console Logs en porte encore une (les fenêtres de section n'ont plus de barre latérale).
    Classe posée par chaque composant : `sidebar--collapsed` (uniquement en
    navigation interne verticale). `aside.sidebar` ne cible PAS la navigation
    globale (un <div class="sidebar"> dans +page.svelte). */
 aside.sidebar { transition: width calc(0.15s * var(--motion-scale, 1)) ease; }
-/* Largeur / densité réglables (Paramètres › Interface). En layout horizontal les
+/* Largeur / densité réglables (Paramètres › Apparence). En layout horizontal les
    règles propres à chaque page, plus spécifiques, reprennent la main. */
 aside.sidebar:not(.sidebar--collapsed) { width: var(--sidebar-w, 200px); }
 aside.sidebar .nav-item { min-height: var(--nav-item-h, 48px); }
@@ -418,7 +407,7 @@ aside.sidebar.sidebar--collapsed .sidebar-footer button { padding-left: 0; paddi
 aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }
 
 /* ── Surlignage d'un résultat de recherche (Paramètres / Encodage / Renommage) ──
-   Style et durée : Paramètres › Animations (`data-m-hit`, `--hit-duration`).
+   Style et durée : Paramètres › Apparence › Animations (`data-m-hit`, `--hit-duration`).
    La classe est retirée par searchHighlight.ts au bout de la même durée. */
 .settings-hit {
   border-radius: var(--radius-xs);
@@ -439,37 +428,23 @@ html[data-m-hit="flash"] .settings-hit { animation: settings-hit-flash var(--hit
 /* Fixe : le contour reste tel quel jusqu'à la fin de la durée. */
 html[data-m-hit="solid"] .settings-hit { animation: none; }
 html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
-/* ── Squelettes de chargement ─────────────────────────────────────── */
+/* ── Squelettes de chargement : blocs statiques (pas de shimmer) ──────── */
 .skeleton {
   display: block;
   border-radius: var(--radius-xs);
-  background: linear-gradient(
-    90deg,
-    var(--color-panel2) 25%,
-    color-mix(in srgb, var(--color-border) 70%, var(--color-panel2)) 50%,
-    var(--color-panel2) 75%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.3s ease-in-out infinite;
+  background: var(--color-panel2);
 }
 .skeleton-rows { display: flex; flex-direction: column; gap: var(--sp-4); }
-@keyframes skeleton-shimmer {
-  from { background-position: 100% 0; }
-  to   { background-position: -100% 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; }
-}
 
 /* ══════════════════════════════════════════════════════════════════════════
-   Animations — Paramètres › Animations (motionModel.ts / appearance.svelte.ts)
+   Animations — Paramètres › Apparence › Animations (motionModel.ts / appearance.svelte.ts)
    ──────────────────────────────────────────────────────────────────────────
    • `--motion-scale` (posée sur <html>) multiplie TOUTES les durées : chaque
      transition / animation de l'application s'écrit
      `calc(0.15s * var(--motion-scale, 1))`. Rapide 0,6 · Normale 1 · Lente 1,6 ·
      niveau « Aucun » 0. Écrire les nouvelles durées de la même façon.
-   • Exceptions volontaires : animations infinies (spinners, shimmer, pulsations)
-     — ce sont des indicateurs, pas des effets.
+   • Exception volontaire : spinners (<l-dot-pulse>, indicateurs de travail en cours). Plus de
+     shimmer, de pulsation, de reflet ni de translation d'entrée : seulement des changements d'état courts.
    • Chaque famille se coupe / change via un attribut data-* de <html>.
    ══════════════════════════════════════════════════════════════════════════ */
 :root {
@@ -492,10 +467,6 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
   from { opacity: 0; scale: 0.96; }
   to   { opacity: 1; scale: 1; }
 }
-@keyframes motion-menu-zoom {
-  from { opacity: 0; transform: scale(0.93) translateY(-4px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
-}
 
 /* Changement d'onglet principal : glissement (défaut, défini dans +page.svelte), fondu, aucune. */
 html[data-m-tab="none"] .tab-page { animation: none !important; }
@@ -514,7 +485,7 @@ html[data-m-modal="zoom"] [data-surface="modal"] {
 html[data-m-modal="none"] [data-surface="modal"],
 html[data-m-modal="none"] [data-surface="modal-backdrop"] { animation: none !important; }
 
-/* Menus contextuels : zoom (défaut), fondu, aucune (sous-menus compris). */
+/* Menus contextuels : fondu (défaut), aucune (sous-menus compris). */
 html[data-m-menu="fade"] [data-surface="menu"] {
   animation: motion-fade calc(0.1s * var(--motion-scale, 1)) ease-out both !important;
 }
@@ -532,51 +503,20 @@ html[data-m-hover="instant"] :where(
    (utile quand l'encodage envoie des mises à jour très fréquentes). */
 html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar) { transition: none !important; }
 
-/* Indicateurs pulsants : point d'état, bandeau de progression, icône de la liste vide. */
-html[data-m-pulse="off"] .dot-pulse,
-html[data-m-pulse="off"] .empty-badge { animation: none !important; }
-
-/* Entrée décorative des lignes de la liste de fichiers : retirée dès « Réduit ». */
-html[data-motion="reduced"] tbody tr,
-html[data-motion="none"] tbody tr { animation: none !important; }
-
 /* ══════════════════════════════════════════════════════════════════════════
    Micro-interactions (réponse immédiate aux actions de l'utilisateur)
    Toutes les durées passent par `--motion-scale` : « Aucun » les supprime,
    « Survol » (data-m-hover) coupe le retour au toucher.
    ══════════════════════════════════════════════════════════════════════════ */
 
-/* Bouton : retour d'appui discret (couleur, pas de scale). */
+/* Bouton : retour d'appui discret (couleur). */
 .btn:not(:disabled):active { filter: brightness(.92); }
-html[data-m-hover="instant"] .btn:active { transform: none; }
 
 /* Interrupteur : le rond s'étire sous le doigt avant de glisser. */
 .toggle:not(:disabled):active::after { width: 14px; }
 .toggle.on:not(:disabled):active::after { transform: translateX(12px); }
 html[data-m-hover="instant"] .toggle:active::after { width: 11px; }
 html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15px); }
-
-/* Barres de progression en cours : reflet qui balaye la barre (indicateur, comme les pulsations →
-   suit « Pulsations » et s'arrête en pause). */
-.strip:not(.strip--paused) .bar-fill,
-.prog-bar-fill,
-.bar-fill:not(.bar-fill--indet):not(.demo-bar-fill) {
-  position: relative;
-  overflow: hidden;
-}
-@keyframes bar-sheen {
-  0%   { transform: translateX(-100%); }
-  70%, 100% { transform: translateX(100%); }
-}
-html[data-m-pulse="off"] .bar-fill::after,
-html[data-m-pulse="off"] .prog-bar-fill::after { animation: none; display: none; }
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion-os="always"]) .bar-fill::after,
-  html:not([data-motion-os="always"]) .prog-bar-fill::after { animation: none; display: none; }
-}
-html[data-motion="none"] .bar-fill::after,
-html[data-motion="none"] .prog-bar-fill::after { animation: none; display: none; }
-
 
 /* ── Icônes lucide : tailles utilitaires ─────────────────────────────
    Avant le lot 10, ces deux classes n'existaient que par fuite de styles

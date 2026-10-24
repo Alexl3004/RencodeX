@@ -14,8 +14,8 @@ import type {
   StreamExtra,
   StreamInfo,
   SubtitleTargetCodec,
-} from "$lib/stores/types";
-import type { EncodeSettings } from "$lib/stores/encoding/filePreset";
+} from "#lib/stores/types";
+import type { EncodeSettings } from "#lib/stores/encoding/filePreset";
 import {
   autoIncludedIndexes,
   effectiveAudio,
@@ -28,14 +28,14 @@ import {
   videoLanguage,
   type AttrFlag,
   type TrackKind,
-} from "$lib/stores/encoding/trackEdits";
-import { autoTrackTitle, CHANNELS } from "$lib/stores/encoding/trackTitles";
+} from "#lib/stores/encoding/trackEdits";
+import { autoTrackTitle, CHANNELS } from "#lib/stores/encoding/trackTitles";
 import {
   subDefaultIsAutomatic,
   trackWarnings,
   type TrackWarning,
   type WarnTrack,
-} from "$lib/stores/encoding/trackWarnings";
+} from "#lib/stores/encoding/trackWarnings";
 
 // ── Types d'entrée ───────────────────────────────────────────────────────────
 

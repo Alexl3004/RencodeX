@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { AppFile, StreamExtra } from "$lib/stores/types";
-  import { formatDuration, LANG_NAMES } from "$lib/stores/naming";
-  import { formatSize } from "$lib/utils";
-  import { formatBitrate, videoCodecLabel } from "$lib/inspector/infosModel";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { Modal } from "$components/base";
-  import { computeCopyHint, computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { effectiveChapters, hasChapterEdits, renameChapter, chapterLabel } from "$lib/stores/encoding/chapterEdits";
+  import type { AppFile, StreamExtra } from "#lib/stores/types";
+  import { formatDuration, LANG_NAMES } from "#lib/stores/naming";
+  import { formatSize } from "#lib/utils";
+  import { formatBitrate, videoCodecLabel } from "#lib/inspector/infosModel";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { Modal } from "#components/base";
+  import { computeCopyHint, computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { effectiveChapters, hasChapterEdits, renameChapter, chapterLabel } from "#lib/stores/encoding/chapterEdits";
   import ChapterTitleEdit from "../fileTable/ChapterTitleEdit.svelte";
   import {
     Info,
@@ -566,7 +566,6 @@
     color: var(--color-on-accent);
     font-size: var(--fs-xs);
     font-weight: 700;
-    cursor: pointer;
   }
   .codec-banner-btn:hover { filter: brightness(1.1); }
 
@@ -620,7 +619,6 @@
     border: 1px solid var(--color-border);
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     border-radius: var(--radius-xs);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }

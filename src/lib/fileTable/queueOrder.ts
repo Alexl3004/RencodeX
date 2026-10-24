@@ -1,5 +1,5 @@
 // Règles de réordonnancement de la file — pures (l'application passe par encoder).
-import type { AppFile } from "$lib/stores/types";
+import type { AppFile } from "#lib/stores/types";
 
 /**
  * Fichiers déplaçables. À l'arrêt : ready/queued. Pendant l'encodage, seuls les

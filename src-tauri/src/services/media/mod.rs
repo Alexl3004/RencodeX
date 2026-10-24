@@ -942,6 +942,8 @@ pub async fn start_encoding(
             if ok && cfg.discord_notify_file_done {
                 let crf_val = job.crf;
                 let preset_val = job.preset.clone();
+                // Vidéo copiée : le codec du job est ignoré, on le signale comme pour la notif de démarrage.
+                let codec_val = if job.video_mode == "copy" { "copy".to_string() } else { job.video_codec.clone() };
                 let fields_file_done = crate::commands::discord::fields_for(&cfg, "file_done");
                 let note_file_done = cfg.discord_custom_notes.get("file_done").cloned().unwrap_or_default();
                 tokio::spawn(async move {
@@ -954,6 +956,7 @@ pub async fn start_encoding(
                         elapsed,
                         crf_val,
                         &preset_val,
+                        &codec_val,
                         &fields_file_done,
                         &note_file_done,
                     ).await;
@@ -1049,6 +1052,8 @@ pub async fn start_encoding(
             "job_id":      job.job_id,                   
             "index":       idx,
             "path":        job.input_path,                
+            // Sortie réelle (déjà renumérotée si la sortie existait) : « Ouvrir la destination » de l'inspecteur.
+            "output_path": job.output_path,
             "name":        filename_of(&job.input_path),
             "status":      if ok      { "ok" }
                            else if skipped { "skipped" }

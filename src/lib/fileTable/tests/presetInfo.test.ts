@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeCrfRange, describeCrfValues, formatCrfSegment, type VideoInfo } from "$lib/fileTable/presetInfo";
+import { computeCrfRange, describeCrfValues, formatCrfSegment, type VideoInfo } from "#lib/fileTable/presetInfo";
 
 const h265 = (crf: number): VideoInfo => ({ videoMode: "encode", videoCodec: "hevc", crf }) as VideoInfo;
 const h264 = (crf: number): VideoInfo => ({ videoMode: "encode", videoCodec: "h264", crf }) as VideoInfo;

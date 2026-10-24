@@ -5,20 +5,20 @@
   Les alertes (contrôles avant encodage, tâches en cours) sont dans DockAlerts.
 -->
 <script lang="ts">
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import Num from "$components/Num.svelte";
-  import { formatSize } from "$lib/utils";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import Num from "#components/Num.svelte";
+  import { formatSize } from "#lib/utils";
   import {
     estimateBatch,
     describeBatchEstimate,
     type BatchEstimate,
     type EstimateJobInput,
-  } from "$lib/stores/encoding/diskSpace";
+  } from "#lib/stores/encoding/diskSpace";
   import {
     aggregateFiles,
     isSelectionActive,
     selectActiveFiles,
-  } from "$lib/stores/encoding/progressView";
+  } from "#lib/stores/encoding/progressView";
   import { Clock, Package } from "@lucide/svelte";
 
   // ── Sélection / agrégats ────────────────────────────────────────────────

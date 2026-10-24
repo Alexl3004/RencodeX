@@ -1,20 +1,20 @@
 <script lang="ts">
-  import { Button, Badge, Field, Modal } from "$components/base";
+  import { Button, Badge, Field, Modal } from "#components/base";
   // Fenêtre affichée juste après le choix d'un fichier .srt / .ass : on y vérifie (et corrige)
   // la langue, le titre et le décalage avant que la piste soit ajoutée au fichier. La langue
   // est devinée depuis le nom du fichier ; un aperçu des premières répliques permet de la
   // confirmer à l'œil. Rien n'est ajouté tant qu'on ne clique pas sur « Ajouter ».
   import { onMount, untrack } from "svelte";
-  import { filesStore } from "$lib/stores/files/files.store.svelte";
-  import { LANG_NAMES, LANG_ORDER } from "$lib/stores/naming";
-  import type { AppFile } from "$lib/stores/types";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { LANG_NAMES, LANG_ORDER } from "#lib/stores/naming";
+  import type { AppFile } from "#lib/stores/types";
   import {
     decodeSubtitleBytes,
     defaultSubTitle,
     guessSubFile,
     previewSubtitleText,
     secondsToOffsetMs,
-  } from "$lib/stores/files/externalSub";
+  } from "#lib/stores/files/externalSub";
   import { FilePlus2, TriangleAlert } from "@lucide/svelte";
 
   let { file, subPath, onclose }: { file: AppFile; subPath: string; onclose: () => void } = $props();
@@ -234,14 +234,12 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    cursor: pointer;
     font-size: var(--fs-sm);
     color: var(--color-text);
   }
   .check input {
     margin-top: 2px;
     accent-color: var(--color-accent);
-    cursor: pointer;
   }
   .check-text {
     display: flex;

@@ -4,11 +4,11 @@
   Entrée sur un fichier = (dé)cocher toutes ses pistes.
 -->
 <script lang="ts">
-  import { Badge } from "$components/base";
+  import { Badge } from "#components/base";
   import { ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import { trackId, type PlanFile, type PlanTrack } from "$lib/stores/extraction/extraction.types";
-  import { fileName, trackBadges } from "$lib/stores/extraction/extractionModel";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { trackId, type PlanFile, type PlanTrack } from "#lib/stores/extraction/extraction.types";
+  import { fileName, trackBadges } from "#lib/stores/extraction/extractionModel";
   import { ring2 } from "ldrs";
 
   ring2.register();
@@ -141,15 +141,15 @@
   .tree { display: flex; flex-direction: column; gap: 6px; }
   .file { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
   .file-head { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: color-mix(in srgb, var(--color-panel) 60%, var(--color-surface)); }
-  .chev { display: grid; place-items: center; color: var(--color-subtext); background: none; border: 0; padding: 2px; cursor: pointer; }
+  .chev { display: grid; place-items: center; color: var(--color-subtext); background: none; border: 0; padding: 2px; }
   .file-name {
-    flex: 1; min-width: 0; text-align: left; background: none; border: 0; cursor: pointer;
+    flex: 1; min-width: 0; text-align: left; background: none; border: 0;
     font-size: var(--fs-xs); font-weight: 600; color: var(--color-text);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 4px; border-radius: 4px;
   }
   .file-count { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
   .mini {
-    font-size: var(--fs-xs); padding: 2px 8px; border-radius: var(--radius-sm); cursor: pointer;
+    font-size: var(--fs-xs); padding: 2px 8px; border-radius: var(--radius-sm);
     border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-subtext);
   }
   .mini:hover { color: var(--color-text); border-color: var(--color-subtext2); }
@@ -158,13 +158,10 @@
   .track--off { opacity: 0.7; }
   .track-btn {
     width: 100%; display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; text-align: left;
-    background: none; border: 0; cursor: pointer; color: var(--color-text);
+    background: none; border: 0; color: var(--color-text);
   }
   .track-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
   .track-btn:disabled { cursor: default; }
-  .file-name:focus-visible, .track-btn:focus-visible, .mini:focus-visible {
-    outline: 2px solid var(--color-accent); outline-offset: -2px;
-  }
   .box {
     width: 15px; height: 15px; flex-shrink: 0; margin-top: 1px; border-radius: 4px; display: grid; place-items: center;
     border: 1px solid var(--color-subtext2); font-size: 11px; line-height: 1; color: var(--color-surface);

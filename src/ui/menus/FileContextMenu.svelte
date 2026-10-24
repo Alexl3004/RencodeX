@@ -1,22 +1,22 @@
 <script lang="ts">
-  import ShortcutKbd from "$components/ShortcutKbd.svelte";
-  import { Menu, MenuItem, MenuSeparator } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import type { AppFile, MediaKind } from "$lib/stores/types";
+  import ShortcutKbd from "#components/ShortcutKbd.svelte";
+  import { Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import type { AppFile, MediaKind } from "#lib/stores/types";
   import {
     detectContentKind, detectContentKindAuto, scoreAnime, ANIME_THRESHOLD,
     scoreAnimation, ANIMATION_THRESHOLD,
-  } from "$lib/stores/files/mediaKind";
-  import { detectProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
-  import { MEDIA_KIND_LABELS } from "$lib/stores/encoding/defaultAudio";
-  import { summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
-  import { appLog } from "$lib/stores/app/appLog";
+  } from "#lib/stores/files/mediaKind";
+  import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+  import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
+  import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
+  import { appLog } from "#lib/stores/app/appLog";
   import { invoke } from "@tauri-apps/api/core";
   import {
     fileStateActions, batchOf, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
-  } from "$lib/fileTable/contextActions";
-  import { runStateAction as runBatchable, isRunnable } from "$lib/fileTable/stateRunner";
+  } from "#lib/fileTable/contextActions";
+  import { runStateAction as runBatchable, isRunnable } from "#lib/fileTable/stateRunner";
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, Sparkles, Tv, Clapperboard, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,

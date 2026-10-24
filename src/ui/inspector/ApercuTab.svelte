@@ -7,33 +7,37 @@
     puis le tableau des renommages « source → sortie » avec les collisions mises en évidence.
     Clic sur une ligne → `inspector.focusSingle`. « Copier » = une ligne « source → sortie » par fichier.
   Estimations et contrôles : mêmes commandes que la barre du bas (estimate_batch, check_disk_space,
-  check_output_collisions), anti-rebond, jamais bloquant. Logique de mise en forme : $lib/inspector/apercuModel.
+  check_output_collisions), anti-rebond, jamais bloquant. Logique de mise en forme : #lib/inspector/apercuModel.
   Reste à faire plus tard : aperçu visuel (vignette, avant / après) — voir ThumbnailModal.
 -->
 <script lang="ts">
   import { ArrowRight, Check, CircleAlert, Copy, Info, TriangleAlert } from "@lucide/svelte";
-  import { Badge, Button } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { langName } from "$lib/stores/naming";
-  import { computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
-  import { getStatusLabel, getStatusTone } from "$lib/fileTable/statusView";
+  import { Badge, Button } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { langName } from "#lib/stores/naming";
+  import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
+  import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import {
     estimateBatch, fetchDiskReport, formatApproxDuration,
     type BatchEstimate, type DiskCheckReport, type EstimateJobInput,
-  } from "$lib/stores/encoding/diskSpace";
-  import { fetchCollisions } from "$lib/stores/encoding/preflightCheck";
-  import { buildPreflight, type OutputCollisionReport } from "$lib/stores/encoding/preflight";
-  import { buildTrackContext, derivePistesViews, type TrackEnv } from "$lib/inspector/pistesContext";
-  import { copyWarningMessage } from "$lib/inspector/infosModel";
-  import type { AppFile, EncodeJob } from "$lib/stores/types";
-  import { formatSize } from "$lib/utils";
+  } from "#lib/stores/encoding/diskSpace";
+  import { fetchCollisions } from "#lib/stores/encoding/preflightCheck";
+  import { buildPreflight, type OutputCollisionReport } from "#lib/stores/encoding/preflight";
+  import { buildTrackContext, derivePistesViews, type TrackEnv } from "#lib/inspector/pistesContext";
+  import { copyWarningMessage } from "#lib/inspector/infosModel";
+  import type { AppFile, EncodeJob } from "#lib/stores/types";
+  import { formatSize } from "#lib/utils";
+  import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import {
     countOutcomes, describeActualSize, describeSize, localDuplicates, nameIssues,
     outputFileName, renameRows, renameRowsToText, sortAlerts, summarizeBatch,
     type ApercuAlert,
-  } from "$lib/inspector/apercuModel";
+  } from "#lib/inspector/apercuModel";
+
+  // `ghost` : aucune cible → mêmes sections (Nom de sortie, Taille estimée), valeurs « — », rien d'actif.
+  let { ghost = false }: { ghost?: boolean } = $props();
 
   // ── Cibles ──────────────────────────────────────────────────────────────
   const files = $derived.by<AppFile[]>(() => {
@@ -194,7 +198,7 @@
 {#snippet row(label: string, value: string, title?: string)}
   <div class="arow" {title}>
     <span class="alabel">{label}</span>
-    <span class="min-w-0 break-all text-text text-body select-text">{value}</span>
+    <span class="min-w-0 break-all text-body select-text" class:text-text={!ghost} class:text-subtext2={ghost}>{value}</span>
   </div>
 {/snippet}
 
@@ -251,7 +255,7 @@
         <span class="text-subtext text-body">Calcul en cours…</span>
       {/if}
     </div>
-    {#if encoder.outputDir}{@render row("Dossier", encoder.outputDir)}{/if}
+    {#if effectiveOutputDir(single, encoder.outputDir)}{@render row("Dossier", effectiveOutputDir(single, encoder.outputDir))}{/if}
     {#if issues.get(single.path)}
       {@const issue = issues.get(single.path)!}
       <div class="arow">{@render alertLine({ id: "issue", tone: issue.outcome === "blocked" ? "error" : issue.outcome === "overwritten" ? "warn" : "info", text: issue.label })}</div>
@@ -343,6 +347,15 @@
       {/each}
     </div>
   </div>
+{:else if ghost}
+  <div class="asec">Nom de sortie</div>
+  {@render row("Source", "—")}
+  {@render row("Sortie", "—")}
+  {@render row("Dossier", "—")}
+  <div class="asec">Taille estimée</div>
+  {@render row("Source", "—")}
+  {@render row("Sortie", "—")}
+  {@render row("Durée", "—")}
 {/if}
 
 <style>

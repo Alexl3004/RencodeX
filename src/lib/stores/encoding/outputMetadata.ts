@@ -2,7 +2,7 @@
 // Métadonnées du fichier de sortie : titre + mention « encodeur » + titres des pistes audio + chapitres
 // + tags globaux + pièces jointes.
 // Pur (aucune dépendance Svelte / Tauri) → testable seul.
-// Utilisé par : l'onglet Conteneur, la comparaison de préréglages, la validation
+// Utilisé par : le groupe Conteneur de l'éditeur de préréglage, la comparaison de préréglages, la validation
 // des préférences et des préréglages (valeurs inconnues → défaut sûr).
 //
 // ⚠ Pendant Rust : `title_metadata_args` / `encoder_*_args` dans `services/media.rs`.

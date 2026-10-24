@@ -1,41 +1,39 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
 
   // ── Étape 2 : import ShortcutManager ─────────────────────────────────────
-  import ShortcutManager from "$components/ShortcutManager.svelte";
+  import ShortcutManager from "#components/ShortcutManager.svelte";
 
-  import TopBar from "$components/TopBar.svelte";
-  import FileToolbar from "$components/FileToolbar.svelte";
-  import FileTable from "$components/FileTable.svelte";
-  import InspectorPanel from "$components/inspector/InspectorPanel.svelte";
-  import { Splitter } from "$components/base";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { inspectorWidthBounds } from "$lib/inspector/inspectorPrefs";
-  import DockAlerts from "$components/DockAlerts.svelte";
-  import ProgressStrip from "$components/ProgressStrip.svelte";
-  import EncodingSettings from "$components/encoding/EncodingSettings.svelte"
-  import RenamingSettings from "$components/renaming/RenamingSettings.svelte";
-  import Dashboard from "$components/dashboard/Dashboard.svelte";
-  import LogConsole from "$components/Log/LogConsole.svelte";
-  import ExtractionDrawer from "$components/extraction/ExtractionDrawer.svelte";
-  import Settings from "$components/setting/Settings.svelte";
-  import { stats } from "$lib/stores/app/stats.svelte";
-  import { saveNavMemory } from "$lib/stores/app/nav.svelte";
-  import { showMainWindow } from "$lib/window";
-  import { startBackupScheduler } from "$lib/stores/prefs/backup";
-  import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
-  import FfmpegSetupModal from "$components/modals/FfmpegSetupModal.svelte";
-  import OnboardingModal from "$components/modals/OnboardingModal.svelte";
-  import VerifyReportModal from "$components/modals/VerifyReportModal.svelte";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import BatchSummaryModal from "$components/modals/BatchSummaryModal.svelte";
-  import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
-  import TourOverlay from "$components/TourOverlay.svelte";
-  import { onboarding } from "$lib/stores/app/onboarding.svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import { isEditableTarget, nextZone, type ZoneId } from "$lib/ui/focusZones";
-  import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
+  import TopBar from "#components/TopBar.svelte";
+  import FileToolbar from "#components/FileToolbar.svelte";
+  import FileTable from "#components/FileTable.svelte";
+  import InspectorPanel from "#components/inspector/InspectorPanel.svelte";
+  import { Splitter } from "#components/base";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { inspectorWidthBounds } from "#lib/inspector/inspectorPrefs";
+  import DockAlerts from "#components/DockAlerts.svelte";
+  import ProgressStrip from "#components/ProgressStrip.svelte";
+  import AppWindow from "#components/AppWindow.svelte";
+  import ExtractionDrawer from "#components/extraction/ExtractionDrawer.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { stats } from "#lib/stores/app/stats.svelte";
+  import { saveNavMemory } from "#lib/stores/app/nav.svelte";
+  import { showMainWindow } from "#lib/window";
+  import { startTaskbarSync } from "#lib/taskbar.svelte";
+  import { startBackupScheduler } from "#lib/stores/prefs/backup";
+  import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
+  import FfmpegSetupModal from "#components/modals/FfmpegSetupModal.svelte";
+  import OnboardingModal from "#components/modals/OnboardingModal.svelte";
+  import VerifyReportModal from "#components/modals/VerifyReportModal.svelte";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
+  import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
+  import TourOverlay from "#components/TourOverlay.svelte";
+  import { onboarding } from "#lib/stores/app/onboarding.svelte";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
+  import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
 
   // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
   let viewportWidth = $state(0);
@@ -62,7 +60,9 @@
     target?.focus();
   }
   function onZoneKeys(e: KeyboardEvent) {
-    if (activeTab !== "home" || e.defaultPrevented) return;
+    // Ces zones sont celles de l'Accueil : suspendues tant qu'une fenêtre d'outil est ouverte (comme les
+    // raccourcis de fichier de ShortcutManager). Échap n'agit que depuis l'inspecteur.
+    if (windows.anyOpen || e.defaultPrevented) return;
     if (e.key === "F6" && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       focusZone(nextZone(zoneOf(document.activeElement), e.shiftKey));
@@ -73,9 +73,6 @@
       focusZone("table"); // sans toucher à la sélection
     }
   }
-
-  let topbar = $state<{ activeTab: string; TABS: any[] } | null>(null);
-  let activeTab = $derived(topbar?.activeTab ?? "home");
 
   onMount(async () => {
   try {
@@ -92,6 +89,7 @@
 });
 
   onMount(() => { stats.init(); });
+  onMount(() => startTaskbarSync()); // barre de progression + flash dans la barre des tâches Windows
   // Sous-onglets mémorisés entre deux lancements (relit toutes les clés → suit chaque changement).
   $effect(() => { saveNavMemory(); });
   // Le listener drag & drop tauri://file-drop est géré exclusivement dans
@@ -102,87 +100,61 @@
 
 <div class="app-shell">
   <!-- TopBar : barre de titre + onglets + status + utils + contrôles fenêtre (une seule ligne) -->
-  <TopBar bind:this={topbar} />
+  <TopBar />
 
   <!--
-    ── Étape 2 : ShortcutManager ──────────────────────────────────────────
-    Composant invisible. Reçoit la référence topbar pour changer d'onglet.
-    Doit être placé APRÈS <TopBar bind:this={topbar} /> pour que topbar
-    soit défini dès le premier render.
+    ── ShortcutManager ────────────────────────────────────────────────────
+    Composant invisible : raccourcis globaux, lit `windows` (ouvrir une fenêtre, suspendre les raccourcis de fichier).
   -->
-  <ShortcutManager {topbar} />
+  <ShortcutManager />
 
   <!-- Corps : contenu -->
   <div class="body-row">
 
     <!-- ── Contenu principal ──────────────────────────────────────────────── -->
     <div class="view-area">
-      <!-- Ligne : contenu de l'onglet | drawer d'extraction (4e colonne, pousse le contenu). Le bandeau de
+      <!-- Ligne : Accueil | drawer d'extraction (4e colonne, pousse le contenu). Le bandeau de
            progression reste dessous, sur toute la largeur. -->
       <div class="view-row">
       <div class="view-main">
 
-      {#if activeTab === "home"}
-        <div class="main-content" role="tabpanel" aria-label="Accueil">
-          <div class="fileToolbar-slot"><FileToolbar /></div>
-          <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
-          <div class="workspace">
-            <section class="filetable-slot">
-              <div class="filetable-wrap"><FileTable /></div>
-            </section>
-            <Splitter
-              bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
-              min={inspectorBounds.min}
-              max={inspectorBounds.max}
-              invert
-              label="Largeur de l'inspecteur"
-              ondblclick={() => inspector.resetWidth()}
-            />
-            <InspectorPanel />
-          </div>
+      <!-- Accueil : toujours monté (table, défilement et inspecteur conservés). Les outils s'ouvrent en fenêtres. -->
+      <main class="main-content" aria-label="Accueil">
+        <div class="fileToolbar-slot"><FileToolbar /></div>
+        <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
+        <div class="workspace">
+          <section class="filetable-slot">
+            <div class="filetable-wrap"><FileTable /></div>
+          </section>
+          <Splitter
+            bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
+            min={inspectorBounds.min}
+            max={inspectorBounds.max}
+            invert
+            label="Largeur de l'inspecteur"
+            ondblclick={() => inspector.resetWidth()}
+          />
+          <InspectorPanel />
         </div>
-
-      {:else if activeTab === "encoding"}
-        <div class="tab-page" role="tabpanel" aria-label="Encodage">
-          <EncodingSettings />
-        </div>
-
-      {:else if activeTab === "renaming"}
-        <div class="tab-page" role="tabpanel" aria-label="Nommage">
-          <RenamingSettings onClose={() => {}} />
-        </div>
-
-      {:else if activeTab === "stats"}
-        <div class="tab-page" role="tabpanel" aria-label="Statistiques">
-          <Dashboard />
-        </div>
-
-      {:else if activeTab === "logs"}
-        <div class="tab-page" role="tabpanel" aria-label="Logs">
-          <LogConsole />
-        </div>
-
-      {:else if activeTab === "settings"}
-        <div class="tab-page" role="tabpanel" aria-label="Paramètres">
-          <Settings />
-        </div>
-      {/if}
+      </main>
       </div>
 
       <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->
       <ExtractionDrawer />
       </div>
 
-      <!-- Bandeau de progression : visible sur tous les onglets. Les commandes
+      <!-- Bandeau de progression : toujours visible. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
       <div class="progress-dock">
-        <ProgressStrip onOpenEncoding={() => { if (topbar) topbar.activeTab = "encoding"; }} />
+        <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding-presets" })} />
         <DockAlerts />
       </div>
     </div>
   </div>
 </div>
 
+<!-- Fenêtre d'outil (non modale) : avant les vraies modales, qui restent au-dessus (--z-window < --z-modal). -->
+<AppWindow />
 <FfmpegSetupModal />
 <OnboardingModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
@@ -191,7 +163,7 @@
 {#if verifyReportUi.path && encoder.files.find((f) => f.path === verifyReportUi.path)?.result?.verify}
   <VerifyReportModal path={verifyReportUi.path} onclose={() => verifyReportUi.close()} />
 {/if}
-<TourOverlay goHome={() => { if (topbar) topbar.activeTab = "home"; }} />
+<TourOverlay closeAllWindows={() => windows.closeAllWindows()} />
 
 <style>
   .app-shell {
@@ -211,6 +183,8 @@
   }
 
   /* ── Zone de contenu ────────────────────────────────────────────────────── */
+  /* UN seul plan de contenu (style Explorateur) : fond `content`, filet de 1 px en haut et à gauche,
+     seul le coin haut-gauche est arrondi. Barre d'outils, tableau et inspecteur y sont posés sans carte ni gouttière. */
   .view-area {
     flex: 1 1 0;
     min-width: 0;
@@ -218,23 +192,30 @@
     flex-direction: column;
     overflow: hidden;
     background: var(--color-content, var(--color-surface));
+    border-top: 1px solid var(--color-border);
+    border-left: 1px solid var(--color-border);
+    border-top-left-radius: var(--r-card);
   }
 
   .view-row { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: row; }
   .view-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
-  /* ── Onglet Accueil ─────────────────────────────────────────────────────── */
+  /* ── Accueil ────────────────────────────────────────────────────────────── */
   .main-content {
     flex: 1 1 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 8px;
     overflow: hidden;
   }
-  .fileToolbar-slot  { flex: 0 0 auto; }
-  /* Ligne table | séparateur | inspecteur : la table prend le reste, l'inspecteur sa largeur (store). */
+  /* Barre d'outils : même plan, filet de 1 px dessous. */
+  .fileToolbar-slot {
+    flex: 0 0 auto;
+    padding: var(--sp-3) var(--sp-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+  /* Ligne table | filet | inspecteur : la table prend le reste, l'inspecteur sa largeur (store).
+     Le filet de 1 px est celui du séparateur (voir Splitter) ; l'inspecteur n'a plus de cadre. */
   .workspace {
     flex: 1 1 0;
     min-height: 0;
@@ -260,28 +241,10 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding-right: 8px; /* respiration avant le séparateur */
   }
   .filetable-wrap {
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
-  }
-
-  /* ── Pages génériques ───────────────────────────────────────────────────── */
-  .tab-page {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    animation: tab-in calc(0.15s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  @keyframes tab-in {
-    from { opacity: 0; transform: translateX(-6px); }
-    to   { opacity: 1; transform: translateX(0); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global(html:not([data-motion-os="always"])) .tab-page { animation: none; }
   }
 </style>

@@ -5,7 +5,7 @@
 // dans `encoder`, journal) ; l'état reste dans `stores/encoding/trackEdits.ts` et le store — ce
 // module ne fait que le calcul, avec les MÊMES règles que celles qui vivaient dans TrackPanel.
 
-import type { AudioCodec, FileTrackEdits, StreamInfo } from "$lib/stores/types";
+import type { AudioCodec, FileTrackEdits, StreamInfo } from "#lib/stores/types";
 import {
   ATTR_FLAGS,
   autoIncludedIndexes,
@@ -21,7 +21,7 @@ import {
   sourceFlags,
   type AttrFlag,
   type TrackKind,
-} from "$lib/stores/encoding/trackEdits";
+} from "#lib/stores/encoding/trackEdits";
 import {
   kindOf,
   trackAttr,

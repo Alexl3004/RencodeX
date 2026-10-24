@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { Button, SettingGroup, SettingRow } from "$components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { Button, SettingGroup, SettingRow } from "#components/base";
   import { Clapperboard, Film, Sparkles, Tv } from "@lucide/svelte";
   import {
     PROFILE_KEYS, PROFILE_LABELS, PROFILE_FALLBACK, type ProfileKey,
-  } from "$lib/stores/encoding/contentProfiles";
+  } from "#lib/stores/encoding/contentProfiles";
 
   let profiles = $derived(encoder.contentProfiles);
   let presets = $derived(encoder.allEncodePresets());
@@ -60,5 +60,5 @@
 </SettingGroup>
 
 <style>
-  .sel { min-width: 200px; max-width: 280px; cursor: pointer; color-scheme: dark; text-overflow: ellipsis; }
+  .sel { min-width: 200px; max-width: 280px; color-scheme: dark; text-overflow: ellipsis; }
 </style>

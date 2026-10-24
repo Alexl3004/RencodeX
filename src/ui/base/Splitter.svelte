@@ -9,9 +9,10 @@
   aria-valuenow / aria-valuemin / aria-valuemax, tabindex="0". `label` donne le nom accessible.
   Clavier : ←/→ ±10 px (±1 avec Maj) ; Home / End = bornes.
   Souris : glisser ; double-clic → `ondblclick` (ex. retour à la largeur par défaut).
+  Visuel : filet de 1 px permanent (plan de contenu unique), zone de saisie de 8 px autour.
 -->
 <script lang="ts">
-  import { clampSplit, splitterDragValue, splitterKeyValue } from "$lib/ui/splitterModel";
+  import { clampSplit, splitterDragValue, splitterKeyValue } from "#lib/ui/splitterModel";
 
   interface Props {
     /** Largeur courante (px) de la zone pilotée. */
@@ -124,20 +125,18 @@
     user-select: none;
     outline: none;
   }
-  /* Les deux zones voisines ont leur propre cadre arrondi : le trait n'est visible qu'au survol / glissement,
-     et il est raccourci d'un rayon en haut et en bas pour ne pas dépasser des coins. */
+  /* Filet de 1 px toujours visible entre les deux panneaux (plan unique, plus de cartes) ; au survol,
+     au focus clavier et pendant le glissement il passe à 2 px d'accent. Pleine hauteur : plus de coins à éviter. */
   .splitter-line {
     width: 1px;
-    height: calc(100% - 2 * var(--r-card));
-    align-self: center;
-    border-radius: var(--radius-full);
-    background: transparent;
+    height: 100%;
+    background: var(--color-border);
     transition: background calc(0.12s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .splitter:hover .splitter-line,
   .splitter:focus-visible .splitter-line,
   .splitter--drag .splitter-line {
     width: 2px;
-    background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+    background: var(--color-accent);
   }
 </style>

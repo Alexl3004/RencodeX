@@ -5,7 +5,7 @@
   C4c-1 : bandeau « application à venir » retiré (le bouton Appliquer est en bas de l'onglet).
 -->
 <script lang="ts">
-  import { Note } from "$components/base";
+  import { Note } from "#components/base";
 
   interface Props {
     /** Nombre de fichiers ciblés. */

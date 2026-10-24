@@ -1,7 +1,7 @@
 // Tri / filtre / compteurs du tableau de fichiers — logique pure, sans UI ni store.
-import type { AppFile } from "$lib/stores/types";
-import { sourceVideoInfo, RESOLUTION_BUCKETS } from "$lib/stores/encoding/autoPreset";
-import { PROFILE_KEYS, detectProfileKey, type ProfileKey } from "$lib/stores/encoding/contentProfiles";
+import type { AppFile } from "#lib/stores/types";
+import { sourceVideoInfo, RESOLUTION_BUCKETS } from "#lib/stores/encoding/autoPreset";
+import { PROFILE_KEYS, detectProfileKey, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
 import type { ColumnId } from "./columns";
 
 /** Une clé de tri = une colonne (les 7 sont triables). */

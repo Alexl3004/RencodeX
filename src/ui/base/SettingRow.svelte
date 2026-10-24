@@ -59,7 +59,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-3) var(--sp-5);
-    min-height: 48px;
+    min-height: var(--sr-min-h, 48px);
     padding: var(--sp-4) var(--sp-6);
   }
   .sr-icon { display: inline-flex; flex-shrink: 0; color: var(--color-subtext); }

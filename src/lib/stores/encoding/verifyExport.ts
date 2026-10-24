@@ -218,7 +218,7 @@ export function buildVerifyHtml(s: EncodeSummary, opts: VerifyExportOptions = {}
   .c-warning { background: color-mix(in srgb, var(--warn) 8%, transparent); }
   .c-failed  { background: color-mix(in srgb, var(--bad) 9%, transparent); }
   .grp { color:var(--mut); font-size:11px; }
-  details { margin-top:8px; } summary { cursor:pointer; color:var(--mut); }
+  details { margin-top:8px; } summary {color:var(--mut); }
   @media print { body { padding:0; } .file { break-inside: avoid; } details { display:block; } details > summary { display:none; } }
 </style>
 </head>

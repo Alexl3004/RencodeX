@@ -10,13 +10,13 @@
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
-  import { theme, isLight, shiftHex } from "$lib/stores/appearance/theme.svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { scrollBehavior } from "$lib/motion";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { theme, isLight, shiftHex } from "#lib/stores/appearance/theme.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { scrollBehavior } from "#lib/motion";
+  import { encoder } from "#lib/stores/encoder.svelte";
 
   const NEW_ID = "__new__";
 
@@ -361,16 +361,16 @@
   .pick-label { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); }
   .pick-ctl { display: flex; align-items: center; gap: 8px; }
   .swatch {
-    position: relative; width: 28px; height: 28px; flex-shrink: 0; overflow: hidden; cursor: pointer;
+    position: relative; width: 28px; height: 28px; flex-shrink: 0; overflow: hidden;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: border-color calc(0.12s * var(--motion-scale, 1)), transform calc(0.12s * var(--motion-scale, 1));
   }
   .swatch:hover { border-color: var(--color-border2); transform: scale(1.05); }
-  .swatch input { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; cursor: pointer; border: none; padding: 0; }
+  .swatch input { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; border: none; padding: 0; }
   .hex, .name-input {
     min-width: 0; padding: 6px 8px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
     color: var(--color-text); background: var(--color-surface);
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm); outline: none;
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
   .hex { width: 84px; text-align: center; }
@@ -388,7 +388,7 @@
     display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext);
     background: var(--color-surface); border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm); cursor: pointer; transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
+    border-radius: var(--radius-sm); transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
   .seg-btn--on { color: var(--color-text); border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface)); }
@@ -412,7 +412,7 @@
   .card--editing { border-style: dashed; }
   .card-main {
     display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left;
-    background: transparent; border: none; border-radius: inherit; cursor: pointer; color: var(--color-text);
+    background: transparent; border: none; border-radius: inherit; color: var(--color-text);
   }
   .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
   .card-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
@@ -432,7 +432,7 @@
   .card-more {
     display: inline-flex; padding: 2px 4px; color: var(--color-subtext);
     background: color-mix(in srgb, var(--color-surface) 85%, transparent);
-    border: 1px solid var(--color-border); border-radius: var(--radius-xs); cursor: pointer;
+    border: 1px solid var(--color-border); border-radius: var(--radius-xs);
   }
   .card-more:hover, .card-more[aria-expanded="true"] { color: var(--color-text); border-color: var(--color-accent); }
   .menu {
@@ -444,7 +444,7 @@
   .menu-item {
     display: flex; align-items: center; gap: 8px; padding: 6px 8px; text-align: left;
     font-size: var(--fs-xs); color: var(--color-text); background: transparent;
-    border: none; border-radius: var(--radius-xs); cursor: pointer;
+    border: none; border-radius: var(--radius-xs);
   }
   .menu-item:hover { background: var(--color-surface); }
   .menu-item--danger { color: var(--color-danger); }
@@ -453,7 +453,7 @@
   .card--new {
     align-items: center; justify-content: center; gap: 6px; min-height: 96px; padding: 8px;
     font-size: var(--fs-xs); color: var(--color-subtext); background: transparent;
-    border-style: dashed; cursor: pointer;
+    border-style: dashed;
   }
   .card--new:hover { color: var(--color-text); border-color: var(--color-accent); }
   .empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

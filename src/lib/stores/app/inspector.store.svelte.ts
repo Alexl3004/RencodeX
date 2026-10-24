@@ -9,6 +9,8 @@
 //   le fichier focalisé. JAMAIS selectedForExtraction. Logique dans inspectorModel (pure, testée).
 // - `activeTab` : non persisté ; démarre sur « pistes » (DEFAULT_INSPECTOR_TAB) à chaque lancement.
 // - `width` : globale, persistée via inspectorPrefs (localStorage).
+// - `autoOpenInfos` : réglage (Paramètres › Notifications) — bascule sur « Infos » à la fin du fichier
+//   inspecté. Décision pure dans inspector/autoOpenInfos ; ici on ne fait que l'appliquer.
 
 import { tick } from "svelte";
 import { panelDomId } from "../../ui/tabsModel";
@@ -21,6 +23,7 @@ import {
   clampInspectorWidth, loadInspectorPrefs, resolveInspectorWidth,
   saveInspectorPrefs, type InspectorPrefs,
 } from "../../inspector/inspectorPrefs";
+import { decideAutoOpenInfos, probeDocument, type AutoOpenDecision, type BusyReason } from "../../inspector/autoOpenInfos";
 
 /** Id DOM du préfixe des onglets de l'inspecteur (doit rester celui d'InspectorPanel). */
 const INSPECTOR_ID_PREFIX = "inspector";
@@ -60,6 +63,9 @@ export class InspectorStore {
   /** vide / mono (1 cible) / multi (≥ 2). */
   mode: InspectorMode = $derived(inspectorMode(this.targets));
 
+  /** Bascule automatique sur « Infos » à la fin du fichier inspecté (réglage persistant, activé par défaut). */
+  autoOpenInfos = $derived(this.#prefs.autoOpenInfos);
+
   /** Largeur effective (px) : réglage utilisateur borné, sinon défaut selon la fenêtre. */
   width = $derived(resolveInspectorWidth(this.#prefs, this.viewportWidth));
 
@@ -77,6 +83,13 @@ export class InspectorStore {
     if (!filesStore.files.some((f) => f.path === path)) return;
     filesStore.clearEncodeSelection();
     this.focusedPath = path;
+  }
+
+  /** Cible UN fichier et ouvre son onglet Infos (clic sur le titre du fichier en cours, barre de progression). Chemin inconnu : ignoré. */
+  showFileInfos(path: string) {
+    if (!filesStore.files.some((f) => f.path === path)) return;
+    this.focusSingle(path);
+    this.setActiveTab("infos");
   }
 
   /** Onglet inconnu : ignoré. */
@@ -121,19 +134,45 @@ export class InspectorStore {
     this.trackFilter = null;
   }
 
+  setAutoOpenInfos(on: boolean) {
+    this.#prefs = { ...this.#prefs, autoOpenInfos: !!on };
+    saveInspectorPrefs(this.#prefs);
+  }
+
+  /**
+   * Un fichier vient de se terminer (`encode-file-done`, état déjà appliqué dans `filesStore`).
+   * Bascule sur « Infos » si — et seulement si — `decideAutoOpenInfos` l'autorise. Ne déplace JAMAIS
+   * le focus clavier (pas de `focusTab`) : seul l'onglet visible change. `busy` est injectable pour
+   * les tests ; par défaut, sonde le document.
+   */
+  onFileFinished(path: string, busy: BusyReason | null = probeDocument()): AutoOpenDecision {
+    const status = filesStore.files.find((f) => f.path === path)?.status ?? "";
+    const decision = decideAutoOpenInfos({
+      enabled: this.#prefs.autoOpenInfos,
+      path,
+      status,
+      targets: this.targets,
+      activeTab: this.activeTab,
+      trackFilter: this.trackFilter,
+      busy,
+    });
+    if (decision.open) this.activeTab = "infos";
+    return decision;
+  }
+
   setViewportWidth(px: number) {
     if (Number.isFinite(px) && px > 0) this.viewportWidth = px;
   }
 
   /** Largeur choisie au séparateur : bornée pour la fenêtre courante, persistée. */
   setWidth(px: number) {
-    this.#prefs = { width: clampInspectorWidth(px, this.viewportWidth) };
+    this.#prefs = { ...this.#prefs, width: clampInspectorWidth(px, this.viewportWidth) };
     saveInspectorPrefs(this.#prefs);
   }
 
   /** Revient au défaut (460 / 360 selon la fenêtre). */
   resetWidth() {
-    this.#prefs = { width: null };
+    this.#prefs = { ...this.#prefs, width: null };
     saveInspectorPrefs(this.#prefs);
   }
 }

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { Button, Modal } from "$components/base";
-  import { onboarding as o } from "$lib/stores/app/onboarding.svelte";
-  import { ONBOARDING_LANGS, ONBOARDING_STEP_DEFS, OTHER_SETTINGS, otherSettingsCount, presetTagline, isRecommendedPreset } from "$lib/stores/app/onboardingModel";
-  import { ffmpegSetup as ff } from "$lib/stores/app/ffmpegSetup.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-  import { DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
-  import { langName } from "$lib/stores/naming";
+  import { Button, Modal } from "#components/base";
+  import { onboarding as o } from "#lib/stores/app/onboarding.svelte";
+  import { ONBOARDING_LANGS, ONBOARDING_STEP_DEFS, OTHER_SETTINGS, otherSettingsCount, presetTagline, isRecommendedPreset } from "#lib/stores/app/onboardingModel";
+  import { ffmpegSetup as ff } from "#lib/stores/app/ffmpegSetup.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { DARK_COMBOS } from "#lib/stores/appearance/theme.svelte";
+  import { langName } from "#lib/stores/naming";
   import {
     Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, X, Check,
     Zap, Tag, ListVideo, ChevronUp, ChevronDown, Plus, RotateCcw,
@@ -22,7 +22,7 @@
   const rows = $derived(id === "done" ? o.summary() : []);
   const TIPS: { keys: string; text: string }[] = [
     { keys: "Glisser-déposer", text: "Déposez des fichiers ou des dossiers entiers sur l'onglet Accueil." },
-    { keys: "Ctrl+O",          text: "Ajouter des fichiers ; Ctrl+1 … Ctrl+6 pour changer d'onglet." },
+    { keys: "Ctrl+O",          text: "Ajouter des fichiers ; Ctrl+Maj+E / N / S ouvrent Encodage, Nommage, Statistiques." },
     { keys: "Clic droit",      text: "Sur un fichier : préréglage propre, renommage (F2), infos, aperçu FFmpeg." },
     { keys: "Ctrl+P",          text: "Passer au préréglage suivant. Tous les raccourcis se modifient dans Paramètres." },
   ];
@@ -236,7 +236,7 @@
       {:else if id === "appearance"}
         <!-- ── Apparence ── -->
         <p class="lead">Choisissez l'apparence de l'application.</p>
-        <p class="sub">Cliquez pour voir le résultat tout de suite. Rien d'important ici : c'est une question de goût, et ça se change dans Paramètres › Interface.</p>
+        <p class="sub">Cliquez pour voir le résultat tout de suite. Rien d'important ici : c'est une question de goût, et ça se change dans Paramètres › Apparence.</p>
         <div class="swatches" role="radiogroup" aria-label="Palette">
           {#each combos as c (c.id)}
             <button type="button" role="radio" aria-checked={o.comboId === c.id} class="swatch" class:on={o.comboId === c.id}
@@ -315,7 +315,7 @@
   .dot {
     width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
     border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext);
-    font-size: 10px; flex-shrink: 0; cursor: pointer; padding: 0;
+    font-size: 10px; flex-shrink: 0; padding: 0;
   }
 
   .dot:disabled { cursor: default; }
@@ -371,7 +371,7 @@
   .choice {
     display: flex; gap: 12px; align-items: flex-start; text-align: left;
     padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface); color: var(--color-text); cursor: pointer;
+    background: var(--color-surface); color: var(--color-text);
   }
 
   .choice:hover { border-color: var(--color-accent); }
@@ -440,7 +440,7 @@
 
   .mini {
     width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
-    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext); cursor: pointer;
+    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext);
   }
 
   .mini:hover:not(:disabled) { background: var(--color-surface-hover, rgba(255,255,255,0.06)); color: var(--color-text); }
@@ -452,7 +452,7 @@
   .chip {
     display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
     border: 1px dashed var(--color-border); border-radius: var(--r-ctl); background: transparent;
-    font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer;
+    font-size: var(--fs-xs); color: var(--color-subtext);
   }
 
   .chip:hover { border-color: var(--color-accent); color: var(--color-text); }
@@ -461,7 +461,7 @@
 
   .swatch {
     display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 6px;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface); cursor: pointer;
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface);
   }
 
   .swatch:hover { border-color: var(--color-accent); }
@@ -496,7 +496,7 @@
 
   .more { border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface); padding: 8px 12px; }
 
-  .more summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .more summary {font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
 
   .more-title { margin-top: 12px; }
 

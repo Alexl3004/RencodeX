@@ -1,19 +1,20 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
+  import { Badge, Button, Field, Note, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
   /**
    * Onglet « Langues » : règles ordonnées (la première qui correspond gagne),
    * alias de région, aperçu en direct, restauration des défauts.
    * Toute modification passe par `prefs.setLangTagMapping` (assaini + persisté
    * + transmis au backend).
    */
-  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
+  import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import {
     computeLangTag,
     collapseByLang,
     cloneMapping,
     normalizeAliasKey,
-  } from "$lib/stores/files/langTags";
-  import type { LangTagMapping, LangTagWhen } from "$lib/stores/types";
+  } from "#lib/stores/files/langTags";
+  import type { LangTagMapping, LangTagWhen } from "#lib/stores/types";
   import { GripVertical, Trash2, Plus, RotateCcw, ChevronDown, Headphones, MessageSquare } from "@lucide/svelte";
 
   const LANGS = [
@@ -186,10 +187,7 @@
   }
 </script>
 
-<SettingPage
-  title="Tags de langue"
-  description="La première règle activée qui correspond gagne. La région (FR, CA) est lue sur le tag langue ou le titre de la piste ; elle ne modifie jamais les métadonnées du fichier encodé."
->
+{#snippet tabRules()}
   <!-- ── Aperçu ──────────────────────────────────────────────────────────── -->
   <SettingGroup title="Aperçu en direct" description="Simulez des pistes pour voir le tag produit par les règles ci-dessous.">
     <SettingRow title="Audio" stacked>
@@ -390,7 +388,9 @@
       <Note>Une nouvelle règle est ajoutée en bas : remontez-la pour qu'elle passe avant les règles plus générales.</Note>
     </div>
   </SettingGroup>
+{/snippet}
 
+{#snippet tabAliases()}
   <!-- ── Alias ───────────────────────────────────────────────────────────── -->
   <SettingGroup
     title="Alias de région"
@@ -434,9 +434,22 @@
 
   <SettingGroup title="Réinitialisation">
     <SettingRow title="Valeurs par défaut" description="Rétablit les règles et les alias d'origine. Vos règles personnalisées sont perdues.">
-      <Button onclick={() => prefs.resetLangTagMapping()}><RotateCcw class="ico" /> Réinitialiser</Button>
+      <Button onclick={() => prefs.resetLangTagMapping()}><RotateCcw class="ico" /> Réinitialiser règles et alias</Button>
     </SettingRow>
   </SettingGroup>
+{/snippet}
+
+<SettingPage
+  title="Tags de langue"
+  description="La première règle activée qui correspond gagne. La région (FR, CA) est lue sur le tag langue ou le titre de la piste ; elle ne modifie jamais les métadonnées du fichier encodé."
+>
+  <TabView
+    label="Sections des tags de langue"
+    tabs={[
+      { ...WINDOW_TABS["renaming-langtags"][0], content: tabRules },
+      { ...WINDOW_TABS["renaming-langtags"][1], content: tabAliases },
+    ]}
+  />
 </SettingPage>
 
 <style>
@@ -452,7 +465,6 @@
     font-family: inherit;
     font-size: var(--fs-xs);
     border-radius: var(--r-ctl);
-    cursor: pointer;
     border: 1px solid var(--color-border2);
     background: var(--color-field);
     color: var(--color-subtext);
@@ -472,7 +484,13 @@
   .rule--off .arrow { opacity: 0.5; }
   .rule--dragging { opacity: 0.4; }
   .rule--over { box-shadow: inset 0 2px 0 0 var(--color-border2); }
-  .rule-main { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-6); min-height: 44px; }
+  /* Une ligne par règle. Hauteur de ligne = --sr-min-h (fenêtre : 40 px, dense : 32 px ; 44 px hors fenêtre = valeur d'origine) ;
+     le retrait vertical est déduit de la hauteur des champs (--ctl-h-sm), de sorte que la ligne ne dépasse jamais ce minimum. */
+  .rule-main {
+    display: flex; align-items: center; gap: var(--sp-5);
+    padding: calc((var(--sr-min-h, 44px) - var(--ctl-h-sm)) / 2) var(--sp-6);
+    min-height: var(--sr-min-h, 44px);
+  }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
   .grip:hover { opacity: 1; }
   .grip:active { cursor: grabbing; }
@@ -489,7 +507,6 @@
     border-radius: var(--r-ctl);
     background: transparent;
     border: 1px solid transparent;
-    cursor: pointer;
     color: inherit;
     text-align: left;
     transition: background calc(0.1s * var(--motion-scale, 1)) var(--ease), border-color calc(0.1s * var(--motion-scale, 1)) var(--ease);
@@ -514,7 +531,7 @@
   .rules-foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); }
 
   /* ── Alias ─────────────────────────────────────────────────────────────── */
-  .alias-body { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .alias-body { display: flex; flex-direction: column; gap: min(var(--win-gap, var(--sp-5)), var(--sp-5)); }
   .aliases { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
   .alias {
     display: inline-flex;
@@ -537,7 +554,6 @@
     background: transparent;
     color: var(--color-subtext);
     font-size: var(--fs-md);
-    cursor: pointer;
   }
   .alias-x:hover { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 10%, transparent); }
   .alias-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }

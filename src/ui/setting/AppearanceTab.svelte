@@ -1,0 +1,103 @@
+<!-- AppearanceTab.svelte — Paramètres › Apparence (ex-Interface + ex-Animations).
+     Ordre des groupes : du plus visible au plus fin, puis le moins fréquent.
+       Thème → Taille & densité → Navigation → Couleurs d'état → Animations → Réinitialisation.
+     Le thème (palette, mode) donne l'identité ; la taille et la densité règlent la lisibilité ; la navigation et
+     les couleurs d'état affinent la mise en page et les signaux ; les animations (niveau global visible, détail
+     replié) viennent en dernier car on y revient rarement ; la remise à zéro clôt la page.
+     Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
+<script lang="ts">
+  import { RotateCcw } from "@lucide/svelte";
+  import { Button, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import ThemePicker from "./ThemePicker.svelte";
+  import AppearanceSizeGroup from "./AppearanceSizeGroup.svelte";
+  import AppearanceStatusGroup from "./AppearanceStatusGroup.svelte";
+  import AppearanceMotionGroup from "./AppearanceMotionGroup.svelte";
+  import ResetPanel from "./ResetPanel.svelte";
+
+  let {
+    confirmReset,
+    resetting = false,
+    onReset,
+    onResetPartDone,
+  }: {
+    confirmReset: boolean;
+    /** Remise à zéro totale en cours (redémarrage imminent). */
+    resetting?: boolean;
+    onReset: () => void;
+    /** Une ou plusieurs parties viennent d'être remises à zéro : recharger l'écran. */
+    onResetPartDone?: () => void;
+  } = $props();
+</script>
+
+{#snippet tabTheme()}
+  <SettingGroup
+    title="Thème"
+    description="Cliquez sur un thème pour l'appliquer. Le menu « ⋯ » de chaque carte permet de le modifier, le dupliquer ou le supprimer."
+    padded
+  >
+    <ThemePicker />
+  </SettingGroup>
+{/snippet}
+
+{#snippet tabInterface()}
+  <AppearanceSizeGroup />
+  <AppearanceStatusGroup />
+{/snippet}
+
+{#snippet tabMotion()}
+  <AppearanceMotionGroup />
+{/snippet}
+
+{#snippet tabReset()}
+  <!-- Remise à zéro : par parties, ou totale (redémarre l'application) -->
+  <SettingGroup title="Réinitialisation" tone="danger">
+    <SettingRow title="Réinitialiser l'apparence" description="Taille, densité, arrondi, polices, couleurs d'état…">
+      <Button variant="secondary" onclick={() => appearance.reset()}>
+        <RotateCcw size={12} /> Réinitialiser
+      </Button>
+    </SettingRow>
+
+    <ResetPanel onDone={onResetPartDone} />
+
+    <SettingRow
+      title="Tout réinitialiser"
+      description="Remet toute l'application à zéro (réglages, presets, raccourcis, apparence, Discord y compris le token, listes de nommage, chemins) puis la redémarre. L'historique et les statistiques sont conservés."
+    >
+      <Button
+        variant={confirmReset ? "danger" : "default"}
+        onclick={onReset}
+        disabled={encoder.encoding || encoder.extractingSubs || resetting}
+        aria-label={confirmReset
+          ? "Confirmer la remise à zéro complète"
+          : "Remettre toute l'application à zéro"}
+      >
+        <RotateCcw class="w-3.5 h-3.5 shrink-0" />
+        {#if resetting}
+          Remise à zéro…
+        {:else if confirmReset}
+          Confirmer : tout remettre à zéro et redémarrer ?
+        {:else}
+          Tout réinitialiser
+        {/if}
+      </Button>
+    </SettingRow>
+  </SettingGroup>
+{/snippet}
+
+<SettingPage
+  title="Apparence"
+  description="Personnalisez l'aspect de l'application : couleurs, tailles et animations."
+>
+  <TabView
+    label="Sections de l'apparence"
+    tabs={[
+      { ...WINDOW_TABS["settings-appearance"][0], content: tabTheme },
+      { ...WINDOW_TABS["settings-appearance"][1], content: tabInterface },
+      { ...WINDOW_TABS["settings-appearance"][2], content: tabMotion },
+      { ...WINDOW_TABS["settings-appearance"][3], content: tabReset },
+    ]}
+  />
+</SettingPage>

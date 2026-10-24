@@ -1,50 +1,37 @@
-<script module lang="ts">
-  // Apparition progressive : les lignes montées dans le même lot (ajout de fichiers, scan d'un dossier)
-  // reçoivent un rang croissant → délai d'animation décalé. Le compteur repart à 0 au lot suivant.
-  let batchRank = 0;
-  let batchTimer: ReturnType<typeof setTimeout> | undefined;
-  function nextRank(): number {
-    const r = batchRank++;
-    clearTimeout(batchTimer);
-    batchTimer = setTimeout(() => { batchRank = 0; }, 120);
-    return r;
-  }
-</script>
-
 <script lang="ts">
-  import { Badge } from "$components/base";
-  import Num from "$components/Num.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import type { AppFile } from "$lib/stores/types";
-  import { formatDuration } from "$lib/stores/naming";
-  import { formatSize, formatTime } from "$lib/utils";
-  import { effectiveLangs, activeLangs } from "$lib/fileTable/langs";
-  import { columnsStore } from "$lib/fileTable/columns.store.svelte";
-  import type { ColumnId } from "$lib/fileTable/columns";
+  import { Badge } from "#components/base";
+  import Num from "#components/Num.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import type { AppFile } from "#lib/stores/types";
+  import { formatDuration } from "#lib/stores/naming";
+  import { formatSize, formatTime } from "#lib/utils";
+  import { effectiveLangs, activeLangs } from "#lib/fileTable/langs";
+  import { columnsStore } from "#lib/fileTable/columns.store.svelte";
+  import type { ColumnId } from "#lib/fileTable/columns";
   import {
     COLUMN_ALIGN, codecShortLabel, mediaKindBadge, pickStatusSignal, signalReplacesStatusText,
     langChips, langChipCapacity, type StatusSignalKind,
-  } from "$lib/fileTable/rowSignals";
+  } from "#lib/fileTable/rowSignals";
   import {
     getStatusLabel,
     getStatusTone,
     getCopyWarning,
     getCodecBadge,
     getSubExtractStatus,
-  } from "$lib/fileTable/statusView";
-  import { detectProfileKey } from "$lib/stores/encoding/contentProfiles";
-  import { summarizeFailure } from "$lib/stores/encoding/errorExplain";
-  import { filePresetCell } from "$lib/stores/encoding/filePreset";
-  import { formatQualityScoreExact } from "$lib/stores/encoding/qualityMetric";
+  } from "#lib/fileTable/statusView";
+  import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
+  import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
   import StatusPill from "./StatusPill.svelte";
-  import VerifyBadge from "$components/verify/VerifyBadge.svelte";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
+  import VerifyBadge from "#components/verify/VerifyBadge.svelte";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
-  import { fileEditParts, fileEditTitle } from "$lib/stores/encoding/fileEdits";
+  import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
   import { AlertTriangle, CircleCheck, CircleX, ShieldX, SlidersHorizontal, Gauge, Languages } from "@lucide/svelte";
-  import { isStateSelectable } from "$lib/fileTable/selection";
+  import { isStateSelectable } from "#lib/fileTable/selection";
   import { dotPulse } from "ldrs";
   dotPulse.register();
 
@@ -75,8 +62,6 @@
     oncommitrename: (value: string) => void;
     oncancelrename: () => void;
   };
-  const rank = nextRank();
-
   let {
     file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
     reorderable, editing, columns,
@@ -181,8 +166,8 @@
   let skipTip = $derived.by(() => {
     if (file.status !== "skipped" || !file.skip_reason) return "";
     const how = file.skip_reason.startsWith("Sortie plus lourde")
-      ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CRF) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification."
-      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Encodage › Conteneur.";
+      ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CRF) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification des encodages."
+      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Paramètres › Dossiers et chemins.";
     return `${file.skip_reason}\n${how}`;
   });
 
@@ -248,7 +233,6 @@
 {/snippet}
 
 <tr
-  style:--row-delay="{Math.min(rank, 40) * 35}ms"
   class="group transition-colors
     {isCurrentEncoding ? 'row-encoding' : ''}
     {isSelected ? 'row-selected' : ''}
@@ -336,7 +320,7 @@
           {:else if file.status === "analysing"}
             <StatusPill tone="accent" spinner="line" spinnerSpeed={1.4}>{statusLabel}</StatusPill>
           {:else if file.sub_extract_status === "paused"}
-            <StatusPill tone="warn">Extraction en pause</StatusPill>
+            <StatusPill tone="muted" paused>Extraction en pause</StatusPill>
           {:else if file.sub_extract_status === "extracting"}
             <StatusPill tone="accent" spinner="ring" spinnerSpeed={0.9}>Extraction…</StatusPill>
           {:else if shownSignal}
@@ -353,9 +337,8 @@
             {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
             <div class="status-cell">
               <span class="status-inline" title={doneTip}>
-                <!-- Une seule pastille « ✓ -75.8% » ; « Terminé » reste dans l'infobulle et pour les lecteurs d'écran. -->
+                <!-- Un seul statut « ✓ -75.8% » (glyphe + texte) ; « Terminé » reste dans l'infobulle et pour les lecteurs d'écran. -->
                 <StatusPill tone="success">
-                  <CircleCheck class="status-check w-3 h-3 shrink-0" aria-hidden="true" />
                   {#if gain === "—"}{statusLabel}{:else}<span class="sr-only">{statusLabel} </span>{gain}{/if}
                   {#if file.result.encode_secs > 0}
                     <span class="status-time"><span aria-hidden="true">·</span> <span class="sr-only">temps d'encodage </span><span class="time-full">{formatDuration(file.result.encode_secs)}</span><span class="time-short" aria-hidden="true">{shortDuration(file.result.encode_secs)}</span></span>
@@ -421,14 +404,8 @@
 </tr>
 
 <style>
-  /* ── Entrée des lignes ── */
-  @keyframes row-in {
-    from { opacity: 0; transform: translateY(-6px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
+  /* Pas d'animation d'entrée des lignes : elles apparaissent à leur place (audit UI, quick win 4). */
   :global(tbody) tr {
-    animation: row-in calc(0.26s * var(--motion-scale, 1)) ease-out both;
-    animation-delay: calc(var(--row-delay, 0ms) * var(--motion-scale, 1));
     height: var(--row-h, 44px);
     max-height: var(--row-h, 44px);
     /* Empêche la sélection de texte au Shift+clic / double-clic */
@@ -469,11 +446,9 @@
   .cell-filler { padding: 0; }
 
   /* Étiquettes de langue (Audio / Sous-titres) : une ligne, jamais de retour à la ligne. */
-  .lang-chips { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; vertical-align: middle; }
-  .lang-chips :global(.badge) { font-family: var(--font-mono), monospace; letter-spacing: 0.02em; }
-  .lang-chips :global(.lang-chip--excluded) { text-decoration: line-through; opacity: 0.55; }
-  /* Badges réduits (Type / Audio / Sous-titres) : 16 px de haut au lieu de 20. */
-  td :global(.badge--compact) { height: 16px; padding: 0 4px; font-size: var(--fs-xs); border-radius: 3px; }
+  /* Langues en texte brut (« jpn fre »), police de l'interface, séparées par un espace. */
+  .lang-chips { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: middle; }
+  .lang-chips :global(.lang-chip--excluded) { text-decoration: line-through; }
   .lang-none { color: var(--color-subtext2); }
 
   /* ── Colonne nom ── */
@@ -523,14 +498,8 @@
   .row-selected td:first-child {
     box-shadow: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);
   }
-  .row-clickable {
-    cursor: pointer;
-  }
   .row-clickable:hover td {
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-  }
-  .row-sel-mode {
-    cursor: pointer;
   }
   .row-sel-mode:hover td {
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -591,7 +560,7 @@
     max-width: 100%;
   }
   /* Temps d'encodage dans la pastille : même ligne que le gain, un ton plus discret. */
-  /* Colonne Statut étroite : le temps passe en format court (« 4m12 »), puis la pastille perd son ✓. */
+  /* Colonne Statut étroite : le temps passe en format court (« 4m12 »), puis le statut perd son glyphe. */
   .status-cell { container-type: inline-size; }
   .time-short { display: none; }
   @container (max-width: 130px) {
@@ -600,7 +569,7 @@
     .status-time { font-size: 0.92em; }
   }
   @container (max-width: 80px) {
-    .status-cell :global(.status-check) { display: none; }
+    .status-cell :global(.status-glyph) { display: none; }
   }
   .status-time { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }

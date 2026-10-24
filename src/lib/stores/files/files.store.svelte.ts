@@ -39,6 +39,7 @@ import {
   canSetFilePreset,
   canSetContentKind,
 } from "./presetAssign";
+import { assignFileOutputDir, canSetFileOutputDir } from "./outputDir";
 import {
   SESSION_KEY,
   SAVE_DEBOUNCE_MS,
@@ -410,6 +411,15 @@ function createFilesStore() {
     const r = assignFilePreset(files, paths, presetId);
     files = r.files;
     if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
+  // ─── Dossier de sortie par fichier ────────────────────────────────────────
+
+  /** Dossier de sortie propre aux fichiers `paths` (null = dossier global). Retourne le nombre de fichiers modifiés. */
+  function setFileOutputDir(paths: string[], dir: string | null): number {
+    const r = assignFileOutputDir(files, paths, dir);
+    files = r.files;
     return r.changed;
   }
 
@@ -997,6 +1007,8 @@ function createFilesStore() {
     setBatchFileLangSel,
     canSetFilePreset,
     setFilePreset,
+    canSetFileOutputDir,
+    setFileOutputDir,
     canSetContentKind,
     setContentKind,
     setAnimation,

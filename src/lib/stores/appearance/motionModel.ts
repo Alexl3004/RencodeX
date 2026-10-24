@@ -1,4 +1,4 @@
-// motionModel.ts — réglages d'animation de l'interface (Paramètres › Animations).
+// motionModel.ts — réglages d'animation de l'interface (Paramètres › Apparence › Animations).
 // Modèle pur (aucune dépendance Svelte / Tauri / DOM) → testable seul.
 // Stockés dans AppearanceSettings.motion : persistance, export/import de config et
 // réinitialisation héritent de ceux de l'apparence. Application au DOM : appearance.svelte.ts.

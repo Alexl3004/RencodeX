@@ -16,10 +16,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { encoder } from "$lib/stores/encoder.svelte";
-import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-import { theme, DARK_COMBOS, type ThemeCombo } from "$lib/stores/appearance/theme.svelte";
-import { langName } from "$lib/stores/naming";
+import { encoder } from "#lib/stores/encoder.svelte";
+import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+import { theme, DARK_COMBOS, type ThemeCombo } from "#lib/stores/appearance/theme.svelte";
+import { langName } from "#lib/stores/naming";
 import { ffmpegSetup } from "./ffmpegSetup.svelte";
 import { tour } from "./tour.svelte";
 import {

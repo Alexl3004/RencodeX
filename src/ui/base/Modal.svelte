@@ -11,7 +11,7 @@
   import { onMount } from "svelte";
   import type { Component, Snippet } from "svelte";
   import { X } from "@lucide/svelte";
-  import { draggable, type ResizableOptions } from "$lib/actions/draggable";
+  import { draggable, type ResizableOptions } from "#lib/actions/draggable";
 
   type Size = "sm" | "md" | "lg" | "xl";
   type Tone = "default" | "success" | "danger" | "warn";
@@ -37,6 +37,14 @@
     dismissible?: boolean;
     /** Clic en dehors ferme la fenêtre (défaut : oui ; non pour un assistant ou une installation). */
     closeOnBackdrop?: boolean;
+    /**
+     * Fenêtre non modale (fenêtre d'outil) : pas de fond qui capte le clic, pas d'`aria-modal`, pas de piège
+     * de focus ; Échap ne ferme que si le focus est dans la fenêtre et qu'aucune vraie modale n'est ouverte.
+     * Placée sous les menus contextuels et les vraies modales (--z-window).
+     */
+    modeless?: boolean;
+    /** Fenêtre non modale : un clic en dehors la ferme (sauf sur un contrôle, un menu ou une vraie modale). */
+    closeOnOutside?: boolean;
     /** Opération en cours : bloque toute fermeture (Échap, clic en dehors, bouton ×). */
     busy?: boolean;
     /** Ancrage (ex. position du clic) : la fenêtre s'y place en restant visible. Sans ça : centrée. */
@@ -50,6 +58,10 @@
     flush?: boolean;
     /** Sélecteur CSS de l'élément à focaliser à l'ouverture (défaut : premier champ du corps). */
     initialFocus?: string;
+    /** Début d'un redimensionnement manuel. */
+    onresizestart?: () => void;
+    /** Fin d'un redimensionnement manuel (taille finale en px). */
+    onresized?: (size: { width: number; height: number }) => void;
     /** Boutons d'action à droite de la barre de titre, avant le ×. */
     headerActions?: Snippet;
     /** Pied de fenêtre (boutons d'action). Absent : pas de pied. */
@@ -72,12 +84,16 @@
     dismissible = true,
     closeOnBackdrop = true,
     busy = false,
+    modeless = false,
+    closeOnOutside = false,
     position,
     gap = 0,
     flip = false,
     dim = false,
     flush = false,
     initialFocus,
+    onresizestart,
+    onresized,
     headerActions,
     footer,
     children,
@@ -129,7 +145,7 @@
   }
 
   onMount(() => {
-    stack.push(id);
+    if (!modeless) stack.push(id); // une fenêtre non modale ne masque pas Échap des vraies modales
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const target =
@@ -146,7 +162,31 @@
     };
   });
 
+  // Clic en dehors (fenêtres non modales). On ignore tout contrôle (bouton, champ, lien…), les menus/palette/tooltips et la
+  // barre de menus : leur propre action s'exécute, sans que la fenêtre se ferme puis se rouvre (bouton « Logs », menus).
+  const OUTSIDE_IGNORE =
+    '.menubar, button, a, input, select, textarea, label, summary, [role="button"], [role="menu"], [role="menuitem"], [role="listbox"], [role="option"], [role="dialog"], [aria-modal="true"], [data-surface="palette"], [data-surface="menu"], [data-surface="modal"], [data-surface="modal-backdrop"], [data-surface="tooltip"]';
+  $effect(() => {
+    if (!modeless || !closeOnOutside) return;
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 || e.defaultPrevented || !canClose || stack.length > 0) return;
+      const t = e.target as Element | null;
+      if (!t || !t.isConnected || dialogEl?.contains(t) || t.closest(OUTSIDE_IGNORE)) return;
+      onclose();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  });
+
   function onWindowKeydown(e: KeyboardEvent) {
+    if (modeless) {
+      // Échap : seulement depuis la fenêtre elle-même, et jamais par-dessus une vraie modale ouverte.
+      if (e.key === "Escape" && canClose && !e.defaultPrevented && stack.length === 0 && dialogEl?.contains(document.activeElement)) {
+        e.preventDefault();
+        onclose();
+      }
+      return;
+    }
     if (stack[stack.length - 1] !== id) return; // une modale plus haute est ouverte
     if (e.key === "Escape") {
       if (canClose && !e.defaultPrevented) {
@@ -180,29 +220,32 @@
 
 <svelte:window onkeydown={onWindowKeydown} />
 
-<!-- Fond transparent : un clic (ou clic droit) en dehors ferme, comme un menu Windows. -->
-<div
-  class="modal-backdrop"
-  class:modal-backdrop--dim={dim}
-  role="presentation"
-  data-surface="modal-backdrop"
-  onclick={() => canClose && closeOnBackdrop && onclose()}
-  oncontextmenu={(e) => {
-    e.preventDefault();
-    if (canClose && closeOnBackdrop) onclose();
-  }}
-></div>
+<!-- Fond transparent : un clic (ou clic droit) en dehors ferme, comme un menu Windows. Absent en mode non modal. -->
+{#if !modeless}
+  <div
+    class="modal-backdrop"
+    class:modal-backdrop--dim={dim}
+    role="presentation"
+    data-surface="modal-backdrop"
+    onclick={() => canClose && closeOnBackdrop && onclose()}
+    oncontextmenu={(e) => {
+      e.preventDefault();
+      if (canClose && closeOnBackdrop) onclose();
+    }}
+  ></div>
+{/if}
 
 <div
   bind:this={dialogEl}
   class="modal {cls}"
   class:modal--centered={!anchored}
+  class:modal--modeless={modeless}
   style:--modal-w="{width ?? WIDTH[size]}px"
   style:--modal-h={height ? `${height}px` : undefined}
   style:left={anchored ? `${anchored.left}px` : undefined}
   style:top={anchored ? `${anchored.top}px` : undefined}
   role="dialog"
-  aria-modal="true"
+  aria-modal={modeless ? undefined : "true"}
   aria-labelledby="modal-title-{id}"
   tabindex="-1"
   data-surface="modal"
@@ -210,6 +253,8 @@
     handle: ".modal-titlebar",
     ignoreFrom: "button, input, select, textarea, a, summary",
     resizable: resizeOpts || undefined,
+    onResizeStart: onresizestart,
+    onResizeEnd: onresized,
   }}
 >
   <div class="modal-titlebar">
@@ -267,6 +312,7 @@
     /* Entrée : fondu seul, sans rebond (l'animation globale de app.css la remplace selon le réglage). */
     animation: modal-in calc(0.12s * var(--motion-scale, 1)) ease-out backwards;
   }
+  .modal--modeless { z-index: var(--z-window); }
   .modal:focus { outline: none; }
   /* Centrage via `translate` (propriété individuelle) : `draggable` écrit `transform`, les deux se cumulent. */
   .modal--centered {
@@ -353,7 +399,6 @@
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--color-subtext);
-    cursor: pointer;
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .modal-close:hover:not(:disabled) { background: var(--color-close); color: var(--color-on-danger); }
@@ -368,8 +413,6 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px 12px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-border) transparent;
   }
   .modal-body--flush { padding: 0; gap: 0; }
 

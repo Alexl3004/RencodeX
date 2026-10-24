@@ -1,26 +1,32 @@
 <!--
   ShortcutManager.svelte
   Composant invisible — gère tous les raccourcis clavier globaux de RencodeX.
-  Monter dans +page.svelte juste après <TopBar bind:this={topbar} />.
-  Étapes 1, 2, 4 et 6 du fil conducteur.
+  Monter dans +page.svelte juste après <TopBar />.
+
+  Fenêtres d'outils (lot 2) : `open-*` / `goto-*` ouvrent une fenêtre (windows.open) ; tant qu'une fenêtre est
+  ouverte, les raccourcis de la liste de fichiers sont SUSPENDUS (shortcutsModel.ts : FILE_SHORTCUT_IDS) ;
+  Ctrl+F vise d'abord la fenêtre au premier plan ; Échap la ferme (windows.requestClose), sans cascade.
+  Les décisions (quelle touche, quelle fenêtre, quel champ) sont pures et testées dans shortcutsModel.ts.
 -->
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { sidebar } from "$lib/stores/app/sidebar.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import type { InspectorTab } from "$lib/inspector/inspectorModel";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { tour } from "#lib/stores/app/tour.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import type { InspectorTab } from "#lib/inspector/inspectorModel";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
-  import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import {
+    WINDOW_SHORTCUT_TARGETS, escapeTarget, pickSearchField, routeKey, runShortcut,
+    type WindowShortcutId,
+  } from "#lib/stores/prefs/shortcutsModel";
+  import { isEditableTarget } from "#lib/ui/focusZones";
 
   // ─── Palette de commandes ─────────────────────────────────────────
-  import CommandPalette from "$components/CommandPalette.svelte";
-
-  // ─── Props ────────────────────────────────────────────────────────────────
-  // Référence au composant TopBar, bindée depuis +page.svelte.
-  let { topbar }: { topbar: { activeTab: string; TABS: { id: string }[] } | null } = $props();
+  import CommandPalette from "#components/CommandPalette.svelte";
 
   // ─── État : palette de commandes ─────────────────────────────────────────────
   let showPalette = $state(false);
@@ -76,24 +82,20 @@
   // ─── Actions ──────────────────────────────────────────────────────────────
   // Une action retourne `false` quand sa garde métier échoue : la touche n'est
   // alors ni consommée ni preventDefault-ée (comportement identique à avant).
-  function gotoTab(n: number): boolean | void {
-    const tab = topbar?.TABS?.[n - 1];
-    if (!tab || !topbar) return false;
-    topbar.activeTab = tab.id;
+  function openWindowFor(id: WindowShortcutId): void {
+    void windows.open({ ...WINDOW_SHORTCUT_TARGETS[id] }); // garde de la fenêtre remplacée consultée par `open`
   }
 
-  // Actions sur le fichier focalisé : propres à l'onglet Accueil, exécutées par FileTable
-  // (qui connaît le fichier focalisé et la position de sa ligne).
+  // Actions sur le fichier focalisé : exécutées par FileTable (qui connaît le fichier focalisé et la position de
+  // sa ligne). Elles ne sont jamais appelées quand une fenêtre d'outil est ouverte : `runAction` / `decideKey`
+  // les suspendent (FILE_SHORTCUT_IDS), donc rien n'est transmis à la table.
   function fileAction(name: string): boolean | void {
-    if (!topbar || topbar.activeTab !== "home") return false;
     window.dispatchEvent(new CustomEvent(`shortcut:${name}`));
   }
 
-  // Onglets de l'inspecteur (c, s) : activer + focus. Même contexte que les autres raccourcis de fichier :
-  // onglet Accueil, et au moins un fichier ciblé (sinon rien ne se déclenche).
+  // Onglets de l'inspecteur (c, s) : activer + focus, s'il y a au moins un fichier ciblé (sinon rien ne se déclenche).
   // (i / a / f passent par FileTable, qui connaît la ligne focalisée.)
   function inspectorTabAction(tab: InspectorTab): boolean | void {
-    if (!topbar || topbar.activeTab !== "home") return false;
     if (inspector.targets.length === 0) return false;
     void inspector.focusTab(tab);
   }
@@ -112,7 +114,6 @@
   // sont courantes ailleurs : on ne les consomme que si une action a réellement été lancée, jamais
   // quand un bouton a le focus ou qu'une fenêtre modale est ouverte.
   function stateFileAction(id: ShortcutId): boolean | void {
-    if (!topbar || topbar.activeTab !== "home") return false;
     if (isControlFocused() || document.querySelector('[aria-modal="true"]')) return false;
     const detail = { id, handled: false };
     window.dispatchEvent(new CustomEvent("shortcut:file-state", { detail }));
@@ -121,11 +122,6 @@
 
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
     "command-palette": () => { showPalette = !showPalette; },
-    "toggle-sidebar": () => {
-      // Sans effet en navigation interne horizontale (plus de barre latérale).
-      if (encoder.innerNavLayout !== "vertical") return false;
-      sidebar.toggle();
-    },
     "add-files":      () => { pickFiles(); },
     "scan-folder":    () => { pickFolder(); },
     "extract-subs":   () => {
@@ -185,21 +181,17 @@
       encoder.outputDir = next;
       encoder.log(`Dossier de sortie : ${next}`, "info");
     },
-    "goto-settings":  () => { if (topbar) topbar.activeTab = "settings"; },
-    "goto-logs":      () => { if (topbar) topbar.activeTab = "logs"; },
-    "goto-tab-1":     () => gotoTab(1),
-    "goto-tab-2":     () => gotoTab(2),
-    "goto-tab-3":     () => gotoTab(3),
-    "goto-tab-4":     () => gotoTab(4),
-    "goto-tab-5":     () => gotoTab(5),
-    "goto-tab-6":     () => gotoTab(6),
+    "open-encoding":  () => openWindowFor("open-encoding"),
+    "open-renaming":  () => openWindowFor("open-renaming"),
+    "open-stats":     () => openWindowFor("open-stats"),
+    "open-help":      () => openWindowFor("open-help"),
+    "goto-settings":  () => openWindowFor("goto-settings"),
+    "goto-logs":      () => openWindowFor("goto-logs"),
     "focus-search":   () => false, // géré en phase de capture (handleSearchKey)
     "rename-file": () => {
-      if (!topbar || topbar.activeTab !== "home") return false;
       window.dispatchEvent(new CustomEvent("shortcut:rename-file"));
     },
     "select-all": () => {
-      if (!topbar || topbar.activeTab !== "home") return false;
       window.dispatchEvent(new CustomEvent("shortcut:select-all"));
     },
     "deselect-all": () => {
@@ -235,10 +227,16 @@
     "file-retry":       () => stateFileAction("file-retry"),
     "file-open-output": () => stateFileAction("file-open-output"),
     "delete-selected": () => {
-      if (!topbar || topbar.activeTab !== "home") return false;
       window.dispatchEvent(new CustomEvent("shortcut:delete-selected"));
     },
   };
+
+  /**
+   * Point d'entrée unique des actions (clavier, menu contextuel, palette) : mêmes gardes partout.
+   * Retourne `false` si l'action est suspendue (fenêtre ouverte), inconnue (id supprimé / périmé) ou refusée
+   * par sa garde métier → la touche n'est alors ni consommée ni preventDefault-ée.
+   */
+  const runAction = (id: string): boolean => runShortcut(id, windows.anyOpen, ACTIONS);
 
   // ─── Handler principal ────────────────────────────────────────────────────
   function handleKeydown(e: KeyboardEvent) {
@@ -248,52 +246,55 @@
     if (isInputFocused()) return;
 
     const ctrl  = e.ctrlKey || e.metaKey;
-    const shift = e.shiftKey;
-    const pressed = { ctrl, shift, alt: e.altKey, key: eventKey(e) };
+    const pressed = { ctrl, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
 
-    for (const s of shortcutsStore.shortcuts) {
-      if (!bindingEquals(s.binding, pressed)) continue;
-      // Palette ouverte : seule la touche de la palette (fermeture) reste active ; le reste est géré par la palette.
-      if (showPalette && s.id !== "command-palette") return;
-      if (ACTIONS[s.id]() === false) return;
+    // Décision + exécution : voir shortcutsModel.ts (suspension des raccourcis de fichier, alias Ctrl+Y / Retour arrière).
+    if (routeKey(pressed, shortcutsStore.shortcuts, { anyOpen: windows.anyOpen, paletteOpen: showPalette }, ACTIONS)) {
       e.preventDefault();
-      return;
-    }
-
-    // ── Non configurables ──────────────────────────────────────────────────
-    // Ctrl+Y : alias fixe de « Rétablir » (Windows)
-    if (ctrl && !shift && !e.altKey && e.key.toLowerCase() === "y") {
-      if (ACTIONS.redo() === false) return;
-      e.preventDefault();
-      return;
-    }
-    // Backspace : alias fixe de « supprimer »
-    if (!ctrl && !shift && e.key === "Backspace") {
-      if (!topbar || topbar.activeTab !== "home") return;
-      e.preventDefault();
-      window.dispatchEvent(new CustomEvent("shortcut:delete-selected"));
-      return;
     }
   }
 
-  // ─── Ctrl+F : champ de recherche de l'onglet actif (phase de capture) ──────
-  // Tout champ marqué `data-search-field` (liste de fichiers, raccourcis,
-  // exclusions, sources, historique par fichier…) est ciblé : on prend le
-  // premier visible, de préférence celui qui est à l'écran. Traité à part du
-  // handler principal pour fonctionner aussi quand un champ a déjà le focus
-  // (sinon la recherche native s'ouvre) et ne pas être avalé en aval.
-  function findSearchField(): HTMLInputElement | null {
-    const all = [...document.querySelectorAll<HTMLInputElement>("input[data-search-field]")]
-      .filter((el) => !el.disabled && el.offsetParent !== null && el.getClientRects().length > 0);
-    // Un champ « global » (recherche des Paramètres) cède la place au filtre
-    // propre à la page affichée (ex. filtre de l'onglet Raccourcis).
-    const local = all.filter((el) => !el.hasAttribute("data-search-global"));
-    const pool = local.length > 0 ? local : all;
-    const onScreen = pool.find((el) => {
-      const r = el.getBoundingClientRect();
-      return r.bottom > 0 && r.top < window.innerHeight;
+  // ─── Échap : ferme la fenêtre d'outil au premier plan (phase de capture) ────
+  // Une seule cible (escapeTarget) et la propagation est stoppée : ni sortie du mode sélection de la table,
+  // ni second requestClose via Modal. On s'efface devant ce qui possède déjà Échap : champ de saisie, menu,
+  // vraie modale, palette, visite guidée, capture d'un raccourci.
+  function handleEscapeKey(e: KeyboardEvent) {
+    if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+    const id = escapeTarget({
+      windowId: windows.current?.id ?? null,
+      capturing: shortcutsStore.capturing,
+      paletteOpen: showPalette,
+      tourVisible: tour.visible,
+      overlayOpen: document.querySelector('[role="menu"], [aria-modal="true"]') !== null,
+      editableFocused: isEditableTarget(document.activeElement) || isEditableTarget(e.target),
     });
-    return onScreen ?? pool[0] ?? null;
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void windows.requestClose(id);
+  }
+
+  // ─── Ctrl+F : champ de recherche (phase de capture) ────────────────────────
+  // Tout champ marqué `data-search-field` (liste de fichiers, raccourcis, exclusions, sources, historique par
+  // fichier…) est ciblé. Priorité (pickSearchField) : champ de la fenêtre d'outil au premier plan
+  // (`[data-app-window]`, posé par AppWindow), sinon recherche de la liste de fichiers de l'Accueil.
+  // Traité à part du handler principal pour fonctionner aussi quand un champ a déjà le focus (sinon la
+  // recherche native s'ouvre) et ne pas être avalé en aval.
+  function findSearchField(): HTMLInputElement | null {
+    const visible = [...document.querySelectorAll<HTMLInputElement>("input[data-search-field]")]
+      .filter((el) => !el.disabled && el.offsetParent !== null && el.getClientRects().length > 0);
+    return pickSearchField(
+      visible.map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          el,
+          inWindow: el.closest("[data-app-window]") !== null,
+          // Champ « global » (recherche des Paramètres) : cède la place au filtre propre à la page affichée.
+          global: el.hasAttribute("data-search-global"),
+          onScreen: r.bottom > 0 && r.top < window.innerHeight,
+        };
+      }),
+    );
   }
 
   function handleSearchKey(e: KeyboardEvent) {
@@ -333,14 +334,15 @@
 
   // Menu contextuel global : exécute une action avec les mêmes gardes que le clavier.
   function onRunShortcut(e: Event) {
-    const id = (e as CustomEvent<ShortcutId | "focus-search">).detail;
+    const id = (e as CustomEvent<string>).detail;
     if (id === "focus-search") { focusSearch(); return; }
-    ACTIONS[id]?.();
+    runAction(id); // id supprimé / inconnu (ancienne source) : sans effet, sans exception
   }
 
   onMount(() => {
     window.addEventListener("keydown", handleSearchKey, true);
     window.addEventListener("keydown", handlePaletteKey, true);
+    window.addEventListener("keydown", handleEscapeKey, true);
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("app:run-shortcut", onRunShortcut);
   });
@@ -349,6 +351,7 @@
   onDestroy(() => {
     window.removeEventListener("keydown", handleSearchKey, true);
     window.removeEventListener("keydown", handlePaletteKey, true);
+    window.removeEventListener("keydown", handleEscapeKey, true);
     window.removeEventListener("keydown", handleKeydown);
     window.removeEventListener("app:run-shortcut", onRunShortcut);
   });

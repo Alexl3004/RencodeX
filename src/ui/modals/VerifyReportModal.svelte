@@ -8,28 +8,29 @@
   Mise en page adaptée aux petites fenêtres (container queries sur la largeur du panneau).
 -->
 <script lang="ts">
-  import { Button, Field, Modal } from "$components/base";
+  import { Button, Field, Modal } from "#components/base";
   import { invoke } from "@tauri-apps/api/core";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
   import {
     VERIFY_CHECK_LABEL, VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL,
     countChecks, filesWithReport, formatVerifyReport, groupVerifyChecks, verifyHeadline,
     type VerifyFilter,
-  } from "$lib/stores/encoding/verify";
-  import { formatQualityScoreExact } from "$lib/stores/encoding/qualityMetric";
-  import { sizeDeltaText } from "$lib/stores/encoding/sizeGuard";
+  } from "#lib/stores/encoding/verify";
+  import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
+  import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
   import {
     canApplySourceLater, isSourceGone, laterConfirmText, moveDirLabel, sourceLaterBlockedReason,
     type LaterSourceAction,
-  } from "$lib/stores/encoding/sourceAction";
-  import { applySourceActionLater } from "$lib/stores/encoding/sourceActionLater";
+  } from "#lib/stores/encoding/sourceAction";
+  import { applySourceActionLater } from "#lib/stores/encoding/sourceActionLater";
   import {
     CRF_MAX, CRF_MIN, REENCODE_REASON_LABEL, canMoveCrf, clampCrf, crfShift, reencodeAdvice,
     reencodeBlockedReason, suggestCrf,
-  } from "$lib/stores/encoding/reencode";
-  import { presetSummary } from "$lib/stores/encoding/filePreset";
-  import { formatSize } from "$lib/utils";
+  } from "#lib/stores/encoding/reencode";
+  import { presetSummary } from "#lib/stores/encoding/filePreset";
+  import { formatSize } from "#lib/utils";
+  import { destinationOf } from "#lib/inspector/resultReportModel";
   import {
     ShieldCheck, ShieldAlert, ShieldX, Copy, Check, FolderOpen, FolderInput, Trash2, ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal,
   } from "@lucide/svelte";
@@ -93,7 +94,8 @@
     } catch { /* presse-papiers indisponible : ignoré */ }
   }
   async function reveal() {
-    const out = file?.result?.path;
+    // `result.path` est la SOURCE : on vise la sortie réelle (`output_path`), à défaut le dossier de sortie.
+    const out = file ? destinationOf(file, encoder.outputDir)?.path : undefined;
     if (!out) return;
     try { await invoke("reveal_in_explorer", { path: out }); }
     catch (e) { console.error("reveal_in_explorer", e); }
@@ -405,7 +407,7 @@
         <Button size="sm" onclick={copyReport} disabled={!report}>
           {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier<span class="opt">&nbsp;le rapport</span>{/if}
         </Button>
-        <Button size="sm" onclick={reveal} disabled={!result?.path} title="Afficher le fichier encodé dans l'explorateur">
+        <Button size="sm" onclick={reveal} disabled={!file || !destinationOf(file, encoder.outputDir)} title="Afficher le fichier encodé dans l'explorateur">
           <FolderOpen class="w-3 h-3" /> <span class="opt">Ouvrir le&nbsp;</span>dossier
         </Button>
       </div>
@@ -418,7 +420,7 @@
   .vr { container: vr / inline-size; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); flex-shrink: 0; }
   .seg { display: inline-flex; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-panel); }
-  .seg-btn { padding: 3px 10px; border: none; background: transparent; cursor: pointer; color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; }
+  .seg-btn { padding: 3px 10px; border: none; background: transparent; color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; }
   .seg-btn + .seg-btn { border-left: 1px solid var(--color-border); }
   .seg-btn b { font-family: var(--font-mono), monospace; font-weight: 600; margin-left: 3px; }
   .seg-btn:hover:not(:disabled):not(.seg-btn--on) { color: var(--color-text); }
@@ -432,7 +434,7 @@
 
   /* sans ça, les blocs (overflow:hidden) sont écrasés au lieu de défiler */
 
-  .win-body { flex: 1; min-height: 0; padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
+  .win-body { flex: 1; min-height: 0; padding: 10px 12px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
   .state-msg { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); opacity: 0.7; text-align: center; padding: 16px 0; margin: 0; }
   .hero { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid transparent; }
   .hero--ok      { background: color-mix(in srgb, var(--color-success) 9%, transparent); border-color: color-mix(in srgb, var(--color-success) 26%, transparent); }
@@ -528,5 +530,4 @@
     .hint { display: none; }
     .actions { padding: 4px 8px; }
   }
-  :is(.seg-btn, .picker-in):focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 </style>

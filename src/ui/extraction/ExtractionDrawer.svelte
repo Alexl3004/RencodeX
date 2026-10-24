@@ -6,16 +6,16 @@
   Étapes : plan (options + pistes) → progression → résultat.
 -->
 <script lang="ts">
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { slide } from "svelte/transition";
-  import { motionMs } from "$lib/motion";
+  import { motionMs } from "#lib/motion";
   import { tick } from "svelte";
   import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward } from "@lucide/svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import ExtractionOptions from "./ExtractionOptions.svelte";
   import ExtractionPlanTree from "./ExtractionPlanTree.svelte";
   import ExtractionResult from "./ExtractionResult.svelte";
-  import { fileName } from "$lib/stores/extraction/extractionModel";
+  import { fileName } from "#lib/stores/extraction/extractionModel";
 
   let panel = $state<HTMLElement | null>(null);
   let titleEl = $state<HTMLElement | null>(null);
@@ -88,7 +88,7 @@
       {:else if extraction.probeError}
         <div class="empty empty--err">{extraction.probeError}</div>
       {:else if extraction.plan.length === 0}
-        <div class="empty">Sélectionne des fichiers dans la liste pour voir leurs sous-titres.</div>
+        <div class="empty">Sélectionnez des fichiers dans la liste pour voir leurs sous-titres.</div>
       {:else}
         {#if phase === "done"}
           <ExtractionResult />
@@ -177,15 +177,12 @@
   }
   .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--color-border); }
   .head h2 { flex: 1; margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text); outline: none; }
-  .head h2:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
-  .icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm); border: 0; background: none; color: var(--color-subtext); cursor: pointer; }
+  .icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm); border: 0; background: none; color: var(--color-subtext); }
   .icon-btn:hover { background: var(--color-surface); color: var(--color-text); }
-  .icon-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
   .summary { font-size: var(--fs-xs); color: var(--color-subtext); }
   .bulk { margin-left: 8px; display: inline-flex; gap: 10px; }
-  .link { background: none; border: 0; padding: 0; color: var(--color-accent); font-size: inherit; cursor: pointer; text-decoration: underline; }
-  .link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 2px; }
+  .link { background: none; border: 0; padding: 0; color: var(--color-accent); font-size: inherit; text-decoration: underline; }
   .summary strong { color: var(--color-text); }
   .bar { height: 6px; border-radius: 3px; background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden; }
   .bar--paused .bar-fill { background: var(--color-warning); }

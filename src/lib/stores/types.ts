@@ -479,7 +479,10 @@ export interface SourceActionResult {
 
 export interface FileResult {
   job_id: string;
+  /** Chemin de la SOURCE (`input_path` côté Rust), pas de la sortie. */
   path: string;
+  /** Chemin réel du fichier encodé (après renommage « numéroter ») ; absent des anciennes sessions. */
+  output_path?: string;
   name: string;
   status: "ok" | "error" | "cancelled" | "skipped";
   original_mb: number;
@@ -579,6 +582,11 @@ export interface AppFile {
    * Absent / null = réglages globaux. Persisté avec la session.
    */
   preset_id?: string | null;
+  /**
+   * Dossier de sortie propre à ce fichier (onglet « Configuration »). Absent = dossier de sortie global.
+   * Ne change que le dossier : le nom et l'extension de sortie restent ceux du fichier. Persisté avec la session.
+   */
+  output_dir?: string | null;
   /**
    * Vrai quand `preset_id` a été attribué par les règles automatiques (et non choisi à la main) :
    * il est alors recalculé si le type de contenu du fichier est corrigé. Absent = choix manuel.
@@ -705,7 +713,7 @@ export interface EncodePreset {
   container?:      ContainerFormat;
   /**
    * Métadonnées de sortie embarquées dans le préréglage (les deux vont ensemble).
-   * Absents = les réglages globaux s'appliquent (onglet Encodage › Conteneur).
+   * Absents = les réglages globaux s'appliquent (Encodage › Préréglages d'encodage › Conteneur).
    */
   titleMode?:      TitleMode;
   encoderTag?:     EncoderTagMode;

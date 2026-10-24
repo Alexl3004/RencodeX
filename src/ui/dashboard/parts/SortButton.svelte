@@ -30,7 +30,6 @@
     white-space: nowrap;
     background: transparent;
     border: 0;
-    cursor: pointer;
     transition: color calc(0.1s * var(--motion-scale, 1));
   }
   .sb:hover, .sb--on { color: var(--color-text); }

@@ -9,8 +9,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import Num from "$components/Num.svelte";
-  import type { RunningTask } from "$lib/stores/encoding/runningTasks";
+  import Num from "#components/Num.svelte";
+  import type { RunningTask } from "#lib/stores/encoding/runningTasks";
 
   let {
     tasks,

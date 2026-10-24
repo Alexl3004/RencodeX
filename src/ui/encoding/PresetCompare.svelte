@@ -2,9 +2,9 @@
      Les lignes qui diffèrent sont mises en évidence ; on peut masquer les identiques. -->
 <script lang="ts">
   import { ArrowLeftRight, X } from "@lucide/svelte";
-  import { Button } from "$components/base";
-  import type { EncodePreset } from "$lib/stores/types";
-  import { comparePresets } from "$lib/stores/encoding/presetCompare";
+  import { Button } from "#components/base";
+  import type { EncodePreset } from "#lib/stores/types";
+  import { comparePresets } from "#lib/stores/encoding/presetCompare";
 
   let {
     presets,
@@ -97,12 +97,12 @@
   .cmp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
   .cmp-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .cmp-pick { display: flex; align-items: center; gap: 8px; }
-  .cmp-select { flex: 1 1 0; min-width: 0; cursor: pointer; color-scheme: dark; text-overflow: ellipsis; }
+  .cmp-select { flex: 1 1 0; min-width: 0; color-scheme: dark; text-overflow: ellipsis; }
   .cmp-select option:disabled { color: var(--color-subtext2); }
 
   .cmp-bar { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
   .cmp-count { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .cmp-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--color-subtext); cursor: pointer; }
+  .cmp-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .cmp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-xs); }
   .cmp-table th, .cmp-table td {

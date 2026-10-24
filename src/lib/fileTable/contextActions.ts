@@ -3,9 +3,9 @@
 // ouvrir la destination d'un fichier terminé, mettre en pause un fichier en cours, etc.
 // Quand le fichier fait partie d'une sélection multiple, « Encoder / Réessayer / Ouvrir la destination »
 // portent sur toute la sélection, avec le nombre de fichiers dans le libellé.
-import type { AppFile } from "$lib/stores/types";
-import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
-import { reencodeAdvice } from "$lib/stores/encoding/reencode";
+import type { AppFile } from "#lib/stores/types";
+import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+import { reencodeAdvice } from "#lib/stores/encoding/reencode";
 
 export type StateActionId =
   | "encode"        // ready / annulé / passé à la main : lancer CE fichier seul
@@ -121,7 +121,7 @@ function singleStateActions(f: StateFile, ctx: StateActionCtx): StateAction[] {
       if (f.skip_reason !== undefined) {
         return [{
           id: "retry", label: "Réessayer ce fichier",
-          hint: "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Encodage › Conteneur)",
+          hint: "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Paramètres › Dossiers et chemins)",
           disabled: busy,
         }];
       }

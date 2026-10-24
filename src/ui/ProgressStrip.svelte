@@ -4,17 +4,20 @@
   +page.svelte), visible sur tous les onglets. Une seule ligne compacte.
 -->
 <script lang="ts">
-  import Num from "$components/Num.svelte";
-  import FilesSummary from "$components/FilesSummary.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { formatTime, gainPct } from "$lib/utils";
-  import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
-  import VerifySummary from "$components/verify/VerifySummary.svelte";
-  import QualitySummary from "$components/verify/QualitySummary.svelte";
-  import { summarizeQuality } from "$lib/stores/encoding/qualityMetric";
-  import { summarizeVerify, filesWithReport } from "$lib/stores/encoding/verify";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
+  import Num from "#components/Num.svelte";
+  import { Button } from "#components/base";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import FilesSummary from "#components/FilesSummary.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { formatTime, gainPct } from "#lib/utils";
+  import { donePaths } from "#lib/fileTable/doneFiles";
+  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
+  import VerifySummary from "#components/verify/VerifySummary.svelte";
+  import QualitySummary from "#components/verify/QualitySummary.svelte";
+  import { summarizeQuality } from "#lib/stores/encoding/qualityMetric";
+  import { summarizeVerify, filesWithReport } from "#lib/stores/encoding/verify";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import {
     computeExtractPercent,
     computeTotalPercent,
@@ -27,7 +30,7 @@
     summarize,
     videoSummary,
     audioSummary,
-  } from "$lib/stores/encoding/progressView";
+  } from "#lib/stores/encoding/progressView";
   import {
     AlertTriangle,
     Box,
@@ -35,6 +38,7 @@
     CircleCheck,
     Clock,
     ListChecks,
+    ListX,
     PanelRightOpen,
     PauseCircle,
     Subtitles,
@@ -86,6 +90,9 @@
   );
 
   let view = $derived(s ? summarize(s) : null);
+
+  // « Vider les terminés » : visible seulement s'il reste des fichiers terminés dans la liste.
+  let doneCount = $derived(donePaths(encoder.files).length);
 
   // ── Repos : résumé des réglages d'encodage (ex-partie droite de la barre d'état) ──
   let ownPresetCount = $derived(
@@ -174,7 +181,7 @@
       {#if paused}
         <PauseCircle class="ico text-warning"  aria-hidden="true" />
       {:else}
-        <span class="dot dot-pulse" aria-hidden="true"></span>
+        <span class="dot" aria-hidden="true"></span>
       {/if}
       {#if p && p.file_total > 1}
         <span class="counter">{p.file_index + 1}/{p.file_total}</span>
@@ -187,7 +194,17 @@
 
       {#if p}
         {@const name = currentFile ? outputName(currentFile) : p.file_name}
-        <span class="filename" title={name}>{name}</span>
+        {#if currentFile}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="h-auto min-w-0 shrink justify-start px-1 py-0.5"
+            title={`${name} — afficher les infos dans l'inspecteur`}
+            onclick={() => inspector.showFileInfos(currentFile.path)}
+          ><span class="filename">{name}</span></Button>
+        {:else}
+          <span class="filename" title={name}>{name}</span>
+        {/if}
         <span class="spacer"></span>
         {@render bar(p.percent, "Progression du fichier en cours")}
         <span class="pct"><Num value={Math.floor(p.percent)} suffix="%" /></span>
@@ -201,9 +218,17 @@
       {/if}
       {#if p}
         {#if nextFile}
-          <span class="next-chip opt-xwide" title="Fichier suivant">
-            <ChevronRight class="ico-sm" aria-hidden="true" />
-            <span class="trunc">{outputName(nextFile)}</span>
+          <span class="next-chip opt-xwide">
+            <Button
+              variant="ghost"
+              size="sm"
+              class="h-auto min-w-0 gap-0.5 p-0"
+              title={`Fichier suivant : ${outputName(nextFile)} — afficher les infos dans l'inspecteur`}
+              onclick={() => inspector.showFileInfos(nextFile.path)}
+            >
+              <ChevronRight class="ico-sm" aria-hidden="true" />
+              <span class="trunc">{outputName(nextFile)}</span>
+            </Button>
           </span>
         {/if}
         <span class="sep" aria-hidden="true"></span>
@@ -239,7 +264,7 @@
       {#if extractPaused}
         <PauseCircle class="ico text-warning"  aria-hidden="true" />
       {:else}
-        <span class="dot dot-pulse" aria-hidden="true"></span>
+        <span class="dot" aria-hidden="true"></span>
       {/if}
       {#if sp && sp.file_total > 1}
         <span class="counter">{sp.file_index + 1}/{sp.file_total}</span>
@@ -359,6 +384,19 @@
           <span class="ok-hint">Tous les fichiers encodés sans erreur</span>
         {/if}
     {/if}
+      {#if doneCount > 0}
+        <span class="spacer" aria-hidden="true"></span>
+        <Button
+          size="sm"
+          variant="secondary"
+          onclick={() => encoder.clearDone()}
+          title="Retirer de la liste les fichiers terminés (annulable)"
+          aria-label="Vider les terminés : retirer {doneCount} fichier{doneCount > 1 ? 's' : ''} terminé{doneCount > 1 ? 's' : ''} de la liste"
+        >
+          <ListX class="ico-sm" aria-hidden="true" />
+          <span class="opt-wide">Vider les terminés</span>
+        </Button>
+      {/if}
     </div>
 
   <!-- ══ REPOS : état + réglages d'encodage ══ -->
@@ -463,16 +501,6 @@
     width: 6px; height: 6px; border-radius: 50%;
     background: var(--color-accent); flex-shrink: 0;
   }
-  .dot-pulse { animation: pulse 1.8s ease-in-out infinite; }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.4; transform: scale(0.8); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global(html:not([data-motion-os="always"])) .dot-pulse { animation: none; }
-    :global(html:not([data-motion-os="always"])) .bar-fill { transition: none !important; }
-  }
-
   .bar {
     width: 150px;
     height: 5px;
@@ -491,13 +519,12 @@
   .bar--muted .bar-fill { background: var(--color-subtext); }
   .details-btn {
     display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: auto;
-    padding: 2px 8px; border-radius: var(--radius-sm); cursor: pointer;
+    padding: 2px 8px; border-radius: var(--radius-sm);
     border: 1px solid var(--color-border); background: var(--color-surface);
     color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 600;
   }
   .recap-btn { margin-left: 0; }
   .details-btn:hover { color: var(--color-text); border-color: var(--color-subtext2); }
-  .details-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .strip--paused .bar-fill { background: var(--color-warning); }
   .strip--paused .meta b,
   .strip--paused .pct { opacity: 0.6; }
@@ -534,10 +561,9 @@
     font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger);
     background: color-mix(in srgb, var(--color-danger) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-danger) 20%, transparent);
-    border-radius: var(--r-ctl); padding: 1px 8px; cursor: pointer;
+    border-radius: var(--r-ctl); padding: 1px 8px;
   }
   .fail-btn:hover { background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
-  .fail-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .fail-pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 30;
     min-width: 220px; max-width: 420px; max-height: 200px; overflow: auto;
@@ -545,7 +571,7 @@
     background: var(--color-panel);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--shadow-menu);
   }
   .fail-item {
     font-family: var(--font-mono), monospace;
@@ -559,13 +585,12 @@
   .dot--ready { background: var(--color-success); opacity: 1; }
   .settings-btn {
     display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1;
-    padding: 2px 8px; cursor: pointer; font: inherit;
+    padding: 2px 8px; font: inherit;
     font-family: var(--font-mono), monospace; color: var(--color-subtext);
     background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
     transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
   .settings-btn:hover { background: var(--color-surface); border-color: var(--color-border); }
-  .settings-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .setting { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .setting-label { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .setting-val { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }

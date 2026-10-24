@@ -368,7 +368,6 @@ fn merge_app_config(
     if wants(sections, section::INTERFACE) {
         cfg.dark_mode = imported.dark_mode;
         cfg.nav_layout = imported.nav_layout.clone();
-        cfg.inner_nav_layout = imported.inner_nav_layout.clone();
     }
 
     cfg
@@ -556,6 +555,17 @@ mod config_transfer_tests {
         let merged = merge_app_config(current, &imported, &None);
         assert_eq!(merged.discord_bot_token, "local-secret");
         assert_eq!(merged.discord_log_channel_id, "123");
+    }
+
+    #[test]
+    fn legacy_config_with_inner_nav_layout_still_loads() {
+        // Lot 7 : `inner_nav_layout` a disparu ; un ancien config.json qui le contient doit rester lisible.
+        let json = r#"{ "nav_layout": "horizontal", "inner_nav_layout": "horizontal", "dark_mode": false }"#;
+        let cfg: AppConfig = serde_json::from_str(json).expect("ancien config.json lisible");
+        assert_eq!(cfg.nav_layout, "horizontal");
+        assert!(!cfg.dark_mode);
+        let out = serde_json::to_string(&cfg).unwrap();
+        assert!(!out.contains("inner_nav_layout"));
     }
 
     #[test]

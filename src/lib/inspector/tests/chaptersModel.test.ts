@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   aggregateChapters, chapterCountText, chaptersSummary, formatChapter, formatFileChapters,
-} from "$lib/inspector/chaptersModel";
-import type { ChapterInfo } from "$lib/stores/types";
+} from "#lib/inspector/chaptersModel";
+import type { ChapterInfo } from "#lib/stores/types";
 
 const ch = (start: number, title = ""): ChapterInfo => ({ start_secs: start, end_secs: start + 1, title });
 

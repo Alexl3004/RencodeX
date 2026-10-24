@@ -7,9 +7,11 @@
     bindingText,
     type ShortcutId,
     type Binding,
-  } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, Field, SettingGroup, SettingRow } from "$components/base";
-  import KeyCapture from "$components/KeyCapture.svelte";
+  } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { Button, Field, SettingGroup, SettingRow, TabView } from "#components/base";
+  import { SHORTCUTS_FILTER_TAB, WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { shortcutTabOf } from "#lib/ui/shortcutsTabs";
+  import KeyCapture from "#components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
   let pendingBind = $state<Binding | null>(null);
@@ -42,6 +44,10 @@
       .filter((g) => g.shortcuts.length > 0),
   );
 
+  /** Filtre actif : un seul onglet « Résultats filtrés » remplace les onglets (le panneau sélectionné d'avant est restauré à l'effacement). */
+  const filtering = $derived(terms.length > 0);
+  const groupsOf = (tab: string) => groups.filter((g) => shortcutTabOf(g.label) === tab);
+
   const total = $derived(shortcutsStore.shortcuts.length);
   const shown = $derived(groups.reduce((n, g) => n + g.shortcuts.length, 0));
 
@@ -72,50 +78,9 @@
   }
 </script>
 
-<section class="content-section">
-  <header class="section-header">
-    <div>
-      <h2 class="section-title">Raccourcis clavier</h2>
-      <p class="section-desc">
-        Personnalisez les raccourcis. Les modifications sont appliquées
-        immédiatement et enregistrées localement.
-      </p>
-    </div>
-    <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
-      <RotateCcw class="w-3.5 h-3.5 shrink-0" /> Réinitialiser tout
-    </Button>
-  </header>
-
-  <div class="search-block">
-    <div class="search-wrap">
-      <Search class="w-3 h-3 search-icon" />
-      <Field
-        class="search-input"
-        data-search-field
-        bind:value={filter}
-        onkeydown={onFilterKeydown}
-        placeholder="Filtrer par action, groupe ou touche…"
-        aria-label="Filtrer les raccourcis"
-        autocomplete="off"
-        spellcheck={false}
-      />
-      {#if filter}
-        <button type="button" class="search-clear" onclick={() => (filter = "")}
-          title="Effacer le filtre" aria-label="Effacer le filtre">
-          <X class="w-3 h-3" />
-        </button>
-      {/if}
-    </div>
-    <span class="search-count" aria-live="polite">
-      {filter.trim() ? `${shown} / ${total}` : `${total}`} raccourcis
-    </span>
-  </div>
-
-  {#if groups.length === 0}
-    <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
-  {/if}
-
-  {#each groups as group (group.label)}
+<!-- Un groupe de raccourcis = une SettingGroup ; chaque onglet montre les groupes qui lui sont attribués (shortcutsTabs.ts). -->
+{#snippet groupList(list: typeof groups)}
+  {#each list as group (group.label)}
     <SettingGroup title={group.label}>
       {#each group.shortcuts as s (s.id)}
         <SettingRow title={s.description} class={editingId === s.id ? "row--editing" : ""}>
@@ -152,44 +117,84 @@
       {/each}
     </SettingGroup>
   {/each}
+{/snippet}
+
+{#snippet tabNav()}{@render groupList(groupsOf("nav"))}{/snippet}
+{#snippet tabFiles()}{@render groupList(groupsOf("files"))}{/snippet}
+{#snippet tabEncoding()}{@render groupList(groupsOf("encoding"))}{/snippet}
+{#snippet tabKeyboard()}{@render groupList(groupsOf("keyboard"))}{/snippet}
+{#snippet tabInspector()}{@render groupList(groupsOf("inspector"))}{/snippet}
+{#snippet tabResults()}
+  {#if groups.length === 0}
+    <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
+  {/if}
+  {@render groupList(groups)}
+{/snippet}
+
+<section class="content-section">
+  <header class="section-header">
+    <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
+      <RotateCcw class="w-3.5 h-3.5 shrink-0" /> Réinitialiser tout
+    </Button>
+  </header>
+
+  <div class="search-block">
+    <div class="search-wrap">
+      <Search class="w-3 h-3 search-icon" />
+      <Field
+        class="search-input"
+        data-search-field
+        bind:value={filter}
+        onkeydown={onFilterKeydown}
+        placeholder="Filtrer par action, groupe ou touche…"
+        aria-label="Filtrer les raccourcis"
+        autocomplete="off"
+        spellcheck={false}
+      />
+      {#if filter}
+        <button type="button" class="search-clear" onclick={() => (filter = "")}
+          title="Effacer le filtre" aria-label="Effacer le filtre">
+          <X class="w-3 h-3" />
+        </button>
+      {/if}
+    </div>
+    <span class="search-count" aria-live="polite">
+      {filter.trim() ? `${shown} / ${total}` : `${total}`} raccourcis
+    </span>
+  </div>
+
+  <TabView
+    label="Sections des raccourcis"
+    tabs={filtering
+      ? [{ ...SHORTCUTS_FILTER_TAB, content: tabResults }]
+      : [
+          { ...WINDOW_TABS["settings-shortcuts"][0], content: tabNav },
+          { ...WINDOW_TABS["settings-shortcuts"][1], content: tabFiles },
+          { ...WINDOW_TABS["settings-shortcuts"][2], content: tabEncoding },
+          { ...WINDOW_TABS["settings-shortcuts"][3], content: tabKeyboard },
+          { ...WINDOW_TABS["settings-shortcuts"][4], content: tabInspector },
+        ]}
+  />
 </section>
 
 <style>
-  /* Repris de InterfaceTab.svelte pour rester cohérent */
+  /* Mise en page alignée sur les autres pages de réglages */
   .content-section {
-    padding: 28px 32px;
+    padding: var(--win-pad-page, 28px 32px);
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: var(--win-gap, 24px);
   }
   .section-header {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 4px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .section-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-    margin: 0 0 6px;
-  }
-  .section-desc {
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    line-height: 1.6;
-    max-width: 380px;
-    margin: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
   }
   .icon-btn-inline {
     color: var(--color-subtext);
     background: transparent;
     border: none;
-    cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -236,7 +241,6 @@
     color: var(--color-subtext);
     background: transparent;
     border: none;
-    cursor: pointer;
   }
   .search-clear:hover {
     color: var(--color-text);

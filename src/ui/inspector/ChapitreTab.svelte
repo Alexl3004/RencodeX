@@ -16,17 +16,21 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { Plus, RotateCcw, Trash2, Merge, Ellipsis, ChevronsUpDown, ChevronsDownUp } from "@lucide/svelte";
-  import { Badge, Button, Note } from "$components/base";
-  import ChapterTimeEdit from "$components/fileTable/ChapterTimeEdit.svelte";
-  import ChapterTitleEdit from "$components/fileTable/ChapterTitleEdit.svelte";
+  import { Badge, Button, Note } from "#components/base";
+  import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
+  import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
   import ChapitreGroup from "./ChapitreGroup.svelte";
-  import { aggregateChapters, chaptersSummary, formatFileChapters } from "$lib/inspector/chaptersModel";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { aggregateChapters, chaptersSummary, formatFileChapters } from "#lib/inspector/chaptersModel";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
     addChapter, chapterLabel, effectiveChapters, formatTimecodeMs, hasChapterEdits, mergeWithNext,
     removeChapter, renameChapter, shiftChapterStart,
-  } from "$lib/stores/encoding/chapterEdits";
+  } from "#lib/stores/encoding/chapterEdits";
+  import { lockedNote } from "#lib/inspector/liveModel";
+
+  // `ghost` : aucune cible → barre « Chapitres [0] · Ajouter · Recharger · ⋯ » désactivée + une ligne « — ».
+  let { ghost = false }: { ghost?: boolean } = $props();
 
   /** Pas de l'ajout rapide : début du nouveau chapitre = début du dernier + 5 min. */
   const ADD_STEP_SECS = 300;
@@ -174,6 +178,24 @@
       />
     {/each}
   </div>
+{:else if ghost}
+  <div class="flex flex-col">
+    <div class="ibar ibar--wrap">
+      <span class="text-text text-body">Chapitres</span>
+      <Badge tone="muted" pill>0</Badge>
+      <span class="flex-1"></span>
+      <Button size="sm" variant="secondary" disabled><Plus class="w-3 h-3" /> Ajouter</Button>
+      <Button size="sm" variant="ghost" disabled><RotateCcw class="w-3 h-3" /> Recharger depuis la source</Button>
+      <Button size="sm" variant="ghost" disabled aria-label="Importer / exporter les chapitres (à venir)"><Ellipsis class="w-3 h-3" /></Button>
+    </div>
+    <ol class="m-0 flex list-none flex-col p-0">
+      <li class="crow flex items-center gap-2 text-body">
+        <span class="w-5 shrink-0 text-right text-subtext2 text-meta tabular-nums">—</span>
+        <span class="text-subtext2">—</span>
+        <span class="flex min-w-0 flex-1 text-subtext2">—</span>
+      </li>
+    </ol>
+  </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">
     <p class="text-subtext text-meta">Fichier non chargé</p>
@@ -220,7 +242,7 @@
     {#if !editable || !chaptersKept}
       <div class="flex flex-col gap-2 border-b border-border px-3 py-2">
         {#if !editable}
-          <Note>Chapitres en lecture seule : le fichier n'est pas à l'état « prêt ».</Note>
+          <Note>{lockedNote(file.status) ?? "Chapitres en lecture seule : le fichier n'est pas à l'état « prêt »."}</Note>
         {/if}
         {#if !chaptersKept}
           <Note tone="warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</Note>

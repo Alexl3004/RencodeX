@@ -1,25 +1,25 @@
 <!--
   InspectorPanel — panneau de droite : travail sur le(s) fichier(s) actif(s).
   Largeur pilotée par le parent (`inspector.width`, via le Splitter) : ce composant remplit la zone reçue.
-  Cadre identique à celui du tableau (FileTable) : bordure 1 px `border-border` + coins `rounded-md`, contenu clippé.
+  Même plan de contenu que le tableau : pas de carte, seulement un filet de 1 px à gauche (voir routes/+page.svelte).
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
   Onglets, ordre figé : Infos, Pistes, Chapitre, Commande, Aperçu, Configuration.
+  Sans cible : les 6 onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
+  vraie structure, valeurs « — », contrôles désactivés) dans un conteneur `inert` + `aria-hidden`.
   Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Commande, Aperçu (B1), Chapitre et Configuration
-  (B3 ; mono et multi, C). États vides (E1) : voir $lib/inspector/emptyStates.
+  (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
-  import { Info, ListMusic, Flag, Terminal, Image, Settings2 } from "@lucide/svelte";
-  import { Badge, EmptyState, Tabs } from "$components/base";
-  import { LoaderCircle, TriangleAlert, ListX } from "@lucide/svelte";
-  import { inspectorEmpty, NO_SELECTION_TITLE } from "$lib/inspector/emptyStates";
-  import { cycleIndex } from "$lib/ui/focusZones";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { Badge, EmptyState, Tabs } from "#components/base";
+  import { inspectorEmpty } from "#lib/inspector/emptyStates";
+  import { cycleIndex } from "#lib/ui/focusZones";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
     INSPECTOR_TABS, INSPECTOR_TAB_LABELS, isInspectorTab, type InspectorTab,
-  } from "$lib/inspector/inspectorModel";
-  import { panelDomId, tabDomId } from "$lib/ui/tabsModel";
+  } from "#lib/inspector/inspectorModel";
+  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
   import ChapitreTab from "./ChapitreTab.svelte";
@@ -28,17 +28,12 @@
   import ConfigurationTab from "./ConfigurationTab.svelte";
 
   const ID_PREFIX = "inspector";
-  const ICONS = { infos: Info, pistes: ListMusic, chapitre: Flag, commande: Terminal, apercu: Image, configuration: Settings2 } as const;
 
   let hasTargets = $derived(inspector.targets.length >= 1);
   let multi = $derived(inspector.targets.length > 1);
 
-  // Onglets désactivés (visuellement et au clic) tant qu'aucun fichier n'est ciblé.
-  let tabs = $derived(
-    INSPECTOR_TABS.map((id) => ({
-      id, label: INSPECTOR_TAB_LABELS[id], icon: ICONS[id], disabled: !hasTargets,
-    })),
-  );
+  // Onglets toujours actifs : sans cible, ils montrent la vue fantôme de chaque onglet.
+  const tabs = INSPECTOR_TABS.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] }));
 
   function onChange(id: string) {
     if (isInspectorTab(id)) inspector.setActiveTab(id);
@@ -53,10 +48,10 @@
   const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
 
   // Ctrl+Tab / Ctrl+Maj+Tab : onglet suivant / précédent, seulement quand le focus est DANS l'inspecteur
-  // (les onglets principaux de l'app sont sur Ctrl+1…6 : aucun conflit).
+  // (les fenêtres d'outils sont sur Ctrl+Maj+E / N / S : aucun conflit).
   let asideEl = $state<HTMLElement | null>(null);
   function onKeydown(e: KeyboardEvent) {
-    if (e.key !== "Tab" || !e.ctrlKey || e.altKey || !hasTargets) return;
+    if (e.key !== "Tab" || !e.ctrlKey || e.altKey) return;
     // Écouteur sur la fenêtre (pas de handler sur un <aside> non interactif) : on filtre sur la cible.
     if (!asideEl || !(e.target instanceof Node) || !asideEl.contains(e.target)) return;
     e.preventDefault();
@@ -67,7 +62,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden rounded-md border border-border bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-l border-border bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
   <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
        nom du fichier (tronqué) en mono ; à droite, badge « N sélectionnés » en multi. -->
   <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 px-3 py-2.5">
@@ -79,7 +74,7 @@
       <span></span>
     {/if}
     {#if multi}
-      <Badge tone="muted" pill>{inspector.targets.length} sélectionnés</Badge>
+      <Badge tone="muted">{inspector.targets.length} sélectionnés</Badge>
     {/if}
   </div>
 
@@ -98,17 +93,27 @@
       role="tabpanel"
       id={panelDomId(ID_PREFIX, tab)}
       aria-labelledby={tabDomId(ID_PREFIX, tab)}
-      tabindex={hasTargets && tab === "pistes" ? -1 : 0}
+      aria-label={empty === "ghost" ? "Aucun fichier sélectionné" : undefined}
+      tabindex={empty === "ghost" || tab === "pistes" ? -1 : 0}
     >
-      {#if empty === "none"}
-        <!-- Aucune cible : onglets désactivés ; l'invite générale est dans l'en-tête, le corps explique l'onglet. -->
-        <EmptyState icon={ICONS[tab]} title={NO_SELECTION_TITLE[tab]} />
+      {#if empty === "ghost"}
+        <!-- Aucune cible : vue fantôme de l'onglet courant, inerte et masquée aux lecteurs d'écran.
+             L'unique invite (« Sélectionnez un fichier ») est dans l'en-tête. -->
+        <div inert aria-hidden="true">
+          {#if tab === "pistes"}<PistesTab ghost />
+          {:else if tab === "infos"}<InfosTab ghost />
+          {:else if tab === "chapitre"}<ChapitreTab ghost />
+          {:else if tab === "commande"}<CommandeTab ghost />
+          {:else if tab === "apercu"}<ApercuTab ghost />
+          {:else if tab === "configuration"}<ConfigurationTab ghost />
+          {/if}
+        </div>
       {:else if empty === "loading"}
-        <EmptyState icon={LoaderCircle} title="Analyse en cours…" />
+        <EmptyState title="Analyse en cours…" busy delay={200} />
       {:else if empty === "error"}
-        <EmptyState icon={TriangleAlert} title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
+        <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
       {:else if empty === "no-tracks"}
-        <EmptyState icon={ListX} title="Aucune piste détectée" />
+        <EmptyState title="Aucune piste détectée" />
       {:else if tab === "pistes"}
         <!-- PistesTab : cible, résumé du résultat (fichier terminé / en erreur) et placeholder multi inclus. -->
         <PistesTab />

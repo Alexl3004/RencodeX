@@ -6,15 +6,15 @@
 
   interface Props extends Omit<HTMLAttributes<HTMLSpanElement>, "class" | "children"> {
     tone?: Tone;
-    /** Pastille arrondie (statuts). Les badges de métadonnées restent à 4 px. */
+    /** @deprecated Sans effet : plus de pastille (audit UI, quick win 5). Conservé pour ne pas casser les appelants. */
     pill?: boolean;
     class?: string;
     children?: Snippet;
   }
 
-  let { tone = "default", pill = false, class: cls = "", children, ...rest }: Props = $props();
+  let { tone = "default", pill: _pill = false, class: cls = "", children, ...rest }: Props = $props();
 
-  // Styles : famille globale .badge de app.css.
+  // Styles : famille globale .badge de app.css (texte brut ; couleur = anomalie seulement : warn / danger).
   const TONE: Record<Tone, string> = {
     default: "",
     on: "badge--on",
@@ -26,6 +26,6 @@
   };
 </script>
 
-<span class={["badge", TONE[tone], pill && "badge--pill", cls]} {...rest}>
+<span class={["badge", TONE[tone], cls]} {...rest}>
   {@render children?.()}
 </span>

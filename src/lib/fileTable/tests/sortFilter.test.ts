@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import type { AppFile } from "$lib/stores/types";
-import { filterAndSortFiles, nextSort, sortFiles, type SortState } from "$lib/fileTable/sortFilter";
-import { PROFILE_KEYS, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
-import { COLUMNS } from "$lib/fileTable/columns";
+import type { AppFile } from "#lib/stores/types";
+import { filterAndSortFiles, nextSort, sortFiles, type SortState } from "#lib/fileTable/sortFilter";
+import { PROFILE_KEYS, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+import { COLUMNS } from "#lib/fileTable/columns";
 
 let n = 0;
 function file(over: Record<string, unknown> = {}): AppFile {

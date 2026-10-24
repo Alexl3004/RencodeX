@@ -1,6 +1,6 @@
 <!-- KeyCapture.svelte — affiche une combinaison et capture la prochaine frappe au clic. -->
 <script lang="ts">
-  import { shortcutsStore, bindingLabel, eventKey, type Binding } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutsStore, bindingLabel, eventKey, type Binding } from "#lib/stores/prefs/shortcuts.store.svelte";
 
   let { value = $bindable<Binding | null>(null) }: { value?: Binding | null } = $props();
 
@@ -56,7 +56,6 @@
     background: var(--color-panel2);
     border: 1px solid var(--color-border2);
     border-radius: var(--radius-xs);
-    cursor: pointer;
   }
   .capture.capturing {
     border-color: var(--color-accent);

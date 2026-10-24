@@ -1,6 +1,6 @@
 // sidebar.svelte.ts
-// État « barre latérale réduite (icônes seules) » partagé par toutes les barres
-// internes (Dashboard, Paramètres, Encodage, Nommage, Logs). Persisté localement.
+// État « barre latérale réduite (icônes seules) ». Seule la console Logs a encore une barre
+// latérale interne (les fenêtres de section n'en ont plus). Persisté localement.
 // Lecture : composants de barre latérale · Écriture : SidebarToggle.
 
 export const SIDEBAR_STORAGE_KEY = "rencodex.sidebar.collapsed";
@@ -35,10 +35,9 @@ class SidebarStore {
 export const sidebar = new SidebarStore();
 
 /**
- * La réduction n'a de sens qu'en navigation interne verticale : en mode horizontal
- * la barre devient une rangée d'onglets et le réglage est ignoré.
+ * Barre latérale réduite (icônes seules) ? Toujours verticale : la navigation interne n'a plus de variante horizontale.
  * À appeler dans un template / $derived : réactif.
  */
-export function sidebarCollapsed(innerNavLayout: string): boolean {
-  return sidebar.collapsed && innerNavLayout === "vertical";
+export function sidebarCollapsed(): boolean {
+  return sidebar.collapsed;
 }

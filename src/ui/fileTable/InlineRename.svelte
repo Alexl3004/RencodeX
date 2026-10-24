@@ -46,6 +46,5 @@
     padding: 1px 4px;
     font-size: inherit;
     color: var(--color-text);
-    outline: none;
   }
 </style>

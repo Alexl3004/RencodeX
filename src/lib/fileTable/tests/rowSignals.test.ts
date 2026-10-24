@@ -4,8 +4,8 @@ import {
   signalReplacesStatusText, trackCountBadge, langChips, langChipCapacity, type StatusSignalInput,
 } from "../rowSignals";
 import { COLUMNS, columnDef } from "../columns";
-import { PROFILE_KEYS } from "$lib/stores/encoding/contentProfiles";
-import type { AppFile, VerifyReport } from "$lib/stores/types";
+import { PROFILE_KEYS } from "#lib/stores/encoding/contentProfiles";
+import type { AppFile, VerifyReport } from "#lib/stores/types";
 
 const verify = (status: "ok" | "warning" | "failed", qualityStatus?: "ok" | "warning" | "failed"): VerifyReport => ({
   status,
@@ -183,9 +183,9 @@ describe("langChips", () => {
   it("une étiquette par langue, en majuscules, actives d'abord", () => {
     const r = langChips(["eng", "fre", "jpn"], { excluded: ["eng"] });
     expect(r.chips).toEqual([
-      { code: "FRE", excluded: false },
-      { code: "JPN", excluded: false },
-      { code: "ENG", excluded: true },
+      { code: "fre", excluded: false },
+      { code: "jpn", excluded: false },
+      { code: "eng", excluded: true },
     ]);
     expect(r.more).toBe(0);
     expect(r.title).toBe("ENG · FRE · JPN\nExclues de la sortie : ENG");
@@ -193,7 +193,7 @@ describe("langChips", () => {
 
   it("trop de langues : la dernière place devient « +N »", () => {
     const r = langChips(["fre", "eng", "jpn", "ger"], { capacity: 3 });
-    expect(r.chips.map((c) => c.code)).toEqual(["FRE", "ENG"]);
+    expect(r.chips.map((c) => c.code)).toEqual(["fre", "eng"]);
     expect(r.more).toBe(2);
   });
 

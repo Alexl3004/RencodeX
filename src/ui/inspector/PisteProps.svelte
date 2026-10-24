@@ -10,8 +10,8 @@
   · Lecture seule (`editable` faux ou mode « avant ») : mêmes lignes, sans contrôle.
 -->
 <script lang="ts">
-  import { Badge, Field, Switch } from "$components/base";
-  import { LANG_ORDER, langName } from "$lib/stores/naming";
+  import { Badge, Field, Switch } from "#components/base";
+  import { LANG_ORDER, langName } from "#lib/stores/naming";
   import {
     KIND_LABEL,
     applicableFlags,
@@ -22,9 +22,9 @@
     showEditors,
     type PisteCardMode,
     type TrackFlag,
-  } from "$lib/inspector/pisteCardModel";
-  import type { TrackView } from "$lib/inspector/tracksModel";
-  import { normalizeLangInput, validateLang, validateName } from "$lib/inspector/tracksValidate";
+  } from "#lib/inspector/pisteCardModel";
+  import type { TrackView } from "#lib/inspector/tracksModel";
+  import { normalizeLangInput, validateLang, validateName } from "#lib/inspector/tracksValidate";
 
   type Props = {
     track: TrackView;
@@ -119,7 +119,7 @@
         <div class="field-ctl flags" role="group" aria-labelledby={`piste-${track.index}-flags`}>
           {#each flags as flag (flag)}
             {@const def = flagDef(flag)}
-            <label class="flex cursor-pointer items-center gap-1.5 text-meta" title={def.hint}>
+            <label class="flex items-center gap-1.5 text-meta" title={def.hint}>
               <Switch label={def.label} checked={flagValue(track, flag)} onchange={(v) => onFlagChange(flag, v)} />
               <span>{def.short}</span>
             </label>

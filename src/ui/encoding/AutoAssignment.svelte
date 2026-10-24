@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { Segmented, SettingGroup, SettingRow } from "$components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { Segmented, SettingGroup, SettingRow } from "#components/base";
   import AutoPresetRules from "./AutoPresetRules.svelte";
   import ContentKindProfiles from "./ContentKindProfiles.svelte";
 
@@ -36,5 +36,5 @@
 </div>
 
 <style>
-  .assign { display: flex; flex-direction: column; gap: 24px; margin: 0 0 24px; min-width: 0; }
+  .assign { display: flex; flex-direction: column; gap: var(--win-gap, 24px); margin: 0 0 var(--win-gap, 24px); min-width: 0; }
 </style>

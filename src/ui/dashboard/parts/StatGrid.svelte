@@ -16,6 +16,7 @@
   .stat-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(var(--min), 100%), 1fr));
-    gap: var(--sp-5);
+    /* Lit --win-gap (10 px en dense) mais ne dépasse jamais l'ancien écart de 12 px (--win-gap vaut 16 px hors dense). */
+    gap: min(var(--win-gap, var(--sp-5)), var(--sp-5));
   }
 </style>

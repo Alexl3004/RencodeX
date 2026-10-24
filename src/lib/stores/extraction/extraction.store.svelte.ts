@@ -4,7 +4,7 @@
 // Flux : openFor(paths) → probe (plan, aucune écriture) → l'utilisateur ajuste
 // pistes / options → start() → événements `subextract-progress` → résumé.
 // Format / nommage / dossier : lus et écrits dans `prefs` (mêmes réglages que
-// l'onglet Sous-titres). Politique d'existence, titre, `und`, sous-titres image :
+// Encodage › Préréglages d'encodage › Sous-titres). Politique d'existence, titre, `und`, sous-titres image :
 // réglages propres au drawer, mémorisés dans localStorage.
 // ─────────────────────────────────────────────────────────────────────────────
 

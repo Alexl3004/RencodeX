@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Button, Note, SettingGroup, Switch } from "$components/base";
+  import { Button, Note, SettingGroup, Switch } from "#components/base";
   import { tick } from "svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import { GripVertical, Plus, Trash2, X } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
@@ -9,7 +9,7 @@
     newAutoRuleId, codecBucket, audioCodecBucket, defaultValueFor, defaultAutoRules,
     shadowedBy, sameRules, moveRule,
     type AutoPresetRule, type AutoCondition, type AutoRuleKind,
-  } from "$lib/stores/encoding/autoPreset";
+  } from "#lib/stores/encoding/autoPreset";
 
   let rules = $derived(encoder.autoPresetRules);
   let presets = $derived(encoder.allEncodePresets());
@@ -256,7 +256,6 @@
   .lead { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h-sm); flex-shrink: 0; }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext2); border-radius: var(--r-ctl); }
   .grip:hover { color: var(--color-text); }
-  .grip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .rank { width: 12px; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   .body { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -265,7 +264,7 @@
   .word { min-width: 12px; font-size: var(--fs-xs); color: var(--color-subtext2); }
   .target { display: flex; align-items: center; gap: 6px; flex: 1 1 170px; min-width: 0; }
   .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
-  .sel { min-width: 0; max-width: 100%; cursor: pointer; color-scheme: dark; text-overflow: ellipsis; }
+  .sel { min-width: 0; max-width: 100%; color-scheme: dark; text-overflow: ellipsis; }
   .sel--preset { flex: 1 1 0; }
 
   .rule-note { padding: 0 10px 7px 38px; }

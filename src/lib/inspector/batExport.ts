@@ -2,7 +2,7 @@
 // Même méthode que verifyExportSave.ts / TrackPanel (plugin-dialog + plugin-fs, déjà dans le projet,
 // aucune nouvelle commande Tauri). Séparé de commandModel.ts pour garder celui-ci pur et testable.
 
-import { appLog, appLogFail } from "$lib/stores/app/appLog";
+import { appLog, appLogFail } from "#lib/stores/app/appLog";
 
 /** Retourne true si le fichier a été écrit (false = dialogue annulé ou erreur, déjà journalisée). */
 export async function saveBatFile(content: string, defaultName: string): Promise<boolean> {

@@ -52,3 +52,17 @@ export function tabStopId(tabs: readonly TabLike[], activeId: string): string | 
   if (active && !active.disabled) return active.id;
   return tabs.find((t) => !t.disabled)?.id ?? null;
 }
+
+/**
+ * Onglets internes des fenêtres d'outils (base/TabView) : TOUS les panneaux restent montés, les inactifs sont
+ * `hidden`. Conséquence voulue : l'état local (saisies, règles dépliées) survit au changement d'onglet, et la
+ * recherche / la palette retrouvent une ligne même dans un onglet inactif.
+ * Pour révéler une ligne située dans un panneau caché, `searchHighlight.revealElement` envoie cet événement au
+ * panneau ; TabView active alors son onglet (de façon synchrone) avant le défilement.
+ */
+export const REVEAL_TAB_EVENT = "rx-reveal-tab";
+
+/** Onglet réellement affiché : `active` s'il existe, sinon le premier (valeur inconnue, liste modifiée). */
+export function resolveActiveTab(tabs: readonly { id: string }[], active: string | undefined): string {
+  return tabs.find((t) => t.id === active)?.id ?? tabs[0]?.id ?? "";
+}

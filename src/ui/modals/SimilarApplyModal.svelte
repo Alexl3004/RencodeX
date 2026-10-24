@@ -3,18 +3,18 @@
   // Rien n'est modifié avant le clic sur « Appliquer » : on voit les fichiers concernés (décochables),
   // ceux qui sont ignorés et pourquoi, et les corrections que l'application écraserait.
   // L'application est UNE entrée d'historique : Ctrl+Z (ou « Annuler » dans la notification) défait tout.
-  import type { AppFile } from "$lib/stores/types";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import type { AppFile } from "#lib/stores/types";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import {
     blockedCounts, blockedSummary, correctionLabels, hasCorrections,
     overwrittenCorrections, previewHeadline,
-  } from "$lib/stores/files/sameStructure";
-  import { filesLabel } from "$lib/stores/files/sessionHistory";
+  } from "#lib/stores/files/sameStructure";
+  import { filesLabel } from "#lib/stores/files/sessionHistory";
   import {
     CHAPTER_COPY_MODES, CHAPTER_COPY_MODE_HINTS, CHAPTER_COPY_MODE_LABELS,
     DEFAULT_CHAPTER_COPY_MODE, type ChapterCopyMode,
-  } from "$lib/stores/encoding/chapterEdits";
-  import { Button, Modal } from "$components/base";
+  } from "#lib/stores/encoding/chapterEdits";
+  import { Button, Modal } from "#components/base";
   import { CopyCheck, TriangleAlert } from "@lucide/svelte";
 
   type Props = {
@@ -242,7 +242,7 @@
 
   .box ul { margin: 3px 0 0; padding-left: 16px; line-height: 1.5; }
 
-  .opt { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .opt { display: flex; align-items: center; gap: 8px; }
 
   .opt input[type="checkbox"] { accent-color: var(--color-accent); flex-shrink: 0; }
 
@@ -270,7 +270,7 @@
   .list-tools { display: inline-flex; align-items: center; gap: 4px; color: var(--color-subtext); }
 
   .link {
-    background: none; border: none; padding: 0; cursor: pointer;
+    background: none; border: none; padding: 0;
     font: inherit; font-size: var(--fs-2xs); color: var(--color-accent);
   }
 
@@ -282,10 +282,9 @@
     list-style: none; margin: 0; padding: 0;
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     min-height: 60px; overflow: auto; flex: 1;
-    scrollbar-width: thin; scrollbar-color: var(--color-border) transparent;
   }
 
-  .row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; cursor: pointer; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; }
 
   .row:hover { background: var(--color-panel2); }
 
@@ -305,7 +304,6 @@
 
   .ignored { color: var(--color-subtext); }
 
-  .ignored summary { cursor: pointer; }
 
   .ign-group { display: flex; flex-direction: column; gap: 1px; margin: 4px 0 0 12px; }
 

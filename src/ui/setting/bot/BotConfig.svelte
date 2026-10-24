@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Eye, EyeOff, Plus, X, Pencil, Check } from "@lucide/svelte";
-  import { Button, Field, Note, SettingGroup, SettingRow, Switch } from "$components/base";
+  import { Button, Field, Note, SettingGroup, SettingRow, Switch } from "#components/base";
   import { Save, RefreshCw } from "@lucide/svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";

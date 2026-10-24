@@ -4,8 +4,8 @@
   Usage : <VerifySummary results={summary.files} />
 -->
 <script lang="ts">
-  import type { FileResult } from "$lib/stores/types";
-  import { summarizeVerify } from "$lib/stores/encoding/verify";
+  import type { FileResult } from "#lib/stores/types";
+  import { summarizeVerify } from "#lib/stores/encoding/verify";
 
   interface Props {
     results: readonly FileResult[];
@@ -44,9 +44,8 @@
     padding: 3px 8px; border-radius: var(--radius-full, 999px); border: 1px solid transparent;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1;
   }
-  .chip--btn { cursor: pointer; font: inherit; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1; }
+  .chip--btn {font: inherit; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1; }
   .chip--btn:hover { filter: brightness(1.25); }
-  .chip--btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .chip--ok      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 11%, transparent); border-color: color-mix(in srgb, var(--color-success) 25%, transparent); }
   .chip--warning { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
   .chip--failed  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 11%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 25%, transparent); }

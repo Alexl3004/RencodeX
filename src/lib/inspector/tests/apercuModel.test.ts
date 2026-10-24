@@ -3,9 +3,9 @@ import {
   countOutcomes, deltaPercent, describeActualSize, describeSize, isRenamed, localDuplicates,
   nameIssues, outputFileName, renameRows, renameRowsToText, sortAlerts, summarizeBatch,
   type ApercuAlert,
-} from "$lib/inspector/apercuModel";
-import type { BatchEstimate } from "$lib/stores/encoding/diskSpace";
-import type { AppFile } from "$lib/stores/types";
+} from "#lib/inspector/apercuModel";
+import type { BatchEstimate } from "#lib/stores/encoding/diskSpace";
+import type { AppFile } from "#lib/stores/types";
 
 const file = (over: Partial<AppFile> = {}): AppFile => ({
   path: "D:\\Films\\Dune.2021.mkv", filename: "Dune.2021.mkv", size_mb: 2048, duration_secs: 3600, fps: 24,
