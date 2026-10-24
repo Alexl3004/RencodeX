@@ -194,6 +194,37 @@ describe("clearAll / clearSession", () => {
 
 });
 
+describe("removeFiles (suppression groupée)", () => {
+  it("retire les fichiers indiqués, nettoie les sélections et recalcule les langues", () => {
+    filesStore.files = [
+      makeFile({ path: "a", audio_langs: ["fre"] }),
+      makeFile({ path: "b", audio_langs: ["kor"] }),
+      makeFile({ path: "c", audio_langs: ["fre"] }),
+    ];
+    filesStore.setExtractSelection(["a", "b", "c"]);
+
+    filesStore.removeFiles(["b", "c", "inconnu"]);
+
+    expect(filesStore.files.map((f) => f.path)).toEqual(["a"]);
+    expect([...filesStore.selectedForExtraction]).toEqual(["a"]);
+    expect(filesStore.audioLangs.has("kor")).toBe(false);
+  });
+
+  it("vide une grosse liste (2000 fichiers) en un temps raisonnable", () => {
+    const many = Array.from({ length: 2000 }, (_, i) => makeFile({ path: `f${i}`, filename: `f${i}.mkv` }));
+    filesStore.files = many;
+    filesStore.setExtractSelection(many.map((f) => f.path));
+
+    const t0 = performance.now();
+    filesStore.removeFiles(many.map((f) => f.path));
+    const dt = performance.now() - t0;
+
+    expect(filesStore.files).toEqual([]);
+    expect(filesStore.selectedForExtraction.size).toBe(0);
+    expect(dt).toBeLessThan(500);
+  });
+});
+
 // ─── Pipeline de nommage complet ───────────────────────────────────────────────
 
 describe("refreshOutputNames — pipeline complet", () => {

@@ -413,6 +413,36 @@ function createFilesStore() {
     rebuildLangs();
   }
 
+  /**
+   * Retire plusieurs fichiers en un seul passage (O(n)) : une seule écriture par état réactif,
+   * un seul recalcul des langues et un seul message de log. Appeler `removeFile` en boucle
+   * est quadratique et fige l'interface dès quelques centaines de fichiers.
+   */
+  function removeFiles(paths: string[]) {
+    if (paths.length === 0) return;
+    const gone = new Set(paths);
+    const before = files.length;
+    files = files.filter((f) => !gone.has(f.path));
+    const removed = before - files.length;
+    if (removed === 0) return;
+
+    const prune = (set: Set<string>) => {
+      if (set.size === 0) return set;
+      let hit = false;
+      for (const p of set) if (gone.has(p)) { hit = true; break; }
+      if (!hit) return set;
+      const next = new Set<string>();
+      for (const p of set) if (!gone.has(p)) next.add(p);
+      return next;
+    };
+    selectedForExtraction = prune(selectedForExtraction);
+    selectedForEncoding   = prune(selectedForEncoding);
+    selectedForState      = prune(selectedForState);
+
+    rebuildLangs();
+    _log(removed === 1 ? "Retiré : 1 fichier" : `Retirés : ${removed} fichiers`, "info");
+  }
+
   // ─── Sélection de langues globales ───────────────────────────────────────
 
   function toggleAudioLang(lang: string) {
@@ -1056,6 +1086,7 @@ function createFilesStore() {
     addFiles,
     cancelAnalysis,
     removeFile,
+    removeFiles,
     clearAll,
     clearSession,
     takeSnapshot,

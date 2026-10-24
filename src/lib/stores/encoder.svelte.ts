@@ -376,7 +376,7 @@ function createEncoder() {
 
   function removeFiles(paths: string[]) {
     _lastDeleteId = recordHistory(`Retrait de ${filesLabel(paths.length)}`);
-    for (const p of paths) filesStore.removeFile(p);
+    filesStore.removeFiles(paths);
   }
 
   /** Retire de la liste les fichiers terminés (annulable). Renvoie le nombre de fichiers retirés. */
