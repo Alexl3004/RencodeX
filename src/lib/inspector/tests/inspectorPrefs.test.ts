@@ -47,7 +47,7 @@ describe("resolveInspectorWidth", () => {
     expect(resolveInspectorWidth({ width: null, autoOpenInfos: true }, 1150)).toBe(360);
   });
   it("réglage 600 : respecté en grand, borné en petit (sans être perdu)", () => {
-    const p = { width: 600 };
+    const p = { width: 600, autoOpenInfos: true };
     expect(resolveInspectorWidth(p, 1366)).toBe(600);
     expect(resolveInspectorWidth(p, 1100)).toBe(480);
     expect(resolveInspectorWidth(p, 1366)).toBe(600);

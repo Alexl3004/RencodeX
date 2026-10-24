@@ -61,7 +61,7 @@ describe("signatureOf", () => {
 });
 
 const mockActions = (audioOverrides: ConfigApplyActions["audioOverrides"] = {}) => ({
-  setContentKind: vi.fn(), setAnimation: vi.fn(), setFilePreset: vi.fn(),
+  setContentKind: vi.fn(), setAnimation: vi.fn(), setFilePreset: vi.fn(), setFileOutputDir: vi.fn(),
   setBatchFileLangSel: vi.fn(), setAudioOverride: vi.fn(), setSubOverride: vi.fn(),
   audioOverrides, subOverrides: {} as ConfigApplyActions["subOverrides"],
 });

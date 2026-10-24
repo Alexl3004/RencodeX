@@ -155,9 +155,9 @@ describe("rendu — copie vidéo, garde-fou, qualité, source", () => {
     expect(section(buildResultReport(file(), ctx), "quality")).toBeUndefined();
   });
   it("action sur la source : déplacée / échec", () => {
-    const moved = buildResultReport(file({ result: result({ source_action: { outcome: "moved", message: "Déplacée vers _originals", target: "D:\\_originals\\film.mkv" } }) }), ctx);
+    const moved = buildResultReport(file({ result: result({ source_action: { action: "move", outcome: "moved", message: "Déplacée vers _originals", target: "D:\\_originals\\film.mkv" } }) }), ctx);
     expect(val(moved, "source", "source")).toMatchObject({ value: "Déplacée", tone: "default" });
-    const failed = buildResultReport(file({ result: result({ source_action: { outcome: "failed", message: "Accès refusé" } }) }), ctx);
+    const failed = buildResultReport(file({ result: result({ source_action: { action: "move", outcome: "failed", message: "Accès refusé" } }) }), ctx);
     expect(val(failed, "source", "source")).toMatchObject({ value: "Action impossible", tone: "danger" });
     expect(val(failed, "source", "source-msg")?.value).toBe("Accès refusé");
   });

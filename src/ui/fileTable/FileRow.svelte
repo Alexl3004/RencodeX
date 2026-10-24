@@ -498,12 +498,8 @@
   .row-selected td:first-child {
     box-shadow: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);
   }
-  .row-clickable {
-  }
   .row-clickable:hover td {
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-  }
-  .row-sel-mode {
   }
   .row-sel-mode:hover td {
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
