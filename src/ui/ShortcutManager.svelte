@@ -13,6 +13,8 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
+  import { openPresetCreator } from "#lib/stores/app/presetsCreate";
+  import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import type { InspectorTab } from "#lib/inspector/inspectorModel";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -187,6 +189,14 @@
     "open-help":      () => openWindowFor("open-help"),
     "goto-settings":  () => openWindowFor("goto-settings"),
     "goto-logs":      () => openWindowFor("goto-logs"),
+    "open-auto-assign": () => openWindowFor("open-auto-assign"),
+    "open-audio-rules": () => openWindowFor("open-audio-rules"),
+    "open-verify":    () => openWindowFor("open-verify"),
+    "create-preset":  () => {
+      // Comme l'entrée de menu : jamais pendant un encodage ; ferme l'éventuel autre outil (garde consultée).
+      if (encoder.encoding) return false;
+      void openPresetCreator(windows, requestNewPreset);
+    },
     "focus-search":   () => false, // géré en phase de capture (handleSearchKey)
     "rename-file": () => {
       window.dispatchEvent(new CustomEvent("shortcut:rename-file"));

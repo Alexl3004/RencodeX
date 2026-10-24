@@ -19,6 +19,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutForWindow } from "#lib/stores/prefs/shortcutsModel";
   import { AUTO_ASSIGN_LABEL, buildAutoAssignMenu, buildPresetMenuItems, type AssignMode } from "#lib/stores/app/presetsMenuModel";
   import { openPresetCreator, openPresetsSection } from "#lib/stores/app/presetsCreate";
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
@@ -41,6 +42,12 @@
   );
 
   const autoAssign = $derived(buildAutoAssignMenu(encoder.assignMode));
+
+  /** Indice de raccourci d'une entrée de menu qui ouvre `windowId` (ex. « Ctrl+Maj+E »), ou `undefined`. Suit les réglages utilisateur. */
+  const hintOf = (windowId: WindowId): string | undefined => {
+    const id = shortcutForWindow(windowId);
+    return (id && shortcutLabel(id)) || undefined;
+  };
 
   function trigger(id: MenuId): HTMLElement | null {
     return barEl?.querySelector<HTMLElement>(`[data-menu-trigger="${id}"]`) ?? null;
@@ -196,7 +203,7 @@
         </MenuItem>
       {/if}
       {#each topEntries(def) as entry (entry.windowId)}
-        <MenuItem onpointerenter={() => (sub = null)} onclick={() => pick(entry.windowId)}>
+        <MenuItem hint={hintOf(entry.windowId)} onpointerenter={() => (sub = null)} onclick={() => pick(entry.windowId)}>
           {entry.label}
           {#if entry.windowId === "help-about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
         </MenuItem>
@@ -211,7 +218,7 @@
             </MenuItem>
           {/each}
           <MenuSeparator />
-          <MenuItem onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
+          <MenuItem hint={shortcutLabel("open-auto-assign") ?? undefined} onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
             <span class="preset-check" aria-hidden="true"></span>
             <span class="preset-label">{autoAssign.configure?.label ?? "Configurer…"}</span>
           </MenuItem>
@@ -231,14 +238,14 @@
             </MenuItem>
           {/each}
           <MenuSeparator />
-          <MenuItem disabled={encoder.encoding} onclick={createPreset}>
+          <MenuItem disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
             <span class="preset-check" aria-hidden="true"></span>
             <Plus class="w-3.5 h-3.5 shrink-0" />
             <span class="preset-label">Créer un preset…</span>
           </MenuItem>
           <MenuSeparator />
           {#each presetsSubEntries as entry (entry.windowId)}
-            <MenuItem onclick={() => pick(entry.windowId)}>{entry.label}</MenuItem>
+            <MenuItem hint={hintOf(entry.windowId)} onclick={() => pick(entry.windowId)}>{entry.label}</MenuItem>
           {/each}
         {/if}
       {/snippet}

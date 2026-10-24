@@ -34,6 +34,9 @@ export function bindingEquals(a: Binding, b: Binding): boolean {
  */
 export const WINDOW_SHORTCUT_TARGETS = {
   "open-encoding": { id: "encoding-presets" },
+  "open-auto-assign": { id: "encoding-auto-assign" },
+  "open-audio-rules": { id: "encoding-audio" },
+  "open-verify":   { id: "encoding-verify" },
   "open-renaming": { id: "renaming-template" },
   "open-stats":    { id: "stats-encoding" },
   "open-help":     { id: "help-about" },
@@ -45,6 +48,12 @@ export type WindowShortcutId = keyof typeof WINDOW_SHORTCUT_TARGETS;
 
 export function isWindowShortcut(id: string): id is WindowShortcutId {
   return Object.prototype.hasOwnProperty.call(WINDOW_SHORTCUT_TARGETS, id);
+}
+
+/** Raccourci qui ouvre la fenêtre `windowId` (pour l'indice des menus), ou `null` s'il n'y en a pas. */
+export function shortcutForWindow(windowId: WindowId): WindowShortcutId | null {
+  const hit = (Object.entries(WINDOW_SHORTCUT_TARGETS) as [WindowShortcutId, WindowRequest][]).find(([, r]) => r.id === windowId);
+  return hit ? hit[0] : null;
 }
 
 // ── Suspension pendant qu'une fenêtre d'outil est ouverte ───────────────────
