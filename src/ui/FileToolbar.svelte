@@ -122,7 +122,7 @@
       ? encoder.selectedForEncoding.size
       : readyCount,
   );
-  let canEncode = $derived(!encoder.encoding && encodeTargetCount > 0);
+  let canEncode = $derived(!encoder.encoding && !encoder.analysis.active && encodeTargetCount > 0);
 
   // Échecs d'encodage (hors erreurs d'analyse) + fichiers ignorés car leur sortie
   // existait déjà → bouton « Réessayer ».
@@ -137,8 +137,8 @@
   let encodeDisabledReason = $derived.by(() => {
     if (encoder.encoding) return "Encodage en cours";
     const files = encoder.files;
+    if (encoder.analysis.active || files.some((f) => f.status === "analysing")) return "Analyse des fichiers en cours…";
     if (files.length === 0) return "Aucun fichier : ajoutez des fichiers ou un dossier";
-    if (files.some((f) => f.status === "analysing")) return "Analyse des fichiers en cours…";
     if (encoder.encodeSelectionMode && encoder.selectedForEncoding.size === 0 && readyCount > 0)
       return "Aucun fichier sélectionné pour l'encodage";
     if (files.every((f) => f.status === "done")) return "Tous les fichiers sont déjà encodés";

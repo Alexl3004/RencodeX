@@ -20,6 +20,7 @@
   import FileTableHeader from "#components/fileTable/FileTableHeader.svelte";
   import FileRow from "#components/fileTable/FileRow.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
+  import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import { onMount, onDestroy } from "svelte";
   import { X, Search, ListChecks, Upload, ListFilter, Check } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
@@ -984,6 +985,11 @@
       {/if}
     </div>
 
+  <!-- Analyse d'un nouveau lot alors que la liste contient déjà des fichiers : bandeau + progression. -->
+  {#if encoder.analysis.active && encoder.files.length > 0}
+    <AnalysisState variant="banner" done={encoder.analysis.done} total={encoder.analysis.total} oncancel={() => encoder.cancelAnalysis()} />
+  {/if}
+
   <!-- Table -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -992,7 +998,11 @@
       inspector.setFocusedPath(null);
     }}>
     {#if encoder.files.length === 0}
-      <EmptyState variant="empty" />
+      {#if encoder.analysis.active}
+        <AnalysisState variant="full" done={encoder.analysis.done} total={encoder.analysis.total} oncancel={() => encoder.cancelAnalysis()} />
+      {:else}
+        <EmptyState variant="empty" />
+      {/if}
     {:else if filteredFiles.length === 0}
       <EmptyState variant="no-results" activeFilters={activeFilterLabels} onClearFilters={clearFilters} />
     {:else}

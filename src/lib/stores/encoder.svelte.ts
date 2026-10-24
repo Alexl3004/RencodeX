@@ -306,7 +306,7 @@ function createEncoder() {
   let _lastDeleteId: number | null = null;
 
   const canRecord = () =>
-    !encodingStore.encoding && !extraction.running && isHistoryIdle(filesStore.files.map((f) => f.status));
+    !encodingStore.encoding && !extraction.running && !filesStore.analysis.active && isHistoryIdle(filesStore.files.map((f) => f.status));
 
   /**
    * Empile l'état actuel AVANT une modification. Plusieurs appels dans le même tour (ex. une action
@@ -443,6 +443,9 @@ function createEncoder() {
 
     // Fichiers
     get files()      { return filesStore.files; },
+    /** Analyse d'un lot en cours (`done` / `total`) : la liste n'est mise à jour qu'à la fin. */
+    get analysis()   { return filesStore.analysis; },
+    cancelAnalysis:            () => filesStore.cancelAnalysis(),
     get audioLangs() { return filesStore.audioLangs; },
     get subLangs()   { return filesStore.subLangs; },
     get selAudio()   { return filesStore.selAudio; },

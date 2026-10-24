@@ -214,133 +214,190 @@ function createFilesStore() {
 
   const MAX_CONCURRENT_ANALYSIS = analysisConcurrency();
 
+  // ─── Analyse par lot ──────────────────────────────────────────────────────
+  // Les fichiers ajoutés ne sont PAS insérés dans la liste au fil de l'eau : leurs analyses
+  // s'accumulent en mémoire, et le lot entier est ajouté d'un seul coup quand tout est prêt.
+  // Avant, chaque résultat réécrivait `files` (donc re-tri, re-filtre, titres, langues…) :
+  // sur un gros lot, le tableau bougeait en permanence et l'interface saccadait.
+  // Pendant l'analyse, le tableau affiche une animation (cf. `analysis`, exposé plus bas).
+  let analysisTotal = $state(0);
+  let analysisDone  = $state(0);
+  // Chemins en cours d'analyse (anti-doublon si on dépose deux fois les mêmes fichiers).
+  const analysisPaths = new Set<string>();
+  // Incrémenté quand la liste est vidée : les lots en cours sont alors abandonnés.
+  let analysisEpoch = 0;
+
+  type AnalysisOutcome =
+    | { ok: true; analysis: FileAnalysis; cleaned: CleanedName }
+    | { ok: false };
+
+  /** Construit la ligne « prête » d'un fichier analysé (nom de sortie, préréglage auto, HDR…). */
+  function _buildAnalysedFile(path: string, analysis: FileAnalysis, cleaned: CleanedName): AppFile {
+    // Si cleaned.hdr est vide (nom de fichier sans tag HDR) mais analysis.hdr_format
+    // est rempli (vraies métadonnées ffprobe), on utilise la valeur ffprobe.
+    const hdrTag = analysis.hdr_format || cleaned.hdr || "";
+    const cleanedWithHdr = { ...cleaned, hdr: hdrTag };
+
+    // Règles automatiques : préréglage attribué d'après la source (résolution, codec).
+    // Le type de contenu (film / série / animé) fait aussi partie des critères : il vient
+    // de l'analyse + du nom nettoyé.
+    const contentKind = detectProfileKey({
+      audio_langs:   analysis.audio_langs,
+      filename:      analysis.filename,
+      path,
+      duration_secs: analysis.duration_secs,
+      cleaned:       cleanedWithHdr,
+    });
+    const autoPresetId = prefs.autoPresetFor(analysis.streams, contentKind);
+    // Pas de `hdrFormat` ici (le HDR vient de `cleanedWithHdr`) et les langues cochées
+    // sont les globales (aucune sélection par fichier à ce stade).
+    const outName = computeFileOutputName(prefs, {
+      cleaned:         cleanedWithHdr,
+      streams:         analysis.streams,
+      presetId:        autoPresetId ?? undefined,
+      selAudio:        getSelAudio(),
+      selSubs:         getSelSubs(),
+      audioOverrides:  audioOverrides[path],
+      subOverrides:    subOverrides[path],
+      regionOverrides: regionOverrides[path],
+    });
+
+    return {
+      ...analysis,
+      path,
+      status: "ready",
+      output_name: outName,
+      output_ext: ".mkv",
+      cleaned: cleanedWithHdr,
+      sub_extract_status: "none",
+      hdr_format:      hdrTag,
+      color_primaries: analysis.color_primaries,
+      color_transfer:  analysis.color_transfer,
+      color_space:     analysis.color_space,
+      external_subs: [],
+      ...(autoPresetId ? { preset_id: autoPresetId, preset_auto: true } : {}),
+    };
+  }
+
+  /** Ligne affichée pour un fichier dont l'analyse a échoué. */
+  function _buildFailedFile(path: string): AppFile {
+    return {
+      path,
+      filename: baseName(path),
+      size_mb: 0,
+      duration_secs: 0,
+      fps: 25,
+      audio_langs: [],
+      sub_langs: [],
+      streams: [],
+      status: "error",
+      output_name: baseName(path).replace(/\.[^.]+$/, ""),
+      output_ext: ".mkv",
+      sub_extract_status: "none",
+      external_subs: [],
+    };
+  }
+
+  /** Abandonne toutes les analyses en cours : le lot n'est pas ajouté, aucun nouvel ffprobe n'est lancé. */
+  function _abortAnalysis() {
+    analysisEpoch++;
+    analysisPaths.clear();
+    analysisTotal = 0;
+    analysisDone  = 0;
+  }
+
+  /** Annule l'analyse en cours (bouton « Annuler » du tableau). Les fichiers du lot ne sont pas ajoutés. */
+  function cancelAnalysis() {
+    if (analysisTotal === 0) return;
+    const left = analysisTotal - analysisDone;
+    _abortAnalysis();
+    _log(`Analyse annulée (${left} fichier${left > 1 ? "s" : ""} non analysé${left > 1 ? "s" : ""}) — aucun fichier du lot ajouté`, "warn");
+  }
+
   async function addFiles(paths: string[]) {
     const ignored = paths.filter((p) => !/\.(mp4|mkv|avi|mov|flv)$/i.test(p));
     ignored.forEach((p) => {
       _log(`Ignoré : ${baseName(p)} (format non supporté)`, "warn");
     });
-    const valid = paths.filter(
-      (p) =>
-        /\.(mp4|mkv|avi|mov|flv)$/i.test(p) && !files.find((f) => f.path === p),
-    );
+    const known = new Set(files.map((f) => f.path));
+    const valid = [
+      ...new Set(
+        paths.filter(
+          (p) => /\.(mp4|mkv|avi|mov|flv)$/i.test(p) && !known.has(p) && !analysisPaths.has(p),
+        ),
+      ),
+    ];
     if (valid.length === 0) return;
     if (valid.length === 1)
       _log(`Ajout : ${baseName(valid[0])}`, "info");
     else
       _log(`Ajout de ${valid.length} fichiers…`, "info");
 
-    // Ajouter tous les placeholders d'un coup
-    for (const path of valid) {
-      const placeholder: AppFile = {
-        path,
-        filename: baseName(path),
-        size_mb: 0,
-        duration_secs: 0,
-        fps: 25,
-        audio_langs: [],
-        sub_langs: [],
-        streams: [],
-        status: "analysing",
-        output_name: baseName(path).replace(/\.[^.]+$/, ""),
-        output_ext: ".mkv",
-        sub_extract_status: "none",
-        external_subs: [],
-      };
-      files = [...files, placeholder];
-    }
+    const epoch = analysisEpoch;
+    valid.forEach((p) => analysisPaths.add(p));
+    analysisTotal += valid.length;
+
+    const outcomes = new Map<string, AnalysisOutcome>();
 
     // Analyser tous les fichiers, avec au plus MAX_CONCURRENT_ANALYSIS
     // analyses ffprobe en vol simultanément (voir runWithConcurrency).
+    // Aucune écriture dans `files` ici : on ne fait que remplir `outcomes`.
     await runWithConcurrency(valid, MAX_CONCURRENT_ANALYSIS, async (path) => {
-        const name = baseName(path);
-        try {
-          const analysis = await invoke<FileAnalysis>("analyze_file", { path });
-          const idx = files.findIndex((f) => f.path === path);
-          if (idx < 0) return;
+      // Analyse annulée (ou liste vidée) : on ne lance plus de nouveau ffprobe pour ce lot.
+      if (epoch !== analysisEpoch) return;
+      const name = baseName(path);
+      try {
+        const analysis = await invoke<FileAnalysis>("analyze_file", { path });
+        const cleaned = await invoke<CleanedName>("clean_filename", {
+          raw: analysis.filename,
+          audioLangs: analysis.audio_langs,
+          subLangs: analysis.sub_langs,
+        });
+        outcomes.set(path, { ok: true, analysis, cleaned });
 
-          const cleaned = await invoke<CleanedName>("clean_filename", {
-            raw: analysis.filename,
-            audioLangs: analysis.audio_langs,
-            subLangs: analysis.sub_langs,
-          });
-
-          // Si cleaned.hdr est vide (nom de fichier sans tag HDR) mais analysis.hdr_format
-          // est rempli (vraies métadonnées ffprobe), on utilise la valeur ffprobe.
-          const hdrTag = analysis.hdr_format || cleaned.hdr || "";
-          const cleanedWithHdr = { ...cleaned, hdr: hdrTag };
-
-          // Règles automatiques : préréglage attribué d'après la source (résolution, codec).
-          // Jamais appliqué si le fichier en a déjà un (choix manuel / session restaurée).
-          // Le type de contenu (film / série / animé) fait aussi partie des critères : il vient
-          // de l'analyse + du nom nettoyé, ou de la correction manuelle déjà posée sur le fichier.
-          const contentKind = detectProfileKey({
-            audio_langs:           analysis.audio_langs,
-            filename:              analysis.filename,
-            path:                  files[idx].path,
-            duration_secs:         analysis.duration_secs,
-            cleaned:               cleanedWithHdr,
-            content_kind_override: files[idx].content_kind_override,
-            animation_override:    files[idx].animation_override,
-          });
-          const autoPresetId = files[idx].preset_id ? null : prefs.autoPresetFor(analysis.streams, contentKind);
-          // Comme avant : pas de `hdrFormat` ici (le HDR vient de `cleanedWithHdr`) et les
-          // langues cochées sont les globales (aucune sélection par fichier à ce stade).
-          const outName = computeFileOutputName(prefs, {
-            cleaned:         cleanedWithHdr,
-            streams:         analysis.streams,
-            presetId:        autoPresetId ?? files[idx].preset_id,
-            selAudio:        getSelAudio(),
-            selSubs:         getSelSubs(),
-            audioOverrides:  audioOverrides[path],
-            subOverrides:    subOverrides[path],
-            regionOverrides: regionOverrides[path],
-          });
-
-          const updated: AppFile = {
-            ...files[idx],
-            ...analysis,
-            status: "ready",
-            output_name: outName,
-            output_ext: ".mkv",
-            cleaned: cleanedWithHdr,
-            sub_extract_status: "none",
-            hdr_format:      hdrTag,
-            color_primaries: analysis.color_primaries,
-            color_transfer:  analysis.color_transfer,
-            color_space:     analysis.color_space,
-            // Préserver les external_subs déjà associées (si l'utilisateur les
-            // a ajoutées pendant l'analyse, ce qui est rare mais possible)
-            external_subs: files[idx].external_subs ?? [],
-            ...(autoPresetId ? { preset_id: autoPresetId, preset_auto: true } : {}),
-          };
-          files = files.map((f, i) => (i === idx ? updated : f));
-
-          const mergedAudio = sortedLangs([...new Set([...audioLangs, ...analysis.audio_langs])], prefs.langOrder);
-          const mergedSubs  = sortedLangs([...new Set([...subLangs,   ...analysis.sub_langs])],   prefs.langOrder);
-          audioLangs = new Set(mergedAudio);
-          subLangs   = new Set(mergedSubs);
-
-          const dur   = formatDuration(analysis.duration_secs);
-          const size  = formatMb(analysis.size_mb);
-          const audio = analysis.audio_langs.map((l) => l.toUpperCase()).join("+") || "—";
-          const subs  = analysis.sub_langs.map((l) => l.toUpperCase()).join("+") || "aucun";
+        const dur   = formatDuration(analysis.duration_secs);
+        const size  = formatMb(analysis.size_mb);
+        const audio = analysis.audio_langs.map((l) => l.toUpperCase()).join("+") || "—";
+        const subs  = analysis.sub_langs.map((l) => l.toUpperCase()).join("+") || "aucun";
+        _log(
+          `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
+          "info",
+        );
+        const audioMatch = analysis.audio_langs.some((l) => getSelAudio().has(l));
+        if (!audioMatch)
           _log(
-            `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
-            "info",
+            `  ⚠ Aucune piste audio sélectionnée présente dans ${name} — toutes les pistes seront conservées`,
+            "warn",
           );
-          const audioMatch = analysis.audio_langs.some((l) => getSelAudio().has(l));
-          if (!audioMatch)
-            _log(
-              `  ⚠ Aucune piste audio sélectionnée présente dans ${name} — toutes les pistes seront conservées`,
-              "warn",
-            );
-        } catch (e) {
-          const idx = files.findIndex((f) => f.path === path);
-          if (idx >= 0)
-            files = files.map((f, i) => (i === idx ? { ...f, status: "error" } : f));
-          _log(`Erreur analyse : ${name} — ${e}`, "error");
-        }
+      } catch (e) {
+        outcomes.set(path, { ok: false });
+        _log(`Erreur analyse : ${name} — ${e}`, "error");
+      } finally {
+        if (epoch === analysisEpoch) analysisDone++;
+      }
     });
+
+    // La liste a été vidée pendant l'analyse : ce lot n'a plus de raison d'être ajouté.
+    if (epoch !== analysisEpoch) return;
+
+    // Ajout du lot en une seule écriture, dans l'ordre demandé (pas dans l'ordre d'arrivée).
+    const present = new Set(files.map((f) => f.path));
+    const added: AppFile[] = [];
+    for (const path of valid) {
+      if (present.has(path)) continue;
+      const out = outcomes.get(path);
+      if (!out) continue;
+      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path));
+    }
+
+    valid.forEach((p) => analysisPaths.delete(p));
+    files = [...files, ...added];
+    rebuildLangs();
+    // Plus aucun lot en cours : on remet les compteurs à zéro (l'animation disparaît).
+    if (analysisPaths.size === 0) {
+      analysisTotal = 0;
+      analysisDone  = 0;
+    }
   }
 
   // ─── Suppression ─────────────────────────────────────────────────────────
@@ -896,6 +953,7 @@ function createFilesStore() {
   // ─── Reset ────────────────────────────────────────────────────────────────
 
   function _resetState() {
+    _abortAnalysis();
     files                 = [];
     audioLangs            = new Set();
     subLangs              = new Set();
@@ -969,6 +1027,8 @@ function createFilesStore() {
   return {
     get files()      { return files; },
     set files(v)     { files = v; },  // accès écriture pour encoding.store
+    /** Analyse en cours : le lot n'apparaît dans la liste qu'une fois entièrement analysé. */
+    get analysis()   { return { active: analysisTotal > 0, done: analysisDone, total: analysisTotal }; },
     get audioLangs() { return audioLangs; },
     get subLangs()   { return subLangs; },
     get selAudio()   { return getSelAudio(); },
@@ -994,6 +1054,7 @@ function createFilesStore() {
     startAutoSave,
     flushSession,
     addFiles,
+    cancelAnalysis,
     removeFile,
     clearAll,
     clearSession,
