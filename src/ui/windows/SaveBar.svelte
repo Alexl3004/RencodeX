@@ -5,8 +5,8 @@
 -->
 <script lang="ts">
   import { Check } from "@lucide/svelte";
-  import Loader from "$components/Loader.svelte";
-  import { settingsConfig as cfg } from "$lib/stores/app/settingsConfig.svelte";
+  import Loader from "#components/Loader.svelte";
+  import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 </script>
 
 <button

@@ -12,7 +12,7 @@
 // `table: true` la ligne retirée s'efface donc sur place ; les lignes suivantes glissent ensuite
 // vers le haut (animation « remain »). `add: false` : les lignes apparaissent sans animation d'entrée.
 import autoAnimate, { type AutoAnimationPlugin } from "@formkit/auto-animate";
-import { appearance } from "$lib/stores/appearance/appearance.svelte";
+import { appearance } from "#lib/stores/appearance/appearance.svelte";
 
 export interface ListAnimateOptions {
   /** Liste de lignes `<tr>` : retrait sans passage en position absolue, réglage « Tableau de fichiers ». */

@@ -3,7 +3,7 @@
   // Entrée / perte de focus = valider, Échap = annuler. `onsave` reçoit le timecode saisi en secondes
   // (la validation métier — voisins, durée du fichier — reste côté appelant).
   import { tick } from "svelte";
-  import { formatTimecode, formatTimecodeMs, parseTimecode } from "$lib/stores/encoding/chapterEdits";
+  import { formatTimecode, formatTimecodeMs, parseTimecode } from "#lib/stores/encoding/chapterEdits";
 
   type Props = {
     /** Début actuel en secondes. */

@@ -4,8 +4,8 @@
 // `chapterLabel`) : ce module ne fait que les mettre en forme et les agréger. Aucune dépendance
 // Svelte / Tauri / store. Le mono (ChapitreTab, B3) garde ses éditeurs inline et n'en dépend pas.
 
-import type { ChapterInfo } from "$lib/stores/types";
-import { chapterLabel, formatTimecode } from "$lib/stores/encoding/chapterEdits";
+import type { ChapterInfo } from "#lib/stores/types";
+import { chapterLabel, formatTimecode } from "#lib/stores/encoding/chapterEdits";
 
 export interface FormattedChapter {
   /** « 01 », « 02 »… */

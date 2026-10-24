@@ -1,4 +1,4 @@
-// Composants de base. Usage : import { Button, Badge } from "$components/base";
+// Composants de base. Usage : import { Button, Badge } from "#components/base";
 export { default as Button } from "./Button.svelte";
 export { default as Badge } from "./Badge.svelte";
 export { default as Field } from "./Field.svelte";

@@ -6,11 +6,11 @@ import {
   sourceContext,
   trackWarningMessages,
   type TrackEnv,
-} from "$lib/inspector/pistesContext";
-import { computeDelta } from "$lib/inspector/trackDelta";
-import { aggregateTracks, deriveTracksForFile, trackWarningCount } from "$lib/inspector/tracksModel";
-import { EMPTY_TRACK_EDITS } from "$lib/stores/encoding/trackEdits";
-import type { AppFile } from "$lib/stores/types";
+} from "#lib/inspector/pistesContext";
+import { computeDelta } from "#lib/inspector/trackDelta";
+import { aggregateTracks, deriveTracksForFile, trackWarningCount } from "#lib/inspector/tracksModel";
+import { EMPTY_TRACK_EDITS } from "#lib/stores/encoding/trackEdits";
+import type { AppFile } from "#lib/stores/types";
 import { EXTRAS, SETTINGS, STREAMS, ctxOf, withEdits } from "./tracksFixtures";
 
 const file = { path: "a.mkv", streams: STREAMS, stream_extras: EXTRAS, external_subs: [{ language: "eng" }] } as unknown as AppFile;

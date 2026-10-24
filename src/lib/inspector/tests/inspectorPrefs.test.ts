@@ -3,7 +3,7 @@ import {
   INSPECTOR_PREFS_KEY, INSPECTOR_MIN_WIDTH, INSPECTOR_MAX_WIDTH, INSPECTOR_NARROW_MIN_WIDTH, INSPECTOR_NARROW_MAX_WIDTH,
   defaultInspectorPrefs, defaultInspectorWidth, inspectorWidthBounds, clampInspectorWidth,
   resolveInspectorWidth, sanitizeInspectorPrefs, loadInspectorPrefs, saveInspectorPrefs,
-} from "$lib/inspector/inspectorPrefs";
+} from "#lib/inspector/inspectorPrefs";
 
 const memory = (initial?: string) => {
   let v = initial ?? null;

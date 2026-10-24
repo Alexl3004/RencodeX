@@ -1,37 +1,37 @@
 <script lang="ts">
-  import { Badge } from "$components/base";
-  import Num from "$components/Num.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import type { AppFile } from "$lib/stores/types";
-  import { formatDuration } from "$lib/stores/naming";
-  import { formatSize, formatTime } from "$lib/utils";
-  import { effectiveLangs, activeLangs } from "$lib/fileTable/langs";
-  import { columnsStore } from "$lib/fileTable/columns.store.svelte";
-  import type { ColumnId } from "$lib/fileTable/columns";
+  import { Badge } from "#components/base";
+  import Num from "#components/Num.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import type { AppFile } from "#lib/stores/types";
+  import { formatDuration } from "#lib/stores/naming";
+  import { formatSize, formatTime } from "#lib/utils";
+  import { effectiveLangs, activeLangs } from "#lib/fileTable/langs";
+  import { columnsStore } from "#lib/fileTable/columns.store.svelte";
+  import type { ColumnId } from "#lib/fileTable/columns";
   import {
     COLUMN_ALIGN, codecShortLabel, mediaKindBadge, pickStatusSignal, signalReplacesStatusText,
     langChips, langChipCapacity, type StatusSignalKind,
-  } from "$lib/fileTable/rowSignals";
+  } from "#lib/fileTable/rowSignals";
   import {
     getStatusLabel,
     getStatusTone,
     getCopyWarning,
     getCodecBadge,
     getSubExtractStatus,
-  } from "$lib/fileTable/statusView";
-  import { detectProfileKey } from "$lib/stores/encoding/contentProfiles";
-  import { summarizeFailure } from "$lib/stores/encoding/errorExplain";
-  import { filePresetCell } from "$lib/stores/encoding/filePreset";
-  import { formatQualityScoreExact } from "$lib/stores/encoding/qualityMetric";
+  } from "#lib/fileTable/statusView";
+  import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
+  import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
   import StatusPill from "./StatusPill.svelte";
-  import VerifyBadge from "$components/verify/VerifyBadge.svelte";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import { sizeDeltaText, sizeGuardTooltip } from "$lib/stores/encoding/sizeGuard";
+  import VerifyBadge from "#components/verify/VerifyBadge.svelte";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
-  import { fileEditParts, fileEditTitle } from "$lib/stores/encoding/fileEdits";
+  import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
   import { AlertTriangle, CircleCheck, CircleX, ShieldX, SlidersHorizontal, Gauge, Languages } from "@lucide/svelte";
-  import { isStateSelectable } from "$lib/fileTable/selection";
+  import { isStateSelectable } from "#lib/fileTable/selection";
   import { dotPulse } from "ldrs";
   dotPulse.register();
 

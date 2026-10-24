@@ -1,16 +1,16 @@
 <script lang="ts">
-  import Loader from "$components/Loader.svelte";
-  import ShortcutKbd from "$components/ShortcutKbd.svelte";
-  import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
-  import { presetCodecBadge } from "$lib/stores/encoding/filePreset";
-  import { presetDetailRows } from "$lib/stores/encoding/presetCompare";
-  import { computeCrfRange, describeCrfValues, formatCrfSegment } from "$lib/fileTable/presetInfo";
-  import PresetInfoSegment from "$components/toolbar/PresetInfoSegment.svelte";
-  import type { EncodePreset } from "$lib/stores/types";
-  import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
-  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { audioSummary, videoSummary } from "$lib/stores/encoding/progressView";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import Loader from "#components/Loader.svelte";
+  import ShortcutKbd from "#components/ShortcutKbd.svelte";
+  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
+  import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
+  import { presetDetailRows } from "#lib/stores/encoding/presetCompare";
+  import { computeCrfRange, describeCrfValues, formatCrfSegment } from "#lib/fileTable/presetInfo";
+  import PresetInfoSegment from "#components/toolbar/PresetInfoSegment.svelte";
+  import type { EncodePreset } from "#lib/stores/types";
+  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { audioSummary, videoSummary } from "#lib/stores/encoding/progressView";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";

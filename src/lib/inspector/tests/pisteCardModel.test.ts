@@ -9,9 +9,9 @@ import {
   langOptions,
   showEditors,
   warningTip,
-} from "$lib/inspector/pisteCardModel";
-import { computeDelta } from "$lib/inspector/trackDelta";
-import { deriveTrackViews, deriveTracksForFile, type TrackView } from "$lib/inspector/tracksModel";
+} from "#lib/inspector/pisteCardModel";
+import { computeDelta } from "#lib/inspector/trackDelta";
+import { deriveTrackViews, deriveTracksForFile, type TrackView } from "#lib/inspector/tracksModel";
 import { ctxOf, withEdits } from "./tracksFixtures";
 
 const viewsOf = (over = {}): TrackView[] => {

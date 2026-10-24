@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { Note, SettingGroup, SettingRow, Switch } from "$components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { Note, SettingGroup, SettingRow, Switch } from "#components/base";
 
   import PresetLanguages    from "./PresetLanguages.svelte";
   import PresetDefaultSubs  from "./PresetDefaultSubs.svelte";

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { inspectorEmpty } from "$lib/inspector/emptyStates";
-import { INSPECTOR_TABS } from "$lib/inspector/inspectorModel";
-import type { AppFile } from "$lib/stores/types";
+import { inspectorEmpty } from "#lib/inspector/emptyStates";
+import { INSPECTOR_TABS } from "#lib/inspector/inspectorModel";
+import type { AppFile } from "#lib/stores/types";
 
 const f = (status: string, streams = 1): AppFile => ({ status, streams: Array.from({ length: streams }, (_, i) => ({ index: i })) }) as unknown as AppFile;
 

@@ -1,10 +1,10 @@
 // ghostParity.test.ts — le fantôme (aucune cible) reprend les libellés de la vue réelle de chaque onglet.
 // Modèles : constantes partagées. Composants Svelte : test sur la source (pas de rendu DOM dans ce projet).
 import { describe, it, expect } from "vitest";
-import { INFO_GHOST_LABELS, INFO_ROW_LABELS, INFO_KIND_LABEL, INFO_PRESET_LABEL, formatFileInfo } from "$lib/inspector/infosModel";
-import { COMMAND_SECTION_TITLES, commandSections } from "$lib/inspector/commandModel";
-import { RECAP_GHOST_LABELS, profileRecap } from "$lib/stores/encoding/profileRecap";
-import type { AppFile } from "$lib/stores/types";
+import { INFO_GHOST_LABELS, INFO_ROW_LABELS, INFO_KIND_LABEL, INFO_PRESET_LABEL, formatFileInfo } from "#lib/inspector/infosModel";
+import { COMMAND_SECTION_TITLES, commandSections } from "#lib/inspector/commandModel";
+import { RECAP_GHOST_LABELS, profileRecap } from "#lib/stores/encoding/profileRecap";
+import type { AppFile } from "#lib/stores/types";
 
 const raw = import.meta.glob<string>("/src/ui/inspector/*.svelte", { query: "?raw", import: "default", eager: true });
 const src = (name: string): string => {

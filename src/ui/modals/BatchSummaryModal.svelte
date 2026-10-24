@@ -7,19 +7,19 @@
   Un clic sur une ligne qui a un rapport ouvre le rapport de vérification détaillé.
 -->
 <script lang="ts">
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { isRetryable } from "$lib/stores/encoding/encoding.store.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import { buildBatchSummary, type BatchRowKind } from "$lib/stores/encoding/batchSummary";
-  import { outputName } from "$lib/stores/encoding/progressView";
-  import { formatSize, formatTime } from "$lib/utils";
-  import { Button, Modal } from "$components/base";
-  import { listAnimate } from "$lib/actions/listAnimate";
-  import Num from "$components/Num.svelte";
-  import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "$lib/stores/encoding/verifyExport";
-  import { saveVerifyExport } from "$lib/stores/encoding/verifyExportSave";
-  import type { FileResult } from "$lib/stores/types";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { buildBatchSummary, type BatchRowKind } from "#lib/stores/encoding/batchSummary";
+  import { outputName } from "#lib/stores/encoding/progressView";
+  import { formatSize, formatTime } from "#lib/utils";
+  import { Button, Modal } from "#components/base";
+  import { listAnimate } from "#lib/actions/listAnimate";
+  import Num from "#components/Num.svelte";
+  import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "#lib/stores/encoding/verifyExport";
+  import { saveVerifyExport } from "#lib/stores/encoding/verifyExportSave";
+  import type { FileResult } from "#lib/stores/types";
   import { ListChecks, RotateCcw, Eraser, Download } from "@lucide/svelte";
 
   type Props = { onclose: () => void };

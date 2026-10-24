@@ -7,8 +7,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { RefreshCw, AlertTriangle, ChevronDown } from "@lucide/svelte";
-  import { about } from "$lib/stores/app/about.svelte";
-  import { changelog, type ReleaseNotes } from "$lib/stores/app/changelog.svelte";
+  import { about } from "#lib/stores/app/about.svelte";
+  import { changelog, type ReleaseNotes } from "#lib/stores/app/changelog.svelte";
   import { marked } from "marked";
   import DOMPurify from "dompurify";
 

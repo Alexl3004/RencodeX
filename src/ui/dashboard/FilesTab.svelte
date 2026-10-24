@@ -4,7 +4,7 @@
   taille, durée, temps d'encodage, CRF, preset, mode vidéo.
 -->
 <script lang="ts">
-  import { Button, Field, Segmented, SettingGroup } from "$components/base";
+  import { Button, Field, Segmented, SettingGroup } from "#components/base";
   import DashPage from "./parts/DashPage.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import StatCard from "./parts/StatCard.svelte";
@@ -19,7 +19,7 @@
     ListPlus,
     Check,
   } from "@lucide/svelte";
-  import { formatSize } from "$lib/utils";
+  import { formatSize } from "#lib/utils";
   import {
     groupBySettings,
     summarize,
@@ -34,9 +34,9 @@
     buildSubline,
     type EncodedFileRow,
     type ModeFilter,
-  } from "$lib/stores/files/encodedFiles";
+  } from "#lib/stores/files/encodedFiles";
 
-  import { sublineFields } from "$lib/stores/app/sublineFields.store.svelte";
+  import { sublineFields } from "#lib/stores/app/sublineFields.store.svelte";
   let { loaded, rows }: { loaded: boolean; rows: EncodedFileRow[] } = $props();
 
   // ── Agrégats ────────────────────────────────────────────────────────────

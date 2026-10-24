@@ -1,10 +1,10 @@
 <script lang="ts">
   // ResetPanel.svelte — remise à zéro d'une ou plusieurs parties de l'application.
   import { RotateCcw, ChevronDown, ChevronRight } from "@lucide/svelte";
-  import { Button, SettingRow } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { RESET_SECTIONS } from "$lib/stores/prefs/resetModel";
-  import { resetSections } from "$lib/stores/prefs/resetApp";
+  import { Button, SettingRow } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { RESET_SECTIONS } from "#lib/stores/prefs/resetModel";
+  import { resetSections } from "#lib/stores/prefs/resetApp";
 
   interface Props {
     /** Appelé après une remise à zéro réussie (ex. recharger l'écran Paramètres). */

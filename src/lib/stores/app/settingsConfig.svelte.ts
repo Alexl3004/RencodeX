@@ -9,7 +9,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { downloadDir } from "@tauri-apps/api/path";
-import { encoder } from "$lib/stores/encoder.svelte";
+import { encoder } from "#lib/stores/encoder.svelte";
 
 export type FieldDef = { id: string; label: string; default?: boolean };
 

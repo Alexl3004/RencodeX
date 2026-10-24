@@ -4,10 +4,10 @@
 // sources, mêmes règles) ; l'état lu dans `encoder` arrive par `TrackEnv`, construit par PistesTab.
 // `derivePistesViews` en tire les vues « après » (état réel de la sortie) et « avant » (source brute).
 
-import type { AppFile, FileTrackEdits } from "$lib/stores/types";
-import type { EncodeSettings } from "$lib/stores/encoding/filePreset";
-import { EMPTY_TRACK_EDITS, type AttrFlag } from "$lib/stores/encoding/trackEdits";
-import { resolveAudioRules, resolveSubtitleRules } from "$lib/stores/encoding/jobBuilder";
+import type { AppFile, FileTrackEdits } from "#lib/stores/types";
+import type { EncodeSettings } from "#lib/stores/encoding/filePreset";
+import { EMPTY_TRACK_EDITS, type AttrFlag } from "#lib/stores/encoding/trackEdits";
+import { resolveAudioRules, resolveSubtitleRules } from "#lib/stores/encoding/jobBuilder";
 import {
   deriveTrackViews,
   deriveTracksForFile,
@@ -19,7 +19,7 @@ import {
 } from "./tracksModel";
 import { toggleAttrEdits, toggleDefaultEdits, toggleForcedEdits } from "./tracksEdits";
 import type { TrackFlag } from "./pisteCardModel";
-import type { StreamInfo } from "$lib/stores/types";
+import type { StreamInfo } from "#lib/stores/types";
 
 /** Ce que PistesTab lit dans `encoder` pour UN fichier. */
 export interface TrackEnv {

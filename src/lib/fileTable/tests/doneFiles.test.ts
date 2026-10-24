@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { donePaths, clearDoneMessage } from "$lib/fileTable/doneFiles";
-import { describeActiveFilters } from "$lib/fileTable/activeFilters";
+import { donePaths, clearDoneMessage } from "#lib/fileTable/doneFiles";
+import { describeActiveFilters } from "#lib/fileTable/activeFilters";
 
 const f = (path: string, status: string) => ({ path, status }) as never;
 

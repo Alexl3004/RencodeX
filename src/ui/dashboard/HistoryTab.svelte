@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Chart, Svg, Spline } from "layerchart";
-  import { formatSize } from "$lib/utils";
-  import { Badge, SettingGroup, SettingRow } from "$components/base";
+  import { formatSize } from "#lib/utils";
+  import { Badge, SettingGroup, SettingRow } from "#components/base";
   import DashPage from "./parts/DashPage.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import SortButton from "./parts/SortButton.svelte";

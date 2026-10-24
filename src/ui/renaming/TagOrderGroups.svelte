@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Badge, Button, Note, SettingGroup, SettingRow, Switch } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { TAG_LABELS } from "$lib/stores/naming";
-  import type { TagId } from "$lib/stores/types";
+  import { Badge, Button, Note, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { TAG_LABELS } from "#lib/stores/naming";
+  import type { TagId } from "#lib/stores/types";
   import {
     ArrowUp,
     ArrowDown,

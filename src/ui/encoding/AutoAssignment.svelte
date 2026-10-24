@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { Segmented, SettingGroup, SettingRow } from "$components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { Segmented, SettingGroup, SettingRow } from "#components/base";
   import AutoPresetRules from "./AutoPresetRules.svelte";
   import ContentKindProfiles from "./ContentKindProfiles.svelte";
 

@@ -1,29 +1,29 @@
 <script lang="ts">
-  import { TabView } from "$components/base";
-  import { WINDOW_TABS } from "$lib/ui/windowTabs";
-  import Loader from "$components/Loader.svelte";
+  import { TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import Loader from "#components/Loader.svelte";
   import { tick, onMount }        from "svelte";
   import { invoke }              from "@tauri-apps/api/core";
   import { save, open }          from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
   import { Download, Upload, CheckCircle, XCircle, TriangleAlert } from "@lucide/svelte";
-  import { encoder }             from "$lib/stores/encoder.svelte";
-  import { prefs }               from "$lib/stores/prefs/prefs.store.svelte";
-  import { shortcutsStore, DEFAULTS as SHORTCUT_DEFAULTS } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { theme }               from "$lib/stores/appearance/theme.svelte";
-  import { appearance }          from "$lib/stores/appearance/appearance.svelte";
-  import { extraction }          from "$lib/stores/extraction/extraction.store.svelte";
-  import { columnsStore }        from "$lib/fileTable/columns.store.svelte";
-  import { tableView }           from "$lib/fileTable/tableView.store.svelte";
-  import { sidebar }             from "$lib/stores/app/sidebar.svelte";
-  import { buildExportJson, createBackup, getBackupsDir } from "$lib/stores/prefs/backup";
-  import { takeImportHandoff } from "$lib/stores/app/importHandoff";
+  import { encoder }             from "#lib/stores/encoder.svelte";
+  import { prefs }               from "#lib/stores/prefs/prefs.store.svelte";
+  import { shortcutsStore, DEFAULTS as SHORTCUT_DEFAULTS } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { theme }               from "#lib/stores/appearance/theme.svelte";
+  import { appearance }          from "#lib/stores/appearance/appearance.svelte";
+  import { extraction }          from "#lib/stores/extraction/extraction.store.svelte";
+  import { columnsStore }        from "#lib/fileTable/columns.store.svelte";
+  import { tableView }           from "#lib/fileTable/tableView.store.svelte";
+  import { sidebar }             from "#lib/stores/app/sidebar.svelte";
+  import { buildExportJson, createBackup, getBackupsDir } from "#lib/stores/prefs/backup";
+  import { takeImportHandoff } from "#lib/stores/app/importHandoff";
   import {
     SCHEMA_VERSION, STRATEGIES,
     checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection,
     isBackendSection, filterExport,
     type ConflictStrategy, type SectionId, type SectionPreview,
-  } from "$lib/stores/prefs/configTransfer";
+  } from "#lib/stores/prefs/configTransfer";
 
   // ── Props ──────────────────────────────────────────────────────────────────
   interface Props {

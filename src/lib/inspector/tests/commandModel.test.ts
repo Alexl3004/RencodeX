@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import {
   batFilename, buildFfmpegCommand, commandsToBatch, commandsToPlainText, escapeForBat, exportAsBat,
   usableCommands, type PreviewFn,
-} from "$lib/inspector/commandModel";
-import type { AppFile } from "$lib/stores/types";
+} from "#lib/inspector/commandModel";
+import type { AppFile } from "#lib/stores/types";
 
 const f = (name: string): AppFile => ({
   path: `D:\\${name}`, filename: name, size_mb: 1, duration_secs: 1, fps: 24, audio_langs: [], sub_langs: [],
@@ -146,7 +146,7 @@ describe("batFilename", () => {
   });
 });
 
-import { commandSections, optionSection } from "$lib/inspector/commandModel";
+import { commandSections, optionSection } from "#lib/inspector/commandModel";
 
 describe("commandSections", () => {
   it("classe les options par famille, dans un ordre fixe", () => {

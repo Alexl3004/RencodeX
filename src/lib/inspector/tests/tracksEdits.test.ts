@@ -3,9 +3,9 @@ import {
   attrTargetTracks, bulkAttrEdits, bulkDefaultOffEdits, bulkDefaultOnEdits, bulkForcedEdits, bulkIncludeEdits,
   canBulkDefault, flaggableTracks, planBulkLang, planSetLang, setAudioActionEdits, setAudioCodecEdits,
   setNormalizeEdits, setTitleEdits, targetsOfKind, toggleAttrEdits, toggleDefaultEdits, toggleForcedEdits,
-} from "$lib/inspector/tracksEdits";
-import { deriveTracksForFile } from "$lib/inspector/tracksModel";
-import { includedIndexes } from "$lib/stores/encoding/trackEdits";
+} from "#lib/inspector/tracksEdits";
+import { deriveTracksForFile } from "#lib/inspector/tracksModel";
+import { includedIndexes } from "#lib/stores/encoding/trackEdits";
 import { STREAMS, ctxOf, withEdits } from "./tracksFixtures";
 
 const [, A1, A2, S1, S2] = STREAMS;

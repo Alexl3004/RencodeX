@@ -1,10 +1,10 @@
 <!-- ExtractionResult — bilan d'un lot d'extraction. -->
 <script lang="ts">
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { CircleCheck, TriangleAlert, FolderOpen, Copy, RotateCcw } from "@lucide/svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import { formatElapsed, summaryText } from "$lib/stores/extraction/extractionModel";
-  import { appLog, appLogFail } from "$lib/stores/app/appLog";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { formatElapsed, summaryText } from "#lib/stores/extraction/extractionModel";
+  import { appLog, appLogFail } from "#lib/stores/app/appLog";
 
   const s = $derived(extraction.summary);
   const okPaths = $derived((s?.results ?? []).filter((r) => r.status === "ok").map((r) => r.out_path));

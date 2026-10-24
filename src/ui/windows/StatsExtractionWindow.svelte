@@ -1,8 +1,8 @@
 <!-- StatsExtractionWindow.svelte — Statistiques › Extraction : UNE section, sans coquille de navigation. -->
 <script lang="ts">
-  import StatsFrame from "$components/dashboard/parts/StatsFrame.svelte";
-  import ExtractionTab from "$components/dashboard/ExtractionTab.svelte";
-  import { statsView as v } from "$lib/stores/app/statsView.svelte";
+  import StatsFrame from "#components/dashboard/parts/StatsFrame.svelte";
+  import ExtractionTab from "#components/dashboard/ExtractionTab.svelte";
+  import { statsView as v } from "#lib/stores/app/statsView.svelte";
 </script>
 
 <StatsFrame section="extraction" dense>

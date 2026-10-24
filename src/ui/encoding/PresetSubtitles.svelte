@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import type { SubExtractFormat, SubExtractNaming, SubExtractPathMode, SubtitleTargetCodec } from "$lib/stores/types";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import type { SubExtractFormat, SubExtractNaming, SubExtractPathMode, SubtitleTargetCodec } from "#lib/stores/types";
   import { ChevronDown, FolderOpen } from "@lucide/svelte";
 
   let subtitleCodecRules = $derived(encoder.subtitleCodecRules);

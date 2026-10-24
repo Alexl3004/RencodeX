@@ -3,7 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { encodingStore } from "$lib/stores/encoding/encoding.store.svelte";
+import { encodingStore } from "#lib/stores/encoding/encoding.store.svelte";
 import {
   LS_STATUS_KEY, LS_BOTNAME_KEY, LS_SINCE_KEY, LS_EVENT_KEY, formatUptime,
   type BotStatus, type BotAction, type BotEvent, type LogType,

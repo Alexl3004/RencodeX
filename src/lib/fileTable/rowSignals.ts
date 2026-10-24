@@ -6,10 +6,10 @@
 //  - Codec : texte court de la vidéo source (`codecShortLabel`).
 //  - Audio / Sous-titres : badge `A{n}` / `S{n}` + infobulle des langues (`trackCountBadge`).
 
-import type { AppFile, VerifyReport } from "$lib/stores/types";
-import { PROFILE_LABELS, type ProfileKey } from "$lib/stores/encoding/contentProfiles";
-import { sourceVideoInfo } from "$lib/stores/encoding/autoPreset";
-import { verifyTooltip } from "$lib/stores/encoding/verify";
+import type { AppFile, VerifyReport } from "#lib/stores/types";
+import { PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
+import { sourceVideoInfo } from "#lib/stores/encoding/autoPreset";
+import { verifyTooltip } from "#lib/stores/encoding/verify";
 import type { ColumnId } from "./columns";
 
 // ── Disposition ──────────────────────────────────────────────────────────────

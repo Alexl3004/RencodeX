@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { ColumnsStore } from "$lib/fileTable/columns.store.svelte";
-import { COLUMNS_PREFS_KEY } from "$lib/fileTable/columnsPrefs";
-import { NAME_MIN } from "$lib/fileTable/columnWidths";
+import { ColumnsStore } from "#lib/fileTable/columns.store.svelte";
+import { COLUMNS_PREFS_KEY } from "#lib/fileTable/columnsPrefs";
+import { NAME_MIN } from "#lib/fileTable/columnWidths";
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const data = { ...initial };

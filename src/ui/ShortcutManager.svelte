@@ -10,23 +10,23 @@
 -->
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { windows } from "$lib/stores/app/windows.svelte";
-  import { tour } from "$lib/stores/app/tour.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import type { InspectorTab } from "$lib/inspector/inspectorModel";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { tour } from "#lib/stores/app/tour.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import type { InspectorTab } from "#lib/inspector/inspectorModel";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
-  import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import {
     WINDOW_SHORTCUT_TARGETS, escapeTarget, pickSearchField, routeKey, runShortcut,
     type WindowShortcutId,
-  } from "$lib/stores/prefs/shortcutsModel";
-  import { isEditableTarget } from "$lib/ui/focusZones";
+  } from "#lib/stores/prefs/shortcutsModel";
+  import { isEditableTarget } from "#lib/ui/focusZones";
 
   // ─── Palette de commandes ─────────────────────────────────────────
-  import CommandPalette from "$components/CommandPalette.svelte";
+  import CommandPalette from "#components/CommandPalette.svelte";
 
   // ─── État : palette de commandes ─────────────────────────────────────────────
   let showPalette = $state(false);

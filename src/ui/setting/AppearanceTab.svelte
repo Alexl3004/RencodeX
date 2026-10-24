@@ -7,10 +7,10 @@
      Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingPage, SettingRow, TabView } from "$components/base";
-  import { WINDOW_TABS } from "$lib/ui/windowTabs";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { Button, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import ThemePicker from "./ThemePicker.svelte";
   import AppearanceSizeGroup from "./AppearanceSizeGroup.svelte";
   import AppearanceStatusGroup from "./AppearanceStatusGroup.svelte";

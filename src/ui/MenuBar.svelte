@@ -11,10 +11,10 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { Button, Menu, MenuItem } from "$components/base";
-  import { windows } from "$lib/stores/app/windows.svelte";
-  import { about } from "$lib/stores/app/about.svelte";
-  import { MENUS, type MenuId, type WindowId } from "$lib/stores/app/windowsModel";
+  import { Button, Menu, MenuItem } from "#components/base";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { about } from "#lib/stores/app/about.svelte";
+  import { MENUS, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);

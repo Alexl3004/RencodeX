@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { liveCommand, liveProgress, lockedNote } from "$lib/inspector/liveModel";
-import type { AppFile, ProgressEvent } from "$lib/stores/types";
+import { liveCommand, liveProgress, lockedNote } from "#lib/inspector/liveModel";
+import type { AppFile, ProgressEvent } from "#lib/stores/types";
 
 const file = (status: string, over: Partial<AppFile> = {}) =>
   ({ status, filename: "Dune.mkv", path: "D:\\Films\\Dune.mkv", ...over }) as unknown as AppFile;

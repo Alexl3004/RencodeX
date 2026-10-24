@@ -11,7 +11,7 @@
   import { onMount } from "svelte";
   import type { Component, Snippet } from "svelte";
   import { X } from "@lucide/svelte";
-  import { draggable, type ResizableOptions } from "$lib/actions/draggable";
+  import { draggable, type ResizableOptions } from "#lib/actions/draggable";
 
   type Size = "sm" | "md" | "lg" | "xl";
   type Tone = "default" | "success" | "danger" | "warn";

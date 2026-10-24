@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { AppFile } from "$lib/stores/types";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { explainError, summarizeFfmpegError } from "$lib/stores/encoding/errorExplain";
-  import { Button, Modal } from "$components/base";
+  import type { AppFile } from "#lib/stores/types";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { explainError, summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
+  import { Button, Modal } from "#components/base";
   import { CircleX, Copy, Check, RotateCcw } from "@lucide/svelte";
 
   type Props = {

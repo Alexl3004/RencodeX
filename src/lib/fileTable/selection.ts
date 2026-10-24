@@ -1,5 +1,5 @@
 // Logique de sélection du tableau (clic, Ctrl/Cmd, Shift+plage, flèches) — pure et testable.
-import type { AppFile } from "$lib/stores/types";
+import type { AppFile } from "#lib/stores/types";
 
 /** Chemins des fichiers « ready » entre `anchorPath` et `targetPath` (inclus), dans l'ordre affiché. */
 export function selectionRange(files: AppFile[], anchorPath: string, targetPath: string): string[] {

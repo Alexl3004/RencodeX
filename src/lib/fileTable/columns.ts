@@ -2,9 +2,9 @@
 // Source unique : libellé, tri, visibilité, largeurs (px). Logique pure, sans UI ni stockage.
 // Les largeurs calculées vivent dans `columnWidths.ts`, la persistance dans `columns.store.svelte.ts`.
 
-import type { AppFile } from "$lib/stores/types";
-import { sourceVideoInfo } from "$lib/stores/encoding/autoPreset";
-import { detectProfileKey } from "$lib/stores/encoding/contentProfiles";
+import type { AppFile } from "#lib/stores/types";
+import { sourceVideoInfo } from "#lib/stores/encoding/autoPreset";
+import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
 
 export type ColumnId = "name" | "status" | "size" | "mediaKind" | "codec" | "audio" | "subs";
 

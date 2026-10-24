@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { jumpFocusIndex, nextFocusIndex, planRangeSelect, tableKeyBlocked, type NavTarget } from "$lib/fileTable/selection";
+import { jumpFocusIndex, nextFocusIndex, planRangeSelect, tableKeyBlocked, type NavTarget } from "#lib/fileTable/selection";
 
 /** Faux élément : `closest` répond vrai si l'un des sélecteurs demandés mentionne un des tokens fournis. */
 const el = (...tokens: string[]): NavTarget => ({

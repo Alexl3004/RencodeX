@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import type {
     AttachmentsMode,
     ChaptersMode,
@@ -7,7 +7,7 @@
     MetadataMode,
     TitleMode,
     TrackTitleMode,
-  } from "$lib/stores/types";
+  } from "#lib/stores/types";
   import {
     TITLE_OPTIONS,
     ENCODER_OPTIONS,
@@ -15,9 +15,9 @@
     CHAPTERS_OPTIONS,
     METADATA_OPTIONS,
     ATTACHMENTS_OPTIONS,
-  } from "$lib/stores/encoding/outputMetadata";
+  } from "#lib/stores/encoding/outputMetadata";
   import { Check } from "@lucide/svelte";
-  import { Badge, Note, Segmented, SettingGroup, SettingRow, Switch } from "$components/base";
+  import { Badge, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
 
   let {
     includeContainer = $bindable(false),

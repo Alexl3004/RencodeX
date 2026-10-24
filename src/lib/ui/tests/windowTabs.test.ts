@@ -1,12 +1,12 @@
 // Onglets internes des fenêtres d'outils (lot « internal tabs », partie 2).
 // Les .svelte ne se chargent pas sous Vitest : on teste la logique pure (tabsModel, windowTabs) et on lit les sources en texte brut.
 import { describe, expect, it } from "vitest";
-import { resolveActiveTab } from "$lib/ui/tabsModel";
-import { DISCORD_TABS, PRESET_EDITOR_TABS, SHORTCUTS_FILTER_TAB, WINDOW_TABS, tabLabel } from "$lib/ui/windowTabs";
-import { SHORTCUT_GROUP_TAB, shortcutTabOf } from "$lib/ui/shortcutsTabs";
-import { DEFAULTS as SHORTCUT_DEFAULTS } from "$lib/stores/prefs/shortcuts.store.svelte";
-import { WINDOW_IDS } from "$lib/stores/app/windowsModel";
-import { NAV_ALLOWED } from "$lib/stores/app/navModel";
+import { resolveActiveTab } from "#lib/ui/tabsModel";
+import { DISCORD_TABS, PRESET_EDITOR_TABS, SHORTCUTS_FILTER_TAB, WINDOW_TABS, tabLabel } from "#lib/ui/windowTabs";
+import { SHORTCUT_GROUP_TAB, shortcutTabOf } from "#lib/ui/shortcutsTabs";
+import { DEFAULTS as SHORTCUT_DEFAULTS } from "#lib/stores/prefs/shortcuts.store.svelte";
+import { WINDOW_IDS } from "#lib/stores/app/windowsModel";
+import { NAV_ALLOWED } from "#lib/stores/app/navModel";
 
 const raw = import.meta.glob<string>(["/src/**/*.{ts,svelte}", "!/src/**/tests/**"], { query: "?raw", import: "default", eager: true });
 const src = (suffix: string): string => {

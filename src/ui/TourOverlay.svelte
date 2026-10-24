@@ -1,10 +1,10 @@
 <!-- TourOverlay.svelte — visite guidée : met un élément en surbrillance et affiche une bulle
      d'explication. Les étapes sont dans `tourModel.ts`, l'état dans `tour.svelte.ts`. -->
 <script lang="ts">
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { tick, untrack } from "svelte";
-  import { tour } from "$lib/stores/app/tour.svelte";
-  import { tourSelector, computePlacement, spotlightRect, type Placement, type Rect } from "$lib/stores/app/tourModel";
+  import { tour } from "#lib/stores/app/tour.svelte";
+  import { tourSelector, computePlacement, spotlightRect, type Placement, type Rect } from "#lib/stores/app/tourModel";
   import { ChevronLeft, ChevronRight, X } from "@lucide/svelte";
 
   /** Ramène l'interface sur l'Accueil, où se trouvent les éléments des premières étapes. */

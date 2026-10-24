@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { clampSplit, splitterKeyValue, splitterDragValue, SPLITTER_STEP, SPLITTER_STEP_FINE } from "$lib/ui/splitterModel";
+import { clampSplit, splitterKeyValue, splitterDragValue, SPLITTER_STEP, SPLITTER_STEP_FINE } from "#lib/ui/splitterModel";
 
 describe("clampSplit", () => {
   it("borne et arrondit", () => {

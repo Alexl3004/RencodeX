@@ -1,8 +1,8 @@
 // Libellés / tons / alertes affichés dans la colonne Statut — pur.
-import type { AppFile } from "$lib/stores/types";
-import { computeCopyAlert } from "$lib/stores/files/copyHint";
-import { isHdrToH264 } from "$lib/stores/encoding/preflight";
-import { DEFAULT_CODEC_ALERT_PREFS, type CodecAlertPrefs } from "$lib/stores/appearance/codecAlertPrefsModel";
+import type { AppFile } from "#lib/stores/types";
+import { computeCopyAlert } from "#lib/stores/files/copyHint";
+import { isHdrToH264 } from "#lib/stores/encoding/preflight";
+import { DEFAULT_CODEC_ALERT_PREFS, type CodecAlertPrefs } from "#lib/stores/appearance/codecAlertPrefsModel";
 
 export type Tone = "accent" | "success" | "danger" | "warn" | "muted";
 

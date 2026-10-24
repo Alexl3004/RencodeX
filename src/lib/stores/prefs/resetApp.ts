@@ -7,17 +7,17 @@
 //    d'encodage) : leurs valeurs d'usine complètes vivent dans les stores.
 
 import { invoke } from "@tauri-apps/api/core";
-import { encoder } from "$lib/stores/encoder.svelte";
-import { filesStore } from "$lib/stores/files/files.store.svelte";
+import { encoder } from "#lib/stores/encoder.svelte";
+import { filesStore } from "#lib/stores/files/files.store.svelte";
 import { prefs } from "./prefs.store.svelte";
 import { createBackup } from "./backup";
 import { shortcutsStore } from "./shortcuts.store.svelte";
-import { theme, DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
-import { appearance } from "$lib/stores/appearance/appearance.svelte";
-import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-import { columnsStore } from "$lib/fileTable/columns.store.svelte";
-import { tableView } from "$lib/fileTable/tableView.store.svelte";
-import { sidebar } from "$lib/stores/app/sidebar.svelte";
+import { theme, DARK_COMBOS } from "#lib/stores/appearance/theme.svelte";
+import { appearance } from "#lib/stores/appearance/appearance.svelte";
+import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+import { columnsStore } from "#lib/fileTable/columns.store.svelte";
+import { tableView } from "#lib/fileTable/tableView.store.svelte";
+import { sidebar } from "#lib/stores/app/sidebar.svelte";
 import { splitResetSelection, fullResetIds } from "./resetModel";
 
 /**

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { prefs, DEFAULT_SUB_NONE } from "$lib/stores/prefs/prefs.store.svelte";
-  import { LANG_NAMES } from "$lib/stores/naming";
-  import { Note, SettingGroup } from "$components/base";
+  import { prefs, DEFAULT_SUB_NONE } from "#lib/stores/prefs/prefs.store.svelte";
+  import { LANG_NAMES } from "#lib/stores/naming";
+  import { Note, SettingGroup } from "#components/base";
 
   let langOrder = $state<string[]>([...prefs.langOrder]);
   $effect(() => { langOrder = [...prefs.langOrder]; });

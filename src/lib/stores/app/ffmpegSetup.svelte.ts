@@ -11,7 +11,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { encoder } from "$lib/stores/encoder.svelte";
+import { encoder } from "#lib/stores/encoder.svelte";
 
 export interface FfmpegCandidate {
   path: string;

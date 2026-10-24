@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { EmptyState, Field } from "$components/base";
-  import { sidebarCollapsed } from "$lib/stores/app/sidebar.svelte";
-  import SidebarToggle from "$components/SidebarToggle.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import Num from "$components/Num.svelte";
+  import { EmptyState, Field } from "#components/base";
+  import { sidebarCollapsed } from "#lib/stores/app/sidebar.svelte";
+  import SidebarToggle from "#components/SidebarToggle.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import Num from "#components/Num.svelte";
   import { tick } from "svelte";
   import {
     Copy, CircleCheck, Trash2, X, AlertTriangle,

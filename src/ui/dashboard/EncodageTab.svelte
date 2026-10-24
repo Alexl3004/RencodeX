@@ -6,10 +6,10 @@
     Timer,
     Download,
   } from "@lucide/svelte";
-  import { formatSize } from "$lib/utils";
-  import Num from "$components/Num.svelte";
-  import { Button, SettingGroup } from "$components/base";
-  import { appLog, appLogFail } from "$lib/stores/app/appLog";
+  import { formatSize } from "#lib/utils";
+  import Num from "#components/Num.svelte";
+  import { Button, SettingGroup } from "#components/base";
+  import { appLog, appLogFail } from "#lib/stores/app/appLog";
   import { invoke } from "@tauri-apps/api/core";
   import { save } from "@tauri-apps/plugin-dialog";
   import { writeTextFile } from "@tauri-apps/plugin-fs";

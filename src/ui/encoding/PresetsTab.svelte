@@ -1,16 +1,16 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "$components/base";
-  import { WINDOW_TABS, PRESET_EDITOR_TABS } from "$lib/ui/windowTabs";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { revealElement } from "$lib/searchHighlight";
-  import { presetsEditorRequest } from "$lib/stores/app/presetsEditor.svelte";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
+  import { WINDOW_TABS, PRESET_EDITOR_TABS } from "#lib/ui/windowTabs";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { revealElement } from "#lib/searchHighlight";
+  import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
   import PresetContainer from "./PresetContainer.svelte";
   import PresetTracks from "./PresetTracks.svelte";
   import PresetSubtitles from "./PresetSubtitles.svelte";
   import PresetDefaultAudio from "./PresetDefaultAudio.svelte";
-  import { listAnimate } from "$lib/actions/listAnimate";
-  import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "$lib/stores/types";
+  import { listAnimate } from "#lib/actions/listAnimate";
+  import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "#lib/stores/types";
   import {
     Pencil,
     Trash2,
@@ -23,11 +23,11 @@
     Copy,
     GitCompareArrows, ChevronDown } from "@lucide/svelte";
   import PresetCompare from "./PresetCompare.svelte";
-  import { PRESET_ICONS, presetIconByKey } from "$lib/stores/encoding/presetIcons";
+  import { PRESET_ICONS, presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import AutoAssignment from "./AutoAssignment.svelte";
-  import { audioSummary } from "$lib/stores/encoding/presetCompare";
-  import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "$lib/stores/encoding/crfScale";
-  import { hasMetadataSettings } from "$lib/stores/encoding/outputMetadata";
+  import { audioSummary } from "#lib/stores/encoding/presetCompare";
+  import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "#lib/stores/encoding/crfScale";
+  import { hasMetadataSettings } from "#lib/stores/encoding/outputMetadata";
 
   // ── Métadonnées d'affichage des préréglages intégrés ─────────────────────
   const PRESET_META: Record<string, { desc: string; tags: string[] }> = {

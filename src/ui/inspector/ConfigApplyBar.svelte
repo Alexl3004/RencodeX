@@ -7,7 +7,7 @@
   Aucune logique métier : tout vient de configApply.ts via ConfigurationTab.
 -->
 <script lang="ts">
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
 
   interface Props {
     canApply: boolean;

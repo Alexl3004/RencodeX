@@ -3,8 +3,8 @@
   Sections : Appliqués · Ignorés (avec raison) · En échec (avec message). Lecture seule.
 -->
 <script lang="ts">
-  import { Menu } from "$components/base";
-  import { SKIP_LABELS, type ApplyResult } from "$lib/inspector/configApply";
+  import { Menu } from "#components/base";
+  import { SKIP_LABELS, type ApplyResult } from "#lib/inspector/configApply";
 
   interface Props {
     x: number;

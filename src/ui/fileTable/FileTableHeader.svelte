@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { Columns3, Check, ArrowUp, ArrowDown, RotateCcw } from "@lucide/svelte";
-  import { COLUMNS, columnDef, type ColumnId } from "$lib/fileTable/columns";
-  import type { ColumnWidths } from "$lib/fileTable/columnWidths";
-  import { columnsStore } from "$lib/fileTable/columns.store.svelte";
-  import { COLUMN_ALIGN, COLUMN_HEADER_LABEL } from "$lib/fileTable/rowSignals";
-  import type { SortKey, SortDir } from "$lib/fileTable/sortFilter";
+  import { COLUMNS, columnDef, type ColumnId } from "#lib/fileTable/columns";
+  import type { ColumnWidths } from "#lib/fileTable/columnWidths";
+  import { columnsStore } from "#lib/fileTable/columns.store.svelte";
+  import { COLUMN_ALIGN, COLUMN_HEADER_LABEL } from "#lib/fileTable/rowSignals";
+  import type { SortKey, SortDir } from "#lib/fileTable/sortFilter";
 
   type Props = {
     sortKey: SortKey | null;

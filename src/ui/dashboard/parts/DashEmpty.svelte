@@ -3,7 +3,7 @@
   `label` = titre (sinon `sub` sert de titre). `loading` : rien pendant 200 ms, puis « Chargement… ».
 -->
 <script lang="ts">
-  import { EmptyState } from "$components/base";
+  import { EmptyState } from "#components/base";
 
   interface Props {
     label?: string;

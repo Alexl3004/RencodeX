@@ -4,7 +4,7 @@
   Rôles : conteneur `tablist`, chaque onglet `tab` (aria-selected, aria-controls). Le PANNEAU
   (`role="tabpanel"`) est rendu par le parent, avec :
       id={panelDomId(idPrefix, activeId)}   aria-labelledby={tabDomId(idPrefix, activeId)}
-  (helpers dans `$lib/ui/tabsModel`). Seul le panneau actif existe dans le DOM : les `aria-controls`
+  (helpers dans `#lib/ui/tabsModel`). Seul le panneau actif existe dans le DOM : les `aria-controls`
   des onglets inactifs pointent donc vers un id absent tant qu'ils ne sont pas actifs (usage courant).
 
   Clavier : ←/→ (avec retour aux extrémités), Home / End ; l'onglet atteint est activé et focalisé.
@@ -18,7 +18,7 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { nextEnabledTab, tabDomId, panelDomId, tabStopId } from "$lib/ui/tabsModel";
+  import { nextEnabledTab, tabDomId, panelDomId, tabStopId } from "#lib/ui/tabsModel";
 
   interface TabItem {
     id: string;

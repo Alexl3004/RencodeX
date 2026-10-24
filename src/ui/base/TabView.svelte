@@ -19,7 +19,7 @@
 <script lang="ts">
   import { flushSync, type Snippet } from "svelte";
   import Tabs from "./Tabs.svelte";
-  import { REVEAL_TAB_EVENT, panelDomId, resolveActiveTab, tabDomId } from "$lib/ui/tabsModel";
+  import { REVEAL_TAB_EVENT, panelDomId, resolveActiveTab, tabDomId } from "#lib/ui/tabsModel";
 
   interface TabViewItem { id: string; label: string; content: Snippet }
   interface Props {

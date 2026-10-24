@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeLangInput, validateLang, validateName } from "$lib/inspector/tracksValidate";
+import { normalizeLangInput, validateLang, validateName } from "#lib/inspector/tracksValidate";
 
 describe("validateLang", () => {
   it("codes à 3 lettres valides", () => {

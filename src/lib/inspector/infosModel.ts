@@ -5,9 +5,9 @@
 // construit par InfosTab. Les formateurs (`formatBitrate`, `videoCodecLabel`) sont partagés avec
 // FileInfoModal, qui les importe d'ici : une seule définition.
 
-import type { AppFile } from "$lib/stores/types";
-import { formatSize } from "$lib/utils";
-import { formatDuration } from "$lib/stores/naming";
+import type { AppFile } from "#lib/stores/types";
+import { formatSize } from "#lib/utils";
+import { formatDuration } from "#lib/stores/naming";
 
 // ── Formateurs partagés (extraits de FileInfoModal) ──────────────────────────
 

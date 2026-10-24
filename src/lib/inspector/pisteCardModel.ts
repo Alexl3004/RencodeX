@@ -3,7 +3,7 @@
 // Types des callbacks de la carte + règles d'affichage (quels drapeaux, quels écarts, quel codec).
 // Aucune dépendance Svelte / Tauri / store : testable seul, comme le reste de `lib/inspector/`.
 
-import { ATTR_FLAGS } from "$lib/stores/encoding/trackEdits";
+import { ATTR_FLAGS } from "#lib/stores/encoding/trackEdits";
 import type { TrackDelta } from "./trackDelta";
 import type { TrackView } from "./tracksModel";
 

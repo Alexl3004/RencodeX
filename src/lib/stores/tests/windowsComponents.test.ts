@@ -86,7 +86,7 @@ describe("chaque WindowId correspond à exactement un wrapper", () => {
     const app = code(src("/ui/AppWindow.svelte"));
     for (const id of WRAPPED) {
       const k = wrapperOf(id);
-      expect(app, `import ${k}`).toContain(`import ${k} from "$components/windows/${k}.svelte"`);
+      expect(app, `import ${k}`).toContain(`import ${k} from "#components/windows/${k}.svelte"`);
       expect(app, `${k} dans COMPONENTS`).toMatch(new RegExp(`COMPONENTS[^=]*=\\s*\\{[^}]*\\b${k}\\b`));
     }
     expect(app).toContain("WINDOWS_CONTENT[id]");
@@ -98,7 +98,7 @@ describe("chaque wrapper rend UNE section (et rien d'autre)", () => {
     const c = code(src(`/ui/windows/${wrapperOf(id)}.svelte`));
     const expected = SECTIONS[id];
     // Imports de composants de section (encoding/, renaming/, dashboard/ hors parts/, setting/).
-    const imported = [...c.matchAll(/import (\w+) from "\$components\/((?:encoding|renaming|dashboard|setting)\/\w+)\.svelte"/g)]
+    const imported = [...c.matchAll(/import (\w+) from "#components\/((?:encoding|renaming|dashboard|setting)\/\w+)\.svelte"/g)]
       .map((m) => [m[1], m[2]] as const);
     expect(Object.fromEntries(imported), id).toEqual(expected);
     for (const name of Object.keys(expected)) expect(c, `${id} : <${name} /> rendu`).toMatch(new RegExp(`<${name}[\\s/>]`));

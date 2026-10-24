@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Num from "$components/Num.svelte";
-  import { SettingGroup } from "$components/base";
+  import Num from "#components/Num.svelte";
+  import { SettingGroup } from "#components/base";
   import { Subtitles, FileCheck2 } from "@lucide/svelte";
   import { Chart, Svg, Spline } from "layerchart";
   import DashPage from "./parts/DashPage.svelte";

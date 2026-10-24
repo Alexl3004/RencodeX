@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, TabView } from "$components/base";
-  import { WINDOW_TABS } from "$lib/ui/windowTabs";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "$lib/stores/naming";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "#lib/stores/naming";
   import type {
     TitleCaseMode,
     ResolutionCase,
@@ -14,7 +14,7 @@
     YearFormat,
     SeasonEpisodeFormat,
     EpisodeOnlyFormat,
-  } from "$lib/stores/types";
+  } from "#lib/stores/types";
   import { RotateCcw, X } from "@lucide/svelte";
 
   let {

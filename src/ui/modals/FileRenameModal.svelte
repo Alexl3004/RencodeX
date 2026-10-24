@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Button, Field, Modal } from "$components/base";
-  import Loader from "$components/Loader.svelte";
+  import { Button, Field, Modal } from "#components/base";
+  import Loader from "#components/Loader.svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { buildOutputName, computeTag, computeVideoCodecTag } from "$lib/stores/naming";
-  import type { AppFile, CleanedName } from "$lib/stores/types";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { buildOutputName, computeTag, computeVideoCodecTag } from "#lib/stores/naming";
+  import type { AppFile, CleanedName } from "#lib/stores/types";
   import { RefreshCw, CircleCheck, Pencil } from "@lucide/svelte";
 
   type Props = {
@@ -57,7 +57,7 @@
         disabledTags:    encoder.disabledTags,
         resolutionCase:  encoder.resolutionCase,
         titleCase:       encoder.titleCase,
-        codecFormat:     codecTag as import("$lib/stores/types").CodecFormat,
+        codecFormat:     codecTag as import("#lib/stores/types").CodecFormat,
         sourceCase:      encoder.sourceCase,
         yearFormat:      encoder.yearFormat,
         webSourceFormat: encoder.webSourceFormat,

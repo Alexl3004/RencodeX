@@ -5,7 +5,7 @@
   import {
     renderDiscordMarkdown, embedColorHex, previewTimeLabel, layoutFields,
     type DiscordPayload,
-  } from "$lib/stores/prefs/discordPreview";
+  } from "#lib/stores/prefs/discordPreview";
 
   type FieldDef = { id: string; label: string; default?: boolean };
 

@@ -2,9 +2,9 @@
      Les lignes qui diffèrent sont mises en évidence ; on peut masquer les identiques. -->
 <script lang="ts">
   import { ArrowLeftRight, X } from "@lucide/svelte";
-  import { Button } from "$components/base";
-  import type { EncodePreset } from "$lib/stores/types";
-  import { comparePresets } from "$lib/stores/encoding/presetCompare";
+  import { Button } from "#components/base";
+  import type { EncodePreset } from "#lib/stores/types";
+  import { comparePresets } from "#lib/stores/encoding/presetCompare";
 
   let {
     presets,

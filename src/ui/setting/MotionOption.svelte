@@ -3,7 +3,7 @@
      Générique : `value` et `onpick` portent le type de l'option (« fade », « slide »…). -->
 <script lang="ts" generics="T extends string | boolean">
   import type { Snippet } from "svelte";
-  import { SettingRow, Segmented } from "$components/base";
+  import { SettingRow, Segmented } from "#components/base";
 
   type Opt = { id: T; label: string; hint?: string };
 

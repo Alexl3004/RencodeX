@@ -7,9 +7,9 @@
   import type { Snippet } from "svelte";
   import { onMount, setContext } from "svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import { Segmented } from "$components/base";
-  import { stats } from "$lib/stores/app/stats.svelte";
-  import { CODECS, PERIODS, statsEmpty, statsView as v, type StatsSection } from "$lib/stores/app/statsView.svelte";
+  import { Segmented } from "#components/base";
+  import { stats } from "#lib/stores/app/stats.svelte";
+  import { CODECS, PERIODS, statsEmpty, statsView as v, type StatsSection } from "#lib/stores/app/statsView.svelte";
   import DashEmpty from "./DashEmpty.svelte";
   import { DENSE_KEY, type DenseCtx } from "./denseContext";
 

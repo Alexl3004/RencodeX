@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cycleIndex, isEditableTarget, nextZone } from "$lib/ui/focusZones";
+import { cycleIndex, isEditableTarget, nextZone } from "#lib/ui/focusZones";
 
 describe("focusZones", () => {
   it("F6 : table → inspecteur → barre d'outils → table", () => {

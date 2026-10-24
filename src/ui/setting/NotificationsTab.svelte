@@ -3,9 +3,9 @@
      (messages envoyés sur Discord). -->
 <script lang="ts">
   import CodecAlertSettings from "./CodecAlertSettings.svelte";
-  import { SettingGroup, SettingRow, Switch } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { SettingGroup, SettingRow, Switch } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
 </script>
 
 <section class="content-section">

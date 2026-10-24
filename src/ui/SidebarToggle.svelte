@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { PanelLeftClose, PanelLeftOpen } from "@lucide/svelte";
-  import { sidebar } from "$lib/stores/app/sidebar.svelte";
+  import { sidebar } from "#lib/stores/app/sidebar.svelte";
 </script>
 
 <button

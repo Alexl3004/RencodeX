@@ -5,7 +5,7 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { encoder } from "$lib/stores/encoder.svelte";
+import { encoder } from "#lib/stores/encoder.svelte";
 
 export const VIDEO_EXTENSIONS = ["mp4", "mkv", "avi", "mov", "flv"];
 

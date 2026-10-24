@@ -4,11 +4,11 @@
   Entrée sur un fichier = (dé)cocher toutes ses pistes.
 -->
 <script lang="ts">
-  import { Badge } from "$components/base";
+  import { Badge } from "#components/base";
   import { ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import { trackId, type PlanFile, type PlanTrack } from "$lib/stores/extraction/extraction.types";
-  import { fileName, trackBadges } from "$lib/stores/extraction/extractionModel";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { trackId, type PlanFile, type PlanTrack } from "#lib/stores/extraction/extraction.types";
+  import { fileName, trackBadges } from "#lib/stores/extraction/extractionModel";
   import { ring2 } from "ldrs";
 
   ring2.register();

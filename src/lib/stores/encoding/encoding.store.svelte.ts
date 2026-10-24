@@ -19,7 +19,7 @@ import { batchSummaryUi } from "./batchSummaryUi.svelte";
 import { inspector } from "../app/inspector.store.svelte";
 import type { AppFile, OutputExistsPolicy } from "../types";
 import { clampCrf, reencodeBlockedReason } from "./reencode";
-import { canEncodeOnly } from "$lib/fileTable/contextActions";
+import { canEncodeOnly } from "#lib/fileTable/contextActions";
 import { buildEncodeJob, newJobId } from "./jobBuilder";
 import { fileDoneLog, summarizeBatch, type FileDonePayload } from "./batchOutcome";
 import {

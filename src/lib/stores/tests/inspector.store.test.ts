@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { filesStore } from "../files/files.store.svelte";
 import { InspectorStore, inspector } from "../app/inspector.store.svelte";
-import { INSPECTOR_PREFS_KEY } from "$lib/inspector/inspectorPrefs";
+import { INSPECTOR_PREFS_KEY } from "#lib/inspector/inspectorPrefs";
 import type { AppFile } from "../types";
 
 const file = (path: string): AppFile => ({

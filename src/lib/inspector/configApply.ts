@@ -10,8 +10,8 @@
 // complet de la session (fichiers, overrides de langue, pistes…) ; l'appelant l'invoque UNE fois avant
 // `applyConfig`. Une seule entrée d'historique couvre donc tous les fichiers.
 
-import type { AppFile } from "$lib/stores/types";
-import { isProfileKey } from "$lib/stores/encoding/contentProfiles";
+import type { AppFile } from "#lib/stores/types";
+import { isProfileKey } from "#lib/stores/encoding/contentProfiles";
 import { overridesFromProfileKey } from "./profileOverrides";
 import { isUndLang, type PendingConfig } from "./configModel";
 

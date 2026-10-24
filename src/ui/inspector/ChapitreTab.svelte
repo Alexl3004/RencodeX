@@ -16,18 +16,18 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { Plus, RotateCcw, Trash2, Merge, Ellipsis, ChevronsUpDown, ChevronsDownUp } from "@lucide/svelte";
-  import { Badge, Button, Note } from "$components/base";
-  import ChapterTimeEdit from "$components/fileTable/ChapterTimeEdit.svelte";
-  import ChapterTitleEdit from "$components/fileTable/ChapterTitleEdit.svelte";
+  import { Badge, Button, Note } from "#components/base";
+  import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
+  import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
   import ChapitreGroup from "./ChapitreGroup.svelte";
-  import { aggregateChapters, chaptersSummary, formatFileChapters } from "$lib/inspector/chaptersModel";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { aggregateChapters, chaptersSummary, formatFileChapters } from "#lib/inspector/chaptersModel";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
     addChapter, chapterLabel, effectiveChapters, formatTimecodeMs, hasChapterEdits, mergeWithNext,
     removeChapter, renameChapter, shiftChapterStart,
-  } from "$lib/stores/encoding/chapterEdits";
-  import { lockedNote } from "$lib/inspector/liveModel";
+  } from "#lib/stores/encoding/chapterEdits";
+  import { lockedNote } from "#lib/inspector/liveModel";
 
   // `ghost` : aucune cible → barre « Chapitres [0] · Ajouter · Recharger · ⋯ » désactivée + une ligne « — ».
   let { ghost = false }: { ghost?: boolean } = $props();

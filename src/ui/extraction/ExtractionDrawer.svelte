@@ -6,16 +6,16 @@
   Étapes : plan (options + pistes) → progression → résultat.
 -->
 <script lang="ts">
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { slide } from "svelte/transition";
-  import { motionMs } from "$lib/motion";
+  import { motionMs } from "#lib/motion";
   import { tick } from "svelte";
   import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward } from "@lucide/svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import ExtractionOptions from "./ExtractionOptions.svelte";
   import ExtractionPlanTree from "./ExtractionPlanTree.svelte";
   import ExtractionResult from "./ExtractionResult.svelte";
-  import { fileName } from "$lib/stores/extraction/extractionModel";
+  import { fileName } from "#lib/stores/extraction/extractionModel";
 
   let panel = $state<HTMLElement | null>(null);
   let titleEl = $state<HTMLElement | null>(null);

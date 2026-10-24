@@ -5,9 +5,9 @@ import {
   aggregateAudioLangs, aggregateSubLangs, applyLangsPending, availableAudioLangs, availableSubLangs, countUndAudio,
   countUndSubs, forcedLangsText, langsSummary, rowDisplay, undCounterText, visibleLangs, withoutLangs,
   type LangsContext,
-} from "$lib/inspector/configModel";
-import type { RecapItem } from "$lib/stores/encoding/profileRecap";
-import type { AppFile } from "$lib/stores/types";
+} from "#lib/inspector/configModel";
+import type { RecapItem } from "#lib/stores/encoding/profileRecap";
+import type { AppFile } from "#lib/stores/types";
 
 const file = (over: Partial<AppFile> = {}): AppFile => ({
   path: "D:\\Films\\A.mkv", filename: "A.mkv", size_mb: 1000, duration_secs: 3600, fps: 24,

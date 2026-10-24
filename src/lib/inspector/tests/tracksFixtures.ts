@@ -1,7 +1,7 @@
 // Fixtures partagées des tests « pistes » (B2a). Pas de test ici.
-import type { FileTrackEdits, StreamExtra, StreamInfo } from "$lib/stores/types";
-import { EMPTY_TRACK_EDITS } from "$lib/stores/encoding/trackEdits";
-import type { TrackContext, TrackSettings } from "$lib/inspector/tracksModel";
+import type { FileTrackEdits, StreamExtra, StreamInfo } from "#lib/stores/types";
+import { EMPTY_TRACK_EDITS } from "#lib/stores/encoding/trackEdits";
+import type { TrackContext, TrackSettings } from "#lib/inspector/tracksModel";
 
 export const st = (index: number, codec_type: string, codec_name: string, language: string, extra: Partial<StreamInfo> = {}): StreamInfo => ({
   index, codec_type, codec_name, language, title: "", ...extra,

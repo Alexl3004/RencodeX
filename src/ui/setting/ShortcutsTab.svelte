@@ -7,11 +7,11 @@
     bindingText,
     type ShortcutId,
     type Binding,
-  } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, Field, SettingGroup, SettingRow, TabView } from "$components/base";
-  import { SHORTCUTS_FILTER_TAB, WINDOW_TABS } from "$lib/ui/windowTabs";
-  import { shortcutTabOf } from "$lib/ui/shortcutsTabs";
-  import KeyCapture from "$components/KeyCapture.svelte";
+  } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { Button, Field, SettingGroup, SettingRow, TabView } from "#components/base";
+  import { SHORTCUTS_FILTER_TAB, WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { shortcutTabOf } from "#lib/ui/shortcutsTabs";
+  import KeyCapture from "#components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
   let pendingBind = $state<Binding | null>(null);

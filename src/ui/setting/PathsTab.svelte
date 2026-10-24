@@ -1,7 +1,7 @@
 <script lang="ts">
   import { FolderInput, FolderOpen, Check, X, Star } from "@lucide/svelte";
-  import { listAnimate } from "$lib/actions/listAnimate";
-  import Num from "$components/Num.svelte";
+  import { listAnimate } from "#lib/actions/listAnimate";
+  import Num from "#components/Num.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   let {

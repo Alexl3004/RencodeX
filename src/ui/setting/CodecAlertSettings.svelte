@@ -5,12 +5,12 @@
      assainit, persiste et suit l'export / import « Thème & apparence ». -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingRow, Segmented, Switch } from "$components/base";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { Button, SettingGroup, SettingRow, Segmented, Switch } from "#components/base";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import {
     BPP_PRESETS, DEFAULT_CODEC_ALERT_PREFS, isCodecAlertOff,
     type CodecAlertRow, type CodecAlertScope,
-  } from "$lib/stores/appearance/codecAlertPrefsModel";
+  } from "#lib/stores/appearance/codecAlertPrefsModel";
 
   const prefs = $derived(appearance.codecAlert);
   const off = $derived(isCodecAlertOff(prefs));

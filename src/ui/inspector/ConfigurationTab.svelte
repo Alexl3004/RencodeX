@@ -17,26 +17,26 @@
   Le brouillon `pending` est local, perdu quand la sélection change (signature des cibles) ou en retour mono.
   C4c-1/2 : le bouton « Appliquer à la sélection » (ConfigApplyBar) est le SEUL point d'écriture ; il applique
   Type, Préréglage, Langues et assignation UND. Une seule entrée d'historique
-  (`encoder.recordHistory`) pour tout le lot. Logique : $lib/inspector/configApply.
-  Logique pure : $lib/inspector/configModel.
+  (`encoder.recordHistory`) pour tout le lot. Logique : #lib/inspector/configApply.
+  Logique pure : #lib/inspector/configModel.
 -->
 <script lang="ts">
-  import { Badge, Button, Menu, Note, Segmented } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
-  import { overridesFromProfileKey, profileSelectOptions } from "$lib/inspector/profileOverrides";
+  import { Badge, Button, Menu, Note, Segmented } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+  import { overridesFromProfileKey, profileSelectOptions } from "#lib/inspector/profileOverrides";
   
-  import { presetLabel } from "$lib/stores/encoding/progressView";
-  import { profileRecap, RECAP_GHOST_LABELS } from "$lib/stores/encoding/profileRecap";
-  import type { AppFile } from "$lib/stores/types";
+  import { presetLabel } from "#lib/stores/encoding/progressView";
+  import { profileRecap, RECAP_GHOST_LABELS } from "#lib/stores/encoding/profileRecap";
+  import type { AppFile } from "#lib/stores/types";
   import {
     aggregateAudioLangs, aggregateOutputDirs, aggregatePresets, aggregateSubLangs, aggregateTypes, applyLangsPending, applyPendingToRecap,
     availableAudioLangs, availableSubLangs, countUndAudio, countUndSubs, formatDistinct, hasPending, isAnalysed,
     lockedSummary, lockedText, rowDisplay, targetsSignature, withoutLangs,
     type LangsContext, type PendingConfig, type PreviewDeps, type TypeChoice,
-  } from "$lib/inspector/configModel";
+  } from "#lib/inspector/configModel";
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
   import ConfigSection from "./ConfigSection.svelte";
@@ -46,13 +46,13 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { tick, onDestroy } from "svelte";
   import { slide } from "svelte/transition";
-  import { motionMs } from "$lib/motion";
-  import { appliedFields, applyConfig, canApply as checkCanApply, signatureOf, type ApplyResult } from "$lib/inspector/configApply";
-  import { lockedNote } from "$lib/inspector/liveModel";
-  import { filesLabel } from "$lib/stores/files/sessionHistory";
-  import { cleanDir, effectiveOutputDir } from "$lib/stores/files/outputDir";
-  import { LANG_NAMES } from "$lib/stores/naming";
-  import { ASSIGNABLE_LANGS } from "$components/menus/fileContext/contextHelpers";
+  import { motionMs } from "#lib/motion";
+  import { appliedFields, applyConfig, canApply as checkCanApply, signatureOf, type ApplyResult } from "#lib/inspector/configApply";
+  import { lockedNote } from "#lib/inspector/liveModel";
+  import { filesLabel } from "#lib/stores/files/sessionHistory";
+  import { cleanDir, effectiveOutputDir } from "#lib/stores/files/outputDir";
+  import { LANG_NAMES } from "#lib/stores/naming";
+  import { ASSIGNABLE_LANGS } from "#components/menus/fileContext/contextHelpers";
 
   // `ghost` : aucune cible → mêmes sections que la vue mono, contrôles désactivés, valeurs « — ».
   // Rien n'est éditable : aucune écriture possible vers des fichiers (le panneau est de plus `inert`).

@@ -8,29 +8,29 @@
   Mise en page adaptée aux petites fenêtres (container queries sur la largeur du panneau).
 -->
 <script lang="ts">
-  import { Button, Field, Modal } from "$components/base";
+  import { Button, Field, Modal } from "#components/base";
   import { invoke } from "@tauri-apps/api/core";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
   import {
     VERIFY_CHECK_LABEL, VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL,
     countChecks, filesWithReport, formatVerifyReport, groupVerifyChecks, verifyHeadline,
     type VerifyFilter,
-  } from "$lib/stores/encoding/verify";
-  import { formatQualityScoreExact } from "$lib/stores/encoding/qualityMetric";
-  import { sizeDeltaText } from "$lib/stores/encoding/sizeGuard";
+  } from "#lib/stores/encoding/verify";
+  import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
+  import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
   import {
     canApplySourceLater, isSourceGone, laterConfirmText, moveDirLabel, sourceLaterBlockedReason,
     type LaterSourceAction,
-  } from "$lib/stores/encoding/sourceAction";
-  import { applySourceActionLater } from "$lib/stores/encoding/sourceActionLater";
+  } from "#lib/stores/encoding/sourceAction";
+  import { applySourceActionLater } from "#lib/stores/encoding/sourceActionLater";
   import {
     CRF_MAX, CRF_MIN, REENCODE_REASON_LABEL, canMoveCrf, clampCrf, crfShift, reencodeAdvice,
     reencodeBlockedReason, suggestCrf,
-  } from "$lib/stores/encoding/reencode";
-  import { presetSummary } from "$lib/stores/encoding/filePreset";
-  import { formatSize } from "$lib/utils";
-  import { destinationOf } from "$lib/inspector/resultReportModel";
+  } from "#lib/stores/encoding/reencode";
+  import { presetSummary } from "#lib/stores/encoding/filePreset";
+  import { formatSize } from "#lib/utils";
+  import { destinationOf } from "#lib/inspector/resultReportModel";
   import {
     ShieldCheck, ShieldAlert, ShieldX, Copy, Check, FolderOpen, FolderInput, Trash2, ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal,
   } from "@lucide/svelte";

@@ -2,12 +2,12 @@
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
   import { FolderOpen, RotateCcw, Trash2, Save, CheckCircle, XCircle } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, SettingGroup, SettingRow, Switch } from "$components/base";
+  import { Badge, Button, EmptyState, SettingGroup, SettingRow, Switch } from "#components/base";
   import {
     createBackup, getBackupsDir, getBackupSettings, setBackupSettings, listBackups, runAutoBackup,
     DEFAULT_BACKUP_SETTINGS,
     type BackupInfo, type BackupReason, type BackupSettings,
-  } from "$lib/stores/prefs/backup";
+  } from "#lib/stores/prefs/backup";
 
   interface Props {
     /** Reçoit le JSON d'une sauvegarde : le parent ouvre l'aperçu d'import habituel. */

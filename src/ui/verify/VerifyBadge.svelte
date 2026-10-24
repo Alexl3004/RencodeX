@@ -4,9 +4,9 @@
   Usage dans la table : <VerifyBadge report={file.result?.verify} compact />
 -->
 <script lang="ts">
-  import { Badge } from "$components/base";
-  import type { VerifyReport } from "$lib/stores/types";
-  import { VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, verifyTooltip } from "$lib/stores/encoding/verify";
+  import { Badge } from "#components/base";
+  import type { VerifyReport } from "#lib/stores/types";
+  import { VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, verifyTooltip } from "#lib/stores/encoding/verify";
 
   interface Props {
     report?: VerifyReport | null;

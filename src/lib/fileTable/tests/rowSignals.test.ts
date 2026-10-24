@@ -4,8 +4,8 @@ import {
   signalReplacesStatusText, trackCountBadge, langChips, langChipCapacity, type StatusSignalInput,
 } from "../rowSignals";
 import { COLUMNS, columnDef } from "../columns";
-import { PROFILE_KEYS } from "$lib/stores/encoding/contentProfiles";
-import type { AppFile, VerifyReport } from "$lib/stores/types";
+import { PROFILE_KEYS } from "#lib/stores/encoding/contentProfiles";
+import type { AppFile, VerifyReport } from "#lib/stores/types";
 
 const verify = (status: "ok" | "warning" | "failed", qualityStatus?: "ok" | "warning" | "failed"): VerifyReport => ({
   status,

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { applyFilterAndSort, defaultSort, emptyFilter, filterTracks, sortTracks } from "$lib/inspector/tracksFilters";
-import { deriveTrackViews, deriveTracksForFile, type TrackView } from "$lib/inspector/tracksModel";
+import { applyFilterAndSort, defaultSort, emptyFilter, filterTracks, sortTracks } from "#lib/inspector/tracksFilters";
+import { deriveTrackViews, deriveTracksForFile, type TrackView } from "#lib/inspector/tracksModel";
 import { ctxOf, withEdits } from "./tracksFixtures";
 
 // Fixture : 0 vidéo und · 1 audio jpn · 2 audio fre · 3 sous-titre fre · 4 sous-titre eng.

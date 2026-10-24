@@ -10,13 +10,13 @@
 -->
 <script lang="ts">
   import { ChevronDown, Pencil } from "@lucide/svelte";
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { slide } from "svelte/transition";
-  import { motionMs } from "$lib/motion";
+  import { motionMs } from "#lib/motion";
   import PisteTable from "./PisteTable.svelte";
-  import type { PisteCardMode } from "$lib/inspector/pisteCardModel";
-  import type { TrackView } from "$lib/inspector/tracksModel";
-  import type { AppFile } from "$lib/stores/types";
+  import type { PisteCardMode } from "#lib/inspector/pisteCardModel";
+  import type { TrackView } from "#lib/inspector/tracksModel";
+  import type { AppFile } from "#lib/stores/types";
 
   type Props = {
     file: AppFile;

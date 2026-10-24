@@ -3,8 +3,8 @@
      « Couleurs d'état » (settingsIndex.ts) : ne pas le renommer sans mettre l'index à jour. -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingRow } from "$components/base";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { Button, SettingGroup, SettingRow } from "#components/base";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
 
   const STATUS = [
     { key: "success", label: "Succès" },

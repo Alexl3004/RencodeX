@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Badge, Button, Field, SettingGroup } from "$components/base";
-  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-  import { LANG_NAMES } from "$lib/stores/naming";
+  import { Badge, Button, Field, SettingGroup } from "#components/base";
+  import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { LANG_NAMES } from "#lib/stores/naming";
   import { Check, Search, Subtitles, Volume2, X } from "@lucide/svelte";
 
   let langOrder        = $derived(prefs.langOrder as string[]);

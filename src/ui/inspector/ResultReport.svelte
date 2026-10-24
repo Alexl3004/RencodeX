@@ -10,16 +10,16 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { Check, Copy, FolderOpen, RotateCcw, SlidersHorizontal } from "@lucide/svelte";
-  import { Badge, Button, SettingGroup, SettingRow } from "$components/base";
-  import VerifyBadge from "$components/verify/VerifyBadge.svelte";
-  import QualityBadge from "$components/verify/QualityBadge.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import { filePresetCell, presetCodecBadge } from "$lib/stores/encoding/filePreset";
-  import { presetLabel } from "$lib/stores/encoding/progressView";
-  import { codecShortLabel } from "$lib/fileTable/rowSignals";
-  import type { AppFile } from "$lib/stores/types";
-  import { buildResultReport, reportActions, type ReportContext, type ReportTone } from "$lib/inspector/resultReportModel";
+  import { Badge, Button, SettingGroup, SettingRow } from "#components/base";
+  import VerifyBadge from "#components/verify/VerifyBadge.svelte";
+  import QualityBadge from "#components/verify/QualityBadge.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { filePresetCell, presetCodecBadge } from "#lib/stores/encoding/filePreset";
+  import { presetLabel } from "#lib/stores/encoding/progressView";
+  import { codecShortLabel } from "#lib/fileTable/rowSignals";
+  import type { AppFile } from "#lib/stores/types";
+  import { buildResultReport, reportActions, type ReportContext, type ReportTone } from "#lib/inspector/resultReportModel";
 
   let { file }: { file: AppFile } = $props();
 

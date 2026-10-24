@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { AppFile } from "$lib/stores/types";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { Button, Modal } from "$components/base";
+  import type { AppFile } from "#lib/stores/types";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { Button, Modal } from "#components/base";
   import { onMount } from "svelte";
   import {
     Terminal,

@@ -4,8 +4,8 @@
   Usage : <VerifySummary results={summary.files} />
 -->
 <script lang="ts">
-  import type { FileResult } from "$lib/stores/types";
-  import { summarizeVerify } from "$lib/stores/encoding/verify";
+  import type { FileResult } from "#lib/stores/types";
+  import { summarizeVerify } from "#lib/stores/encoding/verify";
 
   interface Props {
     results: readonly FileResult[];

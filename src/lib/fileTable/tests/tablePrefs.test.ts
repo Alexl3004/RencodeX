@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { defaultTablePrefs, sanitizeTablePrefs } from "$lib/fileTable/tablePrefs";
+import { defaultTablePrefs, sanitizeTablePrefs } from "#lib/fileTable/tablePrefs";
 
 describe("tablePrefs (tri seul)", () => {
   it("accepte les nouvelles clés de tri", () => {

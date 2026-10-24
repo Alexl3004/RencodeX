@@ -5,7 +5,7 @@
   ne repose jamais sur la couleur seule. Infobulle (GlobalTooltip, via `title`) : nom complet si `label`.
 -->
 <script lang="ts">
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
 
   interface Props {
     code: string;

@@ -4,10 +4,10 @@
   réglages que Encodage › Préréglages d'encodage › Sous-titres.
 -->
 <script lang="ts">
-  import { Field } from "$components/base";
+  import { Field } from "#components/base";
   import { FolderOpen } from "@lucide/svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import type { ExistsPolicy } from "$lib/stores/extraction/extraction.types";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import type { ExistsPolicy } from "#lib/stores/extraction/extraction.types";
 
   let { disabled = false }: { disabled?: boolean } = $props();
 

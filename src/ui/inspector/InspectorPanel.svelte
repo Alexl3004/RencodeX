@@ -8,18 +8,18 @@
   Sans cible : les 6 onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
   vraie structure, valeurs « — », contrôles désactivés) dans un conteneur `inert` + `aria-hidden`.
   Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Commande, Aperçu (B1), Chapitre et Configuration
-  (B3 ; mono et multi, C). États vides (E1) : voir $lib/inspector/emptyStates.
+  (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
-  import { Badge, EmptyState, Tabs } from "$components/base";
-  import { inspectorEmpty } from "$lib/inspector/emptyStates";
-  import { cycleIndex } from "$lib/ui/focusZones";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
+  import { Badge, EmptyState, Tabs } from "#components/base";
+  import { inspectorEmpty } from "#lib/inspector/emptyStates";
+  import { cycleIndex } from "#lib/ui/focusZones";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
     INSPECTOR_TABS, INSPECTOR_TAB_LABELS, isInspectorTab, type InspectorTab,
-  } from "$lib/inspector/inspectorModel";
-  import { panelDomId, tabDomId } from "$lib/ui/tabsModel";
+  } from "#lib/inspector/inspectorModel";
+  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
   import ChapitreTab from "./ChapitreTab.svelte";

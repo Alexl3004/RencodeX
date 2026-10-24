@@ -4,12 +4,12 @@
   quelque chose à signaler. (Ex-parties de FilesSummary, qui vivait au-dessus du tableau.)
 -->
 <script lang="ts">
-  import TasksPopover from "$components/TasksPopover.svelte";
-  import PreflightPopover from "$components/PreflightPopover.svelte";
-  import { collectPreflight } from "$lib/stores/encoding/preflightCheck";
-  import { attentionCount, needsAttention, type PreflightReport } from "$lib/stores/encoding/preflight";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
+  import TasksPopover from "#components/TasksPopover.svelte";
+  import PreflightPopover from "#components/PreflightPopover.svelte";
+  import { collectPreflight } from "#lib/stores/encoding/preflightCheck";
+  import { attentionCount, needsAttention, type PreflightReport } from "#lib/stores/encoding/preflight";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { useRunningTasks } from "#lib/stores/encoding/useRunningTasks.svelte";
   import { Loader, TriangleAlert } from "@lucide/svelte";
 
   const running = useRunningTasks();

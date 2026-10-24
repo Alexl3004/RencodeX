@@ -177,7 +177,7 @@ RencodeX/
 │       └── migrations/m20240101_000001_init.sql
 ├── src/
 │   ├── routes/                   # +layout.svelte/.ts · +page.svelte (shell : Accueil + fenêtres d'outils, barre de menus)
-│   ├── ui/                       # Composants (alias $components)
+│   ├── ui/                       # Composants (import #components)
 │   │   ├── TopBar · FileToolbar · FileTable · ProgressStrip · FilesSummary · OutputDirPicker
 │   │   ├── ShortcutManager · KeyCapture · ShortcutKbd · SidebarToggle (Logs uniquement)
 │   │   ├── windows/   un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody · SaveBar

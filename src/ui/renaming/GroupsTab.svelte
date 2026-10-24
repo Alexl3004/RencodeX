@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Note, SettingGroup, SettingPage, TabView } from "$components/base";
-  import { WINDOW_TABS } from "$lib/ui/windowTabs";
+  import { Button, Note, SettingGroup, SettingPage, TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import { onMount } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,

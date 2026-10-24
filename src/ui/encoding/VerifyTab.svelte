@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "$components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
   import { tick } from "svelte";
-  import { WINDOW_TABS } from "$lib/ui/windowTabs";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { parseTolerance, VERIFY_OVERRIDE_VALUES, VERIFY_OVERRIDE_LABEL } from "$lib/stores/encoding/verify";
-  import type { VerifyCheckId, VerifyCheckOverride } from "$lib/stores/types";
-  import { SIZE_GUARD_OPTIONS } from "$lib/stores/encoding/sizeGuard";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { parseTolerance, VERIFY_OVERRIDE_VALUES, VERIFY_OVERRIDE_LABEL } from "#lib/stores/encoding/verify";
+  import type { VerifyCheckId, VerifyCheckOverride } from "#lib/stores/types";
+  import { SIZE_GUARD_OPTIONS } from "#lib/stores/encoding/sizeGuard";
   import {
     SOURCE_ACTION_OPTIONS, DEFAULT_SOURCE_MOVE_DIR, isSourceActionEffective,
-  } from "$lib/stores/encoding/sourceAction";
+  } from "#lib/stores/encoding/sourceAction";
   import {
     QUALITY_OPTIONS, QUALITY_COST_WARNING, QUALITY_THRESHOLD_OPTIONS,
     defaultQualityThreshold, parseQualityThreshold,
-  } from "$lib/stores/encoding/qualityMetric";
+  } from "#lib/stores/encoding/qualityMetric";
   import { FolderOpen } from "@lucide/svelte";
 
   let enabled = $derived(encoder.verifyEnabled);

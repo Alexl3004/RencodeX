@@ -4,9 +4,9 @@
   En cours = spinner, en pause = glyphe Pause neutre. Nom conservé pour ne pas toucher les appelants.
 -->
 <script lang="ts">
-  import { Badge } from "$components/base";
+  import { Badge } from "#components/base";
   import type { Snippet } from "svelte";
-  import type { Tone } from "$lib/fileTable/statusView";
+  import type { Tone } from "#lib/fileTable/statusView";
   import { Pause, CircleCheck, CircleX, TriangleAlert, Circle } from "@lucide/svelte";
   import { lineSpinner, ring2 } from "ldrs";
   lineSpinner.register();

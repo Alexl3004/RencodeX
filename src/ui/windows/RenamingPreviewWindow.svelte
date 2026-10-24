@@ -1,9 +1,9 @@
 <!-- RenamingPreviewWindow.svelte — Nommage › Aperçu des noms générés : UNE section, sans coquille de navigation. -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
-  import PreviewTab from "$components/renaming/PreviewTab.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { previewName } from "$lib/renamingPreview";
+  import PreviewTab from "#components/renaming/PreviewTab.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { previewName } from "#lib/renamingPreview";
 
   let previewSeries = $derived(previewName("series"));
   let previewMovie = $derived(previewName("movie"));

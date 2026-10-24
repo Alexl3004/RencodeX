@@ -2,7 +2,7 @@
 // Nommage › Aperçu des noms générés. Déplacé tel quel de l'ancienne page `RenamingSettings.svelte` (coquille supprimée au 2/3).
 // Lire dans un `$derived` : `encoder.getDisplayName` lit les réglages réactifs.
 
-import { encoder } from "$lib/stores/encoder.svelte";
+import { encoder } from "#lib/stores/encoder.svelte";
 
 export function previewName(mode: "series" | "movie" = "series"): string {
   if (mode === "movie") {

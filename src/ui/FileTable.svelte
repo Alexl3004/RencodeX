@@ -1,25 +1,25 @@
 <script lang="ts">
-  import { Field } from "$components/base";
-  import { listAnimate } from "$lib/actions/listAnimate";
-  import { tableView } from "$lib/fileTable/tableView.store.svelte";
-  import { saveTablePrefs } from "$lib/fileTable/tablePrefs";
-  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
-  import { type AppFile } from "$lib/stores/types";
-  import FileRenameModal from "$components/modals/FileRenameModal.svelte";
-  import FileInfoModal from "$components/modals/FileInfoModal.svelte";
-  import FileFfmpegModal from "$components/modals/FileFfmpegModal.svelte";
-  import FileErrorModal from "$components/modals/FileErrorModal.svelte";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import { chapterActions, type ChapterAction } from "$lib/fileTable/chapterActions.svelte";
-  import ExternalSubModal from "$components/modals/ExternalSubModal.svelte";
-  import FileContextMenu from "$components/menus/FileContextMenu.svelte";
-  import SimilarApplyModal from "$components/modals/SimilarApplyModal.svelte";
-  import FileTableHeader from "$components/fileTable/FileTableHeader.svelte";
-  import FileRow from "$components/fileTable/FileRow.svelte";
-  import EmptyState from "$components/fileTable/EmptyState.svelte";
+  import { Field } from "#components/base";
+  import { listAnimate } from "#lib/actions/listAnimate";
+  import { tableView } from "#lib/fileTable/tableView.store.svelte";
+  import { saveTablePrefs } from "#lib/fileTable/tablePrefs";
+  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
+  import { type AppFile } from "#lib/stores/types";
+  import FileRenameModal from "#components/modals/FileRenameModal.svelte";
+  import FileInfoModal from "#components/modals/FileInfoModal.svelte";
+  import FileFfmpegModal from "#components/modals/FileFfmpegModal.svelte";
+  import FileErrorModal from "#components/modals/FileErrorModal.svelte";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
+  import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
+  import FileContextMenu from "#components/menus/FileContextMenu.svelte";
+  import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
+  import FileTableHeader from "#components/fileTable/FileTableHeader.svelte";
+  import FileRow from "#components/fileTable/FileRow.svelte";
+  import EmptyState from "#components/fileTable/EmptyState.svelte";
   import { onMount, onDestroy } from "svelte";
   import { X, Search, ListChecks, Upload, ListFilter, Check } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
@@ -27,22 +27,22 @@
     nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
     computeFacets, FACET_ALL, PRESET_GLOBAL,
     type SortKey, type StatusFilter,
-  } from "$lib/fileTable/sortFilter";
-  import { CODEC_LABELS, RESOLUTION_LABELS } from "$lib/stores/encoding/autoPreset";
-  import { filePresetCell } from "$lib/stores/encoding/filePreset";
-  import { describeActiveFilters } from "$lib/fileTable/activeFilters";
-  import { presetLabel as globalPresetLabel } from "$lib/stores/encoding/progressView";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable } from "$lib/fileTable/selection";
-  import { batchOf, fileStateActions, stateActionOfShortcut } from "$lib/fileTable/contextActions";
-  import { runStateAction, isRunnable } from "$lib/fileTable/stateRunner";
-  import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { COLUMN_IDS } from "$lib/fileTable/columns";
-  import { columnsStore, FILLER_PX } from "$lib/fileTable/columns.store.svelte";
-  import { moveTarget, type MoveWhere } from "$lib/fileTable/queueOrder";
-  import { RowDragController } from "$lib/fileTable/rowDrag.svelte";
-  import { startFileDropListener } from "$lib/fileTable/fileDrop";
-  import { scrollBehavior } from "$lib/motion";
+  } from "#lib/fileTable/sortFilter";
+  import { CODEC_LABELS, RESOLUTION_LABELS } from "#lib/stores/encoding/autoPreset";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { describeActiveFilters } from "#lib/fileTable/activeFilters";
+  import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable } from "#lib/fileTable/selection";
+  import { batchOf, fileStateActions, stateActionOfShortcut } from "#lib/fileTable/contextActions";
+  import { runStateAction, isRunnable } from "#lib/fileTable/stateRunner";
+  import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { COLUMN_IDS } from "#lib/fileTable/columns";
+  import { columnsStore, FILLER_PX } from "#lib/fileTable/columns.store.svelte";
+  import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
+  import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
+  import { startFileDropListener } from "#lib/fileTable/fileDrop";
+  import { scrollBehavior } from "#lib/motion";
 
   // ── Filtre / tri / colonnes ───────────────────────────────────────────────
   // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
@@ -604,7 +604,7 @@
   });
 
   // ── Dépôt de fichiers depuis l'OS ─────────────────────────────────────────
-  // Listener Tauri unique : voir $lib/fileTable/fileDrop.ts. Ici on ne gère que
+  // Listener Tauri unique : voir #lib/fileTable/fileDrop.ts. Ici on ne gère que
   // l'état visuel (overlay) piloté par les events DOM du conteneur.
   let isDragOver = $state(false);
   let dragEnterCount = 0; // compteur pour ignorer les events des enfants

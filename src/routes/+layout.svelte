@@ -1,11 +1,11 @@
 <script lang="ts">
   import "../app.css";
   import { onMount } from "svelte";
-  import { theme } from "$lib/stores/appearance/theme.svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { installNativeGuard } from "$lib/nativeGuard";
-  import GlobalContextMenu from "$components/menus/GlobalContextMenu.svelte";
-  import GlobalTooltip from "$components/GlobalTooltip.svelte";
+  import { theme } from "#lib/stores/appearance/theme.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { installNativeGuard } from "#lib/nativeGuard";
+  import GlobalContextMenu from "#components/menus/GlobalContextMenu.svelte";
+  import GlobalTooltip from "#components/GlobalTooltip.svelte";
 
   let { children } = $props();
 

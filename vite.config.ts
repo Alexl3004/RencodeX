@@ -17,11 +17,7 @@ export default defineConfig({
       dynamicCompileOptions({ filename }: { filename: string }) {
         if (filename.replace(/\\/g, '/').includes('/node_modules/@number-flow/')) return { runes: false };
       },
-      adapter: adapter(),
-      alias: {
-        $components: 'src/ui',
-        $lib: 'src/lib'
-      }
+      adapter: adapter()
     })
   ],
   server: {

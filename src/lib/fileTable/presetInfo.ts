@@ -7,8 +7,8 @@
 // Le CRF affiché est celui du préréglage résolu, tel qu'enregistré : `crfScale` (bandes de qualité par codec)
 // n'entre PAS dans le calcul.
 
-import { presetCodecBadge } from "$lib/stores/encoding/filePreset";
-import type { EncodeSettings } from "$lib/stores/encoding/filePreset";
+import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
+import type { EncodeSettings } from "#lib/stores/encoding/filePreset";
 
 export type AssignMode = "none" | "profiles" | "rules";
 export type VideoInfo = Pick<EncodeSettings, "videoMode" | "videoCodec" | "crf">;

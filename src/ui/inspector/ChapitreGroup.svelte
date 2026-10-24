@@ -8,11 +8,11 @@
 -->
 <script lang="ts">
   import { ChevronDown, Pencil } from "@lucide/svelte";
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { slide } from "svelte/transition";
-  import { motionMs } from "$lib/motion";
-  import { chapterCountText, type FormattedChapter } from "$lib/inspector/chaptersModel";
-  import type { AppFile } from "$lib/stores/types";
+  import { motionMs } from "#lib/motion";
+  import { chapterCountText, type FormattedChapter } from "#lib/inspector/chaptersModel";
+  import type { AppFile } from "#lib/stores/types";
 
   type Props = {
     file: AppFile;

@@ -7,17 +7,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { Tabs } from "$components/base";
-  import { DISCORD_TABS } from "$lib/ui/windowTabs";
-  import { panelDomId, tabDomId } from "$lib/ui/tabsModel";
+  import { Tabs } from "#components/base";
+  import { DISCORD_TABS } from "#lib/ui/windowTabs";
+  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import WindowBody from "./WindowBody.svelte";
   import SaveBar from "./SaveBar.svelte";
-  import BotTab from "$components/setting/BotTab.svelte";
-  import DiscordTab from "$components/setting/DiscordTab.svelte";
-  import { navMemory } from "$lib/stores/app/nav.svelte";
-  import { windows } from "$lib/stores/app/windows.svelte";
-  import { canLeaveBot as botMayLeave, switchGuarded } from "$lib/stores/app/botGuard";
-  import { settingsConfig as cfg } from "$lib/stores/app/settingsConfig.svelte";
+  import BotTab from "#components/setting/BotTab.svelte";
+  import DiscordTab from "#components/setting/DiscordTab.svelte";
+  import { navMemory } from "#lib/stores/app/nav.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { canLeaveBot as botMayLeave, switchGuarded } from "#lib/stores/app/botGuard";
+  import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 
   type DiscordSubTab = "bot" | "notifs";
   /** Préfixe des ids DOM de la liste d'onglets et de son panneau (ARIA : tab ↔ tabpanel). */

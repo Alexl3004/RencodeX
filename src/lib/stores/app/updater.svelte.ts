@@ -7,8 +7,8 @@
 // veut, depuis Aide › À propos, qui partage le même état (store `about`).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { about } from "$lib/stores/app/about.svelte";
-import { encoder } from "$lib/stores/encoder.svelte";
+import { about } from "#lib/stores/app/about.svelte";
+import { encoder } from "#lib/stores/encoder.svelte";
 
 /** Vérifie silencieusement au démarrage et signale (sans imposer) une mise à jour dans le journal. */
 export async function checkForUpdateAtStartup() {

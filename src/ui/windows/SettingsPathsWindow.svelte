@@ -3,9 +3,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import WindowBody from "./WindowBody.svelte";
-  import PathsTab from "$components/setting/PathsTab.svelte";
-  import OutputExistsGroup from "$components/setting/OutputExistsGroup.svelte";
-  import { settingsConfig as cfg } from "$lib/stores/app/settingsConfig.svelte";
+  import PathsTab from "#components/setting/PathsTab.svelte";
+  import OutputExistsGroup from "#components/setting/OutputExistsGroup.svelte";
+  import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 
   onMount(() => cfg.load());
 </script>

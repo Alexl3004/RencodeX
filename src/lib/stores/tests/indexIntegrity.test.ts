@@ -137,7 +137,7 @@ describe("visite guidée — cibles de menus inchangées, aucune coquille suppri
 });
 
 describe("aucune référence résiduelle aux coquilles supprimées (code applicatif hors commentaires)", () => {
-  const SHELL = /\b(EncodingSettings|RenamingSettings)\b|dashboard\/Dashboard\b|setting\/Settings\.svelte|\$components\/Settings\b|\$components\/Dashboard\b/;
+  const SHELL = /\b(EncodingSettings|RenamingSettings)\b|dashboard\/Dashboard\b|setting\/Settings\.svelte|#components\/Settings\b|#components\/Dashboard\b/;
 
   it("ni import, ni composant, ni fichier", () => {
     const hits = Object.entries(raw).filter(([, s]) => SHELL.test(code(s))).map(([p]) => p);

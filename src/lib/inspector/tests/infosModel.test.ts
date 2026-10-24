@@ -3,8 +3,8 @@ import {
   aggregateDistinctRows, aggregateHeadline, summarizeDistinct, warningsText,
   aggregateInfos, aggregateRows, copyWarningMessage, fileInfoToPlainText, formatBitrate, formatFileInfo,
   formatFps, infosToPlainText, videoCodecLabel, type InfoContext,
-} from "$lib/inspector/infosModel";
-import type { AppFile } from "$lib/stores/types";
+} from "#lib/inspector/infosModel";
+import type { AppFile } from "#lib/stores/types";
 
 const file = (over: Partial<AppFile> = {}): AppFile => ({
   path: "D:\\Films\\Dune.mkv", filename: "Dune.mkv", size_mb: 2048, duration_secs: 3725, fps: 23.976,

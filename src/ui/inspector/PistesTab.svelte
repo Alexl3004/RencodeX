@@ -18,26 +18,26 @@
 -->
 <script lang="ts">
   import { X } from "@lucide/svelte";
-  import { Badge, Button, Note } from "$components/base";
-  import SimilarApplyModal from "$components/modals/SimilarApplyModal.svelte";
+  import { Badge, Button, Note } from "#components/base";
+  import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
     import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
   import PistesHeader from "./PistesHeader.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { langName, sortedLangs } from "$lib/stores/naming";
-  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
-  import { hasCorrections } from "$lib/stores/files/sameStructure";
-  import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "$lib/stores/encoding/trackEdits";
-  import type { AppFile, FileTrackEdits } from "$lib/stores/types";
-  import { formatSize } from "$lib/utils";
-  import { lockedNote } from "$lib/inspector/liveModel";
-  import type { PisteCardMode, TrackFlag } from "$lib/inspector/pisteCardModel";
-  import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "$lib/inspector/pistesContext";
-  import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "$lib/inspector/tracksModel";
-  import { planSetLang, setIncludedEdits, setTitleEdits } from "$lib/inspector/tracksEdits";
-  import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "$lib/inspector/tracksFilters";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { langName, sortedLangs } from "#lib/stores/naming";
+  import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
+  import { hasCorrections } from "#lib/stores/files/sameStructure";
+  import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "#lib/stores/encoding/trackEdits";
+  import type { AppFile, FileTrackEdits } from "#lib/stores/types";
+  import { formatSize } from "#lib/utils";
+  import { lockedNote } from "#lib/inspector/liveModel";
+  import type { PisteCardMode, TrackFlag } from "#lib/inspector/pisteCardModel";
+  import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "#lib/inspector/pistesContext";
+  import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "#lib/inspector/tracksModel";
+  import { planSetLang, setIncludedEdits, setTitleEdits } from "#lib/inspector/tracksEdits";
+  import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
 
   // `ghost` : aucune cible → PistesHeader + PisteTable vides (en-tête de colonnes seul), rien d'actif.
   let { ghost = false }: { ghost?: boolean } = $props();

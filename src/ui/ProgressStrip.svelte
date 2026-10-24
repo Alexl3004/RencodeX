@@ -4,20 +4,20 @@
   +page.svelte), visible sur tous les onglets. Une seule ligne compacte.
 -->
 <script lang="ts">
-  import Num from "$components/Num.svelte";
-  import { Button } from "$components/base";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import FilesSummary from "$components/FilesSummary.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { formatTime, gainPct } from "$lib/utils";
-  import { donePaths } from "$lib/fileTable/doneFiles";
-  import { presetIconByKey } from "$lib/stores/encoding/presetIcons";
-  import VerifySummary from "$components/verify/VerifySummary.svelte";
-  import QualitySummary from "$components/verify/QualitySummary.svelte";
-  import { summarizeQuality } from "$lib/stores/encoding/qualityMetric";
-  import { summarizeVerify, filesWithReport } from "$lib/stores/encoding/verify";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
+  import Num from "#components/Num.svelte";
+  import { Button } from "#components/base";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import FilesSummary from "#components/FilesSummary.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { formatTime, gainPct } from "#lib/utils";
+  import { donePaths } from "#lib/fileTable/doneFiles";
+  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
+  import VerifySummary from "#components/verify/VerifySummary.svelte";
+  import QualitySummary from "#components/verify/QualitySummary.svelte";
+  import { summarizeQuality } from "#lib/stores/encoding/qualityMetric";
+  import { summarizeVerify, filesWithReport } from "#lib/stores/encoding/verify";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import {
     computeExtractPercent,
     computeTotalPercent,
@@ -30,7 +30,7 @@
     summarize,
     videoSummary,
     audioSummary,
-  } from "$lib/stores/encoding/progressView";
+  } from "#lib/stores/encoding/progressView";
   import {
     AlertTriangle,
     Box,

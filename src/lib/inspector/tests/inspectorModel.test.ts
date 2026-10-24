@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   computeInspectorTargets, inspectorMode, isInspectorTab, INSPECTOR_TABS, INSPECTOR_TAB_LABELS,
-} from "$lib/inspector/inspectorModel";
+} from "#lib/inspector/inspectorModel";
 
 const ORDER = ["a", "b", "c", "d", "e"];
 const t = (o: Partial<Parameters<typeof computeInspectorTargets>[0]> = {}) =>

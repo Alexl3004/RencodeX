@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Button, Modal } from "$components/base";
-  import { ffmpegSetup as s } from "$lib/stores/app/ffmpegSetup.svelte";
+  import { Button, Modal } from "#components/base";
+  import { ffmpegSetup as s } from "#lib/stores/app/ffmpegSetup.svelte";
   import { Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, Check } from "@lucide/svelte";
 
   const d = $derived(s.detection);

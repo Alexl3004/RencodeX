@@ -3,9 +3,9 @@
      Groupe) : il n'existe pas de TeamTab séparé, rien n'est fusionné ici. -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
-  import FormatTab from "$components/renaming/FormatTab.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { previewName } from "$lib/renamingPreview";
+  import FormatTab from "#components/renaming/FormatTab.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { previewName } from "#lib/renamingPreview";
 
   let previewSeries = $derived(previewName("series"));
   let previewMovie = $derived(previewName("movie"));

@@ -3,18 +3,18 @@
   // Rien n'est modifié avant le clic sur « Appliquer » : on voit les fichiers concernés (décochables),
   // ceux qui sont ignorés et pourquoi, et les corrections que l'application écraserait.
   // L'application est UNE entrée d'historique : Ctrl+Z (ou « Annuler » dans la notification) défait tout.
-  import type { AppFile } from "$lib/stores/types";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import type { AppFile } from "#lib/stores/types";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import {
     blockedCounts, blockedSummary, correctionLabels, hasCorrections,
     overwrittenCorrections, previewHeadline,
-  } from "$lib/stores/files/sameStructure";
-  import { filesLabel } from "$lib/stores/files/sessionHistory";
+  } from "#lib/stores/files/sameStructure";
+  import { filesLabel } from "#lib/stores/files/sessionHistory";
   import {
     CHAPTER_COPY_MODES, CHAPTER_COPY_MODE_HINTS, CHAPTER_COPY_MODE_LABELS,
     DEFAULT_CHAPTER_COPY_MODE, type ChapterCopyMode,
-  } from "$lib/stores/encoding/chapterEdits";
-  import { Button, Modal } from "$components/base";
+  } from "#lib/stores/encoding/chapterEdits";
+  import { Button, Modal } from "#components/base";
   import { CopyCheck, TriangleAlert } from "@lucide/svelte";
 
   type Props = {

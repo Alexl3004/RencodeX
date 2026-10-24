@@ -45,7 +45,7 @@ describe("WindowId — un par section", () => {
     const app = code(src("/ui/AppWindow.svelte"));
     const keys = new Set(Object.values(WINDOWS_CONTENT).filter((k) => k !== "tour"));
     for (const k of keys) {
-      expect(app, `import de ${k}`).toMatch(new RegExp(`import ${k} from "\\$components/[^"]+/${k}\\.svelte"`));
+      expect(app, `import de ${k}`).toMatch(new RegExp(`import ${k} from "\#components/[^"]+/${k}\\.svelte"`));
       expect(app, `${k} dans COMPONENTS`).toMatch(new RegExp(`COMPONENTS[^=]*=\\s*\\{[^}]*\\b${k}\\b`));
     }
     expect(app).toContain("WINDOWS_CONTENT[id]");

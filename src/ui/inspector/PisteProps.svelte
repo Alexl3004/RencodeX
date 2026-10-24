@@ -10,8 +10,8 @@
   · Lecture seule (`editable` faux ou mode « avant ») : mêmes lignes, sans contrôle.
 -->
 <script lang="ts">
-  import { Badge, Field, Switch } from "$components/base";
-  import { LANG_ORDER, langName } from "$lib/stores/naming";
+  import { Badge, Field, Switch } from "#components/base";
+  import { LANG_ORDER, langName } from "#lib/stores/naming";
   import {
     KIND_LABEL,
     applicableFlags,
@@ -22,9 +22,9 @@
     showEditors,
     type PisteCardMode,
     type TrackFlag,
-  } from "$lib/inspector/pisteCardModel";
-  import type { TrackView } from "$lib/inspector/tracksModel";
-  import { normalizeLangInput, validateLang, validateName } from "$lib/inspector/tracksValidate";
+  } from "#lib/inspector/pisteCardModel";
+  import type { TrackView } from "#lib/inspector/tracksModel";
+  import { normalizeLangInput, validateLang, validateName } from "#lib/inspector/tracksValidate";
 
   type Props = {
     track: TrackView;

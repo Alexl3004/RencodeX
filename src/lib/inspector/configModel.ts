@@ -7,11 +7,11 @@
 // Format « distincts » : on réutilise `summarizeDistinct` de infosModel (C1) — une seule définition,
 // donc « HEVC » (1 valeur) ou « 2 distincts (A, B) » / « 5 distincts (A, B, C…) » (+ infobulle).
 
-import type { AppFile, StreamInfo } from "$lib/stores/types";
-import { detectProfileKey, PROFILE_LABELS, type ProfileKey } from "$lib/stores/encoding/contentProfiles";
-import type { RecapItem } from "$lib/stores/encoding/profileRecap";
-import { effectiveLangs } from "$lib/fileTable/langs";
-import { cleanDir } from "$lib/stores/files/outputDir";
+import type { AppFile, StreamInfo } from "#lib/stores/types";
+import { detectProfileKey, PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
+import type { RecapItem } from "#lib/stores/encoding/profileRecap";
+import { effectiveLangs } from "#lib/fileTable/langs";
+import { cleanDir } from "#lib/stores/files/outputDir";
 import { MAX_SHOWN_DISTINCT, summarizeDistinct, type DistinctSummary } from "./infosModel";
 
 // ── Brouillon ────────────────────────────────────────────────────────────────

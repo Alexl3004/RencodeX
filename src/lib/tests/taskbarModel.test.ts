@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { taskbarState, taskbarKey, batchEndSignal, type TaskbarInput } from "$lib/taskbarModel";
+import { taskbarState, taskbarKey, batchEndSignal, type TaskbarInput } from "#lib/taskbarModel";
 
 const idle: TaskbarInput = {
   encoding: false, encodePaused: false, hasEncodeProgress: false, encodePercent: 0,

@@ -1,39 +1,39 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
 
   // ── Étape 2 : import ShortcutManager ─────────────────────────────────────
-  import ShortcutManager from "$components/ShortcutManager.svelte";
+  import ShortcutManager from "#components/ShortcutManager.svelte";
 
-  import TopBar from "$components/TopBar.svelte";
-  import FileToolbar from "$components/FileToolbar.svelte";
-  import FileTable from "$components/FileTable.svelte";
-  import InspectorPanel from "$components/inspector/InspectorPanel.svelte";
-  import { Splitter } from "$components/base";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { inspectorWidthBounds } from "$lib/inspector/inspectorPrefs";
-  import DockAlerts from "$components/DockAlerts.svelte";
-  import ProgressStrip from "$components/ProgressStrip.svelte";
-  import AppWindow from "$components/AppWindow.svelte";
-  import ExtractionDrawer from "$components/extraction/ExtractionDrawer.svelte";
-  import { windows } from "$lib/stores/app/windows.svelte";
-  import { stats } from "$lib/stores/app/stats.svelte";
-  import { saveNavMemory } from "$lib/stores/app/nav.svelte";
-  import { showMainWindow } from "$lib/window";
-  import { startTaskbarSync } from "$lib/taskbar.svelte";
-  import { startBackupScheduler } from "$lib/stores/prefs/backup";
-  import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
-  import FfmpegSetupModal from "$components/modals/FfmpegSetupModal.svelte";
-  import OnboardingModal from "$components/modals/OnboardingModal.svelte";
-  import VerifyReportModal from "$components/modals/VerifyReportModal.svelte";
-  import { verifyReportUi } from "$lib/stores/encoding/verifyReportUi.svelte";
-  import BatchSummaryModal from "$components/modals/BatchSummaryModal.svelte";
-  import { batchSummaryUi } from "$lib/stores/encoding/batchSummaryUi.svelte";
-  import TourOverlay from "$components/TourOverlay.svelte";
-  import { onboarding } from "$lib/stores/app/onboarding.svelte";
-  import { extraction } from "$lib/stores/extraction/extraction.store.svelte";
-  import { isEditableTarget, nextZone, type ZoneId } from "$lib/ui/focusZones";
-  import { checkForUpdateAtStartup } from "$lib/stores/app/updater.svelte";
+  import TopBar from "#components/TopBar.svelte";
+  import FileToolbar from "#components/FileToolbar.svelte";
+  import FileTable from "#components/FileTable.svelte";
+  import InspectorPanel from "#components/inspector/InspectorPanel.svelte";
+  import { Splitter } from "#components/base";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { inspectorWidthBounds } from "#lib/inspector/inspectorPrefs";
+  import DockAlerts from "#components/DockAlerts.svelte";
+  import ProgressStrip from "#components/ProgressStrip.svelte";
+  import AppWindow from "#components/AppWindow.svelte";
+  import ExtractionDrawer from "#components/extraction/ExtractionDrawer.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { stats } from "#lib/stores/app/stats.svelte";
+  import { saveNavMemory } from "#lib/stores/app/nav.svelte";
+  import { showMainWindow } from "#lib/window";
+  import { startTaskbarSync } from "#lib/taskbar.svelte";
+  import { startBackupScheduler } from "#lib/stores/prefs/backup";
+  import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
+  import FfmpegSetupModal from "#components/modals/FfmpegSetupModal.svelte";
+  import OnboardingModal from "#components/modals/OnboardingModal.svelte";
+  import VerifyReportModal from "#components/modals/VerifyReportModal.svelte";
+  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
+  import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
+  import TourOverlay from "#components/TourOverlay.svelte";
+  import { onboarding } from "#lib/stores/app/onboarding.svelte";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
+  import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
 
   // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
   let viewportWidth = $state(0);

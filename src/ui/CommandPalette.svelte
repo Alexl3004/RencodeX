@@ -13,9 +13,9 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { Search } from "@lucide/svelte";
-  import { shortcutsStore, bindingLabel, type ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { windows } from "$lib/stores/app/windows.svelte";
-  import { mergePaletteItems, searchNav, type PaletteItem } from "$lib/stores/app/paletteModel";
+  import { shortcutsStore, bindingLabel, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { mergePaletteItems, searchNav, type PaletteItem } from "#lib/stores/app/paletteModel";
 
   let { onclose }: { onclose: () => void } = $props();
 

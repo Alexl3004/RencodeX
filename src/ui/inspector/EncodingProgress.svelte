@@ -5,11 +5,11 @@
   Lecture seule : aucune action. Tout est en texte, sans animation propre (le roulement des chiffres suit `Num`).
 -->
 <script lang="ts">
-  import Num from "$components/Num.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { formatTime } from "$lib/utils";
-  import { liveProgress } from "$lib/inspector/liveModel";
-  import type { AppFile } from "$lib/stores/types";
+  import Num from "#components/Num.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { formatTime } from "#lib/utils";
+  import { liveProgress } from "#lib/inspector/liveModel";
+  import type { AppFile } from "#lib/stores/types";
 
   let { file }: { file: AppFile } = $props();
   const live = $derived(liveProgress(file, encoder.progress));

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nextEnabledTab, tabStopId, tabDomId, panelDomId, isTabNavKey } from "$lib/ui/tabsModel";
+import { nextEnabledTab, tabStopId, tabDomId, panelDomId, isTabNavKey } from "#lib/ui/tabsModel";
 
 const T = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
 

@@ -10,11 +10,11 @@
 -->
 <script lang="ts">
   import { Check, ChevronsDownUp, ChevronsUpDown, CopyCheck, ListFilter } from "@lucide/svelte";
-  import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented } from "$components/base";
-  import { langName } from "$lib/stores/naming";
-  import type { PisteCardMode } from "$lib/inspector/pisteCardModel";
-  import { emptyFilter, type TrackFilter } from "$lib/inspector/tracksFilters";
-  import type { TrackKind } from "$lib/stores/encoding/trackEdits";
+  import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented } from "#components/base";
+  import { langName } from "#lib/stores/naming";
+  import type { PisteCardMode } from "#lib/inspector/pisteCardModel";
+  import { emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
+  import type { TrackKind } from "#lib/stores/encoding/trackEdits";
 
   type Props = {
     mode: PisteCardMode;

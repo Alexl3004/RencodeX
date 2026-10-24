@@ -7,8 +7,8 @@
     CircleArrowUp,
     AlertTriangle,
   } from "@lucide/svelte";
-  import { about } from "$lib/stores/app/about.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { about } from "#lib/stores/app/about.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
 
   onMount(async () => {
     await about.init();

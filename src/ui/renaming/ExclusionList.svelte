@@ -1,6 +1,6 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup } from "$components/base";
-  import { listAnimate } from "$lib/actions/listAnimate";
+  import { Button, Field, Note, SettingGroup } from "#components/base";
+  import { listAnimate } from "#lib/actions/listAnimate";
   export type Segment = { text: string; removed?: boolean };
 
   export type ExclusionConfig = {
@@ -26,7 +26,7 @@
 
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { appLog, appLogFail } from "$lib/stores/app/appLog";
+  import { appLog, appLogFail } from "#lib/stores/app/appLog";
   import { Plus, X, Search, Check, ArrowRight } from "@lucide/svelte";
 
   let {

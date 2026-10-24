@@ -5,9 +5,9 @@
 // or capability missing) and reported once in the console.
 
 import { getCurrentWindow, ProgressBarStatus, UserAttentionType } from "@tauri-apps/api/window";
-import { encoder } from "$lib/stores/encoder.svelte";
-import { computeTotalPercent, computeExtractPercent, summarize } from "$lib/stores/encoding/progressView";
-import { taskbarState, taskbarKey, batchEndSignal, type TaskbarStatus } from "$lib/taskbarModel";
+import { encoder } from "#lib/stores/encoder.svelte";
+import { computeTotalPercent, computeExtractPercent, summarize } from "#lib/stores/encoding/progressView";
+import { taskbarState, taskbarKey, batchEndSignal, type TaskbarStatus } from "#lib/taskbarModel";
 
 const STATUS: Record<TaskbarStatus, ProgressBarStatus> = {
   none: ProgressBarStatus.None,

@@ -1,6 +1,6 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup, Switch } from "$components/base";
-  import { listAnimate } from "$lib/actions/listAnimate";
+  import { Button, Field, Note, SettingGroup, Switch } from "#components/base";
+  import { listAnimate } from "#lib/actions/listAnimate";
   export type SourceDef = { label: string; aliases: string[] };
   export type Builtin = { label: string; aliases: string[]; year_hint: boolean };
   export type Sources = {

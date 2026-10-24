@@ -4,12 +4,12 @@
 -->
 <script lang="ts">
   import { Terminal } from "@lucide/svelte";
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import Num from "./Num.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { windows } from "$lib/stores/app/windows.svelte";
-  import { logsButtonView } from "$lib/stores/app/logsModel";
-  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { logsButtonView } from "#lib/stores/app/logsModel";
+  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
 
   const view = $derived(logsButtonView(encoder.logs));
   const active = $derived(windows.isOpen("logs"));

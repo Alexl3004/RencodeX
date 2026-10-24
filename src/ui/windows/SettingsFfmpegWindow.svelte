@@ -4,8 +4,8 @@
   import { onDestroy, onMount } from "svelte";
   import WindowBody from "./WindowBody.svelte";
   import SaveBar from "./SaveBar.svelte";
-  import FfmpegTab from "$components/setting/FfmpegTab.svelte";
-  import { settingsConfig as cfg } from "$lib/stores/app/settingsConfig.svelte";
+  import FfmpegTab from "#components/setting/FfmpegTab.svelte";
+  import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 
   onMount(() => cfg.load());
   onDestroy(() => cfg.cancelPendingChecks());

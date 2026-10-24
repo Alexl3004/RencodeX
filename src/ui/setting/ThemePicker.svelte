@@ -10,13 +10,13 @@
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { Button } from "$components/base";
+  import { Button } from "#components/base";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
-  import { theme, isLight, shiftHex } from "$lib/stores/appearance/theme.svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { scrollBehavior } from "$lib/motion";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { theme, isLight, shiftHex } from "#lib/stores/appearance/theme.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { scrollBehavior } from "#lib/motion";
+  import { encoder } from "#lib/stores/encoder.svelte";
 
   const NEW_ID = "__new__";
 

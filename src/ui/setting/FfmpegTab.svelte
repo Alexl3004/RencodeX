@@ -1,11 +1,11 @@
 <script lang="ts">
-  import Loader from "$components/Loader.svelte";
+  import Loader from "#components/Loader.svelte";
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { onboarding } from "$lib/stores/app/onboarding.svelte";
-  import { tour } from "$lib/stores/app/tour.svelte";
-  import { ffmpegSetup } from "$lib/stores/app/ffmpegSetup.svelte";
-  import { Button, Field, Note, SettingGroup, SettingRow } from "$components/base";
+  import { onboarding } from "#lib/stores/app/onboarding.svelte";
+  import { tour } from "#lib/stores/app/tour.svelte";
+  import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
+  import { Button, Field, Note, SettingGroup, SettingRow } from "#components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   type FfmpegCheckResult = {

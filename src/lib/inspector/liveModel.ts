@@ -4,8 +4,8 @@
 // temps restant du fichier / du lot, position dans le lot. ⚠️ Pas de FPS, de temps écoulé ni de taille
 // courante dans l'événement : on n'affiche que ce qui existe.
 
-import type { AppFile, ProgressEvent } from "$lib/stores/types";
-import { isSpeedKnown } from "$lib/stores/encoding/progressView";
+import type { AppFile, ProgressEvent } from "#lib/stores/types";
+import { isSpeedKnown } from "#lib/stores/encoding/progressView";
 
 export interface LiveProgress {
   /** 0–100, borné. */

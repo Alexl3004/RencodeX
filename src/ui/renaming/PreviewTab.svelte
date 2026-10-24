@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Badge, Field, Note, SettingGroup, SettingPage, SettingRow, TabView } from "$components/base";
-  import { WINDOW_TABS } from "$lib/ui/windowTabs";
+  import { Badge, Field, Note, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import { invoke } from "@tauri-apps/api/core";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { formatSeasonEpisode } from "$lib/stores/naming";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { formatSeasonEpisode } from "#lib/stores/naming";
   import type {
     CleanedName,
     TagId,
@@ -13,8 +13,8 @@
     SeasonEpisodeFormat,
     EpisodeOnlyFormat,
     YearFormat,
-  } from "$lib/stores/types";
-  import { TAG_LABELS } from "$lib/stores/naming";
+  } from "#lib/stores/types";
+  import { TAG_LABELS } from "#lib/stores/naming";
 
   const TITLE_CASE_OPTIONS: { value: TitleCaseMode; label: string }[] = [
     { value: "original", label: "Original" },

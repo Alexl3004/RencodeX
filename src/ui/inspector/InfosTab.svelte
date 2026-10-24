@@ -10,29 +10,29 @@
   source suit. Le lot reste dans BatchSummaryModal ; ici, vue fichier uniquement.
   Mono + fichier en cours d'encodage : bloc « Progression » (EncodingProgress, lecture seule) en tête.
   Aucune cible : fantôme (prop `ghost`).
-  Toute la logique est dans $lib/inspector/infosModel (pure, testée).
+  Toute la logique est dans #lib/inspector/infosModel (pure, testée).
 -->
 <script lang="ts">
   import { Check, Copy, TriangleAlert } from "@lucide/svelte";
-  import { Badge, Button } from "$components/base";
+  import { Badge, Button } from "#components/base";
   import ResultReport from "./ResultReport.svelte";
   import EncodingProgress from "./EncodingProgress.svelte";
-  import { resultSummaryKind } from "$lib/stores/encoding/resultSummary";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { computeCopyAlert, NO_COPY_HINT } from "$lib/stores/files/copyHint";
-  import { detectProfileKey, PROFILE_LABELS } from "$lib/stores/encoding/contentProfiles";
-  import { filePresetCell } from "$lib/stores/encoding/filePreset";
-  import { presetLabel } from "$lib/stores/encoding/progressView";
-  import { codecShortLabel, mediaKindBadge } from "$lib/fileTable/rowSignals";
-  import { getStatusLabel, getStatusTone } from "$lib/fileTable/statusView";
-  import type { AppFile } from "$lib/stores/types";
+  import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
+  import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { presetLabel } from "#lib/stores/encoding/progressView";
+  import { codecShortLabel, mediaKindBadge } from "#lib/fileTable/rowSignals";
+  import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
+  import type { AppFile } from "#lib/stores/types";
   import {
     INFO_GHOST_LABELS, INFO_KIND_LABEL, INFO_PRESET_LABEL,
     aggregateDistinctRows, aggregateHeadline, aggregateInfos, copyWarningMessage, warningsText, formatFileInfo, infosToPlainText,
     type FileInfoView, type InfoContext,
-  } from "$lib/inspector/infosModel";
+  } from "#lib/inspector/infosModel";
 
   // `ghost` : aucune cible → même structure (barre + 8 lignes), valeurs « — », rien d'actif ni d'éditable.
   let { ghost = false }: { ghost?: boolean } = $props();

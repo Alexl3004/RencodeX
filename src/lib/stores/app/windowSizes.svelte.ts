@@ -1,7 +1,7 @@
 // windowSizes.svelte.ts — tailles de fenêtre mémorisées par WindowId (override du redimensionnement manuel).
 // Fine couche réactive sur `createSizeOverrides` (logique pure : src/lib/ui/windowSizing.ts). Persisté localement :
 // l'override survit au redémarrage de l'app.
-import { createSizeOverrides, type Size } from "$lib/ui/windowSizing";
+import { createSizeOverrides, type Size } from "#lib/ui/windowSizing";
 
 function createWindowSizes() {
   const store = createSizeOverrides(typeof localStorage !== "undefined" ? localStorage : null);

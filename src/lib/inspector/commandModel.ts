@@ -7,7 +7,7 @@
 // Aucune nouvelle commande backend. L'export .bat est du texte pur ; l'écriture sur disque est
 // dans batExport.ts (dialogue Tauri existant).
 
-import type { AppFile } from "$lib/stores/types";
+import type { AppFile } from "#lib/stores/types";
 
 export interface CommandPreview {
   /** Ligne unique, collable telle quelle. */

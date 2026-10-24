@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getContext } from "svelte";
-  import { SettingGroup } from "$components/base";
+  import { SettingGroup } from "#components/base";
   import { DENSE_KEY, type DenseCtx } from "./parts/denseContext";
 
   // ── Types ────────────────────────────────────────────────────────────────────

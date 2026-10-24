@@ -1,6 +1,6 @@
 // Fichiers visés par le menu : la sélection multiple si le fichier cliqué en fait partie, sinon lui seul.
-import { encoder } from "$lib/stores/encoder.svelte";
-import type { AppFile } from "$lib/stores/types";
+import { encoder } from "#lib/stores/encoder.svelte";
+import type { AppFile } from "#lib/stores/types";
 import type { CtxMenuState } from "./contextHelpers";
 
 export function createBatchTargets(getMenu: () => CtxMenuState | null) {

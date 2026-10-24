@@ -8,9 +8,9 @@
 // une période) et reste mémorisée entre deux lancements (`navMemory.dashboardPeriod`).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { stats, type FileRecord } from "$lib/stores/app/stats.svelte";
-import { navMemory } from "$lib/stores/app/nav.svelte";
-import { filterByCodec, type CodecFilter } from "$lib/stores/files/encodedFiles";
+import { stats, type FileRecord } from "#lib/stores/app/stats.svelte";
+import { navMemory } from "#lib/stores/app/nav.svelte";
+import { filterByCodec, type CodecFilter } from "#lib/stores/files/encodedFiles";
 
 export type Period = "7d" | "30d" | "all";
 

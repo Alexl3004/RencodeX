@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "$components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import { tick, untrack } from "svelte";
   import { GripVertical, X, RotateCcw, Plus, ChevronRight } from "@lucide/svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import TagOrderGroups from "./TagOrderGroups.svelte";
   import {
     buildOutputNameFromTemplate,
@@ -12,13 +12,13 @@
     TEMPLATE_VARIABLES,
     DEFAULT_TEMPLATES,
     DEFAULT_TAG_ORDER,
-  } from "$lib/stores/naming";
+  } from "#lib/stores/naming";
   import type {
     CleanedName,
     MediaKind,
     NamingOptions,
     TagId,
-  } from "$lib/stores/types";
+  } from "#lib/stores/types";
 
   const KINDS: MediaKind[] = ["movie", "series", "anime"];
 

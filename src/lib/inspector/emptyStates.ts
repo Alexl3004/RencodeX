@@ -11,7 +11,7 @@
 // (le préréglage reste applicable avant analyse) ne sont jamais remplacés. Un fichier en cours d'ENCODAGE garde
 // son contenu (toujours valide) : les onglets l'indiquent déjà (statut, bandeaux « non modifiable »).
 
-import type { AppFile } from "$lib/stores/types";
+import type { AppFile } from "#lib/stores/types";
 import type { InspectorTab } from "./inspectorModel";
 
 export type InspectorEmpty = "ghost" | "loading" | "error" | "no-tracks";

@@ -3,9 +3,9 @@
      Mise en page : SettingGroup + SettingRow (src/ui/base). Les titres de ligne sont les libellés de
      settingsIndex.ts : la recherche retrouve la ligne par son texte, ne pas les renommer. -->
 <script lang="ts">
-  import { Field, SettingGroup, SettingRow, Segmented } from "$components/base";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale } from "$lib/stores/appearance/appearanceModel";
+  import { Field, SettingGroup, SettingRow, Segmented } from "#components/base";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale } from "#lib/stores/appearance/appearanceModel";
 
   const DENSITIES: { id: Density; label: string; hint: string }[] = [
     { id: "compact",     label: "Compact",     hint: "−15 %" },

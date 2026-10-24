@@ -12,7 +12,7 @@
   Visuel : filet de 1 px permanent (plan de contenu unique), zone de saisie de 8 px autour.
 -->
 <script lang="ts">
-  import { clampSplit, splitterDragValue, splitterKeyValue } from "$lib/ui/splitterModel";
+  import { clampSplit, splitterDragValue, splitterKeyValue } from "#lib/ui/splitterModel";
 
   interface Props {
     /** Largeur courante (px) de la zone pilotée. */

@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { assignFileOutputDir, canSetFileOutputDir, cleanDir, effectiveOutputDir } from "../files/outputDir";
 import { buildEncodeJob } from "../encoding/jobBuilder";
-import { aggregateOutputDirs, hasPending } from "$lib/inspector/configModel";
-import { appliedFields, applyConfig, canApply, hasApplicableChanges, type ConfigApplyActions } from "$lib/inspector/configApply";
+import { aggregateOutputDirs, hasPending } from "#lib/inspector/configModel";
+import { appliedFields, applyConfig, canApply, hasApplicableChanges, type ConfigApplyActions } from "#lib/inspector/configApply";
 import type { AppFile } from "../types";
 
 const file = (o: Partial<AppFile> = {}): AppFile => ({

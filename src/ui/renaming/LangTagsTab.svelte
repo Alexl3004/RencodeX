@@ -1,20 +1,20 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "$components/base";
-  import { WINDOW_TABS } from "$lib/ui/windowTabs";
+  import { Badge, Button, Field, Note, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
   /**
    * Onglet « Langues » : règles ordonnées (la première qui correspond gagne),
    * alias de région, aperçu en direct, restauration des défauts.
    * Toute modification passe par `prefs.setLangTagMapping` (assaini + persisté
    * + transmis au backend).
    */
-  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
+  import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import {
     computeLangTag,
     collapseByLang,
     cloneMapping,
     normalizeAliasKey,
-  } from "$lib/stores/files/langTags";
-  import type { LangTagMapping, LangTagWhen } from "$lib/stores/types";
+  } from "#lib/stores/files/langTags";
+  import type { LangTagMapping, LangTagWhen } from "#lib/stores/types";
   import { GripVertical, Trash2, Plus, RotateCcw, ChevronDown, Headphones, MessageSquare } from "@lucide/svelte";
 
   const LANGS = [

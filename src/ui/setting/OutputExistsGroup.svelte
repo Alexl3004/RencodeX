@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import type { OutputExistsPolicy } from "$lib/stores/types";
-  import { Note, Segmented, SettingGroup, SettingRow } from "$components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import type { OutputExistsPolicy } from "#lib/stores/types";
+  import { Note, Segmented, SettingGroup, SettingRow } from "#components/base";
 
   type Opt = { id: OutputExistsPolicy; label: string; desc: string };
 

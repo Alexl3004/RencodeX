@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import type {
     AudioCodec,
     AudioCodecRules,
     AudioPreset,
-  } from "$lib/stores/types";
+  } from "#lib/stores/types";
   import { Check, ChevronDown, Pencil, X } from "@lucide/svelte";
 
   let audioCodecRules = $derived(encoder.audioCodecRules);

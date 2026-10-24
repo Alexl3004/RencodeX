@@ -7,7 +7,7 @@
 <script lang="ts">
   import NumberFlow from "@number-flow/svelte";
   import { onMount } from "svelte";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
 
   let {
     value,

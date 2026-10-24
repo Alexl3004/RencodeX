@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Button, Note, SettingGroup, Switch } from "$components/base";
+  import { Button, Note, SettingGroup, Switch } from "#components/base";
   import { tick } from "svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import { GripVertical, Plus, Trash2, X } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
@@ -9,7 +9,7 @@
     newAutoRuleId, codecBucket, audioCodecBucket, defaultValueFor, defaultAutoRules,
     shadowedBy, sameRules, moveRule,
     type AutoPresetRule, type AutoCondition, type AutoRuleKind,
-  } from "$lib/stores/encoding/autoPreset";
+  } from "#lib/stores/encoding/autoPreset";
 
   let rules = $derived(encoder.autoPresetRules);
   let presets = $derived(encoder.allEncodePresets());

@@ -4,9 +4,9 @@
   « no-results » : des fichiers existent mais la recherche / les filtres les masquent — dit lesquels.
 -->
 <script lang="ts">
-  import { Button } from "$components/base";
-  import { shortcutKeys } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import { VIDEO_EXTENSIONS } from "$lib/fileTable/fileDrop";
+  import { Button } from "#components/base";
+  import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
 
   type Props = {
     /** "empty" : aucun fichier — "no-results" : aucun résultat après filtrage. */

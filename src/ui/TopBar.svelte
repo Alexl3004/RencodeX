@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { withShortcut } from "$lib/stores/prefs/shortcuts.store.svelte";
+  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { about } from "$lib/stores/app/about.svelte";
-  import { summarizeGlobalStatus } from "$lib/stores/encoding/globalStatus";
-  import { useRunningTasks } from "$lib/stores/encoding/useRunningTasks.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { about } from "#lib/stores/app/about.svelte";
+  import { summarizeGlobalStatus } from "#lib/stores/encoding/globalStatus";
+  import { useRunningTasks } from "#lib/stores/encoding/useRunningTasks.svelte";
   import TasksPopover from "./TasksPopover.svelte";
   import MenuBar from "./MenuBar.svelte";
   import LogsButton from "./LogsButton.svelte";

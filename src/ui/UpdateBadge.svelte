@@ -5,9 +5,9 @@
 -->
 <script lang="ts">
   import { CircleArrowUp } from "@lucide/svelte";
-  import { Button } from "$components/base";
-  import { about } from "$lib/stores/app/about.svelte";
-  import { windows } from "$lib/stores/app/windows.svelte";
+  import { Button } from "#components/base";
+  import { about } from "#lib/stores/app/about.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
 
   const available = $derived(about.status === "available");
   const label = $derived(about.latestVersion ? `Mise à jour disponible : v${about.latestVersion}` : "Mise à jour disponible");

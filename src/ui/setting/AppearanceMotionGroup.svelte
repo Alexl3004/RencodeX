@@ -8,13 +8,13 @@
      <html> et persiste (export/import de config « Thème & apparence » inclus). -->
 <script lang="ts">
   import { RotateCcw, Play, Plus, Minus, Shuffle, ChevronRight } from "@lucide/svelte";
-  import { listAnimate } from "$lib/actions/listAnimate";
-  import { appearance } from "$lib/stores/appearance/appearance.svelte";
-  import { hitDurationMs, hitStyle } from "$lib/motion";
+  import { listAnimate } from "#lib/actions/listAnimate";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { hitDurationMs, hitStyle } from "#lib/motion";
   import {
     type MotionLevel, type MotionSpeed, type TabAnim, type SurfaceAnim, type HitStyle, type HitDuration, type ListAnim, type ListDuration,
-  } from "$lib/stores/appearance/motionModel";
-  import { Button, SettingGroup, SettingRow, Segmented } from "$components/base";
+  } from "#lib/stores/appearance/motionModel";
+  import { Button, SettingGroup, SettingRow, Segmented } from "#components/base";
   import MotionOption from "./MotionOption.svelte";
 
   const m = $derived(appearance.motion);

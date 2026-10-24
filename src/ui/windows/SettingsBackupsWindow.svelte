@@ -2,9 +2,9 @@
      « Restaurer » passe par restoreBackup.ts (relais importHandoff → Transfert › Importer). -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
-  import BackupsPanel from "$components/setting/BackupsPanel.svelte";
-  import { SettingPage } from "$components/base";
-  import { restoreBackupIntoTransfer } from "$lib/actions/restoreBackup";
+  import BackupsPanel from "#components/setting/BackupsPanel.svelte";
+  import { SettingPage } from "#components/base";
+  import { restoreBackupIntoTransfer } from "#lib/actions/restoreBackup";
 </script>
 
 <WindowBody>

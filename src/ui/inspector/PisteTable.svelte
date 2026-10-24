@@ -18,7 +18,7 @@
 -->
 <script lang="ts">
   import { AudioLines, Captions, Check, Film, Minus, TriangleAlert } from "@lucide/svelte";
-  import { Badge } from "$components/base";
+  import { Badge } from "#components/base";
   import {
     KIND_LABEL,
     deltaOf,
@@ -31,10 +31,10 @@
     warningTip,
     type PisteCardMode,
     type TrackFlag,
-  } from "$lib/inspector/pisteCardModel";
-  import { computeDelta } from "$lib/inspector/trackDelta";
-  import { validateName } from "$lib/inspector/tracksValidate";
-  import type { TrackView } from "$lib/inspector/tracksModel";
+  } from "#lib/inspector/pisteCardModel";
+  import { computeDelta } from "#lib/inspector/trackDelta";
+  import { validateName } from "#lib/inspector/tracksValidate";
+  import type { TrackView } from "#lib/inspector/tracksModel";
 
   type Props = {
     tracks: readonly TrackView[];

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { Button, Modal } from "$components/base";
-  import { onboarding as o } from "$lib/stores/app/onboarding.svelte";
-  import { ONBOARDING_LANGS, ONBOARDING_STEP_DEFS, OTHER_SETTINGS, otherSettingsCount, presetTagline, isRecommendedPreset } from "$lib/stores/app/onboardingModel";
-  import { ffmpegSetup as ff } from "$lib/stores/app/ffmpegSetup.svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { prefs } from "$lib/stores/prefs/prefs.store.svelte";
-  import { DARK_COMBOS } from "$lib/stores/appearance/theme.svelte";
-  import { langName } from "$lib/stores/naming";
+  import { Button, Modal } from "#components/base";
+  import { onboarding as o } from "#lib/stores/app/onboarding.svelte";
+  import { ONBOARDING_LANGS, ONBOARDING_STEP_DEFS, OTHER_SETTINGS, otherSettingsCount, presetTagline, isRecommendedPreset } from "#lib/stores/app/onboardingModel";
+  import { ffmpegSetup as ff } from "#lib/stores/app/ffmpegSetup.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { DARK_COMBOS } from "#lib/stores/appearance/theme.svelte";
+  import { langName } from "#lib/stores/naming";
   import {
     Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, X, Check,
     Zap, Tag, ListVideo, ChevronUp, ChevronDown, Plus, RotateCcw,

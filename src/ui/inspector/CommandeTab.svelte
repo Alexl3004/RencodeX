@@ -10,14 +10,14 @@
 -->
 <script lang="ts">
   import { Check, Copy, Download, TriangleAlert } from "@lucide/svelte";
-  import { Button, Note } from "$components/base";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { inspector } from "$lib/stores/app/inspector.store.svelte";
-  import { liveCommand } from "$lib/inspector/liveModel";
-  import { saveBatFile } from "$lib/inspector/batExport";
+  import { Button, Note } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { liveCommand } from "#lib/inspector/liveModel";
+  import { saveBatFile } from "#lib/inspector/batExport";
   import {
     COMMAND_SECTION_TITLES, batFilename, commandSections, commandsToBatch, commandsToPlainText, exportAsBat, usableCommands, type CommandEntry,
-  } from "$lib/inspector/commandModel";
+  } from "#lib/inspector/commandModel";
   import CommandeSection from "./CommandeSection.svelte";
 
   // `ghost` : aucune cible → barre désactivée + 7 familles repliées à 0, sans génération de commande.

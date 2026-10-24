@@ -10,13 +10,13 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { encoder } from "$lib/stores/encoder.svelte";
-  import { appLog } from "$lib/stores/app/appLog";
-  import { windows } from "$lib/stores/app/windows.svelte";
-  import { isEditableTarget } from "$lib/nativeGuard";
-  import type { ShortcutId } from "$lib/stores/prefs/shortcuts.store.svelte";
-  import ShortcutKbd from "$components/ShortcutKbd.svelte";
-  import { Menu, MenuItem, MenuSeparator } from "$components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { appLog } from "#lib/stores/app/appLog";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { isEditableTarget } from "#lib/nativeGuard";
+  import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import ShortcutKbd from "#components/ShortcutKbd.svelte";
+  import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import {
     Scissors, Copy, ClipboardPaste, TextSelect, FilePlus2, FolderSearch, Play, Pause,
     Search, Keyboard, ChevronRight, House, SlidersHorizontal, Tag, ChartColumn, ScrollText,
