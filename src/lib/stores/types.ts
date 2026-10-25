@@ -614,6 +614,19 @@ export interface AppFile {
    * synchrones le lisent via `KindInput.remote`.
    */
   remote_kind?: RemoteKindResult;
+  /**
+   * Issue de la recherche distante quand elle n'a PAS produit de verdict exploitable : `"unreachable"`
+   * (base injoignable, clé refusée, délai dépassé) → l'heuristique décide et on ne relance pas avant une
+   * nouvelle analyse. `"resolved"` accompagne `remote_kind`. Jamais `pending` / `disabled` ici (états
+   * transitoires, tenus en mémoire par le store). Persisté avec la session.
+   */
+  remote_state?: LookupState;
+  /**
+   * Vrai quand l'utilisateur a validé un nom de sortie à la main (renommage en ligne ou fenêtre « Renommer »).
+   * Un verdict distant tardif ne le recalcule alors jamais. Retiré quand le nom est recalculé par les réglages.
+   * Absent = nom calculé. Persisté avec la session.
+   */
+  output_name_edited?: boolean;
 }
 
 export interface SubExtractProgress {

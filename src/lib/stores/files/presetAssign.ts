@@ -108,19 +108,44 @@ export function assignAnimation(
   return { files: out, changed, presetChanged };
 }
 
-/** Rejoue l'attribution automatique sur tous les fichiers éligibles. */
+/** Options de `reapplyAuto` (toutes facultatives : sans elles, comportement historique). */
+export interface ReapplyOptions {
+  /**
+   * Nom de sortie calculé d'un fichier (réglages courants). Fourni → quand le préréglage d'un fichier change,
+   * son nom est recalculé (il en dépend : codec vidéo / audio), SAUF s'il a été édité à la main
+   * (`output_name_edited`) ou si le fichier n'a pas de `cleaned`.
+   */
+  nameFor?: (f: AppFile) => string;
+  /** Limite le rejeu à ces chemins (ex. fichiers qui viennent de recevoir un verdict distant). */
+  only?: ReadonlySet<string>;
+}
+
+/**
+ * Rejoue l'attribution automatique sur tous les fichiers éligibles (jamais un fichier en file / en cours /
+ * terminé, jamais un préréglage manuel). Retourne aussi les chemins dont le préréglage ou le nom a changé.
+ */
 export function reapplyAuto(
   files: AppFile[],
   autoPresetFor: AutoPresetFor,
-): { files: AppFile[]; changed: number } {
+  opts: ReapplyOptions = {},
+): { files: AppFile[]; changed: number; namesChanged: number; changedPaths: string[] } {
   let changed = 0;
+  let namesChanged = 0;
+  const changedPaths: string[] = [];
   const out = files.map((f) => {
+    if (opts.only && !opts.only.has(f.path)) return f;
     if (!canSetContentKind(f) || !f.streams?.length) return f;
     const r = replayAuto(f, autoPresetFor);
-    if (r.presetChanged) changed++;
-    return r.file;
+    if (!r.presetChanged) return r.file;
+    changed++;
+    changedPaths.push(f.path);
+    if (!opts.nameFor || !r.file.cleaned || r.file.output_name_edited === true) return r.file;
+    const name = opts.nameFor(r.file);
+    if (name === r.file.output_name) return r.file;
+    namesChanged++;
+    return { ...r.file, output_name: name };
   });
-  return { files: out, changed };
+  return { files: out, changed, namesChanged, changedPaths };
 }
 
 /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */

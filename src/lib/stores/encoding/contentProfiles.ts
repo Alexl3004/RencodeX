@@ -9,7 +9,8 @@
 
 import type { EncodePreset, MediaKind, StreamInfo } from "../types";
 import { pickAutoPreset, type AutoPresetRule } from "./autoPreset";
-import { detectContentKind, isAnimationContent, isMediaKind, looksLikeEpisode, type KindInput } from "../files/mediaKind";
+import { isMediaKind, looksLikeEpisode, type KindInput } from "../files/mediaKind";
+import { resolveDetection } from "../files/resolveDetection";
 
 export const CONTENT_KINDS: readonly MediaKind[] = ["movie", "series", "anime"];
 
@@ -46,16 +47,15 @@ export const isContentKind = (v: unknown): v is MediaKind => v === "movie" || v 
 export const isProfileKey = (v: unknown): v is ProfileKey => PROFILE_KEYS.includes(v as ProfileKey);
 
 /**
- * Clé de profil d'un fichier. Film / série / animé viennent de `detectContentKind` (marqueur
- * d'épisode, langue, nom) ; l'animation s'y ajoute par un score d'indices ou une correction
- * manuelle. Un animé japonais garde son profil « Animé ».
+ * Clé de profil d'un fichier. Film / série / animé et l'animation viennent de `resolveDetection`
+ * (correction manuelle > base distante > heuristique : marqueur d'épisode, langue, nom, indices d'animation). Un animé japonais garde son profil « Animé ».
  * Sans marqueur d'épisode, un fichier d'animation de durée d'épisode et sans année est rangé
  * en série (sauf type corrigé à la main).
  */
 export function detectProfileKey(file: KindInput): ProfileKey {
-  const kind = detectContentKind(file);
+  const { kind, animation } = resolveDetection(file);
   if (kind === "anime") return "anime";
-  if (!isAnimationContent(file)) return kind;
+  if (!animation) return kind;
   const series = kind === "series" || (!isMediaKind(file.content_kind_override) && looksLikeEpisode(file));
   return series ? "animation_series" : "animation_movie";
 }

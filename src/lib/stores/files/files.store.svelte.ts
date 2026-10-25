@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits, KindLookup } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
 import {
   cloneChapters,
@@ -40,6 +41,13 @@ import {
   canSetContentKind,
 } from "./presetAssign";
 import { assignFileOutputDir, canSetFileOutputDir } from "./outputDir";
+import {
+  applyKindLookup,
+  buildLookupPlan,
+  describeChange,
+  LOOKUP_FRONT_TIMEOUT_MS,
+} from "./remoteLookup";
+import { isKindLookup } from "./remoteKind";
 import {
   SESSION_KEY,
   SAVE_DEBOUNCE_MS,
@@ -155,7 +163,9 @@ function createFilesStore() {
   function refreshOutputNames() {
     files = files.map((f) => {
       if (!f.cleaned || isNameLocked(f)) return f;
-      return { ...f, output_name: _nameFor(f) };
+      // Le nom est recalculé par les réglages : il n'est plus « édité à la main ».
+      const { output_name_edited: _e, ...rest } = f;
+      return { ...rest, output_name: _nameFor(f) };
     });
   }
 
@@ -201,13 +211,123 @@ function createFilesStore() {
       if (!cleaned) return f;
       // Le fichier a pu passer en "encoding"/"done" pendant l'attente
       if (isNameLocked(f)) return f;
-      const next = { ...f, cleaned };
+      const { output_name_edited: _e, ...rest } = f;   // recalculé : plus « édité à la main »
+      const next = { ...rest, cleaned };
       const name = _nameFor(next);
       if (name !== f.output_name) changed++;
       return { ...next, output_name: name };
     });
 
     return { total: results.size, changed };
+  }
+
+  // ─── Détection distante (verdicts de la base de métadonnées) ──────────────
+  // Le réseau n'est JAMAIS sur le chemin d'analyse : `lookup_kinds` rend la main tout de suite, les
+  // verdicts arrivent par événements (`kind-lookup-result`) et sont rangés sur `AppFile.remote_kind`.
+  // Toute la décision (type, animation) reste dans `resolveDetection` ; la logique de données est dans
+  // `remoteLookup.ts` (pur, testé). Ici : état transitoire en mémoire, minuterie, journal, abonnements.
+
+  /** Fichiers dont la recherche est partie et n'a pas encore de réponse (mémoire seulement, jamais persisté). */
+  const lookupPending = new Set<string>();
+  /** Chemin représentant d'une recherche → tous les fichiers qu'elle couvre (dédoublonnage côté front). */
+  const lookupGroups = new Map<string, string[]>();
+  const lookupTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** Détection activée ? Aucun réglage côté TS avant la page Paramètres (lot 5) : le Rust répond `disabled` sinon. */
+  let detectionEnabled: () => boolean = () => true;
+
+  function setDetectionEnabledProbe(fn: () => boolean) {
+    detectionEnabled = fn;
+  }
+
+  function _resetKindLookup() {
+    lookupPending.clear();
+    lookupGroups.clear();
+    lookupTimers.forEach((t) => clearTimeout(t));
+    lookupTimers.clear();
+  }
+
+  /** Range un résultat sur `targets` ; journalise chaque fichier dont la détection a visiblement changé. */
+  function _applyLookup(targets: Set<string>, lookup: KindLookup) {
+    const r = applyKindLookup(files, targets, lookup, { autoPresetFor, nameFor: _nameFor });
+    if (r.files !== files) files = r.files;
+    for (const c of r.changes) _log(describeChange(c), "info");
+  }
+
+  /** Lot sans réponse (délai, erreur de commande) : les fichiers encore en attente passent « injoignables ». */
+  function _expireLookup(epoch: number, paths: string[]) {
+    if (epoch !== analysisEpoch) return;
+    const left = paths.filter((p) => lookupPending.has(p));
+    if (left.length === 0) return;
+    left.forEach((p) => lookupPending.delete(p));
+    _applyLookup(new Set(left), { state: "unreachable", remote: null });
+    _log(`Détection distante : ${left.length} fichier${left.length > 1 ? "s" : ""} sans réponse — heuristique conservée`, "warn");
+  }
+
+  /**
+   * Lance la recherche distante des fichiers prêts sans verdict (une seule commande, non bloquante).
+   * Appelée après l'ajout d'un lot et à la reprise de session. Sans effet si rien à chercher.
+   */
+  async function _startKindLookup() {
+    if (!detectionEnabled()) return;
+    const plan = buildLookupPlan(files, lookupPending);
+    if (plan.queries.length === 0) return;
+
+    const epoch = analysisEpoch;
+    const sent: string[] = [];
+    for (const [rep, members] of plan.groups) {
+      lookupGroups.set(rep, members);
+      for (const p of members) {
+        lookupPending.add(p);
+        sent.push(p);
+      }
+    }
+    // Ceinture et bretelles : le Rust a son budget (60 s) ; si `kind-lookup-done` ne vient jamais, on bascule.
+    const timer = setTimeout(() => {
+      lookupTimers.delete(timer);
+      _expireLookup(epoch, sent);
+    }, LOOKUP_FRONT_TIMEOUT_MS);
+    lookupTimers.add(timer);
+
+    try {
+      await invoke("lookup_kinds", { queries: plan.queries, epoch });
+    } catch (e) {
+      clearTimeout(timer);
+      lookupTimers.delete(timer);
+      _log(`Détection distante indisponible — ${e}`, "warn");
+      _expireLookup(epoch, sent);
+    }
+  }
+
+  interface KindLookupEventPayload { epoch: number; paths: string[]; lookup: KindLookup }
+  interface LookupSummaryPayload { epoch: number; files: number; resolved: number; unreachable: number; from_cache: number; cancelled: boolean }
+
+  function _onKindLookupResult(ev: KindLookupEventPayload) {
+    // Époque révolue (liste vidée / analyse annulée) ou charge utile mal formée : ignoré.
+    if (!ev || ev.epoch !== analysisEpoch || !Array.isArray(ev.paths) || !isKindLookup(ev.lookup)) return;
+    const targets = new Set<string>();
+    for (const rep of ev.paths) {
+      for (const p of lookupGroups.get(rep) ?? [rep]) targets.add(p);
+      lookupGroups.delete(rep);
+    }
+    targets.forEach((p) => lookupPending.delete(p));
+    _applyLookup(targets, ev.lookup);
+  }
+
+  function _onKindLookupDone(s: LookupSummaryPayload) {
+    if (!s || s.epoch !== analysisEpoch || s.cancelled) return;
+    // Détection désactivée (ou lot vide) : rien n'a été résolu ni perdu, aucune ligne de journal.
+    if (s.resolved + s.unreachable === 0) return;
+    const cache = s.from_cache > 0 ? ` (dont ${s.from_cache} en cache)` : "";
+    const down = s.unreachable > 0 ? `, ${s.unreachable} injoignable${s.unreachable > 1 ? "s" : ""}` : "";
+    _log(`Détection distante : ${s.resolved} titre${s.resolved > 1 ? "s" : ""} résolu${s.resolved > 1 ? "s" : ""}${cache}${down}`, s.unreachable > 0 ? "warn" : "info");
+  }
+
+  /** Abonnement aux événements du Rust ; retourne la fonction de désabonnement. À appeler une fois au démarrage. */
+  async function listenKindLookup(): Promise<() => void> {
+    const u1 = await listen<KindLookupEventPayload>("kind-lookup-result", (e) => _onKindLookupResult(e.payload));
+    const u2 = await listen<LookupSummaryPayload>("kind-lookup-done", (e) => _onKindLookupDone(e.payload));
+    const all: UnlistenFn[] = [u1, u2];
+    return () => all.forEach((u) => u());
   }
 
   // ─── Ajout de fichiers ────────────────────────────────────────────────────
@@ -305,6 +425,7 @@ function createFilesStore() {
     analysisPaths.clear();
     analysisTotal = 0;
     analysisDone  = 0;
+    _resetKindLookup();
   }
 
   /** Annule l'analyse en cours (bouton « Annuler » du tableau). Les fichiers du lot ne sont pas ajoutés. */
@@ -313,6 +434,7 @@ function createFilesStore() {
     const left = analysisTotal - analysisDone;
     _abortAnalysis();
     _log(`Analyse annulée (${left} fichier${left > 1 ? "s" : ""} non analysé${left > 1 ? "s" : ""}) — aucun fichier du lot ajouté`, "warn");
+    void _startKindLookup();   // les recherches en vol de l'époque précédente sont abandonnées : on relance celles des fichiers déjà listés
   }
 
   async function addFiles(paths: string[]) {
@@ -394,6 +516,8 @@ function createFilesStore() {
     valid.forEach((p) => analysisPaths.delete(p));
     files = [...files, ...added];
     rebuildLangs();
+    // Verdicts de la base : en arrière-plan, l'analyse n'attend jamais le réseau.
+    void _startKindLookup();
     // Plus aucun lot en cours : on remet les compteurs à zéro (l'animation disparaît).
     if (analysisPaths.size === 0) {
       analysisTotal = 0;
@@ -789,7 +913,9 @@ function createFilesStore() {
   function renameFile(path: string, newName: string) {
     const f = files.find((f) => f.path === path);
     if (f) _log(`Renommé : ${f.output_name} → ${newName}`, "info");
-    files = mapFile(files, path, (f) => ({ ...f, output_name: newName }));
+    // Nom validé à la main : un verdict distant tardif ne le recalcule plus (valider le même nom n'est pas une édition).
+    files = mapFile(files, path, (f) =>
+      ({ ...f, output_name: newName, ...(newName !== f.output_name || f.output_name_edited ? { output_name_edited: true } : {}) }));
   }
 
   // ─── Réordonnancement manuel (drag & drop des lignes) ──────────────────────
@@ -958,7 +1084,13 @@ function createFilesStore() {
     );
     const keep = new Set(usable.map((f) => f.path));
 
-    files               = [...files, ...usable];
+    // Une base injoignable lors de la session précédente est réessayée au nouveau démarrage.
+    const restored = usable.map((f): AppFile => {
+      if (f.remote_state !== "unreachable") return f;
+      const { remote_state: _s, ...rest } = f;
+      return rest;
+    });
+    files               = [...files, ...restored];
     selAudioOverride    = data.selAudioOverride ? new Set(data.selAudioOverride) : null;
     selSubsOverride     = data.selSubsOverride  ? new Set(data.selSubsOverride)  : null;
     // Nettoyage des overrides orphelins (fichiers disparus)
@@ -977,6 +1109,7 @@ function createFilesStore() {
       _log(`${missing} fichier(s) introuvable(s) sur le disque — retiré(s) de la liste`, "warn");
 
     if (interrupted.length > 0) void addFiles(interrupted.map((f) => f.path));
+    if (usable.length > 0) void _startKindLookup();
 
     return { restored: usable.length, missing };
   }
@@ -1122,6 +1255,8 @@ function createFilesStore() {
     applyCorrectionsToSimilar,
     setGlobalCodecOverride,
     renameFile,
+    listenKindLookup,
+    setDetectionEnabledProbe,
     reorderFiles,
     setFileOrder,
     setExtractSelectionMode,

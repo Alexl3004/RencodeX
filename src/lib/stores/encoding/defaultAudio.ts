@@ -12,7 +12,8 @@
  * inchangée).
  */
 import type { MediaKind } from "../types";
-import { detectContentKind, type KindInput } from "../files/mediaKind";
+import type { KindInput } from "../files/mediaKind";
+import { resolveDetection } from "../files/resolveDetection";
 
 export interface DefaultAudioWhen {
   /** Type de contenu détecté (animé / série / film). */
@@ -245,11 +246,13 @@ export function pickDefaultAudio(
 /**
  * Type de contenu pour le choix de la piste audio.
  *
- * Délègue à la détection par score (`mediaKind.ts`), partagée avec le nommage : langue des
- * pistes, numérotation des épisodes, nom du fichier source et durée.
+ * Délègue au résolveur unique (`resolveDetection`), partagé avec le nommage : correction manuelle,
+ * verdict de la base distante, sinon heuristique (langue des pistes, numérotation, nom, durée).
+ * La règle d'usine `anime → jpn` ne s'applique donc qu'à un fichier réellement classé « animé » ;
+ * un animé sans piste japonaise (VF seule) retombe sur les règles suivantes, sautées si leur piste manque.
  */
 export function detectAudioContentKind(file: KindInput): MediaKind {
-  return detectContentKind(file);
+  return resolveDetection(file).kind;
 }
 
 /** Copie profonde (les règles sont stockées dans des états réactifs et des préréglages). */

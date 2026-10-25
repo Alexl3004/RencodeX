@@ -47,6 +47,12 @@ function createEncoder() {
     await prefs.load();
     encodingStore.log(`Dossier de sortie : ${outputDir}`, "info");
     await encodingStore.listenEvents();
+    // Verdicts de la détection distante : écoute AVANT la restauration de session (qui lance des recherches).
+    try {
+      await filesStore.listenKindLookup();
+    } catch (e) {
+      encodingStore.log(`Détection distante indisponible (écoute des événements) : ${e}`, "warn");
+    }
     stats.init();
 
     // Crash pendant un encodage lors de la session précédente ? Supprime le

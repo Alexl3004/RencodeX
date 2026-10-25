@@ -1,15 +1,16 @@
 /**
- * Détection du type de contenu (animé / série / film) par score d'indices.
+ * Indices d'heuristique du type de contenu (animé / série / film) et de l'animation, par score.
  *
- * Source unique de vérité : utilisée par le nommage (`isAnimeFile`) et par le choix de la
- * piste audio par défaut (`detectAudioContentKind`). Le backend Rust reçoit le résultat
- * dans `job.media_kind` : il ne redétecte rien.
+ * Ce module ne DÉCIDE plus rien : il fournit les scores (`scoreAnime`, `scoreAnimation`) à
+ * `resolveDetection` (resolveDetection.ts), seul endroit qui les appelle et qui les combine avec
+ * la correction manuelle et le verdict de la base distante. `detectContentKind`, `isAnimeContent` et
+ * `isAnimationContent` sont des enveloppes minces définies là-bas.
  *
  * Aucun indice n'est décisif à lui seul : chacun ajoute ou retire des points, et le fichier
  * est classé « animé » à partir de `ANIME_THRESHOLD`. Sans les champs facultatifs
  * (`filename`, `duration_secs`), seule la langue des pistes compte.
  */
-import type { MediaKind, RemoteKindResult } from "../types";
+import type { LookupState, MediaKind, RemoteKindResult } from "../types";
 import { isKnownAnimationTitle } from "./animationTitles";
 
 export interface KindInput {
@@ -26,8 +27,13 @@ export interface KindInput {
   path?: string;
   /** Animation forcée par l'utilisateur (true = animation, false = prise de vue réelle). */
   animation_override?: boolean | null;
-  /** Verdict de la base de métadonnées (phase 2). Champ de type seulement : aucun détecteur ne le lit encore. */
-  remote?: RemoteKindResult;
+  /**
+   * Verdict de la base de métadonnées (phase 2) : `AppFile.remote_kind`. Lu UNIQUEMENT par
+   * `resolveDetection` ; `AppFile` est donc directement un `KindInput` valide.
+   */
+  remote_kind?: RemoteKindResult | undefined;
+  /** `"unreachable"` : la base n'a pas répondu, le verdict éventuel est ignoré (heuristique). */
+  remote_state?: LookupState | undefined;
 }
 
 export const MEDIA_KIND_VALUES: readonly MediaKind[] = ["anime", "series", "movie"];
@@ -94,11 +100,6 @@ export function scoreAnime(file: KindInput): AnimeScore {
   return { score, reasons };
 }
 
-export function isAnimeContent(file: KindInput): boolean {
-  if (isMediaKind(file.content_kind_override)) return file.content_kind_override === "anime";
-  return scoreAnime(file).score >= ANIME_THRESHOLD;
-}
-
 /**
  * Détection automatique, SANS tenir compte d'une correction manuelle :
  * - score suffisant → animé (y compris un film d'animation) ;
@@ -109,12 +110,6 @@ export function detectContentKindAuto(file: KindInput): MediaKind {
   if (scoreAnime(file).score >= ANIME_THRESHOLD) return "anime";
   return file.cleaned?.season_episode ? "series" : "movie";
 }
-
-/** Type de contenu effectif : la correction manuelle de l'utilisateur, sinon la détection automatique. */
-export function detectContentKind(file: KindInput): MediaKind {
-  return isMediaKind(file.content_kind_override) ? file.content_kind_override : detectContentKindAuto(file);
-}
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Animation (hors animé japonais) : film d'animation / série d'animation
@@ -206,12 +201,6 @@ export function scoreAnimation(file: KindInput): AnimationScore {
   else if (folderHit) add(3, `dossier d'animation connu « ${folderHit} »`);
 
   return { score, reasons };
-}
-
-/** Animation effective : la correction manuelle, sinon le score. */
-export function isAnimationContent(file: KindInput): boolean {
-  if (typeof file.animation_override === "boolean") return file.animation_override;
-  return scoreAnimation(file).score >= ANIMATION_THRESHOLD;
 }
 
 /** Détection automatique seule (sans correction manuelle). */

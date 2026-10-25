@@ -5,9 +5,10 @@
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import type { AppFile, MediaKind } from "#lib/stores/types";
   import {
-    detectContentKind, detectContentKindAuto, scoreAnime, ANIME_THRESHOLD,
+    detectContentKindAuto, scoreAnime, ANIME_THRESHOLD,
     scoreAnimation, ANIMATION_THRESHOLD,
   } from "#lib/stores/files/mediaKind";
+  import { detectContentKind } from "#lib/stores/files/resolveDetection";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
