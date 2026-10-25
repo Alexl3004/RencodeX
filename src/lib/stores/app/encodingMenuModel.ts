@@ -105,8 +105,8 @@ export interface VerifyMenuModel {
   value: string;
 }
 
-export const QUALITY_SLOW_NOTE = "Calcul lent : plusieurs minutes par fichier";
-export const SOURCE_NEEDS_VERIFY_LINE = "Nécessite la vérification activée";
+export const QUALITY_SLOW_NOTE = "Calcul lent (minutes par fichier)";
+export const SOURCE_NEEDS_VERIFY_LINE = "Activez la vérification pour agir";
 
 export function buildVerifyMenu(i: VerifyMenuInput): VerifyMenuModel {
   const moveDir = i.sourceMoveDir.trim() || DEFAULT_SOURCE_MOVE_DIR;
@@ -118,9 +118,9 @@ export function buildVerifyMenu(i: VerifyMenuInput): VerifyMenuModel {
     qualityHeading: "Score de qualité",
     qualityRadios: buildRadios(QUALITY_OPTIONS, i.quality),
     qualityNote: i.quality === "none" ? null : QUALITY_SLOW_NOTE,
-    sizeHeading: "Sortie plus lourde que la source",
+    sizeHeading: "Si la sortie est plus lourde",
     sizeRadios: buildRadios(SIZE_GUARD_OPTIONS, i.sizeGuard),
-    sourceHeading: "Fichier source (vérification OK)",
+    sourceHeading: "Source si vérification OK",
     sourceRadios: buildRadios(SOURCE_ACTION_OPTIONS, i.sourceAction),
     sourceDisabled: !i.enabled,
     sourceLine: !i.enabled ? SOURCE_NEEDS_VERIFY_LINE : i.sourceAction === "move" ? `Dossier : ${moveDir}` : null,

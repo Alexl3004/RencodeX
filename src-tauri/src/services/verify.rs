@@ -129,8 +129,9 @@ pub struct ExpectedTracks {
 /// Reflète `services::media::build_ffmpeg_args` (le test `drift::expected_matches_real_mapping`
 /// compare les deux : s'il échoue, la sélection de pistes a changé d'un côté seulement) :
 ///   - vidéo : un seul flux (`-map 0:v:0`) ;
-///   - audio : langue normalisée + `audio_overrides`, gardée si dans `audio_langs`
-///     (ou `und` explicitement demandé) ; si AUCUNE ne correspond, fallback `-map 0:a` = toutes ;
+///   - audio : choix manuel par piste (`track_edits[..].included`) sinon langue normalisée +
+///     `audio_overrides` gardée si dans `audio_langs` ; si AUCUNE ne correspond ET qu'aucun choix
+///     manuel n'existe, fallback `-map 0:a` = toutes ;
 ///   - sous-titres : langue normalisée + `sub_overrides`, gardée si dans `sub_langs` (pas de
 ///     fallback), plus tous les sous-titres externes.
 pub fn expected_tracks(job: &EncodeJob) -> ExpectedTracks {
@@ -143,20 +144,35 @@ pub fn expected_tracks(job: &EncodeJob) -> ExpectedTracks {
 
     let video = job.streams.iter().any(|s| s.codec_type == "video") as u32;
 
-    let audio_all = job.streams.iter().filter(|s| s.codec_type == "audio").count() as u32;
-    let audio_kept = job
-        .streams
+    // Choix manuel par piste (panneau « Pistes ») : prioritaire sur le filtre de langue,
+    // comme dans `build_ffmpeg_args`.
+    let manual = |index: u32| job.track_edits.get(&index.to_string()).and_then(|e| e.included);
+
+    let audio_streams: Vec<_> = job.streams.iter().filter(|s| s.codec_type == "audio").collect();
+    let audio_all = audio_streams.len() as u32;
+    let audio_kept = audio_streams
         .iter()
-        .filter(|s| s.codec_type == "audio")
-        .filter(|s| job.audio_langs.contains(&eff_lang(s.index, &s.language, &job.audio_overrides)))
+        .filter(|s| {
+            manual(s.index).unwrap_or_else(|| {
+                let lang = eff_lang(s.index, &s.language, &job.audio_overrides);
+                job.audio_langs.contains(&lang)
+            })
+        })
         .count() as u32;
-    let audio = if audio_kept == 0 { audio_all } else { audio_kept };
+    // Repli « toutes les pistes » seulement si l'utilisateur n'a rien décidé à la main :
+    // tout décocher volontairement donne une sortie sans audio.
+    let has_manual = audio_streams.iter().any(|s| manual(s.index).is_some());
+    let audio = if audio_kept == 0 && !has_manual { audio_all } else { audio_kept };
 
     let internal_subs = job
         .streams
         .iter()
         .filter(|s| s.codec_type == "subtitle")
-        .filter(|s| job.sub_langs.contains(&eff_lang(s.index, &s.language, &job.sub_overrides)))
+        .filter(|s| {
+            manual(s.index).unwrap_or_else(|| {
+                job.sub_langs.contains(&eff_lang(s.index, &s.language, &job.sub_overrides))
+            })
+        })
         .count() as u32;
 
     ExpectedTracks {
@@ -1407,6 +1423,24 @@ mod tests {
         let mut j = job();
         j.audio_langs = vec!["ita".into()];
         assert_eq!(expected_tracks(&j).audio, 2);
+    }
+
+    #[test]
+    fn expected_tracks_respects_manual_audio_choice() {
+        // Pistes décochées à la main : seules les pistes cochées sont attendues,
+        // et décocher tout donne 0 audio (pas de repli « toutes les pistes »).
+        let mut j = job();
+        let audio_idx: Vec<u32> =
+            j.streams.iter().filter(|s| s.codec_type == "audio").map(|s| s.index).collect();
+        for (n, idx) in audio_idx.iter().enumerate() {
+            let e = j.track_edits.entry(idx.to_string()).or_default();
+            e.included = Some(n == 0);
+        }
+        assert_eq!(expected_tracks(&j).audio, 1);
+        for idx in &audio_idx {
+            j.track_edits.entry(idx.to_string()).or_default().included = Some(false);
+        }
+        assert_eq!(expected_tracks(&j).audio, 0);
     }
 
     #[test]
