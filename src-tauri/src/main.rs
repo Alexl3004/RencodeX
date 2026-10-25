@@ -153,6 +153,8 @@ fn main() {
     if let Err(e) = tauri::async_runtime::block_on(db::init()) {
         startup_error::fatal(&e);
     }
+    // Cache des métadonnées distantes : retire les entrées expirées (jamais bloquant).
+    tauri::async_runtime::block_on(commands::metadata_lookup::purge_cache_on_startup());
     commands::groups::load_custom_groups_from_disk();
     commands::tech_tags::load_tech_tags_from_disk();
     commands::providers::load_providers_from_disk();
@@ -216,6 +218,8 @@ fn main() {
             commands::ffmpeg_setup::fetch_ffmpeg_changelog,
             commands::ffmpeg_setup::download_ffmpeg,
             commands::ffmpeg_setup::cancel_ffmpeg_download,
+            commands::metadata_lookup::lookup_kinds,
+            commands::metadata_lookup::test_metadata_connection,
             commands::encoding::analyze_file,
             commands::encoding::clean_filename,
             commands::encoding::start_encoding,

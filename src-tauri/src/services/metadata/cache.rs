@@ -1,0 +1,216 @@
+//! Cache SQLite `metadata_cache` (créé par `m20240101_000005_metadata_cache.sql`).
+//!
+//! - `found` : TTL long ; `not_found` : TTL court. Les erreurs réseau ne sont JAMAIS écrites.
+//! - Une ligne dont `schema_version` ≠ `SCHEMA_VERSION` est ignorée (puis écrasée à la réécriture).
+//! - Éviction LRU par paquets : au-delà de `MAX_ROWS`, on retombe à 90 % du plafond.
+//! - `last_used_at` n'est pas écrit à chaque lecture : `TouchBuffer` regroupe les clés lues.
+
+use super::tmdb::Candidate;
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Value};
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::sync::Mutex;
+
+pub const SCHEMA_VERSION: i64 = 1;
+pub const MAX_ROWS: u64 = 5000;
+pub const MAX_CANDIDATES: usize = 8;
+const TOUCH_CHUNK: usize = 400;
+const DAY_SECS: i64 = 86_400;
+
+#[derive(Serialize, Deserialize)]
+struct Payload {
+    candidates: Vec<Candidate>,
+    /// Nombre de candidats au titre identique dans la réponse d'origine (avant troncature).
+    homonyms: u32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CacheEntry {
+    pub found: bool,
+    pub candidates: Vec<Candidate>,
+    pub homonyms: u32,
+    pub fetched_at: i64,
+    pub expires_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CacheRead {
+    Fresh(CacheEntry),
+    /// Expirée : servie uniquement faute de réseau.
+    Stale(CacheEntry),
+    Miss,
+}
+
+fn err(e: sea_orm::DbErr) -> String {
+    e.to_string()
+}
+
+fn stmt(sql: &str, values: Vec<Value>) -> Statement {
+    Statement::from_sql_and_values(DbBackend::Sqlite, sql, values)
+}
+
+pub fn ttl_secs(found: bool, ttl_found_days: u32, ttl_miss_days: u32) -> i64 {
+    i64::from(if found { ttl_found_days } else { ttl_miss_days }) * DAY_SECS
+}
+
+pub async fn get(db: &DatabaseConnection, key: &str, now: i64) -> Result<CacheRead, String> {
+    let row = db
+        .query_one(stmt(
+            "SELECT status, payload_json, schema_version, fetched_at, expires_at \
+             FROM metadata_cache WHERE cache_key = ?",
+            vec![key.into()],
+        ))
+        .await
+        .map_err(err)?;
+    let Some(row) = row else { return Ok(CacheRead::Miss) };
+    let version: i64 = row.try_get("", "schema_version").map_err(err)?;
+    if version != SCHEMA_VERSION {
+        return Ok(CacheRead::Miss);
+    }
+    let status: String = row.try_get("", "status").map_err(err)?;
+    let payload: String = row.try_get("", "payload_json").map_err(err)?;
+    let fetched_at: i64 = row.try_get("", "fetched_at").map_err(err)?;
+    let expires_at: i64 = row.try_get("", "expires_at").map_err(err)?;
+    let found = status == "found";
+    let (candidates, homonyms) = if found {
+        match serde_json::from_str::<Payload>(&payload) {
+            Ok(p) => (p.candidates, p.homonyms),
+            Err(_) => return Ok(CacheRead::Miss), // ligne corrompue : on refait la requête
+        }
+    } else {
+        (Vec::new(), 0)
+    };
+    let entry = CacheEntry { found, candidates, homonyms, fetched_at, expires_at };
+    Ok(if expires_at > now { CacheRead::Fresh(entry) } else { CacheRead::Stale(entry) })
+}
+
+/// Écrit (ou remplace) une ligne. `candidates` vide ⇒ `not_found`. Tronque à `MAX_CANDIDATES`
+/// puis applique l'éviction LRU.
+#[allow(clippy::too_many_arguments)]
+pub async fn put(
+    db: &DatabaseConnection,
+    key: &str,
+    provider: &str,
+    media_type: &str,
+    query_title: &str,
+    candidates: &[Candidate],
+    homonyms: u32,
+    ttl_found_days: u32,
+    ttl_miss_days: u32,
+    now: i64,
+) -> Result<(), String> {
+    let found = !candidates.is_empty();
+    let kept: Vec<Candidate> = candidates.iter().take(MAX_CANDIDATES).cloned().collect();
+    let payload = if found {
+        serde_json::to_string(&Payload { candidates: kept, homonyms }).map_err(|e| e.to_string())?
+    } else {
+        "[]".to_string()
+    };
+    let expires = now + ttl_secs(found, ttl_found_days, ttl_miss_days);
+    db.execute(stmt(
+        "INSERT INTO metadata_cache \
+         (cache_key, provider, media_type, query_title, status, payload_json, schema_version, fetched_at, expires_at, last_used_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+         ON CONFLICT(cache_key) DO UPDATE SET \
+           provider = excluded.provider, media_type = excluded.media_type, query_title = excluded.query_title, \
+           status = excluded.status, payload_json = excluded.payload_json, schema_version = excluded.schema_version, \
+           fetched_at = excluded.fetched_at, expires_at = excluded.expires_at, last_used_at = excluded.last_used_at",
+        vec![
+            key.into(),
+            provider.into(),
+            media_type.into(),
+            query_title.into(),
+            (if found { "found" } else { "not_found" }).into(),
+            payload.into(),
+            SCHEMA_VERSION.into(),
+            now.into(),
+            expires.into(),
+            now.into(),
+        ],
+    ))
+    .await
+    .map_err(err)?;
+    evict_lru(db, MAX_ROWS).await?;
+    Ok(())
+}
+
+pub async fn count(db: &DatabaseConnection) -> Result<u64, String> {
+    let row = db
+        .query_one(stmt("SELECT COUNT(*) FROM metadata_cache", vec![]))
+        .await
+        .map_err(err)?
+        .ok_or("COUNT sans résultat")?;
+    Ok(row.try_get_by_index::<i64>(0).map_err(err)?.max(0) as u64)
+}
+
+/// Supprime les entrées expirées (appelé au démarrage). Renvoie le nombre de lignes retirées.
+pub async fn purge_expired(db: &DatabaseConnection, now: i64) -> Result<u64, String> {
+    let r = db
+        .execute(stmt("DELETE FROM metadata_cache WHERE expires_at <= ?", vec![now.into()]))
+        .await
+        .map_err(err)?;
+    Ok(r.rows_affected())
+}
+
+/// Au-delà de `max` lignes, retire les moins récemment utilisées pour retomber à 90 % de `max`.
+pub async fn evict_lru(db: &DatabaseConnection, max: u64) -> Result<u64, String> {
+    let n = count(db).await?;
+    if n <= max {
+        return Ok(0);
+    }
+    let target = max - max / 10;
+    let to_delete = n - target;
+    let r = db
+        .execute(stmt(
+            "DELETE FROM metadata_cache WHERE cache_key IN \
+             (SELECT cache_key FROM metadata_cache ORDER BY last_used_at ASC, fetched_at ASC LIMIT ?)",
+            vec![(to_delete as i64).into()],
+        ))
+        .await
+        .map_err(err)?;
+    Ok(r.rows_affected())
+}
+
+/// Met à jour `last_used_at` pour un groupe de clés (une requête par paquet).
+pub async fn touch(db: &DatabaseConnection, keys: &[String], now: i64) -> Result<(), String> {
+    for chunk in keys.chunks(TOUCH_CHUNK) {
+        let marks = vec!["?"; chunk.len()].join(",");
+        let mut values: Vec<Value> = vec![now.into()];
+        values.extend(chunk.iter().map(|k| Value::from(k.as_str())));
+        db.execute(stmt(
+            &format!("UPDATE metadata_cache SET last_used_at = ? WHERE cache_key IN ({marks})"),
+            values,
+        ))
+        .await
+        .map_err(err)?;
+    }
+    Ok(())
+}
+
+/// Clés lues depuis le dernier vidage ; `flush` les écrit en un seul passage.
+#[derive(Default)]
+pub struct TouchBuffer(Mutex<HashSet<String>>);
+
+impl TouchBuffer {
+    pub fn add(&self, key: &str) {
+        if let Ok(mut g) = self.0.lock() {
+            g.insert(key.to_string());
+        }
+    }
+    pub fn len(&self) -> usize {
+        self.0.lock().map(|g| g.len()).unwrap_or(0)
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    pub async fn flush(&self, db: &DatabaseConnection, now: i64) -> Result<(), String> {
+        let keys: Vec<String> = match self.0.lock() {
+            Ok(mut g) => g.drain().collect(),
+            Err(_) => return Ok(()),
+        };
+        if keys.is_empty() {
+            return Ok(());
+        }
+        touch(db, &keys, now).await
+    }
+}

@@ -15,3 +15,4 @@ pub mod audio_levels;
 pub mod size_guard;
 pub mod source_action;
 pub mod quality;
+pub mod metadata;
