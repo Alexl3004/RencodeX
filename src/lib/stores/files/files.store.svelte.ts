@@ -160,9 +160,16 @@ function createFilesStore() {
 
   // ─── Rafraîchissement des noms ────────────────────────────────────────────
 
-  function refreshOutputNames() {
+  /**
+   * Recalcule le nom de sortie des fichiers analysés et non verrouillés.
+   * Un nom édité à la main (`output_name_edited`) est conservé, sauf `force: true`
+   * (action explicite de l'utilisateur : « Régénérer les noms »), qui l'écrase.
+   */
+  function refreshOutputNames(opts: { force?: boolean } = {}) {
+    const force = opts.force === true;
     files = files.map((f) => {
       if (!f.cleaned || isNameLocked(f)) return f;
+      if (f.output_name_edited === true && !force) return f;
       // Le nom est recalculé par les réglages : il n'est plus « édité à la main ».
       const { output_name_edited: _e, ...rest } = f;
       return { ...rest, output_name: _nameFor(f) };
@@ -177,11 +184,14 @@ function createFilesStore() {
    * nouveau groupe de release aux fichiers déjà présents dans la file.
    *
    * Ignore les fichiers non analysés ou en cours / déjà encodés.
-   * Écrase un éventuel renommage manuel des fichiers ciblés.
+   * Un renommage manuel (`output_name_edited`) est conservé : `cleaned` est
+   * mis à jour mais `output_name` reste intact, sauf `force: true` qui l'écrase.
    */
   async function recomputeNames(
     paths: string[],
+    opts: { force?: boolean } = {},
   ): Promise<{ total: number; changed: number }> {
+    const force = opts.force === true;
     const wanted = new Set(paths);
     const targets = files.filter(
       (f) => wanted.has(f.path) && f.cleaned && !isNameLocked(f),
@@ -211,6 +221,8 @@ function createFilesStore() {
       if (!cleaned) return f;
       // Le fichier a pu passer en "encoding"/"done" pendant l'attente
       if (isNameLocked(f)) return f;
+      // Nom édité à la main : on garde `cleaned` à jour (pour une régénération ultérieure) mais pas le nom.
+      if (f.output_name_edited === true && !force) return { ...f, cleaned };
       const { output_name_edited: _e, ...rest } = f;   // recalculé : plus « édité à la main »
       const next = { ...rest, cleaned };
       const name = _nameFor(next);

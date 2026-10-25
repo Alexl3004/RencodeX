@@ -313,7 +313,7 @@
   /** « Régénérer les noms » : recalcule le nom de sortie des fichiers non verrouillés d'après le modèle courant (écrase les renommages manuels). */
   function regenerateNames() {
     if (previewMenu.regenerate.disabled) return;
-    filesStore.refreshOutputNames();
+    filesStore.refreshOutputNames({ force: true });   // action explicite : écrase aussi les noms édités
     encoder.log("Noms de sortie régénérés d'après le modèle courant.", "info");
     void hide(true);
   }

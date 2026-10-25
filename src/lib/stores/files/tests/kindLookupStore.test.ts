@@ -127,13 +127,15 @@ describe("détection distante dans le store", () => {
     expect(byPath(paths[1]).output_name).not.toBe(before);
   });
 
-  it("valider le même nom n'est pas une édition ; un recalcul des noms efface le drapeau", async () => {
+  it("valider le même nom n'est pas une édition ; un recalcul forcé des noms efface le drapeau", async () => {
     const [p] = await addBluey(1);
     filesStore.renameFile(p, byPath(p).output_name);
     expect(byPath(p).output_name_edited).toBeUndefined();
     filesStore.renameFile(p, "À moi");
     expect(byPath(p).output_name_edited).toBe(true);
     filesStore.refreshOutputNames();
+    expect(byPath(p)).toMatchObject({ output_name: "À moi", output_name_edited: true });
+    filesStore.refreshOutputNames({ force: true });
     expect(byPath(p).output_name_edited).toBeUndefined();
     expect(byPath(p).output_name).not.toBe("À moi");
   });
