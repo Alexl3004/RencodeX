@@ -57,6 +57,23 @@ describe("buildBackupsMenu", () => {
   it("sauvegarde en cours : entrée inactive", () => {
     expect(buildBackupsMenu("ready", [], NOW, true).create).toEqual({ label: "Sauvegarde en cours…", disabled: true });
   });
+
+  it("export et import : trois entrées actives au repos", () => {
+    const m = buildBackupsMenu("ready", [], NOW, false);
+    expect(m.exportConfig).toEqual({ label: "Exporter la configuration…", disabled: false });
+    expect(m.exportWithPaths).toEqual({ label: "Exporter avec les chemins locaux…", disabled: false });
+    expect(m.importConfig).toEqual({ label: "Importer une configuration…", disabled: false });
+  });
+
+  it("transfert en cours : export, import ET sauvegarde n'agissent plus", () => {
+    const m = buildBackupsMenu("ready", [], NOW, false, true);
+    expect([m.create, m.exportConfig, m.exportWithPaths, m.importConfig].map((e) => e.disabled)).toEqual([true, true, true, true]);
+  });
+
+  it("sauvegarde en cours : le transfert attend aussi", () => {
+    const m = buildBackupsMenu("ready", [], NOW, true);
+    expect([m.exportConfig, m.exportWithPaths, m.importConfig].map((e) => e.disabled)).toEqual([true, true, true]);
+  });
 });
 
 describe("buildNotificationsMenu", () => {

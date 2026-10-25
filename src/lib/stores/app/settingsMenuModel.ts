@@ -4,7 +4,8 @@
 // réglages et reçoit les lignes à dessiner.
 //
 // Sauvegardes : « Sauvegarder maintenant » · « Dernière sauvegarde : il y a 3 h » (information, non cliquable) ·
-// séparateur · « Gérer les sauvegardes… ». Le retour d'une sauvegarde manuelle passe par le journal (`createBackup`).
+// séparateur · « Exporter la configuration… » · « Exporter avec les chemins locaux… » · « Importer une configuration… » ·
+// séparateur · « Gérer les sauvegardes… ». Le retour d'une sauvegarde, d'un export ou d'un import passe par le journal.
 // Notifications : 4 cases à cocher + radios « Alerte dans le tableau » + « Notifications… ». Affichage : radios Thème
 // (mode courant, plafonnés) et Densité + « Apparence… ». Dans ces deux derniers, un choix ne ferme pas le menu.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -25,6 +26,11 @@ export interface BackupsMenuModel {
   create: { label: string; /** Sauvegarde déjà en cours : l'entrée n'agit plus. */ disabled: boolean };
   /** Ligne d'information (lecture seule). */
   lastLine: string;
+  /** Export (fichier JSON choisi dans un dialogue natif) : sans les chemins locaux, ou avec. */
+  exportConfig: { label: string; disabled: boolean };
+  exportWithPaths: { label: string; disabled: boolean };
+  /** Import d'un fichier JSON (confirmation native avant d'appliquer). */
+  importConfig: { label: string; disabled: boolean };
   manageLabel: string;
   /** Valeur courante à droite de « Sauvegardes ▸ » : « il y a 3 h » ou « Aucune » ; `undefined` tant que la liste est inconnue. */
   value: string | undefined;
@@ -32,6 +38,9 @@ export interface BackupsMenuModel {
 
 export const BACKUPS_CREATE_LABEL = "Sauvegarder maintenant";
 export const BACKUPS_MANAGE_LABEL = "Gérer les sauvegardes…";
+export const BACKUPS_EXPORT_LABEL = "Exporter la configuration…";
+export const BACKUPS_EXPORT_PATHS_LABEL = "Exporter avec les chemins locaux…";
+export const BACKUPS_IMPORT_LABEL = "Importer une configuration…";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -54,7 +63,13 @@ export function lastBackupAt(list: readonly BackupStamp[]): number | null {
   return list.length === 0 ? null : list.reduce((m, b) => Math.max(m, b.createdAt), 0);
 }
 
-export function buildBackupsMenu(load: BackupsLoad, list: readonly BackupStamp[], now: number, creating: boolean): BackupsMenuModel {
+/**
+ * `transferring` : un export / import est en cours. Les trois entrées de transfert et « Sauvegarder maintenant » n'agissent
+ * plus (un import écrit la configuration, une sauvegarde en même temps lirait un état à moitié appliqué).
+ */
+export function buildBackupsMenu(
+  load: BackupsLoad, list: readonly BackupStamp[], now: number, creating: boolean, transferring = false,
+): BackupsMenuModel {
   const last = load === "ready" ? lastBackupAt(list) : null;
   const ago = last !== null ? relativeAgo(last, now) : null;
   let lastLine: string;
@@ -63,8 +78,11 @@ export function buildBackupsMenu(load: BackupsLoad, list: readonly BackupStamp[]
   else lastLine = ago !== null ? `Dernière sauvegarde : ${ago}` : "Aucune sauvegarde";
 
   return {
-    create: { label: creating ? "Sauvegarde en cours…" : BACKUPS_CREATE_LABEL, disabled: creating },
+    create: { label: creating ? "Sauvegarde en cours…" : BACKUPS_CREATE_LABEL, disabled: creating || transferring },
     lastLine,
+    exportConfig: { label: BACKUPS_EXPORT_LABEL, disabled: transferring || creating },
+    exportWithPaths: { label: BACKUPS_EXPORT_PATHS_LABEL, disabled: transferring || creating },
+    importConfig: { label: BACKUPS_IMPORT_LABEL, disabled: transferring || creating },
     manageLabel: BACKUPS_MANAGE_LABEL,
     value: load !== "ready" ? undefined : (ago ?? "Aucune"),
   };

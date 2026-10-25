@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  FILTER_SUBMENU_LABELS, INLINE_SUBMENUS, INLINE_SUBMENU_LABELS, MENUS, WINDOW_IDS, menuRows, submenuEntries, type SubmenuId,
+  INLINE_SUBMENUS, INLINE_SUBMENU_LABELS, MENUS, WINDOW_IDS, menuRows, submenuEntries, type SubmenuId,
 } from "../app/windowsModel";
 
 describe("barre de menus", () => {
@@ -39,13 +39,12 @@ describe("menuRows", () => {
     expect(rows[0]).toMatchObject({ kind: "submenu", sub: "display" });
     expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
     expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
-      .toEqual(["settings-ffmpeg", "settings-paths", "settings-shortcuts", "settings-transfer"]);
+      .toEqual(["settings-ffmpeg", "settings-paths", "settings-shortcuts"]);
   });
 
-  it("Statistiques : filtres en tête, entrées simples en deux groupes séparés par un trait", () => {
+  it("Statistiques : entrées simples seulement (Période et Codec vivent dans chaque fenêtre), en deux groupes séparés par un trait", () => {
     const stats = MENUS.find((m) => m.id === "stats")!;
-    expect(stats.leading).toEqual(["period", "codec"]);
-    for (const f of stats.leading!) expect(FILTER_SUBMENU_LABELS[f]).toBeTruthy();
+    expect(stats).not.toHaveProperty("leading");
     expect(menuRows(stats).map((r) => [r.entry.windowId, !!r.entry.separatorBefore])).toEqual([
       ["stats-encoding", false], ["stats-extraction", false], ["stats-history", true], ["stats-files", false],
     ]);

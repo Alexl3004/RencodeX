@@ -1,16 +1,17 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
-  import { FolderOpen, RotateCcw, Trash2, Save, CheckCircle, XCircle } from "@lucide/svelte";
+  import { Download, FolderOpen, RotateCcw, Trash2, Save, Upload, CheckCircle, XCircle } from "@lucide/svelte";
   import { Badge, Button, EmptyState, SettingGroup, SettingRow, Switch } from "#components/base";
   import {
     createBackup, getBackupsDir, getBackupSettings, setBackupSettings, listBackups, runAutoBackup,
     DEFAULT_BACKUP_SETTINGS,
     type BackupInfo, type BackupReason, type BackupSettings,
   } from "#lib/stores/prefs/backup";
+  import { exportConfig, importConfigFromFile, transfer } from "#lib/actions/configTransfer.svelte";
 
   interface Props {
-    /** Reçoit le JSON d'une sauvegarde : le parent ouvre l'aperçu d'import habituel. */
+    /** Reçoit le JSON d'une sauvegarde et la restaure (confirmation comprise) ; `false` = sauvegarde inexploitable. */
     onRestore: (json: string) => boolean | void | Promise<boolean | void>;
   }
   let { onRestore }: Props = $props();
@@ -132,7 +133,7 @@
 
 <SettingGroup
   title="Sauvegardes de la configuration"
-  description="Une sauvegarde est créée automatiquement avant chaque import et chaque réinitialisation, et périodiquement si elle est activée. Les 5 dernières de chaque type sont conservées. « Restaurer » ouvre l'aperçu d'import : vous choisissez les sections à appliquer."
+  description="Une sauvegarde est créée automatiquement avant chaque import et chaque réinitialisation, et périodiquement si elle est activée. Les 5 dernières de chaque type sont conservées. « Restaurer » demande confirmation, puis applique toutes les sections sauf les chemins locaux."
 >
   <SettingRow
     title="Sauvegarde automatique"
@@ -176,6 +177,25 @@
     </Button>
     <Button variant="secondary" onclick={openFolder}>
       <FolderOpen class="w-3.5 h-3.5" /> Ouvrir le dossier
+    </Button>
+  </SettingRow>
+</SettingGroup>
+
+<SettingGroup
+  title="Export et import"
+  description="Un export est un fichier JSON transportable d'un ordinateur à l'autre : presets, réglages de nommage, langues, raccourcis, thème, espace de travail, sources, Discord… Le token Discord n'est jamais inclus. Ces mêmes actions sont dans le menu Paramètres › Sauvegardes ▸. L'import conserve vos chemins locaux, garde les deux presets du même nom et crée d'abord une sauvegarde de l'état actuel."
+>
+  <SettingRow title="Exporter la configuration" description="Sans les chemins locaux (FFmpeg, dossiers de sortie), propres à cet ordinateur.">
+    <Button variant="secondary" onclick={() => exportConfig()} disabled={transfer.busy || busy}>
+      <Download class="w-3.5 h-3.5" /> Exporter…
+    </Button>
+    <Button variant="ghost" onclick={() => exportConfig({ withPaths: true })} disabled={transfer.busy || busy}>
+      Avec les chemins locaux…
+    </Button>
+  </SettingRow>
+  <SettingRow title="Importer une configuration" description="Charge un export JSON RencodeX ; une confirmation précède l'import, puis l'application redémarre.">
+    <Button variant="secondary" onclick={() => importConfigFromFile()} disabled={transfer.busy || busy}>
+      <Upload class="w-3.5 h-3.5" /> Choisir un fichier…
     </Button>
   </SettingRow>
 </SettingGroup>

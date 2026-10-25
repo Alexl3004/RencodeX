@@ -26,14 +26,14 @@ export const WINDOW_IDS = [
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
   "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths",
-  "settings-shortcuts", "settings-discord", "settings-transfer", "settings-backups",
+  "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
 ] as const;
 
 export type WindowId = (typeof WINDOW_IDS)[number];
 
-/** Les 8 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
+/** Les 7 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
 export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
@@ -195,7 +195,6 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-paths":         { title: "Paramètres › Dossiers et chemins",       ...TOOL },
   "settings-shortcuts":     { title: "Paramètres › Raccourcis",    ...TOOL },
   "settings-discord":       { title: "Paramètres › Bot Discord",       ...TOOL },
-  "settings-transfer":      { title: "Paramètres › Export et import",     ...TOOL },
   "settings-backups":       { title: "Paramètres › Sauvegardes",   ...TOOL },
   "help-about":     { title: "Aide › À propos",                    ...HELP },
   "help-tour":      { title: "Aide › Visite guidée",               ...HELP },
@@ -216,7 +215,7 @@ export type WindowContentKey =
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow"
-  | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsTransferWindow" | "SettingsBackupsWindow"
+  | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
 
@@ -228,7 +227,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
   "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
   "settings-paths": "SettingsPathsWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
-  "settings-transfer": "SettingsTransferWindow", "settings-backups": "SettingsBackupsWindow",
+  "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour",
   logs: "LogConsole",
@@ -250,24 +249,15 @@ export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
  * Sous-menus d'un menu de la barre. « presets » : sous-menu déroulant d'Encodage. « presets-actions » : fenêtres
  * ouvertes par un élément dédié du menu (« Créer un preset… », « Attribution automatique… ») : référencées ici pour
  * la palette et les tests, mais jamais listées comme entrées génériques.
- * « backups » (Paramètres › Sauvegardes ▸), « about » (Aide › À propos ▸), « notifications » et « display » (Paramètres ›
+ * « backups » (Paramètres › Sauvegardes ▸ : sauvegarde, export, import), « about » (Aide › À propos ▸), « notifications » et « display » (Paramètres ›
  * Notifications ▸ / Affichage ▸) : sous-menus « en ligne » (voir
  * `INLINE_SUBMENUS`) : l'entrée qui les porte devient le déclencheur du sous-menu, à sa place dans le menu, et
  * sa fenêtre s'ouvre par la dernière ligne du sous-menu (« Gérer les sauvegardes… », « Ouvrir À propos… »).
  */
-export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId | FilterSubmenuId;
+export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
 export type InlineSubmenuId = "backups" | "about" | "notifications" | "display" | "discord";
-
-/**
- * Sous-menus SANS fenêtre : de simples filtres radio (Statistiques › Période ▸, Codec ▸). Ils ne sont portés par aucune
- * entrée : un menu les déclare dans `MenuDef.leading` et ils s'affichent en tête, avant ses entrées.
- */
-export type FilterSubmenuId = "period" | "codec";
-
-/** Libellé (déclencheur et nom accessible) de chaque sous-menu-filtre. */
-export const FILTER_SUBMENU_LABELS: Readonly<Record<FilterSubmenuId, string>> = { period: "Période", codec: "Codec" };
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = ["backups", "about", "notifications", "display", "discord"];
@@ -300,8 +290,6 @@ export interface MenuDef {
   /** Valeur de `data-tour` du déclencheur (la visite guidée pointe encore ces noms jusqu'au lot 6). */
   dataTour?: string;
   entries: MenuEntry[];
-  /** Sous-menus-filtres posés en tête du menu (sans fenêtre), suivis d'un trait. */
-  leading?: readonly FilterSubmenuId[];
 }
 
 const item = (label: string, windowId: WindowId, parent?: SubmenuId): MenuEntry =>
@@ -336,7 +324,6 @@ export const MENUS: readonly MenuDef[] = [
   },
   {
     id: "stats", label: "Statistiques", dataTour: "menu-stats",
-    leading: ["period", "codec"],
     entries: [
       item("Encodage", "stats-encoding"),
       item("Extraction", "stats-extraction"),
@@ -353,7 +340,6 @@ export const MENUS: readonly MenuDef[] = [
       item("Dossiers et chemins", "settings-paths"),
       item("Raccourcis", "settings-shortcuts"),
       item("Bot Discord", "settings-discord", "discord"),
-      item("Export et import", "settings-transfer"),
       item("Sauvegardes", "settings-backups", "backups"),
     ],
   },

@@ -102,9 +102,9 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-discord", sub: "notifs", label: "Champs et notes personnalisées", section: D_NOT, keywords: "variables embed champs note message" },
   { window: "settings-discord", sub: "notifs", label: "Tester la notification",   section: D_NOT, anchor: "Tester", keywords: "test envoi" },
 
-  // ── Transfert ──────────────────────────────────────────
-  { window: "settings-transfer", label: "Exporter la configuration",  section: "Export et import", keywords: "sauvegarde backup json fichier" },
-  { window: "settings-transfer", label: "Importer une configuration", section: "Export et import", keywords: "restaurer json fichier synchroniser machines" },
+  // ── Export et import (portés par la fenêtre Sauvegardes et par Sauvegardes ▸ du menu) ──
+  { window: "settings-backups", label: "Exporter la configuration",  section: "Sauvegardes", anchor: "Exporter la configuration", keywords: "sauvegarde backup json fichier chemins locaux" },
+  { window: "settings-backups", label: "Importer une configuration", section: "Sauvegardes", anchor: "Importer une configuration", keywords: "restaurer json fichier synchroniser machines" },
 
   // ── Sauvegardes ────────────────────────────────────────
   { window: "settings-backups", label: "Sauvegarde automatique",    section: "Sauvegardes", keywords: "backup périodique activer désactiver" },

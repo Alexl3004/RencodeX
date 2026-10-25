@@ -11,13 +11,15 @@
   (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… » et « Liste des presets… ». « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
   juste après « Presets ▸ » : 3 radios exclusifs calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
   Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
-  chacun porte de vraies actions rapides (sauvegarder maintenant, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
+  chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,
+  tester la connexion du bot, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
   Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
   menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
   Le fond du <Menu> couvre la barre : le survol est donc détecté par position (pointermove), pas par les boutons.
 -->
 <script lang="ts">
   import { tick } from "svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import { Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -36,13 +38,12 @@
   import type { Density } from "#lib/stores/appearance/appearanceModel";
   import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import { buildDiscordMenu } from "#lib/stores/app/discordMenuModel";
+  import { buildDiscordMenu, discordNotifKey, DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId, type DiscordTestResult } from "#lib/stores/app/discordMenuModel";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
+  import { patchConfig } from "#components/setting/bot/botConfigForm.svelte";
+  import { exportConfig, importConfigFromFile, transfer } from "#lib/actions/configTransfer.svelte";
   import { createBackup, listBackups, type BackupInfo } from "#lib/stores/prefs/backup";
-  import { buildRadios, radioValue } from "#lib/stores/app/radioMenuModel";
-  import { CODECS, PERIODS, statsView, type Period } from "#lib/stores/app/statsView.svelte";
-  import type { CodecFilter } from "#lib/stores/files/encodedFiles";
-  import { FILTER_SUBMENU_LABELS, INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type FilterSubmenuId, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
+  import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);
@@ -76,22 +77,7 @@
   let backupLoad = $state<BackupsLoad>("loading");
   let backupCreating = $state(false);
   let menuNow = $state(Date.now());
-  const backupsMenu = $derived(buildBackupsMenu(backupLoad, backupList, menuNow, backupCreating));
-
-  // Statistiques › Période ▸ / Codec ▸ : filtres radio partagés par les quatre fenêtres de stats (valeur courante à droite).
-  const periodValue = $derived(radioValue(PERIODS, statsView.period));
-  const codecValue = $derived(radioValue(CODECS, statsView.codec));
-  const filterRadios = $derived(
-    sub === "period" ? buildRadios(PERIODS, statsView.period) : sub === "codec" ? buildRadios(CODECS, statsView.codec) : [],
-  );
-
-  /** Choisit une valeur de filtre (le filtre s'applique tout de suite aux fenêtres Statistiques) ; ferme le menu comme « Attribution automatique ». */
-  function pickFilter(name: FilterSubmenuId, id: string) {
-    openMenu = null;
-    sub = null;
-    if (name === "period") statsView.setPeriod(id as Period);
-    else statsView.setCodec(id as CodecFilter);
-  }
+  const backupsMenu = $derived(buildBackupsMenu(backupLoad, backupList, menuNow, backupCreating, transfer.busy));
 
   // Paramètres › Notifications ▸ : bascules directes des réglages existants (le menu reste ouvert pour en cocher plusieurs).
   const notificationsMenu = $derived(
@@ -126,11 +112,22 @@
 
   // Paramètres › Bot Discord ▸ : état de la connexion unique du bot (suivie dès le démarrage, fenêtre fermée) et actions rapides.
   const bot = getBotConnection();
+  // Types de notification activés (configuration ENREGISTRÉE, relue à chaque ouverture du menu Paramètres) et dernier test de connexion.
+  let discordNotif = $state<Record<DiscordNotifId, boolean>>({ start: true, file_done: true, progress: false, summary: true, error: true });
+  let discordTesting = $state(false);
+  let discordTestResult = $state<DiscordTestResult | null>(null);
   const discordMenu = $derived(
     buildDiscordMenu({
       status: bot.status, botName: bot.botName, uptime: bot.uptimeStr, botStopped: bot.botStopped,
       starting: bot.starting, stopping: bot.stopping, restarting: bot.restarting,
       enabled: bot.enabled, hasToken: bot.hasToken, canStart: bot.canStart,
+      notify: discordNotif,
+      windowOpen: windows.isOpen("settings-discord"),
+      lastEvent: bot.lastEvent ? { msg: bot.lastEvent.msg, at: bot.lastEvent.at } : null,
+      now: menuNow,
+      lastError: bot.lastError,
+      testing: discordTesting,
+      testResult: discordTestResult,
     }),
   );
   /** Point d'alerte sur « Paramètres » : bot en erreur alors que Discord est activé. */
@@ -140,6 +137,64 @@
   function runBot(action: "start" | "stop" | "restart") {
     if (discordMenu[action].disabled) return;
     void bot[action]();
+  }
+
+  /** Relit les types de notification activés dans la configuration enregistrée. */
+  async function refreshDiscordNotif() {
+    try {
+      const c = await invoke<Record<string, unknown>>("load_config");
+      discordNotif = Object.fromEntries(DISCORD_NOTIF_IDS.map((id) => [id, !!c[discordNotifKey(id)]])) as Record<DiscordNotifId, boolean>;
+    } catch { /* hors Tauri / config illisible : on garde les valeurs affichées */ }
+  }
+
+  /**
+   * Active / désactive un type de notification : écrit tout de suite dans la configuration (le menu reste ouvert pour en
+   * basculer plusieurs). Ignoré fenêtre Bot Discord ouverte : son formulaire non enregistré réécrirait la valeur.
+   * S'applique au prochain lot lancé ; la valeur affichée revient en arrière si l'écriture échoue.
+   */
+  async function toggleDiscordNotif(id: DiscordNotifId, next: boolean) {
+    if (windows.isOpen("settings-discord")) return;
+    const previous = discordNotif[id];
+    discordNotif = { ...discordNotif, [id]: next };
+    try {
+      await patchConfig({ [discordNotifKey(id)]: next });
+      encoder.log(`Notification Discord « ${DISCORD_NOTIF_LABELS[id]} » ${next ? "activée" : "désactivée"} (prochain lot).`, "info");
+    } catch (e) {
+      discordNotif = { ...discordNotif, [id]: previous };
+      encoder.log(`Notification Discord : écriture impossible — ${e}`, "error");
+    }
+  }
+
+  /**
+   * « Tester la connexion » : le token enregistré est-il accepté par Discord ? Puis, si un salon de logs est renseigné,
+   * un message de test y est envoyé. Le résultat s'affiche dans le sous-menu et le détail va au journal.
+   */
+  async function testDiscord() {
+    if (discordMenu.test.disabled) return;
+    discordTesting = true;
+    discordTestResult = null;
+    try {
+      const c = await invoke<Record<string, unknown>>("load_config");
+      const token = String(c.discord_bot_token ?? "");
+      const logCh = String(c.discord_log_channel_id ?? "").trim();
+      const t = await invoke<DiscordTestResult>("test_discord_token", { token });
+      if (!t.ok) {
+        discordTestResult = t;
+        encoder.log(`Test Discord : ${t.message}`, "error");
+      } else if (!logCh) {
+        discordTestResult = { ok: true, message: "Token valide — aucun salon de logs à tester" };
+        encoder.log(`Test Discord : ${t.message}`, "success");
+      } else {
+        const ch = await invoke<DiscordTestResult>("test_discord_channel", { token, channelId: logCh, label: "logs" });
+        discordTestResult = ch.ok ? { ok: true, message: "Connexion OK — message de test envoyé dans les logs" } : ch;
+        encoder.log(`Test Discord : ${t.message} · ${ch.message}`, ch.ok ? "success" : "error");
+      }
+    } catch (e) {
+      discordTestResult = { ok: false, message: `Test impossible : ${e}` };
+      encoder.log(`Test Discord impossible : ${e}`, "error");
+    } finally {
+      discordTesting = false;
+    }
   }
 
   /** Valeur courante à droite d'un sous-menu en ligne (rien pour « Notifications » : pas de valeur unique). */
@@ -154,7 +209,6 @@
   const flyLabelOf = (name: string | null): string =>
     name === "auto-assign" ? AUTO_ASSIGN_LABEL
       : name === "backups" || name === "about" || name === "notifications" || name === "display" || name === "discord" ? INLINE_SUBMENU_LABELS[name]
-      : name === "period" || name === "codec" ? FILTER_SUBMENU_LABELS[name]
       : PRESETS_SUBMENU_LABEL;
 
   async function refreshBackups() {
@@ -179,6 +233,16 @@
     await refreshBackups();
   }
 
+  /** « Exporter… » / « Importer… » : dialogues natifs, sans fenêtre ; le menu se ferme (le dialogue prend le focus), le retour va au journal. */
+  function runTransfer(action: "export" | "export-paths" | "import") {
+    const entry = action === "export" ? backupsMenu.exportConfig : action === "export-paths" ? backupsMenu.exportWithPaths : backupsMenu.importConfig;
+    if (entry.disabled) return;
+    openMenu = null;
+    sub = null;
+    if (action === "import") void importConfigFromFile().then(() => refreshBackups());
+    else void exportConfig({ withPaths: action === "export-paths" });
+  }
+
   /** « Rechercher des mises à jour » : sans fenêtre, le menu reste ouvert pour voir le résultat ; `checkNow` ignore l'appel pendant une opération. */
   function checkForUpdates() {
     void about.checkNow();
@@ -199,8 +263,10 @@
     if (r) {
       openMenu = { id, x: r.left, y: r.bottom + 4 }; // 4 px entre le titre et son menu
       sub = null;
+      menuNow = Date.now();
       if (id === "settings") {
         void refreshBackups();
+        void refreshDiscordNotif();
         void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
       }
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
@@ -347,13 +413,6 @@
           {AUTO_ASSIGN_LABEL}
         </MenuItem>
       {/if}
-      <!-- Filtres de la vue (Statistiques) : en tête, sans fenêtre, puis un trait. -->
-      {#each def.leading ?? [] as f (f)}
-        <MenuItem sub={f} expanded={sub === f} value={(f === "period" ? periodValue : codecValue) ?? undefined} onclick={() => (sub = f)}>
-          {FILTER_SUBMENU_LABELS[f]}
-        </MenuItem>
-      {/each}
-      {#if def.leading?.length}<MenuSeparator />{/if}
       {#each rows as row (row.entry.windowId)}
         {#if row.entry.separatorBefore}<MenuSeparator />{/if}
         {#if row.kind === "submenu"}
@@ -383,12 +442,6 @@
           <MenuItem reserve="check" hint={shortcutLabel("open-auto-assign") ?? undefined} onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
             <span class="preset-label">{autoAssign.configure?.label ?? "Configurer…"}</span>
           </MenuItem>
-        {:else if sub === "period" || sub === "codec"}
-          {#each filterRadios as r (r.id)}
-            <MenuItem checked={r.checked} onclick={() => pickFilter(sub as FilterSubmenuId, r.id)}>
-              <span class="preset-label">{r.label}</span>
-            </MenuItem>
-          {/each}
         {:else if sub === "notifications"}
           {#each notificationsMenu.toggles as t (t.id)}
             <MenuItem checked={t.checked} checkbox onclick={() => toggleNotification(t.id, !t.checked)}>
@@ -423,9 +476,30 @@
           </MenuItem>
         {:else if sub === "discord"}
           <MenuItem readonly><span class="preset-label">{discordMenu.infoLine}</span></MenuItem>
+          {#if discordMenu.eventLine}<MenuItem readonly><span class="preset-label">{discordMenu.eventLine}</span></MenuItem>{/if}
           <MenuItem aria-disabled={discordMenu.start.disabled} onclick={() => runBot("start")}><span class="preset-label">{discordMenu.start.label}</span></MenuItem>
           <MenuItem aria-disabled={discordMenu.stop.disabled} onclick={() => runBot("stop")}><span class="preset-label">{discordMenu.stop.label}</span></MenuItem>
           <MenuItem aria-disabled={discordMenu.restart.disabled} onclick={() => runBot("restart")}><span class="preset-label">{discordMenu.restart.label}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{discordMenu.notifHeading}</span></MenuItem>
+          {#each discordMenu.notifications as n (n.id)}
+            <MenuItem checked={n.checked} checkbox aria-disabled={n.disabled} onclick={() => void toggleDiscordNotif(n.id, !n.checked)}>
+              <span class="preset-label">{n.label}</span>
+            </MenuItem>
+          {/each}
+          {#if discordMenu.notifLockedLine}
+            <MenuItem readonly reserve="check"><span class="preset-label">{discordMenu.notifLockedLine}</span></MenuItem>
+          {/if}
+          <MenuSeparator />
+          <MenuItem aria-disabled={discordMenu.test.disabled} onclick={() => void testDiscord()}>
+            <span class="preset-label">{discordMenu.test.label}</span>
+          </MenuItem>
+          {#if discordMenu.testResult}
+            <MenuItem readonly class={`menu-result menu-result--${discordMenu.testResult.tone}`}><span class="preset-label">{discordMenu.testResult.text}</span></MenuItem>
+          {/if}
+          {#if discordMenu.copyError}
+            <MenuItem onclick={() => void bot.copyError()}><span class="preset-label">{discordMenu.copyError.label}</span></MenuItem>
+          {/if}
           <MenuSeparator />
           <MenuItem hint={hintOf("settings-discord")} onclick={() => pick("settings-discord")}>
             <span class="preset-label">{discordMenu.openLabel}</span>
@@ -435,6 +509,16 @@
             <span class="preset-label">{backupsMenu.create.label}</span>
           </MenuItem>
           <MenuItem readonly><span class="preset-label">{backupsMenu.lastLine}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem aria-disabled={backupsMenu.exportConfig.disabled} onclick={() => runTransfer("export")}>
+            <span class="preset-label">{backupsMenu.exportConfig.label}</span>
+          </MenuItem>
+          <MenuItem aria-disabled={backupsMenu.exportWithPaths.disabled} onclick={() => runTransfer("export-paths")}>
+            <span class="preset-label">{backupsMenu.exportWithPaths.label}</span>
+          </MenuItem>
+          <MenuItem aria-disabled={backupsMenu.importConfig.disabled} onclick={() => runTransfer("import")}>
+            <span class="preset-label">{backupsMenu.importConfig.label}</span>
+          </MenuItem>
           <MenuSeparator />
           <MenuItem hint={hintOf("settings-backups")} onclick={() => pick("settings-backups")}>
             <span class="preset-label">{backupsMenu.manageLabel}</span>

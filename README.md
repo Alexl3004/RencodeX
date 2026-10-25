@@ -186,7 +186,7 @@ RencodeX/
 │   │   ├── encoding/  Presets · Video · Audio · Container · Subtitles · Languages · DefaultAudio · DefaultSubs · PresetCompare
 │   │   ├── renaming/  Tags · LangTags · Template · Format · Team · Groups(Exclusions/Sources) · Preview
 │   │   ├── dashboard/ Encodage · Extraction · Historique · Fichiers · CompressionChart
-│   │   └── setting/   Apparence (thème, taille, couleurs d'état, animations) · Notifications · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Transfert  (Aide : « À propos » = `AboutTab`, « Journal des modifications » = `Changelog`)
+│   │   └── setting/   Apparence (thème, taille, couleurs d'état, animations) · Notifications · FFmpeg · Chemins · Raccourcis · Discord(Bot/Notifications) · Sauvegardes (export / import inclus)  (Aide : « À propos » = `AboutTab`, « Journal des modifications » = `Changelog`)
 │   └── lib/
 │       ├── actions/draggable.ts   # Modales déplaçables / redimensionnables
 │       ├── fileTable/             # Logique pure testée : sortFilter · selection · columns · langs · statusView · queueOrder · rowDrag · fileDrop
@@ -318,7 +318,7 @@ La **barre de menus** (dans la barre de titre) mène directement à chaque secti
 | **Encodage**     | Préréglages (éditeur : Vidéo, Audio, Conteneur, Pistes, Sous-titres) · Audio · Vérification                                  |
 | **Nommage**      | Modèle (tags + modèle libre) · Étiquettes (langues) · Format et groupe (team incluse) · Exclusions · Aperçu                  |
 | **Statistiques** | Encodage · Extraction · Historique (sessions, records) · Historique par fichier (détail et réglages) — périodes 7 j / 30 j / tout |
-| **Paramètres**   | Apparence · Notifications · FFmpeg · Chemins · Raccourcis · Discord (Connexion, Notifications) · Transfert ; recherche dans les réglages |
+| **Paramètres**   | Apparence · Notifications · FFmpeg · Chemins · Raccourcis · Discord (Connexion, Notifications) · Sauvegardes (sauvegarde, export et import) ; recherche dans les réglages |
 | **Aide**         | À propos (version, mises à jour) · Visite guidée · Journal des modifications (notes de chaque version)                      |
 
 **Logs** s'ouvre en fenêtre (`Ctrl+L`, bouton Logs) : console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées. La palette de commandes (`Ctrl+K`) propose aussi « Aller à… » vers n'importe quelle fenêtre, section ou réglage. `F1` ouvre « À propos ».
@@ -764,7 +764,7 @@ DDL appliqué au démarrage depuis `migrations/m20240101_000001_init.sql` (idemp
 
 ## Import / Export
 
-- **Configuration** (Paramètres → Transfert) : export JSON `schema_version` 2 (`config.json`, `encoding_prefs.json`, listes de nommage, bloc `ui` : presets d'encodage, raccourcis, apparence). **Le token Discord n'est jamais exporté ni importé.** Import : schémas 1 et 2 lus, schéma plus récent refusé ; aperçu avec **case à cocher par section** (`paths`, `discord`, `interface`, `naming_encoding`, `languages`, `groups`, `tech_tags`, `providers`, `sources`, + sections front `audio_presets`, `encode_presets`, `shortcuts`, `appearance`). Les chemins locaux sont décochés par défaut. Conflits de noms de presets : conserver les deux, écraser, ou tout remplacer. Les listes de nommage sont **fusionnées**, jamais effacées.
+- **Configuration** (Paramètres → Sauvegardes ▸ du menu, ou fenêtre Sauvegardes ; plus de fenêtre « Export et import ») : export JSON `schema_version` 2 (`config.json`, `encoding_prefs.json`, listes de nommage, bloc `ui` : presets d'encodage, raccourcis, apparence). **Le token Discord n'est jamais exporté ni importé.** Import : schémas 1 et 2 lus, schéma plus récent refusé ; **confirmation native** qui liste les sections appliquées (sections gérées : `paths`, `discord`, `interface`, `naming_encoding`, `languages`, `groups`, `tech_tags`, `providers`, `sources`, + sections front `audio_presets`, `encode_presets`, `shortcuts`, `appearance`). Les chemins locaux sont exclus par défaut de l'export (« Exporter avec les chemins locaux… » les inclut) et jamais touchés par l'import. Conflits de noms de presets : les deux sont conservés (« Nom (2) »). Une sauvegarde `pre-import` précède toujours l'import. Les listes de nommage sont **fusionnées**, jamais effacées.
 - **Sessions d'encodage** (Statistiques → Encodage) : CSV (`date,files,ratio_pct,saved_mb,encode_secs`) ou JSON.
 
 ---
