@@ -16,6 +16,7 @@ Retour au [README](../README.md) · [Historique des évolutions](../CHANGELOG.md
 | [Vérification](utilisateur/verification.md) | Contrôle post-encodage, score VMAF / SSIM, garde de taille, action sur la source, contrôles avant encodage |
 | [Extraction](utilisateur/extraction.md) | Extraction de sous-titres par lot : plan, options, pause / annulation |
 | [Presets](utilisateur/presets.md) | Presets intégrés et personnalisés, par fichier, profils par contenu, alertes HEVC / AV1 |
+| [Détection du type de contenu](utilisateur/detection.md) | Base TMDB facultative : clé API, cache, marqueur de source, hors ligne, avant diffusion |
 | [Discord](utilisateur/discord.md) | Préparation du bot, contrôle d'accès, commandes, notifications |
 | [Stockage, configuration et sauvegardes](utilisateur/configuration.md) | Fichiers, `localStorage`, base SQLite, import / export |
 | [Limitations connues](limitations.md) | Ce qui n'est pas géré ou pas vérifié |
@@ -26,5 +27,6 @@ Retour au [README](../README.md) · [Historique des évolutions](../CHANGELOG.md
 | ---- | ------- |
 | [Développement, tests et build](dev/developpement.md) | Commandes, profils, suite de tests |
 | [Architecture](dev/architecture.md) | Stack, flux d'un encodage, commandes et événements Tauri |
+| [Mesure de la détection](dev/mesure-detection.md) | Gabarit de rapport sur lot réel et décision sur une 2ᵉ base (AniList) |
 | [Mises à jour et releases](dev/releases.md) | Mise à jour intégrée, relais `update-proxy`, pipeline GitHub Actions |
 | [Notes techniques](dev/notes-techniques.md) | Sécurité du token, CSP, permissions, concurrence, TLS… |

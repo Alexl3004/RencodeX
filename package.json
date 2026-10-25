@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "test:back": "cargo test --manifest-path src-tauri/Cargo.toml",
     "check:style": "node scripts/check-style.mjs",
+    "measure:score": "node --experimental-strip-types --no-warnings scripts/score-detection.mjs",
     "test:all": "npm run test && npm run test:back",
     "tauri": "tauri"
   },

@@ -10,6 +10,7 @@ npm run test:watch         # Vitest en mode watch
 npm run test:back          # cargo test --manifest-path src-tauri/Cargo.toml
 npm run test:all           # Vitest puis cargo test
 npm run check:style        # garde de style (voir ci-dessous)
+npm run measure:score -- <rapport.md>   # score d'un rapport de mesure rempli (docs/dev/mesure-detection.md)
 
 npm run tauri build        # production : .msi + NSIS dans src-tauri/target/release/bundle/
 ```
@@ -27,6 +28,7 @@ npm run tauri build        # production : .msi + NSIS dans src-tauri/target/rele
 | `test:back`   | `cargo test --manifest-path src-tauri/Cargo.toml` |
 | `test:all`    | `npm run test && npm run test:back`       |
 | `check:style` | `node scripts/check-style.mjs`            |
+| `measure:score` | `node --experimental-strip-types --no-warnings scripts/score-detection.mjs` (Node ≥ 22.6) |
 | `tauri`       | `tauri` (CLI)                             |
 
 ## Garde de style

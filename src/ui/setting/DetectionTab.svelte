@@ -7,6 +7,8 @@
   import TmdbAttribution from "./TmdbAttribution.svelte";
   import { detectionSettings as d } from "#lib/stores/prefs/detectionSettings.svelte";
   import { activationStatus, formatCacheSize, formatEntries, formatTtl } from "#lib/stores/prefs/detectionModel";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { reportMarkdown } from "#lib/inspector/detectionReport";
 
   onMount(() => {
     void d.load();
@@ -14,6 +16,19 @@
   });
 
   const KEY_ID = "detection-tmdb-key";
+
+  // Rapport de mesure (docs/dev/mesure-detection.md) : copie le tableau des fichiers de la liste.
+  let reportCopied = $state<"idle" | "ok" | "error">("idle");
+  async function copyReport() {
+    try {
+      await navigator.clipboard.writeText(reportMarkdown(encoder.files, d.active));
+      reportCopied = "ok";
+      encoder.log(`Rapport de détection copié (${encoder.files.length} fichier${encoder.files.length > 1 ? "s" : ""})`, "success");
+    } catch (e) {
+      reportCopied = "error";
+      encoder.log(`Copie du rapport de détection impossible : ${e}`, "warn");
+    }
+  }
 </script>
 
 <section class="content-section" data-anchor-root>
@@ -86,6 +101,17 @@
       <Button variant="secondary" disabled={d.clearing || (d.stats?.entries ?? 0) === 0} onclick={() => d.clearCache()}>Vider le cache</Button>
     </SettingRow>
     {#if d.statsError}<Note tone="warn">{d.statsError}</Note>{/if}
+  </SettingGroup>
+
+  <SettingGroup title="Mesure">
+    <SettingRow
+      title="Copier le rapport de détection"
+      description="Copie un tableau Markdown (nom du fichier, type obtenu, source, confiance) des fichiers actuellement dans la liste, à coller dans docs/dev/mesure-detection.md. Aucun chemin n'est copié."
+    >
+      <Button variant="secondary" disabled={encoder.files.length === 0} onclick={copyReport}>
+        {reportCopied === "ok" ? "Copié" : "Copier le rapport"}
+      </Button>
+    </SettingRow>
   </SettingGroup>
 
   <SettingGroup title="Attribution" padded>
