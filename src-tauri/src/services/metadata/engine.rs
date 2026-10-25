@@ -95,6 +95,8 @@ pub struct Engine {
     touches: TouchBuffer,
     writes: Mutex<Vec<JoinHandle<()>>>,
     requests: AtomicUsize,
+    /// « Actualiser » : le cache n'est pas lu en premier (le réseau décide), il ne sert que de repli.
+    refresh: bool,
 }
 
 type Cancelled = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -207,6 +209,30 @@ impl Engine {
         ttl_miss_days: u32,
         health: Arc<Health>,
     ) -> Arc<Self> {
+        Self::build(db, client, ttl_found_days, ttl_miss_days, health, false)
+    }
+
+    /// Moteur « Actualiser » : pour chaque titre, une entrée de cache même fraîche est ignorée tant que le
+    /// réseau répond. Si la recherche réussit, la ligne du titre est réécrite et ses lignes « année » sont
+    /// supprimées ; si le réseau est coupé, l'ancienne entrée (marquée `stale`) est servie et RIEN n'est effacé.
+    pub fn with_refresh(
+        db: DatabaseConnection,
+        client: Option<Arc<TmdbClient>>,
+        ttl_found_days: u32,
+        ttl_miss_days: u32,
+        health: Arc<Health>,
+    ) -> Arc<Self> {
+        Self::build(db, client, ttl_found_days, ttl_miss_days, health, true)
+    }
+
+    fn build(
+        db: DatabaseConnection,
+        client: Option<Arc<TmdbClient>>,
+        ttl_found_days: u32,
+        ttl_miss_days: u32,
+        health: Arc<Health>,
+        refresh: bool,
+    ) -> Arc<Self> {
         Arc::new(Self {
             db,
             client,
@@ -216,6 +242,7 @@ impl Engine {
             touches: TouchBuffer::default(),
             writes: Mutex::new(Vec::new()),
             requests: AtomicUsize::new(0),
+            refresh,
         })
     }
 
@@ -281,17 +308,24 @@ impl Engine {
         };
         let mut stale_entry = None;
         match read {
-            CacheRead::Fresh(e) => {
+            CacheRead::Fresh(e) if !self.refresh => {
                 self.touches.add(&g.key);
                 return Some(from_entry(e, false));
             }
-            CacheRead::Stale(e) => stale_entry = Some(e),
+            // Actualiser : une entrée fraîche ne sert que de repli si le réseau ne répond pas.
+            CacheRead::Fresh(e) | CacheRead::Stale(e) => stale_entry = Some(e),
             CacheRead::Miss => {}
         }
         if self.network_usable(ctx) {
             match self.fetch(ctx, g.mt, &g.raw_title).await {
                 Ok(raw) => {
                     let (kept, homonyms) = compact(&raw, &g.norm);
+                    if self.refresh {
+                        // Lignes « année » d'une ancienne recherche : périmées avec la nouvelle réponse.
+                        if let Err(e) = cache::delete_year_keys(&self.db, &g.key).await {
+                            log::warn!("[metadata] lignes « année » non supprimées : {e}");
+                        }
+                    }
                     self.spawn_write(g.key.clone(), g.mt, g.norm.clone(), kept.clone(), homonyms);
                     return Some(Loaded { candidates: kept, homonyms, from_cache: false, stale: false, fetched_at: now_secs(), raw: Some(raw) });
                 }

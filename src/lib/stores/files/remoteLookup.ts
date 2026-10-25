@@ -71,12 +71,16 @@ export function needsLookup(f: AppFile): boolean {
  * (type, titre normalisé, année). La normalisation TS ne sert qu'au dédoublonnage : le Rust renormalise
  * pour la clé de cache (une divergence ne coûte qu'une requête de moins ou de plus, jamais un mauvais verdict).
  */
-export function buildLookupPlan(files: readonly AppFile[], skip: ReadonlySet<string> = new Set()): LookupPlan {
+export function buildLookupPlan(
+  files: readonly AppFile[],
+  skip: ReadonlySet<string> = new Set(),
+  eligible: (f: AppFile) => boolean = needsLookup,
+): LookupPlan {
   const byKey = new Map<string, string[]>();
   const queries: LookupQueryOut[] = [];
   const groups = new Map<string, string[]>();
   for (const f of files) {
-    if (skip.has(f.path) || !needsLookup(f)) continue;
+    if (skip.has(f.path) || !eligible(f)) continue;
     const title = lookupTitleOf(f);
     if (!title) continue;
     const media_type = mediaTypeOf(f);
@@ -93,6 +97,15 @@ export function buildLookupPlan(files: readonly AppFile[], skip: ReadonlySet<str
     queries.push({ path: f.path, title, year, media_type });
   }
   return { queries, groups };
+}
+
+/**
+ * « Actualiser les métadonnées » : recherches de ces fichiers-là, qu'ils aient déjà un verdict, une base
+ * déclarée injoignable ou rien. Seuls les fichiers dont le type peut encore changer (`canSetContentKind` :
+ * prêts, hors file / encodage / terminés) et dont on tire un titre sont retenus ; `skip` = déjà en attente.
+ */
+export function buildRefreshPlan(files: readonly AppFile[], paths: ReadonlySet<string>, skip: ReadonlySet<string> = new Set()): LookupPlan {
+  return buildLookupPlan(files, skip, (f) => paths.has(f.path) && canSetContentKind(f));
 }
 
 // ── Application d'un verdict ──────────────────────────────────────────────────

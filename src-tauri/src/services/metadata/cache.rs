@@ -178,6 +178,21 @@ pub async fn clear(db: &DatabaseConnection) -> Result<u64, String> {
     Ok(r.rows_affected())
 }
 
+/// Supprime les lignes « année » d'un titre (`<clé simple>|<année>`), laissées par les titres à plus de
+/// `MAX_CANDIDATES` homonymes. La ligne « simple » elle-même n'est pas touchée (elle est réécrite par la
+/// recherche qui suit). Renvoie le nombre de lignes supprimées.
+pub async fn delete_year_keys(db: &DatabaseConnection, plain_key: &str) -> Result<u64, String> {
+    let prefix = format!("{plain_key}|");
+    let r = db
+        .execute(stmt(
+            "DELETE FROM metadata_cache WHERE substr(cache_key, 1, length(?)) = ?",
+            vec![prefix.clone().into(), prefix.into()],
+        ))
+        .await
+        .map_err(err)?;
+    Ok(r.rows_affected())
+}
+
 /// Supprime les entrées expirées (appelé au démarrage). Renvoie le nombre de lignes retirées.
 pub async fn purge_expired(db: &DatabaseConnection, now: i64) -> Result<u64, String> {
     let r = db

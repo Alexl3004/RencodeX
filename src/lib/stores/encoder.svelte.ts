@@ -519,6 +519,9 @@ function createEncoder() {
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
     setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
+    // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
+    refreshKinds:              (paths: string[]) => filesStore.refreshKinds(paths),
+    isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
     filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
     reorderFiles:              filesStore.reorderFiles,

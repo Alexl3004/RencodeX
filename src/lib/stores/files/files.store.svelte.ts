@@ -44,8 +44,10 @@ import { assignFileOutputDir, canSetFileOutputDir } from "./outputDir";
 import {
   applyKindLookup,
   buildLookupPlan,
+  buildRefreshPlan,
   describeChange,
   LOOKUP_FRONT_TIMEOUT_MS,
+  type LookupPlan,
 } from "./remoteLookup";
 import { isKindLookup } from "./remoteKind";
 import {
@@ -251,7 +253,26 @@ function createFilesStore() {
     detectionEnabled = fn;
   }
 
+  /** Fichiers dont une ACTUALISATION manuelle est en cours (réactif : l'Inspector / le menu grisent leur bouton). */
+  let refreshing = $state.raw<ReadonlySet<string>>(new Set());
+
+  function _setRefreshing(paths: readonly string[], on: boolean) {
+    if (paths.length === 0) return;
+    const next = new Set(refreshing);
+    for (const p of paths) {
+      if (on) next.add(p);
+      else next.delete(p);
+    }
+    if (next.size !== refreshing.size) refreshing = next;
+  }
+
+  /** Une actualisation manuelle est-elle en cours pour ce fichier ? */
+  function isKindRefreshing(path: string): boolean {
+    return refreshing.has(path);
+  }
+
   function _resetKindLookup() {
+    if (refreshing.size > 0) refreshing = new Set();
     lookupPending.clear();
     lookupGroups.clear();
     lookupTimers.forEach((t) => clearTimeout(t));
@@ -271,6 +292,7 @@ function createFilesStore() {
     const left = paths.filter((p) => lookupPending.has(p));
     if (left.length === 0) return;
     left.forEach((p) => lookupPending.delete(p));
+    _setRefreshing(left, false);
     _applyLookup(new Set(left), { state: "unreachable", remote: null });
     _log(`Détection distante : ${left.length} fichier${left.length > 1 ? "s" : ""} sans réponse — heuristique conservée`, "warn");
   }
@@ -281,8 +303,15 @@ function createFilesStore() {
    */
   async function _startKindLookup() {
     if (!detectionEnabled()) return;
-    const plan = buildLookupPlan(files, lookupPending);
-    if (plan.queries.length === 0) return;
+    await _dispatchLookup(buildLookupPlan(files, lookupPending), "lookup_kinds");
+  }
+
+  /**
+   * Envoie un plan au Rust (`lookup_kinds` : lot normal, cache d'abord ; `refresh_kind` : actualisation, réseau d'abord)
+   * et arme la minuterie de secours. Retourne le message d'erreur si la commande a échoué, sinon `null`.
+   */
+  async function _dispatchLookup(plan: LookupPlan, command: "lookup_kinds" | "refresh_kind"): Promise<string | null> {
+    if (plan.queries.length === 0) return null;
 
     const epoch = analysisEpoch;
     const sent: string[] = [];
@@ -293,6 +322,7 @@ function createFilesStore() {
         sent.push(p);
       }
     }
+    if (command === "refresh_kind") _setRefreshing(sent, true);
     // Ceinture et bretelles : le Rust a son budget (60 s) ; si `kind-lookup-done` ne vient jamais, on bascule.
     const timer = setTimeout(() => {
       lookupTimers.delete(timer);
@@ -301,13 +331,39 @@ function createFilesStore() {
     lookupTimers.add(timer);
 
     try {
-      await invoke("lookup_kinds", { queries: plan.queries, epoch });
+      await invoke(command, { queries: plan.queries, epoch });
+      return null;
     } catch (e) {
       clearTimeout(timer);
       lookupTimers.delete(timer);
       _log(`Détection distante indisponible — ${e}`, "warn");
       _expireLookup(epoch, sent);
+      return String(e);
     }
+  }
+
+  /**
+   * « Actualiser les métadonnées » : relance la recherche distante de ces fichiers en ignorant le cache.
+   * Non bloquant : le verdict arrive par `kind-lookup-result` comme pour une recherche normale. Un fichier déjà
+   * classé garde son verdict si la base ne répond pas. `sent` = nombre de fichiers dont la recherche est partie.
+   */
+  async function refreshKinds(paths: string[]): Promise<{ sent: number; error: string | null }> {
+    if (!detectionEnabled()) return { sent: 0, error: "La détection distante est désactivée (Paramètres › Détection)." };
+    const wanted = new Set(paths);
+    if (!files.some((f) => wanted.has(f.path))) return { sent: 0, error: "Fichier introuvable dans la liste." };
+    const plan = buildRefreshPlan(files, wanted, lookupPending);
+    if (plan.queries.length === 0) {
+      const busy = paths.some((p) => lookupPending.has(p));
+      return {
+        sent: 0,
+        error: busy
+          ? "Actualisation déjà en cours pour ce fichier."
+          : "Aucun fichier actualisable (en file, en cours, terminé, ou titre introuvable).",
+      };
+    }
+    const count = [...plan.groups.values()].reduce((n, m) => n + m.length, 0);
+    const error = await _dispatchLookup(plan, "refresh_kind");
+    return { sent: error ? 0 : count, error };
   }
 
   interface KindLookupEventPayload { epoch: number; paths: string[]; lookup: KindLookup }
@@ -322,6 +378,7 @@ function createFilesStore() {
       lookupGroups.delete(rep);
     }
     targets.forEach((p) => lookupPending.delete(p));
+    _setRefreshing([...targets], false);
     _applyLookup(targets, ev.lookup);
   }
 
@@ -1268,6 +1325,8 @@ function createFilesStore() {
     setGlobalCodecOverride,
     renameFile,
     listenKindLookup,
+    refreshKinds,
+    isKindRefreshing,
     setDetectionEnabledProbe,
     reorderFiles,
     setFileOrder,

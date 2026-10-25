@@ -1,4 +1,4 @@
-//! Commandes de la détection distante (phase 2, lot 2) : `lookup_kinds`, `test_metadata_connection`.
+//! Commandes de la détection distante (phase 2, lots 2 et 5b) : `lookup_kinds`, `refresh_kind`, `test_metadata_connection`.
 //!
 //! Aucune UI ni décision de profil ici : le TS reçoit des verdicts (`KindLookup`) par événements.
 //! - `kind-lookup-result` : `KindLookupEvent` (un par clé/année résolue, avec les chemins concernés)
@@ -54,8 +54,42 @@ pub async fn lookup_kinds(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64)
         None
     };
     let engine = Engine::new(crate::db::conn().clone(), client, cfg.ttl_found_days, cfg.ttl_miss_days, HEALTH.clone());
+    spawn_run(app, engine, queries, epoch);
+    Ok(())
+}
 
-    // Retour immédiat : le travail se poursuit en tâche de fond.
+/// Contrôle de la demande « Actualiser les métadonnées » : erreur lisible (affichée telle quelle) sinon `Ok`.
+/// Le Rust ne connaît pas la liste des fichiers : le TS envoie les recherches déjà préparées (titre, année, type).
+pub fn validate_refresh_request(queries: &[LookupQuery], active: bool) -> Result<(), String> {
+    if queries.is_empty() {
+        return Err("Aucun fichier à actualiser.".into());
+    }
+    if queries.iter().all(|q| q.title.trim().is_empty()) {
+        return Err("Impossible de déterminer le titre de l'œuvre pour ce fichier.".into());
+    }
+    if !active {
+        return Err("La détection distante est désactivée ou sans clé API (Paramètres › Détection).".into());
+    }
+    Ok(())
+}
+
+/// « Actualiser les métadonnées » : relance la recherche de ces titres en ignorant le cache (voir
+/// `Engine::with_refresh`). Même contrat d'événements que `lookup_kinds` (`kind-lookup-result`, `kind-lookup-done`),
+/// retour immédiat. Une base marquée injoignable est réessayée tout de suite : l'utilisateur le demande explicitement.
+#[tauri::command]
+pub async fn refresh_kind(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64) -> Result<(), String> {
+    let cfg = detection_config();
+    validate_refresh_request(&queries, cfg.is_active())?;
+    LATEST_EPOCH.fetch_max(epoch, Ordering::SeqCst);
+    HEALTH.reset();
+    let client = Some(Arc::new(TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?));
+    let engine = Engine::with_refresh(crate::db::conn().clone(), client, cfg.ttl_found_days, cfg.ttl_miss_days, HEALTH.clone());
+    spawn_run(app, engine, queries, epoch);
+    Ok(())
+}
+
+/// Retour immédiat : le travail se poursuit en tâche de fond ; les résultats arrivent par événements.
+fn spawn_run(app: AppHandle, engine: Arc<Engine>, queries: Vec<LookupQuery>, epoch: u64) {
     tauri::async_runtime::spawn(async move {
         let emit_app = app.clone();
         let summary = engine
@@ -71,7 +105,6 @@ pub async fn lookup_kinds(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64)
         let _ = app.emit("kind-lookup-done", summary);
         engine.flush().await; // écritures de cache et last_used_at : après le `done`
     });
-    Ok(())
 }
 
 /// Valide la clé TMDB (`/authentication`). `api_key` permet de tester une clé saisie mais pas

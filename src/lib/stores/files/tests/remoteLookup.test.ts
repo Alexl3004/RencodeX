@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyKindLookup, buildLookupPlan, describeChange, lookupTitleOf, needsLookup } from "../remoteLookup";
+import { applyKindLookup, buildLookupPlan, buildRefreshPlan, describeChange, lookupTitleOf, needsLookup } from "../remoteLookup";
 import type { AppFile, KindLookup, RemoteKindResult } from "../../types";
 
 const MIN = 60;
@@ -147,5 +147,34 @@ describe("applyKindLookup", () => {
     const twice = applyKindLookup(once.files, paths(f.path), resolved(), deps);
     expect(twice.files[0]).toBe(once.files[0]);
     expect(twice.stored).toBe(0);
+  });
+});
+
+describe("buildRefreshPlan (Actualiser les métadonnées)", () => {
+  it("inclut les fichiers déjà classés ou déclarés injoignables, que buildLookupPlan écarte", () => {
+    const files = [
+      file({ path: "has", remote_kind: remote() }),
+      file({ path: "down", remote_state: "unreachable" }),
+      file({ path: "none", cleaned: { title: "Autre", season_episode: "E1", year: "" } as any }),
+    ];
+    expect(buildLookupPlan(files).queries.map((q) => q.path)).toEqual(["none"]);
+    const plan = buildRefreshPlan(files, new Set(["has", "down"]));
+    expect(plan.queries.map((q) => q.path)).toEqual(["has"]);       // même titre « Bluey » : dédoublonnés
+    expect(plan.groups.get("has")).toEqual(["has", "down"]);
+  });
+  it("ne vise que les chemins demandés", () => {
+    const files = [file({ path: "a" }), file({ path: "b", cleaned: { title: "Autre", season_episode: "E1", year: "" } as any })];
+    expect(buildRefreshPlan(files, new Set(["b"])).queries.map((q) => q.path)).toEqual(["b"]);
+  });
+  it("écarte les fichiers en file / en cours / terminés / pas encore analysés et ceux déjà en attente (`skip`)", () => {
+    const files = ["queued", "encoding", "done", "pending", "analysing"].map((status) => file({ path: status, status: status as any }))
+      .concat([file({ path: "busy" }), file({ path: "ok", cleaned: { title: "Film", season_episode: "", year: "2001" } as any, duration_secs: 100 * MIN })]);
+    const wanted = new Set(files.map((f) => f.path));
+    const plan = buildRefreshPlan(files, wanted, new Set(["busy"]));
+    expect(plan.queries.map((q) => q.path)).toEqual(["ok"]);
+  });
+  it("fichier sans titre exploitable : ignoré", () => {
+    const f = file({ path: "C:\\x.mkv", cleaned: { title: "", season_episode: "", year: "" } as any });
+    expect(buildRefreshPlan([f], new Set([f.path])).queries).toEqual([]);
   });
 });

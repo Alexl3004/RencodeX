@@ -219,6 +219,7 @@ fn main() {
             commands::ffmpeg_setup::download_ffmpeg,
             commands::ffmpeg_setup::cancel_ffmpeg_download,
             commands::metadata_lookup::lookup_kinds,
+            commands::metadata_lookup::refresh_kind,
             commands::metadata_lookup::test_metadata_connection,
             commands::metadata_lookup::get_metadata_cache_stats,
             commands::metadata_lookup::clear_metadata_cache,

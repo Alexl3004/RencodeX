@@ -1,0 +1,52 @@
+// Câblage des composants (pas d'infrastructure de rendu Svelte dans le dépôt : on vérifie le source).
+// `import.meta.glob(?raw)` plutôt que `node:fs` : le projet n'a pas les types Node.
+import { describe, it, expect } from "vitest";
+
+const sources = import.meta.glob("/src/**/*.{ts,svelte}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const read = (path: string): string => {
+  const s = sources[path];
+  if (typeof s !== "string") throw new Error(`source introuvable : ${path}`);
+  return s;
+};
+
+describe("FileContextMenu", () => {
+  const src = read("/src/ui/menus/FileContextMenu.svelte");
+  it("n'importe plus scoreAnime / scoreAnimation / seuils / detectContentKindAuto : tout passe par resolveDetection", () => {
+    expect(src).not.toMatch(/\bscoreAnime\b|\bscoreAnimation\b|ANIME_THRESHOLD|ANIMATION_THRESHOLD|detectContentKindAuto/);
+    expect(src).not.toMatch(/files\/mediaKind"/);
+    expect(src).toMatch(/resolveDetection/);
+  });
+  it("affiche la ligne d'info et l'entrée « Actualiser les métadonnées » (N)", () => {
+    expect(src).toMatch(/detectionSummaryLine/);
+    expect(src).toMatch(/ctx-detect-info/);
+    expect(src).toMatch(/refreshLabel\(refreshTargets\.length\)/);
+    expect(src).toMatch(/refreshMetadata\(paths\)/);
+  });
+});
+
+describe("InfosTab", () => {
+  const src = read("/src/ui/inspector/InfosTab.svelte");
+  it("bloc Détection : ConfigSection + ConfigRow, lien TMDB, Actualiser, Revenir, lien vers les paramètres", () => {
+    expect(src).toMatch(/<ConfigSection title="Détection"/);
+    expect(src).toMatch(/openTmdbPage/);
+    expect(src).toMatch(/refreshMetadata/);
+    expect(src).toMatch(/revertDetection/);
+    expect(src).toMatch(/id: "settings-detection"/);
+    expect(src).toMatch(/Revenir à la détection/);
+    expect(src).toMatch(/Ouvrir les paramètres/);
+  });
+  it("le bloc vient après la fiche technique et avant la liste multi-fichiers", () => {
+    expect(src.indexOf("{#each single.rows")).toBeLessThan(src.indexOf('<ConfigSection title="Détection"'));
+  });
+});
+
+describe("resolveDetection = seul point d'entrée des scores", () => {
+  it("aucun composant ni store (hors mediaKind, resolveDetection et tests) n'appelle scoreAnime / scoreAnimation", () => {
+    const offenders = Object.entries(sources)
+      .filter(([f]) => !/\/tests\//.test(f) && !/\.test\.ts$/.test(f))
+      .filter(([f]) => !/\/files\/(mediaKind|resolveDetection)\.ts$/.test(f))
+      .filter(([, text]) => /\bscoreAnime\b|\bscoreAnimation\b/.test(text))
+      .map(([f]) => f);
+    expect(offenders).toEqual([]);
+  });
+});

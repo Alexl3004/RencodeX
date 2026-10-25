@@ -797,3 +797,141 @@ async fn malformed_response_is_unreachable_for_that_title_only_and_not_cached() 
     assert!(!h.is_down(), "une réponse illisible isolée ne coupe pas le lot");
     assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 1);
 }
+
+// ── Lot 5b : « Actualiser les métadonnées » (`Engine::with_refresh`) ────────────
+
+fn refresh_engine_for(db: &DatabaseConnection, base: &str, health: Arc<Health>) -> Arc<Engine> {
+    let client = Arc::new(TmdbClient::new("test-key", fast_cfg(base)).unwrap());
+    Engine::with_refresh(db.clone(), Some(client), 90, 7, health)
+}
+
+#[tokio::test]
+async fn refresh_ignores_a_fresh_cache_entry_and_rewrites_it() {
+    let db = memory_db().await;
+    // 1re réponse : film non animé ; les suivantes : film d'animation (la base a « changé »).
+    let fake = serve(|i, _| {
+        let genres: &[u32] = if i == 0 { &[12] } else { &[16] };
+        ok(json!({"results":[multi_hit(8587, "Le Roi Lion", 1994, genres, "en", 90.0)]}))
+    })
+    .await;
+    let eng = engine_for(&db, &fake.base, health());
+    let run = run_with(&eng, vec![q("a", "Le Roi Lion", None)], Duration::from_secs(30), false).await;
+    assert!(!run.of("a").lookup.remote.as_ref().unwrap().is_animation);
+    // Sans « actualiser » : cache, aucune requête.
+    let eng_plain = engine_for(&db, &fake.base, health());
+    let _ = run_with(&eng_plain, vec![q("a", "Le Roi Lion", None)], Duration::from_secs(30), false).await;
+    assert_eq!(fake.count(), 1);
+
+    let eng_refresh = refresh_engine_for(&db, &fake.base, health());
+    let run2 = run_with(&eng_refresh, vec![q("a", "Le Roi Lion", None)], Duration::from_secs(30), false).await;
+    assert_eq!(fake.count(), 2, "le cache frais est ignoré : nouvelle requête");
+    assert_eq!(eng_refresh.network_requests(), 1);
+    let r = run2.of("a").lookup.remote.clone().unwrap();
+    assert!(r.is_animation && !r.from_cache && !r.stale);
+    assert_eq!(run2.summary.from_cache, 0);
+
+    // La ligne a été réécrite : le passage suivant (sans « actualiser ») lit le nouveau verdict en cache.
+    let eng3 = engine_for(&db, &fake.base, health());
+    let run3 = run_with(&eng3, vec![q("a", "Le Roi Lion", None)], Duration::from_secs(30), false).await;
+    assert_eq!(fake.count(), 2);
+    let r3 = run3.of("a").lookup.remote.clone().unwrap();
+    assert!(r3.is_animation && r3.from_cache);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 1, "une seule ligne : réécrite, pas dupliquée");
+}
+
+#[tokio::test]
+async fn refresh_on_a_title_never_seen_before_still_searches() {
+    let db = memory_db().await;
+    let fake = serve(catalogue(lion_catalogue())).await;
+    let eng = refresh_engine_for(&db, &fake.base, health());
+    let run = run_with(&eng, vec![q("a", "Chihiro", None)], Duration::from_secs(30), false).await;
+    assert_eq!(fake.count(), 1);
+    assert_eq!(run.of("a").lookup.state, LookupState::Resolved);
+    assert!(run.of("a").lookup.remote.as_ref().unwrap().is_animation);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 1);
+}
+
+#[tokio::test]
+async fn refresh_with_more_than_eight_homonyms_also_drops_the_year_specific_rows() {
+    let db = memory_db().await;
+    let results: Vec<_> = (0..10).map(|i| multi_hit(100 + i, "Robin des Bois", 1990 + (i as u16) * 3, &[if i == 4 { 16 } else { 12 }], "en", 50.0 - i as f64)).collect();
+    let fake = serve(catalogue(vec![("Robin des Bois", results)])).await;
+    // Premier passage : deux années → deux lignes « année » (2002 et 1990) en plus de la ligne « simple ».
+    let eng = engine_for(&db, &fake.base, health());
+    let _ = run_with(&eng, vec![q("a", "Robin des Bois", Some(2002)), q("b", "Robin des Bois", Some(1990))], Duration::from_secs(30), false).await;
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache WHERE cache_key LIKE '%|2002'").await, 1);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache WHERE cache_key LIKE '%|1990'").await, 1);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 3);
+
+    // « Actualiser » le seul fichier de 2002 : la ligne 1990 (périmée avec la nouvelle réponse) disparaît,
+    // celle de 2002 est réécrite à partir de la même réponse réseau (une seule requête).
+    let before = fake.count();
+    let eng2 = refresh_engine_for(&db, &fake.base, health());
+    let run = run_with(&eng2, vec![q("a", "Robin des Bois", Some(2002))], Duration::from_secs(30), false).await;
+    assert_eq!(fake.count(), before + 1);
+    let r = run.of("a").lookup.remote.clone().unwrap();
+    assert_eq!((r.provider_id, r.is_animation, r.from_cache), (Some(104), true, false));
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache WHERE cache_key LIKE '%|2002'").await, 1);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache WHERE cache_key LIKE '%|1990'").await, 0);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 2);
+}
+
+#[tokio::test]
+async fn refresh_offline_keeps_the_old_entry_and_serves_it_as_stale() {
+    let db = memory_db().await;
+    let now = rencodex::services::metadata::engine::now_secs();
+    let key = cache_key("tmdb", None, &normalize_title("Chihiro"), None);
+    cache::put(&db, &key, "tmdb", "any", "chihiro", &[movie(129, "Chihiro", 2001, &[16], "ja", 80.0)], 1, 90, 7, now).await.unwrap(); // entrée FRAÎCHE
+
+    let closed = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", closed.local_addr().unwrap());
+    drop(closed);
+    let mut cfg = fast_cfg(&base);
+    cfg.attempts = 1;
+    let client = Arc::new(TmdbClient::new("k", cfg).unwrap());
+    let eng = Engine::with_refresh(db.clone(), Some(client), 90, 7, health());
+    let run = run_with(&eng, vec![q("a", "Chihiro", None), q("b", "Totalement Inconnu", None)], Duration::from_secs(30), false).await;
+
+    let r = run.of("a").lookup.remote.clone().unwrap();
+    assert_eq!(run.of("a").lookup.state, LookupState::Resolved);
+    assert!(r.stale && r.from_cache && r.is_animation, "l'ancien verdict est conservé, marqué périmé");
+    assert_eq!(run.of("b").lookup.state, LookupState::Unreachable, "sans entrée ni réseau : injoignable");
+    // Rien n'a été effacé ni écrasé par l'échec.
+    assert!(matches!(cache::get(&db, &key, now + 1).await.unwrap(), CacheRead::Fresh(_)));
+}
+
+#[tokio::test]
+async fn refresh_with_detection_disabled_emits_disabled_without_touching_the_cache() {
+    let db = memory_db().await;
+    let eng = Engine::with_refresh(db.clone(), None, 90, 7, health());
+    let run = run_with(&eng, vec![q("a", "Chihiro", None)], Duration::from_secs(5), false).await;
+    assert_eq!(run.events[0].lookup.state, LookupState::Disabled);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 0);
+}
+
+#[tokio::test]
+async fn delete_year_keys_only_removes_rows_of_that_exact_title() {
+    let db = memory_db().await;
+    let now = rencodex::services::metadata::engine::now_secs();
+    let plain = cache_key("tmdb", None, "dune", None);
+    let other = cache_key("tmdb", None, "dune 2", None); // autre titre, préfixe textuel proche
+    let c = [movie(1, "Dune", 1984, &[878], "en", 10.0)];
+    for k in [plain.clone(), cache_key("tmdb", None, "dune", Some(1984)), cache_key("tmdb", None, "dune", Some(2021)), other.clone(), cache_key("tmdb", None, "dune 2", Some(2024))] {
+        cache::put(&db, &k, "tmdb", "any", "dune", &c, 1, 90, 7, now).await.unwrap();
+    }
+    let n = cache::delete_year_keys(&db, &plain).await.unwrap();
+    assert_eq!(n, 2);
+    assert!(matches!(cache::get(&db, &plain, now).await.unwrap(), CacheRead::Fresh(_)), "la ligne simple reste");
+    assert!(matches!(cache::get(&db, &other, now).await.unwrap(), CacheRead::Fresh(_)));
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 3);
+}
+
+#[test]
+fn refresh_request_validation_gives_readable_errors() {
+    use rencodex::commands::metadata_lookup::validate_refresh_request;
+    assert!(validate_refresh_request(&[], true).unwrap_err().contains("Aucun fichier"));
+    assert!(validate_refresh_request(&[q("a", "  ", None)], true).unwrap_err().contains("titre"));
+    assert!(validate_refresh_request(&[q("a", "Chihiro", None)], false).unwrap_err().contains("désactivée"));
+    assert!(validate_refresh_request(&[q("a", "Chihiro", None)], true).is_ok());
+    assert!(validate_refresh_request(&[q("a", "", None), q("b", "Chihiro", None)], true).is_ok());
+}

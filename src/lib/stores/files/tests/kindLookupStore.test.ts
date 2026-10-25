@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // ── Tauri simulé : `invoke` (analyse + recherche) et `listen` (événements du Rust) ─────────────────
 const calls: { cmd: string; args: any }[] = [];
 let lookupFails = false;
+let refreshFails: string | null = null;
 const handlers = new Map<string, (e: { payload: any }) => void>();
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -26,6 +27,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     }
     if (cmd === "check_paths_exist") return Promise.resolve(args.paths);
     if (cmd === "lookup_kinds" && lookupFails) return Promise.reject("boom");
+    if (cmd === "refresh_kind" && refreshFails) return Promise.reject(refreshFails);
     return Promise.resolve(undefined);
   }),
 }));
@@ -70,6 +72,7 @@ beforeEach(async () => {
   calls.length = 0;
   logs = [];
   lookupFails = false;
+  refreshFails = null;
   filesStore.clearSession();
   filesStore.setLogger((m) => logs.push(m));
   filesStore.setDetectionEnabledProbe(() => true);
@@ -242,5 +245,132 @@ describe("détection distante dans le store", () => {
     expect(byPath("/v/known.mkv").remote_kind?.title).toBe("Bluey");
     expect(lookupCalls()).toHaveLength(1);
     expect(lookupCalls()[0].args.queries.map((q: any) => q.path)).toEqual(["/v/down.mkv"]);   // seul le fichier sans verdict
+  });
+});
+
+// ── Lot 5b : « Actualiser les métadonnées » ─────────────────────────────────────
+const refreshCalls = () => calls.filter((c) => c.cmd === "refresh_kind");
+const resolveFor = (paths: string[], o: Partial<RemoteKindResult> = {}) =>
+  emit("kind-lookup-result", { epoch: lastEpoch(), key: "k", year: null, paths, lookup: { state: "resolved", remote: remote(o) } });
+
+describe("refreshKinds (Actualiser les métadonnées)", () => {
+  it("fichier DÉJÀ classé : envoie refresh_kind (pas lookup_kinds), le nouveau verdict remplace l'ancien", async () => {
+    const [p] = await addBluey(1);
+    resolveFor([p], { is_animation: false, confidence: "close", from_cache: true });
+    expect(byPath(p).remote_kind?.confidence).toBe("close");
+    const lookups = lookupCalls().length;
+
+    const r = await filesStore.refreshKinds([p]);
+    expect(r).toEqual({ sent: 1, error: null });
+    expect(lookupCalls()).toHaveLength(lookups);
+    expect(refreshCalls()).toHaveLength(1);
+    expect(refreshCalls()[0].args.queries).toEqual([{ path: p, title: "Bluey", year: null, media_type: "tv" }]);
+    expect(refreshCalls()[0].args.epoch).toBe(lastEpoch());
+    expect(filesStore.isKindRefreshing(p)).toBe(true);
+
+    resolveFor([p], { confidence: "exact", from_cache: false });
+    expect(filesStore.isKindRefreshing(p)).toBe(false);
+    expect(byPath(p).remote_kind).toMatchObject({ confidence: "exact", is_animation: true, from_cache: false });
+  });
+
+  it("fichier jamais détecté (base injoignable au premier passage) : relance quand même, badge « ? » → verdict", async () => {
+    const [p] = await addBluey(1);
+    emit("kind-lookup-result", { epoch: lastEpoch(), key: "k", year: null, paths: [p], lookup: { state: "unreachable", remote: null } });
+    expect(byPath(p)).toMatchObject({ remote_state: "unreachable" });
+    expect(byPath(p).remote_kind).toBeUndefined();
+
+    expect(await filesStore.refreshKinds([p])).toEqual({ sent: 1, error: null });
+    resolveFor([p]);
+    expect(byPath(p)).toMatchObject({ remote_state: "resolved" });
+    expect(byPath(p).remote_kind?.title).toBe("Bluey");
+  });
+
+  it("un groupe de fichiers du même titre : UNE recherche, tous les fichiers mis à jour", async () => {
+    const paths = await addBluey(3);
+    resolveFor([paths[0]]);
+    await filesStore.refreshKinds(paths);
+    expect(refreshCalls()[0].args.queries).toHaveLength(1);
+    expect(paths.every((p) => filesStore.isKindRefreshing(p))).toBe(true);
+    resolveFor([paths[0]], { is_animation: false, confidence: "close" });
+    for (const p of paths) {
+      expect(filesStore.isKindRefreshing(p)).toBe(false);
+      expect(byPath(p).remote_kind?.confidence).toBe("close");
+    }
+  });
+
+  it("réseau coupé pendant l'actualisation : le verdict déjà obtenu est conservé", async () => {
+    const [p] = await addBluey(1);
+    resolveFor([p]);
+    await filesStore.refreshKinds([p]);
+    emit("kind-lookup-result", { epoch: lastEpoch(), key: "k", year: null, paths: [p], lookup: { state: "unreachable", remote: null } });
+    expect(filesStore.isKindRefreshing(p)).toBe(false);
+    expect(byPath(p).remote_kind?.title).toBe("Bluey");
+    expect(byPath(p).remote_state).toBe("resolved");
+  });
+
+  it("commande en erreur : message renvoyé, journal, verdict conservé, plus « en cours »", async () => {
+    const [p] = await addBluey(1);
+    resolveFor([p]);
+    refreshFails = "Aucun fichier à actualiser.";
+    const r = await filesStore.refreshKinds([p]);
+    expect(r.sent).toBe(0);
+    expect(r.error).toContain("Aucun fichier à actualiser.");
+    expect(filesStore.isKindRefreshing(p)).toBe(false);
+    expect(byPath(p).remote_kind).toBeDefined();
+    expect(logs.some((l) => l.startsWith("Détection distante indisponible"))).toBe(true);
+  });
+
+  it("détection désactivée : erreur lisible, aucune commande", async () => {
+    const [p] = await addBluey(1);
+    filesStore.setDetectionEnabledProbe(() => false);
+    const r = await filesStore.refreshKinds([p]);
+    expect(r.sent).toBe(0);
+    expect(r.error).toMatch(/désactivée/);
+    expect(refreshCalls()).toHaveLength(0);
+  });
+
+  it("chemin inconnu : erreur lisible, aucune commande", async () => {
+    await addBluey(1);
+    const r = await filesStore.refreshKinds(["/v/inconnu.mkv"]);
+    expect(r).toEqual({ sent: 0, error: "Fichier introuvable dans la liste." });
+    expect(refreshCalls()).toHaveLength(0);
+  });
+
+  it("fichier en file : non actualisable", async () => {
+    const [p] = await addBluey(1);
+    resolveFor([p]);
+    filesStore.files = filesStore.files.map((f) => (f.path === p ? { ...f, status: "queued" as const } : f));
+    const r = await filesStore.refreshKinds([p]);
+    expect(r.sent).toBe(0);
+    expect(r.error).toMatch(/Aucun fichier actualisable/);
+    expect(refreshCalls()).toHaveLength(0);
+  });
+
+  it("recherche déjà en cours pour ce fichier : pas de doublon", async () => {
+    const [p] = await addBluey(1);          // lookup_kinds parti, sans réponse
+    const r = await filesStore.refreshKinds([p]);
+    expect(r).toEqual({ sent: 0, error: "Actualisation déjà en cours pour ce fichier." });
+    expect(refreshCalls()).toHaveLength(0);
+    resolveFor([p]);
+    expect((await filesStore.refreshKinds([p])).sent).toBe(1);
+    expect((await filesStore.refreshKinds([p])).error).toMatch(/déjà en cours/);
+    expect(refreshCalls()).toHaveLength(1);
+  });
+
+  it("aucune réponse en 60 s : le fichier n'est plus « en cours »", async () => {
+    const [p] = await addBluey(1);
+    resolveFor([p]);
+    await filesStore.refreshKinds([p]);
+    vi.advanceTimersByTime(61_000);
+    expect(filesStore.isKindRefreshing(p)).toBe(false);
+    expect(byPath(p).remote_kind).toBeDefined();
+  });
+
+  it("liste vidée pendant l'actualisation : plus rien « en cours »", async () => {
+    const [p] = await addBluey(1);
+    resolveFor([p]);
+    await filesStore.refreshKinds([p]);
+    filesStore.clearAll();
+    expect(filesStore.isKindRefreshing(p)).toBe(false);
   });
 });
