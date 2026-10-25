@@ -383,3 +383,58 @@ describe("pipeline de détection — historique des requêtes (Paramètres › D
     expect(detectionHistory.entries[0]).toMatchObject({ title: "Bluey", outcome: "error", message: "clé refusée par TMDB", files: 2 });
   });
 });
+
+describe("pipeline de détection — scénario 7 : détection forcée sur la sélection (interrupteur coupé)", () => {
+  it("sans force : refusé ; avec force : refresh_kind{force:true}, verdict rangé UNIQUEMENT sur les fichiers visés", async () => {
+    filesStore.setDetectionEnabledProbe(() => false);
+    const paths = batch(["Bluey", "Naruto"], 2);
+    await addBatch(paths);
+    expect(lookupCalls()).toHaveLength(0);                       // détection coupée : rien ne part à l'ajout
+
+    const refused = await filesStore.refreshKinds([paths[0]]);
+    expect(refused.sent).toBe(0);
+    expect(refused.error).toContain("désactivée");
+    expect(refreshCalls()).toHaveLength(0);
+
+    const r = await filesStore.refreshKinds([paths[0], paths[2]], { force: true });   // Bluey - 1 et Naruto - 1
+    for (let i = 0; i < 3; i++) await tick();
+    expect(r).toEqual({ sent: 2, error: null });
+    expect(refreshCalls()).toHaveLength(1);
+    expect(refreshCalls()[0].args).toMatchObject({ force: true });
+    expect(refreshCalls()[0].args.queries).toHaveLength(2);
+
+    expect(byPath(paths[0])).toMatchObject({ remote_state: "resolved" });
+    expect(detectProfileKey(byPath(paths[0]))).toBe("animation_series");
+    expect(detectProfileKey(byPath(paths[2]))).toBe("anime");
+    // Les autres fichiers (même titre compris) ne sont pas touchés.
+    expect(byPath(paths[1]).remote_kind).toBeUndefined();
+    expect(byPath(paths[3]).remote_kind).toBeUndefined();
+    expect(detectionHistory.entries.map((e) => e.command)).toEqual(["refresh", "refresh"]);
+  });
+
+  it("le paramètre force n'est envoyé qu'à refresh_kind forcé : l'actualisation normale reste inchangée", async () => {
+    const [p] = batch(["Bluey"], 1);
+    await addBatch([p]);
+    await filesStore.refreshKinds([p]);
+    expect("force" in refreshCalls()[0].args).toBe(false);
+    expect("force" in lookupCalls()[0].args).toBe(false);
+  });
+
+  it("sans clé (le Rust refuse) : erreur lisible, aucun verdict", async () => {
+    filesStore.setDetectionEnabledProbe(() => false);
+    const mod: any = await import("@tauri-apps/api/core");
+    const original = mod.invoke.getMockImplementation();
+    mod.invoke.mockImplementation((cmd: string, args: any) =>
+      cmd === "refresh_kind" ? Promise.reject("La détection distante est désactivée ou sans clé API (Paramètres › Détection).") : original(cmd, args));
+    const [p] = batch(["Bluey"], 1);
+    try {
+      await addBatch([p]);
+      const r = await filesStore.refreshKinds([p], { force: true });
+      expect(r).toMatchObject({ sent: 0 });
+      expect(r.error).toContain("sans clé API");
+    } finally {
+      mod.invoke.mockImplementation(original);
+    }
+    expect(byPath(p).remote_kind).toBeUndefined();
+  });
+});

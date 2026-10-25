@@ -25,9 +25,9 @@
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import {
     DETECTION_DISABLED_TEXT, DETECTION_OVERRIDE_TEXT, DETECTION_UNREACHABLE_TEXT,
-    detectionMixSummary, detectionView, refreshLabel, refreshableFiles, requestView,
+    detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView,
   } from "#lib/inspector/detectionView";
-  import { openTmdbPage, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
+  import { detectNow, openTmdbPage, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
@@ -235,6 +235,19 @@
           {/if}
           <div class="dact">
             {#if det.disabled}
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!singleEditable || singleRefreshing || !detectionSettings.hasKey}
+                title={!detectionSettings.hasKey
+                  ? "Il faut une clé API TMDB (Paramètres › Détection)"
+                  : singleEditable
+                    ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée"
+                    : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
+                onclick={() => void detectNow([sf.path])}
+              >
+                <RefreshCw class="w-3 h-3" /> {singleRefreshing ? "Détection…" : detectLabel(1)}
+              </Button>
               <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>
                 Ouvrir les paramètres
               </Button>
@@ -299,6 +312,19 @@
                 <RefreshCw class="w-3 h-3" /> {multiRefreshing ? "Actualisation…" : refreshLabel(multiRefreshable.length)}
               </Button>
             {:else}
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={multiRefreshable.length === 0 || multiRefreshing || !detectionSettings.hasKey}
+                title={!detectionSettings.hasKey
+                  ? "Il faut une clé API TMDB (Paramètres › Détection)"
+                  : multiRefreshable.length === 0
+                    ? "Aucun fichier détectable (en file, en cours d'encodage ou terminé)"
+                    : "Interroger TMDB pour la sélection seulement, même si la détection automatique est désactivée"}
+                onclick={() => void detectNow(multiRefreshable.map((f) => f.path))}
+              >
+                <RefreshCw class="w-3 h-3" /> {multiRefreshing ? "Détection…" : detectLabel(multiRefreshable.length)}
+              </Button>
               <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>
                 Ouvrir les paramètres
               </Button>

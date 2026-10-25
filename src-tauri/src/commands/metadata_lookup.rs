@@ -58,6 +58,12 @@ pub async fn lookup_kinds(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64)
     Ok(())
 }
 
+/// La demande peut-elle interroger TMDB ? Détection active, OU `force` (détection forcée sur des fichiers choisis, même
+/// désactivée) avec une clé présente : sans clé, rien ne part jamais.
+pub fn refresh_allowed(active: bool, has_key: bool, force: bool) -> bool {
+    active || (force && has_key)
+}
+
 /// Contrôle de la demande « Actualiser les métadonnées » : erreur lisible (affichée telle quelle) sinon `Ok`.
 /// Le Rust ne connaît pas la liste des fichiers : le TS envoie les recherches déjà préparées (titre, année, type).
 pub fn validate_refresh_request(queries: &[LookupQuery], active: bool) -> Result<(), String> {
@@ -77,9 +83,10 @@ pub fn validate_refresh_request(queries: &[LookupQuery], active: bool) -> Result
 /// `Engine::with_refresh`). Même contrat d'événements que `lookup_kinds` (`kind-lookup-result`, `kind-lookup-done`),
 /// retour immédiat. Une base marquée injoignable est réessayée tout de suite : l'utilisateur le demande explicitement.
 #[tauri::command]
-pub async fn refresh_kind(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64) -> Result<(), String> {
+pub async fn refresh_kind(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64, force: Option<bool>) -> Result<(), String> {
     let cfg = detection_config();
-    validate_refresh_request(&queries, cfg.is_active())?;
+    let allowed = refresh_allowed(cfg.is_active(), !cfg.tmdb_api_key.trim().is_empty(), force.unwrap_or(false));
+    validate_refresh_request(&queries, allowed)?;
     LATEST_EPOCH.fetch_max(epoch, Ordering::SeqCst);
     HEALTH.reset();
     let client = Some(Arc::new(TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?));

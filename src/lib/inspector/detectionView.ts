@@ -123,6 +123,11 @@ export function refreshableFiles(files: readonly AppFile[], canSet: (f: AppFile)
   return files.filter((f) => canSet(f));
 }
 
+/** Bouton « Détecter » (détection forcée, interrupteur coupé) : « (N) » dès que plusieurs fichiers sont visés. */
+export function detectLabel(count: number): string {
+  return count > 1 ? `Détecter la sélection (${count})` : "Détecter ce fichier";
+}
+
 /** Libellé du bouton / de l'entrée « Actualiser » : « (N) » dès que plusieurs fichiers sont visés. */
 export function refreshLabel(count: number): string {
   return count > 1 ? `Actualiser les métadonnées (${count})` : "Actualiser les métadonnées";
@@ -157,15 +162,17 @@ export function requestView(file: AppFile, active: boolean, pending: boolean): R
   const title = lookupTitleOf(file);
   const year = yearOfFile(file);
   const sent = title ? `« ${title} »${year ? ` · ${year}` : ""}` : null;
-  if (!active) return { state: "disabled", statusLabel: "Aucune requête (détection désactivée)", sent, answer: null };
   if (pending) return { state: "pending", statusLabel: "Requête envoyée · en attente de la réponse…", sent, answer: null };
+  if (!active && !file.remote_kind && file.remote_state !== "unreachable") {
+    return { state: "disabled", statusLabel: "Aucune requête (détection désactivée)", sent, answer: null };
+  }
   if (file.remote_state === "unreachable") return { state: "unreachable", statusLabel: "Base injoignable · pas de réponse", sent, answer: null };
   const r = file.remote_kind;
   if (r) {
     const origin = r.stale ? "cache périmé (hors ligne)" : r.from_cache ? "depuis le cache" : "depuis TMDB";
     const at = timeOf(String(r.fetched_at));
     const answer = [DETECTION_CONFIDENCE_LABELS[r.confidence], origin, at ? `à ${at}` : null].filter(Boolean).join(" · ");
-    return { state: "answered", statusLabel: "Réponse reçue", sent, answer };
+    return { state: "answered", statusLabel: active ? "Réponse reçue" : "Réponse reçue (détection forcée)", sent, answer };
   }
   if (!title) return { state: "no-title", statusLabel: "Aucune requête (titre inexploitable)", sent: null, answer: null };
   return { state: "idle", statusLabel: "Pas encore envoyée", sent, answer: null };

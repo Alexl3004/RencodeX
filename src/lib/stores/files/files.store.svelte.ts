@@ -350,7 +350,7 @@ function createFilesStore() {
    * Envoie un plan au Rust (`lookup_kinds` : lot normal, cache d'abord ; `refresh_kind` : actualisation, réseau d'abord)
    * et arme la minuterie de secours. Retourne le message d'erreur si la commande a échoué, sinon `null`.
    */
-  async function _dispatchLookup(plan: LookupPlan, command: "lookup_kinds" | "refresh_kind"): Promise<string | null> {
+  async function _dispatchLookup(plan: LookupPlan, command: "lookup_kinds" | "refresh_kind", force = false): Promise<string | null> {
     if (plan.queries.length === 0) return null;
 
     const epoch = analysisEpoch;
@@ -372,7 +372,7 @@ function createFilesStore() {
     lookupTimers.add(timer);
 
     try {
-      await invoke(command, { queries: plan.queries, epoch });
+      await invoke(command, force && command === "refresh_kind" ? { queries: plan.queries, epoch, force: true } : { queries: plan.queries, epoch });
       return null;
     } catch (e) {
       clearTimeout(timer);
@@ -388,8 +388,9 @@ function createFilesStore() {
    * Non bloquant : le verdict arrive par `kind-lookup-result` comme pour une recherche normale. Un fichier déjà
    * classé garde son verdict si la base ne répond pas. `sent` = nombre de fichiers dont la recherche est partie.
    */
-  async function refreshKinds(paths: string[]): Promise<{ sent: number; error: string | null }> {
-    if (!detectionEnabled()) return { sent: 0, error: "La détection distante est désactivée (Paramètres › Détection)." };
+  async function refreshKinds(paths: string[], opts?: { force?: boolean }): Promise<{ sent: number; error: string | null }> {
+    // `force` : détection demandée à la main sur ces fichiers seulement, même interrupteur coupé (le Rust exige alors une clé).
+    if (!detectionEnabled() && !opts?.force) return { sent: 0, error: "La détection distante est désactivée (Paramètres › Détection)." };
     const wanted = new Set(paths);
     if (!files.some((f) => wanted.has(f.path))) return { sent: 0, error: "Fichier introuvable dans la liste." };
     const plan = buildRefreshPlan(files, wanted, lookupPending);
@@ -403,7 +404,7 @@ function createFilesStore() {
       };
     }
     const count = [...plan.groups.values()].reduce((n, m) => n + m.length, 0);
-    const error = await _dispatchLookup(plan, "refresh_kind");
+    const error = await _dispatchLookup(plan, "refresh_kind", opts?.force === true);
     return { sent: error ? 0 : count, error };
   }
 

@@ -10,7 +10,7 @@ const shellOpen = vi.hoisted(() => vi.fn());
 vi.mock("#lib/stores/encoder.svelte", () => ({ encoder }));
 vi.mock("@tauri-apps/plugin-shell", () => ({ open: shellOpen }));
 
-import { openTmdbPage, refreshMetadata, revertDetection } from "../detectionActions";
+import { detectNow, openTmdbPage, refreshMetadata, revertDetection } from "../detectionActions";
 
 beforeEach(() => {
   encoder.refreshKinds.mockReset();
@@ -18,6 +18,20 @@ beforeEach(() => {
   encoder.setAnimation.mockReset();
   encoder.log.mockReset();
   shellOpen.mockReset();
+});
+
+describe("detectNow (détection forcée, interrupteur coupé)", () => {
+  it("demande refresh_kind avec force, journalise le nombre de fichiers", async () => {
+    encoder.refreshKinds.mockResolvedValue({ sent: 2, error: null });
+    await expect(detectNow(["a", "b"])).resolves.toBe(true);
+    expect(encoder.refreshKinds).toHaveBeenCalledWith(["a", "b"], { force: true });
+    expect(encoder.log).toHaveBeenCalledWith("Détection forcée lancée (2 fichiers) — détection automatique inchangée", "info");
+  });
+  it("erreur lisible (ex. pas de clé) : avertissement, retour false", async () => {
+    encoder.refreshKinds.mockResolvedValue({ sent: 0, error: "La détection distante est désactivée ou sans clé API (Paramètres › Détection)." });
+    await expect(detectNow(["a"])).resolves.toBe(false);
+    expect(encoder.log).toHaveBeenCalledWith(expect.stringContaining("Détection forcée impossible"), "warn");
+  });
 });
 
 describe("refreshMetadata (wrapper de refresh_kind via le store)", () => {

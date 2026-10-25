@@ -22,6 +22,20 @@ export async function refreshMetadata(paths: string[]): Promise<boolean> {
   return true;
 }
 
+/**
+ * Détection forcée : interroge TMDB pour ces fichiers seulement, MÊME si la détection automatique est désactivée
+ * (la clé API reste nécessaire). Le verdict est rangé sur les fichiers comme une actualisation ; rien d'autre ne change.
+ */
+export async function detectNow(paths: string[]): Promise<boolean> {
+  const r = await encoder.refreshKinds(paths, { force: true });
+  if (r.error) {
+    encoder.log(`Détection forcée impossible : ${r.error}`, "warn");
+    return false;
+  }
+  encoder.log(`Détection forcée lancée (${r.sent} fichier${r.sent > 1 ? "s" : ""}) — détection automatique inchangée`, "info");
+  return true;
+}
+
 /** Retire la correction manuelle (type ET animation) : la détection automatique reprend (mêmes actions que l'onglet Configuration). */
 export function revertDetection(paths: string[]): void {
   encoder.setContentKind(paths, null);

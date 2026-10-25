@@ -96,6 +96,12 @@ Aucun symbole = type déduit du nom et des pistes (cas normal).
 - **Clic droit › Type de contenu** : choisir Film, Série, Animé, ou forcer animation / prise de vue réelle. Le préréglage automatique est recalculé ; un préréglage choisi à la main n'est jamais touché.
 - **Inspector › Infos › Détection › Revenir à la détection** (ou la même entrée du menu) : retire la correction manuelle (type et animation) et rend la main à la base puis à l'heuristique.
 
+## Forcer la détection sur des fichiers choisis
+
+Même avec la détection **désactivée**, vous pouvez interroger TMDB pour quelques fichiers seulement : sélectionnez-les, ouvrez Inspector › Infos › **Détection** puis **Détecter ce fichier** (ou **Détecter la sélection (N)** pour plusieurs fichiers). Seule la sélection est envoyée ; l'interrupteur reste coupé et les autres fichiers ne sont pas touchés. Le verdict est conservé sur ces fichiers (marqueur ✓) et la réponse s'affiche dans le bloc (« Réponse reçue (détection forcée) »).
+
+Il faut tout de même une **clé API enregistrée** : sans clé, le bouton est grisé. Comme pour « Actualiser », le cache est ignoré, et un fichier en file, en cours d'encodage ou terminé n'est pas concerné.
+
 ## Fiche d'un fichier
 
 Inspector › Infos › bloc **Détection** : type retenu, source, confiance, œuvre reconnue (lien vers sa fiche TMDB) et raisons de la décision. Le clic droit sur un fichier affiche la même information sur une ligne.

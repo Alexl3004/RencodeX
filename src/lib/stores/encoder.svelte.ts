@@ -520,7 +520,7 @@ function createEncoder() {
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
     setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
     // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
-    refreshKinds:              (paths: string[]) => filesStore.refreshKinds(paths),
+    refreshKinds:              (paths: string[], opts?: { force?: boolean }) => filesStore.refreshKinds(paths, opts),
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
     isKindPending:             (path: string) => filesStore.isKindPending(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),

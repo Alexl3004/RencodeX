@@ -51,6 +51,16 @@ describe("DetectionTab", () => {
   });
 });
 
+describe("InfosTab › détection forcée", () => {
+  const src = read("/src/ui/inspector/InfosTab.svelte");
+  it("boutons « Détecter » (un fichier / sélection) quand la détection est désactivée, via detectNow", () => {
+    expect(src).toMatch(/detectNow\(\[sf\.path\]\)/);
+    expect(src).toMatch(/detectNow\(multiRefreshable/);
+    expect(src).toMatch(/detectLabel/);
+    expect(src).toMatch(/detectionSettings\.hasKey/);
+  });
+});
+
 describe("MenuBar › Détection ▸", () => {
   const src = read("/src/ui/MenuBar.svelte");
   it("sous-menu en ligne : case d'activation, clé (saisir / tester / supprimer), cache, historique, rapport, ouvrir la fenêtre", () => {

@@ -935,3 +935,15 @@ fn refresh_request_validation_gives_readable_errors() {
     assert!(validate_refresh_request(&[q("a", "Chihiro", None)], true).is_ok());
     assert!(validate_refresh_request(&[q("a", "", None), q("b", "Chihiro", None)], true).is_ok());
 }
+
+#[test]
+fn forced_refresh_needs_a_key_but_not_the_switch() {
+    use rencodex::commands::metadata_lookup::refresh_allowed;
+    // détection active : toujours permis
+    assert!(refresh_allowed(true, true, false));
+    // désactivée : refusé sans `force`, permis avec `force` + clé, refusé sans clé même forcé
+    assert!(!refresh_allowed(false, true, false));
+    assert!(refresh_allowed(false, true, true));
+    assert!(!refresh_allowed(false, false, true));
+    assert!(!refresh_allowed(false, false, false));
+}
