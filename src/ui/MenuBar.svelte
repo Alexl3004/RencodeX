@@ -10,6 +10,10 @@
   Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
   (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… » et « Liste des presets… ». « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
   juste après « Presets ▸ » : 3 radios exclusifs calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
+  Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
+  chacun porte de vraies actions rapides (sauvegarder maintenant, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
+  Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
+  menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
   Le fond du <Menu> couvre la barre : le survol est donc détecté par position (pointermove), pas par les boutons.
 -->
 <script lang="ts">
@@ -25,7 +29,18 @@
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { about } from "#lib/stores/app/about.svelte";
-  import { MENUS, PRESETS_SUBMENU_LABEL, submenuEntries, topEntries, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
+  import { buildAboutMenu } from "#lib/stores/app/helpMenuModel";
+  import { buildBackupsMenu, buildDisplayMenu, buildNotificationsMenu, type BackupsLoad, type NotificationToggleId } from "#lib/stores/app/settingsMenuModel";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { theme } from "#lib/stores/appearance/theme.svelte";
+  import type { Density } from "#lib/stores/appearance/appearanceModel";
+  import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { createBackup, listBackups, type BackupInfo } from "#lib/stores/prefs/backup";
+  import { buildRadios, radioValue } from "#lib/stores/app/radioMenuModel";
+  import { CODECS, PERIODS, statsView, type Period } from "#lib/stores/app/statsView.svelte";
+  import type { CodecFilter } from "#lib/stores/files/encodedFiles";
+  import { FILTER_SUBMENU_LABELS, INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type FilterSubmenuId, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);
@@ -46,6 +61,105 @@
   const presetsValue = $derived(presetsEntryValue(presetItems) ?? undefined);
   const autoAssignValue = $derived(AUTO_ASSIGN_VALUE[encoder.assignMode]);
 
+  /** Lignes génériques du menu ouvert (entrées simples + déclencheurs des sous-menus en ligne), dans l'ordre. */
+  const rows = $derived(def ? menuRows(def) : []);
+
+  // Aide › À propos ▸ : état en direct de `about` (la vérification peut se terminer menu ouvert).
+  const aboutMenu = $derived(
+    buildAboutMenu({ version: about.version, status: about.status, latestVersion: about.latestVersion, lastCheckedAt: about.lastCheckedAt }),
+  );
+
+  // Paramètres › Sauvegardes ▸ : liste relue à chaque ouverture du menu Paramètres (la valeur à droite de l'entrée en dépend).
+  let backupList = $state<BackupInfo[]>([]);
+  let backupLoad = $state<BackupsLoad>("loading");
+  let backupCreating = $state(false);
+  let menuNow = $state(Date.now());
+  const backupsMenu = $derived(buildBackupsMenu(backupLoad, backupList, menuNow, backupCreating));
+
+  // Statistiques › Période ▸ / Codec ▸ : filtres radio partagés par les quatre fenêtres de stats (valeur courante à droite).
+  const periodValue = $derived(radioValue(PERIODS, statsView.period));
+  const codecValue = $derived(radioValue(CODECS, statsView.codec));
+  const filterRadios = $derived(
+    sub === "period" ? buildRadios(PERIODS, statsView.period) : sub === "codec" ? buildRadios(CODECS, statsView.codec) : [],
+  );
+
+  /** Choisit une valeur de filtre (le filtre s'applique tout de suite aux fenêtres Statistiques) ; ferme le menu comme « Attribution automatique ». */
+  function pickFilter(name: FilterSubmenuId, id: string) {
+    openMenu = null;
+    sub = null;
+    if (name === "period") statsView.setPeriod(id as Period);
+    else statsView.setCodec(id as CodecFilter);
+  }
+
+  // Paramètres › Notifications ▸ : bascules directes des réglages existants (le menu reste ouvert pour en cocher plusieurs).
+  const notificationsMenu = $derived(
+    buildNotificationsMenu({
+      batchSummaryAuto: encoder.batchSummaryAuto,
+      autoOpenInfos: inspector.autoOpenInfos,
+      hevc: appearance.codecAlert.hevc,
+      av1: appearance.codecAlert.av1,
+      row: appearance.codecAlert.row,
+    }),
+  );
+
+  function toggleNotification(id: NotificationToggleId, next: boolean) {
+    if (id === "batchSummary") encoder.setBatchSummaryAuto(next);
+    else if (id === "autoOpenInfos") inspector.setAutoOpenInfos(next);
+    else appearance.setCodecAlert({ [id]: next });
+  }
+
+  // Paramètres › Affichage ▸ : thème (mode courant) et densité, actifs même pendant un encodage.
+  const displayMenu = $derived(
+    buildDisplayMenu({
+      themes: appearance.allThemes,
+      current: { bg: theme.backgroundColor, accent: theme.accent, dark: theme.dark },
+      density: appearance.density,
+    }),
+  );
+
+  function pickTheme(id: string) {
+    const t = appearance.allThemes.find((x) => x.id === id);
+    if (t) appearance.applyTheme(t);
+  }
+
+  /** Valeur courante à droite d'un sous-menu en ligne (rien pour « Notifications » : pas de valeur unique). */
+  const inlineValue = (name: InlineSubmenuId): string | undefined =>
+    name === "backups" ? backupsMenu.value : name === "about" ? aboutMenu.value : name === "display" ? displayMenu.value : undefined;
+
+  /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
+  const flyLabelOf = (name: string | null): string =>
+    name === "auto-assign" ? AUTO_ASSIGN_LABEL
+      : name === "backups" || name === "about" || name === "notifications" || name === "display" ? INLINE_SUBMENU_LABELS[name]
+      : name === "period" || name === "codec" ? FILTER_SUBMENU_LABELS[name]
+      : PRESETS_SUBMENU_LABEL;
+
+  async function refreshBackups() {
+    try {
+      backupList = await listBackups();
+      backupLoad = "ready";
+    } catch {
+      backupLoad = "error";
+    }
+    menuNow = Date.now();
+  }
+
+  /** « Sauvegarder maintenant » : sans fenêtre, le menu reste ouvert ; le retour est une ligne de journal (`createBackup`). */
+  async function backupNow() {
+    if (backupCreating) return;
+    backupCreating = true;
+    try {
+      await createBackup("manual"); // ne lève jamais : succès et échec sont journalisés
+    } finally {
+      backupCreating = false;
+    }
+    await refreshBackups();
+  }
+
+  /** « Rechercher des mises à jour » : sans fenêtre, le menu reste ouvert pour voir le résultat ; `checkNow` ignore l'appel pendant une opération. */
+  function checkForUpdates() {
+    void about.checkNow();
+  }
+
   /** Indice de raccourci d'une entrée de menu qui ouvre `windowId` (ex. « Ctrl+Maj+E »), ou `undefined`. Suit les réglages utilisateur. */
   const hintOf = (windowId: WindowId): string | undefined => {
     const id = shortcutForWindow(windowId);
@@ -61,6 +175,8 @@
     if (r) {
       openMenu = { id, x: r.left, y: r.bottom + 4 }; // 4 px entre le titre et son menu
       sub = null;
+      if (id === "settings") void refreshBackups();
+      if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
     }
   }
 
@@ -191,7 +307,7 @@
 
 {#if openMenu && def}
   {#key openMenu.id}
-    <Menu x={openMenu.x} y={openMenu.y} anchor="element" label={def.label} onclose={() => void hide(true)} bind:sub flyRole="menu" flyLabel={sub === "auto-assign" ? AUTO_ASSIGN_LABEL : PRESETS_SUBMENU_LABEL}>
+    <Menu x={openMenu.x} y={openMenu.y} anchor="element" label={def.label} onclose={() => void hide(true)} bind:sub flyRole="menu" flyLabel={flyLabelOf(sub)}>
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
           {PRESETS_SUBMENU_LABEL}
@@ -203,11 +319,28 @@
           {AUTO_ASSIGN_LABEL}
         </MenuItem>
       {/if}
-      {#each topEntries(def) as entry (entry.windowId)}
-        <MenuItem hint={hintOf(entry.windowId)} onclick={() => pick(entry.windowId)}>
-          {entry.label}
-          {#if entry.windowId === "help-about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
+      <!-- Filtres de la vue (Statistiques) : en tête, sans fenêtre, puis un trait. -->
+      {#each def.leading ?? [] as f (f)}
+        <MenuItem sub={f} expanded={sub === f} value={(f === "period" ? periodValue : codecValue) ?? undefined} onclick={() => (sub = f)}>
+          {FILTER_SUBMENU_LABELS[f]}
         </MenuItem>
+      {/each}
+      {#if def.leading?.length}<MenuSeparator />{/if}
+      {#each rows as row (row.entry.windowId)}
+        {#if row.entry.separatorBefore}<MenuSeparator />{/if}
+        {#if row.kind === "submenu"}
+          <MenuItem
+            sub={row.sub}
+            expanded={sub === row.sub}
+            value={inlineValue(row.sub)}
+            onclick={() => (sub = row.sub)}
+          >
+            {INLINE_SUBMENU_LABELS[row.sub]}
+            {#if row.sub === "about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
+          </MenuItem>
+        {:else}
+          <MenuItem hint={hintOf(row.entry.windowId)} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
+        {/if}
       {/each}
 
       {#snippet fly()}
@@ -220,6 +353,68 @@
           <MenuSeparator />
           <MenuItem reserve="check" hint={shortcutLabel("open-auto-assign") ?? undefined} onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
             <span class="preset-label">{autoAssign.configure?.label ?? "Configurer…"}</span>
+          </MenuItem>
+        {:else if sub === "period" || sub === "codec"}
+          {#each filterRadios as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickFilter(sub as FilterSubmenuId, r.id)}>
+              <span class="preset-label">{r.label}</span>
+            </MenuItem>
+          {/each}
+        {:else if sub === "notifications"}
+          {#each notificationsMenu.toggles as t (t.id)}
+            <MenuItem checked={t.checked} checkbox onclick={() => toggleNotification(t.id, !t.checked)}>
+              <span class="preset-label">{t.label}</span>
+            </MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{notificationsMenu.rowHeading}</span></MenuItem>
+          {#each notificationsMenu.rowRadios as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => appearance.setCodecAlert({ row: r.id as CodecAlertRow })}>
+              <span class="preset-label">{r.label}</span>
+            </MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-notifications")} onclick={() => pick("settings-notifications")}>
+            <span class="preset-label">{notificationsMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "display"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{displayMenu.themeHeading}</span></MenuItem>
+          {#each displayMenu.themes as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickTheme(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if displayMenu.moreLabel}<MenuItem readonly reserve="check"><span class="preset-label">{displayMenu.moreLabel}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{displayMenu.densityHeading}</span></MenuItem>
+          {#each displayMenu.densities as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => appearance.setDensity(r.id as Density)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-appearance")} onclick={() => pick("settings-appearance")}>
+            <span class="preset-label">{displayMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "backups"}
+          <MenuItem aria-disabled={backupsMenu.create.disabled} onclick={() => void backupNow()}>
+            <span class="preset-label">{backupsMenu.create.label}</span>
+          </MenuItem>
+          <MenuItem readonly><span class="preset-label">{backupsMenu.lastLine}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem hint={hintOf("settings-backups")} onclick={() => pick("settings-backups")}>
+            <span class="preset-label">{backupsMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "about"}
+          <MenuItem readonly><span class="preset-label">{aboutMenu.versionLine}</span></MenuItem>
+          <MenuItem aria-disabled={aboutMenu.check.disabled} onclick={checkForUpdates}>
+            <span class="preset-label">{aboutMenu.check.label}</span>
+          </MenuItem>
+          {#if aboutMenu.result}
+            <MenuItem readonly class={`menu-result menu-result--${aboutMenu.result.tone}`}><span class="preset-label">{aboutMenu.result.text}</span></MenuItem>
+          {/if}
+          {#if aboutMenu.update}
+            <MenuItem onclick={() => pick("help-about")}><span class="preset-label">{aboutMenu.update.label}</span></MenuItem>
+          {/if}
+          <MenuSeparator />
+          <MenuItem hint={hintOf("help-about")} onclick={() => pick("help-about")}>
+            <span class="preset-label">{aboutMenu.openLabel}</span>
           </MenuItem>
         {:else}
           <!-- Colonnes : coche + icône. Pas de infobulle ni de raccourci qui n'est pas celui de l'entrée (M4). -->
@@ -284,6 +479,11 @@
   }
   /* Sous-menu Presets : libellé tronqué si trop long (la coche et l'icône ont leur colonne dans <MenuItem>). */
   :global(.menu-fly .preset-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Action déjà en cours : atténuée comme une entrée désactivée, mais restée focalisable (le clavier du menu continue de répondre). */
+  :global(.menu-fly .menu-item[aria-disabled="true"]) { opacity: 0.38; cursor: default; }
+  :global(.menu-fly .menu-item.menu-result--success:disabled) { color: var(--color-success); }
+  :global(.menu-fly .menu-item.menu-result--warning:disabled) { color: var(--color-warning); }
+  :global(.menu-fly .menu-item.menu-result--danger:disabled) { color: var(--color-danger); }
   .menubar :global(.menubar-trigger:hover),
   .menubar :global(.menubar-trigger[aria-expanded="true"]) {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);

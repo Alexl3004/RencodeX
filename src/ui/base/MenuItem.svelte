@@ -4,7 +4,8 @@
   Le contenu (icône, libellé, raccourci…) est libre. `hint` affiche un raccourci textuel à droite (uniquement un
   raccourci RÉEL de cette entrée) ; pour un raccourci configurable, mettre <ShortcutKbd> dans le contenu.
   `checked` (défini) : l'entrée devient un radio de menu (`menuitemradio`, `aria-checked`) ; la coche (colonne de
-  14 px) est dessinée ici.
+  14 px) est dessinée ici. Avec `checkbox`, c'est une case à cocher de menu (`menuitemcheckbox`) : plusieurs peuvent
+  être cochées, et basculer l'une ne ferme pas le menu (c'est à l'appelant de le fermer).
   Alignement « icône partout ou nulle part » dans un même menu : une entrée qui n'a pas la coche / l'icône de ses
   voisines réserve sa colonne avec `reserve` (« check », « icon » ou « both ») ; les libellés restent alignés.
   `value` : valeur courante affichée à droite d'une entrée de sous-menu.
@@ -29,6 +30,8 @@
     expanded?: boolean;
     /** Radio de menu : `true` / `false` = coché / non coché ; absent = entrée ordinaire. */
     checked?: boolean;
+    /** Avec `checked` : case à cocher (`menuitemcheckbox`) plutôt que radio. */
+    checkbox?: boolean;
     /** Raccourci textuel affiché à droite (ex. « Ctrl+C »). */
     hint?: string;
     /** Valeur courante affichée à droite (« Équilibré », « Aucune »…), en sous-texte. */
@@ -48,6 +51,7 @@
     sub,
     expanded,
     checked,
+    checkbox = false,
     hint,
     value,
     reserve,
@@ -62,7 +66,7 @@
 
 <!-- style-allow : entrée de menu (survol/focus Windows 11), non couverte par Button --><button
   {type}
-  role={checked === undefined ? "menuitem" : "menuitemradio"}
+  role={checked === undefined ? "menuitem" : checkbox ? "menuitemcheckbox" : "menuitemradio"}
   aria-checked={checked}
   tabindex="-1"
   disabled={disabled || readonly}
