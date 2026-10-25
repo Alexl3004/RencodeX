@@ -37,6 +37,23 @@ La clé est chiffrée avec Windows (DPAPI), jamais exportée, jamais écrite dan
 
 Aucune donnée technique sur vos fichiers ne quitte la machine. Un même titre n'est demandé qu'une fois par lot (24 épisodes d'une série = une recherche).
 
+## Menu Paramètres › Détection ▸
+
+Comme pour Bot Discord, « Détection » est un sous-menu du menu Paramètres. Il donne les actions rapides sans ouvrir la fenêtre :
+
+- l'état (Activée, Sans clé ou Désactivée) et la case **Détecter le type avec TMDB** ;
+- la clé API : **Saisir / Modifier la clé…** (ouvre la fenêtre sur la ligne de la clé, car il faut la taper), **Tester la connexion** (avec son résultat) et **Supprimer la clé** ;
+- le cache : nombre d'entrées, taille, **Vider le cache** ;
+- l'historique : résumé de la session et **Effacer l'historique** ;
+- **Copier le rapport de détection** ;
+- **Ouvrir Détection…** : la fenêtre complète, qui garde les mêmes réglages sur une seule page (activation, clé, cache, historique, mesure, attribution).
+
+## Historique des requêtes
+
+Le groupe **Historique des requêtes** de la fenêtre liste les 100 dernières requêtes envoyées à TMDB depuis le lancement de l'application : heure, type (recherche ou actualisation), titre envoyé, résultat (trouvé, proche, ambigu, introuvable, injoignable, erreur), origine (TMDB, cache, cache périmé) et détail (œuvre reconnue ou message d'erreur). Une ligne par titre distinct : 24 épisodes d'une même série n'en font qu'une, avec le nombre de fichiers.
+
+Utile pour diagnostiquer une clé refusée, un réseau coupé ou un titre qui ne se rapproche de rien. L'historique reste en mémoire : il n'est jamais écrit sur le disque, disparaît à la fermeture de l'application, et ne contient aucun chemin. Le bouton **Effacer l'historique** le vide. Pour une seule œuvre, le bloc Inspector › Infos › Détection montre aussi la requête, le titre envoyé et la réponse.
+
 ## Réglages
 
 - **Activation** : interrupteur général, appliqué immédiatement.

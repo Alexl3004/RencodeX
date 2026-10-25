@@ -11,7 +11,7 @@
   (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… », « Importer un preset… » (fichier de
   preset seul, avec aperçu des conflits de nom avant d'écrire) et « Liste des presets… » (où chaque preset s'exporte). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
   juste après « Presets ▸ » : 3 radios exclusifs calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
-  Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
+  Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Détection ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
   chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,
   tester la connexion du bot, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
   Encodage › « Règles audio ▸ » / « Vérification ▸ » : mêmes sous-menus en ligne, faits de bascules (cases, radios) sur les réglages de leur
@@ -56,6 +56,10 @@
   import { exportConfig, importConfigFromFile, transfer } from "#lib/actions/configTransfer.svelte";
   import { importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import { createBackup, listBackups, type BackupInfo } from "#lib/stores/prefs/backup";
+  import { detectionSettings as detection } from "#lib/stores/prefs/detectionSettings.svelte";
+  import { detectionHistory } from "#lib/stores/prefs/detectionHistory.svelte";
+  import { reportMarkdown } from "#lib/inspector/detectionReport";
+  import { buildDetectionMenu } from "#lib/stores/app/detectionMenuModel";
   import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
@@ -121,6 +125,32 @@
   function pickTheme(id: string) {
     const t = appearance.allThemes.find((x) => x.id === id);
     if (t) appearance.applyTheme(t);
+  }
+
+  // Paramètres › Détection ▸ : réglages TMDB, cache, historique et rapport (état lu dans `detectionSettings`, jamais la clé).
+  const detectionMenu = $derived(
+    buildDetectionMenu({
+      config: detection.config,
+      loaded: detection.loaded,
+      saving: detection.saving,
+      testing: detection.testing,
+      clearing: detection.clearing,
+      testResult: detection.testResult,
+      stats: detection.stats,
+      history: detectionHistory.entries,
+      fileCount: encoder.files.length,
+      keyDraft: detection.keyDraft,
+    }),
+  );
+
+  async function copyDetectionReport() {
+    if (detectionMenu.report.disabled) return;
+    try {
+      await navigator.clipboard.writeText(reportMarkdown(encoder.files, detection.active));
+      encoder.log(`Rapport de détection copié (${encoder.files.length} fichier${encoder.files.length > 1 ? "s" : ""})`, "success");
+    } catch (e) {
+      encoder.log(`Copie du rapport de détection impossible : ${e}`, "warn");
+    }
   }
 
   // Paramètres › Bot Discord ▸ : état de la connexion unique du bot (suivie dès le démarrage, fenêtre fermée) et actions rapides.
@@ -324,6 +354,7 @@
       : name === "about" ? aboutMenu.value
       : name === "display" ? displayMenu.value
       : name === "discord" ? discordMenu.value
+      : name === "detection" ? detectionMenu.value
       : name === "naming-template" ? templateMenu.value
       : name === "naming-team" ? teamMenu.value
       : name === "encoding-audio" ? audioMenu.value
@@ -392,6 +423,8 @@
       if (id === "settings") {
         void refreshBackups();
         void refreshDiscordNotif();
+        void detection.load();
+        void detection.refreshStats();
         void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
       }
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
@@ -697,6 +730,44 @@
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("renaming-preview")} onclick={() => pick("renaming-preview")}>
             <span class="preset-label">{previewMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "detection"}
+          <MenuItem readonly><span class="preset-label">{detectionMenu.statusLine}</span></MenuItem>
+          <MenuItem checked={detectionMenu.toggle.checked} checkbox aria-disabled={detectionMenu.toggle.disabled}
+            onclick={() => { if (!detectionMenu.toggle.disabled) void detection.setEnabled(!detectionMenu.toggle.checked); }}>
+            <span class="preset-label">{detectionMenu.toggle.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly><span class="preset-label">{detectionMenu.keyLine}</span></MenuItem>
+          <MenuItem onclick={() => pick("settings-detection", detectionMenu.keyAnchor)}>
+            <span class="preset-label">{detectionMenu.keyEdit.label}</span>
+          </MenuItem>
+          <MenuItem aria-disabled={detectionMenu.test.disabled} onclick={() => { if (!detectionMenu.test.disabled) void detection.testConnection(); }}>
+            <span class="preset-label">{detectionMenu.test.label}</span>
+          </MenuItem>
+          {#if detectionMenu.testResult}
+            <MenuItem readonly class={`menu-result menu-result--${detectionMenu.testResult.tone}`}><span class="preset-label">{detectionMenu.testResult.text}</span></MenuItem>
+          {/if}
+          <MenuItem aria-disabled={detectionMenu.removeKey.disabled} onclick={() => { if (!detectionMenu.removeKey.disabled) void detection.removeKey(); }}>
+            <span class="preset-label">{detectionMenu.removeKey.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly><span class="preset-label">{detectionMenu.cacheLine}</span></MenuItem>
+          <MenuItem aria-disabled={detectionMenu.clearCache.disabled} onclick={() => { if (!detectionMenu.clearCache.disabled) void detection.clearCache(); }}>
+            <span class="preset-label">{detectionMenu.clearCache.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly><span class="preset-label">{detectionMenu.historyLine}</span></MenuItem>
+          <MenuItem aria-disabled={detectionMenu.clearHistory.disabled} onclick={() => { if (!detectionMenu.clearHistory.disabled) detectionHistory.clear(); }}>
+            <span class="preset-label">{detectionMenu.clearHistory.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem aria-disabled={detectionMenu.report.disabled} onclick={() => void copyDetectionReport()}>
+            <span class="preset-label">{detectionMenu.report.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem hint={hintOf("settings-detection")} onclick={() => pick("settings-detection")}>
+            <span class="preset-label">{detectionMenu.openLabel}</span>
           </MenuItem>
         {:else if sub === "discord"}
           <MenuItem readonly><span class="preset-label">{discordMenu.infoLine}</span></MenuItem>

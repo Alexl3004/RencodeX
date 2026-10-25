@@ -40,6 +40,31 @@ describe("InfosTab", () => {
   });
 });
 
+describe("DetectionTab", () => {
+  const src = read("/src/ui/setting/DetectionTab.svelte");
+  it("une seule page : activation, clé, cache, historique, mesure, attribution (pas d'onglets)", () => {
+    expect(src).not.toMatch(/<TabView/);
+    for (const g of ["Activation", "Clé API TMDB", "Cache", "Historique des requêtes", "Mesure", "Attribution"]) {
+      expect(src).toContain(`<SettingGroup title="${g}"`);
+    }
+    expect(src).toMatch(/detectionHistory\.entries/);
+  });
+});
+
+describe("MenuBar › Détection ▸", () => {
+  const src = read("/src/ui/MenuBar.svelte");
+  it("sous-menu en ligne : case d'activation, clé (saisir / tester / supprimer), cache, historique, rapport, ouvrir la fenêtre", () => {
+    expect(src).toMatch(/sub === "detection"/);
+    expect(src).toMatch(/detection\.setEnabled/);
+    expect(src).toMatch(/detection\.testConnection/);
+    expect(src).toMatch(/detection\.removeKey/);
+    expect(src).toMatch(/detection\.clearCache/);
+    expect(src).toMatch(/detectionHistory\.clear/);
+    expect(src).toMatch(/copyDetectionReport/);
+    expect(src).toMatch(/pick\("settings-detection", detectionMenu\.keyAnchor\)/);
+  });
+});
+
 describe("resolveDetection = seul point d'entrée des scores", () => {
   it("aucun composant ni store (hors mediaKind, resolveDetection et tests) n'appelle scoreAnime / scoreAnimation", () => {
     const offenders = Object.entries(sources)

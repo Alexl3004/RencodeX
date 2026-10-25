@@ -260,13 +260,13 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
 export type InlineSubmenuId =
-  | "backups" | "about" | "notifications" | "display" | "discord"
+  | "backups" | "about" | "notifications" | "display" | "discord" | "detection"
   | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
   | "encoding-audio" | "encoding-verify";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
-  "backups", "about", "notifications", "display", "discord",
+  "backups", "about", "notifications", "display", "discord", "detection",
   "naming-template", "naming-format", "naming-team", "naming-preview",
   "encoding-audio", "encoding-verify",
 ];
@@ -281,6 +281,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   notifications: "Notifications",
   display: "Affichage",
   discord: "Bot Discord",
+  detection: "Détection",
   "naming-template": "Modèle",
   "naming-format": "Format",
   "naming-team": "Team",
@@ -355,7 +356,7 @@ export const MENUS: readonly MenuDef[] = [
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg"),
       item("Dossiers et chemins", "settings-paths"),
-      item("Détection", "settings-detection"),
+      item("Détection", "settings-detection", "detection"),
       item("Raccourcis", "settings-shortcuts"),
       item("Bot Discord", "settings-discord", "discord"),
       item("Sauvegardes", "settings-backups", "backups"),

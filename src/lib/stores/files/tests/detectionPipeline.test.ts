@@ -110,6 +110,7 @@ import { filesStore } from "../files.store.svelte";
 import { prefs } from "../../prefs/prefs.store.svelte";
 import { detectProfileKey } from "../../encoding/contentProfiles";
 import { resolveDetection } from "../resolveDetection";
+import { detectionHistory } from "../../prefs/detectionHistory.svelte";
 import type { AppFile } from "../../types";
 
 const tick = () => vi.advanceTimersByTimeAsync(0);
@@ -136,6 +137,7 @@ beforeEach(async () => {
   netRequests = 0;
   fetchedAt = "2026-10-25T09:30:00Z";
   filesStore.clearSession();
+  detectionHistory.clear();
   filesStore.setLogger(() => {});
   filesStore.setDetectionEnabledProbe(() => true);
   vi.spyOn(prefs, "autoPresetFor").mockImplementation((_s, kind) =>
@@ -330,5 +332,54 @@ describe("pipeline de détection — scénario 6 : actualisation isolée", () =>
     // Le moteur repart sur l'entrée de cache (stale) : le TYPE ne change pas, l'autre fichier est intact.
     expect(detectProfileKey(byPath(paths[0]))).toBe("animation_series");
     expect(JSON.stringify(byPath(paths[1]).remote_kind)).toBe(before[1]);
+  });
+});
+
+describe("pipeline de détection — historique des requêtes (Paramètres › Détection › Historique)", () => {
+  it("une ligne par titre distinct : origine réseau à froid, cache à chaud, sans chemin", async () => {
+    await addBatch(batch(["Bluey", "Naruto", "Titre Inconnu"], 4));
+    const cold = detectionHistory.entries;
+    expect(cold).toHaveLength(3);
+    expect(cold.map((e) => e.title).sort()).toEqual(["Bluey", "Naruto", "Titre Inconnu"]);
+    expect(cold.find((e) => e.title === "Bluey")).toMatchObject({ outcome: "found", origin: "network", files: 4, matched: "Bluey" });
+    expect(cold.find((e) => e.title === "Titre Inconnu")).toMatchObject({ outcome: "notfound", matched: null });
+    expect(JSON.stringify(cold)).not.toContain("/v/");
+
+    filesStore.clearSession();
+    await addBatch(batch(["Bluey"], 4));
+    expect(detectionHistory.entries[0]).toMatchObject({ title: "Bluey", origin: "cache", outcome: "found" });
+  });
+
+  it("réseau coupé : « injoignable » pour un titre jamais vu, « cache périmé » pour un titre connu", async () => {
+    await addBatch(batch(["Bluey"], 2));
+    for (const e of cache.values()) e.expired = true;
+    networkUp = false;
+    filesStore.clearSession();
+    detectionHistory.clear();
+    await addBatch([...batch(["Bluey"], 2), ...batch(["Succession"], 2)]);
+    const byTitle = (t: string) => detectionHistory.entries.find((e) => e.title === t);
+    expect(byTitle("Bluey")).toMatchObject({ outcome: "found", origin: "stale" });
+    expect(byTitle("Succession")).toMatchObject({ outcome: "unreachable", origin: null });
+  });
+
+  it("actualisation : marquée « Actualisation »", async () => {
+    const [p] = batch(["Bluey"], 1);
+    await addBatch([p]);
+    await filesStore.refreshKinds([p]);
+    for (let i = 0; i < 3; i++) await tick();
+    expect(detectionHistory.entries[0]).toMatchObject({ title: "Bluey", command: "refresh", origin: "network" });
+  });
+
+  it("commande en erreur : ligne « Erreur » avec le message", async () => {
+    const mod: any = await import("@tauri-apps/api/core");
+    const original = mod.invoke.getMockImplementation();
+    mod.invoke.mockImplementation((cmd: string, args: any) =>
+      cmd === "lookup_kinds" ? Promise.reject("clé refusée par TMDB") : original(cmd, args));
+    try {
+      await addBatch(batch(["Bluey"], 2));
+    } finally {
+      mod.invoke.mockImplementation(original);
+    }
+    expect(detectionHistory.entries[0]).toMatchObject({ title: "Bluey", outcome: "error", message: "clé refusée par TMDB", files: 2 });
   });
 });

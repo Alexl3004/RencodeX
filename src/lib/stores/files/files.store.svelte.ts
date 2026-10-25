@@ -47,9 +47,12 @@ import {
   buildRefreshPlan,
   describeChange,
   LOOKUP_FRONT_TIMEOUT_MS,
+  lookupTitleOf,
   type LookupPlan,
 } from "./remoteLookup";
 import { isKindLookup } from "./remoteKind";
+import { detectionHistory } from "../prefs/detectionHistory.svelte";
+import { describeLookup, errorEntry, type HistoryCommand, type NewHistoryEntry } from "../prefs/detectionHistory";
 import {
   SESSION_KEY,
   SAVE_DEBOUNCE_MS,
@@ -280,6 +283,31 @@ function createFilesStore() {
     return refreshing.has(path);
   }
 
+  /** Titre / année envoyés pour le fichier représentant d'une recherche (jamais le chemin). */
+  function _queryOf(path: string): { title: string; year: number | null } | null {
+    const f = files.find((x) => x.path === path);
+    const title = f ? lookupTitleOf(f) : null;
+    if (!f || !title) return null;
+    const m = /\d{4}/.exec(f.cleaned?.year ?? "");
+    return { title, year: m ? Number(m[0]) : null };
+  }
+
+  /** Une ligne d'historique par titre distinct parmi `paths` (représentants ou fichiers d'un lot sans réponse). */
+  function _recordHistory(paths: readonly string[], command: HistoryCommand, build: (base: Pick<NewHistoryEntry, "command" | "title" | "year" | "files">) => NewHistoryEntry | null) {
+    const seen = new Set<string>();
+    const rows: NewHistoryEntry[] = [];
+    for (const p of paths) {
+      const q = _queryOf(p);
+      if (!q) continue;
+      const key = `${q.title.toLowerCase()}|${q.year ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const row = build({ command, title: q.title, year: q.year, files: lookupGroups.get(p)?.length ?? 1 });
+      if (row) rows.push(row);
+    }
+    detectionHistory.record(rows);
+  }
+
   function _resetKindLookup() {
     if (refreshing.size > 0) refreshing = new Set();
     lookupPending.clear();
@@ -297,10 +325,11 @@ function createFilesStore() {
   }
 
   /** Lot sans réponse (délai, erreur de commande) : les fichiers encore en attente passent « injoignables ». */
-  function _expireLookup(epoch: number, paths: string[]) {
+  function _expireLookup(epoch: number, paths: string[], reason = "Aucune réponse dans le délai imparti (60 s)") {
     if (epoch !== analysisEpoch) return;
     const left = paths.filter((p) => lookupPending.has(p));
     if (left.length === 0) return;
+    _recordHistory(left, refreshing.has(left[0]) ? "refresh" : "lookup", (base) => errorEntry(base, reason));
     left.forEach((p) => lookupPending.delete(p));
     _bumpPending();
     _setRefreshing(left, false);
@@ -349,7 +378,7 @@ function createFilesStore() {
       clearTimeout(timer);
       lookupTimers.delete(timer);
       _log(`Détection distante indisponible — ${e}`, "warn");
-      _expireLookup(epoch, sent);
+      _expireLookup(epoch, sent, String(e));
       return String(e);
     }
   }
@@ -384,6 +413,8 @@ function createFilesStore() {
   function _onKindLookupResult(ev: KindLookupEventPayload) {
     // Époque révolue (liste vidée / analyse annulée) ou charge utile mal formée : ignoré.
     if (!ev || ev.epoch !== analysisEpoch || !Array.isArray(ev.paths) || !isKindLookup(ev.lookup)) return;
+    const outcome = describeLookup(ev.lookup);
+    if (outcome) _recordHistory(ev.paths, ev.paths.some((p) => refreshing.has(p)) ? "refresh" : "lookup", (base) => ({ ...base, ...outcome }));
     const targets = new Set<string>();
     for (const rep of ev.paths) {
       for (const p of lookupGroups.get(rep) ?? [rep]) targets.add(p);

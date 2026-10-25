@@ -33,13 +33,13 @@ describe("menuRows", () => {
     ]);
   });
 
-  it("Paramètres : Affichage, Notifications, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée", () => {
+  it("Paramètres : Affichage, Notifications, Détection, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée", () => {
     const rows = rowsOf("settings");
-    expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "discord", "backups"]);
+    expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "detection", "discord", "backups"]);
     expect(rows[0]).toMatchObject({ kind: "submenu", sub: "display" });
     expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
     expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
-      .toEqual(["settings-ffmpeg", "settings-paths", "settings-detection", "settings-shortcuts"]);
+      .toEqual(["settings-ffmpeg", "settings-paths", "settings-shortcuts"]);
   });
 
   it("Statistiques : entrées simples seulement (Période et Codec vivent dans chaque fenêtre), en deux groupes séparés par un trait", () => {
