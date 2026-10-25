@@ -10,13 +10,16 @@
  * (`filename`, `duration_secs`), seule la langue des pistes compte.
  */
 import type { MediaKind } from "../types";
+import { isKnownAnimationTitle } from "./animationTitles";
 
 export interface KindInput {
   /** Langues des pistes audio, dans l'ordre du fichier. */
   audio_langs: string[];
   filename?: string;
   duration_secs?: number;
-  cleaned?: { season_episode?: string } | undefined;
+  cleaned?: { season_episode?: string; title?: string; year?: string } | undefined;
+  /** Tags globaux du conteneur (ffprobe) : un « genre = Animation » est l'indice le plus fiable. */
+  format_tags?: Record<string, string> | undefined;
   /** Type forcé par l'utilisateur : prioritaire sur toute détection. */
   content_kind_override?: MediaKind | null;
   /** Chemin complet du fichier (les dossiers parents servent d'indice « animation »). */
@@ -125,19 +128,23 @@ export function detectContentKind(file: KindInput): MediaKind {
 export const ANIMATION_THRESHOLD = 3;
 
 const WORD = String.raw`[^\p{L}\p{N}]`;
-/** Mot-clé dans le nom du fichier : « Animation », « animated », « cartoon », « dessin animé ». */
+/** Mot-clé dans le nom du fichier : « Animation », « animated », « cartoon », « dessin animé », « série animée »… */
 const ANIMATION_KEYWORD_RE = new RegExp(
-  `(?:^|${WORD})(animation|animated|cartoons?|dessins?${WORD}+anim[eé]s?)(?:$|${WORD})`,
+  `(?:^|${WORD})(animations?|animated|anim[eé]e?s?|cartoons?|toons?|dessins?${WORD}+anim[eé]s?)(?:$|${WORD})`,
   "iu",
 );
-/** Nom de dossier explicite : « Animation », « Films d'animation », « Séries animation », « Cartoons »… */
+/**
+ * Nom de dossier : le mot-clé suffit, où qu'il soit (« Animation Disney », « Films d'animation (1080p) »,
+ * « Séries TV animées »). Pas d'ancrage ^…$ : il rejetait la plupart des vrais noms de dossiers.
+ * « anime » seul n'en fait pas partie (animé japonais → `scoreAnime`).
+ */
 const ANIMATION_FOLDER_RE = new RegExp(
-  `^(?:animations?|animated|cartoons?|dessins?${WORD}*anim[eé]s?|(?:films?|s[eé]ries?)${WORD}*(?:d${WORD}*)?animations?)$`,
+  `(?:^|${WORD})(animations?|animated|anim[eé]e?s|cartoons?|dessins?${WORD}*anim[eé]s?)(?:$|${WORD})`,
   "iu",
 );
 /** Studios d'animation occidentaux : indice faible, insuffisant seul. */
 const ANIMATION_STUDIO_RE = new RegExp(
-  `(?:^|${WORD})(pixar|dreamworks|illumination|aardman|laika|blue${WORD}*sky|cartoon${WORD}*network|nickelodeon)(?:$|${WORD})`,
+  `(?:^|${WORD})(pixar|dreamworks|illumination|aardman|laika|blue${WORD}*sky|cartoon${WORD}*network|nickelodeon|walt${WORD}+disney${WORD}+animation|sony${WORD}+pictures${WORD}+animation|cartoon${WORD}*saloon|folimage|gobelins)(?:$|${WORD})`,
   "iu",
 );
 /** Année « 1999 » / « (2019) » dans un nom (hors « 1920x1080 », « 2160p »). */
@@ -173,6 +180,28 @@ export function scoreAnimation(file: KindInput): AnimationScore {
   const filename = file.filename ?? "";
   if (ANIMATION_KEYWORD_RE.test(filename)) add(3, "mention « animation » dans le nom");
   if (ANIMATION_STUDIO_RE.test(filename)) add(2, "studio d'animation dans le nom");
+
+  // Tags du conteneur : « genre = Animation » (fiable) ; une simple mention dans la description l'est moins.
+  for (const [k, v] of Object.entries(file.format_tags ?? {})) {
+    if (!ANIMATION_KEYWORD_RE.test(v)) continue;
+    const key = k.toLowerCase();
+    if (key === "genre" || key === "genres" || key === "keywords" || key === "category") {
+      add(4, `tag « ${k} » : ${v.slice(0, 40)}`);
+      break;
+    }
+    if (key === "description" || key === "synopsis" || key === "comment") {
+      add(2, `tag « ${k} » mentionne l'animation`);
+      break;
+    }
+  }
+
+  // Titre connu (liste `animationTitles.ts`) : dans le titre nettoyé, ou dans un dossier parent
+  // (« Bluey/Season 1/… », « Le Roi Lion (1994)/… »).
+  const year = file.cleaned?.year ?? "";
+  const titleHit = file.cleaned?.title && isKnownAnimationTitle(file.cleaned.title, year);
+  const folderHit = titleHit ? undefined : parentFolders(file.path ?? "").find((d) => isKnownAnimationTitle(d, year));
+  if (titleHit) add(3, `titre d'animation connu « ${file.cleaned!.title} »`);
+  else if (folderHit) add(3, `dossier d'animation connu « ${folderHit} »`);
 
   return { score, reasons };
 }

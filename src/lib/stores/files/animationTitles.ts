@@ -1,0 +1,89 @@
+/**
+ * Titres d'animation (hors animé japonais) connus : indice fort quand le nom du fichier ne contient
+ * aucun mot-clé (« Le.Roi.Lion.1994.MULTi.1080p.mkv »).
+ *
+ * Liste VOLONTAIREMENT courte et facile à étendre : une entrée par ligne.
+ *  - « Titre »           → correspond quelle que soit l'année ;
+ *  - « Titre (1994) »    → exige la même année dans le nom (titres ambigus avec un film live :
+ *                          « Soul », « Up », « Cars »…). Sans année dans le nom, l'entrée est ignorée.
+ * Casse, accents et ponctuation sont ignorés. Titres français ET originaux.
+ */
+export const ANIMATION_TITLES: readonly string[] = [
+  // Films — Disney / Pixar
+  "Le Roi Lion", "The Lion King", "La Reine des neiges", "Frozen", "Toy Story", "Le Monde de Nemo",
+  "Finding Nemo", "Les Indestructibles", "The Incredibles", "Ratatouille", "WALL-E", "Vice-Versa",
+  "Inside Out", "Coco (2017)", "Soul (2020)", "Up (2009)", "Cars (2006)", "Luca (2021)",
+  "Rebelle (2012)", "Brave (2012)", "Encanto", "Vaiana", "Moana", "Raiponce", "Tangled",
+  "La Belle et la Bête (1991)", "Aladdin (1992)", "La Petite Sirène (1989)", "Le Livre de la jungle (1967)",
+  "Les Aristochats", "Mulan (1998)", "Tarzan (1999)", "Zootopie", "Zootopia", "Les Nouveaux Héros", "Big Hero 6",
+  // Films — DreamWorks / Illumination / autres
+  "Shrek", "Madagascar", "Kung Fu Panda", "Dragons", "How to Train Your Dragon", "Les Croods", "Le Chat Potté",
+  "Puss in Boots", "Moi, moche et méchant", "Despicable Me", "Les Minions", "Minions", "Comme des bêtes",
+  "The Secret Life of Pets", "Sing (2016)", "L'Âge de glace", "Ice Age", "Rio (2011)", "Happy Feet",
+  "Les Lapins crétins", "Spider-Man New Generation", "Spider-Man: Into the Spider-Verse", "Arcane",
+  "Le Voyage de Chihiro", "Spirited Away", "Princesse Mononoké", "Mon voisin Totoro", "Ponyo sur la falaise",
+  "Wallace et Gromit", "Wallace & Gromit", "Chicken Run", "Les Pirates !", "Coraline (2009)", "Kubo et l'armure magique",
+  "Persepolis", "Ernest et Célestine", "Kirikou et la sorcière", "Astérix et Obélix", "Astérix : Le Domaine des dieux",
+  // Séries
+  "Bluey", "Les Simpson", "The Simpsons", "South Park", "Family Guy", "Les Griffin", "Futurama", "Rick and Morty",
+  "Bob l'éponge", "SpongeBob SquarePants", "Peppa Pig", "Pat' Patrouille", "PAW Patrol", "Adventure Time",
+  "Gravity Falls", "Phinéas et Ferb", "Phineas and Ferb", "Avatar : Le Dernier Maître de l'air",
+  "Avatar: The Last Airbender", "La Légende de Korra", "Star Wars: The Clone Wars", "Star Wars: Rebels",
+  "Bojack Horseman", "Archer (2009)", "Les Razmoket", "Scooby-Doo", "Tom et Jerry", "Tom and Jerry",
+  "Les Looney Tunes", "Invincible (2021)", "Love, Death & Robots", "Castlevania", "Primal", "Big Mouth",
+  "Bob's Burgers", "American Dad", "Les Schtroumpfs", "Miraculous", "Ladybug", "Code Lyoko", "Totally Spies",
+  "Kaeloo", "Oggy et les cafards", "Les Lapins crétins : invasion", "Trolls", "Hilda", "Arcane", "Pocoyo",
+];
+
+/** Minuscules, sans accents ni ponctuation, espaces simples. */
+export function normalizeTitle(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Retire un article initial (« le roi lion » → « roi lion ») pour tolérer « Roi Lion, Le » / « Le Roi Lion ». */
+function stripArticle(s: string): string {
+  return s.replace(/^(?:le|la|les|l|the|un|une)\s+/u, "");
+}
+
+const YEAR_IN_ENTRY = /\s*\((\d{4})\)\s*$/;
+
+interface Entry { key: string; year?: string }
+
+function parse(raw: string): Entry {
+  const m = YEAR_IN_ENTRY.exec(raw);
+  const year = m?.[1];
+  return { key: stripArticle(normalizeTitle(raw.replace(YEAR_IN_ENTRY, ""))), year };
+}
+
+/** Index clé → années exigées (`null` = toutes les années acceptées). */
+function buildIndex(titles: readonly string[]): Map<string, Set<string> | null> {
+  const idx = new Map<string, Set<string> | null>();
+  for (const raw of titles) {
+    const { key, year } = parse(raw);
+    if (!key) continue;
+    if (!year) { idx.set(key, null); continue; }
+    const cur = idx.get(key);
+    if (cur === null) continue;           // déjà accepté pour toutes les années
+    (cur ?? idx.set(key, new Set()).get(key)!).add(year);
+  }
+  return idx;
+}
+
+const INDEX = buildIndex(ANIMATION_TITLES);
+
+/**
+ * Le titre (ou un nom de dossier) figure-t-il dans la liste ?
+ * `year` : année lue dans le nom du fichier (vide si absente).
+ */
+export function isKnownAnimationTitle(candidate: string, year = "", index = INDEX): boolean {
+  const withoutYear = candidate.replace(/[([]?\b(?:19|20)\d{2}\b[)\]]?/g, " ");
+  const key = stripArticle(normalizeTitle(withoutYear));
+  if (!key || !index.has(key)) return false;
+  const years = index.get(key)!;
+  return years === null || (year !== "" && years.has(year));
+}

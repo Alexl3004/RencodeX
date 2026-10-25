@@ -247,6 +247,7 @@ function createFilesStore() {
       path,
       duration_secs: analysis.duration_secs,
       cleaned:       cleanedWithHdr,
+      format_tags:   analysis.format_tags,
     });
     const autoPresetId = prefs.autoPresetFor(analysis.streams, contentKind);
     // Pas de `hdrFormat` ici (le HDR vient de `cleanedWithHdr`) et les langues cochées

@@ -53,7 +53,7 @@ Le type est détecté par `mediaKind.ts` (pistes japonaises, numérotation d'ép
 Deux profils supplémentaires (hors animé japonais, qui garde le profil « Animé ») : **Film d'animation** et **Série d'animation**. Sans profil d'animation, le profil du film (resp. de la série) s'applique : une configuration existante se comporte donc comme avant.
 
 - **Film ou série** : marqueur d'épisode (`S01E03`, `E12`, `1x03`) → série, sinon film. Pour un fichier d'animation sans marqueur, repli sur la durée (15 à 50 min) et l'absence d'année dans le nom → série (jamais si le type a été corrigé à la main).
-- **Animation** : score d'indices (`scoreAnimation`, seuil 3) — dossier parent « Animation », « Dessins animés », « Films d'animation », « Séries d'animation », « Cartoons » (+4) ; mot-clé `animation` / `animated` / `cartoon` / `dessin animé` dans le nom (+3) ; studio connu dans le nom (+2, insuffisant seul).
+- **Animation** : score d'indices (`scoreAnimation`, seuil 3) — dossier parent contenant « animation », « animé(e)s », « dessins animés » ou « cartoons » (+4) ; tag `genre` / `keywords` du conteneur mentionnant l'animation (+4, +2 pour `description`) ; mot-clé `animation` / `animated` / `animée` / `cartoon` / `dessin animé` dans le nom (+3) ; titre ou dossier présent dans la liste de titres connus `animationTitles.ts` (+3 ; une entrée « Soul (2020) » exige l'année) ; studio connu dans le nom (+2, insuffisant seul).
 - **Correction** : clic droit → Type de contenu → **Animation (hors animé)** → Détection automatique / Animation / Prise de vue réelle (champ `animation_override`, persisté avec la session). L'infobulle du badge de type détaille le score et le profil retenu.
 
 ## Alertes sur les sources déjà en HEVC / AV1
