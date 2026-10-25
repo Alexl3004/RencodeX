@@ -3,15 +3,17 @@
 // Remplace l'ancienne fenêtre « Paramètres › Export et import » (ConfigTransfer.svelte) : ces actions sont lancées par
 // Paramètres › Sauvegardes ▸ (menu) et par « Restaurer » / « Exporter » / « Importer » de la fenêtre Sauvegardes.
 // Sans fenêtre pour afficher un aperçu, le choix par section et la stratégie de conflit sont remplacés par des valeurs
-// sûres, annoncées dans la confirmation native avant d'écrire quoi que ce soit :
-//   - sections : celles cochées par défaut (`defaultSelection`) — tout sauf les « Chemins locaux », propres à chaque ordinateur ;
+// sûres, annoncées dans la confirmation (modale) avant d'écrire quoi que ce soit :
+//   - sections : cochées par défaut (`defaultSelection`) — tout sauf les « Chemins locaux », propres à chaque ordinateur ;
+//     la modale ConfigTransferModal les liste (avec leur résumé) AVANT l'export comme avant l'import, et chaque section
+//     peut y être activée ou désactivée ; seules les sections cochées sont écrites / appliquées ;
 //   - presets du même nom : « Conserver les deux » (`rename`) — rien n'est écrasé ni supprimé ;
 //   - une sauvegarde « pre-import » de l'état actuel est toujours créée avant l'import (filet de sécurité) ;
 //   - le token Discord n'est jamais exporté ni importé.
 // Le retour (succès, erreur) passe par le journal de l'application (`encoder.log`), comme « Sauvegarder maintenant ».
 
 import { invoke } from "@tauri-apps/api/core";
-import { ask, open, save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { encoder } from "#lib/stores/encoder.svelte";
 import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
@@ -22,11 +24,12 @@ import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
 import { columnsStore } from "#lib/fileTable/columns.store.svelte";
 import { tableView } from "#lib/fileTable/tableView.store.svelte";
 import { sidebar } from "#lib/stores/app/sidebar.svelte";
+import { transferConfirm } from "#lib/stores/app/transferConfirm.svelte";
 import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 import { buildExportJson, createBackup, getBackupsDir } from "#lib/stores/prefs/backup";
 import {
   checkExportFile, hasPlainToken, readUiData, buildSectionPreviews, defaultSelection, isBackendSection, filterExport,
-  type ConflictStrategy, type SectionId, type SectionPreview,
+  type ConflictStrategy, type SectionId,
 } from "#lib/stores/prefs/configTransfer";
 
 const SHORTCUT_IDS = new Set<string>(SHORTCUT_DEFAULTS.map((d) => d.id));
@@ -73,7 +76,11 @@ export function exportConfig(opts: { withPaths?: boolean } = {}): Promise<boolea
       const selection = defaultSelection(previews);
       if (opts.withPaths && previews.some((p) => p.id === "paths" && p.available)) selection.paths = true;
 
-      const keep = new Set(previews.filter((p) => selection[p.id]).map((p) => p.id as SectionId));
+      // Confirmation : ce qui sera écrit dans le fichier (rien n'est demandé au système avant ce clic).
+      const chosen = await transferConfirm.confirm("export", previews, selection);
+      if (!chosen) return true; // annulé
+      const keep = new Set(previews.filter((p) => p.available && chosen[p.id]).map((p) => p.id as SectionId));
+      if (keep.size === 0) return true;
       const json = JSON.stringify(filterExport(full, keep), null, 2);
 
       const filePath = await save({
@@ -93,22 +100,6 @@ export function exportConfig(opts: { withPaths?: boolean } = {}): Promise<boolea
 }
 
 // ── Import ───────────────────────────────────────────────────────────────────
-
-/** Texte de la confirmation native : ce qui sera appliqué, et les garanties (sauvegarde préalable, token, redémarrage). */
-function importPrompt(meta: { exportedAt: string; version: number; plainToken: boolean }, applied: SectionPreview[]): string {
-  const lines = [
-    `Exportée le ${formatDate(meta.exportedAt)} · schéma v${meta.version}`,
-    "",
-    ...applied.map((p) => `• ${p.label} : ${p.summary}`),
-    "",
-    "Presets du même nom : les deux sont conservés (« Nom (2) »). Vos chemins locaux ne sont pas modifiés.",
-    "Une sauvegarde de votre configuration actuelle est créée avant l'import, puis l'application redémarre.",
-  ];
-  if (meta.plainToken) {
-    lines.push("", "⚠ Ce fichier contient un token Discord en clair : il sera ignoré (celui de cet ordinateur est conservé).");
-  }
-  return lines.join("\n");
-}
 
 /**
  * Analyse un export JSON (fichier choisi ou sauvegarde), demande confirmation, puis l'applique.
@@ -134,20 +125,18 @@ async function applyImport(json: string): Promise<boolean> {
     SHORTCUT_IDS,
   );
   const selection = defaultSelection(previews);
-  const applied = previews.filter((p) => selection[p.id]);
-  if (applied.length === 0) {
+  if (!previews.some((p) => p.available)) {
     encoder.log("Import impossible : le fichier ne contient aucune section applicable.", "error");
     return false;
   }
 
-  const confirmed = await ask(
-    importPrompt(
-      { exportedAt: check.parsed.exported_at ?? "—", version: check.version, plainToken: hasPlainToken(check.parsed) },
-      applied,
-    ),
-    { title: `Importer ${plural(applied.length, "section")} ?`, kind: "warning", okLabel: "Importer", cancelLabel: "Annuler" },
-  );
-  if (!confirmed) return true;
+  const chosen = await transferConfirm.confirm("import", previews, selection, {
+    sourceLine: `Exportée le ${formatDate(check.parsed.exported_at ?? "—")} · schéma v${check.version}`,
+    plainToken: hasPlainToken(check.parsed),
+  });
+  if (!chosen) return true;
+  const applied = previews.filter((p) => p.available && chosen[p.id]);
+  if (applied.length === 0) return true;
 
   try {
     const ids = applied.map((p) => p.id as SectionId);

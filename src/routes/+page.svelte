@@ -25,6 +25,7 @@
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
   import FfmpegSetupModal from "#components/modals/FfmpegSetupModal.svelte";
   import OnboardingModal from "#components/modals/OnboardingModal.svelte";
+  import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
@@ -158,6 +159,7 @@
 <AppWindow />
 <FfmpegSetupModal />
 <OnboardingModal />
+<ConfigTransferModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
 {/if}
