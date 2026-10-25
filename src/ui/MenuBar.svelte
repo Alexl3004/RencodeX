@@ -13,6 +13,8 @@
   Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
   chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,
   tester la connexion du bot, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
+  Nommage › « Modèle ▸ » / « Format ▸ » / « Team ▸ » / « Aperçu ▸ » : mêmes sous-menus en ligne (contenu : namingMenuModel.ts) ; les choix
+  (case à cocher, radios) ne ferment pas le menu, « Copier » et « Régénérer » le ferment ; « Team ▸ » mémorise les dernières teams (recentTeams).
   Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
   menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
   Le fond du <Menu> couvre la barre : le survol est donc détecté par position (pointermove), pas par les boutons.
@@ -38,6 +40,12 @@
   import type { Density } from "#lib/stores/appearance/appearanceModel";
   import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { isNameLocked } from "#lib/stores/files/outputName";
+  import { detectMediaKind, isAnimeFile } from "#lib/stores/naming";
+  import type { AppFile, MediaKind, ResolutionCase, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
+  import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
+  import { buildFormatMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, namesToClipboard, type FormatGroupId } from "#lib/stores/app/namingMenuModel";
   import { buildDiscordMenu, discordNotifKey, DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId, type DiscordTestResult } from "#lib/stores/app/discordMenuModel";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { patchConfig } from "#components/setting/bot/botConfigForm.svelte";
@@ -197,18 +205,82 @@
     }
   }
 
+  // Nommage › Modèle ▸ / Format ▸ / Team ▸ / Aperçu ▸ : réglages existants, lus en direct.
+  /** Fichiers ciblés par l'inspecteur (sélection ∪ fichier focalisé), dans l'ordre de la file. */
+  const targetFiles = $derived.by((): AppFile[] => {
+    const byPath = new Map(filesStore.files.map((f) => [f.path, f]));
+    return inspector.targets.map((p) => byPath.get(p)).filter((f): f is AppFile => !!f);
+  });
+  /** Type de contenu du fichier ciblé (un seul) : détermine le gabarit actif ; `null` = tous les gabarits sont listés. */
+  const activeKind = $derived.by((): MediaKind | null => {
+    if (targetFiles.length !== 1) return null;
+    const f = targetFiles[0];
+    return f.content_kind_override ?? detectMediaKind(f.cleaned, isAnimeFile(f));
+  });
+  const templateMenu = $derived(buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind }));
+  const formatMenu = $derived(
+    buildFormatMenu({ titleCase: encoder.titleCase, resolutionCase: encoder.resolutionCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat }),
+  );
+  const teamMenu = $derived(buildTeamMenu(encoder.team, recentTeams.list));
+  const previewMenu = $derived(
+    buildPreviewMenu({
+      targetNames: targetFiles.map((f) => f.output_name + f.output_ext),
+      regenerableCount: filesStore.files.filter((f) => !!f.cleaned && !isNameLocked(f)).length,
+    }),
+  );
+
+  /** Radio de « Format ▸ » : applique la valeur (le menu reste ouvert) ; ignoré si elle est déjà active. */
+  function pickFormat(group: FormatGroupId, id: string) {
+    if (formatMenu.groups.find((g) => g.id === group)?.radios.find((r) => r.id === id)?.checked) return;
+    if (group === "title") encoder.setTitleCase(id as TitleCaseMode);
+    else if (group === "resolution") encoder.setResolutionCase(id as ResolutionCase);
+    else if (group === "separator") encoder.setTagSeparator(id as TagSeparator);
+    else encoder.setYearFormat(id as YearFormat);
+  }
+
+  /** « Team ▸ » : choisit une team ('' = aucune) ; la team quittée reste proposée dans les dernières utilisées. */
+  function pickTeam(name: string) {
+    if (name === encoder.team) return;
+    recentTeams.remember(encoder.team);
+    encoder.setTeam(name);
+    recentTeams.remember(name);
+  }
+
+  /** « Copier le nom généré » : nom(s) complet(s) (extension comprise) du ou des fichiers ciblés, un par ligne. Ferme le menu. */
+  async function copyGeneratedNames() {
+    if (previewMenu.copy.disabled) return;
+    const names = targetFiles.map((f) => f.output_name + f.output_ext);
+    void hide(true);
+    try {
+      await navigator.clipboard.writeText(namesToClipboard(names));
+      encoder.log(names.length > 1 ? `${names.length} noms générés copiés.` : `Nom généré copié : ${names[0]}`, "info");
+    } catch (e) {
+      encoder.log(`Copie impossible : ${e}`, "error");
+    }
+  }
+
+  /** « Régénérer les noms » : recalcule le nom de sortie des fichiers non verrouillés d'après le modèle courant (écrase les renommages manuels). */
+  function regenerateNames() {
+    if (previewMenu.regenerate.disabled) return;
+    filesStore.refreshOutputNames();
+    encoder.log("Noms de sortie régénérés d'après le modèle courant.", "info");
+    void hide(true);
+  }
+
   /** Valeur courante à droite d'un sous-menu en ligne (rien pour « Notifications » : pas de valeur unique). */
   const inlineValue = (name: InlineSubmenuId): string | undefined =>
     name === "backups" ? backupsMenu.value
       : name === "about" ? aboutMenu.value
       : name === "display" ? displayMenu.value
       : name === "discord" ? discordMenu.value
+      : name === "naming-template" ? templateMenu.value
+      : name === "naming-team" ? teamMenu.value
       : undefined;
 
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
   const flyLabelOf = (name: string | null): string =>
     name === "auto-assign" ? AUTO_ASSIGN_LABEL
-      : name === "backups" || name === "about" || name === "notifications" || name === "display" || name === "discord" ? INLINE_SUBMENU_LABELS[name]
+      : name !== null && name in INLINE_SUBMENU_LABELS ? INLINE_SUBMENU_LABELS[name as InlineSubmenuId]
       : PRESETS_SUBMENU_LABEL;
 
   async function refreshBackups() {
@@ -284,12 +356,12 @@
     }
   }
 
-  function pick(id: WindowId) {
+  function pick(id: WindowId, anchor?: string) {
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
     sub = null;
     // `open` refuse si une AUTRE fenêtre est ouverte, et consulte la garde de la fenêtre remontée (ex. token Discord
     // non enregistré). `help-tour` ferme d'abord la fenêtre ouverte (garde consultée) puis lance la visite.
-    void windows.open({ id });
+    void windows.open(anchor ? { id, anchor } : { id });
   }
 
   /** Choisir un preset fixe quitte les modes automatiques (comme l'ancien sélecteur de la barre d'outils) ; ferme le menu. */
@@ -413,7 +485,7 @@
           {AUTO_ASSIGN_LABEL}
         </MenuItem>
       {/if}
-      {#each rows as row (row.entry.windowId)}
+      {#each rows as row (row.kind === "submenu" ? row.sub : row.entry.windowId)}
         {#if row.entry.separatorBefore}<MenuSeparator />{/if}
         {#if row.kind === "submenu"}
           <MenuItem
@@ -473,6 +545,57 @@
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("settings-appearance")} onclick={() => pick("settings-appearance")}>
             <span class="preset-label">{displayMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-template"}
+          <MenuItem checked={templateMenu.toggle.checked} checkbox onclick={() => encoder.setUseTemplate(!templateMenu.toggle.checked)}>
+            <span class="preset-label">{templateMenu.toggle.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{templateMenu.heading}</span></MenuItem>
+          {#each templateMenu.lines as l (l.kind)}
+            <MenuItem readonly reserve="check"><span class="preset-label">{l.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
+            <span class="preset-label">{templateMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-format"}
+          {#each formatMenu.groups as g, i (g.id)}
+            {#if i > 0}<MenuSeparator />{/if}
+            <MenuItem readonly reserve="check"><span class="preset-label">{g.heading}</span></MenuItem>
+            {#each g.radios as r (r.id)}
+              <MenuItem checked={r.checked} onclick={() => pickFormat(g.id, r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("renaming-format-team")} onclick={() => pick("renaming-format-team")}>
+            <span class="preset-label">{formatMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-team"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{teamMenu.currentLine}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem checked={teamMenu.none.checked} onclick={() => pickTeam(teamMenu.none.id)}><span class="preset-label">{teamMenu.none.label}</span></MenuItem>
+          {#if teamMenu.recentHeading}
+            <MenuItem readonly reserve="check"><span class="preset-label">{teamMenu.recentHeading}</span></MenuItem>
+            {#each teamMenu.teams as t (t.id)}
+              <MenuItem checked={t.checked} onclick={() => pickTeam(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
+            {/each}
+          {/if}
+          <MenuSeparator />
+          <MenuItem reserve="check" onclick={() => pick("renaming-format-team", "Nom de la team")}>
+            <span class="preset-label">{teamMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-preview"}
+          <MenuItem aria-disabled={previewMenu.copy.disabled} reserve="check" onclick={() => void copyGeneratedNames()}>
+            <span class="preset-label">{previewMenu.copy.label}</span>
+          </MenuItem>
+          {#if previewMenu.nameLine}<MenuItem readonly reserve="check"><span class="preset-label">{previewMenu.nameLine}</span></MenuItem>{/if}
+          <MenuItem aria-disabled={previewMenu.regenerate.disabled} reserve="check" onclick={regenerateNames}>
+            <span class="preset-label">{previewMenu.regenerate.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("renaming-preview")} onclick={() => pick("renaming-preview")}>
+            <span class="preset-label">{previewMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "discord"}
           <MenuItem readonly><span class="preset-label">{discordMenu.infoLine}</span></MenuItem>

@@ -2,6 +2,7 @@
   import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
   import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "#lib/stores/naming";
   import type {
     TitleCaseMode,
@@ -171,6 +172,7 @@
         id="team-input"
         value={team}
         oninput={(e: Event) => encoder.setTeam((e.target as HTMLInputElement).value)}
+        onchange={(e: Event) => recentTeams.remember((e.target as HTMLInputElement).value)}
         placeholder="ex : SubsPlease, Erai-raws…"
         autocomplete="off"
         spellcheck="false"
@@ -181,7 +183,7 @@
           size="sm"
           aria-label="Effacer le nom de la team"
           title="Effacer"
-          onclick={() => encoder.setTeam("")}
+          onclick={() => { recentTeams.remember(team); encoder.setTeam(""); }}
         >
           <X class="ico-sm" />
         </Button>

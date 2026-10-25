@@ -50,6 +50,17 @@ describe("menuRows", () => {
     ]);
   });
 
+  it("Nommage : Modèle, Format, Team et Aperçu sont des sous-menus ; Team et Format partagent la même fenêtre", () => {
+    const rows = rowsOf("renaming");
+    expect(rows.map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
+      ["submenu", "naming-template"], ["entry", "renaming-langtags"], ["submenu", "naming-format"],
+      ["submenu", "naming-team"], ["entry", "renaming-exclusions"], ["submenu", "naming-preview"],
+    ]);
+    const teamRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-team")!;
+    const formatRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-format")!;
+    expect(teamRow.entry.windowId).toBe(formatRow.entry.windowId);
+  });
+
   it("Encodage : les entrées des presets n'apparaissent pas comme lignes génériques", () => {
     expect(rowsOf("encoding").map((r) => r.entry.windowId)).toEqual(["encoding-audio", "encoding-verify"]);
   });

@@ -250,17 +250,23 @@ export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
  * ouvertes par un élément dédié du menu (« Créer un preset… », « Attribution automatique… ») : référencées ici pour
  * la palette et les tests, mais jamais listées comme entrées génériques.
  * « backups » (Paramètres › Sauvegardes ▸ : sauvegarde, export, import), « about » (Aide › À propos ▸), « notifications » et « display » (Paramètres ›
- * Notifications ▸ / Affichage ▸) : sous-menus « en ligne » (voir
+ * Notifications ▸ / Affichage ▸), « naming-template » / « naming-format » / « naming-team » / « naming-preview » (Nommage › Modèle ▸ / Format ▸ /
+ * Team ▸ / Aperçu ▸) : sous-menus « en ligne » (voir
  * `INLINE_SUBMENUS`) : l'entrée qui les porte devient le déclencheur du sous-menu, à sa place dans le menu, et
  * sa fenêtre s'ouvre par la dernière ligne du sous-menu (« Gérer les sauvegardes… », « Ouvrir À propos… »).
  */
 export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
-export type InlineSubmenuId = "backups" | "about" | "notifications" | "display" | "discord";
+export type InlineSubmenuId =
+  | "backups" | "about" | "notifications" | "display" | "discord"
+  | "naming-template" | "naming-format" | "naming-team" | "naming-preview";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
-export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = ["backups", "about", "notifications", "display", "discord"];
+export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
+  "backups", "about", "notifications", "display", "discord",
+  "naming-template", "naming-format", "naming-team", "naming-preview",
+];
 
 /**
  * Libellé de chaque sous-menu en ligne : texte du déclencheur ET nom accessible du panneau latéral. Il peut différer de
@@ -272,6 +278,10 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   notifications: "Notifications",
   display: "Affichage",
   discord: "Bot Discord",
+  "naming-template": "Modèle",
+  "naming-format": "Format",
+  "naming-team": "Team",
+  "naming-preview": "Aperçu",
 };
 
 export interface MenuEntry {
@@ -315,11 +325,13 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "renaming", label: "Nommage", dataTour: "menu-renaming",
     entries: [
-      item("Modèle du nom", "renaming-template"),
+      item("Modèle du nom", "renaming-template", "naming-template"),
       item("Tags de langue", "renaming-langtags"),
-      item("Format, qualité et team", "renaming-format-team"),
+      item("Format, qualité et team", "renaming-format-team", "naming-format"),
+      // Même fenêtre que « Format ▸ » : « Team ▸ » ouvre la section Team (ancre) de « Format, qualité et team ».
+      item("Team", "renaming-format-team", "naming-team"),
       item("Mots exclus du nom", "renaming-exclusions"),
-      item("Aperçu des noms générés", "renaming-preview"),
+      item("Aperçu des noms générés", "renaming-preview", "naming-preview"),
     ],
   },
   {
