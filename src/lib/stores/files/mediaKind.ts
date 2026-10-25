@@ -9,7 +9,7 @@
  * est classé « animé » à partir de `ANIME_THRESHOLD`. Sans les champs facultatifs
  * (`filename`, `duration_secs`), seule la langue des pistes compte.
  */
-import type { MediaKind } from "../types";
+import type { MediaKind, RemoteKindResult } from "../types";
 import { isKnownAnimationTitle } from "./animationTitles";
 
 export interface KindInput {
@@ -26,6 +26,8 @@ export interface KindInput {
   path?: string;
   /** Animation forcée par l'utilisateur (true = animation, false = prise de vue réelle). */
   animation_override?: boolean | null;
+  /** Verdict de la base de métadonnées (phase 2). Champ de type seulement : aucun détecteur ne le lit encore. */
+  remote?: RemoteKindResult;
 }
 
 export const MEDIA_KIND_VALUES: readonly MediaKind[] = ["anime", "series", "movie"];

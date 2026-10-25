@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { scoreAnimation, detectAnimationAuto, type KindInput } from "../files/mediaKind";
+import { scoreAnimation, detectAnimationAuto, detectContentKindAuto, type KindInput } from "../files/mediaKind";
 import { detectProfileKey } from "../encoding/contentProfiles";
-import { isKnownAnimationTitle, normalizeTitle } from "../files/animationTitles";
+import { isKnownAnimationTitle, isJapaneseAnimationTitle, normalizeTitle } from "../files/animationTitles";
 
 const MIN = 60;
 const f = (extra: Partial<KindInput>): KindInput => ({ audio_langs: ["fre"], ...extra });
@@ -87,5 +87,38 @@ describe("detectProfileKey — bout en bout", () => {
   });
   it("correction manuelle prioritaire", () => {
     expect(detectProfileKey(f({ cleaned: c("Shrek", "2001"), animation_override: false }))).toBe("movie");
+  });
+});
+
+describe("titres japonais (origin: jp) — non-régression lot 0", () => {
+  const c = (title: string, year = "", se = "") => ({ title, year, season_episode: se });
+  const GHIBLI: [string, string][] = [
+    ["Le Voyage de Chihiro", "2001"], ["Spirited Away", "2001"], ["Princesse Mononoké", "1997"],
+    ["Mon voisin Totoro", "1988"], ["Ponyo sur la falaise", "2008"],
+  ];
+
+  it.each(GHIBLI)("« %s » est marqué japonais ET reste un titre d'animation connu", (title, year) => {
+    expect(isJapaneseAnimationTitle(title, year)).toBe(true);
+    expect(isKnownAnimationTitle(title, year)).toBe(true);
+  });
+  it("les titres occidentaux ne sont pas marqués japonais", () => {
+    for (const t of ["Le Roi Lion", "Toy Story", "Shrek", "Bluey", "Persepolis", "Arcane"]) {
+      expect(isJapaneseAnimationTitle(t)).toBe(false);
+    }
+    expect(isJapaneseAnimationTitle("Soul", "2020")).toBe(false);
+  });
+  it("article et ponctuation ignorés comme pour la liste générale", () => {
+    expect(isJapaneseAnimationTitle("princesse mononoke")).toBe(true);
+    expect(isJapaneseAnimationTitle("VOYAGE DE CHIHIRO")).toBe(true);
+  });
+
+  it.each(GHIBLI)("« %s » en VF seule → animation_movie, pas anime", (title, year) => {
+    const file = f({ audio_langs: ["fre"], filename: `${title}.${year}.MULTi.1080p.mkv`, cleaned: c(title, year), duration_secs: 120 * MIN });
+    expect(detectContentKindAuto(file)).not.toBe("anime");
+    expect(detectProfileKey(file)).toBe("animation_movie");
+  });
+  it("Ghibli avec piste japonaise → anime (inchangé)", () => {
+    const file = f({ audio_langs: ["jpn", "fre"], filename: "Le.Voyage.de.Chihiro.2001.mkv", cleaned: c("Le Voyage de Chihiro", "2001"), duration_secs: 125 * MIN });
+    expect(detectProfileKey(file)).toBe("anime");
   });
 });

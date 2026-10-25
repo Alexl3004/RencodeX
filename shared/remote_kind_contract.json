@@ -1,0 +1,101 @@
+{
+  "_comment": "Contrat Rust <-> TS du verdict de la base de metadonnees (phase 2). Lu par src-tauri/tests/tests_remote_kind_contract.rs et src/lib/stores/tests/remoteKindContract.test.ts. Toutes les cles de RemoteKindResult sont toujours presentes (null inclus). Modifier un champ = modifier models.rs, types.ts, remoteKind.ts ET ce fichier.",
+  "detection_sources": ["override", "remote", "heuristic"],
+  "lookup_states": ["disabled", "pending", "resolved", "unreachable"],
+  "confidences": ["exact", "close", "ambiguous", "none"],
+  "media_types": ["movie", "tv"],
+  "results": {
+    "exact": {
+      "provider": "tmdb",
+      "provider_id": 129,
+      "media_type": "movie",
+      "title": "Spirited Away",
+      "year": 2001,
+      "is_animation": true,
+      "original_language": "ja",
+      "origin_country": ["JP"],
+      "confidence": "exact",
+      "from_cache": false,
+      "fetched_at": "2026-10-25T09:30:00Z",
+      "stale": false
+    },
+    "close": {
+      "provider": "tmdb",
+      "provider_id": 82728,
+      "media_type": "tv",
+      "title": "Bluey",
+      "year": 2018,
+      "is_animation": true,
+      "original_language": "en",
+      "origin_country": ["AU"],
+      "confidence": "close",
+      "from_cache": true,
+      "fetched_at": "2026-10-20T18:00:00Z",
+      "stale": false
+    },
+    "ambiguous": {
+      "provider": "tmdb",
+      "provider_id": 920,
+      "media_type": "movie",
+      "title": "Cars",
+      "year": 2006,
+      "is_animation": true,
+      "original_language": "en",
+      "origin_country": ["US"],
+      "confidence": "ambiguous",
+      "from_cache": false,
+      "fetched_at": "2026-10-25T09:31:00Z",
+      "stale": false
+    },
+    "none": {
+      "provider": "tmdb",
+      "provider_id": null,
+      "media_type": null,
+      "title": "",
+      "year": null,
+      "is_animation": false,
+      "original_language": null,
+      "origin_country": [],
+      "confidence": "none",
+      "from_cache": false,
+      "fetched_at": "2026-10-25T09:32:00Z",
+      "stale": false
+    },
+    "stale": {
+      "provider": "tmdb",
+      "provider_id": 129,
+      "media_type": "movie",
+      "title": "Spirited Away",
+      "year": 2001,
+      "is_animation": true,
+      "original_language": "ja",
+      "origin_country": ["JP"],
+      "confidence": "exact",
+      "from_cache": true,
+      "fetched_at": "2026-05-01T08:00:00Z",
+      "stale": true
+    }
+  },
+  "lookups": {
+    "disabled": { "state": "disabled", "remote": null },
+    "pending": { "state": "pending", "remote": null },
+    "resolved": {
+      "state": "resolved",
+      "remote": {
+        "provider": "tmdb",
+        "provider_id": 129,
+        "media_type": "movie",
+        "title": "Spirited Away",
+        "year": 2001,
+        "is_animation": true,
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "confidence": "exact",
+        "from_cache": false,
+        "fetched_at": "2026-10-25T09:30:00Z",
+        "stale": false
+      }
+    },
+    "unreachable": { "state": "unreachable", "remote": null }
+  }
+}

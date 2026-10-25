@@ -714,6 +714,12 @@ pub struct AppConfig {
     /// true = seuls les IDs de `allowed_user_ids` peuvent envoyer des commandes.
     #[serde(default)]
     pub restrict_access: bool,
+    /// Détection du type de contenu par base distante (phase 2). `None` = champ absent du JSON
+    /// reçu : `save_config` conserve alors la valeur déjà sur disque. Sans cela, tout appelant qui
+    /// reconstruit la config champ par champ (le formulaire Discord / chemins) effacerait la clé API
+    /// et désactiverait la détection à chaque enregistrement. `load_config` renvoie toujours `Some`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detection: Option<DetectionConfig>,
 }
 
 /// (dé)sérialise `Vec<u64>` sous forme de chaînes, tolère nombres et chaînes en entrée.
@@ -757,6 +763,203 @@ impl AppConfig {
             self.restrict_access = false;
         }
     }
+
+    /// Après lecture de `config.json` : déchiffre la clé API (DPAPI), borne les TTL et garantit
+    /// que `detection` est renseigné. Une valeur en clair (sans préfixe) est renvoyée telle quelle.
+    pub fn open_detection_from_disk(&mut self) {
+        let mut d = self.detection.take().unwrap_or_default();
+        d.tmdb_api_key = crate::crypto::decrypt_secret(&d.tmdb_api_key);
+        d.normalize();
+        self.detection = Some(d);
+    }
+
+    /// Valeur de `detection` à écrire dans `config.json` : clé chiffrée (DPAPI), TTL bornés.
+    /// `self.detection == None` (appelant qui ignore ce bloc) → on reprend `existing`, déjà
+    /// chiffré tel qu'il est sur disque, au lieu de réinitialiser le bloc.
+    pub fn detection_for_disk(&self, existing: Option<&AppConfig>) -> Option<DetectionConfig> {
+        match &self.detection {
+            Some(d) => {
+                let mut d = d.clone();
+                d.normalize();
+                d.tmdb_api_key = crate::crypto::encrypt_secret(&d.tmdb_api_key);
+                Some(d)
+            }
+            None => existing.and_then(|c| c.detection.clone()),
+        }
+    }
+
+    /// Retire de la config tout ce qui ne doit jamais quitter le poste (export, partage) :
+    /// token Discord et bloc `detection` entier (clé TMDB comprise).
+    pub fn strip_secrets_for_export(&mut self) {
+        self.discord_bot_token.clear();
+        self.detection = None;
+    }
+
+    /// Applique les réglages de détection d'une config importée / d'usine, SANS JAMAIS reprendre
+    /// la clé API : celle de la machine est conservée. `imported.detection == None` (export qui
+    /// n'en contient pas) → réglages actuels inchangés.
+    pub fn apply_detection_settings_from(&mut self, imported: &AppConfig) {
+        let Some(imp) = &imported.detection else { return };
+        let key = self.detection.as_ref().map(|d| d.tmdb_api_key.clone()).unwrap_or_default();
+        let mut next = DetectionConfig { tmdb_api_key: key, ..imp.clone() };
+        next.normalize();
+        self.detection = Some(next);
+    }
+}
+
+// ─── Détection du type de contenu par base distante (phase 2) ───────────────
+
+/// Réglages de la détection distante. Désactivée tant qu'elle n'est pas activée ET qu'une clé
+/// n'est pas saisie (opt-in). La clé est chiffrée (DPAPI) sur disque, comme le token Discord.
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+#[serde(default)]
+pub struct DetectionConfig {
+    /// Interrupteur général. Faux = comportement de la phase 1 (heuristique seule), aucun accès réseau.
+    pub enabled: bool,
+    /// Clé API TMDB fournie par l'utilisateur. En clair en mémoire, chiffrée sur disque, jamais exportée.
+    pub tmdb_api_key: String,
+    /// Durée de validité d'une réponse « trouvé », en jours.
+    pub ttl_found_days: u32,
+    /// Durée de validité d'un « introuvable », en jours (TMDB s'enrichit : court).
+    pub ttl_miss_days: u32,
+}
+
+pub const DETECTION_TTL_FOUND_DEFAULT_DAYS: u32 = 90;
+pub const DETECTION_TTL_MISS_DEFAULT_DAYS: u32 = 7;
+/// Bornes appliquées par `normalize` (0 jour désactiverait de fait le cache).
+pub const DETECTION_TTL_FOUND_MAX_DAYS: u32 = 365;
+pub const DETECTION_TTL_MISS_MAX_DAYS: u32 = 90;
+
+impl Default for DetectionConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            tmdb_api_key: String::new(),
+            ttl_found_days: DETECTION_TTL_FOUND_DEFAULT_DAYS,
+            ttl_miss_days: DETECTION_TTL_MISS_DEFAULT_DAYS,
+        }
+    }
+}
+
+impl DetectionConfig {
+    /// Borne les TTL à [1, max] et retire les espaces autour de la clé.
+    pub fn normalize(&mut self) {
+        self.ttl_found_days = self.ttl_found_days.clamp(1, DETECTION_TTL_FOUND_MAX_DAYS);
+        self.ttl_miss_days = self.ttl_miss_days.clamp(1, DETECTION_TTL_MISS_MAX_DAYS);
+        let trimmed = self.tmdb_api_key.trim();
+        if trimmed.len() != self.tmdb_api_key.len() {
+            self.tmdb_api_key = trimmed.to_string();
+        }
+    }
+
+    /// La détection peut interroger le réseau : activée ET clé présente.
+    pub fn is_active(&self) -> bool {
+        self.enabled && !self.tmdb_api_key.trim().is_empty()
+    }
+}
+
+// `Debug` écrit à la main : la clé API ne doit jamais apparaître dans un journal ou un panic.
+impl std::fmt::Debug for DetectionConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DetectionConfig")
+            .field("enabled", &self.enabled)
+            .field("tmdb_api_key", &if self.tmdb_api_key.is_empty() { "<empty>" } else { "<redacted>" })
+            .field("ttl_found_days", &self.ttl_found_days)
+            .field("ttl_miss_days", &self.ttl_miss_days)
+            .finish()
+    }
+}
+
+/// D'où vient le type de contenu retenu pour un fichier.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum DetectionSource {
+    Override,
+    Remote,
+    Heuristic,
+}
+
+impl DetectionSource {
+    pub const ALL: [DetectionSource; 3] = [Self::Override, Self::Remote, Self::Heuristic];
+}
+
+/// État de la recherche distante pour un fichier.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum LookupState {
+    Disabled,
+    Pending,
+    Resolved,
+    Unreachable,
+}
+
+impl LookupState {
+    pub const ALL: [LookupState; 4] = [Self::Disabled, Self::Pending, Self::Resolved, Self::Unreachable];
+}
+
+/// Fiabilité de la correspondance entre le fichier et une œuvre de la base (calculée côté Rust).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum RemoteConfidence {
+    Exact,
+    Close,
+    Ambiguous,
+    #[serde(rename = "none")]
+    NoMatch,
+}
+
+impl RemoteConfidence {
+    pub const ALL: [RemoteConfidence; 4] = [Self::Exact, Self::Close, Self::Ambiguous, Self::NoMatch];
+}
+
+/// Type d'œuvre côté base de métadonnées.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum RemoteMediaType {
+    Movie,
+    Tv,
+}
+
+impl RemoteMediaType {
+    pub const ALL: [RemoteMediaType; 2] = [Self::Movie, Self::Tv];
+}
+
+/// Verdict de la base pour un fichier. Le matching et la confiance sont calculés par Rust ;
+/// la DÉCISION (priorité, ±4, veto) est prise côté TS. Tous les champs sont toujours sérialisés
+/// (`null` inclus) : le contrat `shared/remote_kind_contract.json` compare les clés exactes.
+///
+/// `confidence = ambiguous` : les champs décrivent le meilleur candidat à titre informatif ;
+/// la décision doit l'ignorer. `none` : aucun candidat, champs vides.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct RemoteKindResult {
+    /// Base interrogée (`tmdb` en v1).
+    pub provider: String,
+    pub provider_id: Option<u64>,
+    pub media_type: Option<RemoteMediaType>,
+    /// Titre de l'œuvre reconnue (vide si aucune).
+    pub title: String,
+    pub year: Option<u16>,
+    /// Genre « Animation » présent chez le fournisseur.
+    pub is_animation: bool,
+    /// Code ISO 639-1 (`ja`, `en`…).
+    pub original_language: Option<String>,
+    /// Codes ISO 3166-1 (`JP`, `US`…) ; vide si inconnu.
+    pub origin_country: Vec<String>,
+    pub confidence: RemoteConfidence,
+    /// Réponse servie par le cache SQLite (aucune requête réseau).
+    pub from_cache: bool,
+    /// Horodatage ISO-8601 UTC de la requête d'origine ; `null` si jamais interrogé.
+    pub fetched_at: Option<String>,
+    /// Entrée de cache expirée, servie faute de réseau.
+    pub stale: bool,
+}
+
+/// État + verdict éventuel, tels que les événements de lookup (lot 2) les transporteront.
+/// `remote` est `null` pour `disabled`, `pending` et `unreachable`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct KindLookup {
+    pub state: LookupState,
+    pub remote: Option<RemoteKindResult>,
 }
 
 impl Default for AppConfig {
@@ -787,6 +990,7 @@ impl Default for AppConfig {
             discord_mention_on_summary: false,
             allowed_user_ids: Vec::new(),
             restrict_access: false,
+            detection: None,
         }
     }
 }

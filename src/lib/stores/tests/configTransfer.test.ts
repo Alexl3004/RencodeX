@@ -118,4 +118,12 @@ describe("filterExport (export partiel)", () => {
     expect(out.app_config.discord_bot_token).toBe("");
   });
 
+  it("retire le bloc detection (clé TMDB comprise) dans tous les cas", () => {
+    const f = full();
+    f.app_config.detection = { enabled: true, tmdb_api_key: "tmdb-secret", ttl_found_days: 90, ttl_miss_days: 7 };
+    const out = filterExport(f, keep("paths", "discord"));
+    expect(out.app_config.detection).toBeUndefined();
+    expect(JSON.stringify(out)).not.toContain("tmdb-secret");
+  });
+
 });

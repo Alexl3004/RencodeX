@@ -29,12 +29,16 @@ pub fn load_config() -> AppConfig {
         // Rétro-compatible : une ancienne valeur en clair (sans préfixe)
         // est renvoyée telle quelle par decrypt_secret.
         cfg.discord_bot_token = crate::crypto::decrypt_secret(&cfg.discord_bot_token);
+        // Idem pour la clé API de la détection distante (même cycle que le token Discord).
+        cfg.open_detection_from_disk();
         cfg.normalize_access();
         // Migre d'anciens identifiants de champs Discord vers le catalogue actuel.
         crate::services::discord_fields::normalize_all(&mut cfg.discord_fields);
         cfg
     } else {
-        AppConfig::default()
+        let mut cfg = AppConfig::default();
+        cfg.open_detection_from_disk();
+        cfg
     }
 }
 
@@ -53,6 +57,12 @@ pub fn save_config(config: AppConfig, app: tauri::AppHandle) -> Result<(), Strin
     // Whitelist : dédoublonnage + garde-fou (liste vide ⇒ restriction off).
     on_disk.normalize_access();
     on_disk.discord_bot_token = crate::crypto::encrypt_secret(&config.discord_bot_token);
+    // Détection distante : clé chiffrée. Si l'appelant n'envoie pas le bloc `detection` (formulaires
+    // qui reconstruisent la config champ par champ), on conserve celui du disque tel quel.
+    let existing: Option<AppConfig> = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|d| serde_json::from_str(&d).ok());
+    on_disk.detection = config.detection_for_disk(existing.as_ref());
 
     let json = serde_json::to_string_pretty(&on_disk).map_err(|e| e.to_string())?;
     std::fs::write(path, json).map_err(|e| e.to_string())?;
@@ -234,6 +244,11 @@ pub mod section {
     /// Uniquement pour `reset_config` : efface aussi le token Discord.
     /// Jamais utilisé à l'import (le token ne voyage pas).
     pub const DISCORD_TOKEN: &str = "discord_token";
+    /// Réglages de la détection distante (activation, durées de cache), SANS la clé API.
+    /// Pas encore exporté : l'export de cette section arrive avec le schéma v3.
+    pub const DETECTION: &str = "detection";
+    /// Uniquement pour `reset_config` : efface la clé API TMDB. Jamais utilisé à l'import.
+    pub const DETECTION_KEY: &str = "detection_key";
 }
 
 /// Structure d'export — tout ce qui est transportable entre machines.
@@ -286,7 +301,8 @@ pub struct ConfigExport {
 #[tauri::command]
 pub fn export_config() -> Result<String, String> {
     let mut app_config = load_config();
-    app_config.discord_bot_token.clear();
+    // Token Discord ET bloc `detection` (clé TMDB comprise) : rien de tout cela ne quitte le poste.
+    app_config.strip_secrets_for_export();
     let encoding_prefs = load_encoding_prefs();
 
     // Horodatage simple sans dépendance externe
@@ -368,6 +384,11 @@ fn merge_app_config(
     if wants(sections, section::INTERFACE) {
         cfg.dark_mode = imported.dark_mode;
         cfg.nav_layout = imported.nav_layout.clone();
+    }
+
+    if wants(sections, section::DETECTION) {
+        // La clé API de la machine est conservée ; un fichier sans bloc `detection` ne change rien.
+        cfg.apply_detection_settings_from(imported);
     }
 
     cfg
@@ -476,7 +497,8 @@ pub fn import_config(
 
 /// Remet à l'état d'usine les sections backend demandées (même identifiants
 /// que l'import : `paths`, `discord`, `interface`, `groups`, `tech_tags`,
-/// `providers`, `sources`, plus `discord_token` pour effacer aussi le token).
+/// `providers`, `sources`, `detection`, plus `discord_token` / `detection_key` pour effacer
+/// aussi le token Discord / la clé API TMDB).
 ///
 /// Les réglages d'encodage / nommage / langues et les presets vivent en mémoire
 /// côté interface (leurs valeurs d'usine complètes y sont définies) : le frontend
@@ -493,10 +515,21 @@ pub fn reset_config(sections: Vec<String>, app: tauri::AppHandle) -> Result<(), 
         || wants(&sel, section::DISCORD)
         || wants(&sel, section::INTERFACE)
         || wants(&sel, section::DISCORD_TOKEN)
+        || wants(&sel, section::DETECTION)
+        || wants(&sel, section::DETECTION_KEY)
     {
-        let mut cfg = merge_app_config(load_config(), &AppConfig::default(), &sel);
+        // « Fichier importé » = valeurs d'usine, avec un bloc `detection` explicite (sinon la
+        // section `detection` n'aurait rien à appliquer).
+        let mut factory = AppConfig::default();
+        factory.detection = Some(Default::default());
+        let mut cfg = merge_app_config(load_config(), &factory, &sel);
         if wants(&sel, section::DISCORD_TOKEN) {
             cfg.discord_bot_token.clear();
+        }
+        if wants(&sel, section::DETECTION_KEY) {
+            if let Some(d) = cfg.detection.as_mut() {
+                d.tmdb_api_key.clear();
+            }
         }
         save_config(cfg, app).map_err(|e| format!("Erreur sauvegarde config : {e}"))?;
     }

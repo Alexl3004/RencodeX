@@ -7,8 +7,17 @@
  *  - « Titre (1994) »    → exige la même année dans le nom (titres ambigus avec un film live :
  *                          « Soul », « Up », « Cars »…). Sans année dans le nom, l'entrée est ignorée.
  * Casse, accents et ponctuation sont ignorés. Titres français ET originaux.
+ *
+ * Œuvres d'origine JAPONAISE : écrites `{ title: "…", origin: "jp" }`. Elles restent des titres
+ * d'animation connus (même effet qu'une chaîne simple dans `isKnownAnimationTitle`), mais
+ * `isJapaneseAnimationTitle` les signale pour qu'on ne les confonde pas avec de l'animation
+ * occidentale. Sans piste japonaise (VF seule), le score ne les classe PAS « Animé » : la
+ * langue des pistes est le seul indice « animé » ; elles ressortent « Film d'animation ».
  */
-export const ANIMATION_TITLES: readonly string[] = [
+export type AnimationOrigin = "jp";
+export interface AnimationTitleEntry { title: string; origin?: AnimationOrigin }
+
+export const ANIMATION_TITLES: readonly (string | AnimationTitleEntry)[] = [
   // Films — Disney / Pixar
   "Le Roi Lion", "The Lion King", "La Reine des neiges", "Frozen", "Toy Story", "Le Monde de Nemo",
   "Finding Nemo", "Les Indestructibles", "The Incredibles", "Ratatouille", "WALL-E", "Vice-Versa",
@@ -21,7 +30,9 @@ export const ANIMATION_TITLES: readonly string[] = [
   "Puss in Boots", "Moi, moche et méchant", "Despicable Me", "Les Minions", "Minions", "Comme des bêtes",
   "The Secret Life of Pets", "Sing (2016)", "L'Âge de glace", "Ice Age", "Rio (2011)", "Happy Feet",
   "Les Lapins crétins", "Spider-Man New Generation", "Spider-Man: Into the Spider-Verse", "Arcane",
-  "Le Voyage de Chihiro", "Spirited Away", "Princesse Mononoké", "Mon voisin Totoro", "Ponyo sur la falaise",
+  { title: "Le Voyage de Chihiro", origin: "jp" }, { title: "Spirited Away", origin: "jp" },
+  { title: "Princesse Mononoké", origin: "jp" }, { title: "Mon voisin Totoro", origin: "jp" },
+  { title: "Ponyo sur la falaise", origin: "jp" },
   "Wallace et Gromit", "Wallace & Gromit", "Chicken Run", "Les Pirates !", "Coraline (2009)", "Kubo et l'armure magique",
   "Persepolis", "Ernest et Célestine", "Kirikou et la sorcière", "Astérix et Obélix", "Astérix : Le Domaine des dieux",
   // Séries
@@ -61,9 +72,13 @@ function parse(raw: string): Entry {
 }
 
 /** Index clé → années exigées (`null` = toutes les années acceptées). */
-function buildIndex(titles: readonly string[]): Map<string, Set<string> | null> {
-  const idx = new Map<string, Set<string> | null>();
-  for (const raw of titles) {
+type TitleIndex = Map<string, Set<string> | null>;
+
+function buildIndex(titles: readonly (string | AnimationTitleEntry)[], only?: AnimationOrigin): TitleIndex {
+  const idx: TitleIndex = new Map();
+  for (const e of titles) {
+    const raw = typeof e === "string" ? e : e.title;
+    if (only && (typeof e === "string" || e.origin !== only)) continue;
     const { key, year } = parse(raw);
     if (!key) continue;
     if (!year) { idx.set(key, null); continue; }
@@ -75,15 +90,24 @@ function buildIndex(titles: readonly string[]): Map<string, Set<string> | null> 
 }
 
 const INDEX = buildIndex(ANIMATION_TITLES);
+const JP_INDEX = buildIndex(ANIMATION_TITLES, "jp");
 
 /**
  * Le titre (ou un nom de dossier) figure-t-il dans la liste ?
  * `year` : année lue dans le nom du fichier (vide si absente).
  */
-export function isKnownAnimationTitle(candidate: string, year = "", index = INDEX): boolean {
+export function isKnownAnimationTitle(candidate: string, year = "", index: TitleIndex = INDEX): boolean {
   const withoutYear = candidate.replace(/[([]?\b(?:19|20)\d{2}\b[)\]]?/g, " ");
   const key = stripArticle(normalizeTitle(withoutYear));
   if (!key || !index.has(key)) return false;
   const years = index.get(key)!;
   return years === null || (year !== "" && years.has(year));
+}
+
+/**
+ * Le titre est-il une œuvre d'animation JAPONAISE de la liste (Ghibli…) ? Toujours inclus dans
+ * `isKnownAnimationTitle` ; ce signal sert aux étapes qui distinguent l'origine (phase 2).
+ */
+export function isJapaneseAnimationTitle(candidate: string, year = ""): boolean {
+  return isKnownAnimationTitle(candidate, year, JP_INDEX);
 }
