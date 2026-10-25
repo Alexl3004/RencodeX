@@ -337,7 +337,7 @@
             </label>
             <label class="picker-f">
               <span class="picker-k">Préréglage</span>
-              <select class="picker-in" bind:value={pickPresetId}>
+              <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select class="picker-in" bind:value={pickPresetId}>
                 <option value="">Actuel du fichier</option>
                 {#each presetChoices as p (p.id)}
                   <option value={p.id}>{p.label} — {presetSummary(p)}</option>

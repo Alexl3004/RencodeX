@@ -70,11 +70,10 @@
   .bulk { display: flex; gap: 2px; flex-shrink: 0; }
   .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   .row {
-    display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; cursor: pointer;
+    display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px;
     border-radius: var(--radius-sm); background: var(--color-surface); border: 1px solid var(--color-border);
   }
   .row--off { opacity: 0.55; background: transparent; }
-  .row--na { cursor: default; }
   .row input { margin-top: 3px; accent-color: var(--color-accent); flex-shrink: 0; }
   .body { display: flex; flex-direction: column; min-width: 0; }
   .label { font-size: var(--fs-sm); color: var(--color-text); }

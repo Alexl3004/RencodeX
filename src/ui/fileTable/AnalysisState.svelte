@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import { lineSpinner, ring2 } from "ldrs";
+  import { Button } from "#components/base";
   lineSpinner.register();
   ring2.register();
 
@@ -43,7 +44,7 @@
       </div>
       <p class="analysis-hint">Les fichiers s'afficheront tous ensemble à la fin de l'analyse.</p>
       {#if oncancel}
-        <button type="button" class="analysis-cancel" onclick={oncancel}>Annuler</button>
+        <Button size="sm" variant="ghost" class="analysis-cancel" onclick={oncancel}>Annuler</Button>
       {/if}
     </div>
   </div>
@@ -53,7 +54,7 @@
     <span class="analysis-banner-text">Analyse de nouveaux fichiers…</span>
     <span class="analysis-count">{label}</span>
     {#if oncancel}
-      <button type="button" class="analysis-cancel" onclick={oncancel}>Annuler</button>
+      <Button size="sm" variant="ghost" class="analysis-cancel" onclick={oncancel}>Annuler</Button>
     {/if}
     <div class="analysis-banner-bar" aria-hidden="true">
       <div class="analysis-bar-fill" style:width="{percent}%"></div>
@@ -99,19 +100,8 @@
     color: var(--color-subtext2);
   }
 
-  .analysis-cancel {
-    flex-shrink: 0;
-    margin-top: 6px;
-    padding: 2px 10px;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    background: transparent;
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-ctl);
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
-  }
-  .analysis-banner .analysis-cancel { margin-top: 0; }
-  .analysis-cancel:hover { background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel)); border-color: var(--color-danger); color: var(--color-danger); }
+  /* Bouton <Button> (composant) : sa classe n'est pas dans la portée de ce fichier → :global ciblé sur la carte. */
+  .analysis-full :global(.analysis-cancel) { flex-shrink: 0; margin-top: 6px; }
 
   /* Barre de progression (déterminée : done / total). */
   .analysis-bar {
