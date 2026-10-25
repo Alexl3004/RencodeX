@@ -6,6 +6,7 @@
 
 import type { AppFile, DetectionSource, RemoteConfidence, RemoteKindResult } from "#lib/stores/types";
 import { resolveDetection } from "#lib/stores/files/resolveDetection";
+import { lookupTitleOf } from "#lib/stores/files/remoteLookup";
 import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
 
 export const DETECTION_SOURCE_LABELS: Record<DetectionSource, string> = {
@@ -125,4 +126,47 @@ export function refreshableFiles(files: readonly AppFile[], canSet: (f: AppFile)
 /** Libellé du bouton / de l'entrée « Actualiser » : « (N) » dès que plusieurs fichiers sont visés. */
 export function refreshLabel(count: number): string {
   return count > 1 ? `Actualiser les métadonnées (${count})` : "Actualiser les métadonnées";
+}
+
+// ── Suivi de la requête (Inspector › Infos › Détection) ───────────────────────
+
+export type RequestState = "disabled" | "no-title" | "pending" | "unreachable" | "answered" | "idle";
+
+export interface RequestView {
+  state: RequestState;
+  /** « En cours… », « Réponse reçue », « Base injoignable »… */
+  statusLabel: string;
+  /** Ce qui part vers TMDB : titre normalisé + année. `null` si aucun titre exploitable. Jamais de chemin. */
+  sent: string | null;
+  /** Réponse reçue (confiance · origine · heure) ; `null` sans réponse. */
+  answer: string | null;
+}
+
+function yearOfFile(f: Pick<AppFile, "cleaned">): number | null {
+  const m = /\d{4}/.exec(f.cleaned?.year ?? "");
+  return m ? Number(m[0]) : null;
+}
+
+function timeOf(iso: string): string | null {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+/** État de la requête TMDB d'un fichier : envoyée ? en cours ? réponse ? (aucune décision de type ici). */
+export function requestView(file: AppFile, active: boolean, pending: boolean): RequestView {
+  const title = lookupTitleOf(file);
+  const year = yearOfFile(file);
+  const sent = title ? `« ${title} »${year ? ` · ${year}` : ""}` : null;
+  if (!active) return { state: "disabled", statusLabel: "Aucune requête (détection désactivée)", sent, answer: null };
+  if (pending) return { state: "pending", statusLabel: "Requête envoyée · en attente de la réponse…", sent, answer: null };
+  if (file.remote_state === "unreachable") return { state: "unreachable", statusLabel: "Base injoignable · pas de réponse", sent, answer: null };
+  const r = file.remote_kind;
+  if (r) {
+    const origin = r.stale ? "cache périmé (hors ligne)" : r.from_cache ? "depuis le cache" : "depuis TMDB";
+    const at = timeOf(String(r.fetched_at));
+    const answer = [DETECTION_CONFIDENCE_LABELS[r.confidence], origin, at ? `à ${at}` : null].filter(Boolean).join(" · ");
+    return { state: "answered", statusLabel: "Réponse reçue", sent, answer };
+  }
+  if (!title) return { state: "no-title", statusLabel: "Aucune requête (titre inexploitable)", sent: null, answer: null };
+  return { state: "idle", statusLabel: "Pas encore envoyée", sent, answer: null };
 }

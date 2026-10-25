@@ -522,6 +522,7 @@ function createEncoder() {
     // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
     refreshKinds:              (paths: string[]) => filesStore.refreshKinds(paths),
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
+    isKindPending:             (path: string) => filesStore.isKindPending(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
     filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
     reorderFiles:              filesStore.reorderFiles,

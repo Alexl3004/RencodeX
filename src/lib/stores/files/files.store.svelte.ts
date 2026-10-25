@@ -243,6 +243,9 @@ function createFilesStore() {
 
   /** Fichiers dont la recherche est partie et n'a pas encore de réponse (mémoire seulement, jamais persisté). */
   const lookupPending = new Set<string>();
+  /** Version réactive de `lookupPending` (l'Inspector affiche « recherche en cours »). */
+  let pendingVersion = $state(0);
+  const _bumpPending = () => { pendingVersion++; };
   /** Chemin représentant d'une recherche → tous les fichiers qu'elle couvre (dédoublonnage côté front). */
   const lookupGroups = new Map<string, string[]>();
   const lookupTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -266,6 +269,12 @@ function createFilesStore() {
     if (next.size !== refreshing.size) refreshing = next;
   }
 
+  /** Une recherche distante (lot ou actualisation) est-elle en vol pour ce fichier ? Réactif. */
+  function isKindPending(path: string): boolean {
+    void pendingVersion;
+    return lookupPending.has(path);
+  }
+
   /** Une actualisation manuelle est-elle en cours pour ce fichier ? */
   function isKindRefreshing(path: string): boolean {
     return refreshing.has(path);
@@ -274,6 +283,7 @@ function createFilesStore() {
   function _resetKindLookup() {
     if (refreshing.size > 0) refreshing = new Set();
     lookupPending.clear();
+    _bumpPending();
     lookupGroups.clear();
     lookupTimers.forEach((t) => clearTimeout(t));
     lookupTimers.clear();
@@ -292,6 +302,7 @@ function createFilesStore() {
     const left = paths.filter((p) => lookupPending.has(p));
     if (left.length === 0) return;
     left.forEach((p) => lookupPending.delete(p));
+    _bumpPending();
     _setRefreshing(left, false);
     _applyLookup(new Set(left), { state: "unreachable", remote: null });
     _log(`Détection distante : ${left.length} fichier${left.length > 1 ? "s" : ""} sans réponse — heuristique conservée`, "warn");
@@ -322,6 +333,7 @@ function createFilesStore() {
         sent.push(p);
       }
     }
+    _bumpPending();
     if (command === "refresh_kind") _setRefreshing(sent, true);
     // Ceinture et bretelles : le Rust a son budget (60 s) ; si `kind-lookup-done` ne vient jamais, on bascule.
     const timer = setTimeout(() => {
@@ -378,6 +390,7 @@ function createFilesStore() {
       lookupGroups.delete(rep);
     }
     targets.forEach((p) => lookupPending.delete(p));
+    _bumpPending();
     _setRefreshing([...targets], false);
     _applyLookup(targets, ev.lookup);
   }
@@ -1327,6 +1340,7 @@ function createFilesStore() {
     listenKindLookup,
     refreshKinds,
     isKindRefreshing,
+    isKindPending,
     setDetectionEnabledProbe,
     reorderFiles,
     setFileOrder,

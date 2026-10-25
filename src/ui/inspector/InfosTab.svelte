@@ -25,7 +25,7 @@
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import {
     DETECTION_DISABLED_TEXT, DETECTION_OVERRIDE_TEXT, DETECTION_UNREACHABLE_TEXT,
-    detectionMixSummary, detectionView, refreshLabel, refreshableFiles,
+    detectionMixSummary, detectionView, refreshLabel, refreshableFiles, requestView,
   } from "#lib/inspector/detectionView";
   import { openTmdbPage, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
@@ -105,6 +105,7 @@
     return f && f.status !== "pending" && f.status !== "analysing" ? f : null;
   });
   let det = $derived(singleFile ? detectionView(singleFile, detectionSettings.active) : null);
+  let req = $derived(singleFile ? requestView(singleFile, detectionSettings.active, encoder.isKindPending(singleFile.path)) : null);
   let singleRefreshing = $derived(singleFile ? encoder.isKindRefreshing(singleFile.path) : false);
   let singleEditable = $derived(singleFile !== null && !encoder.encoding && encoder.canSetContentKind(singleFile));
 
@@ -219,6 +220,11 @@
               </ConfigRow>
             {/if}
           </div>
+          {#if req}
+            <ConfigRow label="Requête" value={req.statusLabel} muted={req.state === "disabled" || req.state === "no-title" || req.state === "idle"} />
+            {#if req.sent}<ConfigRow label="Envoyé" value={req.sent} />{/if}
+            {#if req.answer}<ConfigRow label="Réponse" value={req.answer} />{/if}
+          {/if}
           {#if det.disabled}
             <ConfigRow label="État" value={DETECTION_DISABLED_TEXT} muted />
           {:else if det.unreachable}

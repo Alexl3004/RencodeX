@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   DETECTION_AMBIGUOUS_TEXT, detectionMixSummary, detectionSummaryLine, detectionView, refreshLabel,
-  refreshableFiles, tmdbUrl,
+  refreshableFiles, requestView, tmdbUrl,
 } from "../detectionView";
 import type { AppFile, RemoteKindResult } from "#lib/stores/types";
 
@@ -151,5 +151,34 @@ describe("outils", () => {
   it("refreshableFiles : applique la règle du store (prêts uniquement)", () => {
     const files = [bluey({ path: "a" }), bluey({ path: "b", status: "queued" })];
     expect(refreshableFiles(files, (f) => f.status === "ready").map((f) => f.path)).toEqual(["a"]);
+  });
+});
+
+describe("requestView (suivi de la requête TMDB)", () => {
+  const mk = (o: Partial<AppFile> = {}): AppFile => ({
+    path: "C:\\TV\\Bluey - 12.mkv", filename: "Bluey - 12.mkv", size_mb: 1, duration_secs: 420, fps: 24, audio_langs: ["eng"], sub_langs: [],
+    streams: [], status: "ready", output_name: "x", output_ext: ".mkv", sub_extract_status: "none", external_subs: [],
+    cleaned: { title: "Bluey", season_episode: "E12", year: "2018" } as any, ...o,
+  });
+  const remote = (o: any = {}) => ({
+    provider: "tmdb", provider_id: 82728, media_type: "tv", title: "Bluey", year: 2018, is_animation: true, original_language: "en",
+    origin_country: ["AU"], confidence: "exact", from_cache: false, fetched_at: "2026-10-25T09:30:00Z", stale: false, ...o,
+  });
+  it("désactivée : aucune requête", () => expect(requestView(mk(), false, false).state).toBe("disabled"));
+  it("en vol : « en attente », titre + année envoyés, jamais le chemin", () => {
+    const r = requestView(mk(), true, true);
+    expect(r).toMatchObject({ state: "pending", sent: "« Bluey » · 2018", answer: null });
+    expect(JSON.stringify(r)).not.toContain("C:\\");
+  });
+  it("réponse : confiance, origine (TMDB / cache / périmé) et heure", () => {
+    expect(requestView(mk({ remote_kind: remote(), remote_state: "resolved" }), true, false).answer).toMatch(/^Exacte · depuis TMDB · à /);
+    expect(requestView(mk({ remote_kind: remote({ from_cache: true }), remote_state: "resolved" }), true, false).answer).toContain("depuis le cache");
+    expect(requestView(mk({ remote_kind: remote({ stale: true, from_cache: true }), remote_state: "resolved" }), true, false).answer).toContain("périmé");
+    expect(requestView(mk({ remote_kind: remote({ confidence: "none" }), remote_state: "resolved" }), true, false).answer).toContain("Aucun résultat");
+  });
+  it("injoignable / pas encore envoyée / titre inexploitable", () => {
+    expect(requestView(mk({ remote_state: "unreachable" }), true, false).state).toBe("unreachable");
+    expect(requestView(mk(), true, false).state).toBe("idle");
+    expect(requestView(mk({ path: "E03.mkv", cleaned: { title: "E03", season_episode: "", year: "" } as any }), true, false).state).toBe("no-title");
   });
 });
