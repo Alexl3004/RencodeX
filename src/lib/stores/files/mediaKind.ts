@@ -11,7 +11,7 @@
  * (`filename`, `duration_secs`), seule la langue des pistes compte.
  */
 import type { LookupState, MediaKind, RemoteKindResult } from "../types";
-import { isKnownAnimationTitle } from "./animationTitles";
+import { isJapaneseAnimationTitle, isKnownAnimationTitle } from "./animationTitles";
 
 export interface KindInput {
   /** Langues des pistes audio, dans l'ordre du fichier. */
@@ -144,6 +144,8 @@ const ANIMATION_STUDIO_RE = new RegExp(
   `(?:^|${WORD})(pixar|dreamworks|illumination|aardman|laika|blue${WORD}*sky|cartoon${WORD}*network|nickelodeon|walt${WORD}+disney${WORD}+animation|sony${WORD}+pictures${WORD}+animation|cartoon${WORD}*saloon|folimage|gobelins)(?:$|${WORD})`,
   "iu",
 );
+/** Mot « Movie » dans le nom : « Demon Slayer Movie », « Black Clover the Movie ». Jamais décisif seul (voir `scoreAnimation`). */
+const MOVIE_WORD_RE = new RegExp(`(?:^|${WORD})movie(?:$|${WORD})`, "iu");
 /** Année « 1999 » / « (2019) » dans un nom (hors « 1920x1080 », « 2160p »). */
 const YEAR_RE = /(?<!\d)(?:19|20)\d{2}(?![\dxX×pPiIkK])/;
 
@@ -190,6 +192,15 @@ export function scoreAnimation(file: KindInput): AnimationScore {
       add(2, `tag « ${k} » mentionne l'animation`);
       break;
     }
+  }
+
+  // « … Movie » : film tiré d'une série. Le mot seul n'a aucune valeur (« Spider-Man Movie », « Random Movie
+  // 2024 » : prise de vue réelle) ; il ne compte qu'avec un indice « animé » indépendant (piste japonaise,
+  // groupe de fansub, mention anime / OVA, titre japonais de la liste). +2 : sous le seuil, il complète
+  // un autre indice d'animation, il ne décide pas seul.
+  if (MOVIE_WORD_RE.test(filename)) {
+    const jpTitle = !!file.cleaned?.title && isJapaneseAnimationTitle(file.cleaned.title, file.cleaned.year ?? "");
+    if (jpTitle || scoreAnime(file).score >= 2) add(2, "mention « Movie » avec indice animé");
   }
 
   // Titre connu (liste `animationTitles.ts`) : dans le titre nettoyé, ou dans un dossier parent

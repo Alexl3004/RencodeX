@@ -117,8 +117,9 @@ describe("titres japonais (origin: jp) — non-régression lot 0", () => {
     expect(detectContentKindAuto(file)).not.toBe("anime");
     expect(detectProfileKey(file)).toBe("animation_movie");
   });
-  it("Ghibli avec piste japonaise → anime (inchangé)", () => {
+  it("Ghibli avec piste japonaise → kind anime (inchangé), préréglage « animation_movie »", () => {
     const file = f({ audio_langs: ["jpn", "fre"], filename: "Le.Voyage.de.Chihiro.2001.mkv", cleaned: c("Le Voyage de Chihiro", "2001"), duration_secs: 125 * MIN });
-    expect(detectProfileKey(file)).toBe("anime");
+    expect(detectContentKindAuto(file)).toBe("anime");
+    expect(detectProfileKey(file)).toBe("animation_movie");
   });
 });

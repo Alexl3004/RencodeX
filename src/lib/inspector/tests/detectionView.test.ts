@@ -46,7 +46,7 @@ describe("detectionView — source « base » (exacte)", () => {
   });
   it("film : lien /movie/<id> et libellé « Film »", () => {
     const m = detectionView(chihiro({ remote_kind: remote({ provider_id: 129, media_type: "movie", title: "Le Voyage de Chihiro", year: 2001, original_language: "ja", origin_country: [] }), remote_state: "resolved" }), true);
-    expect(m.typeLabel).toBe("Animé");
+    expect(m.typeLabel).toBe("Film d'animation");
     expect(m.work).toMatchObject({ kindLabel: "Film", url: "https://www.themoviedb.org/movie/129", id: 129 });
   });
 });
@@ -106,9 +106,9 @@ describe("detectionView — détection désactivée / base injoignable", () => {
 });
 
 describe("ligne d'info du menu", () => {
-  it("base : « Détecté : Animé · base TMDB »", () => {
+  it("base : « Détecté : Film d'animation · base TMDB » (film japonais)", () => {
     const f = chihiro({ remote_kind: remote({ provider_id: 129, media_type: "movie", title: "Le Voyage de Chihiro", original_language: "ja", origin_country: [] }), remote_state: "resolved" });
-    expect(detectionSummaryLine(f, true)).toBe("Détecté : Animé · base TMDB");
+    expect(detectionSummaryLine(f, true)).toBe("Détecté : Film d'animation · base TMDB");
   });
   it("heuristique : « Détecté : Série · heuristique »", () => {
     expect(detectionSummaryLine(show(), true)).toBe("Détecté : Série · heuristique");

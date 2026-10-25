@@ -33,6 +33,13 @@ export const ANIMATION_TITLES: readonly (string | AnimationTitleEntry)[] = [
   { title: "Le Voyage de Chihiro", origin: "jp" }, { title: "Spirited Away", origin: "jp" },
   { title: "Princesse Mononoké", origin: "jp" }, { title: "Mon voisin Totoro", origin: "jp" },
   { title: "Ponyo sur la falaise", origin: "jp" },
+  // Films tirés d'animés (sans année : titres sans ambiguïté avec un film live). Le titre nettoyé doit être
+  // IDENTIQUE à l'entrée (articles, casse et ponctuation mis à part) : une variante de nom = une entrée.
+  { title: "Black Clover - Sword of the Wizard King", origin: "jp" },
+  { title: "Blue Lock The Movie Episode Nagi", origin: "jp" }, { title: "Blue Lock Episode Nagi", origin: "jp" },
+  { title: "The Quintessential Quintuplets Movie", origin: "jp" },
+  { title: "Toaru Majutsu no Index - The Miracle of Endymion", origin: "jp" },
+  { title: "A Certain Magical Index: The Miracle of Endymion", origin: "jp" },
   "Wallace et Gromit", "Wallace & Gromit", "Chicken Run", "Les Pirates !", "Coraline (2009)", "Kubo et l'armure magique",
   "Persepolis", "Ernest et Célestine", "Kirikou et la sorcière", "Astérix et Obélix", "Astérix : Le Domaine des dieux",
   // Séries
@@ -60,6 +67,9 @@ export function normalizeTitle(s: string): string {
 function stripArticle(s: string): string {
   return s.replace(/^(?:le|la|les|l|the|un|une)\s+/u, "");
 }
+
+/** « v2 », « v10 » en fin de titre normalisé. */
+const VERSION_SUFFIX = /\s+v\d{1,2}$/u;
 
 const YEAR_IN_ENTRY = /\s*\((\d{4})\)\s*$/;
 
@@ -98,7 +108,9 @@ const JP_INDEX = buildIndex(ANIMATION_TITLES, "jp");
  */
 export function isKnownAnimationTitle(candidate: string, year = "", index: TitleIndex = INDEX): boolean {
   const withoutYear = candidate.replace(/[([]?\b(?:19|20)\d{2}\b[)\]]?/g, " ");
-  const key = stripArticle(normalizeTitle(withoutYear));
+  const base = stripArticle(normalizeTitle(withoutYear));
+  // Numéro de version de release en fin de nom (« … Nagi v2 ») : ignoré, sans quoi chaque « v2 » rate la liste.
+  const key = index.has(base) ? base : base.replace(VERSION_SUFFIX, "");
   if (!key || !index.has(key)) return false;
   const years = index.get(key)!;
   return years === null || (year !== "" && years.has(year));

@@ -47,17 +47,50 @@ export const isContentKind = (v: unknown): v is MediaKind => v === "movie" || v 
 export const isProfileKey = (v: unknown): v is ProfileKey => PROFILE_KEYS.includes(v as ProfileKey);
 
 /**
- * Clé de profil d'un fichier. Film / série / animé et l'animation viennent de `resolveDetection`
- * (correction manuelle > base distante > heuristique : marqueur d'épisode, langue, nom, indices d'animation). Un animé japonais garde son profil « Animé ».
- * Sans marqueur d'épisode, un fichier d'animation de durée d'épisode et sans année est rangé
- * en série (sauf type corrigé à la main).
+ * Clé de profil pour un type déjà résolu (pure).
+ *  - animé + épisode          → `anime`
+ *  - animé sans épisode (film) → `animation_movie` (Ghibli, One Piece Red…)
+ *  - film / série d'animation → `animation_movie` / `animation_series`
+ * Le type (`kind`) reste « anime » pour un film japonais : l'audio par défaut et le nommage le lisent tel quel.
+ */
+export function profileKeyOf(kind: MediaKind, episode: boolean, animation: boolean): ProfileKey {
+  if (kind === "anime") return episode ? "anime" : "animation_movie";
+  if (!animation) return kind;
+  return kind === "series" || episode ? "animation_series" : "animation_movie";
+}
+
+/** Libellé affiché (badge, Inspector, menu) pour un type résolu : « Film d'animation » pour un film japonais. */
+export function displayKind(kind: MediaKind, episode: boolean, animation: boolean): string {
+  return PROFILE_LABELS[profileKeyOf(kind, episode, animation)];
+}
+
+/**
+ * Un « animé » est-il un épisode (série japonaise) ou un film ? Un type forcé « Animé » reste Animé ;
+ * sinon un verdict exact de la base (`tv` / `movie`) prime sur l'heuristique (marqueur d'épisode, durée, année).
+ */
+function animeIsEpisode(file: KindInput): boolean {
+  if (isMediaKind(file.content_kind_override)) return true;
+  const r = file.remote_kind;
+  if (r && r.confidence === "exact" && file.remote_state !== "unreachable") {
+    if (r.media_type === "tv") return true;
+    if (r.media_type === "movie") return false;
+  }
+  return looksLikeEpisode(file);
+}
+
+/**
+ * Clé de profil d'un fichier (préréglage, badge, libellés). Type et animation viennent de `resolveDetection`
+ * (correction manuelle > base distante > heuristique). Seul le PRÉRÉGLAGE distingue un film japonais d'une série
+ * japonaise ; l'audio par défaut (`detectAudioContentKind`) et le nommage gardent `kind`.
+ * Hors animé, sans marqueur d'épisode, un fichier d'animation de durée d'épisode et sans année est rangé en série
+ * (sauf type corrigé à la main).
  */
 export function detectProfileKey(file: KindInput): ProfileKey {
   const { kind, animation } = resolveDetection(file);
-  if (kind === "anime") return "anime";
-  if (!animation) return kind;
-  const series = kind === "series" || (!isMediaKind(file.content_kind_override) && looksLikeEpisode(file));
-  return series ? "animation_series" : "animation_movie";
+  const episode = kind === "anime"
+    ? animeIsEpisode(file)
+    : !isMediaKind(file.content_kind_override) && looksLikeEpisode(file);
+  return profileKeyOf(kind, episode, animation);
 }
 
 export function defaultContentProfiles(): ContentProfiles {

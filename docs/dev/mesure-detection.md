@@ -9,7 +9,7 @@ Viewport / DPI : ____
 > 1. Paramètres › Détection : activer la détection, enregistrer la clé TMDB, **Vider le cache** (mesure à froid).
 > 2. Déposer le lot de test (~40 fichiers) et attendre la fin des analyses puis des recherches.
 > 3. Paramètres › Détection › Mesure › **Copier le rapport** : coller le tableau ci-dessous, à la place de la ligne « (à remplir) ». Fichier, type obtenu, source et confiance sont déjà remplis ; aucun chemin n'est copié.
-> 4. Renseigner **Type attendu** avec l'un des cinq libellés exacts : `Film`, `Série`, `Animé`, `Film d'animation`, `Série d'animation`. La catégorie libre (anime VF, anime VO, Disney, Pixar, drama JP, film live, série live…) se note dans **Notes**.
+> 4. Renseigner **Type attendu** avec l'un des cinq libellés exacts : `Film`, `Série`, `Animé`, `Film d'animation`, `Série d'animation`. Un film d'animation japonais (Ghibli, One Piece Red…) s'attend à **Film d'animation** ; **Animé** est réservé aux épisodes d'animés japonais. La catégorie libre (anime VF, anime VO, Disney, Pixar, drama JP, film live, série live…) se note dans **Notes**.
 > 5. Laisser **Correct ?** vide (déduit : attendu = obtenu) ou y écrire `oui` / `non` pour forcer le verdict.
 > 6. `npm run measure:score -- docs/dev/mesure-detection.md` calcule le bloc « Score global » et la recommandation ; le recopier ci-dessous.
 > 7. Relancer le même lot (cache chaud), puis **réseau coupé** : le type doit revenir à l'heuristique (marqueur `?`) ; noter les écarts dans Notes.

@@ -85,7 +85,7 @@ describe("rapport de mesure ↔ score", () => {
     expect(rows).toHaveLength(5);
     // L'utilisateur renseigne le type attendu ; la colonne « Correct ? » est déduite.
     const expected: Record<string, string> = {
-      "Le Roi Lion": "Film d'animation", Chihiro: "Animé", Drama: "Film", Flou: "Film", Perdu: "Film",
+      "Le Roi Lion": "Film d'animation", Chihiro: "Film d'animation", Drama: "Film", Flou: "Film", Perdu: "Film",
     };
     const filled = rows.map((r) => ({ ...r, expected: expected[r.file.split(".")[0]] }));
     const s = scoreRows(filled);

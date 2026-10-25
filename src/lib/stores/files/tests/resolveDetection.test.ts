@@ -115,12 +115,12 @@ describe("resolveDetection — base exacte", () => {
       expect(detectProfileKey(f)).toBe("animation_series");
     }
   });
-  it("japonaise + pas de piste jpn (Ghibli VF) → Animé, animation vraie, profil « anime »", () => {
+  it("japonaise + pas de piste jpn (Ghibli VF) → kind anime (audio, nommage), profil « animation_movie »", () => {
     const f = chihiro({ remote_kind: exact({ ...JP, media_type: "movie", title: "Spirited Away", year: 2001 }) });
     expect(f.audio_langs).not.toContain("jpn");
     const d = resolveDetection(f);
     expect(d).toMatchObject({ kind: "anime", animation: true, source: "remote", confidence: "exact" });
-    expect(detectProfileKey(f)).toBe("anime");
+    expect(detectProfileKey(f)).toBe("animation_movie");
     expect(d.reasons.join("\n")).toContain("sans piste japonaise");
   });
   it("japonaise : langue d'origine absente → pays d'origine JP", () => {
