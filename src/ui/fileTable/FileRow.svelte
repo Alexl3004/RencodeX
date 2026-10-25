@@ -10,7 +10,7 @@
   import { columnsStore } from "#lib/fileTable/columns.store.svelte";
   import type { ColumnId } from "#lib/fileTable/columns";
   import {
-    COLUMN_ALIGN, codecShortLabel, mediaKindBadge, pickStatusSignal, signalReplacesStatusText,
+    COLUMN_ALIGN, codecShortLabel, detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText,
     langChips, langChipCapacity, type StatusSignalKind,
   } from "#lib/fileTable/rowSignals";
   import {
@@ -173,6 +173,7 @@
 
   // ── Type, codec, langues ────────────────────────────────────────────────────
   let kind = $derived(mediaKindBadge(detectProfileKey(file)));
+  let kindMarker = $derived(detectionMarker(file));
   let codecText = $derived(codecShortLabel(file));
 
   let audioLangs = $derived(
@@ -372,7 +373,9 @@
 
     {:else if id === "mediaKind"}
       <td class="cell cell-{COLUMN_ALIGN[id]}">
-        <Badge class="badge--compact" title={kind.title}>{kind.label}</Badge>
+        <Badge class="badge--compact" title={kindMarker ? `${kind.title} — ${kindMarker.label}` : kind.title}>
+          {kind.label}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{kindMarker.glyph}</span>{/if}
+        </Badge>
       </td>
 
     {:else if id === "codec"}
@@ -588,4 +591,7 @@
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
   }
+
+  /* Marqueur de source du type (✓ base · ✎ corrigé · ? non vérifié) : glyphe texte, police système Windows 11. */
+  .kind-marker { margin-left: 0.25em; font-family: "Segoe UI Symbol", "Segoe UI", sans-serif; opacity: 0.8; }
 </style>

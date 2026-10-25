@@ -35,6 +35,7 @@
   import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
+  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
 
   // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
   let viewportWidth = $state(0);
@@ -83,6 +84,8 @@
   }
   // État du bot Discord suivi dès le démarrage (menu Paramètres › Bot Discord ▸), fenêtre fermée.
   void getBotConnection().init().catch((e) => console.warn("[bot] suivi de l'état impossible :", e));
+  // Détection par base distante : lit les réglages et branche la sonde « active ? » avant le premier lot analysé.
+  void detectionSettings.init();
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
   // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et

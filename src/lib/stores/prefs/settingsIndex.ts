@@ -79,6 +79,12 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-paths", label: "Dossier de sortie par défaut", section: "Dossiers et chemins", anchor: "Chemins de sortie", keywords: "téléchargements démarrage défaut" },
   { window: "settings-paths", label: "Si la sortie existe déjà", section: "Dossiers et chemins", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
 
+  // ── Détection ──────────────────────────────────────────────────────────
+  { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Activation", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
+  { window: "settings-detection", label: "Clé API TMDB", section: "Détection", anchor: "Clé API TMDB", keywords: "tmdb themoviedb jeton token secret tester connexion enregistrer supprimer dpapi" },
+  { window: "settings-detection", label: "Cache de détection", section: "Détection", anchor: "Cache", keywords: "entrées taille durée de conservation ttl vider purger métadonnées hors ligne" },
+  { window: "settings-detection", label: "Attribution TMDB", section: "Détection", anchor: "Attribution", keywords: "tmdb crédits mention licence logo" },
+
   // ── Raccourcis ─────────────────────────────────────────────────────────
   { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
 

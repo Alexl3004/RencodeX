@@ -4,6 +4,9 @@
 //! existe ; aucune lecture ni écriture applicative du cache n'est testée (elles arrivent au lot 2).
 
 use rencodex::db;
+use rencodex::models::RemoteMediaType;
+use rencodex::services::metadata::cache;
+use rencodex::services::metadata::tmdb::Candidate;
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 
 async fn memory_db() -> DatabaseConnection {
@@ -96,4 +99,59 @@ async fn migration_leaves_existing_tables_untouched() {
         .await;
         assert_eq!(n, 1, "table « {table} » disparue");
     }
+}
+
+fn candidate(id: u64, title: &str) -> Candidate {
+    Candidate {
+        id,
+        mt: RemoteMediaType::Movie,
+        title: title.into(),
+        original_title: title.into(),
+        year: Some(2001),
+        genres: vec![16],
+        lang: Some("ja".into()),
+        countries: vec!["JP".into()],
+        popularity: 1.0,
+    }
+}
+
+#[tokio::test]
+async fn stats_of_an_empty_cache_has_no_oldest_date() {
+    let db = memory_db().await;
+    db::apply_migrations(&db).await.unwrap();
+    let s = cache::stats(&db).await.unwrap();
+    assert_eq!(s.entries, 0);
+    assert_eq!(s.oldest_fetched_at, None, "base vide : None, pas 1970");
+    assert_eq!(s.size_bytes, 0);
+}
+
+#[tokio::test]
+async fn stats_counts_entries_oldest_date_and_text_size() {
+    let db = memory_db().await;
+    db::apply_migrations(&db).await.unwrap();
+    cache::put(&db, "k-new", "tmdb", "movie", "new", &[candidate(1, "New")], 1, 90, 7, 5_000).await.unwrap();
+    cache::put(&db, "k-old", "tmdb", "tv", "old", &[], 0, 90, 7, 1_000).await.unwrap();
+    let s = cache::stats(&db).await.unwrap();
+    assert_eq!(s.entries, 2);
+    assert_eq!(s.oldest_fetched_at, Some(1_000));
+    // Au moins les clés + le JSON du candidat ; ne dépend pas du format exact du payload.
+    assert!(s.size_bytes > "k-newk-old".len() as u64, "taille {}", s.size_bytes);
+    // Une ligne de plus ne peut que faire grossir la taille.
+    cache::put(&db, "k-3", "tmdb", "movie", "three", &[candidate(3, "Three")], 1, 90, 7, 6_000).await.unwrap();
+    let s2 = cache::stats(&db).await.unwrap();
+    assert_eq!(s2.entries, 3);
+    assert!(s2.size_bytes > s.size_bytes);
+}
+
+#[tokio::test]
+async fn clear_removes_every_row_and_reports_the_count() {
+    let db = memory_db().await;
+    db::apply_migrations(&db).await.unwrap();
+    cache::put(&db, "a", "tmdb", "movie", "a", &[candidate(1, "A")], 1, 90, 7, 100).await.unwrap();
+    cache::put(&db, "b", "tmdb", "any", "b", &[], 0, 90, 7, 100).await.unwrap();
+    assert_eq!(cache::clear(&db).await.unwrap(), 2);
+    assert_eq!(cache::count(&db).await.unwrap(), 0);
+    assert_eq!(cache::stats(&db).await.unwrap().oldest_fetched_at, None);
+    // Vider un cache vide n'est pas une erreur.
+    assert_eq!(cache::clear(&db).await.unwrap(), 0);
 }

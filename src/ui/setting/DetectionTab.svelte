@@ -1,0 +1,103 @@
+<!-- DetectionTab.svelte — Paramètres › Détection : activation, clé API TMDB, cache, attribution.
+     Pas de barre « Sauvegarder » : l'interrupteur s'applique tout de suite, la clé s'enregistre par son bouton.
+     Les retours d'action vont dans le journal ; le résultat du test de connexion reste affiché sous la clé. -->
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { Button, Field, Note, SettingGroup, SettingRow, Switch } from "#components/base";
+  import TmdbAttribution from "./TmdbAttribution.svelte";
+  import { detectionSettings as d } from "#lib/stores/prefs/detectionSettings.svelte";
+  import { activationStatus, formatCacheSize, formatEntries, formatTtl } from "#lib/stores/prefs/detectionModel";
+
+  onMount(() => {
+    void d.load();
+    void d.refreshStats();
+  });
+
+  const KEY_ID = "detection-tmdb-key";
+</script>
+
+<section class="content-section" data-anchor-root>
+
+  <SettingGroup title="Activation">
+    <SettingRow
+      title="Détecter le type de contenu avec la base TMDB"
+      description={activationStatus(d.config)}
+    >
+      <Switch
+        checked={d.enabled}
+        label="Détecter le type de contenu avec la base TMDB"
+        disabled={!d.loaded || d.saving}
+        onchange={(v) => d.setEnabled(v)}
+      />
+    </SettingRow>
+    <SettingRow
+      title="Données envoyées"
+      description="Seul le titre nettoyé du fichier (et son année, si elle est connue) est envoyé à TMDB. Ni le chemin, ni le contenu, ni le nom d'utilisateur."
+    />
+  </SettingGroup>
+
+  <SettingGroup title="Clé API TMDB">
+    <SettingRow
+      title="Clé API (v3)"
+      for={KEY_ID}
+      stacked
+      description="Gratuite : compte sur themoviedb.org, puis Paramètres › API. Chiffrée avec Windows (DPAPI) sur ce PC, jamais exportée ni journalisée."
+    >
+      <div class="key-line">
+        <Field
+          id={KEY_ID}
+          type="password"
+          mono
+          autocomplete="off"
+          spellcheck={false}
+          placeholder="Clé API TMDB"
+          bind:value={d.keyDraft}
+          disabled={!d.loaded}
+          onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" && d.keyDirty) void d.saveKey(); }}
+        />
+        <Button variant="primary" disabled={!d.keyDirty || d.saving} onclick={() => d.saveKey()}>Enregistrer</Button>
+        <Button variant="secondary" disabled={d.testing || (d.keyDraft.trim() === "" && !d.hasKey)} onclick={() => d.testConnection()}>
+          {d.testing ? "Test en cours…" : "Tester"}
+        </Button>
+        <Button variant="ghost" disabled={!d.hasKey || d.saving} onclick={() => d.removeKey()}>Supprimer</Button>
+      </div>
+      {#snippet below()}
+        {#if d.testResult}
+          <p class="test-result" class:test-result--error={!d.testResult.ok} role="status">{d.testResult.message}</p>
+        {/if}
+      {/snippet}
+    </SettingRow>
+    {#if d.enabled && !d.hasKey}
+      <Note tone="warn">La détection est activée mais aucune clé n'est enregistrée : aucune requête ne part tant que la clé n'est pas saisie.</Note>
+    {/if}
+  </SettingGroup>
+
+  <SettingGroup title="Cache">
+    <SettingRow title="Entrées en cache" description="Une entrée = une recherche déjà faite (titre + type). Servie hors ligne tant qu'elle n'est pas trop ancienne.">
+      <span class="value">{d.stats ? formatEntries(d.stats.entries) : "—"}</span>
+    </SettingRow>
+    <SettingRow title="Taille">
+      <span class="value">{d.stats ? formatCacheSize(d.stats.size_bytes) : "—"}</span>
+    </SettingRow>
+    <SettingRow title="Durée de conservation">
+      <span class="value">{formatTtl(d.config)}</span>
+    </SettingRow>
+    <SettingRow title="Vider le cache" description="Les fichiers déjà détectés gardent leur type ; seules les prochaines recherches repartent de TMDB.">
+      <Button variant="secondary" disabled={d.clearing || (d.stats?.entries ?? 0) === 0} onclick={() => d.clearCache()}>Vider le cache</Button>
+    </SettingRow>
+    {#if d.statsError}<Note tone="warn">{d.statsError}</Note>{/if}
+  </SettingGroup>
+
+  <SettingGroup title="Attribution" padded>
+    <TmdbAttribution />
+  </SettingGroup>
+</section>
+
+<style>
+  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
+  .key-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
+  .key-line :global(input) { flex: 1 1 18rem; min-width: 12rem; }
+  .value { font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .test-result { margin: var(--sp-2, 8px) 0 0; font-size: var(--fs-sm); color: var(--color-text); }
+  .test-result--error { color: var(--color-danger); }
+</style>

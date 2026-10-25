@@ -49,6 +49,7 @@
   import SettingsNotificationsWindow from "#components/windows/SettingsNotificationsWindow.svelte";
   import SettingsFfmpegWindow from "#components/windows/SettingsFfmpegWindow.svelte";
   import SettingsPathsWindow from "#components/windows/SettingsPathsWindow.svelte";
+  import SettingsDetectionWindow from "#components/windows/SettingsDetectionWindow.svelte";
   import SettingsShortcutsWindow from "#components/windows/SettingsShortcutsWindow.svelte";
   import SettingsDiscordWindow from "#components/windows/SettingsDiscordWindow.svelte";
   import SettingsBackupsWindow from "#components/windows/SettingsBackupsWindow.svelte";
@@ -62,7 +63,7 @@
     RenamingTemplateWindow, RenamingLangtagsWindow, RenamingFormatTeamWindow, RenamingExclusionsWindow, RenamingPreviewWindow,
     StatsEncodingWindow, StatsExtractionWindow, StatsHistoryWindow, StatsFilesWindow,
     SettingsAppearanceWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsPathsWindow,
-    SettingsShortcutsWindow, SettingsDiscordWindow, SettingsBackupsWindow,
+    SettingsDetectionWindow, SettingsShortcutsWindow, SettingsDiscordWindow, SettingsBackupsWindow,
     HelpAboutWindow, HelpChangelogWindow, LogConsole,
   };
 

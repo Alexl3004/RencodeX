@@ -9,6 +9,7 @@
   } from "@lucide/svelte";
   import { about } from "#lib/stores/app/about.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import TmdbAttribution from "./TmdbAttribution.svelte";
 
   onMount(async () => {
     await about.init();
@@ -188,6 +189,14 @@
         </button>
       {/if}
     </div>
+  </div>
+
+  <!-- ── Attribution TMDB (même bloc que Paramètres › Détection) ─────────── -->
+  <div class="card">
+    <div class="card-head">
+      <span class="section-label">Données de films et séries</span>
+    </div>
+    <TmdbAttribution />
   </div>
 </section>
 

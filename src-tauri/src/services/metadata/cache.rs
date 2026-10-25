@@ -143,6 +143,41 @@ pub async fn count(db: &DatabaseConnection) -> Result<u64, String> {
     Ok(row.try_get_by_index::<i64>(0).map_err(err)?.max(0) as u64)
 }
 
+/// Photographie du cache pour la page Paramètres › Détection.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct CacheStats {
+    pub entries: u64,
+    /// `fetched_at` (secondes Unix) de la plus ancienne ligne ; `None` si le cache est vide.
+    pub oldest_fetched_at: Option<i64>,
+    /// Somme des longueurs des colonnes texte (ordre de grandeur, pas la taille du fichier SQLite).
+    pub size_bytes: u64,
+}
+
+/// Nombre de lignes, plus ancienne date de récupération et taille approximative des données.
+pub async fn stats(db: &DatabaseConnection) -> Result<CacheStats, String> {
+    let row = db
+        .query_one(stmt(
+            "SELECT COUNT(*), MIN(fetched_at), \
+             COALESCE(SUM(LENGTH(cache_key) + LENGTH(provider) + LENGTH(media_type) \
+                        + LENGTH(query_title) + LENGTH(status) + LENGTH(payload_json)), 0) \
+             FROM metadata_cache",
+            vec![],
+        ))
+        .await
+        .map_err(err)?
+        .ok_or("stats sans résultat")?;
+    let entries = row.try_get_by_index::<i64>(0).map_err(err)?.max(0) as u64;
+    let oldest_fetched_at = row.try_get_by_index::<Option<i64>>(1).map_err(err)?;
+    let size_bytes = row.try_get_by_index::<i64>(2).map_err(err)?.max(0) as u64;
+    Ok(CacheStats { entries, oldest_fetched_at, size_bytes })
+}
+
+/// Vide tout le cache (« Vider le cache »). Renvoie le nombre de lignes supprimées.
+pub async fn clear(db: &DatabaseConnection) -> Result<u64, String> {
+    let r = db.execute(stmt("DELETE FROM metadata_cache", vec![])).await.map_err(err)?;
+    Ok(r.rows_affected())
+}
+
 /// Supprime les entrées expirées (appelé au démarrage). Renvoie le nombre de lignes retirées.
 pub async fn purge_expired(db: &DatabaseConnection, now: i64) -> Result<u64, String> {
     let r = db

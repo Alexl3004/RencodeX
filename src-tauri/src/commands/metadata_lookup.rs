@@ -7,6 +7,7 @@
 //! plus récent interrompt côté Rust les requêtes du précédent.
 
 use crate::models::DetectionConfig;
+use crate::services::metadata::cache::{self, CacheStats};
 use crate::services::metadata::engine::{purge_at_startup, Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
 use crate::services::metadata::tmdb::{TmdbClient, TmdbConfig};
 use serde::Serialize;
@@ -95,4 +96,17 @@ pub async fn test_metadata_connection(api_key: Option<String>) -> TestResult {
         }
         Err(e) => TestResult { ok: false, message: e.to_string() },
     }
+}
+
+/// Statistiques du cache (entrées, taille approximative) pour Paramètres › Détection.
+#[tauri::command]
+pub async fn get_metadata_cache_stats() -> Result<CacheStats, String> {
+    cache::stats(crate::db::conn()).await
+}
+
+/// Vide le cache des métadonnées. Renvoie le nombre d'entrées supprimées. Les fichiers déjà
+/// détectés gardent leur verdict (stocké sur `AppFile`) ; seules les prochaines recherches repartent du réseau.
+#[tauri::command]
+pub async fn clear_metadata_cache() -> Result<u64, String> {
+    cache::clear(crate::db::conn()).await
 }
