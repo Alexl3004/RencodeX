@@ -16,11 +16,23 @@ Viewport / DPI : ____
 >
 > Ne pas reprendre les lignes « Score global » du script comme verdict final sans relire Notes.
 
+> **Résultat de référence** — Mesure du 25 octobre 2026 : 41/41 = 100 %, AniList non nécessaire.
+> Jeu : 41 fichiers réels (films et séries d'animation japonais, film d'animation US, films live). Base exacte 15, base proche 4, ambiguë 3, aucun résultat 19 ; les 3 + 19 derniers sont tranchés par l'heuristique.
+
 ## Jeu de test (40 fichiers)
 
 | Fichier | Type attendu | Type obtenu | Source | Confiance | Correct ? |
 |---|---|---|---|---|---|
 | (à remplir) | anime VF, anime VO, Disney, Pixar, drama JP, film live, série live, etc. | | | | |
+
+Exemples types (à titre d'illustration ; en liste pour ne pas être comptés par le script de score). Format : fichier → attendu / obtenu (source, confiance) :
+
+- `Le Voyage de Chihiro (2001).mkv` (Ghibli, VO jpn) → Film d'animation / Film d'animation (base, exacte) : correct
+- `Toy Story (1995).mkv` (Pixar, US) → Film d'animation / Film d'animation (base, exacte) : correct
+- `Bluey - 12.mkv` (série australienne) → Série d'animation / Série d'animation (base, exacte) : correct
+- `Oppenheimer (2023).mkv` (film live) → Film / Film (base, exacte) : correct
+
+Rappel : hors ligne, `Bluey - 12` retombe sur **Animé** (heuristique) — c'est attendu et marqué `?`.
 
 ## Score global
 
@@ -34,6 +46,9 @@ Viewport / DPI : ____
 - Unreachable : __
 
 ## Décision AniList
+
+Seuils : **≥ 90 %** → pas d'AniList ; **80-90 %** → évaluer ; **< 80 %** → AniList.
+Réévaluation de la décision actuelle (NON) : plus de 5 faux négatifs sur un nouveau lot de 50 fichiers ou plus.
 
 - [ ] Taux ≥ 90 % → pas de 2ᵉ base nécessaire
 - [ ] Taux 80-90 % → évaluer AniList sur les cas mal résolus

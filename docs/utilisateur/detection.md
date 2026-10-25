@@ -1,56 +1,126 @@
-﻿# DÃ©tection du type de contenu par base distante (TMDB)
+# Détection du type de contenu par base distante (TMDB)
 
-ParamÃ¨tres â€º **DÃ©tection**. Facultative : dÃ©sactivÃ©e par dÃ©faut, aucun accÃ¨s rÃ©seau tant qu'elle n'est pas activÃ©e **et** qu'une clÃ© API n'est pas enregistrÃ©e.
+Paramètres › **Détection**. Facultative : désactivée par défaut, aucun accès réseau tant qu'elle n'est pas activée **et** qu'une clé API n'est pas enregistrée.
 
-## Ã€ quoi Ã§a sert
+## À quoi ça sert
 
-Le type d'un fichier (film, sÃ©rie, animÃ©, film/sÃ©rie d'animation) est d'abord devinÃ© d'aprÃ¨s le nom, les pistes audio et la durÃ©e. Une base distante corrige les cas que ces indices ne trahissent pas : `Le.Roi.Lion.1994â€¦`, un animÃ© japonais en VF seule, un drama japonais en prise de vue rÃ©elle classÃ© Ã  tort comme animÃ©.
+Le type d'un fichier (film, série, animé, film/série d'animation) est d'abord deviné d'après le nom, les pistes audio et la durée. Une base distante corrige les cas que ces indices ne trahissent pas : `Le.Roi.Lion.1994…`, un animé japonais en VF seule, un drama japonais en prise de vue réelle classé à tort comme animé.
 
-L'analyse d'un fichier n'attend jamais le rÃ©seau : le type affichÃ© peut changer quelques instants aprÃ¨s l'ajout, quand la rÃ©ponse arrive.
+L'analyse d'un fichier n'attend jamais le réseau : le type affiché peut changer quelques instants après l'ajout, quand la réponse arrive.
 
-## RÃ©glages
+## Activation pas à pas
 
-- **Activation** : interrupteur gÃ©nÃ©ral, appliquÃ© immÃ©diatement.
-- **ClÃ© API TMDB (v3)** : gratuite (compte sur themoviedb.org, ParamÃ¨tres â€º API). ChiffrÃ©e avec Windows (DPAPI), jamais exportÃ©e, jamais Ã©crite dans le journal. Boutons Enregistrer, Tester, Supprimer.
-- **Cache** : nombre d'entrÃ©es, taille approximative (somme des textes stockÃ©s, pas la taille du fichier de base), durÃ©e de conservation (90 jours si trouvÃ©, 7 jours sinon), bouton **Vider le cache**. Vider le cache ne change pas le type des fichiers dÃ©jÃ  dÃ©tectÃ©s.
-- **DonnÃ©es envoyÃ©es** : le titre nettoyÃ© et, si connue, l'annÃ©e. Rien d'autre.
+1. **Obtenir une clé TMDB** (voir la section suivante).
+2. Ouvrir Paramètres › **Détection**. `[capture: onglet Détection]`
+3. Coller la clé dans le champ **Clé API TMDB (v3)**, puis **Enregistrer**. `[capture: clé enregistrée]`
+4. Cliquer **Tester** : un message confirme que la clé est acceptée. `[capture: test réussi]`
+5. Activer l'interrupteur **Activation**. Le réglage est appliqué immédiatement. `[capture: activation]`
+
+La recherche part ensuite à chaque ajout de fichiers. Activer la détection **ne relance pas** la recherche sur les fichiers déjà dans la liste : elle les rattrape au prochain ajout de fichiers, à la reprise de session, ou fichier par fichier via **Actualiser les métadonnées**.
+
+## Obtenir une clé TMDB gratuite
+
+1. Créer un compte sur [themoviedb.org](https://www.themoviedb.org) et confirmer l'adresse e-mail.
+2. Ouvrir Paramètres › **API** de votre compte et demander une clé (usage personnel / non commercial).
+3. Remplir le formulaire demandé par TMDB (nom et description de l'application, usage personnel).
+4. Copier la **clé API (v3)** — pas le « jeton d'accès en lecture » (v4) — et la coller dans RenCodeX.
+
+La clé est chiffrée avec Windows (DPAPI), jamais exportée, jamais écrite dans le journal.
+
+## Ce qui est envoyé, ce qui ne l'est pas
+
+| Envoyé à TMDB | Jamais envoyé |
+|---|---|
+| Le **titre nettoyé** (normalisé) et, si connue, l'**année** | Chemins et noms de dossiers |
+| Le type supposé (film ou série) quand il est connu | Nom de fichier complet |
+| | Contenu, pistes, codecs, durée, taille, résolution |
+
+Aucune donnée technique sur vos fichiers ne quitte la machine. Un même titre n'est demandé qu'une fois par lot (24 épisodes d'une série = une recherche).
+
+## Réglages
+
+- **Activation** : interrupteur général, appliqué immédiatement.
+- **Clé API TMDB (v3)** : boutons Enregistrer, Tester, Supprimer.
+- **Cache** : nombre d'entrées, taille approximative (somme des textes stockés, pas la taille du fichier de base), bouton **Vider le cache**. Vider le cache ne change pas le type des fichiers déjà détectés.
+
+## Cache
+
+Les réponses sont conservées dans la base locale pour éviter de redemander le même titre :
+
+| Réponse | Durée de conservation |
+|---|---|
+| Titre **trouvé** | **90 jours** |
+| Titre **introuvable** | **7 jours** |
+| Entrée expirée et réseau coupé | servie quand même, marquée **périmée** (`stale`) en dernier recours |
+
+Une erreur réseau n'est jamais écrite dans le cache. Le cache est limité à 5 000 lignes (les moins récemment utilisées partent en premier) et n'est jamais exporté avec la configuration.
 
 ## Marqueur dans le tableau
 
-Ã€ droite du badge de type, un petit symbole indique d'oÃ¹ vient le type (l'infobulle le dÃ©taille) :
+À droite du badge de type, un petit symbole indique d'où vient le type (l'infobulle le détaille) :
 
 | Symbole | Sens |
 |---|---|
-| âœ“ | confirmÃ© par la base TMDB |
-| âœŽ | corrigÃ© Ã  la main (clic droit â€º Type de contenu) |
-| ? | non vÃ©rifiÃ© : la base est injoignable, le type vient de l'heuristique |
+| ✓ | confirmé par la base TMDB |
+| ✎ | corrigé à la main |
+| ? | non vérifié : la base est injoignable, le type vient de l'heuristique |
 
-Aucun symbole = type dÃ©duit du nom et des pistes (cas normal).
+Aucun symbole = type déduit du nom et des pistes (cas normal).
+
+## Priorité de décision
+
+1. **Correction manuelle**, toujours prioritaire ;
+2. **base TMDB, correspondance exacte** : décisive ;
+3. **base TMDB, correspondance proche** : pèse ±4 dans le score d'animation et sert de garde-fou, jamais de preuve seule ;
+4. **heuristique** (nom, pistes, durée) dans tous les autres cas, et quand la base ne répond pas.
+
+## Corriger à la main
+
+- **Clic droit › Type de contenu** : choisir Film, Série, Animé, ou forcer animation / prise de vue réelle. Le préréglage automatique est recalculé ; un préréglage choisi à la main n'est jamais touché.
+- **Inspector › Infos › Détection › Revenir à la détection** (ou la même entrée du menu) : retire la correction manuelle (type et animation) et rend la main à la base puis à l'heuristique.
 
 ## Fiche d'un fichier
 
-Inspector â€º Infos â€º bloc **DÃ©tection** : type retenu, source, confiance, Å“uvre reconnue (lien vers sa fiche TMDB) et raisons de la dÃ©cision. Le clic droit sur un fichier affiche la mÃªme information sur une ligne.
+Inspector › Infos › bloc **Détection** : type retenu, source, confiance, œuvre reconnue (lien vers sa fiche TMDB) et raisons de la décision. Le clic droit sur un fichier affiche la même information sur une ligne.
 
-- **Actualiser les mÃ©tadonnÃ©es** (Inspector ou menu) : relance la recherche sans lire le cache. Si le rÃ©seau est coupÃ©, l'ancienne entrÃ©e est conservÃ©e et servie comme Â« pÃ©rimÃ©e Â».
-- **Revenir Ã  la dÃ©tection** : retire la correction manuelle (type et animation).
-- Un fichier dÃ©jÃ  en file, en cours ou terminÃ© n'est jamais retypÃ© par l'arrivÃ©e tardive d'un verdict, et un nom de sortie modifiÃ© Ã  la main n'est jamais Ã©crasÃ©.
+Un fichier déjà en file, en cours ou terminé n'est jamais retypé par l'arrivée tardive d'un verdict, et un nom de sortie modifié à la main n'est jamais écrasé.
 
-## Hors ligne et Ã©checs
+## Actualiser les métadonnées
 
-RÃ©seau coupÃ©, clÃ© refusÃ©e ou limite de requÃªtes atteinte : le type vient de l'heuristique (comportement sans dÃ©tection distante), le symbole `?` s'affiche, et une nouvelle tentative a lieu Ã  la prochaine analyse ou via Â« Actualiser Â». Il n'y a pas de relance automatique en boucle. Une rÃ©ponse dÃ©jÃ  en cache sert tant qu'elle n'a pas expirÃ©, et en dernier recours mÃªme expirÃ©e.
+**Actualiser** (Inspector ou menu) relance la recherche **en ignorant le cache** (le réseau est interrogé d'abord). À utiliser :
 
-## Mesurer la qualitÃ© de la dÃ©tection
+- quand l'œuvre reconnue est manifestement la mauvaise ou que la fiche TMDB a été corrigée depuis ;
+- quand le marqueur `?` s'affiche et que le réseau est revenu ;
+- après avoir corrigé le nom du fichier ou activé la détection sur des fichiers déjà listés.
 
-Pour juger la dÃ©tection sur un lot rÃ©el : ParamÃ¨tres â€º DÃ©tection â€º **Mesure** â€º Copier le rapport (nom du fichier, type obtenu, source, confiance ; jamais le chemin), puis suivre `docs/dev/mesure-detection.md`. Le calcul du score se lance avec `npm run measure:score -- <rapport.md>`.
+Si le réseau est coupé, l'ancienne entrée est conservée et servie comme « périmée ». L'actualisation ne vise que les fichiers sélectionnés.
+
+## Hors ligne et échecs
+
+Réseau coupé, clé refusée ou limite de requêtes atteinte : le type vient de l'heuristique (comportement sans détection distante), le symbole `?` s'affiche, et une nouvelle tentative a lieu au prochain ajout de fichiers ou via « Actualiser ». Il n'y a pas de relance automatique en boucle. Une réponse déjà en cache sert tant qu'elle n'a pas expiré, et en dernier recours même expirée.
+
+## Limites connues
+
+- **Films sans `origin_country` chez TMDB** : l'origine japonaise est alors déduite de la seule langue originale (`original_language`), ce qui est moins fiable.
+- **Titres très traduits** (romaji, titres alternatifs) : la base peut ne proposer qu'une correspondance « proche », qui ne suffit pas à elle seule ; l'heuristique tranche alors.
+- **Nombreux homonymes** (plus de 8 œuvres de même titre) : la réponse est mise en cache avec une clé qui inclut l'année, pour ne pas mélanger des œuvres différentes.
+- **Une seule base** : AniList n'est pas intégrée. Décision fondée sur une mesure : 41 fichiers réels corrects sur 41 (100 %) avec TMDB seule, le 25 octobre 2026. Elle sera réévaluée si une nouvelle mesure (50 fichiers ou plus) montre plus de 5 erreurs.
+
+## Mesurer la qualité de la détection
+
+Pour juger la détection sur un lot réel : Paramètres › Détection › **Mesure** › Copier le rapport (nom du fichier, type obtenu, source, confiance ; jamais le chemin), puis suivre [`docs/dev/mesure-detection.md`](../dev/mesure-detection.md). Le calcul du score se lance avec `npm run measure:score -- <rapport.md>`.
 
 ## Attribution
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
-Ce produit utilise l'API TMDB mais n'est ni approuvÃ© ni certifiÃ© par TMDB.
+
+Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.
+
+Cette mention s'affiche dans Paramètres › Détection et dans Aide › À propos.
 
 ### Avant toute diffusion de l'application
 
-Deux points ne sont **pas** rÃ©glÃ©s par le code et restent Ã  faire Ã  la main :
+Deux points ne sont **pas** réglés par le code et restent à faire à la main :
 
-1. **Logo TMDB** : il n'est pas dans le dÃ©pÃ´t. TÃ©lÃ©charger le logo officiel depuis les ressources de marque TMDB, l'enregistrer dans `static/brand/tmdb.svg`, puis l'afficher dans `src/ui/setting/TmdbAttribution.svelte` (emplacement signalÃ© en commentaire). Relire les rÃ¨gles d'usage du logo (taille, position, couleurs). Sans ce fichier, seule la mention textuelle ci-dessus est affichÃ©e.
-2. **DurÃ©e de conservation du cache** : les valeurs actuelles (90 jours si trouvÃ©, 7 jours sinon) sont des choix de conception. Les conditions d'utilisation de l'API TMDB n'ont pas Ã©tÃ© relues pour une Ã©ventuelle limite de conservation des donnÃ©es mises en cache ; Ã  vÃ©rifier sur la page officielle, puis ajuster les durÃ©es si besoin avant de distribuer.
+1. **Logo TMDB** : il n'est pas dans le dépôt. Télécharger le logo officiel depuis les ressources de marque TMDB, l'enregistrer dans `static/brand/tmdb.svg` (**à déposer manuellement avant distribution**), puis l'afficher dans `src/ui/setting/TmdbAttribution.svelte` (emplacement signalé en commentaire). Relire les règles d'usage du logo (taille, position, couleurs). Tant que ce fichier est absent, la mention textuelle ci-dessus s'affiche seule : l'application fonctionne normalement.
+2. **Durée de conservation du cache** : les valeurs actuelles (90 jours si trouvé, 7 jours sinon) sont acceptées comme choix de conception, mais les conditions d'utilisation de l'API TMDB n'ont pas été relues pour une éventuelle limite de conservation des données mises en cache ⚠️. À vérifier sur la page officielle, puis ajuster les durées si besoin avant de distribuer.

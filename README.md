@@ -53,6 +53,20 @@ cd RencodeX
 npm install
 ```
 
+## Détection distante (optionnelle, opt-in)
+
+Le type d'un fichier (film, série, animé, film / série d'animation) est d'abord déduit du nom, des pistes et de la durée. Une base distante, **TMDB**, peut le confirmer ou le corriger.
+
+- **Identification par nom + TMDB** : seuls le titre normalisé et l'année sont envoyés. Aucun chemin, nom de fichier complet ni donnée technique.
+- **Activation** dans Paramètres › Détection : clé API TMDB personnelle (gratuite), chiffrée avec Windows (DPAPI), jamais exportée.
+- **Cache local** : 90 jours si trouvé, 7 jours sinon ; purge manuelle possible.
+- **Priorité** : correction manuelle > base (correspondance exacte) > base proche (±4) + heuristique.
+- **Désactivée par défaut** : sans clé, sans réseau ou en cas d'échec, tout repose sur l'heuristique.
+- **Résultat mesuré** : 41/41 = 100 % sur un jeu de test réel (25 octobre 2026).
+- Documentation : [docs/utilisateur/detection.md](docs/utilisateur/detection.md).
+
+Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB. *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+
 ## Documentation
 
 Toute la documentation détaillée est dans [`docs/`](docs/README.md).
@@ -67,6 +81,7 @@ Toute la documentation détaillée est dans [`docs/`](docs/README.md).
 | Régler l'encodage, l'audio, les sous-titres | [docs/utilisateur/encodage.md](docs/utilisateur/encodage.md) |
 | Utiliser les presets | [docs/utilisateur/presets.md](docs/utilisateur/presets.md) |
 | Configurer le bot et les notifications Discord | [docs/utilisateur/discord.md](docs/utilisateur/discord.md) |
+| Activer la détection TMDB (clé, cache, limites) | [docs/utilisateur/detection.md](docs/utilisateur/detection.md) |
 | Sauvegarder / exporter la configuration | [docs/utilisateur/configuration.md](docs/utilisateur/configuration.md) |
 | Contribuer (build, tests) | [docs/dev/developpement.md](docs/dev/developpement.md) |
 | Comprendre l'architecture | [docs/dev/architecture.md](docs/dev/architecture.md) |
@@ -74,3 +89,11 @@ Toute la documentation détaillée est dans [`docs/`](docs/README.md).
 | Connaître les limites actuelles | [docs/limitations.md](docs/limitations.md) |
 
 Historique des versions : [CHANGELOG.md](CHANGELOG.md).
+
+## Limitations
+
+La liste complète est dans [docs/limitations.md](docs/limitations.md). Pour la détection distante :
+
+- Films sans `origin_country` chez TMDB : l'origine japonaise est déduite de `original_language` seul.
+- Une seule base (TMDB) ; AniList n'est pas intégrée (mesure à 100 % sans elle).
+- Le logo TMDB et la relecture des conditions d'utilisation (durée de cache) restent à faire avant toute diffusion.
