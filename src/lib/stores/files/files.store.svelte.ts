@@ -30,7 +30,7 @@ import { detectProfileKey } from "../encoding/contentProfiles";
 import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
-import { computeFileOutputName, isNameLocked } from "./outputName";
+import { applyTrackInclusion, computeFileOutputName, isNameLocked } from "./outputName";
 import {
   assignFilePreset,
   assignContentKind,
@@ -134,13 +134,22 @@ function createFilesStore() {
 
   /** Entrée du calcul du nom : langues cochées (par fichier sinon globales) et overrides. */
   function _nameInput(f: AppFile) {
+    // Les pistes décochées à la main (panneau « Pistes ») ne figurent pas dans le nom.
+    const kept = applyTrackInclusion(
+      f.streams,
+      fileSelAudio.get(f.path) ?? getSelAudio(),
+      fileSelSubs.get(f.path)  ?? getSelSubs(),
+      audioOverrides[f.path],
+      subOverrides[f.path],
+      trackEdits[f.path],
+    );
     return {
       cleaned:         f.cleaned!,
-      streams:         f.streams,
+      streams:         kept.streams,
       presetId:        f.preset_id,
       hdrFormat:       f.hdr_format,
-      selAudio:        fileSelAudio.get(f.path) ?? getSelAudio(),
-      selSubs:         fileSelSubs.get(f.path)  ?? getSelSubs(),
+      selAudio:        kept.selAudio,
+      selSubs:         kept.selSubs,
       audioOverrides:  audioOverrides[f.path],
       subOverrides:    subOverrides[f.path],
       regionOverrides: regionOverrides[f.path],
@@ -869,7 +878,7 @@ function createFilesStore() {
   /**
    * Remplace les corrections de pistes d'un fichier (ordre, titres, drapeaux).
    * Une valeur vide (rien de corrigé) retire l'entrée : le fichier retombe sur les règles auto.
-   * N'affecte pas le nom de sortie : pas de `refreshOutputNames`.
+   * Le nom de sortie est recalculé (une piste décochée n'y figure plus) ; un nom édité à la main est conservé.
    */
   function setFileTrackEdits(filePath: string, edits: FileTrackEdits) {
     if (isEmptyTrackEdits(edits)) {
@@ -879,12 +888,14 @@ function createFilesStore() {
     trackEdits = { ...trackEdits, [filePath]: cloneTrackEdits(edits) };
     const name = files.find((f) => f.path === filePath)?.filename ?? filePath;
     _log(`Pistes corrigées à la main sur ${name}`, "info");
+    refreshOutputNames();
   }
 
   function clearFileTrackEdits(filePath: string) {
     if (!(filePath in trackEdits)) return;
     const { [filePath]: _removed, ...rest } = trackEdits;
     trackEdits = rest;
+    refreshOutputNames();
   }
 
   // ─── Chapitres édités (fenêtre « Chapitres » de la fiche fichier) ─────────

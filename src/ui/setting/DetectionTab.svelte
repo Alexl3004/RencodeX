@@ -1,9 +1,10 @@
-<!-- DetectionTab.svelte — Paramètres › Détection : activation, clé API TMDB, cache, historique des requêtes, mesure, attribution.
+<!-- DetectionTab.svelte — Paramètres › Détection, 2 onglets : Réglages (activation, clé API, cache, mesure, attribution) · Historique des requêtes.
      Pas de barre « Sauvegarder » : l'interrupteur s'applique tout de suite, la clé s'enregistre par son bouton.
      Les retours d'action vont dans le journal ; le résultat du test de connexion reste affiché sous la clé. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, EmptyState, Field, Note, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Button, EmptyState, Field, Note, SettingGroup, SettingRow, Switch, TabView } from "#components/base";
+  import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import TmdbAttribution from "./TmdbAttribution.svelte";
   import { detectionSettings as d } from "#lib/stores/prefs/detectionSettings.svelte";
   import { activationStatus, formatCacheSize, formatEntries, formatTtl } from "#lib/stores/prefs/detectionModel";
@@ -33,8 +34,7 @@
   }
 </script>
 
-<section class="content-section" data-anchor-root>
-
+{#snippet tabSettings()}
   <SettingGroup title="Activation">
     <SettingRow
       title="Détecter le type de contenu avec la base TMDB"
@@ -105,6 +105,23 @@
     {#if d.statsError}<Note tone="warn">{d.statsError}</Note>{/if}
   </SettingGroup>
 
+  <SettingGroup title="Mesure">
+    <SettingRow
+      title="Copier le rapport de détection"
+      description="Copie un tableau Markdown (nom du fichier, type obtenu, source, confiance) des fichiers actuellement dans la liste, à coller dans docs/dev/mesure-detection.md. Aucun chemin n'est copié."
+    >
+      <Button variant="secondary" disabled={encoder.files.length === 0} onclick={copyReport}>
+        {reportCopied === "ok" ? "Copié" : "Copier le rapport"}
+      </Button>
+    </SettingRow>
+  </SettingGroup>
+
+  <SettingGroup title="Attribution" padded>
+    <TmdbAttribution />
+  </SettingGroup>
+{/snippet}
+
+{#snippet tabHistory()}
   <SettingGroup title="Historique des requêtes">
     <SettingRow
       title="Session en cours"
@@ -137,21 +154,16 @@
       </div>
     {/if}
   </SettingGroup>
+{/snippet}
 
-  <SettingGroup title="Mesure">
-    <SettingRow
-      title="Copier le rapport de détection"
-      description="Copie un tableau Markdown (nom du fichier, type obtenu, source, confiance) des fichiers actuellement dans la liste, à coller dans docs/dev/mesure-detection.md. Aucun chemin n'est copié."
-    >
-      <Button variant="secondary" disabled={encoder.files.length === 0} onclick={copyReport}>
-        {reportCopied === "ok" ? "Copié" : "Copier le rapport"}
-      </Button>
-    </SettingRow>
-  </SettingGroup>
-
-  <SettingGroup title="Attribution" padded>
-    <TmdbAttribution />
-  </SettingGroup>
+<section class="content-section" data-anchor-root>
+  <TabView
+    label="Sections de la détection"
+    tabs={[
+      { ...WINDOW_TABS["settings-detection"][0], content: tabSettings },
+      { ...WINDOW_TABS["settings-detection"][1], content: tabHistory },
+    ]}
+  />
 </section>
 
 <style>

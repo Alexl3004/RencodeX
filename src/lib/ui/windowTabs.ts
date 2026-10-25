@@ -38,6 +38,11 @@ export const WINDOW_TABS = {
     { id: "test", label: "Test" },
     { id: "names", label: "Noms générés" },
   ],
+  // Détection : réglages (activation, clé, cache, mesure) / historique des requêtes de la session.
+  "settings-detection": [
+    { id: "settings", label: "Réglages" },
+    { id: "history", label: "Historique" },
+  ],
   "settings-appearance": [
     { id: "theme", label: "Thème" },
     { id: "interface", label: "Interface" },

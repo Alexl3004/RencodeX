@@ -14,6 +14,8 @@ import {
   sortedLangs,
 } from "../naming";
 import { collapseByLang } from "./langTags";
+import { includedIndexes } from "../encoding/trackEdits";
+import type { FileTrackEdits } from "../types";
 
 type BuildArgs = Parameters<typeof buildOutputName>;
 type NamingOptions = NonNullable<BuildArgs[6]>;
@@ -85,6 +87,40 @@ export function effectiveLangs(
   const collapsed = collapseByLang(items);
   return sortedLangs(collapsed.map((c) => c.lang), langOrder)
     .map((l) => collapsed.find((c) => c.lang === l)!);
+}
+
+/**
+ * Pistes réellement conservées (cases cochées / décochées du panneau « Pistes ») : le nom ne doit citer que celles-là.
+ * Une piste audio / sous-titres décochée sort des flux du nom ; une piste cochée à la main alors que sa langue ne
+ * l'est pas ajoute cette langue aux langues cochées. Sans case modifiée à la main, rien ne change (mêmes objets rendus).
+ */
+export function applyTrackInclusion(
+  streams: StreamInfo[],
+  selAudio: Set<string>,
+  selSubs: Set<string>,
+  audioOverrides: Record<string, string> | undefined,
+  subOverrides: Record<string, string> | undefined,
+  edits: FileTrackEdits | null | undefined,
+): { streams: StreamInfo[]; selAudio: Set<string>; selSubs: Set<string> } {
+  const manual = edits && Object.values(edits.edits).some((e) => e.included !== undefined);
+  if (!edits || !manual) return { streams, selAudio, selSubs };
+  const inclA = includedIndexes(streams, "audio", selAudio, audioOverrides, edits);
+  const inclS = includedIndexes(streams, "subtitle", selSubs, subOverrides, edits);
+  const outA = new Set(selAudio), outS = new Set(selSubs);
+  const kept = streams.filter((s) => {
+    if (s.codec_type === "audio") {
+      const keep = inclA.has(s.index);
+      if (keep) outA.add(audioOverrides?.[s.index] || s.language);
+      return keep;
+    }
+    if (s.codec_type === "subtitle") {
+      const keep = inclS.has(s.index);
+      if (keep) outS.add(subOverrides?.[s.index] || s.language);
+      return keep;
+    }
+    return true;
+  });
+  return { streams: kept, selAudio: outA, selSubs: outS };
 }
 
 /** Ce qui varie d'un fichier à l'autre dans le calcul du nom. */

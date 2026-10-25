@@ -42,12 +42,20 @@ describe("InfosTab", () => {
 
 describe("DetectionTab", () => {
   const src = read("/src/ui/setting/DetectionTab.svelte");
-  it("une seule page : activation, clé, cache, historique, mesure, attribution (pas d'onglets)", () => {
-    expect(src).not.toMatch(/<TabView/);
-    for (const g of ["Activation", "Clé API TMDB", "Cache", "Historique des requêtes", "Mesure", "Attribution"]) {
-      expect(src).toContain(`<SettingGroup title="${g}"`);
+  it("2 onglets (Réglages, Historique) via WINDOW_TABS et TabView", () => {
+    expect(src).toMatch(/<TabView/);
+    expect(src).toMatch(/WINDOW_TABS\["settings-detection"\]\[0\]/);
+    expect(src).toMatch(/WINDOW_TABS\["settings-detection"\]\[1\]/);
+  });
+  it("l'historique est dans son propre onglet ; activation, clé, cache, mesure et attribution dans Réglages", () => {
+    const history = src.slice(src.indexOf("{#snippet tabHistory()}"), src.indexOf("<section"));
+    const settings = src.slice(src.indexOf("{#snippet tabSettings()}"), src.indexOf("{#snippet tabHistory()}"));
+    expect(history).toContain('<SettingGroup title="Historique des requêtes"');
+    expect(history).toMatch(/detectionHistory\.entries/);
+    for (const g of ["Activation", "Clé API TMDB", "Cache", "Mesure", "Attribution"]) {
+      expect(settings).toContain(`<SettingGroup title="${g}"`);
     }
-    expect(src).toMatch(/detectionHistory\.entries/);
+    expect(settings).not.toContain("Historique des requêtes");
   });
 });
 
