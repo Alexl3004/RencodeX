@@ -247,9 +247,12 @@ impl TouchBuffer {
             g.insert(key.to_string());
         }
     }
+    /// Taille du tampon : lue par les tests de la bibliothèque, pas par le binaire.
+    #[allow(dead_code)]
     pub fn len(&self) -> usize {
         self.0.lock().map(|g| g.len()).unwrap_or(0)
     }
+    #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }

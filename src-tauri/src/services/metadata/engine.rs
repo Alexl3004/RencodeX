@@ -247,6 +247,8 @@ impl Engine {
     }
 
     /// Nombre de requêtes de recherche logiques parties vers le réseau (retries exclus).
+    /// Lu par les tests (« N titres → N requêtes »), pas par le binaire.
+    #[allow(dead_code)]
     pub fn network_requests(&self) -> usize {
         self.requests.load(Ordering::SeqCst)
     }

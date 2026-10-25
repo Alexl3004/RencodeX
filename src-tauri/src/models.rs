@@ -871,6 +871,8 @@ impl std::fmt::Debug for DetectionConfig {
 }
 
 /// D'où vient le type de contenu retenu pour un fichier.
+/// Miroir du contrat TS (`shared/remote_kind_contract.json`), vérifié par `tests/tests_remote_kind_contract.rs` ; le binaire ne l'emploie pas.
+#[allow(dead_code)]
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum DetectionSource {
@@ -880,6 +882,8 @@ pub enum DetectionSource {
 }
 
 impl DetectionSource {
+    /// Liste exhaustive des valeurs (contrat Rust ↔ TS, test `tests_remote_kind_contract`).
+    #[allow(dead_code)]
     pub const ALL: [DetectionSource; 3] = [Self::Override, Self::Remote, Self::Heuristic];
 }
 
@@ -894,6 +898,8 @@ pub enum LookupState {
 }
 
 impl LookupState {
+    /// Liste exhaustive des valeurs (contrat Rust ↔ TS, test `tests_remote_kind_contract`).
+    #[allow(dead_code)]
     pub const ALL: [LookupState; 4] = [Self::Disabled, Self::Pending, Self::Resolved, Self::Unreachable];
 }
 
@@ -909,6 +915,8 @@ pub enum RemoteConfidence {
 }
 
 impl RemoteConfidence {
+    /// Liste exhaustive des valeurs (contrat Rust ↔ TS, test `tests_remote_kind_contract`).
+    #[allow(dead_code)]
     pub const ALL: [RemoteConfidence; 4] = [Self::Exact, Self::Close, Self::Ambiguous, Self::NoMatch];
 }
 
@@ -921,6 +929,8 @@ pub enum RemoteMediaType {
 }
 
 impl RemoteMediaType {
+    /// Liste exhaustive des valeurs (contrat Rust ↔ TS, test `tests_remote_kind_contract`).
+    #[allow(dead_code)]
     pub const ALL: [RemoteMediaType; 2] = [Self::Movie, Self::Tv];
 }
 
