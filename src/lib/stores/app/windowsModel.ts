@@ -251,7 +251,7 @@ export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
  * la palette et les tests, mais jamais listées comme entrées génériques.
  * « backups » (Paramètres › Sauvegardes ▸ : sauvegarde, export, import), « about » (Aide › À propos ▸), « notifications » et « display » (Paramètres ›
  * Notifications ▸ / Affichage ▸), « naming-template » / « naming-format » / « naming-team » / « naming-preview » (Nommage › Modèle ▸ / Format ▸ /
- * Team ▸ / Aperçu ▸) : sous-menus « en ligne » (voir
+ * Team ▸ / Aperçu ▸), « encoding-audio » / « encoding-verify » (Encodage › Règles audio ▸ / Vérification ▸) : sous-menus « en ligne » (voir
  * `INLINE_SUBMENUS`) : l'entrée qui les porte devient le déclencheur du sous-menu, à sa place dans le menu, et
  * sa fenêtre s'ouvre par la dernière ligne du sous-menu (« Gérer les sauvegardes… », « Ouvrir À propos… »).
  */
@@ -260,12 +260,14 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
 export type InlineSubmenuId =
   | "backups" | "about" | "notifications" | "display" | "discord"
-  | "naming-template" | "naming-format" | "naming-team" | "naming-preview";
+  | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
+  | "encoding-audio" | "encoding-verify";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
   "backups", "about", "notifications", "display", "discord",
   "naming-template", "naming-format", "naming-team", "naming-preview",
+  "encoding-audio", "encoding-verify",
 ];
 
 /**
@@ -282,6 +284,8 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   "naming-format": "Format",
   "naming-team": "Team",
   "naming-preview": "Aperçu",
+  "encoding-audio": "Règles audio",
+  "encoding-verify": "Vérification",
 };
 
 export interface MenuEntry {
@@ -318,8 +322,8 @@ export const MENUS: readonly MenuDef[] = [
       item("Liste des presets…", "encoding-presets", "presets"),
       item("Créer un preset…", "encoding-preset-editor", "presets-actions"),
       item("Attribution automatique…", "encoding-auto-assign", "presets-actions"),
-      item("Règles audio", "encoding-audio"),
-      item("Vérification des encodages", "encoding-verify"),
+      item("Règles audio", "encoding-audio", "encoding-audio"),
+      item("Vérification des encodages", "encoding-verify", "encoding-verify"),
     ],
   },
   {

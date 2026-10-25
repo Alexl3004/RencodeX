@@ -61,7 +61,10 @@ describe("menuRows", () => {
     expect(teamRow.entry.windowId).toBe(formatRow.entry.windowId);
   });
 
-  it("Encodage : les entrées des presets n'apparaissent pas comme lignes génériques", () => {
+  it("Encodage : Règles audio et Vérification sont des sous-menus ; les entrées des presets n'apparaissent pas comme lignes génériques", () => {
+    expect(rowsOf("encoding").map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
+      ["submenu", "encoding-audio"], ["submenu", "encoding-verify"],
+    ]);
     expect(rowsOf("encoding").map((r) => r.entry.windowId)).toEqual(["encoding-audio", "encoding-verify"]);
   });
 });

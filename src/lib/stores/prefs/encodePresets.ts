@@ -9,6 +9,7 @@ import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 import { hasMetadataSettings } from "../encoding/outputMetadata";
 import { pickPreset, type ProfileKey } from "../encoding/contentProfiles";
 import { mergePresets, type ConflictStrategy, type MergeResult } from "./configTransfer";
+import { planPresetImport, toExisting, type PresetImportPlan, type PresetImportStrategy } from "./presetTransfer";
 import { BUILTIN_PRESETS, FACTORY_DEFAULT_PRESET_ID } from "./builtinPresets";
 import {
   clearBuiltinCustomization,
@@ -323,6 +324,23 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     return merged;
   }
 
+  /**
+   * Importe UN preset (fichier de preset seul, déjà validé par `readPresetFile`) selon `strategy`. Le plan vient de
+   * `planPresetImport`, la fonction qui nourrit aussi l'aperçu de la modale : l'import fait exactement ce qui a été annoncé.
+   * Le preset importé n'est jamais appliqué ni activé. S'il remplace le preset actif (même id), les réglages globaux ne
+   * suivent pas : le marqueur passe à « personnalisé » plutôt que de désigner un preset qui ne correspond plus.
+   */
+  function importEncodePreset(incoming: EncodePreset, strategy: PresetImportStrategy): PresetImportPlan {
+    const plan = planPresetImport(toExisting(allEncodePresets()), incoming, strategy, () => `enc_custom_${uid()}`);
+    const replacedId = plan.replaces?.id ?? null;
+    s.customPresets = replacedId
+      ? s.customPresets.map((p) => (p.id === replacedId ? plan.preset : p))
+      : [...s.customPresets, plan.preset];
+    saveCustomEncodePresets(s.customPresets);
+    if (replacedId && s.activePresetId === replacedId) markCustom();
+    return plan;
+  }
+
   // ─── Réglages effectifs d'un fichier (préréglage propre au fichier) ───────
 
   /** Réglages d'encodage globaux (ceux de l'onglet Encodage). */
@@ -425,6 +443,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     resetDefaultPreset,
     exportEncodeConfig,
     importEncodeConfig,
+    importEncodePreset,
     settingsFor,
     applyPreset,
     autoPresetFor,

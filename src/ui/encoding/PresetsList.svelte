@@ -6,9 +6,10 @@
 -->
 <script lang="ts">
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { ArrowLeftRight, Check, Copy, Pencil, Plus, RotateCcw, Star, Trash2 } from "@lucide/svelte";
+  import { ArrowLeftRight, Check, Copy, Download, Pencil, Plus, RotateCcw, Star, Trash2, Upload } from "@lucide/svelte";
   import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented, TabView } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { exportPreset, importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import type { EncodePreset } from "#lib/stores/types";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
@@ -60,6 +61,12 @@
   function duplicate(row: ModRow) {
     menu = null;
     encoder.duplicateEncodePreset(row.preset.id);
+  }
+
+  /** « Exporter… » : dialogue natif sans fenêtre ; le menu se ferme (le dialogue prend le focus), le retour va au journal. */
+  function exportRow(row: ModRow) {
+    menu = null;
+    void exportPreset(row.preset.id);
   }
 
   function toggleDefault(row: ModRow) {
@@ -214,6 +221,7 @@
 
 <div class="actions">
   <Button variant="primary" onclick={oncreate}><Plus size={13} /> Créer un preset…</Button>
+  <Button variant="secondary" onclick={() => void importPresetFromFile()}><Download size={12} /> Importer un preset…</Button>
   {#if encoder.builtinsCustomized}
     <Button variant="secondary" onclick={resetBuiltins}><RotateCcw size={12} /> Réinitialiser les presets intégrés</Button>
   {/if}
@@ -224,6 +232,7 @@
   <Menu x={menu.x} y={menu.y} label={`Actions pour ${row.preset.label}`} onclose={() => (menu = null)}>
     <MenuItem onclick={() => edit(row)}><Pencil size={13} /> Modifier</MenuItem>
     <MenuItem onclick={() => duplicate(row)}><Copy size={13} /> Dupliquer</MenuItem>
+    <MenuItem onclick={() => exportRow(row)}><Upload size={13} /> Exporter…</MenuItem>
     <MenuItem onclick={() => toggleDefault(row)}><Star size={13} /> {row.isDefault ? "Retirer le preset par défaut" : "Définir par défaut"}</MenuItem>
     <MenuSeparator />
     <MenuItem danger onclick={() => remove(row)}><Trash2 size={13} /> Supprimer</MenuItem>

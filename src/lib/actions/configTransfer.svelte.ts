@@ -41,7 +41,7 @@ const IMPORT_STRATEGY: ConflictStrategy = "rename";
 export const transfer = $state({ busy: false });
 
 /** Exécute `fn` seul : un deuxième lancement pendant le premier est ignoré. */
-async function exclusive<T>(fn: () => Promise<T>, whenBusy: T): Promise<T> {
+export async function exclusive<T>(fn: () => Promise<T>, whenBusy: T): Promise<T> {
   if (transfer.busy) return whenBusy;
   transfer.busy = true;
   try {

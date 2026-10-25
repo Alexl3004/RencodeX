@@ -2,7 +2,8 @@
 // (audioCodecTable.ts) et, en texte brut, le câblage des composants.
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_SRC, KNOWN_CODECS, applyAction, applyTarget, getRule, isTargetAvailable, rowView, targetOptions, type AudioRule,
+  DEFAULT_SRC, KNOWN_CODECS, activeAudioPresetId, anyReencode, applyAction, applyTarget, getRule, isTargetAvailable, rowView, rulesMatch,
+  targetOptions, type AudioRule,
 } from "../encoding/audioCodecTable";
 
 const reenc = (targetCodec: AudioRule["targetCodec"]): AudioRule => ({ action: "reencode", targetCodec });
@@ -67,5 +68,30 @@ describe("règle effective (inchangée)", () => {
   it("12 lignes possibles : 11 codecs connus + « Autres codecs »", () => {
     expect(KNOWN_CODECS).toHaveLength(11);
     expect(DEFAULT_SRC.id).toBe("__default__");
+  });
+});
+
+describe("règles et préréglages audio (partagés par la fenêtre et le menu)", () => {
+  const copyAll = { __default__: copy("aac"), dts: copy("ac3") };
+  const reencAll = { __default__: reenc("aac") };
+
+  it("rulesMatch : mêmes codecs, actions et cibles", () => {
+    expect(rulesMatch(copyAll, { dts: copy("ac3"), __default__: copy("aac") })).toBe(true);
+    expect(rulesMatch(copyAll, { ...copyAll, dts: reenc("ac3") })).toBe(false);
+    expect(rulesMatch(copyAll, { ...copyAll, dts: copy("aac") })).toBe(false);
+    expect(rulesMatch(copyAll, { __default__: copy("aac") })).toBe(false);
+  });
+
+  it("activeAudioPresetId : le premier préréglage qui correspond, sinon null", () => {
+    const presets = [{ id: "a", rules: copyAll }, { id: "b", rules: reencAll }];
+    expect(activeAudioPresetId(presets, reencAll)).toBe("b");
+    expect(activeAudioPresetId(presets, { __default__: copy("aac") })).toBeNull();
+  });
+
+  it("anyReencode : se base sur la règle effective, « autres codecs » compris", () => {
+    expect(anyReencode(reencAll)).toBe(true);
+    expect(anyReencode({ __default__: copy("aac"), dts: reenc("ac3") })).toBe(true);
+    expect(anyReencode({ __default__: copy("aac") })).toBe(false);
+    expect(anyReencode({})).toBe(true); // sans règle : repli AAC réencodé (FALLBACK_RULE)
   });
 });

@@ -2,10 +2,12 @@
   import { Button, Field, Note, Segmented, SettingGroup, SettingPage } from "#components/base";
   import AudioCodecTable from "./AudioCodecTable.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import type { AudioCodec, AudioCodecRules, AudioPreset } from "#lib/stores/types";
+  import type { AudioCodec } from "#lib/stores/types";
   import {
     DEFAULT_SRC,
     KNOWN_CODECS,
+    activeAudioPresetId as findActiveAudioPresetId,
+    anyReencode as hasReencodeRule,
     applyAction,
     applyTarget,
     getRule,
@@ -65,30 +67,13 @@
     summarySrcs.filter((s) => rule(s.id).action === "copy").length,
   );
   let reencodeCount = $derived(summarySrcs.length - copyCount);
-  let anyReencode = $derived(
-    [...KNOWN_CODECS, DEFAULT_SRC].some((s) => rule(s.id).action === "reencode"),
-  );
+  let anyReencode = $derived(hasReencodeRule(audioCodecRules));
 
   /* ── Préréglages audio ──────────────────────────────────────────────────── */
 
   let allAudioPresets = $derived(encoder.allAudioPresets());
 
-  function rulesMatch(a: AudioCodecRules, b: AudioCodecRules): boolean {
-    const keysA = Object.keys(a);
-    const keysB = Object.keys(b);
-    if (keysA.length !== keysB.length) return false;
-    return keysA.every(
-      (k) =>
-        b[k] &&
-        a[k].action === b[k].action &&
-        a[k].targetCodec === b[k].targetCodec,
-    );
-  }
-  let activeAudioPresetId = $derived(
-    allAudioPresets.find((p: AudioPreset) =>
-      rulesMatch(p.rules, audioCodecRules),
-    )?.id ?? null,
-  );
+  let activeAudioPresetId = $derived(findActiveAudioPresetId(allAudioPresets, audioCodecRules));
 
   let showSaveInput = $state(false);
   let newPresetLabel = $state("");

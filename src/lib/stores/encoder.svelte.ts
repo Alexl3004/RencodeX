@@ -5,7 +5,8 @@ import { filesStore, type SimilarOptions } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
-import type { AppFile, NamingOptions, MediaKind } from "./types";
+import type { AppFile, EncodePreset, NamingOptions, MediaKind } from "./types";
+import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
 import { setAppLogSink } from "./app/appLog";
@@ -680,6 +681,11 @@ function createEncoder() {
                                filesStore.clearPresetRefs(id);    // les fichiers qui l'utilisaient repassent en global
                              },
     duplicateEncodePreset:   (id: string) => prefs.duplicateEncodePreset(id),
+    importEncodePreset:      (p: EncodePreset, strategy: PresetImportStrategy) => {
+                               const plan = prefs.importEncodePreset(p, strategy);
+                               if (plan.replaces) filesStore.refreshOutputNames();   // des fichiers peuvent utiliser ce préréglage
+                               return plan;
+                             },
     restoreBuiltinPresets:   () => { prefs.restoreBuiltinPresets(); filesStore.refreshOutputNames(); },
     setDefaultPreset:        (id: string) => prefs.setDefaultPreset(id),
     resetDefaultPreset:      () => prefs.resetDefaultPreset(),

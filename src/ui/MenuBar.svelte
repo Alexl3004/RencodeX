@@ -8,11 +8,14 @@
     - ↓ sur un titre ouvre son menu ; ← / → déplacent le focus entre titres (menus fermés) ;
     - Échap / clic en dehors referme et rend le focus au titre.
   Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
-  (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… » et « Liste des presets… ». « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
+  (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… », « Importer un preset… » (fichier de
+  preset seul, avec aperçu des conflits de nom avant d'écrire) et « Liste des presets… » (où chaque preset s'exporte). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
   juste après « Presets ▸ » : 3 radios exclusifs calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
   Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
   chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,
   tester la connexion du bot, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
+  Encodage › « Règles audio ▸ » / « Vérification ▸ » : mêmes sous-menus en ligne, faits de bascules (cases, radios) sur les réglages de leur
+  fenêtre (contenu : encodingMenuModel.ts) ; les choix ne ferment pas le menu, la dernière ligne ouvre la fenêtre complète.
   Nommage › « Modèle ▸ » / « Format ▸ » / « Team ▸ » / « Aperçu ▸ » : mêmes sous-menus en ligne (contenu : namingMenuModel.ts) ; les choix
   (case à cocher, radios) ne ferment pas le menu, « Copier » et « Régénérer » le ferment ; « Team ▸ » mémorise les dernières teams (recentTeams).
   Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
@@ -22,7 +25,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Plus } from "@lucide/svelte";
+  import { Download, Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
@@ -43,13 +46,15 @@
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { isNameLocked } from "#lib/stores/files/outputName";
   import { detectMediaKind, isAnimeFile } from "#lib/stores/naming";
-  import type { AppFile, MediaKind, ResolutionCase, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
+  import type { AppFile, MediaKind, QualityMetric, ResolutionCase, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
+  import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
   import { buildFormatMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, namesToClipboard, type FormatGroupId } from "#lib/stores/app/namingMenuModel";
   import { buildDiscordMenu, discordNotifKey, DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId, type DiscordTestResult } from "#lib/stores/app/discordMenuModel";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { patchConfig } from "#components/setting/bot/botConfigForm.svelte";
   import { exportConfig, importConfigFromFile, transfer } from "#lib/actions/configTransfer.svelte";
+  import { importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import { createBackup, listBackups, type BackupInfo } from "#lib/stores/prefs/backup";
   import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
@@ -205,6 +210,52 @@
     }
   }
 
+  // Encodage › Règles audio ▸ : préréglage audio et débit (les règles par codec restent dans la fenêtre).
+  const audioMenu = $derived(
+    buildAudioMenu({ presets: encoder.allAudioPresets(), rules: encoder.audioCodecRules, bitrate: encoder.audioBitrate }),
+  );
+
+  /** Radio « Profil » : applique les règles du préréglage (le menu reste ouvert) ; ignoré s'il est déjà actif (évite de passer en « Personnalisé » pour rien). */
+  function pickAudioPreset(id: string) {
+    if (audioMenu.presets.find((r) => r.id === id)?.checked) return;
+    encoder.applyAudioPreset(id);
+  }
+
+  /** Radio « Débit » : sans codec réencodé le débit n'a aucun effet (entrée `aria-disabled`) ; valeur déjà active ignorée. */
+  function pickBitrate(id: string) {
+    const v = Number(id);
+    if (audioMenu.bitrateDisabled || !Number.isFinite(v) || v === encoder.audioBitrate) return;
+    encoder.setAudioBitrate(v);
+  }
+
+  // Encodage › Vérification ▸ : mêmes réglages et mêmes valeurs que la fenêtre Vérification.
+  const verifyMenu = $derived(
+    buildVerifyMenu({
+      enabled: encoder.verifyEnabled,
+      audioCheck: encoder.audioCheckEnabled,
+      quality: encoder.qualityMetric,
+      sizeGuard: encoder.sizeGuardMode,
+      sourceAction: encoder.sourceAction,
+      sourceMoveDir: encoder.sourceMoveDir,
+    }),
+  );
+
+  function toggleVerify(id: VerifyToggleId, next: boolean) {
+    if (id === "verifyEnabled") encoder.setVerifyEnabled(next);
+    else encoder.setAudioCheckEnabled(next);
+  }
+  function pickQuality(id: QualityMetric) {
+    if (id !== encoder.qualityMetric) encoder.setQualityMetric(id);
+  }
+  function pickSizeGuard(id: SizeGuardMode) {
+    if (id !== encoder.sizeGuardMode) encoder.setSizeGuardMode(id);
+  }
+  /** Sans vérification la source n'est jamais touchée : le réglage est figé (entrée `aria-disabled`), comme dans la fenêtre. */
+  function pickSourceAction(id: SourceAction) {
+    if (verifyMenu.sourceDisabled || id === encoder.sourceAction) return;
+    encoder.setSourceAction(id);
+  }
+
   // Nommage › Modèle ▸ / Format ▸ / Team ▸ / Aperçu ▸ : réglages existants, lus en direct.
   /** Fichiers ciblés par l'inspecteur (sélection ∪ fichier focalisé), dans l'ordre de la file. */
   const targetFiles = $derived.by((): AppFile[] => {
@@ -275,6 +326,8 @@
       : name === "discord" ? discordMenu.value
       : name === "naming-template" ? templateMenu.value
       : name === "naming-team" ? teamMenu.value
+      : name === "encoding-audio" ? audioMenu.value
+      : name === "encoding-verify" ? verifyMenu.value
       : undefined;
 
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
@@ -387,6 +440,14 @@
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
     sub = null;
     void openPresetsSection(windows, anchor);
+  }
+
+  /** « Importer un preset… » : dialogue natif sans fenêtre ; le menu se ferme (le dialogue prend le focus), l'aperçu des conflits et le retour suivent. */
+  function importPreset() {
+    if (transfer.busy) return;
+    openMenu = null;
+    sub = null;
+    void importPresetFromFile();
   }
 
   /** « Créer un preset… » : ferme l'éventuel autre outil (garde consultée), ouvre la fenêtre de l'éditeur en création. */
@@ -513,6 +574,46 @@
           <MenuSeparator />
           <MenuItem reserve="check" hint={shortcutLabel("open-auto-assign") ?? undefined} onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
             <span class="preset-label">{autoAssign.configure?.label ?? "Configurer…"}</span>
+          </MenuItem>
+        {:else if sub === "encoding-audio"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{audioMenu.presetHeading}</span></MenuItem>
+          {#each audioMenu.presets as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickAudioPreset(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if audioMenu.customLine}<MenuItem readonly checked={true}><span class="preset-label">{audioMenu.customLine}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{audioMenu.bitrateHeading}</span></MenuItem>
+          {#each audioMenu.bitrates as r (r.id)}
+            <MenuItem checked={r.checked} aria-disabled={audioMenu.bitrateDisabled} onclick={() => pickBitrate(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("encoding-audio")} onclick={() => pick("encoding-audio")}>
+            <span class="preset-label">{audioMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "encoding-verify"}
+          {#each verifyMenu.toggles as t (t.id)}
+            <MenuItem checked={t.checked} checkbox onclick={() => toggleVerify(t.id, !t.checked)}><span class="preset-label">{t.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.qualityHeading}</span></MenuItem>
+          {#each verifyMenu.qualityRadios as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickQuality(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if verifyMenu.qualityNote}<MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.qualityNote}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.sizeHeading}</span></MenuItem>
+          {#each verifyMenu.sizeRadios as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickSizeGuard(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.sourceHeading}</span></MenuItem>
+          {#each verifyMenu.sourceRadios as r (r.id)}
+            <MenuItem checked={r.checked} aria-disabled={verifyMenu.sourceDisabled} onclick={() => pickSourceAction(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if verifyMenu.sourceLine}<MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.sourceLine}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("encoding-verify")} onclick={() => pick("encoding-verify")}>
+            <span class="preset-label">{verifyMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "notifications"}
           {#each notificationsMenu.toggles as t (t.id)}
@@ -679,6 +780,10 @@
           <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
             <Plus class="w-3.5 h-3.5 shrink-0" />
             <span class="preset-label">Créer un preset…</span>
+          </MenuItem>
+          <MenuItem reserve="check" aria-disabled={transfer.busy} onclick={importPreset}>
+            <Download class="w-3.5 h-3.5 shrink-0" />
+            <span class="preset-label">Importer un preset…</span>
           </MenuItem>
           <MenuSeparator />
           {#each presetsSubEntries as entry (entry.windowId)}

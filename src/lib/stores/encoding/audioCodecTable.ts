@@ -36,6 +36,24 @@ export function getRule(rules: AudioCodecRules, srcId: string): AudioRule {
   return rules[srcId] ?? rules["__default__"] ?? FALLBACK_RULE;
 }
 
+/** Deux jeux de règles identiques (mêmes codecs, mêmes actions, mêmes cibles) ? */
+export function rulesMatch(a: AudioCodecRules, b: AudioCodecRules): boolean {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((k) => b[k] && a[k].action === b[k].action && a[k].targetCodec === b[k].targetCodec);
+}
+
+/** Préréglage audio dont les règles sont exactement `rules`, `null` si les règles ont été modifiées à la main (« Personnalisé »). */
+export function activeAudioPresetId(presets: readonly { id: string; rules: AudioCodecRules }[], rules: AudioCodecRules): string | null {
+  return presets.find((p) => rulesMatch(p.rules, rules))?.id ?? null;
+}
+
+/** Au moins un codec source (connu ou « autres ») est réencodé : le débit de réencodage a alors un effet. */
+export function anyReencode(rules: AudioCodecRules): boolean {
+  return [...KNOWN_CODECS, DEFAULT_SRC].some((s) => getRule(rules, s.id).action === "reencode");
+}
+
 export const applyAction = (rule: AudioRule, action: RuleAction): AudioRule => ({ ...rule, action });
 export const applyTarget = (rule: AudioRule, targetCodec: AudioCodec): AudioRule => ({ ...rule, action: "reencode", targetCodec });
 
