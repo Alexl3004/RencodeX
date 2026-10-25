@@ -15,7 +15,7 @@
     normalizeAliasKey,
   } from "#lib/stores/files/langTags";
   import type { LangTagMapping, LangTagWhen } from "#lib/stores/types";
-  import { GripVertical, Trash2, Plus, RotateCcw, ChevronDown, Headphones, MessageSquare } from "@lucide/svelte";
+  import { GripVertical, Trash2, Plus, RotateCcw, ChevronDown, ChevronUp, Headphones, MessageSquare } from "@lucide/svelte";
 
   const LANGS = [
     "fre",
@@ -91,15 +91,6 @@
         tag: "NOUVEAU",
       });
     });
-    expanded = new Set([...expanded, id]);
-  }
-
-  // Dépliage de l'éditeur de conditions par règle
-  let expanded = $state<Set<string>>(new Set());
-  function toggleOpen(id: string) {
-    const s = new Set(expanded);
-    s.has(id) ? s.delete(id) : s.add(id);
-    expanded = s;
   }
 
   // Réordonnancement par glisser-déposer natif (draggable.ts déplace des
@@ -110,29 +101,6 @@
     if (dragFrom !== null) move(dragFrom, to);
     dragFrom = null;
     dragOver = null;
-  }
-
-  type Chip = { kind: "audio" | "region" | "sub" | "any"; label: string };
-  function chips(w: LangTagWhen): Chip[] {
-    const c: Chip[] = [];
-    if (w.audioCount)
-      c.push({
-        kind: "audio",
-        label: w.audioCount === "many" ? "plusieurs audios" : "1 audio",
-      });
-    if (w.audioLang)
-      c.push({ kind: "audio", label: w.audioLang.toUpperCase() });
-    if (w.audioRegion) c.push({ kind: "region", label: w.audioRegion });
-    if (w.subsInclude?.length)
-      c.push({ kind: "sub", label: `ST ∋ ${w.subsInclude.join(" / ")}` });
-    if (w.subsCount)
-      c.push({
-        kind: "sub",
-        label: { none: "sans ST", one: "1 ST", many: "plusieurs ST" }[
-          w.subsCount
-        ],
-      });
-    return c.length ? c : [{ kind: "any", label: "toujours" }];
   }
 
   // ── Alias ─────────────────────────────────────────────────────────────────
@@ -188,11 +156,11 @@
 </script>
 
 {#snippet tabRules()}
-  <!-- ── Aperçu ──────────────────────────────────────────────────────────── -->
-  <SettingGroup title="Aperçu en direct" description="Simulez des pistes pour voir le tag produit par les règles ci-dessous.">
-    <SettingRow title="Audio" stacked>
-      {#snippet icon()}<Headphones class="ico-sm" />{/snippet}
-      <div class="pv-tracks">
+  <!-- ── Aperçu : une seule ligne (pistes audio · sous-titres · tag produit), qui passe à la ligne si la fenêtre est étroite. ── -->
+  <SettingGroup title="Aperçu en direct" padded>
+    <div class="pv">
+      <div class="pv-block" title="Pistes audio simulées">
+        <Headphones class="ico-sm pv-ico" />
         {#each pvAudio as a, i}
           <span class="pv-track">
             <select class="ctl-input ctl-input--sm" bind:value={a.lang} aria-label="Langue">
@@ -203,64 +171,67 @@
               {#each REGIONS as r}<option value={r}>{r}</option>{/each}
             </select>
             {#if pvAudio.length > 1}
-              <Button
-                variant="ghost"
-                size="sm"
-                onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))}
-                aria-label="Retirer la piste"
-              >
+              <Button variant="ghost" size="sm" onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))} aria-label="Retirer la piste">
                 <Trash2 class="ico-sm" />
               </Button>
             {/if}
           </span>
         {/each}
-        <Button size="sm" onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "" }])}>
-          <Plus class="ico-sm" /> piste
+        <Button size="sm" variant="ghost" onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "" }])} aria-label="Ajouter une piste audio" title="Ajouter une piste audio">
+          <Plus class="ico-sm" />
         </Button>
       </div>
-    </SettingRow>
 
-    <SettingRow title="Sous-titres" stacked>
-      {#snippet icon()}<MessageSquare class="ico-sm" />{/snippet}
-      <div class="pv-subs">
+      <div class="pv-block" title="Sous-titres simulés">
+        <MessageSquare class="ico-sm pv-ico" />
         {#each ["fre", "eng", "jpn"] as l}
-          <button
-            type="button"
-            class="pill"
-            class:pill--on={pvSubs.includes(l)}
-            aria-pressed={pvSubs.includes(l)}
-            onclick={() => togglePvSub(l)}>{l.toUpperCase()}</button
-          >
+          <button type="button" class="pill" class:pill--on={pvSubs.includes(l)} aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</button>
         {/each}
       </div>
-    </SettingRow>
 
-    <SettingRow title="Tag produit" description={pvExample}>
-      <span class="pv-tag font-mono" class:pv-tag--empty={!pvRaw}>{pvRaw || "aucun tag"}</span>
-    </SettingRow>
+      <div class="pv-result">
+        <span class="pv-result-label">Tag produit</span>
+        <span class="pv-tag font-mono" class:pv-tag--empty={!pvRaw}>{pvRaw || "aucun tag"}</span>
+      </div>
+    </div>
+    <p class="pv-example font-mono" title="Exemple de nom">{pvExample}</p>
   </SettingGroup>
 
   <!-- ── Règles ──────────────────────────────────────────────────────────── -->
   <SettingGroup
     title="Règles"
-    description="{mapping.rules.length} règle{mapping.rules.length > 1 ? 's' : ''}, évaluées de haut en bas."
+    description="{mapping.rules.length} règle{mapping.rules.length > 1 ? 's' : ''} · la première qui correspond gagne."
   >
-    <ol class="rules">
-      {#each mapping.rules as rule, i (rule.id)}
-        <li
-          class="rule"
-          class:rule--off={!rule.enabled}
-          class:rule--over={dragOver === i && dragFrom !== i}
-          class:rule--dragging={dragFrom === i}
-          ondragover={(e) => {
-            e.preventDefault();
-            dragOver = i;
-          }}
-          ondrop={() => onDrop(i)}
-        >
-          <div class="rule-main">
+    <!-- Tableau dense : une ligne par règle, chaque condition est éditée sur place (aucun panneau à déplier, la hauteur ne bouge pas). -->
+    <div class="rt" role="table" aria-label="Règles de tag de langue">
+      <div class="rt-row rt-head" role="row">
+        <span role="columnheader" class="c-grip"></span>
+        <span role="columnheader" class="c-rank">#</span>
+        <span role="columnheader" class="c-on">Actif</span>
+        <span role="columnheader">Audios</span>
+        <span role="columnheader">Langue</span>
+        <span role="columnheader">Région</span>
+        <span role="columnheader">ST contient</span>
+        <span role="columnheader">Nb ST</span>
+        <span role="columnheader">Tag</span>
+        <span role="columnheader" class="c-act"></span>
+      </div>
+      <ol class="rt-body">
+        {#each mapping.rules as rule, i (rule.id)}
+          <li
+            class="rt-row rule"
+            role="row"
+            class:rule--off={!rule.enabled}
+            class:rule--over={dragOver === i && dragFrom !== i}
+            class:rule--dragging={dragFrom === i}
+            ondragover={(e) => {
+              e.preventDefault();
+              dragOver = i;
+            }}
+            ondrop={() => onDrop(i)}
+          >
             <span
-              class="grip"
+              class="grip c-grip"
               role="button"
               tabindex="-1"
               aria-label="Glisser pour réordonner"
@@ -269,123 +240,84 @@
               ondragend={() => {
                 dragFrom = null;
                 dragOver = null;
-              }}><GripVertical class="ico" /></span
+              }}><GripVertical class="ico-sm" /></span
             >
+            <span class="rank c-rank">{i + 1}</span>
+            <span class="c-on"><Switch checked={rule.enabled} onchange={() => toggle(i)} label="Activer la règle {i + 1}" /></span>
 
-            <span class="rank">{i + 1}</span>
-
-            <Switch checked={rule.enabled} onchange={() => toggle(i)} label="Activer la règle {i + 1}" />
-
-            <button
-              type="button"
-              class="conds"
-              onclick={() => toggleOpen(rule.id)}
-              aria-expanded={expanded.has(rule.id)}
-              title="Modifier les conditions"
+            <select
+              class="ctl-input ctl-input--sm"
+              aria-label="Nombre d'audios, règle {i + 1}"
+              value={rule.when.audioCount ?? ""}
+              onchange={(e) => setWhen(i, "audioCount", e.currentTarget.value as "one" | "many" | "")}
             >
-              {#each chips(rule.when) as c}
-                <Badge tone={c.kind === "any" ? "muted" : "default"}>{c.label}</Badge>
-              {/each}
-              <ChevronDown class="ico-sm chev {expanded.has(rule.id) ? 'chev--open' : ''}" />
-            </button>
-
-            <span class="arrow" aria-hidden="true">→</span>
-
+              <option value="">—</option>
+              <option value="one">1</option>
+              <option value="many">plusieurs</option>
+            </select>
+            <select
+              class="ctl-input ctl-input--sm"
+              aria-label="Langue audio, règle {i + 1}"
+              value={rule.when.audioLang ?? ""}
+              onchange={(e) => setWhen(i, "audioLang", e.currentTarget.value)}
+            >
+              <option value="">—</option>
+              {#each LANGS as l}<option value={l}>{l.toUpperCase()}</option>{/each}
+              {#if rule.when.audioLang && !LANGS.includes(rule.when.audioLang)}
+                <option value={rule.when.audioLang}>{rule.when.audioLang.toUpperCase()}</option>
+              {/if}
+            </select>
+            <select
+              class="ctl-input ctl-input--sm"
+              aria-label="Région audio, règle {i + 1}"
+              value={rule.when.audioRegion ?? ""}
+              onchange={(e) => setWhen(i, "audioRegion", e.currentTarget.value)}
+            >
+              <option value="">—</option>
+              {#each REGIONS as r}<option value={r}>{r}</option>{/each}
+            </select>
             <Field
               size="sm"
               mono
-              class="w-29 shrink-0 text-center font-bold"
+              placeholder="—"
+              aria-label="Sous-titres contenant, règle {i + 1}"
+              value={(rule.when.subsInclude ?? []).join(", ")}
+              onchange={(e) => setSubsInclude(i, e.currentTarget.value)}
+            />
+            <select
+              class="ctl-input ctl-input--sm"
+              aria-label="Nombre de sous-titres, règle {i + 1}"
+              value={rule.when.subsCount ?? ""}
+              onchange={(e) => setWhen(i, "subsCount", e.currentTarget.value as "none" | "one" | "many" | "")}
+            >
+              <option value="">—</option>
+              <option value="none">aucun</option>
+              <option value="one">1</option>
+              <option value="many">plusieurs</option>
+            </select>
+            <Field
+              size="sm"
+              mono
+              class="font-bold"
               value={rule.tag}
               placeholder="aucun tag"
               maxlength={32}
               onchange={(e) => setTag(i, e.currentTarget.value)}
-              aria-label="Texte du tag"
+              aria-label="Texte du tag, règle {i + 1}"
             />
-
-            <Button variant="ghost" size="sm" onclick={() => remove(i)} aria-label="Supprimer la règle">
-              <Trash2 class="ico" />
-            </Button>
-          </div>
-
-          {#if expanded.has(rule.id)}
-            <div class="rule-edit">
-              <label class="field">
-                <span>Nombre d'audios</span>
-                <select
-                  class="ctl-input ctl-input--sm w-full"
-                  value={rule.when.audioCount ?? ""}
-                  onchange={(e) => setWhen(i, "audioCount", e.currentTarget.value as "one" | "many" | "")}
-                >
-                  <option value="">Indifférent</option>
-                  <option value="one">Un seul</option>
-                  <option value="many">Plusieurs</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Langue audio</span>
-                <select
-                  class="ctl-input ctl-input--sm w-full"
-                  value={rule.when.audioLang ?? ""}
-                  onchange={(e) => setWhen(i, "audioLang", e.currentTarget.value)}
-                >
-                  <option value="">Toutes</option>
-                  {#each LANGS as l}<option value={l}>{l.toUpperCase()}</option>{/each}
-                  {#if rule.when.audioLang && !LANGS.includes(rule.when.audioLang)}
-                    <option value={rule.when.audioLang}>{rule.when.audioLang.toUpperCase()}</option>
-                  {/if}
-                </select>
-              </label>
-              <label class="field">
-                <span>Région audio</span>
-                <select
-                  class="ctl-input ctl-input--sm w-full"
-                  value={rule.when.audioRegion ?? ""}
-                  onchange={(e) => setWhen(i, "audioRegion", e.currentTarget.value)}
-                >
-                  <option value="">Toutes</option>
-                  {#each REGIONS as r}<option value={r}>{r}</option>{/each}
-                </select>
-              </label>
-              <label class="field">
-                <span>Sous-titres contenant</span>
-                <Field
-                  size="sm"
-                  mono
-                  class="w-full"
-                  placeholder="fre, eng…"
-                  value={(rule.when.subsInclude ?? []).join(", ")}
-                  onchange={(e) => setSubsInclude(i, e.currentTarget.value)}
-                />
-              </label>
-              <label class="field">
-                <span>Nombre de sous-titres</span>
-                <select
-                  class="ctl-input ctl-input--sm w-full"
-                  value={rule.when.subsCount ?? ""}
-                  onchange={(e) => setWhen(i, "subsCount", e.currentTarget.value as "none" | "one" | "many" | "")}
-                >
-                  <option value="">Indifférent</option>
-                  <option value="none">Aucun</option>
-                  <option value="one">Un seul</option>
-                  <option value="many">Plusieurs</option>
-                </select>
-              </label>
-              <div class="field field--order">
-                <span>Priorité</span>
-                <div class="order">
-                  <Button size="sm" disabled={i === 0} onclick={() => move(i, i - 1)}>Monter</Button>
-                  <Button size="sm" disabled={i === mapping.rules.length - 1} onclick={() => move(i, i + 1)}>Descendre</Button>
-                </div>
-              </div>
-            </div>
-          {/if}
-        </li>
-      {/each}
-    </ol>
+            <span class="c-act">
+              <Button variant="ghost" size="sm" disabled={i === 0} onclick={() => move(i, i - 1)} aria-label="Monter la règle" title="Monter"><ChevronUp class="ico-sm" /></Button>
+              <Button variant="ghost" size="sm" disabled={i === mapping.rules.length - 1} onclick={() => move(i, i + 1)} aria-label="Descendre la règle" title="Descendre"><ChevronDown class="ico-sm" /></Button>
+              <Button variant="ghost" size="sm" onclick={() => remove(i)} aria-label="Supprimer la règle" title="Supprimer"><Trash2 class="ico-sm" /></Button>
+            </span>
+          </li>
+        {/each}
+      </ol>
+    </div>
 
     <div class="rules-foot">
-      <Button variant="primary" onclick={addRule}><Plus class="ico" /> Ajouter une règle</Button>
-      <Note>Une nouvelle règle est ajoutée en bas : remontez-la pour qu'elle passe avant les règles plus générales.</Note>
+      <Button variant="primary" size="sm" onclick={addRule}><Plus class="ico-sm" /> Ajouter une règle</Button>
+      <span class="rules-hint">Ajoutée en bas : remontez-la avant les règles plus générales.</span>
     </div>
   </SettingGroup>
 {/snippet}
@@ -441,7 +373,7 @@
 
 <SettingPage
   title="Tags de langue"
-  description="La première règle activée qui correspond gagne. La région (FR, CA) est lue sur le tag langue ou le titre de la piste ; elle ne modifie jamais les métadonnées du fichier encodé."
+  description="La région (FR, CA) est lue sur le tag langue ou le titre de la piste ; les métadonnées du fichier encodé ne sont jamais modifiées."
 >
   <TabView
     label="Sections des tags de langue"
@@ -456,9 +388,13 @@
   code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); }
 
   /* ── Aperçu ────────────────────────────────────────────────────────────── */
-  .pv-tracks,
-  .pv-subs { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+  .pv { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); }
+  .pv-block { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+  :global(.pv-ico) { color: var(--color-subtext); }
   .pv-track { display: inline-flex; align-items: center; gap: var(--sp-2); }
+  .pv-result { display: inline-flex; align-items: baseline; gap: var(--sp-3); margin-left: auto; }
+  .pv-result-label { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .pv-example { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pill {
     padding: 2px 10px;
     min-height: var(--ctl-h-sm);
@@ -473,62 +409,36 @@
   .pill:hover { color: var(--color-text); }
   .pill--on,
   .pill--on:hover { color: var(--color-text); background: var(--color-border2); }
-  .pv-tag { font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); line-height: 1.2; }
+  .pv-tag { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); line-height: 1.2; }
   .pv-tag--empty { font-size: var(--fs-sm); font-weight: 400; color: var(--color-subtext); }
 
-  /* ── Règles ────────────────────────────────────────────────────────────── */
-  .rules { list-style: none; margin: 0; padding: 0; }
-  .rule { transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease); }
-  .rule + .rule { border-top: 1px solid var(--color-border); }
-  .rule--off .conds,
-  .rule--off .arrow { opacity: 0.5; }
+  /* ── Règles : tableau dense ────────────────────────────────────────────── */
+  .rt { --rt-cols: 16px 20px 40px minmax(64px, 0.8fr) minmax(56px, 0.7fr) minmax(52px, 0.6fr) minmax(70px, 1.1fr) minmax(64px, 0.8fr) minmax(84px, 1fr) 84px; }
+  .rt-row {
+    display: grid; grid-template-columns: var(--rt-cols); align-items: center; gap: var(--sp-3);
+    padding: 1px var(--sp-5); min-height: calc(var(--ctl-h-sm) + 2px);
+  }
+  .rt-head {
+    position: sticky; top: 0; z-index: 1; min-height: 22px;
+    font-size: var(--fs-xs); color: var(--color-subtext); background: var(--color-panel2);
+    border-bottom: 1px solid var(--color-border);
+  }
+  /* ~8 lignes visibles, puis défilement interne : la fenêtre ne grandit plus avec le nombre de règles. */
+  .rt-body { list-style: none; margin: 0; padding: 0; max-height: calc(8 * (var(--ctl-h-sm) + 2px)); overflow-y: auto; }
+  .rt-body > .rule { transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease); }
+  .rt-body > .rule + .rule { border-top: 1px solid var(--color-border); }
+  .rule--off > :global(*:not(.c-on):not(.c-grip):not(.c-rank):not(.c-act)) { opacity: 0.5; }
   .rule--dragging { opacity: 0.4; }
   .rule--over { box-shadow: inset 0 2px 0 0 var(--color-border2); }
-  /* Une ligne par règle. Hauteur de ligne = --sr-min-h (fenêtre : 40 px, dense : 32 px ; 44 px hors fenêtre = valeur d'origine) ;
-     le retrait vertical est déduit de la hauteur des champs (--ctl-h-sm), de sorte que la ligne ne dépasse jamais ce minimum. */
-  .rule-main {
-    display: flex; align-items: center; gap: var(--sp-5);
-    padding: calc((var(--sr-min-h, 44px) - var(--ctl-h-sm)) / 2) var(--sp-6);
-    min-height: var(--sr-min-h, 44px);
-  }
+  .rt :global(select), .rt :global(input) { min-width: 0; width: 100%; }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
   .grip:hover { opacity: 1; }
   .grip:active { cursor: grabbing; }
-  .rank { width: 18px; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext2); }
-
-  .conds {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--sp-2);
-    padding: 3px 6px;
-    border-radius: var(--r-ctl);
-    background: transparent;
-    border: 1px solid transparent;
-    color: inherit;
-    text-align: left;
-    transition: background calc(0.1s * var(--motion-scale, 1)) var(--ease), border-color calc(0.1s * var(--motion-scale, 1)) var(--ease);
-  }
-  .conds:hover { background: var(--color-panel2); border-color: var(--color-border); }
-  :global(.chev) { margin-left: auto; color: var(--color-subtext); transition: transform calc(0.12s * var(--motion-scale, 1)) var(--ease); }
-  :global(.chev--open) { transform: rotate(180deg); }
-  .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
-
-  .rule-edit {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: var(--sp-5);
-    padding: var(--sp-5) var(--sp-6) var(--sp-6) 52px;
-    border-top: 1px dashed var(--color-border);
-    background: var(--color-panel2);
-  }
-  /* .field = conteneur de label (ne pas utiliser la classe globale de champ). */
-  .field { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; padding: 0; }
-  .field > span { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .order { display: flex; gap: var(--sp-3); }
-  .rules-foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); }
+  .rank { text-align: center; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .c-on { display: inline-flex; }
+  .c-act { display: inline-flex; justify-content: flex-end; }
+  .rules-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--color-border); }
+  .rules-hint { font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* ── Alias ─────────────────────────────────────────────────────────────── */
   .alias-body { display: flex; flex-direction: column; gap: min(var(--win-gap, var(--sp-5)), var(--sp-5)); }

@@ -92,6 +92,13 @@ export class InspectorStore {
     this.setActiveTab("infos");
   }
 
+  /** Cible UN fichier et ouvre son onglet Vérification (badge de la table, menu contextuel, résumé de lot). Chemin inconnu : ignoré. */
+  showVerification(path: string) {
+    if (!filesStore.files.some((f) => f.path === path)) return;
+    this.focusSingle(path);
+    this.setActiveTab("verification");
+  }
+
   /** Onglet inconnu : ignoré. */
   setActiveTab(tab: InspectorTab) {
     if (isInspectorTab(tab)) this.activeTab = tab;

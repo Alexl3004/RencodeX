@@ -1,0 +1,414 @@
+<!--
+  VerificationTab — onglet « Vérification » de l'inspecteur (ancienne modale VerifyReportModal).
+  Mono (1 cible avec rapport) : synthèse (statut, décompte), taille / qualité / source, critères regroupés par thème
+    (attendu face à constaté), « Ré-encoder ce fichier » (uniquement si qualité ou taille en défaut : CRF rapide ou
+    CRF / préréglage au choix, sans toucher aux réglages globaux), déplacer / corbeille la source après coup.
+    Copier le rapport · ouvrir le dossier de sortie.
+  Mono sans rapport : message (fichier non terminé, ou vérification désactivée).
+  Multi (≥ 2) : décompte du lot + une ligne par fichier vérifié ; clic → `inspector.focusSingle` (l'onglet reste actif).
+    La navigation entre fichiers = la sélection de la table (plus de filtre ni de flèches ← →).
+  Aucune cible : fantôme (prop `ghost`).
+  Échap : referme d'abord le sous-état ouvert (confirmation, sélecteur de CRF) ; sinon le comportement normal de l'inspecteur.
+-->
+<script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
+  import { Check, Copy, FolderInput, FolderOpen, RotateCcw, SlidersHorizontal, Trash2 } from "@lucide/svelte";
+  import { Badge, Button, Field } from "#components/base";
+  import KvGroup from "./KvGroup.svelte";
+  import KvRow from "./KvRow.svelte";
+  import VerifyBadge from "#components/verify/VerifyBadge.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import {
+    VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, filesWithReport, formatVerifyReport, summarizeVerify, verifyHeadline,
+  } from "#lib/stores/encoding/verify";
+  import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
+  import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
+  import {
+    canApplySourceLater, isSourceGone, laterConfirmText, moveDirLabel, sourceLaterBlockedReason,
+    type LaterSourceAction,
+  } from "#lib/stores/encoding/sourceAction";
+  import { applySourceActionLater } from "#lib/stores/encoding/sourceActionLater";
+  import {
+    CRF_MAX, CRF_MIN, REENCODE_REASON_LABEL, canMoveCrf, clampCrf, crfShift, reencodeAdvice,
+    reencodeBlockedReason, suggestCrf,
+  } from "#lib/stores/encoding/reencode";
+  import { presetSummary } from "#lib/stores/encoding/filePreset";
+  import { formatSize } from "#lib/utils";
+  import { buildCriteria, destinationOf } from "#lib/inspector/resultReportModel";
+  import type { AppFile } from "#lib/stores/types";
+
+  // `ghost` : aucune cible → même structure, valeurs « — », rien d'actif.
+  let { ghost = false }: { ghost?: boolean } = $props();
+
+  const SOURCE_OUTCOME_LABEL = { moved: "Déplacée", trashed: "À la corbeille", kept: "Conservée", failed: "Action impossible" } as const;
+  const STATUS_TONE = { ok: "success", warning: "warn", failed: "danger" } as const;
+  const sizeDelta = (f: { original_mb: number; encoded_mb: number }) => sizeDeltaText(f.original_mb, f.encoded_mb);
+
+  // ── Cibles ──────────────────────────────────────────────────────────────────
+  let files = $derived.by<AppFile[]>(() => {
+    const byPath = new Map(encoder.files.map((f) => [f.path, f]));
+    return inspector.targets.map((p) => byPath.get(p)).filter((f): f is AppFile => !!f);
+  });
+  let file = $derived(files.length === 1 ? files[0] : null);
+  let multi = $derived(files.length > 1);
+  let result = $derived(file?.result ?? null);
+  let report = $derived(result?.verify ?? null);
+
+  // ── Mono : synthèse et critères ─────────────────────────────────────────────
+  let criteria = $derived(report ? buildCriteria(report) : null);
+  let headline = $derived(report ? verifyHeadline(report) : "");
+  let status = $derived(report?.status ?? "ok");
+  let hasAnomalies = $derived(!!criteria && (criteria.tally.warning > 0 || criteria.tally.failed > 0));
+  // Un fichier OK n'a rien d'autre à montrer que sa liste : on la déplie d'office.
+  let showOkFor = $state<string | null>(null);
+  let okOpen = $derived(!hasAnomalies || (!!file && showOkFor === file.path));
+
+  let copied = $state(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  async function copyReport() {
+    if (!file || !report) return;
+    try {
+      await navigator.clipboard.writeText(formatVerifyReport(file.filename, report));
+      copied = true;
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copied = false), 1200);
+    } catch { /* presse-papiers indisponible : ignoré */ }
+  }
+  let destination = $derived(file ? destinationOf(file, encoder.outputDir) : null);
+  async function reveal() {
+    // `result.path` est la SOURCE : on vise la sortie réelle (`output_path`), à défaut le dossier de sortie.
+    if (!destination) return;
+    try { await invoke("reveal_in_explorer", { path: destination.path }); }
+    catch (e) { console.error("reveal_in_explorer", e); }
+  }
+
+  // ── Action différée sur la source ───────────────────────────────────────────
+  // « pending » = en attente de confirmation, « busy » = appel en cours.
+  let pending = $state<LaterSourceAction | null>(null);
+  let busy = $state(false);
+  let canLater = $derived(canApplySourceLater(result));
+  let sourceGone = $derived(isSourceGone(result));
+  let laterBlocked = $derived(sourceLaterBlockedReason(result));
+  let moveDir = $derived(moveDirLabel(encoder.sourceMoveDir));
+
+  async function confirmLater() {
+    if (!pending || !file || busy) return;
+    const action = pending;
+    busy = true;
+    try { await applySourceActionLater(file.path, action, encoder.sourceMoveDir); }
+    finally { busy = false; pending = null; }
+  }
+
+  // ── Ré-encodage ciblé ───────────────────────────────────────────────────────
+  let pickerOpen = $state(false);
+  let pickCrf = $state("");
+  let pickPresetId = $state("");   // "" = garder le préréglage actuel du fichier
+  let reencodePending = $state<{ crf: number | undefined; presetId: string | undefined } | null>(null);
+
+  let advice = $derived(reencodeAdvice(file, result));
+  let reencodeBlocked = $derived(reencodeBlockedReason(result, encoder.encoding));
+  // CRF en vigueur : celui du ré-encodage précédent, sinon préréglage / réglages globaux.
+  let currentCrf = $derived(file ? (file.crf_override ?? encoder.settingsFor(file.preset_id).crf) : 0);
+  let quickCrf = $derived(advice ? suggestCrf(currentCrf, advice.direction) : currentCrf);
+  let quickPossible = $derived(!!advice && canMoveCrf(currentCrf, advice.direction));
+  // Préréglages proposables : ceux qui réencodent la vidéo (un « copie vidéo » ne change rien au CRF).
+  let presetChoices = $derived(encoder.allEncodePresets().filter((p) => p.videoMode !== "copy"));
+  let pickedCrf = $derived(clampCrf(Number(String(pickCrf).replace(",", ".")))); // null = saisie invalide
+  let presetChanged = $derived(pickPresetId !== "" && pickPresetId !== (file?.preset_id ?? ""));
+  // Rien à relancer si on ne change ni le CRF ni le préréglage.
+  let pickChanges = $derived((pickedCrf !== null && pickedCrf !== currentCrf) || presetChanged);
+
+  function openPicker() {
+    pickCrf = String(quickPossible ? quickCrf : currentCrf);
+    pickPresetId = "";
+    reencodePending = null;
+    pickerOpen = true;
+  }
+  function askQuick() {
+    if (!quickPossible) return;
+    pickerOpen = false;
+    reencodePending = { crf: quickCrf, presetId: undefined };
+  }
+  function askPicked() {
+    if (!pickChanges) return;
+    reencodePending = {
+      crf: pickedCrf !== null && pickedCrf !== currentCrf ? pickedCrf : undefined,
+      presetId: presetChanged ? pickPresetId : undefined,
+    };
+  }
+  function pendingText(p: NonNullable<typeof reencodePending>): string {
+    const parts: string[] = [];
+    if (p.crf !== undefined) parts.push(crfShift(currentCrf, p.crf));
+    if (p.presetId !== undefined) {
+      const pr = presetChoices.find((x) => x.id === p.presetId);
+      parts.push(pr ? `préréglage « ${pr.label} » (${presetSummary(pr)})` : "autre préréglage");
+    }
+    return `Ré-encoder ce fichier (${parts.join(", ")}) ? La sortie actuelle sera remplacée ; la source n'est pas touchée.`;
+  }
+  function confirmReencode() {
+    if (!reencodePending || !file || encoder.encoding) return;
+    const { crf, presetId } = reencodePending;
+    reencodePending = null;
+    pickerOpen = false;
+    // Le lot tourne jusqu'à la fin du fichier : on ne l'attend pas. On bascule sur Infos, où la progression
+    // s'affiche ; le rapport actuel est caduc (la sortie est en cours de remplacement).
+    void encoder.reencodeFile(file.path, { crf, presetId });
+    inspector.setActiveTab("infos");
+  }
+
+  // Changer de fichier annule toute confirmation en attente : elle ne doit jamais viser le suivant.
+  $effect(() => { void file?.path; pending = null; pickerOpen = false; reencodePending = null; });
+
+  // Échap : d'abord on referme le sous-état ouvert, un seul niveau par appui. `preventDefault` empêche la page
+  // de rendre le focus à la table (elle ignore les événements déjà traités).
+  let innerOpen = $derived(!!reencodePending || pickerOpen || (!!pending && !busy));
+  let rootEl = $state<HTMLElement | null>(null);
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !innerOpen) return;
+    if (!rootEl || !(e.target instanceof Node) || !rootEl.contains(e.target)) return;
+    if (reencodePending) reencodePending = null;
+    else if (pickerOpen) pickerOpen = false;
+    else if (pending && !busy) pending = null;
+    e.preventDefault();
+  }
+
+  // ── Multi ───────────────────────────────────────────────────────────────────
+  let reported = $derived(filesWithReport(files, "all"));
+  let counts = $derived(summarizeVerify(files.map((f) => f.result ?? {})));
+</script>
+
+<svelte:window onkeydown={onKeydown} />
+
+{#if ghost}
+  <div class="flex flex-col gap-2 p-2">
+    <div class="hero hero--ok">
+      <span class="hero-icon" aria-hidden="true">—</span>
+      <span class="hero-text"><strong>—</strong></span>
+    </div>
+    <KvGroup title="Résultat">
+      <KvRow label="Taille" value="—" />
+      <KvRow label="Qualité" value="—" />
+      <KvRow label="Source" value="—" />
+    </KvGroup>
+  </div>
+{:else if multi}
+  <div class="flex flex-col gap-2 p-2" bind:this={rootEl}>
+    <div class="flex flex-wrap items-center gap-1">
+      <span class="text-meta text-text">{files.length} fichiers · {counts.total} vérifié{counts.total > 1 ? "s" : ""}</span>
+      <span class="flex-1"></span>
+      {#if counts.total > 0}
+        <Badge pill tone="success" title="Fichiers OK">✓ {counts.ok}</Badge>
+        <Badge pill tone={counts.warning > 0 ? "warn" : "muted"} title="Fichiers avec avertissement">! {counts.warning}</Badge>
+        <Badge pill tone={counts.failed > 0 ? "danger" : "muted"} title="Fichiers en échec">✕ {counts.failed}</Badge>
+      {/if}
+    </div>
+    {#if reported.length === 0}
+      <p class="m-0 py-3 text-center text-meta text-subtext">Aucun rapport de vérification parmi les fichiers sélectionnés.</p>
+    {:else}
+      <div class="flex flex-col">
+        {#each reported as f (f.path)}
+          {@const v = f.result!.verify!}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="h-auto w-full flex-col items-stretch gap-0 py-0.5 text-left"
+            title="Voir la vérification de ce fichier seul"
+            onclick={() => inspector.focusSingle(f.path)}
+          >
+            <span class="truncate text-text text-meta" title={f.path}>{f.filename}</span>
+            <span class="flex items-center gap-2 text-meta text-subtext">
+              <VerifyBadge report={v} compact />
+              <span class="min-w-0 truncate">{verifyHeadline(v)}</span>
+            </span>
+          </Button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+{:else if !file || !report || !result || !criteria}
+  <p class="m-0 p-4 text-center text-meta text-subtext">
+    {file?.status === "encoding"
+      ? "Encodage en cours : le rapport sera disponible à la fin du fichier."
+      : "Aucun rapport de vérification pour ce fichier."}
+  </p>
+{:else}
+  <div class="flex flex-col gap-2 p-2" bind:this={rootEl} aria-label="Rapport de vérification — {file.filename}">
+    <!-- Synthèse sur une ligne : statut, phrase, décompte -->
+    <div class="hero hero--{status}">
+      <span class="hero-icon" aria-hidden="true">{VERIFY_STATUS_ICON[status]}</span>
+      <span class="hero-text"><strong>{VERIFY_STATUS_LABEL[status]}</strong><span>{headline}</span></span>
+      <span class="flex items-center gap-1" role="group" aria-label="Répartition des critères">
+        <Badge pill tone="success" title="Critères OK">✓ {criteria.tally.ok}</Badge>
+        <Badge pill tone={criteria.tally.warning > 0 ? "warn" : "muted"} title="Avertissements">! {criteria.tally.warning}</Badge>
+        <Badge pill tone={criteria.tally.failed > 0 ? "danger" : "muted"} title="Échecs">✕ {criteria.tally.failed}</Badge>
+      </span>
+    </div>
+
+    <!-- Toutes les actions sur une seule rangée (la confirmation s'affiche dessous, pleine largeur) -->
+    <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le rapport et la source">
+      <Button size="sm" variant="secondary" onclick={copyReport} title="Copier le rapport en texte brut">
+        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+      </Button>
+      <Button size="sm" variant="secondary" onclick={reveal} disabled={!destination}
+        title="Afficher le fichier encodé dans l'explorateur">
+        <FolderOpen class="w-3 h-3" /> Dossier
+      </Button>
+      {#if !sourceGone && !pending}
+        <Button size="sm" variant="secondary" onclick={() => (pending = "move")} disabled={!canLater}
+          title={laterBlocked ?? `Déplacer la source vers « ${moveDir} » (sans réencoder)`}>
+          <FolderInput class="w-3 h-3" /> Déplacer source
+        </Button>
+        <Button size="sm" variant="secondary" onclick={() => (pending = "trash")} disabled={!canLater}
+          title={laterBlocked ?? "Mettre la source à la corbeille Windows (sans réencoder). Un fichier plus gros que la corbeille du disque, ou sur un disque réseau / amovible, peut être supprimé définitivement par Windows."}>
+          <Trash2 class="w-3 h-3" /> Corbeille
+        </Button>
+      {/if}
+    </div>
+    {#if pending && !sourceGone}
+      <div class="box" role="group" aria-label="Confirmer l'action sur la source">
+        <p class="confirm-q">{laterConfirmText(pending, encoder.sourceMoveDir)}</p>
+        <Button size="sm" variant="warn" onclick={confirmLater} disabled={busy}>{busy ? "…" : "Confirmer"}</Button>
+        <Button size="sm" variant="secondary" onclick={() => (pending = null)} disabled={busy}>Annuler</Button>
+      </div>
+    {/if}
+
+    <!-- Taille, qualité, source -->
+    <KvGroup title="Résultat">
+      <KvRow
+        label="Taille"
+        mono
+        value={`${formatSize(result.original_mb)} → ${formatSize(result.encoded_mb)}${sizeDelta(result) ? ` · ${sizeDelta(result)}` : ""}`}
+        description={result.size_guard ? "Sortie plus lourde que la source" : undefined}
+        tone={result.size_guard ? "warn" : "default"}
+      />
+      {#if result.quality_metric && result.quality_score !== undefined}
+        <KvRow label="Qualité" mono value={formatQualityScoreExact(result.quality_metric, result.quality_score)}
+          hint="{result.quality_metric.toUpperCase()}, sortie vs source" />
+      {:else}
+        <KvRow label="Qualité" value="Non calculée" tone="muted" hint="Réglage « Score de qualité »" />
+      {/if}
+      <KvRow
+        label="Source"
+        value={result.source_action ? SOURCE_OUTCOME_LABEL[result.source_action.outcome] : "Conservée"}
+        description={result.source_action?.message}
+        hint={result.source_action?.target ?? result.source_action?.message}
+      />
+    </KvGroup>
+
+    <!-- Ré-encodage ciblé : uniquement si un critère de qualité / taille est en défaut -->
+    {#if advice}
+      <div class="box box--fix" role="group" aria-label="Ré-encoder ce fichier">
+        <div class="fix-head">
+          <strong>Ré-encoder ce fichier</strong>
+          <span class="fix-why">{advice.reasons.map((r) => REENCODE_REASON_LABEL[r]).join(" · ")}</span>
+        </div>
+        {#if reencodePending}
+          <p class="confirm-q">{pendingText(reencodePending)}</p>
+          <Button size="sm" variant="warn" onclick={confirmReencode} disabled={!!reencodeBlocked}>Confirmer</Button>
+          <Button size="sm" variant="secondary" onclick={() => (reencodePending = null)}>Annuler</Button>
+        {:else}
+          <Button size="sm" variant="primary" onclick={askQuick}
+            disabled={!!reencodeBlocked || !quickPossible}
+            title={reencodeBlocked
+              ?? (quickPossible
+                ? (advice.direction < 0
+                    ? "Un CRF plus bas donne plus de débit, donc une meilleure qualité."
+                    : "Un CRF plus haut donne moins de débit, donc un fichier plus léger.")
+                : `CRF déjà à la limite (${advice.direction < 0 ? CRF_MIN : CRF_MAX}) : choisissez un autre préréglage.`)}>
+            <RotateCcw class="w-3 h-3" />
+            {advice.direction < 0 ? "CRF plus bas" : "CRF plus haut"}{quickPossible ? ` (${crfShift(currentCrf, quickCrf)})` : ""}
+          </Button>
+          <Button size="sm" variant="secondary" onclick={() => (pickerOpen ? (pickerOpen = false) : openPicker())}
+            aria-expanded={pickerOpen} disabled={!!reencodeBlocked} title={reencodeBlocked ?? "Choisir un CRF ou un autre préréglage"}>
+            <SlidersHorizontal class="w-3 h-3" /> Autre…
+          </Button>
+          {#if advice.reasons.length > 1}
+            <p class="fix-note">Qualité et taille tirent le CRF en sens inverse : la suggestion rapide suit la qualité.</p>
+          {/if}
+        {/if}
+        {#if reencodeBlocked}<p class="fix-note">{reencodeBlocked}</p>{/if}
+
+        {#if pickerOpen && !reencodePending}
+          <div class="picker">
+            <label class="picker-f">
+              <span class="picker-k">CRF <span class="picker-hint">(actuel {currentCrf})</span></span>
+              <Field size="sm" mono class="w-18" type="number" min={CRF_MIN} max={CRF_MAX} step="1" inputmode="numeric" bind:value={pickCrf} />
+            </label>
+            <label class="picker-f">
+              <span class="picker-k">Préréglage</span>
+              <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select class="picker-in" bind:value={pickPresetId}>
+                <option value="">Actuel du fichier</option>
+                {#each presetChoices as p (p.id)}
+                  <option value={p.id}>{p.label} — {presetSummary(p)}</option>
+                {/each}
+              </select>
+            </label>
+            <Button size="sm" variant="primary" onclick={askPicked} disabled={!pickChanges}
+              title={pickChanges ? "Ré-encoder avec ces réglages" : "Aucun changement : modifiez le CRF ou le préréglage"}>
+              Ré-encoder…
+            </Button>
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    <!-- Critères : un seul bloc, thèmes en sous-titres, anomalies d'abord ; critères OK sur une ligne chacun -->
+    <KvGroup title="Critères" aside={`✓ ${criteria.tally.ok} · ! ${criteria.tally.warning} · ✕ ${criteria.tally.failed}`}>
+      {#each criteria.groups as g (g.id)}
+        {#if g.anomalies.length > 0 || okOpen}
+          <div class="sub">{g.label}</div>
+          {#each g.anomalies as a (a.id)}
+            <KvRow
+              label={a.label}
+              lead={a.icon}
+              tone={STATUS_TONE[a.status]}
+              description={a.expected || a.actual ? `${a.message} — attendu : ${a.expected || "—"} · constaté : ${a.actual || "—"}` : a.message}
+            />
+          {/each}
+          {#if okOpen}
+            {#each g.oks as o (o.id)}
+              <KvRow label={o.label} lead={o.icon} tone="success" value={o.message} hint={o.message} />
+            {/each}
+          {/if}
+        {/if}
+      {/each}
+    </KvGroup>
+
+    {#if hasAnomalies}
+      <Button size="sm" variant="ghost" class="self-center" onclick={() => (showOkFor = okOpen ? null : file.path)}>
+        {okOpen ? "Masquer les critères OK" : `Afficher les ${criteria.tally.ok} critères OK`}
+      </Button>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .hero { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius-sm); border: 1px solid transparent; flex-wrap: wrap; }
+  .hero--ok      { background: color-mix(in srgb, var(--color-success) 9%, transparent); border-color: color-mix(in srgb, var(--color-success) 26%, transparent); }
+  .hero--warning { background: color-mix(in srgb, var(--color-warning) 10%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
+  .hero--failed  { background: color-mix(in srgb, var(--color-danger) 9%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 26%, transparent); }
+  .hero-icon { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 700; flex-shrink: 0; }
+  .hero--ok .hero-icon      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 18%, transparent); }
+  .hero--warning .hero-icon { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 18%, transparent); }
+  .hero--failed .hero-icon  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 18%, transparent); }
+  .hero-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; flex: 1; min-width: 6rem; }
+  .hero-text strong { font-size: var(--fs-xs); color: var(--color-text); }
+  .hero-text span { font-size: var(--fs-2xs); color: var(--color-subtext); }
+
+  .box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); }
+  .box--fix { border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border)); background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface)); }
+  .confirm-q { flex: 1 1 100%; margin: 0; font-size: var(--fs-xs); color: var(--color-text); }
+  .fix-head { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: var(--fs-xs); color: var(--color-text); }
+  .fix-why { font-size: var(--fs-2xs); color: var(--color-subtext); }
+  .fix-note { flex: 1 1 100%; margin: 0; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+
+  .picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding-top: 5px; border-top: 1px dashed var(--color-border); }
+  .picker-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .picker-k { font-size: var(--fs-2xs); color: var(--color-subtext2); text-transform: uppercase; letter-spacing: 0.05em; }
+  .picker-hint { text-transform: none; letter-spacing: 0; }
+  .picker-in { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-panel); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); min-width: 9rem; max-width: 100%; }
+
+  .sub { padding: 2px var(--sp-4); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); background: color-mix(in srgb, var(--color-border) 30%, transparent); border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .sub:first-child { border-top: none; }
+</style>

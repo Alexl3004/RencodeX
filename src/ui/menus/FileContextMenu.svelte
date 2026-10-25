@@ -4,10 +4,12 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import type { AppFile, MediaKind } from "#lib/stores/types";
+  import { resolveDetection } from "#lib/stores/files/resolveDetection";
+  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import {
-    detectContentKind, detectContentKindAuto, scoreAnime, ANIME_THRESHOLD,
-    scoreAnimation, ANIMATION_THRESHOLD,
-  } from "#lib/stores/files/mediaKind";
+    DETECTION_DISABLED_TEXT, detectionSummaryLine, refreshLabel, refreshableFiles,
+  } from "#lib/inspector/detectionView";
+  import { refreshMetadata } from "#lib/inspector/detectionActions";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
@@ -20,7 +22,7 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, Sparkles, Tv, Clapperboard, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch,
+    FileDown, FolderSearch, RefreshCw,
   } from "@lucide/svelte";
   import { ring2 } from "ldrs";
   ring2.register();
@@ -150,34 +152,34 @@
 
   let fileSE = $derived(menu ? extractSE(menu.file.path) : "");
 
-  // Type de média détecté (même détection que le nommage et l'audio par défaut).
+  // Type de média détecté (même détection que le nommage et l'audio par défaut) : tout passe par `resolveDetection`.
   // Masqué tant que le fichier n'est pas analysé : sans pistes, tout passerait pour un film.
   let mediaInfo = $derived.by(() => {
     if (!menu) return null;
     const f = menu.file;
     if (f.status === "pending" || f.status === "analysing") return null;
-    const kind: MediaKind = detectContentKind(f);
+    const d = resolveDetection(f);
+    const kind: MediaKind = d.kind;
     const forced = !!f.content_kind_override;
-    const { score, reasons } = scoreAnime(f);
-    const profile = detectProfileKey(f);
-    const anim = scoreAnimation(f);
     const animForced = typeof f.animation_override === "boolean";
+    const profile = detectProfileKey(f);
+    const auto = resolveDetection({ ...f, content_kind_override: null, animation_override: null });
     const tip = [
       forced
-        ? `${MEDIA_KIND_LABELS[kind]} — type corrigé manuellement (détection automatique : ${MEDIA_KIND_LABELS[detectContentKindAuto(f)]})`
-        : `${MEDIA_KIND_LABELS[kind]} — score animé ${score} (seuil ${ANIME_THRESHOLD})`,
-      ...(reasons.length ? reasons : ["aucun indice d'animation"]),
-      ...(kind !== "anime"
-        ? [
-            animForced
-              ? `Animation : ${f.animation_override ? "forcée" : "écartée"} manuellement`
-              : `Animation (hors animé) : score ${anim.score} (seuil ${ANIMATION_THRESHOLD})`,
-            ...anim.reasons,
-            `Profil de préréglage : ${PROFILE_LABELS[profile]}`,
-          ]
-        : []),
+        ? `${MEDIA_KIND_LABELS[kind]} — type corrigé manuellement (détection automatique : ${MEDIA_KIND_LABELS[auto.kind]})`
+        : MEDIA_KIND_LABELS[kind],
+      ...d.reasons,
+      ...(animForced ? [`Animation : ${f.animation_override ? "forcée" : "écartée"} manuellement`] : []),
+      `Profil de préréglage : ${PROFILE_LABELS[profile]}`,
     ].join("\n");
-    return { kind, label: PROFILE_LABELS[profile], tip, forced: forced || animForced };
+    return {
+      kind,
+      label: PROFILE_LABELS[profile],
+      tip,
+      forced: forced || animForced,
+      // « Détecté : Animé · base TMDB » / « … · heuristique » / « override manuel » / « Détection : indisponible ».
+      summary: detectionSummaryLine(f, detectionSettings.active),
+    };
   });
   let hasOverride = $derived(
     menu
@@ -208,6 +210,24 @@
 
   const batch = createBatchTargets(() => menu);
   let isBatchMode = $derived(batch.isBatchMode);
+
+  // « Actualiser les métadonnées » : fichiers visés (sélection multiple si le fichier cliqué en fait partie)
+  // dont le type peut encore être recalculé (hors file / encodage / terminés) et qui ne sont pas déjà en cours.
+  let refreshTargets = $derived.by<AppFile[]>(() =>
+    refreshableFiles(batch.targets, encoder.canSetContentKind).filter((f) => !encoder.isKindRefreshing(f.path)),
+  );
+  let refreshDisabledReason = $derived.by<string | undefined>(() => {
+    if (!detectionSettings.active) return `${DETECTION_DISABLED_TEXT} (Paramètres › Détection)`;
+    if (encoder.encoding) return "Indisponible pendant un encodage";
+    if (refreshTargets.length === 0) return "Aucun fichier actualisable (en file, terminé, ou déjà en cours)";
+    return undefined;
+  });
+
+  function runRefresh() {
+    const paths = refreshTargets.map((f) => f.path);
+    onclose();
+    if (paths.length > 0) void refreshMetadata(paths);
+  }
 
   // ── Sous-titres (handlers repris tels quels de l'ancien sous-menu « Plus d'actions ») ──
 
@@ -262,7 +282,6 @@
     y={menu.y}
     {onclose}
     class="ctx-menu"
-    padded={false}
   >
     <!-- En-tête : nom du fichier + badges -->
     <div class="ctx-filename">
@@ -288,6 +307,7 @@
           {mediaInfo.label}
         </span>
       </div>
+      <div class="ctx-detect-info" title={mediaInfo.tip}>{mediaInfo.summary}</div>
     {/if}
 
     <MenuSeparator />
@@ -347,6 +367,13 @@
         <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
       {/if}
     </MenuItem>
+
+    {#if mediaInfo}
+      <MenuItem disabled={!!refreshDisabledReason} title={refreshDisabledReason ?? "Relancer la recherche sur TMDB (ignore le cache)"} onclick={runRefresh}>
+        <RefreshCw class="w-3.5 h-3.5 shrink-0" />
+        {refreshLabel(refreshTargets.length)}
+      </MenuItem>
+    {/if}
 
     <MenuSeparator />
 

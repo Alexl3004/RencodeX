@@ -1,0 +1,67 @@
+[← Documentation](../README.md)
+
+# Nommage des fichiers de sortie
+
+Deux modes (Nommage → Template) : **tags ordonnés** (défaut) ou **template libre** par type de média (`movie`, `series`, `anime`, détecté par `detectMediaKind` : pistes japonaises, numérotation, nom, durée). Le nom est analysé côté Rust (`clean_filename`) puis assemblé côté front (`naming.ts`).
+
+## Tags (14)
+
+| Id           | Description                                                                                                | Exemple                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `title`      | Titre nettoyé                                                                                              | `Jujutsu Kaisen`            |
+| `year`       | Année                                                                                                      | `(2021)`                    |
+| `se`         | Saison / épisode                                                                                           | `S03E01`                    |
+| `edition`    | Édition spéciale (Extended, Director's Cut, IMAX, Theatrical, Unrated, Remastered, Criterion, Anniversary) | `IMAX`                      |
+| `audio`      | Tag de langue (voir ci-dessous)                                                                            | `VOSTFR`                    |
+| `resolution` | Résolution                                                                                                 | `1080P`                     |
+| `provider`   | Plateforme détectée                                                                                        | `AMZN`, `NF`                |
+| `source`     | Source                                                                                                     | `BluRay`, `WEB-DL`, `Remux` |
+| `hdr`        | HDR (`DV` toujours en premier)                                                                             | `DV HDR10`                  |
+| `codec`      | Codec de sortie (codec source en mode copie)                                                               | `H265`                      |
+| `bitdepth`   | `10bit` en mode encodage, vide en mode copie                                                               | `10bit`                     |
+| `audioCodec` | Codec(s) audio de sortie                                                                                   | `AAC`                       |
+| `team`       | Tag libre, ignoré si vide                                                                                  | `MaTeam`                    |
+| `japver`     | `(Japanese ver.)` si l'option est activée                                                                  |                             |
+
+Ordre par défaut : `title · year · se · edition · audio · resolution · provider · source · hdr · codec · bitdepth · audioCodec · team · japver`. Chaque tag est déplaçable et désactivable.
+
+## Template libre
+
+Variables : `{title}` `{year}` `{se}` `{edition}` `{audio}` `{resolution}` `{provider}` `{source}` `{hdr}` `{codec}` `{bitdepth}` `{audioCodec}` `{team}` `{japver}`. `{year}` suit le réglage « Année » ; `({year})` force les parenthèses. Les variables inconnues sont signalées. Modèles par défaut : voir `DEFAULT_TEMPLATES` dans `src/lib/stores/naming.ts`.
+
+## Options de format
+
+| Option                      | Valeurs                                      | Défaut      |
+| --------------------------- | -------------------------------------------- | ----------- |
+| Saison/épisode              | `S01E01`, `S1E01`, `S1 E01`, `1x01`          | `S01E01`    |
+| Épisode sans saison         | `EP1180`, `EP 1180`, `EP.1180`, `EP-1180`    | `EP1180`    |
+| Casse du titre              | original, majuscules, minuscules, Title Case | original    |
+| Casse de la résolution      | majuscules, minuscules                       | majuscules  |
+| Format du codec             | `H265`, `H.265`, `HEVC`                      | `H265`      |
+| Casse de la source          | original, majuscules, minuscules             | original    |
+| Format WEB                  | `WEB-DL`, `WEBDL`, `Web-DL`                  | `WEB-DL`    |
+| Année                       | `(2021)` ou `2021`                           | parenthèses |
+| Provider                    | original, majuscules, minuscules, masqué     | original    |
+| Séparateur                  | espace, `.`, `_`                             | espace      |
+| Conserver `(Japanese ver.)` | oui / non                                    | non         |
+
+## Tag de langue (`audio`)
+
+Calculé à partir des pistes audio/sous-titres **sélectionnées** par une liste de règles ordonnées et éditables (Nommage → Langues), partagée entre Rust et TypeScript (`shared/lang_tag_default_mapping.json`). Première règle activée qui correspond ; sinon code de la 1ʳᵉ langue en majuscules ; aucun tag si aucune piste ou seulement `und`. Règles par défaut :
+
+| Condition                                     | Tag                               |
+| --------------------------------------------- | --------------------------------- |
+| Plusieurs audios                              | `MULTI`                           |
+| Un audio + plusieurs sous-titres              | `MULTI-Sub`                       |
+| Français région CA / FR / sans région         | `VFQ` / `VFF` / `VF`              |
+| Anglais                                       | `VO`                              |
+| Japonais + ST français / anglais / autre      | `VOSTFR` / `VOSTA` / `VOSTFR`     |
+| Coréen (+ ST français)                        | `VOSTKR` / `VO-KR`                |
+| Chinois (+ ST français)                       | `VOSTCH` / `VO-ZH`                |
+| Allemand, espagnol, italien, portugais, russe | `GER`, `SPA`, `ITA`, `POR`, `RUS` |
+
+La région d'une piste (`FR`, `CA`…) est lue depuis le tag langue brut (`fr-CA`) ou le titre (VFQ, Québec…) ; elle peut être forcée par fichier.
+
+## Nettoyage du nom source
+
+Détection (avant tout remplacement) de l'année, de la résolution, de la source, du HDR, de l'édition et du provider, puis nettoyage du titre : points/tirets bas, crochets, groupes de release (liste intégrée + personnalisée), tags techniques (liste intégrée, personnalisable et désactivable), saison/épisode (`S01E01`, `1x01`, `Saison 1 Episode 2`, `S3 - 01`, OVA/OAD/ONA, numéro final…). Sources intégrées : Remux, WEB-DL, WEBRip, BluRay, BDRip, BRRip, HDTV, DVDRip, HDRip, WEB, BD ; providers intégrés : 24 sigles (AMZN, NF, DSNP, ATVP, CR, ADN…). Les noms réservés Windows et caractères interdits sont neutralisés ; les noms sont tronqués à 200 caractères.

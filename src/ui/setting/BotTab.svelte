@@ -5,7 +5,7 @@
   import "./bot/bot.css";
   import { createBotLog } from "./bot/botLogStore.svelte";
   import { createBotConfigForm } from "./bot/botConfigForm.svelte";
-  import { createBotConnection } from "./bot/botConnection.svelte";
+  import { getBotConnection } from "./bot/botConnection.svelte";
   import { createBotDiagnostic } from "./bot/botDiagnosticStore.svelte";
   import { canRestartAfterSave } from "./bot/botModel";
   import BotStatusCard from "./bot/BotStatusCard.svelte";
@@ -42,7 +42,9 @@
   }: Props = $props();
 
   // Les sous-composants partagent ces trois objets : journal, formulaire de configuration
-  // (champs locaux synchronisés avec les props) et connexion au bot (état + événements Tauri).
+  // (champs locaux synchronisés avec les props) et connexion au bot (état + événements Tauri). La connexion est
+  // UNIQUE pour l'application (initialisée au démarrage, aussi lue par le menu Paramètres › Bot Discord) : cette
+  // fenêtre s'y attache le temps de son ouverture pour lui fournir les valeurs saisies.
   const log = createBotLog();
 
   const form = createBotConfigForm(
@@ -58,7 +60,8 @@
     },
   );
 
-  const conn = createBotConnection(log, {
+  const conn = getBotConnection();
+  const detach = conn.attach({
     creds: () => ({ token: form.token, cmd: form.cmd, log: form.logCh }),
     enabled: () => discordEnabled,
     persistedStopped: () => discordBotStopped,
@@ -83,7 +86,7 @@
   }
 
   onMount(() => { void conn.init(); });
-  onDestroy(() => { conn.destroy(); onDirtyChange?.(false); });
+  onDestroy(() => { detach(); onDirtyChange?.(false); });
 </script>
 
 <svelte:window onbeforeunload={onBeforeUnload} />

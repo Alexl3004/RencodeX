@@ -13,6 +13,8 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
+  import { openPresetCreator } from "#lib/stores/app/presetsCreate";
+  import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import type { InspectorTab } from "#lib/inspector/inspectorModel";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -187,6 +189,14 @@
     "open-help":      () => openWindowFor("open-help"),
     "goto-settings":  () => openWindowFor("goto-settings"),
     "goto-logs":      () => openWindowFor("goto-logs"),
+    "open-auto-assign": () => openWindowFor("open-auto-assign"),
+    "open-audio-rules": () => openWindowFor("open-audio-rules"),
+    "open-verify":    () => openWindowFor("open-verify"),
+    "create-preset":  () => {
+      // Comme l'entrée de menu : jamais pendant un encodage ; ferme l'éventuel autre outil (garde consultée).
+      if (encoder.encoding) return false;
+      void openPresetCreator(windows, requestNewPreset);
+    },
     "focus-search":   () => false, // géré en phase de capture (handleSearchKey)
     "rename-file": () => {
       window.dispatchEvent(new CustomEvent("shortcut:rename-file"));
@@ -204,14 +214,11 @@
     },
     "undo": () => {
       // Sans effet (touche non consommée) quand il n'y a rien à annuler ou pendant un encodage.
-      const label = encoder.undo();
-      if (label === null) return false;
-      encoder.log(`Annulé : ${label}`, "info");
+      // `encoder.undo()` écrit déjà « Annulé : … » dans le journal.
+      if (encoder.undo() === null) return false;
     },
     "redo": () => {
-      const label = encoder.redo();
-      if (label === null) return false;
-      encoder.log(`Rétabli : ${label}`, "info");
+      if (encoder.redo() === null) return false;
     },
     "file-info":      () => fileAction("file-info"),
     "file-thumbnail": () => fileAction("file-thumbnail"),

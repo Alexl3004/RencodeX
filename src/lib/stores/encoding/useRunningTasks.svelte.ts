@@ -8,6 +8,7 @@ export function useRunningTasks() {
   const tasks = $derived<RunningTask[]>(
     runningTasks({
       files: encoder.files,
+      analysis: encoder.analysis,
       encoding: encoder.encoding,
       encodePaused: encoder.paused,
       encodeProgress: encoder.progress,

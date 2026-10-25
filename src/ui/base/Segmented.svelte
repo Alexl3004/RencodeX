@@ -4,6 +4,8 @@
     label: string;
     /** Valeur secondaire atténuée (ex. « −15 % »). */
     hint?: string;
+    /** Option grisée et non cliquable (reste visible). */
+    disabled?: boolean;
   }
 
   interface Props {
@@ -13,18 +15,23 @@
     /** Nom accessible du groupe. */
     label: string;
     class?: string;
+    /** Version dense pour les tableaux (≈ 24 px de haut). */
+    compact?: boolean;
+    /** Tout le groupe grisé et non cliquable. */
+    disabled?: boolean;
   }
 
-  let { options, value, onchange, label, class: cls = "" }: Props = $props();
+  let { options, value, onchange, label, class: cls = "", compact = false, disabled = false }: Props = $props();
 </script>
 
-<div class={["segmented", cls]} role="group" aria-label={label}>
+<div class={["segmented", compact && "segmented--compact", cls]} role="group" aria-label={label} aria-disabled={disabled || undefined}>
   {#each options as o (String(o.id))}
     <button
       type="button"
       class="segmented-btn"
       class:segmented-btn--on={value === o.id}
       aria-pressed={value === o.id}
+      disabled={disabled || o.disabled}
       onclick={() => onchange(o.id)}
     >
       {o.label}{#if o.hint}<span class="segmented-hint">{o.hint}</span>{/if}
@@ -60,5 +67,9 @@
   .segmented-btn:hover { color: var(--color-text); background: var(--color-muted); }
   .segmented-btn--on,
   .segmented-btn--on:hover { color: var(--color-text); background: var(--color-border2); }
+  .segmented-btn:disabled { opacity: .45; cursor: not-allowed; background: transparent; color: var(--color-subtext2); }
+  .segmented-btn--on:disabled { background: var(--color-muted); }
+  .segmented--compact { flex-wrap: nowrap; padding: 1px; }
+  .segmented--compact .segmented-btn { min-height: 20px; padding: 0 8px; font-size: var(--fs-xs); }
   .segmented-hint { font-size: var(--fs-2xs); opacity: 0.6; }
 </style>

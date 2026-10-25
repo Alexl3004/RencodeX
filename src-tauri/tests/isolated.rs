@@ -57,3 +57,18 @@ mod tests_source_action;
 // (connexion explicite : aucun global du crate).
 #[path = "tests_quality.rs"]
 mod tests_quality;
+
+// Détection distante (phase 2) : migration du cache sur SQLite en mémoire, réglages / clé chiffrée
+// (méthodes pures de AppConfig) et contrat Rust ↔ TS de `shared/remote_kind_contract.json`. Aucun global.
+#[path = "tests_metadata_cache.rs"]
+mod tests_metadata_cache;
+
+#[path = "tests_detection_settings.rs"]
+mod tests_detection_settings;
+
+#[path = "tests_remote_kind_contract.rs"]
+mod tests_remote_kind_contract;
+
+// Lot 2 : lookup TMDB + cache (faux serveur HTTP local, base mémoire, aucun global).
+#[path = "tests_metadata_lookup.rs"]
+mod tests_metadata_lookup;

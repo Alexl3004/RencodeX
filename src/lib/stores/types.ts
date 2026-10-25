@@ -608,6 +608,25 @@ export interface AppFile {
    * Persisté avec la session.
    */
   animation_override?: boolean | null;
+  /**
+   * Verdict de la base de métadonnées (phase 2), posé quand la recherche aboutit. Absent = pas
+   * (encore) de verdict : l'heuristique décide. Stocké ici, jamais recalculé : les détecteurs
+   * synchrones le lisent via `KindInput.remote`.
+   */
+  remote_kind?: RemoteKindResult;
+  /**
+   * Issue de la recherche distante quand elle n'a PAS produit de verdict exploitable : `"unreachable"`
+   * (base injoignable, clé refusée, délai dépassé) → l'heuristique décide et on ne relance pas avant une
+   * nouvelle analyse. `"resolved"` accompagne `remote_kind`. Jamais `pending` / `disabled` ici (états
+   * transitoires, tenus en mémoire par le store). Persisté avec la session.
+   */
+  remote_state?: LookupState;
+  /**
+   * Vrai quand l'utilisateur a validé un nom de sortie à la main (renommage en ligne ou fenêtre « Renommer »).
+   * Un verdict distant tardif ne le recalcule alors jamais. Retiré quand le nom est recalculé par les réglages.
+   * Absent = nom calculé. Persisté avec la session.
+   */
+  output_name_edited?: boolean;
 }
 
 export interface SubExtractProgress {
@@ -651,6 +670,56 @@ export type TagId =
 // ─── Template de nommage libre ───────────────────────────────────────────────
 
 export type MediaKind = "movie" | "series" | "anime";
+
+// ─── Détection du type de contenu par base distante (phase 2) ────────────────
+// Miroir de `models.rs` ; forme vérifiée par `shared/remote_kind_contract.json` des deux côtés.
+// `MediaKind` n'est volontairement PAS étendu : `ProfileKey` porte déjà la nuance « animation ».
+
+/** D'où vient le type de contenu retenu pour un fichier. */
+export type DetectionSource = "override" | "remote" | "heuristic";
+
+/** État de la recherche distante pour un fichier. */
+export type LookupState = "disabled" | "pending" | "resolved" | "unreachable";
+
+/** Fiabilité de la correspondance fichier ↔ œuvre (calculée côté Rust). */
+export type RemoteConfidence = "exact" | "close" | "ambiguous" | "none";
+
+/** Type d'œuvre côté base de métadonnées. */
+export type RemoteMediaType = "movie" | "tv";
+
+/**
+ * Verdict de la base pour un fichier. Rust calcule le matching et la confiance ; la décision
+ * (priorité, ±4, veto) est prise côté TS. `ambiguous` : champs = meilleur candidat, à ignorer
+ * pour décider. `none` : champs vides.
+ */
+export interface RemoteKindResult {
+  /** Base interrogée (`tmdb` en v1). */
+  provider: string;
+  provider_id: number | null;
+  media_type: RemoteMediaType | null;
+  /** Titre de l'œuvre reconnue (vide si aucune). */
+  title: string;
+  year: number | null;
+  /** Genre « Animation » présent chez le fournisseur. */
+  is_animation: boolean;
+  /** ISO 639-1 (`ja`, `en`…). */
+  original_language: string | null;
+  /** ISO 3166-1 (`JP`, `US`…) ; vide si inconnu. */
+  origin_country: string[];
+  confidence: RemoteConfidence;
+  /** Servi par le cache SQLite, sans requête réseau. */
+  from_cache: boolean;
+  /** ISO-8601 UTC de la requête d'origine ; null si jamais interrogé. */
+  fetched_at: string | null;
+  /** Entrée de cache expirée, servie faute de réseau. */
+  stale: boolean;
+}
+
+/** État + verdict éventuel (null pour `disabled`, `pending`, `unreachable`). */
+export interface KindLookup {
+  state: LookupState;
+  remote: RemoteKindResult | null;
+}
 
 /** Un template textuel par type de média. Ex : "{title} {year} {resolution} {codec} {team}" */
 export type NamingTemplate = Record<MediaKind, string>;
@@ -744,6 +813,8 @@ export interface EncodePreset {
   description?:    string;
   /** Clé d'icône (voir presetIcons.ts) affichée dans la colonne « Préréglage ». Absent = aucune. */
   icon?:           string;
+  /** Dernière modification (ms epoch). Absent = jamais daté (ancien préréglage) : l'affichage retombe sur la date de création de l'id. */
+  modifiedAt?:     number;
 }
 
 // ─── Préréglage audio custom (persisté en localStorage) ──────────────────────

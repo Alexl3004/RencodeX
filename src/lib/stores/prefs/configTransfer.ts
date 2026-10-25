@@ -475,7 +475,7 @@ const UI_KEYS: Partial<Record<SectionId, readonly string[]>> = {
  *   un export valide). Les sections « naming_encoding » / « languages » ne vivent que dans
  *   `encoding_prefs` : décochées, leurs valeurs restent dans le fichier mais sont ignorées
  *   à l'import (voir `exported_sections`).
- * - Le token Discord n'est jamais exporté, quelle que soit la sélection.
+ * - Le token Discord et le bloc `detection` (clé TMDB) ne sont jamais exportés, quelle que soit la sélection.
  */
 export function filterExport(full: Record<string, any>, keep: ReadonlySet<SectionId>): Record<string, any> {
   const out: Record<string, any> = JSON.parse(JSON.stringify(full));
@@ -499,7 +499,11 @@ export function filterExport(full: Record<string, any>, keep: ReadonlySet<Sectio
 
   if (!keep.has("audio_presets") && isObj(out.encoding_prefs)) out.encoding_prefs.audio_presets = [];
 
-  if (isObj(out.app_config)) out.app_config.discord_bot_token = "";
+  if (isObj(out.app_config)) {
+    out.app_config.discord_bot_token = "";
+    // Détection distante : réglages ET clé TMDB ne voyagent jamais (le backend les retire déjà).
+    delete out.app_config.detection;
+  }
   out.exported_sections = SECTIONS.map((s) => s.id).filter((id) => keep.has(id));
   return out;
 }

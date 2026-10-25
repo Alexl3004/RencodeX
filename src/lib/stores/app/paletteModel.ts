@@ -43,7 +43,9 @@ export interface NavEntry {
 // (Interface, Animations, Tags, Groupe…) et contenu de la section. Un `WindowId` absent d'ici est un bug (test d'intégrité).
 
 const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
-  "encoding-presets": "préréglages encoding profil profils conteneur pistes sous-titres langues audio par défaut éditeur mkv mp4 codec vidéo crf réglages encodage",
+  "encoding-presets": "presets liste préréglages préréglage modifications comparaison comparer encoding",
+  "encoding-preset-editor": "créer nouveau preset préréglage éditeur modifier profil conteneur pistes sous-titres langues audio par défaut mkv mp4 codec vidéo crf réglages encodage",
+  "encoding-auto-assign": "attribution automatique presets profils type de contenu règles source film série animé résolution codec",
   "encoding-audio": "audio codec aac ac3 eac3 opus débit bitrate",
   "encoding-verify": "vérification contrôle ffprobe intégrité taille source garde-fou",
   "renaming-template": "modèle renommage renaming rename template tags ordre des tags nom libre variables noms fichiers",
@@ -59,10 +61,10 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "settings-notifications": "alertes synthèse fin de lot hevc av1",
   "settings-ffmpeg": "binaire ffmpeg.exe chemin version",
   "settings-paths": "chemins dossier de sortie destination doublon existe déjà",
+  "settings-detection": "tmdb base de métadonnées clé api type de contenu animation animé cache réseau en ligne",
   "settings-shortcuts": "touches clavier ctrl bindings",
   "settings-discord": "discord bot token salon notifications connexion",
-  "settings-transfer": "transfert export import configuration json synchroniser machines",
-  "settings-backups": "sauvegarde backup restaurer fréquence automatique dossier historique",
+  "settings-backups": "sauvegarde backup restaurer fréquence automatique dossier historique export import configuration json transfert synchroniser machines",
   "help-about": "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc mises à jour update",
   "help-tour": "visite guidée tour découverte bienvenue premier lancement",
   "help-changelog": "changelog nouveautés release notes de version historique des versions",

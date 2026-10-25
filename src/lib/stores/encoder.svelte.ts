@@ -5,7 +5,8 @@ import { filesStore, type SimilarOptions } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
-import type { AppFile, NamingOptions, MediaKind } from "./types";
+import type { AppFile, EncodePreset, NamingOptions, MediaKind } from "./types";
+import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
 import { setAppLogSink } from "./app/appLog";
@@ -46,6 +47,12 @@ function createEncoder() {
     await prefs.load();
     encodingStore.log(`Dossier de sortie : ${outputDir}`, "info");
     await encodingStore.listenEvents();
+    // Verdicts de la détection distante : écoute AVANT la restauration de session (qui lance des recherches).
+    try {
+      await filesStore.listenKindLookup();
+    } catch (e) {
+      encodingStore.log(`Détection distante indisponible (écoute des événements) : ${e}`, "warn");
+    }
     stats.init();
 
     // Crash pendant un encodage lors de la session précédente ? Supprime le
@@ -306,7 +313,7 @@ function createEncoder() {
   let _lastDeleteId: number | null = null;
 
   const canRecord = () =>
-    !encodingStore.encoding && !extraction.running && isHistoryIdle(filesStore.files.map((f) => f.status));
+    !encodingStore.encoding && !extraction.running && !filesStore.analysis.active && isHistoryIdle(filesStore.files.map((f) => f.status));
 
   /**
    * Empile l'état actuel AVANT une modification. Plusieurs appels dans le même tour (ex. une action
@@ -376,7 +383,7 @@ function createEncoder() {
 
   function removeFiles(paths: string[]) {
     _lastDeleteId = recordHistory(`Retrait de ${filesLabel(paths.length)}`);
-    for (const p of paths) filesStore.removeFile(p);
+    filesStore.removeFiles(paths);
   }
 
   /** Retire de la liste les fichiers terminés (annulable). Renvoie le nombre de fichiers retirés. */
@@ -443,6 +450,9 @@ function createEncoder() {
 
     // Fichiers
     get files()      { return filesStore.files; },
+    /** Analyse d'un lot en cours (`done` / `total`) : la liste n'est mise à jour qu'à la fin. */
+    get analysis()   { return filesStore.analysis; },
+    cancelAnalysis:            () => filesStore.cancelAnalysis(),
     get audioLangs() { return filesStore.audioLangs; },
     get subLangs()   { return filesStore.subLangs; },
     get selAudio()   { return filesStore.selAudio; },
@@ -509,6 +519,10 @@ function createEncoder() {
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
     setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
+    // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
+    refreshKinds:              (paths: string[], opts?: { force?: boolean }) => filesStore.refreshKinds(paths, opts),
+    isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
+    isKindPending:             (path: string) => filesStore.isKindPending(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
     filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
     reorderFiles:              filesStore.reorderFiles,
@@ -677,6 +691,11 @@ function createEncoder() {
                                filesStore.clearPresetRefs(id);    // les fichiers qui l'utilisaient repassent en global
                              },
     duplicateEncodePreset:   (id: string) => prefs.duplicateEncodePreset(id),
+    importEncodePreset:      (p: EncodePreset, strategy: PresetImportStrategy) => {
+                               const plan = prefs.importEncodePreset(p, strategy);
+                               if (plan.replaces) filesStore.refreshOutputNames();   // des fichiers peuvent utiliser ce préréglage
+                               return plan;
+                             },
     restoreBuiltinPresets:   () => { prefs.restoreBuiltinPresets(); filesStore.refreshOutputNames(); },
     setDefaultPreset:        (id: string) => prefs.setDefaultPreset(id),
     resetDefaultPreset:      () => prefs.resetDefaultPreset(),

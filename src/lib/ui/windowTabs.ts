@@ -12,12 +12,11 @@ export const WINDOW_TABS = {
     { id: "check", label: "Contrôle" },
     { id: "size", label: "Taille et source" },
   ],
-  // Préréglages, vue LISTE (4 onglets). La vue éditeur a ses propres onglets : PRESET_EDITOR_TABS.
+  // Préréglages, vue LISTE compacte (lot 3) : 2 onglets, pas d'onglet « Actuel » (le preset sélectionné porte une coche ✓).
+  // La vue éditeur a ses propres onglets : PRESET_EDITOR_TABS.
   "encoding-presets": [
-    { id: "current", label: "Actuel" },
-    { id: "assign", label: "Attribution" },
-    { id: "builtin", label: "Intégrés" },
-    { id: "custom", label: "Mes préréglages" },
+    { id: "mods", label: "Modifications" },
+    { id: "compare", label: "Comparaison" },
   ],
   "renaming-langtags": [
     { id: "rules", label: "Aperçu et règles" },
@@ -39,17 +38,18 @@ export const WINDOW_TABS = {
     { id: "test", label: "Test" },
     { id: "names", label: "Noms générés" },
   ],
+  // Détection : réglages (activation, clé, cache, mesure) / historique des requêtes de la session.
+  "settings-detection": [
+    { id: "settings", label: "Réglages" },
+    { id: "history", label: "Historique" },
+  ],
   "settings-appearance": [
     { id: "theme", label: "Thème" },
     { id: "interface", label: "Interface" },
     { id: "motion", label: "Animations" },
     { id: "reset", label: "Réinitialisation" },
   ],
-  "settings-transfer": [
-    { id: "export", label: "Exporter" },
-    { id: "import", label: "Importer" },
-  ],
-  // Raccourcis : une seule liste de 35 raccourcis en 6 groupes → 5 onglets (groupe → onglet : `shortcutsTabs.ts`).
+  // Raccourcis : une seule liste de 39 raccourcis en 6 groupes → 5 onglets (groupe → onglet : `shortcutsTabs.ts`).
   // « Encodage » a son propre onglet : le fondre dans « Sélection clavier » (7 + 4 lignes) dépasse le plafond de 653 px.
   "settings-shortcuts": [
     { id: "nav", label: "Navigation et interface" },

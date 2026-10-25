@@ -1,6 +1,6 @@
 import type { CleanedName, NamingOptions, SeasonEpisodeFormat, EpisodeOnlyFormat, StreamInfo, AppFile, VideoMode, VideoCodec, TagId, AudioCodecRules, MediaKind, NamingTemplate, LangEntry, LangTagMapping } from "./types";
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
-import { isAnimeContent } from "./files/mediaKind";
+import { resolveDetection } from "./files/resolveDetection";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -493,13 +493,14 @@ export function findUnknownVariables(template: string): string[] {
 }
 
 /**
- * Heuristique par score (voir `mediaKind.ts`) : langue des pistes, numérotation des épisodes,
- * nom du fichier source, durée. Les champs autres que `audio_langs` sont facultatifs.
+ * Le fichier est-il classé « animé » ? Délègue au résolveur unique (`resolveDetection`) : correction
+ * manuelle, verdict de la base distante, sinon heuristique par score (langue des pistes, numérotation des
+ * épisodes, nom du fichier source, durée). Les champs autres que `audio_langs` sont facultatifs.
  */
 export function isAnimeFile(
-  file: Pick<AppFile, "audio_langs"> & Partial<Pick<AppFile, "filename" | "duration_secs" | "cleaned" | "content_kind_override">>,
+  file: Pick<AppFile, "audio_langs"> & Partial<Pick<AppFile, "filename" | "duration_secs" | "cleaned" | "content_kind_override" | "remote_kind" | "remote_state">>,
 ): boolean {
-  return isAnimeContent(file);
+  return resolveDetection(file).kind === "anime";
 }
 
 /**

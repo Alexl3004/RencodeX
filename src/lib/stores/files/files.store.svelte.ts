@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits } from "../types";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits, KindLookup } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
 import {
   cloneChapters,
@@ -29,7 +30,7 @@ import { detectProfileKey } from "../encoding/contentProfiles";
 import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
-import { computeFileOutputName, isNameLocked } from "./outputName";
+import { applyTrackInclusion, computeFileOutputName, isNameLocked } from "./outputName";
 import {
   assignFilePreset,
   assignContentKind,
@@ -40,6 +41,18 @@ import {
   canSetContentKind,
 } from "./presetAssign";
 import { assignFileOutputDir, canSetFileOutputDir } from "./outputDir";
+import {
+  applyKindLookup,
+  buildLookupPlan,
+  buildRefreshPlan,
+  describeChange,
+  LOOKUP_FRONT_TIMEOUT_MS,
+  lookupTitleOf,
+  type LookupPlan,
+} from "./remoteLookup";
+import { isKindLookup } from "./remoteKind";
+import { detectionHistory } from "../prefs/detectionHistory.svelte";
+import { describeLookup, errorEntry, type HistoryCommand, type NewHistoryEntry } from "../prefs/detectionHistory";
 import {
   SESSION_KEY,
   SAVE_DEBOUNCE_MS,
@@ -121,13 +134,22 @@ function createFilesStore() {
 
   /** Entrée du calcul du nom : langues cochées (par fichier sinon globales) et overrides. */
   function _nameInput(f: AppFile) {
+    // Les pistes décochées à la main (panneau « Pistes ») ne figurent pas dans le nom.
+    const kept = applyTrackInclusion(
+      f.streams,
+      fileSelAudio.get(f.path) ?? getSelAudio(),
+      fileSelSubs.get(f.path)  ?? getSelSubs(),
+      audioOverrides[f.path],
+      subOverrides[f.path],
+      trackEdits[f.path],
+    );
     return {
       cleaned:         f.cleaned!,
-      streams:         f.streams,
+      streams:         kept.streams,
       presetId:        f.preset_id,
       hdrFormat:       f.hdr_format,
-      selAudio:        fileSelAudio.get(f.path) ?? getSelAudio(),
-      selSubs:         fileSelSubs.get(f.path)  ?? getSelSubs(),
+      selAudio:        kept.selAudio,
+      selSubs:         kept.selSubs,
       audioOverrides:  audioOverrides[f.path],
       subOverrides:    subOverrides[f.path],
       regionOverrides: regionOverrides[f.path],
@@ -152,10 +174,19 @@ function createFilesStore() {
 
   // ─── Rafraîchissement des noms ────────────────────────────────────────────
 
-  function refreshOutputNames() {
+  /**
+   * Recalcule le nom de sortie des fichiers analysés et non verrouillés.
+   * Un nom édité à la main (`output_name_edited`) est conservé, sauf `force: true`
+   * (action explicite de l'utilisateur : « Régénérer les noms »), qui l'écrase.
+   */
+  function refreshOutputNames(opts: { force?: boolean } = {}) {
+    const force = opts.force === true;
     files = files.map((f) => {
       if (!f.cleaned || isNameLocked(f)) return f;
-      return { ...f, output_name: _nameFor(f) };
+      if (f.output_name_edited === true && !force) return f;
+      // Le nom est recalculé par les réglages : il n'est plus « édité à la main ».
+      const { output_name_edited: _e, ...rest } = f;
+      return { ...rest, output_name: _nameFor(f) };
     });
   }
 
@@ -167,11 +198,14 @@ function createFilesStore() {
    * nouveau groupe de release aux fichiers déjà présents dans la file.
    *
    * Ignore les fichiers non analysés ou en cours / déjà encodés.
-   * Écrase un éventuel renommage manuel des fichiers ciblés.
+   * Un renommage manuel (`output_name_edited`) est conservé : `cleaned` est
+   * mis à jour mais `output_name` reste intact, sauf `force: true` qui l'écrase.
    */
   async function recomputeNames(
     paths: string[],
+    opts: { force?: boolean } = {},
   ): Promise<{ total: number; changed: number }> {
+    const force = opts.force === true;
     const wanted = new Set(paths);
     const targets = files.filter(
       (f) => wanted.has(f.path) && f.cleaned && !isNameLocked(f),
@@ -201,7 +235,10 @@ function createFilesStore() {
       if (!cleaned) return f;
       // Le fichier a pu passer en "encoding"/"done" pendant l'attente
       if (isNameLocked(f)) return f;
-      const next = { ...f, cleaned };
+      // Nom édité à la main : on garde `cleaned` à jour (pour une régénération ultérieure) mais pas le nom.
+      if (f.output_name_edited === true && !force) return { ...f, cleaned };
+      const { output_name_edited: _e, ...rest } = f;   // recalculé : plus « édité à la main »
+      const next = { ...rest, cleaned };
       const name = _nameFor(next);
       if (name !== f.output_name) changed++;
       return { ...next, output_name: name };
@@ -210,137 +247,405 @@ function createFilesStore() {
     return { total: results.size, changed };
   }
 
+  // ─── Détection distante (verdicts de la base de métadonnées) ──────────────
+  // Le réseau n'est JAMAIS sur le chemin d'analyse : `lookup_kinds` rend la main tout de suite, les
+  // verdicts arrivent par événements (`kind-lookup-result`) et sont rangés sur `AppFile.remote_kind`.
+  // Toute la décision (type, animation) reste dans `resolveDetection` ; la logique de données est dans
+  // `remoteLookup.ts` (pur, testé). Ici : état transitoire en mémoire, minuterie, journal, abonnements.
+
+  /** Fichiers dont la recherche est partie et n'a pas encore de réponse (mémoire seulement, jamais persisté). */
+  const lookupPending = new Set<string>();
+  /** Version réactive de `lookupPending` (l'Inspector affiche « recherche en cours »). */
+  let pendingVersion = $state(0);
+  const _bumpPending = () => { pendingVersion++; };
+  /** Chemin représentant d'une recherche → tous les fichiers qu'elle couvre (dédoublonnage côté front). */
+  const lookupGroups = new Map<string, string[]>();
+  const lookupTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** Détection activée ? Aucun réglage côté TS avant la page Paramètres (lot 5) : le Rust répond `disabled` sinon. */
+  let detectionEnabled: () => boolean = () => true;
+
+  function setDetectionEnabledProbe(fn: () => boolean) {
+    detectionEnabled = fn;
+  }
+
+  /** Fichiers dont une ACTUALISATION manuelle est en cours (réactif : l'Inspector / le menu grisent leur bouton). */
+  let refreshing = $state.raw<ReadonlySet<string>>(new Set());
+
+  function _setRefreshing(paths: readonly string[], on: boolean) {
+    if (paths.length === 0) return;
+    const next = new Set(refreshing);
+    for (const p of paths) {
+      if (on) next.add(p);
+      else next.delete(p);
+    }
+    if (next.size !== refreshing.size) refreshing = next;
+  }
+
+  /** Une recherche distante (lot ou actualisation) est-elle en vol pour ce fichier ? Réactif. */
+  function isKindPending(path: string): boolean {
+    void pendingVersion;
+    return lookupPending.has(path);
+  }
+
+  /** Une actualisation manuelle est-elle en cours pour ce fichier ? */
+  function isKindRefreshing(path: string): boolean {
+    return refreshing.has(path);
+  }
+
+  /** Titre / année envoyés pour le fichier représentant d'une recherche (jamais le chemin). */
+  function _queryOf(path: string): { title: string; year: number | null } | null {
+    const f = files.find((x) => x.path === path);
+    const title = f ? lookupTitleOf(f) : null;
+    if (!f || !title) return null;
+    const m = /\d{4}/.exec(f.cleaned?.year ?? "");
+    return { title, year: m ? Number(m[0]) : null };
+  }
+
+  /** Une ligne d'historique par titre distinct parmi `paths` (représentants ou fichiers d'un lot sans réponse). */
+  function _recordHistory(paths: readonly string[], command: HistoryCommand, build: (base: Pick<NewHistoryEntry, "command" | "title" | "year" | "files">) => NewHistoryEntry | null) {
+    const seen = new Set<string>();
+    const rows: NewHistoryEntry[] = [];
+    for (const p of paths) {
+      const q = _queryOf(p);
+      if (!q) continue;
+      const key = `${q.title.toLowerCase()}|${q.year ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const row = build({ command, title: q.title, year: q.year, files: lookupGroups.get(p)?.length ?? 1 });
+      if (row) rows.push(row);
+    }
+    detectionHistory.record(rows);
+  }
+
+  function _resetKindLookup() {
+    if (refreshing.size > 0) refreshing = new Set();
+    lookupPending.clear();
+    _bumpPending();
+    lookupGroups.clear();
+    lookupTimers.forEach((t) => clearTimeout(t));
+    lookupTimers.clear();
+  }
+
+  /** Range un résultat sur `targets` ; journalise chaque fichier dont la détection a visiblement changé. */
+  function _applyLookup(targets: Set<string>, lookup: KindLookup) {
+    const r = applyKindLookup(files, targets, lookup, { autoPresetFor, nameFor: _nameFor });
+    if (r.files !== files) files = r.files;
+    for (const c of r.changes) _log(describeChange(c), "info");
+  }
+
+  /** Lot sans réponse (délai, erreur de commande) : les fichiers encore en attente passent « injoignables ». */
+  function _expireLookup(epoch: number, paths: string[], reason = "Aucune réponse dans le délai imparti (60 s)") {
+    if (epoch !== analysisEpoch) return;
+    const left = paths.filter((p) => lookupPending.has(p));
+    if (left.length === 0) return;
+    _recordHistory(left, refreshing.has(left[0]) ? "refresh" : "lookup", (base) => errorEntry(base, reason));
+    left.forEach((p) => lookupPending.delete(p));
+    _bumpPending();
+    _setRefreshing(left, false);
+    _applyLookup(new Set(left), { state: "unreachable", remote: null });
+    _log(`Détection distante : ${left.length} fichier${left.length > 1 ? "s" : ""} sans réponse — heuristique conservée`, "warn");
+  }
+
+  /**
+   * Lance la recherche distante des fichiers prêts sans verdict (une seule commande, non bloquante).
+   * Appelée après l'ajout d'un lot et à la reprise de session. Sans effet si rien à chercher.
+   */
+  async function _startKindLookup() {
+    if (!detectionEnabled()) return;
+    await _dispatchLookup(buildLookupPlan(files, lookupPending), "lookup_kinds");
+  }
+
+  /**
+   * Envoie un plan au Rust (`lookup_kinds` : lot normal, cache d'abord ; `refresh_kind` : actualisation, réseau d'abord)
+   * et arme la minuterie de secours. Retourne le message d'erreur si la commande a échoué, sinon `null`.
+   */
+  async function _dispatchLookup(plan: LookupPlan, command: "lookup_kinds" | "refresh_kind", force = false): Promise<string | null> {
+    if (plan.queries.length === 0) return null;
+
+    const epoch = analysisEpoch;
+    const sent: string[] = [];
+    for (const [rep, members] of plan.groups) {
+      lookupGroups.set(rep, members);
+      for (const p of members) {
+        lookupPending.add(p);
+        sent.push(p);
+      }
+    }
+    _bumpPending();
+    if (command === "refresh_kind") _setRefreshing(sent, true);
+    // Ceinture et bretelles : le Rust a son budget (60 s) ; si `kind-lookup-done` ne vient jamais, on bascule.
+    const timer = setTimeout(() => {
+      lookupTimers.delete(timer);
+      _expireLookup(epoch, sent);
+    }, LOOKUP_FRONT_TIMEOUT_MS);
+    lookupTimers.add(timer);
+
+    try {
+      await invoke(command, force && command === "refresh_kind" ? { queries: plan.queries, epoch, force: true } : { queries: plan.queries, epoch });
+      return null;
+    } catch (e) {
+      clearTimeout(timer);
+      lookupTimers.delete(timer);
+      _log(`Détection distante indisponible — ${e}`, "warn");
+      _expireLookup(epoch, sent, String(e));
+      return String(e);
+    }
+  }
+
+  /**
+   * « Actualiser les métadonnées » : relance la recherche distante de ces fichiers en ignorant le cache.
+   * Non bloquant : le verdict arrive par `kind-lookup-result` comme pour une recherche normale. Un fichier déjà
+   * classé garde son verdict si la base ne répond pas. `sent` = nombre de fichiers dont la recherche est partie.
+   */
+  async function refreshKinds(paths: string[], opts?: { force?: boolean }): Promise<{ sent: number; error: string | null }> {
+    // `force` : détection demandée à la main sur ces fichiers seulement, même interrupteur coupé (le Rust exige alors une clé).
+    if (!detectionEnabled() && !opts?.force) return { sent: 0, error: "La détection distante est désactivée (Paramètres › Détection)." };
+    const wanted = new Set(paths);
+    if (!files.some((f) => wanted.has(f.path))) return { sent: 0, error: "Fichier introuvable dans la liste." };
+    const plan = buildRefreshPlan(files, wanted, lookupPending);
+    if (plan.queries.length === 0) {
+      const busy = paths.some((p) => lookupPending.has(p));
+      return {
+        sent: 0,
+        error: busy
+          ? "Actualisation déjà en cours pour ce fichier."
+          : "Aucun fichier actualisable (en file, en cours, terminé, ou titre introuvable).",
+      };
+    }
+    const count = [...plan.groups.values()].reduce((n, m) => n + m.length, 0);
+    const error = await _dispatchLookup(plan, "refresh_kind", opts?.force === true);
+    return { sent: error ? 0 : count, error };
+  }
+
+  interface KindLookupEventPayload { epoch: number; paths: string[]; lookup: KindLookup }
+  interface LookupSummaryPayload { epoch: number; files: number; resolved: number; unreachable: number; from_cache: number; cancelled: boolean }
+
+  function _onKindLookupResult(ev: KindLookupEventPayload) {
+    // Époque révolue (liste vidée / analyse annulée) ou charge utile mal formée : ignoré.
+    if (!ev || ev.epoch !== analysisEpoch || !Array.isArray(ev.paths) || !isKindLookup(ev.lookup)) return;
+    const outcome = describeLookup(ev.lookup);
+    if (outcome) _recordHistory(ev.paths, ev.paths.some((p) => refreshing.has(p)) ? "refresh" : "lookup", (base) => ({ ...base, ...outcome }));
+    const targets = new Set<string>();
+    for (const rep of ev.paths) {
+      for (const p of lookupGroups.get(rep) ?? [rep]) targets.add(p);
+      lookupGroups.delete(rep);
+    }
+    targets.forEach((p) => lookupPending.delete(p));
+    _bumpPending();
+    _setRefreshing([...targets], false);
+    _applyLookup(targets, ev.lookup);
+  }
+
+  function _onKindLookupDone(s: LookupSummaryPayload) {
+    if (!s || s.epoch !== analysisEpoch || s.cancelled) return;
+    // Détection désactivée (ou lot vide) : rien n'a été résolu ni perdu, aucune ligne de journal.
+    if (s.resolved + s.unreachable === 0) return;
+    const cache = s.from_cache > 0 ? ` (dont ${s.from_cache} en cache)` : "";
+    const down = s.unreachable > 0 ? `, ${s.unreachable} injoignable${s.unreachable > 1 ? "s" : ""}` : "";
+    _log(`Détection distante : ${s.resolved} titre${s.resolved > 1 ? "s" : ""} résolu${s.resolved > 1 ? "s" : ""}${cache}${down}`, s.unreachable > 0 ? "warn" : "info");
+  }
+
+  /** Abonnement aux événements du Rust ; retourne la fonction de désabonnement. À appeler une fois au démarrage. */
+  async function listenKindLookup(): Promise<() => void> {
+    const u1 = await listen<KindLookupEventPayload>("kind-lookup-result", (e) => _onKindLookupResult(e.payload));
+    const u2 = await listen<LookupSummaryPayload>("kind-lookup-done", (e) => _onKindLookupDone(e.payload));
+    const all: UnlistenFn[] = [u1, u2];
+    return () => all.forEach((u) => u());
+  }
+
   // ─── Ajout de fichiers ────────────────────────────────────────────────────
 
   const MAX_CONCURRENT_ANALYSIS = analysisConcurrency();
+
+  // ─── Analyse par lot ──────────────────────────────────────────────────────
+  // Les fichiers ajoutés ne sont PAS insérés dans la liste au fil de l'eau : leurs analyses
+  // s'accumulent en mémoire, et le lot entier est ajouté d'un seul coup quand tout est prêt.
+  // Avant, chaque résultat réécrivait `files` (donc re-tri, re-filtre, titres, langues…) :
+  // sur un gros lot, le tableau bougeait en permanence et l'interface saccadait.
+  // Pendant l'analyse, le tableau affiche une animation (cf. `analysis`, exposé plus bas).
+  let analysisTotal = $state(0);
+  let analysisDone  = $state(0);
+  // Chemins en cours d'analyse (anti-doublon si on dépose deux fois les mêmes fichiers).
+  const analysisPaths = new Set<string>();
+  // Incrémenté quand la liste est vidée : les lots en cours sont alors abandonnés.
+  let analysisEpoch = 0;
+
+  type AnalysisOutcome =
+    | { ok: true; analysis: FileAnalysis; cleaned: CleanedName }
+    | { ok: false };
+
+  /** Construit la ligne « prête » d'un fichier analysé (nom de sortie, préréglage auto, HDR…). */
+  function _buildAnalysedFile(path: string, analysis: FileAnalysis, cleaned: CleanedName): AppFile {
+    // Si cleaned.hdr est vide (nom de fichier sans tag HDR) mais analysis.hdr_format
+    // est rempli (vraies métadonnées ffprobe), on utilise la valeur ffprobe.
+    const hdrTag = analysis.hdr_format || cleaned.hdr || "";
+    const cleanedWithHdr = { ...cleaned, hdr: hdrTag };
+
+    // Règles automatiques : préréglage attribué d'après la source (résolution, codec).
+    // Le type de contenu (film / série / animé) fait aussi partie des critères : il vient
+    // de l'analyse + du nom nettoyé.
+    const contentKind = detectProfileKey({
+      audio_langs:   analysis.audio_langs,
+      filename:      analysis.filename,
+      path,
+      duration_secs: analysis.duration_secs,
+      cleaned:       cleanedWithHdr,
+      format_tags:   analysis.format_tags,
+    });
+    const autoPresetId = prefs.autoPresetFor(analysis.streams, contentKind);
+    // Pas de `hdrFormat` ici (le HDR vient de `cleanedWithHdr`) et les langues cochées
+    // sont les globales (aucune sélection par fichier à ce stade).
+    const outName = computeFileOutputName(prefs, {
+      cleaned:         cleanedWithHdr,
+      streams:         analysis.streams,
+      presetId:        autoPresetId ?? undefined,
+      selAudio:        getSelAudio(),
+      selSubs:         getSelSubs(),
+      audioOverrides:  audioOverrides[path],
+      subOverrides:    subOverrides[path],
+      regionOverrides: regionOverrides[path],
+    });
+
+    return {
+      ...analysis,
+      path,
+      status: "ready",
+      output_name: outName,
+      output_ext: ".mkv",
+      cleaned: cleanedWithHdr,
+      sub_extract_status: "none",
+      hdr_format:      hdrTag,
+      color_primaries: analysis.color_primaries,
+      color_transfer:  analysis.color_transfer,
+      color_space:     analysis.color_space,
+      external_subs: [],
+      ...(autoPresetId ? { preset_id: autoPresetId, preset_auto: true } : {}),
+    };
+  }
+
+  /** Ligne affichée pour un fichier dont l'analyse a échoué. */
+  function _buildFailedFile(path: string): AppFile {
+    return {
+      path,
+      filename: baseName(path),
+      size_mb: 0,
+      duration_secs: 0,
+      fps: 25,
+      audio_langs: [],
+      sub_langs: [],
+      streams: [],
+      status: "error",
+      output_name: baseName(path).replace(/\.[^.]+$/, ""),
+      output_ext: ".mkv",
+      sub_extract_status: "none",
+      external_subs: [],
+    };
+  }
+
+  /** Abandonne toutes les analyses en cours : le lot n'est pas ajouté, aucun nouvel ffprobe n'est lancé. */
+  function _abortAnalysis() {
+    analysisEpoch++;
+    analysisPaths.clear();
+    analysisTotal = 0;
+    analysisDone  = 0;
+    _resetKindLookup();
+  }
+
+  /** Annule l'analyse en cours (bouton « Annuler » du tableau). Les fichiers du lot ne sont pas ajoutés. */
+  function cancelAnalysis() {
+    if (analysisTotal === 0) return;
+    const left = analysisTotal - analysisDone;
+    _abortAnalysis();
+    _log(`Analyse annulée (${left} fichier${left > 1 ? "s" : ""} non analysé${left > 1 ? "s" : ""}) — aucun fichier du lot ajouté`, "warn");
+    void _startKindLookup();   // les recherches en vol de l'époque précédente sont abandonnées : on relance celles des fichiers déjà listés
+  }
 
   async function addFiles(paths: string[]) {
     const ignored = paths.filter((p) => !/\.(mp4|mkv|avi|mov|flv)$/i.test(p));
     ignored.forEach((p) => {
       _log(`Ignoré : ${baseName(p)} (format non supporté)`, "warn");
     });
-    const valid = paths.filter(
-      (p) =>
-        /\.(mp4|mkv|avi|mov|flv)$/i.test(p) && !files.find((f) => f.path === p),
-    );
+    const known = new Set(files.map((f) => f.path));
+    const valid = [
+      ...new Set(
+        paths.filter(
+          (p) => /\.(mp4|mkv|avi|mov|flv)$/i.test(p) && !known.has(p) && !analysisPaths.has(p),
+        ),
+      ),
+    ];
     if (valid.length === 0) return;
     if (valid.length === 1)
       _log(`Ajout : ${baseName(valid[0])}`, "info");
     else
       _log(`Ajout de ${valid.length} fichiers…`, "info");
 
-    // Ajouter tous les placeholders d'un coup
-    for (const path of valid) {
-      const placeholder: AppFile = {
-        path,
-        filename: baseName(path),
-        size_mb: 0,
-        duration_secs: 0,
-        fps: 25,
-        audio_langs: [],
-        sub_langs: [],
-        streams: [],
-        status: "analysing",
-        output_name: baseName(path).replace(/\.[^.]+$/, ""),
-        output_ext: ".mkv",
-        sub_extract_status: "none",
-        external_subs: [],
-      };
-      files = [...files, placeholder];
-    }
+    const epoch = analysisEpoch;
+    valid.forEach((p) => analysisPaths.add(p));
+    analysisTotal += valid.length;
+
+    const outcomes = new Map<string, AnalysisOutcome>();
 
     // Analyser tous les fichiers, avec au plus MAX_CONCURRENT_ANALYSIS
     // analyses ffprobe en vol simultanément (voir runWithConcurrency).
+    // Aucune écriture dans `files` ici : on ne fait que remplir `outcomes`.
     await runWithConcurrency(valid, MAX_CONCURRENT_ANALYSIS, async (path) => {
-        const name = baseName(path);
-        try {
-          const analysis = await invoke<FileAnalysis>("analyze_file", { path });
-          const idx = files.findIndex((f) => f.path === path);
-          if (idx < 0) return;
+      // Analyse annulée (ou liste vidée) : on ne lance plus de nouveau ffprobe pour ce lot.
+      if (epoch !== analysisEpoch) return;
+      const name = baseName(path);
+      try {
+        const analysis = await invoke<FileAnalysis>("analyze_file", { path });
+        const cleaned = await invoke<CleanedName>("clean_filename", {
+          raw: analysis.filename,
+          audioLangs: analysis.audio_langs,
+          subLangs: analysis.sub_langs,
+        });
+        outcomes.set(path, { ok: true, analysis, cleaned });
 
-          const cleaned = await invoke<CleanedName>("clean_filename", {
-            raw: analysis.filename,
-            audioLangs: analysis.audio_langs,
-            subLangs: analysis.sub_langs,
-          });
-
-          // Si cleaned.hdr est vide (nom de fichier sans tag HDR) mais analysis.hdr_format
-          // est rempli (vraies métadonnées ffprobe), on utilise la valeur ffprobe.
-          const hdrTag = analysis.hdr_format || cleaned.hdr || "";
-          const cleanedWithHdr = { ...cleaned, hdr: hdrTag };
-
-          // Règles automatiques : préréglage attribué d'après la source (résolution, codec).
-          // Jamais appliqué si le fichier en a déjà un (choix manuel / session restaurée).
-          // Le type de contenu (film / série / animé) fait aussi partie des critères : il vient
-          // de l'analyse + du nom nettoyé, ou de la correction manuelle déjà posée sur le fichier.
-          const contentKind = detectProfileKey({
-            audio_langs:           analysis.audio_langs,
-            filename:              analysis.filename,
-            path:                  files[idx].path,
-            duration_secs:         analysis.duration_secs,
-            cleaned:               cleanedWithHdr,
-            content_kind_override: files[idx].content_kind_override,
-            animation_override:    files[idx].animation_override,
-          });
-          const autoPresetId = files[idx].preset_id ? null : prefs.autoPresetFor(analysis.streams, contentKind);
-          // Comme avant : pas de `hdrFormat` ici (le HDR vient de `cleanedWithHdr`) et les
-          // langues cochées sont les globales (aucune sélection par fichier à ce stade).
-          const outName = computeFileOutputName(prefs, {
-            cleaned:         cleanedWithHdr,
-            streams:         analysis.streams,
-            presetId:        autoPresetId ?? files[idx].preset_id,
-            selAudio:        getSelAudio(),
-            selSubs:         getSelSubs(),
-            audioOverrides:  audioOverrides[path],
-            subOverrides:    subOverrides[path],
-            regionOverrides: regionOverrides[path],
-          });
-
-          const updated: AppFile = {
-            ...files[idx],
-            ...analysis,
-            status: "ready",
-            output_name: outName,
-            output_ext: ".mkv",
-            cleaned: cleanedWithHdr,
-            sub_extract_status: "none",
-            hdr_format:      hdrTag,
-            color_primaries: analysis.color_primaries,
-            color_transfer:  analysis.color_transfer,
-            color_space:     analysis.color_space,
-            // Préserver les external_subs déjà associées (si l'utilisateur les
-            // a ajoutées pendant l'analyse, ce qui est rare mais possible)
-            external_subs: files[idx].external_subs ?? [],
-            ...(autoPresetId ? { preset_id: autoPresetId, preset_auto: true } : {}),
-          };
-          files = files.map((f, i) => (i === idx ? updated : f));
-
-          const mergedAudio = sortedLangs([...new Set([...audioLangs, ...analysis.audio_langs])], prefs.langOrder);
-          const mergedSubs  = sortedLangs([...new Set([...subLangs,   ...analysis.sub_langs])],   prefs.langOrder);
-          audioLangs = new Set(mergedAudio);
-          subLangs   = new Set(mergedSubs);
-
-          const dur   = formatDuration(analysis.duration_secs);
-          const size  = formatMb(analysis.size_mb);
-          const audio = analysis.audio_langs.map((l) => l.toUpperCase()).join("+") || "—";
-          const subs  = analysis.sub_langs.map((l) => l.toUpperCase()).join("+") || "aucun";
+        const dur   = formatDuration(analysis.duration_secs);
+        const size  = formatMb(analysis.size_mb);
+        const audio = analysis.audio_langs.map((l) => l.toUpperCase()).join("+") || "—";
+        const subs  = analysis.sub_langs.map((l) => l.toUpperCase()).join("+") || "aucun";
+        _log(
+          `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
+          "info",
+        );
+        const audioMatch = analysis.audio_langs.some((l) => getSelAudio().has(l));
+        if (!audioMatch)
           _log(
-            `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
-            "info",
+            `  ⚠ Aucune piste audio sélectionnée présente dans ${name} — toutes les pistes seront conservées`,
+            "warn",
           );
-          const audioMatch = analysis.audio_langs.some((l) => getSelAudio().has(l));
-          if (!audioMatch)
-            _log(
-              `  ⚠ Aucune piste audio sélectionnée présente dans ${name} — toutes les pistes seront conservées`,
-              "warn",
-            );
-        } catch (e) {
-          const idx = files.findIndex((f) => f.path === path);
-          if (idx >= 0)
-            files = files.map((f, i) => (i === idx ? { ...f, status: "error" } : f));
-          _log(`Erreur analyse : ${name} — ${e}`, "error");
-        }
+      } catch (e) {
+        outcomes.set(path, { ok: false });
+        _log(`Erreur analyse : ${name} — ${e}`, "error");
+      } finally {
+        if (epoch === analysisEpoch) analysisDone++;
+      }
     });
+
+    // La liste a été vidée pendant l'analyse : ce lot n'a plus de raison d'être ajouté.
+    if (epoch !== analysisEpoch) return;
+
+    // Ajout du lot en une seule écriture, dans l'ordre demandé (pas dans l'ordre d'arrivée).
+    const present = new Set(files.map((f) => f.path));
+    const added: AppFile[] = [];
+    for (const path of valid) {
+      if (present.has(path)) continue;
+      const out = outcomes.get(path);
+      if (!out) continue;
+      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path));
+    }
+
+    valid.forEach((p) => analysisPaths.delete(p));
+    files = [...files, ...added];
+    rebuildLangs();
+    // Verdicts de la base : en arrière-plan, l'analyse n'attend jamais le réseau.
+    void _startKindLookup();
+    // Plus aucun lot en cours : on remet les compteurs à zéro (l'animation disparaît).
+    if (analysisPaths.size === 0) {
+      analysisTotal = 0;
+      analysisDone  = 0;
+    }
   }
 
   // ─── Suppression ─────────────────────────────────────────────────────────
@@ -354,6 +659,36 @@ function createFilesStore() {
     selectedForEncoding   = without(selectedForEncoding, path);
     selectedForState      = without(selectedForState, path);
     rebuildLangs();
+  }
+
+  /**
+   * Retire plusieurs fichiers en un seul passage (O(n)) : une seule écriture par état réactif,
+   * un seul recalcul des langues et un seul message de log. Appeler `removeFile` en boucle
+   * est quadratique et fige l'interface dès quelques centaines de fichiers.
+   */
+  function removeFiles(paths: string[]) {
+    if (paths.length === 0) return;
+    const gone = new Set(paths);
+    const before = files.length;
+    files = files.filter((f) => !gone.has(f.path));
+    const removed = before - files.length;
+    if (removed === 0) return;
+
+    const prune = (set: Set<string>) => {
+      if (set.size === 0) return set;
+      let hit = false;
+      for (const p of set) if (gone.has(p)) { hit = true; break; }
+      if (!hit) return set;
+      const next = new Set<string>();
+      for (const p of set) if (!gone.has(p)) next.add(p);
+      return next;
+    };
+    selectedForExtraction = prune(selectedForExtraction);
+    selectedForEncoding   = prune(selectedForEncoding);
+    selectedForState      = prune(selectedForState);
+
+    rebuildLangs();
+    _log(removed === 1 ? "Retiré : 1 fichier" : `Retirés : ${removed} fichiers`, "info");
   }
 
   // ─── Sélection de langues globales ───────────────────────────────────────
@@ -543,7 +878,7 @@ function createFilesStore() {
   /**
    * Remplace les corrections de pistes d'un fichier (ordre, titres, drapeaux).
    * Une valeur vide (rien de corrigé) retire l'entrée : le fichier retombe sur les règles auto.
-   * N'affecte pas le nom de sortie : pas de `refreshOutputNames`.
+   * Le nom de sortie est recalculé (une piste décochée n'y figure plus) ; un nom édité à la main est conservé.
    */
   function setFileTrackEdits(filePath: string, edits: FileTrackEdits) {
     if (isEmptyTrackEdits(edits)) {
@@ -553,12 +888,14 @@ function createFilesStore() {
     trackEdits = { ...trackEdits, [filePath]: cloneTrackEdits(edits) };
     const name = files.find((f) => f.path === filePath)?.filename ?? filePath;
     _log(`Pistes corrigées à la main sur ${name}`, "info");
+    refreshOutputNames();
   }
 
   function clearFileTrackEdits(filePath: string) {
     if (!(filePath in trackEdits)) return;
     const { [filePath]: _removed, ...rest } = trackEdits;
     trackEdits = rest;
+    refreshOutputNames();
   }
 
   // ─── Chapitres édités (fenêtre « Chapitres » de la fiche fichier) ─────────
@@ -701,7 +1038,9 @@ function createFilesStore() {
   function renameFile(path: string, newName: string) {
     const f = files.find((f) => f.path === path);
     if (f) _log(`Renommé : ${f.output_name} → ${newName}`, "info");
-    files = mapFile(files, path, (f) => ({ ...f, output_name: newName }));
+    // Nom validé à la main : un verdict distant tardif ne le recalcule plus (valider le même nom n'est pas une édition).
+    files = mapFile(files, path, (f) =>
+      ({ ...f, output_name: newName, ...(newName !== f.output_name || f.output_name_edited ? { output_name_edited: true } : {}) }));
   }
 
   // ─── Réordonnancement manuel (drag & drop des lignes) ──────────────────────
@@ -870,7 +1209,13 @@ function createFilesStore() {
     );
     const keep = new Set(usable.map((f) => f.path));
 
-    files               = [...files, ...usable];
+    // Une base injoignable lors de la session précédente est réessayée au nouveau démarrage.
+    const restored = usable.map((f): AppFile => {
+      if (f.remote_state !== "unreachable") return f;
+      const { remote_state: _s, ...rest } = f;
+      return rest;
+    });
+    files               = [...files, ...restored];
     selAudioOverride    = data.selAudioOverride ? new Set(data.selAudioOverride) : null;
     selSubsOverride     = data.selSubsOverride  ? new Set(data.selSubsOverride)  : null;
     // Nettoyage des overrides orphelins (fichiers disparus)
@@ -889,6 +1234,7 @@ function createFilesStore() {
       _log(`${missing} fichier(s) introuvable(s) sur le disque — retiré(s) de la liste`, "warn");
 
     if (interrupted.length > 0) void addFiles(interrupted.map((f) => f.path));
+    if (usable.length > 0) void _startKindLookup();
 
     return { restored: usable.length, missing };
   }
@@ -896,6 +1242,7 @@ function createFilesStore() {
   // ─── Reset ────────────────────────────────────────────────────────────────
 
   function _resetState() {
+    _abortAnalysis();
     files                 = [];
     audioLangs            = new Set();
     subLangs              = new Set();
@@ -969,6 +1316,8 @@ function createFilesStore() {
   return {
     get files()      { return files; },
     set files(v)     { files = v; },  // accès écriture pour encoding.store
+    /** Analyse en cours : le lot n'apparaît dans la liste qu'une fois entièrement analysé. */
+    get analysis()   { return { active: analysisTotal > 0, done: analysisDone, total: analysisTotal }; },
     get audioLangs() { return audioLangs; },
     get subLangs()   { return subLangs; },
     get selAudio()   { return getSelAudio(); },
@@ -994,7 +1343,9 @@ function createFilesStore() {
     startAutoSave,
     flushSession,
     addFiles,
+    cancelAnalysis,
     removeFile,
+    removeFiles,
     clearAll,
     clearSession,
     takeSnapshot,
@@ -1029,6 +1380,11 @@ function createFilesStore() {
     applyCorrectionsToSimilar,
     setGlobalCodecOverride,
     renameFile,
+    listenKindLookup,
+    refreshKinds,
+    isKindRefreshing,
+    isKindPending,
+    setDetectionEnabledProbe,
     reorderFiles,
     setFileOrder,
     setExtractSelectionMode,

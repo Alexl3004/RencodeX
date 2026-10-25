@@ -1,0 +1,57 @@
+/**
+ * Verdict de la base de métadonnées (phase 2) : constantes et garde de type, sans logique de décision.
+ *
+ * Les listes ci-dessous sont comparées à `shared/remote_kind_contract.json`, lu aussi par
+ * `src-tauri/tests/tests_remote_kind_contract.rs` : ajouter une valeur d'un seul côté fait échouer
+ * les deux suites. Aucune dépendance Svelte / Tauri.
+ */
+import type {
+  DetectionSource, LookupState, RemoteConfidence, RemoteKindResult, RemoteMediaType, KindLookup,
+} from "../types";
+
+export const DETECTION_SOURCES: readonly DetectionSource[] = ["override", "remote", "heuristic"];
+export const LOOKUP_STATES: readonly LookupState[] = ["disabled", "pending", "resolved", "unreachable"];
+export const REMOTE_CONFIDENCES: readonly RemoteConfidence[] = ["exact", "close", "ambiguous", "none"];
+export const REMOTE_MEDIA_TYPES: readonly RemoteMediaType[] = ["movie", "tv"];
+
+/** Clés EXACTES d'un `RemoteKindResult` (ordre = ordre de `models.rs`). */
+export const REMOTE_KIND_KEYS = [
+  "provider", "provider_id", "media_type", "title", "year", "is_animation", "original_language",
+  "origin_country", "confidence", "from_cache", "fetched_at", "stale",
+] as const;
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const orNull = (v: unknown, ok: (x: unknown) => boolean): boolean => v === null || ok(v);
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+const oneOf = (list: readonly string[]) => (v: unknown): boolean => isStr(v) && list.includes(v);
+
+/**
+ * Valide un objet reçu du backend (événement, session reprise). Strict : clés exactes, types exacts.
+ * Un verdict invalide doit être ignoré (heuristique conservée) plutôt que corrompre un fichier.
+ */
+export function isRemoteKindResult(v: unknown): v is RemoteKindResult {
+  if (!isObj(v)) return false;
+  const keys = Object.keys(v);
+  if (keys.length !== REMOTE_KIND_KEYS.length || !REMOTE_KIND_KEYS.every((k) => k in v)) return false;
+  return (
+    isStr(v.provider) &&
+    orNull(v.provider_id, isNum) &&
+    orNull(v.media_type, oneOf(REMOTE_MEDIA_TYPES)) &&
+    isStr(v.title) &&
+    orNull(v.year, isNum) &&
+    isBool(v.is_animation) &&
+    orNull(v.original_language, isStr) &&
+    Array.isArray(v.origin_country) && v.origin_country.every(isStr) &&
+    oneOf(REMOTE_CONFIDENCES)(v.confidence) &&
+    isBool(v.from_cache) &&
+    orNull(v.fetched_at, isStr) &&
+    isBool(v.stale)
+  );
+}
+
+export function isKindLookup(v: unknown): v is KindLookup {
+  if (!isObj(v) || Object.keys(v).length !== 2) return false;
+  return oneOf(LOOKUP_STATES)(v.state) && (v.remote === null || isRemoteKindResult(v.remote));
+}

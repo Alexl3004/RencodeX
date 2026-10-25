@@ -133,6 +133,28 @@ describe("largeur (globale, persistée)", () => {
   });
 });
 
+describe("showVerification", () => {
+  it("cible UN fichier (sélection réduite) et ouvre l'onglet Vérification", () => {
+    filesStore.setEncodeSelection(["a", "b"]);
+    inspector.setActiveTab("pistes");
+    inspector.showVerification("c");
+    expect(inspector.targets).toEqual(["c"]);
+    expect(inspector.activeTab).toBe("verification");
+  });
+  it("chemin inconnu : ignoré", () => {
+    inspector.setActiveTab("pistes");
+    inspector.showVerification("zzz");
+    expect(inspector.activeTab).toBe("pistes");
+  });
+  it("fin de fichier : l'onglet Vérification n'est jamais déplacé vers Infos", () => {
+    inspector.setActiveTab("verification");
+    inspector.setFocusedPath("a");
+    filesStore.files = filesStore.files.map((f) => (f.path === "a" ? { ...f, status: "done" } : f));
+    expect(inspector.onFileFinished("a", null)).toEqual({ open: false, reason: "other-tab" });
+    expect(inspector.activeTab).toBe("verification");
+  });
+});
+
 describe("showTracks (lot B1)", () => {
   it("bascule sur l'onglet Pistes et pose le filtre de piste", () => {
     inspector.setActiveTab("infos");

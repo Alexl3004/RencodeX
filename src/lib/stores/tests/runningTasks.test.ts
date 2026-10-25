@@ -39,6 +39,12 @@ describe("runningTasks", () => {
     expect(t[0].percent).toBe(100);
   });
 
+  it("suit l'avancement d'un lot en cours d'analyse (fichiers pas encore dans la liste)", () => {
+    const t = runningTasks({ ...base, files: [], analysis: { done: 3, total: 10 } });
+    expect(t).toHaveLength(1);
+    expect(t[0]).toMatchObject({ kind: "analyse", detail: "7 fichiers restants", percent: 30 });
+  });
+
   it("empile analyse, encodage et extraction dans cet ordre", () => {
     const t = runningTasks({
       ...base, files: [{ status: "analysing" }], encoding: true, extracting: true, extractPaused: true,

@@ -1,28 +1,39 @@
 /**
- * Détection du type de contenu (animé / série / film) par score d'indices.
+ * Indices d'heuristique du type de contenu (animé / série / film) et de l'animation, par score.
  *
- * Source unique de vérité : utilisée par le nommage (`isAnimeFile`) et par le choix de la
- * piste audio par défaut (`detectAudioContentKind`). Le backend Rust reçoit le résultat
- * dans `job.media_kind` : il ne redétecte rien.
+ * Ce module ne DÉCIDE plus rien : il fournit les scores (`scoreAnime`, `scoreAnimation`) à
+ * `resolveDetection` (resolveDetection.ts), seul endroit qui les appelle et qui les combine avec
+ * la correction manuelle et le verdict de la base distante. `detectContentKind`, `isAnimeContent` et
+ * `isAnimationContent` sont des enveloppes minces définies là-bas.
  *
  * Aucun indice n'est décisif à lui seul : chacun ajoute ou retire des points, et le fichier
  * est classé « animé » à partir de `ANIME_THRESHOLD`. Sans les champs facultatifs
  * (`filename`, `duration_secs`), seule la langue des pistes compte.
  */
-import type { MediaKind } from "../types";
+import type { LookupState, MediaKind, RemoteKindResult } from "../types";
+import { isJapaneseAnimationTitle, isKnownAnimationTitle } from "./animationTitles";
 
 export interface KindInput {
   /** Langues des pistes audio, dans l'ordre du fichier. */
   audio_langs: string[];
   filename?: string;
   duration_secs?: number;
-  cleaned?: { season_episode?: string } | undefined;
+  cleaned?: { season_episode?: string; title?: string; year?: string } | undefined;
+  /** Tags globaux du conteneur (ffprobe) : un « genre = Animation » est l'indice le plus fiable. */
+  format_tags?: Record<string, string> | undefined;
   /** Type forcé par l'utilisateur : prioritaire sur toute détection. */
   content_kind_override?: MediaKind | null;
   /** Chemin complet du fichier (les dossiers parents servent d'indice « animation »). */
   path?: string;
   /** Animation forcée par l'utilisateur (true = animation, false = prise de vue réelle). */
   animation_override?: boolean | null;
+  /**
+   * Verdict de la base de métadonnées (phase 2) : `AppFile.remote_kind`. Lu UNIQUEMENT par
+   * `resolveDetection` ; `AppFile` est donc directement un `KindInput` valide.
+   */
+  remote_kind?: RemoteKindResult | undefined;
+  /** `"unreachable"` : la base n'a pas répondu, le verdict éventuel est ignoré (heuristique). */
+  remote_state?: LookupState | undefined;
 }
 
 export const MEDIA_KIND_VALUES: readonly MediaKind[] = ["anime", "series", "movie"];
@@ -89,11 +100,6 @@ export function scoreAnime(file: KindInput): AnimeScore {
   return { score, reasons };
 }
 
-export function isAnimeContent(file: KindInput): boolean {
-  if (isMediaKind(file.content_kind_override)) return file.content_kind_override === "anime";
-  return scoreAnime(file).score >= ANIME_THRESHOLD;
-}
-
 /**
  * Détection automatique, SANS tenir compte d'une correction manuelle :
  * - score suffisant → animé (y compris un film d'animation) ;
@@ -104,12 +110,6 @@ export function detectContentKindAuto(file: KindInput): MediaKind {
   if (scoreAnime(file).score >= ANIME_THRESHOLD) return "anime";
   return file.cleaned?.season_episode ? "series" : "movie";
 }
-
-/** Type de contenu effectif : la correction manuelle de l'utilisateur, sinon la détection automatique. */
-export function detectContentKind(file: KindInput): MediaKind {
-  return isMediaKind(file.content_kind_override) ? file.content_kind_override : detectContentKindAuto(file);
-}
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Animation (hors animé japonais) : film d'animation / série d'animation
@@ -125,21 +125,27 @@ export function detectContentKind(file: KindInput): MediaKind {
 export const ANIMATION_THRESHOLD = 3;
 
 const WORD = String.raw`[^\p{L}\p{N}]`;
-/** Mot-clé dans le nom du fichier : « Animation », « animated », « cartoon », « dessin animé ». */
+/** Mot-clé dans le nom du fichier : « Animation », « animated », « cartoon », « dessin animé », « série animée »… */
 const ANIMATION_KEYWORD_RE = new RegExp(
-  `(?:^|${WORD})(animation|animated|cartoons?|dessins?${WORD}+anim[eé]s?)(?:$|${WORD})`,
+  `(?:^|${WORD})(animations?|animated|anim[eé]e?s?|cartoons?|toons?|dessins?${WORD}+anim[eé]s?)(?:$|${WORD})`,
   "iu",
 );
-/** Nom de dossier explicite : « Animation », « Films d'animation », « Séries animation », « Cartoons »… */
+/**
+ * Nom de dossier : le mot-clé suffit, où qu'il soit (« Animation Disney », « Films d'animation (1080p) »,
+ * « Séries TV animées »). Pas d'ancrage ^…$ : il rejetait la plupart des vrais noms de dossiers.
+ * « anime » seul n'en fait pas partie (animé japonais → `scoreAnime`).
+ */
 const ANIMATION_FOLDER_RE = new RegExp(
-  `^(?:animations?|animated|cartoons?|dessins?${WORD}*anim[eé]s?|(?:films?|s[eé]ries?)${WORD}*(?:d${WORD}*)?animations?)$`,
+  `(?:^|${WORD})(animations?|animated|anim[eé]e?s|cartoons?|dessins?${WORD}*anim[eé]s?)(?:$|${WORD})`,
   "iu",
 );
 /** Studios d'animation occidentaux : indice faible, insuffisant seul. */
 const ANIMATION_STUDIO_RE = new RegExp(
-  `(?:^|${WORD})(pixar|dreamworks|illumination|aardman|laika|blue${WORD}*sky|cartoon${WORD}*network|nickelodeon)(?:$|${WORD})`,
+  `(?:^|${WORD})(pixar|dreamworks|illumination|aardman|laika|blue${WORD}*sky|cartoon${WORD}*network|nickelodeon|walt${WORD}+disney${WORD}+animation|sony${WORD}+pictures${WORD}+animation|cartoon${WORD}*saloon|folimage|gobelins)(?:$|${WORD})`,
   "iu",
 );
+/** Mot « Movie » dans le nom : « Demon Slayer Movie », « Black Clover the Movie ». Jamais décisif seul (voir `scoreAnimation`). */
+const MOVIE_WORD_RE = new RegExp(`(?:^|${WORD})movie(?:$|${WORD})`, "iu");
 /** Année « 1999 » / « (2019) » dans un nom (hors « 1920x1080 », « 2160p »). */
 const YEAR_RE = /(?<!\d)(?:19|20)\d{2}(?![\dxX×pPiIkK])/;
 
@@ -174,13 +180,38 @@ export function scoreAnimation(file: KindInput): AnimationScore {
   if (ANIMATION_KEYWORD_RE.test(filename)) add(3, "mention « animation » dans le nom");
   if (ANIMATION_STUDIO_RE.test(filename)) add(2, "studio d'animation dans le nom");
 
-  return { score, reasons };
-}
+  // Tags du conteneur : « genre = Animation » (fiable) ; une simple mention dans la description l'est moins.
+  for (const [k, v] of Object.entries(file.format_tags ?? {})) {
+    if (!ANIMATION_KEYWORD_RE.test(v)) continue;
+    const key = k.toLowerCase();
+    if (key === "genre" || key === "genres" || key === "keywords" || key === "category") {
+      add(4, `tag « ${k} » : ${v.slice(0, 40)}`);
+      break;
+    }
+    if (key === "description" || key === "synopsis" || key === "comment") {
+      add(2, `tag « ${k} » mentionne l'animation`);
+      break;
+    }
+  }
 
-/** Animation effective : la correction manuelle, sinon le score. */
-export function isAnimationContent(file: KindInput): boolean {
-  if (typeof file.animation_override === "boolean") return file.animation_override;
-  return scoreAnimation(file).score >= ANIMATION_THRESHOLD;
+  // « … Movie » : film tiré d'une série. Le mot seul n'a aucune valeur (« Spider-Man Movie », « Random Movie
+  // 2024 » : prise de vue réelle) ; il ne compte qu'avec un indice « animé » indépendant (piste japonaise,
+  // groupe de fansub, mention anime / OVA, titre japonais de la liste). +2 : sous le seuil, il complète
+  // un autre indice d'animation, il ne décide pas seul.
+  if (MOVIE_WORD_RE.test(filename)) {
+    const jpTitle = !!file.cleaned?.title && isJapaneseAnimationTitle(file.cleaned.title, file.cleaned.year ?? "");
+    if (jpTitle || scoreAnime(file).score >= 2) add(2, "mention « Movie » avec indice animé");
+  }
+
+  // Titre connu (liste `animationTitles.ts`) : dans le titre nettoyé, ou dans un dossier parent
+  // (« Bluey/Season 1/… », « Le Roi Lion (1994)/… »).
+  const year = file.cleaned?.year ?? "";
+  const titleHit = file.cleaned?.title && isKnownAnimationTitle(file.cleaned.title, year);
+  const folderHit = titleHit ? undefined : parentFolders(file.path ?? "").find((d) => isKnownAnimationTitle(d, year));
+  if (titleHit) add(3, `titre d'animation connu « ${file.cleaned!.title} »`);
+  else if (folderHit) add(3, `dossier d'animation connu « ${folderHit} »`);
+
+  return { score, reasons };
 }
 
 /** Détection automatique seule (sans correction manuelle). */

@@ -21,6 +21,10 @@ export type ShortcutId =
   | "pause-resume"
   | "cycle-preset"
   | "cycle-output"
+  | "create-preset"
+  | "open-auto-assign"
+  | "open-audio-rules"
+  | "open-verify"
   | "open-encoding"
   | "open-renaming"
   | "open-stats"
@@ -74,6 +78,11 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "pause-resume",    group: "Encodage",   description: "Pause / Reprendre",                          binding: { key: " " } },
   { id: "cycle-preset",    group: "Encodage",   description: "Changer de préréglage (suivant)",             binding: { ctrl: true, key: "p" } },
   { id: "cycle-output",    group: "Encodage",   description: "Changer de dossier de sortie (suivant)",      binding: { ctrl: true, shift: true, key: "p" } },
+  // Entrées du menu Encodage (affichées en indice dans le menu). Ctrl+N = « Nouveau preset » ; les autres ouvrent leur fenêtre.
+  { id: "create-preset",    group: "Encodage",   description: "Créer un preset (ouvre l'assistant)",         binding: { ctrl: true, key: "n" } },
+  { id: "open-auto-assign", group: "Encodage",   description: "Ouvrir l'attribution automatique",            binding: { ctrl: true, shift: true, key: "t" } },
+  { id: "open-audio-rules", group: "Encodage",   description: "Ouvrir les règles audio",                     binding: { ctrl: true, shift: true, key: "u" } },
+  { id: "open-verify",      group: "Encodage",   description: "Ouvrir la vérification des encodages",        binding: { ctrl: true, shift: true, key: "v" } },
   // Navigation : une seule fenêtre d'outil à la fois (voir windowsModel.ts). Ctrl+1…6 et Ctrl+B n'existent plus.
   { id: "open-encoding",   group: "Navigation", description: "Ouvrir Encodage",                            binding: { ctrl: true, shift: true, key: "e" } },
   { id: "open-renaming",   group: "Navigation", description: "Ouvrir Nommage",                             binding: { ctrl: true, shift: true, key: "n" } },

@@ -2,7 +2,7 @@
 // dépendance Svelte / Tauri, donc testable seul. `FileRow.svelte` ne fait que le rendre.
 //
 //  - Statut : UN seul signal (icône + infobulle), choisi par priorité (`pickStatusSignal`).
-//  - Type de média : libellé court + libellé complet (`mediaKindBadge`).
+//  - Type de média : libellé court + libellé complet (`mediaKindBadge`), + marqueur de source (`detectionMarker`).
 //  - Codec : texte court de la vidéo source (`codecShortLabel`).
 //  - Audio / Sous-titres : badge `A{n}` / `S{n}` + infobulle des langues (`trackCountBadge`).
 
@@ -10,6 +10,7 @@ import type { AppFile, VerifyReport } from "#lib/stores/types";
 import { PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
 import { sourceVideoInfo } from "#lib/stores/encoding/autoPreset";
 import { verifyTooltip } from "#lib/stores/encoding/verify";
+import { resolveDetection } from "#lib/stores/files/resolveDetection";
 import type { ColumnId } from "./columns";
 
 // ── Disposition ──────────────────────────────────────────────────────────────
@@ -141,6 +142,31 @@ const MEDIA_KIND_SHORT: Record<ProfileKey, string> = {
 /** Badge court (« Film anim. ») + libellé complet pour l'infobulle (« Film d'animation »). */
 export function mediaKindBadge(key: ProfileKey): { label: string; title: string } {
   return { label: MEDIA_KIND_SHORT[key], title: PROFILE_LABELS[key] };
+}
+
+/**
+ * Marqueur de source du type de contenu, collé au badge de type (option A : glyphes texte, pas d'icône).
+ * `glyph` est décoratif (`aria-hidden`) ; `label` est le nom accessible ET l'infobulle.
+ */
+export interface DetectionMarker {
+  glyph: "✓" | "✎" | "?";
+  label: string;
+}
+
+/**
+ * Lecture seule de `resolveDetection(file).source` : aucune décision n'est prise ici.
+ *  - `remote`    → « ✓ » : confirmé par la base TMDB ;
+ *  - `override`  → « ✎ » : corrigé à la main ;
+ *  - `heuristic` → aucun marqueur (état normal), SAUF base injoignable (`remote_state === "unreachable"`) → « ? ».
+ */
+export function detectionMarker(file: Parameters<typeof resolveDetection>[0]): DetectionMarker | null {
+  const { source } = resolveDetection(file);
+  if (source === "remote") return { glyph: "✓", label: "Type confirmé par la base TMDB" };
+  if (source === "override") return { glyph: "✎", label: "Type corrigé manuellement" };
+  if (file.remote_state === "unreachable") {
+    return { glyph: "?", label: "Non vérifié : la base TMDB est injoignable, type estimé d'après le nom et les pistes" };
+  }
+  return null;
 }
 
 // ── Codec vidéo source ───────────────────────────────────────────────────────

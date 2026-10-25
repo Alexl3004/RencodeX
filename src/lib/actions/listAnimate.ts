@@ -19,6 +19,12 @@ export interface ListAnimateOptions {
   table?: boolean;
   /** `false` : pas d'animation à l'ajout (déjà gérée en CSS). */
   add?: boolean;
+  /**
+   * `true` : aucune animation (ni ajout, ni retrait, ni déplacement). Modifiable en direct (`update`).
+   * Sert aux listes virtualisées : les lignes y sont montées / démontées au défilement, et AutoAnimate
+   * les « retiendrait » dans le DOM le temps de les animer.
+   */
+  disabled?: boolean;
 }
 
 // Style (Paramètres › Apparence › Animations › Listes) :
@@ -84,5 +90,11 @@ function makePlugin(o: ListAnimateOptions): AutoAnimationPlugin {
 
 export function listAnimate(node: HTMLElement, options: ListAnimateOptions = {}) {
   const controller = autoAnimate(node, makePlugin(options));
-  return { destroy() { controller.disable(); } };
+  if (options.disabled) controller.disable();
+  return {
+    update(next: ListAnimateOptions = {}) {
+      if (next.disabled) controller.disable(); else controller.enable();
+    },
+    destroy() { controller.disable(); },
+  };
 }

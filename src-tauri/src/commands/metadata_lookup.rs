@@ -1,0 +1,152 @@
+//! Commandes de la détection distante (phase 2, lots 2 et 5b) : `lookup_kinds`, `refresh_kind`, `test_metadata_connection`.
+//!
+//! Aucune UI ni décision de profil ici : le TS reçoit des verdicts (`KindLookup`) par événements.
+//! - `kind-lookup-result` : `KindLookupEvent` (un par clé/année résolue, avec les chemins concernés)
+//! - `kind-lookup-done`   : `LookupSummary` (fin du lot)
+//! L'annulation passe par `epoch` : le TS ignore les événements d'une époque révolue, et un lot
+//! plus récent interrompt côté Rust les requêtes du précédent.
+
+use crate::models::DetectionConfig;
+use crate::services::metadata::cache::{self, CacheStats};
+use crate::services::metadata::engine::{purge_at_startup, Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
+use crate::services::metadata::tmdb::{TmdbClient, TmdbConfig};
+use serde::Serialize;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter};
+
+/// Budget global d'un lot avant bascule du reste en `unreachable`.
+const BATCH_BUDGET: Duration = Duration::from_secs(60);
+/// Délai pendant lequel une base injoignable n'est pas réinterrogée.
+const UNREACHABLE_COOLDOWN: Duration = Duration::from_secs(60);
+
+static LATEST_EPOCH: AtomicU64 = AtomicU64::new(0);
+static HEALTH: once_cell::sync::Lazy<Arc<Health>> = once_cell::sync::Lazy::new(|| Arc::new(Health::new(UNREACHABLE_COOLDOWN)));
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct TestResult {
+    pub ok: bool,
+    /// Message lisible (jamais la clé).
+    pub message: String,
+}
+
+fn detection_config() -> DetectionConfig {
+    super::settings::load_config().detection.unwrap_or_default()
+}
+
+/// Retire les entrées expirées du cache. À appeler une fois la base initialisée (démarrage).
+pub async fn purge_cache_on_startup() {
+    purge_at_startup(crate::db::conn()).await;
+}
+
+#[tauri::command]
+pub async fn lookup_kinds(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64) -> Result<(), String> {
+    LATEST_EPOCH.fetch_max(epoch, Ordering::SeqCst);
+    if queries.is_empty() {
+        let _ = app.emit("kind-lookup-done", LookupSummary { epoch, ..Default::default() });
+        return Ok(());
+    }
+    let cfg = detection_config();
+    let client = if cfg.is_active() {
+        Some(Arc::new(TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?))
+    } else {
+        None
+    };
+    let engine = Engine::new(crate::db::conn().clone(), client, cfg.ttl_found_days, cfg.ttl_miss_days, HEALTH.clone());
+    spawn_run(app, engine, queries, epoch);
+    Ok(())
+}
+
+/// La demande peut-elle interroger TMDB ? Détection active, OU `force` (détection forcée sur des fichiers choisis, même
+/// désactivée) avec une clé présente : sans clé, rien ne part jamais.
+pub fn refresh_allowed(active: bool, has_key: bool, force: bool) -> bool {
+    active || (force && has_key)
+}
+
+/// Contrôle de la demande « Actualiser les métadonnées » : erreur lisible (affichée telle quelle) sinon `Ok`.
+/// Le Rust ne connaît pas la liste des fichiers : le TS envoie les recherches déjà préparées (titre, année, type).
+pub fn validate_refresh_request(queries: &[LookupQuery], active: bool) -> Result<(), String> {
+    if queries.is_empty() {
+        return Err("Aucun fichier à actualiser.".into());
+    }
+    if queries.iter().all(|q| q.title.trim().is_empty()) {
+        return Err("Impossible de déterminer le titre de l'œuvre pour ce fichier.".into());
+    }
+    if !active {
+        return Err("La détection distante est désactivée ou sans clé API (Paramètres › Détection).".into());
+    }
+    Ok(())
+}
+
+/// « Actualiser les métadonnées » : relance la recherche de ces titres en ignorant le cache (voir
+/// `Engine::with_refresh`). Même contrat d'événements que `lookup_kinds` (`kind-lookup-result`, `kind-lookup-done`),
+/// retour immédiat. Une base marquée injoignable est réessayée tout de suite : l'utilisateur le demande explicitement.
+#[tauri::command]
+pub async fn refresh_kind(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64, force: Option<bool>) -> Result<(), String> {
+    let cfg = detection_config();
+    let allowed = refresh_allowed(cfg.is_active(), !cfg.tmdb_api_key.trim().is_empty(), force.unwrap_or(false));
+    validate_refresh_request(&queries, allowed)?;
+    LATEST_EPOCH.fetch_max(epoch, Ordering::SeqCst);
+    HEALTH.reset();
+    let client = Some(Arc::new(TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?));
+    let engine = Engine::with_refresh(crate::db::conn().clone(), client, cfg.ttl_found_days, cfg.ttl_miss_days, HEALTH.clone());
+    spawn_run(app, engine, queries, epoch);
+    Ok(())
+}
+
+/// Retour immédiat : le travail se poursuit en tâche de fond ; les résultats arrivent par événements.
+fn spawn_run(app: AppHandle, engine: Arc<Engine>, queries: Vec<LookupQuery>, epoch: u64) {
+    tauri::async_runtime::spawn(async move {
+        let emit_app = app.clone();
+        let summary = engine
+            .run(
+                queries,
+                RunOpts { epoch, budget: BATCH_BUDGET },
+                Arc::new(move || LATEST_EPOCH.load(Ordering::SeqCst) > epoch),
+                Arc::new(move |ev: KindLookupEvent| {
+                    let _ = emit_app.emit("kind-lookup-result", ev);
+                }),
+            )
+            .await;
+        let _ = app.emit("kind-lookup-done", summary);
+        engine.flush().await; // écritures de cache et last_used_at : après le `done`
+    });
+}
+
+/// Valide la clé TMDB (`/authentication`). `api_key` permet de tester une clé saisie mais pas
+/// encore enregistrée ; absent → clé enregistrée. Ne retourne ni ne journalise jamais la clé.
+#[tauri::command]
+pub async fn test_metadata_connection(api_key: Option<String>) -> TestResult {
+    let key = match api_key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
+        Some(k) => k,
+        None => detection_config().tmdb_api_key,
+    };
+    if key.trim().is_empty() {
+        return TestResult { ok: false, message: "Aucune clé API TMDB renseignée.".into() };
+    }
+    let client = match TmdbClient::new(&key, TmdbConfig::default()) {
+        Ok(c) => c,
+        Err(e) => return TestResult { ok: false, message: e },
+    };
+    match client.check_key().await {
+        Ok(()) => {
+            HEALTH.reset();
+            TestResult { ok: true, message: "Connexion à TMDB réussie, clé valide.".into() }
+        }
+        Err(e) => TestResult { ok: false, message: e.to_string() },
+    }
+}
+
+/// Statistiques du cache (entrées, taille approximative) pour Paramètres › Détection.
+#[tauri::command]
+pub async fn get_metadata_cache_stats() -> Result<CacheStats, String> {
+    cache::stats(crate::db::conn()).await
+}
+
+/// Vide le cache des métadonnées. Renvoie le nombre d'entrées supprimées. Les fichiers déjà
+/// détectés gardent leur verdict (stocké sur `AppFile`) ; seules les prochaines recherches repartent du réseau.
+#[tauri::command]
+pub async fn clear_metadata_cache() -> Result<u64, String> {
+    cache::clear(crate::db::conn()).await
+}

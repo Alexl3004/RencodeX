@@ -25,8 +25,8 @@
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
   import FfmpegSetupModal from "#components/modals/FfmpegSetupModal.svelte";
   import OnboardingModal from "#components/modals/OnboardingModal.svelte";
-  import VerifyReportModal from "#components/modals/VerifyReportModal.svelte";
-  import { verifyReportUi } from "#lib/stores/encoding/verifyReportUi.svelte";
+  import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
+  import PresetImportModal from "#components/modals/PresetImportModal.svelte";
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
@@ -34,6 +34,8 @@
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
+  import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
+  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
 
   // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
   let viewportWidth = $state(0);
@@ -80,6 +82,10 @@
   } finally {
     showMainWindow(); // fenêtre créée cachée : on l'affiche une fois l'interface prête
   }
+  // État du bot Discord suivi dès le démarrage (menu Paramètres › Bot Discord ▸), fenêtre fermée.
+  void getBotConnection().init().catch((e) => console.warn("[bot] suivi de l'état impossible :", e));
+  // Détection par base distante : lit les réglages et branche la sonde « active ? » avant le premier lot analysé.
+  void detectionSettings.init();
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
   // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et
@@ -157,11 +163,10 @@
 <AppWindow />
 <FfmpegSetupModal />
 <OnboardingModal />
+<ConfigTransferModal />
+<PresetImportModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
-{/if}
-{#if verifyReportUi.path && encoder.files.find((f) => f.path === verifyReportUi.path)?.result?.verify}
-  <VerifyReportModal path={verifyReportUi.path} onclose={() => verifyReportUi.close()} />
 {/if}
 <TourOverlay closeAllWindows={() => windows.closeAllWindows()} />
 

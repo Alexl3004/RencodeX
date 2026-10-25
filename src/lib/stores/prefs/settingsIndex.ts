@@ -79,6 +79,13 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-paths", label: "Dossier de sortie par défaut", section: "Dossiers et chemins", anchor: "Chemins de sortie", keywords: "téléchargements démarrage défaut" },
   { window: "settings-paths", label: "Si la sortie existe déjà", section: "Dossiers et chemins", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
 
+  // ── Détection ──────────────────────────────────────────────────────────
+  { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Activation", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
+  { window: "settings-detection", label: "Clé API TMDB", section: "Détection", anchor: "Clé API TMDB", keywords: "tmdb themoviedb jeton token secret tester connexion enregistrer supprimer dpapi" },
+  { window: "settings-detection", label: "Cache de détection", section: "Détection", anchor: "Cache", keywords: "entrées taille durée de conservation ttl vider purger métadonnées hors ligne" },
+  { window: "settings-detection", label: "Historique des requêtes TMDB", section: "Détection", anchor: "Historique des requêtes", keywords: "journal requêtes envoyées réponses erreurs injoignable cache périmé diagnostic session" },
+  { window: "settings-detection", label: "Attribution TMDB", section: "Détection", anchor: "Attribution", keywords: "tmdb crédits mention licence logo" },
+
   // ── Raccourcis ─────────────────────────────────────────────────────────
   { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
 
@@ -102,9 +109,9 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-discord", sub: "notifs", label: "Champs et notes personnalisées", section: D_NOT, keywords: "variables embed champs note message" },
   { window: "settings-discord", sub: "notifs", label: "Tester la notification",   section: D_NOT, anchor: "Tester", keywords: "test envoi" },
 
-  // ── Transfert ──────────────────────────────────────────
-  { window: "settings-transfer", label: "Exporter la configuration",  section: "Export et import", keywords: "sauvegarde backup json fichier" },
-  { window: "settings-transfer", label: "Importer une configuration", section: "Export et import", keywords: "restaurer json fichier synchroniser machines" },
+  // ── Export et import (portés par la fenêtre Sauvegardes et par Sauvegardes ▸ du menu) ──
+  { window: "settings-backups", label: "Exporter la configuration",  section: "Sauvegardes", anchor: "Exporter la configuration", keywords: "sauvegarde backup json fichier chemins locaux" },
+  { window: "settings-backups", label: "Importer une configuration", section: "Sauvegardes", anchor: "Importer une configuration", keywords: "restaurer json fichier synchroniser machines" },
 
   // ── Sauvegardes ────────────────────────────────────────
   { window: "settings-backups", label: "Sauvegarde automatique",    section: "Sauvegardes", keywords: "backup périodique activer désactiver" },

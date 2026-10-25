@@ -20,6 +20,8 @@ interface BatchProgress { file_index: number; file_total: number; file_name: str
 
 export interface TasksInput {
   files: readonly FileLike[];
+  /** Lot en cours d'analyse (les fichiers ne sont pas encore dans `files`). */
+  analysis?: { done: number; total: number };
   encoding: boolean;
   encodePaused: boolean;
   encodeProgress: BatchProgress | null;
@@ -40,13 +42,15 @@ function counter(p: BatchProgress): string {
 export function runningTasks(i: TasksInput): RunningTask[] {
   const tasks: RunningTask[] = [];
 
-  const analysing = i.files.filter((f) => f.status === "analysing").length;
+  // Lot en cours d'analyse (compteur du store) + lignes « analysing » restantes (anciennes sessions).
+  const batchLeft = i.analysis ? Math.max(0, i.analysis.total - i.analysis.done) : 0;
+  const analysing = batchLeft + i.files.filter((f) => f.status === "analysing").length;
   if (analysing > 0) {
     tasks.push({
       kind: "analyse",
       title: "Analyse des fichiers",
       detail: `${analysing} fichier${analysing > 1 ? "s" : ""} restant${analysing > 1 ? "s" : ""}`,
-      percent: null,
+      percent: i.analysis && i.analysis.total > 0 ? clampPct((i.analysis.done / i.analysis.total) * 100) : null,
       paused: false,
     });
   }

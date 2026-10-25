@@ -22,11 +22,11 @@
 import { NAV_ALLOWED } from "./navModel";
 
 export const WINDOW_IDS = [
-  "encoding-presets", "encoding-audio", "encoding-verify",
+  "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths",
-  "settings-shortcuts", "settings-discord", "settings-transfer", "settings-backups",
+  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-detection",
+  "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
 ] as const;
@@ -42,7 +42,7 @@ export interface WindowRequest {
   anchor?: string;
   /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`), seulement pour `settings-discord`. Inconnu → ignoré. */
   sub?: string;
-  /** La ligne vit dans l'éditeur de préréglage (`encoding-presets`) : il doit être ouvert avant le scroll. */
+  /** La ligne vit dans l'éditeur de préréglage (`encoding-preset-editor`) : il doit être ouvert avant le scroll. */
   editor?: boolean;
 }
 
@@ -175,7 +175,9 @@ const HELP: Omit<WindowMeta, "title"> = { width: 640, height: 520, minWidth: 480
 
 // Titre = « Groupe › Section » (même fil d'Ariane que la palette). Dimensions inchangées par ce lot (à ajuster au 3/3).
 export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
-  "encoding-presets":     { title: "Encodage › Préréglages d'encodage",     ...TOOL },
+  "encoding-presets":     { title: "Encodage › Liste des presets",     ...TOOL },
+  "encoding-preset-editor": { title: "Encodage › Créer / modifier un preset", ...TOOL },
+  "encoding-auto-assign": { title: "Encodage › Attribution automatique", ...TOOL },
   "encoding-audio":       { title: "Encodage › Règles audio",           ...TOOL },
   "encoding-verify":      { title: "Encodage › Vérification des encodages",    ...TOOL },
   "renaming-template":    { title: "Nommage › Modèle du nom",           ...TOOL },
@@ -191,9 +193,9 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
   "settings-paths":         { title: "Paramètres › Dossiers et chemins",       ...TOOL },
+  "settings-detection":     { title: "Paramètres › Détection",     ...TOOL },
   "settings-shortcuts":     { title: "Paramètres › Raccourcis",    ...TOOL },
   "settings-discord":       { title: "Paramètres › Bot Discord",       ...TOOL },
-  "settings-transfer":      { title: "Paramètres › Export et import",     ...TOOL },
   "settings-backups":       { title: "Paramètres › Sauvegardes",   ...TOOL },
   "help-about":     { title: "Aide › À propos",                    ...HELP },
   "help-tour":      { title: "Aide › Visite guidée",               ...HELP },
@@ -210,22 +212,23 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
  *   - `tour`       : pas de fenêtre ; la visite guidée est un recouvrement (TourOverlay), lancé par le store.
  */
 export type WindowContentKey =
-  | "EncodingPresetsWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
+  | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow"
-  | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsTransferWindow" | "SettingsBackupsWindow"
+  | "SettingsDetectionWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
 
 export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
-  "encoding-presets": "EncodingPresetsWindow", "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow",
+  "encoding-presets": "EncodingPresetsWindow", "encoding-preset-editor": "EncodingPresetEditorWindow", "encoding-auto-assign": "EncodingAutoAssignWindow",
+  "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow",
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
   "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
-  "settings-paths": "SettingsPathsWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
-  "settings-transfer": "SettingsTransferWindow", "settings-backups": "SettingsBackupsWindow",
+  "settings-paths": "SettingsPathsWindow", "settings-detection": "SettingsDetectionWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
+  "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour",
   logs: "LogConsole",
@@ -243,10 +246,58 @@ export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> 
 
 export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
 
+/**
+ * Sous-menus d'un menu de la barre. « presets » : sous-menu déroulant d'Encodage. « presets-actions » : fenêtres
+ * ouvertes par un élément dédié du menu (« Créer un preset… », « Attribution automatique… ») : référencées ici pour
+ * la palette et les tests, mais jamais listées comme entrées génériques.
+ * « backups » (Paramètres › Sauvegardes ▸ : sauvegarde, export, import), « about » (Aide › À propos ▸), « notifications » et « display » (Paramètres ›
+ * Notifications ▸ / Affichage ▸), « naming-template » / « naming-format » / « naming-team » / « naming-preview » (Nommage › Modèle ▸ / Format ▸ /
+ * Team ▸ / Aperçu ▸), « encoding-audio » / « encoding-verify » (Encodage › Règles audio ▸ / Vérification ▸) : sous-menus « en ligne » (voir
+ * `INLINE_SUBMENUS`) : l'entrée qui les porte devient le déclencheur du sous-menu, à sa place dans le menu, et
+ * sa fenêtre s'ouvre par la dernière ligne du sous-menu (« Gérer les sauvegardes… », « Ouvrir À propos… »).
+ */
+export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
+
+/** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
+export type InlineSubmenuId =
+  | "backups" | "about" | "notifications" | "display" | "discord" | "detection"
+  | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
+  | "encoding-audio" | "encoding-verify";
+
+/** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
+export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
+  "backups", "about", "notifications", "display", "discord", "detection",
+  "naming-template", "naming-format", "naming-team", "naming-preview",
+  "encoding-audio", "encoding-verify",
+];
+
+/**
+ * Libellé de chaque sous-menu en ligne : texte du déclencheur ET nom accessible du panneau latéral. Il peut différer de
+ * l'entrée qui le porte (« Affichage ▸ » remplace l'entrée « Apparence », dont la fenêtre s'ouvre par « Apparence… »).
+ */
+export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = {
+  backups: "Sauvegardes",
+  about: "À propos",
+  notifications: "Notifications",
+  display: "Affichage",
+  discord: "Bot Discord",
+  detection: "Détection",
+  "naming-template": "Modèle",
+  "naming-format": "Format",
+  "naming-team": "Team",
+  "naming-preview": "Aperçu",
+  "encoding-audio": "Règles audio",
+  "encoding-verify": "Vérification",
+};
+
 export interface MenuEntry {
   label: string;
   /** Section (ou fenêtre d'Aide) ouverte par l'entrée. */
   windowId: WindowId;
+  /** Absent : l'entrée est au niveau du menu. Présent : elle est rangée dans ce sous-menu (après ses entrées dynamiques). */
+  parent?: SubmenuId;
+  /** Un trait sépare cette entrée de la précédente (groupes d'entrées simples). */
+  separatorBefore?: true;
 }
 
 export interface MenuDef {
@@ -257,26 +308,36 @@ export interface MenuDef {
   entries: MenuEntry[];
 }
 
-const item = (label: string, windowId: WindowId): MenuEntry => ({ label, windowId });
+const item = (label: string, windowId: WindowId, parent?: SubmenuId): MenuEntry =>
+  parent ? { label, windowId, parent } : { label, windowId };
+/** Même entrée, précédée d'un trait. */
+const afterSeparator = (e: MenuEntry): MenuEntry => ({ ...e, separatorBefore: true });
+
+/** Libellé du sous-menu « Presets » (1re entrée du menu Encodage). Son contenu est dynamique : voir presetsMenuModel.ts. */
+export const PRESETS_SUBMENU_LABEL = "Presets";
 
 // Libellés des sections : un seul vocabulaire, repris par la palette (paletteModel.ts) et les titres de fenêtre.
 export const MENUS: readonly MenuDef[] = [
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
-      item("Préréglages d'encodage", "encoding-presets"),
-      item("Règles audio", "encoding-audio"),
-      item("Vérification des encodages", "encoding-verify"),
+      item("Liste des presets…", "encoding-presets", "presets"),
+      item("Créer un preset…", "encoding-preset-editor", "presets-actions"),
+      item("Attribution automatique…", "encoding-auto-assign", "presets-actions"),
+      item("Règles audio", "encoding-audio", "encoding-audio"),
+      item("Vérification des encodages", "encoding-verify", "encoding-verify"),
     ],
   },
   {
     id: "renaming", label: "Nommage", dataTour: "menu-renaming",
     entries: [
-      item("Modèle du nom", "renaming-template"),
+      item("Modèle du nom", "renaming-template", "naming-template"),
       item("Tags de langue", "renaming-langtags"),
-      item("Format, qualité et team", "renaming-format-team"),
+      item("Format, qualité et team", "renaming-format-team", "naming-format"),
+      // Même fenêtre que « Format ▸ » : « Team ▸ » ouvre la section Team (ancre) de « Format, qualité et team ».
+      item("Team", "renaming-format-team", "naming-team"),
       item("Mots exclus du nom", "renaming-exclusions"),
-      item("Aperçu des noms générés", "renaming-preview"),
+      item("Aperçu des noms générés", "renaming-preview", "naming-preview"),
     ],
   },
   {
@@ -284,32 +345,56 @@ export const MENUS: readonly MenuDef[] = [
     entries: [
       item("Encodage", "stats-encoding"),
       item("Extraction", "stats-extraction"),
-      item("Historique des encodages", "stats-history"),
+      afterSeparator(item("Historique des encodages", "stats-history")),
       item("Historique par fichier", "stats-files"),
     ],
   },
   {
     id: "settings", label: "Paramètres", dataTour: "menu-settings",
     entries: [
-      item("Apparence", "settings-appearance"),
-      item("Notifications", "settings-notifications"),
+      item("Apparence", "settings-appearance", "display"),
+      item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg"),
       item("Dossiers et chemins", "settings-paths"),
+      item("Détection", "settings-detection", "detection"),
       item("Raccourcis", "settings-shortcuts"),
-      item("Bot Discord", "settings-discord"),
-      item("Export et import", "settings-transfer"),
-      item("Sauvegardes", "settings-backups"),
+      item("Bot Discord", "settings-discord", "discord"),
+      item("Sauvegardes", "settings-backups", "backups"),
     ],
   },
   {
     id: "help", label: "Aide", dataTour: "menu-help",
     entries: [
-      item("À propos", "help-about"),
+      item("À propos", "help-about", "about"),
       item("Visite guidée", "help-tour"),
       item("Journal des modifications", "help-changelog"),
     ],
   },
 ];
+
+/** Entrées posées directement dans le menu / rangées dans un sous-menu. */
+export const topEntries = (m: MenuDef): MenuEntry[] => m.entries.filter((e) => !e.parent);
+export const submenuEntries = (m: MenuDef, sub: SubmenuId): MenuEntry[] => m.entries.filter((e) => e.parent === sub);
+
+/** Ligne d'un menu, dans l'ordre : entrée simple, ou déclencheur d'un sous-menu en ligne (l'entrée porte la fenêtre à ouvrir). */
+export type MenuRow =
+  | { kind: "entry"; entry: MenuEntry }
+  | { kind: "submenu"; sub: InlineSubmenuId; entry: MenuEntry };
+
+const isInline = (sub: SubmenuId | undefined): sub is InlineSubmenuId => sub !== undefined && (INLINE_SUBMENUS as readonly SubmenuId[]).includes(sub);
+
+/**
+ * Lignes génériques d'un menu, dans l'ordre de `entries`. Les entrées des sous-menus « presets » / « presets-actions »
+ * en sont exclues (rendues par leurs éléments dédiés, voir MenuBar) ; une entrée d'un sous-menu en ligne donne un déclencheur.
+ */
+export function menuRows(m: MenuDef): MenuRow[] {
+  const rows: MenuRow[] = [];
+  for (const entry of m.entries) {
+    if (!entry.parent) rows.push({ kind: "entry", entry });
+    else if (isInline(entry.parent)) rows.push({ kind: "submenu", sub: entry.parent, entry });
+  }
+  return rows;
+}
 
 /** Menu qui porte `id` (Logs : aucun, il s'ouvre par son bouton du dock). */
 export function menuOf(id: WindowId): MenuDef | null {

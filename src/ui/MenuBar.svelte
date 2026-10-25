@@ -7,14 +7,60 @@
     - un menu ouvert : le survol d'un autre titre bascule dessus, ← / → aussi ;
     - ↓ sur un titre ouvre son menu ; ← / → déplacent le focus entre titres (menus fermés) ;
     - Échap / clic en dehors referme et rend le focus au titre.
+  Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
+  (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… », « Importer un preset… » (fichier de
+  preset seul, avec aperçu des conflits de nom avant d'écrire) et « Liste des presets… » (où chaque preset s'exporte). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
+  juste après « Presets ▸ » : 3 radios exclusifs calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
+  Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Détection ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
+  chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,
+  tester la connexion du bot, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
+  Encodage › « Règles audio ▸ » / « Vérification ▸ » : mêmes sous-menus en ligne, faits de bascules (cases, radios) sur les réglages de leur
+  fenêtre (contenu : encodingMenuModel.ts) ; les choix ne ferment pas le menu, la dernière ligne ouvre la fenêtre complète.
+  Nommage › « Modèle ▸ » / « Format ▸ » / « Team ▸ » / « Aperçu ▸ » : mêmes sous-menus en ligne (contenu : namingMenuModel.ts) ; les choix
+  (case à cocher, radios) ne ferment pas le menu, « Copier » et « Régénérer » le ferment ; « Team ▸ » mémorise les dernières teams (recentTeams).
+  Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
+  menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
   Le fond du <Menu> couvre la barre : le survol est donc détecté par position (pointermove), pas par les boutons.
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { Button, Menu, MenuItem } from "#components/base";
+  import { invoke } from "@tauri-apps/api/core";
+  import { Download, Plus } from "@lucide/svelte";
+  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
+  import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutForWindow } from "#lib/stores/prefs/shortcutsModel";
+  import { AUTO_ASSIGN_LABEL, AUTO_ASSIGN_VALUE, buildAutoAssignMenu, buildPresetMenuItems, presetsEntryValue, type AssignMode } from "#lib/stores/app/presetsMenuModel";
+  import { openPresetCreator, openPresetsSection } from "#lib/stores/app/presetsCreate";
+  import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { about } from "#lib/stores/app/about.svelte";
-  import { MENUS, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
+  import { buildAboutMenu } from "#lib/stores/app/helpMenuModel";
+  import { buildBackupsMenu, buildDisplayMenu, buildNotificationsMenu, type BackupsLoad, type NotificationToggleId } from "#lib/stores/app/settingsMenuModel";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { theme } from "#lib/stores/appearance/theme.svelte";
+  import type { Density } from "#lib/stores/appearance/appearanceModel";
+  import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { isNameLocked } from "#lib/stores/files/outputName";
+  import { detectMediaKind, isAnimeFile } from "#lib/stores/naming";
+  import type { AppFile, MediaKind, QualityMetric, ResolutionCase, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
+  import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
+  import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
+  import { buildFormatMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, namesToClipboard, type FormatGroupId } from "#lib/stores/app/namingMenuModel";
+  import { buildDiscordMenu, discordNotifKey, DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId, type DiscordTestResult } from "#lib/stores/app/discordMenuModel";
+  import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
+  import { patchConfig } from "#components/setting/bot/botConfigForm.svelte";
+  import { exportConfig, importConfigFromFile, transfer } from "#lib/actions/configTransfer.svelte";
+  import { importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
+  import { createBackup, listBackups, type BackupInfo } from "#lib/stores/prefs/backup";
+  import { detectionSettings as detection } from "#lib/stores/prefs/detectionSettings.svelte";
+  import { detectionHistory } from "#lib/stores/prefs/detectionHistory.svelte";
+  import { reportMarkdown } from "#lib/inspector/detectionReport";
+  import { buildDetectionMenu } from "#lib/stores/app/detectionMenuModel";
+  import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);
@@ -22,6 +68,347 @@
   /** Nouvelle version disponible : point sur « Aide » et pastille sur « À propos » (plus de notification). */
   const updateAvailable = $derived(about.status === "available");
   const def = $derived(openMenu ? MENUS.find((m) => m.id === openMenu!.id) ?? null : null);
+  /** Sous-menu latéral ouvert (nom de l'entrée parente, `bind:sub` de <Menu>). */
+  let sub = $state<string | null>(null);
+  /** Sous-menu « Presets » : seulement dans le menu qui porte des entrées `parent: "presets"` (Encodage). */
+  const presetsSubEntries = $derived(def ? submenuEntries(def, "presets") : []);
+  const presetItems = $derived(
+    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, shortcutLabel("cycle-preset")),
+  );
+
+  const autoAssign = $derived(buildAutoAssignMenu(encoder.assignMode));
+  /** Valeurs courantes affichées à droite des deux entrées de sous-menu (M3). */
+  const presetsValue = $derived(presetsEntryValue(presetItems) ?? undefined);
+  const autoAssignValue = $derived(AUTO_ASSIGN_VALUE[encoder.assignMode]);
+
+  /** Lignes génériques du menu ouvert (entrées simples + déclencheurs des sous-menus en ligne), dans l'ordre. */
+  const rows = $derived(def ? menuRows(def) : []);
+
+  // Aide › À propos ▸ : état en direct de `about` (la vérification peut se terminer menu ouvert).
+  const aboutMenu = $derived(
+    buildAboutMenu({ version: about.version, status: about.status, latestVersion: about.latestVersion, lastCheckedAt: about.lastCheckedAt }),
+  );
+
+  // Paramètres › Sauvegardes ▸ : liste relue à chaque ouverture du menu Paramètres (la valeur à droite de l'entrée en dépend).
+  let backupList = $state<BackupInfo[]>([]);
+  let backupLoad = $state<BackupsLoad>("loading");
+  let backupCreating = $state(false);
+  let menuNow = $state(Date.now());
+  const backupsMenu = $derived(buildBackupsMenu(backupLoad, backupList, menuNow, backupCreating, transfer.busy));
+
+  // Paramètres › Notifications ▸ : bascules directes des réglages existants (le menu reste ouvert pour en cocher plusieurs).
+  const notificationsMenu = $derived(
+    buildNotificationsMenu({
+      batchSummaryAuto: encoder.batchSummaryAuto,
+      autoOpenInfos: inspector.autoOpenInfos,
+      hevc: appearance.codecAlert.hevc,
+      av1: appearance.codecAlert.av1,
+      row: appearance.codecAlert.row,
+    }),
+  );
+
+  function toggleNotification(id: NotificationToggleId, next: boolean) {
+    if (id === "batchSummary") encoder.setBatchSummaryAuto(next);
+    else if (id === "autoOpenInfos") inspector.setAutoOpenInfos(next);
+    else appearance.setCodecAlert({ [id]: next });
+  }
+
+  // Paramètres › Affichage ▸ : thème (mode courant) et densité, actifs même pendant un encodage.
+  const displayMenu = $derived(
+    buildDisplayMenu({
+      themes: appearance.allThemes,
+      current: { bg: theme.backgroundColor, accent: theme.accent, dark: theme.dark },
+      density: appearance.density,
+    }),
+  );
+
+  function pickTheme(id: string) {
+    const t = appearance.allThemes.find((x) => x.id === id);
+    if (t) appearance.applyTheme(t);
+  }
+
+  // Paramètres › Détection ▸ : réglages TMDB, cache, historique et rapport (état lu dans `detectionSettings`, jamais la clé).
+  const detectionMenu = $derived(
+    buildDetectionMenu({
+      config: detection.config,
+      loaded: detection.loaded,
+      saving: detection.saving,
+      testing: detection.testing,
+      clearing: detection.clearing,
+      testResult: detection.testResult,
+      stats: detection.stats,
+      history: detectionHistory.entries,
+      fileCount: encoder.files.length,
+      keyDraft: detection.keyDraft,
+    }),
+  );
+
+  async function copyDetectionReport() {
+    if (detectionMenu.report.disabled) return;
+    try {
+      await navigator.clipboard.writeText(reportMarkdown(encoder.files, detection.active));
+      encoder.log(`Rapport de détection copié (${encoder.files.length} fichier${encoder.files.length > 1 ? "s" : ""})`, "success");
+    } catch (e) {
+      encoder.log(`Copie du rapport de détection impossible : ${e}`, "warn");
+    }
+  }
+
+  // Paramètres › Bot Discord ▸ : état de la connexion unique du bot (suivie dès le démarrage, fenêtre fermée) et actions rapides.
+  const bot = getBotConnection();
+  // Types de notification activés (configuration ENREGISTRÉE, relue à chaque ouverture du menu Paramètres) et dernier test de connexion.
+  let discordNotif = $state<Record<DiscordNotifId, boolean>>({ start: true, file_done: true, progress: false, summary: true, error: true });
+  let discordTesting = $state(false);
+  let discordTestResult = $state<DiscordTestResult | null>(null);
+  const discordMenu = $derived(
+    buildDiscordMenu({
+      status: bot.status, botName: bot.botName, uptime: bot.uptimeStr, botStopped: bot.botStopped,
+      starting: bot.starting, stopping: bot.stopping, restarting: bot.restarting,
+      enabled: bot.enabled, hasToken: bot.hasToken, canStart: bot.canStart,
+      notify: discordNotif,
+      windowOpen: windows.isOpen("settings-discord"),
+      lastEvent: bot.lastEvent ? { msg: bot.lastEvent.msg, at: bot.lastEvent.at } : null,
+      now: menuNow,
+      lastError: bot.lastError,
+      testing: discordTesting,
+      testResult: discordTestResult,
+    }),
+  );
+  /** Point d'alerte sur « Paramètres » : bot en erreur alors que Discord est activé. */
+  const discordAlert = $derived(discordMenu.titleAlert);
+
+  /** Lance une action du bot (le menu reste ouvert pour voir l'état changer) ; ignorée si l'entrée est inactive. */
+  function runBot(action: "start" | "stop" | "restart") {
+    if (discordMenu[action].disabled) return;
+    void bot[action]();
+  }
+
+  /** Relit les types de notification activés dans la configuration enregistrée. */
+  async function refreshDiscordNotif() {
+    try {
+      const c = await invoke<Record<string, unknown>>("load_config");
+      discordNotif = Object.fromEntries(DISCORD_NOTIF_IDS.map((id) => [id, !!c[discordNotifKey(id)]])) as Record<DiscordNotifId, boolean>;
+    } catch { /* hors Tauri / config illisible : on garde les valeurs affichées */ }
+  }
+
+  /**
+   * Active / désactive un type de notification : écrit tout de suite dans la configuration (le menu reste ouvert pour en
+   * basculer plusieurs). Ignoré fenêtre Bot Discord ouverte : son formulaire non enregistré réécrirait la valeur.
+   * S'applique au prochain lot lancé ; la valeur affichée revient en arrière si l'écriture échoue.
+   */
+  async function toggleDiscordNotif(id: DiscordNotifId, next: boolean) {
+    if (windows.isOpen("settings-discord")) return;
+    const previous = discordNotif[id];
+    discordNotif = { ...discordNotif, [id]: next };
+    try {
+      await patchConfig({ [discordNotifKey(id)]: next });
+      encoder.log(`Notification Discord « ${DISCORD_NOTIF_LABELS[id]} » ${next ? "activée" : "désactivée"} (prochain lot).`, "info");
+    } catch (e) {
+      discordNotif = { ...discordNotif, [id]: previous };
+      encoder.log(`Notification Discord : écriture impossible — ${e}`, "error");
+    }
+  }
+
+  /**
+   * « Tester la connexion » : le token enregistré est-il accepté par Discord ? Puis, si un salon de logs est renseigné,
+   * un message de test y est envoyé. Le résultat s'affiche dans le sous-menu et le détail va au journal.
+   */
+  async function testDiscord() {
+    if (discordMenu.test.disabled) return;
+    discordTesting = true;
+    discordTestResult = null;
+    try {
+      const c = await invoke<Record<string, unknown>>("load_config");
+      const token = String(c.discord_bot_token ?? "");
+      const logCh = String(c.discord_log_channel_id ?? "").trim();
+      const t = await invoke<DiscordTestResult>("test_discord_token", { token });
+      if (!t.ok) {
+        discordTestResult = t;
+        encoder.log(`Test Discord : ${t.message}`, "error");
+      } else if (!logCh) {
+        discordTestResult = { ok: true, message: "Token valide — aucun salon de logs à tester" };
+        encoder.log(`Test Discord : ${t.message}`, "success");
+      } else {
+        const ch = await invoke<DiscordTestResult>("test_discord_channel", { token, channelId: logCh, label: "logs" });
+        discordTestResult = ch.ok ? { ok: true, message: "Connexion OK — message de test envoyé dans les logs" } : ch;
+        encoder.log(`Test Discord : ${t.message} · ${ch.message}`, ch.ok ? "success" : "error");
+      }
+    } catch (e) {
+      discordTestResult = { ok: false, message: `Test impossible : ${e}` };
+      encoder.log(`Test Discord impossible : ${e}`, "error");
+    } finally {
+      discordTesting = false;
+    }
+  }
+
+  // Encodage › Règles audio ▸ : préréglage audio et débit (les règles par codec restent dans la fenêtre).
+  const audioMenu = $derived(
+    buildAudioMenu({ presets: encoder.allAudioPresets(), rules: encoder.audioCodecRules, bitrate: encoder.audioBitrate }),
+  );
+
+  /** Radio « Profil » : applique les règles du préréglage (le menu reste ouvert) ; ignoré s'il est déjà actif (évite de passer en « Personnalisé » pour rien). */
+  function pickAudioPreset(id: string) {
+    if (audioMenu.presets.find((r) => r.id === id)?.checked) return;
+    encoder.applyAudioPreset(id);
+  }
+
+  /** Radio « Débit » : sans codec réencodé le débit n'a aucun effet (entrée `aria-disabled`) ; valeur déjà active ignorée. */
+  function pickBitrate(id: string) {
+    const v = Number(id);
+    if (audioMenu.bitrateDisabled || !Number.isFinite(v) || v === encoder.audioBitrate) return;
+    encoder.setAudioBitrate(v);
+  }
+
+  // Encodage › Vérification ▸ : mêmes réglages et mêmes valeurs que la fenêtre Vérification.
+  const verifyMenu = $derived(
+    buildVerifyMenu({
+      enabled: encoder.verifyEnabled,
+      audioCheck: encoder.audioCheckEnabled,
+      quality: encoder.qualityMetric,
+      sizeGuard: encoder.sizeGuardMode,
+      sourceAction: encoder.sourceAction,
+      sourceMoveDir: encoder.sourceMoveDir,
+    }),
+  );
+
+  function toggleVerify(id: VerifyToggleId, next: boolean) {
+    if (id === "verifyEnabled") encoder.setVerifyEnabled(next);
+    else encoder.setAudioCheckEnabled(next);
+  }
+  function pickQuality(id: QualityMetric) {
+    if (id !== encoder.qualityMetric) encoder.setQualityMetric(id);
+  }
+  function pickSizeGuard(id: SizeGuardMode) {
+    if (id !== encoder.sizeGuardMode) encoder.setSizeGuardMode(id);
+  }
+  /** Sans vérification la source n'est jamais touchée : le réglage est figé (entrée `aria-disabled`), comme dans la fenêtre. */
+  function pickSourceAction(id: SourceAction) {
+    if (verifyMenu.sourceDisabled || id === encoder.sourceAction) return;
+    encoder.setSourceAction(id);
+  }
+
+  // Nommage › Modèle ▸ / Format ▸ / Team ▸ / Aperçu ▸ : réglages existants, lus en direct.
+  /** Fichiers ciblés par l'inspecteur (sélection ∪ fichier focalisé), dans l'ordre de la file. */
+  const targetFiles = $derived.by((): AppFile[] => {
+    const byPath = new Map(filesStore.files.map((f) => [f.path, f]));
+    return inspector.targets.map((p) => byPath.get(p)).filter((f): f is AppFile => !!f);
+  });
+  /** Type de contenu du fichier ciblé (un seul) : détermine le gabarit actif ; `null` = tous les gabarits sont listés. */
+  const activeKind = $derived.by((): MediaKind | null => {
+    if (targetFiles.length !== 1) return null;
+    const f = targetFiles[0];
+    return f.content_kind_override ?? detectMediaKind(f.cleaned, isAnimeFile(f));
+  });
+  const templateMenu = $derived(buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind }));
+  const formatMenu = $derived(
+    buildFormatMenu({ titleCase: encoder.titleCase, resolutionCase: encoder.resolutionCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat }),
+  );
+  const teamMenu = $derived(buildTeamMenu(encoder.team, recentTeams.list));
+  const previewMenu = $derived(
+    buildPreviewMenu({
+      targetNames: targetFiles.map((f) => f.output_name + f.output_ext),
+      regenerableCount: filesStore.files.filter((f) => !!f.cleaned && !isNameLocked(f)).length,
+    }),
+  );
+
+  /** Radio de « Format ▸ » : applique la valeur (le menu reste ouvert) ; ignoré si elle est déjà active. */
+  function pickFormat(group: FormatGroupId, id: string) {
+    if (formatMenu.groups.find((g) => g.id === group)?.radios.find((r) => r.id === id)?.checked) return;
+    if (group === "title") encoder.setTitleCase(id as TitleCaseMode);
+    else if (group === "resolution") encoder.setResolutionCase(id as ResolutionCase);
+    else if (group === "separator") encoder.setTagSeparator(id as TagSeparator);
+    else encoder.setYearFormat(id as YearFormat);
+  }
+
+  /** « Team ▸ » : choisit une team ('' = aucune) ; la team quittée reste proposée dans les dernières utilisées. */
+  function pickTeam(name: string) {
+    if (name === encoder.team) return;
+    recentTeams.remember(encoder.team);
+    encoder.setTeam(name);
+    recentTeams.remember(name);
+  }
+
+  /** « Copier le nom généré » : nom(s) complet(s) (extension comprise) du ou des fichiers ciblés, un par ligne. Ferme le menu. */
+  async function copyGeneratedNames() {
+    if (previewMenu.copy.disabled) return;
+    const names = targetFiles.map((f) => f.output_name + f.output_ext);
+    void hide(true);
+    try {
+      await navigator.clipboard.writeText(namesToClipboard(names));
+      encoder.log(names.length > 1 ? `${names.length} noms générés copiés.` : `Nom généré copié : ${names[0]}`, "info");
+    } catch (e) {
+      encoder.log(`Copie impossible : ${e}`, "error");
+    }
+  }
+
+  /** « Régénérer les noms » : recalcule le nom de sortie des fichiers non verrouillés d'après le modèle courant (écrase les renommages manuels). */
+  function regenerateNames() {
+    if (previewMenu.regenerate.disabled) return;
+    filesStore.refreshOutputNames({ force: true });   // action explicite : écrase aussi les noms édités
+    encoder.log("Noms de sortie régénérés d'après le modèle courant.", "info");
+    void hide(true);
+  }
+
+  /** Valeur courante à droite d'un sous-menu en ligne (rien pour « Notifications » : pas de valeur unique). */
+  const inlineValue = (name: InlineSubmenuId): string | undefined =>
+    name === "backups" ? backupsMenu.value
+      : name === "about" ? aboutMenu.value
+      : name === "display" ? displayMenu.value
+      : name === "discord" ? discordMenu.value
+      : name === "detection" ? detectionMenu.value
+      : name === "naming-template" ? templateMenu.value
+      : name === "naming-team" ? teamMenu.value
+      : name === "encoding-audio" ? audioMenu.value
+      : name === "encoding-verify" ? verifyMenu.value
+      : undefined;
+
+  /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
+  const flyLabelOf = (name: string | null): string =>
+    name === "auto-assign" ? AUTO_ASSIGN_LABEL
+      : name !== null && name in INLINE_SUBMENU_LABELS ? INLINE_SUBMENU_LABELS[name as InlineSubmenuId]
+      : PRESETS_SUBMENU_LABEL;
+
+  async function refreshBackups() {
+    try {
+      backupList = await listBackups();
+      backupLoad = "ready";
+    } catch {
+      backupLoad = "error";
+    }
+    menuNow = Date.now();
+  }
+
+  /** « Sauvegarder maintenant » : sans fenêtre, le menu reste ouvert ; le retour est une ligne de journal (`createBackup`). */
+  async function backupNow() {
+    if (backupCreating) return;
+    backupCreating = true;
+    try {
+      await createBackup("manual"); // ne lève jamais : succès et échec sont journalisés
+    } finally {
+      backupCreating = false;
+    }
+    await refreshBackups();
+  }
+
+  /** « Exporter… » / « Importer… » : dialogues natifs, sans fenêtre ; le menu se ferme (le dialogue prend le focus), le retour va au journal. */
+  function runTransfer(action: "export" | "export-paths" | "import") {
+    const entry = action === "export" ? backupsMenu.exportConfig : action === "export-paths" ? backupsMenu.exportWithPaths : backupsMenu.importConfig;
+    if (entry.disabled) return;
+    openMenu = null;
+    sub = null;
+    if (action === "import") void importConfigFromFile().then(() => refreshBackups());
+    else void exportConfig({ withPaths: action === "export-paths" });
+  }
+
+  /** « Rechercher des mises à jour » : sans fenêtre, le menu reste ouvert pour voir le résultat ; `checkNow` ignore l'appel pendant une opération. */
+  function checkForUpdates() {
+    void about.checkNow();
+  }
+
+  /** Indice de raccourci d'une entrée de menu qui ouvre `windowId` (ex. « Ctrl+Maj+E »), ou `undefined`. Suit les réglages utilisateur. */
+  const hintOf = (windowId: WindowId): string | undefined => {
+    const id = shortcutForWindow(windowId);
+    return (id && shortcutLabel(id)) || undefined;
+  };
 
   function trigger(id: MenuId): HTMLElement | null {
     return barEl?.querySelector<HTMLElement>(`[data-menu-trigger="${id}"]`) ?? null;
@@ -29,24 +416,78 @@
 
   function show(id: MenuId) {
     const r = trigger(id)?.getBoundingClientRect();
-    if (r) openMenu = { id, x: r.left, y: r.bottom + 2 };
+    if (r) {
+      openMenu = { id, x: r.left, y: r.bottom + 4 }; // 4 px entre le titre et son menu
+      sub = null;
+      menuNow = Date.now();
+      if (id === "settings") {
+        void refreshBackups();
+        void refreshDiscordNotif();
+        void detection.load();
+        void detection.refreshStats();
+        void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
+      }
+      if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
+    }
   }
 
   /** Ferme le menu ; `restore` rend le focus à son titre (Échap, clic en dehors). */
   async function hide(restore: boolean) {
     const id = openMenu?.id;
     openMenu = null;
+    sub = null;
     if (restore && id) {
       await tick();
       trigger(id)?.focus({ preventScroll: true });
     }
   }
 
-  function pick(id: WindowId) {
+  function pick(id: WindowId, anchor?: string) {
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
+    sub = null;
     // `open` refuse si une AUTRE fenêtre est ouverte, et consulte la garde de la fenêtre remontée (ex. token Discord
     // non enregistré). `help-tour` ferme d'abord la fenêtre ouverte (garde consultée) puis lance la visite.
-    void windows.open({ id });
+    void windows.open(anchor ? { id, anchor } : { id });
+  }
+
+  /** Choisir un preset fixe quitte les modes automatiques (comme l'ancien sélecteur de la barre d'outils) ; ferme le menu. */
+  function pickPreset(id: string) {
+    openMenu = null;
+    sub = null;
+    encoder.applyPreset(id);
+    encoder.setAssignMode("none");
+  }
+
+  /**
+   * « Attribution automatique » : choisit le mode (exclusif) et ferme le menu. `setAssignMode` réapplique lui-même
+   * les presets automatiques (`filesStore.reapplyAutoPresets`) : pas d'appel en double ici. Mode déjà actif : rien à rejouer.
+   */
+  function pickAssignMode(mode: AssignMode) {
+    openMenu = null;
+    sub = null;
+    if (mode !== encoder.assignMode) encoder.setAssignMode(mode);
+  }
+
+  /** « Configurer les profils… / les règles… » : ferme le menu, ouvre les réglages d'attribution sur la section du mode actif. */
+  function configureAutoAssign(anchor?: string) {
+    openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
+    sub = null;
+    void openPresetsSection(windows, anchor);
+  }
+
+  /** « Importer un preset… » : dialogue natif sans fenêtre ; le menu se ferme (le dialogue prend le focus), l'aperçu des conflits et le retour suivent. */
+  function importPreset() {
+    if (transfer.busy) return;
+    openMenu = null;
+    sub = null;
+    void importPresetFromFile();
+  }
+
+  /** « Créer un preset… » : ferme l'éventuel autre outil (garde consultée), ouvre la fenêtre de l'éditeur en création. */
+  function createPreset() {
+    openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
+    sub = null;
+    void openPresetCreator(windows, requestNewPreset);
   }
 
   function neighbour(id: MenuId, delta: number): MenuId {
@@ -69,6 +510,9 @@
     };
     const onKey = (e: KeyboardEvent) => {
       if (!openMenu || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      // Dans le sous-menu (← revient à l'entrée) ou sur l'entrée qui l'ouvre (→ y entre) : <Menu> gère la flèche.
+      const a = document.activeElement as HTMLElement | null;
+      if (a?.closest(".menu-fly") || (e.key === "ArrowRight" && a?.dataset.sub)) return;
       e.preventDefault();
       e.stopPropagation();
       show(neighbour(openMenu.id, e.key === "ArrowRight" ? 1 : -1));
@@ -114,21 +558,310 @@
       data-tour={m.dataTour}
       aria-haspopup="menu"
       aria-expanded={openMenu?.id === m.id}
-      aria-label={m.id === "help" && updateAvailable ? `${m.label}, mise à jour disponible` : undefined}
+      aria-label={m.id === "help" && updateAvailable ? `${m.label}, mise à jour disponible`
+        : m.id === "settings" && discordAlert ? `${m.label}, bot Discord en erreur` : undefined}
       onclick={() => (openMenu?.id === m.id ? void hide(true) : show(m.id))}
-    >{m.label}{#if m.id === "help" && updateAvailable}<span class="menubar-dot" aria-hidden="true"></span>{/if}</Button>
+    >{m.label}{#if m.id === "help" && updateAvailable}<span class="menubar-dot" aria-hidden="true"></span>{:else if m.id === "settings" && discordAlert}<span class="menubar-dot menubar-dot--danger" aria-hidden="true"></span>{/if}</Button>
   {/each}
 </nav>
 
 {#if openMenu && def}
   {#key openMenu.id}
-    <Menu x={openMenu.x} y={openMenu.y} label={def.label} onclose={() => void hide(true)}>
-      {#each def.entries as entry (entry.windowId)}
-        <MenuItem onclick={() => pick(entry.windowId)}>
-          {entry.label}
-          {#if entry.windowId === "help-about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
+    <Menu x={openMenu.x} y={openMenu.y} anchor="element" label={def.label} onclose={() => void hide(true)} bind:sub flyRole="menu" flyLabel={flyLabelOf(sub)}>
+      {#if presetsSubEntries.length > 0}
+        <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
+          {PRESETS_SUBMENU_LABEL}
         </MenuItem>
+      {/if}
+      <!-- Après « Presets ▸ », avant « Règles audio » : sous-menu de bascule rapide + « Configurer… » (ouvre ses réglages). -->
+      {#if presetsSubEntries.length > 0}
+        <MenuItem sub="auto-assign" expanded={sub === "auto-assign"} value={autoAssignValue} onclick={() => (sub = "auto-assign")}>
+          {AUTO_ASSIGN_LABEL}
+        </MenuItem>
+      {/if}
+      {#each rows as row (row.kind === "submenu" ? row.sub : row.entry.windowId)}
+        {#if row.entry.separatorBefore}<MenuSeparator />{/if}
+        {#if row.kind === "submenu"}
+          <MenuItem
+            sub={row.sub}
+            expanded={sub === row.sub}
+            value={inlineValue(row.sub)}
+            onclick={() => (sub = row.sub)}
+          >
+            {#if row.sub === "discord"}<span class="menu-dot" style:background={discordMenu.dotColor} aria-hidden="true"></span>{/if}
+            {INLINE_SUBMENU_LABELS[row.sub]}
+            {#if row.sub === "about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
+          </MenuItem>
+        {:else}
+          <MenuItem hint={hintOf(row.entry.windowId)} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
+        {/if}
       {/each}
+
+      {#snippet fly()}
+        {#if sub === "auto-assign"}
+          {#each autoAssign.radios as r (r.mode)}
+            <MenuItem checked={r.checked} disabled={encoder.encoding} onclick={() => pickAssignMode(r.mode)}>
+              <span class="preset-label">{r.label}</span>
+            </MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={shortcutLabel("open-auto-assign") ?? undefined} onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
+            <span class="preset-label">{autoAssign.configure?.label ?? "Configurer…"}</span>
+          </MenuItem>
+        {:else if sub === "encoding-audio"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{audioMenu.presetHeading}</span></MenuItem>
+          {#each audioMenu.presets as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickAudioPreset(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if audioMenu.customLine}<MenuItem readonly checked={true}><span class="preset-label">{audioMenu.customLine}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{audioMenu.bitrateHeading}</span></MenuItem>
+          {#each audioMenu.bitrates as r (r.id)}
+            <MenuItem checked={r.checked} aria-disabled={audioMenu.bitrateDisabled} onclick={() => pickBitrate(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("encoding-audio")} onclick={() => pick("encoding-audio")}>
+            <span class="preset-label">{audioMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "encoding-verify"}
+          {#each verifyMenu.toggles as t (t.id)}
+            <MenuItem checked={t.checked} checkbox onclick={() => toggleVerify(t.id, !t.checked)}><span class="preset-label">{t.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.qualityHeading}</span></MenuItem>
+          {#each verifyMenu.qualityRadios as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickQuality(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if verifyMenu.qualityNote}<MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.qualityNote}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.sizeHeading}</span></MenuItem>
+          {#each verifyMenu.sizeRadios as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickSizeGuard(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.sourceHeading}</span></MenuItem>
+          {#each verifyMenu.sourceRadios as r (r.id)}
+            <MenuItem checked={r.checked} aria-disabled={verifyMenu.sourceDisabled} onclick={() => pickSourceAction(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if verifyMenu.sourceLine}<MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.sourceLine}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("encoding-verify")} onclick={() => pick("encoding-verify")}>
+            <span class="preset-label">{verifyMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "notifications"}
+          {#each notificationsMenu.toggles as t (t.id)}
+            <MenuItem checked={t.checked} checkbox onclick={() => toggleNotification(t.id, !t.checked)}>
+              <span class="preset-label">{t.label}</span>
+            </MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{notificationsMenu.rowHeading}</span></MenuItem>
+          {#each notificationsMenu.rowRadios as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => appearance.setCodecAlert({ row: r.id as CodecAlertRow })}>
+              <span class="preset-label">{r.label}</span>
+            </MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-notifications")} onclick={() => pick("settings-notifications")}>
+            <span class="preset-label">{notificationsMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "display"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{displayMenu.themeHeading}</span></MenuItem>
+          {#each displayMenu.themes as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => pickTheme(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if displayMenu.moreLabel}<MenuItem readonly reserve="check"><span class="preset-label">{displayMenu.moreLabel}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{displayMenu.densityHeading}</span></MenuItem>
+          {#each displayMenu.densities as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => appearance.setDensity(r.id as Density)}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-appearance")} onclick={() => pick("settings-appearance")}>
+            <span class="preset-label">{displayMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-template"}
+          <MenuItem checked={templateMenu.toggle.checked} checkbox onclick={() => encoder.setUseTemplate(!templateMenu.toggle.checked)}>
+            <span class="preset-label">{templateMenu.toggle.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{templateMenu.heading}</span></MenuItem>
+          {#each templateMenu.lines as l (l.kind)}
+            <MenuItem readonly reserve="check"><span class="preset-label">{l.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
+            <span class="preset-label">{templateMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-format"}
+          {#each formatMenu.groups as g, i (g.id)}
+            {#if i > 0}<MenuSeparator />{/if}
+            <MenuItem readonly reserve="check"><span class="preset-label">{g.heading}</span></MenuItem>
+            {#each g.radios as r (r.id)}
+              <MenuItem checked={r.checked} onclick={() => pickFormat(g.id, r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("renaming-format-team")} onclick={() => pick("renaming-format-team")}>
+            <span class="preset-label">{formatMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-team"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{teamMenu.currentLine}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem checked={teamMenu.none.checked} onclick={() => pickTeam(teamMenu.none.id)}><span class="preset-label">{teamMenu.none.label}</span></MenuItem>
+          {#if teamMenu.recentHeading}
+            <MenuItem readonly reserve="check"><span class="preset-label">{teamMenu.recentHeading}</span></MenuItem>
+            {#each teamMenu.teams as t (t.id)}
+              <MenuItem checked={t.checked} onclick={() => pickTeam(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
+            {/each}
+          {/if}
+          <MenuSeparator />
+          <MenuItem reserve="check" onclick={() => pick("renaming-format-team", "Nom de la team")}>
+            <span class="preset-label">{teamMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-preview"}
+          <MenuItem aria-disabled={previewMenu.copy.disabled} reserve="check" onclick={() => void copyGeneratedNames()}>
+            <span class="preset-label">{previewMenu.copy.label}</span>
+          </MenuItem>
+          {#if previewMenu.nameLine}<MenuItem readonly reserve="check"><span class="preset-label">{previewMenu.nameLine}</span></MenuItem>{/if}
+          <MenuItem aria-disabled={previewMenu.regenerate.disabled} reserve="check" onclick={regenerateNames}>
+            <span class="preset-label">{previewMenu.regenerate.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("renaming-preview")} onclick={() => pick("renaming-preview")}>
+            <span class="preset-label">{previewMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "detection"}
+          <MenuItem readonly><span class="preset-label">{detectionMenu.statusLine}</span></MenuItem>
+          <MenuItem checked={detectionMenu.toggle.checked} checkbox aria-disabled={detectionMenu.toggle.disabled}
+            onclick={() => { if (!detectionMenu.toggle.disabled) void detection.setEnabled(!detectionMenu.toggle.checked); }}>
+            <span class="preset-label">{detectionMenu.toggle.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly><span class="preset-label">{detectionMenu.keyLine}</span></MenuItem>
+          <MenuItem onclick={() => pick("settings-detection", detectionMenu.keyAnchor)}>
+            <span class="preset-label">{detectionMenu.keyEdit.label}</span>
+          </MenuItem>
+          <MenuItem aria-disabled={detectionMenu.test.disabled} onclick={() => { if (!detectionMenu.test.disabled) void detection.testConnection(); }}>
+            <span class="preset-label">{detectionMenu.test.label}</span>
+          </MenuItem>
+          {#if detectionMenu.testResult}
+            <MenuItem readonly class={`menu-result menu-result--${detectionMenu.testResult.tone}`}><span class="preset-label">{detectionMenu.testResult.text}</span></MenuItem>
+          {/if}
+          <MenuItem aria-disabled={detectionMenu.removeKey.disabled} onclick={() => { if (!detectionMenu.removeKey.disabled) void detection.removeKey(); }}>
+            <span class="preset-label">{detectionMenu.removeKey.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly><span class="preset-label">{detectionMenu.cacheLine}</span></MenuItem>
+          <MenuItem aria-disabled={detectionMenu.clearCache.disabled} onclick={() => { if (!detectionMenu.clearCache.disabled) void detection.clearCache(); }}>
+            <span class="preset-label">{detectionMenu.clearCache.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly><span class="preset-label">{detectionMenu.historyLine}</span></MenuItem>
+          <MenuItem aria-disabled={detectionMenu.clearHistory.disabled} onclick={() => { if (!detectionMenu.clearHistory.disabled) detectionHistory.clear(); }}>
+            <span class="preset-label">{detectionMenu.clearHistory.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem aria-disabled={detectionMenu.report.disabled} onclick={() => void copyDetectionReport()}>
+            <span class="preset-label">{detectionMenu.report.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem hint={hintOf("settings-detection")} onclick={() => pick("settings-detection")}>
+            <span class="preset-label">{detectionMenu.openLabel}</span>
+          </MenuItem>
+        {:else if sub === "discord"}
+          <MenuItem readonly><span class="preset-label">{discordMenu.infoLine}</span></MenuItem>
+          {#if discordMenu.eventLine}<MenuItem readonly><span class="preset-label">{discordMenu.eventLine}</span></MenuItem>{/if}
+          <MenuItem aria-disabled={discordMenu.start.disabled} onclick={() => runBot("start")}><span class="preset-label">{discordMenu.start.label}</span></MenuItem>
+          <MenuItem aria-disabled={discordMenu.stop.disabled} onclick={() => runBot("stop")}><span class="preset-label">{discordMenu.stop.label}</span></MenuItem>
+          <MenuItem aria-disabled={discordMenu.restart.disabled} onclick={() => runBot("restart")}><span class="preset-label">{discordMenu.restart.label}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{discordMenu.notifHeading}</span></MenuItem>
+          {#each discordMenu.notifications as n (n.id)}
+            <MenuItem checked={n.checked} checkbox aria-disabled={n.disabled} onclick={() => void toggleDiscordNotif(n.id, !n.checked)}>
+              <span class="preset-label">{n.label}</span>
+            </MenuItem>
+          {/each}
+          {#if discordMenu.notifLockedLine}
+            <MenuItem readonly reserve="check"><span class="preset-label">{discordMenu.notifLockedLine}</span></MenuItem>
+          {/if}
+          <MenuSeparator />
+          <MenuItem aria-disabled={discordMenu.test.disabled} onclick={() => void testDiscord()}>
+            <span class="preset-label">{discordMenu.test.label}</span>
+          </MenuItem>
+          {#if discordMenu.testResult}
+            <MenuItem readonly class={`menu-result menu-result--${discordMenu.testResult.tone}`}><span class="preset-label">{discordMenu.testResult.text}</span></MenuItem>
+          {/if}
+          {#if discordMenu.copyError}
+            <MenuItem onclick={() => void bot.copyError()}><span class="preset-label">{discordMenu.copyError.label}</span></MenuItem>
+          {/if}
+          <MenuSeparator />
+          <MenuItem hint={hintOf("settings-discord")} onclick={() => pick("settings-discord")}>
+            <span class="preset-label">{discordMenu.openLabel}</span>
+          </MenuItem>
+        {:else if sub === "backups"}
+          <MenuItem aria-disabled={backupsMenu.create.disabled} onclick={() => void backupNow()}>
+            <span class="preset-label">{backupsMenu.create.label}</span>
+          </MenuItem>
+          <MenuItem readonly><span class="preset-label">{backupsMenu.lastLine}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem aria-disabled={backupsMenu.exportConfig.disabled} onclick={() => runTransfer("export")}>
+            <span class="preset-label">{backupsMenu.exportConfig.label}</span>
+          </MenuItem>
+          <MenuItem aria-disabled={backupsMenu.exportWithPaths.disabled} onclick={() => runTransfer("export-paths")}>
+            <span class="preset-label">{backupsMenu.exportWithPaths.label}</span>
+          </MenuItem>
+          <MenuItem aria-disabled={backupsMenu.importConfig.disabled} onclick={() => runTransfer("import")}>
+            <span class="preset-label">{backupsMenu.importConfig.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem hint={hintOf("settings-backups")} onclick={() => pick("settings-backups")}>
+            <span class="preset-label">{backupsMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "about"}
+          <MenuItem readonly><span class="preset-label">{aboutMenu.versionLine}</span></MenuItem>
+          <MenuItem aria-disabled={aboutMenu.check.disabled} onclick={checkForUpdates}>
+            <span class="preset-label">{aboutMenu.check.label}</span>
+          </MenuItem>
+          {#if aboutMenu.result}
+            <MenuItem readonly class={`menu-result menu-result--${aboutMenu.result.tone}`}><span class="preset-label">{aboutMenu.result.text}</span></MenuItem>
+          {/if}
+          {#if aboutMenu.update}
+            <MenuItem onclick={() => pick("help-about")}><span class="preset-label">{aboutMenu.update.label}</span></MenuItem>
+          {/if}
+          <MenuSeparator />
+          <MenuItem hint={hintOf("help-about")} onclick={() => pick("help-about")}>
+            <span class="preset-label">{aboutMenu.openLabel}</span>
+          </MenuItem>
+        {:else}
+          <!-- Colonnes : coche + icône. Pas de infobulle ni de raccourci qui n'est pas celui de l'entrée (M4). -->
+          {#each presetItems as p (p.id)}
+            {@const PIcon = presetIconByKey(p.iconKey)?.component}
+            {#if p.readOnly}
+              <MenuItem readonly checked={true} reserve="icon"><span class="preset-label">{p.label}</span></MenuItem>
+              <MenuSeparator />
+            {:else}
+              <MenuItem checked={p.active} reserve={PIcon ? undefined : "icon"} disabled={encoder.encoding} onclick={() => pickPreset(p.id)}>
+                {#if PIcon}<PIcon class="w-3.5 h-3.5 shrink-0" />{/if}
+                <span class="preset-label">{p.label}</span>
+              </MenuItem>
+            {/if}
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
+            <Plus class="w-3.5 h-3.5 shrink-0" />
+            <span class="preset-label">Créer un preset…</span>
+          </MenuItem>
+          <MenuItem reserve="check" aria-disabled={transfer.busy} onclick={importPreset}>
+            <Download class="w-3.5 h-3.5 shrink-0" />
+            <span class="preset-label">Importer un preset…</span>
+          </MenuItem>
+          <MenuSeparator />
+          {#each presetsSubEntries as entry (entry.windowId)}
+            <MenuItem reserve="both" hint={hintOf(entry.windowId)} onclick={() => pick(entry.windowId)}><span class="preset-label">{entry.label}</span></MenuItem>
+          {/each}
+        {/if}
+      {/snippet}
     </Menu>
   {/key}
 {/if}
@@ -154,6 +887,9 @@
     background: var(--color-accent);
     vertical-align: middle;
   }
+  .menubar-dot--danger { background: var(--color-danger); }
+  /* Point d'état du bot, devant « Bot Discord ▸ » (portée globale : le menu est rendu hors de ce composant). */
+  :global(.menu-dot) { display: inline-block; width: 8px; height: 8px; margin-right: -2px; border-radius: 50%; flex-shrink: 0; }
   /* Pastille dans une entrée de <Menu> (portée globale : le menu est rendu hors de ce composant). */
   :global(.menu-update) {
     margin-left: auto;
@@ -165,6 +901,13 @@
     font-weight: 700;
     white-space: nowrap;
   }
+  /* Sous-menu Presets : libellé tronqué si trop long (la coche et l'icône ont leur colonne dans <MenuItem>). */
+  :global(.menu-fly .preset-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Action déjà en cours : atténuée comme une entrée désactivée, mais restée focalisable (le clavier du menu continue de répondre). */
+  :global(.menu-fly .menu-item[aria-disabled="true"]) { opacity: 0.38; cursor: default; }
+  :global(.menu-fly .menu-item.menu-result--success:disabled) { color: var(--color-success); }
+  :global(.menu-fly .menu-item.menu-result--warning:disabled) { color: var(--color-warning); }
+  :global(.menu-fly .menu-item.menu-result--danger:disabled) { color: var(--color-danger); }
   .menubar :global(.menubar-trigger:hover),
   .menubar :global(.menubar-trigger[aria-expanded="true"]) {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);

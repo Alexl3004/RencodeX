@@ -120,9 +120,7 @@ describe("setFileLangSel / clearFileLangSel", () => {
 
 });
 
-
 // ─── Sélection de langues globales ────────────────────────────────────────────
-
 
 // ─── Overrides de streams ──────────────────────────────────────────────────────
 
@@ -135,7 +133,6 @@ describe("setAudioOverride / setSubOverride", () => {
 
 });
 
-
 describe("setGlobalCodecOverride", () => {
   it("mémorise un mapping codec source → codec cible", () => {
     filesStore.setGlobalCodecOverride("dts", "opus");
@@ -144,8 +141,6 @@ describe("setGlobalCodecOverride", () => {
 });
 
 // ─── Sélections extraction / encodage ─────────────────────────────────────────
-
-
 
 // ─── Sous-titres externes ──────────────────────────────────────────────────────
 
@@ -192,6 +187,23 @@ describe("clearAll / clearSession", () => {
     expect(filesStore.selAudio).toEqual(new Set(["fre", "eng", "jpn"])); // override reset → suit à nouveau prefs
   });
 
+});
+
+describe("removeFiles (suppression groupée)", () => {
+  it("retire les fichiers indiqués, nettoie les sélections et recalcule les langues", () => {
+    filesStore.files = [
+      makeFile({ path: "a", audio_langs: ["fre"] }),
+      makeFile({ path: "b", audio_langs: ["kor"] }),
+      makeFile({ path: "c", audio_langs: ["fre"] }),
+    ];
+    filesStore.setExtractSelection(["a", "b", "c"]);
+
+    filesStore.removeFiles(["b", "c", "inconnu"]);
+
+    expect(filesStore.files.map((f) => f.path)).toEqual(["a"]);
+    expect([...filesStore.selectedForExtraction]).toEqual(["a"]);
+    expect(filesStore.audioLangs.has("kor")).toBe(false);
+  });
 });
 
 // ─── Pipeline de nommage complet ───────────────────────────────────────────────
