@@ -258,7 +258,7 @@ export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
 export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId | FilterSubmenuId;
 
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
-export type InlineSubmenuId = "backups" | "about" | "notifications" | "display";
+export type InlineSubmenuId = "backups" | "about" | "notifications" | "display" | "discord";
 
 /**
  * Sous-menus SANS fenêtre : de simples filtres radio (Statistiques › Période ▸, Codec ▸). Ils ne sont portés par aucune
@@ -270,7 +270,7 @@ export type FilterSubmenuId = "period" | "codec";
 export const FILTER_SUBMENU_LABELS: Readonly<Record<FilterSubmenuId, string>> = { period: "Période", codec: "Codec" };
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
-export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = ["backups", "about", "notifications", "display"];
+export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = ["backups", "about", "notifications", "display", "discord"];
 
 /**
  * Libellé de chaque sous-menu en ligne : texte du déclencheur ET nom accessible du panneau latéral. Il peut différer de
@@ -281,6 +281,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   about: "À propos",
   notifications: "Notifications",
   display: "Affichage",
+  discord: "Bot Discord",
 };
 
 export interface MenuEntry {
@@ -351,7 +352,7 @@ export const MENUS: readonly MenuDef[] = [
       item("FFmpeg", "settings-ffmpeg"),
       item("Dossiers et chemins", "settings-paths"),
       item("Raccourcis", "settings-shortcuts"),
-      item("Bot Discord", "settings-discord"),
+      item("Bot Discord", "settings-discord", "discord"),
       item("Export et import", "settings-transfer"),
       item("Sauvegardes", "settings-backups", "backups"),
     ],

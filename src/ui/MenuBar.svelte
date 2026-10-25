@@ -10,7 +10,7 @@
   Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
   (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… » et « Liste des presets… ». « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
   juste après « Presets ▸ » : 3 radios exclusifs calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
-  Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
+  Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
   chacun porte de vraies actions rapides (sauvegarder maintenant, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
   Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
   menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
@@ -36,6 +36,8 @@
   import type { Density } from "#lib/stores/appearance/appearanceModel";
   import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { buildDiscordMenu } from "#lib/stores/app/discordMenuModel";
+  import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { createBackup, listBackups, type BackupInfo } from "#lib/stores/prefs/backup";
   import { buildRadios, radioValue } from "#lib/stores/app/radioMenuModel";
   import { CODECS, PERIODS, statsView, type Period } from "#lib/stores/app/statsView.svelte";
@@ -122,14 +124,36 @@
     if (t) appearance.applyTheme(t);
   }
 
+  // Paramètres › Bot Discord ▸ : état de la connexion unique du bot (suivie dès le démarrage, fenêtre fermée) et actions rapides.
+  const bot = getBotConnection();
+  const discordMenu = $derived(
+    buildDiscordMenu({
+      status: bot.status, botName: bot.botName, uptime: bot.uptimeStr, botStopped: bot.botStopped,
+      starting: bot.starting, stopping: bot.stopping, restarting: bot.restarting,
+      enabled: bot.enabled, hasToken: bot.hasToken, canStart: bot.canStart,
+    }),
+  );
+  /** Point d'alerte sur « Paramètres » : bot en erreur alors que Discord est activé. */
+  const discordAlert = $derived(discordMenu.titleAlert);
+
+  /** Lance une action du bot (le menu reste ouvert pour voir l'état changer) ; ignorée si l'entrée est inactive. */
+  function runBot(action: "start" | "stop" | "restart") {
+    if (discordMenu[action].disabled) return;
+    void bot[action]();
+  }
+
   /** Valeur courante à droite d'un sous-menu en ligne (rien pour « Notifications » : pas de valeur unique). */
   const inlineValue = (name: InlineSubmenuId): string | undefined =>
-    name === "backups" ? backupsMenu.value : name === "about" ? aboutMenu.value : name === "display" ? displayMenu.value : undefined;
+    name === "backups" ? backupsMenu.value
+      : name === "about" ? aboutMenu.value
+      : name === "display" ? displayMenu.value
+      : name === "discord" ? discordMenu.value
+      : undefined;
 
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
   const flyLabelOf = (name: string | null): string =>
     name === "auto-assign" ? AUTO_ASSIGN_LABEL
-      : name === "backups" || name === "about" || name === "notifications" || name === "display" ? INLINE_SUBMENU_LABELS[name]
+      : name === "backups" || name === "about" || name === "notifications" || name === "display" || name === "discord" ? INLINE_SUBMENU_LABELS[name]
       : name === "period" || name === "codec" ? FILTER_SUBMENU_LABELS[name]
       : PRESETS_SUBMENU_LABEL;
 
@@ -175,7 +199,10 @@
     if (r) {
       openMenu = { id, x: r.left, y: r.bottom + 4 }; // 4 px entre le titre et son menu
       sub = null;
-      if (id === "settings") void refreshBackups();
+      if (id === "settings") {
+        void refreshBackups();
+        void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
+      }
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
     }
   }
@@ -299,9 +326,10 @@
       data-tour={m.dataTour}
       aria-haspopup="menu"
       aria-expanded={openMenu?.id === m.id}
-      aria-label={m.id === "help" && updateAvailable ? `${m.label}, mise à jour disponible` : undefined}
+      aria-label={m.id === "help" && updateAvailable ? `${m.label}, mise à jour disponible`
+        : m.id === "settings" && discordAlert ? `${m.label}, bot Discord en erreur` : undefined}
       onclick={() => (openMenu?.id === m.id ? void hide(true) : show(m.id))}
-    >{m.label}{#if m.id === "help" && updateAvailable}<span class="menubar-dot" aria-hidden="true"></span>{/if}</Button>
+    >{m.label}{#if m.id === "help" && updateAvailable}<span class="menubar-dot" aria-hidden="true"></span>{:else if m.id === "settings" && discordAlert}<span class="menubar-dot menubar-dot--danger" aria-hidden="true"></span>{/if}</Button>
   {/each}
 </nav>
 
@@ -335,6 +363,7 @@
             value={inlineValue(row.sub)}
             onclick={() => (sub = row.sub)}
           >
+            {#if row.sub === "discord"}<span class="menu-dot" style:background={discordMenu.dotColor} aria-hidden="true"></span>{/if}
             {INLINE_SUBMENU_LABELS[row.sub]}
             {#if row.sub === "about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
           </MenuItem>
@@ -391,6 +420,15 @@
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("settings-appearance")} onclick={() => pick("settings-appearance")}>
             <span class="preset-label">{displayMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "discord"}
+          <MenuItem readonly><span class="preset-label">{discordMenu.infoLine}</span></MenuItem>
+          <MenuItem aria-disabled={discordMenu.start.disabled} onclick={() => runBot("start")}><span class="preset-label">{discordMenu.start.label}</span></MenuItem>
+          <MenuItem aria-disabled={discordMenu.stop.disabled} onclick={() => runBot("stop")}><span class="preset-label">{discordMenu.stop.label}</span></MenuItem>
+          <MenuItem aria-disabled={discordMenu.restart.disabled} onclick={() => runBot("restart")}><span class="preset-label">{discordMenu.restart.label}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem hint={hintOf("settings-discord")} onclick={() => pick("settings-discord")}>
+            <span class="preset-label">{discordMenu.openLabel}</span>
           </MenuItem>
         {:else if sub === "backups"}
           <MenuItem aria-disabled={backupsMenu.create.disabled} onclick={() => void backupNow()}>
@@ -466,6 +504,9 @@
     background: var(--color-accent);
     vertical-align: middle;
   }
+  .menubar-dot--danger { background: var(--color-danger); }
+  /* Point d'état du bot, devant « Bot Discord ▸ » (portée globale : le menu est rendu hors de ce composant). */
+  :global(.menu-dot) { display: inline-block; width: 8px; height: 8px; margin-right: -2px; border-radius: 50%; flex-shrink: 0; }
   /* Pastille dans une entrée de <Menu> (portée globale : le menu est rendu hors de ce composant). */
   :global(.menu-update) {
     margin-left: auto;

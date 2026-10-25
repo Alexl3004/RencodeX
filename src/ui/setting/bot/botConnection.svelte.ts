@@ -1,5 +1,10 @@
 // botConnection.svelte.ts — état de connexion du bot, uptime, contrôle de l'encodage et
 // écoute des événements Tauri. La source de vérité reste `get_bot_status()` côté Rust.
+//
+// UNE SEULE connexion pour toute l'application (`getBotConnection()`), initialisée au démarrage : le menu
+// Paramètres › Bot Discord ▸ lit le même état que la fenêtre, même fenêtre fermée. Les identifiants viennent de la
+// configuration ENREGISTRÉE (`load_config`, tenue à jour par `notifyConfig`) ; quand la fenêtre Bot Discord est
+// ouverte, elle s'y attache (`attach`) et fournit alors les valeurs saisies (formulaire, non enregistrées).
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -9,7 +14,7 @@ import {
   type BotStatus, type BotAction, type BotEvent, type LogType,
 } from "./botModel";
 import { patchConfig } from "./botConfigForm.svelte";
-import type { BotLog } from "./botLogStore.svelte";
+import { createBotLog, type BotLog } from "./botLogStore.svelte";
 
 function loadEvent(): BotEvent | null {
   try {
@@ -27,7 +32,49 @@ export interface ConnectionDeps {
   onConfigChange?: (token: string, cmd: string, logCh: string, enabled: boolean, botStopped: boolean) => void;
 }
 
-export function createBotConnection(log: BotLog, deps: ConnectionDeps) {
+export function createBotConnection(log: BotLog, initialDeps?: ConnectionDeps) {
+  // Configuration enregistrée : identifiants utilisés quand aucune fenêtre n'est attachée (menu de la barre).
+  let saved = $state({ token: "", cmd: "", log: "", enabled: false, stopped: false });
+  const savedDeps: ConnectionDeps = {
+    creds: () => ({ token: saved.token, cmd: saved.cmd, log: saved.log }),
+    enabled: () => saved.enabled,
+    persistedStopped: () => saved.stopped,
+  };
+  // Dépendances de la fenêtre Bot Discord quand elle est ouverte (valeurs saisies), sinon la config enregistrée.
+  let attached = $state.raw<ConnectionDeps | null>(initialDeps ?? null);
+  const deps = {
+    creds: () => (attached ?? savedDeps).creds(),
+    enabled: () => (attached ?? savedDeps).enabled(),
+    persistedStopped: () => (attached ?? savedDeps).persistedStopped(),
+  };
+
+  /** Branche la fenêtre Bot Discord ; retourne la fonction qui la débranche (ne retire que sa propre branche). */
+  function attach(next: ConnectionDeps): () => void {
+    attached = next;
+    return () => { if (attached === next) attached = null; };
+  }
+
+  /** Une config vient d'être écrite : on garde la copie enregistrée à jour, et on prévient la fenêtre attachée. */
+  function notifyConfig(token: string, cmd: string, logCh: string, enabled: boolean, stopped: boolean) {
+    saved = { token, cmd, log: logCh, enabled, stopped };
+    attached?.onConfigChange?.(token, cmd, logCh, enabled, stopped);
+  }
+
+  /** Relit la config enregistrée (ignoré si la fenêtre est attachée : ce sont alors ses valeurs qui comptent). */
+  async function syncSaved() {
+    if (attached) return;
+    try {
+      const c = await invoke<Record<string, unknown>>("load_config");
+      saved = {
+        token: String(c.discord_bot_token ?? ""),
+        cmd: String(c.discord_cmd_channel_id ?? ""),
+        log: String(c.discord_log_channel_id ?? ""),
+        enabled: !!c.discord_enabled,
+        stopped: !!c.discord_bot_stopped,
+      };
+    } catch { /* hors Tauri / config illisible : on garde la copie courante */ }
+  }
+
   // Valeur initiale depuis localStorage (évite le flash « Déconnecté » → « Connecté »).
   let status     = $state<BotStatus>((localStorage.getItem(LS_STATUS_KEY) ?? "disconnected") as BotStatus);
   let botName    = $state<string | null>(localStorage.getItem(LS_BOTNAME_KEY));
@@ -96,7 +143,12 @@ export function createBotConnection(log: BotLog, deps: ConnectionDeps) {
     localStorage.removeItem(LS_SINCE_KEY);
   }
 
-  async function init() {
+  // Idempotent : initialisé au démarrage de l'application, rappelé sans effet par la fenêtre Bot Discord.
+  let initPromise: Promise<void> | null = null;
+  const init = (): Promise<void> => (initPromise ??= doInit());
+
+  async function doInit() {
+    await syncSaved();
     // Restaurer l'état « arrêté manuellement » depuis la config persistée
     if (deps.persistedStopped()) botStopped = true;
 
@@ -182,11 +234,13 @@ export function createBotConnection(log: BotLog, deps: ConnectionDeps) {
     );
   }
 
+  /** Arrête écoutes et minuteries (tests ; l'application ne détruit pas la connexion). */
   function destroy() {
     unlisten.forEach((fn) => fn());
     unlisten = [];
     stopUptimeTimer();
     if (nowTimer !== null) { clearInterval(nowTimer); nowTimer = null; }
+    initPromise = null;
   }
 
   async function doAction(action: BotAction) {
@@ -236,7 +290,7 @@ export function createBotConnection(log: BotLog, deps: ConnectionDeps) {
         discord_bot_stopped: false,
       });
       const c = deps.creds();
-      deps.onConfigChange?.(c.token, c.cmd, c.log, deps.enabled(), false);
+      notifyConfig(c.token, c.cmd, c.log, deps.enabled(), false);
       recordEvent("Redémarrage demandé");
       log.add("Signal de redémarrage envoyé", "info");
     } catch (e) {
@@ -259,7 +313,7 @@ export function createBotConnection(log: BotLog, deps: ConnectionDeps) {
       // Persister discord_bot_stopped: true dans la config
       await patchConfig({ discord_bot_stopped: true });
       const c = deps.creds();
-      deps.onConfigChange?.(c.token, c.cmd, c.log, deps.enabled(), true);
+      notifyConfig(c.token, c.cmd, c.log, deps.enabled(), true);
       recordEvent("Arrêté manuellement");
       log.add("Bot arrêté manuellement.", "info");
     } catch (e) {
@@ -286,7 +340,7 @@ export function createBotConnection(log: BotLog, deps: ConnectionDeps) {
           discord_bot_stopped: false,
         },
       });
-      deps.onConfigChange?.(c.token, c.cmd, c.log, true, false);
+      notifyConfig(c.token, c.cmd, c.log, true, false);
       recordEvent("Démarrage demandé");
       log.add("Signal de démarrage envoyé.", "info");
     } catch (e) {
@@ -315,8 +369,19 @@ export function createBotConnection(log: BotLog, deps: ConnectionDeps) {
     get encoding()       { return encodingStore.encoding; },
     get progress()       { return encodingStore.progress; },
     get actionBusy()     { return actionBusy; },
-    init, destroy, doAction, restart, stop, start, copyError,
+    /** Discord activé dans la config (valeurs saisies si la fenêtre est ouverte). */
+    get enabled()        { return deps.enabled(); },
+    get hasToken()       { return !!deps.creds().token; },
+    get canStart()       { const c = deps.creds(); return !!c.token && !!c.cmd; },
+    attach, syncSaved, init, destroy, doAction, restart, stop, start, copyError,
   };
 }
 
 export type BotConnection = ReturnType<typeof createBotConnection>;
+
+let singleton: BotConnection | null = null;
+
+/** La connexion unique de l'application (créée à la demande ; `init()` est lancé au démarrage par la page principale). */
+export function getBotConnection(): BotConnection {
+  return (singleton ??= createBotConnection(createBotLog()));
+}

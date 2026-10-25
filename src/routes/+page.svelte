@@ -32,6 +32,7 @@
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
+  import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
 
   // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
   let viewportWidth = $state(0);
@@ -78,6 +79,8 @@
   } finally {
     showMainWindow(); // fenêtre créée cachée : on l'affiche une fois l'interface prête
   }
+  // État du bot Discord suivi dès le démarrage (menu Paramètres › Bot Discord ▸), fenêtre fermée.
+  void getBotConnection().init().catch((e) => console.warn("[bot] suivi de l'état impossible :", e));
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
   // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et
