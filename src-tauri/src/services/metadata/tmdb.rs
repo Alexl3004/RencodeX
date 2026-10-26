@@ -35,6 +35,10 @@ pub struct Candidate {
     pub lang: Option<String>,
     pub countries: Vec<String>,
     pub popularity: f32,
+    /// Alternative titles (TMDB `/alternative_titles`), fetched only when the translated and the
+    /// original titles do not match. Absent in rows cached before schema 2.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
 }
 
 impl Candidate {
@@ -130,7 +134,30 @@ fn parse_item(item: &Value, forced: Option<RemoteMediaType>) -> Option<Candidate
         lang: str_field(item, "original_language").filter(|s| !s.is_empty()),
         countries,
         popularity: item.get("popularity").and_then(Value::as_f64).unwrap_or(0.0) as f32,
+        aliases: Vec::new(),
     })
+}
+
+/// Parses `/{movie|tv}/{id}/alternative_titles`. Movies answer `{"titles": [...]}`, series
+/// `{"results": [...]}`; each entry has a `title`. Unusable entries are skipped, duplicates dropped.
+pub fn parse_alternative_titles(body: &str, mt: RemoteMediaType) -> Result<Vec<String>, TmdbError> {
+    let v: Value = serde_json::from_str(body).map_err(|e| TmdbError::Malformed(e.to_string()))?;
+    let key = match mt {
+        RemoteMediaType::Movie => "titles",
+        RemoteMediaType::Tv => "results",
+    };
+    let list = v
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| TmdbError::Malformed(format!("champ `{key}` absent")))?;
+    let mut out: Vec<String> = Vec::new();
+    for t in list.iter().filter_map(|i| str_field(i, "title")) {
+        let t = t.trim().to_string();
+        if !t.is_empty() && !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    Ok(out)
 }
 
 /// Parse une réponse de recherche. `forced` = type imposé par l'endpoint (`/search/movie|tv`).
@@ -284,6 +311,16 @@ impl TmdbClient {
             .get(path, &[("query", query), ("language", "fr-FR"), ("include_adult", "false")])
             .await?;
         parse_search(&body, kind)
+    }
+
+    /// Alternative titles of one work (other languages, romanisations, English release names).
+    pub async fn alternative_titles(&self, mt: RemoteMediaType, id: u64) -> Result<Vec<String>, TmdbError> {
+        let path = match mt {
+            RemoteMediaType::Movie => format!("/movie/{id}/alternative_titles"),
+            RemoteMediaType::Tv => format!("/tv/{id}/alternative_titles"),
+        };
+        let body = self.get(&path, &[]).await?;
+        parse_alternative_titles(&body, mt)
     }
 
     /// Appel léger qui valide la clé (`/authentication`).

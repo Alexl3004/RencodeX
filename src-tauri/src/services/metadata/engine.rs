@@ -6,7 +6,9 @@
 //! - une erreur réseau n'est jamais écrite en base : elle mémorise un état `unreachable` en mémoire
 //!   (`Health`, avec délai de grâce) pour ne pas relancer en boucle ;
 //! - une entrée expirée est servie en dernier recours (`stale: true`) quand le réseau est coupé ;
-//! - au-delà du budget du lot, le reste bascule en `unreachable`.
+//! - au-delà du budget du lot, le reste bascule en `unreachable` ;
+//! - si rien ne correspond, les titres alternatifs des premiers résultats sont demandés (meilleur effort,
+//!   jamais fatal) puis mis en cache avec les candidats.
 
 use super::cache::{self, CacheRead, TouchBuffer, MAX_CANDIDATES};
 use super::matching::{match_candidates, name_equals, year_ok, MatchOutcome};
@@ -127,6 +129,11 @@ struct Loaded {
     /// Réponse brute si elle vient d'être téléchargée (sert aux sous-groupes par année).
     raw: Option<Vec<Candidate>>,
 }
+
+/// Search results (in TMDB order) whose alternative titles are fetched when nothing matched.
+const ALIAS_LOOKUPS: usize = 3;
+/// Alternative titles kept per candidate (cache size).
+const MAX_ALIASES: usize = 40;
 
 pub fn now_secs() -> i64 {
     std::time::SystemTime::now()
@@ -283,6 +290,30 @@ impl Engine {
         res
     }
 
+    /// Nothing matched on the translated / original titles: TMDB may still have returned the work
+    /// because of one of its alternative titles (e.g. English release name vs. « Reborn Goblin »).
+    /// Fetch those titles for the first results so the matching can see them. Best effort: a failure
+    /// here never marks the base unreachable and never fails the lookup.
+    async fn enrich_aliases(&self, ctx: &RunCtx, g: &Group, raw: &mut [Candidate]) {
+        if raw.is_empty() || match_candidates(&g.raw_title, None, raw).confidence != RemoteConfidence::NoMatch {
+            return;
+        }
+        let Some(client) = self.client.as_ref() else { return };
+        for c in raw.iter_mut().take(ALIAS_LOOKUPS) {
+            if !self.network_usable(ctx) {
+                break;
+            }
+            match tokio::time::timeout_at(ctx.deadline, client.alternative_titles(c.mt, c.id)).await {
+                Ok(Ok(mut aliases)) => {
+                    aliases.truncate(MAX_ALIASES);
+                    c.aliases = aliases;
+                }
+                Ok(Err(e)) => log::warn!("[metadata] titres alternatifs indisponibles : {e}"),
+                Err(_) => break,
+            }
+        }
+    }
+
     fn spawn_write(&self, key: String, mt: Option<RemoteMediaType>, title: String, cands: Vec<Candidate>, homonyms: u32) {
         let db = self.db.clone();
         let (tf, tm) = (self.ttl_found_days, self.ttl_miss_days);
@@ -320,7 +351,8 @@ impl Engine {
         }
         if self.network_usable(ctx) {
             match self.fetch(ctx, g.mt, &g.raw_title).await {
-                Ok(raw) => {
+                Ok(mut raw) => {
+                    self.enrich_aliases(ctx, g, &mut raw).await;
                     let (kept, homonyms) = compact(&raw, &g.norm);
                     if self.refresh {
                         // Lignes « année » d'une ancienne recherche : périmées avec la nouvelle réponse.

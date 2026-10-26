@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::Mutex;
 
-pub const SCHEMA_VERSION: i64 = 1;
+/// 2: candidates carry `aliases` (TMDB alternative titles); rows written before are ignored.
+pub const SCHEMA_VERSION: i64 = 2;
 pub const MAX_ROWS: u64 = 5000;
 pub const MAX_CANDIDATES: usize = 8;
 const TOUCH_CHUNK: usize = 400;

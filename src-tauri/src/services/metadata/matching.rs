@@ -50,11 +50,14 @@ pub fn token_similarity(a: &str, b: &str) -> f32 {
 fn best_similarity(q: &str, c: &Candidate) -> f32 {
     let t = token_similarity(q, &normalize_title(&c.title));
     let o = token_similarity(q, &normalize_title(&c.original_title));
-    t.max(o)
+    c.aliases.iter().map(|a| token_similarity(q, &normalize_title(a))).fold(t.max(o), f32::max)
 }
 
+/// Translated title, original title or any alternative title equals the query.
 pub fn name_equals(q: &str, c: &Candidate) -> bool {
-    normalize_title(&c.title) == q || normalize_title(&c.original_title) == q
+    normalize_title(&c.title) == q
+        || normalize_title(&c.original_title) == q
+        || c.aliases.iter().any(|a| normalize_title(a) == q)
 }
 
 pub fn year_ok(year: u16, c: &Candidate) -> bool {

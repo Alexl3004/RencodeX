@@ -37,6 +37,10 @@ La clé est chiffrée avec Windows (DPAPI), jamais exportée, jamais écrite dan
 
 Aucune donnée technique sur vos fichiers ne quitte la machine. Un même titre n'est demandé qu'une fois par lot (24 épisodes d'une série = une recherche).
 
+### Titres alternatifs
+
+Un titre de fichier en anglais peut différer du titre affiché par TMDB (par exemple `So.Whats.Wrong.with.Getting.Reborn.as.a.Goblin` pour l'œuvre listée « Reborn Goblin »). Quand ni le titre traduit ni le titre original ne correspondent, RenCodeX demande à TMDB les **titres alternatifs** des 3 premiers résultats (requête sur l'identifiant de l'œuvre, aucun titre de fichier envoyé) et les compare aussi. Ces titres sont conservés dans le cache avec le reste de la réponse. L'apostrophe est ignorée dans les contractions anglaises : `What's` et `Whats` sont le même titre.
+
 ## Menu Paramètres › Détection ▸
 
 Comme pour Bot Discord, « Détection » est un sous-menu du menu Paramètres. Il donne les actions rapides sans ouvrir la fenêtre :

@@ -9,7 +9,7 @@ use rencodex::services::metadata::cache::{self, CacheRead};
 use rencodex::services::metadata::engine::{Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
 use rencodex::services::metadata::matching::{match_candidates, token_similarity};
 use rencodex::services::metadata::normalize::{cache_key, normalize_title};
-use rencodex::services::metadata::tmdb::{parse_search, Candidate, TmdbClient, TmdbConfig, TmdbError};
+use rencodex::services::metadata::tmdb::{parse_alternative_titles, parse_search, Candidate, TmdbClient, TmdbConfig, TmdbError};
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -44,6 +44,7 @@ fn cand(id: u64, mt: RemoteMediaType, title: &str, orig: &str, year: Option<u16>
         lang: Some(lang.into()),
         countries: countries.iter().map(|s| s.to_string()).collect(),
         popularity: pop,
+        aliases: vec![],
     }
 }
 
@@ -946,4 +947,101 @@ fn forced_refresh_needs_a_key_but_not_the_switch() {
     assert!(refresh_allowed(false, true, true));
     assert!(!refresh_allowed(false, false, true));
     assert!(!refresh_allowed(false, false, false));
+}
+
+
+// ── Apostrophes et titres alternatifs (« So Whats Wrong with Getting Reborn as a Goblin ») ─────────
+
+const GOBLIN_FILE_TITLE: &str = "So Whats Wrong with Getting Reborn as a Goblin";
+const GOBLIN_ALIAS: &str = "So What's Wrong with Getting Reborn as a Goblin?";
+
+#[test]
+fn normalize_glues_english_contractions_but_keeps_french_elisions() {
+    assert_eq!(normalize_title("So What's Wrong"), normalize_title("So Whats Wrong"));
+    assert_eq!(normalize_title("What\u{2019}s Up"), "whats up");
+    assert_eq!(normalize_title("Don't Look Up"), normalize_title("Dont Look Up"));
+    assert_eq!(normalize_title("We're the Millers"), "were the millers");
+    assert_eq!(normalize_title("L'Âge de glace"), "age de glace");
+    assert_eq!(normalize_title("Qu'est-ce qu'on a fait"), "qu est ce qu on a fait");
+}
+
+#[test]
+fn parse_alternative_titles_reads_tv_results_and_movie_titles() {
+    let tv = json!({"id":1,"results":[{"iso_3166_1":"US","title":" Reborn Goblin ","type":""},{"title":"Reborn Goblin"},{"title":""},{"iso_3166_1":"JP"}]}).to_string();
+    assert_eq!(parse_alternative_titles(&tv, RemoteMediaType::Tv).unwrap(), vec!["Reborn Goblin".to_string()]);
+    let movie = json!({"id":2,"titles":[{"title":"Spirited Away"},{"title":"Sen to Chihiro"}]}).to_string();
+    assert_eq!(parse_alternative_titles(&movie, RemoteMediaType::Movie).unwrap().len(), 2);
+    // Mauvaise clé pour le type : malformé, pas de panique.
+    assert!(matches!(parse_alternative_titles(&movie, RemoteMediaType::Tv), Err(TmdbError::Malformed(_))));
+    assert!(matches!(parse_alternative_titles("<html>", RemoteMediaType::Tv), Err(TmdbError::Malformed(_))));
+}
+
+fn goblin_candidate(aliases: &[&str]) -> Candidate {
+    let mut c = cand(316694, RemoteMediaType::Tv, "Reborn Goblin", "転生ゴブリンだけど質問ある？", Some(2026), &[16, 10759], "ja", &["JP"], 40.0);
+    c.aliases = aliases.iter().map(|a| a.to_string()).collect();
+    c
+}
+
+#[test]
+fn matching_sees_alternative_titles() {
+    // Sans alias : le titre anglais complet ne ressemble à rien.
+    let none = match_candidates(GOBLIN_FILE_TITLE, Some(2026), &[goblin_candidate(&[])]);
+    assert_eq!(none.confidence, RemoteConfidence::NoMatch);
+    // Avec l'alias (apostrophe et « ? » compris) : correspondance exacte.
+    let m = match_candidates(GOBLIN_FILE_TITLE, Some(2026), &[goblin_candidate(&[GOBLIN_ALIAS])]);
+    assert_eq!(m.confidence, RemoteConfidence::Exact, "{}", m.reason);
+    assert_eq!(m.best.unwrap().id, 316694);
+    // Écart d'une année (sorties locales) : toujours reconnu, jamais « exact » à tort.
+    let m = match_candidates(GOBLIN_FILE_TITLE, Some(2030), &[goblin_candidate(&[GOBLIN_ALIAS])]);
+    assert_eq!(m.confidence, RemoteConfidence::Close);
+}
+
+#[tokio::test]
+async fn engine_fetches_alternative_titles_when_nothing_matches_then_caches_them() {
+    let db = memory_db().await;
+    let fake = serve(|_, req| {
+        if req.starts_with("/tv/316694/alternative_titles") {
+            ok(json!({"id":316694,"results":[{"iso_3166_1":"US","title":GOBLIN_ALIAS,"type":""}]}))
+        } else if req.starts_with("/tv/") || req.starts_with("/movie/") {
+            ok(json!({"results":[]}))
+        } else {
+            ok(json!({"results":[{"media_type":"tv","id":316694,"name":"Reborn Goblin","original_name":"転生ゴブリンだけど質問ある？",
+                "first_air_date":"2026-10-05","genre_ids":[16,10759],"original_language":"ja","origin_country":["JP"],"popularity":40.0}]}))
+        }
+    })
+    .await;
+    let eng = engine_for(&db, &fake.base, health());
+    let run = run_with(&eng, vec![q("C:\\v\\goblin.mkv", GOBLIN_FILE_TITLE, Some(2026))], Duration::from_secs(30), false).await;
+    let r = run.of("C:\\v\\goblin.mkv").lookup.remote.clone().expect("verdict");
+    assert_eq!(r.confidence, RemoteConfidence::Exact);
+    assert_eq!((r.provider_id, r.title.as_str(), r.is_animation), (Some(316694), "Reborn Goblin", true));
+    assert_eq!(fake.count(), 2, "1 recherche + 1 requête de titres alternatifs");
+    assert_eq!(eng.network_requests(), 1, "les titres alternatifs ne comptent pas comme recherche");
+
+    // Second passage : tout vient du cache (alias compris), aucune requête.
+    let eng2 = engine_for(&db, &fake.base, health());
+    let run2 = run_with(&eng2, vec![q("C:\\v\\goblin.mkv", GOBLIN_FILE_TITLE, Some(2026))], Duration::from_secs(30), false).await;
+    assert_eq!(fake.count(), 2);
+    let r2 = run2.of("C:\\v\\goblin.mkv").lookup.remote.clone().unwrap();
+    assert!(r2.from_cache && r2.confidence == RemoteConfidence::Exact);
+}
+
+#[tokio::test]
+async fn alternative_titles_failure_never_marks_the_base_unreachable() {
+    let db = memory_db().await;
+    let fake = serve(|_, req| {
+        if req.starts_with("/tv/") {
+            Resp { status: 404, headers: vec![], body: "{}".into(), delay_ms: 0 }
+        } else {
+            ok(json!({"results":[{"media_type":"tv","id":9,"name":"Autre Chose","original_name":"Other","first_air_date":"2020-01-01","genre_ids":[18],"original_language":"en","popularity":1.0}]}))
+        }
+    })
+    .await;
+    let h = health();
+    let eng = engine_for(&db, &fake.base, h.clone());
+    let run = run_with(&eng, vec![q("C:\\v\\x.mkv", "Titre Sans Rapport", None)], Duration::from_secs(30), false).await;
+    let ev = run.of("C:\\v\\x.mkv");
+    assert_eq!(ev.lookup.state, LookupState::Resolved);
+    assert_eq!(ev.lookup.remote.as_ref().unwrap().confidence, RemoteConfidence::NoMatch);
+    assert!(!h.is_down(), "un 404 sur /alternative_titles ne coupe pas la détection");
 }
