@@ -22,7 +22,7 @@
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
 
-  // `ghost` : aucune cible → barre désactivée + 7 familles repliées à 0, sans génération de commande.
+  // `ghost` : aucune cible → même structure que le mono (verdict, commande, actions, détail replié), valeurs « — », sans génération de commande.
   let { ghost = false }: { ghost?: boolean } = $props();
 
   let entries = $state<CommandEntry[]>([]);
@@ -203,13 +203,18 @@
     {/if}
   {/each}
 {:else if ghost}
-  <div class="bar">
+  <!-- Même structure que le mono : verdict · commande · actions · détail par famille replié. Rien d'actif. -->
+  <VerdictStrip items={[
+    { label: "Origine", value: "—", tone: "muted" },
+    { label: "Familles", value: "—", tone: "muted" },
+    { label: "Lignes", value: "—", tone: "muted" },
+  ]} />
+  <pre class="code ccard text-subtext2">—</pre>
+  <div class="cact">
     <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier</Button>
     <Button size="sm" variant="secondary" disabled><Download class="w-3 h-3" /> Exporter .bat</Button>
   </div>
-  {#each COMMAND_SECTION_TITLES as title (title)}
-    <CommandeSection {title} count={0} open={false} onToggle={() => {}} />
-  {/each}
+  <DetailsFold title={`Détail par famille (${COMMAND_SECTION_TITLES.length})`} />
 {/if}
 
 <style>

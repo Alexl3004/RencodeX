@@ -352,14 +352,18 @@
     <EmptyState title="Aucune détection disponible" description="Les fichiers sélectionnés ne sont pas encore analysés." />
   {/if}
 {:else if ghost}
-  <div class="flex flex-col">
-    <ConfigSection title="Détection" flush>
-      <ConfigRow label="Type" value="—" muted />
-      <ConfigRow label="Source" value="—" muted />
-      <ConfigRow label="Confiance" value="—" muted />
-      <ConfigRow label="Œuvre" value="—" muted />
-    </ConfigSection>
-  </div>
+  <!-- Même structure que le mono : verdict · actions, puis « Identifier par ID TMDB » (tout désactivé). -->
+  <ConfigSection title="Détection" flush>
+    <VerdictStrip items={[
+      { label: "Type", value: "—", tone: "muted" },
+      { label: "Source", value: "—", tone: "muted" },
+      { label: "Confiance", value: "—", tone: "muted" },
+    ]} />
+    <div class="dact">
+      <Button size="sm" variant="secondary" disabled><RefreshCw class="w-3 h-3" /> {refreshLabel(1)}</Button>
+    </div>
+  </ConfigSection>
+  {@render idForm([], false)}
 {/if}
 
 <style>

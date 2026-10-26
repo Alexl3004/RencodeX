@@ -4,16 +4,20 @@
     (attendu face à constaté), « Ré-encoder ce fichier » (uniquement si qualité ou taille en défaut : CRF rapide ou
     CRF / préréglage au choix, sans toucher aux réglages globaux), déplacer / corbeille la source après coup.
     Copier le rapport · ouvrir le dossier de sortie.
-  Mono sans rapport : message (fichier non terminé, ou vérification désactivée).
-  Multi (≥ 2) : décompte du lot + une ligne par fichier vérifié ; clic → `inspector.focusSingle` (l'onglet reste actif).
+  Mono sans rapport : état vide (EmptyState) — fichier non terminé, ou vérification désactivée.
+  Multi (≥ 2) : même gabarit que le mono — bandeau de statut du lot (pire statut + décompte), verdict (fichiers · vérifiés ·
+    sans rapport), bloc « Fichiers » (anomalies d'abord ; les fichiers OK sont masqués tant qu'il y a des anomalies, bouton pour
+    les afficher), « Copier les rapports ». Clic sur une ligne → `inspector.focusSingle` (l'onglet reste actif).
     La navigation entre fichiers = la sélection de la table (plus de filtre ni de flèches ← →).
-  Aucune cible : fantôme (prop `ghost`).
+    Multi sans aucun rapport : état vide (EmptyState).
+  Aucune cible : fantôme (prop `ghost`) — même structure que le mono (bandeau, verdict, critères, actions), valeurs « — »,
+    contrôles désactivés ; l'invite « Sélectionnez un fichier » reste dans l'en-tête de l'inspecteur.
   Échap : referme d'abord le sous-état ouvert (confirmation, sélecteur de CRF) ; sinon le comportement normal de l'inspecteur.
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { Check, Copy, FolderInput, FolderOpen, RotateCcw, SlidersHorizontal, Trash2 } from "@lucide/svelte";
-  import { Badge, Button, Field } from "#components/base";
+  import { Badge, Button, EmptyState, Field } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
@@ -22,7 +26,8 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
-    VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, filesWithReport, formatVerifyReport, summarizeVerify, verifyHeadline,
+    VERIFY_CHECK_LABEL, VERIFY_GROUP_LABEL, VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, filesWithReport, formatVerifyReport,
+    formatVerifyReports, sortBySeverity, summarizeVerify, verifyHeadline, worstStatus,
   } from "#lib/stores/encoding/verify";
   import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
   import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
@@ -68,15 +73,18 @@
 
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
-  async function copyReport() {
-    if (!file || !report) return;
+  /** Copie `text()` en texte brut ; « Copié » 1,2 s. Mono : un rapport ; multi : tous les rapports du lot. */
+  async function copyText(text: string) {
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(formatVerifyReport(file.filename, report));
+      await navigator.clipboard.writeText(text);
       copied = true;
       clearTimeout(copyTimer);
       copyTimer = setTimeout(() => (copied = false), 1200);
     } catch { /* presse-papiers indisponible : ignoré */ }
   }
+  const copyReport = () => (file && report ? copyText(formatVerifyReport(file.filename, report)) : undefined);
+  const copyAll = () => copyText(formatVerifyReports(reported));
   let destination = $derived(file ? destinationOf(file, encoder.outputDir) : null);
   async function reveal() {
     // `result.path` est la SOURCE : on vise la sortie réelle (`output_path`), à défaut le dossier de sortie.
@@ -188,64 +196,139 @@
   }
 
   // ── Multi ───────────────────────────────────────────────────────────────────
-  let reported = $derived(filesWithReport(files, "all"));
+  // Anomalies d'abord (échec, avertissement, OK) : le lot se lit de haut en bas par urgence.
+  let reported = $derived(sortBySeverity(filesWithReport(files, "all")));
   let counts = $derived(summarizeVerify(files.map((f) => f.result ?? {})));
+  let withoutReport = $derived(files.length - counts.total);
+  let batchStatus = $derived(worstStatus(reported.map((f) => f.result!.verify!.status)));
+  let batchHeadline = $derived(
+    counts.failed + counts.warning === 0
+      ? "Tous les fichiers sont OK"
+      : [
+          counts.failed > 0 ? `${counts.failed} en échec` : "",
+          counts.warning > 0 ? `${counts.warning} avec avertissement${counts.warning > 1 ? "s" : ""}` : "",
+        ].filter(Boolean).join(", "),
+  );
+  let batchAnomalies = $derived(counts.failed + counts.warning > 0);
+  // Même principe que les critères du mono : avec des anomalies, les fichiers OK sont masqués jusqu'à demande.
+  let showOkFiles = $state(false);
+  let okFilesOpen = $derived(!batchAnomalies || showOkFiles);
+  let shownFiles = $derived(okFilesOpen ? reported : reported.filter((f) => f.result!.verify!.status !== "ok"));
+  let batchVerdict = $derived<VerdictItem[]>([
+    { label: "Fichiers", value: String(files.length) },
+    { label: "Vérifiés", value: String(counts.total) },
+    withoutReport > 0
+      ? { label: "Sans rapport", value: String(withoutReport), title: "Fichier non terminé, ou vérification désactivée" }
+      : { label: "Sans rapport", value: "0", tone: "muted" },
+  ]);
+
+  // ── Fantôme (aucune cible) : mêmes thèmes et mêmes critères types que le mono, tout à « — » ─────────────────
+  const GHOST_GROUPS = [
+    { label: VERIFY_GROUP_LABEL.file, rows: [VERIFY_CHECK_LABEL.probe, VERIFY_CHECK_LABEL.duration] },
+    { label: VERIFY_GROUP_LABEL.video, rows: [VERIFY_CHECK_LABEL.video_codec, VERIFY_CHECK_LABEL.video_resolution] },
+  ] as const;
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
 {#if ghost}
-  <div class="flex flex-col gap-2 p-2">
-    <div class="hero hero--ok">
-      <span class="hero-icon" aria-hidden="true">—</span>
-      <span class="hero-text"><strong>—</strong></span>
+  <!-- Même structure que le mono : bandeau · verdict · critères · actions. Rien d'actif. -->
+  <div class="flex flex-col">
+    <div class="vpad">
+      <div class="hero hero--ok">
+        <span class="hero-icon" aria-hidden="true">—</span>
+        <span class="hero-text"><strong>—</strong></span>
+        <span class="flex items-center gap-1">
+          <Badge pill tone="muted">✓ —</Badge>
+          <Badge pill tone="muted">! —</Badge>
+          <Badge pill tone="muted">✕ —</Badge>
+        </span>
+      </div>
     </div>
-    <KvGroup title="Résultat">
-      <KvRow label="Taille" value="—" />
-      <KvRow label="Qualité" value="—" />
-      <KvRow label="Source" value="—" />
-    </KvGroup>
+    <div class="vgap"></div>
+    <VerdictStrip items={[
+      { label: "Taille", value: "—", tone: "muted" },
+      { label: "Qualité", value: "—", tone: "muted" },
+      { label: "Source", value: "—", tone: "muted" },
+    ]} />
+    <div class="vpad flex flex-col gap-2">
+      <KvGroup title="Critères" aside="✓ — · ! — · ✕ —">
+        {#each GHOST_GROUPS as g (g.label)}
+          <div class="sub">{g.label}</div>
+          {#each g.rows as label (label)}
+            <KvRow {label} value="—" tone="muted" />
+          {/each}
+        {/each}
+      </KvGroup>
+    </div>
+    <div class="vpad flex flex-wrap items-center gap-1">
+      <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier le rapport</Button>
+      <Button size="sm" variant="secondary" disabled><FolderOpen class="w-3 h-3" /> Ouvrir le dossier</Button>
+    </div>
   </div>
 {:else if multi}
-  <div class="flex flex-col gap-2 p-2" bind:this={rootEl}>
-    <div class="flex flex-wrap items-center gap-1">
-      <span class="text-meta text-text">{files.length} fichiers · {counts.total} vérifié{counts.total > 1 ? "s" : ""}</span>
-      <span class="flex-1"></span>
-      {#if counts.total > 0}
-        <Badge pill tone="success" title="Fichiers OK">✓ {counts.ok}</Badge>
-        <Badge pill tone={counts.warning > 0 ? "warn" : "muted"} title="Fichiers avec avertissement">! {counts.warning}</Badge>
-        <Badge pill tone={counts.failed > 0 ? "danger" : "muted"} title="Fichiers en échec">✕ {counts.failed}</Badge>
-      {/if}
-    </div>
-    {#if reported.length === 0}
-      <p class="m-0 py-3 text-center text-meta text-subtext">Aucun rapport de vérification parmi les fichiers sélectionnés.</p>
+  <div class="flex flex-col" bind:this={rootEl} aria-label="Vérification — {files.length} fichiers">
+    {#if counts.total === 0}
+      <EmptyState
+        title="Aucun rapport de vérification"
+        description="Aucun des {files.length} fichiers sélectionnés n'a de rapport : fichiers non terminés, ou vérification désactivée."
+      />
     {:else}
-      <div class="flex flex-col">
-        {#each reported as f (f.path)}
-          {@const v = f.result!.verify!}
-          <Button
-            variant="ghost"
-            size="sm"
-            class="h-auto w-full flex-col items-stretch gap-0 py-0.5 text-left"
-            title="Voir la vérification de ce fichier seul"
-            onclick={() => inspector.focusSingle(f.path)}
-          >
-            <span class="truncate text-text text-meta" title={f.path}>{f.filename}</span>
-            <span class="flex items-center gap-2 text-meta text-subtext">
-              <VerifyBadge report={v} compact />
-              <span class="min-w-0 truncate">{verifyHeadline(v)}</span>
-            </span>
+      <!-- 1. Statut du lot -->
+      <div class="vpad">
+        <div class="hero hero--{batchStatus}">
+          <span class="hero-icon" aria-hidden="true">{VERIFY_STATUS_ICON[batchStatus]}</span>
+          <span class="hero-text"><strong>{VERIFY_STATUS_LABEL[batchStatus]}</strong><span>{batchHeadline}</span></span>
+          <span class="flex items-center gap-1" role="group" aria-label="Répartition des fichiers">
+            <Badge pill tone="success" title="Fichiers OK">✓ {counts.ok}</Badge>
+            <Badge pill tone={counts.warning > 0 ? "warn" : "muted"} title="Fichiers avec avertissement">! {counts.warning}</Badge>
+            <Badge pill tone={counts.failed > 0 ? "danger" : "muted"} title="Fichiers en échec">✕ {counts.failed}</Badge>
+          </span>
+        </div>
+      </div>
+      <!-- 2. Verdict -->
+      <div class="vgap"></div>
+      <VerdictStrip items={batchVerdict} />
+      <!-- 3. Fichiers : anomalies d'abord ; clic → ce fichier seul -->
+      <div class="vpad flex flex-col gap-2">
+        <KvGroup title="Fichiers" aside={`✓ ${counts.ok} · ! ${counts.warning} · ✕ ${counts.failed}`}>
+          {#each shownFiles as f (f.path)}
+            {@const v = f.result!.verify!}
+            <Button
+              variant="ghost"
+              size="sm"
+              class="frow"
+              title="Voir la vérification de ce fichier seul"
+              onclick={() => inspector.focusSingle(f.path)}
+            >
+              <span class="flead flead--{v.status}" aria-hidden="true">{VERIFY_STATUS_ICON[v.status]}</span>
+              <span class="flex min-w-0 flex-1 flex-col text-left">
+                <span class="truncate text-text text-meta" title={f.path}>{f.filename}</span>
+                <span class="truncate text-subtext text-2xs">{verifyHeadline(v)}</span>
+              </span>
+            </Button>
+          {/each}
+        </KvGroup>
+        {#if batchAnomalies}
+          <Button size="sm" variant="ghost" class="self-center" onclick={() => (showOkFiles = !showOkFiles)}>
+            {okFilesOpen ? "Masquer les fichiers OK" : `Afficher les ${counts.ok} fichier${counts.ok > 1 ? "s" : ""} OK`}
           </Button>
-        {/each}
+        {/if}
+      </div>
+      <!-- 4. Actions -->
+      <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur les rapports">
+        <Button size="sm" variant="secondary" onclick={copyAll} title="Copier les rapports de tous les fichiers vérifiés (texte brut)">
+          {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier les rapports{/if}
+        </Button>
       </div>
     {/if}
   </div>
 {:else if !file || !report || !result || !criteria}
-  <p class="m-0 p-4 text-center text-meta text-subtext">
-    {file?.status === "encoding"
-      ? "Encodage en cours : le rapport sera disponible à la fin du fichier."
-      : "Aucun rapport de vérification pour ce fichier."}
-  </p>
+  {#if file?.status === "encoding"}
+    <EmptyState title="Encodage en cours" description="Le rapport sera disponible à la fin du fichier." />
+  {:else}
+    <EmptyState title="Aucun rapport de vérification" description="Fichier non terminé, ou vérification désactivée." />
+  {/if}
 {:else}
   <div class="flex flex-col" bind:this={rootEl} aria-label="Rapport de vérification — {file.filename}">
     <!-- 1. Statut -->
@@ -429,4 +512,12 @@
 
   .sub { padding: 2px var(--sp-4); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); background: color-mix(in srgb, var(--color-border) 30%, transparent); border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
   .sub:first-child { border-top: none; }
+
+  /* Ligne de fichier (multi) : pastille de statut + nom / synthèse. Un filet fin entre les lignes, comme KvRow. */
+  :global(.frow) { height: auto; width: 100%; justify-content: flex-start; gap: var(--sp-3); border-radius: 0; padding: 3px var(--sp-4); }
+  :global(.frow + .frow) { border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .flead { width: 1.1em; flex-shrink: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 700; text-align: center; }
+  .flead--ok      { color: var(--color-success); }
+  .flead--warning { color: var(--color-warning); }
+  .flead--failed  { color: var(--color-danger); }
 </style>

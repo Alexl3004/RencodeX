@@ -46,7 +46,7 @@
     type ApercuAlert,
   } from "#lib/inspector/apercuModel";
 
-  // `ghost` : aucune cible → mêmes sections (Nom de sortie, Taille estimée), valeurs « — », rien d'actif.
+  // `ghost` : aucune cible → même structure que le mono (verdict, source → sortie, taille, actions, réglages repliés), valeurs « — », rien d'actif.
   let { ghost = false }: { ghost?: boolean } = $props();
 
   // ── Cibles ──────────────────────────────────────────────────────────────
@@ -439,15 +439,28 @@
     </div>
   </div>
 {:else if ghost}
-  <div class="asec">Nom de sortie</div>
-  {@render row("Source", "—")}
-  {@render row("Sortie", "—")}
-  {@render row("Dossier", "—")}
-  {@render tmdbSection()}
-  <div class="asec">Taille estimée</div>
-  {@render row("Source", "—")}
-  {@render row("Sortie", "—")}
-  {@render row("Durée", "—")}
+  <!-- Même structure que le mono : verdict · source → sortie · taille · actions · réglages repliés. Rien d'actif. -->
+  <div class="flex flex-col">
+    <VerdictStrip items={[
+      { label: "Titre", value: "—", tone: "muted" },
+      { label: "ID dans le nom", value: "—", tone: "muted" },
+      { label: "Collision", value: "—", tone: "muted" },
+    ]} />
+    {@render row("Source", "—")}
+    {@render row("Sortie", "—")}
+    {@render row("Dossier", "—")}
+    <div class="asec">Taille estimée</div>
+    {@render row("Source", "—")}
+    {@render row("Sortie", "—")}
+    {@render row("Durée", "—")}
+    <div class="nact">
+      <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier source → sortie</Button>
+      <Button size="sm" variant="ghost" disabled>Paramètres de nommage</Button>
+    </div>
+    <DetailsFold title="Titre &amp; ID TMDB (réglages)">
+      {@render tmdbSection(false)}
+    </DetailsFold>
+  </div>
 {/if}
 
 <style>

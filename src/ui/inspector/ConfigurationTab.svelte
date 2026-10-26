@@ -56,7 +56,7 @@
   import { LANG_NAMES } from "#lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "#components/menus/fileContext/contextHelpers";
 
-  // `ghost` : aucune cible → mêmes sections que la vue mono, contrôles désactivés, valeurs « — ».
+  // `ghost` : aucune cible → même structure que la vue mono (verdict, sections, récapitulatif replié), contrôles désactivés, valeurs « — ».
   // Rien n'est éditable : aucune écriture possible vers des fichiers (le panneau est de plus `inert`).
   let { ghost = false }: { ghost?: boolean } = $props();
 
@@ -520,15 +520,24 @@
     />
   </div>
 {:else if ghost}
+  <!-- Même structure que le mono : verdict · type · préréglage · dossier · récapitulatif replié. Rien d'actif. -->
   <div class="flex flex-col">
+    <VerdictStrip items={[
+      { label: "Type", value: "—", tone: "muted" },
+      { label: "Préréglage", value: "—", tone: "muted" },
+      { label: "Dossier", value: "—", tone: "muted" },
+    ]} />
+
     <ConfigSection title="Type de média">
       <!-- Pas de <select> natif ajouté (check:style) : simple champ désactivé au même gabarit. -->
-      <div class="ctl-input ctl-input--sm flex w-full items-center opacity-60">Auto</div>
+      <div class="ctl-input ctl-input--sm flex w-full items-center text-subtext2 opacity-60">—</div>
+      <span class="text-subtext text-meta">Automatique</span>
     </ConfigSection>
 
     <ConfigSection title="Préréglage du fichier">
       <div class="flex items-center gap-2">
         <div class="ctl-input ctl-input--sm flex min-w-0 flex-1 items-center text-subtext2 opacity-60">—</div>
+        <Badge tone="muted">—</Badge>
         <Button size="sm" variant="secondary" disabled>Voir le détail</Button>
       </div>
     </ConfigSection>
@@ -536,18 +545,16 @@
     <ConfigSection title="Dossier de sortie">
       <div class="flex items-center gap-2">
         <span class="min-w-0 flex-1 truncate text-subtext2 text-body">—</span>
+        <Badge tone="muted">—</Badge>
       </div>
       <div class="flex items-center gap-2">
         <Button size="sm" variant="secondary" disabled>Choisir…</Button>
         <Button size="sm" variant="secondary" disabled>Par défaut</Button>
       </div>
+      <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
 
-    <ConfigSection title="Récapitulatif d'encodage" flush>
-      {#each RECAP_GHOST_LABELS as label (label)}
-        <ConfigRow {label}><span class="min-w-0 text-body text-subtext2">—</span></ConfigRow>
-      {/each}
-    </ConfigSection>
+    <DetailsFold title="Récapitulatif d'encodage" />
   </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">

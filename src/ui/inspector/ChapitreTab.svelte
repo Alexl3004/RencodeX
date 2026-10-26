@@ -31,7 +31,7 @@
   } from "#lib/stores/encoding/chapterEdits";
   import { lockedNote } from "#lib/inspector/liveModel";
 
-  // `ghost` : aucune cible → barre « Chapitres [0] · Ajouter · Recharger · ⋯ » désactivée + une ligne « — ».
+  // `ghost` : aucune cible → même structure que le mono (verdict, liste, actions) : valeurs « — », boutons désactivés.
   let { ghost = false }: { ghost?: boolean } = $props();
 
   /** Pas de l'ajout rapide : début du nouveau chapitre = début du dernier + 5 min. */
@@ -181,15 +181,13 @@
     {/each}
   </div>
 {:else if ghost}
+  <!-- Même structure que le mono : verdict · liste · actions. Rien d'actif. -->
   <div class="flex flex-col">
-    <div class="ibar ibar--wrap">
-      <span class="text-text text-body">Chapitres</span>
-      <Badge tone="muted" pill>0</Badge>
-      <span class="flex-1"></span>
-      <Button size="sm" variant="secondary" disabled><Plus class="w-3 h-3" /> Ajouter</Button>
-      <Button size="sm" variant="ghost" disabled><RotateCcw class="w-3 h-3" /> Recharger depuis la source</Button>
-      <Button size="sm" variant="ghost" disabled aria-label="Importer / exporter les chapitres (à venir)"><Ellipsis class="w-3 h-3" /></Button>
-    </div>
+    <VerdictStrip items={[
+      { label: "Chapitres", value: "—", tone: "muted" },
+      { label: "Durée", value: "—", tone: "muted" },
+      { label: "Liste", value: "—", tone: "muted" },
+    ]} />
     <ol class="m-0 flex list-none flex-col p-0">
       <li class="crow flex items-center gap-2 text-body">
         <span class="w-5 shrink-0 text-right text-subtext2 text-meta tabular-nums">—</span>
@@ -197,6 +195,11 @@
         <span class="flex min-w-0 flex-1 text-subtext2">—</span>
       </li>
     </ol>
+    <div class="cact">
+      <Button size="sm" variant="secondary" disabled><Plus class="w-3 h-3" /> Ajouter</Button>
+      <Button size="sm" variant="ghost" disabled><RotateCcw class="w-3 h-3" /> Recharger depuis la source</Button>
+      <Button size="sm" variant="ghost" disabled aria-label="Importer / exporter les chapitres (à venir)"><Ellipsis class="w-3 h-3" /></Button>
+    </div>
   </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">
@@ -313,7 +316,6 @@
     padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
   }
   .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
-  .ibar--wrap { flex-wrap: wrap; justify-content: flex-start; }
   /* Lignes de chapitre : filet fin entre chaque ligne, comme les lignes de l'onglet Infos. */
   .crow { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
 </style>

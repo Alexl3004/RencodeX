@@ -25,7 +25,7 @@ Le panneau d'inspection affiche **7 onglets** (ouvert par défaut sur **Pistes**
 | Onglet | Touche | Contenu |
 | ------ | ------ | ------- |
 | Infos | `I` | Détails de la source : pistes, HDR / Dolby Vision, conteneur |
-| Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)) |
+| Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports ». Sans sélection : aperçu grisé de la même mise en page |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |
 | Chapitre | `C` | Éditeur de chapitres, import / export texte (`Maj+I` / `Maj+E`) |
 | Commande | `F` | Commande FFmpeg exacte, sans l'exécuter ; export `.bat` |

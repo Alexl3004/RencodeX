@@ -10,7 +10,7 @@
   source suit. Le lot reste dans BatchSummaryModal ; ici, vue fichier uniquement.
   Mono + fichier en cours d'encodage : bloc « Progression » (EncodingProgress, lecture seule) en tête.
   La détection du type de contenu (TMDB) a son propre onglet : voir DetectionTab.
-  Aucune cible : fantôme (prop `ghost`).
+  Aucune cible : fantôme (prop `ghost`), même structure que le mono (verdict, fiche, action, détails), valeurs « — ».
   Toute la logique est dans #lib/inspector/infosModel (pure, testée).
 -->
 <script lang="ts">
@@ -32,7 +32,7 @@
   import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import type { AppFile } from "#lib/stores/types";
   import {
-    INFO_GHOST_LABELS, INFO_KIND_LABEL, INFO_PRESET_LABEL,
+    INFO_KIND_LABEL, INFO_PRESET_LABEL,
     aggregateDistinctRows, aggregateHeadline, aggregateInfos, copyWarningMessage, warningsText, formatFileInfo, infosToPlainText,
     type FileInfoView, type InfoContext,
   } from "#lib/inspector/infosModel";
@@ -235,16 +235,27 @@
     {/if}
   </div>
 {:else if ghost}
+  <!-- Même structure que le mono : verdict · fiche · action · détails repliés. Rien d'actif. -->
   <div class="flex flex-col">
-    <div class="ibar">
-      <span></span>
-      <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier</Button>
+    <VerdictStrip items={[
+      { label: "Durée", value: "—", tone: "muted" },
+      { label: "Taille", value: "—", tone: "muted" },
+      { label: "Conteneur", value: "—", tone: "muted" },
+    ]} />
+    <div class="icard">
+      <div class="ititle text-subtext2">—</div>
+      <div class="isub">—</div>
+      <div class="ichips">
+        <Badge tone="muted">—</Badge>
+        <Badge tone="muted">—</Badge>
+        <Badge tone="muted">—</Badge>
+      </div>
+      <div class="isub">—</div>
     </div>
-    <div class="flex flex-col">
-      {#each INFO_GHOST_LABELS as label (label)}
-        {@render row(label, "—")}
-      {/each}
+    <div class="iact">
+      <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier les infos</Button>
     </div>
+    <DetailsFold title="Détails du fichier" />
   </div>
 {/if}
 

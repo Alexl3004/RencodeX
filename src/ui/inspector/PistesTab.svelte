@@ -41,7 +41,7 @@
   import { planSetLang, setIncludedEdits, setTitleEdits } from "#lib/inspector/tracksEdits";
   import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
 
-  // `ghost` : aucune cible → PistesHeader + PisteTable vides (en-tête de colonnes seul), rien d'actif.
+  // `ghost` : aucune cible → même structure que le mono (verdict, PistesHeader, PisteTable vide), valeurs « — », rien d'actif.
   let { ghost = false }: { ghost?: boolean } = $props();
 
   // ── Cible ──
@@ -260,10 +260,16 @@
   </div>
 {:else if ghost}
   <div class="flex flex-col">
+    <VerdictStrip items={[
+      { label: "Audio", value: "—", tone: "muted" },
+      { label: "Sous-titres", value: "—", tone: "muted" },
+      { label: "Avertissements", value: "—", tone: "muted" },
+    ]} />
     <PistesHeader
       {mode}
       onModeChange={() => {}}
       showExpand={false}
+      showSummary={false}
       trackCount={0}
       langCount={0}
       warningCount={0}
