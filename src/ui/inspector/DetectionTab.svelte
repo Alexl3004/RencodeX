@@ -1,20 +1,30 @@
 <!--
   DetectionTab — onglet « Détection » de l'inspecteur (déplacé depuis Infos).
-  Mono : type retenu, source, confiance, œuvre reconnue + lien TMDB, raisons, requête (envoyé / réponse),
-  Actualiser / Détecter maintenant / Revenir à la détection ; grisé si la détection distante est désactivée.
+  Mono, de haut en bas : verdict (type · source · confiance) sur une ligne, œuvre reconnue (fiche complète + lien TMDB),
+  états éventuels, actions (Actualiser / Détecter maintenant / Revenir à la détection), puis « Détails de la détection »
+  replié (raisons, requête envoyée / réponse). Grisé si la détection distante est désactivée.
   « Identifier par ID TMDB » : saisie d'un identifiant (ou d'un lien themoviedb.org) + Série / Film, puis « Rechercher » :
   la fiche s'affiche (affiche, titre, année, résumé) et l'œuvre n'est rangée sur les fichiers modifiables qu'après
   « Confirmer » (« Annuler » abandonne ; rien n'est modifié avant). Sans recherche par titre ; fonctionne même détection
   automatique désactivée.
+  Œuvre reconnue (mono) : la même fiche (affiche, titre, infos, résumé) s'affiche en lecture seule sous le bloc,
+  chargée via l'ID TMDB (silencieux si indisponible ; aucune action).
   Multi : résumé des sources + Actualiser (N) / Détecter (N) + identification par ID pour toute la sélection.
   Fichier pas encore analysé (mono) : message d'attente. Aucune cible : fantôme (prop `ghost`).
   Toute la logique est dans #lib/inspector/detectionView / detectionActions (pures, testées).
 -->
+<script lang="ts" module>
+  import type { TmdbPreview } from "#lib/stores/files/remoteKind";
+  /** Fiches déjà lues (clé « type:id ») : évite de réinterroger TMDB à chaque changement de sélection. */
+  const workPreviewCache = new Map<string, TmdbPreview>();
+</script>
+
 <script lang="ts">
-  import { ExternalLink, Film, RefreshCw, Tv, Undo2 } from "@lucide/svelte";
+  import { ExternalLink, RefreshCw, Undo2 } from "@lucide/svelte";
   import { Button, EmptyState, Field, Segmented } from "#components/base";
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
+  import TmdbWorkCard from "./TmdbWorkCard.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import {
@@ -26,7 +36,6 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import type { AppFile, RemoteMediaType } from "#lib/stores/types";
-  import type { TmdbPreview } from "#lib/stores/files/remoteKind";
 
   // `ghost` : aucune cible → même structure, valeurs « — », rien d'actif.
   let { ghost = false }: { ghost?: boolean } = $props();
@@ -56,13 +65,33 @@
   let multiRefreshing = $derived(multiRefreshable.some((f) => encoder.isKindRefreshing(f.path)));
 
 
+  // Œuvre reconnue (mono) : fiche en lecture seule. Échec ou clé absente → pas de carte, sans bruit.
+  let workPreview = $state<TmdbPreview | null>(null);
+  $effect(() => {
+    const id = det?.work?.id ?? null;
+    const mt = singleFile?.remote_kind?.media_type ?? null;
+    workPreview = null;
+    if (!id || !mt || !detectionSettings.hasKey) return;
+    const key = `${mt}:${id}`;
+    const hit = workPreviewCache.get(key);
+    if (hit) { workPreview = hit; return; }
+    let cancelled = false;
+    encoder.previewTmdbId(id, mt)
+      .then((r) => {
+        if (!r.preview) return;
+        workPreviewCache.set(key, r.preview);
+        if (!cancelled) workPreview = r.preview;
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  });
+
   // ── Identifier par ID TMDB (recherche → aperçu → confirmation) ──
   const ID_TYPES = [{ id: "tv", label: "Série" }, { id: "movie", label: "Film" }] as const;
   let idInput = $state("");
   let idType = $state<RemoteMediaType>("tv");
   let idBusy = $state(false);
   let idPreview = $state<TmdbPreview | null>(null);
-  let posterFailed = $state(false);
   let idResult = $state<{ ok: boolean; message: string } | null>(null);
   let idParsed = $derived(parseTmdbIdInput(idInput));
   // Un lien themoviedb.org impose le type (/tv/ ou /movie/) ; un nombre seul laisse le choix (Série par défaut).
@@ -80,7 +109,6 @@
     if (!p || idBusy) return;
     idBusy = true;
     resetId();
-    posterFailed = false;
     try {
       const r = await previewById(p.id, idEffectiveType);
       if (r.ok) idPreview = r.preview;
@@ -147,35 +175,7 @@
       <ConfigRow label="Saisie" value={TMDB_ID_INVALID_TEXT} muted />
     {/if}
     {#if pv}
-      <div class="idprev" role="group" aria-label="Fiche TMDB à confirmer">
-        {#if pv.poster_url && !posterFailed}
-          <img
-            class="idposter"
-            src={pv.poster_url}
-            alt={`Affiche : ${pv.remote.title}`}
-            width="62"
-            height="93"
-            referrerpolicy="no-referrer"
-            onerror={() => (posterFailed = true)}
-          />
-        {:else}
-          <div class="idposter idposter--none" aria-hidden="true">
-            {#if pv.remote.media_type === "movie"}<Film class="w-5 h-5" />{:else}<Tv class="w-5 h-5" />{/if}
-          </div>
-        {/if}
-        <div class="idinfo">
-          <div class="idtitle select-text">{pv.remote.title}{pv.remote.year ? ` (${pv.remote.year})` : ""}</div>
-          <div class="idmeta">
-            {pv.remote.media_type === "movie" ? "Film" : "Série"} · TMDB #{pv.remote.provider_id}{#if pv.seasons}
-              · {pv.seasons} saison{pv.seasons > 1 ? "s" : ""}{/if}{#if pv.episodes}
-              · {pv.episodes} épisode{pv.episodes > 1 ? "s" : ""}{/if}
-          </div>
-          {#if pv.original_title && pv.original_title !== pv.remote.title}
-            <div class="idmeta select-text">Titre original : {pv.original_title}</div>
-          {/if}
-          {#if pv.overview}<p class="idover select-text" title={pv.overview}>{pv.overview}</p>{/if}
-        </div>
-      </div>
+      <TmdbWorkCard preview={pv} label="Fiche TMDB à confirmer" />
       <div class="dact">
         <Button size="sm" variant="primary" onclick={() => confirmId(paths)}>
           Confirmer · {paths.length} fichier{paths.length > 1 ? "s" : ""}
@@ -192,46 +192,44 @@
 {#if single}
   {#if singleFile && det}
     {@const sf = singleFile}
+    {@const work = det.work}
     <ConfigSection title="Détection" flush>
       <div class="det" class:det--off={det.disabled}>
-        <ConfigRow label="Type" value={det.typeLabel} />
-        <ConfigRow label="Source" value={det.sourceLabel} />
-        {#if det.confidenceLabel}
-          <ConfigRow label="Confiance" value={det.ambiguousNote ?? det.confidenceLabel} />
-        {/if}
-        {#if det.work}
+        <!-- 1. Verdict : trois valeurs sur une ligne -->
+        <dl class="dsum">
+          <div><dt>Type</dt><dd>{det.typeLabel}</dd></div>
+          <div><dt>Source</dt><dd>{det.sourceLabel}</dd></div>
+          {#if det.confidenceLabel}<div><dt>Confiance</dt><dd>{det.ambiguousNote ?? det.confidenceLabel}</dd></div>{/if}
+        </dl>
+
+        <!-- 2. Œuvre reconnue : fiche complète, sinon une seule ligne -->
+        {#if work && workPreview}
+          <TmdbWorkCard preview={workPreview} label="Fiche TMDB de l'œuvre reconnue">
+            {#if work.url}
+              {@const url = work.url}
+              <Button variant="ghost" size="sm" title={url} onclick={() => void openTmdbPage(url)}>
+                <ExternalLink class="w-3 h-3" /> Ouvrir sur TMDB
+              </Button>
+            {/if}
+          </TmdbWorkCard>
+        {:else if work}
           <ConfigRow label="Œuvre">
-            <span class="min-w-0 break-words text-text text-body select-text">
-              {det.work.title}{det.work.year ? ` (${det.work.year})` : ""} · {det.work.kindLabel}{det.work.id && !det.work.url ? ` · TMDB #${det.work.id}` : ""}
-            </span>
-          </ConfigRow>
-          {#if det.work.url}
-            {@const url = det.work.url}
-            <ConfigRow label="Lien">
-              <span class="inline-flex items-center gap-2 min-w-0">
+            <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+              <span class="min-w-0 break-words text-text text-body select-text">
+                {work.title}{work.year ? ` (${work.year})` : ""} · {work.kindLabel}{work.id ? ` · TMDB #${work.id}` : ""}
+              </span>
+              {#if work.url}
+                {@const url = work.url}
                 <Button variant="ghost" size="sm" title={url} onclick={() => void openTmdbPage(url)}>
                   <ExternalLink class="w-3 h-3" /> Ouvrir sur TMDB
                 </Button>
-                {#if det.work.id}
-                  <span class="text-subtext text-body font-mono select-text" title="Identifiant TMDB">#{det.work.id}</span>
-                {/if}
-              </span>
-            </ConfigRow>
-          {/if}
-        {/if}
-        {#if det.reasons.length > 0}
-          <ConfigRow label="Raisons">
-            <ul class="dreasons select-text">
-              {#each det.reasons as reason, i (i)}<li>{reason}</li>{/each}
-            </ul>
+              {/if}
+            </span>
           </ConfigRow>
         {/if}
       </div>
-      {#if req}
-        <ConfigRow label="Requête" value={req.statusLabel} muted={req.state === "disabled" || req.state === "no-title" || req.state === "idle"} />
-        {#if req.sent}<ConfigRow label="Envoyé" value={req.sent} />{/if}
-        {#if req.answer}<ConfigRow label="Réponse" value={req.answer} />{/if}
-      {/if}
+
+      <!-- 3. États : seulement s'il y a quelque chose à dire -->
       {#if det.disabled}
         <ConfigRow label="État" value={DETECTION_DISABLED_TEXT} muted />
       {:else if det.unreachable}
@@ -240,6 +238,8 @@
       {#if det.overridden}
         <ConfigRow label="État" value={DETECTION_OVERRIDE_TEXT} />
       {/if}
+
+      <!-- 4. Actions -->
       <div class="dact">
         {#if det.disabled}
           <Button
@@ -281,6 +281,25 @@
           </Button>
         {/if}
       </div>
+
+      <!-- 5. Détails techniques : repliés par défaut -->
+      {#if det.reasons.length > 0 || req}
+        <details class="ddet">
+          <summary>Détails de la détection</summary>
+          {#if det.reasons.length > 0}
+            <ConfigRow label="Raisons">
+              <ul class="dreasons select-text">
+                {#each det.reasons as reason, i (i)}<li>{reason}</li>{/each}
+              </ul>
+            </ConfigRow>
+          {/if}
+          {#if req}
+            <ConfigRow label="Requête" value={req.statusLabel} muted={req.state === "disabled" || req.state === "no-title" || req.state === "idle"} />
+            {#if req.sent}<ConfigRow label="Envoyé" value={req.sent} />{/if}
+            {#if req.answer}<ConfigRow label="Réponse" value={req.answer} />{/if}
+          {/if}
+        </details>
+      {/if}
     </ConfigSection>
     {@render idForm([sf.path], singleEditable)}
   {:else}
@@ -339,14 +358,14 @@
 <style>
   /* Bloc « Détection » : grisé quand la détection distante est désactivée (seul le lien vers les paramètres agit). */
   .det--off { opacity: 0.55; }
+  .dsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: var(--sp-3) var(--sp-5); margin: 0; padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .dsum > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .dsum dt { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .dsum dd { margin: 0; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; user-select: text; }
+  .ddet { border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .ddet > summary { cursor: pointer; padding: var(--sp-3) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); list-style-position: inside; }
+  .ddet > summary:hover { color: var(--color-text); }
   .dreasons { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .dreasons li { overflow-wrap: anywhere; }
-  .idprev { display: flex; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
-  .idposter { flex: none; width: 62px; height: 93px; object-fit: cover; border-radius: var(--radius-sm, 4px); border: 1px solid var(--color-border); background: var(--color-panel); }
-  .idposter--none { display: grid; place-items: center; color: var(--color-subtext); }
-  .idinfo { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .idtitle { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; }
-  .idmeta { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
-  .idover { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .dact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }
 </style>
