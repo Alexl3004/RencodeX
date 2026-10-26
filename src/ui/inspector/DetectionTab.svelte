@@ -25,6 +25,8 @@
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import TmdbWorkCard from "./TmdbWorkCard.svelte";
+  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import {
@@ -64,6 +66,16 @@
   let multiRefreshable = $derived(encoder.encoding ? [] : refreshableFiles(multiFiles, encoder.canSetContentKind));
   let multiRefreshing = $derived(multiRefreshable.some((f) => encoder.isKindRefreshing(f.path)));
 
+
+  let verdictItems = $derived.by<VerdictItem[]>(() => {
+    if (!det) return [];
+    const items: VerdictItem[] = [
+      { label: "Type", value: det.typeLabel },
+      { label: "Source", value: det.sourceLabel },
+    ];
+    if (det.confidenceLabel) items.push({ label: "Confiance", value: det.ambiguousNote ?? det.confidenceLabel });
+    return items;
+  });
 
   // Œuvre reconnue (mono) : fiche en lecture seule. Échec ou clé absente → pas de carte, sans bruit.
   let workPreview = $state<TmdbPreview | null>(null);
@@ -196,11 +208,7 @@
     <ConfigSection title="Détection" flush>
       <div class="det" class:det--off={det.disabled}>
         <!-- 1. Verdict : trois valeurs sur une ligne -->
-        <dl class="dsum">
-          <div><dt>Type</dt><dd>{det.typeLabel}</dd></div>
-          <div><dt>Source</dt><dd>{det.sourceLabel}</dd></div>
-          {#if det.confidenceLabel}<div><dt>Confiance</dt><dd>{det.ambiguousNote ?? det.confidenceLabel}</dd></div>{/if}
-        </dl>
+        <VerdictStrip items={verdictItems} />
 
         <!-- 2. Œuvre reconnue : fiche complète, sinon une seule ligne -->
         {#if work && workPreview}
@@ -284,8 +292,7 @@
 
       <!-- 5. Détails techniques : repliés par défaut -->
       {#if det.reasons.length > 0 || req}
-        <details class="ddet">
-          <summary>Détails de la détection</summary>
+        <DetailsFold title="Détails de la détection">
           {#if det.reasons.length > 0}
             <ConfigRow label="Raisons">
               <ul class="dreasons select-text">
@@ -298,7 +305,7 @@
             {#if req.sent}<ConfigRow label="Envoyé" value={req.sent} />{/if}
             {#if req.answer}<ConfigRow label="Réponse" value={req.answer} />{/if}
           {/if}
-        </details>
+        </DetailsFold>
       {/if}
     </ConfigSection>
     {@render idForm([sf.path], singleEditable)}
@@ -358,13 +365,6 @@
 <style>
   /* Bloc « Détection » : grisé quand la détection distante est désactivée (seul le lien vers les paramètres agit). */
   .det--off { opacity: 0.55; }
-  .dsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: var(--sp-3) var(--sp-5); margin: 0; padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
-  .dsum > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .dsum dt { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .dsum dd { margin: 0; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; user-select: text; }
-  .ddet { border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
-  .ddet > summary { cursor: pointer; padding: var(--sp-3) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); list-style-position: inside; }
-  .ddet > summary:hover { color: var(--color-text); }
   .dreasons { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .dreasons li { overflow-wrap: anywhere; }
   .dact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }

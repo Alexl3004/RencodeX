@@ -20,6 +20,8 @@
   import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
   import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
   import ChapitreGroup from "./ChapitreGroup.svelte";
+  import VerdictStrip from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import { aggregateChapters, chaptersSummary, formatFileChapters } from "#lib/inspector/chaptersModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -202,61 +204,16 @@
   </div>
 {:else}
   <div class="flex flex-col">
-    <div class="ibar ibar--wrap">
-      <span class="text-text text-body">Chapitres</span>
-      <Badge tone="muted" pill>{rows.length}</Badge>
-      {#if edited}<Badge tone="muted">édités</Badge>{/if}
-      <span class="flex-1"></span>
-      <Button size="sm" variant="secondary" disabled={!editable} onclick={add} title="Ajouter un chapitre à la fin (+ 5 min)">
-        <Plus class="w-3 h-3" /> Ajouter
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={!editable || !edited || confirmReload}
-        onclick={() => (confirmReload = true)}
-        title="Revenir aux chapitres du fichier source"
-      >
-        <RotateCcw class="w-3 h-3" /> Recharger depuis la source
-      </Button>
-      <Button size="sm" variant="ghost" disabled title="À venir" aria-label="Importer / exporter les chapitres (à venir)">
-        <Ellipsis class="w-3 h-3" />
-      </Button>
-    </div>
+    <!-- 1. Verdict -->
+    <VerdictStrip items={[
+      { label: "Chapitres", value: String(rows.length), tone: rows.length === 0 ? "muted" : "default" },
+      { label: "Durée", value: file.duration_secs > 0 ? formatTimecodeMs(file.duration_secs) : "—", tone: file.duration_secs > 0 ? "default" : "muted" },
+      { label: "Liste", value: edited ? "Éditée" : "D'origine", tone: edited ? "default" : "muted" },
+    ]} />
 
-    {#if confirmReload}
-      <div class="flex flex-wrap items-center gap-2 border-b border-border bg-panel px-3 py-2" role="alertdialog" aria-label="Confirmer le rechargement">
-        <span class="min-w-0 flex-1 text-text text-meta">Abandonner les modifications et revenir aux chapitres du fichier ?</span>
-        <Button size="sm" variant="danger" onclick={reload}>Recharger</Button>
-        <Button size="sm" variant="secondary" onclick={() => (confirmReload = false)}>Annuler</Button>
-      </div>
-    {/if}
-
-    {#if undoHint}
-      <div class="flex items-center gap-2 border-b border-border bg-panel px-3 py-2" role="status">
-        <span class="min-w-0 flex-1 text-text text-meta">Chapitre supprimé</span>
-        <Button size="sm" variant="secondary" onclick={undoRemove}>Annuler</Button>
-      </div>
-    {/if}
-
-    {#if !editable || !chaptersKept}
-      <div class="flex flex-col gap-2 border-b border-border px-3 py-2">
-        {#if !editable}
-          <Note>{lockedNote(file.status) ?? "Chapitres en lecture seule : le fichier n'est pas à l'état « prêt »."}</Note>
-        {/if}
-        {#if !chaptersKept}
-          <Note tone="warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</Note>
-        {/if}
-      </div>
-    {/if}
-
+    <!-- 2. Contenu : la liste -->
     {#if rows.length === 0}
-      <div class="flex flex-col items-center justify-center gap-2 py-8">
-        <p class="text-subtext text-body">Aucun chapitre</p>
-        <Button size="sm" variant="secondary" disabled={!editable} onclick={add}>
-          <Plus class="w-3 h-3" /> Ajouter
-        </Button>
-      </div>
+      <p class="m-0 py-6 text-center text-subtext text-body">Aucun chapitre</p>
     {:else}
       <ol class="m-0 flex list-none flex-col p-0">
         {#each rows as c, i (i)}
@@ -294,9 +251,57 @@
           </li>
         {/each}
       </ol>
-      {#if editable}
+    {/if}
+
+    <!-- 3. États -->
+    {#if confirmReload}
+      <div class="flex flex-wrap items-center gap-2 border-b border-border bg-panel px-3 py-2" role="alertdialog" aria-label="Confirmer le rechargement">
+        <span class="min-w-0 flex-1 text-text text-meta">Abandonner les modifications et revenir aux chapitres du fichier ?</span>
+        <Button size="sm" variant="danger" onclick={reload}>Recharger</Button>
+        <Button size="sm" variant="secondary" onclick={() => (confirmReload = false)}>Annuler</Button>
+      </div>
+    {/if}
+    {#if undoHint}
+      <div class="flex items-center gap-2 border-b border-border bg-panel px-3 py-2" role="status">
+        <span class="min-w-0 flex-1 text-text text-meta">Chapitre supprimé</span>
+        <Button size="sm" variant="secondary" onclick={undoRemove}>Annuler</Button>
+      </div>
+    {/if}
+    {#if !editable || !chaptersKept}
+      <div class="flex flex-col gap-2 border-b border-border px-3 py-2">
+        {#if !editable}
+          <Note>{lockedNote(file.status) ?? "Chapitres en lecture seule : le fichier n'est pas à l'état « prêt »."}</Note>
+        {/if}
+        {#if !chaptersKept}
+          <Note tone="warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</Note>
+        {/if}
+      </div>
+    {/if}
+
+    <!-- 4. Actions -->
+    <div class="cact">
+      <Button size="sm" variant="secondary" disabled={!editable} onclick={add} title="Ajouter un chapitre à la fin (+ 5 min)">
+        <Plus class="w-3 h-3" /> Ajouter
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={!editable || !edited || confirmReload}
+        onclick={() => (confirmReload = true)}
+        title="Revenir aux chapitres du fichier source"
+      >
+        <RotateCcw class="w-3 h-3" /> Recharger depuis la source
+      </Button>
+      <Button size="sm" variant="ghost" disabled title="À venir" aria-label="Importer / exporter les chapitres (à venir)">
+        <Ellipsis class="w-3 h-3" />
+      </Button>
+    </div>
+
+    <!-- 5. Aide, repliée -->
+    {#if editable && rows.length > 0}
+      <DetailsFold title="Astuces d'édition">
         <p class="m-0 px-3 py-2 text-subtext text-meta">Double-clic sur un titre pour le renommer, sur un timecode pour décaler le début.</p>
-      {/if}
+      </DetailsFold>
     {/if}
   </div>
 {/if}
@@ -307,6 +312,7 @@
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
     padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
   }
+  .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
   .ibar--wrap { flex-wrap: wrap; justify-content: flex-start; }
   /* Lignes de chapitre : filet fin entre chaque ligne, comme les lignes de l'onglet Infos. */
   .crow { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }

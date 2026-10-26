@@ -15,6 +15,8 @@
   import { Check, Copy, FolderInput, FolderOpen, RotateCcw, SlidersHorizontal, Trash2 } from "@lucide/svelte";
   import { Badge, Button, Field } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
+  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import KvRow from "./KvRow.svelte";
   import VerifyBadge from "#components/verify/VerifyBadge.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -82,6 +84,18 @@
     try { await invoke("reveal_in_explorer", { path: destination.path }); }
     catch (e) { console.error("reveal_in_explorer", e); }
   }
+
+  let verdictItems = $derived.by<VerdictItem[]>(() => {
+    if (!result) return [];
+    const delta = sizeDelta(result);
+    return [
+      { label: "Taille", value: delta || formatSize(result.encoded_mb), title: `${formatSize(result.original_mb)} → ${formatSize(result.encoded_mb)}`, tone: result.size_guard ? "warn" : "default" },
+      result.quality_metric && result.quality_score !== undefined
+        ? { label: "Qualité", value: formatQualityScoreExact(result.quality_metric, result.quality_score), title: `${result.quality_metric.toUpperCase()}, sortie vs source` }
+        : { label: "Qualité", value: "Non calculée", title: "Réglage « Score de qualité »", tone: "muted" },
+      { label: "Source", value: result.source_action ? SOURCE_OUTCOME_LABEL[result.source_action.outcome] : "Conservée", title: result.source_action?.target ?? result.source_action?.message },
+    ];
+  });
 
   // ── Action différée sur la source ───────────────────────────────────────────
   // « pending » = en attente de confirmation, « busy » = appel en cours.
@@ -233,8 +247,9 @@
       : "Aucun rapport de vérification pour ce fichier."}
   </p>
 {:else}
-  <div class="flex flex-col gap-2 p-2" bind:this={rootEl} aria-label="Rapport de vérification — {file.filename}">
-    <!-- Synthèse sur une ligne : statut, phrase, décompte -->
+  <div class="flex flex-col" bind:this={rootEl} aria-label="Rapport de vérification — {file.filename}">
+    <!-- 1. Statut -->
+    <div class="vpad">
     <div class="hero hero--{status}">
       <span class="hero-icon" aria-hidden="true">{VERIFY_STATUS_ICON[status]}</span>
       <span class="hero-text"><strong>{VERIFY_STATUS_LABEL[status]}</strong><span>{headline}</span></span>
@@ -245,57 +260,48 @@
       </span>
     </div>
 
-    <!-- Toutes les actions sur une seule rangée (la confirmation s'affiche dessous, pleine largeur) -->
-    <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le rapport et la source">
-      <Button size="sm" variant="secondary" onclick={copyReport} title="Copier le rapport en texte brut">
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
-      </Button>
-      <Button size="sm" variant="secondary" onclick={reveal} disabled={!destination}
-        title="Afficher le fichier encodé dans l'explorateur">
-        <FolderOpen class="w-3 h-3" /> Dossier
-      </Button>
-      {#if !sourceGone && !pending}
-        <Button size="sm" variant="secondary" onclick={() => (pending = "move")} disabled={!canLater}
-          title={laterBlocked ?? `Déplacer la source vers « ${moveDir} » (sans réencoder)`}>
-          <FolderInput class="w-3 h-3" /> Déplacer source
-        </Button>
-        <Button size="sm" variant="secondary" onclick={() => (pending = "trash")} disabled={!canLater}
-          title={laterBlocked ?? "Mettre la source à la corbeille Windows (sans réencoder). Un fichier plus gros que la corbeille du disque, ou sur un disque réseau / amovible, peut être supprimé définitivement par Windows."}>
-          <Trash2 class="w-3 h-3" /> Corbeille
-        </Button>
-      {/if}
     </div>
-    {#if pending && !sourceGone}
-      <div class="box" role="group" aria-label="Confirmer l'action sur la source">
-        <p class="confirm-q">{laterConfirmText(pending, encoder.sourceMoveDir)}</p>
-        <Button size="sm" variant="warn" onclick={confirmLater} disabled={busy}>{busy ? "…" : "Confirmer"}</Button>
-        <Button size="sm" variant="secondary" onclick={() => (pending = null)} disabled={busy}>Annuler</Button>
+    <!-- 2. Verdict -->
+    <div class="vgap"></div>
+    <VerdictStrip items={verdictItems} />
+    {#if result.size_guard || result.source_action?.message}
+      <div class="vpad flex flex-col gap-1">
+        {#if result.size_guard}<div class="vnote vnote--warn">Sortie plus lourde que la source</div>{/if}
+        {#if result.source_action?.message}<div class="vnote">{result.source_action.message}</div>{/if}
       </div>
     {/if}
-
-    <!-- Taille, qualité, source -->
-    <KvGroup title="Résultat">
-      <KvRow
-        label="Taille"
-        mono
-        value={`${formatSize(result.original_mb)} → ${formatSize(result.encoded_mb)}${sizeDelta(result) ? ` · ${sizeDelta(result)}` : ""}`}
-        description={result.size_guard ? "Sortie plus lourde que la source" : undefined}
-        tone={result.size_guard ? "warn" : "default"}
-      />
-      {#if result.quality_metric && result.quality_score !== undefined}
-        <KvRow label="Qualité" mono value={formatQualityScoreExact(result.quality_metric, result.quality_score)}
-          hint="{result.quality_metric.toUpperCase()}, sortie vs source" />
-      {:else}
-        <KvRow label="Qualité" value="Non calculée" tone="muted" hint="Réglage « Score de qualité »" />
-      {/if}
-      <KvRow
-        label="Source"
-        value={result.source_action ? SOURCE_OUTCOME_LABEL[result.source_action.outcome] : "Conservée"}
-        description={result.source_action?.message}
-        hint={result.source_action?.target ?? result.source_action?.message}
-      />
+    <!-- 3. Critères et ré-encodage éventuel -->
+    <div class="vpad flex flex-col gap-2">
+    <!-- Critères : un seul bloc, thèmes en sous-titres, anomalies d'abord ; critères OK sur une ligne chacun -->
+    <KvGroup title="Critères" aside={`✓ ${criteria.tally.ok} · ! ${criteria.tally.warning} · ✕ ${criteria.tally.failed}`}>
+      {#each criteria.groups as g (g.id)}
+        {#if g.anomalies.length > 0 || okOpen}
+          <div class="sub">{g.label}</div>
+          {#each g.anomalies as a (a.id)}
+            <KvRow
+              label={a.label}
+              lead={a.icon}
+              tone={STATUS_TONE[a.status]}
+              description={a.expected || a.actual ? `${a.message} — attendu : ${a.expected || "—"} · constaté : ${a.actual || "—"}` : a.message}
+            />
+          {/each}
+          {#if okOpen}
+            {#each g.oks as o (o.id)}
+              <KvRow label={o.label} lead={o.icon} tone="success" value={o.message} hint={o.message} />
+            {/each}
+          {/if}
+        {/if}
+      {/each}
     </KvGroup>
 
+    {#if hasAnomalies}
+      <Button size="sm" variant="ghost" class="self-center" onclick={() => (showOkFor = okOpen ? null : file.path)}>
+        {okOpen ? "Masquer les critères OK" : `Afficher les ${criteria.tally.ok} critères OK`}
+      </Button>
+    {/if}
+    </div>
+    {#if advice}
+    <div class="vpad">
     <!-- Ré-encodage ciblé : uniquement si un critère de qualité / taille est en défaut -->
     {#if advice}
       <div class="box box--fix" role="group" aria-label="Ré-encoder ce fichier">
@@ -353,37 +359,49 @@
       </div>
     {/if}
 
-    <!-- Critères : un seul bloc, thèmes en sous-titres, anomalies d'abord ; critères OK sur une ligne chacun -->
-    <KvGroup title="Critères" aside={`✓ ${criteria.tally.ok} · ! ${criteria.tally.warning} · ✕ ${criteria.tally.failed}`}>
-      {#each criteria.groups as g (g.id)}
-        {#if g.anomalies.length > 0 || okOpen}
-          <div class="sub">{g.label}</div>
-          {#each g.anomalies as a (a.id)}
-            <KvRow
-              label={a.label}
-              lead={a.icon}
-              tone={STATUS_TONE[a.status]}
-              description={a.expected || a.actual ? `${a.message} — attendu : ${a.expected || "—"} · constaté : ${a.actual || "—"}` : a.message}
-            />
-          {/each}
-          {#if okOpen}
-            {#each g.oks as o (o.id)}
-              <KvRow label={o.label} lead={o.icon} tone="success" value={o.message} hint={o.message} />
-            {/each}
-          {/if}
-        {/if}
-      {/each}
-    </KvGroup>
-
-    {#if hasAnomalies}
-      <Button size="sm" variant="ghost" class="self-center" onclick={() => (showOkFor = okOpen ? null : file.path)}>
-        {okOpen ? "Masquer les critères OK" : `Afficher les ${criteria.tally.ok} critères OK`}
+    </div>
+    {/if}
+    <!-- 4. Actions : copier / ouvrir ; la source (déplacer, corbeille) est repliée -->
+    <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le rapport">
+      <Button size="sm" variant="secondary" onclick={copyReport} title="Copier le rapport en texte brut">
+        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier le rapport{/if}
       </Button>
+      <Button size="sm" variant="secondary" onclick={reveal} disabled={!destination}
+        title="Afficher le fichier encodé dans l'explorateur">
+        <FolderOpen class="w-3 h-3" /> Ouvrir le dossier
+      </Button>
+    </div>
+    {#if !sourceGone}
+      <div class="vgap"></div>
+      <DetailsFold title="Source : déplacer ou mettre à la corbeille">
+        <div class="vpad flex flex-wrap items-center gap-1">
+          {#if !pending}
+            <Button size="sm" variant="secondary" onclick={() => (pending = "move")} disabled={!canLater}
+              title={laterBlocked ?? `Déplacer la source vers « ${moveDir} » (sans réencoder)`}>
+              <FolderInput class="w-3 h-3" /> Déplacer source
+            </Button>
+            <Button size="sm" variant="secondary" onclick={() => (pending = "trash")} disabled={!canLater}
+              title={laterBlocked ?? "Mettre la source à la corbeille Windows (sans réencoder). Un fichier plus gros que la corbeille du disque, ou sur un disque réseau / amovible, peut être supprimé définitivement par Windows."}>
+              <Trash2 class="w-3 h-3" /> Corbeille
+            </Button>
+          {:else}
+            <div class="box w-full" role="group" aria-label="Confirmer l'action sur la source">
+              <p class="confirm-q">{laterConfirmText(pending, encoder.sourceMoveDir)}</p>
+              <Button size="sm" variant="warn" onclick={confirmLater} disabled={busy}>{busy ? "…" : "Confirmer"}</Button>
+              <Button size="sm" variant="secondary" onclick={() => (pending = null)} disabled={busy}>Annuler</Button>
+            </div>
+          {/if}
+        </div>
+      </DetailsFold>
     {/if}
   </div>
 {/if}
 
 <style>
+  .vpad { padding: var(--sp-3) var(--sp-5) 0; }
+  .vgap { height: var(--sp-3); }
+  .vnote { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .vnote--warn { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); background: color-mix(in srgb, var(--color-warning) 8%, transparent); }
   .hero { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius-sm); border: 1px solid transparent; flex-wrap: wrap; }
   .hero--ok      { background: color-mix(in srgb, var(--color-success) 9%, transparent); border-color: color-mix(in srgb, var(--color-success) 26%, transparent); }
   .hero--warning { background: color-mix(in srgb, var(--color-warning) 10%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }

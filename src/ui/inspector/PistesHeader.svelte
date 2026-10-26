@@ -24,6 +24,8 @@
     warningCount: number;
     /** Boutons « Tout déplier / replier » (groupes de fichiers en multi). Absents en mono : les pistes sont à plat. */
     showExpand?: boolean;
+    /** Ligne de résumé « N pistes · … » : masquée quand un VerdictStrip la remplace (mono). */
+    showSummary?: boolean;
     onExpandAll?: () => void;
     onCollapseAll?: () => void;
     filter: TrackFilter;
@@ -43,7 +45,7 @@
   };
 
   let {
-    mode, onModeChange, trackCount, langCount, warningCount, showExpand = true, onExpandAll = () => {}, onCollapseAll = () => {},
+    mode, onModeChange, trackCount, langCount, warningCount, showExpand = true, showSummary = true, onExpandAll = () => {}, onCollapseAll = () => {},
     filter, onFilterChange, languages, mono, sameStructureAvailable, sameStructureTitle, onApplySameStructure,
     fileFilter = null, fileFilterOptions = [], onFileFilterChange = () => {}, disabled = false,
   }: Props = $props();
@@ -103,7 +105,7 @@
 </script>
 
 <header class="header flex flex-col gap-2" bind:clientWidth={width}>
-  <p class="m-0 text-meta text-subtext">{summary}</p>
+  {#if showSummary}<p class="m-0 text-meta text-subtext">{summary}</p>{/if}
 
   <div class="flex flex-wrap items-center gap-2">
     <Segmented options={MODES} value={mode} onchange={onModeChange} label="Affichage des pistes" />

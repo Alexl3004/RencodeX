@@ -17,6 +17,8 @@
   import { Check, Copy, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button } from "#components/base";
   import ResultReport from "./ResultReport.svelte";
+  import VerdictStrip from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import EncodingProgress from "./EncodingProgress.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -37,6 +39,10 @@
 
   // `ghost` : aucune cible → même structure (barre + 8 lignes), valeurs « — », rien d'actif ni d'éditable.
   let { ghost = false }: { ghost?: boolean } = $props();
+
+  /** Dossier du fichier (chemin sans le nom). */
+  const dirOf = (v: FileInfoView) => (v.path.endsWith(v.filename) ? v.path.slice(0, v.path.length - v.filename.length) : v.path);
+  const rowValue = (v: FileInfoView, key: string) => v.rows.find((r) => r.key === key)?.value ?? "";
 
   let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
 
@@ -124,12 +130,14 @@
 
 {#if views.length > 0}
   <div class="flex flex-col">
-    <div class="ibar">
-      {#if agg}<span class="min-w-0 truncate text-text text-body" title={aggregateHeadline(agg)}>{aggregateHeadline(agg)}</span>{:else}<span></span>{/if}
-      <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
-      </Button>
-    </div>
+    {#if agg}
+      <div class="ibar">
+        <span class="min-w-0 truncate text-text text-body" title={aggregateHeadline(agg)}>{aggregateHeadline(agg)}</span>
+        <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
+          {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+        </Button>
+      </div>
+    {/if}
 
     {#if single}
       {#if encodingFile}
@@ -139,7 +147,33 @@
         <ResultReport file={reportFile} />
         <h3 class="m-0 px-3 pt-1 pb-1 text-meta font-semibold uppercase tracking-wide text-subtext2">Fichier source</h3>
       {/if}
-      <div class="flex flex-col">
+      <!-- 1. Verdict -->
+      <VerdictStrip items={[
+        { label: "Durée", value: single.duration },
+        { label: "Taille", value: single.size },
+        { label: "Conteneur", value: single.container },
+      ]} />
+      <!-- 2. Fichier : nom, dossier, pastilles, ligne vidéo -->
+      <div class="icard">
+        <div class="ititle select-text" title={single.path}>{single.filename}</div>
+        <div class="isub select-text">{dirOf(single)}</div>
+        <div class="ichips">
+          <Badge tone="muted">{single.codecShort}</Badge>
+          <Badge tone="muted" title={single.kindLabel}>{single.kindBadge}</Badge>
+          <Badge tone="muted" title={INFO_PRESET_LABEL}>{single.presetLabel}</Badge>
+        </div>
+        <div class="isub select-text">{[rowValue(single, "video"), rowValue(single, "bitrate")].filter(Boolean).join(" · ")}</div>
+      </div>
+      <!-- 3. État -->
+      {#if single.warning}<div class="iwarn">{@render warningLine(single)}</div>{/if}
+      <!-- 4. Actions -->
+      <div class="iact">
+        <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
+          {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier les infos{/if}
+        </Button>
+      </div>
+      <!-- 5. Détails repliés -->
+      <DetailsFold title="Détails du fichier">
         {#each single.rows as r (r.key)}
           {@render row(r.label, r.value)}
         {/each}
@@ -150,9 +184,8 @@
             {#if single.kindLabel !== single.kindBadge}<span>{single.kindLabel}</span>{/if}
           </span>
         </div>
-        {@render row(INFO_PRESET_LABEL, single.presetLabel)}
-        {#if single.warning}<div class="irow">{@render warningLine(single)}</div>{/if}
-      </div>
+        {@render row(INFO_PRESET_LABEL, `${single.presetLabel} · ${single.presetTag}`)}
+      </DetailsFold>
 
     {:else if agg}
       <div class="flex flex-col">
@@ -226,5 +259,11 @@
     padding: var(--sp-2) var(--sp-5);
     border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
   }
+  .icard { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); min-width: 0; }
+  .ititle { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; }
+  .isub { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
+  .ichips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .iwarn { padding: var(--sp-4) var(--sp-5) 0; }
+  .iact { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
   .ilabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

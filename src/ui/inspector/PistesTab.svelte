@@ -24,6 +24,8 @@
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
   import PistesHeader from "./PistesHeader.svelte";
+  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { langName, sortedLangs } from "#lib/stores/naming";
@@ -82,6 +84,16 @@
   const ctx = $derived(file ? buildTrackContext(file, envOf(file)) : null);
   const views = $derived(ctx ? derivePistesViews(ctx) : null);
   const agg = $derived(views ? aggregateTracks(views.after) : null);
+
+  const monoVerdict = $derived.by<VerdictItem[]>(() => {
+    if (!agg || !views) return [];
+    const w = trackWarningCount(views.model);
+    return [
+      { label: "Audio", value: String(agg.byType.audio), tone: agg.byType.audio === 0 ? "muted" : "default" },
+      { label: "Sous-titres", value: String(agg.byType.subtitle), tone: agg.byType.subtitle === 0 ? "muted" : "default" },
+      { label: "Avertissements", value: w > 0 ? String(w) : "Aucun", tone: w > 0 ? "warn" : "muted" },
+    ];
+  });
 
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
@@ -275,10 +287,12 @@
       </div>
     {:else}
       <div class="flex flex-col">
+        <VerdictStrip items={monoVerdict} />
         <PistesHeader
           {mode}
           onModeChange={(m) => (mode = m)}
           showExpand={false}
+          showSummary={false}
           trackCount={agg.count}
           langCount={agg.languages.length}
           warningCount={trackWarningCount(views.model)}
@@ -319,14 +333,16 @@
             label="Pistes de {file.filename}"
           />
           {#if selectedTrack}
-            <PisteProps
-              track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
-              {mode}
-              editable={!readonly}
-              onLangChange={(lang) => changeLang(selectedTrack, lang)}
-              onNameChange={(name) => changeName(selectedTrack, name)}
-              onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
-            />
+            <DetailsFold title={`Propriétés de la piste #${selectedTrack.index}`}>
+              <PisteProps
+                track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
+                {mode}
+                editable={!readonly}
+                onLangChange={(lang) => changeLang(selectedTrack, lang)}
+                onNameChange={(name) => changeName(selectedTrack, name)}
+                onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
+              />
+            </DetailsFold>
           {/if}
         {/key}
       </div>

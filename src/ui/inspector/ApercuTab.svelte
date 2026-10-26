@@ -17,6 +17,8 @@
 <script lang="ts">
   import { ArrowRight, Check, CircleAlert, Copy, Info, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button, Segmented, Switch } from "#components/base";
+  import VerdictStrip from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -254,8 +256,8 @@
   {#if s.timeLabel}{@render row("Durée", s.timeLabel, "Durée d'encodage estimée")}{/if}
 {/snippet}
 
-{#snippet tmdbSection()}
-  <div class="asec">Titre &amp; ID TMDB</div>
+{#snippet tmdbSection(head: boolean = true)}
+  {#if head}<div class="asec">Titre &amp; ID TMDB</div>{/if}
   <div class="arow" title={sourceHint}>
     <span class="alabel">Titre</span>
     <Segmented
@@ -303,9 +305,21 @@
 {/snippet}
 
 {#if single}
+  {@const issue = issues.get(single.path)}
+  {@const titleVerdict = singleSource?.state === "used" ? (sourceOptions.find((o) => o.id === encoder.titleSource)?.label ?? "TMDB") : "Fichier"}
   <div class="flex flex-col">
-    <!-- Nom de sortie -->
-    <div class="asec">Nom de sortie</div>
+    <!-- 1. Verdict -->
+    <VerdictStrip items={[
+      { label: "Titre", value: titleVerdict, title: sourceHint },
+      { label: "ID dans le nom", value: encoder.tmdbIdInName ? "Activé" : "Désactivé", tone: encoder.tmdbIdInName ? "default" : "muted" },
+      {
+        label: "Collision",
+        value: !issue ? "Aucune" : issue.outcome === "blocked" ? "Bloquée" : issue.outcome === "overwritten" ? "Écrasement" : "Numérotée",
+        tone: !issue ? "muted" : issue.outcome === "blocked" ? "danger" : issue.outcome === "overwritten" ? "warn" : "default",
+      },
+    ]} />
+
+    <!-- 2. Contenu : source → sortie, dossier, puis taille -->
     {@render row("Source", single.filename)}
     <div class="arow">
       <span class="alabel">Sortie</span>
@@ -322,14 +336,6 @@
       {/if}
     </div>
     {#if effectiveOutputDir(single, encoder.outputDir)}{@render row("Dossier", effectiveOutputDir(single, encoder.outputDir))}{/if}
-    {#if issues.get(single.path)}
-      {@const issue = issues.get(single.path)!}
-      <div class="arow">{@render alertLine({ id: "issue", tone: issue.outcome === "blocked" ? "error" : issue.outcome === "overwritten" ? "warn" : "info", text: issue.label })}</div>
-    {/if}
-
-    {@render tmdbSection()}
-
-    <!-- Taille -->
     {#if size}
       <div class="asec">{single.status === "done" ? "Taille obtenue" : "Taille estimée"}</div>
       {@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}
@@ -338,13 +344,28 @@
       {@render row("Source", formatSize(single.size_mb))}
     {/if}
 
-    <!-- Alertes -->
-    {#if monoAlerts.length > 0}
-      <div class="asec">Alertes</div>
+    <!-- 3. États : collision + alertes, seulement s'il y en a -->
+    {#if issue || monoAlerts.length > 0}
       <div class="alerts">
+        {#if issue}{@render alertLine({ id: "issue", tone: issue.outcome === "blocked" ? "error" : issue.outcome === "overwritten" ? "warn" : "info", text: issue.label })}{/if}
         {#each monoAlerts as a (a.id)}{@render alertLine(a)}{/each}
       </div>
     {/if}
+
+    <!-- 4. Actions -->
+    <div class="nact">
+      <Button size="sm" variant="secondary" onclick={copyRows} title="Copier « source → sortie »">
+        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier source → sortie{/if}
+      </Button>
+      <Button size="sm" variant="ghost" onclick={() => void windows.open({ id: "renaming-template" })}>
+        Paramètres de nommage
+      </Button>
+    </div>
+
+    <!-- 5. Réglages du titre, repliés -->
+    <DetailsFold title="Titre &amp; ID TMDB (réglages)">
+      {@render tmdbSection(false)}
+    </DetailsFold>
   </div>
 {:else if multi}
   <div class="flex flex-col">
@@ -443,6 +464,7 @@
     border-bottom: 1px solid var(--color-border);
   }
   .asec--bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); border-top: 1px solid var(--color-border); margin-top: var(--sp-3); }
+  .nact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
   .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
   .aalert { display: inline-flex; align-items: flex-start; gap: 6px; font-size: var(--fs-xs); line-height: 1.5; }
   .aalert :global(svg) { margin-top: 3px; }

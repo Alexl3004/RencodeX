@@ -41,6 +41,8 @@
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
+  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
@@ -358,6 +360,16 @@
     return presetState.kind === "preset" ? presetState.preset.label : `Par défaut (${globalLabel})`;
   });
   const detailRows = $derived(multi ? profileRecap(encoder.settingsFor(pending.presetOverride ?? null)) : recap);
+  // Verdict mono : type effectif, préréglage effectif, dossier de sortie.
+  const monoVerdict = $derived.by<VerdictItem[]>(() => {
+    if (!file) return [];
+    const presetName = presetValue === DEFAULT_PRESET ? globalLabel : (presets.find((p) => p.id === presetValue)?.label ?? globalLabel);
+    return [
+      { label: "Type", value: PROFILE_LABELS[detectProfileKey(file)], title: hasOverride ? "Forcé manuellement" : "Détecté automatiquement" },
+      { label: "Préréglage", value: presetName, title: presetTag },
+      { label: "Dossier", value: ownDir ? "Personnalisé" : "Par défaut", title: effectiveDir, tone: ownDir ? "default" : "muted" },
+    ];
+  });
 </script>
 
 {#snippet row(label: string, value: string)}
@@ -543,10 +555,10 @@
   </div>
 {:else}
   <div class="flex flex-col">
-    {#if (typeLocked || presetLocked || dirLocked) && lockReason}
-      <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
-    {/if}
+    <!-- 1. Verdict -->
+    <VerdictStrip items={monoVerdict} />
 
+    <!-- 2. Contenu : type, préréglage, dossier -->
     <ConfigSection title="Type de média" labelFor="insp-cfg-type">
       <select id="insp-cfg-type" class="ctl-input ctl-input--sm w-full" value={typeValue} disabled={typeLocked} onchange={onType}>
         <option value={AUTO}>Auto ({PROFILE_LABELS[autoKey]})</option>
@@ -589,7 +601,13 @@
       <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
 
-    <ConfigSection title="Récapitulatif d'encodage" flush>
+    <!-- 3. États -->
+    {#if (typeLocked || presetLocked || dirLocked) && lockReason}
+      <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
+    {/if}
+
+    <!-- 5. Détails repliés -->
+    <DetailsFold title="Récapitulatif d'encodage">
       {#if analysed}
         {#each recap as r (r.label)}
           {@render row(r.label, r.value)}
@@ -597,7 +615,7 @@
       {:else}
         <p class="px-3 py-2 text-subtext text-body">En attente d'analyse</p>
       {/if}
-    </ConfigSection>
+    </DetailsFold>
   </div>
 {/if}
 
