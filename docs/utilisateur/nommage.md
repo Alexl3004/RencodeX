@@ -4,12 +4,13 @@
 
 Deux modes (Nommage → Template) : **tags ordonnés** (défaut) ou **template libre** par type de média (`movie`, `series`, `anime`, détecté par `detectMediaKind` : pistes japonaises, numérotation, nom, durée). Le nom est analysé côté Rust (`clean_filename`) puis assemblé côté front (`naming.ts`).
 
-## Tags (14)
+## Tags (15)
 
 | Id           | Description                                                                                                | Exemple                     |
 | ------------ | ---------------------------------------------------------------------------------------------------------- | --------------------------- |
 | `title`      | Titre nettoyé                                                                                              | `Jujutsu Kaisen`            |
 | `year`       | Année                                                                                                      | `(2021)`                    |
+| `tmdbid`     | Identifiant TMDB (convention Jellyfin / Plex), seulement si l'option « ID TMDB » est active et la correspondance fiable | `{tmdb-129}` |
 | `se`         | Saison / épisode                                                                                           | `S03E01`                    |
 | `edition`    | Édition spéciale (Extended, Director's Cut, IMAX, Theatrical, Unrated, Remastered, Criterion, Anniversary) | `IMAX`                      |
 | `audio`      | Tag de langue (voir ci-dessous)                                                                            | `VOSTFR`                    |
@@ -23,11 +24,24 @@ Deux modes (Nommage → Template) : **tags ordonnés** (défaut) ou **template l
 | `team`       | Tag libre, ignoré si vide                                                                                  | `MaTeam`                    |
 | `japver`     | `(Japanese ver.)` si l'option est activée                                                                  |                             |
 
-Ordre par défaut : `title · year · se · edition · audio · resolution · provider · source · hdr · codec · bitdepth · audioCodec · team · japver`. Chaque tag est déplaçable et désactivable.
+Ordre par défaut : `title · year · tmdbid · se · edition · audio · resolution · provider · source · hdr · codec · bitdepth · audioCodec · team · japver`. Chaque tag est déplaçable et désactivable.
 
 ## Template libre
 
-Variables : `{title}` `{year}` `{se}` `{edition}` `{audio}` `{resolution}` `{provider}` `{source}` `{hdr}` `{codec}` `{bitdepth}` `{audioCodec}` `{team}` `{japver}`. `{year}` suit le réglage « Année » ; `({year})` force les parenthèses. Les variables inconnues sont signalées. Modèles par défaut : voir `DEFAULT_TEMPLATES` dans `src/lib/stores/naming.ts`.
+Variables : `{title}` `{year}` `{tmdbid}` `{se}` `{edition}` `{audio}` `{resolution}` `{provider}` `{source}` `{hdr}` `{codec}` `{bitdepth}` `{audioCodec}` `{team}` `{japver}`. `{year}` suit le réglage « Année » ; `({year})` force les parenthèses. Les variables inconnues sont signalées. Modèles par défaut : voir `DEFAULT_TEMPLATES` dans `src/lib/stores/naming.ts`.
+
+## Titre et ID depuis TMDB
+
+Réglable dans l'onglet **Nommage** de l'inspecteur (juste après Infos), bloc **Titre & ID TMDB**. Réglages globaux, appliqués à tous les fichiers ; le nom est recalculé dès qu'un verdict TMDB arrive (sauf nom édité à la main).
+
+| Réglage | Effet |
+| ------- | ----- |
+| Titre · **Fichier** (défaut) | Titre et année tirés du nom source, comme avant |
+| Titre · **TMDB exacte** | Titre et année TMDB si la correspondance est *exacte* |
+| Titre · **TMDB proche** | Idem, en acceptant aussi les correspondances *proches* |
+| **ID TMDB** | Ajoute `{tmdb-ID}` après l'année (mode tags). En template libre, il suffit d'écrire `{tmdbid}` |
+
+Règles de sécurité : une correspondance *ambiguë* ou introuvable, une base injoignable ou l'absence de verdict ne changent **jamais** le nom (le titre du fichier est conservé, l'onglet explique pourquoi). L'identifiant n'est inséré que pour une correspondance exacte (ou proche si « TMDB proche » est choisi). Le titre TMDB (en français) est rendu compatible avec un nom de fichier : `Mission: Impossible` → `Mission - Impossible`, `/` `\` → espace, `< > " | ? *` retirés. Sans clé API ou avec la détection désactivée, rien ne part vers TMDB et le titre du fichier est utilisé.
 
 ## Options de format
 

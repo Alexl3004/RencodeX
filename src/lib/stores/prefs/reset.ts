@@ -32,6 +32,8 @@ export function createResetMethods(
   function resetFormatOptions() {
     s.resolutionCase      = "upper";
     s.titleCase           = "original";
+    s.titleSource         = "file";
+    s.tmdbIdInName        = false;
     s.codecFormat         = "H265";
     s.sourceCase          = "original";
     s.yearFormat          = "parentheses";
@@ -106,6 +108,8 @@ export function createResetMethods(
     s.contentProfiles        = defaultContentProfiles();
     s.resolutionCase       = "upper";
     s.titleCase            = "original";
+    s.titleSource          = "file";
+    s.tmdbIdInName         = false;
     s.codecFormat          = "H265";
     s.sourceCase           = "original";
     s.yearFormat           = "parentheses";

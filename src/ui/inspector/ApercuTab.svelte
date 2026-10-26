@@ -1,5 +1,9 @@
 <!--
-  ApercuTab — onglet « Aperçu » de l'inspecteur : ce qui va ressortir de l'encodage, sans toucher au rendu vidéo.
+  ApercuTab — onglet « Nommage » de l'inspecteur (id historique « apercu »), placé juste après Infos : ce qui va ressortir
+  de l'encodage, sans toucher au rendu vidéo, et les réglages qui décident du nom (titre TMDB, ID TMDB).
+  Bloc « Titre & ID TMDB » (mono, multi, fantôme) : source du titre (fichier / TMDB exacte / TMDB proche) et option
+  « ID TMDB dans le nom » ({tmdb-129}). Ces réglages sont GLOBAUX (les mêmes que Nommage) ; la logique de décision est
+  dans #lib/stores/tmdbNaming et #lib/inspector/namingTmdbView.
   Mono (1 cible) : nom de sortie (source → sortie, dossier, collision éventuelle), taille estimée avec variation
     en % (ou taille réelle si le fichier est terminé), durée estimée, alertes (disque, HDR → H.264, copie
     recommandée, avertissements de pistes, erreur / ignoré). Une alerte de pistes ouvre l'onglet Pistes.
@@ -12,10 +16,14 @@
 -->
 <script lang="ts">
   import { ArrowRight, Check, CircleAlert, Copy, Info, TriangleAlert } from "@lucide/svelte";
-  import { Badge, Button } from "#components/base";
+  import { Badge, Button, Segmented, Switch } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
+  import { TITLE_SOURCE_CHOICES } from "#lib/stores/tmdbNaming";
+  import { countTmdbTitles, namingSourceView } from "#lib/inspector/namingTmdbView";
   import { langName } from "#lib/stores/naming";
   import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
   import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
@@ -93,6 +101,16 @@
   );
   const rows = $derived(renameRows(files, issues));
   const outcomes = $derived(countOutcomes(issues));
+
+  // ── Titre & ID TMDB ─────────────────────────────────────────────────────
+  const sourceOptions = TITLE_SOURCE_CHOICES.map((c) => ({
+    id: c.value,
+    label: c.value === "file" ? "Fichier" : c.value === "tmdb_exact" ? "TMDB exacte" : "TMDB proche",
+  }));
+  const sourceHint = $derived(TITLE_SOURCE_CHOICES.find((c) => c.value === encoder.titleSource)?.hint ?? "");
+  const tmdbActive = $derived(detectionSettings.active);
+  const singleSource = $derived(single ? namingSourceView(single, encoder.titleSource, tmdbActive) : null);
+  const tmdbTitleCount = $derived(multi ? countTmdbTitles(files, encoder.titleSource, tmdbActive) : 0);
 
   // ── Taille ──────────────────────────────────────────────────────────────
   const size = $derived.by(() => {
@@ -236,6 +254,54 @@
   {#if s.timeLabel}{@render row("Durée", s.timeLabel, "Durée d'encodage estimée")}{/if}
 {/snippet}
 
+{#snippet tmdbSection()}
+  <div class="asec">Titre &amp; ID TMDB</div>
+  <div class="arow" title={sourceHint}>
+    <span class="alabel">Titre</span>
+    <Segmented
+      options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie"
+      disabled={ghost} onchange={(v) => encoder.setTitleSource(v)}
+    />
+  </div>
+  <div class="arow">
+    <span class="alabel">ID TMDB</span>
+    <span class="flex min-w-0 items-center gap-2 text-body text-text">
+      <Switch
+        checked={encoder.tmdbIdInName} label="Ajouter l'ID TMDB au nom de sortie"
+        disabled={ghost} onchange={(v) => encoder.setTmdbIdInName(v)}
+      />
+      <span class="font-mono text-meta text-subtext">{"{tmdb-129}"}</span>
+    </span>
+  </div>
+  {#if singleSource}
+    <div class="arow">
+      <span class="alabel">Titre retenu</span>
+      <span class="flex min-w-0 flex-col gap-1">
+        <span class="break-all text-body select-text text-text">
+          {#if singleSource.state === "used"}{singleSource.title}{:else}Nom du fichier{/if}
+          {#if singleSource.idLabel}<span class="font-mono text-subtext" title="Identifiant TMDB"> · {singleSource.idLabel}</span>{/if}
+        </span>
+        {#if singleSource.note}<span class="text-meta text-subtext">{singleSource.note}</span>{/if}
+      </span>
+    </div>
+  {:else if multi && encoder.titleSource !== "file"}
+    <div class="arow">
+      <span class="alabel">Titre retenu</span>
+      <span class="text-body text-text">
+        {tmdbActive ? `${tmdbTitleCount} sur ${files.length} depuis TMDB` : "Détection distante désactivée"}
+      </span>
+    </div>
+  {/if}
+  {#if !ghost && encoder.titleSource !== "file" && !tmdbActive}
+    <div class="arow">
+      <span class="alabel"></span>
+      <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>
+        Activer la détection (clé TMDB)
+      </Button>
+    </div>
+  {/if}
+{/snippet}
+
 {#if single}
   <div class="flex flex-col">
     <!-- Nom de sortie -->
@@ -260,6 +326,8 @@
       {@const issue = issues.get(single.path)!}
       <div class="arow">{@render alertLine({ id: "issue", tone: issue.outcome === "blocked" ? "error" : issue.outcome === "overwritten" ? "warn" : "info", text: issue.label })}</div>
     {/if}
+
+    {@render tmdbSection()}
 
     <!-- Taille -->
     {#if size}
@@ -304,6 +372,8 @@
       {#if batchSize.timeLabel}{@render row("Durée d'encodage", batchSize.timeLabel, "Durée d'encodage estimée du lot")}{/if}
     {/if}
     {@render row("Renommés", `${batch.renamedCount} sur ${batch.count}`)}
+
+    {@render tmdbSection()}
 
     <!-- Alertes du lot -->
     {#if multiAlerts.length > 0}
@@ -352,6 +422,7 @@
   {@render row("Source", "—")}
   {@render row("Sortie", "—")}
   {@render row("Dossier", "—")}
+  {@render tmdbSection()}
   <div class="asec">Taille estimée</div>
   {@render row("Source", "—")}
   {@render row("Sortie", "—")}

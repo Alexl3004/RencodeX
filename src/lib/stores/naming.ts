@@ -1,6 +1,7 @@
 import type { CleanedName, NamingOptions, SeasonEpisodeFormat, EpisodeOnlyFormat, StreamInfo, AppFile, VideoMode, VideoCodec, TagId, AudioCodecRules, MediaKind, NamingTemplate, LangEntry, LangTagMapping } from "./types";
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
 import { resolveDetection } from "./files/resolveDetection";
+import { applyTmdbToCleaned, tmdbIdTag } from "./tmdbNaming";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -34,6 +35,7 @@ export const EPISODE_ONLY_FORMATS: {
 export const DEFAULT_TAG_ORDER: TagId[] = [
   "title",
   "year",
+  "tmdbid",
   "se",
   "edition",
   "audio",
@@ -68,6 +70,7 @@ export const MEDIA_KIND_LABELS: Record<MediaKind, string> = {
 export const TAG_LABELS: Record<TagId, string> = {
   title:      "Titre",
   year:       "Année",
+  tmdbid:     "ID TMDB ({tmdb-129})",
   se:         "Saison/Épisode",
   edition:    "Édition (Director's Cut, IMAX…)",
   audio:      "Tag audio (VF, VFQ, VOSTFR…)",
@@ -369,6 +372,9 @@ export function buildTagValues(
     episodeFormat   = "EP1180",
   } = options;
 
+  // Titre / année TMDB (si le réglage et la confiance le permettent) à la place du nom nettoyé.
+  cleaned = applyTmdbToCleaned(cleaned, options.tmdb);
+
   const applyTitleCase = (t: string): string => {
     switch (titleCase) {
       case "upper": return t.toUpperCase();
@@ -424,6 +430,7 @@ export function buildTagValues(
   const values: Record<TagId, string> = {
     title:      titleBase,
     year:       yearValue,
+    tmdbid:     tmdbIdTag(options.tmdb),
     se:         formatSeasonEpisode(cleaned.season_episode, seFormat, episodeFormat),
     edition:    cleaned.edition ?? "",
     audio:      tag,
@@ -458,6 +465,7 @@ export function buildOutputName(
   const {
     disabledTags = new Set<TagId>(),
     tagSeparator = " ",
+    tmdbIdInName = false,
   } = options;
 
   const values = buildTagValues(cleaned, tag, seFormat, audioTag, team, options, hdrOverride);
@@ -465,7 +473,7 @@ export function buildOutputName(
   const sep = tagSeparator;
   const escapedSep = sep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return tagOrder
-    .filter((id) => !disabledTags.has(id))
+    .filter((id) => !disabledTags.has(id) && (id !== "tmdbid" || tmdbIdInName))
     .map((id) => values[id])
     .filter(Boolean)
     .map((v) => (sep === " " ? v : v.replace(/\s+/g, sep)))
@@ -541,7 +549,7 @@ export function buildOutputNameFromTemplate(
   const sep = options.tagSeparator ?? " ";
   const values: Record<string, string> = {
     ...buildTagValues(cleaned, tag, seFormat, audioTag, team, options, hdrOverride),
-    __yearParen: cleaned.year ? `(${cleaned.year})` : "",
+    __yearParen: applyTmdbToCleaned(cleaned, options.tmdb).year ? `(${applyTmdbToCleaned(cleaned, options.tmdb).year})` : "",
   };
 
   const tpl = template

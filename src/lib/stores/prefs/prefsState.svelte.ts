@@ -8,7 +8,7 @@
 import type {
   VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
   QualityThresholdMode, VerifyCheckOverrides,
-  YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode,
+  YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode, TitleSource,
   CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
   MultipassMode, ContainerFormat, TitleMode, EncoderTagMode, TrackTitleMode, ChaptersMode,
   MetadataMode, AttachmentsMode, SubExtractFormat, SubExtractNaming, SubExtractPathMode,
@@ -53,6 +53,10 @@ export interface PrefsState {
   disabledTags: Set<TagId>;
   resolutionCase: ResolutionCase;
   titleCase: TitleCaseMode;
+  /** Titre / année du nom : nom source ou TMDB. */
+  titleSource: TitleSource;
+  /** Mode tags : ajoute `{tmdb-ID}` au nom quand l'identifiant est connu. */
+  tmdbIdInName: boolean;
   codecFormat: CodecFormat;
   sourceCase: SourceCase;
   yearFormat: YearFormat;
@@ -150,6 +154,8 @@ export function createPrefsState(): PrefsState {
     disabledTags: new Set<TagId>(),
     resolutionCase: "upper",
     titleCase: "original",
+    titleSource: "file",
+    tmdbIdInName: false,
     codecFormat: "H265",
     sourceCase: "original",
     yearFormat: "parentheses",

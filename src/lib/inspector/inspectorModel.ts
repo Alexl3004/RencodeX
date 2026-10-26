@@ -3,18 +3,18 @@
 // Les cibles pilotent les 7 onglets (décision 6) : c'est l'unique endroit où l'on décide
 // « de quels fichiers parle l'inspecteur ». Aucun onglet ne doit recalculer cela lui-même.
 
-export const INSPECTOR_TABS = ["infos", "verification", "pistes", "chapitre", "commande", "apercu", "configuration"] as const;
+export const INSPECTOR_TABS = ["infos", "apercu", "verification", "pistes", "chapitre", "commande", "configuration"] as const;
 export type InspectorTab = (typeof INSPECTOR_TABS)[number];
 
 export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";
 
 export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
   infos: "Infos",
+  apercu: "Nommage", // id historique « apercu » conservé (préférences, raccourcis) ; affiché « Nommage »
   verification: "Vérification",
   pistes: "Pistes",
   chapitre: "Chapitre",
   commande: "Commande",
-  apercu: "Aperçu",
   configuration: "Configuration",
 };
 

@@ -5,6 +5,7 @@ import { filesStore, type SimilarOptions } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
+import { tmdbNamingOf } from "./tmdbNaming";
 import type { AppFile, EncodePreset, NamingOptions, MediaKind } from "./types";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
@@ -196,6 +197,8 @@ function createEncoder() {
       videoMode:       fileVideoMode,
       videoCodec:      fileSettings.videoCodec,
       episodeFormat:   prefs.episodeFormat,
+      tmdb:            tmdbNamingOf(file.remote_kind, file.remote_state, prefs.titleSource),
+      tmdbIdInName:    prefs.tmdbIdInName,
     } satisfies NamingOptions, {
       enabled:   prefs.useTemplate,
       templates: prefs.namingTemplates,
@@ -257,6 +260,14 @@ function createEncoder() {
   }
   function setSourceCase(v: import("./types").SourceCase) {
     prefs.setSourceCase(v);
+    filesStore.refreshOutputNames();
+  }
+  function setTitleSource(v: import("./types").TitleSource) {
+    prefs.setTitleSource(v);
+    filesStore.refreshOutputNames();
+  }
+  function setTmdbIdInName(v: boolean) {
+    prefs.setTmdbIdInName(v);
     filesStore.refreshOutputNames();
   }
   function setYearFormat(v: import("./types").YearFormat) {
@@ -592,6 +603,8 @@ function createEncoder() {
     get disabledTags()         { return prefs.disabledTags; },
     get resolutionCase()       { return prefs.resolutionCase; },
     get titleCase()            { return prefs.titleCase; },
+    get titleSource()          { return prefs.titleSource; },
+    get tmdbIdInName()         { return prefs.tmdbIdInName; },
     get codecFormat()          { return prefs.codecFormat; },
     get sourceCase()           { return prefs.sourceCase; },
     get yearFormat()           { return prefs.yearFormat; },
@@ -714,6 +727,8 @@ function createEncoder() {
     resetTagOrder,
     setResolutionCase,
     setTitleCase,
+    setTitleSource,
+    setTmdbIdInName,
     setCodecFormat,
     setSourceCase,
     setYearFormat,

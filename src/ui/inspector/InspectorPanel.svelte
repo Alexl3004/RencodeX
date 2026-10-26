@@ -4,10 +4,10 @@
   Même plan de contenu que le tableau : pas de carte, seulement un filet de 1 px à gauche (voir routes/+page.svelte).
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
-  Onglets, ordre figé : Infos, Vérification, Pistes, Chapitre, Commande, Aperçu, Configuration.
+  Onglets, ordre figé : Infos, Nommage (id « apercu »), Vérification, Pistes, Chapitre, Commande, Configuration.
   Sans cible : les 7 onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
   vraie structure, valeurs « — », contrôles désactivés) dans un conteneur `inert` + `aria-hidden`.
-  Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Vérification, Commande, Aperçu (B1), Chapitre et Configuration
+  Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Vérification, Commande, Nommage (B1), Chapitre et Configuration
   (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">

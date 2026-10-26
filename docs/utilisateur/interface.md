@@ -29,7 +29,7 @@ Le panneau d'inspection affiche **7 onglets** (ouvert par défaut sur **Pistes**
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |
 | Chapitre | `C` | Éditeur de chapitres, import / export texte (`Maj+I` / `Maj+E`) |
 | Commande | `F` | Commande FFmpeg exacte, sans l'exécuter ; export `.bat` |
-| Aperçu | `A` | Miniatures source / encodé |
+| Nommage (ex-Aperçu) | `A` | Nom de sortie, titre / ID TMDB, taille estimée |
 | Configuration | `S` | Réglages effectifs du fichier et application à la sélection |
 
 ### Tableau et barre du haut
@@ -98,7 +98,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Ctrl+Maj+T` / `Ctrl+Maj+U` / `Ctrl+Maj+V` | Attribution automatique / règles audio / vérification des encodages |
 | Navigation                  | `Ctrl+Maj+E` / `Ctrl+Maj+N` / `Ctrl+Maj+S` | Ouvrir Encodage / Nommage / Statistiques                      |
 |                             | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Logs / Aide                                         |
-| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Aperçu · Commande                                |
+| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Nommage · Commande                                |
 |                             | `P` · `C` · `S`                         | Onglets Pistes · Chapitre · Configuration                        |
 | Sélection clavier (liste de fichiers) | `↑` `↓` / `Maj+↑↓`            | Déplacer le curseur / étendre la sélection (non configurable)    |
 |                             | `R`                                     | Renommer (fenêtre)                                               |

@@ -5,9 +5,10 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AudioCodec, AudioCodecRules, CodecFormat, EpisodeOnlyFormat, MediaKind, NamingTemplate,
   OutputExistsPolicy, ProviderCase, SeasonEpisodeFormat, SourceCase,
-  SubtitleCodecRules, SubtitleTargetCodec, TagId, TagSeparator, TitleCaseMode, WebSourceFormat,
+  SubtitleCodecRules, SubtitleTargetCodec, TagId, TagSeparator, TitleCaseMode, TitleSource, WebSourceFormat,
   LangTagMapping,
 } from "../types";
+import { isTitleSource } from "../tmdbNaming";
 import { OUTPUT_EXISTS_POLICIES, normalizeVideoCodec } from "../types";
 import { sanitizeLangTagMapping } from "../files/langTags";
 import {
@@ -102,6 +103,8 @@ export type LoadedPrefs = {
   disabled_tags?: string[];
   resolution_case?: string;
   title_case?: string;
+  title_source?: string;
+  tmdb_id_in_name?: boolean;
   codec_format?: string;
   source_case?: string;
   year_format?: string;
@@ -134,6 +137,8 @@ export function snapshotPrefs(s: PrefsState) {
     disabled_tags:           [...s.disabledTags],
     resolution_case:         s.resolutionCase,
     title_case:              s.titleCase,
+    title_source:            s.titleSource,
+    tmdb_id_in_name:         s.tmdbIdInName,
     codec_format:            s.codecFormat,
     source_case:             s.sourceCase,
     year_format:             s.yearFormat,
@@ -226,6 +231,8 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.resolutionCase = p.resolution_case;
   if (["original", "upper", "lower", "title"].includes(p.title_case ?? ""))
     s.titleCase = p.title_case as TitleCaseMode;
+  if (isTitleSource(p.title_source)) s.titleSource = p.title_source as TitleSource;
+  if (typeof p.tmdb_id_in_name === "boolean") s.tmdbIdInName = p.tmdb_id_in_name;
   if (["H265", "H.265", "HEVC"].includes(p.codec_format ?? ""))
     s.codecFormat = p.codec_format as CodecFormat;
   if (["original", "upper", "lower"].includes(p.source_case ?? ""))

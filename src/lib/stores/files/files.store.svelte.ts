@@ -153,6 +153,8 @@ function createFilesStore() {
       audioOverrides:  audioOverrides[f.path],
       subOverrides:    subOverrides[f.path],
       regionOverrides: regionOverrides[f.path],
+      remote:          f.remote_kind ?? null,
+      remoteState:     f.remote_state ?? null,
     };
   }
 

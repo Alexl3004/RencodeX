@@ -654,6 +654,7 @@ export type EpisodeOnlyFormat = "EP1180" | "EP 1180" | "EP.1180" | "EP-1180";
 export type TagId =
   | "title"
   | "year"
+  | "tmdbid"
   | "se"
   | "edition"
   | "audio"
@@ -726,6 +727,16 @@ export type NamingTemplate = Record<MediaKind, string>;
 
 export type ResolutionCase  = "upper" | "lower";
 export type TitleCaseMode   = "original" | "upper" | "lower" | "title";
+/** D'où viennent le titre et l'année du nom de sortie : du nom source ou du verdict TMDB. */
+export type TitleSource     = "file" | "tmdb_exact" | "tmdb_close";
+
+/** Ce que le verdict TMDB apporte au nom (voir `tmdbNaming.ts`). `title: null` = garder le titre du fichier. */
+export interface TmdbNaming {
+  title: string | null;
+  year: number | null;
+  id: number | null;
+  mediaType: "movie" | "tv" | null;
+}
 export type CodecFormat     = "H265" | "H.265" | "HEVC";
 /** Tag codec réellement inséré dans le nom : variante HEVC choisie, ou son équivalent H.264. */
 export type CodecTag        = CodecFormat | "H264" | "H.264" | "AVC";
@@ -739,6 +750,10 @@ export interface NamingOptions {
   disabledTags?:    Set<TagId>;
   resolutionCase?:  ResolutionCase;
   titleCase?:       TitleCaseMode;
+  /** Apport TMDB (titre / année / identifiant) pour CE fichier ; `null` = rien. */
+  tmdb?:            TmdbNaming | null;
+  /** Mode « tags » : insère `{tmdb-ID}` dans le nom. Le template libre l'insère dès que `{tmdbid}` y figure. */
+  tmdbIdInName?:    boolean;
   codecFormat?:     CodecTag;
   sourceCase?:      SourceCase;
   yearFormat?:      YearFormat;

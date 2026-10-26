@@ -200,15 +200,20 @@
             {#if det.work}
               <ConfigRow label="Œuvre">
                 <span class="min-w-0 break-words text-text text-body select-text">
-                  {det.work.title}{det.work.year ? ` (${det.work.year})` : ""} · {det.work.kindLabel}{det.work.id ? ` · TMDB #${det.work.id}` : ""}
+                  {det.work.title}{det.work.year ? ` (${det.work.year})` : ""} · {det.work.kindLabel}{det.work.id && !det.work.url ? ` · TMDB #${det.work.id}` : ""}
                 </span>
               </ConfigRow>
               {#if det.work.url}
                 {@const url = det.work.url}
                 <ConfigRow label="Lien">
-                  <Button variant="ghost" size="sm" title={url} onclick={() => void openTmdbPage(url)}>
-                    <ExternalLink class="w-3 h-3" /> Ouvrir sur TMDB
-                  </Button>
+                  <span class="inline-flex items-center gap-2 min-w-0">
+                    <Button variant="ghost" size="sm" title={url} onclick={() => void openTmdbPage(url)}>
+                      <ExternalLink class="w-3 h-3" /> Ouvrir sur TMDB
+                    </Button>
+                    {#if det.work.id}
+                      <span class="text-subtext text-body font-mono select-text" title="Identifiant TMDB">#{det.work.id}</span>
+                    {/if}
+                  </span>
                 </ConfigRow>
               {/if}
             {/if}
