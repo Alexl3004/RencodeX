@@ -6,7 +6,7 @@ import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
-import type { AppFile, EncodePreset, NamingOptions, MediaKind } from "./types";
+import type { AppFile, EncodePreset, NamingOptions, MediaKind, RemoteMediaType } from "./types";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
@@ -532,6 +532,8 @@ function createEncoder() {
     setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
     // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
     refreshKinds:              (paths: string[], opts?: { force?: boolean }) => filesStore.refreshKinds(paths, opts),
+    // Détection distante : identification manuelle par identifiant TMDB (série / film)
+    identifyByTmdbId:          (paths: string[], tmdbId: number, mediaType: RemoteMediaType) => filesStore.identifyByTmdbId(paths, tmdbId, mediaType),
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
     isKindPending:             (path: string) => filesStore.isKindPending(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),

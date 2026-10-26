@@ -1,9 +1,10 @@
-// detectionActions.ts — actions du bloc « Détection » (Inspector › Infos) et du menu fichier.
+// detectionActions.ts — actions de l'onglet « Détection » de l'inspecteur et du menu fichier.
 //
-// Fine couche sur le store : « Actualiser les métadonnées », « Revenir à la détection », ouverture de la fiche TMDB.
+// Fine couche sur le store : « Actualiser les métadonnées », « Identifier par ID TMDB », « Revenir à la détection », ouverture de la fiche TMDB.
 // Aucune décision de type ici (voir `resolveDetection`) ; ces fonctions ne font que déclencher et journaliser.
 
 import { encoder } from "#lib/stores/encoder.svelte";
+import type { RemoteMediaType } from "#lib/stores/types";
 
 const TMDB_PREFIX = "https://www.themoviedb.org/";
 
@@ -34,6 +35,28 @@ export async function detectNow(paths: string[]): Promise<boolean> {
   }
   encoder.log(`Détection forcée lancée (${r.sent} fichier${r.sent > 1 ? "s" : ""}) — détection automatique inchangée`, "info");
   return true;
+}
+
+/** Résultat d'une identification manuelle : `message` est affiché tel quel dans l'onglet Détection. */
+export interface IdentifyOutcome {
+  ok: boolean;
+  message: string;
+}
+
+/**
+ * « Identifier par ID TMDB » : range l'œuvre désignée (identifiant + série / film) sur ces fichiers, sans passer par la
+ * recherche par titre. Bloquant le temps d'UNE requête ; l'erreur (identifiant inexistant, clé refusée…) est lisible.
+ */
+export async function identifyById(paths: string[], tmdbId: number, mediaType: RemoteMediaType): Promise<IdentifyOutcome> {
+  const r = await encoder.identifyByTmdbId(paths, tmdbId, mediaType);
+  if (r.error) {
+    encoder.log(`Identification par ID TMDB impossible : ${r.error}`, "warn");
+    return { ok: false, message: r.error };
+  }
+  const n = r.applied;
+  const what = r.title ?? `#${tmdbId}`;
+  encoder.log(`Identifié par ID TMDB #${tmdbId} · ${what} (${n} fichier${n > 1 ? "s" : ""})`, "success");
+  return { ok: true, message: `${what} · ${n} fichier${n > 1 ? "s" : ""}` };
 }
 
 /** Retire la correction manuelle (type ET animation) : la détection automatique reprend (mêmes actions que l'onglet Configuration). */

@@ -24,8 +24,8 @@ describe("FileContextMenu", () => {
   });
 });
 
-describe("InfosTab", () => {
-  const src = read("/src/ui/inspector/InfosTab.svelte");
+describe("DetectionTab", () => {
+  const src = read("/src/ui/inspector/DetectionTab.svelte");
   it("bloc Détection : ConfigSection + ConfigRow, lien TMDB, Actualiser, Revenir, lien vers les paramètres", () => {
     expect(src).toMatch(/<ConfigSection title="Détection"/);
     expect(src).toMatch(/openTmdbPage/);
@@ -34,6 +34,13 @@ describe("InfosTab", () => {
     expect(src).toMatch(/id: "settings-detection"/);
     expect(src).toMatch(/Revenir à la détection/);
     expect(src).toMatch(/Ouvrir les paramètres/);
+  });
+  it("« Identifier par ID TMDB » : saisie validée, type série / film, un appel identifyById par fichier ciblé", () => {
+    expect(src).toMatch(/<ConfigSection title="Identifier par ID TMDB"/);
+    expect(src).toMatch(/parseTmdbIdInput\(idInput\)/);
+    expect(src).toMatch(/identifyById\(paths, p\.id, idEffectiveType\)/);
+    expect(src).toMatch(/\{@render idForm\(\[sf\.path\], singleEditable\)\}/);
+    expect(src).toMatch(/\{@render idForm\(multiRefreshable\.map/);
   });
   it("le bloc vient après la fiche technique et avant la liste multi-fichiers", () => {
     expect(src.indexOf("{#each single.rows")).toBeLessThan(src.indexOf('<ConfigSection title="Détection"'));
@@ -59,8 +66,8 @@ describe("DetectionTab", () => {
   });
 });
 
-describe("InfosTab › détection forcée", () => {
-  const src = read("/src/ui/inspector/InfosTab.svelte");
+describe("DetectionTab › détection forcée", () => {
+  const src = read("/src/ui/inspector/DetectionTab.svelte");
   it("boutons « Détecter » (un fichier / sélection) quand la détection est désactivée, via detectNow", () => {
     expect(src).toMatch(/detectNow\(\[sf\.path\]\)/);
     expect(src).toMatch(/detectNow\(multiRefreshable/);

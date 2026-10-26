@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   countTmdbTitles, namingSourceView, NOTE_AMBIGUOUS, NOTE_CLOSE, NOTE_DISABLED, NOTE_NO_ANSWER, NOTE_UNREACHABLE,
 } from "../namingTmdbView";
-import { INSPECTOR_TABS, INSPECTOR_TAB_LABELS } from "../inspectorModel";
+import { INSPECTOR_TABS, INSPECTOR_TAB_LABELS, visibleInspectorTabs } from "../inspectorModel";
 import type { AppFile, RemoteKindResult } from "#lib/stores/types";
 
 const remote = (over: Partial<RemoteKindResult> = {}): RemoteKindResult => ({
@@ -42,10 +42,28 @@ describe("namingSourceView", () => {
 });
 
 describe("onglets de l'inspecteur", () => {
-  it("Nommage (id apercu) est juste après Infos", () => {
+  it("Détection est juste après Infos, puis Nommage (id apercu)", () => {
     expect(INSPECTOR_TABS[0]).toBe("infos");
-    expect(INSPECTOR_TABS[1]).toBe("apercu");
+    expect(INSPECTOR_TABS[1]).toBe("detection");
+    expect(INSPECTOR_TABS[2]).toBe("apercu");
+    expect(INSPECTOR_TAB_LABELS.detection).toBe("Détection");
     expect(INSPECTOR_TAB_LABELS.apercu).toBe("Nommage");
-    expect(new Set(INSPECTOR_TABS).size).toBe(7);
+    expect(new Set(INSPECTOR_TABS).size).toBe(8);
+  });
+
+  it("onglets visibles selon le statut des fichiers ciblés", () => {
+    const st = (...s: string[]) => s.map((status) => ({ status }));
+    expect(visibleInspectorTabs([], 0)).toEqual(INSPECTOR_TABS);
+    const ready = visibleInspectorTabs(st("ready"), 1);
+    expect(ready).not.toContain("verification");
+    expect(ready).toContain("detection");
+    expect(visibleInspectorTabs(st("encoding"), 1)).not.toContain("verification");
+    expect(visibleInspectorTabs(st("done"), 1)).toContain("verification");
+    expect(visibleInspectorTabs(st("error"), 1)).not.toContain("verification");
+    const analysing = visibleInspectorTabs(st("analysing"), 1);
+    expect(analysing).not.toContain("detection");
+    expect(analysing).toContain("pistes");
+    // multi : un seul fichier terminé suffit
+    expect(visibleInspectorTabs(st("ready", "done"), 2)).toContain("verification");
   });
 });

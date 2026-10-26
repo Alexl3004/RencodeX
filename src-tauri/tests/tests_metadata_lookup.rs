@@ -9,7 +9,7 @@ use rencodex::services::metadata::cache::{self, CacheRead};
 use rencodex::services::metadata::engine::{Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
 use rencodex::services::metadata::matching::{match_candidates, token_similarity};
 use rencodex::services::metadata::normalize::{cache_key, normalize_title};
-use rencodex::services::metadata::tmdb::{parse_alternative_titles, parse_search, Candidate, TmdbClient, TmdbConfig, TmdbError};
+use rencodex::services::metadata::tmdb::{parse_alternative_titles, parse_details, parse_search, Candidate, TmdbClient, TmdbConfig, TmdbError};
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1044,4 +1044,69 @@ async fn alternative_titles_failure_never_marks_the_base_unreachable() {
     assert_eq!(ev.lookup.state, LookupState::Resolved);
     assert_eq!(ev.lookup.remote.as_ref().unwrap().confidence, RemoteConfidence::NoMatch);
     assert!(!h.is_down(), "un 404 sur /alternative_titles ne coupe pas la détection");
+}
+
+
+// ── Identification par identifiant TMDB ─────────────────────────────────────
+
+#[test]
+fn parse_details_reads_a_series_sheet() {
+    let body = json!({"id":1429,"name":"L'Attaque des Titans","original_name":"進撃の巨人","first_air_date":"2013-04-07",
+        "genres":[{"id":16,"name":"Animation"},{"id":10759,"name":"Action"}],"original_language":"ja","origin_country":["JP"],"popularity":300.0})
+    .to_string();
+    let c = parse_details(&body, RemoteMediaType::Tv).unwrap();
+    assert_eq!((c.id, c.mt, c.year), (1429, RemoteMediaType::Tv, Some(2013)));
+    assert!(c.is_animation() && c.is_japanese());
+    assert_eq!(c.countries, vec!["JP".to_string()]);
+}
+
+#[test]
+fn parse_details_falls_back_to_production_countries_for_movies() {
+    let body = json!({"id":129,"title":"Le Voyage de Chihiro","original_title":"千と千尋の神隠し","release_date":"2001-07-20",
+        "genres":[{"id":16,"name":"Animation"}],"original_language":"ja","production_countries":[{"iso_3166_1":"JP","name":"Japan"}]})
+    .to_string();
+    let c = parse_details(&body, RemoteMediaType::Movie).unwrap();
+    assert_eq!((c.id, c.mt, c.year), (129, RemoteMediaType::Movie, Some(2001)));
+    assert_eq!(c.countries, vec!["JP".to_string()]);
+}
+
+#[test]
+fn parse_details_rejects_unusable_bodies() {
+    assert!(matches!(parse_details("<html/>", RemoteMediaType::Tv), Err(TmdbError::Malformed(_))));
+    assert!(matches!(parse_details("{\"success\":false}", RemoteMediaType::Tv), Err(TmdbError::Malformed(_))));
+}
+
+#[tokio::test]
+async fn client_details_maps_404_to_not_found_without_retrying() {
+    let fake = serve(|_, _| Resp { status: 404, headers: vec![], body: "{\"status_code\":34}".into(), delay_ms: 0 }).await;
+    let client = TmdbClient::new("k", fast_cfg(&fake.base)).unwrap();
+    assert_eq!(client.details(RemoteMediaType::Tv, 999_999_999).await.unwrap_err(), TmdbError::NotFound);
+    assert_eq!(fake.count(), 1);
+}
+
+#[tokio::test]
+async fn client_details_hits_the_endpoint_of_the_requested_type() {
+    let fake = serve(|_, _| ok(json!({"id":1429,"name":"Shingeki no Kyojin","original_name":"Shingeki no Kyojin","first_air_date":"2013-04-07","genres":[{"id":16}]}))).await;
+    let client = TmdbClient::new("k", fast_cfg(&fake.base)).unwrap();
+    let c = client.details(RemoteMediaType::Tv, 1429).await.unwrap();
+    assert_eq!((c.id, c.mt), (1429, RemoteMediaType::Tv));
+}
+
+#[test]
+fn identify_request_needs_a_valid_id_and_a_key() {
+    use rencodex::commands::metadata_lookup::{not_found_message, validate_identify_request};
+    assert!(validate_identify_request(1429, true).is_ok());
+    assert!(validate_identify_request(0, true).unwrap_err().contains("invalide"));
+    assert!(validate_identify_request(1429, false).unwrap_err().contains("clé API"));
+    assert!(not_found_message(RemoteMediaType::Tv, 7).contains("série"));
+    assert!(not_found_message(RemoteMediaType::Movie, 7).contains("film"));
+}
+
+#[test]
+fn exact_result_describes_the_chosen_work_without_cache() {
+    use rencodex::services::metadata::engine::exact_result_for;
+    let r = exact_result_for(&cand(1429, RemoteMediaType::Tv, "L'Attaque des Titans", "進撃の巨人", Some(2013), &[16], "ja", &["JP"], 1.0));
+    assert_eq!((r.provider_id, r.media_type, r.year), (Some(1429), Some(RemoteMediaType::Tv), Some(2013)));
+    assert_eq!(r.confidence, RemoteConfidence::Exact);
+    assert!(r.is_animation && !r.from_cache && !r.stale && r.fetched_at.is_some());
 }

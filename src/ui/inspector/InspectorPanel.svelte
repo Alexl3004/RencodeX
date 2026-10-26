@@ -4,8 +4,11 @@
   Même plan de contenu que le tableau : pas de carte, seulement un filet de 1 px à gauche (voir routes/+page.svelte).
 
   Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
-  Onglets, ordre figé : Infos, Nommage (id « apercu »), Vérification, Pistes, Chapitre, Commande, Configuration.
-  Sans cible : les 7 onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
+  Onglets, ordre figé : Infos, Détection, Nommage (id « apercu »), Vérification, Pistes, Chapitre, Commande, Configuration.
+  Affichage selon le statut des fichiers ciblés (visibleInspectorTabs) : Vérification seulement si un fichier est terminé,
+  Détection seulement si un fichier est analysé. Si l'onglet mémorisé disparaît (ex. Vérification sur un fichier en file),
+  le panneau affiche Pistes sans écraser la mémoire du store : l'onglet revient avec un fichier terminé.
+  Sans cible : tous les onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
   vraie structure, valeurs « — », contrôles désactivés) dans un conteneur `inert` + `aria-hidden`.
   Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Vérification, Commande, Nommage (B1), Chapitre et Configuration
   (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
@@ -17,11 +20,12 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
-    INSPECTOR_TABS, INSPECTOR_TAB_LABELS, isInspectorTab, type InspectorTab,
+    INSPECTOR_TAB_LABELS, isInspectorTab, visibleInspectorTabs, type InspectorTab,
   } from "#lib/inspector/inspectorModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
+  import DetectionTab from "./DetectionTab.svelte";
   import VerificationTab from "./VerificationTab.svelte";
   import ChapitreTab from "./ChapitreTab.svelte";
   import CommandeTab from "./CommandeTab.svelte";
@@ -33,14 +37,22 @@
   let hasTargets = $derived(inspector.targets.length >= 1);
   let multi = $derived(inspector.targets.length > 1);
 
-  // Onglets toujours actifs : sans cible, ils montrent la vue fantôme de chaque onglet.
-  const tabs = INSPECTOR_TABS.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] }));
+  // Fichiers ciblés (statut) → onglets visibles. Sans cible : tous, en vue fantôme.
+  const targetFiles = $derived.by(() => {
+    const byPath = new Map(encoder.files.map((f) => [f.path, f]));
+    return inspector.targets.map((p) => byPath.get(p)).filter((f): f is NonNullable<typeof f> => !!f);
+  });
+  const visibleTabs = $derived(visibleInspectorTabs(targetFiles, inspector.targets.length));
+  const tabs = $derived(visibleTabs.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] })));
 
   function onChange(id: string) {
     if (isInspectorTab(id)) inspector.setActiveTab(id);
   }
 
-  const tab = $derived<InspectorTab>(inspector.activeTab);
+  // Onglet mémorisé masqué par le statut → repli sur Pistes (ou le premier visible), sans toucher au store.
+  const tab = $derived<InspectorTab>(
+    visibleTabs.includes(inspector.activeTab) ? inspector.activeTab : visibleTabs.includes("pistes") ? "pistes" : visibleTabs[0],
+  );
 
   // États vides (E1) : A aucune cible, B fichier en analyse / en erreur, C fichier sans piste.
   const monoFile = $derived(
@@ -56,7 +68,7 @@
     // Écouteur sur la fenêtre (pas de handler sur un <aside> non interactif) : on filtre sur la cible.
     if (!asideEl || !(e.target instanceof Node) || !asideEl.contains(e.target)) return;
     e.preventDefault();
-    const next = INSPECTOR_TABS[cycleIndex(INSPECTOR_TABS.indexOf(tab), e.shiftKey ? -1 : 1, INSPECTOR_TABS.length)];
+    const next = visibleTabs[cycleIndex(visibleTabs.indexOf(tab), e.shiftKey ? -1 : 1, visibleTabs.length)];
     inspector.setActiveTab(next);
   }
 </script>
@@ -103,6 +115,7 @@
         <div inert aria-hidden="true">
           {#if tab === "pistes"}<PistesTab ghost />
           {:else if tab === "infos"}<InfosTab ghost />
+          {:else if tab === "detection"}<DetectionTab ghost />
           {:else if tab === "verification"}<VerificationTab ghost />
           {:else if tab === "chapitre"}<ChapitreTab ghost />
           {:else if tab === "commande"}<CommandeTab ghost />
@@ -121,6 +134,8 @@
         <PistesTab />
       {:else if tab === "infos"}
         <InfosTab />
+      {:else if tab === "detection"}
+        <DetectionTab />
       {:else if tab === "verification"}
         <VerificationTab />
       {:else if tab === "chapitre"}

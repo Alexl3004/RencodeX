@@ -9,7 +9,7 @@ export const HISTORY_MAX = 100;
 
 export type HistoryOutcome = "found" | "close" | "ambiguous" | "notfound" | "unreachable" | "error";
 export type HistoryOrigin = "network" | "cache" | "stale";
-export type HistoryCommand = "lookup" | "refresh";
+export type HistoryCommand = "lookup" | "refresh" | "identify";
 
 export interface HistoryEntry {
   id: number;
@@ -51,6 +51,7 @@ export const ORIGIN_LABELS: Record<HistoryOrigin, string> = {
 export const COMMAND_LABELS: Record<HistoryCommand, string> = {
   lookup: "Recherche",
   refresh: "Actualisation",
+  identify: "Identification par ID",
 };
 
 /** Ajoute en tête (le plus récent d'abord), plafonné à `max`. Ne modifie pas la liste reçue. */

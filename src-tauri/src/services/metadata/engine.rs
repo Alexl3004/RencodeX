@@ -189,6 +189,17 @@ fn build_result(outcome: &MatchOutcome, from_cache: bool, stale: bool, fetched_a
     }
 }
 
+/// Verdict « exact » pour une œuvre désignée par son identifiant TMDB (saisie manuelle) : aucune ambiguïté possible,
+/// ni cache ni repli (`from_cache` et `stale` faux).
+pub fn exact_result_for(c: &Candidate) -> RemoteKindResult {
+    build_result(
+        &MatchOutcome { best: Some(c.clone()), confidence: RemoteConfidence::Exact, reason: "identifiant TMDB saisi".into() },
+        false,
+        false,
+        now_secs(),
+    )
+}
+
 fn group_queries(queries: Vec<LookupQuery>) -> Vec<Group> {
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut groups: Vec<Group> = Vec::new();

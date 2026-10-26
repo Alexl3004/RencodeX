@@ -1,4 +1,4 @@
-//! Client TMDB : `/search/multi`, `/search/movie`, `/search/tv`, `/authentication`.
+//! Client TMDB : `/search/multi`, `/search/movie`, `/search/tv`, `/movie/{id}`, `/tv/{id}`, `/authentication`.
 //!
 //! ⚠ Champs lus (recoupés dans des clients tiers, pas dans la doc officielle) :
 //!   film : `title`, `original_title`, `release_date`, `genre_ids`, `original_language`, `popularity`
@@ -55,6 +55,8 @@ impl Candidate {
 pub enum TmdbError {
     /// 401 : clé refusée. Définitif pour le lot.
     InvalidKey,
+    /// 404 : l'identifiant n'existe pas pour ce type d'œuvre (lecture d'une fiche par identifiant).
+    NotFound,
     /// 429 persistant après les essais.
     RateLimited,
     Timeout,
@@ -67,6 +69,7 @@ impl std::fmt::Display for TmdbError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidKey => write!(f, "Clé API TMDB refusée (401)."),
+            Self::NotFound => write!(f, "Identifiant introuvable sur TMDB (404)."),
             Self::RateLimited => write!(f, "Trop de requêtes vers TMDB (429), réessayez plus tard."),
             Self::Timeout => write!(f, "TMDB n'a pas répondu à temps."),
             Self::Network(e) => write!(f, "TMDB injoignable : {e}"),
@@ -79,7 +82,7 @@ impl std::fmt::Display for TmdbError {
 impl TmdbError {
     /// Erreur qui rend inutile toute requête suivante du lot (on bascule en `unreachable`).
     pub fn is_fatal_for_batch(&self) -> bool {
-        !matches!(self, Self::Malformed(_))
+        !matches!(self, Self::Malformed(_) | Self::NotFound)
     }
 }
 
@@ -169,6 +172,27 @@ pub fn parse_search(body: &str, forced: Option<RemoteMediaType>) -> Result<Vec<C
         .and_then(Value::as_array)
         .ok_or_else(|| TmdbError::Malformed("champ `results` absent".into()))?;
     Ok(results.iter().filter_map(|i| parse_item(i, forced)).collect())
+}
+
+/// Parse une fiche `/movie/{id}` ou `/tv/{id}` (type imposé par l'endpoint). Différences avec une recherche :
+/// `genres` est une liste d'objets `{id, name}` (pas `genre_ids`), et les films n'ont que `production_countries`
+/// (`iso_3166_1`) au lieu d'`origin_country`. Corps non JSON ou sans identifiant / titre → `Malformed`.
+pub fn parse_details(body: &str, mt: RemoteMediaType) -> Result<Candidate, TmdbError> {
+    let v: Value = serde_json::from_str(body).map_err(|e| TmdbError::Malformed(e.to_string()))?;
+    let mut c = parse_item(&v, Some(mt)).ok_or_else(|| TmdbError::Malformed("fiche sans identifiant ni titre".into()))?;
+    c.genres = v
+        .get("genres")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|g| g.get("id").and_then(Value::as_u64).map(|n| n as u32)).collect())
+        .unwrap_or_default();
+    if c.countries.is_empty() {
+        c.countries = v
+            .get("production_countries")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|p| str_field(p, "iso_3166_1")).collect())
+            .unwrap_or_default();
+    }
+    Ok(c)
 }
 
 // ── Client ──────────────────────────────────────────────────────────────────
@@ -276,6 +300,7 @@ impl TmdbClient {
                             });
                         }
                         401 => return Err(TmdbError::InvalidKey),
+                        404 => return Err(TmdbError::NotFound),
                         429 => {
                             last = TmdbError::RateLimited;
                             if let Some(s) = resp
@@ -311,6 +336,16 @@ impl TmdbClient {
             .get(path, &[("query", query), ("language", "fr-FR"), ("include_adult", "false")])
             .await?;
         parse_search(&body, kind)
+    }
+
+    /// Fiche d'une œuvre par identifiant TMDB (`/movie/{id}` ou `/tv/{id}`). 404 → `TmdbError::NotFound`.
+    pub async fn details(&self, mt: RemoteMediaType, id: u64) -> Result<Candidate, TmdbError> {
+        let path = match mt {
+            RemoteMediaType::Movie => format!("/movie/{id}"),
+            RemoteMediaType::Tv => format!("/tv/{id}"),
+        };
+        let body = self.get(&path, &[("language", "fr-FR")]).await?;
+        parse_details(&body, mt)
     }
 
     /// Alternative titles of one work (other languages, romanisations, English release names).

@@ -1,4 +1,5 @@
-//! Commandes de la détection distante (phase 2, lots 2 et 5b) : `lookup_kinds`, `refresh_kind`, `test_metadata_connection`.
+//! Commandes de la détection distante (phase 2, lots 2 et 5b) : `lookup_kinds`, `refresh_kind`, `identify_by_tmdb_id`,
+//! `test_metadata_connection`.
 //!
 //! Aucune UI ni décision de profil ici : le TS reçoit des verdicts (`KindLookup`) par événements.
 //! - `kind-lookup-result` : `KindLookupEvent` (un par clé/année résolue, avec les chemins concernés)
@@ -6,10 +7,10 @@
 //! L'annulation passe par `epoch` : le TS ignore les événements d'une époque révolue, et un lot
 //! plus récent interrompt côté Rust les requêtes du précédent.
 
-use crate::models::DetectionConfig;
+use crate::models::{DetectionConfig, RemoteKindResult, RemoteMediaType};
 use crate::services::metadata::cache::{self, CacheStats};
-use crate::services::metadata::engine::{purge_at_startup, Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
-use crate::services::metadata::tmdb::{TmdbClient, TmdbConfig};
+use crate::services::metadata::engine::{exact_result_for, purge_at_startup, Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
+use crate::services::metadata::tmdb::{TmdbClient, TmdbConfig, TmdbError};
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -93,6 +94,42 @@ pub async fn refresh_kind(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64,
     let engine = Engine::with_refresh(crate::db::conn().clone(), client, cfg.ttl_found_days, cfg.ttl_miss_days, HEALTH.clone());
     spawn_run(app, engine, queries, epoch);
     Ok(())
+}
+
+/// Contrôle de la demande « Identifier par ID TMDB » : erreur lisible (affichée telle quelle) sinon `Ok`.
+/// Saisie manuelle d'un identifiant : fonctionne même détection automatique désactivée, mais exige une clé.
+pub fn validate_identify_request(tmdb_id: u64, has_key: bool) -> Result<(), String> {
+    if tmdb_id == 0 {
+        return Err("Identifiant TMDB invalide.".into());
+    }
+    if !has_key {
+        return Err("Il faut une clé API TMDB (Paramètres › Détection).".into());
+    }
+    Ok(())
+}
+
+/// Message d'erreur lisible quand la fiche demandée n'existe pas.
+pub fn not_found_message(mt: RemoteMediaType, tmdb_id: u64) -> String {
+    let kind = match mt {
+        RemoteMediaType::Tv => "série",
+        RemoteMediaType::Movie => "film",
+    };
+    format!("Aucun(e) {kind} TMDB avec l'identifiant {tmdb_id}.")
+}
+
+/// « Identifier par ID TMDB » : lit la fiche `/tv/{id}` ou `/movie/{id}` et renvoie le verdict (confiance « exact »).
+/// Une seule requête, attendue ici (≤ 8 s) : le TS reçoit la réponse ou une erreur lisible (identifiant inexistant,
+/// clé refusée, réseau coupé) et range lui-même le verdict sur les fichiers choisis. Rien n'est écrit dans le cache.
+#[tauri::command]
+pub async fn identify_by_tmdb_id(tmdb_id: u64, media_type: RemoteMediaType) -> Result<RemoteKindResult, String> {
+    let cfg = detection_config();
+    validate_identify_request(tmdb_id, !cfg.tmdb_api_key.trim().is_empty())?;
+    let client = TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?;
+    match client.details(media_type, tmdb_id).await {
+        Ok(c) => Ok(exact_result_for(&c)),
+        Err(TmdbError::NotFound) => Err(not_found_message(media_type, tmdb_id)),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// Retour immédiat : le travail se poursuit en tâche de fond ; les résultats arrivent par événements.

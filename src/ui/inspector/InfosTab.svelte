@@ -9,25 +9,15 @@
   Mono + fichier terminé / en erreur : le rapport de fin (ResultReport) passe EN TÊTE, la fiche du fichier
   source suit. Le lot reste dans BatchSummaryModal ; ici, vue fichier uniquement.
   Mono + fichier en cours d'encodage : bloc « Progression » (EncodingProgress, lecture seule) en tête.
-  Mono : bloc « Détection » sous la fiche (type retenu, source, confiance, œuvre reconnue + lien TMDB, raisons,
-  Actualiser / Revenir à la détection ; grisé si la détection distante est désactivée). Multi : résumé des sources + Actualiser (N).
+  La détection du type de contenu (TMDB) a son propre onglet : voir DetectionTab.
   Aucune cible : fantôme (prop `ghost`).
   Toute la logique est dans #lib/inspector/infosModel (pure, testée).
 -->
 <script lang="ts">
-  import { Check, Copy, ExternalLink, RefreshCw, TriangleAlert, Undo2 } from "@lucide/svelte";
+  import { Check, Copy, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button } from "#components/base";
   import ResultReport from "./ResultReport.svelte";
   import EncodingProgress from "./EncodingProgress.svelte";
-  import ConfigSection from "./ConfigSection.svelte";
-  import ConfigRow from "./ConfigRow.svelte";
-  import { windows } from "#lib/stores/app/windows.svelte";
-  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
-  import {
-    DETECTION_DISABLED_TEXT, DETECTION_OVERRIDE_TEXT, DETECTION_UNREACHABLE_TEXT,
-    detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView,
-  } from "#lib/inspector/detectionView";
-  import { detectNow, openTmdbPage, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
@@ -97,30 +87,6 @@
   });
   let agg = $derived(views.length > 1 ? aggregateInfos(views) : null);
 
-  // ── Détection du type de contenu ──
-  // Fichier de la fiche (mono) : pas de bloc tant qu'il n'est pas analysé (sans pistes, tout passerait pour un film).
-  let singleFile = $derived.by<AppFile | null>(() => {
-    if (!single) return null;
-    const f = encoder.files.find((x) => x.path === single.path);
-    return f && f.status !== "pending" && f.status !== "analysing" ? f : null;
-  });
-  let det = $derived(singleFile ? detectionView(singleFile, detectionSettings.active) : null);
-  let req = $derived(singleFile ? requestView(singleFile, detectionSettings.active, encoder.isKindPending(singleFile.path)) : null);
-  let singleRefreshing = $derived(singleFile ? encoder.isKindRefreshing(singleFile.path) : false);
-  let singleEditable = $derived(singleFile !== null && !encoder.encoding && encoder.canSetContentKind(singleFile));
-
-  // Sélection multiple : fichiers analysés visés, et ceux dont la recherche peut être relancée.
-  let multiFiles = $derived.by<AppFile[]>(() => {
-    if (!agg) return [];
-    const byPath = new Map(encoder.files.map((f) => [f.path, f]));
-    return views
-      .map((v) => byPath.get(v.path))
-      .filter((f): f is AppFile => !!f && f.status !== "pending" && f.status !== "analysing");
-  });
-  let multiMix = $derived(detectionMixSummary(multiFiles, detectionSettings.active));
-  let multiRefreshable = $derived(encoder.encoding ? [] : refreshableFiles(multiFiles, encoder.canSetContentKind));
-  let multiRefreshing = $derived(multiRefreshable.some((f) => encoder.isKindRefreshing(f.path)));
-
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   async function copyAll() {
@@ -188,99 +154,6 @@
         {#if single.warning}<div class="irow">{@render warningLine(single)}</div>{/if}
       </div>
 
-      {#if singleFile && det}
-        {@const sf = singleFile}
-        <ConfigSection title="Détection" flush>
-          <div class="det" class:det--off={det.disabled}>
-            <ConfigRow label="Type" value={det.typeLabel} />
-            <ConfigRow label="Source" value={det.sourceLabel} />
-            {#if det.confidenceLabel}
-              <ConfigRow label="Confiance" value={det.ambiguousNote ?? det.confidenceLabel} />
-            {/if}
-            {#if det.work}
-              <ConfigRow label="Œuvre">
-                <span class="min-w-0 break-words text-text text-body select-text">
-                  {det.work.title}{det.work.year ? ` (${det.work.year})` : ""} · {det.work.kindLabel}{det.work.id && !det.work.url ? ` · TMDB #${det.work.id}` : ""}
-                </span>
-              </ConfigRow>
-              {#if det.work.url}
-                {@const url = det.work.url}
-                <ConfigRow label="Lien">
-                  <span class="inline-flex items-center gap-2 min-w-0">
-                    <Button variant="ghost" size="sm" title={url} onclick={() => void openTmdbPage(url)}>
-                      <ExternalLink class="w-3 h-3" /> Ouvrir sur TMDB
-                    </Button>
-                    {#if det.work.id}
-                      <span class="text-subtext text-body font-mono select-text" title="Identifiant TMDB">#{det.work.id}</span>
-                    {/if}
-                  </span>
-                </ConfigRow>
-              {/if}
-            {/if}
-            {#if det.reasons.length > 0}
-              <ConfigRow label="Raisons">
-                <ul class="dreasons select-text">
-                  {#each det.reasons as reason, i (i)}<li>{reason}</li>{/each}
-                </ul>
-              </ConfigRow>
-            {/if}
-          </div>
-          {#if req}
-            <ConfigRow label="Requête" value={req.statusLabel} muted={req.state === "disabled" || req.state === "no-title" || req.state === "idle"} />
-            {#if req.sent}<ConfigRow label="Envoyé" value={req.sent} />{/if}
-            {#if req.answer}<ConfigRow label="Réponse" value={req.answer} />{/if}
-          {/if}
-          {#if det.disabled}
-            <ConfigRow label="État" value={DETECTION_DISABLED_TEXT} muted />
-          {:else if det.unreachable}
-            <ConfigRow label="État" value={DETECTION_UNREACHABLE_TEXT} />
-          {/if}
-          {#if det.overridden}
-            <ConfigRow label="État" value={DETECTION_OVERRIDE_TEXT} />
-          {/if}
-          <div class="dact">
-            {#if det.disabled}
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!singleEditable || singleRefreshing || !detectionSettings.hasKey}
-                title={!detectionSettings.hasKey
-                  ? "Il faut une clé API TMDB (Paramètres › Détection)"
-                  : singleEditable
-                    ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée"
-                    : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
-                onclick={() => void detectNow([sf.path])}
-              >
-                <RefreshCw class="w-3 h-3" /> {singleRefreshing ? "Détection…" : detectLabel(1)}
-              </Button>
-              <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>
-                Ouvrir les paramètres
-              </Button>
-            {:else}
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!singleEditable || singleRefreshing}
-                title={singleEditable ? "Relancer la recherche sur TMDB (ignore le cache)" : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
-                onclick={() => void refreshMetadata([sf.path])}
-              >
-                <RefreshCw class="w-3 h-3" /> {singleRefreshing ? "Actualisation…" : refreshLabel(1)}
-              </Button>
-            {/if}
-            {#if det.overridden}
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!singleEditable}
-                title="Retirer la correction manuelle du type"
-                onclick={() => revertDetection([sf.path])}
-              >
-                <Undo2 class="w-3 h-3" /> Revenir à la détection
-              </Button>
-            {/if}
-          </div>
-        </ConfigSection>
-      {/if}
     {:else if agg}
       <div class="flex flex-col">
         {#each aggregateDistinctRows(agg) as r (r.key)}
@@ -302,41 +175,6 @@
         {/if}
       </div>
 
-      {#if multiMix}
-        <ConfigSection title="Détection" flush>
-          <ConfigRow label="Sources" value={multiMix} />
-          <div class="dact">
-            {#if detectionSettings.active}
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={multiRefreshable.length === 0 || multiRefreshing}
-                title={multiRefreshable.length === 0 ? "Aucun fichier actualisable (en file, en cours d'encodage ou terminé)" : "Relancer la recherche sur TMDB (ignore le cache)"}
-                onclick={() => void refreshMetadata(multiRefreshable.map((f) => f.path))}
-              >
-                <RefreshCw class="w-3 h-3" /> {multiRefreshing ? "Actualisation…" : refreshLabel(multiRefreshable.length)}
-              </Button>
-            {:else}
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={multiRefreshable.length === 0 || multiRefreshing || !detectionSettings.hasKey}
-                title={!detectionSettings.hasKey
-                  ? "Il faut une clé API TMDB (Paramètres › Détection)"
-                  : multiRefreshable.length === 0
-                    ? "Aucun fichier détectable (en file, en cours d'encodage ou terminé)"
-                    : "Interroger TMDB pour la sélection seulement, même si la détection automatique est désactivée"}
-                onclick={() => void detectNow(multiRefreshable.map((f) => f.path))}
-              >
-                <RefreshCw class="w-3 h-3" /> {multiRefreshing ? "Détection…" : detectLabel(multiRefreshable.length)}
-              </Button>
-              <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>
-                Ouvrir les paramètres
-              </Button>
-            {/if}
-          </div>
-        </ConfigSection>
-      {/if}
 
       <div class="flex flex-col gap-1 border-t border-border p-2">
         {#each views as v (v.path)}
@@ -389,9 +227,4 @@
     border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
   }
   .ilabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
-  /* Bloc « Détection » : grisé quand la détection distante est désactivée (seul le lien vers les paramètres agit). */
-  .det--off { opacity: 0.55; }
-  .dreasons { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .dreasons li { overflow-wrap: anywhere; }
-  .dact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }
 </style>

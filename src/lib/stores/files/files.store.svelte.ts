@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits, KindLookup } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits, KindLookup, RemoteMediaType } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
 import {
   cloneChapters,
@@ -50,7 +50,7 @@ import {
   lookupTitleOf,
   type LookupPlan,
 } from "./remoteLookup";
-import { isKindLookup } from "./remoteKind";
+import { isKindLookup, isRemoteKindResult } from "./remoteKind";
 import { detectionHistory } from "../prefs/detectionHistory.svelte";
 import { describeLookup, errorEntry, type HistoryCommand, type NewHistoryEntry } from "../prefs/detectionHistory";
 import {
@@ -417,6 +417,49 @@ function createFilesStore() {
     const count = [...plan.groups.values()].reduce((n, m) => n + m.length, 0);
     const error = await _dispatchLookup(plan, "refresh_kind", opts?.force === true);
     return { sent: error ? 0 : count, error };
+  }
+
+  /**
+   * « Identifier par ID TMDB » : l'utilisateur désigne lui-même l'œuvre (identifiant + série / film). Une seule requête
+   * (`identify_by_tmdb_id`, fiche `/tv/{id}` ou `/movie/{id}`), attendue ici ; le verdict « exact » est rangé sur les
+   * fichiers modifiables parmi `paths` comme n'importe quel verdict distant (la décision reste dans `resolveDetection` :
+   * un type forcé à la main garde la priorité). Fonctionne même détection automatique désactivée (clé exigée côté Rust).
+   * Une actualisation ultérieure refait une recherche par titre et peut remplacer ce choix.
+   */
+  async function identifyByTmdbId(
+    paths: string[],
+    tmdbId: number,
+    mediaType: RemoteMediaType,
+  ): Promise<{ applied: number; title: string | null; error: string | null }> {
+    const wanted = new Set(paths);
+    const targets = files.filter((f) => wanted.has(f.path) && canSetContentKind(f)).map((f) => f.path);
+    const fail = (error: string) => ({ applied: 0, title: null, error });
+    if (targets.length === 0) return fail("Aucun fichier modifiable (en file, en cours d'encodage ou terminé).");
+    if (targets.some((p) => lookupPending.has(p))) return fail("Une recherche est déjà en cours pour ce fichier.");
+
+    const epoch = analysisEpoch;
+    targets.forEach((p) => lookupPending.add(p));
+    _bumpPending();
+    _setRefreshing(targets, true);
+    try {
+      const remote: unknown = await invoke("identify_by_tmdb_id", { tmdbId, mediaType });
+      if (!isRemoteKindResult(remote)) return fail("Réponse TMDB inattendue.");
+      if (epoch !== analysisEpoch) return fail("La liste a changé pendant la requête.");
+      const title = remote.title ? `${remote.title}${remote.year ? ` (${remote.year})` : ""}` : null;
+      _recordHistory(targets, "identify", (base) => ({
+        ...base, outcome: "found", origin: "network", confidence: remote.confidence, matched: title, message: null,
+      }));
+      _applyLookup(new Set(targets), { state: "resolved", remote });
+      return { applied: targets.length, title, error: null };
+    } catch (e) {
+      const msg = String(e);
+      _recordHistory(targets, "identify", (base) => errorEntry(base, msg));
+      return fail(msg);
+    } finally {
+      targets.forEach((p) => lookupPending.delete(p));
+      _bumpPending();
+      _setRefreshing(targets, false);
+    }
   }
 
   interface KindLookupEventPayload { epoch: number; paths: string[]; lookup: KindLookup }
@@ -1384,6 +1427,7 @@ function createFilesStore() {
     renameFile,
     listenKindLookup,
     refreshKinds,
+    identifyByTmdbId,
     isKindRefreshing,
     isKindPending,
     setDetectionEnabledProbe,

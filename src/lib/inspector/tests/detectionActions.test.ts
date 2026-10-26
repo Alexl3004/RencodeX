@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const encoder = vi.hoisted(() => ({
   refreshKinds: vi.fn(),
+  identifyByTmdbId: vi.fn(),
   setContentKind: vi.fn(),
   setAnimation: vi.fn(),
   log: vi.fn(),
@@ -10,10 +11,11 @@ const shellOpen = vi.hoisted(() => vi.fn());
 vi.mock("#lib/stores/encoder.svelte", () => ({ encoder }));
 vi.mock("@tauri-apps/plugin-shell", () => ({ open: shellOpen }));
 
-import { detectNow, openTmdbPage, refreshMetadata, revertDetection } from "../detectionActions";
+import { detectNow, identifyById, openTmdbPage, refreshMetadata, revertDetection } from "../detectionActions";
 
 beforeEach(() => {
   encoder.refreshKinds.mockReset();
+  encoder.identifyByTmdbId.mockReset();
   encoder.setContentKind.mockReset();
   encoder.setAnimation.mockReset();
   encoder.log.mockReset();
@@ -81,5 +83,19 @@ describe("openTmdbPage", () => {
     shellOpen.mockRejectedValue("boom");
     await expect(openTmdbPage("https://www.themoviedb.org/movie/1")).resolves.toBe(false);
     expect(encoder.log).toHaveBeenCalledWith("Impossible d'ouvrir la page TMDB : boom", "warn");
+  });
+});
+
+describe("identifyById (identification manuelle par ID TMDB)", () => {
+  it("succès : délègue au store avec le type, journalise l'œuvre et le nombre de fichiers", async () => {
+    encoder.identifyByTmdbId.mockResolvedValue({ applied: 2, title: "Bluey (2018)", error: null });
+    await expect(identifyById(["a", "b"], 82728, "tv")).resolves.toEqual({ ok: true, message: "Bluey (2018) · 2 fichiers" });
+    expect(encoder.identifyByTmdbId).toHaveBeenCalledWith(["a", "b"], 82728, "tv");
+    expect(encoder.log).toHaveBeenCalledWith("Identifié par ID TMDB #82728 · Bluey (2018) (2 fichiers)", "success");
+  });
+  it("erreur lisible : avertissement, message renvoyé tel quel", async () => {
+    encoder.identifyByTmdbId.mockResolvedValue({ applied: 0, title: null, error: "Aucun(e) série TMDB avec l'identifiant 7." });
+    await expect(identifyById(["a"], 7, "tv")).resolves.toEqual({ ok: false, message: "Aucun(e) série TMDB avec l'identifiant 7." });
+    expect(encoder.log).toHaveBeenCalledWith("Identification par ID TMDB impossible : Aucun(e) série TMDB avec l'identifiant 7.", "warn");
   });
 });
