@@ -174,10 +174,22 @@ pub fn parse_search(body: &str, forced: Option<RemoteMediaType>) -> Result<Vec<C
     Ok(results.iter().filter_map(|i| parse_item(i, forced)).collect())
 }
 
+/// Fiche complète d'une œuvre (`/movie/{id}` ou `/tv/{id}`) : le candidat utilisé par le rapprochement, plus ce qu'il
+/// faut pour la reconnaître d'un coup d'œil (résumé, affiche, saisons / épisodes pour une série).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TmdbDetails {
+    pub candidate: Candidate,
+    pub overview: String,
+    /// Chemin relatif de l'affiche (« /abc.jpg »), tel que renvoyé par TMDB.
+    pub poster_path: Option<String>,
+    pub seasons: Option<u32>,
+    pub episodes: Option<u32>,
+}
+
 /// Parse une fiche `/movie/{id}` ou `/tv/{id}` (type imposé par l'endpoint). Différences avec une recherche :
 /// `genres` est une liste d'objets `{id, name}` (pas `genre_ids`), et les films n'ont que `production_countries`
 /// (`iso_3166_1`) au lieu d'`origin_country`. Corps non JSON ou sans identifiant / titre → `Malformed`.
-pub fn parse_details(body: &str, mt: RemoteMediaType) -> Result<Candidate, TmdbError> {
+pub fn parse_details(body: &str, mt: RemoteMediaType) -> Result<TmdbDetails, TmdbError> {
     let v: Value = serde_json::from_str(body).map_err(|e| TmdbError::Malformed(e.to_string()))?;
     let mut c = parse_item(&v, Some(mt)).ok_or_else(|| TmdbError::Malformed("fiche sans identifiant ni titre".into()))?;
     c.genres = v
@@ -192,7 +204,14 @@ pub fn parse_details(body: &str, mt: RemoteMediaType) -> Result<Candidate, TmdbE
             .map(|a| a.iter().filter_map(|p| str_field(p, "iso_3166_1")).collect())
             .unwrap_or_default();
     }
-    Ok(c)
+    let count = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| n as u32).filter(|n| *n > 0);
+    Ok(TmdbDetails {
+        candidate: c,
+        overview: str_field(&v, "overview").map(|s| s.trim().to_string()).unwrap_or_default(),
+        poster_path: str_field(&v, "poster_path").filter(|s| !s.is_empty()),
+        seasons: if mt == RemoteMediaType::Tv { count("number_of_seasons") } else { None },
+        episodes: if mt == RemoteMediaType::Tv { count("number_of_episodes") } else { None },
+    })
 }
 
 // ── Client ──────────────────────────────────────────────────────────────────
@@ -339,7 +358,7 @@ impl TmdbClient {
     }
 
     /// Fiche d'une œuvre par identifiant TMDB (`/movie/{id}` ou `/tv/{id}`). 404 → `TmdbError::NotFound`.
-    pub async fn details(&self, mt: RemoteMediaType, id: u64) -> Result<Candidate, TmdbError> {
+    pub async fn details(&self, mt: RemoteMediaType, id: u64) -> Result<TmdbDetails, TmdbError> {
         let path = match mt {
             RemoteMediaType::Movie => format!("/movie/{id}"),
             RemoteMediaType::Tv => format!("/tv/{id}"),

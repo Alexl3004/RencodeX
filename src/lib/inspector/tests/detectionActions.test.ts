@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const encoder = vi.hoisted(() => ({
   refreshKinds: vi.fn(),
-  identifyByTmdbId: vi.fn(),
+  previewTmdbId: vi.fn(),
+  applyTmdbIdentification: vi.fn(),
   setContentKind: vi.fn(),
   setAnimation: vi.fn(),
   log: vi.fn(),
@@ -11,11 +12,12 @@ const shellOpen = vi.hoisted(() => vi.fn());
 vi.mock("#lib/stores/encoder.svelte", () => ({ encoder }));
 vi.mock("@tauri-apps/plugin-shell", () => ({ open: shellOpen }));
 
-import { detectNow, identifyById, openTmdbPage, refreshMetadata, revertDetection } from "../detectionActions";
+import { confirmIdentification, detectNow, openTmdbPage, previewById, refreshMetadata, revertDetection } from "../detectionActions";
 
 beforeEach(() => {
   encoder.refreshKinds.mockReset();
-  encoder.identifyByTmdbId.mockReset();
+  encoder.previewTmdbId.mockReset();
+  encoder.applyTmdbIdentification.mockReset();
   encoder.setContentKind.mockReset();
   encoder.setAnimation.mockReset();
   encoder.log.mockReset();
@@ -86,16 +88,36 @@ describe("openTmdbPage", () => {
   });
 });
 
-describe("identifyById (identification manuelle par ID TMDB)", () => {
-  it("succès : délègue au store avec le type, journalise l'œuvre et le nombre de fichiers", async () => {
-    encoder.identifyByTmdbId.mockResolvedValue({ applied: 2, title: "Bluey (2018)", error: null });
-    await expect(identifyById(["a", "b"], 82728, "tv")).resolves.toEqual({ ok: true, message: "Bluey (2018) · 2 fichiers" });
-    expect(encoder.identifyByTmdbId).toHaveBeenCalledWith(["a", "b"], 82728, "tv");
-    expect(encoder.log).toHaveBeenCalledWith("Identifié par ID TMDB #82728 · Bluey (2018) (2 fichiers)", "success");
+const PREVIEW = {
+  remote: { provider: "tmdb", provider_id: 82728, media_type: "tv", title: "Bluey", year: 2018, is_animation: true, original_language: "en", origin_country: ["AU"], confidence: "exact", from_cache: false, fetched_at: null, stale: false },
+  original_title: "Bluey", overview: "", poster_url: null, seasons: 3, episodes: 150,
+} as never;
+
+describe("previewById (identification par ID TMDB, étape 1 : aperçu)", () => {
+  it("succès : renvoie l'aperçu sans journal ni modification de fichier", async () => {
+    encoder.previewTmdbId.mockResolvedValue({ preview: PREVIEW, error: null });
+    await expect(previewById(82728, "tv")).resolves.toEqual({ ok: true, preview: PREVIEW });
+    expect(encoder.previewTmdbId).toHaveBeenCalledWith(82728, "tv");
+    expect(encoder.applyTmdbIdentification).not.toHaveBeenCalled();
+    expect(encoder.log).not.toHaveBeenCalled();
   });
   it("erreur lisible : avertissement, message renvoyé tel quel", async () => {
-    encoder.identifyByTmdbId.mockResolvedValue({ applied: 0, title: null, error: "Aucun(e) série TMDB avec l'identifiant 7." });
-    await expect(identifyById(["a"], 7, "tv")).resolves.toEqual({ ok: false, message: "Aucun(e) série TMDB avec l'identifiant 7." });
+    encoder.previewTmdbId.mockResolvedValue({ preview: null, error: "Aucun(e) série TMDB avec l'identifiant 7." });
+    await expect(previewById(7, "tv")).resolves.toEqual({ ok: false, message: "Aucun(e) série TMDB avec l'identifiant 7." });
     expect(encoder.log).toHaveBeenCalledWith("Identification par ID TMDB impossible : Aucun(e) série TMDB avec l'identifiant 7.", "warn");
+  });
+});
+
+describe("confirmIdentification (étape 2 : après confirmation)", () => {
+  it("range l'œuvre sur les fichiers, journalise l'œuvre et le nombre de fichiers", () => {
+    encoder.applyTmdbIdentification.mockReturnValue({ applied: 2, title: "Bluey (2018)", error: null });
+    expect(confirmIdentification(["a", "b"], PREVIEW)).toEqual({ ok: true, message: "Bluey (2018) · 2 fichiers" });
+    expect(encoder.applyTmdbIdentification).toHaveBeenCalledWith(["a", "b"], PREVIEW);
+    expect(encoder.log).toHaveBeenCalledWith("Identifié par ID TMDB #82728 · Bluey (2018) (2 fichiers)", "success");
+  });
+  it("aucun fichier modifiable : avertissement, ok = false", () => {
+    encoder.applyTmdbIdentification.mockReturnValue({ applied: 0, title: null, error: "Aucun fichier modifiable (en file, en cours d'encodage ou terminé)." });
+    expect(confirmIdentification(["a"], PREVIEW).ok).toBe(false);
+    expect(encoder.log).toHaveBeenCalledWith(expect.stringContaining("impossible"), "warn");
   });
 });

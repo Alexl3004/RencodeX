@@ -7,6 +7,7 @@ import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
 import type { AppFile, EncodePreset, NamingOptions, MediaKind, RemoteMediaType } from "./types";
+import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
@@ -533,7 +534,8 @@ function createEncoder() {
     // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
     refreshKinds:              (paths: string[], opts?: { force?: boolean }) => filesStore.refreshKinds(paths, opts),
     // Détection distante : identification manuelle par identifiant TMDB (série / film)
-    identifyByTmdbId:          (paths: string[], tmdbId: number, mediaType: RemoteMediaType) => filesStore.identifyByTmdbId(paths, tmdbId, mediaType),
+    previewTmdbId:             (tmdbId: number, mediaType: RemoteMediaType) => filesStore.previewTmdbId(tmdbId, mediaType),
+    applyTmdbIdentification:   (paths: string[], preview: TmdbPreview) => filesStore.applyTmdbIdentification(paths, preview),
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
     isKindPending:             (path: string) => filesStore.isKindPending(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),

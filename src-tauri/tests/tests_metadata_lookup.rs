@@ -1052,12 +1052,15 @@ async fn alternative_titles_failure_never_marks_the_base_unreachable() {
 #[test]
 fn parse_details_reads_a_series_sheet() {
     let body = json!({"id":1429,"name":"L'Attaque des Titans","original_name":"進撃の巨人","first_air_date":"2013-04-07",
-        "genres":[{"id":16,"name":"Animation"},{"id":10759,"name":"Action"}],"original_language":"ja","origin_country":["JP"],"popularity":300.0})
+        "genres":[{"id":16,"name":"Animation"},{"id":10759,"name":"Action"}],"original_language":"ja","origin_country":["JP"],"popularity":300.0,
+        "overview":" Un monde de murs. ","poster_path":"/aot.jpg","number_of_seasons":4,"number_of_episodes":94})
     .to_string();
-    let c = parse_details(&body, RemoteMediaType::Tv).unwrap();
+    let d = parse_details(&body, RemoteMediaType::Tv).unwrap();
+    let c = d.candidate;
     assert_eq!((c.id, c.mt, c.year), (1429, RemoteMediaType::Tv, Some(2013)));
     assert!(c.is_animation() && c.is_japanese());
     assert_eq!(c.countries, vec!["JP".to_string()]);
+    assert_eq!((d.overview.as_str(), d.poster_path.as_deref(), d.seasons, d.episodes), ("Un monde de murs.", Some("/aot.jpg"), Some(4), Some(94)));
 }
 
 #[test]
@@ -1065,9 +1068,11 @@ fn parse_details_falls_back_to_production_countries_for_movies() {
     let body = json!({"id":129,"title":"Le Voyage de Chihiro","original_title":"千と千尋の神隠し","release_date":"2001-07-20",
         "genres":[{"id":16,"name":"Animation"}],"original_language":"ja","production_countries":[{"iso_3166_1":"JP","name":"Japan"}]})
     .to_string();
-    let c = parse_details(&body, RemoteMediaType::Movie).unwrap();
+    let d = parse_details(&body, RemoteMediaType::Movie).unwrap();
+    let c = d.candidate;
     assert_eq!((c.id, c.mt, c.year), (129, RemoteMediaType::Movie, Some(2001)));
     assert_eq!(c.countries, vec!["JP".to_string()]);
+    assert_eq!((d.poster_path, d.seasons, d.episodes), (None, None, None), "pas d'affiche ni de saisons pour ce film");
 }
 
 #[test]
@@ -1088,7 +1093,7 @@ async fn client_details_maps_404_to_not_found_without_retrying() {
 async fn client_details_hits_the_endpoint_of_the_requested_type() {
     let fake = serve(|_, _| ok(json!({"id":1429,"name":"Shingeki no Kyojin","original_name":"Shingeki no Kyojin","first_air_date":"2013-04-07","genres":[{"id":16}]}))).await;
     let client = TmdbClient::new("k", fast_cfg(&fake.base)).unwrap();
-    let c = client.details(RemoteMediaType::Tv, 1429).await.unwrap();
+    let c = client.details(RemoteMediaType::Tv, 1429).await.unwrap().candidate;
     assert_eq!((c.id, c.mt), (1429, RemoteMediaType::Tv));
 }
 
@@ -1109,4 +1114,13 @@ fn exact_result_describes_the_chosen_work_without_cache() {
     assert_eq!((r.provider_id, r.media_type, r.year), (Some(1429), Some(RemoteMediaType::Tv), Some(2013)));
     assert_eq!(r.confidence, RemoteConfidence::Exact);
     assert!(r.is_animation && !r.from_cache && !r.stale && r.fetched_at.is_some());
+}
+
+#[test]
+fn poster_url_only_accepts_safe_relative_paths() {
+    use rencodex::commands::metadata_lookup::poster_url;
+    assert_eq!(poster_url("/aot-1_2.jpg").as_deref(), Some("https://image.tmdb.org/t/p/w185/aot-1_2.jpg"));
+    for bad in ["", "/", "aot.jpg", "//evil.com/x.jpg", "/../x.jpg", "/a b.jpg", "/a?x=1", "https://evil.com/x.jpg"] {
+        assert_eq!(poster_url(bad), None, "{bad}");
+    }
 }

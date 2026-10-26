@@ -35,10 +35,15 @@ describe("DetectionTab", () => {
     expect(src).toMatch(/Revenir à la détection/);
     expect(src).toMatch(/Ouvrir les paramètres/);
   });
-  it("« Identifier par ID TMDB » : saisie validée, type série / film, un appel identifyById par fichier ciblé", () => {
+  it("« Identifier par ID TMDB » : recherche → aperçu (affiche) → confirmation explicite avant d'appliquer", () => {
     expect(src).toMatch(/<ConfigSection title="Identifier par ID TMDB"/);
     expect(src).toMatch(/parseTmdbIdInput\(idInput\)/);
-    expect(src).toMatch(/identifyById\(paths, p\.id, idEffectiveType\)/);
+    expect(src).toMatch(/previewById\(p\.id, idEffectiveType\)/);
+    expect(src).toMatch(/pv\.poster_url/);
+    expect(src).toMatch(/Confirmer/);
+    expect(src).toMatch(/confirmIdentification\(paths, pv\)/);
+    // L'application passe uniquement par le bouton de confirmation (jamais par Entrée ni par la recherche).
+    expect(src.match(/confirmIdentification\(/g)?.length).toBe(1); // un seul appel, dans confirmId
     expect(src).toMatch(/\{@render idForm\(\[sf\.path\], singleEditable\)\}/);
     expect(src).toMatch(/\{@render idForm\(multiRefreshable\.map/);
   });

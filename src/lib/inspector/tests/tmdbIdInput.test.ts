@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseTmdbIdInput } from "../tmdbIdInput";
+import { isTmdbPreview } from "#lib/stores/files/remoteKind";
 
 describe("parseTmdbIdInput", () => {
   it("nombre seul : identifiant sans type", () => {
@@ -26,5 +27,20 @@ describe("parseTmdbIdInput", () => {
     expect(parseTmdbIdInput("https://www.themoviedb.org/tv/")).toBeNull();
     expect(parseTmdbIdInput("https://www.themoviedb.org/person/1429")).toBeNull();
     expect(parseTmdbIdInput("https://www.themoviedb.org.evil.com/tv/1429")).toBeNull();
+  });
+});
+
+describe("isTmdbPreview", () => {
+  const remote = { provider: "tmdb", provider_id: 1, media_type: "tv", title: "X", year: 2020, is_animation: false, original_language: null, origin_country: [], confidence: "exact", from_cache: false, fetched_at: null, stale: false };
+  const ok = { remote, original_title: "X", overview: "", poster_url: "https://image.tmdb.org/t/p/w185/a.jpg", seasons: 1, episodes: null };
+  it("accepte un aperçu complet, avec ou sans affiche", () => {
+    expect(isTmdbPreview(ok)).toBe(true);
+    expect(isTmdbPreview({ ...ok, poster_url: null })).toBe(true);
+  });
+  it("refuse une affiche hors CDN TMDB, un verdict mal formé, un objet incomplet", () => {
+    expect(isTmdbPreview({ ...ok, poster_url: "https://evil.example/a.jpg" })).toBe(false);
+    expect(isTmdbPreview({ ...ok, remote: { ...remote, confidence: "maybe" } })).toBe(false);
+    expect(isTmdbPreview({ remote })).toBe(false);
+    expect(isTmdbPreview(null)).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-//! Commandes de la détection distante (phase 2, lots 2 et 5b) : `lookup_kinds`, `refresh_kind`, `identify_by_tmdb_id`,
+//! Commandes de la détection distante (phase 2, lots 2 et 5b) : `lookup_kinds`, `refresh_kind`, `preview_tmdb_id`,
 //! `test_metadata_connection`.
 //!
 //! Aucune UI ni décision de profil ici : le TS reçoit des verdicts (`KindLookup`) par événements.
@@ -117,16 +117,50 @@ pub fn not_found_message(mt: RemoteMediaType, tmdb_id: u64) -> String {
     format!("Aucun(e) {kind} TMDB avec l'identifiant {tmdb_id}.")
 }
 
-/// « Identifier par ID TMDB » : lit la fiche `/tv/{id}` ou `/movie/{id}` et renvoie le verdict (confiance « exact »).
-/// Une seule requête, attendue ici (≤ 8 s) : le TS reçoit la réponse ou une erreur lisible (identifiant inexistant,
-/// clé refusée, réseau coupé) et range lui-même le verdict sur les fichiers choisis. Rien n'est écrit dans le cache.
+/// Taille d'affiche demandée au CDN d'images TMDB (largeur en px) : assez nette pour une vignette, légère.
+const POSTER_SIZE: &str = "w185";
+
+/// Adresse de l'affiche à partir du chemin renvoyé par TMDB. Refuse tout chemin qui ne ressemble pas à
+/// « /fichier.jpg » (caractères sûrs seulement) : l'adresse finale est toujours sur `image.tmdb.org`.
+pub fn poster_url(path: &str) -> Option<String> {
+    let ok = path.starts_with('/')
+        && path.len() > 1
+        && path.len() <= 128
+        && !path.contains("..")
+        && path.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-'));
+    ok.then(|| format!("https://image.tmdb.org/t/p/{POSTER_SIZE}{path}"))
+}
+
+/// Aperçu d'une fiche TMDB demandée par identifiant, montré à l'utilisateur AVANT de valider l'identification.
+/// `remote` est le verdict « exact » prêt à être rangé sur les fichiers une fois l'aperçu confirmé.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct TmdbPreview {
+    pub remote: RemoteKindResult,
+    pub original_title: String,
+    pub overview: String,
+    pub poster_url: Option<String>,
+    pub seasons: Option<u32>,
+    pub episodes: Option<u32>,
+}
+
+/// « Identifier par ID TMDB », étape 1 : lit la fiche `/tv/{id}` ou `/movie/{id}` et renvoie de quoi la reconnaître
+/// (titre, année, résumé, affiche, saisons) avec le verdict à appliquer. Une seule requête, attendue ici (≤ 8 s) ;
+/// aucun fichier n'est modifié et rien n'est écrit dans le cache : le TS range le verdict seulement après confirmation.
+/// Erreur lisible si l'identifiant n'existe pas, la clé est refusée ou le réseau coupé.
 #[tauri::command]
-pub async fn identify_by_tmdb_id(tmdb_id: u64, media_type: RemoteMediaType) -> Result<RemoteKindResult, String> {
+pub async fn preview_tmdb_id(tmdb_id: u64, media_type: RemoteMediaType) -> Result<TmdbPreview, String> {
     let cfg = detection_config();
     validate_identify_request(tmdb_id, !cfg.tmdb_api_key.trim().is_empty())?;
     let client = TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?;
     match client.details(media_type, tmdb_id).await {
-        Ok(c) => Ok(exact_result_for(&c)),
+        Ok(d) => Ok(TmdbPreview {
+            remote: exact_result_for(&d.candidate),
+            original_title: d.candidate.original_title.clone(),
+            overview: d.overview,
+            poster_url: d.poster_path.as_deref().and_then(poster_url),
+            seasons: d.seasons,
+            episodes: d.episodes,
+        }),
         Err(TmdbError::NotFound) => Err(not_found_message(media_type, tmdb_id)),
         Err(e) => Err(e.to_string()),
     }

@@ -2,14 +2,16 @@
   DetectionTab — onglet « Détection » de l'inspecteur (déplacé depuis Infos).
   Mono : type retenu, source, confiance, œuvre reconnue + lien TMDB, raisons, requête (envoyé / réponse),
   Actualiser / Détecter maintenant / Revenir à la détection ; grisé si la détection distante est désactivée.
-  « Identifier par ID TMDB » : saisie d'un identifiant (ou d'un lien themoviedb.org) + Série / Film ; l'œuvre est
-  rangée sur les fichiers modifiables sans recherche par titre (fonctionne même détection automatique désactivée).
+  « Identifier par ID TMDB » : saisie d'un identifiant (ou d'un lien themoviedb.org) + Série / Film, puis « Rechercher » :
+  la fiche s'affiche (affiche, titre, année, résumé) et l'œuvre n'est rangée sur les fichiers modifiables qu'après
+  « Confirmer » (« Annuler » abandonne ; rien n'est modifié avant). Sans recherche par titre ; fonctionne même détection
+  automatique désactivée.
   Multi : résumé des sources + Actualiser (N) / Détecter (N) + identification par ID pour toute la sélection.
   Fichier pas encore analysé (mono) : message d'attente. Aucune cible : fantôme (prop `ghost`).
   Toute la logique est dans #lib/inspector/detectionView / detectionActions (pures, testées).
 -->
 <script lang="ts">
-  import { ExternalLink, RefreshCw, Undo2 } from "@lucide/svelte";
+  import { ExternalLink, Film, RefreshCw, Tv, Undo2 } from "@lucide/svelte";
   import { Button, EmptyState, Field, Segmented } from "#components/base";
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
@@ -19,11 +21,12 @@
     DETECTION_DISABLED_TEXT, DETECTION_OVERRIDE_TEXT, DETECTION_UNREACHABLE_TEXT,
     detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView,
   } from "#lib/inspector/detectionView";
-  import { detectNow, identifyById, openTmdbPage, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
+  import { confirmIdentification, detectNow, openTmdbPage, previewById, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
   import { TMDB_ID_INVALID_TEXT, TMDB_ID_PLACEHOLDER, parseTmdbIdInput } from "#lib/inspector/tmdbIdInput";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import type { AppFile, RemoteMediaType } from "#lib/stores/types";
+  import type { TmdbPreview } from "#lib/stores/files/remoteKind";
 
   // `ghost` : aucune cible → même structure, valeurs « — », rien d'actif.
   let { ghost = false }: { ghost?: boolean } = $props();
@@ -53,32 +56,55 @@
   let multiRefreshing = $derived(multiRefreshable.some((f) => encoder.isKindRefreshing(f.path)));
 
 
-  // ── Identifier par ID TMDB ──
+  // ── Identifier par ID TMDB (recherche → aperçu → confirmation) ──
   const ID_TYPES = [{ id: "tv", label: "Série" }, { id: "movie", label: "Film" }] as const;
   let idInput = $state("");
   let idType = $state<RemoteMediaType>("tv");
   let idBusy = $state(false);
+  let idPreview = $state<TmdbPreview | null>(null);
+  let posterFailed = $state(false);
   let idResult = $state<{ ok: boolean; message: string } | null>(null);
   let idParsed = $derived(parseTmdbIdInput(idInput));
   // Un lien themoviedb.org impose le type (/tv/ ou /movie/) ; un nombre seul laisse le choix (Série par défaut).
   let idEffectiveType = $derived<RemoteMediaType>(idParsed?.mediaType ?? idType);
 
-  async function identify(paths: string[]) {
-    const p = idParsed;
-    if (!p || idBusy || paths.length === 0) return;
-    idBusy = true;
+  /** Toute modification de la saisie ou du type invalide l'aperçu affiché (on ne confirme jamais une autre fiche). */
+  function resetId() {
+    idPreview = null;
     idResult = null;
+  }
+
+  /** Étape 1 : va chercher la fiche et l'affiche ; aucun fichier n'est modifié. */
+  async function lookup() {
+    const p = idParsed;
+    if (!p || idBusy) return;
+    idBusy = true;
+    resetId();
+    posterFailed = false;
     try {
-      idResult = await identifyById(paths, p.id, idEffectiveType);
-      if (idResult.ok) idInput = "";
+      const r = await previewById(p.id, idEffectiveType);
+      if (r.ok) idPreview = r.preview;
+      else idResult = { ok: false, message: r.message };
     } finally {
       idBusy = false;
+    }
+  }
+
+  /** Étape 2 : l'utilisateur a confirmé la fiche affichée → rangée sur les fichiers ciblés. */
+  function confirmId(paths: string[]) {
+    const pv = idPreview;
+    if (!pv) return;
+    const r = confirmIdentification(paths, pv);
+    idResult = r;
+    if (r.ok) {
+      idPreview = null;
+      idInput = "";
     }
   }
 </script>
 
 {#snippet idForm(paths: string[], editable: boolean)}
-  {@const busy = idBusy || paths.some((p) => encoder.isKindPending(p))}
+  {@const pv = idPreview}
   <ConfigSection title="Identifier par ID TMDB" flush>
     <div class="dact">
       <Field
@@ -92,33 +118,70 @@
         bind:value={idInput}
         invalid={idInput.trim() !== "" && !idParsed}
         disabled={!editable}
-        oninput={() => (idResult = null)}
-        onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter") void identify(paths); }}
+        oninput={resetId}
+        onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter") void lookup(); }}
       />
       <Segmented
         compact
         label="Type d'œuvre"
         options={ID_TYPES}
         value={idEffectiveType}
-        onchange={(t) => (idType = t)}
+        onchange={(t) => { idType = t; resetId(); }}
         disabled={!editable || idParsed?.mediaType != null}
       />
       <Button
         size="sm"
         variant="secondary"
-        disabled={!editable || !idParsed || busy || !detectionSettings.hasKey}
+        disabled={!editable || !idParsed || idBusy || !detectionSettings.hasKey}
         title={!detectionSettings.hasKey
           ? "Il faut une clé API TMDB (Paramètres › Détection)"
           : !editable
             ? "Indisponible : fichier en file, en cours d'encodage ou terminé"
-            : "Associer ces fichiers à cette fiche TMDB, sans recherche par titre"}
-        onclick={() => void identify(paths)}
+            : "Afficher la fiche TMDB avant de l'associer (rien n'est modifié)"}
+        onclick={() => void lookup()}
       >
-        {busy ? "Identification…" : "Identifier"}
+        {idBusy ? "Recherche…" : "Rechercher"}
       </Button>
     </div>
     {#if idInput.trim() !== "" && !idParsed}
       <ConfigRow label="Saisie" value={TMDB_ID_INVALID_TEXT} muted />
+    {/if}
+    {#if pv}
+      <div class="idprev" role="group" aria-label="Fiche TMDB à confirmer">
+        {#if pv.poster_url && !posterFailed}
+          <img
+            class="idposter"
+            src={pv.poster_url}
+            alt={`Affiche : ${pv.remote.title}`}
+            width="62"
+            height="93"
+            referrerpolicy="no-referrer"
+            onerror={() => (posterFailed = true)}
+          />
+        {:else}
+          <div class="idposter idposter--none" aria-hidden="true">
+            {#if pv.remote.media_type === "movie"}<Film class="w-5 h-5" />{:else}<Tv class="w-5 h-5" />{/if}
+          </div>
+        {/if}
+        <div class="idinfo">
+          <div class="idtitle select-text">{pv.remote.title}{pv.remote.year ? ` (${pv.remote.year})` : ""}</div>
+          <div class="idmeta">
+            {pv.remote.media_type === "movie" ? "Film" : "Série"} · TMDB #{pv.remote.provider_id}{#if pv.seasons}
+              · {pv.seasons} saison{pv.seasons > 1 ? "s" : ""}{/if}{#if pv.episodes}
+              · {pv.episodes} épisode{pv.episodes > 1 ? "s" : ""}{/if}
+          </div>
+          {#if pv.original_title && pv.original_title !== pv.remote.title}
+            <div class="idmeta select-text">Titre original : {pv.original_title}</div>
+          {/if}
+          {#if pv.overview}<p class="idover select-text" title={pv.overview}>{pv.overview}</p>{/if}
+        </div>
+      </div>
+      <div class="dact">
+        <Button size="sm" variant="primary" onclick={() => confirmId(paths)}>
+          Confirmer · {paths.length} fichier{paths.length > 1 ? "s" : ""}
+        </Button>
+        <Button size="sm" variant="ghost" onclick={resetId}>Annuler</Button>
+      </div>
     {/if}
     {#if idResult}
       <ConfigRow label={idResult.ok ? "Identifié" : "Erreur"} value={idResult.message} />
@@ -278,5 +341,12 @@
   .det--off { opacity: 0.55; }
   .dreasons { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .dreasons li { overflow-wrap: anywhere; }
+  .idprev { display: flex; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .idposter { flex: none; width: 62px; height: 93px; object-fit: cover; border-radius: var(--radius-sm, 4px); border: 1px solid var(--color-border); background: var(--color-panel); }
+  .idposter--none { display: grid; place-items: center; color: var(--color-subtext); }
+  .idinfo { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .idtitle { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; }
+  .idmeta { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
+  .idover { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .dact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }
 </style>

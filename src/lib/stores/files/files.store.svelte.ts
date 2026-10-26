@@ -50,7 +50,7 @@ import {
   lookupTitleOf,
   type LookupPlan,
 } from "./remoteLookup";
-import { isKindLookup, isRemoteKindResult } from "./remoteKind";
+import { isKindLookup, isTmdbPreview, type TmdbPreview } from "./remoteKind";
 import { detectionHistory } from "../prefs/detectionHistory.svelte";
 import { describeLookup, errorEntry, type HistoryCommand, type NewHistoryEntry } from "../prefs/detectionHistory";
 import {
@@ -420,46 +420,38 @@ function createFilesStore() {
   }
 
   /**
-   * « Identifier par ID TMDB » : l'utilisateur désigne lui-même l'œuvre (identifiant + série / film). Une seule requête
-   * (`identify_by_tmdb_id`, fiche `/tv/{id}` ou `/movie/{id}`), attendue ici ; le verdict « exact » est rangé sur les
-   * fichiers modifiables parmi `paths` comme n'importe quel verdict distant (la décision reste dans `resolveDetection` :
-   * un type forcé à la main garde la priorité). Fonctionne même détection automatique désactivée (clé exigée côté Rust).
+   * « Identifier par ID TMDB », étape 1 : lit la fiche désignée (identifiant + série / film) pour la MONTRER avant
+   * validation (`preview_tmdb_id` : titre, année, résumé, affiche). Aucun fichier n'est touché, rien n'est mis en cache.
+   * Fonctionne même détection automatique désactivée (clé exigée côté Rust).
+   */
+  async function previewTmdbId(tmdbId: number, mediaType: RemoteMediaType): Promise<{ preview: TmdbPreview | null; error: string | null }> {
+    try {
+      const preview: unknown = await invoke("preview_tmdb_id", { tmdbId, mediaType });
+      return isTmdbPreview(preview) ? { preview, error: null } : { preview: null, error: "Réponse TMDB inattendue." };
+    } catch (e) {
+      return { preview: null, error: String(e) };
+    }
+  }
+
+  /**
+   * « Identifier par ID TMDB », étape 2 (après confirmation) : range le verdict de l'aperçu sur les fichiers
+   * modifiables parmi `paths`, comme n'importe quel verdict distant (la décision reste dans `resolveDetection` :
+   * un type forcé à la main garde la priorité). Synchrone : la requête réseau a déjà eu lieu à l'étape 1.
    * Une actualisation ultérieure refait une recherche par titre et peut remplacer ce choix.
    */
-  async function identifyByTmdbId(
-    paths: string[],
-    tmdbId: number,
-    mediaType: RemoteMediaType,
-  ): Promise<{ applied: number; title: string | null; error: string | null }> {
+  function applyTmdbIdentification(paths: string[], preview: TmdbPreview): { applied: number; title: string | null; error: string | null } {
     const wanted = new Set(paths);
     const targets = files.filter((f) => wanted.has(f.path) && canSetContentKind(f)).map((f) => f.path);
-    const fail = (error: string) => ({ applied: 0, title: null, error });
-    if (targets.length === 0) return fail("Aucun fichier modifiable (en file, en cours d'encodage ou terminé).");
-    if (targets.some((p) => lookupPending.has(p))) return fail("Une recherche est déjà en cours pour ce fichier.");
-
-    const epoch = analysisEpoch;
-    targets.forEach((p) => lookupPending.add(p));
-    _bumpPending();
-    _setRefreshing(targets, true);
-    try {
-      const remote: unknown = await invoke("identify_by_tmdb_id", { tmdbId, mediaType });
-      if (!isRemoteKindResult(remote)) return fail("Réponse TMDB inattendue.");
-      if (epoch !== analysisEpoch) return fail("La liste a changé pendant la requête.");
-      const title = remote.title ? `${remote.title}${remote.year ? ` (${remote.year})` : ""}` : null;
-      _recordHistory(targets, "identify", (base) => ({
-        ...base, outcome: "found", origin: "network", confidence: remote.confidence, matched: title, message: null,
-      }));
-      _applyLookup(new Set(targets), { state: "resolved", remote });
-      return { applied: targets.length, title, error: null };
-    } catch (e) {
-      const msg = String(e);
-      _recordHistory(targets, "identify", (base) => errorEntry(base, msg));
-      return fail(msg);
-    } finally {
-      targets.forEach((p) => lookupPending.delete(p));
-      _bumpPending();
-      _setRefreshing(targets, false);
+    if (targets.length === 0) {
+      return { applied: 0, title: null, error: "Aucun fichier modifiable (en file, en cours d'encodage ou terminé)." };
     }
+    const r = preview.remote;
+    const title = r.title ? `${r.title}${r.year ? ` (${r.year})` : ""}` : null;
+    _recordHistory(targets, "identify", (base) => ({
+      ...base, outcome: "found", origin: "network", confidence: r.confidence, matched: title, message: null,
+    }));
+    _applyLookup(new Set(targets), { state: "resolved", remote: r });
+    return { applied: targets.length, title, error: null };
   }
 
   interface KindLookupEventPayload { epoch: number; paths: string[]; lookup: KindLookup }
@@ -1427,7 +1419,8 @@ function createFilesStore() {
     renameFile,
     listenKindLookup,
     refreshKinds,
-    identifyByTmdbId,
+    previewTmdbId,
+    applyTmdbIdentification,
     isKindRefreshing,
     isKindPending,
     setDetectionEnabledProbe,
