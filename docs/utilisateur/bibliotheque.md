@@ -11,14 +11,26 @@ D:\Médias\Films\Dune (2021)\Dune (2021).mkv
 
 ## Réglages : Paramètres › Bibliothèque
 
-La fenêtre se lit de haut en bas, en 4 étapes :
+La fenêtre vous **guide pas à pas**, comme la création d'un préréglage : une question par étape, et rien n'est appliqué tant que vous n'avez pas terminé.
 
-1. **Activation** : l'interrupteur et la **racine** de la bibliothèque.
-2. **Organisation** : 3 cartes illustrées, chacune avec un exemple de série et de film. Un clic applique le schéma à **tous les types** : *Par catégorie* (`Séries\Dark\Saison 02`), *Sans saisons* (`Séries\Dark`), *Directement par titre* (`Dark\Saison 02`). Si vous avez réglé des modèles à la main, aucune carte n'est cochée et une note le signale.
-3. **Types de contenu** : des pastilles à cocher (film, série, animé…) ; un type décoché reste dans le dossier de sortie.
-4. **Aperçu** : l'arborescence réelle (racine › catégorie › titre › saison › fichier) d'un fichier d'exemple, au type de votre choix. C'est le calcul de l'encodage, pas une approximation.
+### Première configuration : l'assistant
 
-Tout le reste est replié sous **« Options avancées »** : réglages par type (structure par blocs : catégorie, année, saison ; racine propre ; modèle texte), cas particuliers, jetons, réinitialisation. La recherche de réglages déplie ces zones automatiquement.
+Il s'ouvre tout seul tant que la bibliothèque n'est pas configurée (et après une réinitialisation). Six étapes :
+
+1. **Emplacement** : le dossier qui contient vos films et séries (chemin complet, par exemple `D:\Médias`). « Suivant » reste grisé tant que le chemin n'est pas complet.
+2. **Contenus** : les types à ranger (film, série, animé, film d'animation, série d'animation). Au moins un doit être coché ; un type décoché reste dans le dossier de sortie.
+3. **Dossiers, type par type** : un onglet par type rangé (Film, Série, Animé…), chacun avec **sa propre organisation**. Pour le type choisi, 3 cartes illustrées : *Par catégorie* (`Séries\\Dark\\Saison 02`), *Sans saisons* (`Séries\\Dark`), *Directement par titre* (`Dark\\Saison 02`). Sous les cartes, « Ajuster ce type » : dossier de catégorie, année dans le dossier du titre, dossier de saison (et son texte), et **racine propre** à ce type (vide = racine de la bibliothèque). « Appliquer ce schéma à tous les types » évite de répéter le même choix partout. Un modèle texte libre est conservé tel quel et signalé « Personnalisée ».
+4. **Cas particuliers** : *si la saison est introuvable* (question posée seulement si un type rangé a des saisons), *si le fichier existe déjà*, *source du titre*. Chaque réponse est expliquée ; les choix par défaut conviennent à la plupart des bibliothèques.
+5. **Contrôle** : quand valider les déplacements (voir plus bas), réutiliser un dossier de titre déjà présent, ne trier que si la vérification est OK.
+6. **Terminer** : vos choix en clair et l'**aperçu réel** (racine › catégorie › titre › saison › fichier) d'un fichier d'exemple, au type de votre choix. C'est le calcul de l'encodage, pas une approximation. **« Activer le tri »** enregistre le tout et active la bibliothèque.
+
+La barre de progression permet de revenir sur une étape déjà vue. Fermer la fenêtre en cours de route n'enregistre rien : seul le brouillon est perdu, vos réglages actuels ne bougent pas.
+
+### Ensuite : le résumé
+
+Une fois configurée, la fenêtre affiche **une ligne par réponse** (racine, types, **une ligne par type pour l'organisation des dossiers**, cas particuliers, contrôle) et l'aperçu. **« Modifier »** ouvre l'assistant directement sur la bonne étape (et sur le bon type) ; **« Enregistrer »** applique sans changer l'état Activé / Désactivé. **« Reprendre pas à pas »** relance l'assistant depuis le début, avec vos réglages actuels. L'interrupteur **Trier automatiquement** se trouve en haut.
+
+Tout le détail technique est replié sous **« Options avancées »** : modèle texte de chaque type (pour les structures que l'assistant ne propose pas), jetons, réinitialisation. Ces réglages s'appliquent immédiatement. La recherche de réglages déplie ces zones automatiquement.
 
 | Réglage | Rôle |
 |---|---|
