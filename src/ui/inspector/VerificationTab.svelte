@@ -510,12 +510,12 @@
   .picker-hint { text-transform: none; letter-spacing: 0; }
   .picker-in { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-panel); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); min-width: 9rem; max-width: 100%; }
 
-  .sub { padding: 2px var(--sp-4); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); background: color-mix(in srgb, var(--color-border) 30%, transparent); border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .sub { padding: 2px var(--sp-4); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); background: color-mix(in srgb, var(--color-border) 30%, transparent); border-top: 1px solid var(--row-line); }
   .sub:first-child { border-top: none; }
 
   /* Ligne de fichier (multi) : pastille de statut + nom / synthèse. Un filet fin entre les lignes, comme KvRow. */
   :global(.frow) { height: auto; width: 100%; justify-content: flex-start; gap: var(--sp-3); border-radius: 0; padding: 3px var(--sp-4); }
-  :global(.frow + .frow) { border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  :global(.frow + .frow) { border-top: 1px solid var(--row-line); }
   .flead { width: 1.1em; flex-shrink: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 700; text-align: center; }
   .flead--ok      { color: var(--color-success); }
   .flead--warning { color: var(--color-warning); }

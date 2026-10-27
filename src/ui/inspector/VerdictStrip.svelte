@@ -26,7 +26,7 @@
 </dl>
 
 <style>
-  .vs { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: var(--sp-3) var(--sp-5); margin: 0; padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .vs { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: var(--sp-3) var(--sp-5); margin: 0; padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--row-line); }
   .vs > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   dt { font-size: var(--fs-xs); color: var(--color-subtext); }
   dd { margin: 0; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; user-select: text; }

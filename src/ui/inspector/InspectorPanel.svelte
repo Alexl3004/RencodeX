@@ -75,14 +75,14 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-l border-border bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
   <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
        nom du fichier (tronqué) en mono ; à droite, badge « N sélectionnés » en multi. -->
-  <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 px-3 py-2.5">
+  <div class="inspector-bar flex shrink-0 items-center justify-between gap-2 px-3">
     {#if !hasTargets}
-      <span class="text-subtext text-meta opacity-70">Sélectionnez un fichier</span>
+      <span class="text-subtext text-body opacity-70">Sélectionnez un fichier</span>
     {:else if monoFile}
-      <span class="min-w-0 truncate text-text text-meta font-medium" title={monoFile.filename}>{monoFile.filename}</span>
+      <span class="min-w-0 truncate text-text text-body font-medium" title={monoFile.filename}>{monoFile.filename}</span>
     {:else}
       <span></span>
     {/if}
@@ -95,6 +95,7 @@
     {tabs}
     activeId={tab}
     {onChange}
+    band
     label="Sections de l'inspecteur"
     idPrefix={ID_PREFIX}
   />
@@ -152,6 +153,13 @@
 </aside>
 
 <style>
+  /* Barre du haut : même fond, même hauteur et même filet que la barre de filtres du tableau (filets alignés de part et d'autre de la poignée). */
+  .inspector-bar {
+    box-sizing: border-box;
+    height: var(--bar-h);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
   /* Bascule d'onglet : état, pas saisie. 120 ms, ease Windows 11, déplacement de 3 px (« Réduit » : fondu seul). */
   .panel-in {
     animation: panel-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;

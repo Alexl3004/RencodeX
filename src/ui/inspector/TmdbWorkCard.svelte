@@ -47,7 +47,7 @@
 </div>
 
 <style>
-  .idprev { display: flex; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .idprev { display: flex; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }
   .idposter { flex: none; width: 74px; height: 111px; object-fit: cover; border-radius: var(--radius-sm, 4px); border: 1px solid var(--color-border); background: var(--color-panel); }
   .idposter--none { display: grid; place-items: center; color: var(--color-subtext); }
   .idinfo { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }

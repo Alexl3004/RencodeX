@@ -13,8 +13,8 @@
 </details>
 
 <style>
-  .df { border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
-  summary { cursor: pointer; padding: var(--sp-3) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); list-style-position: inside; }
+  .df { border-top: 1px solid var(--row-line); }
+  summary { padding: var(--sp-3) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); list-style-position: inside; }
   summary:hover { color: var(--color-text); }
   .df-b { display: flex; flex-direction: column; }
 </style>

@@ -268,9 +268,9 @@
   .irow {
     display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;
     padding: var(--sp-2) var(--sp-5);
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+    border-bottom: 1px solid var(--row-line);
   }
-  .icard { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); min-width: 0; }
+  .icard { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--row-line); min-width: 0; }
   .ititle { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); overflow-wrap: anywhere; }
   .isub { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
   .ichips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

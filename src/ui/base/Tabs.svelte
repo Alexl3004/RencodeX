@@ -35,11 +35,13 @@
     /** Préfixe des ids DOM (onglets et panneaux). Unique par instance. */
     idPrefix?: string;
     class?: string;
+    /** Bandeau : même fond, même hauteur et même filet que l'en-tête d'un tableau (inspecteur). */
+    band?: boolean;
   }
 
   const uid = $props.id();
   let {
-    tabs, activeId, onChange, label, idPrefix = `tabs-${uid}`, class: cls = "",
+    tabs, activeId, onChange, label, idPrefix = `tabs-${uid}`, class: cls = "", band = false,
   }: Props = $props();
 
   let listEl = $state<HTMLDivElement | null>(null);
@@ -78,7 +80,7 @@
 
 <div
   bind:this={listEl}
-  class={["tabs", cls]}
+  class={["tabs", band && "tabs--band", cls]}
   role="tablist"
   aria-label={label}
   aria-orientation="horizontal"
@@ -138,6 +140,14 @@
     border-radius: 0;
   }
   .tab:hover { color: var(--color-text); }
+  /* Variante bandeau : mêmes fond / hauteur / filet que l'en-tête du tableau, premier libellé aligné sur le contenu (12 px). */
+  .tabs--band {
+    padding-left: var(--sp-2);
+    background: var(--head-bg);
+    border-bottom: 0;
+    box-shadow: var(--sh-head);
+  }
+  .tabs--band .tab { height: var(--head-h); font-weight: 500; }
   .tab--on,
   .tab--on:hover { color: var(--color-text); }
   .tab--on::after {

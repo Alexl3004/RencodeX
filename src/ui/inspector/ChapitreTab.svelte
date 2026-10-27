@@ -317,5 +317,5 @@
   }
   .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
   /* Lignes de chapitre : filet fin entre chaque ligne, comme les lignes de l'onglet Infos. */
-  .crow { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .crow { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }
 </style>
