@@ -3,7 +3,8 @@ import type { AppFile, LibrarySortConfig } from "../types";
 import {
   assignFileLibrary, canSetFileLibrary, cloneLibrarySortConfig, defaultLibrarySortConfig, exampleLibraryJob,
   fileLibraryMode, isDefaultLibrarySortConfig, libraryJobFor, librarySortFeedback, sanitizeLibrarySortConfig,
-  DEFAULT_LIBRARY_TEMPLATES, LIBRARY_PROFILES,
+  DEFAULT_LIBRARY_TEMPLATES, LIBRARY_PROFILES, buildLibraryTemplate, parseLibraryTemplate, profileHasSeason, libraryTreeOf,
+  LIBRARY_LAYOUTS, detectLibraryLayout, withLibraryLayout, illustrateTemplate, LIBRARY_EXAMPLES,
 } from "../encoding/librarySort";
 
 const file = (o: Partial<AppFile> = {}): AppFile => ({
@@ -188,5 +189,105 @@ describe("validation (review)", () => {
 
   it("retour utilisateur d'un fichier en attente : info", () => {
     expect(librarySortFeedback({ outcome: "pending", message: "attente" }).level).toBe("info");
+  });
+});
+
+describe("structure de dossiers par blocs", () => {
+  it("chaque modèle par défaut est lisible par l'éditeur simple et se reconstruit à l'identique", () => {
+    for (const p of LIBRARY_PROFILES) {
+      const parts = parseLibraryTemplate(DEFAULT_LIBRARY_TEMPLATES[p]);
+      expect(parts, p).not.toBeNull();
+      expect(buildLibraryTemplate(parts!)).toBe(DEFAULT_LIBRARY_TEMPLATES[p]);
+    }
+  });
+
+  it("lit les blocs d'une série et d'un film", () => {
+    expect(parseLibraryTemplate("Séries/{title}/Saison {season}")).toEqual({ category: "Séries", year: false, season: "pad", seasonLabel: "Saison" });
+    expect(parseLibraryTemplate("Films/{title} ({year})")).toEqual({ category: "Films", year: true, season: "none", seasonLabel: "Saison" });
+    expect(parseLibraryTemplate("{title}/S {season_n}")).toEqual({ category: "", year: false, season: "plain", seasonLabel: "S" });
+    expect(parseLibraryTemplate("{title}/{season}")?.seasonLabel).toBe("");
+  });
+
+  it("un modèle hors schéma reste personnalisé (null)", () => {
+    for (const t of ["", "{kind}/{title}", "A/B/{title}", "{title}/A/{season}", "{title}\\{season}", "Films/{title} - {year}", "{year}/{title}", "Séries/{title}/Saison {x}", "{title}/S{season_n}"]) {
+      expect(parseLibraryTemplate(t), t).toBeNull();
+    }
+  });
+
+  it("construire : catégorie, année et saison sont indépendantes ; les caractères réservés sont retirés", () => {
+    expect(buildLibraryTemplate({ category: "", year: false, season: "none", seasonLabel: "Saison" })).toBe("{title}");
+    expect(buildLibraryTemplate({ category: "Mes {Séries}/HD", year: true, season: "plain", seasonLabel: "Saison" })).toBe("Mes SériesHD/{title} ({year})/Saison {season_n}");
+    expect(buildLibraryTemplate({ category: "Séries", year: false, season: "pad", seasonLabel: "" })).toBe("Séries/{title}/{season}");
+  });
+
+  it("aller-retour stable, y compris avec un espace final tapé dans le libellé", () => {
+    const p = { category: "Séries ", year: false, season: "pad" as const, seasonLabel: "Saison " };
+    expect(parseLibraryTemplate(buildLibraryTemplate(p))).toEqual(p);
+  });
+
+  it("seuls les types à saison proposent le dossier de saison", () => {
+    expect(LIBRARY_PROFILES.filter(profileHasSeason)).toEqual(["series", "anime", "animation_series"]);
+  });
+});
+
+describe("arborescence de l'aperçu", () => {
+  it("racine réglée puis dossiers puis fichier (séparateurs Windows)", () => {
+    expect(libraryTreeOf("D:\\Médias\\Séries\\Dark\\Saison 02\\Dark S02E05.mkv", "D:\\Médias")).toEqual({
+      root: "D:\\Médias", folders: ["Séries", "Dark", "Saison 02"], file: "Dark S02E05.mkv",
+    });
+  });
+  it("racine insensible à la casse et au slash final ; séparateurs /", () => {
+    expect(libraryTreeOf("/data/media/Films/Dune (2021)/Dune (2021).mkv", "/DATA/media/")).toEqual({
+      root: "/DATA/media", folders: ["Films", "Dune (2021)"], file: "Dune (2021).mkv",
+    });
+  });
+  it("sans correspondance avec la racine : le premier segment sert de racine", () => {
+    expect(libraryTreeOf("E:\\X\\A\\f.mkv", "D:\\Médias")).toEqual({ root: "E:", folders: ["X", "A"], file: "f.mkv" });
+  });
+  it("aucun dossier intermédiaire (titre seul absent) et chemin vide", () => {
+    expect(libraryTreeOf("D:\\Médias\\f.mkv", "D:\\Médias")).toEqual({ root: "D:\\Médias", folders: [], file: "f.mkv" });
+    expect(libraryTreeOf("", "D:\\Médias")).toBeNull();
+    expect(libraryTreeOf(undefined, "")).toBeNull();
+  });
+});
+
+describe("schémas d'organisation", () => {
+  it("la config par défaut est le schéma « Par catégorie »", () => {
+    expect(detectLibraryLayout(defaultLibrarySortConfig())).toBe("by_category");
+  });
+
+  it("appliquer un schéma remplace les 5 modèles et seulement eux", () => {
+    const base = defaultLibrarySortConfig();
+    base.enabled = true; base.root = "D:\\M"; base.anime = { ...base.anime, enabled: false, root: "E:\\A" };
+    for (const l of LIBRARY_LAYOUTS) {
+      const out = withLibraryLayout(base, l.id);
+      expect(detectLibraryLayout(out)).toBe(l.id);
+      expect(out.enabled).toBe(true);
+      expect(out.root).toBe("D:\\M");
+      expect(out.anime.enabled).toBe(false);
+      expect(out.anime.root).toBe("E:\\A");
+    }
+    expect(base.series.template).toBe(DEFAULT_LIBRARY_TEMPLATES.series); // l'entrée n'est pas modifiée
+  });
+
+  it("un modèle modifié à la main donne « custom »", () => {
+    const c = defaultLibrarySortConfig();
+    c.movie = { ...c.movie, template: "Cinéma/{title}" };
+    expect(detectLibraryLayout(c)).toBe("custom");
+  });
+
+  it("les 3 schémas sont lisibles par l'éditeur par blocs", () => {
+    for (const l of LIBRARY_LAYOUTS) for (const p of LIBRARY_PROFILES) expect(parseLibraryTemplate(l.templates[p]), `${l.id}/${p}`).not.toBeNull();
+  });
+
+  it("illustration : série et film pour chaque schéma", () => {
+    const ser = LIBRARY_EXAMPLES.series, mov = LIBRARY_EXAMPLES.movie;
+    const by = (id: string) => LIBRARY_LAYOUTS.find((l) => l.id === id)!.templates;
+    expect(illustrateTemplate(by("by_category").series, ser)).toEqual(["Séries", "Dark", "Saison 02"]);
+    expect(illustrateTemplate(by("by_category").movie, mov)).toEqual(["Films", "Dune (2021)"]);
+    expect(illustrateTemplate(by("no_season").series, ser)).toEqual(["Séries", "Dark"]);
+    expect(illustrateTemplate(by("by_title").series, ser)).toEqual(["Dark", "Saison 02"]);
+    expect(illustrateTemplate(by("by_title").movie, { ...mov, year: "" })).toEqual(["Dune"]);
+    expect(illustrateTemplate("{title}/Saison {season_n}", ser)).toEqual(["Dark", "Saison 2"]);
   });
 });

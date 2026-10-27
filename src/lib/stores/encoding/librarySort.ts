@@ -29,6 +29,169 @@ export const DEFAULT_LIBRARY_TEMPLATES: Record<LibraryProfile, string> = {
   animation_series: "Séries d'animation/{title}/Saison {season}",
 };
 
+// ─── Structure de dossiers « par blocs » (éditeur simple des réglages) ──────────────────────────────────
+// Le modèle reste une chaîne (c'est ce que lit Rust). L'éditeur simple en est une VUE : catégorie / titre (+ année) /
+// saison. Un modèle qui n'entre pas dans ce schéma (jeton {kind}, plusieurs niveaux, antislash…) reste « personnalisé » :
+// il n'est jamais réécrit tant que l'utilisateur ne revient pas explicitement à la structure par défaut.
+
+export type SeasonStyle = "none" | "pad" | "plain";
+
+export interface TemplateParts {
+  /** Un seul dossier devant le titre (« Séries »). Vide = aucun. */
+  category: string;
+  /** `{title} ({year})` au lieu de `{title}`. */
+  year: boolean;
+  /** Dossier de saison : aucun · `{season}` (02) · `{season_n}` (2). */
+  season: SeasonStyle;
+  /** Texte devant le numéro de saison (« Saison »). */
+  seasonLabel: string;
+}
+
+export const SEASON_STYLE_OPTIONS: readonly { id: SeasonStyle; label: string }[] = [
+  { id: "none",  label: "Aucun" },
+  { id: "pad",   label: "Saison 02" },
+  { id: "plain", label: "Saison 2" },
+];
+
+/** Types qui ont une notion de saison (les films n'en ont pas : le choix « saison » leur est caché). */
+export function profileHasSeason(p: LibraryProfile): boolean {
+  return p === "series" || p === "anime" || p === "animation_series";
+}
+
+/** Modèle texte des blocs. `parseLibraryTemplate(buildLibraryTemplate(p))` redonne `p`. */
+export function buildLibraryTemplate(p: TemplateParts): string {
+  const segs: string[] = [];
+  const category = p.category.replace(/[{}/\\]/g, "");
+  if (category.trim()) segs.push(category);
+  segs.push(p.year ? "{title} ({year})" : "{title}");
+  if (p.season !== "none") {
+    const label = p.seasonLabel.replace(/[{}/\\]/g, "");
+    const token = p.season === "pad" ? "{season}" : "{season_n}";
+    segs.push(label ? `${label} ${token}` : token);
+  }
+  return segs.join("/");
+}
+
+/** Blocs d'un modèle, ou `null` s'il n'entre pas dans le schéma simple (→ modèle personnalisé). */
+export function parseLibraryTemplate(template: string): TemplateParts | null {
+  if (template.includes("\\")) return null;
+  const segs = template.split("/");
+  const ti = segs.findIndex((x) => x.includes("{title}"));
+  if (ti < 0 || ti > 1 || segs.length - ti > 2) return null;
+  const titleSeg = segs[ti];
+  if (titleSeg !== "{title}" && titleSeg !== "{title} ({year})") return null;
+  const category = ti === 1 ? segs[0] : "";
+  if (ti === 1 && (!category.trim() || /[{}]/.test(category))) return null;
+  let season: SeasonStyle = "none";
+  let seasonLabel = "Saison";
+  if (segs.length - ti === 2) {
+    const m = /^(?:(.*) )?\{(season|season_n)\}$/.exec(segs[ti + 1]);
+    if (!m || (m[1] && /[{}]/.test(m[1]))) return null;
+    season = m[2] === "season" ? "pad" : "plain";
+    seasonLabel = m[1] ?? "";
+  }
+  return { category, year: titleSeg === "{title} ({year})", season, seasonLabel };
+}
+
+// ─── Schémas d'organisation (choix visuel de l'écran de réglages) ───────────────────────────────────────
+// Un schéma = un jeu de 5 modèles de dossier. L'écran propose ces 3 cartes ; « personnalisé » = les modèles ne
+// correspondent à aucune (réglés à la main dans les options avancées) et n'est jamais réécrit sans action explicite.
+
+export type LibraryLayoutId = "by_category" | "by_title" | "no_season";
+
+export interface LibraryLayout {
+  id: LibraryLayoutId;
+  label: string;
+  desc: string;
+  templates: Record<LibraryProfile, string>;
+}
+
+export const LIBRARY_LAYOUTS: readonly LibraryLayout[] = [
+  {
+    id: "by_category", label: "Par catégorie", desc: "Chaque type a son dossier, puis un dossier par titre et par saison.",
+    templates: { ...DEFAULT_LIBRARY_TEMPLATES },
+  },
+  {
+    id: "no_season", label: "Sans saisons", desc: "Comme « Par catégorie », mais tous les épisodes d'une série dans le même dossier.",
+    templates: {
+      movie: "Films/{title} ({year})", series: "Séries/{title}", anime: "Animés/{title}",
+      animation_movie: "Films d'animation/{title} ({year})", animation_series: "Séries d'animation/{title}",
+    },
+  },
+  {
+    id: "by_title", label: "Directement par titre", desc: "Pas de dossier de catégorie : un dossier par titre, directement dans la bibliothèque.",
+    templates: {
+      movie: "{title} ({year})", series: "{title}/Saison {season}", anime: "{title}/Saison {season}",
+      animation_movie: "{title} ({year})", animation_series: "{title}/Saison {season}",
+    },
+  },
+];
+
+/** Schéma dont les 5 modèles sont exactement ceux de `c`, sinon `"custom"`. */
+export function detectLibraryLayout(c: LibrarySortConfig): LibraryLayoutId | "custom" {
+  const hit = LIBRARY_LAYOUTS.find((l) => LIBRARY_PROFILES.every((p) => c[p].template === l.templates[p]));
+  return hit ? hit.id : "custom";
+}
+
+/** `c` avec les 5 modèles du schéma `id` (interrupteurs, racines et politiques inchangés). */
+export function withLibraryLayout(c: LibrarySortConfig, id: LibraryLayoutId): LibrarySortConfig {
+  const layout = LIBRARY_LAYOUTS.find((l) => l.id === id);
+  const next = cloneLibrarySortConfig(c);
+  if (!layout) return next;
+  for (const p of LIBRARY_PROFILES) next[p] = { ...next[p], template: layout.templates[p] };
+  return next;
+}
+
+/**
+ * Dossiers d'un modèle pour un exemple (illustration des cartes : AUCUNE logique de chemin ici, le vrai
+ * aperçu vient de Rust). Les parenthèses vides (`()` sans année) sont retirées.
+ */
+export function illustrateTemplate(template: string, ex: { title: string; year: string; season_episode: string }): string[] {
+  const m = /S(\d+)/i.exec(ex.season_episode);
+  const n = m ? parseInt(m[1], 10) : null;
+  return template
+    .replace(/\{title\}/g, ex.title)
+    .replace(/\{year\}/g, ex.year)
+    .replace(/\{season_n\}/g, n === null ? "" : String(n))
+    .replace(/\{season\}/g, n === null ? "" : String(n).padStart(2, "0"))
+    .replace(/\{kind\}/g, "")
+    .split("/")
+    .map((x) => x.replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/** Arborescence à dessiner : racine, dossiers sous la racine (dans l'ordre), nom du fichier. */
+export interface LibraryTree {
+  root: string;
+  folders: string[];
+  file: string;
+}
+
+/**
+ * Découpe le chemin calculé par Rust (`preview_library_path`) en arborescence. `root` est la racine réglée
+ * (celle du type, sinon la globale) : si le chemin commence par elle, elle devient le dossier du haut et le reste
+ * les niveaux dessous ; sinon (racine saisie autrement, séparateurs différents…) le premier segment sert de racine.
+ */
+export function libraryTreeOf(path: string | null | undefined, root: string): LibraryTree | null {
+  if (!path) return null;
+  const norm = (x: string) => x.replace(/\\/g, "/").replace(/\/+$/, "");
+  const full = norm(path);
+  const r = norm(root.trim());
+  const split = (x: string) => x.split("/").filter(Boolean);
+  let rootLabel: string;
+  let rest: string[];
+  if (r && full.toLowerCase().startsWith(r.toLowerCase() + "/")) {
+    rootLabel = root.trim().replace(/[\\/]+$/, "");
+    rest = split(full.slice(r.length));
+  } else {
+    const segs = split(full);
+    rootLabel = segs[0] ?? "";
+    rest = segs.slice(1);
+  }
+  const file = rest.pop() ?? "";
+  return file ? { root: rootLabel, folders: rest, file } : null;
+}
+
 /** Jetons utilisables dans un modèle (documentation affichée dans les réglages). */
 export const LIBRARY_TOKENS: readonly { token: string; desc: string; example: string }[] = [
   { token: "{title}",    desc: "Titre (nettoyé du nom, ou officiel TMDB)", example: "Dark" },

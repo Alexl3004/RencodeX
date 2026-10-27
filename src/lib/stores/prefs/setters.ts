@@ -167,12 +167,14 @@ export function createSetters(
   }
   /** Modifie les champs généraux (interrupteur, racine, politiques) sans toucher aux règles par type. */
   function patchLibrarySort(patch: Partial<Omit<LibrarySortConfig, LibraryProfile>>) {
-    s.librarySort = sanitizeLibrarySortConfig({ ...$state.snapshot(s.librarySort), ...patch });
+    // Pas de `$state.snapshot` ici : ce fichier est un .ts simple (la rune y lève « rune_outside_svelte » et l'interrupteur
+    // ne s'activait jamais). `sanitizeLibrarySortConfig` relit champ par champ et renvoie un objet neuf, sans proxy.
+    s.librarySort = sanitizeLibrarySortConfig({ ...s.librarySort, ...patch });
     schedule();
   }
   /** Modifie UNE règle (film, série, animé…) sans toucher aux autres. */
   function setLibraryRule(profile: LibraryProfile, patch: Partial<LibraryRule>) {
-    const cur = $state.snapshot(s.librarySort) as LibrarySortConfig;
+    const cur = sanitizeLibrarySortConfig(s.librarySort); // copie neuve (voir patchLibrarySort)
     s.librarySort = sanitizeLibrarySortConfig({ ...cur, [profile]: sanitizeLibraryRule({ ...cur[profile], ...patch }, profile) });
     schedule();
   }

@@ -29,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use crate::models::VerifyStatus;
 
 /// Types de contenu reconnus (clés de `LibrarySortConfig`), dans l'ordre d'affichage.
+#[allow(dead_code)] // utilisé par la lib et les tests d'intégration, pas par le binaire
 pub const PROFILES: [&str; 5] = ["movie", "series", "anime", "animation_movie", "animation_series"];
 
 pub const DEFAULT_MOVIE: &str = "Films/{title} ({year})";
@@ -304,6 +305,7 @@ pub struct Segment {
 
 /// Dossier relatif produit par `template`. `Err(raison)` quand le tri doit être abandonné
 /// (saison absente avec `no_season == "skip"`). Fonction pure.
+#[allow(dead_code)] // utilisé par la lib et les tests d'intégration, pas par le binaire
 pub fn render_template(
     template: &str,
     profile: &str,
@@ -467,6 +469,7 @@ struct Dest {
 /// `destination_dir_resolved` pour la fusion avec les dossiers existants).
 ///
 /// `Ok(None)` = rien à faire (désactivé / exclu). `Err(raison)` = tri voulu mais impossible.
+#[allow(dead_code)] // utilisé par la lib et les tests d'intégration, pas par le binaire
 pub fn destination_dir(job: &LibrarySortJob) -> Result<Option<PathBuf>, String> {
     Ok(destination_parts(job)?.map(|d| {
         let mut p = d.root;

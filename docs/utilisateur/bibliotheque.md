@@ -11,6 +11,15 @@ D:\Médias\Films\Dune (2021)\Dune (2021).mkv
 
 ## Réglages : Paramètres › Bibliothèque
 
+La fenêtre se lit de haut en bas, en 4 étapes :
+
+1. **Activation** : l'interrupteur et la **racine** de la bibliothèque.
+2. **Organisation** : 3 cartes illustrées, chacune avec un exemple de série et de film. Un clic applique le schéma à **tous les types** : *Par catégorie* (`Séries\Dark\Saison 02`), *Sans saisons* (`Séries\Dark`), *Directement par titre* (`Dark\Saison 02`). Si vous avez réglé des modèles à la main, aucune carte n'est cochée et une note le signale.
+3. **Types de contenu** : des pastilles à cocher (film, série, animé…) ; un type décoché reste dans le dossier de sortie.
+4. **Aperçu** : l'arborescence réelle (racine › catégorie › titre › saison › fichier) d'un fichier d'exemple, au type de votre choix. C'est le calcul de l'encodage, pas une approximation.
+
+Tout le reste est replié sous **« Options avancées »** : réglages par type (structure par blocs : catégorie, année, saison ; racine propre ; modèle texte), cas particuliers, jetons, réinitialisation. La recherche de réglages déplie ces zones automatiquement.
+
 | Réglage | Rôle |
 |---|---|
 | **Trier automatiquement** | Interrupteur général. |

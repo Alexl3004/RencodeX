@@ -82,12 +82,13 @@ const SETTINGS_RAW: SettingsEntry[] = [
   // ── Bibliothèque ───────────────────────────────────────────────────────
   { window: "settings-library", label: "Tri automatique en bibliothèque", section: "Bibliothèque", anchor: "Activation", keywords: "ranger classer trier fichiers encodés série saison film animé dossier plex jellyfin emby médiathèque activer" },
   { window: "settings-library", label: "Racine de la bibliothèque", section: "Bibliothèque", anchor: "Activation", keywords: "dossier principal destination chemin racine disque" },
+  { window: "settings-library", label: "Organisation des dossiers (schéma)", section: "Bibliothèque", anchor: "Organisation", keywords: "schéma carte par catégorie sans saisons directement par titre arborescence structure dossiers films séries plex jellyfin" },
   { window: "settings-library", label: "Règles par type de contenu", section: "Bibliothèque", anchor: "Types de contenu", keywords: "film série animé animation modèle dossier titre année saison jeton {title} {year} {season} racine propre" },
   { window: "settings-library", label: "Si la saison est introuvable", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "épisode absolu sans saison omettre saison 1 ne pas trier one piece" },
   { window: "settings-library", label: "Si le fichier existe déjà (bibliothèque)", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "doublon numéroter écraser ignorer existant" },
   { window: "settings-library", label: "Trier seulement si la vérification est OK", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "vérification avertissement échec sécurité" },
-  { window: "settings-library", label: "Réutiliser un dossier de titre existant", section: "Bibliothèque", anchor: "Dossiers existants", keywords: "fusionner variantes doublon dossier casse accents année dark série même dossier" },
-  { window: "settings-library", label: "Valider les déplacements avant le tri", section: "Bibliothèque", anchor: "Validation", keywords: "aperçu tableau fichier destination confirmer cases décocher récapitulatif avant lot avant de déplacer désactiver" },
+  { window: "settings-library", label: "Réutiliser un dossier de titre existant", section: "Bibliothèque", anchor: "Réutiliser un dossier", keywords: "fusionner variantes doublon dossier casse accents année dark série même dossier" },
+  { window: "settings-library", label: "Valider les déplacements avant le tri", section: "Bibliothèque", anchor: "Valider les déplacements", keywords: "aperçu tableau fichier destination confirmer cases décocher récapitulatif avant lot avant de déplacer désactiver" },
   { window: "settings-library", label: "Source du titre (bibliothèque)", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "tmdb nom du fichier titre officiel année" },
 
   // ── Détection ──────────────────────────────────────────────────────────
