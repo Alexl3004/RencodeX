@@ -131,12 +131,13 @@ pub fn not_found_message(mt: RemoteMediaType, tmdb_id: u64) -> String {
 const POSTER_SIZE: &str = "w185";
 
 /// Adresse de l'affiche à partir du chemin renvoyé par TMDB. Refuse tout chemin qui ne ressemble pas à
-/// « /fichier.jpg » (caractères sûrs seulement) : l'adresse finale est toujours sur `image.tmdb.org`.
+/// « /fichier.jpg » (caractères sûrs seulement, ni « .. » ni « // ») : l'adresse finale est toujours sur `image.tmdb.org`.
 pub fn poster_url(path: &str) -> Option<String> {
     let ok = path.starts_with('/')
         && path.len() > 1
         && path.len() <= 128
         && !path.contains("..")
+        && !path.contains("//")
         && path.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-'));
     ok.then(|| format!("https://image.tmdb.org/t/p/{POSTER_SIZE}{path}"))
 }

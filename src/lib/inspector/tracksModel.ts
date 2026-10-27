@@ -199,8 +199,6 @@ export interface TrackModel {
   warnings: Record<TrackKind, TrackWarning[]>;
   /** Une règle automatique va trancher alors que la source marque plusieurs pistes « défaut ». */
   autoDefaultHint: Record<TrackKind, boolean>;
-  /** La vidéo est toujours incluse : sa langue « Indéfini » est signalée aussi. */
-  videoWarning: TrackWarning | null;
   /** Index (flux source) des pistes portant au moins un avertissement. */
   warnedIndexes: Set<number>;
 }
@@ -252,11 +250,6 @@ function groupAutoDefaultHint(g: TrackGroup, ctx: TrackContext): boolean {
   return !manual && flagged >= 2 && defaultIsAutomatic(g.kind, inc.map((s) => ({ lang: trackLang(s, ctx) })), ctx);
 }
 
-const isUndefinedLang = (lang: string): boolean => {
-  const l = lang.trim().toLowerCase();
-  return l === "und" || l === "";
-};
-
 /** Dérive tout ce que le panneau affiche pour un fichier. Pure. */
 export function deriveTracksForFile(ctx: TrackContext): TrackModel {
   const video = ctx.streams.find((s) => s.codec_type === "video");
@@ -267,15 +260,6 @@ export function deriveTracksForFile(ctx: TrackContext): TrackModel {
     audio: groupWarnings(audio, ctx),
     subtitle: groupWarnings(subtitle, ctx),
   };
-  const videoEdit = video ? ctx.edits.edits[String(video.index)] : undefined;
-  const videoWarning: TrackWarning | null =
-    video && isUndefinedLang(videoLanguage(video, videoEdit))
-      ? {
-          code: "undefined_language",
-          indexes: [video.index],
-          message: "La piste vidéo a la langue « Indéfini » : attribuez-lui une langue.",
-        }
-      : null;
 
   return {
     video,
@@ -288,14 +272,13 @@ export function deriveTracksForFile(ctx: TrackContext): TrackModel {
       !audio.rows.some((s) => ctx.edits.edits[String(s.index)]?.included !== undefined),
     warnings,
     autoDefaultHint: { audio: groupAutoDefaultHint(audio, ctx), subtitle: groupAutoDefaultHint(subtitle, ctx) },
-    videoWarning,
     warnedIndexes: new Set(Object.values(warnings).flatMap((l) => l.flatMap((w) => w.indexes))),
   };
 }
 
-/** Nombre d'avertissements (messages) du fichier, vidéo comprise — pour les signaux de la table. */
-export function trackWarningCount(model: Pick<TrackModel, "warnings" | "videoWarning">): number {
-  return model.warnings.audio.length + model.warnings.subtitle.length + (model.videoWarning ? 1 : 0);
+/** Nombre d'avertissements (messages) du fichier — pour les signaux de la table. */
+export function trackWarningCount(model: Pick<TrackModel, "warnings">): number {
+  return model.warnings.audio.length + model.warnings.subtitle.length;
 }
 
 // ── Vue d'une piste ──────────────────────────────────────────────────────────
@@ -355,7 +338,7 @@ export function deriveTrackView(s: StreamInfo, ctx: TrackContext, model: TrackMo
     edited: edit !== undefined,
     normalized: trackNormalized(s, ctx),
     output: trackOutputTech(s, ctx),
-    warned: isVideo ? model.videoWarning !== null : model.warnedIndexes.has(s.index),
+    warned: !isVideo && model.warnedIndexes.has(s.index),
   };
 }
 

@@ -156,9 +156,6 @@
     }
     try {
       const { model } = derivePistesViews(buildTrackContext(f, envOf(f)));
-      if (model.videoWarning) {
-        out.push({ id: "video-warn", tone: "warn", text: model.videoWarning.message, trackIndex: model.videoWarning.indexes[0] ?? null });
-      }
       for (const w of [...model.warnings.audio, ...model.warnings.subtitle]) {
         out.push({ id: `trk-${w.code}-${w.indexes.join(".")}`, tone: "warn", text: w.message, trackIndex: w.indexes[0] ?? null });
       }

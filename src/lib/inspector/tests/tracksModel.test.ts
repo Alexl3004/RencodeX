@@ -147,11 +147,10 @@ describe("deriveTracksForFile", () => {
     expect(m.warnings.audio.some((w) => w.code === "multiple_default")).toBe(false);
     expect(m.warnedIndexes.has(2)).toBe(false);
   });
-  it("vidéo en « und » : avertissement, corrigé par une langue imposée", () => {
-    expect(deriveTracksForFile(ctxOf()).videoWarning?.code).toBe("undefined_language");
-    expect(deriveTracksForFile(ctxOf()).videoWarning?.indexes).toEqual([0]);
-    const fixed = ctxOf({ edits: withEdits({ edits: { "0": { language: "jpn" } } }) });
-    expect(deriveTracksForFile(fixed).videoWarning).toBeNull();
+  it("vidéo en « und » : aucun avertissement (la langue de la vidéo n'a pas d'effet)", () => {
+    const m = deriveTracksForFile(ctxOf());
+    expect("videoWarning" in m).toBe(false);
+    expect(m.warnedIndexes.has(0)).toBe(false);
   });
   it("sous-titre externe : compte pour le sous-titre par défaut automatique", () => {
     const s: TrackSettings = { ...SETTINGS, defaultSubLang: "ita" };
@@ -167,11 +166,11 @@ describe("deriveTracksForFile", () => {
     const m = deriveTracksForFile(ctxOf({ streams: [STREAMS[0]], extras: undefined }));
     expect(m.audio.rows).toEqual([]);
     expect(m.audioFallback).toBe(false);
-    expect(trackWarningCount(m)).toBe(1); // la vidéo « und »
+    expect(trackWarningCount(m)).toBe(0); // la vidéo « und » ne compte pas
   });
-  it("trackWarningCount additionne audio, sous-titres et vidéo", () => {
+  it("trackWarningCount additionne audio et sous-titres", () => {
     const m = deriveTracksForFile(ctxOf());
-    expect(trackWarningCount(m)).toBe(m.warnings.audio.length + m.warnings.subtitle.length + 1);
+    expect(trackWarningCount(m)).toBe(m.warnings.audio.length + m.warnings.subtitle.length);
   });
 });
 
@@ -189,7 +188,7 @@ describe("deriveTrackViews / agrégation", () => {
     expect(a1.output.changed).toBe(true);
     expect(views[4]).toMatchObject({ included: false, warned: false });
     expect(views[3]).toMatchObject({ isForced: true });
-    expect(views[0]).toMatchObject({ included: true, warned: true, lang: "und", langOverridden: false });
+    expect(views[0]).toMatchObject({ included: true, warned: false, lang: "und", langOverridden: false });
   });
   it("vidéo : langue imposée marquée comme corrigée", () => {
     const c = ctxOf({ edits: withEdits({ edits: { "0": { language: "jpn" } } }) });
@@ -208,7 +207,7 @@ describe("deriveTrackViews / agrégation", () => {
     expect(agg.byType).toEqual({ video: 1, audio: 2, subtitle: 2 });
     expect(agg.byLang).toEqual({ und: 1, jpn: 1, fre: 2, eng: 1 });
     expect(agg.languages).toEqual(["eng", "fre", "jpn"]);
-    expect(agg.warnings).toBe(3);
+    expect(agg.warnings).toBe(2); // la vidéo « und » n'en fait plus partie
   });
   it("aggregateTracks : liste vide", () => {
     expect(aggregateTracks([])).toEqual({ count: 0, byType: { video: 0, audio: 0, subtitle: 0 }, byLang: {}, languages: [], warnings: 0 });
@@ -220,7 +219,7 @@ describe("deriveTrackViews / agrégation", () => {
     expect(agg.byLang).toEqual({ und: 1 });
   });
   it("trackSummaryLine", () => {
-    expect(trackSummaryLine(aggregateTracks(views))).toBe("5 pistes · 3 langues · 3 avertissements");
+    expect(trackSummaryLine(aggregateTracks(views))).toBe("5 pistes · 3 langues · 2 avertissements");
     expect(trackSummaryLine({ count: 1, byType: { video: 1, audio: 0, subtitle: 0 }, byLang: { jpn: 1 }, languages: ["jpn"], warnings: 0 })).toBe("1 piste · 1 langue");
     expect(trackSummaryLine({ count: 2, byType: { video: 1, audio: 1, subtitle: 0 }, byLang: { jpn: 1, und: 1 }, languages: ["jpn"], warnings: 1 })).toBe("2 pistes · 1 langue · 1 avertissement");
   });
