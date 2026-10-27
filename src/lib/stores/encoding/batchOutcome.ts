@@ -24,6 +24,8 @@ export interface FileDonePayload {
   encoded_mb: number;
   duration_secs: number;
   source_action?: any;
+  /** Rangement en bibliothèque (`LibrarySortResult`) ; absent = tri désactivé. `output_path` est alors le chemin FINAL. */
+  library_sort?: import("../types").LibrarySortResult;
   [k: string]: any;
 }
 

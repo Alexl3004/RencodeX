@@ -25,7 +25,7 @@ export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-detection",
+  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection",
   "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
@@ -33,7 +33,7 @@ export const WINDOW_IDS = [
 
 export type WindowId = (typeof WINDOW_IDS)[number];
 
-/** Les 8 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
+/** Les 9 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
 export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
@@ -193,6 +193,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
   "settings-paths":         { title: "Paramètres › Dossiers et chemins",       ...TOOL },
+  "settings-library":       { title: "Paramètres › Bibliothèque",  ...TOOL },
   "settings-detection":     { title: "Paramètres › Détection",     ...TOOL },
   "settings-shortcuts":     { title: "Paramètres › Raccourcis",    ...TOOL },
   "settings-discord":       { title: "Paramètres › Bot Discord",       ...TOOL },
@@ -215,7 +216,7 @@ export type WindowContentKey =
   | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
-  | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow"
+  | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
@@ -227,7 +228,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
   "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
-  "settings-paths": "SettingsPathsWindow", "settings-detection": "SettingsDetectionWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
+  "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour",
@@ -262,13 +263,13 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 export type InlineSubmenuId =
   | "backups" | "about" | "notifications" | "display" | "discord" | "detection"
   | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
-  | "encoding-audio" | "encoding-verify";
+  | "encoding-audio" | "encoding-verify" | "library";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
   "backups", "about", "notifications", "display", "discord", "detection",
   "naming-template", "naming-format", "naming-team", "naming-preview",
-  "encoding-audio", "encoding-verify",
+  "encoding-audio", "encoding-verify", "library",
 ];
 
 /**
@@ -288,6 +289,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   "naming-preview": "Aperçu",
   "encoding-audio": "Règles audio",
   "encoding-verify": "Vérification",
+  library: "Bibliothèque",
 };
 
 export interface MenuEntry {
@@ -356,6 +358,7 @@ export const MENUS: readonly MenuDef[] = [
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg"),
       item("Dossiers et chemins", "settings-paths"),
+      item("Bibliothèque", "settings-library", "library"),
       item("Détection", "settings-detection", "detection"),
       item("Raccourcis", "settings-shortcuts"),
       item("Bot Discord", "settings-discord", "discord"),

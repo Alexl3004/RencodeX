@@ -3,7 +3,7 @@
 // sauvegarde ; ceux qui touchent aux réglages d'un préréglage le marquent « personnalisé ».
 
 import type {
-  VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
+  VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, LibrarySortConfig, LibraryProfile, LibraryRule, QualityMetric,
   QualityThresholdMode, VerifyCheckId, VerifyCheckOverride,
   YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode, TitleSource,
   CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
@@ -21,6 +21,7 @@ import {
   isQualityMetric, isQualityThresholdMode, sanitizeQualityThreshold,
 } from "../encoding/qualityMetric";
 import { isSourceAction } from "../encoding/sourceAction";
+import { sanitizeLibrarySortConfig, sanitizeLibraryRule } from "../encoding/librarySort";
 import {
   isAttachmentsMode, isChaptersMode, isEncoderTagMode, isMetadataMode,
   isTitleMode, isTrackTitleMode,
@@ -156,6 +157,25 @@ export function createSetters(
     s.sourceMoveDir = v;
     schedule();
   }
+  /**
+   * Tri en bibliothèque : remplace toute la configuration (passée au crible champ par champ). Les chaînes
+   * (racine, modèles) ne sont pas rognées : réglage mis à jour à chaque frappe.
+   */
+  function setLibrarySort(v: LibrarySortConfig) {
+    s.librarySort = sanitizeLibrarySortConfig(v);
+    schedule();
+  }
+  /** Modifie les champs généraux (interrupteur, racine, politiques) sans toucher aux règles par type. */
+  function patchLibrarySort(patch: Partial<Omit<LibrarySortConfig, LibraryProfile>>) {
+    s.librarySort = sanitizeLibrarySortConfig({ ...$state.snapshot(s.librarySort), ...patch });
+    schedule();
+  }
+  /** Modifie UNE règle (film, série, animé…) sans toucher aux autres. */
+  function setLibraryRule(profile: LibraryProfile, patch: Partial<LibraryRule>) {
+    const cur = $state.snapshot(s.librarySort) as LibrarySortConfig;
+    s.librarySort = sanitizeLibrarySortConfig({ ...cur, [profile]: sanitizeLibraryRule({ ...cur[profile], ...patch }, profile) });
+    schedule();
+  }
   function setOnOutputExists(v: OutputExistsPolicy) {
     if (!OUTPUT_EXISTS_POLICIES.includes(v)) return;
     s.onOutputExists = v;
@@ -262,7 +282,7 @@ export function createSetters(
     setVerifyCheckOverride, resetVerifyCheckOverrides, setVerifyEnabled,
     setVerifyDurationTolSecs, setVerifyDurationTolPct,
     setQualityMetric, setQualityThresholdMode, setQualityThreshold,
-    setAudioCheckEnabled, setSizeGuardMode, setSourceAction, setSourceMoveDir, setOnOutputExists,
+    setAudioCheckEnabled, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setOnOutputExists,
     setSubExtractFormat, setSubExtractNaming, setSubExtractPathMode, setSubExtractCustomPath,
     setShowExtractButton, setBatchSummaryAuto,
     setAutoPresetEnabled, setAutoPresetRules, resetAutoPresetRules,

@@ -54,6 +54,9 @@
   import { lockedNote } from "#lib/inspector/liveModel";
   import { filesLabel } from "#lib/stores/files/sessionHistory";
   import { cleanDir, effectiveOutputDir } from "#lib/stores/files/outputDir";
+  import { invoke } from "@tauri-apps/api/core";
+  import type { LibraryFileMode, LibraryPreview } from "#lib/stores/types";
+  import { FILE_MODE_OPTIONS, cleanLibraryDir, fileLibraryMode, libraryJobFor } from "#lib/stores/encoding/librarySort";
   import { LANG_NAMES } from "#lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "#components/menus/fileContext/contextHelpers";
 
@@ -146,6 +149,58 @@
     if (!file || dirLocked || !ownDir) return;
     encoder.setFileOutputDir([file.path], null);
     encoder.log(`Dossier de sortie global rétabli pour « ${file.filename} »`, "success");
+  }
+
+  // ── Tri en bibliothèque du fichier encodé ──
+  const libMode = $derived<LibraryFileMode>(file ? fileLibraryMode(file) : "auto");
+  const libDir = $derived(file ? cleanLibraryDir(file.library_dir) : null);
+  const libLocked = $derived(file === null || encoder.encoding || !encoder.canSetFileLibrary(file));
+  const libModeDesc = $derived(FILE_MODE_OPTIONS.find((o) => o.id === libMode)?.desc ?? "");
+  let libPreview = $state<LibraryPreview | null>(null);
+  let libSeq = 0;
+  // Aperçu calculé par Rust (même fonction que le rangement réel) ; une réponse périmée est ignorée.
+  $effect(() => {
+    if (!file) { libPreview = null; return; }
+    const job = libraryJobFor($state.snapshot(file), $state.snapshot(encoder.librarySort));
+    const fileName = file.output_name || file.filename;
+    const mine = ++libSeq;
+    invoke<LibraryPreview>("preview_library_path", { job, fileName })
+      .then((r) => { if (mine === libSeq) libPreview = r; })
+      .catch((e) => { if (mine === libSeq) libPreview = { status: "kept", reason: String(e) }; });
+  });
+  const libPreviewText = $derived(
+    !libPreview ? "…"
+    : libPreview.status === "ok" ? (libPreview.path ?? libPreview.dir ?? "")
+    : libPreview.status === "kept" ? `Non trié : ${libPreview.reason ?? "réglage incomplet"}`
+    : encoder.librarySort.enabled ? "Ce fichier ne sera pas trié." : "Tri en bibliothèque désactivé (Paramètres › Bibliothèque).",
+  );
+  function onLibMode(mode: LibraryFileMode) {
+    if (!file || libLocked || mode === libMode) return;
+    if (mode === "custom") {
+      // Sans dossier connu, on en demande un ; annulé = le mode ne change pas.
+      void (async () => {
+        const dir = libDir ?? (await pickDir(effectiveDir));
+        if (!dir || !file) return;
+        encoder.setFileLibrary([file.path], "custom", dir);
+        encoder.log(`Bibliothèque de « ${file.filename} » : ${dir}`, "success");
+      })();
+      return;
+    }
+    encoder.setFileLibrary([file.path], mode);
+    encoder.log(mode === "off" ? `« ${file.filename} » ne sera pas trié en bibliothèque` : `Tri en bibliothèque par défaut rétabli pour « ${file.filename} »`, "success");
+  }
+  async function onPickLibDir() {
+    if (!file || libLocked) return;
+    const dir = await pickDir(libDir ?? effectiveDir);
+    if (!dir) return;
+    encoder.setFileLibrary([file.path], "custom", dir);
+    encoder.log(`Bibliothèque de « ${file.filename} » : ${dir}`, "success");
+  }
+  function onCommitLibDir(dir: string) {
+    if (!file || libLocked) return;
+    if (!dir) { encoder.setFileLibrary([file.path], "auto"); return; }
+    if (dir === libDir) return;
+    encoder.setFileLibrary([file.path], "custom", dir);
   }
 
   // ── Récapitulatif (préréglage effectif) ──
@@ -623,8 +678,20 @@
       <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
 
+    <ConfigSection title="Bibliothèque">
+      <Segmented label="Tri en bibliothèque" options={FILE_MODE_OPTIONS} value={libMode} disabled={libLocked} onchange={onLibMode} />
+      {#if libMode === "custom"}
+        <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
+          <PathField class="min-w-0 flex-1" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} onCommit={onCommitLibDir} />
+          <Button size="sm" variant="secondary" disabled={libLocked} onclick={onPickLibDir}>Choisir…</Button>
+        </div>
+      {/if}
+      <span class="text-subtext text-meta">{libModeDesc}</span>
+      <span class="min-w-0 break-all text-subtext text-meta" title={libPreviewText}>Destination : {libPreviewText}</span>
+    </ConfigSection>
+
     <!-- 3. États -->
-    {#if (typeLocked || presetLocked || dirLocked) && lockReason}
+    {#if (typeLocked || presetLocked || dirLocked || libLocked) && lockReason}
       <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
     {/if}
 

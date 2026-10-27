@@ -13,6 +13,7 @@ Retour au [README](../README.md) · [Historique des évolutions](../CHANGELOG.md
 | [Interface, apparence et raccourcis](utilisateur/interface.md) | Fenêtres, barre de menus, thèmes, animations, raccourcis clavier |
 | [Nommage](utilisateur/nommage.md) | Tags, template libre, options de format, tag de langue, nettoyage du nom source |
 | [Encodage, audio, sous-titres et miniatures](utilisateur/encodage.md) | Options vidéo, garde-fous, ETA, espace disque, règles audio / sous-titres, miniatures |
+| [Bibliothèque](utilisateur/bibliotheque.md) | Tri automatique des fichiers encodés par type, titre et saison |
 | [Vérification](utilisateur/verification.md) | Contrôle post-encodage, score VMAF / SSIM, garde de taille, action sur la source, contrôles avant encodage |
 | [Extraction](utilisateur/extraction.md) | Extraction de sous-titres par lot : plan, options, pause / annulation |
 | [Presets](utilisateur/presets.md) | Presets intégrés et personnalisés, par fichier, profils par contenu, alertes HEVC / AV1 |

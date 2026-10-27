@@ -1,3 +1,4 @@
+import { defaultLibrarySortConfig } from "../encoding/librarySort";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import contract from "../../../../shared/encode_job_contract.json";
 
@@ -132,6 +133,33 @@ describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.j
     const fxSubs = Object.values(contract.stream_subtitle_rules)[0];
     for (const r of Object.values(audio)) expect(keys(r)).toEqual(keys(fxAudio));
     for (const r of Object.values(subs)) expect(keys(r)).toEqual(keys(fxSubs));
+  });
+
+  it("le tri en bibliothèque a la forme de la fixture, à tous les niveaux (config, règles, job)", async () => {
+    prefs.setLibrarySort({ ...prefs.librarySort, enabled: true, root: "D:\\Biblio" });
+    try {
+      const job = await wireJob();
+      const ls = job.library_sort as Record<string, Json>;
+      const fx = (contract as unknown as Json).library_sort as Record<string, Json>;
+      expect(keys(ls)).toEqual(keys(fx));
+      for (const k of Object.keys(fx)) expect(kind(ls[k]), `library_sort.${k}`).toBe(kind(fx[k]));
+      const cfg = ls.config as Record<string, Json>;
+      const fxCfg = fx.config as Record<string, Json>;
+      expect(keys(cfg)).toEqual(keys(fxCfg));
+      for (const k of Object.keys(fxCfg)) expect(kind(cfg[k]), `library_sort.config.${k}`).toBe(kind(fxCfg[k]));
+      for (const p of ["movie", "series", "anime", "animation_movie", "animation_series"]) {
+        expect(keys(cfg[p] as object), p).toEqual(keys(fxCfg[p] as object));
+      }
+      expect(cfg.enabled).toBe(true);
+      expect(ls.file_mode).toBe("auto");
+    } finally {
+      prefs.setLibrarySort(defaultLibrarySortConfig());
+    }
+  });
+
+  it("par défaut le tri en bibliothèque est désactivé dans le job", async () => {
+    const ls = (await wireJob()).library_sort as Record<string, Json>;
+    expect((ls.config as Record<string, Json>).enabled).toBe(false);
   });
 
   it("transmet les sous-titres externes avec les clés attendues", async () => {

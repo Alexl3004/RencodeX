@@ -6,7 +6,7 @@ import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
-import type { AppFile, EncodePreset, NamingOptions, MediaKind, RemoteMediaType } from "./types";
+import type { AppFile, EncodePreset, NamingOptions, MediaKind, LibraryFileMode, RemoteMediaType } from "./types";
 import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
@@ -527,6 +527,9 @@ function createEncoder() {
     // Dossier de sortie par fichier (onglet Configuration)
     canSetFileOutputDir:       filesStore.canSetFileOutputDir,
     setFileOutputDir:          (paths: string[], dir: string | null) => filesStore.setFileOutputDir(paths, dir),
+    // Tri en bibliothèque par fichier (onglet Configuration)
+    canSetFileLibrary:         filesStore.canSetFileLibrary,
+    setFileLibrary:            (paths: string[], mode: LibraryFileMode, dir?: string | null) => filesStore.setFileLibrary(paths, mode, dir ?? null),
     // Type de contenu (film / série / animé) : correction manuelle de la détection
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
@@ -644,6 +647,7 @@ function createEncoder() {
     get sizeGuardMode()          { return prefs.sizeGuardMode; },
     get sourceAction()           { return prefs.sourceAction; },
     get sourceMoveDir()          { return prefs.sourceMoveDir; },
+    get librarySort()            { return prefs.librarySort; },
     get qualityMetric()          { return prefs.qualityMetric; },
     get qualityThresholdMode()   { return prefs.qualityThresholdMode; },
     get qualityThreshold()       { return prefs.qualityThreshold; },
@@ -770,6 +774,9 @@ function createEncoder() {
     setSizeGuardMode:          prefs.setSizeGuardMode,
     setSourceAction:           prefs.setSourceAction,
     setSourceMoveDir:          prefs.setSourceMoveDir,
+    setLibrarySort:            prefs.setLibrarySort,
+    patchLibrarySort:          prefs.patchLibrarySort,
+    setLibraryRule:            prefs.setLibraryRule,
     setQualityMetric:          prefs.setQualityMetric,
     setQualityThresholdMode:   prefs.setQualityThresholdMode,
     setQualityThreshold:       prefs.setQualityThreshold,

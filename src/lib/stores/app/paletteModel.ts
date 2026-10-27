@@ -61,6 +61,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "settings-notifications": "alertes synthèse fin de lot hevc av1",
   "settings-ffmpeg": "binaire ffmpeg.exe chemin version",
   "settings-paths": "chemins dossier de sortie destination doublon existe déjà",
+  "settings-library": "bibliothèque tri trier ranger classement dossier série saison film animé plex jellyfin emby titre modèle racine organiser médiathèque",
   "settings-detection": "tmdb base de métadonnées clé api type de contenu animation animé cache réseau en ligne",
   "settings-shortcuts": "touches clavier ctrl bindings",
   "settings-discord": "discord bot token salon notifications connexion",

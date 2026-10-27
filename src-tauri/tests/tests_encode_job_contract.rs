@@ -163,6 +163,37 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     assert_eq!(j.quality_threshold, Some(94.0));
     assert_eq!(j.quality_threshold_mode, "warn");
     assert!(j.audio_check_enabled);
+
+    // Tri en bibliothèque : valeurs NON par défaut (défauts = désactivé / « auto » / « omit » / « number »).
+    let ls = &j.library_sort;
+    assert!(ls.config.enabled);
+    assert_eq!(ls.config.root, "D:\\Bibliotheque");
+    assert_eq!(ls.config.anime.root, "E:\\Animes");
+    assert_eq!(ls.config.series.template, "Séries/{title}/Saison {season}");
+    assert_eq!(ls.config.no_season, "season1");
+    assert_eq!(ls.config.if_exists, "skip");
+    assert!(!ls.config.only_if_verified);
+    assert_eq!(ls.config.title_source, "tmdb_exact");
+    assert!(!ls.config.merge_variants);
+    assert_eq!(ls.config.review, "off");
+    assert_eq!(ls.profile, "series");
+    assert_eq!((ls.title.as_str(), ls.year.as_str(), ls.season_episode.as_str()), ("Dark", "2017", "S02E05"));
+    assert_eq!(ls.file_mode, "custom");
+    assert_eq!(ls.custom_dir, "D:\\Perso");
+}
+
+#[test]
+fn legacy_job_without_library_sort_never_sorts() {
+    // File d'attente persistée / ancien front : sans `library_sort`, la sortie reste en place.
+    let mut v = fixture_value();
+    v.as_object_mut().unwrap().remove("library_sort");
+    let j: EncodeJob = serde_json::from_value(v).expect("library_sort est optionnel");
+    assert!(!j.library_sort.config.enabled);
+    assert_eq!(j.library_sort.file_mode, "auto");
+    assert_eq!(
+        rencodex::services::library_sort::destination_dir(&j.library_sort),
+        Ok(None)
+    );
 }
 
 #[test]

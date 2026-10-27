@@ -519,6 +519,10 @@ pub struct EncodeJob {
     /// la source ; absolu = tel quel ; vide = `_originals`.
     #[serde(default = "default_source_move_dir")]
     pub source_move_dir: String,
+    /// Tri automatique du fichier ENCODÉ dans une bibliothèque (voir `services::library_sort`).
+    /// Absent / défaut = désactivé : la sortie reste dans le dossier de sortie.
+    #[serde(default)]
+    pub library_sort: crate::services::library_sort::LibrarySortJob,
     /// Score de qualité calculé après l'encodage (sortie comparée à la source) :
     /// `None` / `"none"` (défaut = comportement historique, aucun calcul) | `"vmaf"` | `"ssim"`.
     /// Toute autre valeur est traitée comme `"none"`. N'agit que sur un ré-encodage vidéo
@@ -613,6 +617,9 @@ pub struct FileResult {
     /// vérification désactivée, ou fichier non encodé : rien à signaler.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_action: Option<SourceActionResult>,
+    /// Rangement du fichier encodé en bibliothèque. `None` = tri désactivé (défaut) ou fichier non encodé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library_sort: Option<crate::services::library_sort::LibrarySortResult>,
     /// Métrique de qualité effectivement demandée (`"vmaf"` | `"ssim"`). `None` = désactivée (défaut).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quality_metric: Option<String>,
@@ -1100,6 +1107,9 @@ pub struct EncodingPrefs {
     /// Dossier de déplacement de la source (voir `EncodeJob::source_move_dir`).
     #[serde(default = "default_source_move_dir")]
     pub source_move_dir: String,
+    /// Réglages du tri en bibliothèque (voir `services::library_sort`). Désactivé par défaut.
+    #[serde(default)]
+    pub library_sort: crate::services::library_sort::LibrarySortConfig,
     /// Score de qualité après encodage : "none" (défaut) | "vmaf" | "ssim" (voir `EncodeJob::quality_metric`).
     #[serde(default = "default_quality_metric")]
     pub quality_metric: String,
@@ -1286,6 +1296,7 @@ impl Default for EncodingPrefs {
             size_guard_mode: default_size_guard_mode(),
             source_action: default_source_action(),
             source_move_dir: default_source_move_dir(),
+            library_sort: Default::default(),
             quality_metric: default_quality_metric(),
             quality_threshold: None,
             quality_threshold_mode: default_quality_threshold_mode(),

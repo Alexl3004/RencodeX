@@ -360,6 +360,8 @@ export interface EncodeJob {
   source_action: SourceAction;
   /** Dossier de déplacement (`source_action === "move"`) : relatif = à côté de la source, absolu = tel quel, vide = `_originals`. */
   source_move_dir: string;
+  /** Tri du fichier ENCODÉ dans une bibliothèque. Désactivé par défaut = la sortie reste dans le dossier de sortie. */
+  library_sort: LibrarySortJob;
   /** Score de qualité calculé après l'encodage : `"none"` (défaut) | `"vmaf"` | `"ssim"`. */
   quality_metric: QualityMetric;
   /** Seuil du score de qualité (VMAF 0–100, SSIM 0–1). `0` = seuil par défaut de la métrique (VMAF ≥ 93, SSIM ≥ 0,98). */
@@ -477,6 +479,100 @@ export interface SourceActionResult {
   message: string;
 }
 
+// ─── Tri du fichier encodé en bibliothèque ───────────────────────────────────
+// Miroir de `services::library_sort` (Rust) : mêmes clés, mêmes valeurs, mêmes défauts.
+// Forme vérifiée par `shared/encode_job_contract.json` des deux côtés.
+
+/** Type de contenu d'une règle : les 5 `ProfileKey` (film, série, animé, film / série d'animation). */
+export type LibraryProfile = MediaKind | "animation_movie" | "animation_series";
+
+/** Règle d'un type de contenu. */
+export interface LibraryRule {
+  /** `false` = les fichiers de ce type ne sont pas triés. */
+  enabled: boolean;
+  /** Racine propre à ce type (absolue). Vide = racine globale. */
+  root: string;
+  /** Modèle de dossier relatif à la racine. Jetons : `{title}` `{year}` `{season}` `{season_n}` `{kind}`. */
+  template: string;
+}
+
+/** Saison introuvable avec `{season}` dans le modèle : omettre le dossier · « Saison 1 » · ne pas trier. */
+export type NoSeasonPolicy = "omit" | "season1" | "skip";
+export const NO_SEASON_POLICIES: readonly NoSeasonPolicy[] = ["omit", "season1", "skip"];
+
+/**
+ * Validation avant de déplacer : « before » = tableau « fichier → destination » au lancement du lot (case décochée =
+ * le fichier reste dans le dossier de sortie, pour ce lot) · « after » = tout est encodé, le tableau s'ouvre en fin de
+ * lot et rien ne bouge avant validation · « off » = pas de validation, un récapitulatif des déplacements s'ouvre en fin de lot.
+ */
+export type LibraryReviewMode = "before" | "after" | "off";
+export const LIBRARY_REVIEW_MODES: readonly LibraryReviewMode[] = ["before", "after", "off"];
+
+/** Fichier déjà présent à destination : numéroter · ne pas trier (jamais d'écrasement). */
+export type LibraryExistsPolicy = "number" | "skip";
+export const LIBRARY_EXISTS_POLICIES: readonly LibraryExistsPolicy[] = ["number", "skip"];
+
+/** Réglages globaux du tri (Paramètres › Bibliothèque). Désactivé par défaut. */
+export interface LibrarySortConfig {
+  enabled: boolean;
+  /** Racine de la bibliothèque (chemin absolu). */
+  root: string;
+  movie: LibraryRule;
+  series: LibraryRule;
+  anime: LibraryRule;
+  animation_movie: LibraryRule;
+  animation_series: LibraryRule;
+  no_season: NoSeasonPolicy;
+  if_exists: LibraryExistsPolicy;
+  /** Vérification activée : ne trier que si son rapport est OK (l'avertissement retient le fichier). */
+  only_if_verified: boolean;
+  /** Origine du titre / de l'année du dossier (mêmes valeurs que le nommage). */
+  title_source: TitleSource;
+  /** Réutiliser un dossier de titre déjà présent dont le nom n'en diffère que par casse / accents / ponctuation / année entre parenthèses. */
+  merge_variants: boolean;
+  /** Moment de la validation des déplacements (voir `LibraryReviewMode`). */
+  review: LibraryReviewMode;
+}
+
+/** Surcharge par fichier (onglet Configuration) : règles globales · jamais trié · dossier imposé. */
+export type LibraryFileMode = "auto" | "off" | "custom";
+export const LIBRARY_FILE_MODES: readonly LibraryFileMode[] = ["auto", "off", "custom"];
+
+/** Ce que reçoit Rust pour trier UN fichier. */
+export interface LibrarySortJob {
+  config: LibrarySortConfig;
+  profile: LibraryProfile;
+  title: string;
+  year: string;
+  /** `S02E05`, `S01E01-E02`, `E1180`… ; vide = film. */
+  season_episode: string;
+  file_mode: LibraryFileMode;
+  custom_dir: string;
+}
+
+/**
+ * moved = rangé · kept = volontairement non fait · failed = tenté, impossible (la sortie reste en place) ·
+ * pending = en attente de la validation de fin de lot (rien n'a bougé).
+ */
+export type LibrarySortOutcome = "moved" | "kept" | "failed" | "pending";
+
+export interface LibrarySortResult {
+  outcome: LibrarySortOutcome;
+  /** Dossier de destination (rangé, déjà en place, ou prévu pour « pending »). */
+  dir?: string;
+  /** Chemin final après un déplacement ; absent sinon. */
+  target?: string;
+  message: string;
+}
+
+/** Aperçu d'un rangement (commande `preview_library_path`). */
+export interface LibraryPreview {
+  status: "off" | "ok" | "kept";
+  dir?: string;
+  path?: string;
+  reason?: string;
+}
+
 export interface FileResult {
   job_id: string;
   /** Chemin de la SOURCE (`input_path` côté Rust), pas de la sortie. */
@@ -497,6 +593,8 @@ export interface FileResult {
   size_guard?: SizeGuardHit;
   /** Action sur la source ; absent = aucune action configurée (défaut), vérification désactivée ou fichier non encodé. */
   source_action?: SourceActionResult;
+  /** Rangement du fichier encodé en bibliothèque ; absent = tri désactivé ou fichier non encodé. */
+  library_sort?: LibrarySortResult;
   /** Métrique du score ci-dessous (`"vmaf"` | `"ssim"`) ; absent = calcul non demandé (défaut). */
   quality_metric?: ScoredQualityMetric;
   /** Score obtenu (VMAF 0–100, SSIM 0–1) ; absent = non demandé, non calculable ou en échec. */
@@ -587,6 +685,13 @@ export interface AppFile {
    * Ne change que le dossier : le nom et l'extension de sortie restent ceux du fichier. Persisté avec la session.
    */
   output_dir?: string | null;
+  /**
+   * Tri en bibliothèque propre à ce fichier (onglet « Configuration »). Absent / « auto » = règles globales
+   * (Paramètres › Bibliothèque) ; « off » = jamais trié ; « custom » = rangé dans `library_dir`. Persisté avec la session.
+   */
+  library_mode?: LibraryFileMode | null;
+  /** Dossier imposé quand `library_mode === "custom"` (chemin absolu). */
+  library_dir?: string | null;
   /**
    * Vrai quand `preset_id` a été attribué par les règles automatiques (et non choisi à la main) :
    * il est alors recalculé si le type de contenu du fichier est corrigé. Absent = choix manuel.

@@ -75,6 +75,7 @@ Toute la documentation détaillée est dans [`docs/`](docs/README.md).
 | ----- | ------- |
 | Configurer FFmpeg et les variables d'environnement | [docs/utilisateur/ffmpeg.md](docs/utilisateur/ffmpeg.md) |
 | Découvrir l'interface, les thèmes et les raccourcis | [docs/utilisateur/interface.md](docs/utilisateur/interface.md) |
+| Ranger automatiquement les fichiers encodés en bibliothèque | [docs/utilisateur/bibliotheque.md](docs/utilisateur/bibliotheque.md) |
 | Vérifier les sorties, mesurer la qualité, ranger les sources | [docs/utilisateur/verification.md](docs/utilisateur/verification.md) |
 | Extraire des sous-titres | [docs/utilisateur/extraction.md](docs/utilisateur/extraction.md) |
 | Comprendre le nommage des fichiers de sortie | [docs/utilisateur/nommage.md](docs/utilisateur/nommage.md) |

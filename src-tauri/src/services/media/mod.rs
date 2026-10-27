@@ -243,6 +243,7 @@ pub async fn start_encoding(
                 verify: None,
                 size_guard: None,
                 source_action: None,
+                library_sort: None,
                 quality_metric: None,
                 quality_score: None,
             });
@@ -322,6 +323,7 @@ pub async fn start_encoding(
                 verify: None,
                 size_guard: None,
                 source_action: None,
+                library_sort: None,
                 quality_metric: None,
                 quality_score: None,
             });
@@ -357,6 +359,7 @@ pub async fn start_encoding(
                     verify: None,
                     size_guard: None,
                     source_action: None,
+                library_sort: None,
                     quality_metric: None,
                     quality_score: None,
                 });
@@ -400,6 +403,7 @@ pub async fn start_encoding(
                     verify: None,
                     size_guard: None,
                     source_action: None,
+                library_sort: None,
                     quality_metric: None,
                     quality_score: None,
                 });
@@ -437,6 +441,7 @@ pub async fn start_encoding(
                 verify: None,
                 size_guard: None,
                 source_action: None,
+                library_sort: None,
                 quality_metric: None,
                 quality_score: None,
             });
@@ -462,6 +467,7 @@ pub async fn start_encoding(
                     verify: None,
                     size_guard: None,
                     source_action: None,
+                library_sort: None,
                     quality_metric: None,
                     quality_score: None,
                 });
@@ -920,6 +926,54 @@ pub async fn start_encoding(
             eprintln!("[source-action] {} : {} ({})", job.input_path, r.outcome, r.message);
         }
 
+        // Tri du fichier ENCODÉ dans la bibliothèque (voir `services::library_sort`). Après la
+        // vérification ET l'action sur la source (qui lit encore `job.output_path`). Désactivé par
+        // défaut. Un échec n'affecte jamais l'encodage : la sortie reste où elle a été écrite.
+        let mut final_output_path = job.output_path.clone();
+        let library_sort_result = if ok {
+            use crate::services::library_sort as ls;
+            let output_has_data = std::fs::metadata(&job.output_path)
+                .map(|m| m.is_file() && m.len() > 0)
+                .unwrap_or(false);
+            let plan = ls::plan(
+                &job.library_sort,
+                job.verify_enabled,
+                verify_report.as_ref().map(|r| r.status),
+                output_has_data,
+            );
+            let interrupted = CANCEL.load(Ordering::Acquire) || SKIP.load(Ordering::Acquire);
+            match ls::hold_if_interrupted(plan, interrupted) {
+                ls::Plan::Nothing => None,
+                ls::Plan::Kept(reason) => Some(ls::kept_result(&file_name, &reason)),
+                // Validation « avant de déplacer » : on laisse la sortie en place, le front demandera.
+                ls::Plan::Run(dest) if ls::defers(&job.library_sort) => Some(ls::pending_result(&file_name, &dest)),
+                ls::Plan::Run(dest) => {
+                    let (out, name) = (job.output_path.clone(), file_name.clone());
+                    let if_exists = job.library_sort.config.if_exists.clone();
+                    // Déplacement inter-volumes = copie complète : bloquant, hors runtime async.
+                    let res = tokio::task::spawn_blocking(move || {
+                        ls::run(std::path::Path::new(&out), &dest, &if_exists, &name)
+                    })
+                    .await
+                    .unwrap_or_else(|_| ls::LibrarySortResult {
+                        outcome: "failed".into(),
+                        dir: None,
+                        target: None,
+                        message: format!("{file_name} : rangement interrompu, fichier laissé en place."),
+                    });
+                    if res.outcome == "moved" {
+                        if let Some(t) = &res.target {
+                            final_output_path = t.clone();
+                        }
+                    }
+                    Some(res)
+                }
+            }
+        } else { None };
+        if let Some(r) = &library_sort_result {
+            eprintln!("[library-sort] {} : {} ({})", job.output_path, r.outcome, r.message);
+        }
+
         // Historique par fichier + réglages : base de l'estimation de taille à
         // réglages identiques. Une erreur SQLite ne doit jamais faire échouer l'encodage.
         if ok {
@@ -1044,6 +1098,7 @@ pub async fn start_encoding(
             verify: verify_report.clone(),
             size_guard: size_hit.clone(),
             source_action: source_action_result.clone(),
+            library_sort: library_sort_result.clone(),
             quality_metric: quality_metric_out.clone(),
             quality_score,
         });
@@ -1053,7 +1108,7 @@ pub async fn start_encoding(
             "index":       idx,
             "path":        job.input_path,                
             // Sortie réelle (déjà renumérotée si la sortie existait) : « Ouvrir la destination » de l'inspecteur.
-            "output_path": job.output_path,
+            "output_path": final_output_path,
             "name":        filename_of(&job.input_path),
             "status":      if ok      { "ok" }
                            else if skipped { "skipped" }
@@ -1064,6 +1119,7 @@ pub async fn start_encoding(
             "verify":      verify_report,
             "size_guard":  size_hit,
             "source_action": source_action_result,
+            "library_sort":  library_sort_result,
             "quality_metric": quality_metric_out,
             "quality_score":  quality_score,
             "error_msg":   if ok || cancelled || skipped { serde_json::Value::Null }

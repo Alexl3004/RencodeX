@@ -2,16 +2,65 @@
   "job_id": "job-contract-1",
   "input_path": "D:\\in\\Film (2020).mkv",
   "output_path": "D:\\out\\Film (2020).mkv",
-  "audio_langs": ["jpn", "fre"],
-  "sub_langs": ["fre", "eng"],
+  "audio_langs": [
+    "jpn",
+    "fre"
+  ],
+  "sub_langs": [
+    "fre",
+    "eng"
+  ],
   "audio_overrides": {},
   "sub_overrides": {},
   "streams": [
-    { "index": 0, "codec_type": "video",    "codec_name": "hevc",   "language": "und", "width": 3840, "height": 2160, "title": "" },
-    { "index": 1, "codec_type": "audio",    "codec_name": "eac3",   "language": "jpn", "width": null, "height": null, "title": "Japonais", "channels": 2 },
-    { "index": 2, "codec_type": "audio",    "codec_name": "ac3",    "language": "fre", "width": null, "height": null, "title": "Français (VFF)", "region": "FR", "channels": 6 },
-    { "index": 3, "codec_type": "subtitle", "codec_name": "subrip", "language": "fre", "width": null, "height": null, "title": "Forced" },
-    { "index": 4, "codec_type": "subtitle", "codec_name": "ass",    "language": "eng", "width": null, "height": null, "title": "" }
+    {
+      "index": 0,
+      "codec_type": "video",
+      "codec_name": "hevc",
+      "language": "und",
+      "width": 3840,
+      "height": 2160,
+      "title": ""
+    },
+    {
+      "index": 1,
+      "codec_type": "audio",
+      "codec_name": "eac3",
+      "language": "jpn",
+      "width": null,
+      "height": null,
+      "title": "Japonais",
+      "channels": 2
+    },
+    {
+      "index": 2,
+      "codec_type": "audio",
+      "codec_name": "ac3",
+      "language": "fre",
+      "width": null,
+      "height": null,
+      "title": "Français (VFF)",
+      "region": "FR",
+      "channels": 6
+    },
+    {
+      "index": 3,
+      "codec_type": "subtitle",
+      "codec_name": "subrip",
+      "language": "fre",
+      "width": null,
+      "height": null,
+      "title": "Forced"
+    },
+    {
+      "index": 4,
+      "codec_type": "subtitle",
+      "codec_name": "ass",
+      "language": "eng",
+      "width": null,
+      "height": null,
+      "title": ""
+    }
   ],
   "duration_secs": 7200.5,
   "fps": 23.976,
@@ -20,12 +69,24 @@
   "video_mode": "encode",
   "video_codec": "hevc",
   "stream_audio_rules": {
-    "1": { "action": "copy",     "targetCodec": "aac" },
-    "2": { "action": "reencode", "targetCodec": "opus" }
+    "1": {
+      "action": "copy",
+      "targetCodec": "aac"
+    },
+    "2": {
+      "action": "reencode",
+      "targetCodec": "opus"
+    }
   },
   "stream_subtitle_rules": {
-    "3": { "action": "copy",    "targetCodec": "srt" },
-    "4": { "action": "convert", "targetCodec": "srt" }
+    "3": {
+      "action": "copy",
+      "targetCodec": "srt"
+    },
+    "4": {
+      "action": "convert",
+      "targetCodec": "srt"
+    }
   },
   "audio_bitrate": 160,
   "spatial_aq": true,
@@ -39,16 +100,45 @@
   "hdr_tag": "HDR10",
   "preserve_dv": true,
   "external_subs": [
-    { "path": "D:\\in\\Film.eng.ass", "language": "eng", "title": "English", "codec": "ass", "offset_ms": 1500 },
-    { "path": "D:\\in\\Film.ger.srt", "language": "ger", "title": "",        "codec": "subrip", "offset_ms": -250 }
+    {
+      "path": "D:\\in\\Film.eng.ass",
+      "language": "eng",
+      "title": "English",
+      "codec": "ass",
+      "offset_ms": 1500
+    },
+    {
+      "path": "D:\\in\\Film.ger.srt",
+      "language": "ger",
+      "title": "",
+      "codec": "subrip",
+      "offset_ms": -250
+    }
   ],
   "default_sub_lang": "fre",
   "media_kind": "movie",
   "default_audio": {
     "enabled": true,
     "rules": [
-      { "id": "movie-eng", "enabled": true, "when": { "kind": "movie" }, "pick": { "lang": "eng" } },
-      { "id": "any-fre",   "enabled": true, "when": {},                  "pick": { "lang": "fre", "region": "FR" } }
+      {
+        "id": "movie-eng",
+        "enabled": true,
+        "when": {
+          "kind": "movie"
+        },
+        "pick": {
+          "lang": "eng"
+        }
+      },
+      {
+        "id": "any-fre",
+        "enabled": true,
+        "when": {},
+        "pick": {
+          "lang": "fre",
+          "region": "FR"
+        }
+      }
     ],
     "ifNone": "first"
   },
@@ -74,5 +164,48 @@
   "quality_metric": "vmaf",
   "quality_threshold": 94,
   "quality_threshold_mode": "warn",
-  "audio_check_enabled": true
+  "audio_check_enabled": true,
+  "library_sort": {
+    "config": {
+      "enabled": true,
+      "root": "D:\\Bibliotheque",
+      "movie": {
+        "enabled": true,
+        "root": "",
+        "template": "Films/{title} ({year})"
+      },
+      "series": {
+        "enabled": true,
+        "root": "",
+        "template": "Séries/{title}/Saison {season}"
+      },
+      "anime": {
+        "enabled": true,
+        "root": "E:\\Animes",
+        "template": "Animés/{title}/Saison {season}"
+      },
+      "animation_movie": {
+        "enabled": true,
+        "root": "",
+        "template": "Films d'animation/{title} ({year})"
+      },
+      "animation_series": {
+        "enabled": true,
+        "root": "",
+        "template": "Séries d'animation/{title}/Saison {season}"
+      },
+      "no_season": "season1",
+      "if_exists": "skip",
+      "only_if_verified": false,
+      "title_source": "tmdb_exact",
+      "merge_variants": false,
+      "review": "off"
+    },
+    "profile": "series",
+    "title": "Dark",
+    "year": "2017",
+    "season_episode": "S02E05",
+    "file_mode": "custom",
+    "custom_dir": "D:\\Perso"
+  }
 }

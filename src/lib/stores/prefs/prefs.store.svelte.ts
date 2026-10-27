@@ -156,6 +156,7 @@ function createPrefsStore() {
     get sizeGuardMode() { return s.sizeGuardMode; },
     get sourceAction() { return s.sourceAction; },
     get sourceMoveDir() { return s.sourceMoveDir; },
+    get librarySort() { return s.librarySort; },
     get qualityMetric() { return s.qualityMetric; },
     get qualityThresholdMode() { return s.qualityThresholdMode; },
     get qualityThreshold() { return s.qualityThreshold; },
