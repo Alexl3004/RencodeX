@@ -5,7 +5,9 @@ import { filesStore, type SimilarOptions } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
-import type { AppFile, EncodePreset, NamingOptions, MediaKind } from "./types";
+import { tmdbNamingOf } from "./tmdbNaming";
+import type { AppFile, EncodePreset, NamingOptions, MediaKind, RemoteMediaType } from "./types";
+import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
@@ -196,6 +198,8 @@ function createEncoder() {
       videoMode:       fileVideoMode,
       videoCodec:      fileSettings.videoCodec,
       episodeFormat:   prefs.episodeFormat,
+      tmdb:            tmdbNamingOf(file.remote_kind, file.remote_state, prefs.titleSource),
+      tmdbIdInName:    prefs.tmdbIdInName,
     } satisfies NamingOptions, {
       enabled:   prefs.useTemplate,
       templates: prefs.namingTemplates,
@@ -257,6 +261,14 @@ function createEncoder() {
   }
   function setSourceCase(v: import("./types").SourceCase) {
     prefs.setSourceCase(v);
+    filesStore.refreshOutputNames();
+  }
+  function setTitleSource(v: import("./types").TitleSource) {
+    prefs.setTitleSource(v);
+    filesStore.refreshOutputNames();
+  }
+  function setTmdbIdInName(v: boolean) {
+    prefs.setTmdbIdInName(v);
     filesStore.refreshOutputNames();
   }
   function setYearFormat(v: import("./types").YearFormat) {
@@ -521,6 +533,9 @@ function createEncoder() {
     setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
     // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
     refreshKinds:              (paths: string[], opts?: { force?: boolean }) => filesStore.refreshKinds(paths, opts),
+    // Détection distante : identification manuelle par identifiant TMDB (série / film)
+    previewTmdbId:             (tmdbId: number, mediaType: RemoteMediaType) => filesStore.previewTmdbId(tmdbId, mediaType),
+    applyTmdbIdentification:   (paths: string[], preview: TmdbPreview) => filesStore.applyTmdbIdentification(paths, preview),
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
     isKindPending:             (path: string) => filesStore.isKindPending(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
@@ -592,6 +607,8 @@ function createEncoder() {
     get disabledTags()         { return prefs.disabledTags; },
     get resolutionCase()       { return prefs.resolutionCase; },
     get titleCase()            { return prefs.titleCase; },
+    get titleSource()          { return prefs.titleSource; },
+    get tmdbIdInName()         { return prefs.tmdbIdInName; },
     get codecFormat()          { return prefs.codecFormat; },
     get sourceCase()           { return prefs.sourceCase; },
     get yearFormat()           { return prefs.yearFormat; },
@@ -714,6 +731,8 @@ function createEncoder() {
     resetTagOrder,
     setResolutionCase,
     setTitleCase,
+    setTitleSource,
+    setTmdbIdInName,
     setCodecFormat,
     setSourceCase,
     setYearFormat,

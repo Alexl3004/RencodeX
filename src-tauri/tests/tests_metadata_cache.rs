@@ -112,6 +112,7 @@ fn candidate(id: u64, title: &str) -> Candidate {
         lang: Some("ja".into()),
         countries: vec!["JP".into()],
         popularity: 1.0,
+        aliases: vec![],
     }
 }
 

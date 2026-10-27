@@ -1,4 +1,4 @@
-//! Client TMDB : `/search/multi`, `/search/movie`, `/search/tv`, `/authentication`.
+//! Client TMDB : `/search/multi`, `/search/movie`, `/search/tv`, `/movie/{id}`, `/tv/{id}`, `/authentication`.
 //!
 //! ⚠ Champs lus (recoupés dans des clients tiers, pas dans la doc officielle) :
 //!   film : `title`, `original_title`, `release_date`, `genre_ids`, `original_language`, `popularity`
@@ -35,6 +35,10 @@ pub struct Candidate {
     pub lang: Option<String>,
     pub countries: Vec<String>,
     pub popularity: f32,
+    /// Alternative titles (TMDB `/alternative_titles`), fetched only when the translated and the
+    /// original titles do not match. Absent in rows cached before schema 2.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
 }
 
 impl Candidate {
@@ -51,6 +55,8 @@ impl Candidate {
 pub enum TmdbError {
     /// 401 : clé refusée. Définitif pour le lot.
     InvalidKey,
+    /// 404 : l'identifiant n'existe pas pour ce type d'œuvre (lecture d'une fiche par identifiant).
+    NotFound,
     /// 429 persistant après les essais.
     RateLimited,
     Timeout,
@@ -63,6 +69,7 @@ impl std::fmt::Display for TmdbError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidKey => write!(f, "Clé API TMDB refusée (401)."),
+            Self::NotFound => write!(f, "Identifiant introuvable sur TMDB (404)."),
             Self::RateLimited => write!(f, "Trop de requêtes vers TMDB (429), réessayez plus tard."),
             Self::Timeout => write!(f, "TMDB n'a pas répondu à temps."),
             Self::Network(e) => write!(f, "TMDB injoignable : {e}"),
@@ -75,7 +82,7 @@ impl std::fmt::Display for TmdbError {
 impl TmdbError {
     /// Erreur qui rend inutile toute requête suivante du lot (on bascule en `unreachable`).
     pub fn is_fatal_for_batch(&self) -> bool {
-        !matches!(self, Self::Malformed(_))
+        !matches!(self, Self::Malformed(_) | Self::NotFound)
     }
 }
 
@@ -130,7 +137,30 @@ fn parse_item(item: &Value, forced: Option<RemoteMediaType>) -> Option<Candidate
         lang: str_field(item, "original_language").filter(|s| !s.is_empty()),
         countries,
         popularity: item.get("popularity").and_then(Value::as_f64).unwrap_or(0.0) as f32,
+        aliases: Vec::new(),
     })
+}
+
+/// Parses `/{movie|tv}/{id}/alternative_titles`. Movies answer `{"titles": [...]}`, series
+/// `{"results": [...]}`; each entry has a `title`. Unusable entries are skipped, duplicates dropped.
+pub fn parse_alternative_titles(body: &str, mt: RemoteMediaType) -> Result<Vec<String>, TmdbError> {
+    let v: Value = serde_json::from_str(body).map_err(|e| TmdbError::Malformed(e.to_string()))?;
+    let key = match mt {
+        RemoteMediaType::Movie => "titles",
+        RemoteMediaType::Tv => "results",
+    };
+    let list = v
+        .get(key)
+        .and_then(Value::as_array)
+        .ok_or_else(|| TmdbError::Malformed(format!("champ `{key}` absent")))?;
+    let mut out: Vec<String> = Vec::new();
+    for t in list.iter().filter_map(|i| str_field(i, "title")) {
+        let t = t.trim().to_string();
+        if !t.is_empty() && !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    Ok(out)
 }
 
 /// Parse une réponse de recherche. `forced` = type imposé par l'endpoint (`/search/movie|tv`).
@@ -142,6 +172,46 @@ pub fn parse_search(body: &str, forced: Option<RemoteMediaType>) -> Result<Vec<C
         .and_then(Value::as_array)
         .ok_or_else(|| TmdbError::Malformed("champ `results` absent".into()))?;
     Ok(results.iter().filter_map(|i| parse_item(i, forced)).collect())
+}
+
+/// Fiche complète d'une œuvre (`/movie/{id}` ou `/tv/{id}`) : le candidat utilisé par le rapprochement, plus ce qu'il
+/// faut pour la reconnaître d'un coup d'œil (résumé, affiche, saisons / épisodes pour une série).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TmdbDetails {
+    pub candidate: Candidate,
+    pub overview: String,
+    /// Chemin relatif de l'affiche (« /abc.jpg »), tel que renvoyé par TMDB.
+    pub poster_path: Option<String>,
+    pub seasons: Option<u32>,
+    pub episodes: Option<u32>,
+}
+
+/// Parse une fiche `/movie/{id}` ou `/tv/{id}` (type imposé par l'endpoint). Différences avec une recherche :
+/// `genres` est une liste d'objets `{id, name}` (pas `genre_ids`), et les films n'ont que `production_countries`
+/// (`iso_3166_1`) au lieu d'`origin_country`. Corps non JSON ou sans identifiant / titre → `Malformed`.
+pub fn parse_details(body: &str, mt: RemoteMediaType) -> Result<TmdbDetails, TmdbError> {
+    let v: Value = serde_json::from_str(body).map_err(|e| TmdbError::Malformed(e.to_string()))?;
+    let mut c = parse_item(&v, Some(mt)).ok_or_else(|| TmdbError::Malformed("fiche sans identifiant ni titre".into()))?;
+    c.genres = v
+        .get("genres")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|g| g.get("id").and_then(Value::as_u64).map(|n| n as u32)).collect())
+        .unwrap_or_default();
+    if c.countries.is_empty() {
+        c.countries = v
+            .get("production_countries")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|p| str_field(p, "iso_3166_1")).collect())
+            .unwrap_or_default();
+    }
+    let count = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| n as u32).filter(|n| *n > 0);
+    Ok(TmdbDetails {
+        candidate: c,
+        overview: str_field(&v, "overview").map(|s| s.trim().to_string()).unwrap_or_default(),
+        poster_path: str_field(&v, "poster_path").filter(|s| !s.is_empty()),
+        seasons: if mt == RemoteMediaType::Tv { count("number_of_seasons") } else { None },
+        episodes: if mt == RemoteMediaType::Tv { count("number_of_episodes") } else { None },
+    })
 }
 
 // ── Client ──────────────────────────────────────────────────────────────────
@@ -249,6 +319,7 @@ impl TmdbClient {
                             });
                         }
                         401 => return Err(TmdbError::InvalidKey),
+                        404 => return Err(TmdbError::NotFound),
                         429 => {
                             last = TmdbError::RateLimited;
                             if let Some(s) = resp
@@ -284,6 +355,26 @@ impl TmdbClient {
             .get(path, &[("query", query), ("language", "fr-FR"), ("include_adult", "false")])
             .await?;
         parse_search(&body, kind)
+    }
+
+    /// Fiche d'une œuvre par identifiant TMDB (`/movie/{id}` ou `/tv/{id}`). 404 → `TmdbError::NotFound`.
+    pub async fn details(&self, mt: RemoteMediaType, id: u64) -> Result<TmdbDetails, TmdbError> {
+        let path = match mt {
+            RemoteMediaType::Movie => format!("/movie/{id}"),
+            RemoteMediaType::Tv => format!("/tv/{id}"),
+        };
+        let body = self.get(&path, &[("language", "fr-FR")]).await?;
+        parse_details(&body, mt)
+    }
+
+    /// Alternative titles of one work (other languages, romanisations, English release names).
+    pub async fn alternative_titles(&self, mt: RemoteMediaType, id: u64) -> Result<Vec<String>, TmdbError> {
+        let path = match mt {
+            RemoteMediaType::Movie => format!("/movie/{id}/alternative_titles"),
+            RemoteMediaType::Tv => format!("/tv/{id}/alternative_titles"),
+        };
+        let body = self.get(&path, &[]).await?;
+        parse_alternative_titles(&body, mt)
     }
 
     /// Appel léger qui valide la clé (`/authentication`).

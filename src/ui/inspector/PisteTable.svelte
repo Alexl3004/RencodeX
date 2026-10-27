@@ -335,11 +335,11 @@
     min-width: 0;
   }
   .head {
-    height: 24px;
+    height: 26px;
     color: var(--color-subtext);
     font-weight: 500;
-    background: var(--color-panel);
-    box-shadow: inset 0 -1px 0 var(--color-border2, var(--color-border));
+    background: var(--color-content);  /* sous-niveau : le bandeau plein est réservé aux onglets, pour ne pas empiler deux aplats */
+    box-shadow: var(--sh-head);
     position: sticky;
     top: 0;
     z-index: 1;
@@ -347,14 +347,15 @@
   .head > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .body {
     min-height: 26px;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 45%, transparent);
+    border-bottom: 1px solid var(--row-line);
     outline: none; /* ligne focalisable (role=row) : son focus est l'inset 1 px de .row--pick:focus-visible */
   }
   .row--pick { cursor: default; }
-  .row--pick:hover { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+  .row--pick:hover { background: var(--row-hover); }
   .row--selected,
-  .row--selected:hover { background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
-  .row--pick:focus-visible { box-shadow: inset 0 0 0 1px var(--color-accent); }
+  .row--selected:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
+  .row--pick:focus-visible,
+  .row--selected:focus-visible { box-shadow: var(--sh-row-ring); }
   .row--excluded .txt,
   .row--excluded .c-id { opacity: 0.55; }
 

@@ -24,6 +24,8 @@
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
   import PistesHeader from "./PistesHeader.svelte";
+  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { langName, sortedLangs } from "#lib/stores/naming";
@@ -39,7 +41,7 @@
   import { planSetLang, setIncludedEdits, setTitleEdits } from "#lib/inspector/tracksEdits";
   import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
 
-  // `ghost` : aucune cible → PistesHeader + PisteTable vides (en-tête de colonnes seul), rien d'actif.
+  // `ghost` : aucune cible → même structure que le mono (verdict, PistesHeader, PisteTable vide), valeurs « — », rien d'actif.
   let { ghost = false }: { ghost?: boolean } = $props();
 
   // ── Cible ──
@@ -82,6 +84,16 @@
   const ctx = $derived(file ? buildTrackContext(file, envOf(file)) : null);
   const views = $derived(ctx ? derivePistesViews(ctx) : null);
   const agg = $derived(views ? aggregateTracks(views.after) : null);
+
+  const monoVerdict = $derived.by<VerdictItem[]>(() => {
+    if (!agg || !views) return [];
+    const w = trackWarningCount(views.model);
+    return [
+      { label: "Audio", value: String(agg.byType.audio), tone: agg.byType.audio === 0 ? "muted" : "default" },
+      { label: "Sous-titres", value: String(agg.byType.subtitle), tone: agg.byType.subtitle === 0 ? "muted" : "default" },
+      { label: "Avertissements", value: w > 0 ? String(w) : "Aucun", tone: w > 0 ? "warn" : "muted" },
+    ];
+  });
 
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
@@ -248,10 +260,16 @@
   </div>
 {:else if ghost}
   <div class="flex flex-col">
+    <VerdictStrip items={[
+      { label: "Audio", value: "—", tone: "muted" },
+      { label: "Sous-titres", value: "—", tone: "muted" },
+      { label: "Avertissements", value: "—", tone: "muted" },
+    ]} />
     <PistesHeader
       {mode}
       onModeChange={() => {}}
       showExpand={false}
+      showSummary={false}
       trackCount={0}
       langCount={0}
       warningCount={0}
@@ -275,10 +293,12 @@
       </div>
     {:else}
       <div class="flex flex-col">
+        <VerdictStrip items={monoVerdict} />
         <PistesHeader
           {mode}
           onModeChange={(m) => (mode = m)}
           showExpand={false}
+          showSummary={false}
           trackCount={agg.count}
           langCount={agg.languages.length}
           warningCount={trackWarningCount(views.model)}
@@ -319,14 +339,16 @@
             label="Pistes de {file.filename}"
           />
           {#if selectedTrack}
-            <PisteProps
-              track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
-              {mode}
-              editable={!readonly}
-              onLangChange={(lang) => changeLang(selectedTrack, lang)}
-              onNameChange={(name) => changeName(selectedTrack, name)}
-              onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
-            />
+            <DetailsFold title={`Propriétés de la piste #${selectedTrack.index}`}>
+              <PisteProps
+                track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
+                {mode}
+                editable={!readonly}
+                onLangChange={(lang) => changeLang(selectedTrack, lang)}
+                onNameChange={(name) => changeName(selectedTrack, name)}
+                onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
+              />
+            </DetailsFold>
           {/if}
         {/key}
       </div>

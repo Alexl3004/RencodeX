@@ -9,7 +9,7 @@ use rencodex::services::metadata::cache::{self, CacheRead};
 use rencodex::services::metadata::engine::{Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
 use rencodex::services::metadata::matching::{match_candidates, token_similarity};
 use rencodex::services::metadata::normalize::{cache_key, normalize_title};
-use rencodex::services::metadata::tmdb::{parse_search, Candidate, TmdbClient, TmdbConfig, TmdbError};
+use rencodex::services::metadata::tmdb::{parse_alternative_titles, parse_details, parse_search, Candidate, TmdbClient, TmdbConfig, TmdbError};
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -44,6 +44,7 @@ fn cand(id: u64, mt: RemoteMediaType, title: &str, orig: &str, year: Option<u16>
         lang: Some(lang.into()),
         countries: countries.iter().map(|s| s.to_string()).collect(),
         popularity: pop,
+        aliases: vec![],
     }
 }
 
@@ -641,7 +642,7 @@ async fn n_files_with_the_same_titles_make_one_request_per_title_then_100_percen
 }
 
 #[tokio::test]
-async fn disabled_detection_emits_disabled_and_never_touches_the_network_or_cache() {
+async fn disabled_detection_with_empty_cache_emits_disabled_and_writes_nothing() {
     let db = memory_db().await;
     let eng = Engine::new(db.clone(), None, 90, 7, health());
     let run = run_with(&eng, vec![q("a", "Chihiro", None), q("b", "Chihiro", None)], Duration::from_secs(5), false).await;
@@ -946,4 +947,206 @@ fn forced_refresh_needs_a_key_but_not_the_switch() {
     assert!(refresh_allowed(false, true, true));
     assert!(!refresh_allowed(false, false, true));
     assert!(!refresh_allowed(false, false, false));
+}
+
+
+// ── Apostrophes et titres alternatifs (« So Whats Wrong with Getting Reborn as a Goblin ») ─────────
+
+const GOBLIN_FILE_TITLE: &str = "So Whats Wrong with Getting Reborn as a Goblin";
+const GOBLIN_ALIAS: &str = "So What's Wrong with Getting Reborn as a Goblin?";
+
+#[test]
+fn normalize_glues_english_contractions_but_keeps_french_elisions() {
+    assert_eq!(normalize_title("So What's Wrong"), normalize_title("So Whats Wrong"));
+    assert_eq!(normalize_title("What\u{2019}s Up"), "whats up");
+    assert_eq!(normalize_title("Don't Look Up"), normalize_title("Dont Look Up"));
+    assert_eq!(normalize_title("We're the Millers"), "were the millers");
+    assert_eq!(normalize_title("L'Âge de glace"), "age de glace");
+    assert_eq!(normalize_title("Qu'est-ce qu'on a fait"), "qu est ce qu on a fait");
+}
+
+#[test]
+fn parse_alternative_titles_reads_tv_results_and_movie_titles() {
+    let tv = json!({"id":1,"results":[{"iso_3166_1":"US","title":" Reborn Goblin ","type":""},{"title":"Reborn Goblin"},{"title":""},{"iso_3166_1":"JP"}]}).to_string();
+    assert_eq!(parse_alternative_titles(&tv, RemoteMediaType::Tv).unwrap(), vec!["Reborn Goblin".to_string()]);
+    let movie = json!({"id":2,"titles":[{"title":"Spirited Away"},{"title":"Sen to Chihiro"}]}).to_string();
+    assert_eq!(parse_alternative_titles(&movie, RemoteMediaType::Movie).unwrap().len(), 2);
+    // Mauvaise clé pour le type : malformé, pas de panique.
+    assert!(matches!(parse_alternative_titles(&movie, RemoteMediaType::Tv), Err(TmdbError::Malformed(_))));
+    assert!(matches!(parse_alternative_titles("<html>", RemoteMediaType::Tv), Err(TmdbError::Malformed(_))));
+}
+
+fn goblin_candidate(aliases: &[&str]) -> Candidate {
+    let mut c = cand(316694, RemoteMediaType::Tv, "Reborn Goblin", "転生ゴブリンだけど質問ある？", Some(2026), &[16, 10759], "ja", &["JP"], 40.0);
+    c.aliases = aliases.iter().map(|a| a.to_string()).collect();
+    c
+}
+
+#[test]
+fn matching_sees_alternative_titles() {
+    // Sans alias : le titre anglais complet ne ressemble à rien.
+    let none = match_candidates(GOBLIN_FILE_TITLE, Some(2026), &[goblin_candidate(&[])]);
+    assert_eq!(none.confidence, RemoteConfidence::NoMatch);
+    // Avec l'alias (apostrophe et « ? » compris) : correspondance exacte.
+    let m = match_candidates(GOBLIN_FILE_TITLE, Some(2026), &[goblin_candidate(&[GOBLIN_ALIAS])]);
+    assert_eq!(m.confidence, RemoteConfidence::Exact, "{}", m.reason);
+    assert_eq!(m.best.unwrap().id, 316694);
+    // Écart d'une année (sorties locales) : toujours reconnu, jamais « exact » à tort.
+    let m = match_candidates(GOBLIN_FILE_TITLE, Some(2030), &[goblin_candidate(&[GOBLIN_ALIAS])]);
+    assert_eq!(m.confidence, RemoteConfidence::Close);
+}
+
+#[tokio::test]
+async fn engine_fetches_alternative_titles_when_nothing_matches_then_caches_them() {
+    let db = memory_db().await;
+    let fake = serve(|_, req| {
+        if req.starts_with("/tv/316694/alternative_titles") {
+            ok(json!({"id":316694,"results":[{"iso_3166_1":"US","title":GOBLIN_ALIAS,"type":""}]}))
+        } else if req.starts_with("/tv/") || req.starts_with("/movie/") {
+            ok(json!({"results":[]}))
+        } else {
+            ok(json!({"results":[{"media_type":"tv","id":316694,"name":"Reborn Goblin","original_name":"転生ゴブリンだけど質問ある？",
+                "first_air_date":"2026-10-05","genre_ids":[16,10759],"original_language":"ja","origin_country":["JP"],"popularity":40.0}]}))
+        }
+    })
+    .await;
+    let eng = engine_for(&db, &fake.base, health());
+    let run = run_with(&eng, vec![q("C:\\v\\goblin.mkv", GOBLIN_FILE_TITLE, Some(2026))], Duration::from_secs(30), false).await;
+    let r = run.of("C:\\v\\goblin.mkv").lookup.remote.clone().expect("verdict");
+    assert_eq!(r.confidence, RemoteConfidence::Exact);
+    assert_eq!((r.provider_id, r.title.as_str(), r.is_animation), (Some(316694), "Reborn Goblin", true));
+    assert_eq!(fake.count(), 2, "1 recherche + 1 requête de titres alternatifs");
+    assert_eq!(eng.network_requests(), 1, "les titres alternatifs ne comptent pas comme recherche");
+
+    // Second passage : tout vient du cache (alias compris), aucune requête.
+    let eng2 = engine_for(&db, &fake.base, health());
+    let run2 = run_with(&eng2, vec![q("C:\\v\\goblin.mkv", GOBLIN_FILE_TITLE, Some(2026))], Duration::from_secs(30), false).await;
+    assert_eq!(fake.count(), 2);
+    let r2 = run2.of("C:\\v\\goblin.mkv").lookup.remote.clone().unwrap();
+    assert!(r2.from_cache && r2.confidence == RemoteConfidence::Exact);
+}
+
+#[tokio::test]
+async fn alternative_titles_failure_never_marks_the_base_unreachable() {
+    let db = memory_db().await;
+    let fake = serve(|_, req| {
+        if req.starts_with("/tv/") {
+            Resp { status: 404, headers: vec![], body: "{}".into(), delay_ms: 0 }
+        } else {
+            ok(json!({"results":[{"media_type":"tv","id":9,"name":"Autre Chose","original_name":"Other","first_air_date":"2020-01-01","genre_ids":[18],"original_language":"en","popularity":1.0}]}))
+        }
+    })
+    .await;
+    let h = health();
+    let eng = engine_for(&db, &fake.base, h.clone());
+    let run = run_with(&eng, vec![q("C:\\v\\x.mkv", "Titre Sans Rapport", None)], Duration::from_secs(30), false).await;
+    let ev = run.of("C:\\v\\x.mkv");
+    assert_eq!(ev.lookup.state, LookupState::Resolved);
+    assert_eq!(ev.lookup.remote.as_ref().unwrap().confidence, RemoteConfidence::NoMatch);
+    assert!(!h.is_down(), "un 404 sur /alternative_titles ne coupe pas la détection");
+}
+
+
+// ── Identification par identifiant TMDB ─────────────────────────────────────
+
+#[test]
+fn parse_details_reads_a_series_sheet() {
+    let body = json!({"id":1429,"name":"L'Attaque des Titans","original_name":"進撃の巨人","first_air_date":"2013-04-07",
+        "genres":[{"id":16,"name":"Animation"},{"id":10759,"name":"Action"}],"original_language":"ja","origin_country":["JP"],"popularity":300.0,
+        "overview":" Un monde de murs. ","poster_path":"/aot.jpg","number_of_seasons":4,"number_of_episodes":94})
+    .to_string();
+    let d = parse_details(&body, RemoteMediaType::Tv).unwrap();
+    let c = d.candidate;
+    assert_eq!((c.id, c.mt, c.year), (1429, RemoteMediaType::Tv, Some(2013)));
+    assert!(c.is_animation() && c.is_japanese());
+    assert_eq!(c.countries, vec!["JP".to_string()]);
+    assert_eq!((d.overview.as_str(), d.poster_path.as_deref(), d.seasons, d.episodes), ("Un monde de murs.", Some("/aot.jpg"), Some(4), Some(94)));
+}
+
+#[test]
+fn parse_details_falls_back_to_production_countries_for_movies() {
+    let body = json!({"id":129,"title":"Le Voyage de Chihiro","original_title":"千と千尋の神隠し","release_date":"2001-07-20",
+        "genres":[{"id":16,"name":"Animation"}],"original_language":"ja","production_countries":[{"iso_3166_1":"JP","name":"Japan"}]})
+    .to_string();
+    let d = parse_details(&body, RemoteMediaType::Movie).unwrap();
+    let c = d.candidate;
+    assert_eq!((c.id, c.mt, c.year), (129, RemoteMediaType::Movie, Some(2001)));
+    assert_eq!(c.countries, vec!["JP".to_string()]);
+    assert_eq!((d.poster_path, d.seasons, d.episodes), (None, None, None), "pas d'affiche ni de saisons pour ce film");
+}
+
+#[test]
+fn parse_details_rejects_unusable_bodies() {
+    assert!(matches!(parse_details("<html/>", RemoteMediaType::Tv), Err(TmdbError::Malformed(_))));
+    assert!(matches!(parse_details("{\"success\":false}", RemoteMediaType::Tv), Err(TmdbError::Malformed(_))));
+}
+
+#[tokio::test]
+async fn client_details_maps_404_to_not_found_without_retrying() {
+    let fake = serve(|_, _| Resp { status: 404, headers: vec![], body: "{\"status_code\":34}".into(), delay_ms: 0 }).await;
+    let client = TmdbClient::new("k", fast_cfg(&fake.base)).unwrap();
+    assert_eq!(client.details(RemoteMediaType::Tv, 999_999_999).await.unwrap_err(), TmdbError::NotFound);
+    assert_eq!(fake.count(), 1);
+}
+
+#[tokio::test]
+async fn client_details_hits_the_endpoint_of_the_requested_type() {
+    let fake = serve(|_, _| ok(json!({"id":1429,"name":"Shingeki no Kyojin","original_name":"Shingeki no Kyojin","first_air_date":"2013-04-07","genres":[{"id":16}]}))).await;
+    let client = TmdbClient::new("k", fast_cfg(&fake.base)).unwrap();
+    let c = client.details(RemoteMediaType::Tv, 1429).await.unwrap().candidate;
+    assert_eq!((c.id, c.mt), (1429, RemoteMediaType::Tv));
+}
+
+#[test]
+fn identify_request_needs_a_valid_id_and_a_key() {
+    use rencodex::commands::metadata_lookup::{not_found_message, validate_identify_request};
+    assert!(validate_identify_request(1429, true).is_ok());
+    assert!(validate_identify_request(0, true).unwrap_err().contains("invalide"));
+    assert!(validate_identify_request(1429, false).unwrap_err().contains("clé API"));
+    assert!(not_found_message(RemoteMediaType::Tv, 7).contains("série"));
+    assert!(not_found_message(RemoteMediaType::Movie, 7).contains("film"));
+}
+
+#[test]
+fn exact_result_describes_the_chosen_work_without_cache() {
+    use rencodex::services::metadata::engine::exact_result_for;
+    let r = exact_result_for(&cand(1429, RemoteMediaType::Tv, "L'Attaque des Titans", "進撃の巨人", Some(2013), &[16], "ja", &["JP"], 1.0));
+    assert_eq!((r.provider_id, r.media_type, r.year), (Some(1429), Some(RemoteMediaType::Tv), Some(2013)));
+    assert_eq!(r.confidence, RemoteConfidence::Exact);
+    assert!(r.is_animation && !r.from_cache && !r.stale && r.fetched_at.is_some());
+}
+
+#[test]
+fn poster_url_only_accepts_safe_relative_paths() {
+    use rencodex::commands::metadata_lookup::poster_url;
+    assert_eq!(poster_url("/aot-1_2.jpg").as_deref(), Some("https://image.tmdb.org/t/p/w185/aot-1_2.jpg"));
+    for bad in ["", "/", "aot.jpg", "//evil.com/x.jpg", "/../x.jpg", "/a b.jpg", "/a?x=1", "https://evil.com/x.jpg"] {
+        assert_eq!(poster_url(bad), None, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn disabled_detection_still_serves_titles_already_in_the_cache() {
+    let db = memory_db().await;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let key = cache_key("tmdb", None, &normalize_title("Chihiro"), None);
+    put(&db, &key, &sample(), now).await;
+
+    let eng = Engine::new(db.clone(), None, 90, 7, health());
+    let run = run_with(&eng, vec![q("a", "Chihiro", None), q("b", "Autre titre", None)], Duration::from_secs(5), false).await;
+
+    let a = run.of("a");
+    assert_eq!(a.lookup.state, LookupState::Resolved, "titre en cache : reconnu sans réseau");
+    assert!(a.lookup.remote.as_ref().unwrap().from_cache);
+    assert_eq!(run.of("b").lookup.state, LookupState::Disabled, "titre inconnu : toujours désactivé");
+    assert_eq!(eng.network_requests(), 0);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 1, "rien n'est écrit");
+}
+
+#[test]
+fn lookup_allowed_needs_active_detection_or_the_cache_option() {
+    use rencodex::commands::metadata_lookup::lookup_allowed;
+    assert!(lookup_allowed(true, false));
+    assert!(lookup_allowed(false, true));
+    assert!(!lookup_allowed(false, false));
 }

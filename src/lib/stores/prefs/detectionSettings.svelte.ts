@@ -88,6 +88,17 @@ function createDetectionSettings() {
     encodingStore.log(enabled ? "Détection par base distante activée." : "Détection par base distante désactivée.", "info");
   }
 
+  /** Option « utiliser le cache même détection désactivée » : s'applique tout de suite (sonde relue à chaque lot). */
+  async function setUseCacheWhenDisabled(use_cache_when_disabled: boolean): Promise<void> {
+    if (!(await persist({ use_cache_when_disabled }))) return;
+    encodingStore.log(
+      use_cache_when_disabled
+        ? "Détection : le cache est utilisé même détection désactivée."
+        : "Détection : le cache n'est plus utilisé quand la détection est désactivée.",
+      "info",
+    );
+  }
+
   /** Enregistre la clé saisie (vide = suppression). */
   async function saveKey(): Promise<boolean> {
     const key = keyDraft.trim();
@@ -147,6 +158,7 @@ function createDetectionSettings() {
    */
   function init(): Promise<void> {
     filesStore.setDetectionEnabledProbe(() => active);
+    filesStore.setCacheLookupProbe(() => saved.use_cache_when_disabled);
     if (!listening && typeof window !== "undefined") {
       listening = true;
       window.addEventListener("rencodex:config-saved", () => void load());
@@ -156,6 +168,7 @@ function createDetectionSettings() {
 
   return {
     get enabled() { return saved.enabled; },
+    get useCacheWhenDisabled() { return saved.use_cache_when_disabled; },
     get hasKey() { return saved.tmdb_api_key.trim() !== ""; },
     get ttlFoundDays() { return saved.ttl_found_days; },
     get ttlMissDays() { return saved.ttl_miss_days; },
@@ -175,6 +188,7 @@ function createDetectionSettings() {
     init,
     load,
     setEnabled,
+    setUseCacheWhenDisabled,
     saveKey,
     removeKey,
     testConnection,

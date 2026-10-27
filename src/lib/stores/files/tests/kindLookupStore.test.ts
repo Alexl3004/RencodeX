@@ -100,6 +100,14 @@ describe("détection distante dans le store", () => {
     expect(lookupCalls()).toHaveLength(0);
   });
 
+  it("détection désactivée mais option cache activée : la commande part (lecture du cache seulement)", async () => {
+    filesStore.setDetectionEnabledProbe(() => false);
+    filesStore.setCacheLookupProbe(() => true);
+    await addBluey(2);
+    expect(lookupCalls()).toHaveLength(1);
+    filesStore.setCacheLookupProbe(() => false);
+  });
+
   it("verdict exact : rangé sur TOUS les fichiers du groupe, profil recalculé, ligne de journal, préréglage auto", async () => {
     vi.spyOn(prefs, "autoPresetFor").mockImplementation((_s, kind) => (kind === "animation_series" ? "p-anim-s" : null));
     const paths = await addBluey(3);

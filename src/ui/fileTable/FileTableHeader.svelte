@@ -201,18 +201,18 @@
 
 <style>
   /* ── Barre d'en-tête ── */
-  .file-thead { background: var(--color-panel, var(--color-surface)); }
+  .file-thead { background: var(--head-bg); }
   thead th {
     position: relative;
     padding: 0;
-    height: 32px;
+    height: var(--head-h);
     overflow: visible; /* la poignée et le menu des colonnes ne sont jamais rognés */
     font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--color-subtext);
     white-space: nowrap;
-    box-shadow: inset 0 -1px 0 var(--color-border2, var(--color-border));
+    box-shadow: var(--sh-head);
     transition: color calc(0.12s * var(--motion-scale, 1));
   }
   /* `.file-table th { text-align: left }` (app.css) : on fixe l'alignement ici, plus spécifique. */
@@ -231,7 +231,7 @@
     align-items: center;
     gap: 4px;
     width: 100%;
-    height: 32px;
+    height: var(--head-h);
     min-width: 0;
     padding: 0 8px; /* 8 px comme les cellules ; la poignée (6 px) se superpose au bord droit */
     background: transparent;

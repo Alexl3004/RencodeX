@@ -101,10 +101,8 @@
   },
   "box-shadow": {
     "src/ui/FileTable.svelte": 1,
-    "src/ui/fileTable/FileRow.svelte": 4,
-    "src/ui/fileTable/FileTableHeader.svelte": 1,
+    "src/ui/fileTable/FileRow.svelte": 2,
     "src/ui/GlobalTooltip.svelte": 1,
-    "src/ui/inspector/PisteTable.svelte": 2,
     "src/ui/modals/OnboardingModal.svelte": 1,
     "src/ui/PreflightPopover.svelte": 1,
     "src/ui/renaming/LangTagsTab.svelte": 1,

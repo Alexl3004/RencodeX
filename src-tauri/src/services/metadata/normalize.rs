@@ -3,6 +3,14 @@
 //! Le TS envoie le titre brut ; seule cette fonction décide de ce qui est « le même titre ».
 
 use crate::models::RemoteMediaType;
+use once_cell::sync::Lazy;
+use regex::Regex;
+
+/// English contractions (`what's`, `don't`, `we're`…): file names usually drop the apostrophe
+/// (`Whats`, `Dont`), so both spellings must give the same tokens. French elisions (`l'âge`,
+/// `qu'il`) are not in this list and keep being split.
+static CONTRACTION: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)([a-z])['\u{2019}\u{2018}`\u{00B4}](s|t|re|ve|ll|d|m)\b").expect("valid regex"));
 
 /// Articles initiaux ignorés (FR + EN), uniquement en tête de titre.
 const LEADING_ARTICLES: [&str; 11] = ["le", "la", "les", "l", "un", "une", "des", "the", "a", "an", "du"];
@@ -27,8 +35,10 @@ fn fold_char(c: char) -> Option<&'static str> {
 }
 
 /// Minuscules, accents retirés, ponctuation → espace, espaces réduits, article initial retiré
-/// (sauf s'il est le seul mot : « The » reste « the »). `&` devient `and`.
+/// (sauf s'il est le seul mot : « The » reste « the »). `&` devient `and`. Les contractions
+/// anglaises sont recollées (« What's » et « Whats » donnent `whats`).
 pub fn normalize_title(raw: &str) -> String {
+    let raw = CONTRACTION.replace_all(raw, "$1$2");
     let mut s = String::with_capacity(raw.len());
     for ch in raw.chars().flat_map(|c| c.to_lowercase()) {
         if let Some(f) = fold_char(ch) {

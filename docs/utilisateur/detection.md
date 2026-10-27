@@ -37,6 +37,10 @@ La clé est chiffrée avec Windows (DPAPI), jamais exportée, jamais écrite dan
 
 Aucune donnée technique sur vos fichiers ne quitte la machine. Un même titre n'est demandé qu'une fois par lot (24 épisodes d'une série = une recherche).
 
+### Titres alternatifs
+
+Un titre de fichier en anglais peut différer du titre affiché par TMDB (par exemple `So.Whats.Wrong.with.Getting.Reborn.as.a.Goblin` pour l'œuvre listée « Reborn Goblin »). Quand ni le titre traduit ni le titre original ne correspondent, RenCodeX demande à TMDB les **titres alternatifs** des 3 premiers résultats (requête sur l'identifiant de l'œuvre, aucun titre de fichier envoyé) et les compare aussi. Ces titres sont conservés dans le cache avec le reste de la réponse. L'apostrophe est ignorée dans les contractions anglaises : `What's` et `Whats` sont le même titre.
+
 ## Menu Paramètres › Détection ▸
 
 Comme pour Bot Discord, « Détection » est un sous-menu du menu Paramètres. Il donne les actions rapides sans ouvrir la fenêtre :
@@ -97,6 +101,8 @@ Aucun symbole = type déduit du nom et des pistes (cas normal).
 - **Inspector › Infos › Détection › Revenir à la détection** (ou la même entrée du menu) : retire la correction manuelle (type et animation) et rend la main à la base puis à l'heuristique.
 
 ## Forcer la détection sur des fichiers choisis
+
+Paramètres › Détection › Activation › **Utiliser le cache même si la détection est désactivée** (activé par défaut) : détection coupée, les séries et films déjà identifiés (présents dans le cache local) sont quand même reconnus à l'ouverture d'un nouveau fichier, sans aucun accès réseau. Les titres jamais identifiés restent sans verdict. Décochée, la détection coupée ne fait plus rien du tout.
 
 Même avec la détection **désactivée**, vous pouvez interroger TMDB pour quelques fichiers seulement : sélectionnez-les, ouvrez Inspector › Infos › **Détection** puis **Détecter ce fichier** (ou **Détecter la sélection (N)** pour plusieurs fichiers). Seule la sélection est envoyée ; l'interrupteur reste coupé et les autres fichiers ne sont pas touchés. Le verdict est conservé sur ces fichiers (marqueur ✓) et la réponse s'affiche dans le bloc (« Réponse reçue (détection forcée) »).
 

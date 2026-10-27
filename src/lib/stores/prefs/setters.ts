@@ -5,7 +5,7 @@
 import type {
   VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
   QualityThresholdMode, VerifyCheckId, VerifyCheckOverride,
-  YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode,
+  YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode, TitleSource,
   CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
   MultipassMode, ContainerFormat, TitleMode, EncoderTagMode, TrackTitleMode, ChaptersMode,
   MetadataMode, AttachmentsMode, SubExtractFormat, SubExtractNaming, SubExtractPathMode,
@@ -207,6 +207,8 @@ export function createSetters(
   function setDisabledTags(v: Set<TagId>)          { s.disabledTags = v;     namingChanged(); }
   function setResolutionCase(v: ResolutionCase)    { s.resolutionCase = v;   namingChanged(); }
   function setTitleCase(v: TitleCaseMode)          { s.titleCase = v;        namingChanged(); }
+  function setTitleSource(v: TitleSource)          { s.titleSource = v;      namingChanged(); }
+  function setTmdbIdInName(v: boolean)             { s.tmdbIdInName = v;     namingChanged(); }
   function setCodecFormat(v: CodecFormat)          { s.codecFormat = v;      namingChanged(); }
   function setSourceCase(v: SourceCase)            { s.sourceCase = v;       namingChanged(); }
   function setYearFormat(v: YearFormat)            { s.yearFormat = v;       namingChanged(); }
@@ -266,7 +268,7 @@ export function createSetters(
     setAutoPresetEnabled, setAutoPresetRules, resetAutoPresetRules,
     setContentProfilesEnabled, setContentProfilesFirst, setContentProfile, resetContentProfiles,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
-    setTitleCase, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
+    setTitleCase, setTitleSource, setTmdbIdInName, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
     setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer,
     setNamingTemplate, resetNamingTemplate, setUseTemplate,
     setDefaultAudioLangs, setDefaultSubLangs, setDefaultSubLang, setDefaultAudioRules,

@@ -66,7 +66,7 @@
   .lrow {
     display: flex; align-items: center; gap: var(--sp-5); min-width: 0;
     padding: var(--sp-3) var(--sp-5);
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+    border-bottom: 1px solid var(--row-line);
   }
   .llabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
   .bar { flex: 1; height: 4px; min-width: 0; border-radius: 2px; background: var(--color-border); overflow: hidden; }

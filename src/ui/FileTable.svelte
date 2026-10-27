@@ -1122,6 +1122,7 @@
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 8px;
     padding: 8px 12px;
+    min-height: var(--bar-h);  /* même hauteur que l'en-tête du fichier actif (inspecteur) : les filets se prolongent de part et d'autre de la poignée */
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
   }

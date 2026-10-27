@@ -28,7 +28,7 @@
 
 <style>
   .kr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); padding: 3px var(--sp-4); font-size: var(--fs-xs); line-height: 1.4; }
-  .kr + .kr { border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .kr + .kr { border-top: 1px solid var(--row-line); }
   .kr-l { flex: 0 1 auto; min-width: 0; color: var(--color-subtext); }
   .kr-lead { display: inline-block; width: 1.1em; margin-right: 3px; font-family: var(--font-mono), monospace; font-weight: 700; text-align: center; }
   .kr-lead--success { color: var(--color-success); }

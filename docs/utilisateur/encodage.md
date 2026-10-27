@@ -84,6 +84,6 @@ Cibles de conversion : `srt`, `ass` (MKV uniquement), `mov_text` (MP4 uniquement
 
 ## Miniatures
 
-`generate_thumbnail` extrait une frame JPEG (largeur 480 px, seek rapide avant `-i`, défaut `00:00:30`) dans `%TEMP%\renc_thumb_<hash>.jpg`, lue puis supprimée immédiatement ; l'image est renvoyée en base64. L'onglet **Aperçu** de l'inspecteur (touche `A`) capture **1 à 7 frames** selon la durée (1 si < 2 min, 3 si < 10 min, 5 si < 30 min, 7 au-delà) et, si le fichier encodé existe, affiche un **comparateur source / encodé** au même timestamp.
+`generate_thumbnail` extrait une frame JPEG (largeur 480 px, seek rapide avant `-i`, défaut `00:00:30`) dans `%TEMP%\renc_thumb_<hash>.jpg`, lue puis supprimée immédiatement ; l'image est renvoyée en base64. L'onglet **Nommage** (ex-Aperçu) de l'inspecteur (touche `A`) capture **1 à 7 frames** selon la durée (1 si < 2 min, 3 si < 10 min, 5 si < 30 min, 7 au-delà) et, si le fichier encodé existe, affiche un **comparateur source / encodé** au même timestamp.
 
 > Les embeds Discord n'utilisent **pas** ces miniatures : ils affichent une icône statique hébergée sur imgur, choisie selon la couleur de l'embed.

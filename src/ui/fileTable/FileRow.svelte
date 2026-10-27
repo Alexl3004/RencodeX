@@ -419,7 +419,7 @@
     white-space: nowrap;
     padding-top: 0;
     padding-bottom: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+    border-bottom: 1px solid var(--row-line);
     transition: background calc(0.12s * var(--motion-scale, 1));
   }
   :global(tbody) tr:last-child td { border-bottom-color: transparent; }
@@ -496,13 +496,13 @@
     box-shadow: inset 3px 0 0 var(--color-accent);
   }
   .row-selected td {
-    background: color-mix(in srgb, var(--color-accent) 9%, transparent);
+    background: var(--row-selected);
   }
   .row-selected td:first-child {
-    box-shadow: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);
+    box-shadow: var(--sh-row-bar);
   }
   .row-clickable:hover td {
-    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+    background: var(--row-hover);
   }
   .row-sel-mode:hover td {
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -525,10 +525,10 @@
   /* Ligne focalisée (curseur clavier) */
   .row-focused td {
     outline: none;
-    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    background: var(--row-selected);
   }
   .row-focused td:first-child {
-    box-shadow: inset 2px 0 0 var(--color-accent);
+    box-shadow: var(--sh-row-bar-strong);
   }
   tr:focus {
     outline: none;

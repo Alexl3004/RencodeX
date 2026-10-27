@@ -90,7 +90,7 @@ export function derivePistesViews(ctx: TrackContext): PistesViews {
 
 /** Messages d'avertissement d'UNE piste (ceux de `trackWarnings.ts`, via le modèle). */
 export function trackWarningMessages(model: TrackModel, view: Pick<TrackView, "index" | "kind">): string[] {
-  if (view.kind === "video") return model.videoWarning ? [model.videoWarning.message] : [];
+  if (view.kind === "video") return [];
   return model.warnings[view.kind].filter((w) => w.indexes.includes(view.index)).map((w) => w.message);
 }
 

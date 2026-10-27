@@ -12,7 +12,9 @@ describe("parseDetection", () => {
   });
   it("lit les champs valides et corrige les TTL aberrants", () => {
     expect(parseDetection({ enabled: true, tmdb_api_key: "abc", ttl_found_days: 30, ttl_miss_days: 3 }))
-      .toEqual({ enabled: true, tmdb_api_key: "abc", ttl_found_days: 30, ttl_miss_days: 3 });
+      .toEqual({ enabled: true, tmdb_api_key: "abc", ttl_found_days: 30, ttl_miss_days: 3, use_cache_when_disabled: true });
+    expect(parseDetection({ use_cache_when_disabled: false }).use_cache_when_disabled).toBe(false);
+    expect(parseDetection({ use_cache_when_disabled: "non" }).use_cache_when_disabled).toBe(true);
     expect(parseDetection({ enabled: "yes", ttl_found_days: 0, ttl_miss_days: -2 })).toEqual(DETECTION_DEFAULTS);
   });
 });
@@ -30,7 +32,7 @@ describe("withDetection", () => {
     const cur = { ffmpeg_path: "C:\\ff.exe", detection: { enabled: false, tmdb_api_key: "k", ttl_found_days: 60, ttl_miss_days: 5 } };
     const next = withDetection(cur, { enabled: true });
     expect(next.ffmpeg_path).toBe("C:\\ff.exe");
-    expect(next.detection).toEqual({ enabled: true, tmdb_api_key: "k", ttl_found_days: 60, ttl_miss_days: 5 });
+    expect(next.detection).toEqual({ enabled: true, tmdb_api_key: "k", ttl_found_days: 60, ttl_miss_days: 5, use_cache_when_disabled: true });
   });
   it("config sans bloc : repart des valeurs d'usine", () => {
     expect(withDetection({}, { tmdb_api_key: "k" }).detection).toEqual({ ...DETECTION_DEFAULTS, tmdb_api_key: "k" });

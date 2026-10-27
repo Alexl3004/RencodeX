@@ -23,7 +23,7 @@
 | 6 presets intégrés + presets d'encodage **personnalisés** + presets audio personnalisés                                                           | ✅                                                       |
 | Comparaison de presets (`PresetCompare`)                                                                                                          | ✅                                                       |
 | Préréglage d'encodage **par fichier** (menu contextuel, colonne « Préréglage », multi-sélection)                                                  | ✅                                                       |
-| Nommage par tags (14 tags, ordre et activation configurables) **ou** par template libre (film / série / anime)                                    | ✅                                                       |
+| Nommage par tags (15 tags, ordre et activation configurables) **ou** par template libre (film / série / anime)                                    | ✅                                                       |
 | Tags de langue éditables (règles + alias + régions VFF/VFQ)                                                                                       | ✅                                                       |
 | Listes personnalisables : groupes de release, tags techniques, providers, sources (+ alias)                                                       | ✅                                                       |
 | Renommage par fichier (inline `F2`, fenêtre dédiée) avec aperçu                                                                                   | ✅                                                       |
@@ -38,7 +38,7 @@
 | Fermeture protégée pendant un encodage                                                                                                            | ✅                                                       |
 | Notifications Windows natives (fichier terminé, échec, annulé, ignoré, file terminée)                                                             | ✅                                                       |
 | Onglet **Commande** : aperçu de la commande FFmpeg d'un fichier                                                                                                         | ✅                                                       |
-| Onglet **Aperçu** : miniatures source / encodé multi-frames avec comparaison                                                                                          | ✅                                                       |
+| Onglet **Nommage** (ex-Aperçu, placé après Infos) : miniatures source / encodé multi-frames avec comparaison                                                                                          | ✅                                                       |
 | Statistiques (encodage, extraction, historique des sessions, détail par fichier, records)                                                         | ✅                                                       |
 | Export des sessions (CSV / JSON)                                                                                                                  | ✅                                                       |
 | Export / import de configuration par section (schéma 2)                                                                                           | ✅                                                       |
@@ -56,7 +56,7 @@
 | Raccourcis clavier entièrement configurables                                                                                                      | ✅                                                       |
 | Mise à jour avec confirmation + notes de version dans « À propos »                                                                                | ✅                                                       |
 | Release GitHub Actions signée                                                                                                                     | ✅ (secrets requis)                                      |
-| Inspecteur à 7 onglets (Infos · Vérification · Pistes · Chapitre · Commande · Aperçu · Configuration) sur le fichier focalisé ou la sélection                | ✅ |
+| Inspecteur à 7 onglets (Infos · Nommage · Vérification · Pistes · Chapitre · Commande · Configuration) sur le fichier focalisé ou la sélection                | ✅ |
 | **Vérification post-encodage** (22 critères, sévérité réglable par critère, export CSV / JSON / HTML) — [détails](utilisateur/verification.md)                  | ✅ (désactivée par défaut) |
 | Score de qualité **VMAF / SSIM** avec seuil (avertissement ou échec)                                                                              | ✅ (désactivé par défaut ; VMAF : build FFmpeg avec `libvmaf`) |
 | Contrôle du volume audio de la sortie (piste muette, écrêtage)                                                                                    | ✅ |

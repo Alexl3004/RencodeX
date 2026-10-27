@@ -25,10 +25,10 @@
 </section>
 
 <style>
-  .sec { border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .sec { border-bottom: 1px solid var(--row-line); }
   .sec :global(.sec-head) {
-    width: 100%; height: 32px; justify-content: flex-start; gap: var(--sp-4);
-    padding: 0 var(--sp-5); border-radius: 0; background: var(--color-panel);
+    width: 100%; height: var(--head-h); justify-content: flex-start; gap: var(--sp-4);
+    padding: 0 var(--sp-5); border-radius: 0; background: var(--sub-head-bg);
     font-size: var(--fs-sm); font-weight: 500; color: var(--color-subtext);
   }
   .sec-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

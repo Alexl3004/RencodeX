@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits, KindLookup } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, FileTrackEdits, KindLookup, RemoteMediaType } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
 import {
   cloneChapters,
@@ -50,7 +50,7 @@ import {
   lookupTitleOf,
   type LookupPlan,
 } from "./remoteLookup";
-import { isKindLookup } from "./remoteKind";
+import { isKindLookup, isTmdbPreview, type TmdbPreview } from "./remoteKind";
 import { detectionHistory } from "../prefs/detectionHistory.svelte";
 import { describeLookup, errorEntry, type HistoryCommand, type NewHistoryEntry } from "../prefs/detectionHistory";
 import {
@@ -153,6 +153,8 @@ function createFilesStore() {
       audioOverrides:  audioOverrides[f.path],
       subOverrides:    subOverrides[f.path],
       regionOverrides: regionOverrides[f.path],
+      remote:          f.remote_kind ?? null,
+      remoteState:     f.remote_state ?? null,
     };
   }
 
@@ -268,6 +270,13 @@ function createFilesStore() {
     detectionEnabled = fn;
   }
 
+  /** Option « utiliser le cache même désactivée » : le lot part au Rust, qui ne lit alors que le cache local (aucun réseau). */
+  let cacheLookupEnabled: () => boolean = () => false;
+
+  function setCacheLookupProbe(fn: () => boolean) {
+    cacheLookupEnabled = fn;
+  }
+
   /** Fichiers dont une ACTUALISATION manuelle est en cours (réactif : l'Inspector / le menu grisent leur bouton). */
   let refreshing = $state.raw<ReadonlySet<string>>(new Set());
 
@@ -351,7 +360,7 @@ function createFilesStore() {
    * Appelée après l'ajout d'un lot et à la reprise de session. Sans effet si rien à chercher.
    */
   async function _startKindLookup() {
-    if (!detectionEnabled()) return;
+    if (!detectionEnabled() && !cacheLookupEnabled()) return;
     await _dispatchLookup(buildLookupPlan(files, lookupPending), "lookup_kinds");
   }
 
@@ -415,6 +424,41 @@ function createFilesStore() {
     const count = [...plan.groups.values()].reduce((n, m) => n + m.length, 0);
     const error = await _dispatchLookup(plan, "refresh_kind", opts?.force === true);
     return { sent: error ? 0 : count, error };
+  }
+
+  /**
+   * « Identifier par ID TMDB », étape 1 : lit la fiche désignée (identifiant + série / film) pour la MONTRER avant
+   * validation (`preview_tmdb_id` : titre, année, résumé, affiche). Aucun fichier n'est touché, rien n'est mis en cache.
+   * Fonctionne même détection automatique désactivée (clé exigée côté Rust).
+   */
+  async function previewTmdbId(tmdbId: number, mediaType: RemoteMediaType): Promise<{ preview: TmdbPreview | null; error: string | null }> {
+    try {
+      const preview: unknown = await invoke("preview_tmdb_id", { tmdbId, mediaType });
+      return isTmdbPreview(preview) ? { preview, error: null } : { preview: null, error: "Réponse TMDB inattendue." };
+    } catch (e) {
+      return { preview: null, error: String(e) };
+    }
+  }
+
+  /**
+   * « Identifier par ID TMDB », étape 2 (après confirmation) : range le verdict de l'aperçu sur les fichiers
+   * modifiables parmi `paths`, comme n'importe quel verdict distant (la décision reste dans `resolveDetection` :
+   * un type forcé à la main garde la priorité). Synchrone : la requête réseau a déjà eu lieu à l'étape 1.
+   * Une actualisation ultérieure refait une recherche par titre et peut remplacer ce choix.
+   */
+  function applyTmdbIdentification(paths: string[], preview: TmdbPreview): { applied: number; title: string | null; error: string | null } {
+    const wanted = new Set(paths);
+    const targets = files.filter((f) => wanted.has(f.path) && canSetContentKind(f)).map((f) => f.path);
+    if (targets.length === 0) {
+      return { applied: 0, title: null, error: "Aucun fichier modifiable (en file, en cours d'encodage ou terminé)." };
+    }
+    const r = preview.remote;
+    const title = r.title ? `${r.title}${r.year ? ` (${r.year})` : ""}` : null;
+    _recordHistory(targets, "identify", (base) => ({
+      ...base, outcome: "found", origin: "network", confidence: r.confidence, matched: title, message: null,
+    }));
+    _applyLookup(new Set(targets), { state: "resolved", remote: r });
+    return { applied: targets.length, title, error: null };
   }
 
   interface KindLookupEventPayload { epoch: number; paths: string[]; lookup: KindLookup }
@@ -1382,9 +1426,12 @@ function createFilesStore() {
     renameFile,
     listenKindLookup,
     refreshKinds,
+    previewTmdbId,
+    applyTmdbIdentification,
     isKindRefreshing,
     isKindPending,
     setDetectionEnabledProbe,
+    setCacheLookupProbe,
     reorderFiles,
     setFileOrder,
     setExtractSelectionMode,

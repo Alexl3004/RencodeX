@@ -92,7 +92,7 @@
 
 <style>
   /* Groupe par fichier : même gabarit que les sections de l'onglet Commande (pleine largeur, filet fin). */
-  .grp { border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
-  .grp-head { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4) 0 var(--sp-3); background: var(--color-panel); min-height: 40px; }
+  .grp { border-bottom: 1px solid var(--row-line); }
+  .grp-head { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4) 0 var(--sp-3); background: var(--sub-head-bg); min-height: 40px; }
   .grp-head :global(.btn) { border-radius: 0; }
 </style>

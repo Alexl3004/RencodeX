@@ -822,6 +822,9 @@ pub struct DetectionConfig {
     pub ttl_found_days: u32,
     /// Durée de validité d'un « introuvable », en jours (TMDB s'enrichit : court).
     pub ttl_miss_days: u32,
+    /// Détection désactivée (ou sans clé) : reconnaître quand même les séries / films déjà présents dans le cache
+    /// local, sans aucun accès réseau. Sans effet quand la détection est active (le cache est alors toujours lu).
+    pub use_cache_when_disabled: bool,
 }
 
 pub const DETECTION_TTL_FOUND_DEFAULT_DAYS: u32 = 90;
@@ -837,6 +840,7 @@ impl Default for DetectionConfig {
             tmdb_api_key: String::new(),
             ttl_found_days: DETECTION_TTL_FOUND_DEFAULT_DAYS,
             ttl_miss_days: DETECTION_TTL_MISS_DEFAULT_DAYS,
+            use_cache_when_disabled: true,
         }
     }
 }
@@ -866,6 +870,7 @@ impl std::fmt::Debug for DetectionConfig {
             .field("tmdb_api_key", &if self.tmdb_api_key.is_empty() { "<empty>" } else { "<redacted>" })
             .field("ttl_found_days", &self.ttl_found_days)
             .field("ttl_miss_days", &self.ttl_miss_days)
+            .field("use_cache_when_disabled", &self.use_cache_when_disabled)
             .finish()
     }
 }
@@ -1126,6 +1131,12 @@ pub struct EncodingPrefs {
     pub resolution_case: String,
     #[serde(default = "default_title_case")]
     pub title_case: String,
+    /// Source du titre / de l'année du nom de sortie : `file` | `tmdb_exact` | `tmdb_close`.
+    #[serde(default = "default_title_source")]
+    pub title_source: String,
+    /// Ajoute `{tmdb-ID}` au nom de sortie (mode tags) quand l'identifiant TMDB est connu.
+    #[serde(default)]
+    pub tmdb_id_in_name: bool,
     #[serde(default = "default_codec_format")]
     pub codec_format: String,
     #[serde(default = "default_source_case")]
@@ -1199,7 +1210,7 @@ fn default_se_format() -> String { "S01E01".to_string() }
 fn default_ep_format() -> String { "EP1180".to_string() }
 fn default_tag_order() -> Vec<String> {
     vec![
-        "title", "year", "se", "edition", "audio", "resolution", "provider", "source",
+        "title", "year", "tmdbid", "se", "edition", "audio", "resolution", "provider", "source",
         "hdr", "codec", "bitdepth", "audioCodec", "team", "japver",
     ].into_iter().map(String::from).collect()
 }
@@ -1232,6 +1243,7 @@ fn default_on_output_exists() -> String { "skip".to_string() }
 fn default_auto_preset_enabled() -> bool { true }
 fn default_resolution_case()   -> String { "upper".to_string() }
 fn default_title_case()        -> String { "original".to_string() }
+fn default_title_source()      -> String { "file".to_string() }
 fn default_codec_format()      -> String { "H265".to_string() }
 fn default_source_case()       -> String { "original".to_string() }
 fn default_year_parentheses()  -> String { "parentheses".to_string() }
@@ -1287,6 +1299,8 @@ impl Default for EncodingPrefs {
             disabled_tags: Vec::new(),
             resolution_case: default_resolution_case(),
             title_case: default_title_case(),
+            title_source: default_title_source(),
+            tmdb_id_in_name: false,
             codec_format: default_codec_format(),
             source_case: default_source_case(),
             tag_separator: default_tag_separator(),

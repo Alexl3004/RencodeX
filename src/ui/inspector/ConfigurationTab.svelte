@@ -40,7 +40,10 @@
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
   import ConfigSection from "./ConfigSection.svelte";
+  import PathField from "./PathField.svelte";
   import ConfigRow from "./ConfigRow.svelte";
+  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
@@ -54,7 +57,7 @@
   import { LANG_NAMES } from "#lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "#components/menus/fileContext/contextHelpers";
 
-  // `ghost` : aucune cible → mêmes sections que la vue mono, contrôles désactivés, valeurs « — ».
+  // `ghost` : aucune cible → même structure que la vue mono (verdict, sections, récapitulatif replié), contrôles désactivés, valeurs « — ».
   // Rien n'est éditable : aucune écriture possible vers des fichiers (le panneau est de plus `inert`).
   let { ghost = false }: { ghost?: boolean } = $props();
 
@@ -131,6 +134,14 @@
     encoder.setFileOutputDir([file.path], dir);
     encoder.log(`Dossier de sortie de « ${file.filename} » : ${dir}`, "success");
   }
+  /** Chemin saisi ou collé dans le champ : vide = retour au dossier global. */
+  function onCommitFileDir(dir: string) {
+    if (!file || dirLocked) return;
+    if (!dir) { onResetFileDir(); return; }
+    if (dir === effectiveDir) return;
+    encoder.setFileOutputDir([file.path], dir);
+    encoder.log(`Dossier de sortie de « ${file.filename} » : ${dir}`, "success");
+  }
   function onResetFileDir() {
     if (!file || dirLocked || !ownDir) return;
     encoder.setFileOutputDir([file.path], null);
@@ -189,6 +200,9 @@
     }
     // Départ sur la valeur commune s'il y en a une, sinon « Par défaut » (dossier global).
     setPending({ ...pending, outputDirOverride: dirAgg.values.length === 1 ? dirAgg.values[0] : null });
+  }
+  function onCommitMultiDir(dir: string) {
+    setPending({ ...pending, outputDirOverride: dir || null });
   }
   async function onPickMultiDir() {
     const dir = await pickDir(pending.outputDirOverride ?? "");
@@ -358,6 +372,16 @@
     return presetState.kind === "preset" ? presetState.preset.label : `Par défaut (${globalLabel})`;
   });
   const detailRows = $derived(multi ? profileRecap(encoder.settingsFor(pending.presetOverride ?? null)) : recap);
+  // Verdict mono : type effectif, préréglage effectif, dossier de sortie.
+  const monoVerdict = $derived.by<VerdictItem[]>(() => {
+    if (!file) return [];
+    const presetName = presetValue === DEFAULT_PRESET ? globalLabel : (presets.find((p) => p.id === presetValue)?.label ?? globalLabel);
+    return [
+      { label: "Type", value: PROFILE_LABELS[detectProfileKey(file)], title: hasOverride ? "Forcé manuellement" : "Détecté automatiquement" },
+      { label: "Préréglage", value: presetName, title: presetTag },
+      { label: "Dossier", value: ownDir ? "Personnalisé" : "Par défaut", title: effectiveDir, tone: ownDir ? "default" : "muted" },
+    ];
+  });
 </script>
 
 {#snippet row(label: string, value: string)}
@@ -429,9 +453,12 @@
       />
       {#if dirForced}
         <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
-          <span class="min-w-0 flex-1 truncate text-text text-body" title={pending.outputDirOverride ?? encoder.outputDir}>
-            {pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`}
-          </span>
+          <PathField
+            class="min-w-0 flex-1"
+            value={pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`}
+            editValue={pending.outputDirOverride ?? ""}
+            onCommit={onCommitMultiDir}
+          />
           <Button size="sm" variant="secondary" onclick={onPickMultiDir}>Choisir…</Button>
           <Button size="sm" variant="secondary" disabled={pending.outputDirOverride === null}
             onclick={() => setPending({ ...pending, outputDirOverride: null })}>Par défaut</Button>
@@ -508,15 +535,24 @@
     />
   </div>
 {:else if ghost}
+  <!-- Même structure que le mono : verdict · type · préréglage · dossier · récapitulatif replié. Rien d'actif. -->
   <div class="flex flex-col">
+    <VerdictStrip items={[
+      { label: "Type", value: "—", tone: "muted" },
+      { label: "Préréglage", value: "—", tone: "muted" },
+      { label: "Dossier", value: "—", tone: "muted" },
+    ]} />
+
     <ConfigSection title="Type de média">
       <!-- Pas de <select> natif ajouté (check:style) : simple champ désactivé au même gabarit. -->
-      <div class="ctl-input ctl-input--sm flex w-full items-center opacity-60">Auto</div>
+      <div class="ctl-input ctl-input--sm flex w-full items-center text-subtext2 opacity-60">—</div>
+      <span class="text-subtext text-meta">Automatique</span>
     </ConfigSection>
 
     <ConfigSection title="Préréglage du fichier">
       <div class="flex items-center gap-2">
         <div class="ctl-input ctl-input--sm flex min-w-0 flex-1 items-center text-subtext2 opacity-60">—</div>
+        <Badge tone="muted">—</Badge>
         <Button size="sm" variant="secondary" disabled>Voir le détail</Button>
       </div>
     </ConfigSection>
@@ -524,18 +560,16 @@
     <ConfigSection title="Dossier de sortie">
       <div class="flex items-center gap-2">
         <span class="min-w-0 flex-1 truncate text-subtext2 text-body">—</span>
+        <Badge tone="muted">—</Badge>
       </div>
       <div class="flex items-center gap-2">
         <Button size="sm" variant="secondary" disabled>Choisir…</Button>
         <Button size="sm" variant="secondary" disabled>Par défaut</Button>
       </div>
+      <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
 
-    <ConfigSection title="Récapitulatif d'encodage" flush>
-      {#each RECAP_GHOST_LABELS as label (label)}
-        <ConfigRow {label}><span class="min-w-0 text-body text-subtext2">—</span></ConfigRow>
-      {/each}
-    </ConfigSection>
+    <DetailsFold title="Récapitulatif d'encodage" />
   </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">
@@ -543,10 +577,10 @@
   </div>
 {:else}
   <div class="flex flex-col">
-    {#if (typeLocked || presetLocked || dirLocked) && lockReason}
-      <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
-    {/if}
+    <!-- 1. Verdict -->
+    <VerdictStrip items={monoVerdict} />
 
+    <!-- 2. Contenu : type, préréglage, dossier -->
     <ConfigSection title="Type de média" labelFor="insp-cfg-type">
       <select id="insp-cfg-type" class="ctl-input ctl-input--sm w-full" value={typeValue} disabled={typeLocked} onchange={onType}>
         <option value={AUTO}>Auto ({PROFILE_LABELS[autoKey]})</option>
@@ -579,7 +613,7 @@
 
     <ConfigSection title="Dossier de sortie">
       <div class="flex items-center gap-2">
-        <span class="min-w-0 flex-1 truncate text-text text-body" title={effectiveDir}>{effectiveDir || "Non défini"}</span>
+        <PathField class="min-w-0 flex-1" value={effectiveDir} placeholder="Non défini" disabled={dirLocked} onCommit={onCommitFileDir} />
         <Badge tone="muted">{ownDir ? "Personnalisé" : "Par défaut"}</Badge>
       </div>
       <div class="flex items-center gap-2">
@@ -589,7 +623,13 @@
       <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
 
-    <ConfigSection title="Récapitulatif d'encodage" flush>
+    <!-- 3. États -->
+    {#if (typeLocked || presetLocked || dirLocked) && lockReason}
+      <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
+    {/if}
+
+    <!-- 5. Détails repliés -->
+    <DetailsFold title="Récapitulatif d'encodage">
       {#if analysed}
         {#each recap as r (r.label)}
           {@render row(r.label, r.value)}
@@ -597,7 +637,7 @@
       {:else}
         <p class="px-3 py-2 text-subtext text-body">En attente d'analyse</p>
       {/if}
-    </ConfigSection>
+    </DetailsFold>
   </div>
 {/if}
 

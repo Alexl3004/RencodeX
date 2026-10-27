@@ -1,4 +1,5 @@
-//! Commandes de la détection distante (phase 2, lots 2 et 5b) : `lookup_kinds`, `refresh_kind`, `test_metadata_connection`.
+//! Commandes de la détection distante (phase 2, lots 2 et 5b) : `lookup_kinds`, `refresh_kind`, `preview_tmdb_id`,
+//! `test_metadata_connection`.
 //!
 //! Aucune UI ni décision de profil ici : le TS reçoit des verdicts (`KindLookup`) par événements.
 //! - `kind-lookup-result` : `KindLookupEvent` (un par clé/année résolue, avec les chemins concernés)
@@ -6,10 +7,10 @@
 //! L'annulation passe par `epoch` : le TS ignore les événements d'une époque révolue, et un lot
 //! plus récent interrompt côté Rust les requêtes du précédent.
 
-use crate::models::DetectionConfig;
+use crate::models::{DetectionConfig, RemoteKindResult, RemoteMediaType};
 use crate::services::metadata::cache::{self, CacheStats};
-use crate::services::metadata::engine::{purge_at_startup, Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
-use crate::services::metadata::tmdb::{TmdbClient, TmdbConfig};
+use crate::services::metadata::engine::{exact_result_for, purge_at_startup, Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
+use crate::services::metadata::tmdb::{TmdbClient, TmdbConfig, TmdbError};
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -40,6 +41,12 @@ pub async fn purge_cache_on_startup() {
     purge_at_startup(crate::db::conn()).await;
 }
 
+/// Un lot normal doit-il être traité ? Détection active, OU option « utiliser le cache même désactivée » (lecture du
+/// cache local seulement : le moteur n'a alors pas de client, donc aucune requête ne peut partir).
+pub fn lookup_allowed(active: bool, use_cache_when_disabled: bool) -> bool {
+    active || use_cache_when_disabled
+}
+
 #[tauri::command]
 pub async fn lookup_kinds(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64) -> Result<(), String> {
     LATEST_EPOCH.fetch_max(epoch, Ordering::SeqCst);
@@ -48,6 +55,10 @@ pub async fn lookup_kinds(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64)
         return Ok(());
     }
     let cfg = detection_config();
+    if !lookup_allowed(cfg.is_active(), cfg.use_cache_when_disabled) {
+        let _ = app.emit("kind-lookup-done", LookupSummary { epoch, files: queries.len(), ..Default::default() });
+        return Ok(());
+    }
     let client = if cfg.is_active() {
         Some(Arc::new(TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?))
     } else {
@@ -93,6 +104,77 @@ pub async fn refresh_kind(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64,
     let engine = Engine::with_refresh(crate::db::conn().clone(), client, cfg.ttl_found_days, cfg.ttl_miss_days, HEALTH.clone());
     spawn_run(app, engine, queries, epoch);
     Ok(())
+}
+
+/// Contrôle de la demande « Identifier par ID TMDB » : erreur lisible (affichée telle quelle) sinon `Ok`.
+/// Saisie manuelle d'un identifiant : fonctionne même détection automatique désactivée, mais exige une clé.
+pub fn validate_identify_request(tmdb_id: u64, has_key: bool) -> Result<(), String> {
+    if tmdb_id == 0 {
+        return Err("Identifiant TMDB invalide.".into());
+    }
+    if !has_key {
+        return Err("Il faut une clé API TMDB (Paramètres › Détection).".into());
+    }
+    Ok(())
+}
+
+/// Message d'erreur lisible quand la fiche demandée n'existe pas.
+pub fn not_found_message(mt: RemoteMediaType, tmdb_id: u64) -> String {
+    let kind = match mt {
+        RemoteMediaType::Tv => "série",
+        RemoteMediaType::Movie => "film",
+    };
+    format!("Aucun(e) {kind} TMDB avec l'identifiant {tmdb_id}.")
+}
+
+/// Taille d'affiche demandée au CDN d'images TMDB (largeur en px) : assez nette pour une vignette, légère.
+const POSTER_SIZE: &str = "w185";
+
+/// Adresse de l'affiche à partir du chemin renvoyé par TMDB. Refuse tout chemin qui ne ressemble pas à
+/// « /fichier.jpg » (caractères sûrs seulement, ni « .. » ni « // ») : l'adresse finale est toujours sur `image.tmdb.org`.
+pub fn poster_url(path: &str) -> Option<String> {
+    let ok = path.starts_with('/')
+        && path.len() > 1
+        && path.len() <= 128
+        && !path.contains("..")
+        && !path.contains("//")
+        && path.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-'));
+    ok.then(|| format!("https://image.tmdb.org/t/p/{POSTER_SIZE}{path}"))
+}
+
+/// Aperçu d'une fiche TMDB demandée par identifiant, montré à l'utilisateur AVANT de valider l'identification.
+/// `remote` est le verdict « exact » prêt à être rangé sur les fichiers une fois l'aperçu confirmé.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct TmdbPreview {
+    pub remote: RemoteKindResult,
+    pub original_title: String,
+    pub overview: String,
+    pub poster_url: Option<String>,
+    pub seasons: Option<u32>,
+    pub episodes: Option<u32>,
+}
+
+/// « Identifier par ID TMDB », étape 1 : lit la fiche `/tv/{id}` ou `/movie/{id}` et renvoie de quoi la reconnaître
+/// (titre, année, résumé, affiche, saisons) avec le verdict à appliquer. Une seule requête, attendue ici (≤ 8 s) ;
+/// aucun fichier n'est modifié et rien n'est écrit dans le cache : le TS range le verdict seulement après confirmation.
+/// Erreur lisible si l'identifiant n'existe pas, la clé est refusée ou le réseau coupé.
+#[tauri::command]
+pub async fn preview_tmdb_id(tmdb_id: u64, media_type: RemoteMediaType) -> Result<TmdbPreview, String> {
+    let cfg = detection_config();
+    validate_identify_request(tmdb_id, !cfg.tmdb_api_key.trim().is_empty())?;
+    let client = TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?;
+    match client.details(media_type, tmdb_id).await {
+        Ok(d) => Ok(TmdbPreview {
+            remote: exact_result_for(&d.candidate),
+            original_title: d.candidate.original_title.clone(),
+            overview: d.overview,
+            poster_url: d.poster_path.as_deref().and_then(poster_url),
+            seasons: d.seasons,
+            episodes: d.episodes,
+        }),
+        Err(TmdbError::NotFound) => Err(not_found_message(media_type, tmdb_id)),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 /// Retour immédiat : le travail se poursuit en tâche de fond ; les résultats arrivent par événements.

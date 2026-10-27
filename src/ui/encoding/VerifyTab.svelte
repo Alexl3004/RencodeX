@@ -180,14 +180,10 @@
         {#snippet below()}
           <details class="checks">
             <summary class="checks-sum">Afficher les critères</summary>
-            <div class="legend">
-              <Badge tone="danger">Échec</Badge><span>contenu différent de ce qui était demandé</span>
-              <Badge tone="warn">Avert.</Badge><span>anomalie à vérifier, sans perte de contenu</span>
-              <Badge tone="muted">Ignoré</Badge><span>critère retiré du rapport et de la décision sur la source</span>
-            </div>
             <p class="tune-txt">
-              Réglez chaque critère : <strong>Ignorer</strong>, <strong>Avertissement</strong> (une anomalie ne bloque plus l'action sur la source)
-              ou <strong>Échec</strong> (une anomalie mineure bloque l'action sur la source). S'applique aux prochains encodages.
+              Réglez la sévérité de chaque critère pour les prochains encodages.
+              <strong>Échec</strong> : contenu différent de la demande · <strong>Avert.</strong> : anomalie à vérifier ·
+              <strong>Ignoré</strong> : retiré du rapport et de la décision sur la source.
               {#if !enabled}<em>Activez d'abord le contrôle.</em>{/if}
             </p>
             <div class="groups">
@@ -197,6 +193,10 @@
                   <ul class="rows">
                     {#each g.rows as r (r.label)}
                       <li class="row" class:row--off={effective(r) === "off"}>
+                        <span class="row-main">
+                          <strong>{r.label}</strong>
+                          <span class="row-desc">{r.desc}</span>
+                        </span>
                         {#if r.ids.length > 0}
                           <select
                             class="ctl-input ctl-input--sm sev"
@@ -213,7 +213,6 @@
                         {:else}
                           <Badge tone={SEV_TONE[r.severity]} title="Suit le réglage de « Piste par défaut »">{SEV_LABEL[r.severity]}</Badge>
                         {/if}
-                        <span class="row-main"><strong>{r.label}</strong> — {r.desc}</span>
                       </li>
                     {/each}
                   </ul>
@@ -400,15 +399,15 @@
   .checks { border-top: 1px solid var(--color-border); padding-top: var(--sp-4); }
   .checks-sum {font-size: var(--fs-sm); color: var(--color-subtext); }
   .checks-sum:hover { color: var(--color-text); }
-  .legend { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin: var(--sp-4) 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tune-txt { margin: 0 0 var(--sp-4); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .groups { display: flex; flex-direction: column; gap: var(--sp-5); margin-bottom: var(--sp-4); }
-  .group-title { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .group-title { margin: 0 0 var(--sp-2); font-size: var(--fs-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-subtext2); }
   .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
   .row:first-child { border-top: 0; }
   .row--off .row-main { opacity: 0.5; }
-  .row-main { flex: 1; min-width: 0; line-height: 1.45; }
+  .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.4; }
+  .row-desc { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .row-main strong { font-weight: 600; color: var(--color-text); }
-  .sev { flex: 0 0 150px; color-scheme: dark; }
+  .sev { flex: 0 0 9.5rem; color-scheme: dark; }
 </style>

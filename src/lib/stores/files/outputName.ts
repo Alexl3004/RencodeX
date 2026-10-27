@@ -4,7 +4,8 @@
 // depuis un store. Regroupe ce qui était dupliqué entre l'ajout de fichiers, le
 // rafraîchissement global et le re-nettoyage.
 
-import type { AppFile, CleanedName, LangEntry, StreamInfo } from "../types";
+import type { AppFile, CleanedName, LangEntry, LookupState, RemoteKindResult, StreamInfo, TitleSource } from "../types";
+import { tmdbNamingOf } from "../tmdbNaming";
 import type { EncodeSettings } from "../encoding/filePreset";
 import {
   computeTag,
@@ -30,6 +31,8 @@ export interface NamingPrefs {
   disabledTags: NamingOptions["disabledTags"];
   resolutionCase: NamingOptions["resolutionCase"];
   titleCase: NamingOptions["titleCase"];
+  titleSource: TitleSource;
+  tmdbIdInName: boolean;
   codecFormat: NonNullable<NamingOptions["codecFormat"]>;
   sourceCase: NamingOptions["sourceCase"];
   yearFormat: NamingOptions["yearFormat"];
@@ -48,6 +51,7 @@ export function buildNamingOptions(p: NamingPrefs): NamingOptions {
     disabledTags:    p.disabledTags,
     resolutionCase:  p.resolutionCase,
     titleCase:       p.titleCase,
+    tmdbIdInName:    p.tmdbIdInName,
     codecFormat:     p.codecFormat,
     sourceCase:      p.sourceCase,
     yearFormat:      p.yearFormat,
@@ -136,6 +140,9 @@ export interface FileNameInput {
   audioOverrides?: Record<string, string>;
   subOverrides?: Record<string, string>;
   regionOverrides?: Record<string, string>;
+  /** Verdict TMDB stocké sur le fichier (absent tant que la recherche n'a pas répondu). */
+  remote?: RemoteKindResult | null;
+  remoteState?: LookupState | null;
 }
 
 /** Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre. */
@@ -158,6 +165,7 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
       codecFormat: codecTag as NamingOptions["codecFormat"],
       videoMode:   own.videoMode,
       videoCodec:  own.videoCodec,
+      tmdb:        tmdbNamingOf(f.remote, f.remoteState, p.titleSource),
     },
     f.hdrFormat,
   );

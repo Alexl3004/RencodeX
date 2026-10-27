@@ -55,3 +55,33 @@ export function isKindLookup(v: unknown): v is KindLookup {
   if (!isObj(v) || Object.keys(v).length !== 2) return false;
   return oneOf(LOOKUP_STATES)(v.state) && (v.remote === null || isRemoteKindResult(v.remote));
 }
+
+/**
+ * Aperçu d'une fiche TMDB demandée par identifiant (commande `preview_tmdb_id`), montré avant de valider
+ * l'identification. `remote` est le verdict « exact » à ranger sur les fichiers après confirmation.
+ * Miroir de `TmdbPreview` (commands/metadata_lookup.rs). Hors contrat partagé : jamais stocké sur un fichier.
+ */
+export interface TmdbPreview {
+  remote: RemoteKindResult;
+  original_title: string;
+  overview: string;
+  /** Adresse de l'affiche (CDN d'images TMDB) ; `null` si la fiche n'en a pas. */
+  poster_url: string | null;
+  /** Saisons / épisodes (séries seulement). */
+  seasons: number | null;
+  episodes: number | null;
+}
+
+const TMDB_POSTER_PREFIX = "https://image.tmdb.org/";
+
+export function isTmdbPreview(v: unknown): v is TmdbPreview {
+  if (!isObj(v)) return false;
+  return (
+    isRemoteKindResult(v.remote) &&
+    isStr(v.original_title) &&
+    isStr(v.overview) &&
+    orNull(v.poster_url, (u) => isStr(u) && u.startsWith(TMDB_POSTER_PREFIX)) &&
+    orNull(v.seasons, isNum) &&
+    orNull(v.episodes, isNum)
+  );
+}

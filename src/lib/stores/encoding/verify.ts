@@ -187,6 +187,15 @@ export function filesWithReport<T extends { result?: { verify?: VerifyReport | n
   });
 }
 
+/** Fichiers triés du plus grave au plus bénin (échec, avertissement, OK) ; ordre d'origine conservé à gravité égale. */
+export function sortBySeverity<T extends { result?: { verify?: VerifyReport | null } | null }>(files: readonly T[]): T[] {
+  const rank = (f: T) => SEVERITY[f.result?.verify?.status ?? "ok"];
+  return files
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => rank(b.f) - rank(a.f) || a.i - b.i)
+    .map((x) => x.f);
+}
+
 /** Rapport en texte brut (copie dans le presse-papiers, collage dans un ticket). */
 export function formatVerifyReport(name: string, report: VerifyReport): string {
   const lines = [`${name}`, `Vérification : ${VERIFY_STATUS_LABEL[report.status]} — ${verifyHeadline(report)}`, ""];
@@ -202,6 +211,15 @@ export function formatVerifyReport(name: string, report: VerifyReport): string {
     lines.push("");
   }
   return lines.join("\n").trimEnd();
+}
+
+
+/** Rapports de plusieurs fichiers en texte brut, séparés par une ligne vide (fichiers sans rapport ignorés). */
+export function formatVerifyReports(files: readonly { filename: string; result?: { verify?: VerifyReport | null } | null }[]): string {
+  return files
+    .filter((f) => !!f.result?.verify)
+    .map((f) => formatVerifyReport(f.filename, f.result!.verify!))
+    .join("\n\n");
 }
 
 

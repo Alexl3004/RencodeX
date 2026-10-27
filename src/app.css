@@ -85,6 +85,22 @@
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
   --scrim: color-mix(in srgb, black 28%, transparent);  /* voile derrière les fenêtres flottantes */
 
+  /* ── Grammaire commune tableau ↔ inspecteur ──
+     Une seule recette pour tout ce qui « tient » une liste : bandeau de tête, filets, survol, sélection.
+     Utilisée par FileTableHeader / FileRow (tableau) et Tabs / PisteTable / ConfigSection (inspecteur). */
+  --bar-h: 45px;                                          /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris */
+  --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
+  --head-bg: var(--color-panel);
+  --head-line: var(--color-border2);
+  --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */
+  --sub-head-bg: var(--color-panel2);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
+  --row-line: color-mix(in srgb, var(--color-border) 55%, transparent);
+  --row-hover: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  --row-selected: color-mix(in srgb, var(--color-accent) 11%, transparent);
+  --sh-row-bar: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);  /* repère de ligne sélectionnée */
+  --sh-row-bar-strong: inset 2px 0 0 var(--color-accent);                                  /* ligne sous le curseur clavier */
+  --sh-row-ring: inset 0 0 0 1px var(--color-accent);                                     /* focus clavier d'une ligne */
+
   /* ── Échelle typographique (plancher de lisibilité : 10px pour les badges, 11px pour le texte) ── */
   --fs-2xs: 10px;  /* badges, tags de langue, micro-étiquettes */
   --fs-xs: 11px;   /* texte secondaire, méta, tableaux */

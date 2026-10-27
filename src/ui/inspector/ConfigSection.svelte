@@ -21,10 +21,10 @@
 </section>
 
 <style>
-  .csec { border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+  .csec { border-bottom: 1px solid var(--row-line); }
   .chead {
-    display: flex; align-items: center; height: 32px; padding: 0 var(--sp-5);
-    background: var(--color-panel);
+    display: flex; align-items: center; height: var(--head-h); padding: 0 var(--sp-5);
+    background: var(--sub-head-bg);
     font-size: var(--fs-sm); font-weight: 500; color: var(--color-subtext);
   }
   .chead h3, .chead label { margin: 0; font: inherit; color: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

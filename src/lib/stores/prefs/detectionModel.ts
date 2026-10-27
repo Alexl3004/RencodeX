@@ -13,6 +13,8 @@ export interface DetectionConfig {
   tmdb_api_key: string;
   ttl_found_days: number;
   ttl_miss_days: number;
+  /** Détection coupée : reconnaître quand même les titres déjà en cache (aucun accès réseau). */
+  use_cache_when_disabled: boolean;
 }
 
 export const DETECTION_DEFAULTS: Readonly<DetectionConfig> = {
@@ -20,6 +22,7 @@ export const DETECTION_DEFAULTS: Readonly<DetectionConfig> = {
   tmdb_api_key: "",
   ttl_found_days: 90,
   ttl_miss_days: 7,
+  use_cache_when_disabled: true,
 };
 
 /** Statistiques du cache (`get_metadata_cache_stats`). */
@@ -43,6 +46,7 @@ export function parseDetection(raw: unknown): DetectionConfig {
     tmdb_api_key: typeof r.tmdb_api_key === "string" ? r.tmdb_api_key : "",
     ttl_found_days: positiveInt(r.ttl_found_days, DETECTION_DEFAULTS.ttl_found_days),
     ttl_miss_days: positiveInt(r.ttl_miss_days, DETECTION_DEFAULTS.ttl_miss_days),
+    use_cache_when_disabled: typeof r.use_cache_when_disabled === "boolean" ? r.use_cache_when_disabled : DETECTION_DEFAULTS.use_cache_when_disabled,
   };
 }
 

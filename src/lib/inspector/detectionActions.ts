@@ -1,9 +1,11 @@
-// detectionActions.ts — actions du bloc « Détection » (Inspector › Infos) et du menu fichier.
+// detectionActions.ts — actions de l'onglet « Détection » de l'inspecteur et du menu fichier.
 //
-// Fine couche sur le store : « Actualiser les métadonnées », « Revenir à la détection », ouverture de la fiche TMDB.
+// Fine couche sur le store : « Actualiser les métadonnées », « Identifier par ID TMDB », « Revenir à la détection », ouverture de la fiche TMDB.
 // Aucune décision de type ici (voir `resolveDetection`) ; ces fonctions ne font que déclencher et journaliser.
 
 import { encoder } from "#lib/stores/encoder.svelte";
+import type { RemoteMediaType } from "#lib/stores/types";
+import type { TmdbPreview } from "#lib/stores/files/remoteKind";
 
 const TMDB_PREFIX = "https://www.themoviedb.org/";
 
@@ -34,6 +36,42 @@ export async function detectNow(paths: string[]): Promise<boolean> {
   }
   encoder.log(`Détection forcée lancée (${r.sent} fichier${r.sent > 1 ? "s" : ""}) — détection automatique inchangée`, "info");
   return true;
+}
+
+/** Résultat d'une identification manuelle : `message` est affiché tel quel dans l'onglet Détection. */
+export interface IdentifyOutcome {
+  ok: boolean;
+  message: string;
+}
+
+export type PreviewOutcome = { ok: true; preview: TmdbPreview } | { ok: false; message: string };
+
+/**
+ * « Identifier par ID TMDB », étape 1 : va chercher la fiche (une requête) pour la montrer à l'utilisateur.
+ * Ne modifie aucun fichier. L'erreur (identifiant inexistant, clé refusée…) est lisible et journalisée.
+ */
+export async function previewById(tmdbId: number, mediaType: RemoteMediaType): Promise<PreviewOutcome> {
+  const r = await encoder.previewTmdbId(tmdbId, mediaType);
+  if (r.error || !r.preview) {
+    const message = r.error ?? "Réponse TMDB inattendue.";
+    encoder.log(`Identification par ID TMDB impossible : ${message}`, "warn");
+    return { ok: false, message };
+  }
+  return { ok: true, preview: r.preview };
+}
+
+/** « Identifier par ID TMDB », étape 2 (après confirmation) : range l'œuvre de l'aperçu sur ces fichiers. */
+export function confirmIdentification(paths: string[], preview: TmdbPreview): IdentifyOutcome {
+  const r = encoder.applyTmdbIdentification(paths, preview);
+  if (r.error) {
+    encoder.log(`Identification par ID TMDB impossible : ${r.error}`, "warn");
+    return { ok: false, message: r.error };
+  }
+  const n = r.applied;
+  const id = preview.remote.provider_id;
+  const what = r.title ?? `#${id}`;
+  encoder.log(`Identifié par ID TMDB #${id} · ${what} (${n} fichier${n > 1 ? "s" : ""})`, "success");
+  return { ok: true, message: `${what} · ${n} fichier${n > 1 ? "s" : ""}` };
 }
 
 /** Retire la correction manuelle (type ET animation) : la détection automatique reprend (mêmes actions que l'onglet Configuration). */
