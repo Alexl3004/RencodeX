@@ -18,7 +18,7 @@ import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
 import { columnsStore } from "#lib/fileTable/columns.store.svelte";
 import { tableView } from "#lib/fileTable/tableView.store.svelte";
 import { sidebar } from "#lib/stores/app/sidebar.svelte";
-import { SCHEMA_VERSION } from "./configTransfer";
+import { SCHEMA_VERSION, withLibraryCustomTypes } from "./configTransfer";
 
 export type BackupReason = "auto" | "manual" | "pre-import" | "pre-reset";
 
@@ -51,6 +51,8 @@ export async function buildExportJson(): Promise<string> {
   const exported = JSON.parse(await invoke<string>("export_config"));
   exported.schema_version = SCHEMA_VERSION;
   exported.encoding_prefs.audio_presets = prefs.exportCustomAudioPresets();
+  // Types de contenu personnalisés : sans effet (aucune clé ajoutée) tant qu'il n'y en a pas.
+  withLibraryCustomTypes(exported, prefs.librarySort.custom_types);
 
   exported.ui = {
     ...prefs.exportEncodeConfig(),

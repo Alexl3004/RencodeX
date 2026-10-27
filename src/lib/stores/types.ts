@@ -483,8 +483,48 @@ export interface SourceActionResult {
 // Miroir de `services::library_sort` (Rust) : mêmes clés, mêmes valeurs, mêmes défauts.
 // Forme vérifiée par `shared/encode_job_contract.json` des deux côtés.
 
-/** Type de contenu d'une règle : les 5 `ProfileKey` (film, série, animé, film / série d'animation). */
+/**
+ * Type de contenu INTÉGRÉ : les 5 `ProfileKey` (film, série, animé, film / série d'animation). Non supprimables, non
+ * renommables. Reste volontairement limité à ces 5 valeurs : `Record<LibraryProfile, …>` (étiquettes, modèles,
+ * exemples) et la détection (`contentProfiles.ts`) en dépendent. Les types personnalisés s'y ajoutent via
+ * `LibraryTypeRef` (voir plus bas), jamais en l'élargissant.
+ */
 export type LibraryProfile = MediaKind | "animation_movie" | "animation_series";
+
+/**
+ * Id STABLE d'un type personnalisé : `ct_` + 8 à 32 caractères `[a-z0-9]`. Généré une fois à la création, jamais
+ * dérivé du nom (renommer ne change pas l'id) et jamais réutilisé. Ne peut pas entrer en collision avec un
+ * `LibraryProfile` (aucun n'a ce préfixe). Garde de type : `isLibraryCustomTypeId`.
+ */
+export type LibraryCustomTypeId = `ct_${string}`;
+
+/** Référence à un type de la bibliothèque : un type intégré (sa clé) ou un type personnalisé (son id stable). */
+export type LibraryTypeRef = LibraryProfile | LibraryCustomTypeId;
+
+/** Champ du fichier examiné par une règle de rattachement (données toujours disponibles, sans base distante). */
+export type LibraryAttachmentField = "title" | "filename" | "path";
+export const LIBRARY_ATTACHMENT_FIELDS: readonly LibraryAttachmentField[] = ["title", "filename", "path"];
+
+/** Comparaison d'une règle de rattachement (insensible à la casse). */
+export type LibraryAttachmentOp = "contains" | "equals" | "starts_with" | "ends_with";
+export const LIBRARY_ATTACHMENT_OPS: readonly LibraryAttachmentOp[] = ["contains", "equals", "starts_with", "ends_with"];
+
+/**
+ * Règle de rattachement d'un type personnalisé : « `field` `op` `value` ». Un fichier est rattaché au type dès
+ * qu'UNE de ses règles est satisfaite (OU) ; sans règle, le type n'est attribué qu'à la main. Phase 1 : forme et
+ * assainissement seulement — l'évaluation (détection) arrive en phase 2.
+ */
+export interface LibraryAttachmentRule {
+  field: LibraryAttachmentField;
+  op: LibraryAttachmentOp;
+  /** Texte comparé, jamais vide (les règles à valeur vide sont écartées). 200 caractères max. */
+  value: string;
+  /**
+   * Restreint la règle aux fichiers que la détection range DÉJÀ dans ce type intégré (ex. « série » + `path` contient
+   * `Documentaires`). Absent = aucun filtre.
+   */
+  base?: LibraryProfile;
+}
 
 /** Règle d'un type de contenu. */
 export interface LibraryRule {
@@ -494,6 +534,19 @@ export interface LibraryRule {
   root: string;
   /** Modèle de dossier relatif à la racine. Jetons : `{title}` `{year}` `{season}` `{season_n}` `{kind}`. */
   template: string;
+}
+
+/**
+ * Type de contenu PERSONNALISÉ (créé par l'utilisateur). Même règle que les types intégrés (`enabled`, `root`,
+ * `template`), plus une identité et des règles de rattachement. Dans `template`, le jeton `{kind}` vaut `name`.
+ */
+export interface LibraryCustomType extends LibraryRule {
+  /** Id stable (voir `LibraryCustomTypeId`). */
+  id: LibraryCustomTypeId;
+  /** Nom affiché, unique (casse ignorée, y compris face aux 5 types intégrés), non vide, 40 caractères max. */
+  name: string;
+  /** Règles de rattachement optionnelles (liste vide = attribution manuelle uniquement). 20 règles max. */
+  rules: LibraryAttachmentRule[];
 }
 
 /** Saison introuvable avec `{season}` dans le modèle : omettre le dossier · « Saison 1 » · ne pas trier. */
@@ -522,6 +575,11 @@ export interface LibrarySortConfig {
   anime: LibraryRule;
   animation_movie: LibraryRule;
   animation_series: LibraryRule;
+  /**
+   * Types personnalisés, dans l'ordre d'affichage (après les 5 intégrés). Absent des configs d'avant cette
+   * fonctionnalité (→ `[]` au chargement, voir `migrateLibrarySortConfig`). 50 types max.
+   */
+  custom_types: LibraryCustomType[];
   no_season: NoSeasonPolicy;
   if_exists: LibraryExistsPolicy;
   /** Vérification activée : ne trier que si son rapport est OK (l'avertissement retient le fichier). */

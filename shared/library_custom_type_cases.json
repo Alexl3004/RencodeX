@@ -1,0 +1,1522 @@
+{
+  "_comment": "Cas de nettoyage des types de contenu personnalisés, consommés à l'IDENTIQUE par src/lib/stores/tests/librarySort.test.ts (TS) et src-tauri/tests/tests_library_sort.rs (Rust). `expected` = sanitizeLibraryCustomTypes(input) ; `<generated>` = id régénéré (aléatoire : seule sa validité et son unicité comptent). `name_keys` = clé de comparaison des noms (libraryTypeNameKey).",
+  "sanitize": [
+    {
+      "name": "type valide : valeurs par défaut des champs absents",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "Documentaire"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "Documentaire",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "champs conservés tels quels",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "Docs",
+          "enabled": false,
+          "root": "E:\\Docs",
+          "template": "{title} ({year})"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "Docs",
+          "enabled": false,
+          "root": "E:\\Docs",
+          "template": "{title} ({year})",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "nom tronqué à 40 caractères",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "emoji non coupé : 45 emoji → 40",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "espaces de tête retirés, espaces de fin conservés",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "   Mon type "
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "Mon type ",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "caractères de contrôle retirés",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "a\nb\tc"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "abc",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "nom vide, espaces seuls, non-chaîne : écartés",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": ""
+        },
+        {
+          "id": "ct_case000002",
+          "name": "   "
+        },
+        {
+          "id": "ct_case000003",
+          "name": "\t\n"
+        },
+        {
+          "id": "ct_case000004",
+          "name": 42
+        },
+        {
+          "id": "ct_case000005"
+        },
+        "x",
+        null,
+        7
+      ],
+      "expected": []
+    },
+    {
+      "name": "doublon sans tenir compte de la casse : le premier gagne",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "Docs"
+        },
+        {
+          "id": "ct_case000002",
+          "name": "docs"
+        },
+        {
+          "id": "ct_case000003",
+          "name": " DOCS "
+        },
+        {
+          "id": "ct_case000004",
+          "name": "Sport"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "Docs",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000004",
+          "name": "Sport",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "doublon par normalisation Unicode (é composé / décomposé)",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "Café"
+        },
+        {
+          "id": "ct_case000002",
+          "name": "Café"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "Café",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "nom d'un type intégré : écarté",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "film"
+        },
+        {
+          "id": "ct_case000002",
+          "name": "ANIMÉ"
+        },
+        {
+          "id": "ct_case000003",
+          "name": "Série d'animation"
+        },
+        {
+          "id": "ct_case000004",
+          "name": "Court métrage"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000004",
+          "name": "Court métrage",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "champs de mauvais type : repli sur les défauts",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "enabled": "oui",
+          "root": 3,
+          "template": null,
+          "rules": "x"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "modèle vidé conservé vide",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "template": ""
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "enabled": true,
+          "root": "",
+          "template": "",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "règles : valides conservées, inexploitables écartées",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "rules": [
+            {
+              "field": "path",
+              "op": "contains",
+              "value": "Docs"
+            },
+            {
+              "field": "title",
+              "op": "equals",
+              "value": "Dark",
+              "base": "series"
+            },
+            {
+              "field": "title",
+              "op": "equals",
+              "value": "Dark",
+              "base": "custom"
+            },
+            {
+              "field": "genre",
+              "op": "contains",
+              "value": "a"
+            },
+            {
+              "field": "path",
+              "op": "regex",
+              "value": "a"
+            },
+            {
+              "field": "path",
+              "op": "contains",
+              "value": ""
+            },
+            {
+              "field": "path",
+              "op": "contains",
+              "value": "  "
+            },
+            {
+              "field": "path",
+              "op": "contains",
+              "value": 5
+            },
+            null,
+            "x",
+            {}
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": [
+            {
+              "field": "path",
+              "op": "contains",
+              "value": "Docs"
+            },
+            {
+              "field": "title",
+              "op": "equals",
+              "value": "Dark",
+              "base": "series"
+            },
+            {
+              "field": "title",
+              "op": "equals",
+              "value": "Dark"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "valeur de règle tronquée à 200 caractères",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "rules": [
+            {
+              "field": "filename",
+              "op": "ends_with",
+              "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": [
+            {
+              "field": "filename",
+              "op": "ends_with",
+              "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "20 règles au plus",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "rules": [
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v0"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v1"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v2"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v3"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v4"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v5"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v6"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v7"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v8"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v9"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v10"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v11"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v12"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v13"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v14"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v15"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v16"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v17"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v18"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v19"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v20"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v21"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v22"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v23"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v24"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v25"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v26"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v27"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v28"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v29"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v30"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v31"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v32"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v33"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v34"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v35"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v36"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v37"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v38"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v39"
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "X",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": [
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v0"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v1"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v2"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v3"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v4"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v5"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v6"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v7"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v8"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v9"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v10"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v11"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v12"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v13"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v14"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v15"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v16"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v17"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v18"
+            },
+            {
+              "field": "title",
+              "op": "contains",
+              "value": "v19"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "id double : le second est régénéré (comparé hors id)",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "Un"
+        },
+        {
+          "id": "ct_case000001",
+          "name": "Deux"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "Un",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "<generated>",
+          "name": "Deux",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "name": "pas un tableau : aucun type",
+      "input": {
+        "a": 1
+      },
+      "expected": []
+    },
+    {
+      "name": "50 types au plus",
+      "input": [
+        {
+          "id": "ct_case000001",
+          "name": "Type 1"
+        },
+        {
+          "id": "ct_case000002",
+          "name": "Type 2"
+        },
+        {
+          "id": "ct_case000003",
+          "name": "Type 3"
+        },
+        {
+          "id": "ct_case000004",
+          "name": "Type 4"
+        },
+        {
+          "id": "ct_case000005",
+          "name": "Type 5"
+        },
+        {
+          "id": "ct_case000006",
+          "name": "Type 6"
+        },
+        {
+          "id": "ct_case000007",
+          "name": "Type 7"
+        },
+        {
+          "id": "ct_case000008",
+          "name": "Type 8"
+        },
+        {
+          "id": "ct_case000009",
+          "name": "Type 9"
+        },
+        {
+          "id": "ct_case000010",
+          "name": "Type 10"
+        },
+        {
+          "id": "ct_case000011",
+          "name": "Type 11"
+        },
+        {
+          "id": "ct_case000012",
+          "name": "Type 12"
+        },
+        {
+          "id": "ct_case000013",
+          "name": "Type 13"
+        },
+        {
+          "id": "ct_case000014",
+          "name": "Type 14"
+        },
+        {
+          "id": "ct_case000015",
+          "name": "Type 15"
+        },
+        {
+          "id": "ct_case000016",
+          "name": "Type 16"
+        },
+        {
+          "id": "ct_case000017",
+          "name": "Type 17"
+        },
+        {
+          "id": "ct_case000018",
+          "name": "Type 18"
+        },
+        {
+          "id": "ct_case000019",
+          "name": "Type 19"
+        },
+        {
+          "id": "ct_case000020",
+          "name": "Type 20"
+        },
+        {
+          "id": "ct_case000021",
+          "name": "Type 21"
+        },
+        {
+          "id": "ct_case000022",
+          "name": "Type 22"
+        },
+        {
+          "id": "ct_case000023",
+          "name": "Type 23"
+        },
+        {
+          "id": "ct_case000024",
+          "name": "Type 24"
+        },
+        {
+          "id": "ct_case000025",
+          "name": "Type 25"
+        },
+        {
+          "id": "ct_case000026",
+          "name": "Type 26"
+        },
+        {
+          "id": "ct_case000027",
+          "name": "Type 27"
+        },
+        {
+          "id": "ct_case000028",
+          "name": "Type 28"
+        },
+        {
+          "id": "ct_case000029",
+          "name": "Type 29"
+        },
+        {
+          "id": "ct_case000030",
+          "name": "Type 30"
+        },
+        {
+          "id": "ct_case000031",
+          "name": "Type 31"
+        },
+        {
+          "id": "ct_case000032",
+          "name": "Type 32"
+        },
+        {
+          "id": "ct_case000033",
+          "name": "Type 33"
+        },
+        {
+          "id": "ct_case000034",
+          "name": "Type 34"
+        },
+        {
+          "id": "ct_case000035",
+          "name": "Type 35"
+        },
+        {
+          "id": "ct_case000036",
+          "name": "Type 36"
+        },
+        {
+          "id": "ct_case000037",
+          "name": "Type 37"
+        },
+        {
+          "id": "ct_case000038",
+          "name": "Type 38"
+        },
+        {
+          "id": "ct_case000039",
+          "name": "Type 39"
+        },
+        {
+          "id": "ct_case000040",
+          "name": "Type 40"
+        },
+        {
+          "id": "ct_case000041",
+          "name": "Type 41"
+        },
+        {
+          "id": "ct_case000042",
+          "name": "Type 42"
+        },
+        {
+          "id": "ct_case000043",
+          "name": "Type 43"
+        },
+        {
+          "id": "ct_case000044",
+          "name": "Type 44"
+        },
+        {
+          "id": "ct_case000045",
+          "name": "Type 45"
+        },
+        {
+          "id": "ct_case000046",
+          "name": "Type 46"
+        },
+        {
+          "id": "ct_case000047",
+          "name": "Type 47"
+        },
+        {
+          "id": "ct_case000048",
+          "name": "Type 48"
+        },
+        {
+          "id": "ct_case000049",
+          "name": "Type 49"
+        },
+        {
+          "id": "ct_case000050",
+          "name": "Type 50"
+        },
+        {
+          "id": "ct_case000051",
+          "name": "Type 51"
+        },
+        {
+          "id": "ct_case000052",
+          "name": "Type 52"
+        },
+        {
+          "id": "ct_case000053",
+          "name": "Type 53"
+        },
+        {
+          "id": "ct_case000054",
+          "name": "Type 54"
+        },
+        {
+          "id": "ct_case000055",
+          "name": "Type 55"
+        },
+        {
+          "id": "ct_case000056",
+          "name": "Type 56"
+        },
+        {
+          "id": "ct_case000057",
+          "name": "Type 57"
+        },
+        {
+          "id": "ct_case000058",
+          "name": "Type 58"
+        },
+        {
+          "id": "ct_case000059",
+          "name": "Type 59"
+        },
+        {
+          "id": "ct_case000060",
+          "name": "Type 60"
+        },
+        {
+          "id": "ct_case000061",
+          "name": "Type 61"
+        },
+        {
+          "id": "ct_case000062",
+          "name": "Type 62"
+        },
+        {
+          "id": "ct_case000063",
+          "name": "Type 63"
+        },
+        {
+          "id": "ct_case000064",
+          "name": "Type 64"
+        },
+        {
+          "id": "ct_case000065",
+          "name": "Type 65"
+        },
+        {
+          "id": "ct_case000066",
+          "name": "Type 66"
+        },
+        {
+          "id": "ct_case000067",
+          "name": "Type 67"
+        },
+        {
+          "id": "ct_case000068",
+          "name": "Type 68"
+        },
+        {
+          "id": "ct_case000069",
+          "name": "Type 69"
+        },
+        {
+          "id": "ct_case000070",
+          "name": "Type 70"
+        },
+        {
+          "id": "ct_case000071",
+          "name": "Type 71"
+        },
+        {
+          "id": "ct_case000072",
+          "name": "Type 72"
+        },
+        {
+          "id": "ct_case000073",
+          "name": "Type 73"
+        },
+        {
+          "id": "ct_case000074",
+          "name": "Type 74"
+        },
+        {
+          "id": "ct_case000075",
+          "name": "Type 75"
+        },
+        {
+          "id": "ct_case000076",
+          "name": "Type 76"
+        },
+        {
+          "id": "ct_case000077",
+          "name": "Type 77"
+        },
+        {
+          "id": "ct_case000078",
+          "name": "Type 78"
+        },
+        {
+          "id": "ct_case000079",
+          "name": "Type 79"
+        },
+        {
+          "id": "ct_case000080",
+          "name": "Type 80"
+        }
+      ],
+      "expected": [
+        {
+          "id": "ct_case000001",
+          "name": "Type 1",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000002",
+          "name": "Type 2",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000003",
+          "name": "Type 3",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000004",
+          "name": "Type 4",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000005",
+          "name": "Type 5",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000006",
+          "name": "Type 6",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000007",
+          "name": "Type 7",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000008",
+          "name": "Type 8",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000009",
+          "name": "Type 9",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000010",
+          "name": "Type 10",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000011",
+          "name": "Type 11",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000012",
+          "name": "Type 12",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000013",
+          "name": "Type 13",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000014",
+          "name": "Type 14",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000015",
+          "name": "Type 15",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000016",
+          "name": "Type 16",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000017",
+          "name": "Type 17",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000018",
+          "name": "Type 18",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000019",
+          "name": "Type 19",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000020",
+          "name": "Type 20",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000021",
+          "name": "Type 21",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000022",
+          "name": "Type 22",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000023",
+          "name": "Type 23",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000024",
+          "name": "Type 24",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000025",
+          "name": "Type 25",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000026",
+          "name": "Type 26",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000027",
+          "name": "Type 27",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000028",
+          "name": "Type 28",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000029",
+          "name": "Type 29",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000030",
+          "name": "Type 30",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000031",
+          "name": "Type 31",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000032",
+          "name": "Type 32",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000033",
+          "name": "Type 33",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000034",
+          "name": "Type 34",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000035",
+          "name": "Type 35",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000036",
+          "name": "Type 36",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000037",
+          "name": "Type 37",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000038",
+          "name": "Type 38",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000039",
+          "name": "Type 39",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000040",
+          "name": "Type 40",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000041",
+          "name": "Type 41",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000042",
+          "name": "Type 42",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000043",
+          "name": "Type 43",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000044",
+          "name": "Type 44",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000045",
+          "name": "Type 45",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000046",
+          "name": "Type 46",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000047",
+          "name": "Type 47",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000048",
+          "name": "Type 48",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000049",
+          "name": "Type 49",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        },
+        {
+          "id": "ct_case000050",
+          "name": "Type 50",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": []
+        }
+      ]
+    }
+  ],
+  "name_keys": [
+    {
+      "raw": "  Docu   Mentaire ",
+      "key": "docu mentaire"
+    },
+    {
+      "raw": "DOCUMENTAIRE",
+      "key": "documentaire"
+    },
+    {
+      "raw": "Café",
+      "key": "café"
+    },
+    {
+      "raw": "Café",
+      "key": "café"
+    },
+    {
+      "raw": "a\nb",
+      "key": "a b"
+    },
+    {
+      "raw": "Σ",
+      "key": "σ"
+    },
+    {
+      "raw": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "key": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    },
+    {
+      "raw": "   ",
+      "key": ""
+    }
+  ]
+}

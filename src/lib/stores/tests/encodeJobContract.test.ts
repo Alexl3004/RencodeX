@@ -1,4 +1,4 @@
-import { defaultLibrarySortConfig } from "../encoding/librarySort";
+import { createLibraryCustomType, defaultLibrarySortConfig } from "../encoding/librarySort";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import contract from "../../../../shared/encode_job_contract.json";
 
@@ -152,6 +152,26 @@ describe("contrat EncodeJob : le job de buildJob == shared/encode_job_contract.j
       }
       expect(cfg.enabled).toBe(true);
       expect(ls.file_mode).toBe("auto");
+    } finally {
+      prefs.setLibrarySort(defaultLibrarySortConfig());
+    }
+  });
+
+  it("un type de contenu personnalisé a la forme de la fixture (type et règle de rattachement)", async () => {
+    const t = {
+      ...createLibraryCustomType("Documentaire"),
+      rules: [{ field: "path" as const, op: "contains" as const, value: "Docs", base: "movie" as const }],
+    };
+    prefs.setLibrarySort({ ...prefs.librarySort, custom_types: [t] });
+    try {
+      const cfg = ((await wireJob()).library_sort as Record<string, Json>).config as Record<string, Json>;
+      const fxCfg = ((contract as unknown as Json).library_sort as Record<string, Json>).config as Record<string, Json>;
+      const list = (v: Json) => v as unknown as Record<string, Json>[];
+      const got = list(cfg.custom_types)[0];
+      const fx = list(fxCfg.custom_types)[0];
+      expect(keys(got)).toEqual(keys(fx));
+      for (const k of Object.keys(fx)) expect(kind(got[k]), `custom_types[0].${k}`).toBe(kind(fx[k]));
+      expect(keys(list(got.rules)[0])).toEqual(keys(list(fx.rules)[0]));
     } finally {
       prefs.setLibrarySort(defaultLibrarySortConfig());
     }

@@ -1,10 +1,16 @@
 import { describe, it, expect } from "vitest";
+import cases from "../../../../shared/library_custom_type_cases.json";
 import type { AppFile, LibrarySortConfig } from "../types";
 import {
   assignFileLibrary, canSetFileLibrary, cloneLibrarySortConfig, defaultLibrarySortConfig, exampleLibraryJob,
   fileLibraryMode, isDefaultLibrarySortConfig, libraryJobFor, librarySortFeedback, sanitizeLibrarySortConfig,
   DEFAULT_LIBRARY_TEMPLATES, LIBRARY_PROFILES, buildLibraryTemplate, parseLibraryTemplate, profileHasSeason, libraryTreeOf,
   LIBRARY_LAYOUTS, detectLibraryLayout, withLibraryLayout, illustrateTemplate, LIBRARY_EXAMPLES,
+  LIBRARY_TYPE_NAME_MAX, LIBRARY_CUSTOM_TYPES_MAX, LIBRARY_ATTACHMENT_RULES_MAX, LIBRARY_ATTACHMENT_VALUE_MAX,
+  DEFAULT_CUSTOM_TYPE_TEMPLATE, clampLibraryTypeName, normalizeLibraryTypeName, validateLibraryTypeName,
+  isLibraryCustomTypeId, newLibraryCustomTypeId, sanitizeLibraryAttachmentRule, sanitizeLibraryAttachmentRules,
+  sanitizeLibraryCustomType, sanitizeLibraryCustomTypes, createLibraryCustomType, findLibraryCustomType,
+  libraryTypeNameKey, LIBRARY_PROFILE_LABELS, libraryTypeEntries, libraryCustomTemplateFor, libraryExampleFor, isLegacyLibrarySortConfig, migrateLibrarySortConfig,
 } from "../encoding/librarySort";
 
 const file = (o: Partial<AppFile> = {}): AppFile => ({
@@ -289,5 +295,287 @@ describe("schémas d'organisation", () => {
     expect(illustrateTemplate(by("by_title").series, ser)).toEqual(["Dark", "Saison 02"]);
     expect(illustrateTemplate(by("by_title").movie, { ...mov, year: "" })).toEqual(["Dune"]);
     expect(illustrateTemplate("{title}/Saison {season_n}", ser)).toEqual(["Dark", "Saison 2"]);
+  });
+});
+
+// ─── Types de contenu personnalisés (phase 1 : modèle + migration) ───────────
+
+const ct = (o: Record<string, unknown> = {}) => ({ id: "ct_abcdefgh12", name: "Documentaire", enabled: true, root: "", template: "{kind}/{title}", rules: [], ...o });
+
+/** Config d'avant la fonctionnalité : 5 règles fixes, aucune clé `custom_types`. */
+const legacyConfig = () => ({
+  enabled: true, root: "D:\\Bibliothèque",
+  movie: { enabled: true, root: "", template: "Films/{title} ({year})" },
+  series: { enabled: false, root: "E:\\Séries", template: "{title}/S{season_n}" },
+  anime: { enabled: true, root: "F:\\Animés", template: "Animés/{title}" },
+  animation_movie: { enabled: true, root: "", template: "Films d'animation/{title} ({year})" },
+  animation_series: { enabled: true, root: "", template: "Séries d'animation/{title}/Saison {season}" },
+  no_season: "season1", if_exists: "skip", only_if_verified: false, title_source: "tmdb_exact", merge_variants: false, review: "after",
+});
+
+describe("types personnalisés : défauts et types intégrés", () => {
+  it("aucun type personnalisé par défaut ; les 5 intégrés sont inchangés", () => {
+    const c = defaultLibrarySortConfig();
+    expect(c.custom_types).toEqual([]);
+    expect([...LIBRARY_PROFILES]).toEqual(["movie", "series", "anime", "animation_movie", "animation_series"]);
+    expect(DEFAULT_LIBRARY_TEMPLATES).toEqual({
+      movie: "Films/{title} ({year})", series: "Séries/{title}/Saison {season}", anime: "Animés/{title}/Saison {season}",
+      animation_movie: "Films d'animation/{title} ({year})", animation_series: "Séries d'animation/{title}/Saison {season}",
+    });
+    expect(isDefaultLibrarySortConfig(c)).toBe(true);
+  });
+
+  it("un type personnalisé rend la config non par défaut ; la copie est profonde", () => {
+    const c = defaultLibrarySortConfig();
+    c.custom_types = [createLibraryCustomType("Docs")];
+    c.custom_types[0].rules.push({ field: "title", op: "contains", value: "x" });
+    expect(isDefaultLibrarySortConfig(c)).toBe(false);
+    const k = cloneLibrarySortConfig(c);
+    expect(k).toEqual(c);
+    k.custom_types[0].rules[0].value = "autre";
+    k.custom_types[0].name = "Autre";
+    expect(c.custom_types[0].rules[0].value).toBe("x");
+    expect(c.custom_types[0].name).toBe("Docs");
+  });
+
+  it("les types intégrés ne sont ni supprimables ni renommables ; les personnalisés suivent, dans l'ordre", () => {
+    const c = sanitizeLibrarySortConfig({ custom_types: [ct({ id: "ct_aaaaaaaa11", name: "B" }), ct({ id: "ct_bbbbbbbb22", name: "A" })] });
+    const e = libraryTypeEntries(c);
+    expect(e.map((x) => x.ref)).toEqual([...LIBRARY_PROFILES, "ct_aaaaaaaa11", "ct_bbbbbbbb22"]);
+    for (const x of e.slice(0, 5)) expect(x).toMatchObject({ builtin: true, removable: false, renamable: false });
+    for (const x of e.slice(5)) expect(x).toMatchObject({ builtin: false, removable: true, renamable: true });
+    expect(e[0].label).toBe("Film");
+    expect(e[5]).toMatchObject({ label: "B", rule: { enabled: true, template: "{kind}/{title}" } });
+    expect(findLibraryCustomType(c, "ct_bbbbbbbb22")?.name).toBe("A");
+    expect(findLibraryCustomType(c, "movie")).toBeUndefined();
+  });
+});
+
+describe("types personnalisés : noms", () => {
+  it("troncature à 40 caractères (points de code), sans couper un emoji", () => {
+    expect(LIBRARY_TYPE_NAME_MAX).toBe(40);
+    expect(clampLibraryTypeName("x".repeat(60))).toHaveLength(40);
+    expect(Array.from(clampLibraryTypeName("🎬".repeat(45)))).toHaveLength(40);
+    expect(normalizeLibraryTypeName("  a   b  ")).toBe("a b");
+    expect(normalizeLibraryTypeName("y".repeat(60))).toHaveLength(40);
+    const t = sanitizeLibraryCustomType(ct({ name: "z".repeat(55) }))!;
+    expect(t.name).toBe("z".repeat(40));
+  });
+
+  it("sanitize conserve les espaces de fin (saisie en cours) mais écarte vide / espaces seuls / non-chaîne", () => {
+    expect(sanitizeLibraryCustomType(ct({ name: "Mon " }))!.name).toBe("Mon ");
+    for (const name of ["", "   ", "\t\n", 42, null, undefined]) expect(sanitizeLibraryCustomType(ct({ name })), String(name)).toBeNull();
+    expect(sanitizeLibraryCustomType(ct({ name: "a\nb" }))!.name).toBe("ab");
+  });
+
+  it("validateLibraryTypeName : vide, doublon (casse ignorée), nom d'un type intégré, renommage de soi-même", () => {
+    const list = [ct({ id: "ct_aaaaaaaa11", name: "Documentaire" }) as any];
+    expect(validateLibraryTypeName("  Docu  mentaire ", [])).toEqual({ ok: true, name: "Docu mentaire" });
+    expect(validateLibraryTypeName("   ", list)).toMatchObject({ ok: false, error: "empty" });
+    expect(validateLibraryTypeName("documentaire", list)).toMatchObject({ ok: false, error: "duplicate" });
+    expect(validateLibraryTypeName("DOCUMENTAIRE ", list)).toMatchObject({ ok: false, error: "duplicate" });
+    expect(validateLibraryTypeName("documentaire", list, "ct_aaaaaaaa11")).toEqual({ ok: true, name: "documentaire" });
+    expect(validateLibraryTypeName("film", [])).toMatchObject({ ok: false, error: "duplicate" });
+    expect(validateLibraryTypeName("Série d'animation", [])).toMatchObject({ ok: false, error: "duplicate" });
+    const long = validateLibraryTypeName("w".repeat(70), []);
+    expect(long.ok && long.name.length).toBe(40);
+  });
+
+  it("sanitize d'une liste : doublons (casse ignorée, le premier gagne) et noms d'intégrés écartés", () => {
+    const out = sanitizeLibraryCustomTypes([
+      ct({ id: "ct_aaaaaaaa11", name: "Docs" }),
+      ct({ id: "ct_bbbbbbbb22", name: "docs" }),
+      ct({ id: "ct_cccccccc33", name: " DOCS " }),
+      ct({ id: "ct_dddddddd44", name: LIBRARY_PROFILE_LABELS.anime.toUpperCase() }),
+      ct({ id: "ct_eeeeeeee55", name: "" }),
+      "nope", null, 7,
+      ct({ id: "ct_ffffffff66", name: "Sport" }),
+    ]);
+    expect(out.map((t) => t.name)).toEqual(["Docs", "Sport"]);
+    expect(out.map((t) => t.id)).toEqual(["ct_aaaaaaaa11", "ct_ffffffff66"]);
+  });
+
+  it("sanitize d'une config : même règle de bout en bout", () => {
+    const c = sanitizeLibrarySortConfig({ custom_types: [ct({ name: "Docs" }), ct({ id: "ct_zzzzzzzz99", name: "docs" })] });
+    expect(c.custom_types.map((t) => t.name)).toEqual(["Docs"]);
+  });
+
+  it("au plus 50 types", () => {
+    const many = Array.from({ length: 80 }, (_, i) => ct({ id: `ct_id${String(i).padStart(8, "0")}`, name: `Type ${i}` }));
+    expect(sanitizeLibraryCustomTypes(many)).toHaveLength(LIBRARY_CUSTOM_TYPES_MAX);
+  });
+});
+
+describe("types personnalisés : ids stables", () => {
+  it("forme `ct_…`, jamais en collision avec un type intégré, absent de `taken`", () => {
+    const id = newLibraryCustomTypeId();
+    expect(isLibraryCustomTypeId(id)).toBe(true);
+    for (const p of LIBRARY_PROFILES) expect(isLibraryCustomTypeId(p)).toBe(false);
+    for (const bad of ["", "ct_", "ct_ABCDEFGH12", "ct_court", 7, null, "xx_abcdefgh12"]) expect(isLibraryCustomTypeId(bad), String(bad)).toBe(false);
+    const taken = new Set<string>();
+    for (let i = 0; i < 200; i++) { const n = newLibraryCustomTypeId(taken); expect(taken.has(n)).toBe(false); taken.add(n); }
+    let calls = 0;
+    const rnd = () => (calls++ < 10 ? 0 : 0.5); // 1re tentative = « aaaaaaaaaa », déjà prise → 2e tentative
+    expect(newLibraryCustomTypeId(new Set(["ct_aaaaaaaaaa"]), rnd)).not.toBe("ct_aaaaaaaaaa");
+  });
+
+  it("l'id survit au renommage et aux re-sanitize ; un id absent / invalide / en double est régénéré", () => {
+    const a = sanitizeLibrarySortConfig({ custom_types: [ct({ id: "ct_stable0001", name: "Avant" })] });
+    const renamed = sanitizeLibrarySortConfig({ ...a, custom_types: [{ ...a.custom_types[0], name: "Après" }] });
+    expect(renamed.custom_types[0].id).toBe("ct_stable0001");
+    expect(sanitizeLibrarySortConfig(renamed)).toEqual(renamed);
+
+    const out = sanitizeLibraryCustomTypes([
+      ct({ id: undefined, name: "Sans id" }),
+      ct({ id: "pas valide", name: "Id invalide" }),
+      ct({ id: "ct_dupdupdup1", name: "Un" }),
+      ct({ id: "ct_dupdupdup1", name: "Deux" }),
+    ]);
+    expect(out).toHaveLength(4);
+    expect(out.every((t) => isLibraryCustomTypeId(t.id))).toBe(true);
+    expect(new Set(out.map((t) => t.id)).size).toBe(4);
+    expect(out[2].id).toBe("ct_dupdupdup1");
+  });
+});
+
+describe("types personnalisés : champs et règles de rattachement", () => {
+  it("valeurs par défaut des champs manquants ou invalides", () => {
+    expect(sanitizeLibraryCustomType({ name: "X" })).toMatchObject({
+      name: "X", enabled: true, root: "", template: DEFAULT_CUSTOM_TYPE_TEMPLATE, rules: [],
+    });
+    expect(sanitizeLibraryCustomType({ name: "X", enabled: "oui", root: 3, template: null, rules: "x" })).toMatchObject({
+      enabled: true, root: "", template: DEFAULT_CUSTOM_TYPE_TEMPLATE, rules: [],
+    });
+    // modèle vidé : conservé vide (comme les types intégrés), jamais réinventé
+    expect(sanitizeLibraryCustomType({ name: "X", template: "" })!.template).toBe("");
+    expect(sanitizeLibraryCustomType({ name: "X", enabled: false, root: "D:\\Docs" })).toMatchObject({ enabled: false, root: "D:\\Docs" });
+  });
+
+  it("règle de rattachement : champ / opérateur connus, valeur non vide, `base` optionnelle", () => {
+    expect(sanitizeLibraryAttachmentRule({ field: "path", op: "contains", value: "Docs" })).toEqual({ field: "path", op: "contains", value: "Docs" });
+    expect(sanitizeLibraryAttachmentRule({ field: "title", op: "equals", value: "X", base: "series" })).toEqual({ field: "title", op: "equals", value: "X", base: "series" });
+    const noBase = sanitizeLibraryAttachmentRule({ field: "title", op: "equals", value: "X", base: "custom" })!;
+    expect("base" in noBase).toBe(false);
+    for (const bad of [null, "x", {}, { field: "genre", op: "contains", value: "a" }, { field: "path", op: "regex", value: "a" },
+      { field: "path", op: "contains", value: "" }, { field: "path", op: "contains", value: "  " }, { field: "path", op: "contains", value: 5 }]) {
+      expect(sanitizeLibraryAttachmentRule(bad), JSON.stringify(bad)).toBeNull();
+    }
+    expect(sanitizeLibraryAttachmentRule({ field: "path", op: "contains", value: "v".repeat(500) })!.value).toHaveLength(LIBRARY_ATTACHMENT_VALUE_MAX);
+  });
+
+  it("liste de règles : inexploitables écartées, 20 au plus, ordre conservé", () => {
+    const good = (i: number) => ({ field: "title", op: "contains", value: `v${i}` });
+    const out = sanitizeLibraryAttachmentRules([good(0), null, { op: "x" }, good(1)]);
+    expect(out.map((r) => r.value)).toEqual(["v0", "v1"]);
+    expect(sanitizeLibraryAttachmentRules(Array.from({ length: 40 }, (_, i) => good(i)))).toHaveLength(LIBRARY_ATTACHMENT_RULES_MAX);
+    expect(sanitizeLibraryAttachmentRules("x")).toEqual([]);
+    expect(sanitizeLibraryCustomType(ct({ rules: [good(0), "mauvaise"] }))!.rules).toHaveLength(1);
+  });
+});
+
+describe("types personnalisés : schémas de départ, jeton {kind} et exemples", () => {
+  it("chaque schéma propose un modèle de départ ; « Par catégorie » est le défaut", () => {
+    expect(LIBRARY_LAYOUTS.map((l) => l.id)).toEqual(["by_category", "no_season", "by_title"]);
+    for (const l of LIBRARY_LAYOUTS) expect(l.customTemplate, l.id).toContain("{title}");
+    expect(libraryCustomTemplateFor("by_category")).toBe("{kind}/{title}/Saison {season}");
+    expect(libraryCustomTemplateFor("no_season")).toBe("{kind}/{title}");
+    expect(libraryCustomTemplateFor("by_title")).toBe("{title}/Saison {season}");
+    expect(libraryCustomTemplateFor()).toBe(DEFAULT_CUSTOM_TYPE_TEMPLATE);
+    expect(createLibraryCustomType("Sport", "no_season").template).toBe("{kind}/{title}");
+  });
+
+  it("les schémas existants ignorent les types personnalisés (détection et application sur les 5 intégrés)", () => {
+    const c = sanitizeLibrarySortConfig({ custom_types: [ct({ template: "n'importe quoi" })] });
+    expect(detectLibraryLayout(c)).toBe("by_category");
+    const next = withLibraryLayout(c, "by_title");
+    expect(next.custom_types).toEqual(c.custom_types);
+    expect(next.movie.template).toBe("{title} ({year})");
+  });
+
+  it("`{kind}` vaut le nom du type dans l'illustration ; vide pour un type intégré (inchangé)", () => {
+    const ex = { title: "Dark", year: "2017", season_episode: "S02E05" };
+    expect(illustrateTemplate("{kind}/{title}/Saison {season}", ex, "Mes docs")).toEqual(["Mes docs", "Dark", "Saison 02"]);
+    expect(illustrateTemplate("{kind}/{title}", ex)).toEqual(["Dark"]);
+    expect(illustrateTemplate("{kind}/{title}", ex, "$& $1")).toEqual(["$& $1", "Dark"]); // pas d'interprétation de `$`
+  });
+
+  it("exemple d'aperçu : un par type intégré, un exemple commun pour les personnalisés", () => {
+    for (const p of LIBRARY_PROFILES) expect(libraryExampleFor(p)).toBe(LIBRARY_EXAMPLES[p]);
+    const e = libraryExampleFor("ct_abcdefgh12");
+    expect(e.file).toMatch(/\.mkv$/);
+    expect(e.season_episode).toMatch(/^S\d\dE\d\d$/);
+  });
+});
+
+describe("migration d'une config d'avant (5 champs fixes)", () => {
+  it("se charge SANS PERTE : tous les champs conservés, `custom_types` = []", () => {
+    const old = legacyConfig();
+    expect(isLegacyLibrarySortConfig(old)).toBe(true);
+    const m = migrateLibrarySortConfig(old);
+    expect(m).toEqual({ ...old, custom_types: [] });
+    for (const p of LIBRARY_PROFILES) expect(m[p]).toEqual((old as any)[p]);
+    expect(m.root).toBe("D:\\Bibliothèque");
+    expect(m.review).toBe("after");
+    expect(m.title_source).toBe("tmdb_exact");
+    expect(m.merge_variants).toBe(false);
+  });
+
+  it("idempotente ; migrate = sanitize ; la config migrée n'est plus « d'avant »", () => {
+    const m = migrateLibrarySortConfig(legacyConfig());
+    expect(isLegacyLibrarySortConfig(m)).toBe(false);
+    expect(migrateLibrarySortConfig(m)).toEqual(m);
+    expect(migrateLibrarySortConfig(JSON.parse(JSON.stringify(m)))).toEqual(m);
+    expect(sanitizeLibrarySortConfig(legacyConfig())).toEqual(m);
+  });
+
+  it("fichier d'avant vide / absent / mal formé : défaut ; `custom_types` mal formé : []", () => {
+    for (const v of [undefined, null, 5, "x", [], {}]) expect(migrateLibrarySortConfig(v), String(v)).toEqual(defaultLibrarySortConfig());
+    expect(isLegacyLibrarySortConfig(undefined)).toBe(false);
+    expect(isLegacyLibrarySortConfig({ custom_types: "x" })).toBe(false);
+    expect(migrateLibrarySortConfig({ ...legacyConfig(), custom_types: "x" }).custom_types).toEqual([]);
+    expect(migrateLibrarySortConfig({ ...legacyConfig(), custom_types: { a: 1 } }).custom_types).toEqual([]);
+  });
+
+  it("une config actuelle avec types personnalisés fait l'aller-retour JSON à l'identique", () => {
+    const c = defaultLibrarySortConfig();
+    c.custom_types = [
+      { ...createLibraryCustomType("Documentaire"), rules: [{ field: "path", op: "contains", value: "Docs", base: "movie" }] },
+      { ...createLibraryCustomType("Sport", "by_title"), enabled: false, root: "G:\\Sport" },
+    ];
+    const back = migrateLibrarySortConfig(JSON.parse(JSON.stringify(c)));
+    expect(back).toEqual(c);
+    expect(back.custom_types.map((t) => t.id)).toEqual(c.custom_types.map((t) => t.id));
+  });
+
+  it("le job envoyé à Rust transporte les types personnalisés sans partager d'objet avec le store", () => {
+    const c = defaultLibrarySortConfig();
+    c.custom_types = [createLibraryCustomType("Docs")];
+    const job = libraryJobFor(file(), c);
+    expect(job.config.custom_types).toEqual(c.custom_types);
+    job.config.custom_types[0].name = "Modifié";
+    expect(c.custom_types[0].name).toBe("Docs");
+  });
+});
+
+describe("cas partagés avec Rust (shared/library_custom_type_cases.json)", () => {
+  for (const c of cases.sanitize) {
+    it(c.name, () => {
+      const got = sanitizeLibraryCustomTypes(c.input) as unknown as Array<Record<string, unknown>>;
+      const want = c.expected as Array<Record<string, unknown>>;
+      expect(got).toHaveLength(want.length);
+      const ids = new Set<unknown>();
+      const norm = got.map((t, i) => {
+        ids.add(t.id);
+        if (want[i].id !== "<generated>") return t;
+        expect(isLibraryCustomTypeId(t.id)).toBe(true);
+        return { ...t, id: "<generated>" };
+      });
+      expect(ids.size).toBe(got.length);
+      expect(norm).toEqual(want);
+    });
+  }
+
+  it("clés de comparaison des noms", () => {
+    for (const n of cases.name_keys) expect(libraryTypeNameKey(n.raw), JSON.stringify(n.raw)).toBe(n.key);
   });
 });

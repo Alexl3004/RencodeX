@@ -22,13 +22,17 @@
 //! la racine), caractères / noms réservés Windows neutralisés, et un échec ne fait JAMAIS échouer
 //! l'encodage : la sortie reste où elle a été écrite et l'utilisateur est prévenu.
 
+use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::models::VerifyStatus;
 
-/// Types de contenu reconnus (clés de `LibrarySortConfig`), dans l'ordre d'affichage.
+/// Types de contenu INTÉGRÉS reconnus (clés de `LibrarySortConfig`), dans l'ordre d'affichage. Les types
+/// personnalisés (`LibrarySortConfig::custom_types`) s'y ajoutent, identifiés par leur id stable `ct_…`.
 #[allow(dead_code)] // utilisé par la lib et les tests d'intégration, pas par le binaire
 pub const PROFILES: [&str; 5] = ["movie", "series", "anime", "animation_movie", "animation_series"];
 
@@ -63,9 +67,346 @@ impl Default for LibraryRule {
     }
 }
 
-/// Réglages globaux (onglet Paramètres › Bibliothèque).
+// ── Types de contenu personnalisés (miroir de `librarySort.ts`) ────────────
+// MÊMES valeurs, MÊMES défauts, MÊMES règles de nettoyage que le front : un fichier de préférences relu ici
+// donne exactement ce que `sanitizeLibrarySortConfig` donnerait côté TypeScript.
+
+/// Longueur maximale du nom d'un type personnalisé (en caractères).
+pub const TYPE_NAME_MAX: usize = 40;
+/// Nombre maximal de types personnalisés.
+pub const CUSTOM_TYPES_MAX: usize = 50;
+/// Nombre maximal de règles de rattachement par type.
+pub const ATTACHMENT_RULES_MAX: usize = 20;
+/// Longueur maximale de la valeur d'une règle de rattachement (en caractères).
+pub const ATTACHMENT_VALUE_MAX: usize = 200;
+/// Champs examinés par une règle de rattachement.
+pub const ATTACHMENT_FIELDS: [&str; 3] = ["title", "filename", "path"];
+/// Comparaisons d'une règle de rattachement.
+pub const ATTACHMENT_OPS: [&str; 4] = ["contains", "equals", "starts_with", "ends_with"];
+/// Modèle d'un type personnalisé neuf (schéma « Par catégorie »).
+pub const DEFAULT_CUSTOM_TYPE_TEMPLATE: &str = "{kind}/{title}/Saison {season}";
+
+/// Règle de rattachement d'un type personnalisé : « `field` `op` `value` » (phase 2 : forme et nettoyage seulement,
+/// l'évaluation vient avec la détection). Un fichier est rattaché dès qu'UNE règle est satisfaite.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct LibraryAttachmentRule {
+    /// `"title"` | `"filename"` | `"path"`.
+    pub field: String,
+    /// `"contains"` | `"equals"` | `"starts_with"` | `"ends_with"` (casse ignorée).
+    pub op: String,
+    /// Texte comparé, jamais vide, 200 caractères au plus.
+    pub value: String,
+    /// Restreint la règle aux fichiers déjà rangés par la détection dans ce type intégré. `None` = aucun filtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+}
+
+/// Type de contenu PERSONNALISÉ : règle (`enabled`, `root`, `template`) + identité + règles de rattachement.
+/// Dans `template`, `{kind}` vaut `name`.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
+pub struct LibraryCustomType {
+    /// Id stable `ct_` + 8 à 32 caractères `[a-z0-9]` ; identifie le type dans `LibrarySortJob::profile`.
+    pub id: String,
+    /// Nom unique (casse ignorée, y compris face aux 5 intégrés), non vide, 40 caractères au plus.
+    pub name: String,
+    pub enabled: bool,
+    pub root: String,
+    pub template: String,
+    pub rules: Vec<LibraryAttachmentRule>,
+}
+
+impl Default for LibraryCustomType {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            enabled: true,
+            root: String::new(),
+            template: DEFAULT_CUSTOM_TYPE_TEMPLATE.into(),
+            rules: Vec::new(),
+        }
+    }
+}
+
+impl LibraryCustomType {
+    /// La règle de tri de ce type (mêmes champs qu'un type intégré).
+    pub fn rule(&self) -> LibraryRule {
+        LibraryRule { enabled: self.enabled, root: self.root.clone(), template: self.template.clone() }
+    }
+}
+
+/// Espace au sens de `\s` en JavaScript (≠ `char::is_whitespace` : U+0085 en moins, U+FEFF en plus).
+fn is_js_space(c: char) -> bool {
+    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
+}
+
+fn is_name_control(c: char) -> bool {
+    c <= '\u{1f}' || c == '\u{7f}'
+}
+
+fn clamp_chars(s: &str, max: usize) -> String {
+    if s.chars().count() > max { s.chars().take(max).collect() } else { s.to_string() }
+}
+
+/// Nom tel que conservé par le nettoyage : sans espaces au début ni caractères de contrôle, 40 caractères au plus.
+/// Les espaces de FIN sont gardés (saisie en cours). Miroir de `clampLibraryTypeName`.
+pub fn clamp_type_name(raw: &str) -> String {
+    let no_ctl: String = raw.chars().filter(|c| !is_name_control(*c)).collect();
+    clamp_chars(no_ctl.trim_start_matches(is_js_space), TYPE_NAME_MAX)
+}
+
+/// Nom final : espaces rognés et réduits à un seul, 40 caractères au plus. Miroir de `normalizeLibraryTypeName`.
+pub fn normalize_type_name(raw: &str) -> String {
+    let spaced: String = raw.chars().map(|c| if is_name_control(c) { ' ' } else { c }).collect();
+    let joined = spaced.split(is_js_space).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    clamp_chars(&joined, TYPE_NAME_MAX)
+}
+
+/// Clé de comparaison de deux noms : casse et espaces de bord ignorés (NFC puis minuscules). Miroir de `libraryTypeNameKey`.
+pub fn type_name_key(name: &str) -> String {
+    normalize_type_name(name).nfc().collect::<String>().to_lowercase()
+}
+
+/// Noms réservés : les étiquettes des 5 types intégrés.
+fn builtin_name_keys() -> HashSet<String> {
+    PROFILES.iter().map(|p| type_name_key(kind_label(p))).collect()
+}
+
+/// Pourquoi un nom est refusé (miroir de `LibraryTypeNameValidation`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypeNameError {
+    Empty,
+    /// Nom déjà pris (autre type personnalisé ou type intégré) ; contient le nom normalisé.
+    Duplicate(String),
+}
+
+impl TypeNameError {
+    pub fn message(&self) -> String {
+        match self {
+            Self::Empty => "Le nom du type ne peut pas être vide.".to_string(),
+            Self::Duplicate(n) => format!("Un type nommé « {n} » existe déjà."),
+        }
+    }
+}
+
+/// Valide un nom saisi ; `Ok(nom normalisé)`. `self_id` = le type en cours de renommage. Miroir de `validateLibraryTypeName`.
+pub fn validate_type_name(raw: &str, existing: &[LibraryCustomType], self_id: Option<&str>) -> Result<String, TypeNameError> {
+    let name = normalize_type_name(raw);
+    if name.is_empty() {
+        return Err(TypeNameError::Empty);
+    }
+    let key = type_name_key(&name);
+    let clash = builtin_name_keys().contains(&key)
+        || existing.iter().any(|t| Some(t.id.as_str()) != self_id && type_name_key(&t.name) == key);
+    if clash { Err(TypeNameError::Duplicate(name)) } else { Ok(name) }
+}
+
+/// Id de type personnalisé valide ? (`^ct_[a-z0-9]{8,32}$`).
+pub fn is_custom_type_id(id: &str) -> bool {
+    match id.strip_prefix("ct_") {
+        Some(rest) => (8..=32).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()),
+        None => false,
+    }
+}
+
+/// Nouvel id stable (`ct_` + 10 caractères `[a-z0-9]`), absent de `taken`. Aléa de la bibliothèque standard
+/// (graine aléatoire de `RandomState`) : pas de dépendance en plus.
+pub fn new_custom_type_id(taken: &HashSet<String>) -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    const ALPHABET: &[u8; 36] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    let state = RandomState::new();
+    let mut counter = 0u64;
+    loop {
+        let mut id = String::from("ct_");
+        let mut bits = 0u64;
+        for i in 0..10 {
+            if i % 5 == 0 {
+                let mut h = state.build_hasher();
+                h.write_u64(counter);
+                counter += 1;
+                bits = h.finish();
+            }
+            id.push(ALPHABET[(bits % 36) as usize] as char);
+            bits /= 36;
+        }
+        if !taken.contains(&id) {
+            return id;
+        }
+    }
+}
+
+/// Règle de rattachement nettoyée, ou `None` (champ / opérateur inconnu, valeur vide). Miroir de `sanitizeLibraryAttachmentRule`.
+pub fn sanitize_attachment_rule(r: LibraryAttachmentRule) -> Option<LibraryAttachmentRule> {
+    if !ATTACHMENT_FIELDS.contains(&r.field.as_str()) || !ATTACHMENT_OPS.contains(&r.op.as_str()) {
+        return None;
+    }
+    if r.value.trim_matches(is_js_space).is_empty() {
+        return None;
+    }
+    let base = r.base.filter(|b| PROFILES.contains(&b.as_str()));
+    Some(LibraryAttachmentRule { field: r.field, op: r.op, value: clamp_chars(&r.value, ATTACHMENT_VALUE_MAX), base })
+}
+
+/// Liste de règles nettoyée : inexploitables écartées, 20 au plus, ordre conservé.
+pub fn sanitize_attachment_rules(rules: Vec<LibraryAttachmentRule>) -> Vec<LibraryAttachmentRule> {
+    let mut out = Vec::new();
+    for r in rules {
+        if let Some(r) = sanitize_attachment_rule(r) {
+            out.push(r);
+        }
+        if out.len() >= ATTACHMENT_RULES_MAX {
+            break;
+        }
+    }
+    out
+}
+
+/// Type personnalisé nettoyé, ou `None` si le nom est vide. Un id invalide est régénéré (le doublon d'id est traité
+/// par `sanitize_custom_types`). Miroir de `sanitizeLibraryCustomType`.
+pub fn sanitize_custom_type(t: LibraryCustomType) -> Option<LibraryCustomType> {
+    let name = clamp_type_name(&t.name);
+    if name.trim_matches(is_js_space).is_empty() {
+        return None;
+    }
+    Some(LibraryCustomType {
+        id: if is_custom_type_id(&t.id) { t.id } else { new_custom_type_id(&HashSet::new()) },
+        name,
+        enabled: t.enabled,
+        root: t.root,
+        template: t.template,
+        rules: sanitize_attachment_rules(t.rules),
+    })
+}
+
+/// Liste de types nettoyée, ordre conservé. Écartés : noms vides, doublons de nom (casse ignorée, le PREMIER gagne),
+/// noms des 5 types intégrés, surplus au-delà de 50. Un id déjà pris est régénéré. Miroir de `sanitizeLibraryCustomTypes`.
+pub fn sanitize_custom_types(list: Vec<LibraryCustomType>) -> Vec<LibraryCustomType> {
+    let mut names = builtin_name_keys();
+    let mut ids: HashSet<String> = HashSet::new();
+    let mut out = Vec::new();
+    for raw in list {
+        if out.len() >= CUSTOM_TYPES_MAX {
+            break;
+        }
+        let Some(mut t) = sanitize_custom_type(raw) else { continue };
+        let key = type_name_key(&t.name);
+        if names.contains(&key) {
+            continue;
+        }
+        if ids.contains(&t.id) {
+            t.id = new_custom_type_id(&ids);
+        }
+        names.insert(key);
+        ids.insert(t.id.clone());
+        out.push(t);
+    }
+    out
+}
+
+// Lecture tolérante champ par champ (comme `sanitize*` côté TypeScript) : un champ du mauvais type retombe sur son
+// défaut au lieu de faire échouer tout le chargement.
+
+fn str_field(o: &Map<String, Value>, k: &str, d: &str) -> String {
+    o.get(k).and_then(Value::as_str).unwrap_or(d).to_string()
+}
+
+fn bool_field(o: &Map<String, Value>, k: &str, d: bool) -> bool {
+    o.get(k).and_then(Value::as_bool).unwrap_or(d)
+}
+
+fn one_of_field(o: &Map<String, Value>, k: &str, allowed: &[&str], d: &str) -> String {
+    match o.get(k).and_then(Value::as_str) {
+        Some(v) if allowed.contains(&v) => v.to_string(),
+        _ => d.to_string(),
+    }
+}
+
+fn rule_from_value(v: Option<&Value>, d: &LibraryRule) -> LibraryRule {
+    let Some(o) = v.and_then(Value::as_object) else { return d.clone() };
+    LibraryRule {
+        enabled: bool_field(o, "enabled", d.enabled),
+        root: str_field(o, "root", &d.root),
+        template: str_field(o, "template", &d.template),
+    }
+}
+
+fn attachment_rule_from_value(v: &Value) -> Option<LibraryAttachmentRule> {
+    let o = v.as_object()?;
+    sanitize_attachment_rule(LibraryAttachmentRule {
+        field: o.get("field")?.as_str()?.to_string(),
+        op: o.get("op")?.as_str()?.to_string(),
+        value: o.get("value")?.as_str()?.to_string(),
+        base: o.get("base").and_then(Value::as_str).map(str::to_string),
+    })
+}
+
+fn custom_type_from_value(v: &Value) -> Option<LibraryCustomType> {
+    let o = v.as_object()?;
+    let rules = match o.get("rules") {
+        Some(Value::Array(a)) => a.iter().filter_map(attachment_rule_from_value).collect(),
+        _ => Vec::new(),
+    };
+    sanitize_custom_type(LibraryCustomType {
+        id: str_field(o, "id", ""),
+        name: o.get("name")?.as_str()?.to_string(),
+        enabled: bool_field(o, "enabled", true),
+        root: str_field(o, "root", ""),
+        template: str_field(o, "template", DEFAULT_CUSTOM_TYPE_TEMPLATE),
+        rules,
+    })
+}
+
+/// Types personnalisés lus d'un JSON quelconque (pas un tableau → aucun), puis nettoyés comme une liste.
+pub fn custom_types_from_value(v: Option<&Value>) -> Vec<LibraryCustomType> {
+    match v {
+        Some(Value::Array(a)) => sanitize_custom_types(a.iter().filter_map(custom_type_from_value).collect()),
+        _ => Vec::new(),
+    }
+}
+
+/// Charge une config de n'importe quelle époque, SANS PERTE pour une config d'avant (5 règles fixes, pas de
+/// `custom_types` → `[]`) et sans jamais échouer : champ par champ, repli sur le défaut. C'est aussi ce que fait
+/// la désérialisation de `LibrarySortConfig`. Miroir de `migrateLibrarySortConfig` / `sanitizeLibrarySortConfig`.
+pub fn migrate_library_sort(v: &Value) -> LibrarySortConfig {
+    let d = LibrarySortConfig::default();
+    let Some(o) = v.as_object() else { return d };
+    LibrarySortConfig {
+        enabled: bool_field(o, "enabled", d.enabled),
+        root: str_field(o, "root", &d.root),
+        movie: rule_from_value(o.get("movie"), &d.movie),
+        series: rule_from_value(o.get("series"), &d.series),
+        anime: rule_from_value(o.get("anime"), &d.anime),
+        animation_movie: rule_from_value(o.get("animation_movie"), &d.animation_movie),
+        animation_series: rule_from_value(o.get("animation_series"), &d.animation_series),
+        custom_types: custom_types_from_value(o.get("custom_types")),
+        no_season: one_of_field(o, "no_season", &["omit", "season1", "skip"], &d.no_season),
+        if_exists: one_of_field(o, "if_exists", &["number", "skip"], &d.if_exists),
+        only_if_verified: bool_field(o, "only_if_verified", d.only_if_verified),
+        title_source: one_of_field(o, "title_source", &["file", "tmdb_exact", "tmdb_close"], &d.title_source),
+        merge_variants: bool_field(o, "merge_variants", d.merge_variants),
+        review: one_of_field(o, "review", &["before", "after", "off"], &d.review),
+    }
+}
+
+/// `true` pour une config d'avant les types personnalisés : un objet SANS clé `custom_types`.
+pub fn is_legacy_library_sort(v: &Value) -> bool {
+    v.as_object().is_some_and(|o| !o.contains_key("custom_types"))
+}
+
+impl From<Value> for LibrarySortConfig {
+    fn from(v: Value) -> Self {
+        migrate_library_sort(&v)
+    }
+}
+
+/// Réglages globaux (onglet Paramètres › Bibliothèque).
+///
+/// La désérialisation passe par `migrate_library_sort` (`from = "Value"`) : tolérante champ par champ, comme le
+/// `sanitize*` du front, et lit sans perte une config d'avant les types personnalisés.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(from = "serde_json::Value")]
 pub struct LibrarySortConfig {
     /// Interrupteur général. `false` (défaut) = comportement historique : aucun tri.
     pub enabled: bool,
@@ -76,6 +417,8 @@ pub struct LibrarySortConfig {
     pub anime: LibraryRule,
     pub animation_movie: LibraryRule,
     pub animation_series: LibraryRule,
+    /// Types personnalisés, dans l'ordre d'affichage (après les 5 intégrés). Absent des configs d'avant → vide.
+    pub custom_types: Vec<LibraryCustomType>,
     /// Saison introuvable (épisode absolu `EP1180`, nom sans marqueur) et modèle avec `{season}` :
     /// `"omit"` (défaut : le dossier de saison est omis) | `"season1"` (Saison 1) | `"skip"` (pas de tri).
     pub no_season: String,
@@ -110,6 +453,7 @@ impl Default for LibrarySortConfig {
             anime: LibraryRule::with(DEFAULT_ANIME),
             animation_movie: LibraryRule::with(DEFAULT_ANIMATION_MOVIE),
             animation_series: LibraryRule::with(DEFAULT_ANIMATION_SERIES),
+            custom_types: Vec::new(),
             no_season: "omit".into(),
             if_exists: "number".into(),
             only_if_verified: true,
@@ -121,7 +465,26 @@ impl Default for LibrarySortConfig {
 }
 
 impl LibrarySortConfig {
-    /// Règle d'un type de contenu (`None` = type inconnu).
+    /// Type personnalisé d'id `id` (`None` = type intégré ou id inconnu).
+    pub fn custom_type(&self, id: &str) -> Option<&LibraryCustomType> {
+        self.custom_types.iter().find(|t| t.id == id)
+    }
+
+    /// Règle d'un type, INTÉGRÉ (clé) ou PERSONNALISÉ (id stable). `None` = type inconnu (par ex. supprimé).
+    pub fn resolve_rule(&self, profile: &str) -> Option<LibraryRule> {
+        self.rule(profile).cloned().or_else(|| self.custom_type(profile).map(LibraryCustomType::rule))
+    }
+
+    /// Valeur du jeton `{kind}` : l'étiquette d'un type intégré, le NOM d'un type personnalisé (sans accolades,
+    /// pour qu'un nom ne puisse pas fabriquer un jeton). Vide si le type est inconnu.
+    pub fn kind_name(&self, profile: &str) -> String {
+        match self.custom_type(profile) {
+            Some(t) => t.name.replace(['{', '}'], ""),
+            None => kind_label(profile).to_string(),
+        }
+    }
+
+    /// Règle d'un type de contenu intégré (`None` = autre clé).
     pub fn rule(&self, profile: &str) -> Option<&LibraryRule> {
         match profile {
             "movie" => Some(&self.movie),
@@ -140,7 +503,8 @@ impl LibrarySortConfig {
 #[serde(default)]
 pub struct LibrarySortJob {
     pub config: LibrarySortConfig,
-    /// Type de contenu effectif : `movie` | `series` | `anime` | `animation_movie` | `animation_series`.
+    /// Type de contenu effectif : `movie` | `series` | `anime` | `animation_movie` | `animation_series`, ou l'id
+    /// stable (`ct_…`) d'un type personnalisé de `config.custom_types`.
     pub profile: String,
     /// Titre final (nettoyé du nom, ou officiel TMDB selon `config.title_source`).
     pub title: String,
@@ -330,6 +694,18 @@ pub fn render_segments(
     season: Option<u32>,
     no_season: &str,
 ) -> Result<Vec<Segment>, String> {
+    render_segments_with_kind(template, kind_label(profile), title, year, season, no_season)
+}
+
+/// Comme `render_segments`, avec la valeur du jeton `{kind}` donnée directement (le NOM d'un type personnalisé).
+pub fn render_segments_with_kind(
+    template: &str,
+    kind: &str,
+    title: &str,
+    year: &str,
+    season: Option<u32>,
+    no_season: &str,
+) -> Result<Vec<Segment>, String> {
     let season = match (season, no_season) {
         (Some(n), _) => Some(n),
         (None, "season1") => Some(1),
@@ -350,7 +726,7 @@ pub fn render_segments(
         let seg = raw
             .replace("{title}", &sanitize_segment(title))
             .replace("{year}", &sanitize_segment(year))
-            .replace("{kind}", kind_label(profile))
+            .replace("{kind}", kind)
             .replace("{season}", &season.map(|n| format!("{n:02}")).unwrap_or_default())
             .replace("{season_n}", &season.map(|n| n.to_string()).unwrap_or_default());
         let seg = sanitize_segment(&tidy_segment(&seg));
@@ -517,7 +893,7 @@ fn destination_parts(job: &LibrarySortJob) -> Result<Option<Dest>, String> {
     if !cfg.enabled {
         return Ok(None);
     }
-    let Some(rule) = cfg.rule(&job.profile) else {
+    let Some(rule) = cfg.resolve_rule(&job.profile) else {
         return Err(format!("type de contenu inconnu « {} »", job.profile));
     };
     if !rule.enabled {
@@ -538,12 +914,12 @@ fn destination_parts(job: &LibrarySortJob) -> Result<Option<Dest>, String> {
         return Err("titre introuvable dans le nom du fichier".to_string());
     }
     if rule.template.trim().is_empty() {
-        return Err(format!("aucun modèle de dossier pour « {} »", kind_label(&job.profile)));
+        return Err(format!("aucun modèle de dossier pour « {} »", cfg.kind_name(&job.profile)));
     }
 
-    let segments = render_segments(
+    let segments = render_segments_with_kind(
         &rule.template,
-        &job.profile,
+        &cfg.kind_name(&job.profile),
         &job.title,
         &job.year,
         parse_season(&job.season_episode),
@@ -555,6 +931,28 @@ fn destination_parts(job: &LibrarySortJob) -> Result<Option<Dest>, String> {
         return Err("modèle de dossier invalide".to_string());
     }
     Ok(Some(Dest { root: PathBuf::from(root), segments }))
+}
+
+/// Destination prévue d'un fichier (aperçu des réglages : commande `preview_library_path`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewPath {
+    /// Dossier de destination (fusion avec les dossiers existants comprise).
+    pub dir: PathBuf,
+    /// `dir` + nom du fichier ; `None` si le nom est vide.
+    pub path: Option<PathBuf>,
+}
+
+/// Où serait rangé le fichier `file_name` ? Ne touche pas au disque pour décider (hors lecture des dossiers à
+/// fusionner), et passe par la MÊME fonction que le rangement réel (`destination_dir_resolved`) : l'aperçu ne peut
+/// pas diverger du résultat, pour un type intégré comme pour un type personnalisé (`job.profile` = son id).
+///
+/// `Ok(None)` = aucun tri prévu ; `Err(raison)` = tri voulu mais impossible (le fichier resterait en place).
+pub fn preview_path(job: &LibrarySortJob, file_name: &str) -> Result<Option<PreviewPath>, String> {
+    Ok(destination_dir_resolved(job)?.map(|dir| {
+        let name = file_name.trim();
+        let path = if name.is_empty() { None } else { Some(dir.join(name)) };
+        PreviewPath { dir, path }
+    }))
 }
 
 /// Décide quoi faire du fichier encodé. Fonction pure.

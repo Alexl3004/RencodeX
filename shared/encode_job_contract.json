@@ -194,6 +194,23 @@
         "root": "",
         "template": "Séries d'animation/{title}/Saison {season}"
       },
+      "custom_types": [
+        {
+          "id": "ct_k3m9x2a7qz",
+          "name": "Documentaire",
+          "enabled": true,
+          "root": "",
+          "template": "{kind}/{title}/Saison {season}",
+          "rules": [
+            {
+              "field": "path",
+              "op": "contains",
+              "value": "Documentaires",
+              "base": "movie"
+            }
+          ]
+        }
+      ],
       "no_season": "season1",
       "if_exists": "skip",
       "only_if_verified": false,

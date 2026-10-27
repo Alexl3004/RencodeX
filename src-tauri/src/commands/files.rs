@@ -471,20 +471,21 @@ pub struct LibraryPreview {
 }
 
 /// Calcule, sans toucher au disque, où serait rangé le fichier encodé. Même fonction pure que
-/// l'encodage (`library_sort::destination_dir`) : l'aperçu ne peut pas diverger du résultat réel.
+/// l'encodage (`library_sort::preview_path`, qui appelle `destination_dir_resolved`) : l'aperçu ne peut pas diverger du résultat réel.
 #[tauri::command]
 pub fn preview_library_path(
     job: crate::services::library_sort::LibrarySortJob,
     file_name: String,
 ) -> LibraryPreview {
     use crate::services::library_sort as ls;
-    match ls::destination_dir_resolved(&job) {
+    match ls::preview_path(&job, &file_name) {
         Ok(None) => LibraryPreview { status: "off".into(), dir: None, path: None, reason: None },
-        Ok(Some(dir)) => {
-            let name = file_name.trim();
-            let path = if name.is_empty() { None } else { Some(dir.join(name).to_string_lossy().into_owned()) };
-            LibraryPreview { status: "ok".into(), dir: Some(dir.to_string_lossy().into_owned()), path, reason: None }
-        }
+        Ok(Some(p)) => LibraryPreview {
+            status: "ok".into(),
+            dir: Some(p.dir.to_string_lossy().into_owned()),
+            path: p.path.map(|x| x.to_string_lossy().into_owned()),
+            reason: None,
+        },
         Err(why) => LibraryPreview { status: "kept".into(), dir: None, path: None, reason: Some(why) },
     }
 }

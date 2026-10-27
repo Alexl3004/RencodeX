@@ -180,6 +180,22 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
     assert_eq!((ls.title.as_str(), ls.year.as_str(), ls.season_episode.as_str()), ("Dark", "2017", "S02E05"));
     assert_eq!(ls.file_mode, "custom");
     assert_eq!(ls.custom_dir, "D:\\Perso");
+
+    // Types de contenu personnalisés : la fixture en porte un, lu champ par champ…
+    assert_eq!(ls.config.custom_types.len(), 1);
+    let t = &ls.config.custom_types[0];
+    assert_eq!((t.id.as_str(), t.name.as_str()), ("ct_k3m9x2a7qz", "Documentaire"));
+    assert!(t.enabled && t.root.is_empty());
+    assert_eq!(t.template, "{kind}/{title}/Saison {season}");
+    assert_eq!(t.rules.len(), 1);
+    assert_eq!(
+        (t.rules[0].field.as_str(), t.rules[0].op.as_str(), t.rules[0].value.as_str(), t.rules[0].base.as_deref()),
+        ("path", "contains", "Documentaires", Some("movie"))
+    );
+    // …et la config relue puis resérialisée redonne la fixture À L'IDENTIQUE (mêmes clés, mêmes valeurs :
+    // rien n'est perdu ni ajouté d'un côté ou de l'autre du contrat).
+    let fx_config = fixture_value()["library_sort"]["config"].clone();
+    assert_eq!(serde_json::to_value(&ls.config).unwrap(), fx_config);
 }
 
 #[test]

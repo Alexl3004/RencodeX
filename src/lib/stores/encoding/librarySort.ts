@@ -4,16 +4,23 @@
 // `preview_library_path`, ce qui garantit que l'aperçu et le rangement réel ne divergent jamais.
 
 import type {
-  AppFile, LibraryExistsPolicy, LibraryFileMode, LibraryProfile, LibraryRule, LibrarySortConfig,
-  LibraryReviewMode, LibrarySortJob, LibrarySortResult, NoSeasonPolicy, TitleSource,
+  AppFile, LibraryAttachmentField, LibraryAttachmentOp, LibraryAttachmentRule, LibraryCustomType, LibraryCustomTypeId,
+  LibraryExistsPolicy, LibraryFileMode, LibraryProfile, LibraryRule, LibrarySortConfig,
+  LibraryReviewMode, LibrarySortJob, LibrarySortResult, LibraryTypeRef, NoSeasonPolicy, TitleSource,
 } from "../types";
-import { LIBRARY_EXISTS_POLICIES, LIBRARY_FILE_MODES, LIBRARY_REVIEW_MODES, NO_SEASON_POLICIES } from "../types";
+import {
+  LIBRARY_ATTACHMENT_FIELDS, LIBRARY_ATTACHMENT_OPS, LIBRARY_EXISTS_POLICIES, LIBRARY_FILE_MODES,
+  LIBRARY_REVIEW_MODES, NO_SEASON_POLICIES,
+} from "../types";
 import { detectProfileKey, PROFILE_LABELS } from "./contentProfiles";
 import { applyTmdbToCleaned, isTitleSource, tmdbNamingOf } from "../tmdbNaming";
 import { canSetFilePreset } from "../files/presetAssign";
 import { cleanDir } from "../files/outputDir";
 
-/** Les 5 types de contenu, dans l'ordre d'affichage. */
+/**
+ * Les 5 types de contenu INTÉGRÉS, dans l'ordre d'affichage. Les types personnalisés ne s'y ajoutent jamais :
+ * ils vivent dans `LibrarySortConfig.custom_types` (liste ordonnée complète : `libraryTypeEntries`).
+ */
 export const LIBRARY_PROFILES: readonly LibraryProfile[] = [
   "movie", "series", "anime", "animation_movie", "animation_series",
 ];
@@ -104,12 +111,18 @@ export interface LibraryLayout {
   label: string;
   desc: string;
   templates: Record<LibraryProfile, string>;
+  /**
+   * Modèle de départ d'un type PERSONNALISÉ avec ce schéma. `{kind}` = nom du type. Le dossier de saison est
+   * omis tout seul pour un contenu sans saison (politique `no_season` « omit », par défaut).
+   */
+  customTemplate: string;
 }
 
 export const LIBRARY_LAYOUTS: readonly LibraryLayout[] = [
   {
     id: "by_category", label: "Par catégorie", desc: "Chaque type a son dossier, puis un dossier par titre et par saison.",
     templates: { ...DEFAULT_LIBRARY_TEMPLATES },
+    customTemplate: "{kind}/{title}/Saison {season}",
   },
   {
     id: "no_season", label: "Sans saisons", desc: "Comme « Par catégorie », mais tous les épisodes d'une série dans le même dossier.",
@@ -117,6 +130,7 @@ export const LIBRARY_LAYOUTS: readonly LibraryLayout[] = [
       movie: "Films/{title} ({year})", series: "Séries/{title}", anime: "Animés/{title}",
       animation_movie: "Films d'animation/{title} ({year})", animation_series: "Séries d'animation/{title}",
     },
+    customTemplate: "{kind}/{title}",
   },
   {
     id: "by_title", label: "Directement par titre", desc: "Pas de dossier de catégorie : un dossier par titre, directement dans la bibliothèque.",
@@ -124,8 +138,14 @@ export const LIBRARY_LAYOUTS: readonly LibraryLayout[] = [
       movie: "{title} ({year})", series: "{title}/Saison {season}", anime: "{title}/Saison {season}",
       animation_movie: "{title} ({year})", animation_series: "{title}/Saison {season}",
     },
+    customTemplate: "{title}/Saison {season}",
   },
 ];
+
+/** Modèle de départ d'un type personnalisé pour le schéma `id` (« Par catégorie » si inconnu). */
+export function libraryCustomTemplateFor(id: LibraryLayoutId = "by_category"): string {
+  return (LIBRARY_LAYOUTS.find((l) => l.id === id) ?? LIBRARY_LAYOUTS[0]).customTemplate;
+}
 
 /** Schéma dont les 5 modèles sont exactement ceux de `c`, sinon `"custom"`. */
 export function detectLibraryLayout(c: LibrarySortConfig): LibraryLayoutId | "custom" {
@@ -146,7 +166,12 @@ export function withLibraryLayout(c: LibrarySortConfig, id: LibraryLayoutId): Li
  * Dossiers d'un modèle pour un exemple (illustration des cartes : AUCUNE logique de chemin ici, le vrai
  * aperçu vient de Rust). Les parenthèses vides (`()` sans année) sont retirées.
  */
-export function illustrateTemplate(template: string, ex: { title: string; year: string; season_episode: string }): string[] {
+export function illustrateTemplate(
+  template: string,
+  ex: { title: string; year: string; season_episode: string },
+  /** Valeur de `{kind}` : le nom d'un type personnalisé (vide pour un type intégré, comme avant). */
+  kind = "",
+): string[] {
   const m = /S(\d+)/i.exec(ex.season_episode);
   const n = m ? parseInt(m[1], 10) : null;
   return template
@@ -154,7 +179,7 @@ export function illustrateTemplate(template: string, ex: { title: string; year: 
     .replace(/\{year\}/g, ex.year)
     .replace(/\{season_n\}/g, n === null ? "" : String(n))
     .replace(/\{season\}/g, n === null ? "" : String(n).padStart(2, "0"))
-    .replace(/\{kind\}/g, "")
+    .replace(/\{kind\}/g, () => kind)
     .split("/")
     .map((x) => x.replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim())
     .filter(Boolean);
@@ -198,7 +223,7 @@ export const LIBRARY_TOKENS: readonly { token: string; desc: string; example: st
   { token: "{year}",     desc: "Année (vide = les parenthèses vides sont retirées)", example: "2017" },
   { token: "{season}",   desc: "Saison sur 2 chiffres", example: "02" },
   { token: "{season_n}", desc: "Saison sans zéro", example: "2" },
-  { token: "{kind}",     desc: "Type de contenu", example: "Série" },
+  { token: "{kind}",     desc: "Nom du type de contenu", example: "Documentaire" },
 ];
 
 export const NO_SEASON_OPTIONS: readonly { id: NoSeasonPolicy; label: string; desc: string }[] = [
@@ -246,6 +271,7 @@ export function defaultLibrarySortConfig(): LibrarySortConfig {
     anime: defaultRule("anime"),
     animation_movie: defaultRule("animation_movie"),
     animation_series: defaultRule("animation_series"),
+    custom_types: [],
     no_season: "omit",
     if_exists: "number",
     only_if_verified: true,
@@ -276,6 +302,197 @@ export function sanitizeLibraryRule(v: unknown, profile: LibraryProfile): Librar
   };
 }
 
+// ─── Types de contenu personnalisés ──────────────────────────────────────────
+
+/** Longueur maximale du nom d'un type personnalisé (en caractères, pas en unités UTF-16). */
+export const LIBRARY_TYPE_NAME_MAX = 40;
+/** Nombre maximal de types personnalisés (garde-fou contre un fichier de préférences corrompu). */
+export const LIBRARY_CUSTOM_TYPES_MAX = 50;
+/** Nombre maximal de règles de rattachement par type. */
+export const LIBRARY_ATTACHMENT_RULES_MAX = 20;
+/** Longueur maximale de la valeur d'une règle de rattachement. */
+export const LIBRARY_ATTACHMENT_VALUE_MAX = 200;
+
+/** Modèle d'un type personnalisé neuf : celui du schéma « Par catégorie ». */
+export const DEFAULT_CUSTOM_TYPE_TEMPLATE = libraryCustomTemplateFor("by_category");
+
+/** Premiers `max` caractères (points de code : un emoji ne se coupe pas en deux). */
+const clampChars = (v: string, max: number): string => {
+  const chars = Array.from(v);
+  return chars.length > max ? chars.slice(0, max).join("") : v;
+};
+
+/**
+ * Nom tel que conservé par `sanitize*` : sans espaces au début ni caractères de contrôle, tronqué à 40 caractères.
+ * Les espaces de FIN sont gardés (le nom est relu à chaque frappe : les rogner empêcherait de taper « Mon type »).
+ * Validation à la saisie : `validateLibraryTypeName`.
+ */
+export function clampLibraryTypeName(raw: string): string {
+  return clampChars(raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/^\s+/, ""), LIBRARY_TYPE_NAME_MAX);
+}
+
+/** Nom final à enregistrer : espaces rognés et réduits à un seul, tronqué à 40 caractères. */
+export function normalizeLibraryTypeName(raw: string): string {
+  return clampChars(raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim(), LIBRARY_TYPE_NAME_MAX);
+}
+
+/** Clé de comparaison de deux noms : casse et espaces de bord ignorés. */
+export const libraryTypeNameKey = (name: string): string => normalizeLibraryTypeName(name).normalize("NFC").toLowerCase();
+
+/** Noms réservés : les étiquettes des 5 types intégrés (un `{kind}` ambigu n'aurait aucun sens). */
+const builtinNameKeys = (): Set<string> => new Set(LIBRARY_PROFILES.map((p) => libraryTypeNameKey(LIBRARY_PROFILE_LABELS[p])));
+
+export type LibraryTypeNameValidation =
+  | { ok: true; name: string }
+  | { ok: false; error: "empty" | "duplicate"; message: string };
+
+/**
+ * Valide un nom saisi pour un type personnalisé. `existing` = les types actuels ; `selfId` = le type en cours de
+ * renommage (il ne se heurte pas à lui-même). Ne modifie rien : à appeler AVANT d'enregistrer (la saisie en cours
+ * reste dans un brouillon ; passer un nom invalide à `sanitize*` ferait écarter le type).
+ */
+export function validateLibraryTypeName(
+  raw: string,
+  existing: readonly Pick<LibraryCustomType, "id" | "name">[],
+  selfId?: LibraryCustomTypeId,
+): LibraryTypeNameValidation {
+  const name = normalizeLibraryTypeName(raw);
+  if (!name) return { ok: false, error: "empty", message: "Le nom du type ne peut pas être vide." };
+  const key = libraryTypeNameKey(name);
+  const clash = builtinNameKeys().has(key) || existing.some((t) => t.id !== selfId && libraryTypeNameKey(t.name) === key);
+  if (clash) return { ok: false, error: "duplicate", message: `Un type nommé « ${name} » existe déjà.` };
+  return { ok: true, name };
+}
+
+/** Garde de type d'un id stable de type personnalisé. */
+export const isLibraryCustomTypeId = (v: unknown): v is LibraryCustomTypeId =>
+  typeof v === "string" && /^ct_[a-z0-9]{8,32}$/.test(v);
+
+const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+/** Nouvel id stable (`ct_` + 10 caractères), absent de `taken`. `rand` est injectable pour les tests. */
+export function newLibraryCustomTypeId(taken: ReadonlySet<string> = new Set(), rand: () => number = Math.random): LibraryCustomTypeId {
+  for (;;) {
+    let id = "ct_";
+    for (let i = 0; i < 10; i++) id += ID_ALPHABET[Math.floor(rand() * ID_ALPHABET.length) % ID_ALPHABET.length];
+    if (!taken.has(id)) return id as LibraryCustomTypeId;
+  }
+}
+
+export const isLibraryAttachmentField = (v: unknown): v is LibraryAttachmentField => LIBRARY_ATTACHMENT_FIELDS.includes(v as LibraryAttachmentField);
+export const isLibraryAttachmentOp = (v: unknown): v is LibraryAttachmentOp => LIBRARY_ATTACHMENT_OPS.includes(v as LibraryAttachmentOp);
+
+/** Règle de rattachement lue d'une config ; `null` si inexploitable (champ / opérateur inconnu, valeur vide). */
+export function sanitizeLibraryAttachmentRule(v: unknown): LibraryAttachmentRule | null {
+  if (!isObj(v) || !isLibraryAttachmentField(v.field) || !isLibraryAttachmentOp(v.op)) return null;
+  if (typeof v.value !== "string" || !v.value.trim()) return null;
+  const rule: LibraryAttachmentRule = { field: v.field, op: v.op, value: clampChars(v.value, LIBRARY_ATTACHMENT_VALUE_MAX) };
+  if (LIBRARY_PROFILES.includes(v.base as LibraryProfile)) rule.base = v.base as LibraryProfile;
+  return rule;
+}
+
+/** Liste de règles : les règles inexploitables sont écartées, 20 au plus. Pas un tableau → aucune règle. */
+export function sanitizeLibraryAttachmentRules(v: unknown): LibraryAttachmentRule[] {
+  if (!Array.isArray(v)) return [];
+  const out: LibraryAttachmentRule[] = [];
+  for (const r of v) {
+    const rule = sanitizeLibraryAttachmentRule(r);
+    if (rule) out.push(rule);
+    if (out.length >= LIBRARY_ATTACHMENT_RULES_MAX) break;
+  }
+  return out;
+}
+
+/**
+ * Type personnalisé lu d'une config ; `null` si ce n'est pas un objet ou si le nom est vide. Un id absent ou invalide
+ * est régénéré (le doublon d'id est traité par `sanitizeLibraryCustomTypes`, qui voit toute la liste). Mêmes règles
+ * que `sanitizeLibraryRule` pour `root` / `template` : chaînes conservées telles quelles.
+ */
+export function sanitizeLibraryCustomType(v: unknown): LibraryCustomType | null {
+  if (!isObj(v) || typeof v.name !== "string") return null;
+  const name = clampLibraryTypeName(v.name);
+  if (!name.trim()) return null;
+  return {
+    id: isLibraryCustomTypeId(v.id) ? v.id : newLibraryCustomTypeId(),
+    name,
+    enabled: typeof v.enabled === "boolean" ? v.enabled : true,
+    root: typeof v.root === "string" ? v.root : "",
+    template: typeof v.template === "string" ? v.template : DEFAULT_CUSTOM_TYPE_TEMPLATE,
+    rules: sanitizeLibraryAttachmentRules(v.rules),
+  };
+}
+
+/**
+ * Liste de types personnalisés lue d'une config, ordre conservé. Sont écartés : les entrées inexploitables, les noms
+ * vides, les doublons de nom (casse ignorée ; le PREMIER gagne) et les noms égaux à ceux des 5 types intégrés ; au-delà
+ * de 50 types, le surplus. Un id déjà pris par un type précédent est régénéré. Pas un tableau → `[]`.
+ */
+export function sanitizeLibraryCustomTypes(v: unknown): LibraryCustomType[] {
+  if (!Array.isArray(v)) return [];
+  const names = builtinNameKeys();
+  const ids = new Set<string>();
+  const out: LibraryCustomType[] = [];
+  for (const raw of v) {
+    if (out.length >= LIBRARY_CUSTOM_TYPES_MAX) break;
+    const t = sanitizeLibraryCustomType(raw);
+    if (!t) continue;
+    const key = libraryTypeNameKey(t.name);
+    if (names.has(key)) continue;
+    if (ids.has(t.id)) t.id = newLibraryCustomTypeId(ids);
+    names.add(key);
+    ids.add(t.id);
+    out.push(t);
+  }
+  return out;
+}
+
+/**
+ * Type personnalisé neuf (id généré). Le nom est normalisé (pas validé : `validateLibraryTypeName` d'abord) ;
+ * `layout` choisit le modèle de départ (« Par catégorie » par défaut).
+ */
+export function createLibraryCustomType(
+  name: string,
+  layout: LibraryLayoutId = "by_category",
+  taken: ReadonlySet<string> = new Set(),
+): LibraryCustomType {
+  return {
+    id: newLibraryCustomTypeId(taken),
+    name: normalizeLibraryTypeName(name),
+    enabled: true,
+    root: "",
+    template: libraryCustomTemplateFor(layout),
+    rules: [],
+  };
+}
+
+/** Type personnalisé `ref` de `c`, ou `undefined` (type intégré, ou id inconnu). */
+export function findLibraryCustomType(c: LibrarySortConfig, ref: LibraryTypeRef): LibraryCustomType | undefined {
+  return c.custom_types.find((t) => t.id === ref);
+}
+
+/** Un type de la bibliothèque, intégré ou personnalisé, vu de façon uniforme (listes et écrans de réglages). */
+export interface LibraryTypeEntry {
+  ref: LibraryTypeRef;
+  label: string;
+  builtin: boolean;
+  /** Seuls les types personnalisés peuvent être supprimés / renommés. */
+  removable: boolean;
+  renamable: boolean;
+  rule: LibraryRule;
+}
+
+/** Les 5 types intégrés (ordre fixe) puis les types personnalisés (ordre de la config). */
+export function libraryTypeEntries(c: LibrarySortConfig): LibraryTypeEntry[] {
+  const builtin = LIBRARY_PROFILES.map<LibraryTypeEntry>((p) => ({
+    ref: p, label: LIBRARY_PROFILE_LABELS[p], builtin: true, removable: false, renamable: false, rule: c[p],
+  }));
+  const custom = c.custom_types.map<LibraryTypeEntry>((t) => ({
+    ref: t.id, label: t.name, builtin: false, removable: true, renamable: true,
+    rule: { enabled: t.enabled, root: t.root, template: t.template },
+  }));
+  return [...builtin, ...custom];
+}
+
 /** Configuration lue d'un fichier de préférences / d'une sauvegarde : champ par champ, repli sur le défaut. */
 export function sanitizeLibrarySortConfig(v: unknown): LibrarySortConfig {
   const d = defaultLibrarySortConfig();
@@ -288,6 +505,7 @@ export function sanitizeLibrarySortConfig(v: unknown): LibrarySortConfig {
     anime: sanitizeLibraryRule(v.anime, "anime"),
     animation_movie: sanitizeLibraryRule(v.animation_movie, "animation_movie"),
     animation_series: sanitizeLibraryRule(v.animation_series, "animation_series"),
+    custom_types: sanitizeLibraryCustomTypes(v.custom_types),
     no_season: isNoSeasonPolicy(v.no_season) ? v.no_season : d.no_season,
     if_exists: isLibraryExistsPolicy(v.if_exists) ? v.if_exists : d.if_exists,
     only_if_verified: typeof v.only_if_verified === "boolean" ? v.only_if_verified : d.only_if_verified,
@@ -306,7 +524,28 @@ export function cloneLibrarySortConfig(c: LibrarySortConfig): LibrarySortConfig 
     anime: { ...c.anime },
     animation_movie: { ...c.animation_movie },
     animation_series: { ...c.animation_series },
+    custom_types: c.custom_types.map((t) => ({ ...t, rules: t.rules.map((r) => ({ ...r })) })),
   };
+}
+
+// ─── Migration des configs d'avant les types personnalisés ───────────────────
+
+/**
+ * `true` pour une config d'avant les types personnalisés : un objet SANS clé `custom_types` (5 règles fixes seulement).
+ * Un `custom_types` présent mais invalide n'est pas « ancien » : c'est une donnée corrompue, que `sanitize*` ramène à `[]`.
+ */
+export function isLegacyLibrarySortConfig(v: unknown): boolean {
+  return isObj(v) && !("custom_types" in v);
+}
+
+/**
+ * Charge une config de n'importe quelle époque. Une config d'avant (5 champs fixes) est reprise SANS PERTE : mêmes
+ * règles, mêmes racines, mêmes modèles, mêmes politiques, avec `custom_types: []`. Une config actuelle est simplement
+ * assainie. Pure et idempotente : `migrate(migrate(x))` = `migrate(x)`. Aucun numéro de version n'est stocké : l'absence
+ * de `custom_types` suffit à reconnaître l'ancien format, ce qui laisse les fichiers lisibles par les versions d'avant.
+ */
+export function migrateLibrarySortConfig(v: unknown): LibrarySortConfig {
+  return sanitizeLibrarySortConfig(v);
 }
 
 /** `true` si la config est identique au défaut (sert au bouton « Réinitialiser »). */
@@ -403,6 +642,16 @@ export const LIBRARY_EXAMPLES: Record<LibraryProfile, { title: string; year: str
   animation_movie:  { title: "Spider-Man Across the Spider-Verse", year: "2023", season_episode: "", file: "Spider-Man Across the Spider-Verse (2023).mkv" },
   animation_series: { title: "Arcane",          year: "2021", season_episode: "S01E03", file: "Arcane S01E03.mkv" },
 };
+
+/** Exemple d'un type personnalisé (même forme que `LIBRARY_EXAMPLES`) : un contenu avec saisons, `{kind}` = son nom. */
+export const LIBRARY_CUSTOM_EXAMPLE = {
+  title: "Planète Terre", year: "2006", season_episode: "S01E03", file: "Planète Terre S01E03.mkv",
+} as const;
+
+/** Exemple d'un type de la bibliothèque, intégré ou personnalisé (`ref` inconnu = exemple personnalisé). */
+export function libraryExampleFor(ref: LibraryTypeRef): { title: string; year: string; season_episode: string; file: string } {
+  return LIBRARY_PROFILES.includes(ref as LibraryProfile) ? LIBRARY_EXAMPLES[ref as LibraryProfile] : { ...LIBRARY_CUSTOM_EXAMPLE };
+}
 
 /** Job d'exemple pour l'aperçu d'un type (jamais envoyé à l'encodeur). */
 export function exampleLibraryJob(profile: LibraryProfile, config: LibrarySortConfig): { job: LibrarySortJob; fileName: string } {

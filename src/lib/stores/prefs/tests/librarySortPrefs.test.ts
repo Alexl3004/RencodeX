@@ -4,7 +4,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => undefined) })
 
 import { createPrefsState } from "../prefsState.svelte";
 import { snapshotPrefs, applyLoadedPrefs, type LoadedPrefs } from "../serialization.svelte";
-import { defaultLibrarySortConfig } from "../../encoding/librarySort";
+import { createLibraryCustomType, defaultLibrarySortConfig } from "../../encoding/librarySort";
 
 describe("préférences : tri en bibliothèque", () => {
   it("désactivé par défaut et présent dans la sauvegarde", () => {
@@ -22,6 +22,26 @@ describe("préférences : tri en bibliothèque", () => {
     const b = createPrefsState();
     applyLoadedPrefs(b, saved);
     expect(b.librarySort).toEqual(a.librarySort);
+  });
+
+  it("types personnalisés : aller-retour des préférences, et setters qui conservent les types valides", () => {
+    const a = createPrefsState();
+    const t = { ...createLibraryCustomType("Documentaire"), rules: [{ field: "title" as const, op: "contains" as const, value: "x" }] };
+    a.librarySort = { ...defaultLibrarySortConfig(), custom_types: [t] };
+    const saved = JSON.parse(JSON.stringify(snapshotPrefs(a))) as LoadedPrefs;
+    const b = createPrefsState();
+    applyLoadedPrefs(b, saved);
+    expect(b.librarySort.custom_types).toEqual([t]);
+  });
+
+  it("préférences d'avant (5 règles fixes, sans `custom_types`) : chargées sans perte", () => {
+    const saved = JSON.parse(JSON.stringify(snapshotPrefs(createPrefsState()))) as Record<string, any>;
+    delete saved.library_sort.custom_types;
+    saved.library_sort.enabled = true;
+    saved.library_sort.anime = { enabled: false, root: "F:\\Animés", template: "{title}" };
+    const s = createPrefsState();
+    applyLoadedPrefs(s, saved as LoadedPrefs);
+    expect(s.librarySort).toEqual({ ...saved.library_sort, custom_types: [] });
   });
 
   it("anciennes préférences sans `library_sort` : tri désactivé, aucune erreur", () => {

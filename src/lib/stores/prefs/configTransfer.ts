@@ -21,11 +21,18 @@
 //   }
 // Les fichiers v1 portaient `audio_presets` / `encode_presets` à la racine : lus ici
 // pour rester compatibles.
+//
+// Types de contenu personnalisés (tri en bibliothèque) : `encoding_prefs.library_sort.custom_types`, champ
+// OPTIONNEL ajouté sans changer le schéma (SCHEMA_VERSION reste 2 : une version d'avant lit le fichier et ignore
+// simplement ce champ). Sans type personnalisé, la clé n'est PAS écrite : l'export est identique, octet pour octet,
+// à celui d'avant la fonctionnalité. Un fichier d'avant (sans la clé) se lit comme « aucun type personnalisé ».
 
 import { sanitizeExtractionOpts, type ExtractionOptions } from "../extraction/extractionModel";
 import { sanitizeHiddenCols } from "../../fileTable/columns";
 import type { OptCol } from "../../fileTable/columns";
 import { sanitizeTablePrefs, type TablePrefs } from "../../fileTable/tablePrefs";
+import { sanitizeLibraryCustomTypes } from "../encoding/librarySort";
+import type { LibraryCustomType } from "../types";
 
 export const SCHEMA_VERSION = 2;
 export const MIN_SCHEMA_VERSION = 1;
@@ -106,6 +113,30 @@ export function checkExportFile(parsed: unknown): FileCheck {
     };
   }
   return { ok: true, parsed, version: v };
+}
+
+/**
+ * Types de contenu personnalisés d'un fichier d'export (assainis ; `[]` si le fichier est d'avant la fonctionnalité,
+ * ou si `library_sort` est absent / mal formé).
+ */
+export function libraryCustomTypesOf(parsed: Record<string, any>): LibraryCustomType[] {
+  const ls = parsed?.encoding_prefs?.library_sort;
+  return isObj(ls) ? sanitizeLibraryCustomTypes(ls.custom_types) : [];
+}
+
+/**
+ * Ajoute les types personnalisés à un export complet (`encoding_prefs.library_sort.custom_types`), qui vient du
+ * backend. Sans type personnalisé, `exported` est rendu TEL QUEL (aucune clé ajoutée : format d'avant, lisible dans
+ * les deux sens). Modifie et retourne `exported`.
+ */
+export function withLibraryCustomTypes(exported: Record<string, any>, types: readonly LibraryCustomType[]): Record<string, any> {
+  const clean = sanitizeLibraryCustomTypes(types);
+  if (clean.length === 0) return exported;
+  if (!isObj(exported.encoding_prefs)) exported.encoding_prefs = {};
+  const ep = exported.encoding_prefs as Record<string, any>;
+  if (!isObj(ep.library_sort)) ep.library_sort = {};
+  ep.library_sort.custom_types = clean;
+  return exported;
 }
 
 /** Un ancien export (v1) pouvait contenir le token Discord en clair. */
@@ -336,7 +367,9 @@ export function buildSectionPreviews(
         const order = arr(ep.tag_order).length;
         const tpl = isObj(ep.naming_templates) && ep.use_template ? " · gabarits actifs" : "";
         const active = ui.activePresetId !== undefined ? " · préréglage actif inclus" : "";
-        return { available: true, summary: `CRF ${ep.crf ?? "—"}, ${order} tags ordonnés${tpl}${active}` };
+        const nCustom = libraryCustomTypesOf(parsed).length;
+        const types = nCustom ? ` · ${plural(nCustom, "type de contenu personnalisé", "types de contenu personnalisés")}` : "";
+        return { available: true, summary: `CRF ${ep.crf ?? "—"}, ${order} tags ordonnés${tpl}${active}${types}` };
       }
       case "languages": {
         const m: any = isObj(ep.lang_tag_mapping) ? ep.lang_tag_mapping : {};

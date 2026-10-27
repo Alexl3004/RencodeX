@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { SCHEMA_VERSION, checkExportFile, hasPlainToken, readUiData, mergePresets, sanitizeShortcutOverrides, filterExport, type SectionId } from "../prefs/configTransfer";
+import {
+  SCHEMA_VERSION, checkExportFile, hasPlainToken, readUiData, mergePresets, sanitizeShortcutOverrides, filterExport,
+  libraryCustomTypesOf, withLibraryCustomTypes, buildSectionPreviews, type SectionId,
+} from "../prefs/configTransfer";
+import { createLibraryCustomType, defaultLibrarySortConfig, migrateLibrarySortConfig } from "../encoding/librarySort";
 
 const IDS = new Set(["add-files", "scan-folder", "focus-search"]);
 const NONE = { audioPresets: [], encodePresets: [] };
@@ -126,4 +130,71 @@ describe("filterExport (export partiel)", () => {
     expect(JSON.stringify(out)).not.toContain("tmdb-secret");
   });
 
+});
+describe("types de contenu personnalisés (tri en bibliothèque) : compat export / sauvegarde", () => {
+  const docs = () => ({ ...createLibraryCustomType("Documentaire"), rules: [{ field: "path" as const, op: "contains" as const, value: "Docs" }] });
+  const withLs = (library_sort: unknown) => v2({ encoding_prefs: { crf: 24, library_sort } });
+
+  it("le schéma ne change pas : une version d'avant accepte toujours l'export", () => {
+    expect(SCHEMA_VERSION).toBe(2);
+    expect(checkExportFile(withLs({ custom_types: [docs()] })).ok).toBe(true);
+  });
+
+  it("ascendante : un export d'avant (sans `custom_types`, ou sans `library_sort`) se lit comme « aucun type »", () => {
+    expect(libraryCustomTypesOf(v2())).toEqual([]);
+    expect(libraryCustomTypesOf(withLs({ enabled: true, root: "D:\\Biblio" }))).toEqual([]);
+    expect(libraryCustomTypesOf(withLs(null))).toEqual([]);
+    expect(libraryCustomTypesOf(withLs({ custom_types: "x" }))).toEqual([]);
+    // et la config de bibliothèque d'un tel export se charge sans perte
+    const old = { enabled: true, root: "D:\\Biblio", no_season: "skip" };
+    expect(migrateLibrarySortConfig((v2({ encoding_prefs: { library_sort: old } }) as any).encoding_prefs.library_sort))
+      .toEqual({ ...defaultLibrarySortConfig(), ...old });
+  });
+
+  it("descendante : sans type personnalisé, l'export est rendu tel quel (aucune clé ajoutée, octet pour octet)", () => {
+    for (const ls of [undefined, { enabled: false, root: "" }]) {
+      const exported = v2({ encoding_prefs: { crf: 24, library_sort: ls } });
+      const before = JSON.stringify(exported);
+      expect(JSON.stringify(withLibraryCustomTypes(exported, []))).toBe(before);
+    }
+    const noPrefs: Record<string, any> = { schema_version: 2 };
+    expect(withLibraryCustomTypes(noPrefs, [])).toEqual({ schema_version: 2 });
+  });
+
+  it("avec des types : ajoutés dans `encoding_prefs.library_sort.custom_types`, le reste du fichier intact, relus à l'identique", () => {
+    const types = [docs(), createLibraryCustomType("Sport", "by_title")];
+    const exported = v2({ encoding_prefs: { crf: 24, library_sort: { enabled: true, root: "D:\\Biblio" } } });
+    const out = withLibraryCustomTypes(exported, types) as any;
+    expect(out.encoding_prefs.crf).toBe(24);
+    expect(out.encoding_prefs.library_sort).toMatchObject({ enabled: true, root: "D:\\Biblio" });
+    const back = libraryCustomTypesOf(JSON.parse(JSON.stringify(out)));
+    expect(back).toEqual(types);
+    expect(checkExportFile(out).ok).toBe(true);
+  });
+
+  it("crée `library_sort` / `encoding_prefs` s'ils manquent", () => {
+    const out = withLibraryCustomTypes({ schema_version: 2 }, [docs()]) as any;
+    expect(out.encoding_prefs.library_sort.custom_types).toHaveLength(1);
+  });
+
+  it("un fichier modifié à la main est assaini à la lecture (doublons, noms vides)", () => {
+    const t = docs();
+    const got = libraryCustomTypesOf(withLs({ custom_types: [t, { ...t, id: "ct_other00001", name: t.name.toUpperCase() }, { ...t, name: "" }] }));
+    expect(got).toEqual([t]);
+  });
+
+  it("filterExport conserve les types dans le fichier (ils suivent la section « Réglages d'encodage & nommage »)", () => {
+    const full = withLibraryCustomTypes(v2(), [docs()]);
+    const out = filterExport(full, new Set<SectionId>(["audio_presets"]));
+    expect(libraryCustomTypesOf(out)).toHaveLength(1); // ignorés à l'import tant que la section est décochée (exported_sections)
+    expect(out.exported_sections).toEqual(["audio_presets"]);
+  });
+
+  it("l'aperçu d'import mentionne les types personnalisés, et seulement s'il y en a", () => {
+    const cur = { audioPresets: [], encodePresets: [] } as any;
+    const summary = (parsed: any) => buildSectionPreviews(parsed, cur, IDS).find((p) => p.id === "naming_encoding")!.summary;
+    expect(summary(v2())).not.toMatch(/type/);
+    expect(summary(withLibraryCustomTypes(v2(), [docs()]))).toMatch(/1 type de contenu personnalisé/);
+    expect(summary(withLibraryCustomTypes(v2(), [docs(), createLibraryCustomType("Sport")]))).toMatch(/2 types de contenu personnalisés/);
+  });
 });
