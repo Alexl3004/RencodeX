@@ -599,7 +599,8 @@ export const LIBRARY_FILE_MODES: readonly LibraryFileMode[] = ["auto", "off", "c
 /** Ce que reçoit Rust pour trier UN fichier. */
 export interface LibrarySortJob {
   config: LibrarySortConfig;
-  profile: LibraryProfile;
+  /** Type effectif : un des 5 types intégrés, ou l'id (`ct_…`) d'un type personnalisé de `config.custom_types`. */
+  profile: LibraryTypeRef;
   title: string;
   year: string;
   /** `S02E05`, `S01E01-E02`, `E1180`… ; vide = film. */
@@ -750,6 +751,12 @@ export interface AppFile {
   library_mode?: LibraryFileMode | null;
   /** Dossier imposé quand `library_mode === "custom"` (chemin absolu). */
   library_dir?: string | null;
+  /**
+   * Type de bibliothèque affecté À LA MAIN à ce fichier (onglet « Configuration ») : l'id d'un type personnalisé.
+   * Absent = détection normale (règles des types personnalisés, puis détection intégrée). Un id qui ne désigne plus un type
+   * existant et activé est ignoré sans erreur (voir `resolveLibraryType`). Persisté avec la session.
+   */
+  library_type?: LibraryCustomTypeId | null;
   /**
    * Vrai quand `preset_id` a été attribué par les règles automatiques (et non choisi à la main) :
    * il est alors recalculé si le type de contenu du fichier est corrigé. Absent = choix manuel.

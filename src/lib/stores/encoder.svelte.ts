@@ -6,7 +6,7 @@ import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
-import type { AppFile, EncodePreset, NamingOptions, MediaKind, LibraryFileMode, RemoteMediaType } from "./types";
+import type { AppFile, EncodePreset, NamingOptions, MediaKind, LibraryFileMode, LibraryCustomTypeId, RemoteMediaType } from "./types";
 import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
@@ -530,6 +530,7 @@ function createEncoder() {
     // Tri en bibliothèque par fichier (onglet Configuration)
     canSetFileLibrary:         filesStore.canSetFileLibrary,
     setFileLibrary:            (paths: string[], mode: LibraryFileMode, dir?: string | null) => filesStore.setFileLibrary(paths, mode, dir ?? null),
+    setFileLibraryType:        (paths: string[], typeId: LibraryCustomTypeId | null) => filesStore.setFileLibraryType(paths, typeId),
     // Type de contenu (film / série / animé) : correction manuelle de la détection
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),

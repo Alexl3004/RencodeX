@@ -19,10 +19,15 @@
 // Les autres étapes ont toutes une valeur par défaut raisonnable : on peut les passer d'un clic.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { LibraryExistsPolicy, LibraryProfile, LibraryReviewMode, LibrarySortConfig, NoSeasonPolicy, TitleSource } from "../types";
+import type {
+  LibraryAttachmentField, LibraryAttachmentRule, LibraryCustomType, LibraryCustomTypeId, LibraryExistsPolicy, LibraryProfile,
+  LibraryReviewMode, LibraryRule, LibrarySortConfig, LibrarySortJob, LibraryTypeRef, NoSeasonPolicy, TitleSource,
+} from "../types";
 import {
-  EXISTS_OPTIONS, LIBRARY_PROFILES, LIBRARY_PROFILE_LABELS, NO_SEASON_OPTIONS, REVIEW_OPTIONS,
-  cleanLibraryDir, cloneLibrarySortConfig, detectLibraryLayout, profileHasSeason, sanitizeLibrarySortConfig, withLibraryLayout,
+  EXISTS_OPTIONS, LIBRARY_ATTACHMENT_RULES_MAX, LIBRARY_ATTACHMENT_VALUE_MAX, LIBRARY_CUSTOM_TYPES_MAX, LIBRARY_PROFILES,
+  LIBRARY_PROFILE_LABELS, NO_SEASON_OPTIONS, REVIEW_OPTIONS,
+  cleanLibraryDir, cloneLibrarySortConfig, createLibraryCustomType, detectLibraryLayout, findLibraryCustomType, libraryExampleFor,
+  libraryTypeEntries, normalizeLibraryTypeName, profileHasSeason, sanitizeLibrarySortConfig, validateLibraryTypeName, withLibraryLayout,
   LIBRARY_LAYOUTS,
   type LibraryLayoutId,
 } from "../encoding/librarySort";
@@ -89,26 +94,33 @@ export function isAbsoluteLibraryPath(raw: string | null | undefined): boolean {
 /** Types de contenu actuellement rangés. */
 export const enabledProfiles = (c: LibrarySortConfig): LibraryProfile[] => LIBRARY_PROFILES.filter((p) => c[p].enabled);
 
+/** Types rangés, intégrés PUIS personnalisés (ordre d'affichage). */
+export const enabledTypes = (c: LibrarySortConfig): LibraryTypeEntryLite[] =>
+  libraryTypeEntries(c).filter((e) => e.rule.enabled).map((e) => ({ ref: e.ref, label: e.label, builtin: e.builtin, rule: e.rule }));
+
+/** Vue minimale d'un type rangé (intégré ou personnalisé). */
+export interface LibraryTypeEntryLite { ref: LibraryTypeRef; label: string; builtin: boolean; rule: LibraryRule }
+
 /** Pourquoi l'emplacement est inutilisable ; `null` s'il est bon. */
 export function rootProblem(c: LibrarySortConfig): string | null {
   // Une racine propre à un type, si elle est renseignée, doit être complète elle aussi.
-  for (const p of enabledProfiles(c)) {
-    const own = cleanLibraryDir(c[p].root);
-    if (own && !isAbsoluteLibraryPath(own)) return `Racine de « ${LIBRARY_PROFILE_LABELS[p]} » : le chemin doit être complet.`;
+  for (const t of enabledTypes(c)) {
+    const own = cleanLibraryDir(t.rule.root);
+    if (own && !isAbsoluteLibraryPath(own)) return `Racine de « ${t.label} » : le chemin doit être complet.`;
   }
   const global = cleanLibraryDir(c.root);
   if (global) {
     return isAbsoluteLibraryPath(global) ? null : "Le chemin doit être complet, par exemple D:\\Médias.";
   }
   // Pas de racine globale : acceptable seulement si CHAQUE type rangé a la sienne (réglage avancé).
-  const on = enabledProfiles(c);
-  if (on.length > 0 && on.every((p) => isAbsoluteLibraryPath(c[p].root))) return null;
+  const on = enabledTypes(c);
+  if (on.length > 0 && on.every((t) => isAbsoluteLibraryPath(t.rule.root))) return null;
   return "Indiquez le dossier principal de votre bibliothèque.";
 }
 
 /** Pourquoi la sélection de types est inutilisable ; `null` si elle est bonne. */
 export const typesProblem = (c: LibrarySortConfig): string | null =>
-  enabledProfiles(c).length > 0 ? null : "Cochez au moins un type de contenu.";
+  enabledTypes(c).length > 0 ? null : "Cochez au moins un type de contenu.";
 
 /** Problème bloquant de l'étape `index` ; `null` si on peut la quitter vers l'avant. */
 export function stepProblem(index: number, c: LibrarySortConfig): string | null {
@@ -184,6 +196,9 @@ export function commitDraft(draft: LibrarySortConfig, mode: LibraryWizardMode): 
   // Guillemets de « Copier en tant que chemin » et espaces superflus : retirés une fois, à l'enregistrement.
   next.root = cleanLibraryDir(next.root) ?? "";
   for (const p of LIBRARY_PROFILES) next[p] = { ...next[p], root: cleanLibraryDir(next[p].root) ?? "" };
+  // Types personnalisés : noms normalisés (espaces de bord / doubles retirés), racines nettoyées. `sanitize*` a déjà écarté
+  // les noms vides ou en doublon ; on ne les « répare » pas ici (le brouillon a été validé à la saisie).
+  next.custom_types = next.custom_types.map((t) => ({ ...t, name: normalizeLibraryTypeName(t.name), root: cleanLibraryDir(t.root) ?? "" }));
   if (mode === "setup") next.enabled = true;
   return next;
 }
@@ -229,10 +244,257 @@ export function withProfileRoot(c: LibrarySortConfig, profile: LibraryProfile, r
 export const profileTabs = (c: LibrarySortConfig): { id: LibraryProfile; label: string }[] =>
   enabledProfiles(c).map((p) => ({ id: p, label: LIBRARY_PROFILE_LABELS[p] }));
 
+// ─── Types PERSONNALISÉS du brouillon ────────────────────────────────────────
+// Toutes ces fonctions sont pures : elles renvoient un NOUVEAU brouillon (jamais le même objet modifié) et laissent
+// `sanitize*` / la détection (phases 1–3) inchangés. Rien n'est enregistré avant `commitDraft` → un seul `setLibrarySort`.
+
+export type CustomTypeResult =
+  | { ok: true; config: LibrarySortConfig; id: LibraryCustomTypeId }
+  | { ok: false; error: "empty" | "duplicate" | "limit" | "unknown"; message: string };
+
+/** Types personnalisés du brouillon ; `null` si `ref` est un type intégré ou un id inconnu. */
+export const customTypeOf = (c: LibrarySortConfig, ref: LibraryTypeRef): LibraryCustomType | null => findLibraryCustomType(c, ref) ?? null;
+
+/** Règle (activé / racine / modèle) d'un type, intégré ou personnalisé ; `null` si inconnu. */
+export function ruleOfType(c: LibrarySortConfig, ref: LibraryTypeRef): LibraryRule | null {
+  return libraryTypeEntries(c).find((e) => e.ref === ref)?.rule ?? null;
+}
+
+/** Étiquette d'un type (« Film », « Documentaire »…) ; la référence brute si inconnu. */
+export const typeLabel = (c: LibrarySortConfig, ref: LibraryTypeRef): string =>
+  libraryTypeEntries(c).find((e) => e.ref === ref)?.label ?? ref;
+
+/** Ajoute un type personnalisé (nom validé : non vide, unique — casse ignorée, 5 types intégrés compris). Schéma de départ au choix. */
+export function addCustomType(c: LibrarySortConfig, rawName: string, layout: LibraryLayoutId = "by_category"): CustomTypeResult {
+  if (c.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX) {
+    return { ok: false, error: "limit", message: `Vous ne pouvez pas créer plus de ${LIBRARY_CUSTOM_TYPES_MAX} types personnalisés.` };
+  }
+  const v = validateLibraryTypeName(rawName, c.custom_types);
+  if (!v.ok) return v;
+  const next = cloneLibrarySortConfig(c);
+  const created = createLibraryCustomType(v.name, layout, new Set(next.custom_types.map((t) => t.id)));
+  next.custom_types.push(created);
+  return { ok: true, config: next, id: created.id };
+}
+
+/** Renomme un type personnalisé (l'id ne change pas : les affectations manuelles restent valides). */
+export function renameCustomType(c: LibrarySortConfig, id: LibraryCustomTypeId, rawName: string): CustomTypeResult {
+  if (!customTypeOf(c, id)) return { ok: false, error: "unknown", message: "Ce type n'existe plus." };
+  const v = validateLibraryTypeName(rawName, c.custom_types, id);
+  if (!v.ok) return v;
+  const next = cloneLibrarySortConfig(c);
+  next.custom_types = next.custom_types.map((t) => (t.id === id ? { ...t, name: v.name } : t));
+  return { ok: true, config: next, id };
+}
+
+/**
+ * Supprime un type personnalisé du brouillon. Ses fichiers retombent sur les règles des autres types puis sur la
+ * détection normale (une référence à un type absent est ignorée par `resolveLibraryType`, sans erreur).
+ */
+export function removeCustomType(c: LibrarySortConfig, id: LibraryCustomTypeId): LibrarySortConfig {
+  const next = cloneLibrarySortConfig(c);
+  next.custom_types = next.custom_types.filter((t) => t.id !== id);
+  return next;
+}
+
+/** Ce que la suppression de `id` change, pour la demande de confirmation. `null` si le type n'existe pas. */
+export function removalSummary(c: LibrarySortConfig, id: LibraryCustomTypeId): { name: string; ruleCount: number; message: string } | null {
+  const t = customTypeOf(c, id);
+  if (!t) return null;
+  const rules = t.rules.length;
+  return {
+    name: t.name,
+    ruleCount: rules,
+    message: `Supprimer « ${t.name} » ? ${rules > 0 ? `Ses ${rules} règle${rules > 1 ? "s" : ""} de rattachement seront perdues. ` : ""}`
+      + "Les fichiers qui lui étaient attribués reviennent à la détection normale ; rien n'est déplacé ni supprimé sur le disque. "
+      + "La suppression ne sera appliquée qu'en terminant l'assistant.",
+  };
+}
+
+const mapCustom = (c: LibrarySortConfig, id: LibraryCustomTypeId, f: (t: LibraryCustomType) => LibraryCustomType): LibrarySortConfig => {
+  const next = cloneLibrarySortConfig(c);
+  next.custom_types = next.custom_types.map((t) => (t.id === id ? f(t) : t));
+  return next;
+};
+
+/** Active / désactive un type personnalisé (désactivé : invisible au rattachement, ses fichiers retombent sur la détection). */
+export const withCustomTypeEnabled = (c: LibrarySortConfig, id: LibraryCustomTypeId, enabled: boolean): LibrarySortConfig =>
+  mapCustom(c, id, (t) => ({ ...t, enabled }));
+
+/** Déplace un type personnalisé d'un cran (`-1` = vers le haut). Le premier type dont une règle correspond gagne. */
+export function moveCustomType(c: LibrarySortConfig, id: LibraryCustomTypeId, delta: -1 | 1): LibrarySortConfig {
+  const from = c.custom_types.findIndex((t) => t.id === id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= c.custom_types.length) return c;
+  const next = cloneLibrarySortConfig(c);
+  const [t] = next.custom_types.splice(from, 1);
+  next.custom_types.splice(to, 0, t);
+  return next;
+}
+
+// Réglages « activé / racine / modèle » valables pour N'IMPORTE QUEL type (intégré ou personnalisé).
+
+/** Brouillon avec un type (intégré ou personnalisé) coché / décoché. */
+export function withTypeEnabled(c: LibrarySortConfig, ref: LibraryTypeRef, enabled: boolean): LibrarySortConfig {
+  return customTypeOf(c, ref) ? withCustomTypeEnabled(c, ref as LibraryCustomTypeId, enabled) : withProfileEnabled(c, ref as LibraryProfile, enabled);
+}
+
+/** Brouillon avec le modèle de dossier de CE type remplacé. */
+export function withTypeTemplate(c: LibrarySortConfig, ref: LibraryTypeRef, template: string): LibrarySortConfig {
+  return customTypeOf(c, ref) ? mapCustom(c, ref as LibraryCustomTypeId, (t) => ({ ...t, template })) : withProfileTemplate(c, ref as LibraryProfile, template);
+}
+
+/** Brouillon avec la racine propre à CE type (vide = racine de la bibliothèque). */
+export function withTypeRoot(c: LibrarySortConfig, ref: LibraryTypeRef, root: string): LibrarySortConfig {
+  return customTypeOf(c, ref) ? mapCustom(c, ref as LibraryCustomTypeId, (t) => ({ ...t, root })) : withProfileRoot(c, ref as LibraryProfile, root);
+}
+
+/** Schéma (parmi les 3 cartes) dont le modèle correspond à celui du type, sinon « custom ». Pour un type personnalisé : `customTemplate`. */
+export function detectTypeLayout(c: LibrarySortConfig, ref: LibraryTypeRef): LibraryLayoutId | "custom" {
+  const custom = customTypeOf(c, ref);
+  if (!custom) return detectProfileLayout(c, ref as LibraryProfile);
+  return LIBRARY_LAYOUTS.find((l) => l.customTemplate === custom.template)?.id ?? "custom";
+}
+
+/** `c` avec le schéma `id` appliqué à CE type seulement. */
+export function withTypeLayout(c: LibrarySortConfig, ref: LibraryTypeRef, id: LibraryLayoutId): LibrarySortConfig {
+  const custom = customTypeOf(c, ref);
+  if (!custom) return withProfileLayout(c, ref as LibraryProfile, id);
+  const layout = LIBRARY_LAYOUTS.find((l) => l.id === id);
+  return layout ? withTypeTemplate(c, ref, layout.customTemplate) : cloneLibrarySortConfig(c);
+}
+
+/** Modèle d'un type personnalisé sans saison : le dossier de saison s'y ajoute-t-il ? (pour l'éditeur « par blocs »). */
+export const typeHasSeason = (c: LibrarySortConfig, ref: LibraryTypeRef): boolean =>
+  customTypeOf(c, ref) ? true : profileHasSeason(ref as LibraryProfile);
+
+/** Types personnalisés DÉSACTIVÉS : absents des onglets et du résumé « rangés », mais toujours modifiables (réactivation, suppression). */
+export const inactiveCustomTypes = (c: LibrarySortConfig): { ref: LibraryCustomTypeId; label: string }[] =>
+  c.custom_types.filter((t) => !t.enabled).map((t) => ({ ref: t.id, label: t.name }));
+
+/** Types rangés (intégrés puis personnalisés), un onglet chacun (étape « Dossiers »). */
+export const typeTabs = (c: LibrarySortConfig): { id: LibraryTypeRef; label: string }[] =>
+  enabledTypes(c).map((t) => ({ id: t.ref, label: t.label }));
+
+/**
+ * Onglet à afficher : `wanted` s'il est rangé, sinon le premier onglet disponible. Sert à ouvrir « le bon type » depuis
+ * le résumé, et à retomber proprement quand le type affiché vient d'être supprimé ou décoché.
+ */
+export function resolveTypeTab(c: LibrarySortConfig, wanted: LibraryTypeRef | null | undefined): LibraryTypeRef | null {
+  const tabs = typeTabs(c);
+  if (wanted && tabs.some((t) => t.id === wanted)) return wanted;
+  return tabs[0]?.id ?? null;
+}
+
+/** Type affiché après la suppression de `removed` : son voisin (celui d'avant, sinon d'après) parmi les onglets. */
+export function tabAfterRemoval(before: LibrarySortConfig, after: LibrarySortConfig, removed: LibraryTypeRef): LibraryTypeRef | null {
+  const tabs = typeTabs(before).map((t) => t.id);
+  const i = tabs.indexOf(removed);
+  const neighbours = [...tabs.slice(0, Math.max(i, 0)).reverse(), ...tabs.slice(i + 1)];
+  return neighbours.find((r) => typeTabs(after).some((t) => t.id === r)) ?? resolveTypeTab(after, null);
+}
+
+// ─── Règles de rattachement (par type personnalisé) ──────────────────────────
+// Deux gabarits proposés à l'utilisateur ; le premier type (et la première règle d'un type) qui correspond gagne.
+
+export type AttachmentRuleKind = "name" | "folder";
+
+export const ATTACHMENT_RULE_KINDS: readonly { id: AttachmentRuleKind; label: string; field: LibraryAttachmentField; placeholder: string; desc: string }[] = [
+  { id: "name",   label: "Mot-clé dans le nom", field: "filename", placeholder: "ex. documentaire",
+    desc: "Le nom du fichier contient ce texte (casse ignorée)." },
+  { id: "folder", label: "Motif du dossier source", field: "path", placeholder: "ex. \\Documentaires\\",
+    desc: "Le chemin complet du fichier contient ce texte (dossiers compris ; « \\ » et « / » sont équivalents)." },
+];
+
+/** Gabarit d'une règle existante (`null` : règle plus fine — autre champ ou opérateur — conservée telle quelle). */
+export function attachmentKindOf(r: LibraryAttachmentRule): AttachmentRuleKind | null {
+  if (r.base !== undefined || r.op !== "contains") return null;
+  return ATTACHMENT_RULE_KINDS.find((k) => k.field === r.field)?.id ?? null;
+}
+
+/** Pourquoi une valeur de règle est refusée ; `null` si elle est bonne. */
+export function attachmentValueProblem(raw: string): string | null {
+  if (!raw.trim()) return "La valeur ne peut pas être vide.";
+  if (Array.from(raw).length > LIBRARY_ATTACHMENT_VALUE_MAX) return `${LIBRARY_ATTACHMENT_VALUE_MAX} caractères au plus.`;
+  return null;
+}
+
+/** Règles du type personnalisé `id` (liste vide si inconnu). */
+export const rulesOfType = (c: LibrarySortConfig, id: LibraryCustomTypeId): readonly LibraryAttachmentRule[] => customTypeOf(c, id)?.rules ?? [];
+
+/**
+ * Ajoute une règle. Une valeur vide est TOUJOURS acceptée ici (la ligne vient d'être ajoutée et attend sa saisie) ; elle
+ * est écartée par `sanitize*` à l'enregistrement, et `attachmentValueProblem` la signale d'ici là.
+ */
+export function addAttachmentRule(c: LibrarySortConfig, id: LibraryCustomTypeId, kind: AttachmentRuleKind = "name", value = ""): LibrarySortConfig {
+  const t = customTypeOf(c, id);
+  if (!t || t.rules.length >= LIBRARY_ATTACHMENT_RULES_MAX) return c;
+  const field = ATTACHMENT_RULE_KINDS.find((k) => k.id === kind)?.field ?? "filename";
+  return mapCustom(c, id, (x) => ({ ...x, rules: [...x.rules, { field, op: "contains", value }] }));
+}
+
+/** Modifie la règle `index` (valeur et / ou gabarit). */
+export function updateAttachmentRule(
+  c: LibrarySortConfig, id: LibraryCustomTypeId, index: number, patch: { value?: string; kind?: AttachmentRuleKind },
+): LibrarySortConfig {
+  const t = customTypeOf(c, id);
+  if (!t || index < 0 || index >= t.rules.length) return c;
+  const kind = patch.kind ? ATTACHMENT_RULE_KINDS.find((k) => k.id === patch.kind) : undefined;
+  return mapCustom(c, id, (x) => ({
+    ...x,
+    rules: x.rules.map((r, i) => (i !== index ? r : {
+      ...r,
+      ...(kind ? { field: kind.field, op: "contains" as const } : {}),
+      ...(patch.value !== undefined ? { value: patch.value } : {}),
+    })),
+  }));
+}
+
+export function removeAttachmentRule(c: LibrarySortConfig, id: LibraryCustomTypeId, index: number): LibrarySortConfig {
+  const t = customTypeOf(c, id);
+  if (!t || index < 0 || index >= t.rules.length) return c;
+  return mapCustom(c, id, (x) => ({ ...x, rules: x.rules.filter((_, i) => i !== index) }));
+}
+
+/** Déplace la règle `index` d'un cran (`-1` = vers le haut) : la première règle qui correspond gagne. */
+export function moveAttachmentRule(c: LibrarySortConfig, id: LibraryCustomTypeId, index: number, delta: -1 | 1): LibrarySortConfig {
+  const t = customTypeOf(c, id);
+  const to = index + delta;
+  if (!t || index < 0 || index >= t.rules.length || to < 0 || to >= t.rules.length) return c;
+  return mapCustom(c, id, (x) => {
+    const rules = x.rules.slice();
+    [rules[index], rules[to]] = [rules[to], rules[index]];
+    return { ...x, rules };
+  });
+}
+
+// ─── Aperçu réel d'un type (intégré ou personnalisé) ─────────────────────────
+
+/**
+ * Job d'exemple pour `preview_library_path` (jamais envoyé à l'encodeur). Un type personnalisé reçoit son id comme
+ * `profile` (Rust le résout dans `config.custom_types`) et l'exemple générique `LIBRARY_CUSTOM_EXAMPLE`.
+ */
+export function exampleJobForType(ref: LibraryTypeRef, config: LibrarySortConfig): { job: LibrarySortJob; fileName: string } {
+  const ex = libraryExampleFor(ref);
+  return {
+    fileName: ex.file,
+    job: {
+      config: cloneLibrarySortConfig(config),
+      profile: ref,
+      title: ex.title,
+      year: ex.year,
+      season_episode: ex.season_episode,
+      file_mode: "auto",
+      custom_dir: "",
+    },
+  };
+}
+
 // ─── Questions conditionnelles ───────────────────────────────────────────────
 
 /** « Si la saison est introuvable » n'a de sens que si un type rangé a des saisons (pas pour les seuls films). */
-export const asksAboutSeason = (c: LibrarySortConfig): boolean => enabledProfiles(c).some(profileHasSeason);
+export const asksAboutSeason = (c: LibrarySortConfig): boolean =>
+  enabledProfiles(c).some(profileHasSeason) || c.custom_types.some((t) => t.enabled && /\{season(_n)?\}/.test(t.template));
 
 // ─── Textes du langage courant ───────────────────────────────────────────────
 
@@ -256,7 +518,7 @@ export interface LibrarySummary {
   /** Libellé du schéma commun à tous les types, ou « Personnalisée » (voir `perType` pour le détail). */
   layout: string;
   /** Une entrée par type rangé : son schéma (ou « Personnalisée ») et sa racine propre (vide = racine globale). */
-  perType: { profile: LibraryProfile; label: string; layout: string; root: string }[];
+  perType: { profile: LibraryTypeRef; label: string; layout: string; root: string; custom?: true; /** Types personnalisés : nombre de règles de rattachement. */ rules?: number }[];
   noSeason: string;
   ifExists: string;
   titleSource: string;
@@ -270,19 +532,22 @@ const labelOf = <T extends string>(opts: readonly { id: T; label: string }[], id
 
 /** Les réponses de la config, une ligne chacune (résumé affiché une fois la bibliothèque configurée). */
 export function summarizeLibrary(c: LibrarySortConfig): LibrarySummary {
-  const on = enabledProfiles(c);
+  const on = enabledTypes(c);
   const layoutId = detectLibraryLayout(c);
   const layout = layoutId === "custom" ? "Personnalisée" : (LIBRARY_LAYOUTS.find((l) => l.id === layoutId)?.label ?? layoutId);
   return {
     root: cleanLibraryDir(c.root) ?? "Non définie",
-    types: on.length === 0 ? "Aucun" : on.length === LIBRARY_PROFILES.length ? "Tous les types" : on.map((p) => LIBRARY_PROFILE_LABELS[p]).join(", "),
+    types: on.length === 0 ? "Aucun"
+      : on.length === LIBRARY_PROFILES.length + c.custom_types.length ? "Tous les types"
+      : on.map((t) => t.label).join(", "),
     layout,
-    perType: on.map((p) => {
-      const id = detectProfileLayout(c, p);
+    perType: on.map((t) => {
+      const id = detectTypeLayout(c, t.ref);
       return {
-        profile: p, label: LIBRARY_PROFILE_LABELS[p],
+        profile: t.ref, label: t.label,
         layout: id === "custom" ? "Personnalisée" : (LIBRARY_LAYOUTS.find((l) => l.id === id)?.label ?? id),
-        root: cleanLibraryDir(c[p].root) ?? "",
+        root: cleanLibraryDir(t.rule.root) ?? "",
+        ...(t.builtin ? {} : { custom: true as const, rules: customTypeOf(c, t.ref)?.rules.length ?? 0 }),
       };
     }),
     noSeason: labelOf<NoSeasonPolicy>(NO_SEASON_OPTIONS, c.no_season),

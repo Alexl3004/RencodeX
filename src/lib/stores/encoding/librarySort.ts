@@ -567,14 +567,15 @@ export function cleanLibraryDir(raw: string | null | undefined): string | null {
  * répond « titre introuvable » plutôt que de ranger sous un nom inventé.
  */
 export function libraryJobFor(
-  f: Pick<AppFile, "cleaned" | "remote_kind" | "remote_state" | "library_mode" | "library_dir" | "content_kind_override" | "animation_override" | "filename" | "duration_secs" | "path">,
+  f: Pick<AppFile, "cleaned" | "remote_kind" | "remote_state" | "library_mode" | "library_dir" | "library_type" | "content_kind_override" | "animation_override" | "filename" | "duration_secs" | "path">,
   config: LibrarySortConfig,
 ): LibrarySortJob {
   const tmdb = tmdbNamingOf(f.remote_kind, f.remote_state, config.title_source);
   const cleaned = f.cleaned ? applyTmdbToCleaned(f.cleaned, tmdb) : null;
   return {
     config: cloneLibrarySortConfig(config),
-    profile: detectProfileKey(f as never),
+    // Affectation manuelle > règles des types personnalisés > détection intégrée (`resolveLibraryType`, phase 2/3).
+    profile: detectProfileKey(f as never, { customTypes: config.custom_types, manual: f.library_type ?? null }),
     title: cleaned?.title ?? "",
     year: cleaned?.year ?? "",
     season_episode: cleaned?.season_episode ?? "",
@@ -614,6 +615,27 @@ export function assignFileLibrary(
     const { library_mode: _m, library_dir: _d, ...rest } = f;
     if (mode === "auto") return rest as AppFile;
     return (nextDir ? { ...rest, library_mode: mode, library_dir: nextDir } : { ...rest, library_mode: mode }) as AppFile;
+  });
+  return { files: out, changed };
+}
+
+/**
+ * Affecte à la main le type personnalisé `typeId` aux fichiers `paths` éligibles (`null` = retour à la détection normale).
+ * Même règle d'éligibilité que `assignFileLibrary` (pas de modification d'un fichier en file / terminé).
+ */
+export function assignFileLibraryType(
+  files: AppFile[],
+  paths: string[],
+  typeId: LibraryCustomTypeId | null,
+): { files: AppFile[]; changed: number } {
+  const wanted = new Set(paths);
+  let changed = 0;
+  const out = files.map((f) => {
+    if (!wanted.has(f.path) || !canSetFileLibrary(f)) return f;
+    if ((f.library_type ?? null) === typeId) return f;
+    changed++;
+    const { library_type: _t, ...rest } = f;
+    return (typeId ? { ...rest, library_type: typeId } : rest) as AppFile;
   });
   return { files: out, changed };
 }

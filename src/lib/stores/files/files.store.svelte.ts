@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, LibraryFileMode, FileTrackEdits, KindLookup, RemoteMediaType } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits, KindLookup, RemoteMediaType } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
 import {
   cloneChapters,
@@ -41,7 +41,7 @@ import {
   canSetContentKind,
 } from "./presetAssign";
 import { assignFileOutputDir, canSetFileOutputDir } from "./outputDir";
-import { assignFileLibrary, canSetFileLibrary } from "../encoding/librarySort";
+import { assignFileLibrary, assignFileLibraryType, canSetFileLibrary } from "../encoding/librarySort";
 import {
   applyKindLookup,
   buildLookupPlan,
@@ -815,6 +815,13 @@ function createFilesStore() {
     return r.changed;
   }
 
+  /** Affecte à la main un type personnalisé de bibliothèque à `paths` (`null` = détection normale). */
+  function setFileLibraryType(paths: string[], typeId: LibraryCustomTypeId | null): number {
+    const r = assignFileLibraryType(files, paths, typeId);
+    files = r.files;
+    return r.changed;
+  }
+
   // ─── Type de contenu (film / série / animé) ──────────────────────────────
 
   const autoPresetFor = (streams: AppFile["streams"], kind: Parameters<typeof prefs.autoPresetFor>[1]) =>
@@ -1419,6 +1426,7 @@ function createFilesStore() {
     setFileOutputDir,
     canSetFileLibrary,
     setFileLibrary,
+    setFileLibraryType,
     canSetContentKind,
     setContentKind,
     setAnimation,
