@@ -40,6 +40,7 @@
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
   import ConfigSection from "./ConfigSection.svelte";
+  import PathField from "./PathField.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
@@ -133,6 +134,14 @@
     encoder.setFileOutputDir([file.path], dir);
     encoder.log(`Dossier de sortie de « ${file.filename} » : ${dir}`, "success");
   }
+  /** Chemin saisi ou collé dans le champ : vide = retour au dossier global. */
+  function onCommitFileDir(dir: string) {
+    if (!file || dirLocked) return;
+    if (!dir) { onResetFileDir(); return; }
+    if (dir === effectiveDir) return;
+    encoder.setFileOutputDir([file.path], dir);
+    encoder.log(`Dossier de sortie de « ${file.filename} » : ${dir}`, "success");
+  }
   function onResetFileDir() {
     if (!file || dirLocked || !ownDir) return;
     encoder.setFileOutputDir([file.path], null);
@@ -191,6 +200,9 @@
     }
     // Départ sur la valeur commune s'il y en a une, sinon « Par défaut » (dossier global).
     setPending({ ...pending, outputDirOverride: dirAgg.values.length === 1 ? dirAgg.values[0] : null });
+  }
+  function onCommitMultiDir(dir: string) {
+    setPending({ ...pending, outputDirOverride: dir || null });
   }
   async function onPickMultiDir() {
     const dir = await pickDir(pending.outputDirOverride ?? "");
@@ -441,9 +453,12 @@
       />
       {#if dirForced}
         <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
-          <span class="min-w-0 flex-1 truncate text-text text-body" title={pending.outputDirOverride ?? encoder.outputDir}>
-            {pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`}
-          </span>
+          <PathField
+            class="min-w-0 flex-1"
+            value={pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`}
+            editValue={pending.outputDirOverride ?? ""}
+            onCommit={onCommitMultiDir}
+          />
           <Button size="sm" variant="secondary" onclick={onPickMultiDir}>Choisir…</Button>
           <Button size="sm" variant="secondary" disabled={pending.outputDirOverride === null}
             onclick={() => setPending({ ...pending, outputDirOverride: null })}>Par défaut</Button>
@@ -598,7 +613,7 @@
 
     <ConfigSection title="Dossier de sortie">
       <div class="flex items-center gap-2">
-        <span class="min-w-0 flex-1 truncate text-text text-body" title={effectiveDir}>{effectiveDir || "Non défini"}</span>
+        <PathField class="min-w-0 flex-1" value={effectiveDir} placeholder="Non défini" disabled={dirLocked} onCommit={onCommitFileDir} />
         <Badge tone="muted">{ownDir ? "Personnalisé" : "Par défaut"}</Badge>
       </div>
       <div class="flex items-center gap-2">
