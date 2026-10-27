@@ -40,6 +40,7 @@ fn defaults_are_opt_in_with_the_planned_ttl() {
     assert_eq!(DETECTION_TTL_FOUND_DEFAULT_DAYS, 90);
     assert_eq!(DETECTION_TTL_MISS_DEFAULT_DAYS, 7);
     assert!(!d.is_active());
+    assert!(d.use_cache_when_disabled, "le cache local est lu par défaut, même détection désactivée");
 }
 
 #[test]
@@ -180,13 +181,14 @@ fn import_without_detection_block_changes_nothing() {
 #[test]
 fn reset_restores_settings_but_keeps_the_key() {
     let mut current = AppConfig {
-        detection: Some(DetectionConfig { enabled: true, tmdb_api_key: KEY.into(), ttl_found_days: 30, ttl_miss_days: 3 }),
+        detection: Some(DetectionConfig { enabled: true, tmdb_api_key: KEY.into(), ttl_found_days: 30, ttl_miss_days: 3, use_cache_when_disabled: false }),
         ..AppConfig::default()
     };
     let factory = AppConfig { detection: Some(DetectionConfig::default()), ..AppConfig::default() };
     current.apply_detection_settings_from(&factory);
     let d = current.detection.unwrap();
     assert!(!d.enabled);
+    assert!(d.use_cache_when_disabled, "la réinitialisation rétablit la valeur d'usine");
     assert_eq!((d.ttl_found_days, d.ttl_miss_days), (90, 7));
     assert_eq!(d.tmdb_api_key, KEY, "la section `detection` ne touche pas la clé (section `detection_key`)");
 }
@@ -199,4 +201,12 @@ fn debug_output_never_shows_the_key() {
     let dbg = format!("{:?} {:#?}", cfg.detection, cfg);
     assert!(!dbg.contains(KEY), "{dbg}");
     assert!(dbg.contains("redacted"));
+}
+
+#[test]
+fn old_config_without_the_cache_option_defaults_to_on() {
+    let d: DetectionConfig = serde_json::from_str(r#"{"enabled":true,"tmdb_api_key":"k","ttl_found_days":30,"ttl_miss_days":3}"#).unwrap();
+    assert!(d.use_cache_when_disabled);
+    let off: DetectionConfig = serde_json::from_str(r#"{"use_cache_when_disabled":false}"#).unwrap();
+    assert!(!off.use_cache_when_disabled);
 }

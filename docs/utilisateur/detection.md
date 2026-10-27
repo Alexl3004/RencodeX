@@ -102,6 +102,8 @@ Aucun symbole = type déduit du nom et des pistes (cas normal).
 
 ## Forcer la détection sur des fichiers choisis
 
+Paramètres › Détection › Activation › **Utiliser le cache même si la détection est désactivée** (activé par défaut) : détection coupée, les séries et films déjà identifiés (présents dans le cache local) sont quand même reconnus à l'ouverture d'un nouveau fichier, sans aucun accès réseau. Les titres jamais identifiés restent sans verdict. Décochée, la détection coupée ne fait plus rien du tout.
+
 Même avec la détection **désactivée**, vous pouvez interroger TMDB pour quelques fichiers seulement : sélectionnez-les, ouvrez Inspector › Infos › **Détection** puis **Détecter ce fichier** (ou **Détecter la sélection (N)** pour plusieurs fichiers). Seule la sélection est envoyée ; l'interrupteur reste coupé et les autres fichiers ne sont pas touchés. Le verdict est conservé sur ces fichiers (marqueur ✓) et la réponse s'affiche dans le bloc (« Réponse reçue (détection forcée) »).
 
 Il faut tout de même une **clé API enregistrée** : sans clé, le bouton est grisé. Comme pour « Actualiser », le cache est ignoré, et un fichier en file, en cours d'encodage ou terminé n'est pas concerné.

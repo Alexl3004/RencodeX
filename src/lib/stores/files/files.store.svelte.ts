@@ -270,6 +270,13 @@ function createFilesStore() {
     detectionEnabled = fn;
   }
 
+  /** Option « utiliser le cache même désactivée » : le lot part au Rust, qui ne lit alors que le cache local (aucun réseau). */
+  let cacheLookupEnabled: () => boolean = () => false;
+
+  function setCacheLookupProbe(fn: () => boolean) {
+    cacheLookupEnabled = fn;
+  }
+
   /** Fichiers dont une ACTUALISATION manuelle est en cours (réactif : l'Inspector / le menu grisent leur bouton). */
   let refreshing = $state.raw<ReadonlySet<string>>(new Set());
 
@@ -353,7 +360,7 @@ function createFilesStore() {
    * Appelée après l'ajout d'un lot et à la reprise de session. Sans effet si rien à chercher.
    */
   async function _startKindLookup() {
-    if (!detectionEnabled()) return;
+    if (!detectionEnabled() && !cacheLookupEnabled()) return;
     await _dispatchLookup(buildLookupPlan(files, lookupPending), "lookup_kinds");
   }
 
@@ -1424,6 +1431,7 @@ function createFilesStore() {
     isKindRefreshing,
     isKindPending,
     setDetectionEnabledProbe,
+    setCacheLookupProbe,
     reorderFiles,
     setFileOrder,
     setExtractSelectionMode,

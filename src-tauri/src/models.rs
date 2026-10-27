@@ -822,6 +822,9 @@ pub struct DetectionConfig {
     pub ttl_found_days: u32,
     /// Durée de validité d'un « introuvable », en jours (TMDB s'enrichit : court).
     pub ttl_miss_days: u32,
+    /// Détection désactivée (ou sans clé) : reconnaître quand même les séries / films déjà présents dans le cache
+    /// local, sans aucun accès réseau. Sans effet quand la détection est active (le cache est alors toujours lu).
+    pub use_cache_when_disabled: bool,
 }
 
 pub const DETECTION_TTL_FOUND_DEFAULT_DAYS: u32 = 90;
@@ -837,6 +840,7 @@ impl Default for DetectionConfig {
             tmdb_api_key: String::new(),
             ttl_found_days: DETECTION_TTL_FOUND_DEFAULT_DAYS,
             ttl_miss_days: DETECTION_TTL_MISS_DEFAULT_DAYS,
+            use_cache_when_disabled: true,
         }
     }
 }
@@ -866,6 +870,7 @@ impl std::fmt::Debug for DetectionConfig {
             .field("tmdb_api_key", &if self.tmdb_api_key.is_empty() { "<empty>" } else { "<redacted>" })
             .field("ttl_found_days", &self.ttl_found_days)
             .field("ttl_miss_days", &self.ttl_miss_days)
+            .field("use_cache_when_disabled", &self.use_cache_when_disabled)
             .finish()
     }
 }

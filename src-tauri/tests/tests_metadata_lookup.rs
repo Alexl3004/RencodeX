@@ -642,7 +642,7 @@ async fn n_files_with_the_same_titles_make_one_request_per_title_then_100_percen
 }
 
 #[tokio::test]
-async fn disabled_detection_emits_disabled_and_never_touches_the_network_or_cache() {
+async fn disabled_detection_with_empty_cache_emits_disabled_and_writes_nothing() {
     let db = memory_db().await;
     let eng = Engine::new(db.clone(), None, 90, 7, health());
     let run = run_with(&eng, vec![q("a", "Chihiro", None), q("b", "Chihiro", None)], Duration::from_secs(5), false).await;
@@ -1123,4 +1123,30 @@ fn poster_url_only_accepts_safe_relative_paths() {
     for bad in ["", "/", "aot.jpg", "//evil.com/x.jpg", "/../x.jpg", "/a b.jpg", "/a?x=1", "https://evil.com/x.jpg"] {
         assert_eq!(poster_url(bad), None, "{bad}");
     }
+}
+
+#[tokio::test]
+async fn disabled_detection_still_serves_titles_already_in_the_cache() {
+    let db = memory_db().await;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let key = cache_key("tmdb", None, &normalize_title("Chihiro"), None);
+    put(&db, &key, &sample(), now).await;
+
+    let eng = Engine::new(db.clone(), None, 90, 7, health());
+    let run = run_with(&eng, vec![q("a", "Chihiro", None), q("b", "Autre titre", None)], Duration::from_secs(5), false).await;
+
+    let a = run.of("a");
+    assert_eq!(a.lookup.state, LookupState::Resolved, "titre en cache : reconnu sans réseau");
+    assert!(a.lookup.remote.as_ref().unwrap().from_cache);
+    assert_eq!(run.of("b").lookup.state, LookupState::Disabled, "titre inconnu : toujours désactivé");
+    assert_eq!(eng.network_requests(), 0);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM metadata_cache").await, 1, "rien n'est écrit");
+}
+
+#[test]
+fn lookup_allowed_needs_active_detection_or_the_cache_option() {
+    use rencodex::commands::metadata_lookup::lookup_allowed;
+    assert!(lookup_allowed(true, false));
+    assert!(lookup_allowed(false, true));
+    assert!(!lookup_allowed(false, false));
 }

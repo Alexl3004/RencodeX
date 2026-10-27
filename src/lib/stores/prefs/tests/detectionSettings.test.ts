@@ -94,6 +94,19 @@ describe("detectionSettings", () => {
     spy.mockRestore();
   });
 
+  it("option cache : enregistrée seule, lue par la sonde du cache même détection coupée", async () => {
+    let cacheProbe: (() => boolean) | null = null;
+    const spy = vi.spyOn(filesStore, "setCacheLookupProbe").mockImplementation((fn) => { cacheProbe = fn; });
+    await d.init();
+    expect(d.enabled).toBe(false);
+    expect(cacheProbe!()).toBe(true); // valeur d'usine
+    await d.setUseCacheWhenDisabled(false);
+    expect(disk.detection).toMatchObject({ enabled: false, use_cache_when_disabled: false });
+    expect(d.useCacheWhenDisabled).toBe(false);
+    expect(cacheProbe!()).toBe(false);
+    spy.mockRestore();
+  });
+
   it("test de connexion : clé saisie envoyée, sinon null (clé enregistrée côté Rust)", async () => {
     d.keyDraft = "typed";
     await d.testConnection();

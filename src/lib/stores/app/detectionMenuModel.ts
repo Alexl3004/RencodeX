@@ -2,7 +2,7 @@
 // detectionMenuModel.ts — contenu du sous-menu « Paramètres › Détection ▸ ». Logique pure, testable (aucune dépendance
 // Svelte / Tauri / DOM) : MenuBar fournit l'état de la détection et reçoit les lignes à dessiner.
 //
-// Lignes : état en lecture seule · case « Détecter avec TMDB » · séparateur · clé API (état, Saisir / modifier…, Tester,
+// Lignes : état en lecture seule · case « Détecter avec TMDB » · case « Utiliser le cache même désactivée » · séparateur · clé API (état, Saisir / modifier…, Tester,
 // Supprimer) · séparateur · cache (entrées + taille, Vider) · séparateur · historique (résumé, Effacer) · séparateur ·
 // « Copier le rapport de détection » · séparateur · « Ouvrir Détection… ».
 // « Enregistrer » la clé n'est pas dans le menu (il faut saisir la clé) : « Saisir la clé… » ouvre la fenêtre sur sa ligne.
@@ -12,7 +12,7 @@ import { activationStatus, formatCacheSize, formatEntries, type CacheStats, type
 import { summarizeHistory, type HistoryEntry } from "../prefs/detectionHistory";
 
 export interface DetectionMenuInput {
-  config: Pick<DetectionConfig, "enabled" | "tmdb_api_key">;
+  config: Pick<DetectionConfig, "enabled" | "tmdb_api_key"> & Partial<Pick<DetectionConfig, "use_cache_when_disabled">>;
   /** Réglages lus (sinon l'interrupteur n'agit pas encore). */
   loaded: boolean;
   /** Une écriture de config (interrupteur, clé) est en cours. */
@@ -37,6 +37,8 @@ export interface DetectionMenuModel {
   /** Ligne d'état (lecture seule), mêmes mots que la page. */
   statusLine: string;
   toggle: { label: string; checked: boolean; disabled: boolean };
+  /** Case « Utiliser le cache même désactivée » (juste sous l'interrupteur, pour basculer vite). */
+  cacheToggle: { label: string; checked: boolean; disabled: boolean };
   keyLine: string;
   /** « Saisir la clé… » / « Modifier la clé… » : ouvre la fenêtre sur la ligne de la clé. */
   keyEdit: { label: string; anchor: string };
@@ -69,6 +71,7 @@ export function buildDetectionMenu(i: DetectionMenuInput): DetectionMenuModel {
     value: detectionValue(i.config),
     statusLine: activationStatus(i.config),
     toggle: { label: "Détecter le type avec TMDB", checked: i.config.enabled, disabled: !i.loaded || i.saving },
+    cacheToggle: { label: "Utiliser le cache même désactivée", checked: i.config.use_cache_when_disabled ?? true, disabled: !i.loaded || i.saving },
     keyLine: hasKey ? "Clé API : enregistrée (chiffrée sur ce PC)" : "Clé API : aucune",
     keyEdit: { label: hasKey ? "Modifier la clé…" : "Saisir la clé…", anchor: DETECTION_KEY_ANCHOR },
     test: { label: i.testing ? "Test en cours…" : "Tester la connexion", disabled: busy || (!hasKey && i.keyDraft.trim() === "") },

@@ -41,6 +41,12 @@ pub async fn purge_cache_on_startup() {
     purge_at_startup(crate::db::conn()).await;
 }
 
+/// Un lot normal doit-il être traité ? Détection active, OU option « utiliser le cache même désactivée » (lecture du
+/// cache local seulement : le moteur n'a alors pas de client, donc aucune requête ne peut partir).
+pub fn lookup_allowed(active: bool, use_cache_when_disabled: bool) -> bool {
+    active || use_cache_when_disabled
+}
+
 #[tauri::command]
 pub async fn lookup_kinds(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64) -> Result<(), String> {
     LATEST_EPOCH.fetch_max(epoch, Ordering::SeqCst);
@@ -49,6 +55,10 @@ pub async fn lookup_kinds(app: AppHandle, queries: Vec<LookupQuery>, epoch: u64)
         return Ok(());
     }
     let cfg = detection_config();
+    if !lookup_allowed(cfg.is_active(), cfg.use_cache_when_disabled) {
+        let _ = app.emit("kind-lookup-done", LookupSummary { epoch, files: queries.len(), ..Default::default() });
+        return Ok(());
+    }
     let client = if cfg.is_active() {
         Some(Arc::new(TmdbClient::new(&cfg.tmdb_api_key, TmdbConfig::default())?))
     } else {

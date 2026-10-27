@@ -21,6 +21,12 @@ describe("buildDetectionMenu", () => {
     expect(buildDetectionMenu(base({ saving: true })).toggle.disabled).toBe(true);
     expect(buildDetectionMenu(base({ config: { enabled: false, tmdb_api_key: "" } })).toggle.checked).toBe(false);
   });
+  it("case cache : activée par défaut, reflète le réglage, inactive pendant une écriture", () => {
+    expect(buildDetectionMenu(base()).cacheToggle).toMatchObject({ checked: true, disabled: false });
+    expect(buildDetectionMenu(base({ config: { enabled: false, tmdb_api_key: "", use_cache_when_disabled: false } })).cacheToggle.checked).toBe(false);
+    expect(buildDetectionMenu(base({ saving: true })).cacheToggle.disabled).toBe(true);
+    expect(buildDetectionMenu(base({ loaded: false })).cacheToggle.disabled).toBe(true);
+  });
   it("clé : libellé Saisir / Modifier, Supprimer seulement avec une clé, jamais la clé elle-même", () => {
     const withKey = buildDetectionMenu(base());
     expect(withKey.keyEdit.label).toBe("Modifier la clé…");

@@ -48,6 +48,17 @@
       />
     </SettingRow>
     <SettingRow
+      title="Utiliser le cache même si la détection est désactivée"
+      description="Les séries et films déjà identifiés (présents dans le cache) sont reconnus à l'ouverture d'un nouveau fichier, sans aucun accès réseau. Les titres jamais identifiés restent sans verdict."
+    >
+      <Switch
+        checked={d.useCacheWhenDisabled}
+        label="Utiliser le cache même si la détection est désactivée"
+        disabled={!d.loaded || d.saving}
+        onchange={(v) => d.setUseCacheWhenDisabled(v)}
+      />
+    </SettingRow>
+    <SettingRow
       title="Données envoyées"
       description="Seul le titre nettoyé du fichier (et son année, si elle est connue) est envoyé à TMDB. Ni le chemin, ni le contenu, ni le nom d'utilisateur."
     />

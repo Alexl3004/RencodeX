@@ -737,6 +737,10 @@
             onclick={() => { if (!detectionMenu.toggle.disabled) void detection.setEnabled(!detectionMenu.toggle.checked); }}>
             <span class="preset-label">{detectionMenu.toggle.label}</span>
           </MenuItem>
+          <MenuItem checked={detectionMenu.cacheToggle.checked} checkbox aria-disabled={detectionMenu.cacheToggle.disabled}
+            onclick={() => { if (!detectionMenu.cacheToggle.disabled) void detection.setUseCacheWhenDisabled(!detectionMenu.cacheToggle.checked); }}>
+            <span class="preset-label">{detectionMenu.cacheToggle.label}</span>
+          </MenuItem>
           <MenuSeparator />
           <MenuItem readonly><span class="preset-label">{detectionMenu.keyLine}</span></MenuItem>
           <MenuItem onclick={() => pick("settings-detection", detectionMenu.keyAnchor)}>

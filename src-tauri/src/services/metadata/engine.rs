@@ -7,6 +7,7 @@
 //!   (`Health`, avec délai de grâce) pour ne pas relancer en boucle ;
 //! - une entrée expirée est servie en dernier recours (`stale: true`) quand le réseau est coupé ;
 //! - au-delà du budget du lot, le reste bascule en `unreachable` ;
+//! - détection désactivée (pas de client) : le cache local reste lu (aucun réseau) ; un titre sans entrée donne `Disabled` ;
 //! - si rien ne correspond, les titres alternatifs des premiers résultats sont demandés (meilleur effort,
 //!   jamais fatal) puis mis en cache avec les candidats.
 
@@ -464,6 +465,10 @@ impl Engine {
                     ok += 1;
                     emit(year, paths, KindLookup { state: LookupState::Resolved, remote: Some(r) });
                 }
+                None if self.client.is_none() => {
+                    // Détection désactivée et rien en cache pour ce titre : pas de verdict, pas d'erreur.
+                    emit(year, paths, KindLookup { state: LookupState::Disabled, remote: None });
+                }
                 None => {
                     down += 1;
                     emit(year, paths, KindLookup { state: LookupState::Unreachable, remote: None });
@@ -480,7 +485,9 @@ impl Engine {
         let groups = group_queries(queries);
         let mut summary = LookupSummary { epoch: opts.epoch, files, groups: groups.len(), ..Default::default() };
 
-        if self.client.is_none() {
+        // « Actualiser » sans client : rien à faire (le réseau est le but). Un lot normal, lui, lit le cache même
+        // détection désactivée : une série déjà identifiée est reconnue sans aucune requête.
+        if self.client.is_none() && self.refresh {
             for g in groups {
                 for (year, paths) in g.subs {
                     emit(KindLookupEvent {

@@ -39,7 +39,7 @@ describe("DetectionTab", () => {
     expect(src).toMatch(/<ConfigSection title="Identifier par ID TMDB"/);
     expect(src).toMatch(/parseTmdbIdInput\(idInput\)/);
     expect(src).toMatch(/previewById\(p\.id, idEffectiveType\)/);
-    expect(src).toMatch(/pv\.poster_url/);
+    expect(src).toMatch(/<TmdbWorkCard preview=\{pv\}/);
     expect(src).toMatch(/Confirmer/);
     expect(src).toMatch(/confirmIdentification\(paths, pv\)/);
     // L'application passe uniquement par le bouton de confirmation (jamais par Entrée ni par la recherche).
