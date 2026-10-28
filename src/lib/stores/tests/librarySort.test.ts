@@ -212,6 +212,10 @@ describe("structure de dossiers par blocs", () => {
     expect(parseLibraryTemplate("Films/{title} ({year})")).toEqual({ category: "Films", year: true, season: "none", seasonLabel: "Saison" });
     expect(parseLibraryTemplate("{title}/S {season_n}")).toEqual({ category: "", year: false, season: "plain", seasonLabel: "S" });
     expect(parseLibraryTemplate("{title}/{season}")?.seasonLabel).toBe("");
+    // « S02 » : texte collé au numéro (aller-retour sans perte).
+    const short = parseLibraryTemplate("Séries/{title}/S{season}");
+    expect(short).toMatchObject({ season: "pad", seasonLabel: "S", seasonJoined: true });
+    expect(buildLibraryTemplate(short!)).toBe("Séries/{title}/S{season}");
   });
 
   it("un modèle hors schéma reste personnalisé (null)", () => {

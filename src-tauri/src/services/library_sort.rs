@@ -174,6 +174,7 @@ fn builtin_name_keys() -> HashSet<String> {
 }
 
 /// Pourquoi un nom est refusé (miroir de `LibraryTypeNameValidation`).
+#[allow(dead_code)] // miroir Rust du contrat TS, exercé par tests/tests_library_sort.rs (pas encore appelé par l'appli)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypeNameError {
     Empty,
@@ -182,6 +183,7 @@ pub enum TypeNameError {
 }
 
 impl TypeNameError {
+    #[allow(dead_code)]
     pub fn message(&self) -> String {
         match self {
             Self::Empty => "Le nom du type ne peut pas être vide.".to_string(),
@@ -191,6 +193,7 @@ impl TypeNameError {
 }
 
 /// Valide un nom saisi ; `Ok(nom normalisé)`. `self_id` = le type en cours de renommage. Miroir de `validateLibraryTypeName`.
+#[allow(dead_code)] // miroir Rust du contrat TS, exercé par tests/tests_library_sort.rs (pas encore appelé par l'appli)
 pub fn validate_type_name(raw: &str, existing: &[LibraryCustomType], self_id: Option<&str>) -> Result<String, TypeNameError> {
     let name = normalize_type_name(raw);
     if name.is_empty() {
@@ -391,6 +394,7 @@ pub fn migrate_library_sort(v: &Value) -> LibrarySortConfig {
 }
 
 /// `true` pour une config d'avant les types personnalisés : un objet SANS clé `custom_types`.
+#[allow(dead_code)] // miroir Rust du contrat TS, exercé par tests/tests_library_sort.rs (pas encore appelé par l'appli)
 pub fn is_legacy_library_sort(v: &Value) -> bool {
     v.as_object().is_some_and(|o| !o.contains_key("custom_types"))
 }

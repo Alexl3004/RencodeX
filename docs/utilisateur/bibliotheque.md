@@ -11,26 +11,31 @@ D:\Médias\Films\Dune (2021)\Dune (2021).mkv
 
 ## Réglages : Paramètres › Bibliothèque
 
-La fenêtre vous **guide pas à pas**, comme la création d'un préréglage : une question par étape, et rien n'est appliqué tant que vous n'avez pas terminé.
+La fenêtre fonctionne comme la liste des préréglages : elle affiche la **liste des types de contenu** (film, série, animé, film d'animation, série d'animation, **et vos types personnalisés**). **Chaque type est indépendant des autres.**
 
-### Première configuration : l'assistant
+- **En haut** : l'interrupteur **Trier automatiquement** et la **racine commune** de la bibliothèque (utilisée par les types qui n'ont pas leur propre dossier).
+- **La liste** : une ligne par type, avec son interrupteur *Rangé*, son schéma de rangement, son dossier effectif (« propre » quand il lui est spécifique, « Aucun dossier » en cas de manque) et son nombre de règles de rattachement.
+- **Double-clic** sur un type (ou Entrée, ou clic droit › *Configurer…*) : ouvre **sa configuration**. **Enregistrer** n'applique que ce type ; **Annuler** ne change rien.
+- **Réglages communs** (repliés sous la liste) : cas particuliers, contrôle avant déplacement, réinitialisation. Ils s'appliquent immédiatement.
 
-Il s'ouvre tout seul tant que la bibliothèque n'est pas configurée (et après une réinitialisation). Six étapes :
+### Configuration d'un type (double-clic)
 
-1. **Emplacement** : le dossier qui contient vos films et séries (chemin complet, par exemple `D:\Médias`). « Suivant » reste grisé tant que le chemin n'est pas complet.
-2. **Contenus** : les types à ranger (film, série, animé, film d'animation, série d'animation, **et vos types personnalisés**, voir plus bas). Au moins un doit être coché ; un type décoché reste dans le dossier de sortie.
-3. **Dossiers, type par type** : un onglet par type rangé (Film, Série, Animé…), chacun avec **sa propre organisation**. Pour le type choisi, 3 cartes illustrées : *Par catégorie* (`Séries\\Dark\\Saison 02`), *Sans saisons* (`Séries\\Dark`), *Directement par titre* (`Dark\\Saison 02`). Sous les cartes, « Ajuster ce type » : dossier de catégorie, année dans le dossier du titre, dossier de saison (et son texte), et **racine propre** à ce type (vide = racine de la bibliothèque). « Appliquer ce schéma à tous les types » évite de répéter le même choix partout (types personnalisés compris). Un modèle texte libre est conservé tel quel et signalé « Personnalisée ». À côté des onglets, **« + Ajouter un type »** crée un type personnalisé, et le menu **⋯** d'un type personnalisé permet de le renommer, de définir ses règles ou de le supprimer.
-4. **Cas particuliers** : *si la saison est introuvable* (question posée seulement si un type rangé a des saisons), *si le fichier existe déjà*, *source du titre*. Chaque réponse est expliquée ; les choix par défaut conviennent à la plupart des bibliothèques.
-5. **Contrôle** : quand valider les déplacements (voir plus bas), réutiliser un dossier de titre déjà présent, ne trier que si la vérification est OK.
-6. **Terminer** : vos choix en clair et l'**aperçu réel** (racine › catégorie › titre › saison › fichier) d'un fichier d'exemple, au type de votre choix. C'est le calcul de l'encodage, pas une approximation. **« Activer le tri »** enregistre le tout et active la bibliothèque.
+| Section | Contenu |
+|---|---|
+| **Général** | Ranger ce type (oui / non) ; pour un type personnalisé, son **nom**. |
+| **Dossier de rangement** | **Dossier racine propre** à ce type (vide = racine commune). |
+| **Schéma** | 3 cartes illustrées : *Par catégorie* (`Séries\Dark\Saison 02`), *Sans saisons* (`Séries\Dark`), *Directement par titre* (`Dark\Saison 02`). |
+| **Ajuster le modèle** | Dossier de catégorie, année dans le dossier du titre, dossier de saison (et son texte), et **modèle texte** libre (jetons ci-dessous). |
+| **Règles de rattachement** | Types personnalisés seulement (voir plus bas). |
+| **Aperçu** | Chemin d'un fichier d'exemple de ce type : c'est le calcul réel de l'encodage. |
 
-La barre de progression permet de revenir sur une étape déjà vue. Fermer la fenêtre en cours de route n'enregistre rien : seul le brouillon est perdu, vos réglages actuels ne bougent pas.
+### Exporter / importer un type
 
-### Ensuite : le résumé
+- **Exporter** : clic droit sur un type › *Exporter…* → un fichier `rencodex-type-….json` (nom, activation, dossier, modèle et règles de rattachement).
+- **Importer** : **« Importer un type… »** sous la liste. Un type **personnalisé** est **ajouté** (« Nom (2) » si le nom existe déjà, 50 types au plus). Un type **intégré** (film, série…) **remplace** le réglage actuel de ce type, après confirmation.
+- Le dossier racine est celui de l'ordinateur d'origine : vérifiez-le après un import sur une autre machine. Le résultat est écrit au journal.
 
-Une fois configurée, la fenêtre affiche **une ligne par réponse** (racine, types, **une ligne par type, intégré ou personnalisé, pour l'organisation des dossiers**, cas particuliers, contrôle) et l'aperçu. **« Modifier »** ouvre l'assistant directement sur la bonne étape (et sur le bon type, y compris un type personnalisé) ; **« Enregistrer »** applique sans changer l'état Activé / Désactivé. **« Reprendre pas à pas »** relance l'assistant depuis le début, avec vos réglages actuels. L'interrupteur **Trier automatiquement** se trouve en haut.
-
-Tout le détail technique est replié sous **« Options avancées »** : modèle texte de chaque type (pour les structures que l'assistant ne propose pas), jetons, réinitialisation. Ces réglages s'appliquent immédiatement. La recherche de réglages déplie ces zones automatiquement.
+Le clic droit sur un type offre aussi *Ne plus ranger / Ranger*, et, pour un type personnalisé, *Priorité plus haute / plus basse* et *Supprimer…*.
 
 | Réglage | Rôle |
 |---|---|
@@ -64,15 +69,15 @@ Les cinq types intégrés (film, série, animé, film d'animation, série d'anim
 
 ### Créer un type
 
-Dans l'assistant, étape **Dossiers** : **« + Ajouter un type »**. Donnez-lui un nom (40 caractères au plus) et choisissez un **schéma de départ** : *Par catégorie* (`Documentaire\Titre\Saison 02`), *Sans saisons* (`Documentaire\Titre`) ou *Directement par titre* (`Titre\Saison 02`). Le type est créé **coché** ; vous pouvez ensuite ajuster son modèle (jetons : voir plus haut, `{kind}` vaut le nom du type) et lui donner une **racine propre**, par exemple `E:\Docs` avec le modèle `{title} ({year})` pour obtenir `E:\Docs\Planète Terre (2006)\Planète Terre S01E03.mkv`.
+Sous la liste : **« Créer un type… »**. Donnez-lui un nom (40 caractères au plus) et choisissez un **schéma de départ** : *Par catégorie* (`Documentaire\Titre\Saison 02`), *Sans saisons* (`Documentaire\Titre`) ou *Directement par titre* (`Titre\Saison 02`). Le type est créé **coché** et sa configuration s'ouvre aussitôt ; vous pouvez ensuite ajuster son modèle (jetons : voir plus haut, `{kind}` vaut le nom du type) et lui donner une **racine propre**, par exemple `E:\Docs` avec le modèle `{title} ({year})` pour obtenir `E:\Docs\Planète Terre (2006)\Planète Terre S01E03.mkv`.
 
 Le **nom doit être unique** : la casse et les espaces autour sont ignorés, et les noms des cinq types intégrés sont réservés (`Film`, `Série`…). Un nom vide ou en doublon est refusé avec un message.
 
 ### Renommer, activer, supprimer
 
-- **Renommer** : le menu ⋯ du type. Les fichiers qui lui sont affectés le restent (l'identité du type ne dépend pas de son nom).
-- **Activer / désactiver** : la case de l'étape **Contenus**, ou l'interrupteur « Activé » du type. Un type désactivé ne reçoit plus aucun fichier ; il reste listé (« Types personnalisés désactivés ») pour être réactivé ou supprimé.
-- **Supprimer** : le menu ⋯ du type, puis **confirmation explicite** (le message rappelle le nombre de règles perdues). La suppression est faite dans le brouillon et n'est **appliquée qu'en terminant l'assistant** ; « Annuler » ou fermer la fenêtre la défait.
+- **Renommer** : champ *Nom* dans la configuration du type. Les fichiers qui lui sont affectés le restent (l'identité du type ne dépend pas de son nom).
+- **Activer / désactiver** : l'interrupteur *Rangé* de la liste. Un type désactivé ne reçoit plus aucun fichier ; il reste dans la liste pour être réactivé ou supprimé.
+- **Supprimer** : clic droit › *Supprimer…*, puis **confirmation explicite** (le message rappelle le nombre de règles perdues).
 
 **Ce que deviennent les fichiers d'un type supprimé ou désactivé** : rien n'est déplacé ni supprimé sur le disque, et les fichiers déjà rangés restent où ils sont. Pour les prochains rangements, une affectation manuelle ou des règles qui pointent vers ce type sont **simplement ignorées** et le fichier **revient à la détection normale** (film, série, animé…), sans erreur. Si vous réactivez le type ou créez un type de même nom, une affectation manuelle d'un type *supprimé* n'est pas retrouvée (un nouveau type a une nouvelle identité) ; celle d'un type *désactivé* l'est.
 
@@ -91,7 +96,7 @@ Un type **sans règle** n'est attribué qu'à la main. Chaque règle est de l'un
 | **Mot-clé dans le nom** | le nom du fichier | `documentaire` |
 | **Motif du dossier source** | le chemin complet, dossiers compris | `\Documentaires\` |
 
-Une valeur vide ne correspond jamais (et est écartée à l'enregistrement). Dans l'assistant, menu ⋯ › **Définir les règles…** : ajout, modification, suppression, boutons **monter / descendre** pour l'ordre des règles, et **priorité plus haute / plus basse** pour l'ordre des types. 20 règles au plus par type, 50 types personnalisés au plus.
+Une valeur vide ne correspond jamais (et est écartée à l'enregistrement). Dans la configuration du type, section **Règles de rattachement** : ajout, modification, suppression, boutons **monter / descendre** pour l'ordre des règles, et, par clic droit sur le type dans la liste, **priorité plus haute / plus basse** pour l'ordre des types. 20 règles au plus par type, 50 types personnalisés au plus.
 
 ### Aperçu
 

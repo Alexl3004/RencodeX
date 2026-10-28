@@ -52,6 +52,8 @@ export interface TemplateParts {
   season: SeasonStyle;
   /** Texte devant le numéro de saison (« Saison »). */
   seasonLabel: string;
+  /** `true` = texte collé au numéro, sans espace (« S02 » au lieu de « S 02 »). Absent = espace (« Saison 02 »). */
+  seasonJoined?: boolean;
 }
 
 export const SEASON_STYLE_OPTIONS: readonly { id: SeasonStyle; label: string }[] = [
@@ -74,7 +76,7 @@ export function buildLibraryTemplate(p: TemplateParts): string {
   if (p.season !== "none") {
     const label = p.seasonLabel.replace(/[{}/\\]/g, "");
     const token = p.season === "pad" ? "{season}" : "{season_n}";
-    segs.push(label ? `${label} ${token}` : token);
+    segs.push(label ? `${label}${p.seasonJoined ? "" : " "}${token}` : token);
   }
   return segs.join("/");
 }
@@ -91,13 +93,15 @@ export function parseLibraryTemplate(template: string): TemplateParts | null {
   if (ti === 1 && (!category.trim() || /[{}]/.test(category))) return null;
   let season: SeasonStyle = "none";
   let seasonLabel = "Saison";
+  let seasonJoined = false;
   if (segs.length - ti === 2) {
-    const m = /^(?:(.*) )?\{(season|season_n)\}$/.exec(segs[ti + 1]);
+    const m = /^(?:(.*?)( ?))?\{(season|season_n)\}$/.exec(segs[ti + 1]);
     if (!m || (m[1] && /[{}]/.test(m[1]))) return null;
-    season = m[2] === "season" ? "pad" : "plain";
+    season = m[3] === "season" ? "pad" : "plain";
     seasonLabel = m[1] ?? "";
+    seasonJoined = !!m[1] && m[2] === "";
   }
-  return { category, year: titleSeg === "{title} ({year})", season, seasonLabel };
+  return { category, year: titleSeg === "{title} ({year})", season, seasonLabel, ...(seasonJoined ? { seasonJoined } : {}) };
 }
 
 // ─── Schémas d'organisation (choix visuel de l'écran de réglages) ───────────────────────────────────────

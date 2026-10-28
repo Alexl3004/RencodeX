@@ -82,7 +82,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   // ── Bibliothèque ───────────────────────────────────────────────────────
   { window: "settings-library", label: "Tri automatique en bibliothèque", section: "Bibliothèque", anchor: "Activation", keywords: "ranger classer trier fichiers encodés série saison film animé dossier plex jellyfin emby médiathèque activer" },
   { window: "settings-library", label: "Racine de la bibliothèque", section: "Bibliothèque", anchor: "Activation", keywords: "dossier principal destination chemin racine disque" },
-  { window: "settings-library", label: "Organisation des dossiers (schéma)", section: "Bibliothèque", anchor: "Organisation", keywords: "schéma carte par catégorie sans saisons directement par titre arborescence structure dossiers films séries plex jellyfin" },
+  { window: "settings-library", label: "Organisation des dossiers (schéma)", section: "Bibliothèque", anchor: "Types de contenu", keywords: "schéma carte par catégorie sans saisons directement par titre arborescence structure dossiers films séries plex jellyfin" },
   { window: "settings-library", label: "Règles par type de contenu", section: "Bibliothèque", anchor: "Types de contenu", keywords: "film série animé animation modèle dossier titre année saison jeton {title} {year} {season} racine propre" },
   { window: "settings-library", label: "Si la saison est introuvable", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "épisode absolu sans saison omettre saison 1 ne pas trier one piece" },
   { window: "settings-library", label: "Si le fichier existe déjà (bibliothèque)", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "doublon numéroter écraser ignorer existant" },
