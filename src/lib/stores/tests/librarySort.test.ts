@@ -216,10 +216,14 @@ describe("structure de dossiers par blocs", () => {
     const short = parseLibraryTemplate("Séries/{title}/S{season}");
     expect(short).toMatchObject({ season: "pad", seasonLabel: "S", seasonJoined: true });
     expect(buildLibraryTemplate(short!)).toBe("Séries/{title}/S{season}");
+    // Même chose sans zéro : « S2 » (jeton {season_n}) est lisible et se reconstruit à l'identique.
+    const plainShort = parseLibraryTemplate("{title}/S{season_n}");
+    expect(plainShort).toMatchObject({ season: "plain", seasonLabel: "S", seasonJoined: true });
+    expect(buildLibraryTemplate(plainShort!)).toBe("{title}/S{season_n}");
   });
 
   it("un modèle hors schéma reste personnalisé (null)", () => {
-    for (const t of ["", "{kind}/{title}", "A/B/{title}", "{title}/A/{season}", "{title}\\{season}", "Films/{title} - {year}", "{year}/{title}", "Séries/{title}/Saison {x}", "{title}/S{season_n}"]) {
+    for (const t of ["", "{kind}/{title}", "A/B/{title}", "{title}/A/{season}", "{title}\\{season}", "Films/{title} - {year}", "{year}/{title}", "Séries/{title}/Saison {x}", "{title}/S{x}{season_n}"]) {
       expect(parseLibraryTemplate(t), t).toBeNull();
     }
   });
