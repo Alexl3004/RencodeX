@@ -21,11 +21,11 @@
   Logique pure : #lib/inspector/configModel.
 -->
 <script lang="ts">
-  import { Badge, Button, Menu, Note, Segmented } from "#components/base";
+  import { Badge, Button, Menu, MenuItem, Note, Segmented } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+  import { detectProfileKey, isProfileKey, profileLabel, resolveLibraryType, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { overridesFromProfileKey, profileSelectOptions } from "#lib/inspector/profileOverrides";
   
   import { presetLabel } from "#lib/stores/encoding/progressView";
@@ -54,6 +54,9 @@
   import { lockedNote } from "#lib/inspector/liveModel";
   import { filesLabel } from "#lib/stores/files/sessionHistory";
   import { cleanDir, effectiveOutputDir } from "#lib/stores/files/outputDir";
+  import { invoke } from "@tauri-apps/api/core";
+  import type { LibraryCustomTypeId, LibraryFileMode, LibraryPreview } from "#lib/stores/types";
+  import { FILE_MODE_OPTIONS, cleanLibraryDir, fileLibraryMode, libraryJobFor } from "#lib/stores/encoding/librarySort";
   import { LANG_NAMES } from "#lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "#components/menus/fileContext/contextHelpers";
 
@@ -146,6 +149,80 @@
     if (!file || dirLocked || !ownDir) return;
     encoder.setFileOutputDir([file.path], null);
     encoder.log(`Dossier de sortie global rétabli pour « ${file.filename} »`, "success");
+  }
+
+  // ── Tri en bibliothèque du fichier encodé ──
+  const libMode = $derived<LibraryFileMode>(file ? fileLibraryMode(file) : "auto");
+  const libDir = $derived(file ? cleanLibraryDir(file.library_dir) : null);
+  const libLocked = $derived(file === null || encoder.encoding || !encoder.canSetFileLibrary(file));
+  const libModeDesc = $derived(FILE_MODE_OPTIONS.find((o) => o.id === libMode)?.desc ?? "");
+  let libPreview = $state<LibraryPreview | null>(null);
+  let libSeq = 0;
+  // Aperçu calculé par Rust (même fonction que le rangement réel) ; une réponse périmée est ignorée.
+  $effect(() => {
+    if (!file) { libPreview = null; return; }
+    const job = libraryJobFor($state.snapshot(file), $state.snapshot(encoder.librarySort));
+    const fileName = file.output_name || file.filename;
+    const mine = ++libSeq;
+    invoke<LibraryPreview>("preview_library_path", { job, fileName })
+      .then((r) => { if (mine === libSeq) libPreview = r; })
+      .catch((e) => { if (mine === libSeq) libPreview = { status: "kept", reason: String(e) }; });
+  });
+  const libPreviewText = $derived(
+    !libPreview ? "…"
+    : libPreview.status === "ok" ? (libPreview.path ?? libPreview.dir ?? "")
+    : libPreview.status === "kept" ? `Non trié : ${libPreview.reason ?? "réglage incomplet"}`
+    : encoder.librarySort.enabled ? "Ce fichier ne sera pas trié." : "Tri en bibliothèque désactivé (Paramètres › Bibliothèque).",
+  );
+  // Type de bibliothèque : affectation manuelle d'un type personnalisé (prioritaire sur les règles et la détection).
+  const customTypes = $derived(encoder.librarySort.custom_types);
+  const libTypeId = $derived<LibraryCustomTypeId | null>(file?.library_type ?? null);
+  const libTypeOwn = $derived(libTypeId ? (customTypes.find((t) => t.id === libTypeId) ?? null) : null);
+  /** « ignored » : un type est affecté mais il a été supprimé ou désactivé → la détection normale s'applique. */
+  const libTypeState = $derived<"auto" | "manual" | "ignored">(libTypeId === null ? "auto" : libTypeOwn?.enabled ? "manual" : "ignored");
+  const libAuto = $derived(file ? resolveLibraryType(file, { customTypes, manual: null }) : null);
+  const libAutoText = $derived(libAuto ? `${profileLabel(libAuto.ref, customTypes)}${libAuto.source === "rule" ? " (règle)" : ""}` : "");
+  const libTypeLabel = $derived(libTypeState === "manual" && libTypeOwn ? libTypeOwn.name : `Automatique (${libAutoText})`);
+  let typePick = $state<{ x: number; y: number } | null>(null);
+  function toggleTypePick(e: MouseEvent) {
+    if (typePick) { typePick = null; return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    typePick = { x: r.left, y: r.bottom + 2 };
+  }
+  function onLibType(id: LibraryCustomTypeId | null) {
+    typePick = null;
+    if (!file || libLocked || id === libTypeId) return;
+    encoder.setFileLibraryType([file.path], id);
+    const name = id ? (customTypes.find((t) => t.id === id)?.name ?? id) : null;
+    encoder.log(name ? `Type de bibliothèque de « ${file.filename} » : ${name}` : `Type de bibliothèque automatique rétabli pour « ${file.filename} »`, "success");
+  }
+  function onLibMode(mode: LibraryFileMode) {
+    if (!file || libLocked || mode === libMode) return;
+    if (mode === "custom") {
+      // Sans dossier connu, on en demande un ; annulé = le mode ne change pas.
+      void (async () => {
+        const dir = libDir ?? (await pickDir(effectiveDir));
+        if (!dir || !file) return;
+        encoder.setFileLibrary([file.path], "custom", dir);
+        encoder.log(`Bibliothèque de « ${file.filename} » : ${dir}`, "success");
+      })();
+      return;
+    }
+    encoder.setFileLibrary([file.path], mode);
+    encoder.log(mode === "off" ? `« ${file.filename} » ne sera pas trié en bibliothèque` : `Tri en bibliothèque par défaut rétabli pour « ${file.filename} »`, "success");
+  }
+  async function onPickLibDir() {
+    if (!file || libLocked) return;
+    const dir = await pickDir(libDir ?? effectiveDir);
+    if (!dir) return;
+    encoder.setFileLibrary([file.path], "custom", dir);
+    encoder.log(`Bibliothèque de « ${file.filename} » : ${dir}`, "success");
+  }
+  function onCommitLibDir(dir: string) {
+    if (!file || libLocked) return;
+    if (!dir) { encoder.setFileLibrary([file.path], "auto"); return; }
+    if (dir === libDir) return;
+    encoder.setFileLibrary([file.path], "custom", dir);
   }
 
   // ── Récapitulatif (préréglage effectif) ──
@@ -623,8 +700,32 @@
       <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
 
+    <ConfigSection title="Bibliothèque">
+      <Segmented label="Tri en bibliothèque" options={FILE_MODE_OPTIONS} value={libMode} disabled={libLocked} onchange={onLibMode} />
+      {#if libMode === "custom"}
+        <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
+          <PathField class="min-w-0 flex-1" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} onCommit={onCommitLibDir} />
+          <Button size="sm" variant="secondary" disabled={libLocked} onclick={onPickLibDir}>Choisir…</Button>
+        </div>
+      {/if}
+      {#if customTypes.length > 0 || libTypeId}
+        <div class="flex items-center gap-2">
+          <span class="text-subtext text-meta">Type</span>
+          <Button size="sm" variant="secondary" class="min-w-0" aria-haspopup="menu" aria-expanded={!!typePick} disabled={libLocked} onclick={toggleTypePick}>
+            {libTypeLabel}
+          </Button>
+          <Badge tone="muted">{libTypeState === "manual" ? "Manuel" : "Auto"}</Badge>
+        </div>
+        {#if libTypeState === "ignored"}
+          <Note tone="warn">Le type affecté à ce fichier n'existe plus ou est désactivé : la détection normale s'applique.</Note>
+        {/if}
+      {/if}
+      <span class="text-subtext text-meta">{libModeDesc}</span>
+      <span class="min-w-0 break-all text-subtext text-meta" title={libPreviewText}>Destination : {libPreviewText}</span>
+    </ConfigSection>
+
     <!-- 3. États -->
-    {#if (typeLocked || presetLocked || dirLocked) && lockReason}
+    {#if (typeLocked || presetLocked || dirLocked || libLocked) && lockReason}
       <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
     {/if}
 
@@ -643,6 +744,15 @@
 
 {#if reportMenu && reportShown}
   <ConfigApplyDetails x={reportMenu.x} y={reportMenu.y} result={reportShown} onclose={() => (reportMenu = null)} />
+{/if}
+
+{#if typePick}
+  <Menu x={typePick.x} y={typePick.y} onclose={() => (typePick = null)} label="Type de bibliothèque du fichier" width={260}>
+    <MenuItem checked={libTypeState !== "manual"} onclick={() => onLibType(null)}>Automatique ({libAutoText})</MenuItem>
+    {#each customTypes.filter((t) => t.enabled) as t (t.id)}
+      <MenuItem checked={libTypeState === "manual" && libTypeId === t.id} onclick={() => onLibType(t.id)}>{t.name}</MenuItem>
+    {/each}
+  </Menu>
 {/if}
 
 {#if detail}

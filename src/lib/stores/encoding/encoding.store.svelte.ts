@@ -14,6 +14,9 @@ import { filesStore } from "../files/files.store.svelte";
 import { preflightDiskSpace } from "./diskSpace";
 import { sessionVideoCodec } from "./sessionCodec";
 import { sourceActionFeedback } from "./sourceAction";
+import { librarySortFeedback } from "./librarySort";
+import { reviewBeforeBatch, finishLibraryBatch } from "./libraryReviewFlow";
+import { patchSummary, patchResult } from "./libraryReview";
 import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
 import { inspector } from "../app/inspector.store.svelte";
@@ -142,6 +145,11 @@ function createEncodingStore() {
         const fb = sourceActionFeedback(p.source_action);
         log(fb.log, fb.level);
       }
+      // Rangement en bibliothèque (rangé / non fait / impossible) : une ligne de plus. Absent = tri désactivé.
+      if (p.library_sort) {
+        const fb = librarySortFeedback(p.library_sort);
+        log(fb.log, fb.level);
+      }
     });
     const u3 = await listen<boolean>("encode-paused", (e) => {
     paused = e.payload;
@@ -240,6 +248,8 @@ function createEncodingStore() {
       // Réglages effectifs : globaux, surchargés par le préréglage propre au fichier.
       eff: prefs.settingsFor(f.preset_id),
       subtitleCodecRules: prefs.subtitleCodecRules,
+      // Tri du fichier encodé en bibliothèque : réglage global (hors préréglages), désactivé par défaut.
+      libraryConfig: $state.snapshot(prefs.librarySort),
       selections: {
         audioLangs:     [...(filesStore.fileSelAudio.get(f.path) ?? filesStore.selAudio)],
         subLangs:       [...(filesStore.fileSelSubs.get(f.path)  ?? filesStore.selSubs)],
@@ -339,6 +349,13 @@ function createEncodingStore() {
       return false;
     }
 
+    // Tri en bibliothèque, validation « avant le lot » : tableau fichier → destination ; annuler = le lot ne démarre pas.
+    // Avant tout changement de statut (même principe que le préflight disque).
+    if (!(await reviewBeforeBatch(jobs, log))) {
+      encoding = false;
+      return false;
+    }
+
     const totalSize = formatMb(targetFiles.reduce((s, f) => s + f.size_mb, 0));
     const selLabel  =
       filesStore.encodeSelectionMode && filesStore.selectedForEncoding.size > 0
@@ -368,6 +385,18 @@ function createEncodingStore() {
 
       const out = summarizeBatch(summary, jobs.length);
       log(out.logMsg, out.logLevel);
+
+      // Tri en bibliothèque, fin de lot : validation « avant de déplacer » (puis déplacement) ou récapitulatif.
+      // Jamais bloquant pour la suite : une erreur ici est journalisée, le lot reste terminé.
+      try {
+        const updates = await finishLibraryBatch(summary, jobs, log);
+        if (updates.size > 0) {
+          summary = patchSummary(summary, updates);
+          filesStore.files = filesStore.files.map((f) => (f.result ? { ...f, result: patchResult(f.result as never, updates) as never } : f));
+        }
+      } catch (e) {
+        log(`Rangement en bibliothèque : erreur inattendue (${e})`, "error");
+      }
 
       // Un lot de plusieurs fichiers ouvre la synthèse seul (réglable : Paramètres › Notifications) ;
       // sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.

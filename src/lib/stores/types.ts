@@ -360,6 +360,8 @@ export interface EncodeJob {
   source_action: SourceAction;
   /** Dossier de déplacement (`source_action === "move"`) : relatif = à côté de la source, absolu = tel quel, vide = `_originals`. */
   source_move_dir: string;
+  /** Tri du fichier ENCODÉ dans une bibliothèque. Désactivé par défaut = la sortie reste dans le dossier de sortie. */
+  library_sort: LibrarySortJob;
   /** Score de qualité calculé après l'encodage : `"none"` (défaut) | `"vmaf"` | `"ssim"`. */
   quality_metric: QualityMetric;
   /** Seuil du score de qualité (VMAF 0–100, SSIM 0–1). `0` = seuil par défaut de la métrique (VMAF ≥ 93, SSIM ≥ 0,98). */
@@ -477,6 +479,159 @@ export interface SourceActionResult {
   message: string;
 }
 
+// ─── Tri du fichier encodé en bibliothèque ───────────────────────────────────
+// Miroir de `services::library_sort` (Rust) : mêmes clés, mêmes valeurs, mêmes défauts.
+// Forme vérifiée par `shared/encode_job_contract.json` des deux côtés.
+
+/**
+ * Type de contenu INTÉGRÉ : les 5 `ProfileKey` (film, série, animé, film / série d'animation). Non supprimables, non
+ * renommables. Reste volontairement limité à ces 5 valeurs : `Record<LibraryProfile, …>` (étiquettes, modèles,
+ * exemples) et la détection (`contentProfiles.ts`) en dépendent. Les types personnalisés s'y ajoutent via
+ * `LibraryTypeRef` (voir plus bas), jamais en l'élargissant.
+ */
+export type LibraryProfile = MediaKind | "animation_movie" | "animation_series";
+
+/**
+ * Id STABLE d'un type personnalisé : `ct_` + 8 à 32 caractères `[a-z0-9]`. Généré une fois à la création, jamais
+ * dérivé du nom (renommer ne change pas l'id) et jamais réutilisé. Ne peut pas entrer en collision avec un
+ * `LibraryProfile` (aucun n'a ce préfixe). Garde de type : `isLibraryCustomTypeId`.
+ */
+export type LibraryCustomTypeId = `ct_${string}`;
+
+/** Référence à un type de la bibliothèque : un type intégré (sa clé) ou un type personnalisé (son id stable). */
+export type LibraryTypeRef = LibraryProfile | LibraryCustomTypeId;
+
+/** Champ du fichier examiné par une règle de rattachement (données toujours disponibles, sans base distante). */
+export type LibraryAttachmentField = "title" | "filename" | "path";
+export const LIBRARY_ATTACHMENT_FIELDS: readonly LibraryAttachmentField[] = ["title", "filename", "path"];
+
+/** Comparaison d'une règle de rattachement (insensible à la casse). */
+export type LibraryAttachmentOp = "contains" | "equals" | "starts_with" | "ends_with";
+export const LIBRARY_ATTACHMENT_OPS: readonly LibraryAttachmentOp[] = ["contains", "equals", "starts_with", "ends_with"];
+
+/**
+ * Règle de rattachement d'un type personnalisé : « `field` `op` `value` ». Un fichier est rattaché au type dès
+ * qu'UNE de ses règles est satisfaite (OU) ; sans règle, le type n'est attribué qu'à la main. Phase 1 : forme et
+ * assainissement seulement — l'évaluation (détection) arrive en phase 2.
+ */
+export interface LibraryAttachmentRule {
+  field: LibraryAttachmentField;
+  op: LibraryAttachmentOp;
+  /** Texte comparé, jamais vide (les règles à valeur vide sont écartées). 200 caractères max. */
+  value: string;
+  /**
+   * Restreint la règle aux fichiers que la détection range DÉJÀ dans ce type intégré (ex. « série » + `path` contient
+   * `Documentaires`). Absent = aucun filtre.
+   */
+  base?: LibraryProfile;
+}
+
+/** Règle d'un type de contenu. */
+export interface LibraryRule {
+  /** `false` = les fichiers de ce type ne sont pas triés. */
+  enabled: boolean;
+  /** Racine propre à ce type (absolue). Vide = racine globale. */
+  root: string;
+  /** Modèle de dossier relatif à la racine. Jetons : `{title}` `{year}` `{season}` `{season_n}` `{kind}`. */
+  template: string;
+}
+
+/**
+ * Type de contenu PERSONNALISÉ (créé par l'utilisateur). Même règle que les types intégrés (`enabled`, `root`,
+ * `template`), plus une identité et des règles de rattachement. Dans `template`, le jeton `{kind}` vaut `name`.
+ */
+export interface LibraryCustomType extends LibraryRule {
+  /** Id stable (voir `LibraryCustomTypeId`). */
+  id: LibraryCustomTypeId;
+  /** Nom affiché, unique (casse ignorée, y compris face aux 5 types intégrés), non vide, 40 caractères max. */
+  name: string;
+  /** Règles de rattachement optionnelles (liste vide = attribution manuelle uniquement). 20 règles max. */
+  rules: LibraryAttachmentRule[];
+}
+
+/** Saison introuvable avec `{season}` dans le modèle : omettre le dossier · « Saison 1 » · ne pas trier. */
+export type NoSeasonPolicy = "omit" | "season1" | "skip";
+export const NO_SEASON_POLICIES: readonly NoSeasonPolicy[] = ["omit", "season1", "skip"];
+
+/**
+ * Validation avant de déplacer : « before » = tableau « fichier → destination » au lancement du lot (case décochée =
+ * le fichier reste dans le dossier de sortie, pour ce lot) · « after » = tout est encodé, le tableau s'ouvre en fin de
+ * lot et rien ne bouge avant validation · « off » = pas de validation, un récapitulatif des déplacements s'ouvre en fin de lot.
+ */
+export type LibraryReviewMode = "before" | "after" | "off";
+export const LIBRARY_REVIEW_MODES: readonly LibraryReviewMode[] = ["before", "after", "off"];
+
+/** Fichier déjà présent à destination : numéroter · ne pas trier (jamais d'écrasement). */
+export type LibraryExistsPolicy = "number" | "skip";
+export const LIBRARY_EXISTS_POLICIES: readonly LibraryExistsPolicy[] = ["number", "skip"];
+
+/** Réglages globaux du tri (Paramètres › Bibliothèque). Désactivé par défaut. */
+export interface LibrarySortConfig {
+  enabled: boolean;
+  /** Racine de la bibliothèque (chemin absolu). */
+  root: string;
+  movie: LibraryRule;
+  series: LibraryRule;
+  anime: LibraryRule;
+  animation_movie: LibraryRule;
+  animation_series: LibraryRule;
+  /**
+   * Types personnalisés, dans l'ordre d'affichage (après les 5 intégrés). Absent des configs d'avant cette
+   * fonctionnalité (→ `[]` au chargement, voir `migrateLibrarySortConfig`). 50 types max.
+   */
+  custom_types: LibraryCustomType[];
+  no_season: NoSeasonPolicy;
+  if_exists: LibraryExistsPolicy;
+  /** Vérification activée : ne trier que si son rapport est OK (l'avertissement retient le fichier). */
+  only_if_verified: boolean;
+  /** Origine du titre / de l'année du dossier (mêmes valeurs que le nommage). */
+  title_source: TitleSource;
+  /** Réutiliser un dossier de titre déjà présent dont le nom n'en diffère que par casse / accents / ponctuation / année entre parenthèses. */
+  merge_variants: boolean;
+  /** Moment de la validation des déplacements (voir `LibraryReviewMode`). */
+  review: LibraryReviewMode;
+}
+
+/** Surcharge par fichier (onglet Configuration) : règles globales · jamais trié · dossier imposé. */
+export type LibraryFileMode = "auto" | "off" | "custom";
+export const LIBRARY_FILE_MODES: readonly LibraryFileMode[] = ["auto", "off", "custom"];
+
+/** Ce que reçoit Rust pour trier UN fichier. */
+export interface LibrarySortJob {
+  config: LibrarySortConfig;
+  /** Type effectif : un des 5 types intégrés, ou l'id (`ct_…`) d'un type personnalisé de `config.custom_types`. */
+  profile: LibraryTypeRef;
+  title: string;
+  year: string;
+  /** `S02E05`, `S01E01-E02`, `E1180`… ; vide = film. */
+  season_episode: string;
+  file_mode: LibraryFileMode;
+  custom_dir: string;
+}
+
+/**
+ * moved = rangé · kept = volontairement non fait · failed = tenté, impossible (la sortie reste en place) ·
+ * pending = en attente de la validation de fin de lot (rien n'a bougé).
+ */
+export type LibrarySortOutcome = "moved" | "kept" | "failed" | "pending";
+
+export interface LibrarySortResult {
+  outcome: LibrarySortOutcome;
+  /** Dossier de destination (rangé, déjà en place, ou prévu pour « pending »). */
+  dir?: string;
+  /** Chemin final après un déplacement ; absent sinon. */
+  target?: string;
+  message: string;
+}
+
+/** Aperçu d'un rangement (commande `preview_library_path`). */
+export interface LibraryPreview {
+  status: "off" | "ok" | "kept";
+  dir?: string;
+  path?: string;
+  reason?: string;
+}
+
 export interface FileResult {
   job_id: string;
   /** Chemin de la SOURCE (`input_path` côté Rust), pas de la sortie. */
@@ -497,6 +652,8 @@ export interface FileResult {
   size_guard?: SizeGuardHit;
   /** Action sur la source ; absent = aucune action configurée (défaut), vérification désactivée ou fichier non encodé. */
   source_action?: SourceActionResult;
+  /** Rangement du fichier encodé en bibliothèque ; absent = tri désactivé ou fichier non encodé. */
+  library_sort?: LibrarySortResult;
   /** Métrique du score ci-dessous (`"vmaf"` | `"ssim"`) ; absent = calcul non demandé (défaut). */
   quality_metric?: ScoredQualityMetric;
   /** Score obtenu (VMAF 0–100, SSIM 0–1) ; absent = non demandé, non calculable ou en échec. */
@@ -587,6 +744,19 @@ export interface AppFile {
    * Ne change que le dossier : le nom et l'extension de sortie restent ceux du fichier. Persisté avec la session.
    */
   output_dir?: string | null;
+  /**
+   * Tri en bibliothèque propre à ce fichier (onglet « Configuration »). Absent / « auto » = règles globales
+   * (Paramètres › Bibliothèque) ; « off » = jamais trié ; « custom » = rangé dans `library_dir`. Persisté avec la session.
+   */
+  library_mode?: LibraryFileMode | null;
+  /** Dossier imposé quand `library_mode === "custom"` (chemin absolu). */
+  library_dir?: string | null;
+  /**
+   * Type de bibliothèque affecté À LA MAIN à ce fichier (onglet « Configuration ») : l'id d'un type personnalisé.
+   * Absent = détection normale (règles des types personnalisés, puis détection intégrée). Un id qui ne désigne plus un type
+   * existant et activé est ignoré sans erreur (voir `resolveLibraryType`). Persisté avec la session.
+   */
+  library_type?: LibraryCustomTypeId | null;
   /**
    * Vrai quand `preset_id` a été attribué par les règles automatiques (et non choisi à la main) :
    * il est alors recalculé si le type de contenu du fichier est corrigé. Absent = choix manuel.

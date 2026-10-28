@@ -7,6 +7,7 @@ import type {
   AudioCodec,
   EncodeJob,
   FileTrackEdits,
+  LibrarySortConfig,
   SubtitleCodecRules,
   SubtitleTargetCodec,
 } from "../types";
@@ -16,6 +17,7 @@ import { resolveDetection } from "../files/resolveDetection";
 import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
 import { cloneTrackEdits } from "./trackEdits";
 import { customChaptersFor } from "./chapterEdits";
+import { defaultLibrarySortConfig, libraryJobFor } from "./librarySort";
 
 /** Identifiant de job (UUID v4, sans dépendance externe). */
 export function newJobId(): string {
@@ -84,6 +86,8 @@ export interface JobInput {
   subtitleCodecRules: SubtitleCodecRules;
   selections: JobSelections;
   global: GlobalJobSettings;
+  /** Réglages du tri en bibliothèque (Paramètres › Bibliothèque). Absent = désactivé (comportement historique). */
+  libraryConfig?: LibrarySortConfig;
 }
 
 export function buildEncodeJob(i: JobInput): EncodeJob {
@@ -142,6 +146,8 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     track_edits:             edits.edits,
     audio_order:             edits.audio_order,
     sub_order:               edits.sub_order,
+    // Tri du fichier encodé en bibliothèque : réglages globaux + faits propres au fichier (type, titre, saison, surcharge).
+    library_sort:            libraryJobFor(f, i.libraryConfig ?? defaultLibrarySortConfig()),
     ...i.global,
   };
 }

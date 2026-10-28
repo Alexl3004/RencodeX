@@ -13,6 +13,7 @@ pub mod power;
 pub mod verify;
 pub mod audio_levels;
 pub mod size_guard;
+pub mod library_sort;
 pub mod source_action;
 pub mod quality;
 pub mod metadata;

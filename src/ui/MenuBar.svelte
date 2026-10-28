@@ -49,6 +49,7 @@
   import type { AppFile, MediaKind, QualityMetric, ResolutionCase, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
+  import { buildLibraryMenu, type LibraryToggleId } from "#lib/stores/app/libraryMenuModel";
   import { buildFormatMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, namesToClipboard, type FormatGroupId } from "#lib/stores/app/namingMenuModel";
   import { buildDiscordMenu, discordNotifKey, DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId, type DiscordTestResult } from "#lib/stores/app/discordMenuModel";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
@@ -292,6 +293,38 @@
     const byPath = new Map(filesStore.files.map((f) => [f.path, f]));
     return inspector.targets.map((p) => byPath.get(p)).filter((f): f is AppFile => !!f);
   });
+  // Paramètres › Bibliothèque ▸ : tri des fichiers encodés. Mêmes réglages que la fenêtre ; « Fichier sélectionné » = surcharge par fichier.
+  const libraryMenu = $derived(
+    buildLibraryMenu({
+      config: encoder.librarySort,
+      targets: targetFiles,
+      canEditTargets: targetFiles.length > 0 && !encoder.encoding && targetFiles.every((f) => encoder.canSetFileLibrary(f)),
+    }),
+  );
+
+  function toggleLibrary(_id: LibraryToggleId, next: boolean) {
+    encoder.patchLibrarySort({ enabled: next });
+  }
+  function pickLibrary(patch: Parameters<typeof encoder.patchLibrarySort>[0]) {
+    if (libraryMenu.detailsDisabled) return;
+    encoder.patchLibrarySort(patch);
+  }
+  function pickLibraryFileMode(mode: "auto" | "off") {
+    if (!libraryMenu.fileRadios || libraryMenu.fileLine?.startsWith("Plus modifiable")) return;
+    const paths = targetFiles.filter((f) => encoder.canSetFileLibrary(f)).map((f) => f.path);
+    if (paths.length) encoder.setFileLibrary(paths, mode);
+  }
+  async function pickLibraryRoot() {
+    void hide(true);
+    try {
+      const dialog = await import("@tauri-apps/plugin-dialog");
+      const dir = await dialog.open({ directory: true, defaultPath: encoder.librarySort.root.trim() || undefined });
+      if (dir && typeof dir === "string") encoder.patchLibrarySort({ root: dir });
+    } catch (e) {
+      console.warn("[library] sélection de dossier impossible", e);
+    }
+  }
+
   /** Type de contenu du fichier ciblé (un seul) : détermine le gabarit actif ; `null` = tous les gabarits sont listés. */
   const activeKind = $derived.by((): MediaKind | null => {
     if (targetFiles.length !== 1) return null;
@@ -359,6 +392,7 @@
       : name === "naming-team" ? teamMenu.value
       : name === "encoding-audio" ? audioMenu.value
       : name === "encoding-verify" ? verifyMenu.value
+      : name === "library" ? libraryMenu.value
       : undefined;
 
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
@@ -647,6 +681,31 @@
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("encoding-verify")} onclick={() => pick("encoding-verify")}>
             <span class="preset-label">{verifyMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "library"}
+          {#each libraryMenu.toggles as t (t.id)}
+            <MenuItem checked={t.checked} checkbox onclick={() => toggleLibrary(t.id, !t.checked)}>
+              <span class="preset-label">{t.label}</span>
+            </MenuItem>
+          {/each}
+          <MenuItem readonly reserve="check"><span class="preset-label">{libraryMenu.rootLine}</span></MenuItem>
+          <MenuItem reserve="check" onclick={() => void pickLibraryRoot()}><span class="preset-label">{libraryMenu.rootPickLabel}</span></MenuItem>
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{libraryMenu.reviewHeading}</span></MenuItem>
+          {#each libraryMenu.reviewRadios as r (r.id)}
+            <MenuItem checked={r.checked} aria-disabled={libraryMenu.detailsDisabled} onclick={() => pickLibrary({ review: r.id })}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          {#if libraryMenu.fileRadios}
+            <MenuSeparator />
+            <MenuItem readonly reserve="check"><span class="preset-label">{libraryMenu.fileHeading}</span></MenuItem>
+            {#each libraryMenu.fileRadios as r (r.id)}
+              <MenuItem checked={r.checked} aria-disabled={!!libraryMenu.fileLine?.startsWith("Plus modifiable")} onclick={() => pickLibraryFileMode(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+            {#if libraryMenu.fileLine}<MenuItem readonly reserve="check"><span class="preset-label">{libraryMenu.fileLine}</span></MenuItem>{/if}
+          {/if}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-library")} onclick={() => pick("settings-library")}>
+            <span class="preset-label">{libraryMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "notifications"}
           {#each notificationsMenu.toggles as t (t.id)}

@@ -48,6 +48,10 @@ mod tests_p1_settings;
 #[path = "tests_resolve_config.rs"]
 mod tests_resolve_config;
 
+// Tri du fichier encodé en bibliothèque : décision pure + disque dans un dossier temporaire.
+#[path = "tests_library_sort.rs"]
+mod tests_library_sort;
+
 // Action sur la source après vérification OK : décision pure + disque dans un dossier
 // temporaire, corbeille simulée (rien n'est envoyé à la vraie corbeille). Aucun global.
 #[path = "tests_source_action.rs"]

@@ -6,7 +6,7 @@ import type {
   AudioCodec, AudioCodecRules, CodecFormat, EpisodeOnlyFormat, MediaKind, NamingTemplate,
   OutputExistsPolicy, ProviderCase, SeasonEpisodeFormat, SourceCase,
   SubtitleCodecRules, SubtitleTargetCodec, TagId, TagSeparator, TitleCaseMode, TitleSource, WebSourceFormat,
-  LangTagMapping,
+  LangTagMapping, LibrarySortConfig,
 } from "../types";
 import { isTitleSource } from "../tmdbNaming";
 import { OUTPUT_EXISTS_POLICIES, normalizeVideoCodec } from "../types";
@@ -31,6 +31,7 @@ import {
   sanitizeQualityThresholdMode,
 } from "../encoding/qualityMetric";
 import { sanitizeSourceAction, sanitizeSourceMoveDir } from "../encoding/sourceAction";
+import { sanitizeLibrarySortConfig, cloneLibrarySortConfig } from "../encoding/librarySort";
 import {
   sanitizeAttachmentsMode,
   sanitizeChaptersMode,
@@ -85,6 +86,7 @@ export type LoadedPrefs = {
   size_guard_mode?: string;
   source_action?: string;
   source_move_dir?: string;
+  library_sort?: unknown;
   quality_metric?: string;
   quality_threshold_mode?: string;
   quality_threshold?: number;
@@ -180,6 +182,7 @@ export function snapshotPrefs(s: PrefsState) {
     size_guard_mode:         s.sizeGuardMode,
     source_action:           s.sourceAction,
     source_move_dir:         s.sourceMoveDir,
+    library_sort:            cloneLibrarySortConfig($state.snapshot(s.librarySort) as LibrarySortConfig),
     quality_metric:          s.qualityMetric,
     quality_threshold_mode:  s.qualityThresholdMode,
     quality_threshold:       s.qualityThreshold,
@@ -337,6 +340,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   s.sizeGuardMode         = sanitizeSizeGuardMode(p.size_guard_mode);
   s.sourceAction          = sanitizeSourceAction(p.source_action);
   s.sourceMoveDir         = sanitizeSourceMoveDir(p.source_move_dir);
+  s.librarySort           = sanitizeLibrarySortConfig(p.library_sort);
   s.qualityMetric         = sanitizeQualityMetric(p.quality_metric);
   s.qualityThresholdMode  = sanitizeQualityThresholdMode(p.quality_threshold_mode);
   s.qualityThreshold      = sanitizeQualityThreshold(p.quality_threshold);

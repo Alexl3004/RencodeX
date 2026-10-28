@@ -6,7 +6,7 @@
 // exactement comme elle suivait les anciennes variables locales du store.
 
 import type {
-  VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, QualityMetric,
+  VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, LibrarySortConfig, QualityMetric,
   QualityThresholdMode, VerifyCheckOverrides,
   YearFormat, SeasonEpisodeFormat, EpisodeOnlyFormat, TagId, ResolutionCase, TitleCaseMode, TitleSource,
   CodecFormat, SourceCase, WebSourceFormat, TagSeparator, ProviderCase, AudioCodecRules,
@@ -21,6 +21,7 @@ import { DEFAULT_VERIFY_TOL_PCT, DEFAULT_VERIFY_TOL_SECS } from "../encoding/ver
 import { DEFAULT_SIZE_GUARD_MODE } from "../encoding/sizeGuard";
 import { DEFAULT_QUALITY_METRIC, DEFAULT_QUALITY_THRESHOLD_MODE } from "../encoding/qualityMetric";
 import { DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR } from "../encoding/sourceAction";
+import { defaultLibrarySortConfig } from "../encoding/librarySort";
 import {
   DEFAULT_CHAPTERS_MODE, DEFAULT_METADATA_MODE, DEFAULT_ATTACHMENTS_MODE,
   DEFAULT_ENCODER_TAG, DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
@@ -103,6 +104,8 @@ export interface PrefsState {
   sizeGuardMode: SizeGuardMode;
   sourceAction: SourceAction;
   sourceMoveDir: string;
+  /** Tri du fichier encodé en bibliothèque (global, hors préréglages). Désactivé par défaut. */
+  librarySort: LibrarySortConfig;
   qualityMetric: QualityMetric;
   qualityThresholdMode: QualityThresholdMode;
   qualityThreshold: number;
@@ -206,6 +209,7 @@ export function createPrefsState(): PrefsState {
     sizeGuardMode: DEFAULT_SIZE_GUARD_MODE,
     sourceAction: DEFAULT_SOURCE_ACTION,
     sourceMoveDir: DEFAULT_SOURCE_MOVE_DIR,
+    librarySort: defaultLibrarySortConfig(),
     qualityMetric: DEFAULT_QUALITY_METRIC,
     // "off" = le score n'est qu'affiché ; 0 = seuil par défaut de la métrique.
     qualityThresholdMode: DEFAULT_QUALITY_THRESHOLD_MODE,

@@ -4071,6 +4071,7 @@ dependencies = [
  "twilight-http",
  "twilight-model",
  "twilight-util",
+ "unicode-normalization",
  "windows 0.58.0",
 ]
 
