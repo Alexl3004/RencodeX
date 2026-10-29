@@ -175,6 +175,16 @@
   let kind = $derived(mediaKindBadge(detectProfileKey(file)));
   let kindMarker = $derived(detectionMarker(file));
   let codecText = $derived(codecShortLabel(file));
+  // Sous-ligne du nom : ce qui distingue les fichiers d'un coup d'œil (type · S/E · définition · codec · durée).
+  let subline = $derived(
+    [
+      kind.label,
+      file.cleaned?.season_episode,
+      file.cleaned?.resolution,
+      codecText !== "—" ? codecText : "",
+      file.duration_secs > 0 ? shortDuration(file.duration_secs) : "",
+    ].filter(Boolean).join(" · "),
+  );
 
   let audioLangs = $derived(
     effectiveLangs(file, "audio", encoder.audioOverrides, encoder.subOverrides),
@@ -226,7 +236,7 @@
   {:else}
     <span class="lang-chips" title={b.title}>
       {#each b.chips as c (c.code)}
-        <Badge tone={c.excluded ? "off" : "on"} class={c.excluded ? "badge--compact lang-chip--excluded" : "badge--compact"}>{c.code}</Badge>
+        <Badge tone={c.excluded ? "off" : "on"} class={c.excluded ? "badge--compact lang-chip--excluded" : "badge--compact"} title={c.excluded ? `${c.name} — exclue de la sortie` : c.name}>{c.code}</Badge>
       {/each}
       {#if b.more > 0}<Badge tone="muted" class="badge--compact">+{b.more}</Badge>{/if}
     </span>
@@ -268,6 +278,7 @@
           onstartrename(file);
         }}
       >
+        <div class="name-stack">
         <div class="td-name-inner">
           {#if editing}
             <InlineRename
@@ -298,6 +309,10 @@
               </span>
             {/if}
           {/if}
+        </div>
+        {#if !editing && subline}
+          <div class="name-sub" title={subline}>{subline}</div>
+        {/if}
         </div>
       </td>
 
@@ -349,7 +364,7 @@
             </div>
           {:else}
             <span class="status-inline" title={skipTip || undefined}>
-              <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
+              <StatusPill tone={statusTone} soft={file.status === "ready" && !isPending}>{statusLabel}</StatusPill>
             </span>
           {/if}
 
@@ -368,7 +383,14 @@
 
     {:else if id === "size"}
       <td class="cell cell-{COLUMN_ALIGN[id]} td-num">
-        {file.size_mb > 0 ? formatSize(file.size_mb) : "—"}
+        {#if file.status === "done" && file.result && file.result.encoded_mb > 0}
+          <span class="size-stack" title={`Source : ${formatSize(file.result.original_mb)} → sortie : ${formatSize(file.result.encoded_mb)}`}>
+            <span class="size-to">{formatSize(file.result.encoded_mb)}</span>
+            <span class="size-from">{formatSize(file.result.original_mb)}</span>
+          </span>
+        {:else}
+          {file.size_mb > 0 ? formatSize(file.size_mb) : "—"}
+        {/if}
       </td>
 
     {:else if id === "mediaKind"}
@@ -446,6 +468,14 @@
   td.cell-end    { text-align: right; }
   .td-num { font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .td-meta { color: var(--color-subtext); }
+  /* Taille d'un fichier terminé : sortie en évidence, source barrée dessous. */
+  .size-stack { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+  .size-to { color: var(--color-success); font-weight: 500; }
+  .size-from { font-size: var(--fs-xs); color: var(--color-subtext2); text-decoration: line-through; }
+
+  /* Nom sur deux niveaux : titre, puis métadonnées discrètes. */
+  .name-stack { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; }
+  .name-sub { font-size: var(--fs-xs); color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
   .cell-filler { padding: 0; }
 
   /* Étiquettes de langue (Audio / Sous-titres) : une ligne, jamais de retour à la ligne. */
@@ -579,7 +609,7 @@
   @container (max-width: 90px) { .status-eta { display: none; } }
   .prog-bar-wrap {
     width: min(100%, 110px);
-    height: 4px;
+    height: 6px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-accent) 20%, transparent);
     overflow: hidden;

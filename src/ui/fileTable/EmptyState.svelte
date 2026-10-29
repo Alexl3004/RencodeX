@@ -1,10 +1,11 @@
 <!--
-  EmptyState (table) — texte seul, façon Explorateur : pas de cadre, pas d'icône, pas de fondu.
-  « empty »      : aucun fichier — rappelle les raccourcis ACTUELS (personnalisables) et les formats.
+  EmptyState (table) — « empty » : zone de dépôt visible (cadre en pointillés + icône) et action principale ;
+  rappelle les raccourcis ACTUELS (personnalisables) et les formats.
   « no-results » : des fichiers existent mais la recherche / les filtres les masquent — dit lesquels.
 -->
 <script lang="ts">
   import { Button } from "#components/base";
+  import { FilePlus2 } from "@lucide/svelte";
   import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
 
@@ -39,15 +40,18 @@
 <div class="empty-state-full">
   <div class="empty-state" role="status">
     {#if variant === "empty"}
-      <p class="empty-title">Aucun fichier dans la liste</p>
-      <p class="empty-hint">
-        Glissez des vidéos ici{#if addKeys}, ou appuyez sur {@render keys(addKeys)}{/if}
-      </p>
-      {#if scanKeys}
-        <p class="empty-hint">Pour un dossier entier : {@render keys(scanKeys)}</p>
-      {/if}
-      <p class="empty-meta">Formats pris en charge : {formats}</p>
-      <button type="button" class="empty-btn" onclick={addFiles}>Ajouter des fichiers…</button>
+      <div class="drop-zone">
+        <FilePlus2 class="drop-ico" aria-hidden="true" />
+        <p class="empty-title">Glissez vos vidéos ici</p>
+        <p class="empty-hint">
+          ou {#if addKeys}appuyez sur {@render keys(addKeys)}{:else}ajoutez-les avec le bouton ci-dessous{/if}
+        </p>
+        <Button variant="primary" onclick={addFiles}>Ajouter des fichiers…</Button>
+        {#if scanKeys}
+          <p class="empty-hint">Dossier entier : {@render keys(scanKeys)}</p>
+        {/if}
+        <p class="empty-meta">Formats pris en charge : {formats}</p>
+      </div>
     {:else}
       <p class="empty-title">Aucun fichier ne correspond</p>
       {#if activeFilters.length > 0}
@@ -99,6 +103,15 @@
     font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
+  .drop-zone {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 32px 48px;
+    border: 1.5px dashed var(--color-border2);
+    border-radius: var(--radius-card);
+  }
+  .drop-zone :global(.drop-ico) { width: 32px; height: 32px; color: var(--color-accent); margin-bottom: 4px; }
+  .drop-zone .empty-title { font-size: var(--fs-lg); }
+  .drop-zone .empty-meta { margin: 4px 0 0; }
   .keys { display: inline-flex; gap: 3px; vertical-align: baseline; }
   kbd {
     padding: 0 5px;
@@ -110,18 +123,4 @@
     border: 1px solid var(--color-border);
     border-radius: var(--r-ctl);
   }
-  /* Bouton discret : sans fond, texte secondaire, bordure fine ; se renforce au survol. */
-  .empty-btn {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 10px;
-    font-family: inherit;
-    font-size: var(--fs-sm);
-    color: var(--color-subtext);
-    background: transparent;
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-ctl);
-    transition: background 100ms var(--ease), color 100ms var(--ease), border-color 100ms var(--ease);
-  }
-  .empty-btn:hover { background: var(--color-panel2); color: var(--color-text); }
 </style>

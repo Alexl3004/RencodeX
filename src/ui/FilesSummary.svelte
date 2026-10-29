@@ -89,7 +89,7 @@
         {:else}
           <span class="item dim" title={batchView.timeTitle}>
             <Clock class="ico muted" aria-hidden="true" />
-            <span class="lbl">durée : historique insuffisant</span>
+            <span class="lbl">durée estimée après 3 encodages</span>
           </span>
         {/if}
         {#if batchView.sizeLabel}

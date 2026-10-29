@@ -1,13 +1,13 @@
 // Svelte 5 runes-based theme store
 
-// Palette « Explorateur Windows 11 » : gris neutres, accent discret (pas de couleur vive).
-const DEFAULT_ACCENT = "#cccccc";
+// Palette « Explorateur Windows 11 » : gris neutres + UN accent gris-bleu discret (action principale, sélection, progression).
+const DEFAULT_ACCENT = "#a8b4c4";
 const DEFAULT_BG     = "#1f1f1f";
 
 // Anciennes valeurs par défaut (violet). Si elles sont encore enregistrées, on
 // considère que l'utilisateur n'a rien personnalisé et on applique le nouveau
 // thème. Les couleurs choisies volontairement sont conservées.
-const LEGACY_DEFAULT_ACCENTS = ["#7c6af7", "#5b4bd6", "#6b93b8", "#c5c8cd", "#3f6a94", "#3a7cb5", "#b8adad", "#4cc2ff"];
+const LEGACY_DEFAULT_ACCENTS = ["#cccccc", "#7c6af7", "#5b4bd6", "#6b93b8", "#c5c8cd", "#3f6a94", "#3a7cb5", "#b8adad", "#4cc2ff"];
 const LEGACY_DEFAULT_BGS     = ["#14151b", "#f4f5f9", "#1c1d1f", "#f3f4f6", "#303030", "#212121", "#1c1f24"];
 
 const ACCENT_STORAGE_KEY = "accentColor";
@@ -23,7 +23,7 @@ export type ThemeCombo = {
 };
 
 export const DARK_COMBOS: ThemeCombo[] = [
-  { id: "default",  label: "Default",  bg: "#1f1f1f", accent: "#cccccc", dark: true },
+  { id: "default",  label: "Default",  bg: "#1f1f1f", accent: "#a8b4c4", dark: true },
   { id: "classic",  label: "Classic",  bg: "#1d1d1d", accent: "#b5524d", dark: true },
   { id: "midnight", label: "Midnight", bg: "#0f1319", accent: "#5b87b5", dark: true },
   { id: "forest",   label: "Forest",   bg: "#141915", accent: "#5f9573", dark: true },

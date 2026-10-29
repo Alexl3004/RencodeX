@@ -40,6 +40,8 @@
     reserve?: "check" | "icon" | "both";
     /** Ligne d'état en lecture seule : non activable, pleine opacité. */
     readonly?: boolean;
+    /** Raison courte affichée sous le libellé (typiquement pourquoi l'entrée est désactivée). */
+    note?: string;
     class?: string;
     children?: Snippet;
   }
@@ -56,6 +58,7 @@
     value,
     reserve,
     readonly = false,
+    note,
     type = "button",
     disabled,
     class: cls = "",
@@ -70,7 +73,7 @@
   aria-checked={checked}
   tabindex="-1"
   disabled={disabled || readonly}
-  class={["menu-item", readonly && "menu-item--readonly", danger && "menu-item--danger", section && "menu-item--section", wrap && "menu-item--wrap", cls]}
+  class={["menu-item", readonly && "menu-item--readonly", danger && "menu-item--danger", section && "menu-item--section", wrap && "menu-item--wrap", note && "menu-item--note", cls]}
   data-sub={sub}
   aria-haspopup={sub ? "menu" : undefined}
   aria-expanded={sub ? !!expanded : undefined}
@@ -83,6 +86,7 @@
   {#if value}<span class="menu-item-value">{value}</span>{/if}
   {#if hint}<span class="menu-item-hint">{hint}</span>{/if}
   {#if sub}<ChevronRight class="menu-item-chevron w-3 h-3 shrink-0" />{/if}
+  {#if note}<span class="menu-item-note">{note}</span>{/if}
 </button>
 
 <style>
@@ -118,6 +122,17 @@
   .menu-item--readonly:disabled { opacity: 1; color: var(--color-subtext); }
   .menu-item--section { font-weight: 500; }
   .menu-item--wrap { padding-block: 5px; }
+  /* Entrée avec raison : la note passe sous le libellé (alignée sur le texte, après la colonne d'icône) ;
+     désactivée, elle s'estompe par la couleur et non par l'opacité, pour que la raison reste lisible. */
+  .menu-item--note { flex-wrap: wrap; row-gap: 0; padding-block: 5px; }
+  .menu-item--note:disabled { opacity: 1; color: var(--color-subtext2); }
+  .menu-item-note {
+    flex: 0 0 100%;
+    padding-left: 22px;
+    font-size: var(--fs-xs);
+    line-height: 1.3;
+    color: var(--color-subtext2);
+  }
 
   .menu-item--danger { color: var(--color-danger); }
 

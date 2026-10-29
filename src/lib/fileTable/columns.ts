@@ -48,7 +48,8 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     id: "mediaKind", label: "Type de média",
     accessor: (f) => detectProfileKey(f),
-    sortable: true, hideable: true, defaultVisible: true, min: 70, default: 90,
+    // Masquée par défaut : le type figure dans la sous-ligne du nom (une colonne à valeur quasi constante n'informe pas).
+    sortable: true, hideable: true, defaultVisible: false, min: 70, default: 90,
   },
   {
     id: "codec", label: "Codec",

@@ -12,6 +12,7 @@ import { sourceVideoInfo } from "#lib/stores/encoding/autoPreset";
 import { verifyTooltip } from "#lib/stores/encoding/verify";
 import { resolveDetection } from "#lib/stores/files/resolveDetection";
 import type { ColumnId } from "./columns";
+import { langName } from "#lib/stores/naming";
 
 // ── Disposition ──────────────────────────────────────────────────────────────
 
@@ -215,7 +216,7 @@ export function trackCountBadge(
 ): TrackCountBadge {
   const n = langs.length;
   const noun = prefix === "A" ? "audio" : "sous-titre";
-  const up = (l: readonly string[]) => l.map((x) => x.toUpperCase()).join(" · ");
+  const up = (l: readonly string[]) => l.map((x) => `${langName(x.toLowerCase())} (${x.toUpperCase()})`).join(" · ");
   let title = n === 0 ? `Aucune piste ${noun}` : up(langs);
   if (opts.note) title += ` — ${opts.note}`;
   if (opts.excluded && opts.excluded.length > 0) title += `\nExclues de la sortie : ${up(opts.excluded)}`;
@@ -229,6 +230,8 @@ export interface LangChip {
   code: string;
   /** Langue présente dans la source mais absente de la sortie : étiquette grisée. */
   excluded: boolean;
+  /** Nom complet (« Français »), pour l'infobulle de l'étiquette. */
+  name: string;
 }
 
 export interface LangChips {
@@ -273,7 +276,7 @@ export function langChips(
   const fits = ordered.length <= cap;
   const shown = fits ? ordered : ordered.slice(0, Math.max(1, cap - 1));
   return {
-    chips: shown.map((l) => ({ code: l.toLowerCase(), excluded: excl.has(l) })),
+    chips: shown.map((l) => ({ code: l.toLowerCase(), excluded: excl.has(l), name: langName(l.toLowerCase()) })),
     more: ordered.length - shown.length,
     title,
     empty: langs.length === 0,

@@ -281,7 +281,7 @@
       onApplySameStructure={() => {}}
       disabled
     />
-    <PisteTable tracks={[]} {mode} label="Pistes" />
+    <PisteTable tracks={[]} {mode} label="Pistes" emptyText="Sélectionnez un fichier pour voir ses pistes." />
   </div>
 {:else if file && ctx && views && agg}
   <div>

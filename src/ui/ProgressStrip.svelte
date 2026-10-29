@@ -214,6 +214,7 @@
           <span class="filename" title={name}>{name}</span>
         {/if}
         <span class="spacer"></span>
+        <span class="lbl">fichier</span>
         {@render bar(p.percent, "Progression du fichier en cours")}
         <span class="pct"><Num value={Math.floor(p.percent)} suffix="%" /></span>
         <span class="sep" aria-hidden="true"></span>
@@ -253,6 +254,7 @@
         {#if p.file_total > 1}
           <span class="sep opt-wide" aria-hidden="true"></span>
           <span class="opt-wide batch" title="Progression globale du lot">
+            <span class="lbl">lot</span>
             {@render bar(totalPercent, "Progression globale du lot", true)}
             <span class="pct pct--muted"><Num value={totalPercent} suffix="%" /></span>
           </span>
@@ -428,6 +430,7 @@
             <span class="setting-val">{st.val}</span>
           </span>
         {/each}
+        <ChevronRight class="settings-chevron" aria-hidden="true" />
       </button>
     </div>
   {/if}
@@ -511,7 +514,7 @@
   }
   .bar {
     width: 150px;
-    height: 5px;
+    height: 8px;
     border-radius: 999px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -591,17 +594,19 @@
   /* ── Repos ── */
   .dot--idle { background: var(--color-subtext2); opacity: 0.6; }
   .dot--ready { background: var(--color-success); opacity: 1; }
+  /* Résumé des réglages : bouton lisible (texte de l'interface en 12 px, valeurs en couleur de texte) ; ouvre Encodage. */
   .settings-btn {
-    display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1;
-    padding: 2px 8px; font: inherit;
-    font-family: var(--font-mono), monospace; color: var(--color-subtext);
-    background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
+    display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 1;
+    padding: 3px 8px; font: inherit;
+    font-family: var(--font-ui), sans-serif; color: var(--color-subtext);
+    background: transparent; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
-  .settings-btn:hover { background: var(--color-surface); border-color: var(--color-border); }
-  .setting { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .setting-label { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .setting-val { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .settings-btn:hover { background: var(--color-surface); border-color: var(--color-border2); }
+  .setting { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .setting-label { font-size: var(--fs-sm); color: var(--color-subtext); }
+  .setting-val { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }
+  .settings-btn :global(.settings-chevron) { width: 12px; height: 12px; flex-shrink: 0; color: var(--color-subtext2); }
 
   @container (max-width: 1000px) { .setting-label { display: none; } }
   @container (max-width: 900px)  { .opt-set { display: none; } }

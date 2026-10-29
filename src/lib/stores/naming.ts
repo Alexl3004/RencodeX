@@ -152,8 +152,24 @@ export function joinPath(dir: string, name: string): string {
 
 // ─── Lang helpers ─────────────────────────────────────────────────────────────
 
+// Codes ISO 639-2/B (« fre », « dut »…) → 639-2/T, seul accepté par Intl.DisplayNames pour les langues hors LANG_NAMES.
+const ISO_B_TO_T: Record<string, string> = {
+  alb: "sqi", arm: "hye", baq: "eus", bur: "mya", cze: "ces", dut: "nld", fre: "fra", geo: "kat", ger: "deu",
+  gre: "ell", ice: "isl", mac: "mkd", may: "msa", per: "fas", rum: "ron", slo: "slk", tib: "bod", wel: "cym", chi: "zho",
+};
+let displayNames: Intl.DisplayNames | null | undefined;
+
+/** Nom français d'une langue : table de l'app d'abord, puis Intl (toutes les langues ISO), sinon le code en majuscules. */
 export function langName(code: string): string {
-  return LANG_NAMES[code] ?? code.toUpperCase();
+  const known = LANG_NAMES[code];
+  if (known) return known;
+  try {
+    displayNames ??= typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["fr"], { type: "language" }) : null;
+    const c = code.toLowerCase();
+    const name = displayNames?.of(ISO_B_TO_T[c] ?? c);
+    if (name && name.toLowerCase() !== c) return name.charAt(0).toUpperCase() + name.slice(1);
+  } catch { /* code invalide pour Intl : repli ci-dessous */ }
+  return code.toUpperCase();
 }
 
 export function codecDefault(codecName: string): string {

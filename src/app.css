@@ -22,8 +22,8 @@
   --color-field: #2d2d2d;
   --color-border: #333333;
   --color-border2: #3d3d3d;
-  --color-accent: #cccccc;
-  --color-accent2: #b3b3b3;
+  --color-accent: #a8b4c4;
+  --color-accent2: #949eac;
   --color-on-accent: #1a1a1a;
   --color-danger: #e57368;       /* 4,97:1 sur #272727 */
   --color-success: #6fb383;      /* 6,01:1 sur #272727 */
@@ -230,6 +230,32 @@ a[href] { cursor: pointer; }
 .badge--success { color: var(--color-subtext); }
 .badge--warn    { color: var(--color-warning); }
 .badge--danger  { color: var(--color-danger); }
+
+/* ── Pastille de statut (StatusPill) ──
+   Seule exception à « badges en texte brut » : l'état d'une ligne doit se lire d'un coup d'œil.
+   Fond teinté (≈14 %) + texte de la couleur sémantique ; « Prêt » (--soft) reste neutre pour que
+   41 lignes prêtes ne crient pas. Les teintes sont des tokens (--tint-*) pour rester thémables. */
+:root {
+  --tint-accent:  color-mix(in srgb, var(--color-accent)  22%, transparent);
+  --tint-success: color-mix(in srgb, var(--color-success) 16%, transparent);
+  --tint-warning: color-mix(in srgb, var(--color-warning) 16%, transparent);
+  --tint-danger:  color-mix(in srgb, var(--color-danger)  16%, transparent);
+  --tint-neutral: color-mix(in srgb, var(--color-text)     7%, transparent);
+}
+.status-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  box-sizing: border-box; height: 20px; padding: 0 8px;
+  border-radius: var(--radius-full);
+  font-family: inherit; font-size: var(--fs-xs); font-weight: 500; line-height: 1;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: var(--color-subtext); background: var(--tint-neutral);
+}
+.status-chip--accent  { color: var(--color-accent);  background: var(--tint-accent); }
+.status-chip--success { color: var(--color-success); background: var(--tint-success); }
+.status-chip--warn    { color: var(--color-warning); background: var(--tint-warning); }
+.status-chip--danger  { color: var(--color-danger);  background: var(--tint-danger); }
+.status-chip--muted   { color: var(--color-subtext2); background: transparent; }
+.status-chip--soft    { color: var(--color-subtext);  background: var(--tint-neutral); font-weight: 400; }
 
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
 

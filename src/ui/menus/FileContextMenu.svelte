@@ -20,7 +20,7 @@
   } from "#lib/fileTable/contextActions";
   import { runStateAction as runBatchable, isRunnable } from "#lib/fileTable/stateRunner";
   import {
-    Pencil, RotateCcw, Trash2, CircleX, Copy, Sparkles, Tv, Clapperboard, ArrowUpToLine,
+    Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
     FileDown, FolderSearch, RefreshCw,
   } from "@lucide/svelte";
@@ -223,6 +223,17 @@
     return undefined;
   });
 
+  let addSubReason = $derived.by<string | undefined>(() => {
+    if (encoder.encoding) return "Indisponible pendant un encodage";
+    if (isBatchMode) return "Un seul fichier à la fois";
+    return undefined;
+  });
+  let deleteReason = $derived.by<string | undefined>(() => {
+    if (encoder.encoding) return "Indisponible pendant un encodage";
+    if (encoder.extractingSubs) return "Indisponible pendant une extraction";
+    return undefined;
+  });
+
   function runRefresh() {
     const paths = refreshTargets.map((f) => f.path);
     onclose();
@@ -283,31 +294,17 @@
     {onclose}
     class="ctx-menu"
   >
-    <!-- En-tête : nom du fichier + badges -->
+    <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ». -->
     <div class="ctx-filename">
-      <span class="truncate">{menu.file.filename}</span>
-      {#if fileSE}
-        <span class="se-badge" style="margin-left:4px;flex-shrink:0;">{fileSE}</span>
-      {/if}
+      <span class="truncate" title={menu.file.filename}>{menu.file.filename}</span>
       {#if modifiedReasons.length > 0}
         <span class="ctx-badge" title={modifiedReasons.join("\n")}>modifié</span>
       {/if}
     </div>
-
     {#if mediaInfo}
-      <div class="ctx-kind-row">
-        <span class="kind-pill kind-pill--{mediaInfo.kind}" title={mediaInfo.tip}>
-          {#if mediaInfo.kind === "anime"}
-            <Sparkles class="w-3 h-3 shrink-0" />
-          {:else if mediaInfo.kind === "series"}
-            <Tv class="w-3 h-3 shrink-0" />
-          {:else}
-            <Clapperboard class="w-3 h-3 shrink-0" />
-          {/if}
-          {mediaInfo.label}
-        </span>
+      <div class="ctx-detect-info" title={mediaInfo.tip}>
+        {[fileSE, mediaInfo.label, mediaInfo.summary].filter(Boolean).join(" · ")}
       </div>
-      <div class="ctx-detect-info" title={mediaInfo.tip}>{mediaInfo.summary}</div>
     {/if}
 
     <MenuSeparator />
@@ -317,7 +314,7 @@
     {#if stateActions.length > 0}
       {#each stateActions as a (a.id)}
         {@const Icon = STATE_ICONS[a.id]}
-        <MenuItem danger={a.danger} disabled={!!a.disabled} title={a.disabled ?? a.hint} onclick={() => runStateAction(a)}>
+        <MenuItem danger={a.danger} disabled={!!a.disabled} note={a.disabled} title={a.disabled ?? a.hint} onclick={() => runStateAction(a)}>
           <Icon class="w-3.5 h-3.5 shrink-0" />
           {a.label}
           {#if STATE_ACTION_SHORTCUT[a.id]}
@@ -346,30 +343,26 @@
           ? "Extraction en cours…"
           : extractTargets.length > 1
             ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
-            : "Extraire les sous-titres…"}
+            : `Extraire les sous-titres (${encoder.subExtractFormat.toUpperCase()})…`}
         <ShortcutKbd id="extract-subs" />
-        <span class="ctx-extract-fmt">{encoder.subExtractFormat.toUpperCase()}</span>
       </MenuItem>
     {/if}
 
     <MenuItem
-      disabled={encoder.encoding || isBatchMode}
-      title={encoder.encoding
-        ? "Indisponible pendant un encodage"
-        : isBatchMode
-          ? "Disponible pour un seul fichier à la fois (désélectionnez les autres)"
-          : "Ajouter un fichier .srt / .ass à ce fichier"}
+      disabled={!!addSubReason}
+      note={addSubReason}
+      title={addSubReason ?? "Ajouter un sous-titre externe (.srt / .ass) à ce fichier"}
       onclick={() => addSub(menu!.file)}
     >
       <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
-      Ajouter un sous-titre externe…
+      Ajouter un sous-titre…
       {#if menu.file.external_subs?.length > 0}
         <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
       {/if}
     </MenuItem>
 
     {#if mediaInfo}
-      <MenuItem disabled={!!refreshDisabledReason} title={refreshDisabledReason ?? "Relancer la recherche sur TMDB (ignore le cache)"} onclick={runRefresh}>
+      <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason} title={refreshDisabledReason ?? "Relancer la recherche sur TMDB (ignore le cache)"} onclick={runRefresh}>
         <RefreshCw class="w-3.5 h-3.5 shrink-0" />
         {refreshLabel(refreshTargets.length)}
       </MenuItem>
@@ -377,7 +370,25 @@
 
     <MenuSeparator />
 
-    <!-- Bloc 3 : chemin, Explorateur, ordre de la file -->
+    <!-- Bloc 3 : ordre de la file (omis si le fichier ne peut pas bouger) -->
+    {#if canMoveFirst(menu.file) || canMoveLast(menu.file)}
+      {#if canMoveFirst(menu.file)}
+        <MenuItem title="Mettre ce fichier en premier dans la file" onclick={() => { onmovefirst(menu!.file); onclose(); }}>
+          <ArrowUpToLine class="w-3.5 h-3.5 shrink-0" />
+          Mettre en premier
+        </MenuItem>
+      {/if}
+      {#if canMoveLast(menu.file)}
+        <MenuItem title="Mettre ce fichier en dernier dans la file" onclick={() => { onmovelast(menu!.file); onclose(); }}>
+          <ArrowDownToLine class="w-3.5 h-3.5 shrink-0" />
+          Mettre en dernier
+        </MenuItem>
+      {/if}
+
+      <MenuSeparator />
+    {/if}
+
+    <!-- Bloc 4 : chemin et Explorateur -->
     <MenuItem onclick={() => { void copyOutputPath(menu!.file.path); onclose(); }}>
       <Copy class="w-3.5 h-3.5 shrink-0" />
       Copier le chemin
@@ -386,23 +397,11 @@
       <FolderSearch class="w-3.5 h-3.5 shrink-0" />
       Révéler dans l'Explorateur
     </MenuItem>
-    {#if canMoveFirst(menu.file)}
-      <MenuItem title="Mettre ce fichier en premier dans la file" onclick={() => { onmovefirst(menu!.file); onclose(); }}>
-        <ArrowUpToLine class="w-3.5 h-3.5 shrink-0" />
-        Mettre en premier
-      </MenuItem>
-    {/if}
-    {#if canMoveLast(menu.file)}
-      <MenuItem title="Mettre ce fichier en dernier dans la file" onclick={() => { onmovelast(menu!.file); onclose(); }}>
-        <ArrowDownToLine class="w-3.5 h-3.5 shrink-0" />
-        Mettre en dernier
-      </MenuItem>
-    {/if}
 
     <MenuSeparator />
 
-    <!-- Bloc 4 : supprimer -->
-    <MenuItem danger disabled={encoder.encoding || encoder.extractingSubs} onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}>
+    <!-- Bloc 5 : supprimer -->
+    <MenuItem danger disabled={!!deleteReason} note={deleteReason} onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}>
       <Trash2 class="w-3.5 h-3.5 shrink-0" />
       Supprimer
       <ShortcutKbd id="delete-selected" />

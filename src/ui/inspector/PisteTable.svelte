@@ -17,7 +17,7 @@
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
-  import { AudioLines, Captions, Check, Film, Minus, TriangleAlert } from "@lucide/svelte";
+  import { AudioLines, Captions, Check, Film, TriangleAlert } from "@lucide/svelte";
   import { Badge } from "#components/base";
   import {
     KIND_LABEL,
@@ -53,6 +53,8 @@
     warningsOf?: (track: TrackView) => readonly string[];
     /** Libellé accessible du tableau. */
     label?: string;
+    /** Message quand il n'y a aucune ligne (défaut : filtre sans résultat). */
+    emptyText?: string;
   };
 
   let {
@@ -67,6 +69,7 @@
     onNameChange,
     warningsOf,
     label = "Pistes",
+    emptyText = "Aucune piste ne correspond au filtre.",
   }: Props = $props();
 
   const diff = $derived(mode === "diff");
@@ -279,11 +282,11 @@
               onclick={(e) => toggle(e, t, flag)}
               onkeydown={(e) => e.stopPropagation()}
             >
-              {#if on}<Check size={14} class="text-text" aria-hidden="true" />{:else}<Minus size={14} class="text-subtext2" aria-hidden="true" />{/if}
+              {#if on}<Check size={14} class="text-text" aria-hidden="true" />{:else}<span class="flag-off" aria-hidden="true"></span>{/if}
             </button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
-              {#if on}<Check size={14} class="text-text" aria-label="Oui" />{:else}<Minus size={14} class="text-subtext2" aria-label="Non" />{/if}
+              {#if on}<Check size={14} class="text-text" aria-label="Oui" />{:else}<span class="sr-only">Non</span>{/if}
             </span>
           {/if}
         </span>
@@ -311,7 +314,7 @@
       </div>
     {/if}
   {:else}
-    <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>
+    <p class="m-0 py-4 text-center text-meta text-subtext">{emptyText}</p>
   {/each}
 </div>
 
@@ -377,6 +380,8 @@
     background: transparent; color: inherit; font: inherit;
   }
   .flag:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+  /* Drapeau absent : cellule vide (seuls les ✓ se voient), mais la zone de clic de 14 px reste. */
+  .flag-off { display: inline-block; width: 14px; height: 14px; }
   .flag--ro { cursor: default; }
   .flag--ro:hover { background: transparent; }
   .flag--changed { box-shadow: var(--shadow-mark); }
