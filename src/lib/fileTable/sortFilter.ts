@@ -1,10 +1,18 @@
 // Tri / filtre / compteurs du tableau de fichiers — logique pure, sans UI ni store.
 import type { AppFile } from "#lib/stores/types";
 import { sourceVideoInfo, RESOLUTION_BUCKETS } from "#lib/stores/encoding/autoPreset";
-import { PROFILE_KEYS, detectProfileKey, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
-/** Clés de tri (anciennes colonnes du tableau, conservées pour le tri de la liste). */
-export const SORT_KEYS = ["name", "status", "size", "mediaKind", "codec", "audio", "subs"] as const;
+import { PROFILE_KEYS, PROFILE_LABELS, detectProfileKey, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
+/** Clés de tri connues du moteur (les 4 premières sont proposées par le menu « Trier », les autres restent supportées). */
+export const SORT_KEYS = ["name", "status", "size", "duration", "mediaKind", "codec", "audio", "subs"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
+
+/** Clés proposées par le menu « Trier » (dans l'ordre d'affichage). Seules celles-ci sont persistées. */
+export const MENU_SORT_KEYS = ["name", "size", "duration", "status"] as const satisfies readonly SortKey[];
+export type MenuSortKey = (typeof MENU_SORT_KEYS)[number];
+
+export function isMenuSortKey(v: unknown): v is MenuSortKey {
+  return typeof v === "string" && (MENU_SORT_KEYS as readonly string[]).includes(v);
+}
 
 export function isSortKey(v: unknown): v is SortKey {
   return typeof v === "string" && (SORT_KEYS as readonly string[]).includes(v);
@@ -182,6 +190,8 @@ function sortValue(f: AppFile, key: SortKey, pending: ReadonlySet<string>): Sort
     case "name": return f.output_name + f.output_ext;
     case "status": return STATUS_ORDER[pending.has(f.path) ? "queued" : f.status] ?? 99;
     case "size": return f.size_mb;
+    // Durée inconnue (0 tant que le fichier n'est pas analysé) : en fin de liste dans les deux sens.
+    case "duration": return f.duration_secs > 0 ? f.duration_secs : null;
     case "mediaKind": return mediaKindRank(fileMediaKind(f));
     case "codec": return fileCodec(f);
     case "audio": return f.audio_langs.length;
@@ -214,4 +224,154 @@ export function sortFiles(files: AppFile[], sort: SortState, pending: ReadonlySe
     if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
     return dir * compareValues(key, va, vb);
   });
+}
+
+// ── Groupement ──────────────────────────────────────────────────────────────
+
+export const GROUP_BY_VALUES = ["none", "season", "series", "status"] as const;
+export type GroupBy = (typeof GROUP_BY_VALUES)[number];
+/** Groupement par défaut (avec repli sur « none » quand aucun fichier n'a de métadonnées de série : `resolveGroupBy`). */
+export const DEFAULT_GROUP_BY: GroupBy = "season";
+
+export function isGroupBy(v: unknown): v is GroupBy {
+  return typeof v === "string" && (GROUP_BY_VALUES as readonly string[]).includes(v);
+}
+
+/** Libellés des groupes « Statut » (même vocabulaire que les pastilles de statut). */
+export const STATUS_GROUP_LABELS: Record<string, string> = {
+  encoding: "En cours", analysing: "Analyse", queued: "En file", ready: "Prêt",
+  done: "Terminé", skipped: "Ignoré", cancelled: "Annulé", error: "Erreur", pending: "En attente",
+};
+
+/** Libellé du groupe qui réunit les fichiers sans série (films, noms non reconnus). */
+export const NO_SERIES_LABEL = "Sans série";
+
+export interface FileGroup {
+  /** Identifiant stable, préfixé par le mode (`season:…`, `series:…`, `status:…`) : sert à mémoriser le repli. */
+  key: string;
+  /** Segments de l'en-tête, dans l'ordre : « Série », « Type », « Saison N » (vide pour « Aucun »). */
+  parts: string[];
+  /** `parts` joints par « · ». */
+  label: string;
+  files: AppFile[];
+  totalSizeMb: number;
+}
+
+/** Série et saison lisibles dans les métadonnées de nom d'un fichier (`cleaned`), `null` si absentes. */
+export interface SeriesInfo {
+  /** Titre tel qu'affiché. */
+  title: string;
+  /** Titre normalisé (casse, accents, ponctuation) : clé de regroupement. */
+  norm: string;
+  /** Numéro de saison ; `null` pour une numérotation absolue (« E1180 ») ou une saison absente. */
+  season: number | null;
+}
+
+const SEASON_RE = /^S(\d+)/i;
+
+function normalizeTitle(t: string): string {
+  return t
+    .normalize("NFD").replace(/\p{M}+/gu, "")
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+/** Métadonnées de série d'un fichier : un titre ET un marqueur d'épisode sont nécessaires (un film n'en a pas). */
+export function seriesInfo(f: AppFile): SeriesInfo | null {
+  const title = (f.cleaned?.title ?? "").trim();
+  const se = (f.cleaned?.season_episode ?? "").trim();
+  if (!title || !se) return null;
+  const norm = normalizeTitle(title);
+  if (!norm) return null;
+  const m = SEASON_RE.exec(se);
+  return { title, norm, season: m ? parseInt(m[1], 10) : null };
+}
+
+/** Vrai si au moins un fichier a des métadonnées de série/saison. */
+export function hasSeriesMeta(files: readonly AppFile[]): boolean {
+  return files.some((f) => seriesInfo(f) !== null);
+}
+
+/**
+ * Groupement réellement appliqué : « Saison » et « Série » retombent sur « Aucun » tant qu'aucun fichier
+ * n'a de métadonnées de série/saison (liste de films, fichiers pas encore analysés…). « Statut » s'applique toujours.
+ */
+export function resolveGroupBy(groupBy: GroupBy, files: readonly AppFile[]): GroupBy {
+  if ((groupBy === "season" || groupBy === "series") && !hasSeriesMeta(files)) return "none";
+  return groupBy;
+}
+
+const sumSize = (files: readonly AppFile[]) => files.reduce((n, f) => n + (f.size_mb || 0), 0);
+
+function makeGroup(key: string, parts: string[], files: AppFile[]): FileGroup {
+  return { key, parts, label: parts.join(" · "), files, totalSizeMb: sumSize(files) };
+}
+
+/** Type de média majoritaire d'une série (égalité : le premier rencontré) — évite de scinder une série dont la détection varie. */
+function dominantKindLabel(files: readonly AppFile[]): string {
+  const counts = new Map<ProfileKey, number>();
+  for (const f of files) {
+    const k = fileMediaKind(f);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  let best: ProfileKey | null = null;
+  let bestN = 0;
+  for (const [k, n] of counts) if (n > bestN) { best = k; bestN = n; }
+  return best ? PROFILE_LABELS[best] : "";
+}
+
+/**
+ * Répartit `files` (déjà filtrés et triés : l'ordre d'entrée est conservé DANS chaque groupe) en groupes.
+ *  - `none`   : un seul groupe, sans en-tête (liste vide → aucun groupe).
+ *  - `series` : un groupe par série (« Série · Type »), dans l'ordre de première apparition ; « Sans série » en dernier.
+ *  - `season` : un groupe par série ET saison (« Série · Type · Saison N »). Les saisons d'une même série se suivent,
+ *               en ordre croissant (numérotation absolue sans saison en dernier) ; « Sans série » en dernier.
+ *  - `status` : un groupe par statut, dans l'ordre de `STATUS_ORDER` (un fichier « prêt » déjà dans la file compte « En file »).
+ * Ne remplace pas `resolveGroupBy` : l'appelant décide du repli sur « none ».
+ */
+export function groupFiles(
+  files: readonly AppFile[],
+  groupBy: GroupBy,
+  pending: ReadonlySet<string> = new Set(),
+): FileGroup[] {
+  if (files.length === 0) return [];
+  if (groupBy === "none") return [makeGroup("none", [], [...files])];
+
+  if (groupBy === "status") {
+    const buckets = new Map<string, AppFile[]>();
+    for (const f of files) {
+      const st = pending.has(f.path) ? "queued" : f.status;
+      (buckets.get(st) ?? buckets.set(st, []).get(st)!).push(f);
+    }
+    return [...buckets.entries()]
+      .sort(([a], [b]) => (STATUS_ORDER[a] ?? 99) - (STATUS_ORDER[b] ?? 99))
+      .map(([st, fs]) => makeGroup(`status:${st}`, [STATUS_GROUP_LABELS[st] ?? st], fs));
+  }
+
+  // series / season
+  interface Series { norm: string; title: string; first: number; all: AppFile[]; seasons: Map<number | null, AppFile[]> }
+  const bySeries = new Map<string, Series>();
+  const loose: AppFile[] = [];
+  files.forEach((f, i) => {
+    const info = seriesInfo(f);
+    if (!info) { loose.push(f); return; }
+    let s = bySeries.get(info.norm);
+    if (!s) bySeries.set(info.norm, (s = { norm: info.norm, title: info.title, first: i, all: [], seasons: new Map() }));
+    s.all.push(f);
+    const season = groupBy === "season" ? info.season : null;
+    (s.seasons.get(season) ?? s.seasons.set(season, []).get(season)!).push(f);
+  });
+
+  const groups: FileGroup[] = [];
+  for (const s of [...bySeries.values()].sort((a, b) => a.first - b.first)) {
+    // Type commun à toutes les saisons de la série (calculé sur l'ensemble de ses fichiers).
+    const kind = dominantKindLabel(s.all);
+    const seasons = [...s.seasons.entries()].sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a - b));
+    for (const [season, fs] of seasons) {
+      const parts = [s.title, kind];
+      if (season !== null) parts.push(`Saison ${season}`);
+      groups.push(makeGroup(`${groupBy}:${s.norm}:${season ?? "-"}`, parts.filter(Boolean), fs));
+    }
+  }
+  if (loose.length > 0) groups.push(makeGroup(`${groupBy}:__none__`, [NO_SERIES_LABEL], loose));
+  return groups;
 }

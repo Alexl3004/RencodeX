@@ -102,10 +102,11 @@ describe("tris conservés", () => {
 });
 
 describe("clés de tri", () => {
-  it("les 7 clés sont valides et nextSort cycle asc → desc → aucun", () => {
-    expect(SORT_KEYS).toHaveLength(7);
+  it("les 8 clés sont valides et nextSort cycle asc → desc → aucun", () => {
+    expect(SORT_KEYS).toHaveLength(8);
     expect(SORT_KEYS.every(isSortKey)).toBe(true);
-    expect(isSortKey("duration")).toBe(false);
+    expect(isSortKey("duration")).toBe(true);
+    expect(isSortKey("bitrate")).toBe(false);
     let s: SortState = { key: null, dir: "asc" };
     s = nextSort(s, "codec"); expect(s).toEqual({ key: "codec", dir: "asc" });
     s = nextSort(s, "codec"); expect(s).toEqual({ key: "codec", dir: "desc" });
@@ -113,10 +114,19 @@ describe("clés de tri", () => {
   });
 });
 
+describe("tri « Durée »", () => {
+  const mk = (name: string, duration_secs: number) => file({ output_name: name, duration_secs });
+  const fs = [mk("b", 600), mk("inconnue", 0), mk("a", 60), mk("c", 3600)];
+  it("asc / desc, durée inconnue toujours en fin de liste", () => {
+    expect(names(run(fs, { key: "duration", dir: "asc" }))).toEqual(["a", "b", "c", "inconnue"]);
+    expect(names(run(fs, { key: "duration", dir: "desc" }))).toEqual(["c", "b", "a", "inconnue"]);
+  });
+});
+
 describe("compatibilité : anciennes préférences de colonnes", () => {
   it("sanitizeTablePrefs ignore colWidths / clés de tri disparues", async () => {
     const { sanitizeTablePrefs } = await import("#lib/fileTable/tablePrefs");
-    expect(sanitizeTablePrefs({ colWidths: { name: 40 }, sort: { key: "duration", dir: "desc" } }).sort)
+    expect(sanitizeTablePrefs({ colWidths: { name: 40 }, sort: { key: "bitrate", dir: "desc" } }).sort)
       .toEqual({ key: null, dir: "asc" });
     expect(sanitizeTablePrefs({ sort: { key: "size", dir: "desc" } }).sort).toEqual({ key: "size", dir: "desc" });
   });

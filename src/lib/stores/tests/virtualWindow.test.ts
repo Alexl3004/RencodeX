@@ -62,3 +62,56 @@ describe("scrollTargetForRow", () => {
     expect(scrollTargetForRow(100, v)).toBe(100 * 44 + 44 - 440);
   });
 });
+
+import { buildOffsets, itemIndexAt, computeItemWindow, scrollTargetForSpan } from "../../fileTable/virtualWindow";
+
+describe("liste mixte (en-têtes + lignes)", () => {
+  // g r r r g r r  → hauteurs : g = 30, r = 50
+  const kinds = [true, false, false, false, true, false, false];
+  const offs = buildOffsets(kinds, 50, 30);
+
+  it("buildOffsets : haut de chaque item et hauteur totale", () => {
+    expect(offs).toEqual([0, 30, 80, 130, 180, 210, 260, 310]);
+  });
+
+  it("itemIndexAt : item qui contient la position, borné", () => {
+    expect(itemIndexAt(offs, 0)).toBe(0);
+    expect(itemIndexAt(offs, 29)).toBe(0);
+    expect(itemIndexAt(offs, 30)).toBe(1);
+    expect(itemIndexAt(offs, 179)).toBe(3);
+    expect(itemIndexAt(offs, 180)).toBe(4);
+    expect(itemIndexAt(offs, 9999)).toBe(6);
+    expect(itemIndexAt([0], 10)).toBe(0);
+  });
+
+  it("petite liste : pas de fenêtrage", () => {
+    expect(computeItemWindow(offs, 0, 100)).toEqual({ virtual: false, start: 0, end: 7, padTop: 0, padBottom: 0 });
+  });
+
+  it("grande liste : fenêtre cohérente, les espaces gardent la hauteur totale", () => {
+    // 100 groupes de 20 fichiers
+    const k: boolean[] = [];
+    for (let g = 0; g < 100; g++) { k.push(true); for (let i = 0; i < 20; i++) k.push(false); }
+    const o = buildOffsets(k, 56, 32);
+    const total = o[o.length - 1];
+    for (const top of [0, 1234, 50_000, total - 600]) {
+      const w = computeItemWindow(o, top, 600);
+      expect(w.virtual).toBe(true);
+      expect(w.padTop).toBe(o[w.start]);
+      expect(w.padTop + (o[w.end] - o[w.start]) + w.padBottom).toBe(total);
+      // l'item en haut et celui en bas de la zone visible sont montés
+      expect(itemIndexAt(o, top)).toBeGreaterThanOrEqual(w.start);
+      expect(itemIndexAt(o, top + 600)).toBeLessThan(w.end);
+    }
+  });
+
+  it("scrollTargetForSpan : tient compte de l'en-tête collant", () => {
+    const v = { scrollTop: 500, clientHeight: 400, stickyH: 32 };
+    expect(scrollTargetForSpan(600, 56, v)).toBeNull();            // visible
+    expect(scrollTargetForSpan(510, 56, v)).toBe(478);             // sous l'en-tête collant → remonte
+    expect(scrollTargetForSpan(480, 56, v)).toBe(448);             // au-dessus
+    expect(scrollTargetForSpan(880, 56, v)).toBe(536);             // en dessous
+    expect(scrollTargetForSpan(10, 56, { scrollTop: 500, clientHeight: 400 })).toBe(10);
+    expect(scrollTargetForSpan(10, 56, v)).toBe(0);                // jamais négatif
+  });
+});

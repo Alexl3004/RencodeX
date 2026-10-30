@@ -1,11 +1,11 @@
-// tableView.store.svelte.ts — tri et filtres de la liste de fichiers.
+// tableView.store.svelte.ts — tri, groupement et filtres de la liste de fichiers.
 // Partagé entre FileTable, l'export / import de configuration, les sauvegardes et la
 // remise à zéro.
 //
-// FileTable écrit directement `sort` (sauvegarde différée de son côté) ; `set()` et `reset()` persistent
+// FileTable écrit directement `sort` et `groupBy` (sauvegarde différée de son côté) ; `set()` et `reset()` persistent
 // tout de suite, car ils peuvent s'exécuter alors que le tableau n'est pas affiché.
 
-import { FACET_ALL, type SortState, type StatusFilter } from "./sortFilter";
+import { DEFAULT_GROUP_BY, FACET_ALL, type GroupBy, type SortState, type StatusFilter } from "./sortFilter";
 import {
   defaultTablePrefs, loadTablePrefs, purgeLegacyColumnsPrefs, sanitizeTablePrefs, saveTablePrefs, type TablePrefs,
 } from "./tablePrefs";
@@ -25,6 +25,13 @@ export function defaultTableFilters(): TableFilters {
 
 class TableViewStore {
   sort = $state<SortState>({ key: null, dir: "asc" });
+  /** Groupement choisi (persisté). Le groupement appliqué peut retomber sur « none » sans métadonnées de série. */
+  groupBy = $state<GroupBy>(DEFAULT_GROUP_BY);
+  /**
+   * Clés (`FileGroup.key`) des groupes repliés. EN MÉMOIRE seulement, comme les filtres : survit au changement
+   * d'onglet, pas au redémarrage, et ne fait pas partie de `snapshot()`.
+   */
+  collapsed = $state<string[]>([]);
   /**
    * Filtres appliqués. Gardés EN MÉMOIRE seulement : ils survivent au changement d'onglet (le
    * tableau est démonté / remonté), mais pas au redémarrage — ils ne font volontairement pas
@@ -36,11 +43,12 @@ class TableViewStore {
     purgeLegacyColumnsPrefs(); // ancienne clé des colonnes (v2) : supprimée sans erreur si absente
     const p = loadTablePrefs();
     this.sort = p.sort;
+    this.groupBy = p.groupBy;
   }
 
   /** Copie détachée de l'état (export, sauvegarde). */
   snapshot(): TablePrefs {
-    return { sort: { ...this.sort } };
+    return { sort: { ...this.sort }, groupBy: this.groupBy };
   }
 
   save() {
@@ -51,7 +59,13 @@ class TableViewStore {
   set(raw: unknown) {
     const p = sanitizeTablePrefs(raw);
     this.sort = p.sort;
+    this.groupBy = p.groupBy;
     this.save();
+  }
+
+  /** Replie / déplie un groupe. */
+  toggleCollapsed(key: string) {
+    this.collapsed = this.collapsed.includes(key) ? this.collapsed.filter((k) => k !== key) : [...this.collapsed, key];
   }
 
   /** Retire tous les filtres (en mémoire). */
@@ -59,8 +73,9 @@ class TableViewStore {
     this.filters = defaultTableFilters();
   }
 
-  /** Tri d'usine, persisté. */
+  /** Tri et groupement d'usine, persistés (les groupes repliés sont aussi dépliés). */
   reset() {
+    this.collapsed = [];
     this.set(defaultTablePrefs());
   }
 }

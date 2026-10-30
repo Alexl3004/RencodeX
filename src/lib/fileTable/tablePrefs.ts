@@ -1,4 +1,4 @@
-// tablePrefs.ts — mémorise le tri de la liste (localStorage, valeurs validées : une valeur
+// tablePrefs.ts — mémorise le tri et le groupement de la liste (localStorage, valeurs validées : une valeur
 // corrompue retombe sur le défaut). Les anciens champs de colonnes (`colWidths`, visibilité…) sont ignorés.
 // L'ancienne clé `rencodex.fileTable.v2` (colonnes) est purgée par `purgeLegacyColumnsPrefs()`.
 //
@@ -8,7 +8,7 @@
 // Ils sont seulement gardés en mémoire (`tableView.filters`) pour survivre au changement
 // d'onglet pendant la session.
 
-import { isSortKey, type SortState } from "./sortFilter";
+import { DEFAULT_GROUP_BY, isGroupBy, isMenuSortKey, type GroupBy, type SortState } from "./sortFilter";
 
 const KEY = "rencodex.fileTable.v1";
 /** Clé localStorage des anciennes préférences de colonnes (supprimées). */
@@ -16,6 +16,8 @@ const LEGACY_COLUMNS_KEY = "rencodex.fileTable.v2";
 
 export interface TablePrefs {
   sort: SortState;
+  /** Groupement choisi (le groupement APPLIQUÉ peut retomber sur « none » : `resolveGroupBy`). */
+  groupBy: GroupBy;
 }
 
 type ReadStorage = Pick<Storage, "getItem">;
@@ -24,21 +26,24 @@ type WriteStorage = Pick<Storage, "setItem">;
 const browserStorage = (): Storage | null => (typeof localStorage !== "undefined" ? localStorage : null);
 
 export function defaultTablePrefs(): TablePrefs {
-  return { sort: { key: null, dir: "asc" } };
+  return { sort: { key: null, dir: "asc" }, groupBy: DEFAULT_GROUP_BY };
 }
 
 /**
  * Valide des préférences lues du stockage ou d'un fichier d'import : toute valeur
- * invalide retombe sur le défaut. Les champs de largeur de l'ancien format sont ignorés.
+ * invalide retombe sur le défaut. Migration douce des anciennes versions :
+ *  - champs de largeur de colonnes : ignorés ;
+ *  - tri sur une ancienne colonne que le menu « Trier » ne propose plus (type, codec, audio, sous-titres) :
+ *    retombe sur l'ordre de la file ;
+ *  - `groupBy` absent (préférences d'avant le groupement) : groupement par défaut (« Saison »).
  */
 export function sanitizeTablePrefs(o: any): TablePrefs {
   const out = defaultTablePrefs();
   if (!o || typeof o !== "object") return out;
-  {
-    if (o?.sort && isSortKey(o.sort.key)) {
-      out.sort = { key: o.sort.key, dir: o.sort.dir === "desc" ? "desc" : "asc" };
-    }
+  if (o.sort && isMenuSortKey(o.sort.key)) {
+    out.sort = { key: o.sort.key, dir: o.sort.dir === "desc" ? "desc" : "asc" };
   }
+  if (isGroupBy(o.groupBy)) out.groupBy = o.groupBy;
   return out;
 }
 
