@@ -37,6 +37,7 @@
   import { lockedNote } from "#lib/inspector/liveModel";
   import type { PisteCardMode, TrackFlag } from "#lib/inspector/pisteCardModel";
   import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "#lib/inspector/pistesContext";
+  import { pisteExtrasOf } from "#lib/inspector/pisteColumns";
   import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "#lib/inspector/tracksModel";
   import { planSetLang, setIncludedEdits, setTitleEdits } from "#lib/inspector/tracksEdits";
   import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
@@ -84,6 +85,8 @@
   const ctx = $derived(file ? buildTrackContext(file, envOf(file)) : null);
   const views = $derived(ctx ? derivePistesViews(ctx) : null);
   const agg = $derived(views ? aggregateTracks(views.after) : null);
+  // Colonnes élargies (Canaux, Débit, Détails) : valeurs de la source, hors modèle (pisteColumns.ts).
+  const extras = $derived(file ? pisteExtrasOf(file.streams, file.stream_extras) : undefined);
 
   const monoVerdict = $derived.by<VerdictItem[]>(() => {
     if (!agg || !views) return [];
@@ -269,6 +272,7 @@
         warningsCount={trackWarningCount(g.views.model)}
         size={g.file.size_mb > 0 ? formatSize(g.file.size_mb) : "—"}
         before={g.views.before}
+        extras={pisteExtrasOf(g.file.streams, g.file.stream_extras)}
         warningsOf={(t) => trackWarningMessages(g.views.model, t)}
         editable={g.file.status === "ready"}
         onIncludedChange={(t, on) => changeIncludedIn(g, t, on)}
@@ -352,6 +356,7 @@
             editable={!readonly}
             selected={selectedTrack?.index ?? null}
             onSelect={(i) => (selectedIndex = i)}
+            {extras}
             onFlagChange={changeFlag}
             onIncludedChange={changeIncluded}
             onNameChange={changeName}

@@ -113,7 +113,8 @@
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .pf-view:hover:not(.pf-view--off) { border-color: var(--color-subtext2); }
-  .pf-view--off { opacity: 0.5; cursor: default; }
+  /* Désactivé : couleur et filet atténués, jamais d'opacité sur le texte (contraste ≥ 4,5:1). */
+  .pf-view--off { color: var(--color-subtext); border-color: var(--color-border); cursor: default; }
   .pf-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pf-empty { color: var(--color-subtext2); }
+  .pf-empty { color: var(--color-subtext); }
 </style>

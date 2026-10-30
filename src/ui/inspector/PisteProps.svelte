@@ -8,6 +8,7 @@
     (Entrée / sortie du champ) pour ne pas écrire dans le store à chaque touche ; Échap annule.
   · Défaut et Forcé sont aussi éditables dans le tableau : ils sont repris ici pour ne rien cacher.
   · Lecture seule (`editable` faux ou mode « avant ») : mêmes lignes, sans contrôle.
+  · Inspecteur > 520 px (container query « inspector ») : Langue et Nom côte à côte ; Indicateurs pleine largeur dessous.
 -->
 <script lang="ts">
   import { Badge, Field, Switch } from "#components/base";
@@ -89,6 +90,7 @@
         <select
           id={`piste-${track.index}-lang`}
           class="ctl-input w-full"
+          title={`${langName(track.lang)} (${langCode(track.lang)})`}
           aria-invalid={langError !== "" || undefined}
           value={langCode(track.lang)}
           onchange={commitLang}
@@ -115,8 +117,8 @@
       </div>
 
       {#if flags.length > 0}
-        <span class="field-label" id={`piste-${track.index}-flags`}>Indicateurs</span>
-        <div class="field-ctl flags" role="group" aria-labelledby={`piste-${track.index}-flags`}>
+        <span class="field-label field-label--full" id={`piste-${track.index}-flags`}>Indicateurs</span>
+        <div class="field-ctl field-ctl--full flags" role="group" aria-labelledby={`piste-${track.index}-flags`}>
           {#each flags as flag (flag)}
             {@const def = flagDef(flag)}
             <label class="flex items-center gap-1.5 text-meta" title={def.hint}>
@@ -135,8 +137,8 @@
         <dt class="field-label">Décalage</dt><dd class="field-ctl m-0 text-meta">{track.delayMs} ms</dd>
       {/if}
       {#if flags.length > 0}
-        <dt class="field-label">Indicateurs</dt>
-        <dd class="field-ctl m-0">
+        <dt class="field-label field-label--full">Indicateurs</dt>
+        <dd class="field-ctl field-ctl--full m-0">
           <ul class="m-0 flex list-none flex-wrap gap-1 p-0">
             {#each flags as flag (flag)}
               {@const def = flagDef(flag)}
@@ -166,4 +168,10 @@
   .field-label { font-size: var(--fs-xs); color: var(--color-subtext); }
   .field-ctl { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .flags { flex-direction: row; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); }
+  /* Inspecteur large : deux paires libellé / contrôle par ligne (Langue | Nom) ; les indicateurs restent sur toute la largeur. */
+  @container inspector (min-width: 521px) {
+    .fields { grid-template-columns: 5rem minmax(0, 1fr) 3rem minmax(0, 1fr); }
+    .field-label--full { grid-column: 1; }
+    .field-ctl--full { grid-column: 2 / -1; }
+  }
 </style>

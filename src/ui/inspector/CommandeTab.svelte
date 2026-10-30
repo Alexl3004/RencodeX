@@ -209,7 +209,7 @@
     { label: "Familles", value: "—", tone: "muted" },
     { label: "Lignes", value: "—", tone: "muted" },
   ]} />
-  <pre class="code ccard text-subtext2">—</pre>
+  <pre class="code ccard text-subtext">—</pre>
   <div class="cact">
     <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier</Button>
     <Button size="sm" variant="secondary" disabled><Download class="w-3 h-3" /> Exporter .bat</Button>

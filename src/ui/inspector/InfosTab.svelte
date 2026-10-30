@@ -169,7 +169,7 @@
   <div class="flex flex-col">
     {#if agg}
       <div class="ibar">
-        <span class="min-w-0 truncate text-subtext text-body">Résumé de la sélection</span>
+        <span class="min-w-0 truncate text-subtext text-body" title="Résumé de la sélection">Résumé de la sélection</span>
         <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
           {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
         </Button>

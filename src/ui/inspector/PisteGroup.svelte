@@ -15,6 +15,7 @@
   import { motionMs } from "#lib/motion";
   import PisteTable from "./PisteTable.svelte";
   import type { PisteCardMode, TrackFlag } from "#lib/inspector/pisteCardModel";
+  import type { PisteExtraCells } from "#lib/inspector/pisteColumns";
   import type { TrackView } from "#lib/inspector/tracksModel";
   import type { AppFile } from "#lib/stores/types";
 
@@ -29,6 +30,8 @@
     /** Taille déjà formatée par le parent. */
     size: string;
     before?: ReadonlyMap<number, TrackView>;
+    /** Valeurs des colonnes élargies du tableau (inspecteur large). */
+    extras?: ReadonlyMap<number, PisteExtraCells>;
     warningsOf?: (track: TrackView) => readonly string[];
     /** Nombre de pistes du fichier avant filtrage (l'en-tête annonce le fichier, pas le filtre). */
     trackTotal?: number;
@@ -39,13 +42,16 @@
   };
 
   let {
-    file, tracks, mode, expanded, onToggleGroup, onEditFile, warningsCount, size, before, warningsOf, trackTotal,
+    file, tracks, mode, expanded, onToggleGroup, onEditFile, warningsCount, size, before, extras, warningsOf, trackTotal,
     editable = false, onIncludedChange, onFlagChange,
   }: Props = $props();
 
   let width = $state(0);
   const compact = $derived(width > 0 && width < 340);
   const total = $derived(trackTotal ?? tracks.length);
+  const meta = $derived(
+    `${size} · ${total} piste${total > 1 ? "s" : ""}${warningsCount > 0 ? ` · ${warningsCount} avertissement${warningsCount > 1 ? "s" : ""}` : ""}`,
+  );
   const bodyId = $derived(`groupe-${file.path}`.replace(/\s+/g, "_"));
 </script>
 
@@ -67,7 +73,7 @@
         />
         <span class="flex min-w-0 flex-1 flex-col">
           <span class="truncate text-body" title={file.filename}>{file.filename}</span>
-          <span class="truncate text-meta text-subtext">
+          <span class="truncate text-meta text-subtext" title={meta}>
             {size} · {total} piste{total > 1 ? "s" : ""}{#if warningsCount > 0}
               · <span class="text-warning">{warningsCount} avertissement{warningsCount > 1 ? "s" : ""}</span>{/if}
           </span>
@@ -89,7 +95,7 @@
 
   {#if expanded}
     <div id={bodyId} class="flex flex-col" transition:slide={{ duration: motionMs(120) }}>
-      <PisteTable {tracks} {mode} {before} {warningsOf} {editable} {onIncludedChange} {onFlagChange} label={`Pistes de ${file.filename}`} />
+      <PisteTable {tracks} {mode} {before} {extras} {warningsOf} {editable} {onIncludedChange} {onFlagChange} label={`Pistes de ${file.filename}`} />
     </div>
   {/if}
 </section>

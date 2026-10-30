@@ -39,6 +39,7 @@
   } from "#lib/inspector/configModel";
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
+  import ColsGrid from "./ColsGrid.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import PathField from "./PathField.svelte";
   import ConfigRow from "./ConfigRow.svelte";
@@ -469,6 +470,7 @@
   <div class="flex flex-col">
     <ConfigMultiHeader filesCount={multiFiles.length} lockedText={lockedText(lockedSummary(multiFiles))} />
 
+    <ColsGrid from="lg">
     <ConfigSection title="Type de média">
       <Segmented
         label="Type de média"
@@ -501,9 +503,10 @@
         onchange={(id) => setPresetMode(id === "force")}
       />
       {#if presetForced}
-        <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
+        <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
           <select
-            class="ctl-input ctl-input--sm min-w-0 flex-1"
+            class="ctl-input ctl-input--sm min-w-0 flex-1 basis-36"
+            title={presets.find((p) => p.id === pending.presetOverride)?.label ?? `Par défaut (${globalLabel})`}
             aria-label="Préréglage imposé à la sélection"
             value={pending.presetOverride ?? DEFAULT_PRESET}
             onchange={onMultiPreset}
@@ -520,6 +523,7 @@
       {/if}
       <span class="min-w-0 truncate text-subtext text-meta" title={presetCurrent.title}>Actuels : {presetCurrent.text}</span>
     </ConfigSection>
+    </ColsGrid>
 
     <ConfigSection title="Dossier de sortie">
       <Segmented
@@ -529,9 +533,9 @@
         onchange={(id) => setDirMode(id === "force")}
       />
       {#if dirForced}
-        <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
+        <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
           <PathField
-            class="min-w-0 flex-1"
+            class="min-w-0 flex-1 basis-36"
             value={pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`}
             editValue={pending.outputDirOverride ?? ""}
             onCommit={onCommitMultiDir}
@@ -622,13 +626,13 @@
 
     <ConfigSection title="Type de média">
       <!-- Pas de <select> natif ajouté (check:style) : simple champ désactivé au même gabarit. -->
-      <div class="ctl-input ctl-input--sm flex w-full items-center text-subtext2 opacity-60">—</div>
+      <div class="ctl-input ctl-input--sm flex w-full items-center text-subtext">—</div>
       <span class="text-subtext text-meta">Automatique</span>
     </ConfigSection>
 
     <ConfigSection title="Préréglage du fichier">
       <div class="flex items-center gap-2">
-        <div class="ctl-input ctl-input--sm flex min-w-0 flex-1 items-center text-subtext2 opacity-60">—</div>
+        <div class="ctl-input ctl-input--sm flex min-w-0 flex-1 items-center text-subtext">—</div>
         <Badge tone="muted">—</Badge>
         <Button size="sm" variant="secondary" disabled>Voir le détail</Button>
       </div>
@@ -657,7 +661,8 @@
     <!-- 1. Verdict -->
     <VerdictStrip items={monoVerdict} />
 
-    <!-- 2. Contenu : type, préréglage, dossier -->
+    <!-- 2. Contenu : type, préréglage, dossier (2 colonnes au-delà de 680 px d'inspecteur : ColsGrid) -->
+    <ColsGrid from="lg">
     <ConfigSection title="Type de média" labelFor="insp-cfg-type">
       <select id="insp-cfg-type" class="ctl-input ctl-input--sm w-full" value={typeValue} disabled={typeLocked} onchange={onType}>
         <option value={AUTO}>Auto ({PROFILE_LABELS[autoKey]})</option>
@@ -671,8 +676,14 @@
     </ConfigSection>
 
     <ConfigSection title="Préréglage du fichier" labelFor="insp-cfg-preset">
-      <div class="flex items-center gap-2">
-        <select id="insp-cfg-preset" class="ctl-input ctl-input--sm min-w-0 flex-1" value={presetValue} disabled={presetLocked} onchange={onPreset}>
+      <div class="flex flex-wrap items-center gap-2">
+        <select
+          id="insp-cfg-preset"
+          class="ctl-input ctl-input--sm min-w-0 flex-1 basis-36"
+          title={presetValue === DEFAULT_PRESET ? `Par défaut (${globalLabel})` : (presets.find((p) => p.id === presetValue)?.label ?? "")}
+          value={presetValue} disabled={presetLocked}
+          onchange={onPreset}
+        >
           <option value={DEFAULT_PRESET}>Par défaut ({globalLabel})</option>
           {#each presets as p (p.id)}
             <option value={p.id}>{p.label}</option>
@@ -687,10 +698,12 @@
         <Note tone="warn">Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.</Note>
       {/if}
     </ConfigSection>
+    </ColsGrid>
 
+    <ColsGrid from="lg">
     <ConfigSection title="Dossier de sortie">
-      <div class="flex items-center gap-2">
-        <PathField class="min-w-0 flex-1" value={effectiveDir} placeholder="Non défini" disabled={dirLocked} onCommit={onCommitFileDir} />
+      <div class="flex flex-wrap items-center gap-2">
+        <PathField class="min-w-0 flex-1 basis-36" value={effectiveDir} placeholder="Non défini" disabled={dirLocked} onCommit={onCommitFileDir} />
         <Badge tone="muted">{ownDir ? "Personnalisé" : "Par défaut"}</Badge>
       </div>
       <div class="flex items-center gap-2">
@@ -703,8 +716,8 @@
     <ConfigSection title="Bibliothèque">
       <Segmented label="Tri en bibliothèque" options={FILE_MODE_OPTIONS} value={libMode} disabled={libLocked} onchange={onLibMode} />
       {#if libMode === "custom"}
-        <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
-          <PathField class="min-w-0 flex-1" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} openOnCtrlClick onCommit={onCommitLibDir} />
+        <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
+          <PathField class="min-w-0 flex-1 basis-36" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} openOnCtrlClick onCommit={onCommitLibDir} />
           <Button size="sm" variant="secondary" disabled={libLocked} onclick={onPickLibDir}>Choisir…</Button>
         </div>
       {/if}
@@ -723,6 +736,7 @@
       <span class="text-subtext text-meta">{libModeDesc}</span>
       <FolderLink class="min-w-0 break-all text-subtext text-meta" path={libPreview?.status === "ok" ? (libPreview.dir ?? "") : ""} title={libPreviewText}>Destination : {libPreviewText}</FolderLink>
     </ConfigSection>
+    </ColsGrid>
 
     <!-- 3. États -->
     {#if (typeLocked || presetLocked || dirLocked || libLocked) && lockReason}

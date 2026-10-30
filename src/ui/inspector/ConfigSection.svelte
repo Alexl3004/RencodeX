@@ -14,7 +14,7 @@
 <section class="csec">
   {#if title}
     <div class="chead">
-      {#if labelFor}<label for={labelFor}>{title}</label>{:else}<h3>{title}</h3>{/if}
+      {#if labelFor}<label for={labelFor} {title}>{title}</label>{:else}<h3 {title}>{title}</h3>{/if}
     </div>
   {/if}
   <div class={["cbody", flush && "cbody--flush", gap === "md" && "cbody--md"]}>{@render children?.()}</div>

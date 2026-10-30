@@ -137,6 +137,11 @@
   // Préréglages proposables : ceux qui réencodent la vidéo (un « copie vidéo » ne change rien au CRF).
   let presetChoices = $derived(encoder.allEncodePresets().filter((p) => p.videoMode !== "copy"));
   let pickedCrf = $derived(clampCrf(Number(String(pickCrf).replace(",", ".")))); // null = saisie invalide
+  /** Libellé complet du préréglage choisi (infobulle : la liste native coupe les noms longs). */
+  let pickPresetTitle = $derived.by(() => {
+    const p = presetChoices.find((c) => c.id === pickPresetId);
+    return p ? `${p.label} — ${presetSummary(p)}` : "Actuel du fichier";
+  });
   let presetChanged = $derived(pickPresetId !== "" && pickPresetId !== (file?.preset_id ?? ""));
   // Rien à relancer si on ne change ni le CRF ni le préréglage.
   let pickChanges = $derived((pickedCrf !== null && pickedCrf !== currentCrf) || presetChanged);
@@ -304,7 +309,7 @@
               <span class="flead flead--{v.status}" aria-hidden="true">{VERIFY_STATUS_ICON[v.status]}</span>
               <span class="flex min-w-0 flex-1 flex-col text-left">
                 <span class="truncate text-text text-meta" title={f.path}>{f.filename}</span>
-                <span class="truncate text-subtext text-2xs">{verifyHeadline(v)}</span>
+                <span class="truncate text-subtext text-2xs" title={verifyHeadline(v)}>{verifyHeadline(v)}</span>
               </span>
             </Button>
           {/each}
@@ -420,13 +425,13 @@
 
         {#if pickerOpen && !reencodePending}
           <div class="picker">
-            <label class="picker-f">
+            <label class="picker-f picker-f--crf">
               <span class="picker-k">CRF <span class="picker-hint">(actuel {currentCrf})</span></span>
               <Field size="sm" mono class="w-18" type="number" min={CRF_MIN} max={CRF_MAX} step="1" inputmode="numeric" bind:value={pickCrf} />
             </label>
             <label class="picker-f">
               <span class="picker-k">Préréglage</span>
-              <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select class="picker-in" bind:value={pickPresetId}>
+              <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select class="picker-in" title={pickPresetTitle} bind:value={pickPresetId}>
                 <option value="">Actuel du fichier</option>
                 {#each presetChoices as p (p.id)}
                   <option value={p.id}>{p.label} — {presetSummary(p)}</option>
@@ -502,13 +507,19 @@
   .confirm-q { flex: 1 1 100%; margin: 0; font-size: var(--fs-xs); color: var(--color-text); }
   .fix-head { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: var(--fs-xs); color: var(--color-text); }
   .fix-why { font-size: var(--fs-2xs); color: var(--color-subtext); }
-  .fix-note { flex: 1 1 100%; margin: 0; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  /* subtext (et non subtext2) : le fond de .box--fix est plus clair que --color-surface → subtext2 y tombe sous 4,5:1. */
+  .fix-note { flex: 1 1 100%; margin: 0; font-size: var(--fs-2xs); color: var(--color-subtext); }
 
   .picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding-top: 5px; border-top: 1px dashed var(--color-border); }
-  .picker-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .picker-k { font-size: var(--fs-2xs); color: var(--color-subtext2); text-transform: uppercase; letter-spacing: 0.05em; }
+  .picker-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 10rem; }
+  .picker-f--crf { flex: 0 0 auto; }
+  .picker-k { font-size: var(--fs-2xs); color: var(--color-subtext); text-transform: uppercase; letter-spacing: 0.05em; }
   .picker-hint { text-transform: none; letter-spacing: 0; }
-  .picker-in { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-panel); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); min-width: 9rem; max-width: 100%; }
+  .picker-in { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-panel); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+  /* Inspecteur > 520 px : CRF, préréglage et bouton tiennent sur une seule ligne (2 colonnes + action) ; en dessous, ils passent à la ligne. */
+  @container inspector (min-width: 521px) {
+    .picker { flex-wrap: nowrap; }
+  }
 
   .sub { padding: 2px var(--sp-4); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); background: color-mix(in srgb, var(--color-border) 30%, transparent); border-top: 1px solid var(--row-line); }
   .sub:first-child { border-top: none; }
