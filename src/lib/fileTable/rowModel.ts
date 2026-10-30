@@ -1,0 +1,190 @@
+// rowModel.ts — ce que la ligne de la future LISTE (FileListRow.svelte) affiche, calculé sans UI. Pur :
+// aucune dépendance Svelte / Tauri, donc testable seul (tests/rowModel.test.ts).
+//
+//  - Sous-ligne : « type · SxxExx · résolution · codec vidéo · durée · conteneur · codec audio ».
+//  - Libellé de langues : « fre +7 » (première langue + nombre de masquées).
+//  - Découpage du nom : met le numéro d'épisode en gras sans toucher au texte (la concaténation des
+//    segments redonne toujours le nom d'origine).
+//
+// Réutilise `rowSignals.ts` (mediaKindBadge, codecShortLabel, langChips) et `autoPreset.ts`
+// (sourceInfo) : aucune règle n'est dupliquée ici, seulement de l'assemblage.
+
+import type { AppFile } from "#lib/stores/types";
+import { sourceInfo } from "#lib/stores/encoding/autoPreset";
+import type { ProfileKey } from "#lib/stores/encoding/contentProfiles";
+import { codecShortLabel, mediaKindBadge, type LangChips } from "./rowSignals";
+
+// ── Durée compacte ───────────────────────────────────────────────────────────
+
+/**
+ * Durée compacte : « 4m12 », « 1h05 », « 42s ». Même format que la version locale de `FileRow.svelte`
+ * (qui n'est pas modifiée : elle pourra importer celle-ci plus tard). La version complète
+ * (`formatDuration`) reste pour les infobulles.
+ */
+export function shortDuration(secs: number): string {
+  const total = Math.max(0, Math.floor(secs));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}h${String(m).padStart(2, "0")}`;
+  if (m > 0) return `${m}m${String(s).padStart(2, "0")}`;
+  return `${s}s`;
+}
+
+// ── Conteneur et codec audio de la source ────────────────────────────────────
+
+const CONTAINER_LABEL: Record<string, string> = {
+  matroska: "MKV",
+  webm: "WebM",
+  mov: "MP4",
+  mp4: "MP4",
+  avi: "AVI",
+  mpegts: "TS",
+  mpeg: "MPEG",
+  asf: "WMV",
+  flv: "FLV",
+  ogg: "OGG",
+};
+
+/**
+ * Conteneur de la source en texte court. `file.container` est le `format_name` brut de ffprobe, qui peut
+ * être une liste (« matroska,webm », « mov,mp4,m4a,3gp,3g2,mj2 ») : on prend la première famille connue.
+ * Repli sur l'extension du fichier ; chaîne vide si rien n'est exploitable (le segment est alors omis).
+ */
+export function containerLabel(file: Pick<AppFile, "container" | "filename">): string {
+  const raw = (file.container ?? "").trim().toLowerCase();
+  if (raw) {
+    const tokens = raw.split(",").map((t) => t.trim()).filter(Boolean);
+    for (const t of tokens) if (CONTAINER_LABEL[t]) return CONTAINER_LABEL[t];
+    if (tokens[0]) return tokens[0].toUpperCase();
+  }
+  const m = /\.([a-z0-9]{2,5})$/i.exec(file.filename ?? "");
+  return m ? (CONTAINER_LABEL[m[1].toLowerCase()] ?? m[1].toUpperCase()) : "";
+}
+
+const AUDIO_CODEC_LABEL: Record<string, string> = {
+  aac: "AAC",
+  ac3: "AC3",
+  eac3: "E-AC3",
+  dts: "DTS",
+  truehd: "TrueHD",
+  flac: "FLAC",
+  opus: "Opus",
+  vorbis: "Vorbis",
+  mp3: "MP3",
+  mp2: "MP2",
+  pcm: "PCM",
+};
+
+/**
+ * Codec de la première piste audio de la source (celle qui compte pour un coup d'œil), via
+ * `sourceInfo().audioCodecs` (déjà normalisé : « pcm_s16le » → « pcm »). Chaîne vide sans audio.
+ */
+export function audioCodecLabel(file: Pick<AppFile, "streams">): string {
+  const first = sourceInfo(file.streams ?? []).audioCodecs[0];
+  if (!first) return "";
+  return AUDIO_CODEC_LABEL[first] ?? first.toUpperCase();
+}
+
+// ── Sous-ligne ───────────────────────────────────────────────────────────────
+
+export type SublineInput = Pick<AppFile, "streams" | "duration_secs" | "container" | "filename" | "cleaned">;
+
+export const SUBLINE_SEP = " · ";
+
+/**
+ * Segments de la ligne 2, dans l'ordre : type · SxxExx · résolution · codec vidéo · durée · conteneur ·
+ * codec audio. Les segments inconnus (« — », 0 s, chaîne vide) sont omis, jamais remplacés par un tiret.
+ * Le type vient toujours de `detectProfileKey(file)` : l'appelant le passe (`kind`), ce module ne
+ * redécide rien.
+ */
+export function sublineParts(file: SublineInput, kind: ProfileKey): string[] {
+  const codec = codecShortLabel(file);
+  return [
+    mediaKindBadge(kind).label,
+    file.cleaned?.season_episode,
+    file.cleaned?.resolution,
+    codec !== "—" ? codec : "",
+    file.duration_secs > 0 ? shortDuration(file.duration_secs) : "",
+    containerLabel(file),
+    audioCodecLabel(file),
+  ].filter((p): p is string => Boolean(p));
+}
+
+/** Texte de la ligne 2 (« Série · S01E03 · 1080p · HEVC · 42m10 · MKV · E-AC3 »). */
+export function sublineText(file: SublineInput, kind: ProfileKey): string {
+  return sublineParts(file, kind).join(SUBLINE_SEP);
+}
+
+/**
+ * Ligne 2 en deux morceaux : `lead` = libellé du type (toujours présent), `rest` = le reste, sans le
+ * séparateur de tête (chaîne vide s'il n'y a rien d'autre). Sert à coller le marqueur de détection
+ * (✓ / ✎ / ?) au type sans réécrire le texte : `lead + (rest ? SUBLINE_SEP + rest : "")` === `sublineText`.
+ */
+export function sublineSplit(file: SublineInput, kind: ProfileKey): { lead: string; rest: string } {
+  const [lead, ...rest] = sublineParts(file, kind);
+  return { lead, rest: rest.join(SUBLINE_SEP) };
+}
+
+// ── Libellé de langues (« fre +7 ») ──────────────────────────────────────────
+
+/**
+ * Résumé d'une colonne de langues pour la pastille de la liste : première langue active puis « +N »
+ * pour toutes les autres (N = langues totales − 1, exclues comprises). Aucune langue → « — ».
+ * `chips` / `more` viennent de `langChips()` : avec `capacity = 1`, `chips[0]` est la première langue
+ * active (les actives passent avant les exclues) et `more` le reste.
+ */
+export function langSummaryLabel(b: Pick<LangChips, "chips" | "more" | "empty">): string {
+  if (b.empty || b.chips.length === 0) return "—";
+  const rest = b.chips.length - 1 + b.more;
+  return rest > 0 ? `${b.chips[0].code} +${rest}` : b.chips[0].code;
+}
+
+// ── Découpage du nom (épisode en gras) ───────────────────────────────────────
+
+export interface NameSegment {
+  text: string;
+  /** Numéro d'épisode (SxxExx, 1x03…) : affiché en gras. */
+  strong: boolean;
+}
+
+// SxxExx (+ multi-épisodes S01E01E02 / S01E01-E02), ou « 1x03 ». Bornes : pas collé à un mot.
+const EPISODE_RE = /(?<![A-Za-z0-9])(?:S\d{1,3}[ ._-]?E\d{1,4}(?:[-E]E?\d{1,4})*|\d{1,2}x\d{2,3})(?![A-Za-z0-9])/i;
+
+/**
+ * Découpe `name` en segments pour mettre le numéro d'épisode en gras. Garanties :
+ *  - la concaténation des `text` redonne exactement `name` ;
+ *  - jamais de segment vide ;
+ *  - un nom sans numéro d'épisode (film) donne un seul segment non gras ;
+ *  - seule la première occurrence est mise en gras.
+ * Quand `season_episode` (nom nettoyé, ex. « S01E03 ») est fourni, on le cherche d'abord tel quel
+ * (insensible à la casse) : c'est la valeur que la sous-ligne affiche aussi, donc la plus fiable.
+ */
+export function splitNameForEpisode(name: string, seasonEpisode?: string): NameSegment[] {
+  if (!name) return [];
+  let start = -1;
+  let len = 0;
+
+  const se = (seasonEpisode ?? "").trim();
+  if (se) {
+    const i = name.toLowerCase().indexOf(se.toLowerCase());
+    if (i >= 0) {
+      start = i;
+      len = se.length;
+    }
+  }
+  if (start < 0) {
+    const m = EPISODE_RE.exec(name);
+    if (m) {
+      start = m.index;
+      len = m[0].length;
+    }
+  }
+  if (start < 0) return [{ text: name, strong: false }];
+
+  const out: NameSegment[] = [];
+  if (start > 0) out.push({ text: name.slice(0, start), strong: false });
+  out.push({ text: name.slice(start, start + len), strong: true });
+  if (start + len < name.length) out.push({ text: name.slice(start + len), strong: false });
+  return out;
+}
