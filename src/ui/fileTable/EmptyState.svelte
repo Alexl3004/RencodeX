@@ -38,7 +38,7 @@
 
 <!-- Remplit toute la hauteur du conteneur parent -->
 <div class="empty-state-full">
-  <div class="empty-state" role="status">
+  <div class="empty-state" class:is-zone={variant === "empty"} role="status">
     {#if variant === "empty"}
       <div class="drop-zone">
         <FilePlus2 class="drop-ico" aria-hidden="true" />
@@ -103,20 +103,25 @@
     font-size: var(--fs-xs);
     color: var(--color-subtext2);
   }
+  /* Variante « vide » : la zone de dépôt occupe toute la liste (grande cible, première impression). */
+  .empty-state.is-zone { flex: 1; width: 100%; box-sizing: border-box; padding: var(--sp-6); }
   .drop-zone {
-    display: flex; flex-direction: column; align-items: center; gap: 6px;
-    padding: 32px 48px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    flex: 1; align-self: stretch; box-sizing: border-box; width: 100%; padding: 32px 48px;
     border: 1.5px dashed var(--color-border2);
     border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--color-accent) 3%, transparent);
   }
-  .drop-zone :global(.drop-ico) { width: 32px; height: 32px; color: var(--color-accent); margin-bottom: 4px; }
+  .drop-zone :global(.drop-ico) { width: 40px; height: 40px; color: var(--color-accent); margin-bottom: 8px; }
   .drop-zone .empty-title { font-size: var(--fs-lg); }
-  .drop-zone .empty-meta { margin: 4px 0 0; }
+  .drop-zone .empty-hint { font-size: var(--fs-md); }
+  .drop-zone .empty-meta { margin: 8px 0 0; }
   .keys { display: inline-flex; gap: 3px; vertical-align: baseline; }
   kbd {
     padding: 0 5px;
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
+    font-weight: 500;
     line-height: 1.5;
     color: var(--color-text);
     background: var(--color-panel2);

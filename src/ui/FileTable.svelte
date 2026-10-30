@@ -867,7 +867,8 @@
     </div>
   {/if}
 
-  <!-- Barre de filtres -->
+  <!-- Barre de filtres : masquée tant que la liste est vide (rien à chercher, trier ni filtrer). -->
+  {#if encoder.files.length > 0}
     <div class="table-bar">
       <!-- Vider le tableau -->
       <button
@@ -924,7 +925,7 @@
       {#if statusCounts.ready !== statusCounts.all || filterStatus !== "all"}
         <button
           onclick={() => (filterStatus = "all")}
-          class="font-mono text-2xs px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
+          class="tabular-nums text-meta px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
           style={filterStatus === "all"
             ? "background: var(--color-accent); color: var(--color-on-accent);"
             : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
@@ -941,7 +942,7 @@
             onclick={() => (filterStatus = filterStatus === btn.key ? "all" : (btn.key as typeof filterStatus))}
             oncontextmenu={btn.key === "done" ? (e) => { e.preventDefault(); e.stopPropagation(); clearDone(); } : undefined}
             title={btn.key === "done" ? "Clic : filtrer · Clic droit : retirer les terminés de la liste" : undefined}
-            class="font-mono text-2xs px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
+            class="tabular-nums text-meta px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
             style={filterStatus === btn.key
               ? "background: var(--color-accent); color: var(--color-on-accent);"
               : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
@@ -1063,7 +1064,7 @@
       </Popover>
 
       {#if filterText || filterStatus !== "all" || facetFilterActive}
-        <span class="font-mono text-2xs text-subtext">
+        <span class="tabular-nums text-meta text-subtext">
           {filteredFiles.length}/{encoder.files.length}
         </span>
       {/if}
@@ -1140,6 +1141,7 @@
         </div>
       {/if}
     </div>
+  {/if}
 
   <!-- Analyse d'un nouveau lot alors que la liste contient déjà des fichiers : bandeau + progression. -->
   {#if encoder.analysis.active && encoder.files.length > 0}
@@ -1258,7 +1260,7 @@
 
   :global(.facet-btn) {
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
     background: var(--color-panel); color: var(--color-subtext);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
@@ -1275,7 +1277,7 @@
   }
   .facet-chip {
     display: inline-flex; align-items: center; gap: 4px; max-width: 160px; padding: 2px 6px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     border-radius: var(--r-ctl);
     border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel)); color: var(--color-accent);
@@ -1287,7 +1289,7 @@
     background: var(--color-panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); z-index: 60;
   }
   .facet-title {
-    margin: 0 0 6px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 500;
+    margin: 0 0 6px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500;
     text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-subtext2);
   }
   .facet-options { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -1325,7 +1327,7 @@
     font-size: var(--fs-xs); color: var(--color-text); text-align: left;
   }
   .grp-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .grp-meta { flex: none; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
+  .grp-meta { flex: none; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
 
   /* Curseur « grabbing » pendant le réordonnancement d'une ligne (classe posée par RowDragController) */
   :global(body.row-dragging), :global(body.row-dragging) * {
@@ -1338,7 +1340,7 @@
   .sel-group { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .sel-main, .sel-tool {
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap;
+    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap;
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
     background: var(--color-panel); color: var(--color-subtext);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
@@ -1349,7 +1351,7 @@
     color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
   }
-  .sel-hidden { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); white-space: nowrap; color: var(--color-subtext); }
+  .sel-hidden { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
   .sel-tool:disabled { opacity: 0.4; cursor: not-allowed; }
   .sel-count {
     min-width: 14px; height: 14px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
@@ -1381,14 +1383,14 @@
   }
   @keyframes drop-inner-in { from { opacity: 0; } to { opacity: 1; } }
   .drop-label {
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-md);
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--color-accent);
   }
   .drop-hint {
-    font-family: var(--font-mono), monospace;
+    font-family: var(--font-ui), sans-serif;
     font-size: var(--fs-xs);
     color: var(--color-subtext);
     opacity: 0.7;
