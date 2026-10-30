@@ -49,7 +49,7 @@ Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` 
 | Police de l'interface / police monospace                          | nom libre (nettoyé), vide = police par défaut (Segoe UI Variable / Cascadia Mono) | par défaut                |
 | Couleurs d'état (succès, danger, avertissement)                   | couleur libre                                                                     | `#6fb383` · `#e57368` · `#c4a25f` |
 
-**Thèmes** : l'application est **sombre uniquement** (le thème natif est forcé sombre pour que Mica le reste même si Windows est en mode clair). 7 palettes : Default, Classic, Midnight, Forest, Crimson, Violet, Slate. On peut créer des thèmes personnalisés (fond + accent), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème ; les thèmes clairs importés ou hérités d'anciennes versions sont ignorés.
+**Thèmes** : l'application est **sombre uniquement** (le thème natif est forcé sombre pour que Mica le reste même si Windows est en mode clair). 7 palettes : Default, Classic, Midnight, Forest, Crimson, Violet, Slate. **Couleur d'accent de Windows** (option, désactivée par défaut) : case « Utiliser la couleur d'accent de Windows » dans Paramètres › Apparence › Thème ; l'accent du système remplace la couleur primaire du thème (qui reste enregistrée et revient en décochant), relu au retour sur la fenêtre ; sans effet hors Windows. On peut créer des thèmes personnalisés (fond + accent), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème ; les thèmes clairs importés ou hérités d'anciennes versions sont ignorés.
 
 ## Animations
 

@@ -171,7 +171,7 @@
 <div class="tp">
   <!-- Thème actuel : aperçu + réglage fin -->
   <div class="current">
-    <div class="current-prev">{@render mini(theme.backgroundColor, theme.accent)}</div>
+    <div class="current-prev">{@render mini(theme.backgroundColor, theme.effectiveAccent)}</div>
     <div class="current-info">
       <div class="current-title">
         <span class="current-label">Thème actuel</span>
@@ -194,15 +194,32 @@
         <div class="pick">
           <span class="pick-label"><Palette size={11} /> Couleur primaire</span>
           <div class="pick-ctl">
-            <label class="swatch" style="background: {theme.accent};" title="Choisir la couleur primaire">
-              <input type="color" value={theme.accent} aria-label="Couleur primaire"
+            <label class="swatch" class:swatch--off={appearance.systemAccent} style="background: {theme.effectiveAccent};" title="Choisir la couleur primaire">
+              <input type="color" value={theme.effectiveAccent} aria-label="Couleur primaire" disabled={appearance.systemAccent}
                 oninput={(e) => theme.setAccent((e.currentTarget as HTMLInputElement).value)} />
             </label>
-            <input class="hex" type="text" maxlength="7" value={theme.accent} aria-label="Code hexadécimal de la couleur primaire"
+            <input class="hex" type="text" maxlength="7" value={theme.effectiveAccent} aria-label="Code hexadécimal de la couleur primaire"
+              disabled={appearance.systemAccent}
               onchange={(e) => theme.setAccent((e.currentTarget as HTMLInputElement).value.trim())} />
           </div>
         </div>
       </div>
+
+      <!-- Accent « couleur de Windows » : désactivé par défaut ; l'accent du thème reste enregistré et revient dès qu'on décoche. -->
+      <label class="sys-accent">
+        <input type="checkbox" checked={appearance.systemAccent}
+          onchange={(e) => appearance.setSystemAccent((e.currentTarget as HTMLInputElement).checked)} />
+        <span>Utiliser la couleur d'accent de Windows</span>
+      </label>
+      {#if appearance.systemAccent}
+        <p class="sys-hint" class:sys-hint--warn={appearance.systemAccentState === "unavailable"} role="status">
+          {#if appearance.systemAccentState === "unavailable"}
+            Couleur de Windows indisponible : l'accent du thème est conservé.
+          {:else}
+            Suit Paramètres Windows › Personnalisation › Couleurs (relue au retour sur la fenêtre). La couleur primaire du thème est conservée mais inactive.
+          {/if}
+        </p>
+      {/if}
 
       {#if !activeTheme}
         <div class="save-row">
@@ -375,6 +392,12 @@
   }
   .hex { width: 84px; text-align: center; }
   .hex:focus, .name-input:focus { border-color: var(--color-accent); }
+  .hex:disabled { opacity: 0.55; }
+  .swatch--off { opacity: 0.55; pointer-events: none; }
+  .sys-accent { display: inline-flex; align-items: center; gap: 8px; width: fit-content; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-text); }
+  .sys-accent input { margin: 0; accent-color: var(--color-accent); }
+  .sys-hint { margin: 0; font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); color: var(--color-subtext); }
+  .sys-hint--warn { color: var(--color-warning); }
   .hex-static { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .save-row { display: flex; gap: 8px; }

@@ -91,6 +91,8 @@ function createTheme() {
   const dark = true;
   let accent          = $state(DEFAULT_ACCENT);
   let backgroundColor = $state(DEFAULT_BG);
+  /** Accent de Windows (option) : prime sur `accent` à l'affichage, sans toucher à l'accent enregistré du thème. */
+  let accentOverride = $state<string | null>(null);
 
   function applyAccent(color: string) {
     const root = document.documentElement.style;
@@ -118,11 +120,17 @@ function createTheme() {
   function setAccent(color: string) {
     if (!isValidHex(color)) return;
     accent = color;
-    applyAccent(color);
+    applyAccent(accentOverride ?? color);
     if (typeof localStorage !== "undefined") localStorage.setItem(ACCENT_STORAGE_KEY, color);
   }
 
   function resetAccent() { setAccent(DEFAULT_ACCENT); }
+
+  /** Pose (ou retire, avec `null`) l'accent système. Non persisté : l'option et la lecture vivent dans `appearance`. */
+  function setAccentOverride(color: string | null) {
+    accentOverride = color && isValidHex(color) ? color : null;
+    applyAccent(accentOverride ?? accent);
+  }
 
   function setBackground(color: string) {
     // Fond clair refusé : l'interface (textes clairs) n'a plus de thème clair.
@@ -159,12 +167,16 @@ function createTheme() {
 
   return {
     get dark()            { return dark; },
+    /** Accent enregistré du thème (sert à reconnaître le thème actif). */
     get accent()          { return accent; },
+    /** Accent réellement affiché : celui de Windows si l'option est active et lisible, sinon `accent`. */
+    get effectiveAccent() { return accentOverride ?? accent; },
     get backgroundColor() { return backgroundColor; },
     defaultAccent: DEFAULT_ACCENT,
     defaultBg:     DEFAULT_BG,
     setAccent,
     resetAccent,
+    setAccentOverride,
     setBackground,
     resetBackground,
     applyCombo,

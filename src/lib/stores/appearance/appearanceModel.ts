@@ -72,6 +72,8 @@ export interface AppearanceSettings {
   codecAlert:     CodecAlertPrefs;
   /** Animations de l'interface : niveau, vitesse globale, une option par famille. */
   motion:         MotionPrefs;
+  /** Accent « couleur de Windows » (désactivé par défaut) : remplace l'accent du thème à l'affichage. */
+  systemAccent:   boolean;
 }
 
 export const FONT_SCALE_FACTOR: Record<FontScale, number> = { small: 0.92, normal: 1, large: 1.1, xlarge: 1.2 };
@@ -108,6 +110,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   hiddenThemes: [],
   codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS },
   motion: { ...DEFAULT_MOTION },
+  systemAccent: false,
 };
 
 const DENSITY_FACTOR: Record<Density, number> = { compact: 0.85, normal: 1, comfortable: 1.15 };
@@ -226,6 +229,7 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     codecAlert: sanitizeCodecAlertPrefs(r.codecAlert),
     // Anciennes configs : la vitesse / le mouvement étaient réglés dans l'ancienne clé `toast` (lue ici, plus jamais écrite).
     motion: sanitizeMotion(r.motion, r.toast),
+    systemAccent: r.systemAccent === true,
   };
 }
 

@@ -184,6 +184,8 @@ fn main() {
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
+            // apparence
+            commands::appearance::get_system_accent,
             // settings
             commands::settings::load_config,
             commands::settings::save_config,

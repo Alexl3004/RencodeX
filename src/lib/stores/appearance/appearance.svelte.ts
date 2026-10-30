@@ -33,6 +33,18 @@ async function applyZoom(percent: number) {
   }
 }
 
+/** Accent de Windows (`#rrggbb`), ou `null` : hors Tauri / hors Windows / lecture impossible. */
+async function readSystemAccent(): Promise<string | null> {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return null;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const hex = await invoke<string | null>("get_system_accent");
+    return hex && isValidHex(hex) ? hex : null;
+  } catch {
+    return null;
+  }
+}
+
 function createAppearance() {
   let s = $state<AppearanceSettings>(sanitizeAppearance(null));
 
@@ -50,6 +62,24 @@ function createAppearance() {
     for (const [k, v] of Object.entries(motionAttrs(m))) root.setAttribute(k, v);
     root.setAttribute("data-motion-os", s.motion.os);
   }
+
+  /** « off » : option coupée · « ok » : accent de Windows appliqué · « unavailable » : option cochée mais accent illisible (accent du thème gardé). */
+  let systemAccentState = $state<"off" | "ok" | "unavailable">("off");
+
+  /** Aligne l'accent affiché sur l'option : lit l'accent de Windows si elle est cochée, retire la surcharge sinon. */
+  async function syncSystemAccent() {
+    if (!s.systemAccent) {
+      systemAccentState = "off";
+      theme.setAccentOverride(null);
+      return;
+    }
+    const hex = await readSystemAccent();
+    if (!s.systemAccent) return; // décochée pendant la lecture
+    theme.setAccentOverride(hex);
+    systemAccentState = hex ? "ok" : "unavailable";
+  }
+
+  let focusHooked = false;
 
   function persist() {
     try { localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify($state.snapshot(s))); }
@@ -71,6 +101,12 @@ function createAppearance() {
     }
     apply();
     void applyZoom(s.uiScale);
+    void syncSystemAccent();
+    // L'accent de Windows se change hors de l'application : on le relit au retour sur la fenêtre.
+    if (!focusHooked && typeof window !== "undefined") {
+      focusHooked = true;
+      window.addEventListener("focus", () => { if (s.systemAccent) void syncSystemAccent(); });
+    }
   }
 
   // ── Thèmes personnalisés ─────────────────────────────────────────────────
@@ -197,6 +233,7 @@ function createAppearance() {
     apply();
     persist();
     void applyZoom(s.uiScale);
+    void syncSystemAccent();
   }
 
   return {
@@ -214,6 +251,9 @@ function createAppearance() {
     get resolvedMotion(): ResolvedMotion { return resolveMotion(s.motion); },
     get sidebarWidth() { return s.sidebarWidth; },
     get showNavDesc() { return s.showNavDesc; },
+    /** Option « Utiliser la couleur d'accent de Windows ». */
+    get systemAccent() { return s.systemAccent; },
+    get systemAccentState() { return systemAccentState; },
     get fontUi() { return s.fontUi; },
     get fontMono() { return s.fontMono; },
     get status() { return s.status; },
@@ -237,6 +277,7 @@ function createAppearance() {
     resetMotion()           { update({ motion: { ...DEFAULT_MOTION } }); },
     setSidebarWidth(v: number) { update({ sidebarWidth: v }); },
     setShowNavDesc(v: boolean) { update({ showNavDesc: v }); },
+    setSystemAccent(v: boolean) { update({ systemAccent: v }); void syncSystemAccent(); },
     setFontUi(v: string)    { update({ fontUi: sanitizeFontName(v) }); },
     setFontMono(v: string)  { update({ fontMono: sanitizeFontName(v) }); },
     setStatus(k: keyof StatusColors, v: string) { update({ status: { ...s.status, [k]: v } }); },
@@ -245,11 +286,13 @@ function createAppearance() {
     reset() {
       update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: s.customThemes, themeOverrides: s.themeOverrides, hiddenThemes: s.hiddenThemes });
       void applyZoom(DEFAULT_APPEARANCE.uiScale);
+      void syncSystemAccent();
     },
     /** Remise à zéro complète : réglages, couleurs d'état, thèmes créés/modifiés/masqués, alertes codec, animations. */
     resetAll() {
       update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_APPEARANCE.codecAlert }, motion: { ...DEFAULT_APPEARANCE.motion } });
       void applyZoom(DEFAULT_APPEARANCE.uiScale);
+      void syncSystemAccent();
     },
     applyTheme, updateTheme, deleteTheme, restoreTheme, restoreBuiltinThemes, duplicateTheme,
     saveCurrentTheme, applyCustomTheme, renameCustomTheme, duplicateCustomTheme, deleteCustomTheme,
