@@ -6,7 +6,8 @@
 // Sauvegardes : « Sauvegarder maintenant » · « Dernière sauvegarde : il y a 3 h » (information, non cliquable) ·
 // séparateur · « Exporter la configuration… » · « Exporter avec les chemins locaux… » · « Importer une configuration… » ·
 // séparateur · « Gérer les sauvegardes… ». Le retour d'une sauvegarde, d'un export ou d'un import passe par le journal.
-// Notifications : 4 cases à cocher + radios « Alerte dans le tableau » + « Notifications… ». Affichage : radios Thème
+// Notifications : 4 sous-menus de 2ᵉ niveau (Application · Windows · Alertes codec : cases à cocher ; Alerte dans le tableau :
+// radios) + « Notifications… ». Affichage : radios Thème
 // (mode courant, plafonnés) et Densité + « Apparence… ». Dans ces deux derniers, un choix ne ferme pas le menu.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -90,23 +91,40 @@ export function buildBackupsMenu(
 
 // ─── Notifications ▸ ─────────────────────────────────────────────────────────
 
-export type NotificationToggleId = "startRecap" | "batchSummary" | "autoOpenInfos" | "hevc" | "av1";
+export type NotificationToggleId =
+  | "startRecap" | "batchSummary" | "autoOpenInfos"
+  | "nativeBatch" | "nativeFile"
+  | "hevc" | "av1";
+
+/** Sous-menus de 2ᵉ niveau (`sub2` de <Menu>) du sous-menu « Notifications ▸ ». */
+export type NotificationGroupId = "notif-app" | "notif-windows" | "notif-codec" | "notif-row";
 
 export interface NotificationsInput {
   startRecapAuto: boolean;
   batchSummaryAuto: boolean;
   autoOpenInfos: boolean;
+  /** Notifications Windows (centre de notifications) : fin de lot / chaque fichier. */
+  nativeBatch: boolean;
+  nativeFile: boolean;
   /** Alertes « source déjà en HEVC / AV1 » (`appearance.codecAlert`). */
   hevc: boolean;
   av1: boolean;
   row: CodecAlertRow;
 }
 
-export interface NotificationsMenuModel {
+export interface NotificationGroup {
+  id: NotificationGroupId;
+  label: string;
+  /** Valeur courante à droite de l'entrée : « 2/3 » réglages actifs. */
+  value: string;
   toggles: { id: NotificationToggleId; label: string; checked: boolean }[];
-  /** En-tête (lecture seule) des radios qui suivent. */
-  rowHeading: string;
-  rowRadios: RadioRow<CodecAlertRow>[];
+}
+
+export interface NotificationsMenuModel {
+  /** Groupes de cases à cocher, chacun dans son sous-menu de 2ᵉ niveau. */
+  groups: NotificationGroup[];
+  /** « Alerte dans le tableau ▸ » : radios exclusifs, valeur = choix courant. */
+  row: { id: "notif-row"; label: string; value: string; radios: RadioRow<CodecAlertRow>[] };
   manageLabel: string;
 }
 
@@ -116,17 +134,34 @@ export const CODEC_ALERT_ROW_CHOICES: readonly { id: CodecAlertRow; label: strin
   { id: "off", label: "Aucune" },
 ];
 
+function group(id: NotificationGroupId, label: string, toggles: NotificationGroup["toggles"]): NotificationGroup {
+  return { id, label, toggles, value: `${toggles.filter((t) => t.checked).length}/${toggles.length}` };
+}
+
 export function buildNotificationsMenu(i: NotificationsInput): NotificationsMenuModel {
+  const rowRadios = buildRadios(CODEC_ALERT_ROW_CHOICES, i.row);
   return {
-    toggles: [
-      { id: "startRecap", label: "Récapitulatif avant l'encodage", checked: i.startRecapAuto },
-      { id: "batchSummary", label: "Synthèse à la fin d'un lot", checked: i.batchSummaryAuto },
-      { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", checked: i.autoOpenInfos },
-      { id: "hevc", label: "Alerter pour les sources HEVC", checked: i.hevc },
-      { id: "av1", label: "Alerter pour les sources AV1", checked: i.av1 },
+    groups: [
+      group("notif-app", "Application", [
+        { id: "startRecap", label: "Récapitulatif avant l'encodage", checked: i.startRecapAuto },
+        { id: "batchSummary", label: "Synthèse à la fin d'un lot", checked: i.batchSummaryAuto },
+        { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", checked: i.autoOpenInfos },
+      ]),
+      group("notif-windows", "Windows", [
+        { id: "nativeBatch", label: "À la fin d'un lot", checked: i.nativeBatch },
+        { id: "nativeFile", label: "Pour chaque fichier", checked: i.nativeFile },
+      ]),
+      group("notif-codec", "Alertes codec", [
+        { id: "hevc", label: "Sources HEVC", checked: i.hevc },
+        { id: "av1", label: "Sources AV1", checked: i.av1 },
+      ]),
     ],
-    rowHeading: "Alerte dans le tableau",
-    rowRadios: buildRadios(CODEC_ALERT_ROW_CHOICES, i.row),
+    row: {
+      id: "notif-row",
+      label: "Alerte dans le tableau",
+      value: rowRadios.find((r) => r.checked)?.label ?? "",
+      radios: rowRadios,
+    },
     manageLabel: "Notifications…",
   };
 }

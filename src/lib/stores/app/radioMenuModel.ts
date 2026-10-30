@@ -17,3 +17,8 @@ export interface RadioRow<T extends string = string> extends RadioChoice<T> {
 export function buildRadios<T extends string>(options: readonly RadioChoice<T>[], current: T): RadioRow<T>[] {
   return options.map((o) => ({ id: o.id, label: o.label, checked: o.id === current }));
 }
+
+/** Libellé du radio coché (valeur affichée à droite d'une entrée de sous-menu), `""` si aucun. */
+export function checkedLabel(rows: readonly RadioRow[]): string {
+  return rows.find((r) => r.checked)?.label ?? "";
+}

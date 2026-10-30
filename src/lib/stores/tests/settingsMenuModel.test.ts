@@ -77,21 +77,31 @@ describe("buildBackupsMenu", () => {
 });
 
 describe("buildNotificationsMenu", () => {
-  const base = { startRecapAuto: true, batchSummaryAuto: true, autoOpenInfos: false, hevc: true, av1: false, row: "badge" as const };
+  const base = {
+    startRecapAuto: true, batchSummaryAuto: true, autoOpenInfos: false,
+    nativeBatch: true, nativeFile: false, hevc: true, av1: false, row: "badge" as const,
+  };
 
-  it("une case par réglage existant, dans l'ordre, avec son état", () => {
+  it("trois groupes (Application, Windows, Alertes codec), une case par réglage existant, dans l'ordre", () => {
     const m = buildNotificationsMenu(base);
-    expect(m.toggles.map((t) => [t.id, t.checked])).toEqual([
-      ["startRecap", true], ["batchSummary", true], ["autoOpenInfos", false], ["hevc", true], ["av1", false],
+    expect(m.groups.map((g) => g.id)).toEqual(["notif-app", "notif-windows", "notif-codec"]);
+    expect(m.groups.flatMap((g) => g.toggles.map((t) => [t.id, t.checked]))).toEqual([
+      ["startRecap", true], ["batchSummary", true], ["autoOpenInfos", false],
+      ["nativeBatch", true], ["nativeFile", false],
+      ["hevc", true], ["av1", false],
     ]);
     expect(m.manageLabel).toBe("Notifications…");
   });
 
-  it("alerte dans le tableau : radios exclusifs", () => {
-    expect(buildNotificationsMenu(base).rowRadios.map((r) => [r.id, r.checked])).toEqual([
-      ["tint", false], ["badge", true], ["off", false],
-    ]);
-    expect(buildNotificationsMenu({ ...base, row: "off" }).rowRadios.filter((r) => r.checked).map((r) => r.label)).toEqual(["Aucune"]);
+  it("valeur d'un groupe : nombre de réglages actifs", () => {
+    expect(buildNotificationsMenu(base).groups.map((g) => g.value)).toEqual(["2/3", "1/2", "1/2"]);
+  });
+
+  it("alerte dans le tableau : radios exclusifs, choix courant en valeur", () => {
+    const m = buildNotificationsMenu(base);
+    expect(m.row.radios.map((r) => [r.id, r.checked])).toEqual([["tint", false], ["badge", true], ["off", false]]);
+    expect(m.row.value).toBe("Badge seul");
+    expect(buildNotificationsMenu({ ...base, row: "off" }).row.radios.filter((r) => r.checked).map((r) => r.label)).toEqual(["Aucune"]);
   });
 });
 
