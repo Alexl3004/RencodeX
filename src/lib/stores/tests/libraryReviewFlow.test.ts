@@ -117,6 +117,20 @@ describe("finishLibraryBatch", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it("« off » après un récap de lancement : pas de second récap si tout s'est bien passé", async () => {
+    const jobs = [job("a", "off")];
+    const ok = summaryOf([res("a", { outcome: "moved", dir: "D:\\B", target: "D:\\B\\a.mkv", message: "m" })]);
+    await finishLibraryBatch(ok, jobs, log, { startRecapShown: true });
+    expect(libraryReviewUi.current).toBeNull();
+  });
+
+  it("« off » après un récap de lancement : un échec reste montré", async () => {
+    const jobs = [job("a", "off")];
+    const ko = summaryOf([res("a", { outcome: "failed", message: "rangement impossible" })]);
+    await finishLibraryBatch(ko, jobs, log, { startRecapShown: true });
+    expect(libraryReviewUi.current?.phase).toBe("recap");
+  });
+
   it("« off » sans aucun tri : pas de fenêtre", async () => {
     await finishLibraryBatch(summaryOf([res("a")]), [job("a", "off")], log);
     expect(libraryReviewUi.current).toBeNull();

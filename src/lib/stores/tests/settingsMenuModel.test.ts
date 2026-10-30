@@ -77,12 +77,12 @@ describe("buildBackupsMenu", () => {
 });
 
 describe("buildNotificationsMenu", () => {
-  const base = { batchSummaryAuto: true, autoOpenInfos: false, hevc: true, av1: false, row: "badge" as const };
+  const base = { startRecapAuto: true, batchSummaryAuto: true, autoOpenInfos: false, hevc: true, av1: false, row: "badge" as const };
 
   it("une case par réglage existant, dans l'ordre, avec son état", () => {
     const m = buildNotificationsMenu(base);
     expect(m.toggles.map((t) => [t.id, t.checked])).toEqual([
-      ["batchSummary", true], ["autoOpenInfos", false], ["hevc", true], ["av1", false],
+      ["startRecap", true], ["batchSummary", true], ["autoOpenInfos", false], ["hevc", true], ["av1", false],
     ]);
     expect(m.manageLabel).toBe("Notifications…");
   });

@@ -786,7 +786,20 @@ pub fn skip_extraction() -> bool {
     crate::state::skip_extraction_process()
 }
 
-/// Ouvre l'Explorateur Windows en sélectionnant le fichier (ou le dossier).
+/// Plus proche dossier existant : `p` s'il en est un, sinon le premier ancêtre qui existe (un chemin qui n'existe pas
+/// encore — destination de bibliothèque d'un fichier pas encore rangé — ouvre ainsi son plus proche parent).
+fn nearest_existing_dir(p: &Path) -> &Path {
+    let mut cur = p;
+    while !cur.is_dir() {
+        match cur.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => cur = parent,
+            _ => return p,
+        }
+    }
+    cur
+}
+
+/// Ouvre l'Explorateur Windows en sélectionnant le fichier, ou en ouvrant le dossier (le plus proche qui existe).
 #[tauri::command]
 pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
@@ -795,8 +808,7 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     if p.is_file() {
         cmd.raw_arg(format!("/select,\"{}\"", path.replace('/', "\\")));
     } else {
-        let dir = if p.is_dir() { p } else { p.parent().unwrap_or(p) };
-        cmd.arg(dir);
+        cmd.arg(nearest_existing_dir(p));
     }
     cmd.spawn().map(|_| ()).map_err(|e| format!("Explorateur : {e}"))
 }
@@ -804,6 +816,14 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dossier_existant_le_plus_proche() {
+        let tmp = std::env::temp_dir();
+        assert_eq!(nearest_existing_dir(&tmp), tmp.as_path());
+        let missing = tmp.join("rencodex_absent_a").join("b").join("c");
+        assert_eq!(nearest_existing_dir(&missing), tmp.as_path());
+    }
 
     #[test]
     fn nom_avec_flags_et_caracteres_interdits() {

@@ -21,7 +21,7 @@
   Logique pure : #lib/inspector/configModel.
 -->
 <script lang="ts">
-  import { Badge, Button, Menu, MenuItem, Note, Segmented } from "#components/base";
+  import { Badge, Button, FolderLink, Menu, MenuItem, Note, Segmented } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -704,7 +704,7 @@
       <Segmented label="Tri en bibliothèque" options={FILE_MODE_OPTIONS} value={libMode} disabled={libLocked} onchange={onLibMode} />
       {#if libMode === "custom"}
         <div class="flex items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
-          <PathField class="min-w-0 flex-1" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} onCommit={onCommitLibDir} />
+          <PathField class="min-w-0 flex-1" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} openOnCtrlClick onCommit={onCommitLibDir} />
           <Button size="sm" variant="secondary" disabled={libLocked} onclick={onPickLibDir}>Choisir…</Button>
         </div>
       {/if}
@@ -721,7 +721,7 @@
         {/if}
       {/if}
       <span class="text-subtext text-meta">{libModeDesc}</span>
-      <span class="min-w-0 break-all text-subtext text-meta" title={libPreviewText}>Destination : {libPreviewText}</span>
+      <FolderLink class="min-w-0 break-all text-subtext text-meta" path={libPreview?.status === "ok" ? (libPreview.dir ?? "") : ""} title={libPreviewText}>Destination : {libPreviewText}</FolderLink>
     </ConfigSection>
 
     <!-- 3. États -->

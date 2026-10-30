@@ -10,6 +10,19 @@
 
 <section class="content-section">
 
+  <SettingGroup title="Récapitulatif avant encodage">
+    <SettingRow
+      title="Afficher le récapitulatif au lancement d'un lot"
+      description="Réunit estimation, contrôles, tri en bibliothèque et sort des sources, fichier par fichier. Désactivé : le lot démarre directement (le tableau de tri « avant le lot » reste proposé si ce mode est choisi, et le sort des sources suit les réglages de Vérification)."
+    >
+      <Switch
+        checked={encoder.startRecapAuto}
+        label="Afficher le récapitulatif au lancement d'un lot"
+        onchange={(v) => encoder.setStartRecapAuto(v)}
+      />
+    </SettingRow>
+  </SettingGroup>
+
   <SettingGroup title="Synthèse de fin de lot">
     <SettingRow
       title="Ouvrir automatiquement la synthèse à la fin d'un lot"

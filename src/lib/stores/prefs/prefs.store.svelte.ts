@@ -167,6 +167,7 @@ function createPrefsStore() {
     get subExtractCustomPath() { return s.subExtractCustomPath; },
     get showExtractButton() { return s.showExtractButton; },
     get batchSummaryAuto() { return s.batchSummaryAuto; },
+    get startRecapAuto() { return s.startRecapAuto; },
     get autoPresetEnabled() { return s.autoPresetEnabled; },
     get autoPresetRules() { return s.autoPresetRules; },
     get contentProfilesEnabled() { return s.contentProfilesEnabled; },

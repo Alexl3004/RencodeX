@@ -52,11 +52,13 @@ export async function reviewBeforeBatch(jobs: EncodeJob[], log: LogFn): Promise<
 /**
  * Fin de lot. Renvoie les résultats de tri modifiés (clé = chemin source) à reporter dans le résumé et la liste :
  * vide quand rien n'a changé (« before », « off »).
+ * `startRecapShown` : le récapitulatif de lancement a eu lieu → le récap de fin (« off ») n'est montré qu'en cas d'échec.
  */
 export async function finishLibraryBatch(
   summary: EncodeSummary,
   jobs: EncodeJob[],
   log: LogFn,
+  opts: { startRecapShown?: boolean } = {},
 ): Promise<Map<string, LibrarySortResult>> {
   const updates = new Map<string, LibrarySortResult>();
   const review = jobs[0]?.library_sort.config.review;
@@ -98,7 +100,10 @@ export async function finishLibraryBatch(
 
   if (review === "off") {
     const rows = recapRows(summary.files);
-    if (rows.length) libraryReviewUi.showRecap(rows);
+    // Le récapitulatif de lancement a déjà présenté les destinations : pas de second récap quand tout s'est bien
+    // passé. Un échec reste montré (en plus de sa ligne de journal).
+    const redundant = opts.startRecapShown && rows.every((r) => r.state !== "failed");
+    if (rows.length && !redundant) libraryReviewUi.showRecap(rows);
   }
   return updates;
 }

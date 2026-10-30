@@ -1,0 +1,337 @@
+// startRecap.ts — récapitulatif UNIQUE affiché avant le lancement d'un lot (logique pure, sans Svelte ni Tauri).
+//
+// Il réunit ce qui était dispersé :
+//   · le tableau « fichier → destination » du tri en bibliothèque (voir libraryReview.ts) ;
+//   · les contrôles avant encodage (disque, collisions, HDR → H.264 : voir preflight.ts) ;
+//   · l'estimation du lot (taille / durée : voir diskSpace.ts) ;
+//   · le choix, FICHIER PAR FICHIER, du sort de la source une fois la sortie vérifiée OK.
+//
+// Choix du sort de la source : il écrase, pour CE lot seulement, le réglage global (Encodage › Vérification) et ne
+// modifie aucun réglage enregistré. La règle de sûreté du backend reste intacte (`services::source_action::plan`) :
+// la source n'est touchée que si la vérification est activée ET que son rapport est OK. Choisir « déplacer » ou
+// « corbeille » pour un fichier dont la vérification est désactivée active donc la vérification pour ce fichier.
+
+import type { EncodeJob, OutputExistsPolicy, SourceAction } from "../types";
+import { SOURCE_ACTIONS } from "../types";
+import { baseName, dirName, excludeUnchecked, type ReviewRow } from "./libraryReview";
+import { includedIndexes } from "./trackEdits";
+
+// ─── Lignes ──────────────────────────────────────────────────────────────────
+
+export interface StartRecapRow {
+  /** Chemin de la SOURCE (clé stable, identique à `EncodeJob.input_path`). */
+  key: string;
+  sourceName: string;
+  outputName: string;
+  /** Dossier où le fichier encodé sera écrit. */
+  outputDir: string;
+  /** Taille de la source (Mo) ; 0 si inconnue. */
+  sizeMb: number;
+  /** Résumé de ce qui sera fait : « HEVC · CRF 19 · MKV », « Vidéo copiée · MKV ». */
+  detail: string;
+  /** Tri en bibliothèque : `null` = le tri ne concerne pas ce fichier. */
+  library: ReviewRow | null;
+  /** Pistes audio / sous-titres conservées par rapport à la source. */
+  tracks: TrackSummary;
+  /** Préréglage du fichier ; `null` = information indisponible. */
+  preset: PresetInfo | null;
+  /** Le tri peut être décoché ici (réglage « valider avant le lot »). Sinon : affichage seul. */
+  libraryEditable: boolean;
+  /** Sort de la source d'après le réglage global (valeur initiale du choix). */
+  sourceAction: SourceAction;
+  /** La vérification est déjà activée pour ce fichier. */
+  verifyEnabled: boolean;
+}
+
+// ─── Pistes conservées ───────────────────────────────────────────────────────
+
+export interface TrackSummary {
+  audioKept: number;
+  audioTotal: number;
+  subKept: number;
+  subTotal: number;
+  /** Sous-titres externes (.srt / .ass) ajoutés à la sortie. */
+  subExternal: number;
+  /** Pistes retirées, une étiquette lisible chacune (« audio · eng · ac3 »). */
+  dropped: string[];
+}
+
+type TrackJob = Pick<EncodeJob, "streams" | "audio_langs" | "sub_langs" | "audio_overrides" | "sub_overrides" | "track_edits" | "audio_order" | "sub_order" | "external_subs">;
+
+/** Ce qui est gardé de la source : même règle que l'inspecteur (`includedIndexes`) — langues cochées, puis cases manuelles. */
+export function summarizeTracks(job: TrackJob): TrackSummary {
+  const streams = job.streams ?? [];
+  const edits = { edits: job.track_edits ?? {}, audio_order: job.audio_order ?? [], sub_order: job.sub_order ?? [] };
+  const audio = includedIndexes(streams, "audio", new Set(job.audio_langs ?? []), job.audio_overrides, edits);
+  const subs = includedIndexes(streams, "subtitle", new Set(job.sub_langs ?? []), job.sub_overrides, edits);
+  const out: TrackSummary = { audioKept: 0, audioTotal: 0, subKept: 0, subTotal: 0, subExternal: job.external_subs?.length ?? 0, dropped: [] };
+  for (const st of streams) {
+    const isAudio = st.codec_type === "audio";
+    if (!isAudio && st.codec_type !== "subtitle") continue;
+    const kept = (isAudio ? audio : subs).has(st.index);
+    if (isAudio) { out.audioTotal++; if (kept) out.audioKept++; } else { out.subTotal++; if (kept) out.subKept++; }
+    if (!kept) {
+      const lang = (isAudio ? job.audio_overrides : job.sub_overrides)?.[st.index] ?? st.language;
+      out.dropped.push([isAudio ? "audio" : "sous-titres", lang || "und", st.codec_name].filter(Boolean).join(" · "));
+    }
+  }
+  return out;
+}
+
+/** « audio 2/3 · sous-titres 1/4 (+1 externe) » ; type absent de la source → omis. */
+export function describeTracks(t: TrackSummary): string {
+  const bits: string[] = [];
+  if (t.audioTotal > 0) bits.push(`audio ${t.audioKept}/${t.audioTotal}`);
+  if (t.subTotal > 0 || t.subExternal > 0) {
+    let b = t.subTotal > 0 ? `sous-titres ${t.subKept}/${t.subTotal}` : "sous-titres";
+    if (t.subExternal > 0) b += ` (+${t.subExternal} ${plural(t.subExternal, "externe")})`;
+    bits.push(b);
+  }
+  return bits.join(" · ") || "aucune piste audio ni sous-titres";
+}
+
+/** Plus aucune piste audio alors que la source en a : presque toujours une erreur de réglage. */
+export function lacksAudio(t: TrackSummary): boolean {
+  return t.audioTotal > 0 && t.audioKept === 0;
+}
+
+/** Des pistes sont retirées ET la source partira (si vérification OK) : la perte serait définitive. */
+export function tracksAtRisk(row: Pick<StartRecapRow, "key" | "sourceAction" | "tracks">, choices: SourceChoices): boolean {
+  return row.tracks.dropped.length > 0 && chosenAction(row, choices) !== "keep";
+}
+
+// ─── Préréglage ──────────────────────────────────────────────────────────────
+
+export interface PresetInfo {
+  /** Nom du préréglage, ou « Réglages globaux ». */
+  label: string;
+  /** Attribué par les règles automatiques, choisi à la main, ou aucun. */
+  origin: "auto" | "manual" | "global";
+  /** Préréglage que les règles automatiques donneraient aujourd'hui (`null` = aucun / règles désactivées). */
+  expectedLabel: string | null;
+  /** Les règles automatiques donneraient un autre préréglage que celui appliqué. */
+  mismatch: boolean;
+}
+
+/**
+ * Préréglage d'un fichier. `expectedId` = ce que l'attribution automatique donnerait maintenant (`null` si elle est
+ * désactivée ou sans règle applicable) ; l'écart est signalé, jamais corrigé ici.
+ */
+export function describePreset(
+  file: { preset_id?: string | null; preset_auto?: boolean },
+  expectedId: string | null,
+  labelOf: (id: string) => string | undefined,
+): PresetInfo {
+  const id = file.preset_id ?? null;
+  const expected = expectedId ?? null;
+  return {
+    label: id ? (labelOf(id) ?? "préréglage supprimé") : "Réglages globaux",
+    origin: id ? (file.preset_auto ? "auto" : "manual") : "global",
+    expectedLabel: expected ? (labelOf(expected) ?? null) : null,
+    mismatch: expected !== null && expected !== id,
+  };
+}
+
+const CODEC_LABEL: Record<string, string> = { hevc: "HEVC", h264: "H.264", av1: "AV1" };
+
+/** « HEVC · CRF 19 · MKV » ; en copie vidéo : « Vidéo copiée · MKV ». */
+export function describeJob(j: Pick<EncodeJob, "video_mode" | "video_codec" | "crf" | "container">): string {
+  const container = (j.container || "mkv").toUpperCase();
+  if (j.video_mode === "copy") return `Vidéo copiée · ${container}`;
+  const codec = CODEC_LABEL[(j.video_codec ?? "").toLowerCase()] ?? (j.video_codec || "").toUpperCase();
+  return [codec, `CRF ${j.crf}`, container].filter(Boolean).join(" · ");
+}
+
+export function sanitizeJobSourceAction(v: unknown): SourceAction {
+  return (SOURCE_ACTIONS as readonly unknown[]).includes(v) ? (v as SourceAction) : "keep";
+}
+
+/**
+ * Lignes du récap. `library` : lignes du tri déjà calculées (clé = chemin source) ; `sizes` : taille des sources (Mo) ;
+ * `editableLibrary` : clés dont la case « ranger » peut être décochée (jobs en réglage « avant le lot »).
+ */
+export function buildStartRows(
+  jobs: readonly EncodeJob[],
+  library: ReadonlyMap<string, ReviewRow>,
+  sizes: ReadonlyMap<string, number>,
+  editableLibrary: ReadonlySet<string>,
+  presets: ReadonlyMap<string, PresetInfo> = new Map(),
+): StartRecapRow[] {
+  return jobs.map((j) => ({
+    key: j.input_path,
+    sourceName: baseName(j.input_path),
+    outputName: baseName(j.output_path),
+    outputDir: dirName(j.output_path),
+    sizeMb: sizes.get(j.input_path) ?? 0,
+    detail: describeJob(j),
+    tracks: summarizeTracks(j),
+    preset: presets.get(j.input_path) ?? null,
+    library: library.get(j.input_path) ?? null,
+    libraryEditable: editableLibrary.has(j.input_path),
+    sourceAction: sanitizeJobSourceAction(j.source_action),
+    verifyEnabled: !!j.verify_enabled,
+  }));
+}
+
+// ─── Réglages du lot (puces d'en-tête) ───────────────────────────────────────
+
+export interface BatchOption {
+  id: "verify" | "quality" | "sizeGuard" | "exists" | "sourceDir";
+  label: string;
+  value: string;
+  /** `warn` : réglage qui mérite un coup d'œil (écrasement, suppression de la sortie…). */
+  tone?: "warn";
+}
+
+/** Valeur commune à tous les jobs, ou « variable » si elle diffère d'un fichier à l'autre. */
+function uniform<T>(jobs: readonly EncodeJob[], pick: (j: EncodeJob) => T, label: (v: T) => string): string {
+  if (jobs.length === 0) return "—";
+  const first = pick(jobs[0]);
+  return jobs.every((j) => pick(j) === first) ? label(first) : "variable";
+}
+
+const EXISTS_LABEL: Record<OutputExistsPolicy, string> = {
+  skip: "Ignorer le fichier",
+  overwrite: "Écraser la sortie",
+  number: "Numéroter la sortie",
+};
+const SIZE_GUARD_LABEL: Record<string, string> = {
+  off: "Désactivé",
+  warn: "Avertir",
+  discard: "Supprimer la sortie",
+};
+const QUALITY_LABEL: Record<string, string> = { none: "Aucun", vmaf: "VMAF", ssim: "SSIM" };
+
+/** Réglages qui s'appliqueront au lot, lus dans les jobs (donc fidèles à ce qui partira vraiment). */
+export function describeBatchOptions(jobs: readonly EncodeJob[], policy: OutputExistsPolicy): BatchOption[] {
+  const verify = uniform(jobs, (j) => !!j.verify_enabled, (v) => (v ? "Activée" : "Désactivée"));
+  const quality = uniform(jobs, (j) => j.quality_metric ?? "none", (v) => QUALITY_LABEL[v] ?? v);
+  const guard = uniform(jobs, (j) => j.size_guard_mode ?? "off", (v) => SIZE_GUARD_LABEL[v] ?? v);
+  return [
+    { id: "verify", label: "Vérification", value: verify },
+    { id: "quality", label: "Score qualité", value: quality },
+    { id: "sizeGuard", label: "Garde-fou taille", value: guard, tone: guard === "Supprimer la sortie" ? "warn" : undefined },
+    { id: "exists", label: "Si la sortie existe", value: EXISTS_LABEL[policy] ?? policy, tone: policy === "overwrite" ? "warn" : undefined },
+  ];
+}
+
+// ─── Choix du sort de la source ──────────────────────────────────────────────
+
+export type SourceChoices = ReadonlyMap<string, SourceAction>;
+
+/** Sort effectif d'un fichier : le choix fait dans le récap, sinon le réglage global. */
+export function chosenAction(row: Pick<StartRecapRow, "key" | "sourceAction">, choices: SourceChoices): SourceAction {
+  return choices.get(row.key) ?? row.sourceAction;
+}
+
+/**
+ * Ce choix active-t-il la vérification pour un fichier qui n'en avait pas ? Seul un choix FAIT dans le récap
+ * (même identique au réglage global) l'active : un fichier laissé tel quel garde le comportement des réglages.
+ */
+export function forcesVerification(row: Pick<StartRecapRow, "key" | "sourceAction" | "verifyEnabled">, choices: SourceChoices): boolean {
+  return choices.has(row.key) && !row.verifyEnabled && chosenAction(row, choices) !== "keep";
+}
+
+/**
+ * Le réglage global demande de déplacer / mettre à la corbeille, mais la vérification est désactivée et le choix n'a
+ * pas été touché : le backend ne fera rien (la source n'est jamais touchée sur un fichier non contrôlé).
+ */
+export function isInert(row: Pick<StartRecapRow, "key" | "sourceAction" | "verifyEnabled">, choices: SourceChoices): boolean {
+  return !row.verifyEnabled && chosenAction(row, choices) !== "keep" && !forcesVerification(row, choices);
+}
+
+export interface SourceCounts { keep: number; move: number; trash: number; forcedVerify: number; inert: number }
+
+export function sourceCounts(rows: readonly StartRecapRow[], choices: SourceChoices): SourceCounts {
+  const out: SourceCounts = { keep: 0, move: 0, trash: 0, forcedVerify: 0, inert: 0 };
+  for (const r of rows) {
+    out[chosenAction(r, choices)]++;
+    if (forcesVerification(r, choices)) out.forcedVerify++;
+    if (isInert(r, choices)) out.inert++;
+  }
+  return out;
+}
+
+/** Même sort pour tous les fichiers. */
+export function allSame(rows: readonly StartRecapRow[], action: SourceAction): Map<string, SourceAction> {
+  return new Map(rows.map((r) => [r.key, action]));
+}
+
+// ─── Décision finale ─────────────────────────────────────────────────────────
+
+export interface StartDecision {
+  /** Clés (source) dont le rangement en bibliothèque est conservé. */
+  libraryKept: ReadonlySet<string>;
+  /** Sort de la source choisi pour chaque fichier. */
+  sources: SourceChoices;
+  /** Ordre de la file (clés source) ; absent = ordre actuel. */
+  order?: readonly string[];
+  /** Fichiers retirés de CE lot (ils restent dans la liste, non encodés). */
+  excluded?: ReadonlySet<string>;
+}
+
+export interface AppliedDecision {
+  /** Fichiers exclus du tri en bibliothèque pour ce lot. */
+  libraryExcluded: number;
+  /** Fichiers dont le sort de la source diffère du réglage global. */
+  sourceOverridden: number;
+  /** Fichiers dont la vérification a été activée pour que la source puisse partir. */
+  verifyForced: number;
+  /** Fichiers retirés du lot. */
+  batchExcluded: number;
+  /** L'ordre de la file a changé. */
+  reordered: boolean;
+}
+
+/**
+ * Applique la décision aux jobs (mutation, comme `excludeUnchecked`) ; aucun réglage enregistré n'est touché.
+ * Un sort choisi ici qui fait partir la source (déplacée / corbeille) active la vérification du fichier : sans
+ * elle, le backend ne ferait rien.
+ */
+export function applyStartDecision(jobs: EncodeJob[], rows: readonly StartRecapRow[], d: StartDecision): AppliedDecision {
+  const excluded = d.excluded ?? new Set<string>();
+  // Un fichier retiré du lot ne reçoit aucun changement (tri, source, vérification) : il n'est pas encodé.
+  const live = rows.filter((r) => !excluded.has(r.key));
+
+  const libRows = live.flatMap((r) => (r.library && r.libraryEditable ? [r.library] : []));
+  const libraryExcluded = excludeUnchecked(jobs, libRows, d.libraryKept);
+
+  const byKey = new Map(jobs.map((j) => [j.input_path, j]));
+  let sourceOverridden = 0;
+  let verifyForced = 0;
+  for (const r of live) {
+    const job = byKey.get(r.key);
+    const choice = d.sources.get(r.key);
+    if (!job || !choice) continue;
+    if (choice !== r.sourceAction) {
+      job.source_action = choice;
+      sourceOverridden++;
+    }
+    if (forcesVerification(r, d.sources)) {
+      job.verify_enabled = true;
+      verifyForced++;
+    }
+  }
+
+  // File : ordre choisi (tri stable, clés inconnues en fin), puis retrait des fichiers exclus — en place.
+  const before = jobs.map((j) => j.input_path);
+  const pos = new Map((d.order ?? before).map((k, i) => [k, i]));
+  const rank = (j: EncodeJob) => pos.get(j.input_path) ?? Number.MAX_SAFE_INTEGER;
+  const ordered = [...jobs].sort((a, b) => rank(a) - rank(b)).filter((j) => !excluded.has(j.input_path));
+  const batchExcluded = jobs.length - ordered.length;
+  const keptBefore = before.filter((k) => !excluded.has(k));
+  const reordered = ordered.some((j, i) => j.input_path !== keptBefore[i]);
+  jobs.splice(0, jobs.length, ...ordered);
+
+  return { libraryExcluded, sourceOverridden, verifyForced, batchExcluded, reordered };
+}
+
+// ─── Totaux d'en-tête ────────────────────────────────────────────────────────
+
+export function totalSourceMb(rows: readonly StartRecapRow[]): number {
+  return rows.reduce((s, r) => s + r.sizeMb, 0);
+}
+
+export function plural(n: number, one: string, many = one + "s"): string {
+  return n > 1 ? many : one;
+}

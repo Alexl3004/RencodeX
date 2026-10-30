@@ -15,7 +15,10 @@ import { preflightDiskSpace } from "./diskSpace";
 import { sessionVideoCodec } from "./sessionCodec";
 import { sourceActionFeedback } from "./sourceAction";
 import { librarySortFeedback } from "./librarySort";
-import { reviewBeforeBatch, finishLibraryBatch } from "./libraryReviewFlow";
+import { finishLibraryBatch, reviewBeforeBatch } from "./libraryReviewFlow";
+import { confirmBatchStart } from "./startRecapFlow";
+import { describePreset } from "./startRecap";
+import { detectProfileKey } from "./contentProfiles";
 import { patchSummary, patchResult } from "./libraryReview";
 import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
@@ -317,7 +320,7 @@ function createEncodingStore() {
     manuallyCancelled = false;
 
     const readyFiles  = files.filter((f) => f.status === "ready");
-    const targetFiles =
+    let targetFiles =
       filesStore.encodeSelectionMode && filesStore.selectedForEncoding.size > 0
         ? readyFiles.filter((f) => filesStore.selectedForEncoding.has(f.path))
         : readyFiles;
@@ -349,9 +352,30 @@ function createEncodingStore() {
       return false;
     }
 
-    // Tri en bibliothèque, validation « avant le lot » : tableau fichier → destination ; annuler = le lot ne démarre pas.
-    // Avant tout changement de statut (même principe que le préflight disque).
-    if (!(await reviewBeforeBatch(jobs, log))) {
+    // Récapitulatif de lancement (tri en bibliothèque, contrôles, estimation, sort des sources) : annuler = le lot ne
+    // démarre pas. Avant tout changement de statut (même principe que le préflight disque). Ses choix ne valent que
+    // pour ce lot : ils sont appliqués aux jobs, jamais aux réglages enregistrés.
+    // Réglage désactivé : on retrouve le comportement d'origine (seul le tableau de tri « avant le lot » peut s'ouvrir).
+    const startRecapShown = prefs.startRecapAuto;
+    if (startRecapShown) {
+      const sizes = new Map(targetFiles.map((f) => [f.path, f.size_mb] as const));
+      // Préréglage de chaque fichier + celui que l'attribution automatique donnerait aujourd'hui (écart signalé).
+      const labelOf = (id: string) => prefs.allEncodePresets().find((p) => p.id === id)?.label;
+      const presets = new Map(targetFiles.map((f) => [
+        f.path,
+        describePreset(f, f.streams?.length ? prefs.autoPresetFor(f.streams, detectProfileKey(f)) : null, labelOf),
+      ] as const));
+      if (!(await confirmBatchStart(jobs, { sizes, presets, policy: opts?.onExists ?? prefs.onOutputExists }, log))) {
+        encoding = false;
+        return false;
+      }
+      // Le récap a pu réordonner la file ou retirer des fichiers (en place dans `jobs`) : tout ce qui suit suit `jobs`.
+      const byPath = new Map(targetFiles.map((f) => [f.path, f] as const));
+      targetFiles = jobs.flatMap((j) => byPath.get(j.input_path) ?? []);
+      jobIdToPath = new Map(jobs.map((j) => [j.job_id, j.input_path] as const));
+      pathToJobId = new Map(jobs.map((j) => [j.input_path, j.job_id] as const));
+      copyJobIds  = new Set(jobs.filter((j) => j.video_mode === "copy").map((j) => j.job_id));
+    } else if (!(await reviewBeforeBatch(jobs, log))) {
       encoding = false;
       return false;
     }
@@ -389,7 +413,7 @@ function createEncodingStore() {
       // Tri en bibliothèque, fin de lot : validation « avant de déplacer » (puis déplacement) ou récapitulatif.
       // Jamais bloquant pour la suite : une erreur ici est journalisée, le lot reste terminé.
       try {
-        const updates = await finishLibraryBatch(summary, jobs, log);
+        const updates = await finishLibraryBatch(summary, jobs, log, { startRecapShown });
         if (updates.size > 0) {
           summary = patchSummary(summary, updates);
           filesStore.files = filesStore.files.map((f) => (f.result ? { ...f, result: patchResult(f.result as never, updates) as never } : f));

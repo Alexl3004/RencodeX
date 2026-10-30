@@ -97,6 +97,7 @@ export type LoadedPrefs = {
   sub_extract_custom_path?: string;
   show_extract_button?: boolean;
   batch_summary_auto?: boolean;
+  start_recap_auto?: boolean;
   auto_preset_enabled?: boolean;
   auto_preset_rules?: unknown;
   content_profiles_enabled?: boolean;
@@ -193,6 +194,7 @@ export function snapshotPrefs(s: PrefsState) {
     sub_extract_custom_path: s.subExtractCustomPath,
     show_extract_button:     s.showExtractButton,
     batch_summary_auto:      s.batchSummaryAuto,
+    start_recap_auto:        s.startRecapAuto,
     auto_preset_enabled:     s.autoPresetEnabled,
     auto_preset_rules:       s.autoPresetRules.map((r) => ({ ...r })),
     content_profiles_enabled: s.contentProfilesEnabled,
@@ -361,6 +363,8 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.showExtractButton = p.show_extract_button;
   if (typeof p.batch_summary_auto === "boolean")
     s.batchSummaryAuto = p.batch_summary_auto;
+  if (typeof p.start_recap_auto === "boolean")
+    s.startRecapAuto = p.start_recap_auto;
   if (typeof p.auto_preset_enabled === "boolean")
     s.autoPresetEnabled = p.auto_preset_enabled;
   {

@@ -90,9 +90,10 @@ export function buildBackupsMenu(
 
 // ─── Notifications ▸ ─────────────────────────────────────────────────────────
 
-export type NotificationToggleId = "batchSummary" | "autoOpenInfos" | "hevc" | "av1";
+export type NotificationToggleId = "startRecap" | "batchSummary" | "autoOpenInfos" | "hevc" | "av1";
 
 export interface NotificationsInput {
+  startRecapAuto: boolean;
   batchSummaryAuto: boolean;
   autoOpenInfos: boolean;
   /** Alertes « source déjà en HEVC / AV1 » (`appearance.codecAlert`). */
@@ -118,6 +119,7 @@ export const CODEC_ALERT_ROW_CHOICES: readonly { id: CodecAlertRow; label: strin
 export function buildNotificationsMenu(i: NotificationsInput): NotificationsMenuModel {
   return {
     toggles: [
+      { id: "startRecap", label: "Récapitulatif avant l'encodage", checked: i.startRecapAuto },
       { id: "batchSummary", label: "Synthèse à la fin d'un lot", checked: i.batchSummaryAuto },
       { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", checked: i.autoOpenInfos },
       { id: "hevc", label: "Alerter pour les sources HEVC", checked: i.hevc },

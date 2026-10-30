@@ -100,6 +100,7 @@
   // Paramètres › Notifications ▸ : bascules directes des réglages existants (le menu reste ouvert pour en cocher plusieurs).
   const notificationsMenu = $derived(
     buildNotificationsMenu({
+      startRecapAuto: encoder.startRecapAuto,
       batchSummaryAuto: encoder.batchSummaryAuto,
       autoOpenInfos: inspector.autoOpenInfos,
       hevc: appearance.codecAlert.hevc,
@@ -109,7 +110,8 @@
   );
 
   function toggleNotification(id: NotificationToggleId, next: boolean) {
-    if (id === "batchSummary") encoder.setBatchSummaryAuto(next);
+    if (id === "startRecap") encoder.setStartRecapAuto(next);
+    else if (id === "batchSummary") encoder.setBatchSummaryAuto(next);
     else if (id === "autoOpenInfos") inspector.setAutoOpenInfos(next);
     else appearance.setCodecAlert({ [id]: next });
   }

@@ -9,6 +9,7 @@ export { default as Segmented } from "./Segmented.svelte";
 export { default as Switch } from "./Switch.svelte";
 export { default as SettingPage } from "./SettingPage.svelte";
 export { default as Note } from "./Note.svelte";
+export { default as FolderLink } from "./FolderLink.svelte";
 export { default as Modal } from "./Modal.svelte";
 export { default as Menu } from "./Menu.svelte";
 export { default as MenuItem } from "./MenuItem.svelte";

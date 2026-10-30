@@ -1135,6 +1135,9 @@ pub struct EncodingPrefs {
     /// Ouvre seule la synthèse de fin de lot (lots de plusieurs fichiers).
     #[serde(default = "default_batch_summary_auto")]
     pub batch_summary_auto: bool,
+    /// Affiche le récapitulatif avant encodage à chaque lancement de lot.
+    #[serde(default = "default_start_recap_auto")]
+    pub start_recap_auto: bool,
     #[serde(default)]
     pub disabled_tags: Vec<String>,
     #[serde(default = "default_resolution_case")]
@@ -1249,6 +1252,7 @@ fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
 fn default_show_extract_button() -> bool { true }
 fn default_batch_summary_auto() -> bool { true }
+fn default_start_recap_auto() -> bool { true }
 fn default_on_output_exists() -> String { "skip".to_string() }
 fn default_auto_preset_enabled() -> bool { true }
 fn default_resolution_case()   -> String { "upper".to_string() }
@@ -1307,6 +1311,7 @@ impl Default for EncodingPrefs {
             sub_extract_custom_path: String::new(),
             show_extract_button: default_show_extract_button(),
             batch_summary_auto: default_batch_summary_auto(),
+            start_recap_auto: default_start_recap_auto(),
             disabled_tags: Vec::new(),
             resolution_case: default_resolution_case(),
             title_case: default_title_case(),

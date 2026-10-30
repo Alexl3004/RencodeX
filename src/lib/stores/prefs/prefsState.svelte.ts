@@ -127,6 +127,7 @@ export interface PrefsState {
   subExtractCustomPath: string;
   showExtractButton: boolean;
   batchSummaryAuto: boolean;
+  startRecapAuto: boolean;
 
   // Attribution automatique des préréglages
   autoPresetEnabled: boolean;
@@ -228,6 +229,8 @@ export function createPrefsState(): PrefsState {
     showExtractButton: true,
     // Synthèse de fin de lot : s'ouvre seule (lots de plusieurs fichiers) ou à la demande.
     batchSummaryAuto: true,
+    // Récapitulatif avant encodage : s'ouvre à chaque lancement de lot (sinon : ancien tableau de tri « avant le lot »).
+    startRecapAuto: true,
 
     autoPresetEnabled: true,
     autoPresetRules: defaultAutoRules(),

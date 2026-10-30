@@ -128,7 +128,7 @@ Utile surtout en configurant les modèles : voyez où chaque fichier irait avant
 
 | Mode | Quand | Ce qui se passe |
 |---|---|---|
-| **Avant le lot** (défaut) | Au clic sur « Encoder », avant l'encodage | Un tableau liste chaque fichier et son dossier de destination. Une case décochée laisse ce fichier dans le dossier de sortie, **pour ce lot seulement** (le réglage du fichier n'est pas modifié). « Annuler le lot » ne lance rien. |
+| **Avant le lot** (défaut) | Au clic sur « Encoder », avant l'encodage | Le tableau liste chaque fichier et son dossier de destination ; il fait partie du **récapitulatif avant encodage** (voir [vérification](verification.md#récapitulatif-avant-encodage)), qui réunit aussi les contrôles, l'estimation du lot et le sort des sources. Une case décochée laisse ce fichier dans le dossier de sortie, **pour ce lot seulement** (le réglage du fichier n'est pas modifié). « Annuler le lot » ne lance rien. |
 | **Avant de déplacer** | En fin de lot | Tout est encodé d'abord, rien ne bouge. Le tableau s'ouvre ; « Ranger la sélection » déplace les lignes cochées, les autres restent dans le dossier de sortie. |
 | **Désactivée** | En fin de lot | Aucune question : les fichiers sont rangés comme prévu et un **récapitulatif** (rangés, laissés en place, en échec) s'ouvre dans la même fenêtre, en lecture seule. |
 
@@ -163,3 +163,5 @@ Précisions :
 - Un échec de déplacement n'invalide jamais l'encodage : la sortie reste où elle a été écrite.
 - Un fichier annulé ou ignoré pendant les contrôles n'est pas trié.
 - Entre deux disques, le déplacement est une copie suivie d'une suppression ; en cas d'échec, l'original est conservé.
+
+> **Ctrl+clic** sur le dossier de bibliothèque d'un fichier (Inspecteur › Avancé › Configuration, champ du dossier et ligne « Destination ») ouvre ce dossier dans l'Explorateur.
