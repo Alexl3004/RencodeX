@@ -1,11 +1,9 @@
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import { Check, X, Send, ToggleLeft, ToggleRight, ChevronDown, Settings2, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
-  // Spinner : paquet npm `ldrs` (fonctionne hors ligne, contrairement au CDN jsdelivr).
-  import { dotWave } from "ldrs";
   import NotifRow from "./NotifRow.svelte";
 
-  dotWave.register();
 
   type FieldDef = { id: string; label: string; default?: boolean };
 
@@ -287,7 +285,7 @@
       class:btn-err={testResult === "error"}
     >
       {#if testing}
-        <l-dot-wave size="18" speed="1.1" color="currentColor"></l-dot-wave>
+        <Loader variant="dots" size={18} speed={1.1} color="currentColor" />
         <span>ENVOI EN COURS</span>
       {:else if testResult === "ok"}
         <Check class="w-3.5 h-3.5" /><span>TEST ENVOYÉ</span>

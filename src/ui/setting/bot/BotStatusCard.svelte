@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import { Wifi, WifiOff, Bot, Clock, RefreshCw, Square, Play, AlertTriangle, Copy } from "@lucide/svelte";
   import { statusLabel, statusColor, canStartBot, formatAgo } from "./botModel";
   import type { BotConnection } from "./botConnection.svelte";
@@ -17,7 +18,7 @@
     {#if status === "connected"}
       <Wifi class="w-5 h-5" />
     {:else if status === "connecting"}
-      <l-dot-pulse size="28" speed="1.3" color="var(--color-accent)"></l-dot-pulse>
+      <Loader variant="dots" size={28} speed={1.3} color="var(--color-accent)" />
     {:else if status === "error"}
       <AlertTriangle class="w-5 h-5" />
     {:else}
@@ -77,7 +78,7 @@
       >
         <Square class="w-3.5 h-3.5" />
         {#if conn.stopping}
-          <l-ring size="10" stroke="1.5" color="currentColor"></l-ring>
+          <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
           Arrêter
         {/if}
@@ -91,7 +92,7 @@
       >
         <RefreshCw class="w-3.5 h-3.5 {conn.restarting ? 'animate-spin' : ''}" />
         {#if conn.restarting}
-          <l-ring size="10" stroke="1.5" color="currentColor"></l-ring>
+          <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
           Redémarrer
         {/if}
@@ -106,7 +107,7 @@
       >
         <Play class="w-3.5 h-3.5 {conn.starting ? 'animate-pulse' : ''}" />
         {#if conn.starting}
-          <l-ring size="10" stroke="1.5" color="currentColor"></l-ring>
+          <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
           Démarrer
         {/if}

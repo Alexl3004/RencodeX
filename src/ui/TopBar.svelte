@@ -190,48 +190,32 @@
     align-items: center;
     justify-content: flex-end;
   }
+  /* Même recette que .status-chip (app.css) : police de l'interface, fond teinté, pas de bordure.
+     Un état se lit pareil dans la barre du haut, le tableau et le bandeau de progression. */
   .status-zone :global(.status-pill) {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 10px;
+    box-sizing: border-box;
+    height: 24px;
+    padding: 0 11px;
     border-radius: var(--radius-full);
-    border: 1px solid transparent;
-    font-family: var(--font-mono), monospace;
+    border: 0;
+    font-family: inherit;
     font-size: var(--fs-xs);
     font-weight: 500;
-    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
     line-height: 1;
-  }
-  .status-zone :global(.status-pill--encoding) {
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
-    color: var(--color-accent);
-  }
-  .status-zone :global(.status-pill--done) {
-    background: color-mix(in srgb, var(--color-success) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-success) 28%, var(--color-border));
-    color: var(--color-success);
-  }
-  .status-zone :global(.status-pill--ready) {
-    background: var(--color-surface);
-    border-color: var(--color-border);
     color: var(--color-subtext);
+    background: var(--tint-neutral);
   }
-  .status-zone :global(.status-pill--paused) {
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-warning) 30%, var(--color-border));
-    color: var(--color-warning);
-  }
-  .status-zone :global(.status-pill--error) {
-    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-danger) 28%, var(--color-border));
-    color: var(--color-danger);
-  }
-  .status-zone :global(.status-pill--idle) {
-    color: var(--color-subtext2);
-  }
+  .status-zone :global(.status-pill--encoding) { background: var(--tint-accent);  color: var(--color-accent); }
+  .status-zone :global(.status-pill--done)     { background: var(--tint-success); color: var(--color-success); }
+  .status-zone :global(.status-pill--ready)    { background: var(--tint-neutral); color: var(--color-subtext); }
+  .status-zone :global(.status-pill--paused)   { background: var(--tint-warning); color: var(--color-warning); }
+  .status-zone :global(.status-pill--error)    { background: var(--tint-danger);  color: var(--color-danger); }
+  .status-zone :global(.status-pill--idle)     { background: transparent; color: var(--color-subtext2); }
   /* Déclencheur du popover : un bouton qui ressemble à la pastille. */
   /* Même rendu que le badge statique : on neutralise seulement les styles par défaut d'un <button>. */
   .status-zone :global(.status-pill--btn) { appearance: none; margin: 0; text-transform: none; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import ShortcutKbd from "#components/ShortcutKbd.svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -24,8 +25,6 @@
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
     FileDown, FolderSearch, RefreshCw,
   } from "@lucide/svelte";
-  import { ring2 } from "ldrs";
-  ring2.register();
 
   import "./fileContext/fileContextMenu.css";
   import { extractSE } from "./fileContext/contextHelpers";
@@ -335,7 +334,7 @@
     {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
       <MenuItem onclick={extractSubs}>
         {#if encoder.extractingSubs}
-          <l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2>
+          <Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} />
         {:else}
           <FileDown class="w-3.5 h-3.5 shrink-0" />
         {/if}

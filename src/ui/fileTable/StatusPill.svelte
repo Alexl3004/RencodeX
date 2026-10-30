@@ -5,12 +5,10 @@
   En cours = spinner, en pause = glyphe Pause. Nom conservé pour ne pas toucher les appelants.
 -->
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import type { Snippet } from "svelte";
   import type { Tone } from "#lib/fileTable/statusView";
   import { Pause, CircleCheck, CircleX, TriangleAlert, Circle } from "@lucide/svelte";
-  import { lineSpinner, ring2 } from "ldrs";
-  lineSpinner.register();
-  ring2.register();
 
   type Props = {
     tone: Tone;
@@ -37,9 +35,9 @@
   {#if paused}
     <Pause class="status-glyph w-3 h-3 shrink-0" aria-hidden="true" />
   {:else if spinner === "line"}
-    <l-line-spinner size="12" stroke="2" speed={spinnerSpeed} color="var(--color-accent)"></l-line-spinner>
+    <Loader size={12} stroke={2} speed={spinnerSpeed} color="var(--color-accent)" />
   {:else if spinner === "ring"}
-    <l-ring-2 size="12" stroke="2" speed={spinnerSpeed} color="var(--color-accent)"></l-ring-2>
+    <Loader size={12} stroke={2} speed={spinnerSpeed} color="var(--color-accent)" />
   {:else if glyph && tone !== "accent"}
     <Glyph class="status-glyph w-3 h-3 shrink-0" aria-hidden="true" />
   {/if}

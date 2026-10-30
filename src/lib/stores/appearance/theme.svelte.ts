@@ -7,7 +7,7 @@ const DEFAULT_BG     = "#1f1f1f";
 // Anciennes valeurs par défaut (violet). Si elles sont encore enregistrées, on
 // considère que l'utilisateur n'a rien personnalisé et on applique le nouveau
 // thème. Les couleurs choisies volontairement sont conservées.
-const LEGACY_DEFAULT_ACCENTS = ["#cccccc", "#7c6af7", "#5b4bd6", "#6b93b8", "#c5c8cd", "#3f6a94", "#3a7cb5", "#b8adad", "#4cc2ff"];
+const LEGACY_DEFAULT_ACCENTS = ["#6fa8f0", "#cccccc", "#7c6af7", "#5b4bd6", "#6b93b8", "#c5c8cd", "#3f6a94", "#3a7cb5", "#b8adad", "#4cc2ff"];
 const LEGACY_DEFAULT_BGS     = ["#14151b", "#f4f5f9", "#1c1d1f", "#f3f4f6", "#303030", "#212121", "#1c1f24"];
 
 const ACCENT_STORAGE_KEY = "accentColor";

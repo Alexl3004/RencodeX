@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import { Badge } from "#components/base";
   import Num from "#components/Num.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -32,8 +33,6 @@
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
   import { AlertTriangle, CircleCheck, CircleX, ShieldX, SlidersHorizontal, Gauge, Languages } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
-  import { dotPulse } from "ldrs";
-  dotPulse.register();
 
   type Props = {
     file: AppFile;
@@ -408,7 +407,7 @@
     {:else if id === "audio"}
       <td class="cell cell-{COLUMN_ALIGN[id]}">
         {#if file.status === "analysing"}
-          <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
+          <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
         {:else}
           {@render langCell(audioBadge)}
         {/if}
@@ -417,7 +416,7 @@
     {:else if id === "subs"}
       <td class="cell cell-{COLUMN_ALIGN[id]}">
         {#if file.status === "analysing"}
-          <l-dot-pulse size="24" speed="1.2" color="var(--color-accent)"></l-dot-pulse>
+          <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
         {:else}
           {@render langCell(subBadge)}
         {/if}
@@ -470,7 +469,7 @@
   .td-meta { color: var(--color-subtext); }
   /* Taille d'un fichier terminé : sortie en évidence, source barrée dessous. */
   .size-stack { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
-  .size-to { color: var(--color-success); font-weight: 500; }
+  .size-to { color: var(--color-success); font-weight: 600; font-size: var(--fs-md); }
   .size-from { font-size: var(--fs-xs); color: var(--color-subtext2); text-decoration: line-through; }
 
   /* Nom sur deux niveaux : titre, puis métadonnées discrètes. */
@@ -514,7 +513,7 @@
 
   /* ── États de ligne ── */
   .row-encoding {
-    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 11%, transparent);
   }
   .row-encoding td {
     background: transparent !important;
@@ -608,8 +607,8 @@
   .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   @container (max-width: 90px) { .status-eta { display: none; } }
   .prog-bar-wrap {
-    width: min(100%, 110px);
-    height: 6px;
+    width: min(100%, 120px);
+    height: 8px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-accent) 20%, transparent);
     overflow: hidden;
@@ -617,7 +616,7 @@
   .prog-bar-fill {
     height: 100%;
     border-radius: 999px;
-    background: var(--color-accent);
+    background: linear-gradient(90deg, var(--color-accent2), var(--color-accent));
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
   }

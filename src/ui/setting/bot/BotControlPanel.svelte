@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import { Zap, Pause, Play, Square, SkipForward } from "@lucide/svelte";
   import { fmtSecs } from "./botModel";
   import type { BotConnection } from "./botConnection.svelte";
@@ -66,26 +67,26 @@
       <button onclick={() => conn.doAction("pause")} {disabled} class="ctrl-btn ctrl-btn--secondary" title="Mettre en pause">
         <Pause class="w-3.5 h-3.5" />
         Pause
-        {#if conn.actionBusy === "pause"}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+        {#if conn.actionBusy === "pause"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
       </button>
     {:else}
       <button onclick={() => conn.doAction("resume")} {disabled} class="ctrl-btn ctrl-btn--success" title="Reprendre">
         <Play class="w-3.5 h-3.5" />
         Reprendre
-        {#if conn.actionBusy === "resume"}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+        {#if conn.actionBusy === "resume"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
       </button>
     {/if}
 
     <button onclick={() => conn.doAction("skip")} {disabled} class="ctrl-btn ctrl-btn--secondary" title="Passer au fichier suivant">
       <SkipForward class="w-3.5 h-3.5" />
       Suivant
-      {#if conn.actionBusy === "skip"}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+      {#if conn.actionBusy === "skip"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
     </button>
 
     <button onclick={() => conn.doAction("cancel")} {disabled} class="ctrl-btn ctrl-btn--danger" title="Annuler l'encodage">
       <Square class="w-3.5 h-3.5" />
       Annuler
-      {#if conn.actionBusy === "cancel"}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+      {#if conn.actionBusy === "cancel"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
     </button>
   </div>
 </div>

@@ -85,7 +85,7 @@
     "src/ui/Log/LogConsole.svelte": 4,
     "src/ui/menus/fileContext/fileContextMenu.css": 4,
     "src/ui/modals/FileInfoModal.svelte": 2,
-    "src/ui/ProgressStrip.svelte": 3,
+    "src/ui/ProgressStrip.svelte": 1,
     "src/ui/renaming/ExclusionList.svelte": 1,
     "src/ui/renaming/SourceList.svelte": 1,
     "src/ui/setting/AboutTab.svelte": 1,
@@ -93,7 +93,6 @@
     "src/ui/setting/DiscordTab.svelte": 2,
     "src/ui/setting/PathsTab.svelte": 1,
     "src/ui/setting/ThemePicker.svelte": 2,
-    "src/ui/TopBar.svelte": 4,
     "src/ui/verify/QualitySummary.svelte": 1,
     "src/ui/verify/VerifySummary.svelte": 3
   },

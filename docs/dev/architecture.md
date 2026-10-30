@@ -3,7 +3,7 @@
 # Architecture
 
 **Stack backend :** Rust (édition 2021), Tauri 2 (plugins shell, dialog, notification, fs, opener, updater, process, window-state), tokio, SeaORM + SQLite, jwalk, reqwest (rustls), Twilight 0.16 (gateway + HTTP Discord), `fs4`, crate `windows` (DPAPI, processus, alimentation).
-**Stack frontend :** SvelteKit (adapter-static) + Svelte 5 (runes), Tailwind CSS 4, Skeleton UI, layerchart, lucide, ldrs, marked + DOMPurify (notes de version), Vite 8, Vitest 5.
+**Stack frontend :** SvelteKit (adapter-static) + Svelte 5 (runes), Tailwind CSS 4, Skeleton UI, layerchart, lucide, marked + DOMPurify (notes de version), Vite 8, Vitest 5.
 **Autres dépendances notables :** `trash` (corbeille Windows pour l'action sur la source). Le téléchargement de FFmpeg n'ajoute aucune crate : SHA-256 par `certutil`, extraction par `tar.exe` (repli PowerShell `Expand-Archive`).
 
 ```

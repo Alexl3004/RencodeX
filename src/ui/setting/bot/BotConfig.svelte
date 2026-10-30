@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import { Eye, EyeOff, Plus, X, Pencil, Check } from "@lucide/svelte";
   import { Button, Field, Note, SettingGroup, SettingRow, Switch } from "#components/base";
   import { Save, RefreshCw } from "@lucide/svelte";
@@ -150,7 +151,7 @@
               >
                 <code>{id}</code>
                 {#if diag.busyKey === `access:${id}`}
-                  <l-ring size="10" stroke="1.5" color="currentColor"></l-ring>
+                  <Loader size={10} stroke={1.5} color="currentColor" />
                 {:else if `access:${id}` in diag.results}
                   <span class="test-pill {diag.results[`access:${id}`] ? 'test-pill--ok' : 'test-pill--ko'}"
                     role="img" aria-label={diag.results[`access:${id}`] ? "Test réussi" : "Test échoué"}
@@ -186,7 +187,7 @@
       title={form.dirty ? "Sauvegarder la configuration (sans redémarrer)" : "Aucune modification"}
     >
       <Save class="w-3.5 h-3.5" />
-      {#if form.saving}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{:else}Sauvegarder{/if}
+      {#if form.saving}<Loader size={10} stroke={1.5} color="currentColor" />{:else}Sauvegarder{/if}
     </Button>
     {#if canRestart}
       <Button

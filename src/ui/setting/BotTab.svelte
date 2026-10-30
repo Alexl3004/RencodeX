@@ -1,7 +1,5 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  // Spinners : paquet npm `ldrs` (fonctionne hors ligne, contrairement au CDN jsdelivr).
-  import { ring, dotPulse } from "ldrs";
   import "./bot/bot.css";
   import { createBotLog } from "./bot/botLogStore.svelte";
   import { createBotConfigForm } from "./bot/botConfigForm.svelte";
@@ -70,8 +68,6 @@
 
   const diag = createBotDiagnostic(form, log);
 
-  ring.register();
-  dotPulse.register();
 
   async function saveAndRestart() {
     if (await form.save()) await conn.restart();

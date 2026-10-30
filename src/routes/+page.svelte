@@ -239,7 +239,7 @@
     gap: 4px;
     padding-right: 8px;
     box-sizing: border-box;
-    height: 30px;
+    height: 40px;
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--color-panel);
