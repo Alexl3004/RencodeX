@@ -104,6 +104,8 @@ export function createResetMethods(
     s.showExtractButton    = true;
     s.batchSummaryAuto     = true;
     s.startRecapAuto       = true;
+    s.nativeNotifyFile     = true;
+    s.nativeNotifyBatch    = true;
     s.autoPresetEnabled    = true;
     s.autoPresetRules      = defaultAutoRules();
     s.contentProfilesEnabled = false;

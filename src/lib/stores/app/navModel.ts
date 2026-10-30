@@ -2,9 +2,10 @@
 // navModel.ts — logique pure de la mémoire de navigation entre deux lancements.
 //
 // Depuis le refactor « une fenêtre = une section », il n'existe plus d'onglets de section à mémoriser : chaque section
-// est son propre `WindowId` (windowsModel.ts) et s'ouvre par son entrée de menu. Il ne reste que deux états persistés,
+// est son propre `WindowId` (windowsModel.ts) et s'ouvre par son entrée de menu. Il ne reste que trois états persistés,
 // tous deux INTERNES à UNE fenêtre :
 //   - `settingsDiscord`  : vue affichée par la fenêtre Paramètres › Bot Discord (Connexion / Notifications) ;
+//   - `settingsNotifications` : vue affichée par la fenêtre Paramètres › Notifications (Application / Windows / Alertes codec) ;
 //   - `dashboardPeriod`  : période des fenêtres Statistiques (7 j / 30 j / tout).
 // Chaque valeur sauvegardée est validée contre la liste des identifiants connus : une valeur inconnue (stockage corrompu,
 // ancienne version) retombe sur la valeur par défaut. Les anciennes clés (`renaming`, `encoding`, `dashboard`, `settings`)
@@ -16,6 +17,7 @@ export const NAV_KEY = "rencodex.navMemory";
 export const NAV_DEFAULTS = {
   dashboardPeriod: "all",
   settingsDiscord: "bot",
+  settingsNotifications: "app",
 };
 
 export type NavState = typeof NAV_DEFAULTS;
@@ -24,6 +26,7 @@ export type NavState = typeof NAV_DEFAULTS;
 export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
   dashboardPeriod: ["7d", "30d", "all"],
   settingsDiscord: ["bot", "notifs"],
+  settingsNotifications: ["app", "windows", "codec"],
 };
 
 export function restoreNav(

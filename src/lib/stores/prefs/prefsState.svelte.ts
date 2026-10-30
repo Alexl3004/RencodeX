@@ -128,6 +128,10 @@ export interface PrefsState {
   showExtractButton: boolean;
   batchSummaryAuto: boolean;
   startRecapAuto: boolean;
+  /** Notification Windows à chaque fichier (terminé, en échec, ignoré, annulé). */
+  nativeNotifyFile: boolean;
+  /** Notification Windows à la fin d'un lot (ou à son annulation). */
+  nativeNotifyBatch: boolean;
 
   // Attribution automatique des préréglages
   autoPresetEnabled: boolean;
@@ -231,6 +235,9 @@ export function createPrefsState(): PrefsState {
     batchSummaryAuto: true,
     // Récapitulatif avant encodage : s'ouvre à chaque lancement de lot (sinon : ancien tableau de tri « avant le lot »).
     startRecapAuto: true,
+    // Notifications Windows natives (envoyées par le backend, qui relit ces deux valeurs sur disque).
+    nativeNotifyFile: true,
+    nativeNotifyBatch: true,
 
     autoPresetEnabled: true,
     autoPresetRules: defaultAutoRules(),

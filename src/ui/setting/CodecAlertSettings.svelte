@@ -30,26 +30,26 @@
 
 <SettingGroup
   title="Sources déjà en HEVC / AV1"
-  description="Réencoder une vidéo déjà en HEVC ou AV1 ajoute une seconde compression avec perte, pour un gain de taille souvent faible. Ces alertes signalent ces fichiers et proposent le mode copie. Une source HEVC / AV1 réencodée en H.264 est toujours signalée : le fichier sera plus gros, avec deux pertes."
+  description="Réencoder une source déjà en HEVC ou AV1 ajoute une seconde compression avec perte, pour un gain souvent faible. Ces alertes la signalent et proposent la copie. Un réencodage vers H.264 est toujours signalé."
 >
-  <SettingRow title="Alerter pour les sources HEVC" description="H.265 / HEVC.">
+  <SettingRow title="Alerter pour les sources HEVC">
     <Switch checked={prefs.hevc} label="Alerter pour les sources HEVC" onchange={(v) => appearance.setCodecAlert({ hevc: v })} />
   </SettingRow>
 
-  <SettingRow title="Alerter pour les sources AV1" description="AV1.">
+  <SettingRow title="Alerter pour les sources AV1">
     <Switch checked={prefs.av1} label="Alerter pour les sources AV1" onchange={(v) => appearance.setCodecAlert({ av1: v })} />
   </SettingRow>
 
   <SettingRow
     title="Quand alerter"
-    description="« Toutes les sources » signale chaque fichier HEVC / AV1 dont le profil réencode. « Faible débit seulement » ne signale que ceux pour lesquels la copie est réellement conseillée (réencodage en H.264 compris, quel que soit le débit)."
+    description="« Toutes » : chaque source HEVC / AV1 dont le profil réencode. « Faible débit » : seulement si la copie est vraiment conseillée (réencodage vers H.264 toujours signalé)."
   >
     <Segmented label="Quand alerter" options={SCOPES} value={prefs.scope} onchange={(id) => appearance.setCodecAlert({ scope: id })} />
   </SettingRow>
 
   <SettingRow
     title="Seuil de faible débit"
-    description={"Débit en dessous duquel la source est jugée déjà bien compressée (bits par pixel et par image). Plus le seuil est large, plus de fichiers sont concernés." + (customBpp ? ` Valeur actuelle : ${prefs.bppThreshold} bit/px (importée).` : "")}
+    description={"Sous ce débit (bits par pixel et par image), la source est jugée déjà bien compressée. Plus il est large, plus de fichiers sont concernés." + (customBpp ? ` Valeur actuelle : ${prefs.bppThreshold} bit/px (importée).` : "")}
   >
     <Segmented
       label="Seuil de faible débit"
@@ -59,13 +59,13 @@
     />
   </SettingRow>
 
-  <SettingRow title="Dans le tableau de fichiers" description="Badge sur la ligne du fichier, avec ou sans teinte et liseré de la ligne.">
+  <SettingRow title="Dans le tableau de fichiers" description="Badge sur la ligne du fichier, avec ou sans teinte.">
     <Segmented label="Alerte dans le tableau" options={ROWS} value={prefs.row} onchange={(id) => appearance.setCodecAlert({ row: id })} />
   </SettingRow>
 
   <SettingRow
     title="Bandeau dans la fenêtre d'infos"
-    description="Message et bouton « Passer en copie » en haut des informations du fichier. La pastille du codec reste affichée."
+    description="Message et bouton « Passer en copie » en haut des infos du fichier."
   >
     <Switch checked={prefs.infoBanner} label="Bandeau dans la fenêtre d'infos" onchange={(v) => appearance.setCodecAlert({ infoBanner: v })} />
   </SettingRow>

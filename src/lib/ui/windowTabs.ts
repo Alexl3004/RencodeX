@@ -90,6 +90,13 @@ export const DISCORD_TABS = [
   { id: "notifs", label: "Notifications" },
 ] as const satisfies readonly TabDef[];
 
+/** Vues de Paramètres › Notifications (valeurs de `NAV_ALLOWED.settingsNotifications`). */
+export const NOTIFICATIONS_TABS = [
+  { id: "app", label: "Application" },
+  { id: "windows", label: "Windows" },
+  { id: "codec", label: "Alertes codec" },
+] as const satisfies readonly TabDef[];
+
 /** Identifiant d'un onglet : tape les `id` pour ne pas dériver d'une chaîne libre. */
 export type TabIdOf<W extends TabbedWindowId> = (typeof WINDOW_TABS)[W][number]["id"];
 

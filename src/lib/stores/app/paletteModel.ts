@@ -58,7 +58,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "stats-history": "historique sessions anciens encodages",
   "stats-files": "fichiers liste fichiers encodés détail réglages ancien nom détail fichier",
   "settings-appearance": "réglages settings options configuration interface animations thème couleurs police densité taille mouvement",
-  "settings-notifications": "alertes synthèse fin de lot hevc av1",
+  "settings-notifications": "alertes synthèse fin de lot hevc av1 windows toast centre de notifications récapitulatif",
   "settings-ffmpeg": "binaire ffmpeg.exe chemin version",
   "settings-paths": "chemins dossier de sortie destination doublon existe déjà",
   "settings-library": "bibliothèque tri trier ranger classement dossier série saison film animé plex jellyfin emby titre modèle racine organiser médiathèque",

@@ -1045,44 +1045,55 @@ pub async fn start_encoding(
             }
         }
 
+        let (notify_file, _) = crate::commands::settings::native_notify_prefs();
         if ok {
             // Totaux cumulés de la session, lus par `!status` / `!queue` du bot Discord.
             crate::state::add_done_sizes(original_mb, encoded_mb);
             let gain = if original_mb > 0.0 {
                 100.0 * (original_mb - encoded_mb) / original_mb
             } else { 0.0 };
-            let _ = app.notification()
-                .builder()
-                .title("✅ Encodage terminé")
-                .body(&format!(
-                    "{} — {:.0}% de gain ({:.1} MB → {:.1} MB)",
-                    file_name, gain, original_mb, encoded_mb,
-                ))
-                .show();
+            if notify_file {
+                let _ = app.notification()
+                    .builder()
+                    .title("✅ Encodage terminé")
+                    .body(&format!(
+                        "{} — {:.0}% de gain ({:.1} MB → {:.1} MB)",
+                        file_name, gain, original_mb, encoded_mb,
+                    ))
+                    .show();
+            }
         } else if guard_discarded {
-            let _ = app.notification()
-                .builder()
-                .title("↩ Sortie supprimée")
-                .body(&format!("{} — pas plus légère que la source, source conservée", file_name))
-                .show();
+            if notify_file {
+                let _ = app.notification()
+                    .builder()
+                    .title("↩ Sortie supprimée")
+                    .body(&format!("{} — pas plus légère que la source, source conservée", file_name))
+                    .show();
+            }
         } else if cancelled {
-            let _ = app.notification()
-                .builder()
-                .title("⏹ Fichier annulé")
-                .body(&format!("{} — fichier partiel supprimé", file_name))
-                .show();
+            if notify_file {
+                let _ = app.notification()
+                    .builder()
+                    .title("⏹ Fichier annulé")
+                    .body(&format!("{} — fichier partiel supprimé", file_name))
+                    .show();
+            }
         } else if skipped {
-            let _ = app.notification()
-                .builder()
-                .title("⏭ Fichier ignoré")
-                .body(&format!("{} — passé au suivant", file_name))
-                .show();
+            if notify_file {
+                let _ = app.notification()
+                    .builder()
+                    .title("⏭ Fichier ignoré")
+                    .body(&format!("{} — passé au suivant", file_name))
+                    .show();
+            }
         } else {
-            let _ = app.notification()
-                .builder()
-                .title("❌ Échec d'encodage")
-                .body(&format!("{} — fichier partiel supprimé", file_name))
-                .show();
+            if notify_file {
+                let _ = app.notification()
+                    .builder()
+                    .title("❌ Échec d'encodage")
+                    .body(&format!("{} — fichier partiel supprimé", file_name))
+                    .show();
+            }
         }
 
         results.push(FileResult {
@@ -1140,20 +1151,19 @@ pub async fn start_encoding(
     let counted = |r: &&FileResult| !r.size_guard.as_ref().map_or(false, |h| h.discarded);
     let total_original: f64 = results.iter().filter(counted).map(|r| r.original_mb).sum();
     let total_encoded: f64 = results.iter().filter(counted).map(|r| r.encoded_mb).sum();
-    let gain_pct = if total_original > 0.0 {
-        100.0 * (total_original - total_encoded) / total_original
-    } else { 0.0 };
     let elapsed_secs = start_all.elapsed().as_secs();
 
-    let _ = app.notification()
-        .builder()
-        .title("📦 RenCodeX — File terminée")
-        .body(&format!(
-            "{}/{} fichiers réussis · Gain total {:.1}% · Durée {}m{}s",
-            success_count, total, gain_pct,
-            elapsed_secs / 60, elapsed_secs % 60,
-        ))
-        .show();
+    // Fin de lot. Un lot d'un seul fichier a déjà sa notification « fichier » : pas de doublon.
+    let (notify_file, notify_batch) = crate::commands::settings::native_notify_prefs();
+    if notify_batch && !(total == 1 && notify_file) {
+        let _ = app.notification()
+            .builder()
+            .title("📦 RenCodeX — Lot terminé")
+            .body(&crate::utils::batch_summary_body(
+                success_count, total, total_original, total_encoded, elapsed_secs,
+            ))
+            .show();
+    }
 
     let scores: Vec<f32> = results.iter().filter_map(|r| r.quality_score).collect();
     let session_quality_score = crate::services::quality::mean_score(&scores);

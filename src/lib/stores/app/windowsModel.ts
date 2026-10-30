@@ -19,7 +19,7 @@
 // `WINDOWS_CONTENT` désigne le composant par une clé ; AppWindow.svelte résout clé → composant.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { NAV_ALLOWED } from "./navModel";
+import { NAV_ALLOWED, type NavState } from "./navModel";
 
 export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
@@ -40,7 +40,7 @@ export interface WindowRequest {
   id: WindowId;
   /** Ancre (texte de la ligne à retrouver dans la page) : scroll + surlignage après ouverture. Absente → ancre par défaut de la fenêtre (`WINDOW_DEFAULT_ANCHOR`), sinon haut de la fenêtre. */
   anchor?: string;
-  /** Sous-onglet Discord (`NAV_ALLOWED.settingsDiscord`), seulement pour `settings-discord`. Inconnu → ignoré. */
+  /** Sous-vue (`NAV_ALLOWED.settingsDiscord` ou `.settingsNotifications`), seulement pour `settings-discord` et `settings-notifications`. Inconnue → ignorée. */
   sub?: string;
   /** La ligne vit dans l'éditeur de préréglage (`encoding-preset-editor`) : il doit être ouvert avant le scroll. */
   editor?: boolean;
@@ -58,14 +58,21 @@ export function isWindowId(v: unknown): v is WindowId {
   return typeof v === "string" && (WINDOW_IDS as readonly string[]).includes(v);
 }
 
-/** Sous-onglet Discord demandé s'il est valide (`settings-discord` uniquement), sinon `undefined`. */
+/** Fenêtres qui ont des sous-vues, et la clé de `NAV_ALLOWED` qui liste les vues valides de chacune. */
+const SUB_NAV_KEY: Partial<Record<WindowId, keyof NavState>> = {
+  "settings-discord": "settingsDiscord",
+  "settings-notifications": "settingsNotifications",
+};
+
+/** Sous-vue demandée si elle est valide pour cette fenêtre, sinon `undefined`. */
 export function resolveSub(
   id: WindowId,
   sub: string | undefined,
-  allowed: Readonly<Record<"settingsDiscord", readonly string[]>> = NAV_ALLOWED,
+  allowed: Readonly<Record<keyof NavState, readonly string[]>> = NAV_ALLOWED,
 ): string | undefined {
-  if (id !== "settings-discord" || !sub) return undefined;
-  return allowed.settingsDiscord.includes(sub) ? sub : undefined;
+  const key = SUB_NAV_KEY[id];
+  if (!key || !sub) return undefined;
+  return allowed[key].includes(sub) ? sub : undefined;
 }
 
 /** Ancre effective d'une demande : celle demandée, sinon l'ancre par défaut de la fenêtre (ex. Journal des modifications). */
@@ -79,7 +86,7 @@ export function resolveAnchor(req: WindowRequest): string | undefined {
  *   - fenêtre-recouvrement (`help-tour` : la visite n'est pas une fenêtre, voir `isOverlayWindow`) ;
  *   - une AUTRE fenêtre est déjà ouverte → REFUS (il faut la fermer d'abord) ;
  *   - la même fenêtre est déjà affichée, sans nouvelle ancre ni nouveau sous-onglet.
- * `shownSub` = sous-onglet Discord actuellement affiché (par défaut : celui de la demande précédente) ; il sert
+ * `shownSub` = sous-vue actuellement affichée (par défaut : celui de la demande précédente) ; il sert
  * à décider d'un remontage.
  */
 export function openWindow(state: WindowsState, req: WindowRequest, shownSub?: string): WindowsState {

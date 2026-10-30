@@ -98,6 +98,8 @@ export type LoadedPrefs = {
   show_extract_button?: boolean;
   batch_summary_auto?: boolean;
   start_recap_auto?: boolean;
+  native_notify_file?: boolean;
+  native_notify_batch?: boolean;
   auto_preset_enabled?: boolean;
   auto_preset_rules?: unknown;
   content_profiles_enabled?: boolean;
@@ -195,6 +197,8 @@ export function snapshotPrefs(s: PrefsState) {
     show_extract_button:     s.showExtractButton,
     batch_summary_auto:      s.batchSummaryAuto,
     start_recap_auto:        s.startRecapAuto,
+    native_notify_file:      s.nativeNotifyFile,
+    native_notify_batch:     s.nativeNotifyBatch,
     auto_preset_enabled:     s.autoPresetEnabled,
     auto_preset_rules:       s.autoPresetRules.map((r) => ({ ...r })),
     content_profiles_enabled: s.contentProfilesEnabled,
@@ -365,6 +369,10 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.batchSummaryAuto = p.batch_summary_auto;
   if (typeof p.start_recap_auto === "boolean")
     s.startRecapAuto = p.start_recap_auto;
+  if (typeof p.native_notify_file === "boolean")
+    s.nativeNotifyFile = p.native_notify_file;
+  if (typeof p.native_notify_batch === "boolean")
+    s.nativeNotifyBatch = p.native_notify_batch;
   if (typeof p.auto_preset_enabled === "boolean")
     s.autoPresetEnabled = p.auto_preset_enabled;
   {

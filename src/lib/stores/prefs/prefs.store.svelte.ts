@@ -168,6 +168,8 @@ function createPrefsStore() {
     get showExtractButton() { return s.showExtractButton; },
     get batchSummaryAuto() { return s.batchSummaryAuto; },
     get startRecapAuto() { return s.startRecapAuto; },
+    get nativeNotifyFile() { return s.nativeNotifyFile; },
+    get nativeNotifyBatch() { return s.nativeNotifyBatch; },
     get autoPresetEnabled() { return s.autoPresetEnabled; },
     get autoPresetRules() { return s.autoPresetRules; },
     get contentProfilesEnabled() { return s.contentProfilesEnabled; },
