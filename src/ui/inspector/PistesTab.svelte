@@ -3,8 +3,8 @@
   · Mono (1 cible) : PistesHeader + PisteTable (une ligne par piste, façon « Pistes, chapitres et balises » de
     MKVToolNix : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé) ; Défaut / Forcé s'éditent dans
     la ligne, et PisteProps (sous le tableau) montre Langue, Nom et indicateurs de la piste sélectionnée.
-  · Multi (≥ 2, B2b-3b) : un PisteGroup par fichier cible, LECTURE SEULE (aucune écriture dans le
-    store). Groupes repliés d'office au-delà de 3 fichiers. « Éditer » → `inspector.focusSingle`.
+  · Multi (≥ 2, B2b-3b) : un PisteGroup par fichier cible ; Copier / Défaut / Forcé s'éditent dans chaque
+    groupe (fichiers « prêts » uniquement ; renommage et langue restent en mono). Groupes repliés d'office au-delà de 3 fichiers. « Éditer » → `inspector.focusSingle`.
     Le mode Avant / Après / Diff et le filtre de pistes sont globaux (tous les groupes).
   · Inline dans le tableau : activer / désactiver une piste (colonne Copier), Défaut / Forcé, renommer au
     double-clic (ou F2) sur le nom.
@@ -157,7 +157,7 @@
       const f = byPath.get(p);
       if (!f) return [];
       const c = buildTrackContext(f, envOf(f));
-      return [{ file: f, views: derivePistesViews(c) }];
+      return [{ file: f, ctx: c, views: derivePistesViews(c) }];
     });
   });
   const multiAgg = $derived(aggregateTracks(entries.flatMap((e) => e.views.after)));
@@ -217,6 +217,23 @@
     const next = s ? planFlagEdit(ctx, views.model, s, flag, value) : null;
     if (next) commit(next);
   }
+
+  // ── Multi : mêmes écritures, mais sur le fichier du groupe (et non sur `file` = 1re cible) ──
+  type MultiEntry = (typeof entries)[number];
+
+  function changeIncludedIn(e: MultiEntry, t: TrackView, on: boolean) {
+    if (e.file.status !== "ready" || t.kind === "video") return;
+    const s = e.file.streams.find((x) => x.index === t.index);
+    if (!s) return;
+    encoder.setFileTrackEdits(e.file.path, normalizeTrackEdits(setIncludedEdits(e.ctx, s, on), e.file.streams));
+  }
+
+  function changeFlagIn(e: MultiEntry, t: TrackView, flag: TrackFlag, value: boolean) {
+    if (e.file.status !== "ready") return;
+    const s = e.file.streams.find((x) => x.index === t.index);
+    const next = s ? planFlagEdit(e.ctx, e.views.model, s, flag, value) : null;
+    if (next) encoder.setFileTrackEdits(e.file.path, normalizeTrackEdits(next, e.file.streams));
+  }
 </script>
 
 {#if multi}
@@ -253,6 +270,9 @@
         size={g.file.size_mb > 0 ? formatSize(g.file.size_mb) : "—"}
         before={g.views.before}
         warningsOf={(t) => trackWarningMessages(g.views.model, t)}
+        editable={g.file.status === "ready"}
+        onIncludedChange={(t, on) => changeIncludedIn(g, t, on)}
+        onFlagChange={(t, flag, v) => changeFlagIn(g, t, flag, v)}
       />
     {:else}
       <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>

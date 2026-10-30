@@ -2,7 +2,7 @@
   PisteGroup — un fichier cible dans la vue multi de l'onglet Pistes (lot B2b-3b).
   En-tête cliquable (replie / déplie le groupe) : nom (tronqué, infobulle), taille, nombre de pistes,
   avertissements (omis à zéro) ; bouton « Éditer » à droite (« Éditer ce fichier » : bascule en mono).
-  Pistes : PisteTable en lecture seule (ni sélection ni édition) : mêmes colonnes qu'en mono.
+  Pistes : PisteTable sans sélection : mêmes colonnes qu'en mono ; Copier / Défaut / Forcé éditables si `editable`.
   L'avertissement reste visible sur chaque ligne (icône + infobulle), comme en mono.
   Écart avec la spec (additions optionnelles, nécessaires aux modes Avant / Diff et aux infobulles) :
   `before` (vues source par index de flux) et `warningsOf` (messages d'une piste).
@@ -14,7 +14,7 @@
   import { slide } from "svelte/transition";
   import { motionMs } from "#lib/motion";
   import PisteTable from "./PisteTable.svelte";
-  import type { PisteCardMode } from "#lib/inspector/pisteCardModel";
+  import type { PisteCardMode, TrackFlag } from "#lib/inspector/pisteCardModel";
   import type { TrackView } from "#lib/inspector/tracksModel";
   import type { AppFile } from "#lib/stores/types";
 
@@ -32,10 +32,16 @@
     warningsOf?: (track: TrackView) => readonly string[];
     /** Nombre de pistes du fichier avant filtrage (l'en-tête annonce le fichier, pas le filtre). */
     trackTotal?: number;
+    /** Édition inline (case Copier, Défaut / Forcé) : fichier « prêt » uniquement. */
+    editable?: boolean;
+    onIncludedChange?: (track: TrackView, included: boolean) => void;
+    onFlagChange?: (track: TrackView, flag: TrackFlag, value: boolean) => void;
   };
 
-  let { file, tracks, mode, expanded, onToggleGroup, onEditFile, warningsCount, size, before, warningsOf, trackTotal }: Props =
-    $props();
+  let {
+    file, tracks, mode, expanded, onToggleGroup, onEditFile, warningsCount, size, before, warningsOf, trackTotal,
+    editable = false, onIncludedChange, onFlagChange,
+  }: Props = $props();
 
   let width = $state(0);
   const compact = $derived(width > 0 && width < 340);
@@ -83,7 +89,7 @@
 
   {#if expanded}
     <div id={bodyId} class="flex flex-col" transition:slide={{ duration: motionMs(120) }}>
-      <PisteTable {tracks} {mode} {before} {warningsOf} label={`Pistes de ${file.filename}`} />
+      <PisteTable {tracks} {mode} {before} {warningsOf} {editable} {onIncludedChange} {onFlagChange} label={`Pistes de ${file.filename}`} />
     </div>
   {/if}
 </section>
