@@ -1,6 +1,6 @@
 <!--
-  FileListRow — ligne de la future LISTE à une colonne (étape 1A/1C). PAS ENCORE BRANCHÉE : FileTable /
-  FileRow restent le rendu en production. Même contrat de props / callbacks que FileRow.
+  FileListRow — ligne de la LISTE à une colonne (étape 1A ; branchée dans FileTable à l'étape 1B). Même contrat de
+  props / callbacks que FileRow (conservé tel quel jusqu'à la suppression de FileRow, étape 1C).
 
   ── Inventaire de FileRow.svelte (625 lignes) → où chaque information / interaction atterrit ici ──
   Les numéros de FileRow renvoient à la ligne de la source ; « = » : repris à l'identique (même
@@ -43,7 +43,8 @@
   27. États de drag : survol de dépôt (contour pointillé), ligne déplacée (opacité), touch-action (l. 450-459) → conservés (=)
   28. attribut data-file-path (scroll, drag, mesure de hauteur) (l. 259)    → conservé sur l'élément role="option" (voir « branchement »)
   29. tabindex="0" + ligne focalisée au clavier (isFocused) (l. 258, 254, 554-565) → conservés ; focus visible (contour d'accent) + fond + liseré renforcé
-      SEUL ÉCART VOLONTAIRE : Entrée sur la ligne focalisée = clic (exigence a11y d'un role="option" cliquable, sans svelte-ignore). Ne duplique rien : FileTable ne gère pas Entrée.
+      Entrée : PAS de gestionnaire sur la ligne. Entrée = action d'état du fichier focalisé (« Encoder / relancer »), portée par le
+      raccourci configurable « file-encode » (ShortcutManager → FileTable.onStateShortcut) : un « Entrée = clic » ici la doublerait.
   30. Sélection (isSelected = encodage ∨ état ∨ extraction), mode sélection, ligne non sélectionnable grisée (l. 98-110, 229, 536-542) → conservés ;
       aria-selected + aria-disabled ; AUCUNE case à cocher (FileRow n'en a pas non plus : sélection = fond + liseré)
   31. Infobulle de ligne (« Ctrl+Clic pour sélectionner », « Désélectionner »…) (l. 223-229) → conservée (=)
@@ -57,12 +58,12 @@
   est acceptée (même contrat) mais ignorée. Les étiquettes de langue ne dépendent donc plus de la largeur d'une colonne :
   le résumé « fre +7 » est constant.
 
-  ── Branchement futur (étape 2, hors de ce fichier) ──
-  - Le parent doit fournir role="listbox" ; ce composant rend un wrapper role="none" (porteur du container query) autour de
-    l'élément role="option".
-  - RowDragController cherche `tr[data-file-path]` par défaut : passer `itemSelector: "[data-file-path]"`.
-  - FileTable mesure / fait défiler via `tr[data-file-path]` : adapter les sélecteurs (l. 282, 307, 484, 635).
-  - Hauteur : `--list-row-h` (repli `--row-h-done`, 56 px × échelle d'affichage) ; `--row-h` vaut 44 px dans le tableau actuel.
+  ── Branchement (FileTable, étape 1B) ──
+  - Le parent fournit role="listbox" + data-file-list ; ce composant rend un wrapper role="none" (porteur du container query)
+    autour de l'élément role="option".
+  - RowDragController : itemSelector "[data-file-path]". Mesure / défilement de FileTable : même sélecteur.
+  - Hauteur : `--list-row-h` (repli `--row-h-done`, 56 px × échelle d'affichage) ; elle change sous 760 px de largeur (pastilles
+    sous la ligne 2) : FileTable remesure donc une ligne réelle à chaque changement de largeur.
 -->
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
@@ -292,11 +293,6 @@
     oncontextmenu={(e) => onrowcontextmenu(e, file)}
     onclick={(e) => onrowclick(e, file)}
     ondblclick={(e) => onrowdblclick(e, file)}
-    onkeydown={(e) => {
-      // Équivalent clavier du clic (a11y d'un role="option"). Espace / flèches restent gérés par FileTable (window).
-      // Ignoré si la touche vient d'un enfant (ex. le champ du renommage inline).
-      if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); e.currentTarget.click(); }
-    }}
     title={rowTitle}
   >
     <!-- Gauche : ligne 1 (nom) + ligne 2 (méta). Double-clic = renommage inline, isolé du double-clic de ligne. -->
@@ -517,7 +513,7 @@
   .file-name { color: var(--color-text); font-size: var(--fs-md); }
   .ep { font-weight: 700; }
   .frow-sub {
-    font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext2);
+    font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .name-verify { flex: 0 0 auto; display: inline-flex; }
@@ -531,7 +527,7 @@
   .encode-dot { background: var(--color-accent); }
   .extract-dot { background: var(--color-success); }
   /* Marqueur de source du type (✓ base · ✎ corrigé · ? non vérifié) : glyphe texte, police système Windows 11. */
-  .kind-marker { margin-left: 0.25em; font-family: "Segoe UI Symbol", "Segoe UI", sans-serif; opacity: 0.8; }
+  .kind-marker { margin-left: 0.25em; font-family: "Segoe UI Symbol", "Segoe UI", sans-serif; }
 
   /* ── Droite : pastilles + état ── */
   .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
@@ -539,11 +535,14 @@
   .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 64px; white-space: nowrap; }
   .frow-lang :global(.lang-icon) { width: 12px; height: 12px; flex: none; color: var(--color-subtext2); }
   .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
-  .lang-none { color: var(--color-subtext2); }
+  .lang-none { color: var(--color-subtext); }
+  /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
+     donc le texte atténué de la ligne utilise --color-subtext. Valable aussi pour les pastilles « muted » posées dans la ligne. */
+  .frow :global(.status-chip--muted), .frow :global(.badge--muted) { color: var(--color-subtext); }
   /* Taille d'un fichier terminé : sortie en évidence, source barrée dessous. */
   .size-stack { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
   .size-to { color: var(--color-success); font-weight: 600; font-size: var(--fs-md); }
-  .size-from { font-size: var(--fs-xs); color: var(--color-subtext2); text-decoration: line-through; }
+  .size-from { font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: line-through; }
 
   /* ── État (reprise de la colonne Statut) ── */
   .frow-status { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); min-width: 120px; white-space: nowrap; overflow: hidden; }

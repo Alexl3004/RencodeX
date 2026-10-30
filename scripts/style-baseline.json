@@ -59,7 +59,7 @@
   },
   "svelte-ignore": {
     "src/ui/CommandPalette.svelte": 3,
-    "src/ui/FileTable.svelte": 5,
+    "src/ui/FileTable.svelte": 3,
     "src/ui/fileTable/FileTableHeader.svelte": 1,
     "src/ui/inspector/PisteTable.svelte": 2
   },

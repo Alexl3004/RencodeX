@@ -90,20 +90,31 @@ export function planRangeSelect(
 export interface NavTarget { closest(selector: string): unknown }
 
 // Contrôles qui gèrent eux-mêmes les flèches / Début / Fin / Page : le curseur de la table ne doit pas les voler.
+// `[role="listbox"]` est traité à part (voir FILE_LIST) : la liste de fichiers EST un listbox, mais c'est elle
+// qui possède ces touches via FileTable.
 const OWN_KEYS_WIDGETS =
-  'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="menu"], [role="listbox"], ' +
+  'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="menu"], ' +
   '[role="radiogroup"], [role="slider"], [role="tablist"], [role="dialog"], dialog';
+const ANY_LISTBOX = '[role="listbox"]';
+/** Attribut posé sur le conteneur role="listbox" de la liste de fichiers (FileTable). */
+export const FILE_LIST_ATTR = "data-file-list";
+const FILE_LIST = `[${FILE_LIST_ATTR}]`;
 // Contrôles activés par Espace : sur eux, Espace clique au lieu de cocher la ligne.
 const SPACE_ACTIVATED = 'button, a[href], summary, [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [role="menuitem"], [role="tab"]';
 
 /**
  * Vrai si le clavier appartient à autre chose que la table : une fenêtre ou un menu est ouvert,
  * le focus est dans un champ ou un contrôle qui gère ces touches, ou (pour Espace) sur un bouton.
+ * Une ligne de la liste de fichiers (role="option" dans le listbox de FileTable) n'est PAS un tel contrôle :
+ * sinon, dès qu'une ligne a le focus (après un clic), flèches, Début / Fin et Page seraient ignorées.
  */
 export function tableKeyBlocked(target: NavTarget | null, key: string, overlayOpen: boolean): boolean {
   if (overlayOpen) return true;
   if (!target || typeof target.closest !== "function") return false;
   if (target.closest(OWN_KEYS_WIDGETS)) return true;
+  // Un autre listbox (palette, menu déroulant…) garde ses touches ; celui de la liste de fichiers non.
+  const listbox = target.closest(ANY_LISTBOX);
+  if (listbox && listbox !== target.closest(FILE_LIST)) return true;
   return key === " " && !!target.closest(SPACE_ACTIVATED);
 }
 

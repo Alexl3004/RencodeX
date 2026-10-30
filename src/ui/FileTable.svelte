@@ -16,36 +16,33 @@
   import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
-  import FileTableHeader from "#components/fileTable/FileTableHeader.svelte";
-  import FileRow from "#components/fileTable/FileRow.svelte";
+  import FileListRow from "#components/fileTable/FileListRow.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy, untrack } from "svelte";
   import { X, Search, ListChecks, Upload, ListFilter, Check } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
-    nextSort, computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
+    computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
     computeFacets, FACET_ALL, PRESET_GLOBAL,
-    type SortKey, type StatusFilter,
+    type StatusFilter,
   } from "#lib/fileTable/sortFilter";
   import { CODEC_LABELS, RESOLUTION_LABELS } from "#lib/stores/encoding/autoPreset";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import { describeActiveFilters } from "#lib/fileTable/activeFilters";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
-  import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable } from "#lib/fileTable/selection";
+  import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable, FILE_LIST_ATTR } from "#lib/fileTable/selection";
   import { batchOf, fileStateActions, stateActionOfShortcut } from "#lib/fileTable/contextActions";
   import { runStateAction, isRunnable } from "#lib/fileTable/stateRunner";
   import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { COLUMN_IDS } from "#lib/fileTable/columns";
-  import { columnsStore, FILLER_PX } from "#lib/fileTable/columns.store.svelte";
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "#lib/fileTable/fileDrop";
   import { scrollBehavior } from "#lib/motion";
   import { computeWindow, scrollTargetForRow } from "#lib/fileTable/virtualWindow";
 
-  // ── Filtre / tri / colonnes ───────────────────────────────────────────────
+  // ── Filtre / tri ──────────────────────────────────────────────────────────
   // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
   // au changement d'onglet, ils ne doivent pas revenir à « Tous ». Recopiés dans le store dès
   // qu'ils changent (cf. $effect plus bas) ; en mémoire seulement, ils repartent à zéro au
@@ -54,42 +51,36 @@
   let searchInput = $state<HTMLInputElement | null>(null);
   let filterStatus = $state<StatusFilter>(tableView.filters.status);
   // Tri : restauré depuis la session précédente (tableView.store, aussi utilisé par l'import de
-  // configuration). Colonnes (visibilité, ordre, largeurs en px) : `columnsStore`.
+  // configuration). Plus d'en-tête cliquable : le tri n'est plus modifiable ici (menu de tri : étape ultérieure) ;
+  // `null` (défaut) = ordre de la file, qui autorise le réordonnancement.
   let sort = $derived(tableView.sort);
-  function toggleSort(key: SortKey) { tableView.sort = nextSort(tableView.sort, key); }
   // Sauvegarde (différée) du tri.
   $effect(() => {
     const snapshot = tableView.snapshot();
     const t = setTimeout(() => saveTablePrefs(snapshot), 250);
     return () => clearTimeout(t);
   });
-  // Colonnes masquées par l'utilisateur (persisté) ; plus de masquage automatique : la colonne
-  // « Préréglage » qui en dépendait n'existe plus.
-  let userHiddenCols = $derived(columnsStore.hidden);
-  let visibleCols = $derived(columnsStore.visibleIds);
-
-  // ── Largeur du tableau ─────────────────────────────────────────────────────
-  // Largeur utile du conteneur de défilement (scrollbar verticale déduite) → `columnsStore.containerWidth`.
-  // ResizeObserver sur le CONTENEUR, pas sur `window` : la largeur change aussi quand le Splitter
-  // déplace l'inspecteur, sans que la fenêtre bouge.
+  // ── Zone de défilement ─────────────────────────────────────────────────────
+  // Plus de colonnes, donc plus de largeur à calculer : on n'observe que la HAUTEUR utile du conteneur (fenêtre de
+  // virtualisation) et on relit la hauteur d'une ligne réelle, qui dépend de la largeur (la ligne grandit sous 760 px :
+  // les pastilles passent sous la sous-ligne). ResizeObserver sur le CONTENEUR, pas sur `window` : sa taille change aussi
+  // quand le Splitter déplace l'inspecteur, sans que la fenêtre bouge.
   const RESIZE_THROTTLE_MS = 16;
   let scrollEl = $state<HTMLDivElement | null>(null);
   // Fenêtre visible (virtualisation des lignes, cf. plus bas) : position de défilement, hauteur utile du
-  // conteneur, hauteur d'une ligne et de l'en-tête collant.
+  // conteneur et hauteur d'une ligne.
   let scrollTop = $state(0);
   let viewH = $state(600);
-  let rowH = $state(44);
-  let headH = $state(36);
+  let rowH = $state(56);
   $effect(() => {
     const el = scrollEl;
     if (!el) return;
     let last = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    // `clientWidth` exclut la barre de défilement verticale (contrairement à `offsetWidth`).
     const measure = () => {
       last = performance.now();
-      columnsStore.setContainerWidth(el.clientWidth);
       viewH = el.clientHeight;
+      measureLayout();
     };
     const ro = new ResizeObserver(() => {
       const wait = RESIZE_THROTTLE_MS - (performance.now() - last);
@@ -97,18 +88,10 @@
       else if (!timer) timer = setTimeout(() => { timer = null; measure(); }, wait); // dernier état toujours appliqué
     });
     ro.observe(el);
-    measure();
+    // untrack : `measure` lit `listEl` / `rowH` (états) ; sans ça, chaque mesure recréerait l'observateur.
+    untrack(measure);
     return () => { ro.disconnect(); if (timer) clearTimeout(timer); };
   });
-  // Largeur de la table = somme des colonnes affichées + une colonne vide de fin (≥ 32 px : elle porte le
-  // menu des colonnes). Plus étroite que le conteneur : la colonne vide absorbe le reste ; plus large :
-  // le conteneur défile horizontalement. `max(100%, …)` : jamais plus étroite que la zone visible.
-  // Les colonnes gardent leur largeur de référence (`columnsStore.fitted`) et ne rétrécissent que si la zone
-  // disponible (fenêtre / inspecteur) est trop étroite ; le tableau ne défile horizontalement que si les
-  // minimums ne tiennent plus. Le surplus va à la colonne vide de fin (`<col>` sans largeur).
-  let tableWidthCss = $derived(
-    `max(100%, ${Math.ceil(visibleCols.reduce((n, id) => n + columnsStore.fitted[id], 0)) + FILLER_PX}px)`,
-  );
 
   // Fichiers « prêts » déjà dans la file. Le Set est réutilisé tant que son contenu
   // ne change pas : sans ça, chaque tick de progression relancerait filtre + tri.
@@ -218,27 +201,7 @@
     filterPreset = FACET_ALL;
   }
 
-  // ── Réinitialiser l'affichage ─────────────────────────────────────────────
-  // Tri, largeurs, colonnes masquées et filtres : tout revient à l'état d'usine.
-  let isDefaultView = $derived(
-    sort.key === null &&
-      userHiddenCols.length === 0 &&
-      Object.keys(columnsStore.widthOverrides).length === 0 &&
-      columnsStore.order.every((id, i) => id === COLUMN_IDS[i]) &&
-      filterText === "" &&
-      filterStatus === "all" &&
-      !facetFilterActive,
-  );
-  function resetView() {
-    tableView.reset();
-    columnsStore.reset(); // visibilité, ordre et largeurs d'usine
-    filterText = "";
-    filterStatus = "all";
-    resetFacetFilters();
-    encoder.log("Affichage de la table réinitialisé", "info");
-  }
-
-  /** Vide recherche + filtres de statut et de facettes (sans toucher aux colonnes ni au tri). */
+  /** Vide recherche + filtres de statut et de facettes (sans toucher au tri). */
   function clearFilters() {
     filterText = "";
     filterStatus = "all";
@@ -267,24 +230,22 @@
 
   // ── Virtualisation des lignes ─────────────────────────────────────────────
   // Au-delà de VIRTUAL_MIN lignes, seules celles proches de la zone visible sont montées (+ OVERSCAN de
-  // marge de chaque côté) ; deux lignes vides gardent la hauteur totale, donc la barre de défilement
+  // marge de chaque côté) ; le `padding` haut / bas de la liste garde la hauteur totale, donc la barre de défilement
   // reste juste. Défilement et vidage de la liste ne coûtent plus que ~50 lignes, pas 900+.
   // Les lignes ont toutes la même hauteur (`--row-h`), mesurée sur une ligne réelle. Tri, filtres et
   // sélections travaillent sur `filteredFiles` (liste complète) ; seul le DOM est fenêtré.
-  let win = $derived(computeWindow({ total: filteredFiles.length, scrollTop, viewH, rowH, headH }));
+  let win = $derived(computeWindow({ total: filteredFiles.length, scrollTop, viewH, rowH }));
   let virtual = $derived(win.virtual);
   let renderedFiles = $derived(win.virtual ? filteredFiles.slice(win.start, win.end) : filteredFiles);
   let padTop = $derived(win.padTop);
   let padBottom = $derived(win.padBottom);
 
-  // Hauteurs réelles (ligne, en-tête) : relues quand la fenêtre change (densité, police…).
+  // Hauteur réelle d'une ligne : relue quand la fenêtre change (densité, police…) et à chaque redimensionnement
+  // (voir le ResizeObserver plus haut). Toutes les lignes ont la même hauteur (hauteur fixe, bordure comprise).
   function measureLayout() {
-    const row = tableBody?.querySelector<HTMLElement>("tr[data-file-path]");
+    const row = listEl?.querySelector<HTMLElement>("[data-file-path]");
     const h = row?.getBoundingClientRect().height ?? 0;
     if (h > 0 && Math.abs(h - rowH) > 0.5) rowH = h;
-    const head = scrollEl?.querySelector<HTMLElement>("thead");
-    const hh = head?.getBoundingClientRect().height ?? 0;
-    if (hh > 0 && Math.abs(hh - headH) > 0.5) headH = hh;
   }
   $effect(() => { renderedFiles; queueMicrotask(measureLayout); });
 
@@ -299,12 +260,12 @@
   }
   onDestroy(() => { if (scrollRaf) cancelAnimationFrame(scrollRaf); });
 
-  // Liste vide : le tableau est démonté, son défilement repart de 0 au prochain montage.
+  // Liste vide : la liste est démontée, son défilement repart de 0 au prochain montage.
   $effect(() => { if (filteredFiles.length === 0) scrollTop = 0; });
 
   /** Ligne `path` si elle est montée (hors fenêtre : null). */
   function rowElement(path: string): HTMLElement | null {
-    return tableBody?.querySelector<HTMLElement>(`tr[data-file-path="${CSS.escape(path)}"]`) ?? null;
+    return listEl?.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(path)}"]`) ?? null;
   }
 
   // ── Curseur clavier & ancre Shift+Clic ────────────────────────────────────
@@ -317,7 +278,7 @@
     focusedPath ? filteredFiles.findIndex((f) => f.path === focusedPath) : -1,
   );
 
-  let tableBody = $state<HTMLTableSectionElement | null>(null);
+  let listEl = $state<HTMLDivElement | null>(null);
 
   // ── Renommage inline (F2 / double-clic sur le nom) ────────────────────────
   let editingPath = $state<string | null>(null);
@@ -355,6 +316,7 @@
   const drag = new RowDragController({
     isBlocked: () => !!editingPath,
     onDrop: moveRow,
+    itemSelector: "[data-file-path]",
   });
   onDestroy(() => drag.dispose());
 
@@ -481,8 +443,7 @@
     // avec Maj, la sélection s'étend de l'ancre jusqu'à la ligne visée (comme Maj+Clic).
     if ((e.key === "Home" || e.key === "End" || e.key === "PageUp" || e.key === "PageDown") && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      const rowH = tableBody?.querySelector("tr[data-file-path]")?.getBoundingClientRect().height || 44;
-      const viewH = tableBody?.closest("table")?.parentElement?.clientHeight ?? 400;
+      // Hauteur d'une ligne et zone visible : mesurées (état de la virtualisation), pas relues dans le DOM.
       const target = jumpFocusIndex(focusedIndex, files.length, e.key, Math.floor(viewH / rowH) - 1);
       const targetPath = files[target].path;
       if (e.shiftKey) {
@@ -625,14 +586,14 @@
   }
 
   function scrollToFocused(index: number) {
-    if (!tableBody || !scrollEl) return;
+    if (!listEl || !scrollEl) return;
     if (virtual) {
       // Ligne peut-être hors fenêtre (donc pas dans le DOM) : on calcule sa position.
-      const target = scrollTargetForRow(index, { scrollTop: scrollEl.scrollTop, clientHeight: scrollEl.clientHeight, rowH, headH });
+      const target = scrollTargetForRow(index, { scrollTop: scrollEl.scrollTop, clientHeight: scrollEl.clientHeight, rowH });
       if (target !== null) scrollEl.scrollTo({ top: target, behavior: scrollBehavior() });
       return;
     }
-    const row = tableBody.querySelectorAll("tr[data-file-path]")[index] as HTMLElement | undefined;
+    const row = listEl.querySelectorAll("[data-file-path]")[index] as HTMLElement | undefined;
     row?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   }
 
@@ -1049,10 +1010,12 @@
     <AnalysisState variant="banner" done={encoder.analysis.done} total={encoder.analysis.total} oncancel={() => encoder.cancelAnalysis()} />
   {/if}
 
-  <!-- Table -->
+  <!-- Liste -->
+  <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div bind:this={scrollEl} class="flex-1 overflow-auto flex flex-col" onscroll={onScroll} onclick={() => {
+  <div bind:this={scrollEl} class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} onclick={(e) => {
+      if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
       encoder.setDetailFile(null);
       inspector.setFocusedPath(null);
     }}>
@@ -1065,62 +1028,45 @@
     {:else if filteredFiles.length === 0}
       <EmptyState variant="no-results" activeFilters={activeFilterLabels} onClearFilters={clearFilters} />
     {:else}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- Largeurs en px, portées UNIQUEMENT par le <colgroup> (table-layout: fixed) : en-tête et lignes
-           partagent les mêmes colonnes, donc restent alignés, y compris en défilement horizontal. -->
-      <table
-        class="text-body file-table table-fixed"
-        style:width={tableWidthCss}
-        onclick={(e) => e.stopPropagation()}
+      <!-- Lignes de hauteur fixe. Virtualisée au-delà de VIRTUAL_MIN : le padding haut / bas remplace les lignes non
+           montées (la hauteur totale, donc la barre de défilement, reste juste). -->
+      <div
+        bind:this={listEl}
+        class="file-list"
+        role="listbox"
+        aria-label="Liste des fichiers"
+        aria-multiselectable="true"
+        data-file-list
+        style:padding-top="{padTop}px"
+        style:padding-bottom="{padBottom}px"
+        use:listAnimate={{ table: true, add: false, disabled: virtual }}
       >
-        <colgroup>
-          {#each visibleCols as id (id)}<col style:width="{columnsStore.fitted[id]}px" />{/each}
-          <!-- Colonne vide de fin : sans largeur fixe, elle absorbe l'espace restant (≥ FILLER_PX, voir tableWidthCss) -->
-          <col />
-        </colgroup>
-        <FileTableHeader
-          sortKey={sort.key}
-          sortDir={sort.dir}
-          ontoggleSort={toggleSort}
-          onreset={resetView}
-          canReset={!isDefaultView}
-        />
-        <tbody bind:this={tableBody} use:listAnimate={{ table: true, add: false, disabled: virtual }}>
-          {#if padTop > 0}
-            <tr class="vspacer" aria-hidden="true" style:height="{padTop}px"><td colspan={visibleCols.length + 1}></td></tr>
-          {/if}
-          {#each renderedFiles as file (file.path)}
-            <FileRow
-              {file}
-              isCurrentEncoding={file.path === currentEncodingPath}
-              isPending={pendingPaths.has(file.path)}
-              isFocused={focusedPath === file.path}
-              isDragOver={drag.dragOverPath === file.path && drag.draggedPath !== file.path}
-              isBeingDragged={drag.active && drag.draggedPath === file.path}
-              reorderable={canReorder()}
-              editing={editingPath === file.path}
-              columns={visibleCols}
-              onrowclick={handleRowClick}
-              onrowdblclick={handleRowDblClick}
-              onrowcontextmenu={openCtx}
-              onarmdrag={drag.arm}
-              onstartrename={startInlineRename}
-              oncommitrename={commitInlineRename}
-              oncancelrename={cancelInlineRename}
-            />
-          {/each}
-          {#if padBottom > 0}
-            <tr class="vspacer" aria-hidden="true" style:height="{padBottom}px"><td colspan={visibleCols.length + 1}></td></tr>
-          {/if}
-        </tbody>
-      </table>
+        {#each renderedFiles as file (file.path)}
+          <FileListRow
+            {file}
+            isCurrentEncoding={file.path === currentEncodingPath}
+            isPending={pendingPaths.has(file.path)}
+            isFocused={focusedPath === file.path}
+            isDragOver={drag.dragOverPath === file.path && drag.draggedPath !== file.path}
+            isBeingDragged={drag.active && drag.draggedPath === file.path}
+            reorderable={canReorder()}
+            editing={editingPath === file.path}
+            onrowclick={handleRowClick}
+            onrowdblclick={handleRowDblClick}
+            onrowcontextmenu={openCtx}
+            onarmdrag={drag.arm}
+            onstartrename={startInlineRename}
+            oncommitrename={commitInlineRename}
+            oncancelrename={cancelInlineRename}
+          />
+        {/each}
+      </div>
     {/if}
   </div>
 </div>
 
 <style>
-  /* ── Barre au-dessus du tableau ── */
+  /* ── Barre au-dessus de la liste ── */
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 8px;
     padding: 8px 12px;
@@ -1206,13 +1152,8 @@
   .facet-foot { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--color-border); }
   .facet-clear { background: transparent; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .facet-clear:hover { color: var(--color-danger); text-decoration: underline; }
-  .file-table {
-    table-layout: fixed;
-    width: 100%;
-  }
-  /* Lignes d'espacement de la virtualisation : pas de fond, de bordure ni de marge, juste la hauteur. */
-  :global(tbody tr.vspacer) { max-height: none; pointer-events: none; }
-  :global(tbody tr.vspacer td) { padding: 0; border: 0; height: inherit; }
+  /* Liste de fichiers : pleine largeur, ne rétrécit pas dans la colonne flex du conteneur de défilement. */
+  .file-list { flex: none; width: 100%; box-sizing: border-box; }
 
   /* Curseur « grabbing » pendant le réordonnancement d'une ligne (classe posée par RowDragController) */
   :global(body.row-dragging), :global(body.row-dragging) * {
