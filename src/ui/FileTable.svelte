@@ -103,8 +103,9 @@
   // Largeur de la table = somme des colonnes affichées + une colonne vide de fin (≥ 32 px : elle porte le
   // menu des colonnes). Plus étroite que le conteneur : la colonne vide absorbe le reste ; plus large :
   // le conteneur défile horizontalement. `max(100%, …)` : jamais plus étroite que la zone visible.
-  // Largeur FIXE calée sur la zone disponible (fenêtre / inspecteur) : les colonnes se partagent la place
-  // (`columnsStore.fitted`) ; le tableau ne défile horizontalement que si les minimums ne tiennent plus.
+  // Les colonnes gardent leur largeur de référence (`columnsStore.fitted`) et ne rétrécissent que si la zone
+  // disponible (fenêtre / inspecteur) est trop étroite ; le tableau ne défile horizontalement que si les
+  // minimums ne tiennent plus. Le surplus va à la colonne vide de fin (`<col>` sans largeur).
   let tableWidthCss = $derived(
     `max(100%, ${Math.ceil(visibleCols.reduce((n, id) => n + columnsStore.fitted[id], 0)) + FILLER_PX}px)`,
   );
@@ -1075,7 +1076,8 @@
       >
         <colgroup>
           {#each visibleCols as id (id)}<col style:width="{columnsStore.fitted[id]}px" />{/each}
-          <col style:width="{FILLER_PX}px" />
+          <!-- Colonne vide de fin : sans largeur fixe, elle absorbe l'espace restant (≥ FILLER_PX, voir tableWidthCss) -->
+          <col />
         </colgroup>
         <FileTableHeader
           sortKey={sort.key}

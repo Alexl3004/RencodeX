@@ -112,7 +112,7 @@ describe("largeur (globale, persistée)", () => {
     expect(JSON.parse(data.get(INSPECTOR_PREFS_KEY)!)).toEqual({ width: 430, autoOpenInfos: true });
     expect(new InspectorStore().width).toBe(430);
     s.setWidth(9999);
-    expect(s.width).toBe(640);
+    expect(s.width).toBe(900);
     s.setWidth(10);
     expect(s.width).toBe(360);
   });

@@ -33,17 +33,17 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     id: "name", label: "Nom",
     accessor: (f) => f.output_name + f.output_ext,
-    sortable: true, hideable: false, defaultVisible: true, min: 160, default: 300,
+    sortable: true, hideable: false, defaultVisible: true, min: 160, default: 260,
   },
   {
     id: "status", label: "Statut",
     accessor: (f) => f.status,
-    sortable: true, hideable: true, defaultVisible: true, min: 70, default: 90,
+    sortable: true, hideable: true, defaultVisible: true, min: 70, default: 84,
   },
   {
     id: "size", label: "Taille",
     accessor: (f) => f.size_mb,
-    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 70,
+    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 64,
   },
   {
     id: "mediaKind", label: "Type de média",
@@ -54,18 +54,19 @@ export const COLUMNS: readonly ColumnDef[] = [
   {
     id: "codec", label: "Codec",
     // Codec vidéo de la SOURCE, normalisé (« hevc », « h264 »…) ; null tant que non analysé.
+    // Masquée par défaut : le codec figure déjà dans la sous-ligne du nom (réaffichable via le menu des colonnes).
     accessor: (f) => sourceVideoInfo(f.streams).codec,
-    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 80,
+    sortable: true, hideable: true, defaultVisible: false, min: 60, default: 80,
   },
   {
     id: "audio", label: "Audio",
     accessor: (f) => f.audio_langs,
-    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 100,
+    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 76,
   },
   {
     id: "subs", label: "Sous-titres",
     accessor: (f) => f.sub_langs,
-    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 100,
+    sortable: true, hideable: true, defaultVisible: true, min: 60, default: 76,
   },
 ];
 

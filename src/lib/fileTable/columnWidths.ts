@@ -65,10 +65,12 @@ export function resizeColumn(id: ColumnId, deltaPx: number, current: ColumnWidth
 }
 
 /**
- * Largeurs « ajustées » : les colonnes affichées se partagent EXACTEMENT `available` px (zone utile
- * du tableau, fenêtre et inspecteur déduits), au prorata de leurs largeurs de référence, sans passer
- * sous leur minimum. Si même les minimums ne tiennent pas, ils sont renvoyés tels quels (le conteneur
- * défile alors horizontalement). `available` invalide (≤ 0) : largeurs de référence inchangées.
+ * Largeurs « ajustées » : les colonnes affichées RÉTRÉCISSENT au prorata de leurs largeurs de référence
+ * pour tenir dans `available` px (zone utile du tableau, fenêtre et inspecteur déduits), sans passer
+ * sous leur minimum. Elles ne s'étirent jamais au-delà de leur référence : si la place est suffisante,
+ * les largeurs de référence sont renvoyées telles quelles et le reste est la colonne vide de fin.
+ * Si même les minimums ne tiennent pas, ils sont renvoyés tels quels (le conteneur défile alors
+ * horizontalement). `available` invalide (≤ 0) : largeurs de référence inchangées.
  */
 export function fitWidths(
   widths: ColumnWidths,
@@ -77,6 +79,8 @@ export function fitWidths(
 ): ColumnWidths {
   const out = { ...widths };
   if (!isFiniteNum(available) || available <= 0 || visible.length === 0) return out;
+  const refTotal = visible.reduce((n, id) => n + widths[id], 0);
+  if (available >= refTotal) return out; // pas d'étirement : le tableau reste compact
   const minSum = visible.reduce((n, id) => n + columnDef(id).min, 0);
   if (available <= minSum) {
     for (const id of visible) out[id] = columnDef(id).min;
