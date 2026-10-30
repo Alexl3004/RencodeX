@@ -45,7 +45,7 @@ export class InspectorStore {
    * Pistes (TrackPanel, tel quel) ne le lit pas encore — branchement prévu en B2.
    */
   trackFilter = $state<number | null>(null);
-  /** Largeur de la fenêtre (px), déclarée par la page ; sert aux seuils 360 / 460. */
+  /** Largeur de la fenêtre (px), déclarée par la page ; sert au plafond de largeur (50 %). */
   viewportWidth = $state<number>(ASSUMED_VIEWPORT);
 
   #prefs = $state<InspectorPrefs>(loadInspectorPrefs());
@@ -177,7 +177,7 @@ export class InspectorStore {
     saveInspectorPrefs(this.#prefs);
   }
 
-  /** Revient au défaut (460 / 360 selon la fenêtre). */
+  /** Revient au défaut (540 px, borné par la fenêtre). */
   resetWidth() {
     this.#prefs = { ...this.#prefs, width: null };
     saveInspectorPrefs(this.#prefs);

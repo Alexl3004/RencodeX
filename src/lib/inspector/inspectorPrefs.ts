@@ -4,31 +4,31 @@
 // Ce qui est persisté ICI : la largeur choisie par l'utilisateur (globale, tous lancements).
 // Ce qui ne l'est PAS : l'onglet actif (mémoire du lancement, voir inspector.store).
 //
-// Seuils : fenêtre ≥ 1200 px → inspecteur 460 ; 1100–1200 px → 360. Plus large qu'à l'origine (380 / 320) :
-// les onglets (icône + libellé fixes) et l'éditeur de pistes y respirent, et le tableau reste compact.
-// Bornes du séparateur : ≥ 1200 px → 360–900 (défaut 460) ; 1100–1200 px → 320–480 (défaut 360).
+// Largeur : défaut 540 px, minimum 420 px, maximum 50 % de la fenêtre (la liste n'impose plus de largeur minimale,
+// mais on lui garde au moins LIST_MIN_WIDTH quand la fenêtre est à sa taille minimale : voir le test « fenêtre minimale »).
+// Plus de seuil « fenêtre étroite » : le défaut est simplement borné par la fenêtre (à 1100 px : 540 ≤ 550).
 //
 // On stocke la largeur DEMANDÉE (non bornée par la fenêtre courante) : réduire puis
 // ré-agrandir la fenêtre ne perd pas le réglage. Le bornage se fait à la lecture.
+// Une valeur d'une version précédente (320–900 px) se charge sans erreur, puis est
+// bornée à la lecture ; seule la plage absolue [420 ; 1280] est imposée à la désérialisation.
 
 const KEY = "rencodex.inspector.v1";
 
 export const INSPECTOR_PREFS_KEY = KEY;
 
-/** Largeur minimale à partir du seuil large. */
-export const INSPECTOR_MIN_WIDTH = 360;
-/** Largeur minimale sous le seuil large (c'est aussi le minimum absolu d'une valeur stockée). */
-export const INSPECTOR_NARROW_MIN_WIDTH = 320;
-/** Défaut sous le seuil large. */
-export const INSPECTOR_NARROW_WIDTH = 360;
-/** Défaut à partir du seuil large. */
-export const INSPECTOR_WIDE_WIDTH = 460;
-/** Seuil (px de fenêtre) entre 360 et 460. */
-export const INSPECTOR_WIDE_BREAKPOINT = 1200;
-/** Maximum absolu (valeur stockée valide au plus). */
-export const INSPECTOR_MAX_WIDTH = 900;
-/** Maximum sous le seuil large. */
-export const INSPECTOR_NARROW_MAX_WIDTH = 480;
+/** Largeur minimale de l'inspecteur (c'est aussi le minimum absolu d'une valeur stockée). */
+export const INSPECTOR_MIN_WIDTH = 420;
+/** Largeur par défaut (bornée par la fenêtre si celle-ci est très étroite). */
+export const INSPECTOR_DEFAULT_WIDTH = 540;
+/** Part maximale de la fenêtre occupée par l'inspecteur. */
+export const INSPECTOR_MAX_RATIO = 0.5;
+/** Maximum absolu d'une valeur stockée (fenêtres très larges) ; l'affichage est borné par INSPECTOR_MAX_RATIO. */
+export const INSPECTOR_MAX_WIDTH = 1280;
+/** Largeur de liste à garantir quand la fenêtre est à sa taille minimale (minWidth de tauri.conf.json). */
+export const LIST_MIN_WIDTH = 480;
+/** Largeur de fenêtre supposée si la valeur reçue est invalide (défaut Tauri). */
+const FALLBACK_VIEWPORT = 1366;
 
 export interface InspectorPrefs {
   /** Largeur choisie (px) ; null = suivre le défaut selon la fenêtre. */
@@ -42,23 +42,22 @@ type WriteStorage = Pick<Storage, "setItem">;
 
 const browserStorage = (): Storage | null => (typeof localStorage !== "undefined" ? localStorage : null);
 
-const isWide = (viewportWidth: number): boolean =>
-  Number.isFinite(viewportWidth) ? viewportWidth >= INSPECTOR_WIDE_BREAKPOINT : true;
+const usableViewport = (vw: number): number => (Number.isFinite(vw) && vw > 0 ? vw : FALLBACK_VIEWPORT);
 
 export function defaultInspectorPrefs(): InspectorPrefs {
   return { width: null, autoOpenInfos: true };
 }
 
-/** Défaut selon la largeur de fenêtre (460 si ≥ 1200 px, sinon 360). Valeur invalide → large. */
-export function defaultInspectorWidth(viewportWidth: number): number {
-  return isWide(viewportWidth) ? INSPECTOR_WIDE_WIDTH : INSPECTOR_NARROW_WIDTH;
+/** Bornes du séparateur pour cette fenêtre : 420 → 50 % de la fenêtre (jamais sous le minimum). */
+export function inspectorWidthBounds(viewportWidth: number): { min: number; max: number } {
+  const max = Math.floor(usableViewport(viewportWidth) * INSPECTOR_MAX_RATIO);
+  return { min: INSPECTOR_MIN_WIDTH, max: Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_MIN_WIDTH, max)) };
 }
 
-/** Bornes du séparateur pour cette fenêtre. */
-export function inspectorWidthBounds(viewportWidth: number): { min: number; max: number } {
-  return isWide(viewportWidth)
-    ? { min: INSPECTOR_MIN_WIDTH, max: INSPECTOR_MAX_WIDTH }
-    : { min: INSPECTOR_NARROW_MIN_WIDTH, max: INSPECTOR_NARROW_MAX_WIDTH };
+/** Défaut pour cette fenêtre : 540 px, borné. Valeur de fenêtre invalide → fenêtre supposée de 1366 px. */
+export function defaultInspectorWidth(viewportWidth: number): number {
+  const { min, max } = inspectorWidthBounds(viewportWidth);
+  return Math.min(max, Math.max(min, INSPECTOR_DEFAULT_WIDTH));
 }
 
 /** Borne et arrondit une largeur ; non fini → défaut de la fenêtre. */
@@ -81,7 +80,7 @@ export function sanitizeInspectorPrefs(o: unknown): InspectorPrefs {
   if (!o || typeof o !== "object") return out;
   const w = (o as { width?: unknown }).width;
   if (typeof w === "number" && Number.isFinite(w)) {
-    out.width = Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_NARROW_MIN_WIDTH, Math.round(w)));
+    out.width = Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_MIN_WIDTH, Math.round(w)));
   }
   // Booléen strict : toute autre valeur (corrompue, ancienne version sans le champ) → défaut (activé).
   const a = (o as { autoOpenInfos?: unknown }).autoOpenInfos;

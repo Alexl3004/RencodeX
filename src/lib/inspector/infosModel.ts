@@ -7,7 +7,8 @@
 
 import type { AppFile } from "#lib/stores/types";
 import { formatSize } from "#lib/utils";
-import { formatDuration } from "#lib/stores/naming";
+import { formatDuration, langName } from "#lib/stores/naming";
+import { CHANNELS } from "#lib/stores/encoding/trackTitles";
 
 // ── Formateurs partagés (extraits de FileInfoModal) ──────────────────────────
 
@@ -80,6 +81,8 @@ export interface FileInfoView {
   container: string;
   /** « HEVC (H.265) » — sans résolution ni fps. */
   videoCodec: string;
+  /** « 1920×1080 » ; vide si inconnue. */
+  resolution: string;
   /** Lignes génériques affichées dans l'ordre : chemin, taille, durée, conteneur, vidéo, débit. */
   rows: InfoRow[];
   kindBadge: string;
@@ -143,6 +146,7 @@ export function formatFileInfo(file: AppFile, ctx: InfoContext): FileInfoView {
     duration,
     container,
     videoCodec,
+    resolution,
     rows,
     kindBadge: ctx.kindBadge,
     kindLabel: ctx.kindLabel,
@@ -154,6 +158,207 @@ export function formatFileInfo(file: AppFile, ctx: InfoContext): FileInfoView {
     codecShort: ctx.codecShort ?? (videoCodec || "—"),
     videoStreamIndex: video ? video.index : null,
   };
+}
+
+// ── Pistes (mono) : regroupement et troncature ───────────────────────────────
+
+export type TrackKind = "video" | "audio" | "subtitle";
+
+/** Au-delà, les pistes d'un groupe sont repliées derrière « + N autres pistes ». */
+export const MAX_SHOWN_TRACKS = 4;
+
+/** Une piste = une ligne compacte : `left` (langue · codec) à gauche, `detail` à droite, `title` = texte complet (infobulle). */
+export interface TrackLine {
+  key: string;
+  /** Index de flux ffprobe. */
+  index: number;
+  /** Codec seul, libellé court (« AC3 », « HEVC (H.265) »). */
+  codec: string;
+  left: string;
+  detail: string;
+  title: string;
+}
+
+export interface TrackGroup {
+  kind: TrackKind;
+  label: string;
+  /** Texte quand le groupe est vide (« Aucun sous-titre »). */
+  emptyLabel: string;
+  /** Toutes les pistes, dans l'ordre du fichier. */
+  lines: TrackLine[];
+}
+
+export interface TracksLayout {
+  /** Colonne de gauche : Vidéo + Audio (Vidéo absente s'il n'y a pas de flux vidéo). */
+  main: TrackGroup[];
+  /** Colonne de droite : Sous-titres. */
+  side: TrackGroup[];
+}
+
+const AUDIO_CODEC_NAMES: Record<string, string> = {
+  aac: "AAC", ac3: "AC3", eac3: "E-AC3", dts: "DTS", truehd: "TrueHD", flac: "FLAC", opus: "Opus",
+  vorbis: "Vorbis", mp3: "MP3", mp2: "MP2", alac: "ALAC",
+};
+const SUB_CODEC_NAMES: Record<string, string> = {
+  subrip: "SRT", srt: "SRT", ass: "ASS", ssa: "SSA", webvtt: "WebVTT", mov_text: "MOV Text",
+  hdmv_pgs_subtitle: "PGS", dvd_subtitle: "VobSub", dvb_subtitle: "DVB", dvb_teletext: "Télétexte",
+};
+
+/** « AC3 », « PCM »… ; « ? » si le codec est absent. */
+export function audioCodecName(name: string | undefined): string {
+  if (!name) return "?";
+  const n = name.toLowerCase();
+  if (n.startsWith("pcm")) return "PCM";
+  return AUDIO_CODEC_NAMES[n] ?? name.toUpperCase();
+}
+
+/** « SRT », « PGS »… ; « ? » si le codec est absent. */
+export function subtitleCodecName(name: string | undefined): string {
+  if (!name) return "?";
+  return SUB_CODEC_NAMES[name.toLowerCase()] ?? name.toUpperCase();
+}
+
+/** Nom français de la langue ; « Indéterminée » pour « und » / vide. */
+export function trackLanguageLabel(code: string | undefined): string {
+  const c = (code ?? "").trim().toLowerCase();
+  return !c || c === "und" ? "Indéterminée" : langName(c);
+}
+
+/** « 5.1 » pour 6 canaux ; « N canaux » hors table ; vide si inconnu. */
+export function channelsLabel(channels: number | null | undefined): string {
+  if (!channels || channels <= 0) return "";
+  return CHANNELS[channels] ?? `${channels} canaux`;
+}
+
+/** « + 1 autre piste » / « + 3 autres pistes ». */
+export function moreTracksLabel(hidden: number): string {
+  return hidden === 1 ? "+ 1 autre piste" : `+ ${hidden} autres pistes`;
+}
+
+/** Nombre de pistes repliées d'un groupe (0 si tout tient dans `max`). */
+export function hiddenTrackCount(group: Pick<TrackGroup, "lines">, max = MAX_SHOWN_TRACKS): number {
+  return Math.max(0, group.lines.length - max);
+}
+
+/** Pistes à afficher : toutes si `expanded`, sinon les `max` premières. */
+export function visibleTrackLines(group: Pick<TrackGroup, "lines">, expanded: boolean, max = MAX_SHOWN_TRACKS): TrackLine[] {
+  return expanded ? group.lines : group.lines.slice(0, max);
+}
+
+type TracksSource = Pick<AppFile, "streams" | "stream_extras" | "fps" | "hdr_format">;
+
+const join = (parts: readonly (string | undefined | false | null)[], sep = " · "): string => parts.filter(Boolean).join(sep);
+
+function trackLine(s: AppFile["streams"][number], file: TracksSource): TrackLine {
+  const extra = file.stream_extras?.find((e) => e.index === s.index);
+  const kind = s.codec_type;
+  let left: string;
+  let detail: string;
+  let codec: string;
+  if (kind === "video") {
+    codec = left = videoCodecLabel(s.codec_name);
+    detail = join([
+      s.width && s.height ? `${s.width}×${s.height}` : "",
+      formatFps(file.fps),
+      extra?.bit_depth ? `${extra.bit_depth} bits` : "",
+      file.hdr_format,
+    ]);
+  } else if (kind === "audio") {
+    codec = audioCodecName(s.codec_name);
+    left = join([trackLanguageLabel(s.language), codec]);
+    detail = join([channelsLabel(extra?.channels ?? s.channels), formatBitrate(extra?.bit_rate)]);
+  } else {
+    codec = subtitleCodecName(s.codec_name);
+    left = join([trackLanguageLabel(s.language), codec]);
+    detail = join([
+      extra?.default_flag && "Défaut",
+      extra?.forced_flag && "Forcé",
+      extra?.hearing_impaired_flag && "SDH",
+    ]);
+  }
+  // Infobulle : tout ce qui est affiché + le titre d'origine de la piste (s'il apporte quelque chose).
+  const title = join([left, detail, s.title && s.title !== left ? `« ${s.title} »` : ""]);
+  return { key: `s${s.index}`, index: s.index, codec, left, detail, title };
+}
+
+/** Pistes du fichier source, groupées pour l'affichage : Vidéo + Audio d'un côté, Sous-titres de l'autre. */
+export function buildTracks(file: TracksSource): TracksLayout {
+  const streams = file.streams ?? [];
+  const group = (kind: TrackKind, label: string, emptyLabel: string): TrackGroup => ({
+    kind, label, emptyLabel,
+    lines: streams.filter((s) => s.codec_type === kind).map((s) => trackLine(s, file)),
+  });
+  const video = group("video", "Vidéo", "Aucune vidéo");
+  return {
+    main: [...(video.lines.length ? [video] : []), group("audio", "Audio", "Aucun audio")],
+    side: [group("subtitle", "Sous-titres", "Aucun sous-titre")],
+  };
+}
+
+/** Valeur affichée quand une information manque (et ton « muted » côté vue). */
+export const NO_VALUE = "—";
+
+export interface OverviewItem {
+  key: "duration" | "size" | "container" | "video" | "audio" | "bitrate";
+  label: string;
+  value: string;
+  title?: string;
+  tone?: "default" | "muted";
+}
+
+/** Libellés de la grille d'aperçu, dans l'ordre d'affichage (3 colonnes × 2 lignes). */
+export const OVERVIEW_LABELS: readonly { key: OverviewItem["key"]; label: string }[] = [
+  { key: "duration", label: INFO_ROW_LABELS.duration },
+  { key: "size", label: INFO_ROW_LABELS.size },
+  { key: "container", label: INFO_ROW_LABELS.container },
+  { key: "video", label: INFO_ROW_LABELS.video },
+  { key: "audio", label: "Audio" },
+  { key: "bitrate", label: INFO_ROW_LABELS.bitrate },
+];
+
+const distinctStrings = (xs: readonly string[]): string[] => [...new Set(xs.filter(Boolean))];
+
+/**
+ * Grille d'aperçu d'un fichier (mono) : Durée, Taille, Conteneur, Vidéo, Audio, Débit. Une information absente
+ * vaut « — » (ton « muted ») : la grille garde toujours ses 6 cases. `tracks` vient de `buildTracks`.
+ */
+export function buildOverview(view: FileInfoView, tracks: TracksLayout): OverviewItem[] {
+  const audio = tracks.main.find((g) => g.kind === "audio")?.lines ?? [];
+  const audioCodecs = distinctStrings(audio.map((l) => l.codec)).join(", ");
+  const rowOf = (key: string) => view.rows.find((r) => r.key === key)?.value ?? "";
+  const values: Record<OverviewItem["key"], { value: string; title?: string }> = {
+    duration: { value: view.duration },
+    size: { value: view.size },
+    container: { value: view.container },
+    video: { value: [view.videoCodec, view.resolution].filter(Boolean).join(" · "), title: rowOf("video") || undefined },
+    audio: { value: audioCodecs, title: audio.length ? `${audio.length} piste${audio.length > 1 ? "s" : ""} audio : ${audioCodecs}` : undefined },
+    bitrate: { value: rowOf("bitrate") },
+  };
+  return OVERVIEW_LABELS.map(({ key, label }) => {
+    const v = values[key];
+    return v.value
+      ? { key, label, value: v.value, title: v.title ?? v.value }
+      : { key, label, value: NO_VALUE, tone: "muted" as const };
+  });
+}
+
+/** Vue « fantôme » de la grille (aucune cible) : mêmes 6 libellés, valeurs « — ». */
+export function ghostOverview(): OverviewItem[] {
+  return OVERVIEW_LABELS.map(({ key, label }) => ({ key, label, value: NO_VALUE, tone: "muted" as const }));
+}
+
+/** Pistes « fantôme » : mêmes groupes que la vue réelle, une ligne « — » par groupe. */
+export function ghostTracks(): TracksLayout {
+  const g = (kind: TrackKind, label: string): TrackGroup => ({
+    kind, label, emptyLabel: NO_VALUE,
+    lines: [{ key: `ghost-${kind}`, index: -1, codec: "", left: NO_VALUE, detail: "", title: "" }],
+  });
+  return { main: [g("video", "Vidéo"), g("audio", "Audio")], side: [g("subtitle", "Sous-titres")] };
+}
+
+/** Lignes de « Détails du fichier » : seulement ce que la grille et les pistes ne montrent pas déjà (chemin, vidéo avec fps). */
+export function detailRows(view: FileInfoView): InfoRow[] {
+  return view.rows.filter((r) => r.key === "path" || r.key === "video");
 }
 
 // ── Agrégat multi-fichiers ───────────────────────────────────────────────────

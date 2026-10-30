@@ -3,7 +3,8 @@
   Largeur pilotée par le parent (`inspector.width`, via le Splitter) : ce composant remplit la zone reçue.
   Même plan de contenu que le tableau : pas de carte, seulement un filet de 1 px à gauche (voir routes/+page.svelte).
 
-  Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
+  Structure : en-tête fixe (InspectorHeader : nom + « type · taille · durée », ou « N fichiers sélectionnés » + totaux,
+  ou invite fantôme) · liste d'onglets · panneau (tabpanel, seul à défiler : indépendant de la liste de fichiers).
   Onglets, ordre figé : Infos, Détection, Nommage (id « apercu »), Vérification, Pistes, Chapitre, Commande, Configuration.
   Affichage : Chapitre, Commande et Configuration sont regroupés sous l'entrée « Avancé » (sélecteur compact sous la barre) ;
   les ids d'onglet, le store et les raccourcis restent ceux des 8 onglets (voir `inspectorNav`).
@@ -16,8 +17,10 @@
   (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
-  import { Badge, EmptyState, Segmented, Tabs } from "#components/base";
+  import { EmptyState, Segmented, Tabs } from "#components/base";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
+  import { inspectorHeader } from "#lib/inspector/headerModel";
+  import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { cycleIndex } from "#lib/ui/focusZones";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -26,6 +29,7 @@
     navIdOf, visibleInspectorTabs, type InspectorNavId, type InspectorTab,
   } from "#lib/inspector/inspectorModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
+  import InspectorHeader from "./InspectorHeader.svelte";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
   import DetectionTab from "./DetectionTab.svelte";
@@ -37,14 +41,19 @@
 
   const ID_PREFIX = "inspector";
 
-  let hasTargets = $derived(inspector.targets.length >= 1);
-  let multi = $derived(inspector.targets.length > 1);
-
   // Fichiers ciblés (statut) → onglets visibles. Sans cible : tous, en vue fantôme.
   const targetFiles = $derived.by(() => {
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     return inspector.targets.map((p) => byPath.get(p)).filter((f): f is NonNullable<typeof f> => !!f);
   });
+  // En-tête fixe : décidé par headerModel (pur) à partir des seuls fichiers résolus.
+  const header = $derived(
+    inspectorHeader(
+      targetFiles.map((f) => ({
+        filename: f.filename, kindLabel: PROFILE_LABELS[detectProfileKey(f)], sizeMb: f.size_mb, durationSecs: f.duration_secs,
+      })),
+    ),
+  );
   const visibleTabs = $derived(visibleInspectorTabs(targetFiles, inspector.targets.length));
   // Barre d'onglets : Chapitre / Commande / Configuration regroupés sous « Avancé » (ids d'onglet inchangés).
   const navLabel = (id: InspectorNavId) => (id === ADVANCED_GROUP_ID ? ADVANCED_GROUP_LABEL : INSPECTOR_TAB_LABELS[id]);
@@ -90,21 +99,8 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
-  <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
-       nom du fichier (tronqué) en mono ; à droite, badge « N sélectionnés » en multi. -->
-  <div class="inspector-bar flex shrink-0 items-center justify-between gap-2 px-3">
-    {#if !hasTargets}
-      <span class="text-subtext text-body opacity-70">Sélectionnez un fichier</span>
-    {:else if monoFile}
-      <span class="min-w-0 truncate text-text text-body font-medium" title={monoFile.filename}>{monoFile.filename}</span>
-    {:else}
-      <span></span>
-    {/if}
-    {#if multi}
-      <Badge tone="muted">{inspector.targets.length} sélectionnés</Badge>
-    {/if}
-  </div>
+<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+  <InspectorHeader model={header} ghost={header.kind === "ghost"} />
 
   <Tabs
     {tabs}
@@ -181,13 +177,9 @@
 </aside>
 
 <style>
-  /* Barre du haut : même fond, même hauteur et même filet que la barre de filtres du tableau (filets alignés de part et d'autre de la poignée). */
-  .inspector-bar {
-    box-sizing: border-box;
-    height: var(--bar-h);
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-border);
-  }
+  /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
+     (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
+  .inspector-aside { container: inspector / inline-size; }
   .adv-bar {
     flex-shrink: 0;
     padding: var(--sp-3) var(--sp-5);

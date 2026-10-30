@@ -39,7 +39,7 @@
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
 
-  // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
+  // Largeur de fenêtre → bornes de l'inspecteur (420 px → 50 % de la fenêtre, défaut 540).
   let viewportWidth = $state(0);
   $effect(() => { inspector.setViewportWidth(viewportWidth); });
   let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
