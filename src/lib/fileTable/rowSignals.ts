@@ -1,5 +1,5 @@
 // rowSignals.ts — ce que les cellules d'une ligne du tableau affichent (A2b). Pur : aucune
-// dépendance Svelte / Tauri, donc testable seul. `FileRow.svelte` ne fait que le rendre.
+// dépendance Svelte / Tauri, donc testable seul. `FileListRow.svelte` ne fait que le rendre.
 //
 //  - Statut : UN seul signal (icône + infobulle), choisi par priorité (`pickStatusSignal`).
 //  - Type de média : libellé court + libellé complet (`mediaKindBadge`), + marqueur de source (`detectionMarker`).
@@ -11,28 +11,7 @@ import { PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentPro
 import { sourceVideoInfo } from "#lib/stores/encoding/autoPreset";
 import { verifyTooltip } from "#lib/stores/encoding/verify";
 import { resolveDetection } from "#lib/stores/files/resolveDetection";
-import type { ColumnId } from "./columns";
 import { langName } from "#lib/stores/naming";
-
-// ── Disposition ──────────────────────────────────────────────────────────────
-
-/** Alignement du contenu, partagé par l'en-tête et les lignes pour qu'ils restent alignés. */
-export type ColumnAlign = "start" | "center" | "end";
-export const COLUMN_ALIGN: Readonly<Record<ColumnId, ColumnAlign>> = {
-  name: "start",
-  status: "center",
-  size: "end",
-  mediaKind: "center",
-  codec: "center",
-  audio: "center",
-  subs: "center",
-};
-
-/** Libellé affiché dans l'en-tête quand le libellé complet (`ColumnDef.label`) ne tient pas. */
-export const COLUMN_HEADER_LABEL: Readonly<Partial<Record<ColumnId, string>>> = {
-  mediaKind: "Type",
-  subs: "Sub",
-};
 
 // ── Statut : signal unique ───────────────────────────────────────────────────
 
@@ -223,7 +202,7 @@ export function trackCountBadge(
   return { text: `${prefix}${n}`, empty: n === 0, title };
 }
 
-// ── Étiquettes de langue (colonnes Audio / Sous-titres) ──────────────────────
+// ── Étiquettes de langue (Audio / Sous-titres) ──────────────────────
 
 export interface LangChip {
   /** Code en minuscules, affiché tel quel en texte (« fre », « eng », « und »). */
@@ -244,19 +223,8 @@ export interface LangChips {
   empty: boolean;
 }
 
-/** Largeur approximative (px) d'une étiquette de 3 lettres + espacement, utilisée pour décider combien tiennent. */
-export const LANG_CHIP_PX = 28;
-/** Marge intérieure horizontale d'une cellule (2 × 8 px). */
-export const CELL_PAD_PX = 16;
-
-/** Nombre d'étiquettes qui tiennent dans une colonne de `widthPx` (au moins 1). */
-export function langChipCapacity(widthPx: number): number {
-  if (!Number.isFinite(widthPx)) return 1;
-  return Math.max(1, Math.floor((widthPx - CELL_PAD_PX) / LANG_CHIP_PX));
-}
-
 /**
- * Étiquettes de langue d'une colonne. `langs` = langues effectives (déjà triées), `excluded` = celles
+ * Étiquettes de langue (audio ou sous-titres). `langs` = langues effectives (déjà triées), `excluded` = celles
  * qui ne seront pas dans la sortie. Si tout ne tient pas dans `capacity`, la dernière place devient
  * « +N » (les langues actives passent avant les exclues).
  */

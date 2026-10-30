@@ -81,7 +81,7 @@
 
   /* ── Grammaire commune tableau ↔ inspecteur ──
      Une seule recette pour tout ce qui « tient » une liste : bandeau de tête, filets, survol, sélection.
-     Utilisée par FileTableHeader / FileRow (tableau) et Tabs / PisteTable / ConfigSection (inspecteur). */
+     Utilisée par la liste de fichiers (FileListRow) et Tabs / PisteTable / ConfigSection (inspecteur). */
   --bar-h: calc(var(--ctl-h-md) + 17px);                  /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris. = champ (--ctl-h-md) + 2 × 8 px de marge + filet 1 px : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
   --head-bg: var(--color-panel);

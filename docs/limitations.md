@@ -15,7 +15,7 @@
 - Les **172 tests inline** de `src-tauri/src/` ne sont pas exécutés (`test = false` sur `[lib]` et `[[bin]]`), et deux fichiers de `src-tauri/tests/` (`tests_discord_mention.rs`, `tests_session_codec.rs` — 13 tests) ne sont rattachés à aucune cible : voir [Développement](dev/developpement.md#tests).
 - La CI (`ci.yml`) n'exécute ni Vitest ni `cargo test` ; ils ne tournent qu'à la release.
 - Le score **VMAF** exige une build FFmpeg avec `libvmaf` ; la vérification, le score de qualité, la garde de taille et l'action sur la source sont **désactivés par défaut**. Une seule extraction de sous-titres à la fois.
-- Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; la colonne n'est pas triable ; l'extension affichée dans le tableau reste `.mkv` même si le préréglage d'un fichier force MP4 (le fichier produit a bien la bonne extension).
+- Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; le préréglage n'est pas un critère de tri ; l'extension affichée dans le tableau reste `.mkv` même si le préréglage d'un fichier force MP4 (le fichier produit a bien la bonne extension).
 - `Cargo.toml` n'est pas synchronisé avec la version de l'application (choix assumé).
 - Le User-Agent des requêtes Discord reste `RenCodeX/2.0`.
 - Les mises à jour exigent que le Worker `update-proxy` et le secret `GH_TOKEN` soient déployés et valides.

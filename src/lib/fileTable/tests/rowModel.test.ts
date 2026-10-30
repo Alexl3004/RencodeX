@@ -30,7 +30,7 @@ const episode = (over: Partial<SublineInput> = {}): SublineInput => ({
 });
 
 describe("shortDuration", () => {
-  it("secondes, minutes, heures (même format que FileRow)", () => {
+  it("secondes, minutes, heures", () => {
     expect(shortDuration(42)).toBe("42s");
     expect(shortDuration(4 * 60 + 12)).toBe("4m12");
     expect(shortDuration(3600 + 5 * 60)).toBe("1h05");

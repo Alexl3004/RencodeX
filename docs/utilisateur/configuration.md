@@ -30,7 +30,7 @@
 | `rencodeX:audioPresets`                                                                             | Ancien stockage des presets audio (migré)                 |
 | `rencodex.shortcuts.v1`                                                                             | Raccourcis personnalisés                                  |
 | `rencodex.session.v1`                                                                               | Session de fichiers (sauvegarde différée de 400 ms)       |
-| `rencodex.fileTable.v1`                                                                             | Tri et largeurs des colonnes du tableau (filtres non mémorisés ; « Réinitialiser l'affichage » dans le menu Colonnes). Inclus dans l'export (`ui.table_view`, section _Extraction & espace de travail_) et remis à zéro avec elle |
+| `rencodex.fileTable.v1`                                                                             | Tri de la liste de fichiers (filtres non mémorisés). Les anciennes préférences de colonnes (`rencodex.fileTable.v2`, `colWidths`, `hidden_columns`) sont ignorées et purgées. Inclus dans l'export (`ui.table_view`, section _Extraction & espace de travail_) et remis à zéro avec elle |
 | `rencodex.navMemory` · `rencodex.sidebar.collapsed` · `filetable.hiddenCols` | État de navigation (période des statistiques, vue Discord) et du tableau |
 | `rencodex.window.sizes`                                                                             | Tailles choisies à la main des fenêtres d'outils, par fenêtre |
 | `rencodex:bot:status` · `rencodex:bot:name` · `rencodex:bot:since`                                  | Cache d'affichage du bot (la vérité est `get_bot_status`) |

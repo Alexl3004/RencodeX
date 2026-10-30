@@ -21,7 +21,6 @@
     "src/ui/FileTable.svelte": 12,
     "src/ui/fileTable/ChapterTimeEdit.svelte": 1,
     "src/ui/fileTable/ChapterTitleEdit.svelte": 1,
-    "src/ui/fileTable/FileTableHeader.svelte": 4,
     "src/ui/inspector/PisteTable.svelte": 1,
     "src/ui/KeyCapture.svelte": 1,
     "src/ui/Log/LogConsole.svelte": 7,
@@ -60,7 +59,6 @@
   "svelte-ignore": {
     "src/ui/CommandPalette.svelte": 3,
     "src/ui/FileTable.svelte": 3,
-    "src/ui/fileTable/FileTableHeader.svelte": 1,
     "src/ui/inspector/PisteTable.svelte": 2
   },
   "cursor-pointer": {},
@@ -98,7 +96,6 @@
   },
   "box-shadow": {
     "src/ui/FileTable.svelte": 1,
-    "src/ui/fileTable/FileRow.svelte": 2,
     "src/ui/GlobalTooltip.svelte": 1,
     "src/ui/modals/OnboardingModal.svelte": 1,
     "src/ui/PreflightPopover.svelte": 1,

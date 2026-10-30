@@ -1,64 +1,29 @@
 <!--
-  FileListRow — ligne de la LISTE à une colonne (étape 1A ; branchée dans FileTable à l'étape 1B). Même contrat de
-  props / callbacks que FileRow (conservé tel quel jusqu'à la suppression de FileRow, étape 1C).
-
-  ── Inventaire de FileRow.svelte (625 lignes) → où chaque information / interaction atterrit ici ──
-  Les numéros de FileRow renvoient à la ligne de la source ; « = » : repris à l'identique (même
-  dérivation, même helper) ; « → » : même information, autre emplacement.
+  FileListRow — ligne de la liste de fichiers (deux lignes : nom + sous-ligne, pastilles et zone d'état à droite).
 
   INFORMATIONS
-   1. Nom de sortie + extension (l. 298)              → ligne 1, ellipsis, titre = nom complet ; numéro d'épisode en gras (nouveau)
-   2. Sous-ligne du nom (l. 178-186, 312)             → ligne 2 atténuée : type · SxxExx · résolution · codec vidéo · durée
-                                                         + conteneur · codec audio (rowModel.sublineText) ; masquée pendant le renommage (=)
-   3. Colonne Type (badge + marqueur ✓ ✎ ?, l. 396)  → libellé du type = début de la ligne 2 ; marqueur de détection collé
-                                                         à ce libellé (detectionMarker, role="img" + aria-label, infobulle « type — marqueur ») (=)
-   4. Colonne Codec (l. 403)                          → segment de la ligne 2 (codecShortLabel) ; absent tant que non analysé
-   5. Taille (l. 385-392)                             → pastille Taille : « sortie / source barrée » si terminé, sinon taille source, « — » si inconnue (=)
-   6. Audio (l. 408-413)                              → pastille Audio : « fre +7 » (langSummaryLabel), infobulle = toutes les langues
-                                                         (langChips().title), grisée/barrée si exclue de la sortie, « — » si aucune,
-                                                         Loader « dots » pendant l'analyse (=)
-   7. Sous-titres (l. 416-423)                        → pastille Sous-titres : même rendu que l'audio (=)
-   8. Point « modifié » (l. 301-303)                  → à droite du nom (fileEditParts / fileEditTitle) (=)
-   9. Badge de vérification (l. 305-309)              → à droite du nom, fichier terminé avec rapport (VerifyBadge compact → inspector.showVerification) (=)
-  10. Statut en direct : progression d'encodage (%, ETA, barre, pause) (l. 322-334) → zone d'état à droite (=)
-  11. Statut « Analyse » (l. 335)                     → zone d'état (=)
-  12. Extraction de sous-titres : en pause / en cours (l. 337-340) → zone d'état (=)
-  13. Signal d'alerte UNIQUE par priorité (l. 126-150, 341-350) : erreur > vérification en échec > préréglage introuvable >
-      alerte copie / H.264 (+ HDR perdu) > qualité > warning de piste → icône + infobulle « libellé de statut + message » (=, pickStatusSignal)
-  14. Fichier terminé : gain « ✓ -75.8% » + temps d'encodage plein / court + infobulle (temps, qualité, garde-fou, remux) (l. 154-163, 351-363) → zone d'état (=)
-  15. Fichier ignoré : infobulle raison + marche à suivre (l. 165-171, 365) → zone d'état (=)
-  16. Autres statuts : StatusPill (libellé + ton ; « Prêt » neutre sauf en file) (l. 366) → zone d'état (=)
-  17. Statut d'extraction des sous-titres (« Extraits », « Erreur extraction ») avec icône (l. 370-379) → zone d'état (=)
-  18. Teinte d'alerte « source déjà HEVC/AV1 mais profil pas en copie » (copyWarn.tint) + liseré (l. 253, 547-552) → fond teinté + border-left d'alerte (=)
-  19. Ligne en cours d'encodage : fond teinté + liseré d'accent (l. 247, 515-526) → fond teinté + border-left d'accent (=)
-  20. Point de sélection « encodage » / « extraction » devant le nom en mode sélection (l. 293-297) → conservé (=)
+  - Ligne 1 : nom de sortie + extension (ellipsis, titre = nom complet), numéro d'épisode en gras, point « modifié »
+    (fileEditParts / fileEditTitle), badge de vérification des fichiers terminés (VerifyBadge → inspector.showVerification).
+  - Ligne 2 (atténuée, rowModel.sublineText) : type de média + marqueur de détection (detectionMarker), SxxExx, résolution,
+    codec vidéo, durée, conteneur · codec audio ; masquée pendant le renommage.
+  - Pastilles : Taille (« sortie / source barrée » si terminé, « — » si inconnue), Audio et Sous-titres (« fre +7 »,
+    infobulle = toutes les langues, grisée/barrée si exclue de la sortie, « — » si aucune, Loader pendant l'analyse).
+  - Zone d'état : progression d'encodage (%, ETA, barre, pause), analyse, extraction de sous-titres, signal d'alerte UNIQUE
+    par priorité (pickStatusSignal), gain « ✓ -75.8% » + temps d'encodage, fichier ignoré (raison), StatusPill sinon.
+  - Fonds : teinte d'alerte « source déjà HEVC/AV1 mais profil pas en copie » ; ligne en cours d'encodage (fond + liseré d'accent).
 
   INTERACTIONS
-  21. Clic de ligne / double-clic de ligne (l. 263-264)                      → onrowclick / onrowdblclick (=)
-  22. Menu contextuel (l. 262)                                              → onrowcontextmenu (=)
-  23. Double-clic sur le nom = renommage inline, isolé du double-clic de ligne (l. 272-278) → conservé (stopPropagation, ignore les <button>) (=)
-  24. Renommage inline : InlineRename (valeur initiale = output_name, oncommit / oncancel) (l. 282-287) → conservé (=)
-  25. Armement du glisser-déposer (pointerdown, canDrag = reorderable ∧ hors mode sélection ∧ ready|queued) (l. 112-114, 260) → onarmdrag (RowDragController.arm) (=)
-  26. dragstart natif neutralisé (pointer events, pas de DnD natif) (l. 261) → conservé (=)
-  27. États de drag : survol de dépôt (contour pointillé), ligne déplacée (opacité), touch-action (l. 450-459) → conservés (=)
-  28. attribut data-file-path (scroll, drag, mesure de hauteur) (l. 259)    → conservé sur l'élément role="option" (voir « branchement »)
-  29. tabindex="0" + ligne focalisée au clavier (isFocused) (l. 258, 254, 554-565) → conservés ; focus visible (contour d'accent) + fond + liseré renforcé
-      Entrée : PAS de gestionnaire sur la ligne. Entrée = action d'état du fichier focalisé (« Encoder / relancer »), portée par le
-      raccourci configurable « file-encode » (ShortcutManager → FileTable.onStateShortcut) : un « Entrée = clic » ici la doublerait.
-  30. Sélection (isSelected = encodage ∨ état ∨ extraction), mode sélection, ligne non sélectionnable grisée (l. 98-110, 229, 536-542) → conservés ;
-      aria-selected + aria-disabled ; AUCUNE case à cocher (FileRow n'en a pas non plus : sélection = fond + liseré)
-  31. Infobulle de ligne (« Ctrl+Clic pour sélectionner », « Désélectionner »…) (l. 223-229) → conservée (=)
-  32. Pas de sélection de texte au Shift+clic / double-clic (l. 435) → user-select: none
+  - Clic / double-clic de ligne, menu contextuel : onrowclick / onrowdblclick / onrowcontextmenu.
+  - Double-clic sur le nom = renommage inline (InlineRename), isolé du double-clic de ligne (stopPropagation, ignore les <button>).
+  - Glisser-déposer : armement au pointerdown (canDrag = reorderable ∧ hors mode sélection ∧ ready|queued) → onarmdrag
+    (RowDragController.arm) ; dragstart natif neutralisé ; états survol de dépôt / ligne déplacée.
+  - data-file-path (scroll, drag, mesure de hauteur) sur l'élément role="option" ; tabindex="0" + isFocused (focus visible).
+    Entrée : PAS de gestionnaire sur la ligne — Entrée = action d'état du fichier focalisé, portée par le raccourci
+    configurable « file-encode » (ShortcutManager → FileTable.onStateShortcut) ; un « Entrée = clic » ici la doublerait.
+  - Sélection (encodage ∨ état ∨ extraction), mode sélection, ligne non sélectionnable grisée : aria-selected + aria-disabled,
+    AUCUNE case à cocher (sélection = fond + liseré) ; infobulle de ligne (« Ctrl+Clic pour sélectionner »…) ; user-select: none.
 
-  NOUVEAU (hors équivalence) : épisode en gras ; conteneur + codec audio sur la ligne 2 ; mise en page sur deux lignes ;
-  sous 760 px (container query) les pastilles passent sous la ligne 2.
-
-  ── Non repris volontairement (colonnes) ──
-  `columns`, les largeurs de colonnes (<colgroup>) et `columnsStore.fitted` n'existent pas dans une liste : la prop `columns`
-  est acceptée (même contrat) mais ignorée. Les étiquettes de langue ne dépendent donc plus de la largeur d'une colonne :
-  le résumé « fre +7 » est constant.
-
-  ── Branchement (FileTable, étape 1B) ──
+  ── Branchement (FileTable) ──
   - Le parent fournit role="listbox" + data-file-list ; ce composant rend un wrapper role="none" (porteur du container query)
     autour de l'élément role="option".
   - RowDragController : itemSelector "[data-file-path]". Mesure / défilement de FileTable : même sélecteur.
@@ -75,8 +40,7 @@
   import { formatDuration } from "#lib/stores/naming";
   import { formatSize, formatTime } from "#lib/utils";
   import { effectiveLangs, activeLangs } from "#lib/fileTable/langs";
-  import type { ColumnId } from "#lib/fileTable/columns";
-  import {
+    import {
     detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, type StatusSignalKind,
   } from "#lib/fileTable/rowSignals";
   import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, SUBLINE_SEP } from "#lib/fileTable/rowModel";
@@ -94,7 +58,6 @@
   import { AlertTriangle, CircleCheck, CircleX, ShieldX, SlidersHorizontal, Gauge, Languages, Volume2, Captions } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
 
-  // Même contrat que FileRow (cf. FileRow.svelte l. 37-63). `columns` est ignorée ici : voir l'en-tête.
   type Props = {
     file: AppFile;
     /** Fichier actuellement encodé (calculé une fois par le parent, pas par ligne). */
@@ -108,8 +71,6 @@
     reorderable: boolean;
     /** Renommage inline en cours sur cette ligne. */
     editing: boolean;
-    /** Sans objet dans une liste (pas de colonnes) ; acceptée pour garder le même contrat que FileRow. */
-    columns?: readonly ColumnId[];
     onrowclick: (e: MouseEvent, file: AppFile) => void;
     onrowdblclick: (e: MouseEvent, file: AppFile) => void;
     onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
@@ -125,7 +86,7 @@
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
 
-  // ── État dérivé (identique à FileRow : lu depuis le store, seule cette ligne se réévalue) ──────────
+  // ── État dérivé (lu depuis le store, seule cette ligne se réévalue) ──────────
   let editParts = $derived(
     fileEditParts(file, {
       langSelection: encoder.fileSelAudio.has(file.path) || encoder.fileSelSubs.has(file.path),
@@ -216,7 +177,7 @@
   let kindTitle = $derived(kindMarker ? `${kind.title} — ${kindMarker.label}` : kind.title);
   let nameSegments = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode));
 
-  // ── Langues (mêmes dérivations que FileRow ; capacité 1 → « fre +N ») ───────────────────────────────
+  // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
   let audioLangs = $derived(effectiveLangs(file, "audio", encoder.audioOverrides, encoder.subOverrides));
   let audioSel = $derived(encoder.fileSelAudio.get(file.path) ?? encoder.selAudio);
   let hasAudioOverride = $derived(encoder.fileSelAudio.has(file.path));
@@ -370,7 +331,7 @@
         {/if}
       </span>
 
-      <!-- État : même cascade que la colonne Statut de FileRow. -->
+      <!-- État : cascade de statut. -->
       <div class="frow-status">
         {#if isCurrentEncoding && encoder.progress}
           {@const pg = encoder.progress!}

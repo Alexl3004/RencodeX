@@ -67,7 +67,7 @@ RencodeX/
 │   │   ├── base/        composants de base (Button, Menu, Modal, Tabs, SettingRow…)
 │   │   ├── windows/     un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody · SaveBar
 │   │   ├── inspector/   InspectorPanel + onglets Infos · Nommage (id `apercu`) · Vérification · Pistes · Chapitre · Commande · Configuration
-│   │   ├── fileTable/   FileRow · StatusPill · InlineRename · édition des chapitres…
+│   │   ├── fileTable/   FileListRow · StatusPill · InlineRename · édition des chapitres…
 │   │   ├── menus/       FileContextMenu · GlobalContextMenu
 │   │   ├── modals/      FileInfoModal · FileFfmpegModal · FileRenameModal · FileErrorModal · ExternalSubModal · BatchSummaryModal
 │   │   │                ConfigTransferModal · PresetImportModal · SimilarApplyModal · FfmpegSetupModal · OnboardingModal

@@ -17,8 +17,7 @@ import { codecShortLabel, mediaKindBadge, type LangChips } from "./rowSignals";
 // ── Durée compacte ───────────────────────────────────────────────────────────
 
 /**
- * Durée compacte : « 4m12 », « 1h05 », « 42s ». Même format que la version locale de `FileRow.svelte`
- * (qui n'est pas modifiée : elle pourra importer celle-ci plus tard). La version complète
+ * Durée compacte : « 4m12 », « 1h05 », « 42s ». La version complète
  * (`formatDuration`) reste pour les infobulles.
  */
 export function shortDuration(secs: number): string {

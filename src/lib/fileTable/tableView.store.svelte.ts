@@ -1,13 +1,13 @@
-// tableView.store.svelte.ts — tri et filtres du tableau de fichiers (largeurs : `columnsStore`).
+// tableView.store.svelte.ts — tri et filtres de la liste de fichiers.
 // Partagé entre FileTable, l'export / import de configuration, les sauvegardes et la
-// remise à zéro (comme `columnsStore` pour les colonnes masquées).
+// remise à zéro.
 //
 // FileTable écrit directement `sort` (sauvegarde différée de son côté) ; `set()` et `reset()` persistent
 // tout de suite, car ils peuvent s'exécuter alors que le tableau n'est pas affiché.
 
 import { FACET_ALL, type SortState, type StatusFilter } from "./sortFilter";
 import {
-  defaultTablePrefs, loadTablePrefs, sanitizeTablePrefs, saveTablePrefs, type TablePrefs,
+  defaultTablePrefs, loadTablePrefs, purgeLegacyColumnsPrefs, sanitizeTablePrefs, saveTablePrefs, type TablePrefs,
 } from "./tablePrefs";
 
 /** Filtres du tableau (recherche, statut, codec, résolution, préréglage). */
@@ -33,6 +33,7 @@ class TableViewStore {
   filters = $state<TableFilters>(defaultTableFilters());
 
   constructor() {
+    purgeLegacyColumnsPrefs(); // ancienne clé des colonnes (v2) : supprimée sans erreur si absente
     const p = loadTablePrefs();
     this.sort = p.sort;
   }

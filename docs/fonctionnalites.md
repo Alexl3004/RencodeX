@@ -22,7 +22,7 @@
 | Extraction de sous-titres **par lot** (plan avec chemins finaux, SRT/ASS, pause / skip / annulation, écriture `.part` puis renommage atomique) — [détails](utilisateur/extraction.md) | ✅ |
 | 6 presets intégrés + presets d'encodage **personnalisés** + presets audio personnalisés                                                           | ✅                                                       |
 | Comparaison de presets (`PresetCompare`)                                                                                                          | ✅                                                       |
-| Préréglage d'encodage **par fichier** (menu contextuel, colonne « Préréglage », multi-sélection)                                                  | ✅                                                       |
+| Préréglage d'encodage **par fichier** (menu contextuel, indication sur la ligne, multi-sélection)                                                  | ✅                                                       |
 | Nommage par tags (15 tags, ordre et activation configurables) **ou** par template libre (film / série / anime)                                    | ✅                                                       |
 | Tags de langue éditables (règles + alias + régions VFF/VFQ)                                                                                       | ✅                                                       |
 | Listes personnalisables : groupes de release, tags techniques, providers, sources (+ alias)                                                       | ✅                                                       |

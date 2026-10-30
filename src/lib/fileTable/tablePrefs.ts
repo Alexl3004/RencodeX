@@ -1,6 +1,6 @@
-// tablePrefs.ts — mémorise le tri du tableau (localStorage, valeurs validées : une valeur
-// corrompue retombe sur le défaut). Les largeurs / visibilité / ordre des colonnes ne sont plus
-// ici : voir `columnsPrefs.ts` (clé v2). Un ancien `colWidths` (%) est simplement ignoré.
+// tablePrefs.ts — mémorise le tri de la liste (localStorage, valeurs validées : une valeur
+// corrompue retombe sur le défaut). Les anciens champs de colonnes (`colWidths`, visibilité…) sont ignorés.
+// L'ancienne clé `rencodex.fileTable.v2` (colonnes) est purgée par `purgeLegacyColumnsPrefs()`.
 //
 // Les filtres (statut, codec, résolution, préréglage, recherche) ne sont volontairement
 // PAS écrits ici : la liste de fichiers restaurée au lancement n'est pas forcément
@@ -8,12 +8,11 @@
 // Ils sont seulement gardés en mémoire (`tableView.filters`) pour survivre au changement
 // d'onglet pendant la session.
 
-import type { SortKey, SortState } from "./sortFilter";
-import { COLUMNS } from "./columns";
+import { isSortKey, type SortState } from "./sortFilter";
 
 const KEY = "rencodex.fileTable.v1";
-// Anciennes clés de tri (« duration », « preset ») : absentes, donc retombent sur « pas de tri ».
-const SORT_KEYS: readonly SortKey[] = COLUMNS.filter((c) => c.sortable).map((c) => c.id);
+/** Clé localStorage des anciennes préférences de colonnes (supprimées). */
+const LEGACY_COLUMNS_KEY = "rencodex.fileTable.v2";
 
 export interface TablePrefs {
   sort: SortState;
@@ -36,7 +35,7 @@ export function sanitizeTablePrefs(o: any): TablePrefs {
   const out = defaultTablePrefs();
   if (!o || typeof o !== "object") return out;
   {
-    if (o?.sort && SORT_KEYS.includes(o.sort.key)) {
+    if (o?.sort && isSortKey(o.sort.key)) {
       out.sort = { key: o.sort.key, dir: o.sort.dir === "desc" ? "desc" : "asc" };
     }
   }
@@ -57,3 +56,8 @@ export function saveTablePrefs(p: TablePrefs, storage: WriteStorage | null = bro
 }
 
 export const TABLE_PREFS_KEY = KEY;
+
+/** Supprime proprement la préférence de colonnes d'une ancienne version (jamais lue, sans erreur si absente). */
+export function purgeLegacyColumnsPrefs(storage: Pick<Storage, "removeItem"> | null = browserStorage()): void {
+  try { storage?.removeItem(LEGACY_COLUMNS_KEY); } catch { /* stockage indisponible */ }
+}

@@ -2,10 +2,13 @@
 import type { AppFile } from "#lib/stores/types";
 import { sourceVideoInfo, RESOLUTION_BUCKETS } from "#lib/stores/encoding/autoPreset";
 import { PROFILE_KEYS, detectProfileKey, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
-import type { ColumnId } from "./columns";
+/** Clés de tri (anciennes colonnes du tableau, conservées pour le tri de la liste). */
+export const SORT_KEYS = ["name", "status", "size", "mediaKind", "codec", "audio", "subs"] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
 
-/** Une clé de tri = une colonne (les 7 sont triables). */
-export type SortKey = ColumnId;
+export function isSortKey(v: unknown): v is SortKey {
+  return typeof v === "string" && (SORT_KEYS as readonly string[]).includes(v);
+}
 export type SortDir = "asc" | "desc";
 export type StatusFilter =
   | "all" | "ready" | "queued" | "encoding" | "done" | "skipped" | "cancelled" | "error";
