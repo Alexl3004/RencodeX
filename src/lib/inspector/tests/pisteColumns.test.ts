@@ -29,7 +29,9 @@ describe("pisteColumns", () => {
   it("canaux : repli sur l'extra, puis « N ch » hors disposition usuelle", () => {
     expect(channelsText({ codec_type: "audio" }, { index: 1, channels: 2 })).toBe("2.0");
     expect(channelsText({ codec_type: "audio", channels: 12 })).toBe("12 ch");
-    expect(channelsText({ codec_type: "video", width: 1920 })).toBe(NO_VALUE);
+    expect(channelsText({ codec_type: "video", width: 1920 })).toBe("1080p");
+    expect(channelsText({ codec_type: "video" })).toBe(NO_VALUE);
+    expect(channelsText({ codec_type: "subtitle" })).toBe(NO_VALUE);
   });
 
   it("pisteExtrasOf : une entrée par flux, extras absents tolérés", () => {

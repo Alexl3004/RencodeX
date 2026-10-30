@@ -160,14 +160,18 @@
     border-radius: 0;
   }
   .tab:hover { color: var(--color-text); }
-  /* Variante bandeau : mêmes fond / hauteur / filet que l'en-tête du tableau, premier libellé aligné sur le contenu (12 px). */
+  /* Variante bandeau : mêmes fond / hauteur / filet que l'en-tête du tableau, onglets centrés. */
   .tabs--band {
-    padding-left: var(--sp-2);
+    padding: 0;
     background: var(--head-bg);
     border-bottom: 0;
     box-shadow: var(--sh-head);
   }
   .tabs--band .tab { height: var(--head-h); font-weight: 500; }
+  /* Centré dans le bandeau : marges auto aux extrémités (et non justify-content: center) pour que la liste
+     reste défilable depuis son début quand l'inspecteur est trop étroit. */
+  .tabs--band .tab:first-child { margin-left: auto; }
+  .tabs--band .tab:last-child { margin-right: auto; }
   .tab--on,
   .tab--on:hover { color: var(--color-text); }
   .tab--on::after {

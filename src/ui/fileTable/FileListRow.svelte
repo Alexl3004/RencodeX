@@ -418,7 +418,7 @@
       max-height: var(--frow-h-narrow);
     }
     .frow-side { justify-content: flex-start; }
-    .frow-status { margin-left: auto; }
+    .frow .frow-status { margin-left: auto; justify-content: flex-end; }
   }
 
   .frow {
@@ -506,11 +506,14 @@
   .size-from { font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: line-through; }
 
   /* ── État (reprise de la colonne Statut) ── */
-  .frow-status { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); min-width: 120px; white-space: nowrap; overflow: hidden; }
+  /* Aligné à gauche et rapproché de la pastille Sous-titres (le gap de .frow-side est ramené à --sp-3). */
+  .frow-status { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-3); min-width: 120px; margin-left: calc(var(--sp-3) - var(--sp-6)); white-space: nowrap; overflow: hidden; }
   .status-signal { display: inline-flex; align-items: center; justify-content: center; cursor: help; }
   .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .status-inline { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: var(--sp-3); max-width: 100%; }
-  .status-cell { container-type: inline-size; }
+  /* container-type: inline-size annule la largeur intrinsèque : sans flex:1 la cellule faisait 0 px et la pastille
+     (encodage / terminé) débordait à droite, hors de la ligne. */
+  .status-cell { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-start; }
   .time-short { display: none; }
   @container (max-width: 130px) {
     .time-full { display: none; }
