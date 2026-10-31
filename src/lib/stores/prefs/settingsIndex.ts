@@ -9,12 +9,13 @@
 import type { WindowId } from "../app/windowsModel";
 
 export type DiscordSubTab = "bot" | "notifs";
+export type NotificationsSubTab = "app" | "windows" | "codec";
 
 export interface SettingsEntry {
   /** Fenêtre de section qui porte ce réglage (`settings-paths` pour Chemins, etc.). */
   window:    WindowId;
-  /** Vue de la fenêtre Discord (Connexion / Notifications), seulement pour `settings-discord`. */
-  sub?:      DiscordSubTab;
+  /** Vue de la fenêtre (Discord : Connexion / Notifications ; Notifications : Application / Windows / Alertes codec). */
+  sub?:      DiscordSubTab | NotificationsSubTab;
   label:     string;
   /** Fil d'Ariane affiché sous le libellé : « Discord › Notifications ». */
   section:   string;
@@ -29,6 +30,9 @@ const AP_SIZE  = `${AP} › Taille & densité`;
 const AP_STATE = `${AP} › Couleurs d'état`;
 const AP_ANIM  = `${AP} › Animations`;
 const N = "Notifications";
+const N_APP = "Notifications › Application";
+const N_WIN = "Notifications › Windows";
+const N_COD = "Notifications › Alertes codec";
 const D_BOT = "Bot Discord › Connexion";
 const D_NOT = "Bot Discord › Notifications";
 
@@ -64,12 +68,15 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Barres de progression",            section: AP_ANIM, keywords: "animations largeur fluide instantanée encodage cpu mises à jour pourcentage" },
   { window: "settings-appearance", label: "Indicateurs pulsants",             section: AP_ANIM, keywords: "animations pulse point état battement clignotement encodage actif progression activité" },
 
-  { window: "settings-notifications", label: "Synthèse de fin de lot : ouverture automatique", section: N, anchor: "Synthèse de fin de lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
-  { window: "settings-notifications", label: "Rapport de fin de fichier : ouvrir l'onglet Infos automatiquement", section: N, anchor: "Rapport de fin de fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
-  { window: "settings-notifications", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },
-  { window: "settings-notifications", label: "Alertes HEVC / AV1 : quand alerter",   section: N, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1 h264 h.264 réencodage" },
-  { window: "settings-notifications", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
-  { window: "settings-notifications", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie h264 h.264 réencoder" },
+  { window: "settings-notifications", sub: "windows", label: "Notification Windows : fin de lot", section: N_WIN, anchor: "Notifications Windows", keywords: "toast centre de notifications windows système bureau résumé lot terminé gain économisé annulation désactiver couper" },
+  { window: "settings-notifications", sub: "windows", label: "Notification Windows : chaque fichier", section: N_WIN, anchor: "Notifications Windows", keywords: "toast centre de notifications windows système bureau fichier terminé échec ignoré annulé désactiver couper" },
+  { window: "settings-notifications", sub: "app", label: "Récapitulatif avant le lot", section: N_APP, anchor: "Récapitulatif avant le lot", keywords: "avant encodage lancement estimation contrôles tri sources démarrage lot fenêtre automatique" },
+  { window: "settings-notifications", sub: "app", label: "Synthèse de fin de lot : ouverture automatique", section: N_APP, anchor: "Synthèse à la fin d'un lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
+  { window: "settings-notifications", sub: "app", label: "Rapport de fin de fichier : ouvrir l'onglet Infos automatiquement", section: N_APP, anchor: "Rapport à la fin d'un fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
+  { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N_COD, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },
+  { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : quand alerter",   section: N_COD, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1 h264 h.264 réencodage" },
+  { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N_COD, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
+  { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N_COD, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie h264 h.264 réencoder" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
   { window: "settings-ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },

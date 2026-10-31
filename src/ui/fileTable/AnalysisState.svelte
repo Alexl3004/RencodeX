@@ -7,10 +7,8 @@
   « banner » : des fichiers sont déjà listés → bandeau fin au-dessus du tableau.
 -->
 <script lang="ts">
-  import { lineSpinner, ring2 } from "ldrs";
+  import Loader from "#components/Loader.svelte";
   import { Button } from "#components/base";
-  lineSpinner.register();
-  ring2.register();
 
   type Props = {
     variant: "full" | "banner";
@@ -30,7 +28,7 @@
 {#if variant === "full"}
   <div class="analysis-full">
     <div class="analysis-card" role="status" aria-live="polite">
-      <l-ring-2 size="28" stroke="3" speed="1.1" color="var(--color-accent)"></l-ring-2>
+      <Loader size={28} stroke={3} speed={1.1} color="var(--color-accent)" />
       <p class="analysis-title">Analyse des fichiers en cours…</p>
       <p class="analysis-count">{label}</p>
       <div
@@ -50,7 +48,7 @@
   </div>
 {:else}
   <div class="analysis-banner" role="status" aria-live="polite">
-    <l-line-spinner size="14" stroke="2" speed="1.4" color="var(--color-accent)"></l-line-spinner>
+    <Loader size={14} stroke={2} speed={1.4} color="var(--color-accent)" />
     <span class="analysis-banner-text">Analyse de nouveaux fichiers…</span>
     <span class="analysis-count">{label}</span>
     {#if oncancel}

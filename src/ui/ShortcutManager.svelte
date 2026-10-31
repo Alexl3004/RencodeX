@@ -103,11 +103,13 @@
   }
 
   // Focus sur un contrôle qui gère lui-même Entrée / Espace (bouton, lien, liste, entrée de menu…).
+  // Une ligne de la liste de fichiers (role="option" portant data-file-path) n'en est pas un : Entrée y lance
+  // l'action d'état du fichier focalisé (encoder / réessayer), comme quand la ligne était une <tr>.
   function isControlFocused(): boolean {
     const el = document.activeElement as HTMLElement | null;
     return !!el?.closest(
       'button, a[href], select, summary, [role="button"], [role="menuitem"], [role="menuitemradio"], ' +
-      '[role="option"], [role="tab"], [role="checkbox"], [role="switch"]',
+      '[role="option"]:not([data-file-path]), [role="tab"], [role="checkbox"], [role="switch"]',
     );
   }
 

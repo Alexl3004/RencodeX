@@ -29,6 +29,7 @@
   import PresetImportModal from "#components/modals/PresetImportModal.svelte";
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
+  import StartRecapModal from "#components/modals/StartRecapModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
@@ -38,7 +39,7 @@
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
 
-  // Largeur de fenêtre → seuils de l'inspecteur (≥ 1200 px : 320–480, défaut 380 ; sinon 280–400, défaut 320).
+  // Largeur de fenêtre → bornes de l'inspecteur (420 px → 50 % de la fenêtre, défaut 540).
   let viewportWidth = $state(0);
   $effect(() => { inspector.setViewportWidth(viewportWidth); });
   let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
@@ -167,6 +168,7 @@
 <ConfigTransferModal />
 <PresetImportModal />
 <LibraryReviewModal />
+<StartRecapModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
 {/if}
@@ -237,7 +239,7 @@
     gap: 4px;
     padding-right: 8px;
     box-sizing: border-box;
-    height: 30px;
+    height: 40px;
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--color-panel);

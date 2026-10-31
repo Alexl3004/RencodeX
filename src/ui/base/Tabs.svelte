@@ -45,6 +45,22 @@
   }: Props = $props();
 
   let listEl = $state<HTMLDivElement | null>(null);
+  // Fondu aux bords : signale qu'il reste des onglets hors de vue (ex. « Configuration » coupé).
+  let fadeStart = $state(false);
+  let fadeEnd = $state(false);
+  function updateFade() {
+    if (!listEl) return;
+    fadeStart = listEl.scrollLeft > 2;
+    fadeEnd = listEl.scrollLeft + listEl.clientWidth < listEl.scrollWidth - 2;
+  }
+  $effect(() => {
+    if (!listEl) return;
+    tabs;
+    updateFade();
+    const ro = new ResizeObserver(updateFade);
+    ro.observe(listEl);
+    return () => ro.disconnect();
+  });
   let stopId = $derived(tabStopId(tabs, activeId));
 
   // L'onglet actif reste visible quand la liste défile (clic, flèches, Ctrl+Tab de l'inspecteur).
@@ -80,13 +96,14 @@
 
 <div
   bind:this={listEl}
-  class={["tabs", band && "tabs--band", cls]}
+  class={["tabs", band && "tabs--band", fadeStart && "tabs--fade-start", fadeEnd && "tabs--fade-end", cls]}
   role="tablist"
   aria-label={label}
   aria-orientation="horizontal"
   tabindex="-1"
   onkeydown={onKeydown}
   onwheel={onWheel}
+  onscroll={updateFade}
 >
   {#each tabs as t (t.id)}
     {@const active = t.id === activeId}
@@ -121,6 +138,9 @@
     border-bottom: 1px solid var(--color-border);
   }
   .tabs::-webkit-scrollbar { display: none; }
+  .tabs--fade-end   { mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
+  .tabs--fade-start { mask-image: linear-gradient(to right, transparent, black 28px); }
+  .tabs--fade-start.tabs--fade-end { mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent); }
   /* Pivot : 32 px de haut, texte seul, largeur du libellé. Trait d'accent de 2 px arrondi sous l'onglet actif. */
   .tab {
     position: relative;
@@ -140,14 +160,18 @@
     border-radius: 0;
   }
   .tab:hover { color: var(--color-text); }
-  /* Variante bandeau : mêmes fond / hauteur / filet que l'en-tête du tableau, premier libellé aligné sur le contenu (12 px). */
+  /* Variante bandeau : mêmes fond / hauteur / filet que l'en-tête du tableau, onglets centrés. */
   .tabs--band {
-    padding-left: var(--sp-2);
+    padding: 0;
     background: var(--head-bg);
     border-bottom: 0;
     box-shadow: var(--sh-head);
   }
   .tabs--band .tab { height: var(--head-h); font-weight: 500; }
+  /* Centré dans le bandeau : marges auto aux extrémités (et non justify-content: center) pour que la liste
+     reste défilable depuis son début quand l'inspecteur est trop étroit. */
+  .tabs--band .tab:first-child { margin-left: auto; }
+  .tabs--band .tab:last-child { margin-right: auto; }
   .tab--on,
   .tab--on:hover { color: var(--color-text); }
   .tab--on::after {

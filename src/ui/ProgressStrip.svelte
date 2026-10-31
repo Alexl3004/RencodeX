@@ -10,7 +10,14 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import FilesSummary from "#components/FilesSummary.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { formatTime, gainPct } from "#lib/utils";
+  import { formatTime, formatSize, gainPct } from "#lib/utils";
+
+  /** « −74.2% » si le lot a réduit la taille, « +5.0% » s'il l'a augmentée, « -- » si inconnu. */
+  function signedGain(before: number, after: number): string {
+    const g = gainPct(before, after);
+    if (g === "--") return g;
+    return g.startsWith("-") ? `+${g.slice(1)}` : `−${g}`;
+  }
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import VerifySummary from "#components/verify/VerifySummary.svelte";
@@ -214,6 +221,7 @@
           <span class="filename" title={name}>{name}</span>
         {/if}
         <span class="spacer"></span>
+        <span class="lbl">fichier</span>
         {@render bar(p.percent, "Progression du fichier en cours")}
         <span class="pct"><Num value={Math.floor(p.percent)} suffix="%" /></span>
         <span class="sep" aria-hidden="true"></span>
@@ -253,6 +261,7 @@
         {#if p.file_total > 1}
           <span class="sep opt-wide" aria-hidden="true"></span>
           <span class="opt-wide batch" title="Progression globale du lot">
+            <span class="lbl">lot</span>
             {@render bar(totalPercent, "Progression globale du lot", true)}
             <span class="pct pct--muted"><Num value={totalPercent} suffix="%" /></span>
           </span>
@@ -331,9 +340,9 @@
         </span>
       {/if}
       <span class="sep" aria-hidden="true"></span>
-      <span class="meta">
-        <b class="ok">{gainPct(s.total_original_mb, s.total_encoded_mb)}</b>
-        <span class="lbl">réduction</span>
+      <span class="meta" title="Réduction de taille (source → sortie)">
+        <b class="ok">{signedGain(s.total_original_mb, s.total_encoded_mb)}</b>
+        <span class="lbl opt-wide">{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}</span>
       </span>
       <span class="sep" aria-hidden="true"></span>
       <span class="meta" title="Durée totale">
@@ -428,6 +437,7 @@
             <span class="setting-val">{st.val}</span>
           </span>
         {/each}
+        <ChevronRight class="settings-chevron" aria-hidden="true" />
       </button>
     </div>
   {/if}
@@ -477,18 +487,20 @@
     min-width: 0;
     flex-shrink: 1;
   }
+  /* Police de l'interface (plus de monospace pour des libellés) ; chiffres tabulaires : rien ne saute. */
   .counter, .pct, .meta, .lbl, .state, .gain-chip, .next-chip, .err-badge, .fail-btn {
-    font-family: var(--font-mono), monospace;
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
   }
   .counter { font-size: var(--fs-xs); color: var(--color-subtext); flex-shrink: 0; }
-  .state { font-size: var(--fs-sm); font-weight: 600; flex-shrink: 0; }
+  .state { font-size: var(--fs-md); font-weight: 600; flex-shrink: 0; }
   .state--ok { color: var(--color-success); }
   .state--warn { color: var(--color-warning); }
   .pct {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-md);
     font-weight: 700;
     color: var(--color-text);
-    min-width: 30px;
+    min-width: 38px;
     text-align: right;
     flex-shrink: 0;
   }
@@ -496,6 +508,13 @@
   .meta { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: var(--fs-xs); white-space: nowrap; }
   .meta b { font-weight: 700; color: var(--color-text); }
   .meta b.ok { color: var(--color-success); }
+  /* Fin de lot : la réduction de taille est LE résultat, elle est mise en avant (pastille verte, corps plus grand). */
+  .meta b.ok {
+    font-size: var(--fs-md);
+    padding: 2px 10px;
+    border-radius: var(--radius-full);
+    background: var(--tint-success);
+  }
   .lbl { color: var(--color-subtext); font-size: var(--fs-xs); }
   .hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .ok-hint { white-space: nowrap; font-size: var(--fs-xs); color: var(--color-success); opacity: 0.85; }
@@ -510,8 +529,8 @@
     background: var(--color-accent); flex-shrink: 0;
   }
   .bar {
-    width: 150px;
-    height: 5px;
+    width: clamp(150px, 20vw, 280px);
+    height: 10px;
     border-radius: 999px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -520,7 +539,7 @@
   }
   .bar-fill {
     height: 100%;
-    background: var(--color-accent);
+    background: linear-gradient(90deg, var(--color-accent2), var(--color-accent));
     border-radius: 999px;
     transition: width calc(0.3s * var(--motion-scale, 1)) ease;
   }
@@ -538,11 +557,10 @@
   .strip--paused .pct { opacity: 0.6; }
 
   .gain-chip {
-    font-size: var(--fs-xs); font-weight: 700;
+    font-size: var(--fs-sm); font-weight: 700;
     color: var(--color-success);
-    background: color-mix(in srgb, var(--color-success) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
-    border-radius: var(--r-ctl); padding: 1px 6px; flex-shrink: 0;
+    background: var(--tint-success);
+    border-radius: var(--radius-full); padding: 2px 10px; flex-shrink: 0;
   }
   .next-chip {
     display: inline-flex; align-items: center; gap: 3px;
@@ -557,9 +575,8 @@
   .err-badge {
     display: inline-flex; align-items: center; gap: 3px;
     font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-danger) 18%, transparent);
-    border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
+    background: var(--tint-danger);
+    border-radius: 999px; padding: 2px 8px; flex-shrink: 0;
   }
 
   /* Échecs : le popover s'ouvre vers le HAUT (la barre est en bas) */
@@ -591,17 +608,19 @@
   /* ── Repos ── */
   .dot--idle { background: var(--color-subtext2); opacity: 0.6; }
   .dot--ready { background: var(--color-success); opacity: 1; }
+  /* Résumé des réglages : bouton lisible (texte de l'interface en 12 px, valeurs en couleur de texte) ; ouvre Encodage. */
   .settings-btn {
-    display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1;
-    padding: 2px 8px; font: inherit;
-    font-family: var(--font-mono), monospace; color: var(--color-subtext);
-    background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
+    display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 1;
+    padding: 3px 8px; font: inherit;
+    font-family: var(--font-ui), sans-serif; color: var(--color-subtext);
+    background: transparent; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
   }
-  .settings-btn:hover { background: var(--color-surface); border-color: var(--color-border); }
-  .setting { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .setting-label { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .setting-val { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .settings-btn:hover { background: var(--color-surface); border-color: var(--color-border2); }
+  .setting { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .setting-label { font-size: var(--fs-sm); color: var(--color-subtext); }
+  .setting-val { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }
+  .settings-btn :global(.settings-chevron) { width: 12px; height: 12px; flex-shrink: 0; color: var(--color-subtext2); }
 
   @container (max-width: 1000px) { .setting-label { display: none; } }
   @container (max-width: 900px)  { .opt-set { display: none; } }

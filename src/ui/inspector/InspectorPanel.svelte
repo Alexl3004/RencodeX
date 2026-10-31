@@ -3,8 +3,11 @@
   Largeur pilotée par le parent (`inspector.width`, via le Splitter) : ce composant remplit la zone reçue.
   Même plan de contenu que le tableau : pas de carte, seulement un filet de 1 px à gauche (voir routes/+page.svelte).
 
-  Structure : en-tête (badge « N sélectionnés ») · liste d'onglets · panneau (tabpanel).
+  Structure : en-tête fixe (InspectorHeader : nom + « type · taille · durée », ou « N fichiers sélectionnés » + totaux,
+  ou invite fantôme) · liste d'onglets · panneau (tabpanel, seul à défiler : indépendant de la liste de fichiers).
   Onglets, ordre figé : Infos, Détection, Nommage (id « apercu »), Vérification, Pistes, Chapitre, Commande, Configuration.
+  Affichage : Chapitre, Commande et Configuration sont regroupés sous l'entrée « Avancé » (sélecteur compact sous la barre) ;
+  les ids d'onglet, le store et les raccourcis restent ceux des 8 onglets (voir `inspectorNav`).
   Affichage selon le statut des fichiers ciblés (visibleInspectorTabs) : Vérification seulement si un fichier est terminé,
   Détection seulement si un fichier est analysé. Si l'onglet mémorisé disparaît (ex. Vérification sur un fichier en file),
   le panneau affiche Pistes sans écraser la mémoire du store : l'onglet revient avec un fichier terminé.
@@ -14,15 +17,22 @@
   (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
-  import { Badge, EmptyState, Tabs } from "#components/base";
+  import { EmptyState, Segmented, Tabs } from "#components/base";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
+  import { inspectorHeader } from "#lib/inspector/headerModel";
+  import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { cycleIndex } from "#lib/ui/focusZones";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { presetLabel } from "#lib/stores/encoding/progressView";
+  import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
-    INSPECTOR_TAB_LABELS, isInspectorTab, visibleInspectorTabs, type InspectorTab,
+    ADVANCED_GROUP_ID, ADVANCED_GROUP_LABEL, INSPECTOR_TAB_LABELS, inspectorNav, isAdvancedTab, isInspectorTab,
+    navIdOf, visibleInspectorTabs, type InspectorNavId, type InspectorTab,
   } from "#lib/inspector/inspectorModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
+  import InspectorHeader from "./InspectorHeader.svelte";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
   import DetectionTab from "./DetectionTab.svelte";
@@ -34,25 +44,56 @@
 
   const ID_PREFIX = "inspector";
 
-  let hasTargets = $derived(inspector.targets.length >= 1);
-  let multi = $derived(inspector.targets.length > 1);
-
   // Fichiers ciblés (statut) → onglets visibles. Sans cible : tous, en vue fantôme.
   const targetFiles = $derived.by(() => {
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     return inspector.targets.map((p) => byPath.get(p)).filter((f): f is NonNullable<typeof f> => !!f);
   });
+  // Libellé du préréglage global (repli de filePresetCell quand le fichier n'a pas le sien) : même règle que l'onglet Infos.
+  const globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+  // En-tête fixe : décidé par headerModel (pur) à partir des seuls fichiers résolus.
+  const header = $derived(
+    inspectorHeader(
+      targetFiles.map((f) => ({
+        filename: f.filename, kindLabel: PROFILE_LABELS[detectProfileKey(f)], sizeMb: f.size_mb, durationSecs: f.duration_secs,
+        presetLabel: filePresetCell(encoder.filePresetState(f), globalPresetLabel, null).text,
+      })),
+    ),
+  );
+  // Fichier unique : statut (même pastille que le tableau) et chemin pour les actions rapides de l'en-tête.
+  const headerFile = $derived(header.kind === "single" ? (targetFiles[0] ?? null) : null);
+  const headerStatus = $derived(
+    headerFile
+      ? {
+          label: getStatusLabel(headerFile.status, encoder.paused, false),
+          tone: getStatusTone(headerFile.status, encoder.paused, false),
+          soft: headerFile.status === "ready",
+        }
+      : null,
+  );
   const visibleTabs = $derived(visibleInspectorTabs(targetFiles, inspector.targets.length));
-  const tabs = $derived(visibleTabs.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] })));
+  // Barre d'onglets : Chapitre / Commande / Configuration regroupés sous « Avancé » (ids d'onglet inchangés).
+  const navLabel = (id: InspectorNavId) => (id === ADVANCED_GROUP_ID ? ADVANCED_GROUP_LABEL : INSPECTOR_TAB_LABELS[id]);
+  const tabs = $derived(inspectorNav(visibleTabs).map((id) => ({ id, label: navLabel(id) })));
+  const advancedTabs = $derived(visibleTabs.filter(isAdvancedTab));
+
+  // Tab « Avancé » : on revient à la dernière section avancée utilisée.
+  let lastAdvanced = $state<InspectorTab>("configuration");
 
   function onChange(id: string) {
-    if (isInspectorTab(id)) inspector.setActiveTab(id);
+    if (id === ADVANCED_GROUP_ID) {
+      inspector.setActiveTab(advancedTabs.includes(lastAdvanced) ? lastAdvanced : advancedTabs[0]);
+    } else if (isInspectorTab(id)) {
+      inspector.setActiveTab(id);
+    }
   }
 
   // Onglet mémorisé masqué par le statut → repli sur Pistes (ou le premier visible), sans toucher au store.
   const tab = $derived<InspectorTab>(
     visibleTabs.includes(inspector.activeTab) ? inspector.activeTab : visibleTabs.includes("pistes") ? "pistes" : visibleTabs[0],
   );
+  const navActive = $derived(navIdOf(tab));
+  $effect(() => { if (isAdvancedTab(tab)) lastAdvanced = tab; });
 
   // États vides (E1) : A aucune cible, B fichier en analyse / en erreur, C fichier sans piste.
   const monoFile = $derived(
@@ -75,30 +116,30 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<aside class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
-  <!-- Ligne d'en-tête : à gauche, invite « Sélectionnez un fichier » tant qu'aucun fichier n'est ciblé ;
-       nom du fichier (tronqué) en mono ; à droite, badge « N sélectionnés » en multi. -->
-  <div class="inspector-bar flex shrink-0 items-center justify-between gap-2 px-3">
-    {#if !hasTargets}
-      <span class="text-subtext text-body opacity-70">Sélectionnez un fichier</span>
-    {:else if monoFile}
-      <span class="min-w-0 truncate text-text text-body font-medium" title={monoFile.filename}>{monoFile.filename}</span>
-    {:else}
-      <span></span>
-    {/if}
-    {#if multi}
-      <Badge tone="muted">{inspector.targets.length} sélectionnés</Badge>
-    {/if}
-  </div>
+<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+  <InspectorHeader model={header} ghost={header.kind === "ghost"} status={headerStatus} path={headerFile?.path ?? null} />
 
   <Tabs
     {tabs}
-    activeId={tab}
+    activeId={navActive}
     {onChange}
     band
     label="Sections de l'inspecteur"
     idPrefix={ID_PREFIX}
   />
+
+  <!-- Sous-sections de « Avancé » : un sélecteur compact sous la barre d'onglets. -->
+  {#if navActive === ADVANCED_GROUP_ID && advancedTabs.length > 1}
+    <div class="adv-bar">
+      <Segmented
+        compact
+        label="Sections avancées"
+        options={advancedTabs.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] }))}
+        value={tab}
+        onchange={(id) => inspector.setActiveTab(id)}
+      />
+    </div>
+  {/if}
 
   <!-- E3 : le panneau est recréé à chaque changement d'onglet → fondu + léger glissement (120 ms). Remonte aussi le défilement à 0. -->
   {#key tab}
@@ -106,7 +147,7 @@
       class="panel-in min-h-0 flex-1 overflow-auto"
       role="tabpanel"
       id={panelDomId(ID_PREFIX, tab)}
-      aria-labelledby={tabDomId(ID_PREFIX, tab)}
+      aria-labelledby={tabDomId(ID_PREFIX, navActive)}
       aria-label={empty === "ghost" ? "Aucun fichier sélectionné" : undefined}
       tabindex={empty === "ghost" || tab === "pistes" ? -1 : 0}
     >
@@ -153,11 +194,13 @@
 </aside>
 
 <style>
-  /* Barre du haut : même fond, même hauteur et même filet que la barre de filtres du tableau (filets alignés de part et d'autre de la poignée). */
-  .inspector-bar {
-    box-sizing: border-box;
-    height: var(--bar-h);
-    background: var(--color-surface);
+  /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
+     (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
+  .inspector-aside { container: inspector / inline-size; }
+  .adv-bar {
+    flex-shrink: 0;
+    padding: var(--sp-3) var(--sp-5);
+    background: var(--color-content);
     border-bottom: 1px solid var(--color-border);
   }
   /* Bascule d'onglet : état, pas saisie. 120 ms, ease Windows 11, déplacement de 3 px (« Réduit » : fondu seul). */

@@ -694,7 +694,7 @@
     color: #f2f3f5;
   }
   .embed-mock-bot-tag {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 0 4px;
     border-radius: 3px;
@@ -785,7 +785,7 @@
     border-radius: 3px;
   }
   .embed-mock-footer {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     color: #949ba4;
     padding-top: 2px;
   }

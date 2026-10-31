@@ -1,0 +1,538 @@
+<!--
+  FileListRow — ligne de la liste de fichiers (deux lignes : nom + sous-ligne, pastilles et zone d'état à droite).
+
+  INFORMATIONS
+  - Ligne 1 : nom de sortie + extension (ellipsis, titre = nom complet), numéro d'épisode en gras, point « modifié »
+    (fileEditParts / fileEditTitle), badge de vérification des fichiers terminés (VerifyBadge → inspector.showVerification).
+  - Ligne 2 (atténuée, rowModel.sublineText) : type de média + marqueur de détection (detectionMarker), SxxExx, résolution,
+    codec vidéo, durée, conteneur · codec audio ; masquée pendant le renommage.
+  - Pastilles : Taille (« sortie / source barrée » si terminé, « — » si inconnue), Audio et Sous-titres (« fre +7 »,
+    infobulle = toutes les langues, grisée/barrée si exclue de la sortie, « — » si aucune, Loader pendant l'analyse).
+  - Zone d'état : progression d'encodage (%, ETA, barre, pause), analyse, extraction de sous-titres, signal d'alerte UNIQUE
+    par priorité (pickStatusSignal) rendu en pastille « icône + mot court » (infobulle = détail), gain « ✓ -75.8% » + temps d'encodage, fichier ignoré (raison), StatusPill sinon.
+  - Fonds : teinte d'alerte « source déjà HEVC/AV1 mais profil pas en copie » ; ligne en cours d'encodage (fond + liseré d'accent).
+
+  INTERACTIONS
+  - Clic / double-clic de ligne, menu contextuel : onrowclick / onrowdblclick / onrowcontextmenu.
+  - Double-clic sur le nom = renommage inline (InlineRename), isolé du double-clic de ligne (stopPropagation, ignore les <button>).
+  - Glisser-déposer : armement au pointerdown (canDrag = reorderable ∧ hors mode sélection ∧ ready|queued) → onarmdrag
+    (RowDragController.arm) ; dragstart natif neutralisé ; états survol de dépôt / ligne déplacée.
+  - data-file-path (scroll, drag, mesure de hauteur) sur l'élément role="option" ; tabindex="0" + isFocused (focus visible).
+    Entrée : PAS de gestionnaire sur la ligne — Entrée = action d'état du fichier focalisé, portée par le raccourci
+    configurable « file-encode » (ShortcutManager → FileTable.onStateShortcut) ; un « Entrée = clic » ici la doublerait.
+  - Sélection (encodage ∨ état ∨ extraction), mode sélection, ligne non sélectionnable grisée : aria-selected + aria-disabled,
+    AUCUNE case à cocher (sélection = fond + liseré) ; infobulle de ligne (« Ctrl+Clic pour sélectionner »…) ; user-select: none.
+
+  ── Branchement (FileTable) ──
+  - Le parent fournit role="listbox" + data-file-list ; ce composant rend un wrapper role="none" (porteur du container query)
+    autour de l'élément role="option".
+  - RowDragController : itemSelector "[data-file-path]". Mesure / défilement de FileTable : même sélecteur.
+  - Hauteur : `--list-row-h` (repli `--row-h-done`, 56 px × échelle d'affichage), CONSTANTE quelle que soit la largeur :
+    quand la ligne se rétrécit, les éléments secondaires disparaissent progressivement (container query « frow ») —
+    d'abord la Taille (< 760 px), puis la pastille Sous-titres (< 640 px). Pas de saut de hauteur, pas de remesure.
+    Les valeurs masquées restent dans l'inspecteur (en-tête, onglet Infos, Pistes).
+-->
+<script lang="ts">
+  import Loader from "#components/Loader.svelte";
+  import { Badge } from "#components/base";
+  import Num from "#components/Num.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import type { AppFile } from "#lib/stores/types";
+  import { formatDuration } from "#lib/stores/naming";
+  import { formatSize, formatTime } from "#lib/utils";
+  import { effectiveLangs, activeLangs } from "#lib/fileTable/langs";
+    import {
+    detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, type StatusSignalKind,
+  } from "#lib/fileTable/rowSignals";
+  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, SUBLINE_SEP } from "#lib/fileTable/rowModel";
+  import { getStatusLabel, getStatusTone, getCopyWarning, getCodecBadge, getSubExtractStatus } from "#lib/fileTable/statusView";
+  import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
+  import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
+  import StatusPill from "./StatusPill.svelte";
+  import VerifyBadge from "#components/verify/VerifyBadge.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
+  import InlineRename from "./InlineRename.svelte";
+  import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
+  import { AlertTriangle, Check, CircleCheck, CircleX, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages, Volume2, Captions } from "@lucide/svelte";
+  import { isStateSelectable } from "#lib/fileTable/selection";
+
+  type Props = {
+    file: AppFile;
+    /** Fichier actuellement encodé (calculé une fois par le parent, pas par ligne). */
+    isCurrentEncoding: boolean;
+    /** Prêt mais déjà dans la file (après le fichier en cours). */
+    isPending: boolean;
+    isFocused: boolean;
+    isDragOver: boolean;
+    isBeingDragged: boolean;
+    /** Aucun tri de colonne actif → le réordonnancement est possible. */
+    reorderable: boolean;
+    /** Renommage inline en cours sur cette ligne. */
+    editing: boolean;
+    onrowclick: (e: MouseEvent, file: AppFile) => void;
+    onrowdblclick: (e: MouseEvent, file: AppFile) => void;
+    onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
+    onarmdrag: (e: PointerEvent, path: string) => void;
+    onstartrename: (file: AppFile) => void;
+    oncommitrename: (value: string) => void;
+    oncancelrename: () => void;
+  };
+  let {
+    file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
+    reorderable, editing,
+    onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
+    onstartrename, oncommitrename, oncancelrename,
+  }: Props = $props();
+
+  // ── État dérivé (lu depuis le store, seule cette ligne se réévalue) ──────────
+  let editParts = $derived(
+    fileEditParts(file, {
+      langSelection: encoder.fileSelAudio.has(file.path) || encoder.fileSelSubs.has(file.path),
+      trackEdits: encoder.trackEdits[file.path],
+      streamOverrides:
+        Object.keys(encoder.audioOverrides[file.path] ?? {}).length +
+        Object.keys(encoder.subOverrides[file.path] ?? {}).length,
+    }),
+  );
+  let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode, appearance.codecAlert, encoder.settingsFor(file.preset_id).videoCodec));
+  let codecBadge = $derived(getCodecBadge(file, encoder.settingsFor(file.preset_id)));
+  let presetCell = $derived(filePresetCell(encoder.filePresetState(file), "", null));
+  let subStatus = $derived(getSubExtractStatus(file));
+
+  let isEncodeEligible = $derived(file.status === "ready");
+  let isStateEligible = $derived(isStateSelectable(file));
+  let isStateChecked = $derived(encoder.selectedForState.has(file.path));
+  let isSelectable = $derived(isEncodeEligible || isStateEligible);
+  let isEncodeSelected = $derived(encoder.selectedForEncoding.has(file.path) || isStateChecked);
+  let isExtractSelected = $derived(encoder.selectedForExtraction.has(file.path));
+  let inExtractMode = $derived(encoder.extractSelectionMode);
+  let inSelMode = $derived(encoder.encodeSelectionMode || inExtractMode);
+  let isSelected = $derived(isEncodeSelected || isExtractSelected);
+
+  // Sans tri actif, hors mode sélection, ready/queued uniquement (jamais celui en cours).
+  let canDrag = $derived(
+    reorderable && !inSelMode && (file.status === "ready" || file.status === "queued"),
+  );
+
+  let statusLabel = $derived(getStatusLabel(file.status, encoder.paused, isPending));
+  let statusTone = $derived(getStatusTone(file.status, encoder.paused, isPending));
+  let failure = $derived(
+    file.status === "error" && file.error_msg !== undefined
+      ? summarizeFailure(file.error_msg)
+      : null,
+  );
+
+  // Statut : UN seul signal (priorité figée dans `pickStatusSignal`), jamais à la place de la progression en direct.
+  let signal = $derived(
+    pickStatusSignal({
+      status: file.status,
+      failure,
+      verify: file.result?.verify,
+      presetMissing: presetCell.missing,
+      presetMissingMessage: presetCell.title,
+      copyWarn,
+      codecBadge,
+      // Warning de piste agrégé : branché en B2 (la logique est encore dans TrackPanel.svelte).
+      trackWarning: null,
+    }),
+  );
+  let shownSignal = $derived(signal && signalReplacesStatusText(file, isCurrentEncoding) ? signal : null);
+  const SIGNAL_ICON: Record<StatusSignalKind, typeof CircleX> = {
+    error: CircleX,
+    verifyFailed: ShieldX,
+    presetMissing: SlidersHorizontal,
+    copyWarning: AlertTriangle,
+    quality: Gauge,
+    trackWarning: Languages,
+  };
+  let signalTip = $derived(shownSignal ? `${statusLabel}\n${shownSignal.message}` : "");
+
+  // Infobulle de la pastille « Terminé » : temps, score de qualité, garde-fou taille, copie vidéo.
+  let doneTip = $derived.by(() => {
+    if (file.status !== "done" || !file.result) return "";
+    const r = file.result;
+    const lines = [r.encode_secs > 0 ? `${statusLabel} — temps d'encodage : ${formatDuration(r.encode_secs)}` : statusLabel];
+    const q = formatQualityScoreExact(r.quality_metric, r.quality_score);
+    if (q) lines.push(`Qualité (sortie comparée à la source) — ${q}`);
+    if (r.size_guard) lines.push(sizeGuardTooltip(r.size_guard));
+    if (file.video_copy) lines.push("Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal.");
+    return lines.join("\n");
+  });
+  // Infobulle d'un fichier ignoré : raison + que faire.
+  let skipTip = $derived.by(() => {
+    if (file.status !== "skipped" || !file.skip_reason) return "";
+    const how = file.skip_reason.startsWith("Sortie plus lourde")
+      ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CRF) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification des encodages."
+      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Paramètres › Dossiers et chemins.";
+    return `${file.skip_reason}\n${how}`;
+  });
+
+  // ── Type, ligne 2, nom ──────────────────────────────────────────────────────────────────────────
+  let kind = $derived(mediaKindBadge(detectProfileKey(file)));
+  let kindMarker = $derived(detectionMarker(file));
+  let sub = $derived(sublineSplit(file, detectProfileKey(file)));
+  let subText = $derived(sub.lead + (sub.rest ? SUBLINE_SEP + sub.rest : ""));
+  let kindTitle = $derived(kindMarker ? `${kind.title} — ${kindMarker.label}` : kind.title);
+  let nameSegments = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode));
+
+  // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
+  let audioLangs = $derived(effectiveLangs(file, "audio", encoder.audioOverrides, encoder.subOverrides));
+  let audioSel = $derived(encoder.fileSelAudio.get(file.path) ?? encoder.selAudio);
+  let hasAudioOverride = $derived(encoder.fileSelAudio.has(file.path));
+  let audioActive = $derived(
+    activeLangs(file, "audio", audioSel, encoder.audioOverrides[file.path], encoder.trackEdits[file.path]),
+  );
+  let audioBadge = $derived(
+    langChips(audioLangs, {
+      excluded: audioLangs.filter((l) => !audioActive.has(l)),
+      note: hasAudioOverride ? "pistes personnalisées" : undefined,
+      capacity: 1,
+      noun: "audio",
+    }),
+  );
+
+  let subLangs = $derived(effectiveLangs(file, "subtitle", encoder.audioOverrides, encoder.subOverrides));
+  let subSel = $derived(encoder.fileSelSubs.get(file.path) ?? encoder.selSubs);
+  let hasSubOverride = $derived(encoder.fileSelSubs.has(file.path));
+  let subActive = $derived(
+    activeLangs(file, "subtitle", subSel, encoder.subOverrides[file.path], encoder.trackEdits[file.path]),
+  );
+  let subBadge = $derived(
+    langChips(subLangs, {
+      excluded: subLangs.filter((l) => !subActive.has(l)),
+      note: hasSubOverride ? "pistes personnalisées" : undefined,
+      capacity: 1,
+      noun: "sous-titre",
+    }),
+  );
+
+  let rowTitle = $derived(
+    inSelMode
+      ? isSelectable
+        ? isEncodeSelected ? "Désélectionner" : "Sélectionner"
+        : "Fichier non prêt"
+      : isSelectable ? "Ctrl+Clic pour sélectionner" : "",
+  );
+</script>
+
+{#snippet langPill(b: ReturnType<typeof langChips>, label: string)}
+  {#if b.empty}
+    <span class="lang-none" title={b.title} aria-label="{label} : aucune">—</span>
+  {:else}
+    <Badge
+      tone={b.chips[0].excluded ? "off" : "on"}
+      class={b.chips[0].excluded ? "badge--compact lang-chip--excluded" : "badge--compact"}
+      title={b.title}
+      aria-label="{label} : {langSummaryLabel(b)}"
+    >{langSummaryLabel(b)}</Badge>
+  {/if}
+{/snippet}
+
+<!-- Wrapper : porte le container query (un conteneur ne peut pas restyler sa propre hauteur). -->
+<div class="frow-wrap" role="none">
+  <!-- svelte-ignore a11y_click_events_have_key_events -- équivalent clavier : Entrée = raccourci « file-encode » (ShortcutManager), voir l'en-tête ; style-allow -->
+  <div
+    class="frow group transition-colors
+      {isCurrentEncoding ? 'is-encoding' : ''}
+      {isSelected ? 'is-selected' : ''}
+      {inSelMode && isSelectable ? 'is-sel-mode' : ''}
+      {!inSelMode ? 'is-clickable' : ''}
+      {inSelMode && !isSelectable ? 'is-sel-disabled' : ''}
+      {copyWarn?.tint ? 'is-copy-warn' : ''}
+      {isFocused ? 'is-focused' : ''}
+      {canDrag ? 'is-draggable' : ''}
+      {isDragOver ? 'is-drag-over' : ''}
+      {isBeingDragged ? 'is-being-dragged' : ''}"
+    role="option"
+    aria-selected={isSelected}
+    aria-disabled={inSelMode && !isSelectable ? true : undefined}
+    tabindex="0"
+    data-file-path={file.path}
+    onpointerdown={(e) => { if (canDrag) onarmdrag(e, file.path); }}
+    ondragstart={(e) => e.preventDefault()}
+    oncontextmenu={(e) => onrowcontextmenu(e, file)}
+    onclick={(e) => onrowclick(e, file)}
+    ondblclick={(e) => onrowdblclick(e, file)}
+    title={rowTitle}
+  >
+    <!-- Gauche : ligne 1 (nom) + ligne 2 (méta). Double-clic = renommage inline, isolé du double-clic de ligne. -->
+    <div
+      class="frow-main"
+      role="none"
+      ondblclick={(e) => {
+        e.stopPropagation();
+        if ((e.target as HTMLElement).closest("button")) return;
+        onstartrename(file);
+      }}
+    >
+      <div class="frow-name-line">
+        {#if editing}
+          <InlineRename
+            initialValue={file.output_name}
+            oncommit={oncommitrename}
+            oncancel={oncancelrename}
+          />
+        {:else}
+          <span class="truncate block file-name" title={file.output_name + file.output_ext}>
+            {#if inSelMode && isEncodeSelected}
+              <span class="sel-dot encode-dot" aria-hidden="true"></span>
+            {:else if inSelMode && isExtractSelected}
+              <span class="sel-dot extract-dot" aria-hidden="true"></span>
+            {/if}
+            {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}{file.output_ext}
+          </span>
+          <!-- Point « modifié » : hors du span tronqué, il reste visible même si le nom est coupé. -->
+          {#if editParts.length > 0}
+            <span class="name-dot" role="img" aria-label={fileEditTitle(editParts)} title={fileEditTitle(editParts)}></span>
+          {/if}
+          {#if file.status === "done" && file.result?.verify}
+            <span class="name-verify">
+              <VerifyBadge report={file.result.verify} compact onopen={() => inspector.showVerification(file.path)} />
+            </span>
+          {/if}
+        {/if}
+      </div>
+      {#if !editing && subText}
+        <div class="frow-sub" title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
+          <span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}
+        </div>
+      {/if}
+    </div>
+
+    <!-- Droite : Taille · Audio · Sous-titres · état (progression / signal / statut). -->
+    <div class="frow-side">
+      <span class="frow-size">
+        {#if file.status === "done" && file.result && file.result.encoded_mb > 0}
+          <span class="size-stack" title={`Source : ${formatSize(file.result.original_mb)} → sortie : ${formatSize(file.result.encoded_mb)}`}>
+            <span class="size-to">{formatSize(file.result.encoded_mb)}</span>
+            <span class="size-from">{formatSize(file.result.original_mb)}</span>
+          </span>
+        {:else}
+          {file.size_mb > 0 ? formatSize(file.size_mb) : "—"}
+        {/if}
+      </span>
+
+      <span class="frow-lang">
+        <Volume2 class="lang-icon" aria-hidden="true" />
+        {#if file.status === "analysing"}
+          <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
+        {:else}
+          {@render langPill(audioBadge, "Audio")}
+        {/if}
+      </span>
+
+      <span class="frow-lang frow-lang--subs">
+        <Captions class="lang-icon" aria-hidden="true" />
+        {#if file.status === "analysing"}
+          <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
+        {:else}
+          {@render langPill(subBadge, "Sous-titres")}
+        {/if}
+      </span>
+
+      <!-- État : cascade de statut. -->
+      <div class="frow-status">
+        {#if isCurrentEncoding && encoder.progress}
+          {@const pg = encoder.progress!}
+          <div class="status-cell"><div class="status-stack">
+            <StatusPill tone="accent" spinner="line" paused={encoder.paused}>
+              <span class="sr-only">{statusLabel} </span><Num value={Math.round(pg.percent)} suffix="%" />
+              {#if pg.speed > 0 && pg.remaining_file > 0}
+                <span class="status-eta" title={`Temps restant : ${formatTime(pg.remaining_file)}`}><span aria-hidden="true">·</span> {shortDuration(pg.remaining_file)}</span>
+              {/if}
+            </StatusPill>
+            <div class="prog-bar-wrap">
+              <div class="prog-bar-fill" style:width="{pg.percent}%"></div>
+            </div>
+          </div></div>
+        {:else if file.status === "analysing"}
+          <StatusPill tone="accent" spinner="line" spinnerSpeed={1.4}>{statusLabel}</StatusPill>
+        {:else if file.sub_extract_status === "paused"}
+          <StatusPill tone="muted" paused>Extraction en pause</StatusPill>
+        {:else if file.sub_extract_status === "extracting"}
+          <StatusPill tone="accent" spinner="ring" spinnerSpeed={0.9}>Extraction…</StatusPill>
+        {:else if shownSignal}
+          {@const SignalIcon = SIGNAL_ICON[shownSignal.kind]}
+          <!-- Icône + mot court : l'info reste lisible sans survol ; le détail est dans l'infobulle / le nom accessible. -->
+          <span
+            class="status-chip status-signal status-chip--{shownSignal.tone === 'danger' ? 'danger' : 'warn'}"
+            role="img"
+            aria-label={shownSignal.label + " — " + shownSignal.message.split("\n")[0]}
+            title={signalTip}
+          >
+            <SignalIcon class="status-glyph w-3 h-3 shrink-0" aria-hidden="true" />
+            <span class="status-signal-label" aria-hidden="true">{shownSignal.label}</span>
+          </span>
+        {:else if file.status === "done" && file.result}
+          {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
+          <div class="status-cell">
+            <span class="status-inline" title={doneTip}>
+              <StatusPill tone="success">
+                {#if gain === "—"}{statusLabel}{:else}<span class="sr-only">{statusLabel} </span>{gain}{/if}
+                {#if file.result.encode_secs > 0}
+                  <span class="status-time"><span aria-hidden="true">·</span> <span class="sr-only">temps d'encodage </span><span class="time-full">{formatDuration(file.result.encode_secs)}</span><span class="time-short" aria-hidden="true">{shortDuration(file.result.encode_secs)}</span></span>
+                {/if}
+              </StatusPill>
+            </span>
+          </div>
+        {:else}
+          <span class="status-inline" title={skipTip || undefined}>
+            <StatusPill tone={statusTone} soft={file.status === "ready" && !isPending}>{statusLabel}</StatusPill>
+          </span>
+        {/if}
+
+        {#if subStatus.label}
+          <span class="text-body {subStatus.color} inline-flex items-center gap-0.5">
+            {#if file.sub_extract_status === "done"}
+              <CircleCheck class="w-2.5 h-2.5" />
+            {:else if file.sub_extract_status === "error"}
+              <AlertTriangle class="w-2.5 h-2.5" />
+            {/if}
+            {subStatus.label}
+          </span>
+        {/if}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* ── Hauteur fixe, identique à toutes les largeurs ──
+     `--list-row-h` (surchargeable) ; repli sur `--row-h-done` (56 px × échelle d'affichage). Quand la ligne se
+     rétrécit, on masque progressivement le secondaire au lieu de passer sur deux lignes (pas de saut de hauteur) :
+     la Taille d'abord, puis la pastille Sous-titres. Le nom, l'Audio et l'état restent toujours visibles. */
+  .frow-wrap {
+    --frow-h: var(--list-row-h, var(--row-h-done, 56px));
+    container-type: inline-size;
+    container-name: frow;
+    display: block;
+  }
+  /* Un conteneur ne peut pas restyler sa propre boîte : les requêtes agissent sur des descendants. */
+  @container frow (width < 760px) {
+    .frow-size { display: none; }
+  }
+  @container frow (width < 640px) {
+    .frow-lang--subs { display: none; }
+  }
+
+  .frow {
+    /* Calques de fond : état (survol / sélection / focus) au-dessus de la teinte de base (en cours / alerte copie). */
+    --frow-state: transparent;
+    --frow-base: transparent;
+    --frow-bar: transparent;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "main side";
+    align-items: center;
+    column-gap: var(--sp-6);
+    box-sizing: border-box;
+    height: var(--frow-h);
+    max-height: var(--frow-h);
+    padding: 0 var(--sp-5) 0 var(--sp-5);
+    overflow: hidden;
+    border-left: 3px solid var(--frow-bar);
+    border-bottom: 1px solid var(--row-line);
+    background-image:
+      linear-gradient(var(--frow-state), var(--frow-state)),
+      linear-gradient(var(--frow-base), var(--frow-base));
+    /* Empêche la sélection de texte au Shift+clic / double-clic */
+    user-select: none;
+  }
+
+  /* ── États (priorité croissante : survol < en cours < sélection < focus < alerte copie pour le liseré) ── */
+  .frow.is-clickable:hover { --frow-state: var(--row-hover); }
+  .frow.is-sel-mode:hover { --frow-state: var(--row-hover); }
+  .frow.is-encoding { --frow-base: var(--row-selected); --frow-bar: var(--color-accent); }
+  .frow.is-selected { --frow-state: var(--row-selected); --frow-bar: var(--color-accent); }
+  .frow.is-focused { --frow-state: var(--row-selected); --frow-bar: var(--color-accent); }
+  /* Alerte « source AV1/HEVC mais profil pas en copie » : teinte de fond + liseré d'alerte (l'emporte sur le liseré d'accent). */
+  .frow.is-copy-warn {
+    --frow-base: color-mix(in srgb, var(--color-warning) 9%, transparent);
+    --frow-bar: var(--color-warning);
+  }
+  .frow.is-sel-disabled { cursor: default; opacity: 0.45; }
+
+  /* Focus clavier réel : contour net (pas d'ombre), en plus de la ligne « curseur » ci-dessus. */
+  .frow:focus { outline: none; }
+  .frow:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+
+  /* ── Réordonnancement (pointer events, pas de drag&drop natif) ── */
+  .frow.is-draggable { touch-action: none; }
+  .frow.is-drag-over { outline: 2px dashed var(--color-accent); outline-offset: -2px; }
+  .frow.is-being-dragged { opacity: 0.5; }
+
+  /* ── Gauche : nom + méta ── */
+  .frow-main { grid-area: main; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; }
+  .frow-name-line { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; }
+  .frow-name-line > span.truncate { flex: 0 1 auto; min-width: 0; }
+  .file-name { color: var(--color-text); font-size: var(--fs-md); }
+  .ep { font-weight: 700; }
+  .frow-sub {
+    font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .name-verify { flex: 0 0 auto; display: inline-flex; }
+  /* Point « modifié » : disque de 4 px (accent) dans une zone de survol de 12 px pour l'infobulle. */
+  .name-dot {
+    flex: 0 0 auto; box-sizing: content-box; width: 4px; height: 4px; padding: 4px;
+    border-radius: 50%; background: var(--color-accent); background-clip: content-box; cursor: help;
+  }
+  /* Point coloré indiquant le type de sélection */
+  .sel-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: middle; flex-shrink: 0; }
+  .encode-dot { background: var(--color-accent); }
+  .extract-dot { background: var(--color-success); }
+  /* Marqueur de source du type (✓ base · ✎ corrigé · ? non vérifié) : icônes Lucide (« ? » = texte), sans police système. */
+  .kind-marker { display: inline-flex; align-items: center; vertical-align: -1px; margin-left: 0.3em; }
+  .kind-marker :global(.kind-ico) { width: 10px; height: 10px; flex: none; }
+  .kind-q { font-size: 0.95em; font-weight: 700; line-height: 1; }
+
+  /* ── Droite : pastilles + état ── */
+  .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
+  .frow-size { min-width: 64px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 64px; white-space: nowrap; }
+  .frow-lang :global(.lang-icon) { width: 12px; height: 12px; flex: none; color: var(--color-subtext2); }
+  .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
+  .lang-none { color: var(--color-subtext); }
+  /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
+     donc le texte atténué de la ligne utilise --color-subtext. Valable aussi pour les pastilles « muted » posées dans la ligne. */
+  .frow :global(.status-chip--muted), .frow :global(.badge--muted) { color: var(--color-subtext); }
+  /* Taille d'un fichier terminé : sortie en évidence, source barrée dessous. */
+  .size-stack { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+  .size-to { color: var(--color-success); font-weight: 600; font-size: var(--fs-md); }
+  .size-from { font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: line-through; }
+
+  /* ── État (reprise de la colonne Statut) ── */
+  /* Badge centré dans sa colonne (largeur fixe : les lignes restent alignées) et rapproché de la pastille Sous-titres :
+     le gap de .frow-side est ramené à --sp-3. Même rendu en mode étroit : le badge suit les pastilles, pas le bord droit. */
+  .frow-status { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); min-width: 112px; margin-left: calc(var(--sp-3) - var(--sp-6)); white-space: nowrap; overflow: hidden; }
+  .status-signal { max-width: 100%; min-width: 0; cursor: help; }
+  .status-signal-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .status-inline { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: var(--sp-3); max-width: 100%; }
+  /* container-type: inline-size annule la largeur intrinsèque : sans flex:1 la cellule faisait 0 px et la pastille
+     (encodage / terminé) débordait à droite, hors de la ligne. */
+  .status-cell { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
+  .time-short { display: none; }
+  @container (max-width: 130px) {
+    .time-full { display: none; }
+    .time-short { display: inline; }
+    .status-time { font-size: 0.92em; }
+  }
+  @container (max-width: 80px) {
+    .status-cell :global(.status-glyph) { display: none; }
+  }
+  .status-time { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
+  .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
+  @container (max-width: 90px) { .status-eta { display: none; } }
+  .prog-bar-wrap { width: min(100%, 120px); height: 8px; border-radius: 999px; background: var(--tint-accent); overflow: hidden; }
+  .prog-bar-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--color-accent2), var(--color-accent));
+    transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
+    min-width: 4px;
+  }
+</style>

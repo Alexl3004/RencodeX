@@ -34,7 +34,7 @@
     {#snippet title()}
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-body" title={file.filename}>{file.filename}</span>
-        <span class="truncate text-meta text-subtext">{chapterCountText(chapters.length)}</span>
+        <span class="truncate text-meta text-subtext" title={chapterCountText(chapters.length)}>{chapterCountText(chapters.length)}</span>
       </span>
     {/snippet}
 
@@ -82,7 +82,7 @@
       {#each chapters as c (c.num)}
         <li class="flex items-baseline gap-2 text-body">
           <span class="w-5 shrink-0 text-right text-subtext text-meta tabular-nums">{c.num}</span>
-          <span class="w-14 shrink-0 text-accent tabular-nums select-text">{c.time}</span>
+          <span class="w-14 shrink-0 text-accent-ink tabular-nums select-text">{c.time}</span>
           <span class={["min-w-0 flex-1 truncate select-text", c.hasTitle ? "text-text" : "text-subtext italic"]} title={c.title}>{c.title}</span>
         </li>
       {/each}

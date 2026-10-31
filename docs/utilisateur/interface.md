@@ -13,28 +13,48 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 | **Encodage**     | Presets ▸ (liste, création, attribution automatique) · Règles audio ▸ (preset audio, débit) · Vérification des encodages ▸ (contrôles, qualité, garde de taille, source) |
 | **Nommage**      | Modèle du nom ▸ · Tags de langue · Format, qualité et team ▸ · Team ▸ · Mots exclus du nom · Aperçu des noms générés ▸                                               |
 | **Statistiques** | Encodage · Extraction · Historique des encodages · Historique par fichier — périodes 7 j / 30 j / tout                                                               |
-| **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ · FFmpeg · Dossiers et chemins · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
+| **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau) · FFmpeg · Dossiers et chemins · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
 | **Aide**         | À propos ▸ (version, mises à jour) · Visite guidée · Journal des modifications                                                                                       |
 
 **Logs** s'ouvre en fenêtre (`Ctrl+L`, bouton Logs) : console (info / warn / error / success) avec compteurs, filtre par niveau, **recherche** et copie ; au-delà de 500 lignes, seules les 400 dernières sont conservées. La palette de commandes (`Ctrl+K`) propose aussi « Aller à… » vers n'importe quelle fenêtre, section ou réglage. `F1` ouvre « À propos ».
 
 ### Inspecteur
 
-Le panneau d'inspection affiche **7 onglets** (ouvert par défaut sur **Pistes**) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une :
+Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée · préréglage », avec pour un fichier unique sa **pastille de statut** et les boutons **Copier le chemin** / **Ouvrir le dossier** ; ou « N fichiers sélectionnés » et totaux), **6 entrées d'onglet** (ouvert par défaut sur **Pistes**) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Chapitre**, **Commande** et **Configuration** sont regroupés sous **Avancé** : un sélecteur sous la barre d'onglets permet de passer de l'un à l'autre, et l'application revient à la dernière section avancée utilisée.
 
 | Onglet | Touche | Contenu |
 | ------ | ------ | ------- |
-| Infos | `I` | Détails de la source : pistes, HDR / Dolby Vision, conteneur |
-| Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports ». Sans sélection : aperçu grisé de la même mise en page |
-| Pistes | `P` | Édition des pistes (voir ci-dessous) |
-| Chapitre | `C` | Éditeur de chapitres, import / export texte (`Maj+I` / `Maj+E`) |
-| Commande | `F` | Commande FFmpeg exacte, sans l'exécuter ; export `.bat` |
+| Infos | `I` | Détails de la source : pistes, HDR / Dolby Vision, conteneur ; rapport de fin quand le fichier est terminé |
+| Détection | — | Type d'œuvre reconnu, source et confiance, fiche TMDB, identification par ID ou lien TMDB. Visible seulement pour un fichier analysé ([détails](detection.md)) |
 | Nommage (ex-Aperçu) | `A` | Nom de sortie, titre / ID TMDB, taille estimée |
-| Configuration | `S` | Réglages effectifs du fichier et application à la sélection |
+| Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports » |
+| Pistes | `P` | Édition des pistes (voir ci-dessous) |
+| Avancé › Chapitre | `C` | Éditeur de chapitres, import / export texte (`Maj+I` / `Maj+E`) |
+| Avancé › Commande | `F` | Commande FFmpeg exacte, sans l'exécuter ; export `.bat` |
+| Avancé › Configuration | `S` | Réglages effectifs du fichier et application à la sélection |
+
+Sans fichier sélectionné, l'onglet courant s'affiche en **vue fantôme** : même structure, valeurs « — », contrôles désactivés. `Ctrl+Tab` / `Ctrl+Maj+Tab` passent à l'onglet suivant / précédent quand le focus est dans l'inspecteur.
+
+#### Largeur de l'inspecteur
+
+L'inspecteur mesure **540 px par défaut**. Le séparateur permet de le régler **de 420 px jusqu'à 50 % de la largeur de la fenêtre** ; le réglage est mémorisé et borné à la lecture (réduire puis agrandir la fenêtre ne le perd pas). Les onglets s'adaptent à la largeur **de l'inspecteur**, pas à celle de la fenêtre :
+
+| Largeur de l'inspecteur | Pistes | Autres onglets |
+| ----------------------- | ------ | -------------- |
+| 420 – 520 px | Tableau compact : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé | Une colonne |
+| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Infos : 2 colonnes ; Nommage (lot, tailles), Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
+| au-delà de 680 px | + colonne **Détails** après le nom (fréquence d'échantillonnage / profil audio, profondeur de bits / profil vidéo) | Détection et Configuration : sections côte à côte |
+
+Les valeurs des colonnes supplémentaires sont celles de la **source** (elles ne changent pas avec vos corrections) ; « — » indique une information absente. Aucun onglet ne défile horizontalement : un texte trop long est coupé par « … » et son contenu complet s'affiche dans l'infobulle (survol).
 
 ### Tableau et barre du haut
 
-Le tableau de fichiers offre tri, filtre, surlignage de recherche, colonnes masquables, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. La barre du haut affiche un **statut global** (inactif, prêt, en cours avec pourcentage, en pause, terminé, erreurs). Pendant un encodage, « Encoder » est remplacé par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; pendant une extraction, « Extraire » devient « Annuler ». La progression tient dans une **bande d'une ligne** (`ProgressStrip`) et les estimations sont dans la barre de statut. Deux pastilles complètent l'Accueil : **Tâches en cours** (`TasksPopover`) et **Contrôles avant encodage** (`PreflightPopover`, jamais bloquante). Le bouton de la barre des tâches Windows reflète la progression, clignote en fin de lot si la fenêtre est en arrière-plan et reste rouge en cas d'échec jusqu'au retour au premier plan. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Le tableau affiche des pastilles de statut (`StatusPill`) et une colonne **Préréglage** (masquable) qui indique le préréglage appliqué à chaque fichier ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
+La liste de fichiers tient en **une colonne** : chaque fichier occupe une ligne à deux niveaux (nom de sortie, puis une sous-ligne grisée avec type de média, saison / épisode, résolution, codec et durée), avec à droite les pastilles **Taille**, **Audio** et **Sous-titres** et la zone d'état (progression, gain, pastille de statut). La hauteur d'une ligne ne change jamais : quand la liste se rétrécit, la **Taille** est masquée sous 760 px de large, puis la pastille **Sous-titres** sous 640 px (ces valeurs restent dans l'inspecteur). Une anomalie (erreur, vérification échouée, préréglage absent, copie conseillée, HDR perdu…) s'affiche en pastille « icône + mot court » ; le détail est dans l'infobulle. Le marqueur de détection du type (✓ confirmé par TMDB, ✎ corrigé, ? non vérifié) est une icône.
+
+- **Tri** : menu **Trier** — Nom, Taille, Durée ou Statut, croissant ou décroissant.
+- **Groupement** : **Aucun**, **Saison**, **Série** ou **Statut**. Par défaut **Saison**, avec repli automatique sur « Aucun » quand aucun fichier n'a de métadonnées de série. Chaque groupe a un en-tête (nom et nombre de fichiers) que l'on **replie / déplie** d'un clic ; les en-têtes ne se sélectionnent pas, et les fichiers d'un groupe replié sont exclus de la sélection au clavier et des plages `Maj+clic`. Les films et noms non reconnus sont réunis dans « Sans série ».
+
+La liste offre aussi filtre, surlignage de recherche, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. La barre du haut affiche un **statut global** (inactif, prêt, en cours avec pourcentage, en pause, terminé, erreurs). Pendant un encodage, « Encoder » est remplacé par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; pendant une extraction, « Extraire » devient « Annuler ». La progression tient dans une **bande d'une ligne** (`ProgressStrip`) et les estimations sont dans la barre de statut. Deux pastilles complètent l'Accueil : **Tâches en cours** (`TasksPopover`) et **Contrôles avant encodage** (`PreflightPopover`, jamais bloquante). Le bouton de la barre des tâches Windows reflète la progression, clignote en fin de lot si la fenêtre est en arrière-plan et reste rouge en cas d'échec jusqu'au retour au premier plan. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Le tableau affiche des pastilles de statut (`StatusPill`) et une indication du préréglage appliqué à chaque fichier ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
 
 ## Apparence & thèmes
 
@@ -49,7 +69,7 @@ Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` 
 | Police de l'interface / police monospace                          | nom libre (nettoyé), vide = police par défaut (Segoe UI Variable / Cascadia Mono) | par défaut                |
 | Couleurs d'état (succès, danger, avertissement)                   | couleur libre                                                                     | `#6fb383` · `#e57368` · `#c4a25f` |
 
-**Thèmes** : l'application est **sombre uniquement** (le thème natif est forcé sombre pour que Mica le reste même si Windows est en mode clair). 7 palettes : Default, Classic, Midnight, Forest, Crimson, Violet, Slate. On peut créer des thèmes personnalisés (fond + accent), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème ; les thèmes clairs importés ou hérités d'anciennes versions sont ignorés.
+**Thèmes** : l'application est **sombre uniquement** (le thème natif est forcé sombre pour que Mica le reste même si Windows est en mode clair). 7 palettes : Default, Classic, Midnight, Forest, Crimson, Violet, Slate. **Couleur d'accent de Windows** (option, désactivée par défaut) : case « Utiliser la couleur d'accent de Windows » dans Paramètres › Apparence › Thème ; l'accent du système remplace la couleur primaire du thème (qui reste enregistrée et revient en décochant), relu au retour sur la fenêtre ; sans effet hors Windows. On peut créer des thèmes personnalisés (fond + accent), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème ; les thèmes clairs importés ou hérités d'anciennes versions sont ignorés.
 
 ## Animations
 

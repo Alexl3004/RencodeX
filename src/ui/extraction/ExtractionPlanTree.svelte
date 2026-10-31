@@ -4,14 +4,13 @@
   Entrée sur un fichier = (dé)cocher toutes ses pistes.
 -->
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import { Badge } from "#components/base";
   import { ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { trackId, type PlanFile, type PlanTrack } from "#lib/stores/extraction/extraction.types";
   import { fileName, trackBadges } from "#lib/stores/extraction/extractionModel";
-  import { ring2 } from "ldrs";
 
-  ring2.register();
 
   let { plan, locked = false }: { plan: PlanFile[]; locked?: boolean } = $props();
 
@@ -120,7 +119,7 @@
                 </span>
                 <span class="state" aria-live="off">
                   {#if st === "running" && extraction.paused}<PauseCircle class="w-4 h-4 st-warn" /><span class="sr-only">En pause</span>
-                  {:else if st === "running"}<l-ring-2 size="14" stroke="2" color="var(--color-accent)" speed="0.8"></l-ring-2><span class="sr-only">En cours</span>
+                  {:else if st === "running"}<Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} /><span class="sr-only">En cours</span>
                   {:else if st === "ok"}<CircleCheck class="w-4 h-4 st-ok" /><span class="sr-only">Extrait</span>
                   {:else if st === "error"}<CircleAlert class="w-4 h-4 st-err" /><span class="sr-only">Erreur</span>
                   {:else if st === "skipped"}<CircleSlash class="w-4 h-4 st-muted" /><span class="sr-only">Ignoré</span>
@@ -170,11 +169,11 @@
   .track-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .title { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }
-  .sub { font-size: 11px; color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub--warn { color: var(--color-warning); }
   .sub--err { color: var(--color-danger); white-space: normal; }
   .state { width: 20px; display: grid; place-items: center; flex-shrink: 0; }
-  .pending { font-size: 10px; color: var(--color-subtext2); white-space: nowrap; }
+  .pending { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
   .state :global(.st-ok) { color: var(--color-success); }
   .state :global(.st-err) { color: var(--color-danger); }
   .state :global(.st-muted) { color: var(--color-subtext2); }

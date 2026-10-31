@@ -1,7 +1,7 @@
 // rowSignals.ts — ce que les cellules d'une ligne du tableau affichent (A2b). Pur : aucune
-// dépendance Svelte / Tauri, donc testable seul. `FileRow.svelte` ne fait que le rendre.
+// dépendance Svelte / Tauri, donc testable seul. `FileListRow.svelte` ne fait que le rendre.
 //
-//  - Statut : UN seul signal (icône + infobulle), choisi par priorité (`pickStatusSignal`).
+//  - Statut : UN seul signal (icône + mot court + infobulle), choisi par priorité (`pickStatusSignal`).
 //  - Type de média : libellé court + libellé complet (`mediaKindBadge`), + marqueur de source (`detectionMarker`).
 //  - Codec : texte court de la vidéo source (`codecShortLabel`).
 //  - Audio / Sous-titres : badge `A{n}` / `S{n}` + infobulle des langues (`trackCountBadge`).
@@ -11,27 +11,7 @@ import { PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentPro
 import { sourceVideoInfo } from "#lib/stores/encoding/autoPreset";
 import { verifyTooltip } from "#lib/stores/encoding/verify";
 import { resolveDetection } from "#lib/stores/files/resolveDetection";
-import type { ColumnId } from "./columns";
-
-// ── Disposition ──────────────────────────────────────────────────────────────
-
-/** Alignement du contenu, partagé par l'en-tête et les lignes pour qu'ils restent alignés. */
-export type ColumnAlign = "start" | "center" | "end";
-export const COLUMN_ALIGN: Readonly<Record<ColumnId, ColumnAlign>> = {
-  name: "start",
-  status: "center",
-  size: "end",
-  mediaKind: "center",
-  codec: "center",
-  audio: "center",
-  subs: "center",
-};
-
-/** Libellé affiché dans l'en-tête quand le libellé complet (`ColumnDef.label`) ne tient pas. */
-export const COLUMN_HEADER_LABEL: Readonly<Partial<Record<ColumnId, string>>> = {
-  mediaKind: "Type",
-  subs: "Sub",
-};
+import { langName } from "#lib/stores/naming";
 
 // ── Statut : signal unique ───────────────────────────────────────────────────
 
@@ -53,6 +33,11 @@ export interface StatusSignal {
   tone: StatusSignalTone;
   /** Message de l'infobulle (plusieurs lignes possibles, séparées par « \n »). */
   message: string;
+  /**
+   * Mot court affiché à côté de l'icône (« Erreur », « Vérif. échouée »…) : l'information reste lisible sans
+   * survol (clavier, tactile). Le détail complet est dans `message`.
+   */
+  label: string;
 }
 
 export interface StatusSignalInput {
@@ -90,16 +75,18 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
     return {
       kind: "error",
       tone: "danger",
+      label: "Erreur",
       message: i.failure ? `${i.failure.short}\n${i.failure.detail}` : "Échec de l'encodage",
     };
   }
   if (i.verify?.status === "failed") {
-    return { kind: "verifyFailed", tone: "danger", message: verifyTooltip(i.verify) };
+    return { kind: "verifyFailed", tone: "danger", label: "Vérif. échouée", message: verifyTooltip(i.verify) };
   }
   if (i.presetMissing) {
     return {
       kind: "presetMissing",
       tone: "warn",
+      label: "Preset absent",
       message: i.presetMissingMessage ?? "Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.",
     };
   }
@@ -107,11 +94,13 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
     const lines = i.copyWarn
       ? [i.copyWarn.title]
       : [i.codecBadge!.title, ...(i.codecBadge!.hdrWarn ? [i.codecBadge!.hdrWarn.title] : [])];
-    return { kind: "copyWarning", tone: "warn", message: lines.join("\n") };
+    // Alerte copie → « Copie conseillée » ; sinon H.264 (ou HDR perdu à l'encodage).
+    const label = i.copyWarn ? "Copie conseillée" : i.codecBadge!.hdrWarn ? "HDR perdu" : "H.264";
+    return { kind: "copyWarning", tone: "warn", label, message: lines.join("\n") };
   }
   const q = qualityCheckMessage(i.verify);
-  if (q) return { kind: "quality", tone: "warn", message: q };
-  if (i.trackWarning) return { kind: "trackWarning", tone: "warn", message: i.trackWarning };
+  if (q) return { kind: "quality", tone: "warn", label: "Qualité", message: q };
+  if (i.trackWarning) return { kind: "trackWarning", tone: "warn", label: "Pistes", message: i.trackWarning };
   return null;
 }
 
@@ -145,10 +134,13 @@ export function mediaKindBadge(key: ProfileKey): { label: string; title: string 
 }
 
 /**
- * Marqueur de source du type de contenu, collé au badge de type (option A : glyphes texte, pas d'icône).
- * `glyph` est décoratif (`aria-hidden`) ; `label` est le nom accessible ET l'infobulle.
+ * Marqueur de source du type de contenu, collé au badge de type.
+ * `icon` choisit l'icône Lucide rendue par l'UI (indépendante de la police du système) ; `glyph` reste le repli texte
+ * (copie / tests). `label` est le nom accessible ET l'infobulle.
  */
+export type DetectionMarkerIcon = "confirmed" | "edited" | "unverified";
 export interface DetectionMarker {
+  icon: DetectionMarkerIcon;
   glyph: "✓" | "✎" | "?";
   label: string;
 }
@@ -161,10 +153,10 @@ export interface DetectionMarker {
  */
 export function detectionMarker(file: Parameters<typeof resolveDetection>[0]): DetectionMarker | null {
   const { source } = resolveDetection(file);
-  if (source === "remote") return { glyph: "✓", label: "Type confirmé par la base TMDB" };
-  if (source === "override") return { glyph: "✎", label: "Type corrigé manuellement" };
+  if (source === "remote") return { icon: "confirmed", glyph: "✓", label: "Type confirmé par la base TMDB" };
+  if (source === "override") return { icon: "edited", glyph: "✎", label: "Type corrigé manuellement" };
   if (file.remote_state === "unreachable") {
-    return { glyph: "?", label: "Non vérifié : la base TMDB est injoignable, type estimé d'après le nom et les pistes" };
+    return { icon: "unverified", glyph: "?", label: "Non vérifié : la base TMDB est injoignable, type estimé d'après le nom et les pistes" };
   }
   return null;
 }
@@ -215,20 +207,22 @@ export function trackCountBadge(
 ): TrackCountBadge {
   const n = langs.length;
   const noun = prefix === "A" ? "audio" : "sous-titre";
-  const up = (l: readonly string[]) => l.map((x) => x.toUpperCase()).join(" · ");
+  const up = (l: readonly string[]) => l.map((x) => `${langName(x.toLowerCase())} (${x.toUpperCase()})`).join(" · ");
   let title = n === 0 ? `Aucune piste ${noun}` : up(langs);
   if (opts.note) title += ` — ${opts.note}`;
   if (opts.excluded && opts.excluded.length > 0) title += `\nExclues de la sortie : ${up(opts.excluded)}`;
   return { text: `${prefix}${n}`, empty: n === 0, title };
 }
 
-// ── Étiquettes de langue (colonnes Audio / Sous-titres) ──────────────────────
+// ── Étiquettes de langue (Audio / Sous-titres) ──────────────────────
 
 export interface LangChip {
   /** Code en minuscules, affiché tel quel en texte (« fre », « eng », « und »). */
   code: string;
   /** Langue présente dans la source mais absente de la sortie : étiquette grisée. */
   excluded: boolean;
+  /** Nom complet (« Français »), pour l'infobulle de l'étiquette. */
+  name: string;
 }
 
 export interface LangChips {
@@ -241,19 +235,8 @@ export interface LangChips {
   empty: boolean;
 }
 
-/** Largeur approximative (px) d'une étiquette de 3 lettres + espacement, utilisée pour décider combien tiennent. */
-export const LANG_CHIP_PX = 28;
-/** Marge intérieure horizontale d'une cellule (2 × 8 px). */
-export const CELL_PAD_PX = 16;
-
-/** Nombre d'étiquettes qui tiennent dans une colonne de `widthPx` (au moins 1). */
-export function langChipCapacity(widthPx: number): number {
-  if (!Number.isFinite(widthPx)) return 1;
-  return Math.max(1, Math.floor((widthPx - CELL_PAD_PX) / LANG_CHIP_PX));
-}
-
 /**
- * Étiquettes de langue d'une colonne. `langs` = langues effectives (déjà triées), `excluded` = celles
+ * Étiquettes de langue (audio ou sous-titres). `langs` = langues effectives (déjà triées), `excluded` = celles
  * qui ne seront pas dans la sortie. Si tout ne tient pas dans `capacity`, la dernière place devient
  * « +N » (les langues actives passent avant les exclues).
  */
@@ -273,7 +256,7 @@ export function langChips(
   const fits = ordered.length <= cap;
   const shown = fits ? ordered : ordered.slice(0, Math.max(1, cap - 1));
   return {
-    chips: shown.map((l) => ({ code: l.toLowerCase(), excluded: excl.has(l) })),
+    chips: shown.map((l) => ({ code: l.toLowerCase(), excluded: excl.has(l), name: langName(l.toLowerCase()) })),
     more: ordered.length - shown.length,
     title,
     empty: langs.length === 0,

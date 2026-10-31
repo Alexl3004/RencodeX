@@ -14,10 +14,11 @@
     "preview": "vite preview",
     "test": "svelte-kit sync && vitest run",
     "test:watch": "vitest",
-    "test:back": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:back": "cargo test --manifest-path src-tauri/Cargo.toml --no-fail-fast",
     "check:style": "node scripts/check-style.mjs",
     "measure:score": "node --experimental-strip-types --no-warnings scripts/score-detection.mjs",
-    "test:all": "npm run test && npm run test:back",
+    "check:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test:all": "npm run check:style && npm run check:types && npm run test && npm run test:back",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -34,11 +35,9 @@
     "@tauri-apps/plugin-updater": "^2.11.0",
     "dompurify": "^3.4.16",
     "layerchart": "^2.0.1",
-    "ldrs": "^1.1.9",
     "marked": "^18.1.0"
   },
   "devDependencies": {
-    "@iconify/svelte": "^5.2.2",
     "@skeletonlabs/skeleton": "^4.15.2",
     "@skeletonlabs/skeleton-svelte": "^4.15.2",
     "@sveltejs/adapter-static": "^4.0.0",

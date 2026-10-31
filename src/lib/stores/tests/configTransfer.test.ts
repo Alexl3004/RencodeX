@@ -198,3 +198,11 @@ describe("types de contenu personnalisés (tri en bibliothèque) : compat export
     expect(summary(withLibraryCustomTypes(v2(), [docs(), createLibraryCustomType("Sport")]))).toMatch(/2 types de contenu personnalisés/);
   });
 });
+
+describe("readUiData : anciens exports avec colonnes", () => {
+  it("ignore hidden_columns sans erreur et ne garde que le tri de table_view", () => {
+    const ui = readUiData({ ui: { hidden_columns: ["size", "zzz"], table_view: { colWidths: { name: 30 }, sort: { key: "size", dir: "desc" } } } });
+    expect(ui).not.toHaveProperty("hiddenColumns");
+    expect(ui.tableView?.sort).toEqual({ key: "size", dir: "desc" });
+  });
+});

@@ -73,6 +73,10 @@ mod tests_detection_settings;
 #[path = "tests_remote_kind_contract.rs"]
 mod tests_remote_kind_contract;
 
+// Fonctions pures de `utils` (résolutions, noms réservés Windows, nom de fichier, tailles) : aucun global.
+#[path = "tests_utils_pure.rs"]
+mod tests_utils_pure;
+
 // Lot 2 : lookup TMDB + cache (faux serveur HTTP local, base mémoire, aucun global).
 #[path = "tests_metadata_lookup.rs"]
 mod tests_metadata_lookup;

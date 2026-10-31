@@ -23,6 +23,7 @@
   import { ExternalLink, RefreshCw, Undo2 } from "@lucide/svelte";
   import { Button, EmptyState, Field, Segmented } from "#components/base";
   import ConfigSection from "./ConfigSection.svelte";
+  import ColsGrid from "./ColsGrid.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import TmdbWorkCard from "./TmdbWorkCard.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
@@ -69,11 +70,13 @@
 
   let verdictItems = $derived.by<VerdictItem[]>(() => {
     if (!det) return [];
+    // Détection distante désactivée : valeurs en « muted » (couleur, pas d'opacité : contraste ≥ 4,5:1).
+    const tone = det.disabled ? ("muted" as const) : undefined;
     const items: VerdictItem[] = [
-      { label: "Type", value: det.typeLabel },
-      { label: "Source", value: det.sourceLabel },
+      { label: "Type", value: det.typeLabel, tone },
+      { label: "Source", value: det.sourceLabel, tone },
     ];
-    if (det.confidenceLabel) items.push({ label: "Confiance", value: det.ambiguousNote ?? det.confidenceLabel });
+    if (det.confidenceLabel) items.push({ label: "Confiance", value: det.ambiguousNote ?? det.confidenceLabel, tone });
     return items;
   });
 
@@ -150,7 +153,7 @@
       <Field
         size="sm"
         mono
-        class="min-w-0 flex-1"
+        class="min-w-0 flex-1 basis-36"
         placeholder={TMDB_ID_PLACEHOLDER}
         aria-label="Identifiant TMDB ou lien de la fiche"
         autocomplete="off"
@@ -205,8 +208,9 @@
   {#if singleFile && det}
     {@const sf = singleFile}
     {@const work = det.work}
+    <ColsGrid from="lg">
     <ConfigSection title="Détection" flush>
-      <div class="det" class:det--off={det.disabled}>
+      <div class="det">
         <!-- 1. Verdict : trois valeurs sur une ligne -->
         <VerdictStrip items={verdictItems} />
 
@@ -309,11 +313,13 @@
       {/if}
     </ConfigSection>
     {@render idForm([sf.path], singleEditable)}
+    </ColsGrid>
   {:else}
     <EmptyState title="Analyse en cours…" busy delay={200} />
   {/if}
 {:else if multi}
   {#if multiMix}
+    <ColsGrid from="lg">
     <ConfigSection title="Détection" flush>
       <ConfigRow label="Sources" value={multiMix} />
       <div class="dact">
@@ -348,11 +354,13 @@
       </div>
     </ConfigSection>
     {@render idForm(multiRefreshable.map((f) => f.path), multiRefreshable.length > 0)}
+    </ColsGrid>
   {:else}
     <EmptyState title="Aucune détection disponible" description="Les fichiers sélectionnés ne sont pas encore analysés." />
   {/if}
 {:else if ghost}
   <!-- Même structure que le mono : verdict · actions, puis « Identifier par ID TMDB » (tout désactivé). -->
+  <ColsGrid from="lg">
   <ConfigSection title="Détection" flush>
     <VerdictStrip items={[
       { label: "Type", value: "—", tone: "muted" },
@@ -364,11 +372,10 @@
     </div>
   </ConfigSection>
   {@render idForm([], false)}
+  </ColsGrid>
 {/if}
 
 <style>
-  /* Bloc « Détection » : grisé quand la détection distante est désactivée (seul le lien vers les paramètres agit). */
-  .det--off { opacity: 0.55; }
   .dreasons { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .dreasons li { overflow-wrap: anywhere; }
   .dact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }

@@ -75,7 +75,7 @@ export interface DiskCheckReport {
 }
 
 type LogLevel = "info" | "warn" | "error" | "success";
-type LogFn    = (msg: string, level?: LogLevel) => void;
+export type LogFn = (msg: string, level?: LogLevel) => void;
 type AskFn    = (message: string, title: string) => Promise<boolean>;
 
 // ─── Formatage ────────────────────────────────────────────────────────────────

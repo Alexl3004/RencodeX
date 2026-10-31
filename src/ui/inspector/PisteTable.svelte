@@ -12,12 +12,15 @@
     Clic ou ↑ / ↓ pour changer de ligne.
   · Mode « diff » : langue / codec modifiés en accent avec l'ancienne barrée ; un changement de nom ajoute
     une sous-ligne « − ancien » (barré) / « + nouveau » ; une autre liste les indicateurs ajoutés / retirés. Mode « avant » : état source.
-  · Largeur : conteneur (`container-type: inline-size`) — icônes seules à toute largeur, pas de défilement
-    horizontal ; seules les colonnes Codec et Nom s'adaptent, et l'ID disparaît sous 400 px.
+  · Largeur : pas de défilement horizontal ; seules les colonnes Codec et Nom s'adaptent, et l'ID disparaît sous 400 px.
+    Container query « inspector » (largeur de l'INSPECTEUR, voir InspectorPanel) : au-delà de 520 px, colonnes
+    Canaux (vidéo : résolution) et Débit après le codec ; au-delà de 680 px, colonne Détails après le nom
+    (fréquence / profil, profondeur / profil). Valeurs : `extras` (pisteColumns.ts), sans toucher à `TrackView`.
+    En dessous : affichage compact d'origine.
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
-  import { AudioLines, Captions, Check, Film, Minus, TriangleAlert } from "@lucide/svelte";
+  import { AudioLines, Captions, Check, Film, TriangleAlert } from "@lucide/svelte";
   import { Badge } from "#components/base";
   import {
     KIND_LABEL,
@@ -33,6 +36,7 @@
     type TrackFlag,
   } from "#lib/inspector/pisteCardModel";
   import { computeDelta } from "#lib/inspector/trackDelta";
+  import { NO_VALUE, type PisteExtraCells } from "#lib/inspector/pisteColumns";
   import { validateName } from "#lib/inspector/tracksValidate";
   import type { TrackView } from "#lib/inspector/tracksModel";
 
@@ -45,6 +49,8 @@
     /** Index de flux de la ligne sélectionnée (`null` = aucune, ou tableau sans sélection). */
     selected?: number | null;
     onSelect?: (index: number) => void;
+    /** Valeurs des colonnes élargies (Canaux, Débit, Détails) par index de flux ; absentes : « — ». */
+    extras?: ReadonlyMap<number, PisteExtraCells>;
     onFlagChange?: (track: TrackView, flag: TrackFlag, value: boolean) => void;
     /** Active / désactive une piste audio ou sous-titre (colonne Copier). */
     onIncludedChange?: (track: TrackView, included: boolean) => void;
@@ -53,6 +59,8 @@
     warningsOf?: (track: TrackView) => readonly string[];
     /** Libellé accessible du tableau. */
     label?: string;
+    /** Message quand il n'y a aucune ligne (défaut : filtre sans résultat). */
+    emptyText?: string;
   };
 
   let {
@@ -62,11 +70,13 @@
     editable = false,
     selected = null,
     onSelect,
+    extras,
     onFlagChange,
     onIncludedChange,
     onNameChange,
     warningsOf,
     label = "Pistes",
+    emptyText = "Aucune piste ne correspond au filtre.",
   }: Props = $props();
 
   const diff = $derived(mode === "diff");
@@ -146,8 +156,11 @@
     <span class="c-copy" role="columnheader" title="Piste incluse dans le fichier de sortie">Copier</span>
     <span class="c-type" role="columnheader" title="Type de piste" aria-label="Type">·</span>
     <span class="c-codec" role="columnheader">Codec</span>
+    <span class="c-chan x-wide" role="columnheader" title="Canaux audio · résolution vidéo">Canaux</span>
+    <span class="c-rate x-wide" role="columnheader" title="Débit de la piste dans la source">Débit</span>
     <span class="c-lang" role="columnheader">Langue</span>
     <span class="c-name" role="columnheader">Nom</span>
+    <span class="c-det x-xwide" role="columnheader" title="Fréquence d'échantillonnage, profondeur de bits, profil">Détails</span>
     <span class="c-id" role="columnheader">ID</span>
     <span class="c-flag" role="columnheader" title="Piste par défaut">Défaut</span>
     <span class="c-flag" role="columnheader" title="Affichage forcé">Forcé</span>
@@ -161,6 +174,7 @@
     {@const dCodec = diff ? deltaOf(d, "codec") : undefined}
     {@const dIncluded = diff ? deltaOf(d, "included") : undefined}
     {@const excluded = isExcluded(v)}
+    {@const ex = extras?.get(t.index)}
     {@const Icon = KIND_ICON[t.kind]}
     {@const chips = diff ? flagChips(t, mode, d).filter((c) => c.flag !== "default" && c.flag !== "forced") : []}
     {@const flagsEditable = editable && mode !== "before" && t.kind !== "video"}
@@ -203,7 +217,7 @@
       </span>
 
       <!-- Codec -->
-      <span class={["c-codec", "txt", dCodec && "text-accent"]} role="gridcell" title={displayCodec(v, mode)}>
+      <span class={["c-codec", "txt", dCodec && "text-accent-ink"]} role="gridcell" title={displayCodec(v, mode)}>
         {#if dCodec}
           <span class="text-subtext line-through">{fmtDelta(dCodec.from)}</span> {fmtDelta(dCodec.to)}
         {:else}
@@ -211,8 +225,12 @@
         {/if}
       </span>
 
+      <!-- Canaux · Débit : colonnes élargies (inspecteur > 520 px), valeurs de la source -->
+      <span class="c-chan x-wide txt" role="gridcell" title={ex?.channels ?? NO_VALUE}>{ex?.channels ?? NO_VALUE}</span>
+      <span class="c-rate x-wide txt" role="gridcell" title={ex?.bitrate ?? NO_VALUE}>{ex?.bitrate ?? NO_VALUE}</span>
+
       <!-- Langue -->
-      <span class={["c-lang", "txt", dLang && "text-accent"]} role="gridcell" title={v.langLabel}>
+      <span class={["c-lang", "txt", dLang && "text-accent-ink"]} role="gridcell" title={v.langLabel}>
         {#if dLang}
           <span class="text-subtext line-through">{langCode(fmtDelta(dLang.from))}</span> {langCode(fmtDelta(dLang.to))}
         {:else}
@@ -240,7 +258,7 @@
         {:else}
           <!-- svelte-ignore a11y_no_static_element_interactions -- F2 sur la ligne = équivalent clavier -->
           <span
-            class={["txt", dTitle && "text-accent", !v.title && !dTitle && "text-subtext", canRename(t) && "renamable"]}
+            class={["txt", dTitle && "text-accent-ink", !v.title && !dTitle && "text-subtext", canRename(t) && "renamable"]}
             title={canRename(t) ? `${v.title || "Sans titre"} — double-clic pour renommer` : v.title}
             ondblclick={() => startRename(t)}
           >
@@ -257,6 +275,9 @@
           {/if}
         {/if}
       </span>
+
+      <!-- Détails : colonne élargie (inspecteur > 680 px) -->
+      <span class="c-det x-xwide txt" role="gridcell" title={ex?.detail ?? NO_VALUE}>{ex?.detail ?? NO_VALUE}</span>
 
       <!-- ID -->
       <span class="c-id" role="gridcell">{t.index}</span>
@@ -279,11 +300,11 @@
               onclick={(e) => toggle(e, t, flag)}
               onkeydown={(e) => e.stopPropagation()}
             >
-              {#if on}<Check size={14} class="text-text" aria-hidden="true" />{:else}<Minus size={14} class="text-subtext2" aria-hidden="true" />{/if}
+              {#if on}<Check size={14} class="text-text" aria-hidden="true" />{:else}<span class="flag-off" aria-hidden="true"></span>{/if}
             </button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
-              {#if on}<Check size={14} class="text-text" aria-label="Oui" />{:else}<Minus size={14} class="text-subtext2" aria-label="Non" />{/if}
+              {#if on}<Check size={14} class="text-text" aria-label="Oui" />{:else}<span class="sr-only">Non</span>{/if}
             </span>
           {/if}
         </span>
@@ -302,7 +323,7 @@
         {#each chips as chip (chip.flag)}
           <Badge
             tone={chip.status === "removed" ? "off" : "on"}
-            class={chip.status === "added" ? "text-accent" : chip.status === "removed" ? "text-subtext line-through" : ""}
+            class={chip.status === "added" ? "text-accent-ink" : chip.status === "removed" ? "text-subtext line-through" : ""}
             title={chip.hint}
           >
             {chip.short}
@@ -311,7 +332,7 @@
       </div>
     {/if}
   {:else}
-    <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>
+    <p class="m-0 py-4 text-center text-meta text-subtext">{emptyText}</p>
   {/each}
 </div>
 
@@ -323,11 +344,13 @@
     display: flex;
     flex-direction: column;
     font-size: var(--fs-xs);
-    --cols: 40px 24px minmax(48px, 0.9fr) 34px minmax(0, 1.5fr) 22px 44px 44px;
   }
+  /* Colonnes élargies : masquées d'office (compact = affichage d'origine), révélées par les container queries ci-dessous. */
+  .x-wide, .x-xwide { display: none; }
   /* Grille commune à l'en-tête et aux lignes ; adaptée à la largeur du conteneur en bas de fichier. */
   .row {
     display: grid;
+    --cols: 40px 24px minmax(48px, 0.9fr) 34px minmax(0, 1.5fr) 22px 44px 44px;
     grid-template-columns: var(--cols);
     align-items: center;
     column-gap: var(--sp-3);
@@ -356,13 +379,15 @@
   .row--selected:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .row--pick:focus-visible,
   .row--selected:focus-visible { box-shadow: var(--sh-row-ring); }
+  /* Piste exclue : texte grisé par la COULEUR (pas d'opacité : le contraste reste ≥ 4,5:1 sur tous les thèmes). */
   .row--excluded .txt,
-  .row--excluded .c-id { opacity: 0.55; }
+  .row--excluded .c-id { color: var(--color-subtext); }
 
   .c-copy, .c-type, .c-flag { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .c-flag { justify-content: flex-start; }
   .c-id { color: var(--color-subtext); font-variant-numeric: tabular-nums; text-align: right; }
-  .c-lang { color: var(--color-subtext); }
+  .c-lang, .c-chan, .c-rate, .c-det { color: var(--color-subtext); }
+  .c-rate { text-align: right; }
   .c-name { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
   .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
@@ -377,6 +402,8 @@
     background: transparent; color: inherit; font: inherit;
   }
   .flag:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+  /* Drapeau absent : cellule vide (seuls les ✓ se voient), mais la zone de clic de 14 px reste. */
+  .flag-off { display: inline-block; width: 14px; height: 14px; }
   .flag--ro { cursor: default; }
   .flag--ro:hover { background: transparent; }
   .flag--changed { box-shadow: var(--shadow-mark); }
@@ -399,8 +426,20 @@
 
   .sub { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px var(--sp-5) 4px calc(var(--sp-5) + 70px); }
 
+  /* Étroit (< 400 px de tableau) : l'ID disparaît. La grille est posée sur .row (et non .tbl) pour que cette requête,
+     sans nom, mesure bien le tableau. */
   @container (max-width: 399px) {
-    .tbl { --cols: 40px 24px minmax(44px, 0.9fr) 34px minmax(0, 1.5fr) 44px 44px; }
+    .row { --cols: 40px 24px minmax(44px, 0.9fr) 34px minmax(0, 1.5fr) 44px 44px; }
     .c-id { display: none; }
+  }
+  /* Inspecteur > 520 px : Canaux + Débit entre Codec et Langue. */
+  @container inspector (min-width: 521px) {
+    .x-wide { display: block; }
+    .row { --cols: 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) 22px 44px 44px; }
+  }
+  /* Inspecteur > 680 px : Détails après le nom. */
+  @container inspector (min-width: 681px) {
+    .x-xwide { display: block; }
+    .row { --cols: 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) minmax(0, 0.9fr) 22px 44px 44px; }
   }
 </style>

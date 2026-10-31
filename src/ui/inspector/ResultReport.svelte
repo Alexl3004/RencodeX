@@ -116,7 +116,7 @@
       <KvGroup title="Cause">
         <div class="px-2 py-1">
           <p class="m-0 text-meta text-text break-words select-text" title={view.failure.detail}>{view.failure.short}</p>
-          {#if view.failure.hint}<p class="m-0 mt-1 text-meta text-accent">→ {view.failure.hint}</p>{/if}
+          {#if view.failure.hint}<p class="m-0 mt-1 text-meta text-accent-ink">→ {view.failure.hint}</p>{/if}
           {#if view.failure.lines.length > 0}
             <pre class="log" aria-label="Dernières lignes ffmpeg">{view.failure.lines.join("\n")}</pre>
           {:else}

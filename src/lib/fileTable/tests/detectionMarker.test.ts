@@ -25,17 +25,19 @@ describe("detectionMarker (lecture seule de resolveDetection(file).source)", () 
   it("base (verdict exact) : ✓ avec nom accessible", () => {
     const f = chihiro({ remote_kind: remote(), remote_state: "resolved" });
     expect(resolveDetection(f).source).toBe("remote");
-    expect(detectionMarker(f)).toEqual({ glyph: "✓", label: "Type confirmé par la base TMDB" });
+    expect(detectionMarker(f)).toEqual({ icon: "confirmed", glyph: "✓", label: "Type confirmé par la base TMDB" });
   });
   it("correction manuelle : ✎, même avec un verdict de la base", () => {
     const f = chihiro({ content_kind_override: "movie", remote_kind: remote(), remote_state: "resolved" });
     expect(detectionMarker(f)?.glyph).toBe("✎");
+    expect(detectionMarker(f)?.icon).toBe("edited");
     expect(detectionMarker(f)?.label).toBe("Type corrigé manuellement");
   });
   it("base injoignable : ? (non vérifié), l'heuristique reste le résultat", () => {
     const f = chihiro({ remote_state: "unreachable" });
     expect(resolveDetection(f).source).toBe("heuristic");
     expect(detectionMarker(f)?.glyph).toBe("?");
+    expect(detectionMarker(f)?.icon).toBe("unverified");
     expect(detectionMarker(f)?.label).toMatch(/Non vérifié/);
   });
   it("correction manuelle prioritaire sur « injoignable »", () => {

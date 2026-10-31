@@ -1,0 +1,39 @@
+// startRecapUi.svelte.ts — état d'ouverture du récapitulatif de début de lot (store séparé, comme libraryReviewUi :
+// le store d'encodage l'ouvre, la modale le rend, sans se connaître). `ask` attend la décision de l'utilisateur.
+
+import type { BatchEstimateView } from "./diskSpace";
+import type { PreflightReport } from "./preflight";
+import type { BatchOption, StartDecision, StartRecapRow } from "./startRecap";
+
+export interface StartRecapInput {
+  rows: StartRecapRow[];
+  options: BatchOption[];
+  /** `null` = contrôles indisponibles (on n'affirme rien). */
+  preflight: PreflightReport | null;
+  /** `null` = estimation indisponible. */
+  estimate: BatchEstimateView | null;
+  /** Nom du dossier de déplacement des sources (« _originals » par défaut), pour l'infobulle du choix « Déplacer ». */
+  moveDir: string;
+}
+
+export interface StartRecapState extends StartRecapInput {
+  /** Appelé une fois, à la fermeture : la décision, ou `null` si l'utilisateur annule le lot. */
+  settle: (d: StartDecision | null) => void;
+}
+
+let current = $state<StartRecapState | null>(null);
+
+export const startRecapUi = {
+  get current() { return current; },
+
+  /** Ouvre le récap et attend. Résout avec la décision, ou `null` (lot annulé / fenêtre fermée). */
+  ask(input: StartRecapInput): Promise<StartDecision | null> {
+    current?.settle(null);
+    return new Promise((resolve) => {
+      current = { ...input, settle: (d) => { current = null; resolve(d); } };
+    });
+  },
+
+  /** Ferme sans décision (équivaut à annuler le lot). */
+  close() { current?.settle(null); },
+};

@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { AppFile } from "#lib/stores/types";
-import { filterAndSortFiles, nextSort, sortFiles, type SortState } from "#lib/fileTable/sortFilter";
+import { SORT_KEYS, filterAndSortFiles, isSortKey, nextSort, sortFiles, type SortState } from "#lib/fileTable/sortFilter";
 import { PROFILE_KEYS, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
-import { COLUMNS } from "#lib/fileTable/columns";
 
 let n = 0;
 function file(over: Record<string, unknown> = {}): AppFile {
@@ -103,11 +102,41 @@ describe("tris conservés", () => {
 });
 
 describe("clés de tri", () => {
-  it("les 7 colonnes sont triables et nextSort cycle asc → desc → aucun", () => {
-    expect(COLUMNS.every((c) => c.sortable)).toBe(true);
+  it("les 8 clés sont valides et nextSort cycle asc → desc → aucun", () => {
+    expect(SORT_KEYS).toHaveLength(8);
+    expect(SORT_KEYS.every(isSortKey)).toBe(true);
+    expect(isSortKey("duration")).toBe(true);
+    expect(isSortKey("bitrate")).toBe(false);
     let s: SortState = { key: null, dir: "asc" };
     s = nextSort(s, "codec"); expect(s).toEqual({ key: "codec", dir: "asc" });
     s = nextSort(s, "codec"); expect(s).toEqual({ key: "codec", dir: "desc" });
     s = nextSort(s, "codec"); expect(s).toEqual({ key: null, dir: "asc" });
+  });
+});
+
+describe("tri « Durée »", () => {
+  const mk = (name: string, duration_secs: number) => file({ output_name: name, duration_secs });
+  const fs = [mk("b", 600), mk("inconnue", 0), mk("a", 60), mk("c", 3600)];
+  it("asc / desc, durée inconnue toujours en fin de liste", () => {
+    expect(names(run(fs, { key: "duration", dir: "asc" }))).toEqual(["a", "b", "c", "inconnue"]);
+    expect(names(run(fs, { key: "duration", dir: "desc" }))).toEqual(["c", "b", "a", "inconnue"]);
+  });
+});
+
+describe("compatibilité : anciennes préférences de colonnes", () => {
+  it("sanitizeTablePrefs ignore colWidths / clés de tri disparues", async () => {
+    const { sanitizeTablePrefs } = await import("#lib/fileTable/tablePrefs");
+    expect(sanitizeTablePrefs({ colWidths: { name: 40 }, sort: { key: "bitrate", dir: "desc" } }).sort)
+      .toEqual({ key: null, dir: "asc" });
+    expect(sanitizeTablePrefs({ sort: { key: "size", dir: "desc" } }).sort).toEqual({ key: "size", dir: "desc" });
+  });
+
+  it("purgeLegacyColumnsPrefs supprime la clé v2 et tolère un stockage absent ou défaillant", async () => {
+    const { purgeLegacyColumnsPrefs } = await import("#lib/fileTable/tablePrefs");
+    const removed: string[] = [];
+    purgeLegacyColumnsPrefs({ removeItem: (k: string) => { removed.push(k); } });
+    expect(removed).toEqual(["rencodex.fileTable.v2"]);
+    expect(() => purgeLegacyColumnsPrefs(null)).not.toThrow();
+    expect(() => purgeLegacyColumnsPrefs({ removeItem: () => { throw new Error("x"); } })).not.toThrow();
   });
 });

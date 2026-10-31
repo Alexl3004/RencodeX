@@ -44,6 +44,11 @@ windows                   = { version = "0.58", features = [
     "Win32_Security_Cryptography",
     "Win32_System_Power",
     "Win32_UI_WindowsAndMessaging",
+    # Accent système (UISettings) : option « couleur de Windows »
+    "Win32_System_WinRT",
+    "Foundation",
+    "UI",
+    "UI_ViewManagement",
 ] }
 
 # ── Discord — twilight (remplace serenity) ────────────────────────────────────

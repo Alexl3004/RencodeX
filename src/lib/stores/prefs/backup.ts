@@ -15,7 +15,6 @@ import { shortcutsStore } from "./shortcuts.store.svelte";
 import { theme } from "#lib/stores/appearance/theme.svelte";
 import { appearance } from "#lib/stores/appearance/appearance.svelte";
 import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
-import { columnsStore } from "#lib/fileTable/columns.store.svelte";
 import { tableView } from "#lib/fileTable/tableView.store.svelte";
 import { sidebar } from "#lib/stores/app/sidebar.svelte";
 import { SCHEMA_VERSION, withLibraryCustomTypes } from "./configTransfer";
@@ -60,7 +59,6 @@ export async function buildExportJson(): Promise<string> {
     theme:      { dark: theme.dark, accent: theme.accent, bg: theme.backgroundColor },
     appearance: appearance.exportSettings(),
     extraction:        extraction.exportOptions(),
-    hidden_columns:    [...columnsStore.hidden],
     table_view:        tableView.snapshot(),
     sidebar_collapsed: sidebar.collapsed,
     active_preset_id:  prefs.activePresetId ?? "custom",

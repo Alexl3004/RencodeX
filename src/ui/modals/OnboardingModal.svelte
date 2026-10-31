@@ -329,7 +329,7 @@
   .step-label strong { color: var(--color-text); font-weight: 600; }
 
   .reco {
-    font-style: normal; font-size: 10px; font-weight: 600; margin-left: 6px; padding: 1px 6px; border-radius: var(--r-ctl);
+    font-style: normal; font-size: var(--fs-2xs); font-weight: 600; margin-left: 6px; padding: 1px 6px; border-radius: var(--r-ctl);
     color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 14%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent); vertical-align: middle;
   }
@@ -513,6 +513,6 @@
   kbd {
     flex-shrink: 0; min-width: 92px; text-align: center; padding: 1px 6px; border: 1px solid var(--color-border);
     border-radius: var(--radius-xs); background: var(--color-surface); color: var(--color-text);
-    font-family: var(--font-mono), monospace; font-size: 11px;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
   }
 </style>

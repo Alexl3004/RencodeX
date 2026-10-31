@@ -59,6 +59,37 @@ Une fois la sortie vérifiée, l'original peut être rangé automatiquement (`so
 
 Règle de sûreté : l'action n'a lieu **que si la vérification est activée et que son rapport est « OK »**. Vérification désactivée, absente, en avertissement ou en échec → la source reste en place. Un score de qualité sous le seuil (mode `warn` ou `fail`) protège donc aussi l'original. Source et sortie identiques, sortie absente ou vide → rien. Un échec de l'action (fichier verrouillé, droits, disque plein…) n'invalide pas l'encodage : la source reste intacte et un message prévient. `apply_source_action` permet aussi de l'appliquer après coup sur un fichier déjà vérifié.
 
+### Choisir le sort de la source fichier par fichier
+
+Le **récapitulatif avant encodage** (voir plus bas) propose, pour chaque fichier du lot, de **conserver**, **déplacer** ou envoyer à la **corbeille** la source, avec un sélecteur « tous » en tête. Ce choix :
+
+- remplace le réglage global ci-dessus **pour ce lot seulement** : aucun réglage enregistré n'est modifié ;
+- reste soumis à la règle de sûreté : la source n'est touchée que si la sortie est vérifiée **OK** (avertissement, échec, annulation → elle reste en place) ;
+- **active la vérification du fichier** s'il choisit « déplacer » ou « corbeille » alors que la vérification est désactivée (la ligne l'indique). Sans ce choix, un réglage global « déplacer / corbeille » avec vérification désactivée ne fait toujours rien : la ligne est alors signalée en avertissement.
+
 ## Contrôles avant encodage
 
 Distincts de la vérification : une pastille **Contrôles avant encodage** (`PreflightPopover`) signale, avant le lancement, l'espace disque insuffisant et les collisions de noms de sortie (`check_disk_space`, `check_output_collisions`). Elle n'est jamais bloquante et reste silencieuse si tout va bien.
+
+## Récapitulatif avant encodage
+
+Au clic sur « Encoder » (après le contrôle d'espace disque), une seule fenêtre réunit tout ce qui précède le lancement :
+
+- **en-tête** : nombre de fichiers, taille des sources, taille et durée estimées du lot, et les réglages qui s'appliqueront (vérification, score qualité, garde-fou de taille, politique « si la sortie existe ») ;
+- **contrôles avant encodage** (disque, collisions de noms, HDR → H.264), à titre informatif ;
+- **un tableau fichier par fichier** : position dans la file, codec · CRF · conteneur, **pistes conservées** (« audio 2/3 · sous-titres 1/4 », la liste des pistes retirées dans l'infobulle), **préréglage** appliqué, dossier de sortie, destination du **tri en bibliothèque** et **sort de la source**.
+
+Points d'attention signalés en tête de fenêtre :
+
+- fichier **sans aucune piste audio** en sortie alors que la source en a ;
+- **pistes retirées ET source traitée** si la vérification est OK (la perte serait définitive) ;
+- fichier dont le **préréglage diffère de celui que l'attribution automatique donnerait** (choisi à la main ou absent). L'écart est seulement signalé, jamais corrigé.
+
+La **file** se règle ici : la case de gauche retire un fichier de ce lot (il reste dans la liste, non encodé), les flèches le montent ou le descendent. Si tout est retiré, « Lancer » est désactivé. L'estimation du lot reste calculée sur la file d'origine (une mention le rappelle).
+
+**Ctrl+clic** sur le dossier de sortie ou sur la destination en bibliothèque d'une ligne ouvre ce dossier dans l'Explorateur (le plus proche dossier existant si la destination n'a pas encore été créée).
+
+Le rangement en bibliothèque n'est décochable ici qu'avec la validation « Avant le lot » (voir [bibliothèque](bibliotheque.md)) ; avec les autres modes, la destination est affichée en lecture seule. « Annuler le lot » ne lance rien et ne modifie rien. Les choix faits ici ne valent que pour le lot (`startRecap.ts`, `startRecapFlow.ts`).
+
+- **Réglage** : Paramètres › Notifications › « Récapitulatif avant l'encodage » (activé par défaut). Désactivé, le lot démarre directement ; seul le tableau de tri « avant le lot » reste proposé si ce mode est choisi, et le sort des sources suit les réglages de Vérification.
+- **Pas de second récap** : quand le récapitulatif de lancement a eu lieu, le récapitulatif de fin de lot du tri en bibliothèque (mode « Désactivée ») n'est plus ouvert, sauf si un rangement a échoué. La validation « Avant de déplacer » (en fin de lot) n'est pas un récap et reste inchangée.

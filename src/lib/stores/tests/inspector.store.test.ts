@@ -96,12 +96,14 @@ describe("largeur (globale, persistée)", () => {
   it("défaut selon la fenêtre", () => {
     store();
     const s = new InspectorStore();
-    expect(s.width).toBe(460); // 1366 supposé
-    s.setViewportWidth(1150);
-    expect(s.width).toBe(360);
+    expect(s.width).toBe(540); // 1366 supposé
+    s.setViewportWidth(1100);
+    expect(s.width).toBe(540); // 50 % = 550 : le défaut tient
+    s.setViewportWidth(960);
+    expect(s.width).toBe(480); // plafonné à 50 % de la fenêtre
     s.setViewportWidth(0); // ignoré
     s.setViewportWidth(NaN); // ignoré
-    expect(s.width).toBe(360);
+    expect(s.width).toBe(480);
   });
 
   it("setWidth : borné, persisté, relu par une nouvelle instance", () => {
@@ -112,9 +114,9 @@ describe("largeur (globale, persistée)", () => {
     expect(JSON.parse(data.get(INSPECTOR_PREFS_KEY)!)).toEqual({ width: 430, autoOpenInfos: true });
     expect(new InspectorStore().width).toBe(430);
     s.setWidth(9999);
-    expect(s.width).toBe(640);
+    expect(s.width).toBe(683); // 50 % de 1366
     s.setWidth(10);
-    expect(s.width).toBe(360);
+    expect(s.width).toBe(420);
   });
 
   it("resetWidth revient au défaut", () => {
@@ -122,14 +124,25 @@ describe("largeur (globale, persistée)", () => {
     const s = new InspectorStore();
     s.setWidth(450);
     s.resetWidth();
-    expect(s.width).toBe(460);
-    expect(new InspectorStore().width).toBe(460);
+    expect(s.width).toBe(540);
+    expect(new InspectorStore().width).toBe(540);
   });
 
   it("valeur stockée corrompue → défaut", () => {
     const data = store();
     data.set(INSPECTOR_PREFS_KEY, '{"width":"abc"}');
-    expect(new InspectorStore().width).toBe(460);
+    expect(new InspectorStore().width).toBe(540);
+  });
+
+  it("largeur sauvegardée par une version précédente : chargée sans erreur, bornée", () => {
+    const data = store();
+    data.set(INSPECTOR_PREFS_KEY, '{"width":320}'); // ancien minimum étroit
+    expect(new InspectorStore().width).toBe(420);
+    data.set(INSPECTOR_PREFS_KEY, '{"width":900,"autoOpenInfos":false}'); // ancien maximum
+    const s = new InspectorStore();
+    expect(s.width).toBe(683); // 50 % de 1366
+    s.setViewportWidth(1920);
+    expect(s.width).toBe(900); // la valeur demandée n'a pas été perdue
   });
 });
 

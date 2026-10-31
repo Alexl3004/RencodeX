@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "#components/Loader.svelte";
   import { FlaskConical, ShieldCheck } from "@lucide/svelte";
   import BotCollapsible from "./BotCollapsible.svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
@@ -38,7 +39,7 @@
         <button type="button" class="ctrl-btn ctrl-btn--secondary" onclick={t.run} disabled={diag.busy}>
           {t.label}
           {#if diag.busyKey === t.key}
-            <l-ring size="10" stroke="1.5" color="currentColor"></l-ring>
+            <Loader size={10} stroke={1.5} color="currentColor" />
           {:else}
             {@render pill(t.key)}
           {/if}
@@ -46,7 +47,7 @@
       {/each}
       <button type="button" class="ctrl-btn ctrl-btn--success" onclick={() => diag.all()} disabled={diag.busy}>
         Tout tester
-        {#if diag.testingAll}<l-ring size="10" stroke="1.5" color="currentColor"></l-ring>{/if}
+        {#if diag.testingAll}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
       </button>
     </div>
 
@@ -67,7 +68,7 @@
         <ShieldCheck class="w-3.5 h-3.5" />
         Tester l'accès
         {#if diag.busyKey === "access"}
-          <l-ring size="10" stroke="1.5" color="currentColor"></l-ring>
+          <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
           {@render pill("access")}
         {/if}

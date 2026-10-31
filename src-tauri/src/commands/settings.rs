@@ -87,6 +87,14 @@ pub fn load_encoding_prefs() -> EncodingPrefs {
     }
 }
 
+/// Réglages des notifications Windows natives : `(par fichier, fin de lot)`.
+/// Relus sur disque à chaque appel (petit fichier) : un changement dans les paramètres
+/// s'applique dès la notification suivante, sans état partagé à synchroniser.
+pub fn native_notify_prefs() -> (bool, bool) {
+    let p = load_encoding_prefs();
+    (p.native_notify_file, p.native_notify_batch)
+}
+
 #[tauri::command]
 pub fn save_encoding_prefs(prefs: EncodingPrefs) -> Result<(), String> {
     let path = encoding_prefs_path();

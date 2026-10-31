@@ -22,7 +22,7 @@
 | Extraction de sous-titres **par lot** (plan avec chemins finaux, SRT/ASS, pause / skip / annulation, écriture `.part` puis renommage atomique) — [détails](utilisateur/extraction.md) | ✅ |
 | 6 presets intégrés + presets d'encodage **personnalisés** + presets audio personnalisés                                                           | ✅                                                       |
 | Comparaison de presets (`PresetCompare`)                                                                                                          | ✅                                                       |
-| Préréglage d'encodage **par fichier** (menu contextuel, colonne « Préréglage », multi-sélection)                                                  | ✅                                                       |
+| Préréglage d'encodage **par fichier** (menu contextuel, indication sur la ligne, multi-sélection)                                                  | ✅                                                       |
 | Nommage par tags (15 tags, ordre et activation configurables) **ou** par template libre (film / série / anime)                                    | ✅                                                       |
 | Tags de langue éditables (règles + alias + régions VFF/VFQ)                                                                                       | ✅                                                       |
 | Listes personnalisables : groupes de release, tags techniques, providers, sources (+ alias)                                                       | ✅                                                       |
@@ -56,7 +56,9 @@
 | Raccourcis clavier entièrement configurables                                                                                                      | ✅                                                       |
 | Mise à jour avec confirmation + notes de version dans « À propos »                                                                                | ✅                                                       |
 | Release GitHub Actions signée                                                                                                                     | ✅ (secrets requis)                                      |
-| Inspecteur à 7 onglets (Infos · Nommage · Vérification · Pistes · Chapitre · Commande · Configuration) sur le fichier focalisé ou la sélection                | ✅ |
+| Inspecteur : **Infos · Détection · Nommage · Vérification · Pistes · Avancé** (Chapitre, Commande et Configuration sont regroupés sous « Avancé ») sur le fichier focalisé ou la sélection ; Vérification n'apparaît que pour un fichier terminé, Détection que pour un fichier analysé | ✅ |
+| Inspecteur élargi : 540 px par défaut, de 420 px à 50 % de la fenêtre (largeur mémorisée) ; les onglets adaptent leur mise en page à la largeur de l'**inspecteur** (container query `inspector`) : tableau de pistes avec colonnes Canaux, Débit (> 520 px) et Détails (> 680 px), champs sur 2 colonnes dans Détection, Nommage, Vérification et Configuration | ✅ |
+| Liste de fichiers à **une colonne** (nom + sous-ligne, pastilles Taille / Audio / Sous-titres, zone d'état), **tri** (Nom, Taille, Durée, Statut) et **groupement** repliable (Aucun, Saison, Série, Statut) — [détails](utilisateur/interface.md#tableau-et-barre-du-haut) | ✅ |
 | **Vérification post-encodage** (22 critères, sévérité réglable par critère, export CSV / JSON / HTML) — [détails](utilisateur/verification.md)                  | ✅ (désactivée par défaut) |
 | Score de qualité **VMAF / SSIM** avec seuil (avertissement ou échec)                                                                              | ✅ (désactivé par défaut ; VMAF : build FFmpeg avec `libvmaf`) |
 | Contrôle du volume audio de la sortie (piste muette, écrêtage)                                                                                    | ✅ |

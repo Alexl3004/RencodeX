@@ -7,8 +7,9 @@ npm run tauri dev          # développement (hot-reload, port 5173)
 
 npm test                   # Vitest (svelte-kit sync && vitest run)
 npm run test:watch         # Vitest en mode watch
-npm run test:back          # cargo test --manifest-path src-tauri/Cargo.toml
-npm run test:all           # Vitest puis cargo test
+npm run test:back          # cargo test --manifest-path src-tauri/Cargo.toml --no-fail-fast
+npm run check:types        # svelte-kit sync + svelte-check --fail-on-warnings
+npm run test:all           # TOUT : garde de style, svelte-check, Vitest, puis cargo test
 npm run check:style        # garde de style (voir ci-dessous)
 npm run measure:score -- <rapport.md>   # score d'un rapport de mesure rempli (docs/dev/mesure-detection.md)
 
@@ -25,8 +26,9 @@ npm run tauri build        # production : .msi + NSIS dans src-tauri/target/rele
 | `preview`     | `vite preview`                            |
 | `test`        | `svelte-kit sync && vitest run`           |
 | `test:watch`  | `vitest`                                  |
-| `test:back`   | `cargo test --manifest-path src-tauri/Cargo.toml` |
-| `test:all`    | `npm run test && npm run test:back`       |
+| `test:back`   | `cargo test --manifest-path src-tauri/Cargo.toml --no-fail-fast` |
+| `check:types` | `svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings` |
+| `test:all`    | `npm run check:style && npm run check:types && npm run test && npm run test:back` |
 | `check:style` | `node scripts/check-style.mjs`            |
 | `measure:score` | `node --experimental-strip-types --no-warnings scripts/score-detection.mjs` (Node ≥ 22.6) |
 | `tauri`       | `tauri` (CLI)                             |

@@ -19,6 +19,34 @@ export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
   configuration: "Configuration",
 };
 
+/**
+ * Regroupement d'affichage : Chapitre, Commande et Configuration vivent sous UN onglet « Avancé » (barre d'onglets
+ * de 8 → 6 entrées). Les ids d'onglet (store, raccourcis, préférences) ne changent pas : seul l'affichage regroupe.
+ */
+export const ADVANCED_TABS = ["chapitre", "commande", "configuration"] as const satisfies readonly InspectorTab[];
+export const ADVANCED_GROUP_ID = "avance";
+export const ADVANCED_GROUP_LABEL = "Avancé";
+export type InspectorNavId = Exclude<InspectorTab, (typeof ADVANCED_TABS)[number]> | typeof ADVANCED_GROUP_ID;
+
+export const isAdvancedTab = (t: InspectorTab): boolean => (ADVANCED_TABS as readonly InspectorTab[]).includes(t);
+
+/** Entrées de la barre d'onglets : les onglets visibles, les « avancés » fondus en une seule entrée (à la place du premier). */
+export function inspectorNav(visible: readonly InspectorTab[]): InspectorNavId[] {
+  const out: InspectorNavId[] = [];
+  let grouped = false;
+  for (const t of visible) {
+    if (isAdvancedTab(t)) {
+      if (!grouped) { out.push(ADVANCED_GROUP_ID); grouped = true; }
+    } else {
+      out.push(t as InspectorNavId);
+    }
+  }
+  return out;
+}
+
+/** Entrée de la barre d'onglets qui porte l'onglet actif. */
+export const navIdOf = (t: InspectorTab): InspectorNavId => (isAdvancedTab(t) ? ADVANCED_GROUP_ID : (t as InspectorNavId));
+
 export const isInspectorTab = (v: unknown): v is InspectorTab =>
   INSPECTOR_TABS.includes(v as InspectorTab);
 

@@ -157,11 +157,13 @@ pub async fn cancel_encoding_and_cleanup(app: AppHandle) {
         });
     }
 
-    let _ = app.notification()
-        .builder()
-        .title("⏹ Encodage annulé")
-        .body("La file d'attente a été interrompue · fichiers partiels supprimés")
-        .show();
+    if crate::commands::settings::native_notify_prefs().1 {
+        let _ = app.notification()
+            .builder()
+            .title("⏹ Encodage annulé")
+            .body("La file d'attente a été interrompue · fichiers partiels supprimés")
+            .show();
+    }
 }
 
 #[tauri::command]

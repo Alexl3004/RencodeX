@@ -19,6 +19,7 @@
   import { Badge, Button, Segmented, Switch } from "#components/base";
   import VerdictStrip from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
+  import ColsGrid from "./ColsGrid.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -335,7 +336,7 @@
     {#if effectiveOutputDir(single, encoder.outputDir)}{@render row("Dossier", effectiveOutputDir(single, encoder.outputDir))}{/if}
     {#if size}
       <div class="asec">{single.status === "done" ? "Taille obtenue" : "Taille estimée"}</div>
-      {@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}
+      <ColsGrid from="md">{@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}</ColsGrid>
     {:else if single.status !== "ready"}
       <div class="asec">Taille</div>
       {@render row("Source", formatSize(single.size_mb))}
@@ -368,6 +369,7 @@
   <div class="flex flex-col">
     <!-- Résumé du lot -->
     <div class="asec">Lot</div>
+    <ColsGrid from="md">
     {@render row(
       "Fichiers",
       `${batch.count}${batch.otherCount > 0 ? ` (${batch.readyCount} prêt${batch.readyCount > 1 ? "s" : ""}, ${batch.otherCount} déjà traité${batch.otherCount > 1 ? "s" : ""} ou en cours)` : ""}`,
@@ -390,6 +392,7 @@
       {#if batchSize.timeLabel}{@render row("Durée d'encodage", batchSize.timeLabel, "Durée d'encodage estimée du lot")}{/if}
     {/if}
     {@render row("Renommés", `${batch.renamedCount} sur ${batch.count}`)}
+    </ColsGrid>
 
     {@render tmdbSection()}
 
@@ -461,6 +464,8 @@
 {/if}
 
 <style>
+  /* Largeur : sous 520 px d'inspecteur une colonne ; au-delà, les paires libellé / valeur courtes (lot, tailles) passent sur
+     2 colonnes (ColsGrid). Les libellés peuvent revenir à la ligne, jamais déborder. */
   /* Mêmes gabarits qu'Infos : lignes à filet fin, étiquette à gauche ; titres de section discrets. */
   .arow {
     display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;

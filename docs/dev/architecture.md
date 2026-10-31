@@ -3,7 +3,7 @@
 # Architecture
 
 **Stack backend :** Rust (édition 2021), Tauri 2 (plugins shell, dialog, notification, fs, opener, updater, process, window-state), tokio, SeaORM + SQLite, jwalk, reqwest (rustls), Twilight 0.16 (gateway + HTTP Discord), `fs4`, crate `windows` (DPAPI, processus, alimentation).
-**Stack frontend :** SvelteKit (adapter-static) + Svelte 5 (runes), Tailwind CSS 4, Skeleton UI, layerchart, lucide, ldrs, marked + DOMPurify (notes de version), Vite 8, Vitest 5.
+**Stack frontend :** SvelteKit (adapter-static) + Svelte 5 (runes), Tailwind CSS 4, Skeleton UI, layerchart, lucide, marked + DOMPurify (notes de version), Vite 8, Vitest 5.
 **Autres dépendances notables :** `trash` (corbeille Windows pour l'action sur la source). Le téléchargement de FFmpeg n'ajoute aucune crate : SHA-256 par `certutil`, extraction par `tar.exe` (repli PowerShell `Expand-Archive`).
 
 ```
@@ -67,7 +67,7 @@ RencodeX/
 │   │   ├── base/        composants de base (Button, Menu, Modal, Tabs, SettingRow…)
 │   │   ├── windows/     un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody · SaveBar
 │   │   ├── inspector/   InspectorPanel + onglets Infos · Nommage (id `apercu`) · Vérification · Pistes · Chapitre · Commande · Configuration
-│   │   ├── fileTable/   FileRow · StatusPill · InlineRename · édition des chapitres…
+│   │   ├── fileTable/   FileListRow · StatusPill · InlineRename · édition des chapitres…
 │   │   ├── menus/       FileContextMenu · GlobalContextMenu
 │   │   ├── modals/      FileInfoModal · FileFfmpegModal · FileRenameModal · FileErrorModal · ExternalSubModal · BatchSummaryModal
 │   │   │                ConfigTransferModal · PresetImportModal · SimilarApplyModal · FfmpegSetupModal · OnboardingModal

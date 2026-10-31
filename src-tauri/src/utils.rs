@@ -312,3 +312,79 @@ pub fn sanitize_filename(name: &str) -> String {
     }
     clean
 }
+
+// ── Texte des notifications Windows ──────────────────────────────────────────
+
+/// Taille lisible en français pour les notifications : « 850 Mo », « 4,2 Go ».
+/// Base 1024, comme `formatSize` côté interface.
+pub fn format_size_fr(mb: f64) -> String {
+    if mb >= 1024.0 {
+        format!("{:.1}\u{a0}Go", mb / 1024.0).replace('.', ",")
+    } else {
+        format!("{:.0}\u{a0}Mo", mb)
+    }
+}
+
+/// Texte de la notification de fin de lot, ex. « 12 fichiers · −68 % · 4,2 Go économisés · 3 min 07 s ».
+/// `total_original_mb` / `total_encoded_mb` ne comptent que les sorties conservées.
+pub fn batch_summary_body(
+    success: usize,
+    total: usize,
+    total_original_mb: f64,
+    total_encoded_mb: f64,
+    elapsed_secs: u64,
+) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    parts.push(if success == total {
+        format!("{} fichier{}", total, if total > 1 { "s" } else { "" })
+    } else {
+        format!("{}/{} fichiers", success, total)
+    });
+    if total_original_mb > 0.0 {
+        let gain = 100.0 * (total_original_mb - total_encoded_mb) / total_original_mb;
+        // « −68 % » = réduction ; « +5 % » = sorties plus lourdes que les sources.
+        parts.push(if gain >= 0.0 {
+            format!("\u{2212}{:.0}\u{a0}%", gain)
+        } else {
+            format!("+{:.0}\u{a0}%", -gain)
+        });
+    }
+    let saved = total_original_mb - total_encoded_mb;
+    if saved > 0.0 {
+        parts.push(format!("{} économisés", format_size_fr(saved)));
+    }
+    parts.push(format!("{}\u{a0}min {:02}\u{a0}s", elapsed_secs / 60, elapsed_secs % 60));
+    parts.join(" \u{b7} ")
+}
+
+#[cfg(test)]
+mod notif_text_tests {
+    use super::*;
+
+    #[test]
+    fn size_uses_french_units() {
+        assert_eq!(format_size_fr(850.0), "850\u{a0}Mo");
+        assert_eq!(format_size_fr(1024.0), "1,0\u{a0}Go");
+        assert_eq!(format_size_fr(4300.8), "4,2\u{a0}Go");
+    }
+
+    #[test]
+    fn batch_body_all_succeeded() {
+        let s = batch_summary_body(12, 12, 13312.0, 4260.0, 187);
+        assert_eq!(s, "12 fichiers \u{b7} \u{2212}68\u{a0}% \u{b7} 8,8\u{a0}Go économisés \u{b7} 3\u{a0}min 07\u{a0}s");
+    }
+
+    #[test]
+    fn batch_body_partial_and_heavier_outputs() {
+        let s = batch_summary_body(10, 12, 13312.0, 4260.0, 65);
+        assert!(s.starts_with("10/12 fichiers"));
+        let heavier = batch_summary_body(1, 1, 700.0, 800.0, 9);
+        assert!(heavier.contains("+14\u{a0}%"));
+        assert!(!heavier.contains("économisés"));
+    }
+
+    #[test]
+    fn batch_body_without_sizes() {
+        assert_eq!(batch_summary_body(0, 3, 0.0, 0.0, 0), "0/3 fichiers \u{b7} 0\u{a0}min 00\u{a0}s");
+    }
+}

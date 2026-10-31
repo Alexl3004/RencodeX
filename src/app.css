@@ -2,12 +2,6 @@
 @import "@skeletonlabs/skeleton";
 @import "@skeletonlabs/skeleton-svelte";
 
-/* ── Neutraliser les styles Flowbite qui cassent les overlays ─────── */
-[data-modal-backdrop],
-.flowbite-overlay {
-  display: none !important;
-}
-
 /* ── Tokens : @theme static (Tailwind 4) ──────────────────────────────
    « static » : toutes les variables sont émises, même si aucune classe
    utilitaire ne les utilise, car le code et theme.svelte.ts les lisent
@@ -22,8 +16,8 @@
   --color-field: #2d2d2d;
   --color-border: #333333;
   --color-border2: #3d3d3d;
-  --color-accent: #cccccc;
-  --color-accent2: #b3b3b3;
+  --color-accent: #a8b4c4;
+  --color-accent2: #949eac;
   --color-on-accent: #1a1a1a;
   --color-danger: #e57368;       /* 4,97:1 sur #272727 */
   --color-success: #6fb383;      /* 6,01:1 sur #272727 */
@@ -73,22 +67,22 @@
 :root {
   --r-ctl: 4px;
   --r-card: 8px;
-  --sh-menu: 0 4px 16px rgba(0,0,0,.4);
+  --sh-menu: 0 0 0 1px rgba(0,0,0,.35), 0 6px 20px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
   /* Menus (barre de menus, contextuels, sous-menus) : contact + diffuse. `--sh-menu` reste pour les autres popovers. */
-  --sh-menu-elev: 0 2px 4px rgba(0,0,0,.30), 0 8px 24px rgba(0,0,0,.45);
+  --sh-menu-elev: 0 0 0 1px rgba(0,0,0,.35), 0 2px 4px rgba(0,0,0,.30), 0 8px 24px rgba(0,0,0,.50), inset 0 1px 0 rgba(255,255,255,.06);
   /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-panel). */
   --menu-item-hover: color-mix(in srgb, var(--color-text) 8%, var(--color-panel));
-  --sh-modal: 0 16px 48px rgba(0,0,0,.5);
+  --sh-modal: 0 0 0 1px rgba(0,0,0,.4), 0 4px 8px rgba(0,0,0,.3), 0 24px 64px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);
   --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus : liseré bas 2 px (champs, boutons) */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
   --ease: cubic-bezier(.2, 0, 0, 1);
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
-  --scrim: color-mix(in srgb, black 28%, transparent);  /* voile derrière les fenêtres flottantes */
+  --scrim: color-mix(in srgb, black 45%, transparent);  /* voile derrière les fenêtres flottantes */
 
   /* ── Grammaire commune tableau ↔ inspecteur ──
      Une seule recette pour tout ce qui « tient » une liste : bandeau de tête, filets, survol, sélection.
-     Utilisée par FileTableHeader / FileRow (tableau) et Tabs / PisteTable / ConfigSection (inspecteur). */
-  --bar-h: 45px;                                          /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris */
+     Utilisée par la liste de fichiers (FileListRow) et Tabs / PisteTable / ConfigSection (inspecteur). */
+  --bar-h: calc(var(--ctl-h-md) + 17px);                  /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris. = champ (--ctl-h-md) + 2 × 8 px de marge + filet 1 px : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
   --head-bg: var(--color-panel);
   --head-line: var(--color-border2);
@@ -101,12 +95,12 @@
   --sh-row-bar-strong: inset 2px 0 0 var(--color-accent);                                  /* ligne sous le curseur clavier */
   --sh-row-ring: inset 0 0 0 1px var(--color-accent);                                     /* focus clavier d'une ligne */
 
-  /* ── Échelle typographique (plancher de lisibilité : 10px pour les badges, 11px pour le texte) ── */
-  --fs-2xs: 10px;  /* badges, tags de langue, micro-étiquettes */
-  --fs-xs: 11px;   /* texte secondaire, méta, tableaux */
-  --fs-sm: 12px;   /* texte courant, boutons, champs */
-  --fs-md: 13px;   /* sous-titres, texte mis en avant */
-  --fs-lg: 15px;   /* titres de section */
+  /* ── Échelle typographique (plancher de lisibilité : 11px pour les badges, 12px pour le texte) ── */
+  --fs-2xs: 11px;  /* badges, tags de langue, micro-étiquettes */
+  --fs-xs: 12px;   /* texte secondaire, méta, tableaux */
+  --fs-sm: 13px;   /* texte courant, boutons, champs */
+  --fs-md: 14px;   /* sous-titres, texte mis en avant */
+  --fs-lg: 16px;   /* titres de section */
 
   /* ── Espacements ── */
   --sp-1: 2px;
@@ -118,9 +112,9 @@
   --sp-7: 24px;
 
   /* ── Hauteurs de contrôle (boutons, champs, sélecteurs) ── */
-  --ctl-h-sm: 24px;
-  --ctl-h-md: 28px;
-  --ctl-h-lg: 34px;
+  --ctl-h-sm: 26px;
+  --ctl-h-md: 30px;
+  --ctl-h-lg: 36px;
 
   /* Fenêtre Mica : barre de titre et navigation translucides, contenu opaque. */
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
@@ -209,8 +203,16 @@ a[href] { cursor: pointer; }
 .btn-sm { min-height: var(--ctl-h-sm); padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); }
 .btn-lg { min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6); }
 .btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.btn-primary:disabled { opacity: 0.55; }
 
-.btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); font-weight: 500; }
+/* Dégradé léger (pas de box-shadow : il masquerait l'indicateur de focus). */
+.btn-primary {
+  background: var(--color-accent);
+  background-image: linear-gradient(rgb(255 255 255 / 0.12), transparent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
 .btn-primary:hover:not(:disabled) { background-image: linear-gradient(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.12)); }
 
 /* ── Badges : UNE famille (langue, préréglage, statut, qualité, vérification) ──
@@ -225,11 +227,37 @@ a[href] { cursor: pointer; }
 }
 .badge--compact { font-size: var(--fs-xs); }
 .badge--muted   { color: var(--color-subtext2); }
-.badge--off     { color: var(--color-subtext2); opacity: .6; }
+.badge--off     { color: var(--color-subtext); } /* pas d'opacité : le contraste reste ≥ 4,5:1 */
 .badge--on      { color: var(--color-text); }
 .badge--success { color: var(--color-subtext); }
 .badge--warn    { color: var(--color-warning); }
 .badge--danger  { color: var(--color-danger); }
+
+/* ── Pastille de statut (StatusPill) ──
+   Seule exception à « badges en texte brut » : l'état d'une ligne doit se lire d'un coup d'œil.
+   Fond teinté (≈14 %) + texte de la couleur sémantique ; « Prêt » (--soft) reste neutre pour que
+   41 lignes prêtes ne crient pas. Les teintes sont des tokens (--tint-*) pour rester thémables. */
+:root {
+  --tint-accent:  color-mix(in srgb, var(--color-accent)  22%, transparent);
+  --tint-success: color-mix(in srgb, var(--color-success) 16%, transparent);
+  --tint-warning: color-mix(in srgb, var(--color-warning) 16%, transparent);
+  --tint-danger:  color-mix(in srgb, var(--color-danger)  16%, transparent);
+  --tint-neutral: color-mix(in srgb, var(--color-text)     7%, transparent);
+}
+.status-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  box-sizing: border-box; height: 22px; padding: 0 9px;
+  border-radius: var(--radius-full);
+  font-family: inherit; font-size: var(--fs-xs); font-weight: 500; line-height: 1;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: var(--color-subtext); background: var(--tint-neutral);
+}
+.status-chip--accent  { color: var(--color-accent);  background: var(--tint-accent); }
+.status-chip--success { color: var(--color-success); background: var(--tint-success); }
+.status-chip--warn    { color: var(--color-warning); background: var(--tint-warning); }
+.status-chip--danger  { color: var(--color-danger);  background: var(--tint-danger); }
+.status-chip--muted   { color: var(--color-subtext2); background: transparent; }
+.status-chip--soft    { color: var(--color-subtext);  background: var(--tint-neutral); font-weight: 400; }
 
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
 
@@ -247,6 +275,11 @@ a[href] { cursor: pointer; }
   font-weight: 600;
   color: var(--color-subtext);
 }
+
+/* ── Accent en texte ──────────────────────────────────────────────────
+   `--color-accent` seul tombe sous 4,5:1 sur --color-content pour certains thèmes (Classic 3,7:1, Crimson 4,1:1) :
+   le texte en accent (diff des pistes, timecodes de chapitre, astuces) mélange l'accent à 50 % de texte clair. */
+.text-accent-ink { color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text)); }
 
 /* ── Mono utility ─────────────────────────────────────────────────── */
 .font-mono, input.mono { font-family: var(--font-mono), monospace; }
@@ -300,7 +333,7 @@ input.ctl-input, select.ctl-input, textarea.ctl-input {
   border-radius: var(--r-ctl);
   transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
 }
-input.ctl-input::placeholder, textarea.ctl-input::placeholder { color: var(--color-subtext2); }
+input.ctl-input::placeholder, textarea.ctl-input::placeholder { color: var(--color-subtext); } /* subtext2 sur --color-field : 3,9:1 */
 input.ctl-input:hover:not(:disabled), select.ctl-input:hover:not(:disabled) { border-color: var(--color-subtext2); }
 /* Focus champ : bordure inchangée + liseré bas 2 px accent (pas d'outline, pas de bordure accent). */
 input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus { box-shadow: var(--shadow-focus); }
@@ -315,7 +348,7 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
 /* ── Toggle switch ────────────────────────────────────────────────── */
 .toggle {
   position: relative;
-  width: 32px; height: 17px;
+  width: 36px; height: 20px;
   background: var(--color-muted);
   border-radius: var(--radius-full);
   border: 1px solid var(--color-border2);
@@ -327,22 +360,18 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   content: "";
   position: absolute;
   top: 2px; left: 2px;
-  width: 11px; height: 11px;
+  width: 14px; height: 14px;
   border-radius: 50%;
   background: var(--color-text);
   transition: transform calc(0.24s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
 }
-.toggle.on::after { transform: translateX(15px); background: var(--color-on-accent); }
-
-/* ── Accent line decoration ───────────────────────────────────────── */
-.accent-bar { width: 3px; background: var(--color-accent); border-radius: 1px; }
+.toggle.on::after { transform: translateX(16px); background: var(--color-on-accent); }
 
 /* ── Hairline separators ──────────────────────────────────────────── */
 .sep { width: 1px; background: var(--color-border); }
 
-/* ── Reset anti-Flowbite ──────────────────────────────────────────── */
-html, body { overflow: visible !important; height: 100%; }
-.fixed { position: fixed; }
+/* ── Base document ────────────────────────────────────────────────── */
+html, body { height: 100%; }
 
 /* ── Focus clavier visible ───────────────────────────────────────── */
 /* Un seul indicateur pour tout élément focalisable : liseré bas 2 px accent, jamais d'outline.
@@ -463,7 +492,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
      transition / animation de l'application s'écrit
      `calc(0.15s * var(--motion-scale, 1))`. Rapide 0,6 · Normale 1 · Lente 1,6 ·
      niveau « Aucun » 0. Écrire les nouvelles durées de la même façon.
-   • Exception volontaire : spinners (<l-dot-pulse>, indicateurs de travail en cours). Plus de
+   • Exception volontaire : spinners (<Loader>, indicateurs de travail en cours). Plus de
      shimmer, de pulsation, de reflet ni de translation d'entrée : seulement des changements d'état courts.
    • Chaque famille se coupe / change via un attribut data-* de <html>.
    ══════════════════════════════════════════════════════════════════════════ */
@@ -568,3 +597,33 @@ html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15
 .dt-bar, .dt-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
 .dt-bar { border-bottom: 1px solid var(--color-border); }
 .dt-foot { border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext2); }
+
+/* ── Spinners (composant Loader) ──────────────────────────────────────
+   Pur CSS, sans dépendance. Restent animés même en « réduire les animations » :
+   ce sont des indicateurs d'activité, pas des effets (voir docs/utilisateur/interface.md). */
+.ldr { display: inline-block; flex-shrink: 0; vertical-align: middle; color: inherit; }
+.ldr--ring {
+  width: var(--ldr-s); height: var(--ldr-s); box-sizing: border-box;
+  border: var(--ldr-w) solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: ldr-spin var(--ldr-d) linear infinite;
+}
+.ldr--dots {
+  display: inline-flex; align-items: center; justify-content: space-between;
+  width: var(--ldr-s); height: var(--ldr-s);
+}
+.ldr--dots > i {
+  width: calc(var(--ldr-s) * 0.22); height: calc(var(--ldr-s) * 0.22);
+  border-radius: 50%; background: currentColor;
+  animation: ldr-dot var(--ldr-d) ease-in-out infinite;
+}
+.ldr--dots > i:nth-child(2) { animation-delay: calc(var(--ldr-d) * 0.16); }
+.ldr--dots > i:nth-child(3) { animation-delay: calc(var(--ldr-d) * 0.32); }
+@keyframes ldr-spin { to { transform: rotate(360deg); } }
+@keyframes ldr-dot  { 0%, 80%, 100% { transform: scale(0.55); opacity: 0.45; } 40% { transform: scale(1); opacity: 1; } }
+/* Spécificité (0,2,1) : l'emporte sur la règle « mouvement réduit » ci-dessus. */
+html .ldr.ldr, html .ldr.ldr > i {
+  animation-duration: var(--ldr-d) !important;
+  animation-iteration-count: infinite !important;
+}

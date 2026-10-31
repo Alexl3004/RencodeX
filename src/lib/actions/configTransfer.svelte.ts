@@ -21,7 +21,6 @@ import { shortcutsStore, DEFAULTS as SHORTCUT_DEFAULTS } from "#lib/stores/prefs
 import { theme } from "#lib/stores/appearance/theme.svelte";
 import { appearance } from "#lib/stores/appearance/appearance.svelte";
 import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
-import { columnsStore } from "#lib/fileTable/columns.store.svelte";
 import { tableView } from "#lib/fileTable/tableView.store.svelte";
 import { sidebar } from "#lib/stores/app/sidebar.svelte";
 import { transferConfirm } from "#lib/stores/app/transferConfirm.svelte";
@@ -182,10 +181,9 @@ async function applyImport(json: string): Promise<boolean> {
       if (ui.theme) theme.applyCombo({ id: "imported", label: "Importé", ...ui.theme });
     }
 
-    // 5) Espace de travail : options d'extraction, colonnes masquées, tri et largeurs, barre latérale
+    // 5) Espace de travail : options d'extraction, tri de la liste, barre latérale
     if (ids.includes("workspace")) {
       if (ui.extraction) extraction.importOptions(ui.extraction);
-      if (ui.hiddenColumns) columnsStore.set(ui.hiddenColumns);
       if (ui.tableView) tableView.set(ui.tableView);
       if (ui.sidebarCollapsed !== undefined) sidebar.set(ui.sidebarCollapsed);
     }
