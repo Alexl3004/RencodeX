@@ -234,6 +234,7 @@
 
 <!-- Wrapper : porte le container query (un conteneur ne peut pas restyler sa propre hauteur). -->
 <div class="frow-wrap" role="none">
+  <!-- svelte-ignore a11y_click_events_have_key_events -- équivalent clavier : Entrée = raccourci « file-encode » (ShortcutManager), voir l'en-tête ; style-allow -->
   <div
     class="frow group transition-colors
       {isCurrentEncoding ? 'is-encoding' : ''}
