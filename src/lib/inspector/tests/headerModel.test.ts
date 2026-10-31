@@ -22,6 +22,16 @@ describe("inspectorHeader", () => {
     expect(inspectorHeader([f({ kindLabel: "", sizeMb: NaN, durationSecs: 90 })]).subtitle).toBe("1m 30s");
   });
 
+  it("mono : préréglage ajouté en fin de sous-ligne, omis s'il est vide", () => {
+    expect(inspectorHeader([f({ presetLabel: "HEVC Standard" })]).subtitle).toBe("Film · 2.00 GB · 2h 03m 04s · Préréglage : HEVC Standard");
+    expect(inspectorHeader([f({ presetLabel: "" })]).subtitle).toBe("Film · 2.00 GB · 2h 03m 04s");
+  });
+
+  it("multi : le préréglage n'entre pas dans les totaux", () => {
+    const m = inspectorHeader([f({ presetLabel: "A" }), f({ presetLabel: "B", sizeMb: 1024, durationSecs: 3600 })]);
+    expect(m.subtitle).toBe("3.00 GB · 3h 03m 04s");
+  });
+
   it("multi : « N fichiers sélectionnés » + totaux", () => {
     const m = inspectorHeader([f(), f({ filename: "B.mkv", sizeMb: 1024, durationSecs: 3600 })]);
     expect(m).toEqual({ kind: "multi", title: "2 fichiers sélectionnés", subtitle: "3.00 GB · 3h 03m 04s" });

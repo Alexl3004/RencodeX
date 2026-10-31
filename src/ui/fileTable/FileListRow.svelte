@@ -9,7 +9,7 @@
   - Pastilles : Taille (« sortie / source barrée » si terminé, « — » si inconnue), Audio et Sous-titres (« fre +7 »,
     infobulle = toutes les langues, grisée/barrée si exclue de la sortie, « — » si aucune, Loader pendant l'analyse).
   - Zone d'état : progression d'encodage (%, ETA, barre, pause), analyse, extraction de sous-titres, signal d'alerte UNIQUE
-    par priorité (pickStatusSignal), gain « ✓ -75.8% » + temps d'encodage, fichier ignoré (raison), StatusPill sinon.
+    par priorité (pickStatusSignal) rendu en pastille « icône + mot court » (infobulle = détail), gain « ✓ -75.8% » + temps d'encodage, fichier ignoré (raison), StatusPill sinon.
   - Fonds : teinte d'alerte « source déjà HEVC/AV1 mais profil pas en copie » ; ligne en cours d'encodage (fond + liseré d'accent).
 
   INTERACTIONS
@@ -27,8 +27,10 @@
   - Le parent fournit role="listbox" + data-file-list ; ce composant rend un wrapper role="none" (porteur du container query)
     autour de l'élément role="option".
   - RowDragController : itemSelector "[data-file-path]". Mesure / défilement de FileTable : même sélecteur.
-  - Hauteur : `--list-row-h` (repli `--row-h-done`, 56 px × échelle d'affichage) ; elle change sous 760 px de largeur (pastilles
-    sous la ligne 2) : FileTable remesure donc une ligne réelle à chaque changement de largeur.
+  - Hauteur : `--list-row-h` (repli `--row-h-done`, 56 px × échelle d'affichage), CONSTANTE quelle que soit la largeur :
+    quand la ligne se rétrécit, les éléments secondaires disparaissent progressivement (container query « frow ») —
+    d'abord la Taille (< 760 px), puis la pastille Sous-titres (< 640 px). Pas de saut de hauteur, pas de remesure.
+    Les valeurs masquées restent dans l'inspecteur (en-tête, onglet Infos, Pistes).
 -->
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
@@ -55,7 +57,7 @@
   import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
-  import { AlertTriangle, CircleCheck, CircleX, ShieldX, SlidersHorizontal, Gauge, Languages, Volume2, Captions } from "@lucide/svelte";
+  import { AlertTriangle, Check, CircleCheck, CircleX, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages, Volume2, Captions } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
 
   type Props = {
@@ -295,7 +297,7 @@
       </div>
       {#if !editing && subText}
         <div class="frow-sub" title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
-          <span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{kindMarker.glyph}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}
+          <span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}
         </div>
       {/if}
     </div>
@@ -322,7 +324,7 @@
         {/if}
       </span>
 
-      <span class="frow-lang">
+      <span class="frow-lang frow-lang--subs">
         <Captions class="lang-icon" aria-hidden="true" />
         {#if file.status === "analysing"}
           <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
@@ -354,13 +356,15 @@
           <StatusPill tone="accent" spinner="ring" spinnerSpeed={0.9}>Extraction…</StatusPill>
         {:else if shownSignal}
           {@const SignalIcon = SIGNAL_ICON[shownSignal.kind]}
+          <!-- Icône + mot court : l'info reste lisible sans survol ; le détail est dans l'infobulle / le nom accessible. -->
           <span
-            class="status-signal {shownSignal.tone === 'danger' ? 'text-danger' : 'text-warning'}"
+            class="status-chip status-signal status-chip--{shownSignal.tone === 'danger' ? 'danger' : 'warn'}"
             role="img"
-            aria-label={signalTip.split("\n")[0] + " — " + shownSignal.message.split("\n")[0]}
+            aria-label={shownSignal.label + " — " + shownSignal.message.split("\n")[0]}
             title={signalTip}
           >
-            <SignalIcon class="w-3.5 h-3.5" aria-hidden="true" />
+            <SignalIcon class="status-glyph w-3 h-3 shrink-0" aria-hidden="true" />
+            <span class="status-signal-label" aria-hidden="true">{shownSignal.label}</span>
           </span>
         {:else if file.status === "done" && file.result}
           {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
@@ -396,28 +400,22 @@
 </div>
 
 <style>
-  /* ── Hauteur fixe, adaptée à la largeur ──
-     `--list-row-h` (surchargeable) ; repli sur `--row-h-done` (56 px × échelle d'affichage). En dessous de 760 px,
-     les pastilles passent sous la ligne 2 : la hauteur fixe grandit de `--list-row-extra`. */
+  /* ── Hauteur fixe, identique à toutes les largeurs ──
+     `--list-row-h` (surchargeable) ; repli sur `--row-h-done` (56 px × échelle d'affichage). Quand la ligne se
+     rétrécit, on masque progressivement le secondaire au lieu de passer sur deux lignes (pas de saut de hauteur) :
+     la Taille d'abord, puis la pastille Sous-titres. Le nom, l'Audio et l'état restent toujours visibles. */
   .frow-wrap {
     --frow-h: var(--list-row-h, var(--row-h-done, 56px));
-    --list-row-extra: 30px;
-    --frow-h-narrow: calc(var(--frow-h) + var(--list-row-extra));
     container-type: inline-size;
     container-name: frow;
     display: block;
   }
-  /* Un conteneur ne peut pas restyler sa propre boîte : la requête agit sur la ligne (descendante). */
+  /* Un conteneur ne peut pas restyler sa propre boîte : les requêtes agissent sur des descendants. */
   @container frow (width < 760px) {
-    .frow {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "main" "side";
-      align-content: center;
-      row-gap: var(--sp-2);
-      height: var(--frow-h-narrow);
-      max-height: var(--frow-h-narrow);
-    }
-    .frow-side { justify-content: flex-start; }
+    .frow-size { display: none; }
+  }
+  @container frow (width < 640px) {
+    .frow-lang--subs { display: none; }
   }
 
   .frow {
@@ -486,8 +484,10 @@
   .sel-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: middle; flex-shrink: 0; }
   .encode-dot { background: var(--color-accent); }
   .extract-dot { background: var(--color-success); }
-  /* Marqueur de source du type (✓ base · ✎ corrigé · ? non vérifié) : glyphe texte, police système Windows 11. */
-  .kind-marker { margin-left: 0.25em; font-family: "Segoe UI Symbol", "Segoe UI", sans-serif; }
+  /* Marqueur de source du type (✓ base · ✎ corrigé · ? non vérifié) : icônes Lucide (« ? » = texte), sans police système. */
+  .kind-marker { display: inline-flex; align-items: center; vertical-align: -1px; margin-left: 0.3em; }
+  .kind-marker :global(.kind-ico) { width: 10px; height: 10px; flex: none; }
+  .kind-q { font-size: 0.95em; font-weight: 700; line-height: 1; }
 
   /* ── Droite : pastilles + état ── */
   .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
@@ -508,7 +508,8 @@
   /* Badge centré dans sa colonne (largeur fixe : les lignes restent alignées) et rapproché de la pastille Sous-titres :
      le gap de .frow-side est ramené à --sp-3. Même rendu en mode étroit : le badge suit les pastilles, pas le bord droit. */
   .frow-status { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); min-width: 112px; margin-left: calc(var(--sp-3) - var(--sp-6)); white-space: nowrap; overflow: hidden; }
-  .status-signal { display: inline-flex; align-items: center; justify-content: center; cursor: help; }
+  .status-signal { max-width: 100%; min-width: 0; cursor: help; }
+  .status-signal-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .status-inline { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: var(--sp-3); max-width: 100%; }
   /* container-type: inline-size annule la largeur intrinsèque : sans flex:1 la cellule faisait 0 px et la pastille

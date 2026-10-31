@@ -43,7 +43,7 @@
   import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
-  import { startFileDropListener } from "#lib/fileTable/fileDrop";
+  import { startFileDropListener, VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
   import { scrollBehavior } from "#lib/motion";
   import { computeItemWindow, buildOffsets, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
 
@@ -67,8 +67,8 @@
   });
   // ── Zone de défilement ─────────────────────────────────────────────────────
   // Plus de colonnes, donc plus de largeur à calculer : on n'observe que la HAUTEUR utile du conteneur (fenêtre de
-  // virtualisation) et on relit la hauteur d'une ligne réelle, qui dépend de la largeur (la ligne grandit sous 760 px :
-  // les pastilles passent sous la sous-ligne). ResizeObserver sur le CONTENEUR, pas sur `window` : sa taille change aussi
+  // virtualisation) et on relit la hauteur d'une ligne réelle, (constante : la ligne ne change plus de hauteur avec la
+  // largeur, elle masque son secondaire — voir FileListRow). La mesure reste utile au zoom / à la densité. ResizeObserver sur le CONTENEUR, pas sur `window` : sa taille change aussi
   // quand le Splitter déplace l'inspecteur, sans que la fenêtre bouge.
   const RESIZE_THROTTLE_MS = 16;
   let scrollEl = $state<HTMLDivElement | null>(null);
@@ -76,6 +76,8 @@
   // conteneur et hauteur d'une ligne.
   let scrollTop = $state(0);
   let viewH = $state(600);
+  // Formats affichés dans l'overlay de dépôt : même source que le filtre réel (VIDEO_EXTENSIONS).
+  const DROP_FORMATS = VIDEO_EXTENSIONS.join(" · ");
   let rowH = $state(56);
   $effect(() => {
     const el = scrollEl;
@@ -862,7 +864,7 @@
       <div class="drop-overlay-inner">
         <Upload class="drop-icon" />
         <span class="drop-label">Déposer des fichiers ou dossiers vidéo</span>
-        <span class="drop-hint">mp4 · mkv · avi · mov · flv</span>
+        <span class="drop-hint">{DROP_FORMATS}</span>
       </div>
     </div>
   {/if}

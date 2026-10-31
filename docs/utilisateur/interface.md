@@ -20,7 +20,7 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 
 ### Inspecteur
 
-Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée », ou « N fichiers sélectionnés » et totaux), **6 entrées d'onglet** (ouvert par défaut sur **Pistes**) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Chapitre**, **Commande** et **Configuration** sont regroupés sous **Avancé** : un sélecteur sous la barre d'onglets permet de passer de l'un à l'autre, et l'application revient à la dernière section avancée utilisée.
+Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée · préréglage », avec pour un fichier unique sa **pastille de statut** et les boutons **Copier le chemin** / **Ouvrir le dossier** ; ou « N fichiers sélectionnés » et totaux), **6 entrées d'onglet** (ouvert par défaut sur **Pistes**) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Chapitre**, **Commande** et **Configuration** sont regroupés sous **Avancé** : un sélecteur sous la barre d'onglets permet de passer de l'un à l'autre, et l'application revient à la dernière section avancée utilisée.
 
 | Onglet | Touche | Contenu |
 | ------ | ------ | ------- |
@@ -49,7 +49,7 @@ Les valeurs des colonnes supplémentaires sont celles de la **source** (elles ne
 
 ### Tableau et barre du haut
 
-La liste de fichiers tient en **une colonne** : chaque fichier occupe une ligne à deux niveaux (nom de sortie, puis une sous-ligne grisée avec type de média, saison / épisode, résolution, codec et durée), avec à droite les pastilles **Taille**, **Audio** et **Sous-titres** et la zone d'état (progression, gain, pastille de statut).
+La liste de fichiers tient en **une colonne** : chaque fichier occupe une ligne à deux niveaux (nom de sortie, puis une sous-ligne grisée avec type de média, saison / épisode, résolution, codec et durée), avec à droite les pastilles **Taille**, **Audio** et **Sous-titres** et la zone d'état (progression, gain, pastille de statut). La hauteur d'une ligne ne change jamais : quand la liste se rétrécit, la **Taille** est masquée sous 760 px de large, puis la pastille **Sous-titres** sous 640 px (ces valeurs restent dans l'inspecteur). Une anomalie (erreur, vérification échouée, préréglage absent, copie conseillée, HDR perdu…) s'affiche en pastille « icône + mot court » ; le détail est dans l'infobulle. Le marqueur de détection du type (✓ confirmé par TMDB, ✎ corrigé, ? non vérifié) est une icône.
 
 - **Tri** : menu **Trier** — Nom, Taille, Durée ou Statut, croissant ou décroissant.
 - **Groupement** : **Aucun**, **Saison**, **Série** ou **Statut**. Par défaut **Saison**, avec repli automatique sur « Aucun » quand aucun fichier n'a de métadonnées de série. Chaque groupe a un en-tête (nom et nombre de fichiers) que l'on **replie / déplie** d'un clic ; les en-têtes ne se sélectionnent pas, et les fichiers d'un groupe replié sont exclus de la sélection au clavier et des plages `Maj+clic`. Les films et noms non reconnus sont réunis dans « Sans série ».

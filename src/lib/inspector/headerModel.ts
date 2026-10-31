@@ -2,7 +2,7 @@
 //
 // Trois états, décidés ici et nulle part ailleurs :
 //  - fantôme (aucune cible, ou cibles introuvables) : invite discrète, pas de sous-ligne ;
-//  - mono : nom du fichier + « type · taille · durée » ;
+//  - mono : nom du fichier + « type · taille · durée · préréglage » (préréglage seulement s'il est fourni) ;
 //  - multi : « N fichiers sélectionnés » + « taille · durée » (totaux).
 // Les formateurs (taille, durée) sont ceux de l'onglet Infos : mêmes chaînes partout.
 
@@ -16,6 +16,8 @@ export interface HeaderFile {
   kindLabel: string;
   sizeMb: number;
   durationSecs: number;
+  /** Libellé du préréglage effectif du fichier ; absent / vide → omis de la sous-ligne. */
+  presetLabel?: string;
 }
 
 export type InspectorHeaderKind = "ghost" | "single" | "multi";
@@ -53,7 +55,10 @@ export function inspectorHeader(files: readonly HeaderFile[]): InspectorHeaderMo
     return {
       kind: "single",
       title: f.filename,
-      subtitle: [f.kindLabel, sizeText(f.sizeMb), formatDuration(f.durationSecs)].filter(Boolean).join(" · "),
+      subtitle: [
+        f.kindLabel, sizeText(f.sizeMb), formatDuration(f.durationSecs),
+        f.presetLabel ? `Préréglage : ${f.presetLabel}` : "",
+      ].filter(Boolean).join(" · "),
     };
   }
   return {

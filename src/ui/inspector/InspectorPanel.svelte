@@ -22,6 +22,9 @@
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { cycleIndex } from "#lib/ui/focusZones";
+  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { presetLabel } from "#lib/stores/encoding/progressView";
+  import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
@@ -46,13 +49,27 @@
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     return inspector.targets.map((p) => byPath.get(p)).filter((f): f is NonNullable<typeof f> => !!f);
   });
+  // Libellé du préréglage global (repli de filePresetCell quand le fichier n'a pas le sien) : même règle que l'onglet Infos.
+  const globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
   // En-tête fixe : décidé par headerModel (pur) à partir des seuls fichiers résolus.
   const header = $derived(
     inspectorHeader(
       targetFiles.map((f) => ({
         filename: f.filename, kindLabel: PROFILE_LABELS[detectProfileKey(f)], sizeMb: f.size_mb, durationSecs: f.duration_secs,
+        presetLabel: filePresetCell(encoder.filePresetState(f), globalPresetLabel, null).text,
       })),
     ),
+  );
+  // Fichier unique : statut (même pastille que le tableau) et chemin pour les actions rapides de l'en-tête.
+  const headerFile = $derived(header.kind === "single" ? (targetFiles[0] ?? null) : null);
+  const headerStatus = $derived(
+    headerFile
+      ? {
+          label: getStatusLabel(headerFile.status, encoder.paused, false),
+          tone: getStatusTone(headerFile.status, encoder.paused, false),
+          soft: headerFile.status === "ready",
+        }
+      : null,
   );
   const visibleTabs = $derived(visibleInspectorTabs(targetFiles, inspector.targets.length));
   // Barre d'onglets : Chapitre / Commande / Configuration regroupés sous « Avancé » (ids d'onglet inchangés).
@@ -100,7 +117,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
-  <InspectorHeader model={header} ghost={header.kind === "ghost"} />
+  <InspectorHeader model={header} ghost={header.kind === "ghost"} status={headerStatus} path={headerFile?.path ?? null} />
 
   <Tabs
     {tabs}

@@ -1,7 +1,7 @@
 // rowSignals.ts — ce que les cellules d'une ligne du tableau affichent (A2b). Pur : aucune
 // dépendance Svelte / Tauri, donc testable seul. `FileListRow.svelte` ne fait que le rendre.
 //
-//  - Statut : UN seul signal (icône + infobulle), choisi par priorité (`pickStatusSignal`).
+//  - Statut : UN seul signal (icône + mot court + infobulle), choisi par priorité (`pickStatusSignal`).
 //  - Type de média : libellé court + libellé complet (`mediaKindBadge`), + marqueur de source (`detectionMarker`).
 //  - Codec : texte court de la vidéo source (`codecShortLabel`).
 //  - Audio / Sous-titres : badge `A{n}` / `S{n}` + infobulle des langues (`trackCountBadge`).
@@ -33,6 +33,11 @@ export interface StatusSignal {
   tone: StatusSignalTone;
   /** Message de l'infobulle (plusieurs lignes possibles, séparées par « \n »). */
   message: string;
+  /**
+   * Mot court affiché à côté de l'icône (« Erreur », « Vérif. échouée »…) : l'information reste lisible sans
+   * survol (clavier, tactile). Le détail complet est dans `message`.
+   */
+  label: string;
 }
 
 export interface StatusSignalInput {
@@ -70,16 +75,18 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
     return {
       kind: "error",
       tone: "danger",
+      label: "Erreur",
       message: i.failure ? `${i.failure.short}\n${i.failure.detail}` : "Échec de l'encodage",
     };
   }
   if (i.verify?.status === "failed") {
-    return { kind: "verifyFailed", tone: "danger", message: verifyTooltip(i.verify) };
+    return { kind: "verifyFailed", tone: "danger", label: "Vérif. échouée", message: verifyTooltip(i.verify) };
   }
   if (i.presetMissing) {
     return {
       kind: "presetMissing",
       tone: "warn",
+      label: "Preset absent",
       message: i.presetMissingMessage ?? "Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.",
     };
   }
@@ -87,11 +94,13 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
     const lines = i.copyWarn
       ? [i.copyWarn.title]
       : [i.codecBadge!.title, ...(i.codecBadge!.hdrWarn ? [i.codecBadge!.hdrWarn.title] : [])];
-    return { kind: "copyWarning", tone: "warn", message: lines.join("\n") };
+    // Alerte copie → « Copie conseillée » ; sinon H.264 (ou HDR perdu à l'encodage).
+    const label = i.copyWarn ? "Copie conseillée" : i.codecBadge!.hdrWarn ? "HDR perdu" : "H.264";
+    return { kind: "copyWarning", tone: "warn", label, message: lines.join("\n") };
   }
   const q = qualityCheckMessage(i.verify);
-  if (q) return { kind: "quality", tone: "warn", message: q };
-  if (i.trackWarning) return { kind: "trackWarning", tone: "warn", message: i.trackWarning };
+  if (q) return { kind: "quality", tone: "warn", label: "Qualité", message: q };
+  if (i.trackWarning) return { kind: "trackWarning", tone: "warn", label: "Pistes", message: i.trackWarning };
   return null;
 }
 
@@ -125,10 +134,13 @@ export function mediaKindBadge(key: ProfileKey): { label: string; title: string 
 }
 
 /**
- * Marqueur de source du type de contenu, collé au badge de type (option A : glyphes texte, pas d'icône).
- * `glyph` est décoratif (`aria-hidden`) ; `label` est le nom accessible ET l'infobulle.
+ * Marqueur de source du type de contenu, collé au badge de type.
+ * `icon` choisit l'icône Lucide rendue par l'UI (indépendante de la police du système) ; `glyph` reste le repli texte
+ * (copie / tests). `label` est le nom accessible ET l'infobulle.
  */
+export type DetectionMarkerIcon = "confirmed" | "edited" | "unverified";
 export interface DetectionMarker {
+  icon: DetectionMarkerIcon;
   glyph: "✓" | "✎" | "?";
   label: string;
 }
@@ -141,10 +153,10 @@ export interface DetectionMarker {
  */
 export function detectionMarker(file: Parameters<typeof resolveDetection>[0]): DetectionMarker | null {
   const { source } = resolveDetection(file);
-  if (source === "remote") return { glyph: "✓", label: "Type confirmé par la base TMDB" };
-  if (source === "override") return { glyph: "✎", label: "Type corrigé manuellement" };
+  if (source === "remote") return { icon: "confirmed", glyph: "✓", label: "Type confirmé par la base TMDB" };
+  if (source === "override") return { icon: "edited", glyph: "✎", label: "Type corrigé manuellement" };
   if (file.remote_state === "unreachable") {
-    return { glyph: "?", label: "Non vérifié : la base TMDB est injoignable, type estimé d'après le nom et les pistes" };
+    return { icon: "unverified", glyph: "?", label: "Non vérifié : la base TMDB est injoignable, type estimé d'après le nom et les pistes" };
   }
   return null;
 }
