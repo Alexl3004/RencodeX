@@ -14,10 +14,11 @@
     "preview": "vite preview",
     "test": "svelte-kit sync && vitest run",
     "test:watch": "vitest",
-    "test:back": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:back": "cargo test --manifest-path src-tauri/Cargo.toml --no-fail-fast",
     "check:style": "node scripts/check-style.mjs",
     "measure:score": "node --experimental-strip-types --no-warnings scripts/score-detection.mjs",
-    "test:all": "npm run test && npm run test:back",
+    "check:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test:all": "npm run check:style && npm run check:types && npm run test && npm run test:back",
     "tauri": "tauri"
   },
   "dependencies": {
