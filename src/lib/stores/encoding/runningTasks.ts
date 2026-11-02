@@ -1,4 +1,4 @@
-// runningTasks.ts — tâches de fond affichées dans le popover de FilesSummary :
+// runningTasks.ts — tâches de fond affichées dans le popover de DockAlerts (bande du bas) :
 // analyse des fichiers ajoutés, encodage, extraction de sous-titres.
 // Logique pure (aucune dépendance Svelte / Tauri), testable seule.
 

@@ -17,6 +17,8 @@
   import { Button, Modal } from "#components/base";
   import { listAnimate } from "#lib/actions/listAnimate";
   import Num from "#components/Num.svelte";
+  import QualitySummary from "#components/verify/QualitySummary.svelte";
+  import { summarizeQuality } from "#lib/stores/encoding/qualityMetric";
   import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "#lib/stores/encoding/verifyExport";
   import { saveVerifyExport } from "#lib/stores/encoding/verifyExportSave";
   import type { FileResult } from "#lib/stores/types";
@@ -145,6 +147,11 @@
           </div>
         {/if}
       </div>
+
+      <!-- Score de qualité moyen (VMAF / SSIM) : ex-puce de la bande du bas, rien si aucun score calculé. -->
+      {#if summary && summarizeQuality(summary.files)}
+        <div class="quality"><QualitySummary results={summary.files} /></div>
+      {/if}
 
       {#if problemRows.length > 0}
         <section class="group">
@@ -296,4 +303,5 @@
   @media (max-height: 520px) {
     .win-body { gap: 6px; padding: 6px 8px; }
   }
+  .quality { padding: 0 var(--sp-5, 16px) var(--sp-3, 8px); }
 </style>

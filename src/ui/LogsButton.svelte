@@ -1,6 +1,7 @@
 <!--
-  LogsButton.svelte — bouton « Logs » (à droite de la barre de titre) : ouvre / ferme la fenêtre Logs et porte le badge
-  d'erreurs + avertissements. Le badge est visible en permanence, fenêtre ouverte ou non.
+  LogsButton.svelte — bouton « Logs » : ouvre / ferme la fenêtre Logs et porte le badge d'erreurs + avertissements.
+  Le badge est visible en permanence, fenêtre ouverte ou non. Monté dans la barre d'état du bas (ProgressStrip) en
+  variante `compact` : segment plat pleine hauteur (28 px), comme les autres éléments de la barre.
 -->
 <script lang="ts">
   import { Terminal } from "@lucide/svelte";
@@ -10,6 +11,8 @@
   import { windows } from "#lib/stores/app/windows.svelte";
   import { logsButtonView } from "#lib/stores/app/logsModel";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+
+  let { compact = false }: { compact?: boolean } = $props();
 
   const view = $derived(logsButtonView(encoder.logs));
   const active = $derived(windows.isOpen("logs"));
@@ -23,7 +26,7 @@
 <Button
   variant="ghost"
   size="sm"
-  class="logs-btn"
+  class={compact ? "logs-btn logs-btn--compact" : "logs-btn"}
   data-tour="logs"
   aria-pressed={active}
   aria-label={view.ariaLabel}
@@ -50,6 +53,15 @@
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
     color: var(--color-text);
   }
+  /* Barre d'état : plat, pleine hauteur, sans arrondi ; double classe = prioritaire sur .logs-btn. */
+  :global(.logs-btn.logs-btn--compact) {
+    height: 100%;
+    min-height: 0;
+    padding: 0 8px;
+    border-radius: 0;
+    font-size: var(--fs-xs);
+  }
+  :global(.logs-btn--compact .logs-icon) { width: 12px; height: 12px; }
   :global(.logs-icon) { width: 14px; height: 14px; flex-shrink: 0; }
   .logs-label { line-height: 1; white-space: nowrap; }
   .logs-badge {

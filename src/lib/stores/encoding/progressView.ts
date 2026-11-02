@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // progressView.ts — logique d'affichage pure (sans Svelte, sans Tauri).
 // Issue de l'ancien ProgressPanel.svelte ; partagée par ProgressStrip,
-// FilesSummary, FileToolbar et ProgressStrip, et testable seule (voir tests/progressView.test.ts).
+// FileToolbar et ProgressStrip, et testable seule (voir tests/progressView.test.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import type {
   AppFile,
@@ -130,7 +130,7 @@ export function summarize(s: EncodeSummary): SummaryView {
   };
 }
 
-// ── Agrégats de la liste (FilesSummary, au repos) ────────────────────────────
+// ── Agrégats de la liste (ProgressStrip, au repos) ────────────────────────────
 
 export interface Aggregates {
   count: number;

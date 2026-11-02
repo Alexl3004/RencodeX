@@ -12,7 +12,6 @@
   import { Splitter } from "#components/base";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { inspectorWidthBounds } from "#lib/inspector/inspectorPrefs";
-  import DockAlerts from "#components/DockAlerts.svelte";
   import ProgressStrip from "#components/ProgressStrip.svelte";
   import AppWindow from "#components/AppWindow.svelte";
   import ExtractionDrawer from "#components/extraction/ExtractionDrawer.svelte";
@@ -151,11 +150,11 @@
       <ExtractionDrawer />
       </div>
 
-      <!-- Bandeau de progression : toujours visible. Les commandes
+      <!-- Barre d'état du bas (28 px) : toujours visible, texte cliquable + filet de progression de 2 px ;
+           les alertes (DockAlerts) et le bouton Logs sont rendus dans sa partie droite. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
       <div class="progress-dock">
         <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding-presets" })} />
-        <DockAlerts />
       </div>
     </div>
   </div>
@@ -236,10 +235,8 @@
   .progress-dock {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding-right: 8px;
     box-sizing: border-box;
-    height: 40px;
+    height: 28px;
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--color-panel);

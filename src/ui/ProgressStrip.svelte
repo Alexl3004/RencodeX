@@ -1,35 +1,39 @@
 <!--
-  ProgressStrip — remplace les modes « encodage », « extraction » et « résumé »
-  de l'ancien ProgressPanel. Se loge dans le bandeau du bas (.progress-dock de
-  +page.svelte), visible sur tous les onglets. Une seule ligne compacte.
+  ProgressStrip — barre d'état du bas (28 px), visible sur tous les onglets. Style « barre d'état d'éditeur » :
+  du TEXTE cliquable, et la progression en FILET de 2 px au bord supérieur (comme un téléchargement de navigateur).
+
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ filet : avancement du lot ━━━━━
+    ● 3/12 · 25 %  │ nom.mkv … reste 1 h 12 │ ⚡ 1,8x          ⚠ 1  │  ▣ Logs 2
+
+  Règle « un propriétaire par info » :
+    · % et temps restant du FICHIER → ligne du tableau + inspecteur ;
+    · avancement du LOT (n/N, %, reste, vitesse) → ici (la pastille de la barre du haut a disparu) ;
+    · erreurs → UNE seule pastille, liste des fichiers au clic ;
+    · réglages d'encodage → UN segment « préréglage » (détail vidéo / audio / conteneur en infobulle) ;
+    · résultat du lot → une ligne + « Synthèse » (vérification et qualité y sont) ;
+    · journal → bouton Logs (ex-barre du haut), badge d'erreurs / avertissements.
+  Les commandes (Encoder, Pause, Annuler…) restent dans la FileToolbar de l'Accueil.
 -->
 <script lang="ts">
   import { AUTO_ASSIGN_VALUE } from "#lib/stores/app/presetsMenuModel";
   import Num from "#components/Num.svelte";
+  import DockAlerts from "#components/DockAlerts.svelte";
+  import LogsButton from "#components/LogsButton.svelte";
   import { Button } from "#components/base";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import FilesSummary from "#components/FilesSummary.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
-
-  /** « −74.2% » si le lot a réduit la taille, « +5.0% » s'il l'a augmentée, « -- » si inconnu. */
-  function signedGain(before: number, after: number): string {
-    const g = gainPct(before, after);
-    if (g === "--") return g;
-    return g.startsWith("-") ? `+${g.slice(1)}` : `−${g}`;
-  }
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
-  import VerifySummary from "#components/verify/VerifySummary.svelte";
-  import QualitySummary from "#components/verify/QualitySummary.svelte";
-  import { summarizeQuality } from "#lib/stores/encoding/qualityMetric";
-  import { summarizeVerify, filesWithReport } from "#lib/stores/encoding/verify";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
+  import { useBatchEstimate } from "#lib/stores/encoding/useBatchEstimate.svelte";
   import {
+    aggregateFiles,
     computeExtractPercent,
     computeTotalPercent,
     estimateBatchGain,
     findByProgressName,
+    isSelectionActive,
     isSpeedKnown,
     outputName,
     presetLabel,
@@ -39,31 +43,34 @@
     audioSummary,
   } from "#lib/stores/encoding/progressView";
   import {
-    AlertTriangle,
-    Box,
-    ChevronRight,
+    ArrowRight,
     CircleCheck,
     Clock,
     ListChecks,
     ListX,
     PanelRightOpen,
     PauseCircle,
-    Subtitles,
-    Video,
-    Volume2,
+    TriangleAlert,
     XCircle,
     Zap,
   } from "@lucide/svelte";
 
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
 
-  type Mode = "encoding" | "extracting" | "summary" | "none";
+  /** « −74.2% » si le lot a réduit la taille, « +5.0% » s'il l'a augmentée, « -- » si inconnu. */
+  function signedGain(before: number, after: number): string {
+    const g = gainPct(before, after);
+    if (g === "--") return g;
+    return g.startsWith("-") ? `+${g.slice(1)}` : `−${g}`;
+  }
+
+  type Mode = "encoding" | "extracting" | "summary" | "idle";
 
   let mode = $derived<Mode>(
     encoder.encoding ? "encoding"
     : encoder.extractingSubs ? "extracting"
     : encoder.summary ? "summary"
-    : "none",
+    : "idle",
   );
 
   let p = $derived(encoder.progress);
@@ -71,65 +78,107 @@
   let s = $derived(encoder.summary);
   let paused = $derived(encoder.paused);
   let extractPaused = $derived(encoder.extractPaused);
+  let isPaused = $derived((mode === "encoding" && paused) || (mode === "extracting" && extractPaused));
 
-  let activeFiles = $derived(
-    selectActiveFiles(encoder.files, {
-      encodeMode: encoder.encodeSelectionMode,
-      encodeSelected: encoder.selectedForEncoding,
-      extractMode: encoder.extractSelectionMode,
-      extractSelected: encoder.selectedForExtraction,
-    }),
-  );
+  let sel = $derived({
+    encodeMode: encoder.encodeSelectionMode,
+    encodeSelected: encoder.selectedForEncoding,
+    extractMode: encoder.extractSelectionMode,
+    extractSelected: encoder.selectedForExtraction,
+  });
+  let activeFiles = $derived(selectActiveFiles(encoder.files, sel));
+  let selectionActive = $derived(isSelectionActive(sel));
+  let agg = $derived(aggregateFiles(activeFiles));
 
   let speedKnown = $derived(isSpeedKnown(p));
   let totalPercent = $derived(computeTotalPercent(p));
   let extractPercent = $derived(computeExtractPercent(sp));
   let batchGain = $derived(estimateBatchGain(activeFiles));
-  let errorCount = $derived(activeFiles.filter((f) => f.status === "error").length);
 
   let currentFile = $derived(p ? findByProgressName(encoder.files, p.file_name) : null);
   let spFile = $derived(sp ? findByProgressName(encoder.files, sp.file_name) : null);
-  let nextFile = $derived(activeFiles.find((f) => f.status === "queued") ?? null);
-  let nextSubFile = $derived(
-    encoder.extractingSubs
-      ? (activeFiles.find((f) => f.sub_extract_status === "none") ?? null)
-      : null,
-  );
 
   let view = $derived(s ? summarize(s) : null);
-
-  // « Vider les terminés » : visible seulement s'il reste des fichiers terminés dans la liste.
   let doneCount = $derived(donePaths(encoder.files).length);
 
-  // ── Repos : résumé des réglages d'encodage (ex-partie droite de la barre d'état) ──
-  let ownPresetCount = $derived(
-    activeFiles.filter((f) => f.status === "ready" && f.preset_id).length,
+  // Estimation durée / taille de sortie (repos uniquement : elle s'efface pendant un encodage).
+  const estimate = useBatchEstimate(() => activeFiles);
+  let est = $derived(estimate.view);
+
+  // ── Filet de progression (2 px, bord supérieur) : le LOT, pas le fichier ──
+  let linePct = $derived.by(() => {
+    if (mode === "encoding") return p ? Math.min(100, p.file_total > 1 ? totalPercent : p.percent) : 0;
+    if (mode === "extracting") return extractPercent;
+    if (mode === "summary") return 100;
+    return 0;
+  });
+  let lineLabel = $derived(
+    mode === "extracting" ? "Progression de l'extraction"
+    : mode === "summary" ? "Lot terminé"
+    : "Progression du lot",
   );
+
+  // ── Reste du lot : le total s'il est connu, sinon celui du fichier ──────
+  let remaining = $derived.by(() => {
+    if (!p || !speedKnown) return "—";
+    return formatTime(p.remaining_total > 0 ? p.remaining_total : p.remaining_file);
+  });
+
+  // ── Segment « préréglage » (repos) ──────────────────────────────────────
+  let ownPresetCount = $derived(activeFiles.filter((f) => f.status === "ready" && f.preset_id).length);
   let readyCount = $derived(activeFiles.filter((f) => f.status === "ready").length);
   let activePresetIcon = $derived(
     presetIconByKey(encoder.allEncodePresets().find((x) => x.id === encoder.activePresetId)?.icon),
   );
-  let settings = $derived([
-    {
-      icon: activePresetIcon?.component ?? Zap,
-      label: "Préréglage",
-      val:
-        // Attribution automatique : le mode remplace « Custom » (aucun preset fixe n'est appliqué à tous les fichiers).
-        (encoder.assignMode !== "none"
-          ? `Auto · ${AUTO_ASSIGN_VALUE[encoder.assignMode]}`
-          : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom")) +
-        (ownPresetCount > 0 ? ` · ${ownPresetCount} perso` : ""),
-    },
-    // Attribution automatique : vidéo / audio / conteneur dépendent du preset de CHAQUE fichier, pas d'un réglage global.
+  let PresetIcon = $derived(activePresetIcon?.component ?? Zap);
+  let presetVal = $derived(
+    // Attribution automatique : le mode remplace « Custom » (aucun preset fixe n'est appliqué à tous les fichiers).
+    (encoder.assignMode !== "none"
+      ? `Auto · ${AUTO_ASSIGN_VALUE[encoder.assignMode]}`
+      : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom")) +
+      (ownPresetCount > 0 ? ` · ${ownPresetCount} perso` : ""),
+  );
+  // Détail complet dans l'infobulle (vidéo / audio / conteneur dépendent du preset de CHAQUE fichier en mode auto).
+  let settingsLines = $derived([
+    `Préréglage : ${presetVal}`,
     ...(encoder.assignMode !== "none"
       ? []
       : [
-          { icon: Video,     label: "Vidéo",       val: videoSummary(encoder.videoMode, encoder.crf, encoder.preset) },
-          { icon: Volume2,   label: "Audio",       val: audioSummary(encoder.audioCodecRules, encoder.audioBitrate) },
-          { icon: Box,       label: "Conteneur",   val: (encoder.container ?? "mkv").toUpperCase() },
+          `Vidéo : ${videoSummary(encoder.videoMode, encoder.crf, encoder.preset)}`,
+          `Audio : ${audioSummary(encoder.audioCodecRules, encoder.audioBitrate)}`,
+          `Conteneur : ${(encoder.container ?? "mkv").toUpperCase()}`,
         ]),
-    { icon: Subtitles, label: "Sous-titres", val: String(encoder.subExtractFormat) },
+    `Sous-titres : ${String(encoder.subExtractFormat)}`,
   ]);
+
+  // ── Erreurs : UNE seule pastille, quel que soit l'état ──────────────────
+  // En fin de lot : les échecs du résumé ; sinon : les fichiers en erreur de la liste active.
+  function failName(r: { name: string; path: string }): string {
+    const f = encoder.files.find((x) => x.filename === r.name || x.path === r.path);
+    return f ? outputName(f) : r.name;
+  }
+  let errorItems = $derived.by<{ name: string; path: string }[]>(() =>
+    mode === "summary" && view
+      ? view.failed.map((r) => ({ name: failName(r), path: r.path }))
+      : activeFiles.filter((f) => f.status === "error").map((f) => ({ name: outputName(f), path: f.path })),
+  );
+  let errorNoun = $derived(mode === "summary" ? "échec" : "erreur");
+
+  let errOpen = $state(false);
+  let errWrap = $state<HTMLElement | null>(null);
+  $effect(() => {
+    if (errorItems.length === 0) errOpen = false;
+  });
+  function onWindowClick(e: MouseEvent) {
+    if (errOpen && errWrap && !errWrap.contains(e.target as Node)) errOpen = false;
+  }
+  function onWindowKey(e: KeyboardEvent) {
+    if (e.key === "Escape" && errOpen) errOpen = false;
+  }
+  function openError(path: string) {
+    errOpen = false;
+    inspector.showFileInfos(path);
+  }
 
   // ── Annonce lecteur d'écran : uniquement sur changement d'état (pas à chaque %) ──
   let announce = $derived.by(() => {
@@ -145,75 +194,50 @@
     }
     return "";
   });
-
-  // ── Popover des échecs ──────────────────────────────────────────────────
-  let failOpen = $state(false);
-  let failWrap = $state<HTMLElement | null>(null);
-
-  $effect(() => {
-    if (mode !== "summary") failOpen = false;
-  });
-
-  function onWindowClick(e: MouseEvent) {
-    if (failOpen && failWrap && !failWrap.contains(e.target as Node)) failOpen = false;
-  }
-  function onWindowKey(e: KeyboardEvent) {
-    if (e.key === "Escape" && failOpen) {
-      failOpen = false;
-    }
-  }
-
-  function failName(r: { name: string; path: string }): string {
-    const f = encoder.files.find((x) => x.filename === r.name || x.path === r.path);
-    return f ? outputName(f) : r.name;
-  }
 </script>
 
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 
-{#snippet bar(value: number, label: string, muted: boolean = false)}
-  <div
-    class="bar"
-    class:bar--muted={muted}
-    role="progressbar"
-    aria-label={label}
-    aria-valuemin="0"
-    aria-valuemax="100"
-    aria-valuenow={Math.round(value)}
-  >
-    <div class="bar-fill" style="width: {value}%"></div>
-  </div>
-{/snippet}
-
 <span class="sr-only" aria-live="polite" aria-atomic="true">{announce}</span>
 
-<!-- Conteneur toujours rendu : réserve la place, rien ne bouge entre les états -->
-<div class="strip" class:strip--paused={(mode === "encoding" && paused) || (mode === "extracting" && extractPaused)}>
+<!-- Conteneur toujours rendu : réserve la place, rien ne saute entre les états -->
+<div class="sb" class:sb--paused={isPaused}>
 
-  <!-- ══ ENCODAGE ══ -->
-  {#if mode === "encoding"}
-    <div class="line">
+  <!-- Filet de progression : 2 px au bord supérieur, absent au repos -->
+  {#if mode !== "idle"}
+    <div
+      class="line"
+      role="progressbar"
+      aria-label={lineLabel}
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow={Math.round(linePct)}
+    >
+      <div class="line-fill" class:line-fill--ok={mode === "summary" && !view?.wasCancelled} style="width: {linePct}%"></div>
+    </div>
+  {/if}
+
+  <!-- ══ GAUCHE : état + lot + avancement (texte seul) ══ -->
+  <div class="sb-main">
+    {#if mode === "encoding"}
       {#if paused}
-        <PauseCircle class="ico text-warning"  aria-hidden="true" />
+        <PauseCircle class="ico text-warning" aria-hidden="true" />
       {:else}
         <span class="dot" aria-hidden="true"></span>
       {/if}
-      {#if p && p.file_total > 1}
-        <span class="counter">{p.file_index + 1}/{p.file_total}</span>
-      {/if}
-      {#if errorCount > 0}
-        <span class="err-badge" title="{errorCount} fichier(s) en erreur dans ce lot">
-          <AlertTriangle class="ico-sm" aria-hidden="true" />{errorCount}
-        </span>
-      {/if}
-
       {#if p}
         {@const name = currentFile ? outputName(currentFile) : p.file_name}
+        {@const gainTip = batchGain ? ` — gain estimé sur le lot : ${batchGain.gainPct.toFixed(1)} %` : ""}
+        <span class="state" class:state--warn={paused} title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}`}>
+          {#if paused}Pause · {/if}<Num value={p.file_index + 1} />/<Num value={p.file_total} />
+          {#if p.file_total > 1} · <Num value={Math.floor(linePct)} suffix=" %" />{/if}
+        </span>
+        <span class="sep" aria-hidden="true"></span>
         {#if currentFile}
           <Button
             variant="ghost"
             size="sm"
-            class="h-auto min-w-0 shrink justify-start px-1 py-0.5"
+            class="sb-btn sb-btn--name"
             title={`${name} — afficher les infos dans l'inspecteur`}
             onclick={() => inspector.showFileInfos(currentFile.path)}
           ><span class="filename">{name}</span></Button>
@@ -221,426 +245,276 @@
           <span class="filename" title={name}>{name}</span>
         {/if}
         <span class="spacer"></span>
-        <span class="lbl">fichier</span>
-        {@render bar(p.percent, "Progression du fichier en cours")}
-        <span class="pct"><Num value={Math.floor(p.percent)} suffix="%" /></span>
-        <span class="sep" aria-hidden="true"></span>
-        <span class="meta" title="Temps restant pour ce fichier">
+        <span class="item" title="Temps restant pour toute la file">
           <Clock class="ico-sm muted" aria-hidden="true" />
-          <b>{speedKnown ? formatTime(p.remaining_file) : "—"}</b>
+          <span class="opt-wide">reste</span> <b>{remaining}</b>
         </span>
-      {:else}
-        <span class="hint">Initialisation…</span>
-      {/if}
-      {#if p}
-        {#if nextFile}
-          <span class="next-chip opt-xwide">
-            <Button
-              variant="ghost"
-              size="sm"
-              class="h-auto min-w-0 gap-0.5 p-0"
-              title={`Fichier suivant : ${outputName(nextFile)} — afficher les infos dans l'inspecteur`}
-              onclick={() => inspector.showFileInfos(nextFile.path)}
-            >
-              <ChevronRight class="ico-sm" aria-hidden="true" />
-              <span class="trunc">{outputName(nextFile)}</span>
-            </Button>
-          </span>
-        {/if}
         <span class="sep" aria-hidden="true"></span>
-        <span class="meta" title="Vitesse moyenne">
+        <span class="item" title="Vitesse moyenne">
           <Zap class="ico-sm muted" aria-hidden="true" />
           <b>{#if speedKnown}<Num value={p.speed} decimals={1} suffix="x" />{:else}—{/if}</b>
         </span>
-        {#if p.remaining_total > 0}
-          <span class="sep" aria-hidden="true"></span>
-          <span class="meta" title="Temps restant pour toute la file">
-            <span class="lbl">total</span><b>{formatTime(p.remaining_total)}</b>
-          </span>
-        {/if}
-        {#if p.file_total > 1}
-          <span class="sep opt-wide" aria-hidden="true"></span>
-          <span class="opt-wide batch" title="Progression globale du lot">
-            <span class="lbl">lot</span>
-            {@render bar(totalPercent, "Progression globale du lot", true)}
-            <span class="pct pct--muted"><Num value={totalPercent} suffix="%" /></span>
-          </span>
-        {/if}
-        {#if batchGain}
-          <span class="sep opt-wide" aria-hidden="true"></span>
-          <span class="gain-chip opt-wide" title="Gain estimé sur l'ensemble du lot">
-            <Num value={batchGain.gainPct} decimals={1} suffix="%" />
-          </span>
-        {/if}
+      {:else}
+        <span class="state">Démarrage…</span>
       {/if}
-    </div>
 
-  <!-- ══ EXTRACTION SOUS-TITRES ══ -->
-  {:else if mode === "extracting"}
-    <div class="line">
+    {:else if mode === "extracting"}
       {#if extractPaused}
-        <PauseCircle class="ico text-warning"  aria-hidden="true" />
+        <PauseCircle class="ico text-warning" aria-hidden="true" />
       {:else}
         <span class="dot" aria-hidden="true"></span>
       {/if}
-      {#if sp && sp.file_total > 1}
-        <span class="counter">{sp.file_index + 1}/{sp.file_total}</span>
-      {/if}
       {#if sp}
         {@const name = spFile ? outputName(spFile) : sp.file_name}
-        <Subtitles class="ico-sm accent" aria-hidden="true" />
-        <span class="filename" title={name}>{name}</span>
-        <span class="spacer"></span>
-        {@render bar(extractPercent, "Progression de l'extraction")}
-        <span class="pct"><Num value={extractPercent} suffix="%" /></span>
-      {:else}
-        <span class="hint">Initialisation…</span>
-      {/if}
-      {#if nextSubFile}
-        <span class="next-chip opt-wide" title="Fichier suivant">
-          <ChevronRight class="ico-sm" aria-hidden="true" />
-          <span class="trunc">{outputName(nextSubFile)}</span>
+        <span class="state" class:state--warn={extractPaused}>
+          {extractPaused ? "Pause · " : ""}Sous-titres <Num value={sp.file_index + 1} />/<Num value={sp.file_total} />
+          · <Num value={Math.floor(extractPercent)} suffix=" %" />
         </span>
+        <span class="sep" aria-hidden="true"></span>
+        <span class="filename" title={name}>{name}</span>
+      {:else}
+        <span class="state">Démarrage…</span>
       {/if}
-      <button
-        type="button"
-        class="details-btn"
+
+    {:else if mode === "summary" && s && view}
+      {#if view.wasCancelled}
+        <XCircle class="ico text-warning" aria-hidden="true" />
+      {:else}
+        <CircleCheck class="ico text-success" aria-hidden="true" />
+      {/if}
+      <span
+        class="state"
+        title={[
+          view.wasCancelled ? "Lot annulé" : "Lot terminé",
+          view.cancelledCount > 0 ? `${view.cancelledCount} annulé${view.cancelledCount > 1 ? "s" : ""}` : "",
+          view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
+        ].filter(Boolean).join(" · ")}
+      ><Num value={view.okCount} />/<Num value={view.total} /> <span class="opt-wide lbl">{view.wasCancelled ? "annulé" : "réussis"}</span></span>
+      <span class="sep" aria-hidden="true"></span>
+      <span class="item" title="Réduction de taille (source → sortie)">
+        <b class="gain">{signedGain(s.total_original_mb, s.total_encoded_mb)}</b>
+        <span class="opt-wide lbl">· {formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}</span>
+      </span>
+      <span class="sep" aria-hidden="true"></span>
+      <span class="item" title="Durée totale">
+        <Clock class="ico-sm muted" aria-hidden="true" />
+        <b>{formatTime(s.total_secs)}</b>
+      </span>
+
+    {:else}
+      <span class="dot dot--idle" class:dot--ready={readyCount > 0} aria-hidden="true"></span>
+      <span class="state">{agg.count === 0 ? "Aucun fichier" : "Prêt"}</span>
+      <span class="sep" aria-hidden="true"></span>
+      {#if agg.count === 0}
+        <span class="hint">Ajoutez des fichiers pour commencer</span>
+      {:else}
+        <span class="item">
+          {#if selectionActive}<span class="tag">Sélection</span>{/if}
+          <b><Num value={agg.count} /></b> fichier{agg.count > 1 ? "s" : ""} ·
+          <b>{formatSize(agg.totalMb)}</b>
+          {#if est?.sizeLabel}
+            <span title={est.sizeTitle} class="item-est"><ArrowRight class="ico-sm muted" aria-hidden="true" /> <b>{est.sizeLabel}</b></span>
+          {/if}
+        </span>
+        {#if est?.timeLabel}
+          <span class="item" title={est.timeTitle}>
+            <Clock class="ico-sm muted" aria-hidden="true" />
+            <b>{est.timeLabel}</b>
+          </span>
+        {:else if est}
+          <span class="item dim opt-xwide" title={est.timeTitle}>durée estimée après 3 encodages</span>
+        {/if}
+        {#if agg.subCount > 0}
+          <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> pistes sub</span>
+        {/if}
+      {/if}
+    {/if}
+  </div>
+
+  <!-- ══ DROITE : actions, alertes, erreurs, logs (segments pleine hauteur) ══ -->
+  <div class="sb-right">
+    {#if mode === "idle"}
+      <Button
+        variant="ghost"
+        size="sm"
+        class="sb-btn"
+        onclick={() => onOpenEncoding?.()}
+        title={`Réglages d'encodage — ouvrir l'onglet Encodage\n${settingsLines.join("\n")}`}
+        aria-label="Réglages d'encodage : {settingsLines.join(', ')}. Ouvrir l'onglet Encodage"
+      >
+        <PresetIcon class="ico-sm accent" aria-hidden="true" />
+        <span class="preset-val">{presetVal}</span>
+      </Button>
+    {:else if mode === "extracting"}
+      <Button
+        variant="ghost"
+        size="sm"
+        class="sb-btn"
         onclick={() => encoder.showExtractionPanel()}
         title="Afficher le panneau d'extraction"
         aria-label="Afficher le panneau d'extraction"
       >
         <PanelRightOpen class="ico-sm" aria-hidden="true" />
         <span class="opt-wide">Détails</span>
-      </button>
-    </div>
-
-  <!-- ══ RÉSUMÉ ══ -->
-  {:else if mode === "summary" && s && view}
-    <div class="line">
-      {#if view.wasCancelled}
-        <XCircle class="ico text-warning"  aria-hidden="true" />
-        <span class="state state--warn">Annulé</span>
-      {:else}
-        <CircleCheck class="ico text-success"  aria-hidden="true" />
-        <span class="state state--ok">Terminé</span>
-      {/if}
-      <span class="meta"><b>{view.okCount}/{view.total}</b><span class="lbl">succès</span></span>
-      {#if view.cancelledCount > 0}
-        <span class="sep" aria-hidden="true"></span>
-        <span class="meta">
-          <b class="text-warning" >{view.cancelledCount}</b>
-          <span class="lbl">annulé{view.cancelledCount > 1 ? "s" : ""}</span>
-        </span>
-      {/if}
-      {#if view.skippedCount > 0}
-        <span class="sep" aria-hidden="true"></span>
-        <span class="meta">
-          <b>{view.skippedCount}</b>
-          <span class="lbl">ignoré{view.skippedCount > 1 ? "s" : ""}</span>
-        </span>
-      {/if}
-      <span class="sep" aria-hidden="true"></span>
-      <span class="meta" title="Réduction de taille (source → sortie)">
-        <b class="ok">{signedGain(s.total_original_mb, s.total_encoded_mb)}</b>
-        <span class="lbl opt-wide">{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}</span>
-      </span>
-      <span class="sep" aria-hidden="true"></span>
-      <span class="meta" title="Durée totale">
-        <Clock class="ico-sm muted" aria-hidden="true" />
-        <b>{formatTime(s.total_secs)}</b>
-      </span>
-      <span class="sep" aria-hidden="true"></span>
-      <button
-        type="button"
-        class="details-btn recap-btn"
+      </Button>
+    {:else if mode === "summary" && s}
+      <Button
+        variant="ghost"
+        size="sm"
+        class="sb-btn"
         onclick={() => batchSummaryUi.open()}
-        title="Ouvrir la synthèse du lot"
+        title="Ouvrir la synthèse du lot (vérification, qualité, rapport)"
         aria-label="Ouvrir la synthèse du lot"
       >
         <ListChecks class="ico-sm" aria-hidden="true" />
         <span class="opt-wide">Synthèse</span>
-      </button>
-      {#if summarizeVerify(s.files).total > 0}
-        <span class="sep" aria-hidden="true"></span>
-        <VerifySummary
-          results={s.files}
-          onopen={(st) => {
-            const first = filesWithReport(encoder.files, st === "ok" ? "all" : st)
-              .find((f) => st !== "ok" || f.result?.verify?.status === "ok");
-            if (first) inspector.showVerification(first.path);
-          }}
-        />
-      {/if}
-      {#if summarizeQuality(s.files)}
-        <span class="sep" aria-hidden="true"></span>
-        <QualitySummary results={s.files} />
-      {/if}
-      {#if view.failed.length > 0 || view.allOk}
-      <span class="sep" aria-hidden="true"></span>
-        {#if view.failed.length > 0}
-          <div class="fail-wrap" bind:this={failWrap}>
-            <button
-              type="button"
-              class="fail-btn"
-              aria-expanded={failOpen}
-              aria-haspopup="true"
-              onclick={() => (failOpen = !failOpen)}
-            >
-              <AlertTriangle class="ico-sm" aria-hidden="true" />
-              {view.failed.length} échec{view.failed.length > 1 ? "s" : ""}
-            </button>
-            {#if failOpen}
-              <ul class="fail-pop" aria-label="Fichiers en échec">
-                {#each view.failed as r}
-                  <li class="fail-item" title={failName(r)}>{failName(r)}</li>
-                {/each}
-              </ul>
-            {/if}
-          </div>
-        {:else}
-          <span class="ok-hint">Tous les fichiers encodés sans erreur</span>
-        {/if}
-    {/if}
+      </Button>
       {#if doneCount > 0}
-        <span class="spacer" aria-hidden="true"></span>
         <Button
+          variant="ghost"
           size="sm"
-          variant="secondary"
+          class="sb-btn"
           onclick={() => encoder.clearDone()}
-          title="Retirer de la liste les fichiers terminés (annulable)"
+          title="Vider les terminés : retirer de la liste les fichiers terminés (annulable)"
           aria-label="Vider les terminés : retirer {doneCount} fichier{doneCount > 1 ? 's' : ''} terminé{doneCount > 1 ? 's' : ''} de la liste"
         >
           <ListX class="ico-sm" aria-hidden="true" />
-          <span class="opt-wide">Vider les terminés</span>
         </Button>
       {/if}
-    </div>
+    {/if}
 
-  <!-- ══ REPOS : état + réglages d'encodage ══ -->
-  {:else}
-    <div class="line line--idle">
-      <span class="dot dot--idle" class:dot--ready={readyCount > 0} aria-hidden="true"></span>
-      <!-- Résumé de la liste (fichiers, taille, estimations, erreurs) : ex-bandeau au-dessus du tableau. -->
-      <FilesSummary />
-      <button
-        type="button"
-        class="settings-btn"
-        onclick={() => onOpenEncoding?.()}
-        title={`Réglages d'encodage — ouvrir l'onglet Encodage\n${settings.map((x) => `${x.label} : ${x.val}`).join("\n")}`}
-        aria-label="Réglages d'encodage : {settings.map((x) => `${x.label} ${x.val}`).join(', ')}. Ouvrir l'onglet Encodage"
-      >
-        {#each settings as st, i}
-          {#if i > 0}<span class="sep" class:opt-set={i >= 3} aria-hidden="true"></span>{/if}
-          <span class="setting" class:opt-set={i >= 3} class:setting--keep={i === 0}>
-            <st.icon class="ico-sm accent" aria-hidden="true" />
-            <span class="setting-label">{st.label}</span>
-            <span class="setting-val">{st.val}</span>
-          </span>
-        {/each}
-        <ChevronRight class="settings-chevron" aria-hidden="true" />
-      </button>
-    </div>
-  {/if}
+    <!-- Contrôles avant encodage + tâches d'analyse en arrière-plan (n'apparaissent que s'il y a quelque chose à dire) -->
+    <DockAlerts />
+
+    {#if errorItems.length > 0}
+      <div class="err-wrap" bind:this={errWrap}>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="sb-btn sb-btn--danger"
+          aria-expanded={errOpen}
+          aria-haspopup="true"
+          title="{errorItems.length} {errorNoun}{errorItems.length > 1 ? 's' : ''} — afficher la liste"
+          onclick={() => (errOpen = !errOpen)}
+        >
+          <TriangleAlert class="ico-sm" aria-hidden="true" />
+          <Num value={errorItems.length} />
+          <span class="opt-wide">{errorNoun}{errorItems.length > 1 ? "s" : ""}</span>
+        </Button>
+        {#if errOpen}
+          <ul class="err-pop" aria-label="Fichiers en {errorNoun}">
+            {#each errorItems as it (it.path)}
+              <li>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  class="err-item"
+                  title="{it.name} — afficher les infos dans l'inspecteur"
+                  onclick={() => openError(it.path)}
+                >{it.name}</Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    {/if}
+
+    <LogsButton compact />
+  </div>
 </div>
 
 <style>
-  /* Une seule ligne : le strip remplit la hauteur (fixe) du bandeau .progress-dock. */
-  .strip {
-    flex: 1 1 380px;
+  /* Une seule ligne de 28 px : le strip remplit la hauteur (fixe) du bandeau .progress-dock. */
+  .sb {
+    flex: 1 1 0;
     min-width: 0;
     align-self: stretch;
-    flex-shrink: 1;
     display: flex;
-    align-items: center;
-    padding: 0 8px;
+    align-items: stretch;
     position: relative;
     container-type: inline-size;
-  }
-
-  .line {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    min-width: 0;
-    min-height: 0;
-    line-height: 1.2;
-    flex: 1;
-  }
-  .batch { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-
-  .spacer { flex: 1; min-width: 8px; }
-  .sep {
-    width: 1px;
-    height: 12px;
-    background: var(--color-border);
-    opacity: 0.7;
-    flex-shrink: 0;
-  }
-
-  .filename {
     font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-    flex-shrink: 1;
+    line-height: 1;
+    color: var(--color-subtext);
   }
-  /* Police de l'interface (plus de monospace pour des libellés) ; chiffres tabulaires : rien ne saute. */
-  .counter, .pct, .meta, .lbl, .state, .gain-chip, .next-chip, .err-badge, .fail-btn {
-    font-family: inherit;
-    font-variant-numeric: tabular-nums;
-  }
-  .counter { font-size: var(--fs-xs); color: var(--color-subtext); flex-shrink: 0; }
-  .state { font-size: var(--fs-md); font-weight: 600; flex-shrink: 0; }
-  .state--ok { color: var(--color-success); }
-  .state--warn { color: var(--color-warning); }
-  .pct {
-    font-size: var(--fs-md);
-    font-weight: 700;
-    color: var(--color-text);
-    min-width: 38px;
-    text-align: right;
-    flex-shrink: 0;
-  }
-  .pct--muted { color: var(--color-subtext); }
-  .meta { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: var(--fs-xs); white-space: nowrap; }
-  .meta b { font-weight: 700; color: var(--color-text); }
-  .meta b.ok { color: var(--color-success); }
-  /* Fin de lot : la réduction de taille est LE résultat, elle est mise en avant (pastille verte, corps plus grand). */
-  .meta b.ok {
-    font-size: var(--fs-md);
-    padding: 2px 10px;
-    border-radius: var(--radius-full);
-    background: var(--tint-success);
-  }
-  .lbl { color: var(--color-subtext); font-size: var(--fs-xs); }
-  .hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .ok-hint { white-space: nowrap; font-size: var(--fs-xs); color: var(--color-success); opacity: 0.85; }
 
-  :global(.strip .ico) { width: 14px; height: 14px; flex-shrink: 0; }
-  :global(.strip .ico-sm) { width: 12px; height: 12px; flex-shrink: 0; }
-  :global(.strip .muted) { color: var(--color-subtext2); }
-  :global(.strip .accent) { color: var(--color-accent); }
-
-  .dot {
-    width: 6px; height: 6px; border-radius: 50%;
-    background: var(--color-accent); flex-shrink: 0;
-  }
-  .bar {
-    width: clamp(150px, 20vw, 280px);
-    height: 10px;
-    border-radius: 999px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    overflow: hidden;
-    flex-shrink: 0;
-  }
-  .bar-fill {
+  /* Filet de progression : absolu, n'affecte pas la mise en page. */
+  .line { position: absolute; top: 0; left: 0; right: 0; height: 2px; pointer-events: none; }
+  .line-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--color-accent2), var(--color-accent));
-    border-radius: 999px;
+    background: var(--color-accent);
     transition: width calc(0.3s * var(--motion-scale, 1)) ease;
   }
-  .bar--muted .bar-fill { background: var(--color-subtext); }
-  .details-btn {
-    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; margin-left: auto;
-    padding: 2px 8px; border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border); background: var(--color-surface);
-    color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 600;
-  }
-  .recap-btn { margin-left: 0; }
-  .details-btn:hover { color: var(--color-text); border-color: var(--color-subtext2); }
-  .strip--paused .bar-fill { background: var(--color-warning); }
-  .strip--paused .meta b,
-  .strip--paused .pct { opacity: 0.6; }
+  .line-fill--ok { background: var(--color-success); }
+  .sb--paused .line-fill { background: var(--color-warning); }
 
-  .gain-chip {
-    font-size: var(--fs-sm); font-weight: 700;
-    color: var(--color-success);
-    background: var(--tint-success);
-    border-radius: var(--radius-full); padding: 2px 10px; flex-shrink: 0;
+  .sb-main {
+    flex: 1 1 0; min-width: 0;
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 8px 0 12px; overflow: hidden; white-space: nowrap;
   }
-  .next-chip {
-    display: inline-flex; align-items: center; gap: 3px;
-    font-size: var(--fs-xs);
-    color: color-mix(in srgb, var(--color-accent) 80%, var(--color-subtext));
-    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 15%, transparent);
-    border-radius: var(--r-ctl); padding: 1px 7px 1px 5px;
-    max-width: 220px; overflow: hidden; flex-shrink: 1; min-width: 0;
-  }
-  .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .err-badge {
-    display: inline-flex; align-items: center; gap: 3px;
-    font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger);
-    background: var(--tint-danger);
-    border-radius: 999px; padding: 2px 8px; flex-shrink: 0;
-  }
+  .sb-right { flex: 0 0 auto; display: flex; align-items: stretch; }
+  .sb-right > :global(*) { flex-shrink: 0; }
 
-  /* Échecs : le popover s'ouvre vers le HAUT (la barre est en bas) */
-  .fail-wrap { position: relative; }
-  .fail-btn {
-    display: inline-flex; align-items: center; gap: 4px;
-    font-size: var(--fs-xs); font-weight: 700; color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 8%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-danger) 20%, transparent);
-    border-radius: var(--r-ctl); padding: 1px 8px;
+  .spacer { flex: 1; min-width: 8px; }
+  .sep { width: 1px; height: 12px; background: var(--color-border); flex-shrink: 0; }
+
+  .state { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .state--warn { color: var(--color-warning); }
+  .lbl { font-weight: 400; color: var(--color-subtext); }
+  .hint { color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; }
+  .item { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .item.dim { opacity: 0.55; }
+  .item-est { display: inline-flex; align-items: center; gap: 4px; }
+  .item b { font-weight: 600; color: var(--color-text); }
+  .gain { color: var(--color-success) !important; }
+  .tag {
+    font-weight: 600; color: var(--color-text); background: var(--color-muted);
+    border-radius: var(--r-ctl); padding: 1px 6px; margin-right: 2px;
   }
-  .fail-btn:hover { background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
-  .fail-pop {
-    position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 30;
+  .filename { color: var(--color-text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+  :global(.sb .ico) { width: 14px; height: 14px; flex-shrink: 0; }
+  :global(.sb .ico-sm) { width: 12px; height: 12px; flex-shrink: 0; }
+  :global(.sb .muted) { color: var(--color-subtext2); }
+  :global(.sb .accent) { color: var(--color-accent); }
+
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); flex-shrink: 0; }
+  .dot--idle { background: var(--color-subtext2); opacity: 0.6; }
+  .dot--ready { background: var(--color-success); opacity: 1; }
+
+  /* Segments cliquables : plats, pleine hauteur, fond au survol (comme une barre d'état d'éditeur). */
+  .sb :global(.sb-btn) {
+    height: 100%; min-height: 0; padding: 0 8px; gap: 5px;
+    border-color: transparent; border-radius: 0; background: transparent;
+    font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext);
+  }
+  .sb :global(.sb-btn:hover),
+  .sb :global(.sb-btn[aria-expanded="true"]) { background: var(--color-surface); color: var(--color-text); }
+  .sb :global(.sb-btn--danger) { color: var(--color-danger); }
+  .sb :global(.sb-btn--name) { height: 100%; padding: 0 6px; min-width: 0; flex: 0 1 auto; color: var(--color-text); }
+  .preset-val { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }
+
+  /* Erreurs : popover vers le HAUT (barre en bas), ancré à DROITE. */
+  .err-wrap { position: relative; display: flex; align-items: stretch; }
+  .err-pop {
+    position: absolute; bottom: calc(100% + 4px); right: 0; z-index: 30;
     min-width: 220px; max-width: 420px; max-height: 200px; overflow: auto;
     margin: 0; padding: 4px; list-style: none;
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-menu);
+    background: var(--color-panel); border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm); box-shadow: var(--shadow-menu);
   }
-  .fail-item {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs); color: var(--color-danger);
-    padding: 3px 6px; border-radius: 4px;
+  .err-pop :global(.err-item) {
+    display: block; width: 100%; height: auto; min-height: 0; padding: 3px 6px; justify-content: flex-start;
+    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-danger);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
-  /* ── Repos ── */
-  .dot--idle { background: var(--color-subtext2); opacity: 0.6; }
-  .dot--ready { background: var(--color-success); opacity: 1; }
-  /* Résumé des réglages : bouton lisible (texte de l'interface en 12 px, valeurs en couleur de texte) ; ouvre Encodage. */
-  .settings-btn {
-    display: inline-flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 1;
-    padding: 3px 8px; font: inherit;
-    font-family: var(--font-ui), sans-serif; color: var(--color-subtext);
-    background: transparent; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .settings-btn:hover { background: var(--color-surface); border-color: var(--color-border2); }
-  .setting { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .setting-label { font-size: var(--fs-sm); color: var(--color-subtext); }
-  .setting-val { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }
-  .settings-btn :global(.settings-chevron) { width: 12px; height: 12px; flex-shrink: 0; color: var(--color-subtext2); }
-
-  @container (max-width: 1000px) { .setting-label { display: none; } }
-  @container (max-width: 900px)  { .opt-set { display: none; } }
-  @container (max-width: 640px)  {
-    .setting:not(.setting--keep), .settings-btn .sep { display: none; }
-    .setting--keep .setting-val { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
-  }
-
-  @container (max-width: 860px) {
-    .opt-xwide { display: none; }
-  }
-  @container (max-width: 700px) {
-    .opt-wide { display: none; }
-    .bar { width: 100px; }
-  }
-  @container (max-width: 520px) {
-    .bar { width: 70px; }
-  }
-  @container (max-width: 420px) {
-    .filename { display: none; }
-    .spacer { display: none; }
+  /* Réduction progressive : on retire d'abord le moins important. */
+  @container (max-width: 960px) { .opt-xwide { display: none; } }
+  @container (max-width: 760px) { .opt-wide { display: none; } }
+  @container (max-width: 560px) {
+    .filename, .spacer, .preset-val { display: none; }
+    .sb :global(.sb-btn--name) { display: none; }
   }
 </style>
