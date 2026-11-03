@@ -20,7 +20,7 @@
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
-  import { AudioLines, Captions, Check, Film, TriangleAlert } from "@lucide/svelte";
+  import { AudioLines, Captions, Film, Flag, Star, TriangleAlert } from "@lucide/svelte";
   import { Badge } from "#components/base";
   import {
     KIND_LABEL,
@@ -158,7 +158,7 @@
     <span class="c-codec" role="columnheader">Codec</span>
     <span class="c-chan x-wide" role="columnheader" title="Canaux audio · résolution vidéo">Canaux</span>
     <span class="c-rate x-wide" role="columnheader" title="Débit de la piste dans la source">Débit</span>
-    <span class="c-lang" role="columnheader">Langue</span>
+    <span class="c-lang" role="columnheader" title="Langue" aria-label="Langue">Lang.</span>
     <span class="c-name" role="columnheader">Nom</span>
     <span class="c-det x-xwide" role="columnheader" title="Fréquence d'échantillonnage, profondeur de bits, profil">Détails</span>
     <span class="c-id" role="columnheader">ID</span>
@@ -300,11 +300,16 @@
               onclick={(e) => toggle(e, t, flag)}
               onkeydown={(e) => e.stopPropagation()}
             >
-              {#if on}<Check size={14} class="text-text" aria-hidden="true" />{:else}<span class="flag-off" aria-hidden="true"></span>{/if}
+              <span class={["flag-glyph", on && "flag-glyph--on"]} aria-hidden="true">
+                {#if flag === "default"}<Star size={14} />{:else}<Flag size={14} />{/if}
+              </span>
             </button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
-              {#if on}<Check size={14} class="text-text" aria-label="Oui" />{:else}<span class="sr-only">Non</span>{/if}
+              {#if on}
+                <span class="flag-glyph flag-glyph--on" aria-hidden="true">{#if flag === "default"}<Star size={14} />{:else}<Flag size={14} />{/if}</span>
+                <span class="sr-only">Oui</span>
+              {:else}<span class="sr-only">Non</span>{/if}
             </span>
           {/if}
         </span>
@@ -403,7 +408,12 @@
   }
   .flag:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
   /* Drapeau absent : cellule vide (seuls les ✓ se voient), mais la zone de clic de 14 px reste. */
-  .flag-off { display: inline-block; width: 14px; height: 14px; }
+  /* Bascule icône : étoile = défaut, drapeau = forcé. Éteint : contour pâle (affordance) ; allumé : plein, couleur du texte. */
+  .flag-glyph { display: inline-flex; color: var(--color-subtext2); opacity: 0.4; }
+  .flag-glyph--on { color: var(--color-text); opacity: 1; }
+  .flag-glyph--on :global(svg) { fill: currentColor; }
+  .flag--ro .flag-glyph { opacity: 1; }
+  .flag:hover .flag-glyph:not(.flag-glyph--on) { opacity: 0.8; }
   .flag--ro { cursor: default; }
   .flag--ro:hover { background: transparent; }
   .flag--changed { box-shadow: var(--shadow-mark); }

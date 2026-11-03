@@ -58,10 +58,7 @@
         onchange={(v) => d.setUseCacheWhenDisabled(v)}
       />
     </SettingRow>
-    <SettingRow
-      title="Données envoyées"
-      description="Seul le titre nettoyé du fichier (et son année, si elle est connue) est envoyé à TMDB. Ni le chemin, ni le contenu, ni le nom d'utilisateur."
-    />
+    <Note>Données envoyées : seul le titre nettoyé du fichier (et son année, si elle est connue) part vers TMDB. Ni le chemin, ni le contenu, ni le nom d'utilisateur.</Note>
   </SettingGroup>
 
   <SettingGroup title="Clé API TMDB">
@@ -87,7 +84,7 @@
         <Button variant="secondary" disabled={d.testing || (d.keyDraft.trim() === "" && !d.hasKey)} onclick={() => d.testConnection()}>
           {d.testing ? "Test en cours…" : "Tester"}
         </Button>
-        <Button variant="ghost" disabled={!d.hasKey || d.saving} onclick={() => d.removeKey()}>Supprimer</Button>
+        <Button variant="secondary" disabled={!d.hasKey || d.saving} onclick={() => d.removeKey()}>Supprimer</Button>
       </div>
       {#snippet below()}
         {#if d.testResult}
@@ -119,7 +116,7 @@
   <SettingGroup title="Mesure">
     <SettingRow
       title="Copier le rapport de détection"
-      description="Copie un tableau Markdown (nom du fichier, type obtenu, source, confiance) des fichiers actuellement dans la liste, à coller dans docs/dev/mesure-detection.md. Aucun chemin n'est copié."
+      description="Copie un tableau Markdown (nom du fichier, type obtenu, source, confiance) des fichiers actuellement dans la liste, à coller dans un document de suivi. Aucun chemin n'est copié."
     >
       <Button variant="secondary" disabled={encoder.files.length === 0} onclick={copyReport}>
         {reportCopied === "ok" ? "Copié" : "Copier le rapport"}

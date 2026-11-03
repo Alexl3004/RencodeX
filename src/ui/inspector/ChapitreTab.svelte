@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { Plus, RotateCcw, Trash2, Merge, Ellipsis, ChevronsUpDown, ChevronsDownUp } from "@lucide/svelte";
+  import { Plus, RotateCcw, Trash2, Merge, ChevronsUpDown, ChevronsDownUp } from "@lucide/svelte";
   import { Badge, Button, Note } from "#components/base";
   import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
   import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
@@ -198,7 +198,6 @@
     <div class="cact">
       <Button size="sm" variant="secondary" disabled><Plus class="w-3 h-3" /> Ajouter</Button>
       <Button size="sm" variant="ghost" disabled><RotateCcw class="w-3 h-3" /> Recharger depuis la source</Button>
-      <Button size="sm" variant="ghost" disabled aria-label="Importer / exporter les chapitres (à venir)"><Ellipsis class="w-3 h-3" /></Button>
     </div>
   </div>
 {:else if !file}
@@ -294,9 +293,6 @@
         title="Revenir aux chapitres du fichier source"
       >
         <RotateCcw class="w-3 h-3" /> Recharger depuis la source
-      </Button>
-      <Button size="sm" variant="ghost" disabled title="À venir" aria-label="Importer / exporter les chapitres (à venir)">
-        <Ellipsis class="w-3 h-3" />
       </Button>
     </div>
 

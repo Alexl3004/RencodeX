@@ -3,7 +3,7 @@
   import { listAnimate } from "#lib/actions/listAnimate";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { saveTablePrefs } from "#lib/fileTable/tablePrefs";
-  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
@@ -220,6 +220,8 @@
     { id: "none", label: "Aucun" }, { id: "season", label: "Saison" }, { id: "series", label: "Série" }, { id: "status", label: "Statut" },
   ];
   let sortChoice = $derived<SortChoice>(sort.key && sort.key in SORT_LABELS ? (sort.key as SortChoice) : "queue");
+  // Placeholder avec le raccourci réel (personnalisable) : Everything / VS Code montrent le raccourci de recherche.
+  let searchPlaceholder = $derived(shortcutLabel("focus-search") ? `Rechercher… (${shortcutLabel("focus-search")})` : "Rechercher…");
   let sortTriggerLabel = $derived(sort.key ? (SORT_LABELS[sort.key] ?? "File") : "File");
   let groupTriggerLabel = $derived(GROUP_OPTIONS.find((o) => o.id === groupByPref)?.label ?? "Aucun");
   function setSortChoice(id: SortChoice) {
@@ -421,7 +423,23 @@
     encoder.clearEncodeSelection();
     const n = paths.length;
     encoder.log(`${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""} de la liste`, "info");
+    showRemovedHint(n);
   }
+
+  // Retour d'action non bloquant : « N fichiers retirés · Annuler » (8 s). S'appuie sur l'historique existant (Ctrl+Z).
+  let removedHint = $state<string | null>(null);
+  function showRemovedHint(n: number) {
+    removedHint = `${n} fichier${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`;
+  }
+  function undoRemoved() {
+    removedHint = null;
+    encoder.undoLastDelete();
+  }
+  $effect(() => {
+    if (removedHint === null) return;
+    const id = setTimeout(() => (removedHint = null), 8000);
+    return () => clearTimeout(id);
+  });
 
   // ── Clic sur une ligne ────────────────────────────────────────────────────
   // La décision (plage Shift, Ctrl, bascule, détail) est prise par planRowClick.
@@ -869,6 +887,13 @@
     </div>
   {/if}
 
+  {#if removedHint}
+    <div class="flex items-center gap-2 border-b border-border bg-panel px-3 py-2" role="status">
+      <span class="min-w-0 flex-1 text-text text-meta">{removedHint}</span>
+      <Button size="sm" variant="secondary" onclick={undoRemoved}>Annuler</Button>
+    </div>
+  {/if}
+
   <!-- Barre de filtres : masquée tant que la liste est vide (rien à chercher, trier ni filtrer). -->
   {#if encoder.files.length > 0}
     <div class="table-bar">
@@ -881,6 +906,7 @@
           encoder.removeFiles(paths);
           encoder.clearEncodeSelection();
           encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
+          showRemovedHint(n);
         }}
         title="Vider la liste"
         aria-label="Vider la liste des fichiers"
@@ -905,7 +931,7 @@
             if (filterText) filterText = "";
             else searchInput?.blur();
           }}
-          placeholder="Rechercher…"
+          placeholder={searchPlaceholder}
           aria-label="Rechercher dans la liste"
         />
         {#if filterText}

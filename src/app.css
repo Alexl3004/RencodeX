@@ -16,6 +16,7 @@
   --color-field: #2d2d2d;
   --color-border: #333333;
   --color-border2: #3d3d3d;
+  --color-control-stroke: #757575;  /* contour de contrôle ≥ 3:1 (WCAG 1.4.11) : interrupteur éteint, bas des champs */
   --color-accent: #a8b4c4;
   --color-accent2: #949eac;
   --color-on-accent: #1a1a1a;
@@ -208,12 +209,13 @@ a[href] { cursor: pointer; }
 /* Dégradé léger (pas de box-shadow : il masquerait l'indicateur de focus). */
 .btn-primary {
   background: var(--color-accent);
-  background-image: linear-gradient(rgb(255 255 255 / 0.12), transparent);
   border-color: var(--color-accent);
   color: var(--color-on-accent);
   font-weight: 600;
 }
 .btn-primary:hover:not(:disabled) { background-image: linear-gradient(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.12)); }
+/* Focus sur le primaire : le liseré accent serait invisible sur fond accent → liseré de la couleur du texte. */
+.btn-primary:focus-visible { box-shadow: inset 0 -2px 0 var(--color-on-accent); }
 
 /* ── Badges : UNE famille (langue, préréglage, statut, qualité, vérification) ──
    Texte brut, comme l'Explorateur : ni fond, ni bordure, ni pastille. La couleur ne signale
@@ -247,17 +249,17 @@ a[href] { cursor: pointer; }
 .status-chip {
   display: inline-flex; align-items: center; gap: 5px;
   box-sizing: border-box; height: 22px; padding: 0 9px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   font-family: inherit; font-size: var(--fs-xs); font-weight: 500; line-height: 1;
   white-space: nowrap; font-variant-numeric: tabular-nums;
   color: var(--color-subtext); background: var(--tint-neutral);
 }
 .status-chip--accent  { color: var(--color-accent);  background: var(--tint-accent); }
-.status-chip--success { color: var(--color-success); background: var(--tint-success); }
+.status-chip--success { color: var(--color-success); background: transparent; }  /* état nominal : texte + glyphe, sans fond */
 .status-chip--warn    { color: var(--color-warning); background: var(--tint-warning); }
 .status-chip--danger  { color: var(--color-danger);  background: var(--tint-danger); }
 .status-chip--muted   { color: var(--color-subtext2); background: transparent; }
-.status-chip--soft    { color: var(--color-subtext);  background: var(--tint-neutral); font-weight: 400; }
+.status-chip--soft    { color: var(--color-subtext);  background: transparent; font-weight: 400; }
 
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
 
@@ -288,8 +290,8 @@ a[href] { cursor: pointer; }
 .file-table { border-collapse: collapse; }
 .file-table th {
   background: var(--color-surface);
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: 400;
   text-align: left;
   color: var(--color-subtext);
   border-bottom: 1px solid var(--color-border);
@@ -330,6 +332,7 @@ input.ctl-input, select.ctl-input, textarea.ctl-input {
   color: var(--color-text);
   background: var(--color-field);
   border: 1px solid var(--color-border2);
+  border-bottom-color: var(--color-control-stroke);
   border-radius: var(--r-ctl);
   transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
 }
@@ -351,7 +354,7 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   width: 36px; height: 20px;
   background: var(--color-muted);
   border-radius: var(--radius-full);
-  border: 1px solid var(--color-border2);
+  border: 1px solid var(--color-control-stroke);
   flex-shrink: 0;
   transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
 }
@@ -363,7 +366,7 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   width: 14px; height: 14px;
   border-radius: 50%;
   background: var(--color-text);
-  transition: transform calc(0.24s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
+  transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
 }
 .toggle.on::after { transform: translateX(16px); background: var(--color-on-accent); }
 
@@ -583,7 +586,7 @@ html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15
 .dt { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .dt thead { position: sticky; top: 0; z-index: 1; background: var(--color-panel); }
 .dt thead tr { border-bottom: 1px solid var(--color-border); }
-.dt th { height: 32px; padding: 0 var(--sp-5); font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext); text-align: left; white-space: nowrap; }
+.dt th { height: 32px; padding: 0 var(--sp-5); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); text-align: left; white-space: nowrap; }
 .dt td { height: 36px; padding: 0 var(--sp-5); color: var(--color-subtext); white-space: nowrap; }
 .dt tbody tr + tr { border-top: 1px solid var(--color-border); }
 .dt tbody tr:hover { background: var(--color-panel2); }
@@ -626,4 +629,22 @@ html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15
 html .ldr.ldr, html .ldr.ldr > i {
   animation-duration: var(--ldr-d) !important;
   animation-iteration-count: infinite !important;
+}
+
+/* ── Contraste élevé Windows (thèmes Contraste) ───────────────────────────
+   Les couleurs système remplacent les tokens : tout état porté par une teinte garde un contour ou un symbole. */
+@media (forced-colors: active) {
+  .btn, input.ctl-input, select.ctl-input, textarea.ctl-input { border: 1px solid ButtonText; }
+  .btn:disabled { border-color: GrayText; color: GrayText; }
+  .btn-primary { background: Highlight; color: HighlightText; border-color: Highlight; }
+  :where(button, input, textarea, select, a[href], summary, [role="button"], [role="switch"], [role="tab"],
+    [role="menuitem"], [role="option"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+  .toggle { border: 1px solid ButtonText; background: Canvas; forced-color-adjust: none; }
+  .toggle::after { background: ButtonText; }
+  .toggle.on { background: Highlight; border-color: Highlight; }
+  .toggle.on::after { background: HighlightText; }
+  .status-chip { border: 1px solid currentColor; background: transparent; forced-color-adjust: auto; }
 }

@@ -76,6 +76,8 @@
   }
 
   onMount(() => inputEl?.focus());
+  /** Groupe affiché en en-tête de section (changement de groupe entre deux résultats consécutifs). */
+  const groupOf = (it: (typeof results)[number]): string => (it.kind === "action" ? it.action.group : "Aller à");
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -101,6 +103,9 @@
 
     <ul class="list" id="cp-list" role="listbox" bind:this={listEl}>
       {#each results as it, i (it.kind === "action" ? `a:${it.action.id}` : `n:${i}`)}
+        {#if i === 0 || groupOf(results[i - 1]) !== groupOf(it)}
+          <li class="head" role="presentation">{groupOf(it)}</li>
+        {/if}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           id={rowId(it, i)}
@@ -113,13 +118,11 @@
           onclick={() => run(it)}
         >
           {#if it.kind === "action"}
-            <span class="grp">{it.action.group}</span>
             <span class="lbl">{it.action.label}</span>
             <span class="keys">
               {#each it.action.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
             </span>
           {:else}
-            <span class="grp">Aller à</span>
             <span class="lbl lbl--nav">
               <span class="lbl-main">{it.entry.label}</span>
               <span class="crumb">{it.entry.breadcrumb}</span>
@@ -170,14 +173,14 @@
   }
   .list { margin: 0; padding: var(--sp-2); list-style: none; overflow-y: auto; flex: 1; }
   .row {
-    display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: var(--sp-4);
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-4);
     height: 32px; padding: 0 var(--sp-4);
     border-radius: var(--r-ctl); cursor: default;
     font-size: var(--fs-sm); color: var(--color-text);
   }
   .row--nav { height: 42px; }
   .row--on { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
-  .grp { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head { padding: var(--sp-4) var(--sp-4) var(--sp-1); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext2); }
   .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lbl--nav { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; }
   .lbl-main, .crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
