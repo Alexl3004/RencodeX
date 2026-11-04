@@ -98,7 +98,8 @@
   /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-layer-3). */
   --menu-item-hover: color-mix(in srgb, var(--color-text) 8%, var(--color-layer-3));
   --sh-modal: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 40%, transparent), 0 4px 8px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 24px 64px color-mix(in srgb, var(--shadow-color) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 7%, transparent);
-  --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus : liseré bas 2 px (champs, boutons) */
+  --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus des champs de saisie : liseré bas 2 px */
+  --sh-focus-ring: inset 0 0 0 2px var(--color-accent); /* focus des contrôles non textuels (boutons, onglets, bascules) : anneau interne 2 px */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
   --ease: cubic-bezier(.2, 0, 0, 1);
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
@@ -121,6 +122,8 @@
   --row-selected: color-mix(in srgb, var(--color-accent) 11%, transparent);
   --sh-row-bar: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);  /* repère de ligne sélectionnée */
   --sh-row-bar-strong: inset 2px 0 0 var(--color-accent);                                  /* ligne sous le curseur clavier */
+  --sh-drop-before: inset 0 2px 0 var(--color-accent);                                     /* trait d'insertion au-dessus de la ligne (glisser-déposer) */
+  --sh-drop-after: inset 0 -2px 0 var(--color-accent);                                     /* trait d'insertion au-dessous de la ligne */
   --sh-row-ring: inset 0 0 0 1px var(--color-accent);                                     /* focus clavier d'une ligne */
 
   /* ── Échelle typographique (plancher de lisibilité : 11px pour les badges, 12px pour le texte) ── */
@@ -258,7 +261,7 @@ a[href] { cursor: pointer; }
 }
 .btn-primary:hover:not(:disabled) { background-image: linear-gradient(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.12)); }
 /* Focus sur le primaire : le liseré accent serait invisible sur fond accent → liseré de la couleur du texte. */
-.btn-primary:focus-visible { box-shadow: inset 0 -2px 0 var(--color-on-accent); }
+.btn-primary:focus-visible { box-shadow: inset 0 0 0 2px var(--color-on-accent); }
 
 /* ── Badges : UNE famille (langue, préréglage, statut, qualité, vérification) ──
    Texte brut, comme l'Explorateur : ni fond, ni bordure, ni pastille. La couleur ne signale
@@ -453,11 +456,18 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 html, body { height: 100%; }
 
 /* ── Focus clavier visible ───────────────────────────────────────── */
-/* Un seul indicateur pour tout élément focalisable : liseré bas 2 px accent, jamais d'outline.
+/* Deux indicateurs, jamais d'outline (comme WinUI) :
+   - champs de saisie (texte, liste déroulante) : liseré bas 2 px accent ;
+   - contrôles non textuels (boutons, onglets, bascules, cases, liens, entrées de menu) : anneau interne 2 px accent,
+     lisible sur toute la périphérie du contrôle (un liseré bas seul est trop faible sur un petit bouton ou un onglet).
    `:where` = spécificité 0 : un composant peut le surcharger (ex. ligne de tableau : inset 1 px).
    tabindex="-1" (focus programmatique : modales, titres) est exclu. */
-:where(button, input, textarea, select, a[href], summary, [role="button"], [role="switch"], [role="tab"],
-  [role="menuitem"], [role="option"], [tabindex]:not([tabindex="-1"])):focus-visible {
+:where(button, a[href], summary, input[type="checkbox"], input[type="radio"], input[type="range"], [role="button"], [role="switch"],
+  [role="tab"], [role="menuitem"], [role="option"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: none;
+  box-shadow: var(--sh-focus-ring);
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select):focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
 }

@@ -39,8 +39,8 @@
   import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "#lib/inspector/pistesContext";
   import { pisteExtrasOf } from "#lib/inspector/pisteColumns";
   import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "#lib/inspector/tracksModel";
-  import { planSetLang, setIncludedEdits, setTitleEdits } from "#lib/inspector/tracksEdits";
-  import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
+  import { moveTrackEdits, planSetLang, setIncludedEdits, setTitleEdits, stepTrackEdits } from "#lib/inspector/tracksEdits";
+  import { applyFilterAndSort, emptyFilter, outputSort, type TrackFilter } from "#lib/inspector/tracksFilters";
 
   // `ghost` : aucune cible → même structure que le mono (verdict, PistesHeader, PisteTable vide), valeurs « — », rien d'actif.
   let { ghost = false }: { ghost?: boolean } = $props();
@@ -101,7 +101,7 @@
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
     if (!views) return [];
-    const list = applyFilterAndSort(views.after, filter, defaultSort());
+    const list = applyFilterAndSort(views.after, filter, outputSort());
     return focusIndex === null ? list : list.filter((t) => t.index === focusIndex);
   });
   const filterLangs = $derived(agg ? sortedLangs(Object.keys(agg.byLang)) : []);
@@ -172,7 +172,7 @@
   const groups = $derived(
     entries
       .filter((e) => fileFilter === null || e.file.path === fileFilter)
-      .map((e) => ({ ...e, shown: applyFilterAndSort(e.views.after, filter, defaultSort()) }))
+      .map((e) => ({ ...e, shown: applyFilterAndSort(e.views.after, filter, outputSort()) }))
       .filter((g) => !filterActive || g.shown.length > 0),
   );
 
@@ -212,6 +212,23 @@
     if (!file || !ctx || readonly || t.kind === "video") return;
     const s = file.streams.find((x) => x.index === t.index);
     if (s) commit(setIncludedEdits(ctx, s, on));
+  }
+
+  // Ordre de sortie : seulement sur la liste complète (un filtre masque des pistes : « avant / après » y serait ambigu),
+  // en mode Après / Diff (en « Avant », on voit la source), et sur un fichier encore modifiable.
+  const filterIsEmpty = $derived(!filter.kinds?.length && !filter.langs?.length && !filter.warningsOnly && !filter.includedOnly);
+  const reorderable = $derived(!readonly && mode !== "before" && filterIsEmpty && focusIndex === null);
+
+  function changeMove(from: number, to: number, side: "before" | "after") {
+    if (!file || !ctx || readonly) return;
+    const next = moveTrackEdits(ctx, from, to, side);
+    if (next) commit(next);
+  }
+
+  function changeStep(t: TrackView, delta: -1 | 1) {
+    if (!file || !ctx || readonly) return;
+    const next = stepTrackEdits(ctx, t.index, delta);
+    if (next) commit(next);
   }
 
   function changeFlag(t: TrackView, flag: TrackFlag, value: boolean) {
@@ -360,6 +377,9 @@
             onFlagChange={changeFlag}
             onIncludedChange={changeIncluded}
             onNameChange={changeName}
+            {reorderable}
+            onMove={changeMove}
+            onStep={changeStep}
             warningsOf={(t) => trackWarningMessages(views.model, t)}
             label="Pistes de {file.filename}"
           />

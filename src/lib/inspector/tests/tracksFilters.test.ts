@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyFilterAndSort, defaultSort, emptyFilter, filterTracks, sortTracks } from "#lib/inspector/tracksFilters";
+import { applyFilterAndSort, defaultSort, emptyFilter, filterTracks, outputSort, sortTracks } from "#lib/inspector/tracksFilters";
 import { deriveTrackViews, deriveTracksForFile, type TrackView } from "#lib/inspector/tracksModel";
 import { ctxOf, withEdits } from "./tracksFixtures";
 
@@ -123,5 +123,12 @@ describe("applyFilterAndSort", () => {
   });
   it("filtre vide + tri par défaut = ordre d'origine", () => {
     expect(ids(applyFilterAndSort(views(), emptyFilter(), defaultSort()))).toEqual([0, 1, 2, 3, 4]);
+  });
+});
+
+describe("outputSort", () => {
+  it("garde l'ordre voulu au sein d'un type (vidéo, audio, sous-titres)", () => {
+    const l = [mk(0, { kind: "video" }), mk(2, { kind: "audio" }), mk(1, { kind: "audio" }), mk(4, { kind: "subtitle" }), mk(3, { kind: "subtitle" })];
+    expect(ids(sortTracks(l, outputSort()))).toEqual([0, 2, 1, 4, 3]);
   });
 });

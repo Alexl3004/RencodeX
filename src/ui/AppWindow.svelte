@@ -3,7 +3,7 @@
 
   Wrapper de <Modal modeless> : déplaçable, redimensionnable, sans voile ni capture de clic ; l'Accueil
   (table, inspecteur, progression) reste utilisable derrière. Une seule fenêtre à la fois : en ouvrir une
-  seconde est refusée par le store tant que la première n'est pas fermée.
+  seconde remplace la première (garde de fermeture consultée par le store).
 
   Contenu : `WINDOWS_CONTENT[id]` désigne le wrapper de la fenêtre (un composant par WindowId, `src/ui/windows/`) ;
   `COMPONENTS` (ici) résout clé → composant. Chaque wrapper affiche UNE section : plus de barre latérale, plus de

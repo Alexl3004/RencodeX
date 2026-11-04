@@ -1,7 +1,8 @@
 <!--
   PistesHeader — en-tête de l'onglet Pistes (lot B2b-3a, mono).
   Résumé · mode Avant / Après / Diff · Tout déplier / replier · Filtrer · « Appliquer aux fichiers de
-  même structure ». Sous 340 px de large : boutons en icônes seules (l'infobulle reprend le libellé).
+  même structure » (icône seule, dans la même barre que Filtrer : une bande de moins avant la 1ʳᵉ piste).
+  Sous 340 px de large : boutons en icônes seules (l'infobulle reprend le libellé).
   Multi (`mono` = false) : résumé « N fichiers · … », select « Tous les fichiers / fichier X » à
   gauche de Filtrer, « même structure » désactivé (jamais masqué).
   Composant de présentation : aucun accès aux stores, tout arrive par les props.
@@ -146,20 +147,18 @@
         <ListFilter size={14} aria-hidden="true" />{#if !compact}Filtrer{/if}
         {#if activeCriteria > 0}<Badge tone="on" pill>{activeCriteria}</Badge>{/if}
       </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={disabled || !mono || !sameStructureAvailable}
+        title={mono ? (sameStructureTitle ?? "Appliquer ces corrections aux fichiers de même structure") : sameDisabledTitle}
+        aria-label="Appliquer aux fichiers de même structure"
+        onclick={applySame}
+      >
+        <CopyCheck size={14} aria-hidden="true" />
+      </Button>
     </div>
   </div>
-
-  <Button
-    size="sm"
-    variant="secondary"
-    class="self-start"
-    disabled={disabled || !mono || !sameStructureAvailable}
-    title={mono ? (sameStructureTitle ?? "Appliquer ces corrections aux fichiers de même structure") : sameDisabledTitle}
-    aria-label="Appliquer aux fichiers de même structure"
-    onclick={applySame}
-  >
-    <CopyCheck size={14} aria-hidden="true" />{#if !compact}Appliquer aux fichiers de même structure{/if}
-  </Button>
 </header>
 
 <style>

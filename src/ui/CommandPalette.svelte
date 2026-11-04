@@ -10,7 +10,7 @@
 
   « Aller à » (lot 3) : dès qu'une requête est saisie, les destinations (une SECTION = un `WindowId`, ou un réglage
   de cette section — voir paletteModel.ts) suivent les actions, avec leur fil d'Ariane sous le libellé. Les choisir
-  ouvre la fenêtre de la section et positionne l'ancre (windows.open) ; refusé si une autre fenêtre est ouverte.
+  ouvre la fenêtre de la section et positionne l'ancre (windows.open) ; remplace la fenêtre ouverte (garde consultée).
   Requête vide : actions seules, comme avant.
 -->
 <script lang="ts">
@@ -128,7 +128,7 @@
     }
     if (it.kind === "action") window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: it.action.id }));
     else if (it.kind === "toggle") flip(it.toggle);
-    else void windows.open({ ...it.entry.target }); // refus si une autre fenêtre est ouverte ; garde consultée par `open`
+    else void windows.open({ ...it.entry.target }); // remplace la fenêtre ouverte ; garde consultée par `open`
   }
 
   function scrollActive() {

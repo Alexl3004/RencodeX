@@ -4,8 +4,9 @@
 // Une fenêtre = une section (voir windowsModel.ts). Fine couche réactive sur le modèle pur : le store ne connaît
 // ni `navMemory` ni onglets internes (la vue Discord et la période des Statistiques sont gérées par leurs fenêtres).
 //
-// Une SECONDE fenêtre ne s'ouvre pas : `open` retourne `false` tant qu'une autre est ouverte (règle des lots
-// précédents : on ferme d'abord). Rouvrir la fenêtre déjà affichée reste permis (ancre, sous-onglet Discord).
+// Une SECONDE fenêtre REMPLACE la première : `open` consulte la garde de la fenêtre remplacée (confirmation si des
+// modifications seraient perdues) ; refus → `false`, rien ne change. Rouvrir la fenêtre déjà affichée reste permis
+// (ancre, sous-onglet Discord).
 //
 // Gardes (lot 5) : une fenêtre peut enregistrer une garde de fermeture (registerGuard). `requestClose` et
 // `open` (quand il remonte la fenêtre affichée) la consultent AVANT d'agir ; refus → rien ne change.
@@ -21,7 +22,7 @@
 import { requestPresetsEditor } from "./presetsEditor.svelte";
 import { tour } from "./tour.svelte";
 import {
-  INITIAL_WINDOWS_STATE, anyOpen, closeWindow, createGuardRegistry, discardsCurrent, isBlockedBy, isOpen,
+  INITIAL_WINDOWS_STATE, anyOpen, closeWindow, createGuardRegistry, discardsCurrent, isOpen,
   isOverlayWindow, isWindowId, openWindow, resolveAnchor, resolveSub,
   type CloseGuard, type WindowId, type WindowRequest, type WindowsState,
 } from "./windowsModel";
@@ -54,8 +55,8 @@ function createWindows() {
   }
 
   /**
-   * Ouvre `req.id`. Retourne `true` si la demande a été appliquée, `false` si elle a été refusée : id inconnu,
-   * UNE AUTRE FENÊTRE EST OUVERTE, ou garde de la fenêtre remontée qui refuse. Sans garde à consulter, tout est
+   * Ouvre `req.id` (en remplaçant la fenêtre ouverte, s'il y en a une). Retourne `true` si la demande a été appliquée,
+   * `false` si elle a été refusée : id inconnu, ou garde de la fenêtre remplacée / remontée qui refuse. Sans garde à consulter, tout est
    * appliqué de façon SYNCHRONE (aucun `await` avant) : l'état est à jour dès le retour de l'appel.
    * `help-tour` : ferme la fenêtre ouverte (garde consultée) puis démarre la visite depuis l'Accueil.
    */
@@ -66,7 +67,6 @@ function createWindows() {
       tour.start();
       return true;
     }
-    if (isBlockedBy(state, req.id)) return false;
     const cur = state.current;
     if (cur && guards.has(cur.id) && discardsCurrent(state, openWindow(state, req, shownSub))) {
       if (!(await guardAllows(cur.id))) return false;
@@ -77,6 +77,7 @@ function createWindows() {
 
   function apply(req: WindowRequest): void {
     const reopened = state.current?.id === req.id;
+    if (state.current && !reopened) { shownSub = undefined; pending = null; } // remplacement : rien ne subsiste de l'ancienne fenêtre
     const next = openWindow(state, req, shownSub);
     if (next !== state) state = next;
     // L'éditeur de préréglage est ouvert par sa fenêtre (montée ou non au moment de l'appel).

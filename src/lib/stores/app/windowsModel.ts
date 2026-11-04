@@ -4,9 +4,10 @@
 // UNE FENÊTRE = UNE SECTION (1/2). Chaque section a son propre `WindowId` (« encoding-audio »,
 // « settings-ffmpeg »…) : il n'y a plus de fenêtre « Encodage » qui contiendrait plusieurs sections.
 //
-// Une seule fenêtre est ouverte à la fois, et en ouvrir une SECONDE est REFUSÉE tant que la première n'est pas
-// fermée (l'Accueil reste affiché derrière, fenêtres non modales). Rouvrir la fenêtre déjà visible est permis :
-// ancre, sous-onglet Discord.
+// Une seule fenêtre est ouverte à la fois, et en ouvrir une SECONDE REMPLACE la première (comme les Paramètres de
+// Windows) : la garde de fermeture de la fenêtre remplacée est consultée avant (confirmation si des modifications
+// seraient perdues), refus → rien ne change. L'Accueil reste affiché derrière (fenêtres non modales).
+// Rouvrir la fenêtre déjà visible est permis : ancre, sous-onglet Discord.
 //
 // `seq` est une « époque de montage » : elle ne change que si le contenu doit être (re)monté — fenêtre
 // différente, ou sous-onglet Discord différent de celui déjà affiché. Rouvrir la même fenêtre ne remonte rien.
@@ -84,19 +85,20 @@ export function resolveAnchor(req: WindowRequest): string | undefined {
  * Ouvre `req.id`. Retourne le MÊME objet d'état quand rien ne change, et dans ces cas :
  *   - id inconnu ;
  *   - fenêtre-recouvrement (`help-tour` : la visite n'est pas une fenêtre, voir `isOverlayWindow`) ;
- *   - une AUTRE fenêtre est déjà ouverte → REFUS (il faut la fermer d'abord) ;
  *   - la même fenêtre est déjà affichée, sans nouvelle ancre ni nouveau sous-onglet.
+ * Une AUTRE fenêtre est déjà ouverte → elle est REMPLACÉE (contenu remonté : `seq` change). Le store consulte avant
+ * sa garde de fermeture (`discardsCurrent`).
  * `shownSub` = sous-vue actuellement affichée (par défaut : celui de la demande précédente) ; il sert
  * à décider d'un remontage.
  */
 export function openWindow(state: WindowsState, req: WindowRequest, shownSub?: string): WindowsState {
   if (!isWindowId(req.id) || isOverlayWindow(req.id)) return state;
   const cur = state.current;
-  if (cur && cur.id !== req.id) return state;
 
   const sub = resolveSub(req.id, req.sub);
   const anchor = resolveAnchor(req);
 
+  if (cur && cur.id !== req.id) return { current: { id: req.id, anchor, sub }, seq: state.seq + 1 };
   if (cur) {
     const remount = sub !== undefined && sub !== (shownSub ?? cur.sub);
     if (!remount && anchor === cur.anchor) return state;
@@ -105,17 +107,11 @@ export function openWindow(state: WindowsState, req: WindowRequest, shownSub?: s
   return { current: { id: req.id, anchor, sub }, seq: state.seq + 1 };
 }
 
-/** Une autre fenêtre que `id` est-elle ouverte ? (c'est ce qui motive le refus d'`openWindow`). */
-export function isBlockedBy(state: WindowsState, id: WindowId): WindowId | null {
-  const cur = state.current;
-  return cur && cur.id !== id ? cur.id : null;
-}
-
 /**
- * L'ouverture `next` fait-elle PERDRE le contenu actuellement affiché ? Seul cas restant depuis que les fenêtres
- * ne se remplacent plus : la même fenêtre est remontée (autre sous-onglet Discord). Dans ce cas, la garde de la
- * fenêtre courante doit être consultée avant d'appliquer `next`. Ouvrir sans rien changer (`next === state`) ou
- * naviguer à l'intérieur de la page déjà montée (ancre seule) ne perd rien.
+ * L'ouverture `next` fait-elle PERDRE le contenu actuellement affiché ? Oui quand une autre fenêtre la remplace, ou
+ * que la même fenêtre est remontée (autre sous-onglet Discord) : la garde de la fenêtre courante doit être
+ * consultée avant d'appliquer `next`. Ouvrir sans rien changer (`next === state`) ou naviguer à l'intérieur de la
+ * page déjà montée (ancre seule) ne perd rien.
  */
 export function discardsCurrent(state: WindowsState, next: WindowsState): boolean {
   const cur = state.current;

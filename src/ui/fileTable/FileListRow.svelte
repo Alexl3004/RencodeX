@@ -177,6 +177,10 @@
   let sub = $derived(sublineSplit(file, detectProfileKey(file)));
   let subText = $derived(sub.lead + (sub.rest ? SUBLINE_SEP + sub.rest : ""));
   let kindTitle = $derived(kindMarker ? `${kind.title} — ${kindMarker.label}` : kind.title);
+  // Source ≠ sortie : la liste montre le nom de SORTIE ; le nom source apparaît au survol, à la place de la ligne
+  // de méta (même hauteur : la liste est virtualisée), et dans l'infobulle du nom.
+  let sourceName = $derived(file.filename);
+  let renamedOut = $derived(!!sourceName && sourceName !== file.output_name + file.output_ext);
   let nameSegments = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode));
 
   // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
@@ -277,7 +281,7 @@
             oncancel={oncancelrename}
           />
         {:else}
-          <span class="truncate block file-name" title={file.output_name + file.output_ext}>
+          <span class="truncate block file-name" title={renamedOut ? `Sortie : ${file.output_name + file.output_ext}\nSource : ${sourceName}` : file.output_name + file.output_ext}>
             {#if inSelMode && isSelectable}
               <!-- Mode Sélection : case visible sur chaque ligne sélectionnable (cochée = sélectionnée ; vert = extraction seule). -->
               <span class={["sel-box", isEncodeSelected && "sel-box--on", !isEncodeSelected && isExtractSelected && "sel-box--extract"]} aria-hidden="true">
@@ -298,8 +302,9 @@
         {/if}
       </div>
       {#if !editing && subText}
-        <div class="frow-sub" title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
-          <span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}
+        <div class={["frow-sub", renamedOut && "frow-sub--src"]} title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
+          {#if renamedOut}<span class="sub-src" title="Nom du fichier source">← {sourceName}</span>{/if}
+          <span class="sub-meta"><span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}</span>
         </div>
       {/if}
     </div>
@@ -481,6 +486,14 @@
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  /* Source ≠ sortie : les deux textes se superposent dans la même cellule ; le survol (ou le focus clavier) montre la source. */
+  .frow-sub--src { display: grid; }
+  .frow-sub--src > span { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sub-src { opacity: 0; color: var(--color-text); }
+  .frow:hover .frow-sub--src .sub-src,
+  .frow:focus-visible .frow-sub--src .sub-src { opacity: 1; }
+  .frow:hover .frow-sub--src .sub-meta,
+  .frow:focus-visible .frow-sub--src .sub-meta { opacity: 0; }
   .name-verify { flex: 0 0 auto; display: inline-flex; }
   /* Point « modifié » : disque de 4 px (accent) dans une zone de survol de 12 px pour l'infobulle. */
   .name-dot {

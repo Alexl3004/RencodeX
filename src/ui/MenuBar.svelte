@@ -514,7 +514,7 @@
   function pick(id: WindowId, anchor?: string) {
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
     sub = null;
-    // `open` refuse si une AUTRE fenêtre est ouverte, et consulte la garde de la fenêtre remontée (ex. token Discord
+    // `open` remplace une AUTRE fenêtre ouverte, et consulte la garde de la fenêtre remplacée / remontée (ex. token Discord
     // non enregistré). `help-tour` ferme d'abord la fenêtre ouverte (garde consultée) puis lance la visite.
     void windows.open(anchor ? { id, anchor } : { id });
   }
