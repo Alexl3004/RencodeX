@@ -166,9 +166,9 @@
     padding: 5px 9px;
     border-radius: var(--radius-sm, 6px);
     border: 1px solid var(--color-border);
-    background: var(--color-panel);
+    background: var(--color-layer-3);
     color: var(--color-text);
-    box-shadow: 0 4px 14px rgb(0 0 0 / 0.28);
+    box-shadow: var(--sh-tooltip);
     font-size: var(--fs-xs);
     line-height: 1.4;
     white-space: pre-line;   /* respecte les \n des infobulles existantes */

@@ -1314,7 +1314,7 @@
   :global(.facet-popover) {
     display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
     padding: 12px; border-radius: var(--radius-md, var(--radius-sm)); border: 1px solid var(--color-border);
-    background: var(--color-panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); z-index: 60;
+    background: var(--color-layer-3); box-shadow: var(--sh-popover); z-index: 60;
   }
   .facet-title {
     margin: 0 0 6px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500;

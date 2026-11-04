@@ -187,10 +187,4 @@
   }
   .util-btn:active { transform: translateY(1px); }
   .util-btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
-
-  .util-btn--on {
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
-    color: var(--color-accent);
-  }
 </style>

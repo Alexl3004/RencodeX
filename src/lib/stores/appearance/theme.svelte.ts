@@ -24,13 +24,29 @@ export type ThemeCombo = {
 
 export const DARK_COMBOS: ThemeCombo[] = [
   { id: "default",  label: "Default",  bg: "#1f1f1f", accent: "#a8b4c4", dark: true },
-  { id: "classic",  label: "Classic",  bg: "#1d1d1d", accent: "#b5524d", dark: true },
   { id: "midnight", label: "Midnight", bg: "#0f1319", accent: "#5b87b5", dark: true },
   { id: "forest",   label: "Forest",   bg: "#141915", accent: "#5f9573", dark: true },
-  { id: "crimson",  label: "Crimson",  bg: "#1a1415", accent: "#b05a5a", dark: true },
-  { id: "violet",   label: "Violet",   bg: "#15131a", accent: "#8f78ad", dark: true },
-  { id: "slate",    label: "Slate",    bg: "#15191e", accent: "#6f8a9f", dark: true },
 ];
+
+/**
+ * Thèmes intégrés retirés (audit design D5) : Classic et Crimson passaient mal 4,5:1 en texte d'accent,
+ * Violet et Slate étaient trop proches de Default et Midnight. Une préférence (fond + accent) qui
+ * correspond exactement à l'un d'eux retombe sur Default ; toute autre couleur reste intacte.
+ */
+const RETIRED_COMBOS: ReadonlyArray<{ bg: string; accent: string }> = [
+  { bg: "#1d1d1d", accent: "#b5524d" }, // Classic
+  { bg: "#1a1415", accent: "#b05a5a" }, // Crimson
+  { bg: "#15131a", accent: "#8f78ad" }, // Violet
+  { bg: "#15191e", accent: "#6f8a9f" }, // Slate
+];
+
+/** Vrai si le couple (fond, accent) est celui d'un thème intégré retiré. */
+export function isRetiredCombo(bg: string | null | undefined, accent: string | null | undefined): boolean {
+  if (!bg || !accent) return false;
+  const b = bg.toLowerCase();
+  const a = accent.toLowerCase();
+  return RETIRED_COMBOS.some((c) => c.bg === b && c.accent === a);
+}
 
 /** Assombrit une couleur hex de `amount` (0-1). */
 export function darkenHex(hex: string, amount = 0.12): string {
@@ -105,11 +121,14 @@ function createTheme() {
   function applyBackground(color: string) {
     const root = document.documentElement.style;
     root.setProperty("--color-surface", color);
-    root.setProperty("--color-panel",   shiftHex(color, 0.03));
-    root.setProperty("--color-panel2",  shiftHex(color, 0.015));
+    // Quatre couches nommées (audit design D2). `--color-content`, `--color-panel` et `--color-panel2`
+    // sont des alias CSS de layer-0 / layer-2 / layer-1 (app.css) : on ne les pose plus ici.
+    root.setProperty("--color-layer-0", shiftHex(color, -0.025)); // contenu, plus sombre que le cadre (comme l'Explorateur)
+    root.setProperty("--color-layer-1", shiftHex(color, 0.012));  // barres, en-têtes
+    root.setProperty("--color-layer-2", shiftHex(color, 0.04));   // cartes, groupes de réglages
+    root.setProperty("--color-layer-3", shiftHex(color, 0.067));  // menus, popovers, modales
     root.setProperty("--color-border",  shiftHex(color, 0.08));
     root.setProperty("--color-border2", shiftHex(color, 0.11));
-    root.setProperty("--color-content", shiftHex(color, -0.025)); // zone de contenu, plus sombre que le cadre (comme l'Explorateur)
     root.setProperty("--color-field",   shiftHex(color, 0.07));    // champs plus clairs que le fond (Fluent)
     root.setProperty("--color-muted",   shiftHex(color, 0.14));
     root.setProperty("--color-text",     "#ebebeb");
@@ -153,12 +172,19 @@ function createTheme() {
     document.documentElement.classList.remove("light");
     try { localStorage.removeItem(THEME_STORAGE_KEY); } catch { /* ignoré */ }
 
-    const savedAccent = typeof localStorage !== "undefined" ? localStorage.getItem(ACCENT_STORAGE_KEY) : null;
+    let savedAccent = typeof localStorage !== "undefined" ? localStorage.getItem(ACCENT_STORAGE_KEY) : null;
+    let savedBg = typeof localStorage !== "undefined" ? localStorage.getItem(BG_STORAGE_KEY) : null;
+    // Thème intégré retiré : retour à Default (les couleurs choisies à la main ne sont pas touchées).
+    if (isRetiredCombo(savedBg, savedAccent)) {
+      savedAccent = null;
+      savedBg = null;
+      try { localStorage.removeItem(ACCENT_STORAGE_KEY); localStorage.removeItem(BG_STORAGE_KEY); } catch { /* ignoré */ }
+    }
+
     accent = savedAccent && isValidHex(savedAccent) && !LEGACY_DEFAULT_ACCENTS.includes(savedAccent.toLowerCase())
       ? savedAccent : DEFAULT_ACCENT;
     applyAccent(accent);
 
-    const savedBg = typeof localStorage !== "undefined" ? localStorage.getItem(BG_STORAGE_KEY) : null;
     backgroundColor = savedBg && isValidHex(savedBg) && !isLight(savedBg) && !LEGACY_DEFAULT_BGS.includes(savedBg.toLowerCase())
       ? savedBg : DEFAULT_BG;
     applyBackground(backgroundColor);

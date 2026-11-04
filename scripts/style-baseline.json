@@ -93,14 +93,9 @@
     "src/ui/verify/VerifySummary.svelte": 3
   },
   "box-shadow": {
-    "src/ui/FileTable.svelte": 1,
-    "src/ui/GlobalTooltip.svelte": 1,
     "src/ui/modals/OnboardingModal.svelte": 1,
-    "src/ui/PreflightPopover.svelte": 1,
     "src/ui/renaming/LangTagsTab.svelte": 1,
     "src/ui/renaming/TagOrderGroups.svelte": 1,
-    "src/ui/setting/ThemePicker.svelte": 1,
-    "src/ui/TasksPopover.svelte": 1,
     "src/ui/TourOverlay.svelte": 2
   }
 }

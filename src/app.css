@@ -10,9 +10,16 @@
    theme.svelte.ts, puisqu'ils référencent var(--color-…). */
 @theme static {
   --color-surface: #1f1f1f;
-  --color-content: #191919;
-  --color-panel: #272727;
-  --color-panel2: #232323;
+  /* Quatre couches nommées (audit design D2). Valeurs de départ : theme.svelte.ts les recalcule depuis le fond choisi.
+       layer-0 contenu (liste, inspecteur) · layer-1 barres, en-têtes · layer-2 cartes, groupes · layer-3 menus, popovers, modales */
+  --color-layer-0: #191919;
+  --color-layer-1: #222222;
+  --color-layer-2: #292929;
+  --color-layer-3: #303030;
+  /* Anciens noms : alias le temps de la migration (ne plus les ajouter dans du code neuf). */
+  --color-content: var(--color-layer-0);
+  --color-panel2: var(--color-layer-1);
+  --color-panel: var(--color-layer-2);
   --color-field: #2d2d2d;
   --color-border: #333333;
   --color-border2: #3d3d3d;
@@ -51,9 +58,12 @@
   --shadow-focus: var(--sh-focus);
   --shadow-mark: var(--sh-mark);
   --shadow-modal: var(--sh-modal);
+  --shadow-popover: var(--sh-popover);
+  --shadow-tooltip: var(--sh-tooltip);
 
   /* Polices système : rendu natif sur Windows, aucune ressource externe */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;  /* titres de fenêtre, rares */
   --font-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Liberation Mono";
 
   /* Échelle de texte (noms sémantiques : ne remplacent PAS text-xs/sm/base de Tailwind) */
@@ -62,23 +72,35 @@
   --text-body: var(--fs-sm);   /* text-body : texte courant, boutons, champs */
   --text-lead: var(--fs-md);   /* text-lead : sous-titres, texte mis en avant */
   --text-title: var(--fs-lg);  /* text-title: titres de section */
+
+  /* Échelle cible (audit design §3.2) : mêmes valeurs, noms par rôle. Poids : 400 courant, 600 titres seulement. */
+  --text-caption: var(--fs-caption);    /* text-caption  : méta, en-têtes de colonnes (regular) */
+  --text-body-lg: var(--fs-body-lg);    /* text-body-lg  : texte de dialogue */
+  --text-subtitle: var(--fs-subtitle);  /* text-subtitle : titres de groupes et de modales (semibold) */
+  --text-display: var(--fs-display);    /* text-display  : titre de fenêtre, en font-display */
 }
 
 /* ── Tokens non exposés comme utilitaires ─────────────────────────── */
 :root {
   --r-ctl: 4px;
   --r-card: 8px;
-  --sh-menu: 0 0 0 1px rgba(0,0,0,.35), 0 6px 20px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  /* Ombres : une seule recette (contact + diffuse + liseré clair), exprimée avec deux couleurs de base
+     pour qu'un futur thème n'ait qu'à les changer. Ombre uniquement sur les surfaces flottantes (menus, popovers, modales). */
+  --shadow-color: rgb(0 0 0);
+  --highlight: rgb(255 255 255);
+  --sh-menu: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 6px 20px color-mix(in srgb, var(--shadow-color) 45%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
+  --sh-popover: 0 8px 24px color-mix(in srgb, var(--shadow-color) 30%, transparent);   /* popovers de filtres, tâches, préflight */
+  --sh-tooltip: 0 4px 14px color-mix(in srgb, var(--shadow-color) 28%, transparent);
   /* Menus (barre de menus, contextuels, sous-menus) : contact + diffuse. `--sh-menu` reste pour les autres popovers. */
-  --sh-menu-elev: 0 0 0 1px rgba(0,0,0,.35), 0 2px 4px rgba(0,0,0,.30), 0 8px 24px rgba(0,0,0,.50), inset 0 1px 0 rgba(255,255,255,.06);
-  /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-panel). */
-  --menu-item-hover: color-mix(in srgb, var(--color-text) 8%, var(--color-panel));
-  --sh-modal: 0 0 0 1px rgba(0,0,0,.4), 0 4px 8px rgba(0,0,0,.3), 0 24px 64px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);
+  --sh-menu-elev: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 2px 4px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 8px 24px color-mix(in srgb, var(--shadow-color) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
+  /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-layer-3). */
+  --menu-item-hover: color-mix(in srgb, var(--color-text) 8%, var(--color-layer-3));
+  --sh-modal: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 40%, transparent), 0 4px 8px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 24px 64px color-mix(in srgb, var(--shadow-color) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 7%, transparent);
   --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus : liseré bas 2 px (champs, boutons) */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
   --ease: cubic-bezier(.2, 0, 0, 1);
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
-  --scrim: color-mix(in srgb, black 45%, transparent);  /* voile derrière les fenêtres flottantes */
+  --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
 
   /* ── Grammaire commune tableau ↔ inspecteur ──
      Une seule recette pour tout ce qui « tient » une liste : bandeau de tête, filets, survol, sélection.
@@ -102,6 +124,12 @@
   --fs-sm: 13px;   /* texte courant, boutons, champs */
   --fs-md: 14px;   /* sous-titres, texte mis en avant */
   --fs-lg: 16px;   /* titres de section */
+  /* Noms par rôle (audit design §3.2) : alias de l'échelle ci-dessus, sauf --fs-display (nouveau niveau). */
+  --fs-caption: var(--fs-xs);     /* 12 */
+  --fs-body: var(--fs-sm);        /* 13 */
+  --fs-body-lg: var(--fs-md);     /* 14 */
+  --fs-subtitle: var(--fs-lg);    /* 16, semibold */
+  --fs-display: 20px;             /* 20, Segoe UI Variable Display */
 
   /* ── Espacements ── */
   --sp-1: 2px;

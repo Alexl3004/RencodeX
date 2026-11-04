@@ -462,7 +462,7 @@
     position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 168px;
     display: flex; flex-direction: column; padding: 4px;
     background: var(--color-panel); border: 1px solid var(--color-border2);
-    border-radius: var(--radius-sm); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius-sm); box-shadow: var(--sh-popover);
   }
   .menu-item {
     display: flex; align-items: center; gap: 8px; padding: 6px 8px; text-align: left;

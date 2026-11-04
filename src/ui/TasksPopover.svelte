@@ -68,7 +68,7 @@
   :global(.tasks-popover) {
     display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: 90vw; padding: 10px 12px;
     border-radius: var(--r-card); border: 1px solid var(--color-border);
-    background: var(--color-panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); z-index: 60;
+    background: var(--color-layer-3); box-shadow: var(--sh-popover); z-index: 60;
     font-family: var(--font-ui), sans-serif;
   }
   :global(.tasks-popover .tasks-title) { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext2); }

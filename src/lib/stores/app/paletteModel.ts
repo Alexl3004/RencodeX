@@ -157,11 +157,86 @@ function indexed(): Indexed[] {
 
 /**
  * Destinations correspondant à `query` (au plus `limit`). Requête vide → aucune destination : la palette
- * garde son comportement d'avant (liste des actions seule).
+ * garde son comportement d'avant (liste des actions seule). Quand la recherche par mots ne remplit pas la
+ * liste, on complète par une correspondance approchée sur le libellé (« dtc » → Détection).
  */
 export function searchNav(query: string, limit = 8): NavEntry[] {
   if (limit <= 0) return [];
-  return searchEntries(query, indexed(), limit).map((i) => i.entry);
+  const exact = searchEntries(query, indexed(), limit).map((i) => i.entry);
+  if (exact.length >= limit || !query.trim()) return exact;
+  const seen = new Set(exact);
+  const fuzzy = fuzzyRank(query, buildNavCache(), (e) => e.label).filter((e) => !seen.has(e));
+  return [...exact, ...fuzzy].slice(0, limit);
+}
+
+function buildNavCache(): NavEntry[] {
+  return indexed().map((i) => i.entry);
+}
+
+// ─── Correspondance approchée ────────────────────────────────────────────────
+
+const fold = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * Score d'une correspondance « sous-séquence » : les lettres de `query` apparaissent dans `text` dans l'ordre
+ * (accents et casse ignorés). Bonus pour un début de mot et pour des lettres consécutives, malus pour les trous.
+ * `null` = aucune correspondance. Les espaces de la requête sont ignorés.
+ */
+export function fuzzyScore(query: string, text: string): number | null {
+  const q = fold(query).replace(/\s+/g, "");
+  if (!q) return null;
+  const t = fold(text);
+  let score = 0;
+  let ti = 0;
+  let prev = -2;
+  for (const ch of q) {
+    const at = t.indexOf(ch, ti);
+    if (at === -1) return null;
+    const wordStart = at === 0 || /[\s:/›\-_(]/.test(t[at - 1]);
+    score += 1;
+    if (wordStart) score += 3;
+    if (at === prev + 1) score += 2;
+    score -= Math.min(at - ti, 3) * 0.25;
+    prev = at;
+    ti = at + 1;
+  }
+  return score - t.length * 0.01; // à score égal, le libellé le plus court d'abord
+}
+
+/** Éléments qui correspondent à `query` (sous-séquence), du meilleur au moins bon ; ordre d'origine à égalité. */
+export function fuzzyRank<T>(query: string, items: readonly T[], textOf: (item: T) => string): T[] {
+  const scored: { item: T; score: number; i: number }[] = [];
+  items.forEach((item, i) => {
+    const score = fuzzyScore(query, textOf(item));
+    if (score !== null) scored.push({ item, score, i });
+  });
+  return scored.sort((a, b) => b.score - a.score || a.i - b.i).map((x) => x.item);
+}
+
+// ─── Préfixes de requête et récents ──────────────────────────────────────────
+
+export type PaletteMode = "all" | "actions" | "nav";
+
+/** `>` = actions seules, `@` = destinations seules (comme VS Code) ; sans préfixe : les deux. */
+export function parsePaletteQuery(raw: string): { mode: PaletteMode; text: string } {
+  const t = raw.trimStart();
+  if (t.startsWith(">")) return { mode: "actions", text: t.slice(1).trim() };
+  if (t.startsWith("@")) return { mode: "nav", text: t.slice(1).trim() };
+  return { mode: "all", text: raw.trim() };
+}
+
+/** Nombre d'actions récentes mémorisées. */
+export const PALETTE_RECENTS_MAX = 5;
+
+/** Ajoute `id` en tête des récents (sans doublon), au plus `max`. Ne modifie pas `recents`. */
+export function pushRecent(recents: readonly string[], id: string, max = PALETTE_RECENTS_MAX): string[] {
+  return [id, ...recents.filter((r) => r !== id)].slice(0, max);
+}
+
+/** Lecture tolérante d'une valeur enregistrée : tableau de chaînes, sinon vide. */
+export function sanitizeRecents(raw: unknown, max = PALETTE_RECENTS_MAX): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((x): x is string => typeof x === "string" && x.length > 0))].slice(0, max);
 }
 
 // ─── Fusion actions + destinations ───────────────────────────────────────────

@@ -15,7 +15,10 @@
   import { Search } from "@lucide/svelte";
   import { shortcutsStore, bindingLabel, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
-  import { mergePaletteItems, searchNav, type PaletteItem } from "#lib/stores/app/paletteModel";
+  import {
+    mergePaletteItems, searchNav, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents,
+    type PaletteItem,
+  } from "#lib/stores/app/paletteModel";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -36,21 +39,45 @@
       })),
   );
 
+  const RECENTS_KEY = "paletteRecents";
+  function loadRecents(): string[] {
+    try { return sanitizeRecents(JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]")); } catch { return []; }
+  }
+  function saveRecents(list: string[]) {
+    try { localStorage.setItem(RECENTS_KEY, JSON.stringify(list)); } catch { /* stockage indisponible : ignoré */ }
+  }
+  let recents = $state<string[]>(loadRecents());
+
   let query = $state("");
   let active = $state(0);
   let inputEl: HTMLInputElement | undefined = $state();
   let listEl: HTMLUListElement | undefined = $state();
 
+  /** Requête sans préfixe : `>` = actions seules, `@` = destinations seules. */
+  const parsed = $derived(parsePaletteQuery(query));
+  /** Les récents ne s'affichent qu'en tête de liste, requête vide et sans préfixe. */
+  const showRecents = $derived(parsed.mode === "all" && parsed.text === "");
+
   const actions = $derived.by<Cmd[]>(() => {
-    const tokens = norm(query).split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) return all;
-    return all
+    if (parsed.mode === "nav") return [];
+    const tokens = norm(parsed.text).split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) {
+      if (!showRecents) return all;
+      const rank = (c: Cmd) => { const r = recents.indexOf(c.id); return r === -1 ? recents.length : r; };
+      return [...all].sort((a, b) => rank(a) - rank(b)); // tri stable : le reste garde l'ordre du store
+    }
+    const exact = all
       .filter((c) => tokens.every((t) => c.hay.includes(t)))
       .sort((a, b) => a.hay.indexOf(tokens[0]) - b.hay.indexOf(tokens[0]));
+    // Complément approché sur le libellé (« lanc » ou « vdl » retrouvent « Vider la liste »).
+    const seen = new Set(exact);
+    return [...exact, ...fuzzyRank(parsed.text, all, (c) => c.label).filter((c) => !seen.has(c))];
   });
 
-  /** Actions d'abord, puis destinations « Aller à » (aucune si la requête est vide). */
-  const results = $derived<PaletteItem<Cmd>[]>(mergePaletteItems(actions, searchNav(query)));
+  /** Actions d'abord, puis destinations « Aller à » (aucune si la requête est vide ou préfixée par `>`). */
+  const results = $derived<PaletteItem<Cmd>[]>(
+    mergePaletteItems(actions, parsed.mode === "actions" ? [] : searchNav(parsed.text)),
+  );
 
   const rowId = (it: PaletteItem<Cmd>, i: number) => (it.kind === "action" ? `cp-${it.action.id}` : `cp-nav-${i}`);
 
@@ -60,6 +87,10 @@
     if (!it) return;
     onclose();
     await tick();
+    if (it.kind === "action") {
+      recents = pushRecent(recents, it.action.id);
+      saveRecents(recents);
+    }
     if (it.kind === "action") window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: it.action.id }));
     else void windows.open({ ...it.entry.target }); // refus si une autre fenêtre est ouverte ; garde consultée par `open`
   }
@@ -77,7 +108,10 @@
 
   onMount(() => inputEl?.focus());
   /** Groupe affiché en en-tête de section (changement de groupe entre deux résultats consécutifs). */
-  const groupOf = (it: (typeof results)[number]): string => (it.kind === "action" ? it.action.group : "Aller à");
+  const groupOf = (it: (typeof results)[number]): string => {
+    if (it.kind !== "action") return "Aller à";
+    return showRecents && recents.includes(it.action.id) ? "Récents" : it.action.group;
+  };
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -95,7 +129,7 @@
         aria-expanded="true"
         aria-controls="cp-list"
         aria-activedescendant={results[active] ? rowId(results[active], active) : undefined}
-        placeholder="Taper une commande ou une destination…"
+        placeholder="Taper une commande ou une destination…  (> actions, @ destinations)"
         autocomplete="off"
         spellcheck="false"
       />
@@ -153,7 +187,7 @@
     width: min(560px, 92vw);
     max-height: 62vh;
     display: flex; flex-direction: column;
-    background: var(--color-panel);
+    background: var(--color-layer-3);
     border: 1px solid var(--color-border2);
     border-radius: var(--r-card);
     box-shadow: var(--sh-modal);
