@@ -123,23 +123,23 @@
       </div>
 
       <div class="tiles">
-        <div class="tile tile--ok" style="--i:0"><span class="tile-k">OK</span><span class="tile-v"><Num value={view.okCount} countUp /></span></div>
-        <div class="tile tile--warning" class:tile--zero={view.warningCount === 0} style="--i:1">
+        <div class="tile tile--ok" style:--i="0"><span class="tile-k">OK</span><span class="tile-v"><Num value={view.okCount} countUp /></span></div>
+        <div class="tile tile--warning" class:tile--zero={view.warningCount === 0} style:--i="1">
           <span class="tile-k">Avertissements</span><span class="tile-v"><Num value={view.warningCount} countUp /></span>
         </div>
-        <div class="tile tile--failed" class:tile--zero={view.errorCount === 0} style="--i:2">
+        <div class="tile tile--failed" class:tile--zero={view.errorCount === 0} style:--i="2">
           <span class="tile-k">{plural(view.errorCount, "Erreur")}</span><span class="tile-v"><Num value={view.errorCount} countUp /></span>
         </div>
-        <div class="tile" style="--i:3">
+        <div class="tile" style:--i="3">
           <span class="tile-k">Économisé</span>
           <span class="tile-v" class:tile-v--neg={view.savedMb < 0}>{view.savedMb < 0 ? "+" : ""}{formatSize(Math.abs(view.savedMb))}</span>
           <span class="tile-s">{#if view.gainPct === null}—{:else}{view.gainPct >= 0 ? "−" : "+"}<Num value={Math.abs(view.gainPct)} decimals={1} suffix=" %" countUp />{/if}</span>
         </div>
-        <div class="tile" style="--i:4">
+        <div class="tile" style:--i="4">
           <span class="tile-k">Durée totale</span><span class="tile-v">{formatTime(view.totalSecs)}</span>
         </div>
         {#if view.skippedCount + view.cancelledCount > 0}
-          <div class="tile" style="--i:5">
+          <div class="tile" style:--i="5">
             <span class="tile-k">Non encodés</span><span class="tile-v"><Num value={view.skippedCount + view.cancelledCount} countUp /></span>
             <span class="tile-s">
               {[view.skippedCount > 0 ? `${view.skippedCount} ${plural(view.skippedCount, "ignoré")}` : "", view.cancelledCount > 0 ? `${view.cancelledCount} ${plural(view.cancelledCount, "annulé")}` : ""].filter(Boolean).join(" · ")}

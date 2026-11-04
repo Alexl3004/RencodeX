@@ -278,10 +278,11 @@
           />
         {:else}
           <span class="truncate block file-name" title={file.output_name + file.output_ext}>
-            {#if inSelMode && isEncodeSelected}
-              <span class="sel-dot encode-dot" aria-hidden="true"></span>
-            {:else if inSelMode && isExtractSelected}
-              <span class="sel-dot extract-dot" aria-hidden="true"></span>
+            {#if inSelMode && isSelectable}
+              <!-- Mode Sélection : case visible sur chaque ligne sélectionnable (cochée = sélectionnée ; vert = extraction seule). -->
+              <span class={["sel-box", isEncodeSelected && "sel-box--on", !isEncodeSelected && isExtractSelected && "sel-box--extract"]} aria-hidden="true">
+                {#if isSelected}<Check class="sel-box-ico" />{/if}
+              </span>
             {/if}
             {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}{file.output_ext}
           </span>
@@ -482,9 +483,18 @@
     border-radius: 50%; background: var(--color-accent); background-clip: content-box; cursor: help;
   }
   /* Point coloré indiquant le type de sélection */
-  .sel-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: middle; flex-shrink: 0; }
-  .encode-dot { background: var(--color-accent); }
-  .extract-dot { background: var(--color-success); }
+  .sel-box {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 14px; height: 14px; margin-right: var(--sp-3); vertical-align: middle; box-sizing: border-box;
+    border: 1px solid var(--color-control-stroke); border-radius: 3px; color: var(--color-on-accent);
+  }
+  .sel-box :global(.sel-box-ico) { width: 10px; height: 10px; }
+  .sel-box--on { background: var(--color-accent); border-color: var(--color-accent); }
+  .sel-box--extract { background: var(--color-success); border-color: var(--color-success); }
+  @media (forced-colors: active) {
+    .sel-box { border-color: ButtonText; }
+    .sel-box--on, .sel-box--extract { background: Highlight; border-color: Highlight; color: HighlightText; }
+  }
   /* Marqueur de source du type (✓ base · ✎ corrigé · ? non vérifié) : icônes Lucide (« ? » = texte), sans police système. */
   .kind-marker { display: inline-flex; align-items: center; vertical-align: -1px; margin-left: 0.3em; }
   .kind-marker :global(.kind-ico) { width: 10px; height: 10px; flex: none; }
