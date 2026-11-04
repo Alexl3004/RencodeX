@@ -362,7 +362,7 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     border: 1px solid var(--color-border2);
     border-radius: var(--r-card);
     box-shadow: var(--sh-menu);
@@ -381,7 +381,7 @@
     border: none;
     border-radius: var(--r-ctl);
   }
-  .details-item:hover { background: var(--color-panel2); }
+  .details-item:hover { background: var(--color-layer-1); }
   .details-check {
     flex: none;
     display: inline-flex;

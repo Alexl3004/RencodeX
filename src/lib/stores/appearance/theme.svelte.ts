@@ -1,4 +1,5 @@
 // Svelte 5 runes-based theme store
+import { onAccentFor } from "./colorContrast";
 
 // Palette « Explorateur Windows 11 » : gris neutres + UN accent gris-bleu discret (action principale, sélection, progression).
 const DEFAULT_ACCENT = "#a8b4c4";
@@ -24,9 +25,27 @@ export type ThemeCombo = {
 
 export const DARK_COMBOS: ThemeCombo[] = [
   { id: "default",  label: "Default",  bg: "#1f1f1f", accent: "#a8b4c4", dark: true },
-  { id: "midnight", label: "Midnight", bg: "#0f1319", accent: "#5b87b5", dark: true },
-  { id: "forest",   label: "Forest",   bg: "#141915", accent: "#5f9573", dark: true },
+  { id: "midnight", label: "Midnight", bg: "#0f1319", accent: "#668fba", dark: true },
+  { id: "forest",   label: "Forest",   bg: "#141915", accent: "#6a9c7d", dark: true },
 ];
+
+/**
+ * Accents éclaircis (audit design §3.7) : sur les menus et modales (layer-3), `#5b87b5` donnait 4,14:1 et `#5f9573` 4,20:1
+ * en texte. Les nouvelles valeurs passent 4,5:1 sur toutes les couches. Un fond + accent enregistrés avec l'ancien
+ * accent d'un thème intégré prennent le nouveau ; toute autre couleur reste intacte.
+ */
+const RENAMED_ACCENTS: ReadonlyArray<{ bg: string; from: string; to: string }> = [
+  { bg: "#0f1319", from: "#5b87b5", to: "#668fba" }, // Midnight
+  { bg: "#141915", from: "#5f9573", to: "#6a9c7d" }, // Forest
+];
+
+/** Accent à utiliser pour un couple (fond, accent) enregistré : le nouvel accent si c'est un ancien thème intégré. */
+export function migrateBuiltinAccent(bg: string | null | undefined, accent: string | null | undefined): string | null {
+  if (!bg || !accent) return accent ?? null;
+  const b = bg.toLowerCase();
+  const a = accent.toLowerCase();
+  return RENAMED_ACCENTS.find((r) => r.bg === b && r.from === a)?.to ?? accent;
+}
 
 /**
  * Thèmes intégrés retirés (audit design D5) : Classic et Crimson passaient mal 4,5:1 en texte d'accent,
@@ -114,8 +133,8 @@ function createTheme() {
     const root = document.documentElement.style;
     root.setProperty("--color-accent", color);
     root.setProperty("--color-accent2", darkenHex(color));
-    // Texte lisible sur l'accent : sombre si l'accent est clair, blanc sinon.
-    root.setProperty("--color-on-accent", isLight(color) ? "#1a1a1a" : "#ffffff");
+    // Texte lisible sur l'accent : le meilleur contraste des deux (sombre ou blanc), pas un seuil de luminosité.
+    root.setProperty("--color-on-accent", onAccentFor(color));
   }
 
   function applyBackground(color: string) {
@@ -133,7 +152,7 @@ function createTheme() {
     root.setProperty("--color-muted",   shiftHex(color, 0.14));
     root.setProperty("--color-text",     "#ebebeb");
     root.setProperty("--color-subtext",  "#a6a6a6");
-    root.setProperty("--color-subtext2", "#8c8c8c");
+    root.setProperty("--color-subtext2", "#909090");
   }
 
   function setAccent(color: string) {
@@ -181,6 +200,7 @@ function createTheme() {
       try { localStorage.removeItem(ACCENT_STORAGE_KEY); localStorage.removeItem(BG_STORAGE_KEY); } catch { /* ignoré */ }
     }
 
+    savedAccent = migrateBuiltinAccent(savedBg, savedAccent);
     accent = savedAccent && isValidHex(savedAccent) && !LEGACY_DEFAULT_ACCENTS.includes(savedAccent.toLowerCase())
       ? savedAccent : DEFAULT_ACCENT;
     applyAccent(accent);

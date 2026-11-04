@@ -366,7 +366,7 @@
     height: 26px;
     color: var(--color-subtext);
     font-weight: 500;
-    background: var(--color-content);  /* sous-niveau : le bandeau plein est réservé aux onglets, pour ne pas empiler deux aplats */
+    background: var(--color-layer-0);  /* sous-niveau : le bandeau plein est réservé aux onglets, pour ne pas empiler deux aplats */
     box-shadow: var(--sh-head);
     position: sticky;
     top: 0;

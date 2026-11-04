@@ -5,7 +5,7 @@
 
   Structure : en-tête fixe (InspectorHeader : nom + « type · taille · durée », ou « N fichiers sélectionnés » + totaux,
   ou invite fantôme) · liste d'onglets · panneau (tabpanel, seul à défiler : indépendant de la liste de fichiers).
-  Onglets, ordre figé : Infos, Détection, Nommage (id « apercu »), Vérification, Pistes, Chapitre, Commande, Configuration.
+  Onglets, ordre figé : Infos, Détection, Nom de sortie (id « apercu »), Vérification, Pistes, Chapitre, Commande, Configuration.
   Affichage : Chapitre, Commande et Configuration sont regroupés sous l'entrée « Avancé » (sélecteur compact sous la barre) ;
   les ids d'onglet, le store et les raccourcis restent ceux des 8 onglets (voir `inspectorNav`).
   Affichage selon le statut des fichiers ciblés (visibleInspectorTabs) : Vérification seulement si un fichier est terminé,
@@ -13,7 +13,7 @@
   le panneau affiche Pistes sans écraser la mémoire du store : l'onglet revient avec un fichier terminé.
   Sans cible : tous les onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
   vraie structure, valeurs « — », contrôles désactivés) dans un conteneur `inert` + `aria-hidden`.
-  Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Vérification, Commande, Nommage (B1), Chapitre et Configuration
+  Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Vérification, Commande, Nom de sortie (B1), Chapitre et Configuration
   (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
@@ -200,7 +200,7 @@
   .adv-bar {
     flex-shrink: 0;
     padding: var(--sp-3) var(--sp-5);
-    background: var(--color-content);
+    background: var(--color-layer-0);
     border-bottom: 1px solid var(--color-border);
   }
   /* Bascule d'onglet : état, pas saisie. 120 ms, ease Windows 11, déplacement de 3 px (« Réduit » : fondu seul). */

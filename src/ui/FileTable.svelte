@@ -956,7 +956,7 @@
           class="tabular-nums text-meta px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
           style={filterStatus === "all"
             ? "background: var(--color-accent); color: var(--color-on-accent);"
-            : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
+            : "background: var(--color-layer-2); border: 1px solid var(--color-border); color: var(--color-subtext);"}
           aria-pressed={filterStatus === "all"}
           title="Afficher tous les fichiers"
         >
@@ -973,7 +973,7 @@
             class="tabular-nums text-meta px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
             style={filterStatus === btn.key
               ? "background: var(--color-accent); color: var(--color-on-accent);"
-              : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
+              : "background: var(--color-layer-2); border: 1px solid var(--color-border); color: var(--color-subtext);"}
             aria-pressed={filterStatus === btn.key}
           >
             {btn.label}
@@ -1253,7 +1253,7 @@
   /* ── Barre au-dessus de la liste ── */
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 8px;
-    padding: 8px 12px;
+    padding: 4px 12px 3px;  /* 4 + 3 + filet 1 = 8 px autour du champ (--ctl-h-md) = --bar-h (40 px) */
     min-height: var(--bar-h);  /* même hauteur que l'en-tête du fichier actif (inspecteur) : les filets se prolongent de part et d'autre de la poignée */
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
@@ -1264,11 +1264,11 @@
   .clear-all-btn {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     width: 28px; height: 28px; padding: 0;
-    color: var(--color-subtext); background: var(--color-field, var(--color-panel));
+    color: var(--color-subtext); background: var(--color-field, var(--color-layer-2));
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
-  .clear-all-btn:hover { background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel)); border-color: var(--color-danger); color: var(--color-danger); }
+  .clear-all-btn:hover { background: color-mix(in srgb, var(--color-danger) 12%, var(--color-layer-2)); border-color: var(--color-danger); color: var(--color-danger); }
 
   /* Recherche. */
   .search-field { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 130px; }
@@ -1290,14 +1290,14 @@
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-panel); color: var(--color-subtext);
+    background: var(--color-layer-2); color: var(--color-subtext);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   :global(.facet-btn:hover), :global(.facet-btn[data-state="open"]) { border-color: var(--color-accent); color: var(--color-text); }
   :global(.facet-btn--active) {
     border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
     color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
   }
   .facet-badge {
     min-width: 14px; height: 14px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
@@ -1308,9 +1308,9 @@
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     border-radius: var(--r-ctl);
     border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel)); color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-layer-2)); color: var(--color-accent);
   }
-  .facet-chip:hover { background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel)); }
+  .facet-chip:hover { background: color-mix(in srgb, var(--color-accent) 18%, var(--color-layer-2)); }
   :global(.facet-popover) {
     display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
     padding: 12px; border-radius: var(--radius-md, var(--radius-sm)); border: 1px solid var(--color-border);
@@ -1370,14 +1370,14 @@
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap;
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-panel); color: var(--color-subtext);
+    background: var(--color-layer-2); color: var(--color-subtext);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   .sel-main:hover, .sel-tool:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-text); }
   .sel-group--on .sel-main {
     border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
     color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
   }
   .sel-hidden { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
   .sel-tool:disabled { opacity: 0.4; cursor: not-allowed; }

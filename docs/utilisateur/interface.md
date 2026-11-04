@@ -26,7 +26,7 @@ Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et «
 | ------ | ------ | ------- |
 | Infos | `I` | Détails de la source : pistes, HDR / Dolby Vision, conteneur ; rapport de fin quand le fichier est terminé |
 | Détection | — | Type d'œuvre reconnu, source et confiance, fiche TMDB, identification par ID ou lien TMDB. Visible seulement pour un fichier analysé ([détails](detection.md)) |
-| Nommage (ex-Aperçu) | `A` | Nom de sortie, titre / ID TMDB, taille estimée |
+| Nom de sortie (ex-Aperçu, ex-Nommage) | `A` | Nom de sortie, titre / ID TMDB, taille estimée |
 | Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports » |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |
 | Avancé › Chapitre | `C` | Éditeur de chapitres, import / export texte (`Maj+I` / `Maj+E`) |
@@ -42,7 +42,7 @@ L'inspecteur mesure **540 px par défaut**. Le séparateur permet de le régler 
 | Largeur de l'inspecteur | Pistes | Autres onglets |
 | ----------------------- | ------ | -------------- |
 | 420 – 520 px | Tableau compact : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé | Une colonne |
-| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Infos : 2 colonnes ; Nommage (lot, tailles), Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
+| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Infos : 2 colonnes ; Nom de sortie (lot, tailles), Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
 | au-delà de 680 px | + colonne **Détails** après le nom (fréquence d'échantillonnage / profil audio, profondeur de bits / profil vidéo) | Détection et Configuration : sections côte à côte |
 
 Les valeurs des colonnes supplémentaires sont celles de la **source** (elles ne changent pas avec vos corrections) ; « — » indique une information absente. Aucun onglet ne défile horizontalement : un texte trop long est coupé par « … » et son contenu complet s'affiche dans l'infobulle (survol).
@@ -69,7 +69,7 @@ Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` 
 | Police de l'interface / police monospace                          | nom libre (nettoyé), vide = police par défaut (Segoe UI Variable / Cascadia Mono) | par défaut                |
 | Couleurs d'état (succès, danger, avertissement)                   | couleur libre                                                                     | `#6fb383` · `#e57368` · `#c4a25f` |
 
-**Thèmes** : l'application est **sombre uniquement** (le thème natif est forcé sombre pour que Mica le reste même si Windows est en mode clair). 3 palettes : Default, Midnight, Forest (Classic, Crimson, Violet et Slate ont été retirés : une préférence enregistrée sur l'un d'eux retombe sur Default). **Couleur d'accent de Windows** (option, désactivée par défaut) : case « Utiliser la couleur d'accent de Windows » dans Paramètres › Apparence › Thème ; l'accent du système remplace la couleur primaire du thème (qui reste enregistrée et revient en décochant), relu au retour sur la fenêtre ; sans effet hors Windows. On peut créer des thèmes personnalisés (fond + accent), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème ; les thèmes clairs importés ou hérités d'anciennes versions sont ignorés.
+**Thèmes** : l'application est **sombre uniquement** (le thème natif est forcé sombre pour que Mica le reste même si Windows est en mode clair). 3 palettes : Default, Midnight, Forest (Classic, Crimson, Violet et Slate ont été retirés : une préférence enregistrée sur l'un d'eux retombe sur Default). Les accents de Midnight et de Forest ont été légèrement éclaircis pour que le texte d'accent reste lisible (≥ 4,5:1) sur les menus et les fenêtres ; une préférence enregistrée avec l'ancien accent d'un de ces deux thèmes prend le nouveau. Le texte du bouton principal est choisi (sombre ou blanc) selon le meilleur contraste avec l'accent. **Couleur d'accent de Windows** (option, désactivée par défaut) : case « Utiliser la couleur d'accent de Windows » dans Paramètres › Apparence › Thème ; l'accent du système remplace la couleur primaire du thème (qui reste enregistrée et revient en décochant), relu au retour sur la fenêtre ; sans effet hors Windows. On peut créer des thèmes personnalisés (fond + accent), modifier un thème intégré sans perdre l'original (surcharge), masquer un thème intégré, et importer / exporter un thème ; les thèmes clairs importés ou hérités d'anciennes versions sont ignorés.
 
 ## Animations
 
@@ -118,7 +118,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Ctrl+Maj+T` / `Ctrl+Maj+U` / `Ctrl+Maj+V` | Attribution automatique / règles audio / vérification des encodages |
 | Navigation                  | `Ctrl+Maj+E` / `Ctrl+Maj+N` / `Ctrl+Maj+S` | Ouvrir Encodage / Nommage / Statistiques                      |
 |                             | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Logs / Aide                                         |
-| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Nommage · Commande                                |
+| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Nom de sortie · Commande                                |
 |                             | `P` · `C` · `S`                         | Onglets Pistes · Chapitre · Configuration                        |
 | Sélection clavier (liste de fichiers) | `↑` `↓` / `Maj+↑↓`            | Déplacer le curseur / étendre la sélection (non configurable)    |
 |                             | `R`                                     | Renommer (fenêtre)                                               |

@@ -354,7 +354,7 @@
     flex-shrink: 0;
     border-radius: var(--radius-xs);
     color: var(--color-subtext);
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border: 1px solid var(--color-border);
   }
   .modal-icon--success {
@@ -374,7 +374,7 @@
   }
   .modal-title {
     flex-shrink: 0;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-body-lg);  /* 14 px dans la barre de 40 px (échelle typo, audit design §3.2) */
     font-weight: 600;
     color: var(--color-text);
     white-space: nowrap;

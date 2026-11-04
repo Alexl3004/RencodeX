@@ -252,7 +252,7 @@
 
   .opt select {
     flex: 1; min-width: 0; font: inherit; padding: 2px 4px; border-radius: var(--radius-xs);
-    background: var(--color-panel); color: var(--color-text); border: 1px solid var(--color-border);
+    background: var(--color-layer-2); color: var(--color-text); border: 1px solid var(--color-border);
   }
 
   .opt-hint { margin-top: 4px; line-height: 1.4; }
@@ -286,7 +286,7 @@
 
   .row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; }
 
-  .row:hover { background: var(--color-panel2); }
+  .row:hover { background: var(--color-layer-1); }
 
   .row input { accent-color: var(--color-accent); flex-shrink: 0; }
 

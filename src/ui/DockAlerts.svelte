@@ -86,7 +86,7 @@
   :global(.tasks-btn .tasks-spin) { animation: tasks-spin 1.2s linear infinite; }
   :global(.tasks-btn .tasks-count) {
     display: none; min-width: 14px; padding: 0 4px; text-align: center;
-    font-weight: 700; color: var(--color-text); background: var(--color-panel); border-radius: var(--r-ctl);
+    font-weight: 700; color: var(--color-text); background: var(--color-layer-2); border-radius: var(--r-ctl);
   }
   @keyframes tasks-spin { to { transform: rotate(360deg); } }
   /* Fenêtre étroite : le libellé cède la place au seul compteur. */

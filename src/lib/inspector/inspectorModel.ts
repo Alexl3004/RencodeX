@@ -11,7 +11,7 @@ export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";
 export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
   infos: "Infos",
   detection: "Détection",
-  apercu: "Nommage", // id historique « apercu » conservé (préférences, raccourcis) ; affiché « Nommage »
+  apercu: "Nom de sortie", // id historique « apercu » conservé (préférences, raccourcis) ; affiché « Nom de sortie » (« Nommage » = le menu)
   verification: "Vérification",
   pistes: "Pistes",
   chapitre: "Chapitre",

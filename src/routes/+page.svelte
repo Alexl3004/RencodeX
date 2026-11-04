@@ -199,7 +199,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--color-content, var(--color-surface));
+    background: var(--color-layer-0, var(--color-surface));
     border-top: 1px solid var(--color-border);
     border-left: 1px solid var(--color-border);
     border-top-left-radius: var(--r-card);
@@ -239,7 +239,7 @@
     height: 28px;
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
-    background: var(--color-panel);
+    background: var(--color-layer-2);
   }
   .filetable-slot {
     flex: 1 1 0;

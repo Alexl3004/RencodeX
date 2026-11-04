@@ -1,4 +1,4 @@
-// namingTmdbView.ts — logique pure du bloc « Titre TMDB » de l'onglet Nommage (ex-Aperçu) de l'inspecteur.
+// namingTmdbView.ts — logique pure du bloc « Titre TMDB » de l'onglet Nom de sortie (ex-Aperçu, ex-Nommage) de l'inspecteur.
 //
 // Dit, pour un fichier, d'où vient le titre du nom de sortie et pourquoi TMDB n'est éventuellement pas utilisé.
 // Aucune dépendance Svelte / Tauri / store : `source` et `active` (détection distante activée + clé) arrivent en paramètres.

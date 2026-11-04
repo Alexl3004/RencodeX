@@ -501,7 +501,7 @@
     position: absolute; bottom: calc(100% + 4px); right: 0; z-index: 30;
     min-width: 220px; max-width: 420px; max-height: 200px; overflow: auto;
     margin: 0; padding: 4px; list-style: none;
-    background: var(--color-panel); border: 1px solid var(--color-border);
+    background: var(--color-layer-2); border: 1px solid var(--color-border);
     border-radius: var(--radius-sm); box-shadow: var(--shadow-menu);
   }
   .err-pop :global(.err-item) {

@@ -382,7 +382,7 @@
   /* Récap cliquable */
   .recap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   @media (max-width: 560px) { .recap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .recap-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; font-family: inherit; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-panel); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease); }
+  .recap-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; font-family: inherit; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease); }
   .recap-item:hover { border-color: var(--color-subtext2); }
   .recap-k { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .recap-v { font-size: var(--fs-sm); font-weight: 600; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

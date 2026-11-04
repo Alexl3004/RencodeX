@@ -49,7 +49,7 @@
     gap: var(--sc-gap, var(--sp-4));
     min-width: 0;
     padding: var(--sc-pad, var(--sp-5) 14px);
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     border: 1px solid var(--color-border);
     border-radius: var(--r-card);
   }

@@ -198,7 +198,7 @@
     padding: 6px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     min-width: 0;
   }
   .src-name {
@@ -255,7 +255,7 @@
     padding: 8px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     font-size: var(--fs-xs);
     color: var(--color-text);
     max-height: 110px;

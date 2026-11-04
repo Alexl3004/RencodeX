@@ -23,7 +23,9 @@
   --color-field: #2d2d2d;
   --color-border: #333333;
   --color-border2: #3d3d3d;
-  --color-control-stroke: #757575;  /* contour de contrôle ≥ 3:1 (WCAG 1.4.11) : interrupteur éteint, bas des champs */
+  /* Contour de contrôle ≥ 3:1 (WCAG 1.4.11) : case, interrupteur éteint, bas des champs. Dérivé du texte et du champ pour suivre
+     chaque thème (3,07 / 3,29 / 3,23:1 sur le champ de Default / Midnight / Forest ; l'ancien #757575 donnait 2,82:1 sur Default). */
+  --color-control-stroke: color-mix(in srgb, var(--color-text) 40%, var(--color-field));
   --color-accent: #a8b4c4;
   --color-accent2: #949eac;
   --color-on-accent: #1a1a1a;
@@ -37,7 +39,7 @@
   --color-viewer: #0a0a0a;         /* fond des visionneuses d'image */
   --color-text: #ebebeb;
   --color-subtext: #a6a6a6;
-  --color-subtext2: #8c8c8c;
+  --color-subtext2: #909090;
 
   /* Couches (z-index) : fenêtres d'outils non modales < menus contextuels < modales. Utilisation : z-(--z-modal). */
   --z-window: 9950;
@@ -105,12 +107,12 @@
   /* ── Grammaire commune tableau ↔ inspecteur ──
      Une seule recette pour tout ce qui « tient » une liste : bandeau de tête, filets, survol, sélection.
      Utilisée par la liste de fichiers (FileListRow) et Tabs / PisteTable / ConfigSection (inspecteur). */
-  --bar-h: calc(var(--ctl-h-md) + 17px);                  /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris. = champ (--ctl-h-md) + 2 × 8 px de marge + filet 1 px : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
+  --bar-h: calc(var(--ctl-h-md) + 8px);                   /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris (40 px). = champ (--ctl-h-md) + 2 × 4 px de marge, filet 1 px compris : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
-  --head-bg: var(--color-panel);
+  --head-bg: var(--color-layer-2);
   --head-line: var(--color-border2);
   --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */
-  --sub-head-bg: var(--color-panel2);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
+  --sub-head-bg: var(--color-layer-1);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
   --row-line: color-mix(in srgb, var(--color-border) 55%, transparent);
   --row-hover: color-mix(in srgb, var(--color-accent) 6%, transparent);
   --row-selected: color-mix(in srgb, var(--color-accent) 11%, transparent);
@@ -141,9 +143,10 @@
   --sp-7: 24px;
 
   /* ── Hauteurs de contrôle (boutons, champs, sélecteurs) ── */
-  --ctl-h-sm: 26px;
-  --ctl-h-md: 30px;
-  --ctl-h-lg: 36px;
+  /* Grille de 4 comme Windows 11 (audit design D4) : 24 / 32 / 40. */
+  --ctl-h-sm: 24px;
+  --ctl-h-md: 32px;
+  --ctl-h-lg: 40px;
 
   /* Fenêtre Mica : barre de titre et navigation translucides, contenu opaque. */
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
@@ -222,7 +225,7 @@ a[href] { cursor: pointer; }
   font-weight: 500;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
-  background: var(--color-panel2);
+  background: var(--color-layer-1);
   color: var(--color-text);
   transition: background-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   user-select: none;
@@ -307,7 +310,7 @@ a[href] { cursor: pointer; }
 }
 
 /* ── Accent en texte ──────────────────────────────────────────────────
-   `--color-accent` seul tombe sous 4,5:1 sur --color-content pour certains thèmes (Classic 3,7:1, Crimson 4,1:1) :
+   `--color-accent` seul tombe sous 4,5:1 sur --color-layer-0 pour certains accents choisis à la main (les trois thèmes intégrés passent 4,5:1 : colorContrast.test.ts) :
    le texte en accent (diff des pistes, timecodes de chapitre, astuces) mélange l'accent à 50 % de texte clair. */
 .text-accent-ink { color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text)); }
 
@@ -397,6 +400,39 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
 }
 .toggle.on::after { transform: translateX(16px); background: var(--color-on-accent); }
+
+/* ── Case à cocher ─────────────────────────────────────────────────────
+   Native sans style = contour quasi invisible sur fond sombre. 16 px, contour de contrôle ≥ 3:1, coche tracée par masque
+   (couleur = --color-on-accent) : le thème n'a rien d'autre à fournir. `accent-color` posé par les composants devient sans effet. */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 16px; height: 16px;
+  margin: 0;
+  border: 1px solid var(--color-control-stroke);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  transition: background-color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
+}
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--color-subtext); }
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate { background: var(--color-accent); border-color: var(--color-accent); }
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute; inset: 0;
+  background-color: var(--color-on-accent);
+  opacity: 0;
+  -webkit-mask: var(--chk-mark) center / 12px 12px no-repeat;
+  mask: var(--chk-mark) center / 12px 12px no-repeat;
+}
+input[type="checkbox"]:checked::after,
+input[type="checkbox"]:indeterminate::after { opacity: 1; }
+input[type="checkbox"]:checked { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+input[type="checkbox"]:indeterminate { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E"); }
+input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ── Hairline separators ──────────────────────────────────────────── */
 .sep { width: 1px; background: var(--color-border); }
@@ -512,7 +548,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
 .skeleton {
   display: block;
   border-radius: var(--radius-xs);
-  background: var(--color-panel2);
+  background: var(--color-layer-1);
 }
 .skeleton-rows { display: flex; flex-direction: column; gap: var(--sp-4); }
 
@@ -530,7 +566,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
 :root {
   --motion-scale: 1;
   /* Gabarit commun des en-têtes de modales / fenêtres (hauteur, icône, bouton fermer). */
-  --modal-titlebar-h: 34px;
+  --modal-titlebar-h: 40px;  /* = --titlebar-h : une seule hauteur de barre de titre */
   --modal-icon-size: 22px;
   --modal-close-size: 24px;
   /* Classes Tailwind `transition-*` (durée par défaut de 150 ms). */
@@ -601,8 +637,14 @@ html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15
 /* ── Icônes lucide : tailles utilitaires ─────────────────────────────
    Avant le lot 10, ces deux classes n'existaient que par fuite de styles
    `:global` des onglets de Nommage ; elles sont désormais définies ici. */
-.ico { width: 14px; height: 14px; flex-shrink: 0; }
-.ico-sm { width: 12px; height: 12px; flex-shrink: 0; }
+.ico { width: 16px; height: 16px; flex-shrink: 0; }
+.ico-sm { width: 14px; height: 14px; flex-shrink: 0; }
+/* Trait des icônes Lucide (audit design D3) : ≈ 1 px à l'écran quelle que soit la taille, comme Segoe Fluent Icons.
+   `stroke-width` est exprimé dans le repère 24 × 24 : 1,5 → 1 px à 16 px ; 1,75 → 1 px à 14 px ; 2 → 1 px à 12 px.
+   Le CSS l'emporte sur l'attribut posé par Lucide ; les graphiques (layerchart) ne sont pas des icônes Lucide. */
+svg.lucide-icon { stroke-width: 1.5; }
+svg.lucide-icon:is([width="13"], [width="14"], .w-3\.5, .ico-sm) { stroke-width: 1.75; }
+svg.lucide-icon:is([width="9"], [width="10"], [width="11"], [width="12"], .w-3, .w-2\.5) { stroke-width: 2; }
 
 /* ── Tableaux de données (dashboard) ─────────────────────────────────
    À poser dans une carte sans marges (<SettingGroup>) :
@@ -612,12 +654,12 @@ html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15
 .dt-wrap { max-height: 300px; overflow: auto; }
 .dt-wrap--tall { max-height: 420px; }
 .dt { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.dt thead { position: sticky; top: 0; z-index: 1; background: var(--color-panel); }
+.dt thead { position: sticky; top: 0; z-index: 1; background: var(--color-layer-2); }
 .dt thead tr { border-bottom: 1px solid var(--color-border); }
 .dt th { height: 32px; padding: 0 var(--sp-5); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); text-align: left; white-space: nowrap; }
 .dt td { height: 36px; padding: 0 var(--sp-5); color: var(--color-subtext); white-space: nowrap; }
 .dt tbody tr + tr { border-top: 1px solid var(--color-border); }
-.dt tbody tr:hover { background: var(--color-panel2); }
+.dt tbody tr:hover { background: var(--color-layer-1); }
 .dt tr.dt-hl td { background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
 .dt .dt-r { text-align: right; }
 .dt .dt-text { color: var(--color-text); }
@@ -675,4 +717,8 @@ html .ldr.ldr, html .ldr.ldr > i {
   .toggle.on { background: Highlight; border-color: Highlight; }
   .toggle.on::after { background: HighlightText; }
   .status-chip { border: 1px solid currentColor; background: transparent; forced-color-adjust: auto; }
+  input[type="checkbox"] { border-color: ButtonText; background: Canvas; forced-color-adjust: none; }
+  input[type="checkbox"]::after { background-color: HighlightText; }
+  input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { background: Highlight; border-color: Highlight; }
+  input[type="checkbox"]:disabled { border-color: GrayText; }
 }

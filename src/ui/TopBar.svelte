@@ -181,7 +181,7 @@
     transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .util-btn:hover {
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border-color: var(--color-border);
     color: var(--color-text);
   }

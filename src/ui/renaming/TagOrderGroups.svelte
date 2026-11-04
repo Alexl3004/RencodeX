@@ -242,7 +242,7 @@
     transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .rule + .rule { border-top: 1px solid var(--color-border); }
-  .rule:hover { background: var(--color-panel2); }
+  .rule:hover { background: var(--color-layer-1); }
   .rule--off .tag-label { color: var(--color-subtext); }
   .rule--dragging { opacity: 0.4; }
   .rule--over { box-shadow: inset 0 2px 0 0 var(--color-border2); }

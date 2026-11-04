@@ -287,7 +287,7 @@ list-style: none; user-select: none;
 
   .sub-label { display: block; margin: 0 0 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  .warn { margin: 0; padding: 8px 12px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-text); background: color-mix(in srgb, var(--color-warning) 9%, var(--color-panel)); border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); border-radius: var(--r-ctl); }
+  .warn { margin: 0; padding: 8px 12px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-text); background: color-mix(in srgb, var(--color-warning) 9%, var(--color-layer-2)); border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); border-radius: var(--r-ctl); }
 
   /* Aperçus. */
   .list-demo { display: flex; gap: 16px; }

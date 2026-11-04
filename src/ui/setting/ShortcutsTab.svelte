@@ -256,7 +256,7 @@
     text-align: center;
     font-size: var(--fs-sm);
     color: var(--color-subtext);
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     border: 1px solid var(--color-border);
     border-radius: var(--r-card);
   }
@@ -286,7 +286,7 @@
     font-size: var(--fs-xs);
     font-weight: 500;
     color: var(--color-text);
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border: 1px solid var(--color-border2);
     border-bottom-width: 2px;
     border-radius: var(--r-ctl);

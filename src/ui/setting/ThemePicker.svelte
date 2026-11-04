@@ -359,7 +359,7 @@
   /* ── Thème actuel ── */
   .current {
     display: flex; gap: 16px; align-items: flex-start; padding: 12px;
-    background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--radius-md);
   }
   .current-prev { width: 150px; flex-shrink: 0; }
   .current-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -461,7 +461,7 @@
   .menu {
     position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 168px;
     display: flex; flex-direction: column; padding: 4px;
-    background: var(--color-panel); border: 1px solid var(--color-border2);
+    background: var(--color-layer-2); border: 1px solid var(--color-border2);
     border-radius: var(--radius-sm); box-shadow: var(--sh-popover);
   }
   .menu-item {
@@ -484,7 +484,7 @@
   /* ── Éditeur ── */
   .editor {
     display: flex; gap: 16px; align-items: flex-start; padding: 12px;
-    background: var(--color-panel); border: 1px solid var(--color-accent); border-radius: var(--radius-md);
+    background: var(--color-layer-2); border: 1px solid var(--color-accent); border-radius: var(--radius-md);
   }
   .editor-prev { width: 150px; flex-shrink: 0; }
   .editor-form { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }

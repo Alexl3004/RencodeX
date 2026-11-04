@@ -360,7 +360,7 @@
     padding: var(--sp-5);
     border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
-    background: var(--color-content);
+    background: var(--color-layer-0);
   }
   .empty { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
   .count-hint { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

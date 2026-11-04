@@ -108,7 +108,7 @@
   .table-wrap { max-height: 170px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--r-card); }
   .diff { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
   .diff th, .diff td { padding: 4px 8px; text-align: left; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; vertical-align: top; }
-  .diff thead th { position: sticky; top: 0; border-top: none; background: var(--color-panel); color: var(--color-subtext); font-weight: 600; }
+  .diff thead th { position: sticky; top: 0; border-top: none; background: var(--color-layer-2); color: var(--color-subtext); font-weight: 600; }
   .diff tbody tr:first-child th, .diff tbody tr:first-child td { border-top: none; }
   .diff tbody th { width: 28%; font-weight: 500; color: var(--color-subtext); }
   .diff td { color: var(--color-text); }

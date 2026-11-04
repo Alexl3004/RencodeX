@@ -515,7 +515,7 @@
   .picker-f--crf { flex: 0 0 auto; }
   .picker-k { font-size: var(--fs-2xs); color: var(--color-subtext); text-transform: uppercase; letter-spacing: 0.05em; }
   .picker-hint { text-transform: none; letter-spacing: 0; }
-  .picker-in { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-panel); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+  .picker-in { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-layer-2); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   /* Inspecteur > 520 px : CRF, préréglage et bouton tiennent sur une seule ligne (2 colonnes + action) ; en dessous, ils passent à la ligne. */
   @container inspector (min-width: 521px) {
     .picker { flex-wrap: nowrap; }

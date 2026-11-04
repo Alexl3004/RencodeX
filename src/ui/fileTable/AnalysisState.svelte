@@ -108,7 +108,7 @@
     margin-top: 6px;
     overflow: hidden;
     border-radius: 999px;
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
   }
   .analysis-bar-fill {
     height: 100%;

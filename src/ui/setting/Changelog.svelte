@@ -121,7 +121,7 @@
     flex-direction: column;
     gap: 14px;
     padding: 16px 18px;
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
   }
@@ -180,7 +180,7 @@
     display: none;
   }
   .release summary:hover {
-    background: var(--color-panel);
+    background: var(--color-layer-2);
   }
   .release summary :global(.chev) {
     color: var(--color-subtext);
@@ -226,7 +226,7 @@
     font-size: var(--fs-sm);
   }
   .older > summary::-webkit-details-marker { display: none; }
-  .older > summary:hover { color: var(--color-text); background: var(--color-panel); }
+  .older > summary:hover { color: var(--color-text); background: var(--color-layer-2); }
   .older > summary :global(.chev) { margin-left: auto; transition: transform calc(0.12s * var(--motion-scale, 1)) ease; }
   .older[open] > summary :global(.chev) { transform: rotate(180deg); }
   .older-count { font-size: var(--fs-xs); color: var(--color-subtext2); }

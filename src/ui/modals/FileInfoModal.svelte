@@ -746,7 +746,7 @@
     padding: 3px 6px;
     border-radius: var(--radius-xs);
   }
-  .info-stream-row:hover { background: var(--color-panel2); }
+  .info-stream-row:hover { background: var(--color-layer-1); }
   .info-stream-idx { color: var(--color-subtext); flex-shrink: 0; }
   .info-stream-codec {
     font-weight: 700;

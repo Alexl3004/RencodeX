@@ -1,5 +1,5 @@
 <!--
-  ApercuTab — onglet « Nommage » de l'inspecteur (id historique « apercu »), placé juste après Infos : ce qui va ressortir
+  ApercuTab — onglet « Nom de sortie » de l’inspecteur (id historique « apercu »), placé juste après Infos : ce qui va ressortir
   de l'encodage, sans toucher au rendu vidéo, et les réglages qui décident du nom (titre TMDB, ID TMDB).
   Bloc « Titre & ID TMDB » (mono, multi, fantôme) : source du titre (fichier / TMDB exacte / TMDB proche) et option
   « ID TMDB dans le nom » ({tmdb-129}). Ces réglages sont GLOBAUX (les mêmes que Nommage) ; la logique de décision est

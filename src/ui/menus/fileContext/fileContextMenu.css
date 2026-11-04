@@ -320,7 +320,7 @@
 }
 .ctx-preset-row:hover,
 .ctx-preset-row:focus {
-  background: var(--color-panel2);
+  background: var(--color-layer-1);
 }
 .ctx-preset-row:focus-visible { border-color: var(--color-accent); }
 .ctx-preset-row--on {

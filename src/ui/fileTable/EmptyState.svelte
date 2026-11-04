@@ -124,7 +124,7 @@
     font-weight: 500;
     line-height: 1.5;
     color: var(--color-text);
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border: 1px solid var(--color-border);
     border-radius: var(--r-ctl);
   }

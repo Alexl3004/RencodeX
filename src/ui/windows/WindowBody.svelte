@@ -53,7 +53,7 @@
     flex-shrink: 0;
     padding: 10px 16px;
     border-top: 1px solid var(--color-border);
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     display: flex;
     justify-content: flex-end;
   }

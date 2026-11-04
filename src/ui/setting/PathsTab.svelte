@@ -130,7 +130,7 @@
   .card { padding: 18px 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
   .card-title { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--color-text); }
   .card-title::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--color-accent); }
-  .count { padding: 1px 7px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 500; color: var(--color-subtext2); background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-full); }
+  .count { padding: 1px 7px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 500; color: var(--color-subtext2); background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--radius-full); }
 
   .add-row { display: flex; gap: 8px; }
   .field-input {
@@ -169,7 +169,7 @@
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); letter-spacing: 0.04em; text-transform: uppercase;
     padding: 2px 8px; flex-shrink: 0; white-space: nowrap;
     color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-layer-2));
     border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
     border-radius: var(--r-ctl);
   }

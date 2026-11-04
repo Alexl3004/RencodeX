@@ -117,7 +117,7 @@
   .bubble {
     position: fixed; z-index: 9992; width: 320px; max-width: calc(100vw - 24px); box-sizing: border-box;
     padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 8px;
-    background: var(--color-panel); color: var(--color-text);
+    background: var(--color-layer-2); color: var(--color-text);
     border: 1px solid var(--color-border); border-radius: var(--radius-md);
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
     visibility: hidden;
@@ -141,7 +141,7 @@
 
   /* Flèche : petit carré tourné sur le bord de la bulle tourné vers l'élément visé. */
   .arrow {
-    position: absolute; width: 10px; height: 10px; background: var(--color-panel);
+    position: absolute; width: 10px; height: 10px; background: var(--color-layer-2);
     border: 1px solid var(--color-border); transform: rotate(45deg);
   }
   .bubble[data-side="bottom"] .arrow { top: -6px;    left: calc(var(--arrow) - 5px); border-right: none; border-bottom: none; }

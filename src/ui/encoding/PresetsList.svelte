@@ -256,7 +256,7 @@
   .pl-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
   .pl-table th, .pl-table td { padding: 4px 8px; text-align: left; white-space: nowrap; border-top: 1px solid var(--color-border); }
   .pl-table thead th {
-    position: sticky; top: 0; z-index: 1; border-top: none; background: var(--color-panel);
+    position: sticky; top: 0; z-index: 1; border-top: none; background: var(--color-layer-2);
     color: var(--color-subtext); font-weight: 600;
   }
   .pl-table tbody tr { color: var(--color-subtext); }

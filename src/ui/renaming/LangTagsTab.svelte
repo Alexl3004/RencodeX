@@ -420,7 +420,7 @@
   }
   .rt-head {
     position: sticky; top: 0; z-index: 1; min-height: 22px;
-    font-size: var(--fs-xs); color: var(--color-subtext); background: var(--color-panel2);
+    font-size: var(--fs-xs); color: var(--color-subtext); background: var(--color-layer-1);
     border-bottom: 1px solid var(--color-border);
   }
   /* ~8 lignes visibles, puis défilement interne : la fenêtre ne grandit plus avec le nombre de règles. */
