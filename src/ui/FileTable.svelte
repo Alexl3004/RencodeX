@@ -217,7 +217,7 @@
   // « File » = pas de tri : ordre de la file d'encodage (seul ordre qui autorise le glisser-déposer).
   type SortChoice = "queue" | "name" | "size" | "duration" | "status" | "column";  // "column" : tri posé depuis l'en-tête, absent du Segmented
   const SORT_OPTIONS: { id: SortChoice; label: string }[] = [
-    { id: "queue", label: "File" }, { id: "name", label: "Nom" }, { id: "size", label: "Taille" },
+    { id: "queue", label: "Ordre d'ajout" }, { id: "name", label: "Nom" }, { id: "size", label: "Taille" },
     { id: "duration", label: "Durée" }, { id: "status", label: "Statut" },
   ];
   const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
@@ -229,7 +229,7 @@
   );
   // Placeholder avec le raccourci réel (personnalisable) : Everything / VS Code montrent le raccourci de recherche.
   let searchPlaceholder = $derived(shortcutLabel("focus-search") ? `Rechercher… (${shortcutLabel("focus-search")})` : "Rechercher…");
-  let sortTriggerLabel = $derived(sort.key ? (SORT_KEY_LABELS[sort.key] ?? "File") : "File");
+  let sortTriggerLabel = $derived(sort.key ? (SORT_KEY_LABELS[sort.key] ?? "Ordre d'ajout") : "Ordre d'ajout");
   let groupTriggerLabel = $derived(GROUP_OPTIONS.find((o) => o.id === groupByPref)?.label ?? "Aucun");
   function setSortChoice(id: SortChoice) {
     if (id === "column") return;

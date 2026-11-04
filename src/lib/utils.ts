@@ -8,9 +8,18 @@ export function formatTime(secs: number): string {
   return `${String(s).padStart(2,"0")}s`;
 }
 
-export function formatSize(mb: number): string {
-  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
-  return `${mb.toFixed(1)} MB`;
+/** Espace insécable : l'unité ne se détache jamais du nombre. */
+const NBSP = "\u00A0";
+
+/** Nombre à la française (virgule décimale), sans dépendre de l'ICU du moteur. */
+export function frNum(n: number, digits: number): string {
+  return n.toFixed(digits).replace(".", ",");
+}
+
+/** Taille (entrée en Mo) : « 709,6 Mo », « 2,03 Go ». Unités françaises, virgule décimale, espace insécable. */
+export function formatSize(mb: number, mbDigits = 1): string {
+  if (mb >= 1024) return `${frNum(mb / 1024, 2)}${NBSP}Go`;
+  return `${frNum(mb, mbDigits)}${NBSP}Mo`;
 }
 
 export function gainPct(before: number, after: number): string {

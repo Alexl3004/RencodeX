@@ -137,8 +137,8 @@
     // Attribution automatique : le mode remplace « Custom » (aucun preset fixe n'est appliqué à tous les fichiers).
     (encoder.assignMode !== "none"
       ? `Auto · ${AUTO_ASSIGN_VALUE[encoder.assignMode]}`
-      : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom")) +
-      (ownPresetCount > 0 ? ` · ${ownPresetCount} perso` : ""),
+      : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé")) +
+      (ownPresetCount > 0 ? ` · ${ownPresetCount} personnalisé${ownPresetCount > 1 ? "s" : ""}` : ""),
   );
   // Détail complet dans l'infobulle (vidéo / audio / conteneur dépendent du preset de CHAQUE fichier en mode auto).
   let settingsLines = $derived([

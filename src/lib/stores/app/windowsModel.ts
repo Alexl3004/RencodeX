@@ -322,8 +322,8 @@ const item = (label: string, windowId: WindowId, parent?: SubmenuId): MenuEntry 
 /** Même entrée, précédée d'un trait. */
 const afterSeparator = (e: MenuEntry): MenuEntry => ({ ...e, separatorBefore: true });
 
-/** Libellé du sous-menu « Presets » (1re entrée du menu Encodage). Son contenu est dynamique : voir presetsMenuModel.ts. */
-export const PRESETS_SUBMENU_LABEL = "Presets";
+/** Libellé du sous-menu « Préréglages » (1re entrée du menu Encodage). Son contenu est dynamique : voir presetsMenuModel.ts. */
+export const PRESETS_SUBMENU_LABEL = "Préréglages";
 
 // Libellés des sections : un seul vocabulaire, repris par la palette (paletteModel.ts) et les titres de fenêtre.
 export const MENUS: readonly MenuDef[] = [

@@ -246,7 +246,8 @@ a[href] { cursor: pointer; }
 .btn-sm { min-height: var(--ctl-h-sm); padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); }
 .btn-lg { min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6); }
 .btn:disabled { opacity: 0.38; cursor: not-allowed; }
-.btn-primary:disabled { opacity: 0.55; }
+/* Désactivé : fond plat de couche + texte atténué, SANS opacité (sinon il ressemble à un accent actif terne). */
+.btn-primary:disabled { opacity: 1; background: var(--color-layer-2); border-color: var(--color-border); color: var(--color-subtext2); }
 
 /* Dégradé léger (pas de box-shadow : il masquerait l'indicateur de focus). */
 .btn-primary {

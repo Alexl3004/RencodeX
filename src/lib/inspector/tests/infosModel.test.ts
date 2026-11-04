@@ -144,7 +144,7 @@ describe("buildOverview — grille 3 colonnes", () => {
     const items = buildOverview(formatFileInfo(f, CTX), buildTracks(f));
     expect(items.map((i) => i.label)).toEqual(["Durée", "Taille", "Conteneur", "Vidéo", "Audio", "Débit"]);
     expect(items.map((i) => i.value)).toEqual([
-      "2h 03m 04s", "2.00 GB", "Matroska", "HEVC (H.265) · 1920×1080", "AC3, AAC", "3,52 Mb/s",
+      "2h 03m 04s", "2,00 Go", "Matroska", "HEVC (H.265) · 1920×1080", "AC3, AAC", "3,52 Mb/s",
     ]);
   });
 
@@ -162,7 +162,7 @@ describe("buildOverview — grille 3 colonnes", () => {
     for (const k of ["duration", "container", "video", "audio", "bitrate"]) {
       expect(items.find((i) => i.key === k)).toMatchObject({ value: NO_VALUE, tone: "muted" });
     }
-    expect(items.find((i) => i.key === "size")!.value).toBe("2.00 GB");
+    expect(items.find((i) => i.key === "size")!.value).toBe("2,00 Go");
   });
 
   it("fantôme : mêmes libellés, tout à « — »", () => {

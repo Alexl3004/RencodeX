@@ -20,7 +20,7 @@ describe("resultSummaryKind", () => {
 describe("sizeSummary", () => {
   it("reports before/after and the saved percentage", () => {
     const s = sizeSummary({ size_mb: 1000, result: result() });
-    expect(s).toMatchObject({ before: "1000.0 MB", after: "650.0 MB", delta: "-35.0%", gain: "35.0%", heavier: false });
+    expect(s).toMatchObject({ before: "1000,0 Mo", after: "650,0 Mo", delta: "-35.0%", gain: "35.0%", heavier: false });
   });
   it("flags an output heavier than the source", () => {
     const s = sizeSummary({ size_mb: 1000, result: result({ encoded_mb: 1100 }) });
@@ -29,7 +29,7 @@ describe("sizeSummary", () => {
   });
   it("falls back to the file size when there is no result", () => {
     const s = sizeSummary({ size_mb: 500 } as Pick<AppFile, "size_mb" | "result">);
-    expect(s.before).toBe("500.0 MB");
+    expect(s.before).toBe("500,0 Mo");
     expect(s.after).toBe("");
     expect(s.delta).toBe("—");
   });
@@ -63,8 +63,8 @@ import { avgBitrate, bitrateSummary, encodeStats, failureHint, sourceSummary } f
 
 describe("sizeSummary saved", () => {
   it("states the space saved or added", () => {
-    expect(sizeSummary({ size_mb: 1000, result: result() }).saved).toBe("350.0 MB économisés");
-    expect(sizeSummary({ size_mb: 1000, result: result({ encoded_mb: 1100 }) }).saved).toBe("100.0 MB de plus");
+    expect(sizeSummary({ size_mb: 1000, result: result() }).saved).toBe("350,0 Mo économisés");
+    expect(sizeSummary({ size_mb: 1000, result: result({ encoded_mb: 1100 }) }).saved).toBe("100,0 Mo de plus");
     expect(sizeSummary({ size_mb: 1000 } as Pick<AppFile, "size_mb" | "result">).saved).toBe("");
   });
 });

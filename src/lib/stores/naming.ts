@@ -2,6 +2,7 @@ import type { CleanedName, NamingOptions, SeasonEpisodeFormat, EpisodeOnlyFormat
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
 import { resolveDetection } from "./files/resolveDetection";
 import { applyTmdbToCleaned, tmdbIdTag } from "./tmdbNaming";
+import { formatSize } from "../utils";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -140,9 +141,9 @@ export function formatDuration(secs: number): string {
   return `${s}s`;
 }
 
+/** Taille sans décimale sous 1 Go (« 709 Mo », « 2,03 Go ») : même formateur que `formatSize`. */
 export function formatMb(mb: number): string {
-  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
-  return `${mb.toFixed(0)} MB`;
+  return formatSize(mb, 0);
 }
 
 export function joinPath(dir: string, name: string): string {
