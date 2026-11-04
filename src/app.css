@@ -109,6 +109,9 @@
      Utilisée par la liste de fichiers (FileListRow) et Tabs / PisteTable / ConfigSection (inspecteur). */
   --bar-h: calc(var(--ctl-h-md) + 8px);                   /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris (40 px). = champ (--ctl-h-md) + 2 × 4 px de marge, filet 1 px compris : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
+  --col-size: 64px;                                      /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête) */
+  --col-lang: 64px;
+  --col-state: 112px;
   --head-bg: var(--color-layer-2);
   --head-line: var(--color-border2);
   --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */

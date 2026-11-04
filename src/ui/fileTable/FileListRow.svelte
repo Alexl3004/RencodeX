@@ -492,8 +492,8 @@
 
   /* ── Droite : pastilles + état ── */
   .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
-  .frow-size { min-width: 64px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 64px; white-space: nowrap; }
+  .frow-size { min-width: var(--col-size); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
   .frow-lang :global(.lang-icon) { width: 12px; height: 12px; flex: none; color: var(--color-subtext2); }
   .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
   .lang-none { color: var(--color-subtext); }
@@ -508,7 +508,7 @@
   /* ── État (reprise de la colonne Statut) ── */
   /* Badge centré dans sa colonne (largeur fixe : les lignes restent alignées) et rapproché de la pastille Sous-titres :
      le gap de .frow-side est ramené à --sp-3. Même rendu en mode étroit : le badge suit les pastilles, pas le bord droit. */
-  .frow-status { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); min-width: 112px; margin-left: calc(var(--sp-3) - var(--sp-6)); white-space: nowrap; overflow: hidden; }
+  .frow-status { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); min-width: var(--col-state); margin-left: calc(var(--sp-3) - var(--sp-6)); white-space: nowrap; overflow: hidden; }
   .status-signal { max-width: 100%; min-width: 0; cursor: help; }
   .status-signal-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }

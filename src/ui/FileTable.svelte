@@ -19,11 +19,12 @@
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
+  import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, untrack } from "svelte";
   import { X, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
-    computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
+    computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles,
     computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy,
     type StatusFilter, type GroupBy, type SortKey,
   } from "#lib/fileTable/sortFilter";
@@ -34,6 +35,7 @@
   import { formatSize } from "#lib/utils";
   import { CODEC_LABELS, RESOLUTION_LABELS } from "#lib/stores/encoding/autoPreset";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { SORT_KEY_LABELS } from "#lib/fileTable/columns";
   import { describeActiveFilters } from "#lib/fileTable/activeFilters";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -79,6 +81,8 @@
   // Formats affichés dans l'overlay de dépôt : même source que le filtre réel (VIDEO_EXTENSIONS).
   const DROP_FORMATS = VIDEO_EXTENSIONS.join(" · ");
   let rowH = $state(56);
+  // Largeur de la barre de défilement de la liste : l'en-tête de colonnes (hors zone défilante) la compense pour rester aligné.
+  let scrollGutter = $state(0);
   $effect(() => {
     const el = scrollEl;
     if (!el) return;
@@ -87,6 +91,7 @@
     const measure = () => {
       last = performance.now();
       viewH = el.clientHeight;
+      scrollGutter = el.offsetWidth - el.clientWidth;
       measureLayout();
     };
     const ro = new ResizeObserver(() => {
@@ -210,24 +215,29 @@
 
   // ── Menus « Trier » et « Grouper » ─────────────────────────────────────────
   // « File » = pas de tri : ordre de la file d'encodage (seul ordre qui autorise le glisser-déposer).
-  type SortChoice = "queue" | "name" | "size" | "duration" | "status";
+  type SortChoice = "queue" | "name" | "size" | "duration" | "status" | "column";  // "column" : tri posé depuis l'en-tête, absent du Segmented
   const SORT_OPTIONS: { id: SortChoice; label: string }[] = [
     { id: "queue", label: "File" }, { id: "name", label: "Nom" }, { id: "size", label: "Taille" },
     { id: "duration", label: "Durée" }, { id: "status", label: "Statut" },
   ];
-  const SORT_LABELS: Partial<Record<SortKey, string>> = { name: "Nom", size: "Taille", duration: "Durée", status: "Statut" };
   const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
     { id: "none", label: "Aucun" }, { id: "season", label: "Saison" }, { id: "series", label: "Série" }, { id: "status", label: "Statut" },
   ];
-  let sortChoice = $derived<SortChoice>(sort.key && sort.key in SORT_LABELS ? (sort.key as SortChoice) : "queue");
+  // Le Segmented ne propose que les 4 clés du menu ; un tri posé depuis l'en-tête (Audio, Sous-titres…) n'en sélectionne aucune.
+  let sortChoice = $derived<SortChoice>(
+    sort.key === null ? "queue" : SORT_OPTIONS.some((o) => o.id === sort.key) ? (sort.key as SortChoice) : "column",
+  );
   // Placeholder avec le raccourci réel (personnalisable) : Everything / VS Code montrent le raccourci de recherche.
   let searchPlaceholder = $derived(shortcutLabel("focus-search") ? `Rechercher… (${shortcutLabel("focus-search")})` : "Rechercher…");
-  let sortTriggerLabel = $derived(sort.key ? (SORT_LABELS[sort.key] ?? "File") : "File");
+  let sortTriggerLabel = $derived(sort.key ? (SORT_KEY_LABELS[sort.key] ?? "File") : "File");
   let groupTriggerLabel = $derived(GROUP_OPTIONS.find((o) => o.id === groupByPref)?.label ?? "Aucun");
   function setSortChoice(id: SortChoice) {
+    if (id === "column") return;
     // Garde le sens choisi quand on change de critère ; « File » le remet à croissant.
     tableView.sort = id === "queue" ? { key: null, dir: "asc" } : { key: id, dir: sort.dir };
   }
+  // Clic sur un titre de colonne : asc → desc → aucun tri (voir `nextSort`).
+  function sortByColumn(key: SortKey) { tableView.sort = nextSort(sort, key); }
   function toggleSortDir() {
     if (sort.key) tableView.sort = { key: sort.key, dir: sort.dir === "asc" ? "desc" : "asc" };
   }
@@ -1174,6 +1184,11 @@
   <!-- Analyse d'un nouveau lot alors que la liste contient déjà des fichiers : bandeau + progression. -->
   {#if encoder.analysis.active && encoder.files.length > 0}
     <AnalysisState variant="banner" done={encoder.analysis.done} total={encoder.analysis.total} oncancel={() => encoder.cancelAnalysis()} />
+  {/if}
+
+  <!-- En-tête de colonnes : tri au clic (hors zone défilante, donc hors virtualisation). -->
+  {#if encoder.files.length > 0 && filteredFiles.length > 0}
+    <ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} />
   {/if}
 
   <!-- Liste -->

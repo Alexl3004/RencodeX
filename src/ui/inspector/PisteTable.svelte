@@ -1,7 +1,7 @@
 <!--
   PisteTable — liste des pistes d'UN fichier, en tableau compact façon « Pistes, chapitres et balises »
   de MKVToolNix GUI : une ligne par piste, dans l'ordre de la source, colonnes
-  Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé.
+  N° · Copier · Type · Codec · Langue · Nom · Défaut · Forcé.
 
   · Copier : case à cocher (audio / sous-titres) = piste dans la sortie, via `onIncludedChange` ;
     la vidéo est toujours incluse (case cochée, grisée).
@@ -12,7 +12,7 @@
     Clic ou ↑ / ↓ pour changer de ligne.
   · Mode « diff » : langue / codec modifiés en accent avec l'ancienne barrée ; un changement de nom ajoute
     une sous-ligne « − ancien » (barré) / « + nouveau » ; une autre liste les indicateurs ajoutés / retirés. Mode « avant » : état source.
-  · Largeur : pas de défilement horizontal ; seules les colonnes Codec et Nom s'adaptent, et l'ID disparaît sous 400 px.
+  · Largeur : pas de défilement horizontal ; seules les colonnes Codec et Nom s'adaptent, et le N° disparaît sous 400 px.
     Container query « inspector » (largeur de l'INSPECTEUR, voir InspectorPanel) : au-delà de 520 px, colonnes
     Canaux (vidéo : résolution) et Débit après le codec ; au-delà de 680 px, colonne Détails après le nom
     (fréquence / profil, profondeur / profil). Valeurs : `extras` (pisteColumns.ts), sans toucher à `TrackView`.
@@ -153,6 +153,7 @@
 
 <div class="tbl" role="grid" aria-label={label} aria-rowcount={tracks.length + 1}>
   <div class="row head" role="row">
+    <span class="c-id" role="columnheader" title="Numéro de la piste (ID)" aria-label="Numéro">#</span>
     <span class="c-copy" role="columnheader" title="Piste incluse dans le fichier de sortie">Copier</span>
     <span class="c-type" role="columnheader" title="Type de piste" aria-label="Type">·</span>
     <span class="c-codec" role="columnheader">Codec</span>
@@ -161,7 +162,6 @@
     <span class="c-lang" role="columnheader" title="Langue" aria-label="Langue">Lang.</span>
     <span class="c-name" role="columnheader">Nom</span>
     <span class="c-det x-xwide" role="columnheader" title="Fréquence d'échantillonnage, profondeur de bits, profil">Détails</span>
-    <span class="c-id" role="columnheader">ID</span>
     <span class="c-flag" role="columnheader" title="Piste par défaut">Défaut</span>
     <span class="c-flag" role="columnheader" title="Affichage forcé">Forcé</span>
   </div>
@@ -192,6 +192,9 @@
       onclick={() => onSelect?.(t.index)}
       onkeydown={(e) => onKey(e, i)}
     >
+      <!-- N° de piste : première colonne (comme MKVToolNix), ancre de lecture de la ligne -->
+      <span class="c-id" role="gridcell">{t.index}</span>
+
       <!-- Copier : case à cocher = piste dans la sortie (audio / sous-titres ; la vidéo est toujours incluse) -->
       <span class="c-copy" role="gridcell">
         <input
@@ -279,9 +282,6 @@
       <!-- Détails : colonne élargie (inspecteur > 680 px) -->
       <span class="c-det x-xwide txt" role="gridcell" title={ex?.detail ?? NO_VALUE}>{ex?.detail ?? NO_VALUE}</span>
 
-      <!-- ID -->
-      <span class="c-id" role="gridcell">{t.index}</span>
-
       <!-- Défaut / Forcé -->
       {#each ["default", "forced"] as const as flag (flag)}
         {@const on = flagValue(v, flag)}
@@ -355,7 +355,7 @@
   /* Grille commune à l'en-tête et aux lignes ; adaptée à la largeur du conteneur en bas de fichier. */
   .row {
     display: grid;
-    --cols: 40px 24px minmax(48px, 0.9fr) 34px minmax(0, 1.5fr) 22px 44px 44px;
+    --cols: 24px 40px 24px minmax(48px, 0.9fr) 34px minmax(0, 1.5fr) 44px 44px;
     grid-template-columns: var(--cols);
     align-items: center;
     column-gap: var(--sp-3);
@@ -445,11 +445,11 @@
   /* Inspecteur > 520 px : Canaux + Débit entre Codec et Langue. */
   @container inspector (min-width: 521px) {
     .x-wide { display: block; }
-    .row { --cols: 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) 22px 44px 44px; }
+    .row { --cols: 24px 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) 44px 44px; }
   }
   /* Inspecteur > 680 px : Détails après le nom. */
   @container inspector (min-width: 681px) {
     .x-xwide { display: block; }
-    .row { --cols: 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) minmax(0, 0.9fr) 22px 44px 44px; }
+    .row { --cols: 24px 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) minmax(0, 0.9fr) 44px 44px; }
   }
 </style>
