@@ -26,6 +26,7 @@
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { shortErrorReason } from "#lib/stores/encoding/errorReason";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
+  import { batchDetail, batchDetailHeading } from "#lib/stores/encoding/batchDetail";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { useBatchEstimate } from "#lib/stores/encoding/useBatchEstimate.svelte";
   import {
@@ -174,12 +175,26 @@
   });
   function onWindowClick(e: MouseEvent) {
     if (errOpen && errWrap && !errWrap.contains(e.target as Node)) errOpen = false;
+    if (detailOpen && !(e.target as Element | null)?.closest?.("[data-batch-detail]")) detailOpen = false;
   }
   function onWindowKey(e: KeyboardEvent) {
     if (e.key === "Escape" && errOpen) errOpen = false;
+    if (e.key === "Escape" && detailOpen) detailOpen = false;
   }
   function openError(path: string) {
     errOpen = false;
+    inspector.showFileInfos(path);
+  }
+
+  // ── Détail du lot (en cours / en attente / erreurs avec cause) au clic sur l'avancement, comme 7-Zip ──
+  let detailOpen = $state(false);
+  let detail = $derived(batchDetail(activeFiles, outputName, (f) => shortErrorReason(f.error_msg)));
+  $effect(() => {
+    if (mode !== "encoding") detailOpen = false;
+  });
+  const ROW_LABEL = { encoding: "En cours", queued: "En attente", error: "Erreur" } as const;
+  function openDetailRow(path: string) {
+    detailOpen = false;
     inspector.showFileInfos(path);
   }
 
@@ -231,10 +246,21 @@
       {#if p}
         {@const name = currentFile ? outputName(currentFile) : p.file_name}
         {@const gainTip = batchGain ? ` — gain estimé sur le lot : ${batchGain.gainPct.toFixed(1)} %` : ""}
-        <span class="state" class:state--warn={paused} title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}`}>
-          {#if paused}Pause · {/if}<Num value={p.file_index + 1} />/<Num value={p.file_total} />
-          {#if p.file_total > 1} · <Num value={Math.floor(linePct)} suffix=" %" />{/if}
-        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="sb-btn sb-btn--state"
+          data-batch-detail
+          aria-expanded={detailOpen}
+          aria-haspopup="true"
+          title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}\nAfficher le détail du lot`}
+          onclick={() => (detailOpen = !detailOpen)}
+        >
+          <span class="state" class:state--warn={paused}>
+            {#if paused}Pause · {/if}<Num value={p.file_index + 1} />/<Num value={p.file_total} />
+            {#if p.file_total > 1} · <Num value={Math.floor(linePct)} suffix=" %" />{/if}
+          </span>
+        </Button>
         <span class="sep" aria-hidden="true"></span>
         {#if currentFile}
           <Button
@@ -333,6 +359,23 @@
       {/if}
     {/if}
   </div>
+
+  {#if detailOpen && mode === "encoding"}
+    <div class="detail-pop" data-batch-detail role="region" aria-label="Détail du lot">
+      <p class="detail-head">{batchDetailHeading(detail)}</p>
+      <ul class="detail-list">
+        {#each detail.rows as r (r.path)}
+          <li>
+            <Button variant="ghost" size="sm" class="detail-item" title="{r.name}\nAfficher les infos dans l'inspecteur" onclick={() => openDetailRow(r.path)}>
+              <span class="detail-name">{r.name}</span>
+              <span class="detail-state detail-state--{r.state}">{r.state === "error" ? (r.reason ?? "Cause non détaillée") : ROW_LABEL[r.state]}</span>
+            </Button>
+          </li>
+        {/each}
+      </ul>
+      {#if detail.hidden > 0}<p class="detail-more">… et {detail.hidden} autre{detail.hidden > 1 ? "s" : ""}</p>{/if}
+    </div>
+  {/if}
 
   <!-- ══ DROITE : actions, alertes, erreurs, logs (segments pleine hauteur) ══ -->
   <div class="sb-right">
@@ -516,6 +559,26 @@
   }
   .err-name { max-width: 100%; font-family: var(--font-mono), monospace; color: var(--color-danger); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .err-reason { max-width: 100%; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Détail du lot : popover vers le HAUT, ancré à GAUCHE (sous l'avancement qui l'ouvre). */
+  .sb :global(.sb-btn--state) { padding: 0 6px; margin-left: -6px; }
+  .detail-pop {
+    position: absolute; bottom: calc(100% + 4px); left: 8px; z-index: 30;
+    min-width: 260px; max-width: 460px; padding: 4px;
+    background: var(--color-layer-2); border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm); box-shadow: var(--shadow-menu);
+  }
+  .detail-head { margin: 0; padding: 4px 6px 6px; font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .detail-list { margin: 0; padding: 0; list-style: none; max-height: 220px; overflow: auto; }
+  .detail-pop :global(.detail-item) {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: auto; min-height: 0; padding: 4px 6px;
+    font-size: var(--fs-xs); text-align: left;
+  }
+  .detail-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
+  .detail-state { flex-shrink: 1; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-subtext); }
+  .detail-state--encoding { color: var(--color-accent); }
+  .detail-state--error { color: var(--color-danger); }
+  .detail-more { margin: 0; padding: 4px 6px; color: var(--color-subtext2); }
 
   /* Réduction progressive : on retire d'abord le moins important. */
   @container (max-width: 960px) { .opt-xwide { display: none; } }

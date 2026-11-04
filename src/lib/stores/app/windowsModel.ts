@@ -406,6 +406,12 @@ export function menuRows(m: MenuDef): MenuRow[] {
   return rows;
 }
 
+/** Sépare « Groupe › Section » en `{ head, rest }` (premier séparateur seulement) ; `null` si le titre n'a pas de fil d'Ariane. */
+export function splitCrumb(title: string): { head: string; rest: string } | null {
+  const i = title.indexOf(" › ");
+  return i > 0 ? { head: title.slice(0, i), rest: title.slice(i + 3) } : null;
+}
+
 /** Menu qui porte `id` (Logs : aucun, il s'ouvre par son bouton du dock). */
 export function menuOf(id: WindowId): MenuDef | null {
   return MENUS.find((m) => m.entries.some((e) => e.windowId === id)) ?? null;

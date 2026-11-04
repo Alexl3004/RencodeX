@@ -21,6 +21,8 @@
     title: string;
     /** Complément discret après le titre (ex. nom du fichier). Tronqué, complet en infobulle. */
     subtitle?: string;
+    /** Fil d'Ariane : le segment `head` du titre devient un bouton (ex. « Paramètres » ouvre le menu Paramètres). */
+    crumb?: { head: string; rest: string; label: string; onclick: () => void };
     /** Icône lucide affichée dans la barre de titre. */
     icon?: Component<any>;
     /** Teinte de la pastille d'icône. */
@@ -78,6 +80,7 @@
   let {
     title,
     subtitle,
+    crumb,
     icon: Icon,
     tone = "default",
     onclose,
@@ -271,7 +274,9 @@
           class:modal-icon--warn={tone === "warn"}
           aria-hidden="true"><Icon class="w-3.5 h-3.5" /></span>
       {/if}
-      <span id="modal-title-{id}" class="modal-title">{title}</span>
+      <span id="modal-title-{id}" class="modal-title">
+        {#if crumb}<!-- style-allow : segment de titre cliquable, pas un bouton de commande --><button type="button" class="modal-crumb" title={crumb.label} onclick={crumb.onclick}>{crumb.head}</button><span class="modal-crumb-sep"> › </span>{crumb.rest}{:else}{title}{/if}
+      </span>
       {#if subtitle}<span class="modal-subtitle" title={subtitle}>{subtitle}</span>{/if}
     </div>
     {@render headerActions?.()}
@@ -383,6 +388,18 @@
     color: var(--color-text);
     white-space: nowrap;
   }
+  /* Premier segment du fil d'Ariane : même police que le titre, soulignement au survol / focus seulement. */
+  .modal-crumb {
+    font: inherit;
+    color: var(--color-subtext);
+    padding: 0 2px;
+    margin: 0 -2px;
+    border-radius: var(--r-ctl);
+    cursor: default;
+  }
+  .modal-crumb:hover { color: var(--color-text); text-decoration: underline; text-underline-offset: 3px; }
+  .modal-crumb:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .modal-crumb-sep { color: var(--color-subtext2); font-weight: 400; white-space: pre; }
   .modal-subtitle {
     min-width: 0;
     font-size: var(--fs-xs);

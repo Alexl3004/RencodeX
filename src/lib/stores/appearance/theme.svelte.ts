@@ -23,6 +23,12 @@ export type ThemeCombo = {
   dark:   boolean;
 };
 
+/**
+ * Texte secondaire (indications de raccourci, méta, en-têtes). `#909090` tombait à 4,13:1 sur layer-3 (menus, modales) de
+ * Default ; `#989898` passe 4,5:1 sur les 4 couches des 3 thèmes (4,58:1 au plus juste), et reste sous `subtext` (#a6a6a6).
+ */
+export const SUBTEXT2 = "#989898";
+
 export const DARK_COMBOS: ThemeCombo[] = [
   { id: "default",  label: "Default",  bg: "#1f1f1f", accent: "#a8b4c4", dark: true },
   { id: "midnight", label: "Midnight", bg: "#0f1319", accent: "#668fba", dark: true },
@@ -152,7 +158,7 @@ function createTheme() {
     root.setProperty("--color-muted",   shiftHex(color, 0.14));
     root.setProperty("--color-text",     "#ebebeb");
     root.setProperty("--color-subtext",  "#a6a6a6");
-    root.setProperty("--color-subtext2", "#909090");
+    root.setProperty("--color-subtext2", SUBTEXT2);
   }
 
   function setAccent(color: string) {

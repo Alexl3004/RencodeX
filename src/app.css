@@ -39,7 +39,7 @@
   --color-viewer: #0a0a0a;         /* fond des visionneuses d'image */
   --color-text: #ebebeb;
   --color-subtext: #a6a6a6;
-  --color-subtext2: #909090;
+  --color-subtext2: #989898;   /* ≥ 4,5:1 sur les 4 couches, layer-3 compris (4,58:1 sur Default) */
 
   /* Couches (z-index) : fenêtres d'outils non modales < menus contextuels < modales. Utilisation : z-(--z-modal). */
   --z-window: 9950;
@@ -154,6 +154,14 @@
   /* Fenêtre Mica : barre de titre et navigation translucides, contenu opaque. */
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
+}
+
+/* Repli opaque de Mica (audit design §3.8) : sans effet Mica (Windows 10, Windows 11 avant 22H2, économiseur de batterie, transparence
+   désactivée) la fenêtre est transparente et le bureau se verrait à travers la barre de titre. `html[data-chrome="opaque"]` est le
+   point d'accroche pour une détection côté Rust ; `prefers-reduced-transparency` n'est pas fiable dans WebView2, donc seulement un complément. */
+html[data-chrome="opaque"] { --chrome-bg: var(--color-surface); }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root { --chrome-bg: var(--color-surface); }
 }
 
 /* ── Densité compacte des FENÊTRES d'outils (AppWindow pose data-surface="window" sur son hôte) ──

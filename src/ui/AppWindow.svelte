@@ -29,7 +29,8 @@
   import { windowSizes } from "#lib/stores/app/windowSizes.svelte";
   import { clampOverride, type Size } from "#lib/ui/windowSizing";
   import { windows } from "#lib/stores/app/windows.svelte";
-  import { WINDOWS_CONTENT, WINDOW_META, menuOf, type MenuId, type WindowContentKey, type WindowId } from "#lib/stores/app/windowsModel";
+  import { WINDOWS_CONTENT, WINDOW_META, menuOf, splitCrumb, type MenuId, type WindowContentKey, type WindowId } from "#lib/stores/app/windowsModel";
+  import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
   import { goToAnchor } from "#lib/searchHighlight";
   import EncodingPresetsWindow from "#components/windows/EncodingPresetsWindow.svelte";
   import EncodingAudioWindow from "#components/windows/EncodingAudioWindow.svelte";
@@ -75,6 +76,12 @@
     stats: ChartColumnDecreasing,
     settings: SettingsIcon,
     help: Info,
+  };
+  /** Fil d'Ariane cliquable : « Paramètres › Détection » → « Paramètres » rouvre le menu qui porte la fenêtre (Logs : pas de menu, titre simple). */
+  const crumbFor = (id: WindowId) => {
+    const m = menuOf(id);
+    const parts = splitCrumb(WINDOW_META[id].title);
+    return m && parts ? { ...parts, label: `Ouvrir le menu ${m.label}`, onclick: () => menuRequest.ask(m.id) } : undefined;
   };
   const iconFor = (id: WindowId): Component<any> => { const m = menuOf(id); return m ? MENU_ICONS[m.id] : Terminal; };
 
@@ -146,6 +153,7 @@
       flush
       class={fixed ? "" : ov || resizing ? "win-tool" : "win-tool win-auto"}
       title={meta.title}
+      crumb={crumbFor(id)}
       icon={iconFor(id)}
       {width}
       height={fixedHeight}

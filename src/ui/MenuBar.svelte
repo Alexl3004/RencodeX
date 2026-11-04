@@ -28,6 +28,7 @@
   import { Download, Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { shortcutForWindow } from "#lib/stores/prefs/shortcutsModel";
@@ -591,6 +592,15 @@
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("keydown", onKey, true);
     };
+  });
+
+  // Fil d'Ariane d'une fenêtre d'outils : le premier segment du titre demande l'ouverture du menu qui la porte.
+  $effect(() => {
+    const id = menuRequest.pending;
+    if (!id) return;
+    menuRequest.clear();
+    show(id);
+    trigger(id)?.focus();
   });
 
   // Menus fermés : ↓ ouvre, ← / → déplacent le focus d'un titre à l'autre.

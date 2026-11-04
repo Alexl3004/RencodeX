@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { contrastRatio, onAccentFor, ON_ACCENT_DARK, ON_ACCENT_LIGHT } from "../appearance/colorContrast";
-import { DARK_COMBOS, shiftHex, migrateBuiltinAccent } from "../appearance/theme.svelte";
+import { DARK_COMBOS, SUBTEXT2, shiftHex, migrateBuiltinAccent } from "../appearance/theme.svelte";
 
 describe("contraste WCAG", () => {
   it("noir sur blanc = 21:1, couleur identique = 1:1", () => {
@@ -29,8 +29,8 @@ describe("thèmes intégrés : contrastes (audit design §3.7)", () => {
       expect(contrastRatio(onAccentFor(c.accent), c.accent)).toBeGreaterThanOrEqual(4.5);
     });
 
-    it(`${c.label} : texte secondaire (subtext2) ≥ 4,5:1 sur les couches 0 à 2`, () => {
-      for (const l of layers(c.bg).slice(0, 3)) expect(contrastRatio("#909090", l)).toBeGreaterThanOrEqual(4.5);
+    it(`${c.label} : texte secondaire (subtext2) ≥ 4,5:1 sur les 4 couches (menus et modales compris)`, () => {
+      for (const l of layers(c.bg)) expect(contrastRatio(SUBTEXT2, l)).toBeGreaterThanOrEqual(4.5);
     });
   }
 });
