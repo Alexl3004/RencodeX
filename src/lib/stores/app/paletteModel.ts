@@ -243,14 +243,65 @@ export function sanitizeRecents(raw: unknown, max = PALETTE_RECENTS_MAX): string
 
 export type PaletteItem<A> =
   | { kind: "action"; action: A }
+  | { kind: "toggle"; toggle: ToggleItem }
   | { kind: "nav"; entry: NavEntry };
 
-/** Actions d'abord (déjà filtrées par l'appelant), puis destinations : une commande exacte prime sur « aller à ». */
-export function mergePaletteItems<A>(actions: readonly A[], destinations: readonly NavEntry[]): PaletteItem<A>[] {
+/** Actions d'abord (déjà filtrées par l'appelant), puis réglages basculables, puis destinations : une commande exacte prime sur « aller à ». */
+export function mergePaletteItems<A>(
+  actions: readonly A[],
+  destinations: readonly NavEntry[],
+  toggles: readonly ToggleItem[] = [],
+): PaletteItem<A>[] {
   return [
     ...actions.map((action): PaletteItem<A> => ({ kind: "action", action })),
+    ...toggles.map((toggle): PaletteItem<A> => ({ kind: "toggle", toggle })),
     ...destinations.map((entry): PaletteItem<A> => ({ kind: "nav", entry })),
   ];
+}
+
+// ─── Réglages basculables ────────────────────────────────────────────────────
+
+/** Réglages Oui/Non proposés dans la palette : les mêmes que les bascules du menu Paramètres (pas de nouveau réglage). */
+export type ToggleId = "verifyEnabled" | "startRecap" | "batchSummary";
+
+export interface ToggleDef {
+  id: ToggleId;
+  label: string;
+  /** Recherche seulement : synonymes. */
+  keywords: string;
+  /** Fil d'Ariane affiché sous le libellé. */
+  breadcrumb: string;
+}
+
+export const PALETTE_TOGGLES: readonly ToggleDef[] = [
+  { id: "verifyEnabled", label: "Vérifier chaque fichier après l'encodage", keywords: "vérification contrôle ffprobe intégrité verify", breadcrumb: "Encodage › Vérification" },
+  { id: "startRecap", label: "Récapitulatif avant l'encodage", keywords: "confirmation lancer démarrer résumé recap", breadcrumb: "Paramètres › Notifications" },
+  { id: "batchSummary", label: "Synthèse à la fin d'un lot", keywords: "fin de lot résumé bilan terminé summary", breadcrumb: "Paramètres › Notifications" },
+];
+
+export type ToggleValues = Readonly<Record<ToggleId, boolean>>;
+
+/** Un réglage proposé, avec sa valeur actuelle. */
+export interface ToggleItem extends ToggleDef {
+  on: boolean;
+}
+
+/** « Oui » / « Non » : le libellé de la valeur actuelle, affiché à droite de la ligne. */
+export const toggleValueLabel = (on: boolean): string => (on ? "Oui" : "Non");
+
+/**
+ * Réglages correspondant à `query` (tous les mots présents dans libellé, fil d'Ariane ou mots-clés ; sinon sous-séquence
+ * sur le libellé). Requête vide → aucun : la liste vide de la palette reste celle des actions.
+ */
+export function searchToggles(query: string, values: ToggleValues, limit = 3): ToggleItem[] {
+  const tokens = fold(query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || limit <= 0) return [];
+  const items = PALETTE_TOGGLES.map<ToggleItem>((d) => ({ ...d, on: values[d.id] }));
+  const hay = (t: ToggleItem) => fold(`${t.label} ${t.breadcrumb} ${t.keywords}`);
+  const exact = items.filter((t) => tokens.every((w) => hay(t).includes(w)));
+  const seen = new Set(exact);
+  const fuzzy = fuzzyRank(query, items, (t) => t.label).filter((t) => !seen.has(t));
+  return [...exact, ...fuzzy].slice(0, limit);
 }
 
 // ─── Actions indisponibles ───────────────────────────────────────────────────

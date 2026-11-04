@@ -13,7 +13,7 @@
   <Modal
     title={m.title}
     icon={Download}
-    width={500}
+    size="md"
     height={m.diff ? 480 : 340}
     resizable={{ minWidth: 380, minHeight: 260 }}
     dim
@@ -74,8 +74,8 @@
     {#snippet footer()}
       <span></span>
       <div class="actions-right">
-        <Button size="sm" onclick={() => presetImportConfirm.answer(false)}>{m.cancelLabel}</Button>
-        <Button size="sm" variant="primary" onclick={() => presetImportConfirm.answer(true)}>{m.confirmLabel}</Button>
+        <Button variant="secondary" onclick={() => presetImportConfirm.answer(false)}>{m.cancelLabel}</Button>
+        <Button variant="primary" onclick={() => presetImportConfirm.answer(true)}>{m.confirmLabel}</Button>
       </div>
     {/snippet}
   </Modal>

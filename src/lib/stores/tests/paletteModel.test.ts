@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   fuzzyScore, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, searchNav, PALETTE_RECENTS_MAX, disabledReason,
+  searchToggles, mergePaletteItems, toggleValueLabel, PALETTE_TOGGLES, type ToggleValues,
 } from "../app/paletteModel";
 
 describe("fuzzyScore", () => {
@@ -102,5 +103,41 @@ describe("disabledReason (actions indisponibles)", () => {
 
   it("les autres actions restent disponibles", () => {
     expect(disabledReason("add-files", { encoding: true, extractingSubs: true })).toBeNull();
+  });
+});
+
+describe("réglages basculables", () => {
+  const values: ToggleValues = { verifyEnabled: true, startRecap: false, batchSummary: true };
+
+  it("requête vide : aucun réglage (la liste vide reste celle des actions)", () => {
+    expect(searchToggles("", values)).toEqual([]);
+    expect(searchToggles("   ", values)).toEqual([]);
+  });
+
+  it("trouve par libellé, mot-clé ou fil d'Ariane, accents ignorés, avec la valeur actuelle", () => {
+    expect(searchToggles("verification", values).map((t) => [t.id, t.on])).toEqual([["verifyEnabled", true]]);
+    expect(searchToggles("recapitulatif", values)[0]).toMatchObject({ id: "startRecap", on: false });
+    expect(searchToggles("bilan", values)[0].id).toBe("batchSummary");
+    expect(searchToggles("notifications", values).map((t) => t.id).sort()).toEqual(["batchSummary", "startRecap"]);
+  });
+
+  it("accepte une recherche approchée sur le libellé et respecte la limite", () => {
+    expect(searchToggles("vcf", values).map((t) => t.id)).toContain("verifyEnabled");
+    expect(searchToggles("notifications", values, 1)).toHaveLength(1);
+    expect(searchToggles("notifications", values, 0)).toEqual([]);
+  });
+
+  it("ne modifie pas les valeurs fournies et libelle Oui / Non", () => {
+    searchToggles("lot", values);
+    expect(values.startRecap).toBe(false);
+    expect(toggleValueLabel(true)).toBe("Oui");
+    expect(toggleValueLabel(false)).toBe("Non");
+  });
+
+  it("les ids sont uniques et mergePaletteItems place les réglages entre actions et destinations", () => {
+    expect(new Set(PALETTE_TOGGLES.map((t) => t.id)).size).toBe(PALETTE_TOGGLES.length);
+    const t = searchToggles("lot", values)[0];
+    const out = mergePaletteItems(["a1"], [], [t]);
+    expect(out.map((i) => i.kind)).toEqual(["action", "toggle"]);
   });
 });

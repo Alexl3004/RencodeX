@@ -24,6 +24,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
   import { donePaths } from "#lib/fileTable/doneFiles";
+  import { shortErrorReason } from "#lib/stores/encoding/errorReason";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { useBatchEstimate } from "#lib/stores/encoding/useBatchEstimate.svelte";
@@ -157,10 +158,12 @@
     const f = encoder.files.find((x) => x.filename === r.name || x.path === r.path);
     return f ? outputName(f) : r.name;
   }
-  let errorItems = $derived.by<{ name: string; path: string }[]>(() =>
+  let errorItems = $derived.by<{ name: string; path: string; reason: string | null }[]>(() =>
     mode === "summary" && view
-      ? view.failed.map((r) => ({ name: failName(r), path: r.path }))
-      : activeFiles.filter((f) => f.status === "error").map((f) => ({ name: outputName(f), path: f.path })),
+      ? view.failed.map((r) => ({ name: failName(r), path: r.path, reason: shortErrorReason(r.error_msg) }))
+      : activeFiles
+          .filter((f) => f.status === "error")
+          .map((f) => ({ name: outputName(f), path: f.path, reason: shortErrorReason(f.error_msg) })),
   );
   let errorNoun = $derived(mode === "summary" ? "échec" : "erreur");
 
@@ -409,9 +412,12 @@
                   variant="ghost"
                   size="sm"
                   class="err-item"
-                  title="{it.name} — afficher les infos dans l'inspecteur"
+                  title="{it.name}{it.reason ? ` — ${it.reason}` : ''}\nAfficher les infos dans l'inspecteur"
                   onclick={() => openError(it.path)}
-                >{it.name}</Button>
+                >
+                  <span class="err-name">{it.name}</span>
+                  <span class="err-reason">{it.reason ?? "Cause non détaillée : voir les infos du fichier"}</span>
+                </Button>
               </li>
             {/each}
           </ul>
@@ -505,10 +511,11 @@
     border-radius: var(--radius-sm); box-shadow: var(--shadow-menu);
   }
   .err-pop :global(.err-item) {
-    display: block; width: 100%; height: auto; min-height: 0; padding: 3px 6px; justify-content: flex-start;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-danger);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: auto; min-height: 0; padding: 4px 6px; justify-content: flex-start;
+    font-size: var(--fs-xs); text-align: left;
   }
+  .err-name { max-width: 100%; font-family: var(--font-mono), monospace; color: var(--color-danger); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .err-reason { max-width: 100%; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Réduction progressive : on retire d'abord le moins important. */
   @container (max-width: 960px) { .opt-xwide { display: none; } }

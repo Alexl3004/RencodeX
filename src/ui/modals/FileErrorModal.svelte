@@ -46,7 +46,7 @@
   icon={CircleX}
   tone="danger"
   {position}
-  width={480}
+  size="md"
   height={300}
   resizable={{ minWidth: 340, minHeight: 160 }}
   {onclose}

@@ -34,7 +34,7 @@
   <Modal
     title="Configuration de FFmpeg"
     icon={Clapperboard}
-    width={520}
+    size="md"
     busy={working}
     closeOnBackdrop={false}
     onclose={() => s.close()}

@@ -105,7 +105,7 @@
   subtitle={file.filename}
   icon={CopyCheck}
   {position}
-  width={520}
+  size="md"
   height={440}
   resizable={{ minWidth: 380, minHeight: 280 }}
   dim
@@ -212,9 +212,8 @@
       </span>
     {/if}
     <div class="actions-right">
-      <Button size="sm" onclick={onclose}>Annuler</Button>
+      <Button variant="secondary" onclick={onclose}>Annuler</Button>
       <Button
-        size="sm"
         variant="primary"
         onclick={confirm}
         disabled={!canConfirm}

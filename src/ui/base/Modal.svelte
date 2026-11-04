@@ -13,7 +13,7 @@
   import { X } from "@lucide/svelte";
   import { draggable, type ResizableOptions } from "#lib/actions/draggable";
 
-  type Size = "sm" | "md" | "lg" | "xl";
+  type Size = "sm" | "md" | "lg";
   type Tone = "default" | "success" | "danger" | "warn";
 
   interface Props {
@@ -26,7 +26,11 @@
     /** Teinte de la pastille d'icône. */
     tone?: Tone;
     onclose: () => void;
-    /** Largeur : sm 360 · md 440 · lg 560 · xl 720 px (plafonnée à la fenêtre). */
+    /**
+     * Gabarit de largeur (px, plafonnée à la fenêtre) : sm 440 (formulaire court) · md 520 (confirmation, détail) ·
+     * lg 720 (tableau, liste). Exceptions assumées, en `width` explicite : contenu redimensionnable à mémoriser
+     * (BatchSummary, LibraryReview, StartRecap), assistant (Onboarding 600), panneau compact (FileInfo 380).
+     */
     size?: Size;
     /** Largeur / hauteur explicites en px (priment sur `size`). */
     width?: number;
@@ -77,7 +81,7 @@
     icon: Icon,
     tone = "default",
     onclose,
-    size = "md",
+    size = "sm",
     width,
     height,
     resizable = false,
@@ -102,7 +106,7 @@
   }: Props = $props();
 
   const id = ++nextId;
-  const WIDTH: Record<Size, number> = { sm: 360, md: 440, lg: 560, xl: 720 };
+  const WIDTH: Record<Size, number> = { sm: 440, md: 520, lg: 720 };
 
   let dialogEl = $state<HTMLDivElement | null>(null);
   let bodyEl = $state<HTMLDivElement | null>(null);

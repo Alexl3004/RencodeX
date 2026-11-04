@@ -13,7 +13,7 @@
   <Modal
     title={m.title}
     icon={m.mode === "export" ? Upload : Download}
-    width={520}
+    size="md"
     height={520}
     resizable={{ minWidth: 380, minHeight: 300 }}
     dim
@@ -57,8 +57,8 @@
     {#snippet footer()}
       <span></span>
       <div class="actions-right">
-        <Button size="sm" onclick={() => transferConfirm.answer(false)}>{m.cancelLabel}</Button>
-        <Button size="sm" variant="primary" disabled={m.includedCount === 0} onclick={() => transferConfirm.answer(true)}>{m.confirmLabel}</Button>
+        <Button variant="secondary" onclick={() => transferConfirm.answer(false)}>{m.cancelLabel}</Button>
+        <Button variant="primary" disabled={m.includedCount === 0} onclick={() => transferConfirm.answer(true)}>{m.confirmLabel}</Button>
       </div>
     {/snippet}
   </Modal>

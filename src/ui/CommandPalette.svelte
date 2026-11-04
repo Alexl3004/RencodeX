@@ -5,6 +5,9 @@
   métier que le clavier (pas de « Vider la session » pendant un encodage, etc.).
   Les actions propres à la ligne focalisée (touches I, A, F…) n'y figurent pas.
 
+  Réglages basculables : dès qu'une requête est saisie, les réglages Oui / Non du menu Paramètres (vérification,
+  récapitulatif, synthèse) qui correspondent suivent les actions ; Entrée inverse le réglage (valeur actuelle à droite).
+
   « Aller à » (lot 3) : dès qu'une requête est saisie, les destinations (une SECTION = un `WindowId`, ou un réglage
   de cette section — voir paletteModel.ts) suivent les actions, avec leur fil d'Ariane sous le libellé. Les choisir
   ouvre la fenêtre de la section et positionne l'ancre (windows.open) ; refusé si une autre fenêtre est ouverte.
@@ -16,8 +19,8 @@
   import { shortcutsStore, bindingLabel, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import {
-    mergePaletteItems, searchNav, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, disabledReason,
-    type PaletteItem,
+    mergePaletteItems, searchNav, searchToggles, toggleValueLabel, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, disabledReason,
+    type PaletteItem, type ToggleItem, type ToggleValues,
   } from "#lib/stores/app/paletteModel";
   import { encoder } from "#lib/stores/encoder.svelte";
 
@@ -75,12 +78,32 @@
     return [...exact, ...fuzzyRank(parsed.text, all, (c) => c.label).filter((c) => !seen.has(c))];
   });
 
-  /** Actions d'abord, puis destinations « Aller à » (aucune si la requête est vide ou préfixée par `>`). */
+  /** Valeurs actuelles des réglages basculables (réactives : la ligne affiche Oui / Non à jour). */
+  const toggleValues = $derived<ToggleValues>({
+    verifyEnabled: encoder.verifyEnabled,
+    startRecap: encoder.startRecapAuto,
+    batchSummary: encoder.batchSummaryAuto,
+  });
+
+  /** Inverse un réglage (mêmes setters que les bascules du menu Paramètres). */
+  function flip(t: ToggleItem) {
+    const next = !t.on;
+    if (t.id === "verifyEnabled") encoder.setVerifyEnabled(next);
+    else if (t.id === "startRecap") encoder.setStartRecapAuto(next);
+    else encoder.setBatchSummaryAuto(next);
+  }
+
+  /** Actions d'abord, puis réglages, puis destinations « Aller à » (aucune si la requête est vide ou préfixée par `>`). */
   const results = $derived<PaletteItem<Cmd>[]>(
-    mergePaletteItems(actions, parsed.mode === "actions" ? [] : searchNav(parsed.text)),
+    mergePaletteItems(
+      actions,
+      parsed.mode === "actions" ? [] : searchNav(parsed.text),
+      parsed.mode === "nav" ? [] : searchToggles(parsed.text, toggleValues),
+    ),
   );
 
-  const rowId = (it: PaletteItem<Cmd>, i: number) => (it.kind === "action" ? `cp-${it.action.id}` : `cp-nav-${i}`);
+  const rowId = (it: PaletteItem<Cmd>, i: number) =>
+    it.kind === "action" ? `cp-${it.action.id}` : it.kind === "toggle" ? `cp-set-${it.toggle.id}` : `cp-nav-${i}`;
 
   $effect(() => { void results; active = 0; });
 
@@ -97,6 +120,7 @@
       saveRecents(recents);
     }
     if (it.kind === "action") window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: it.action.id }));
+    else if (it.kind === "toggle") flip(it.toggle);
     else void windows.open({ ...it.entry.target }); // refus si une autre fenêtre est ouverte ; garde consultée par `open`
   }
 
@@ -114,6 +138,7 @@
   onMount(() => inputEl?.focus());
   /** Groupe affiché en en-tête de section (changement de groupe entre deux résultats consécutifs). */
   const groupOf = (it: (typeof results)[number]): string => {
+    if (it.kind === "toggle") return "Réglages";
     if (it.kind !== "action") return "Aller à";
     return showRecents && recents.includes(it.action.id) ? "Récents" : it.action.group;
   };
@@ -141,7 +166,7 @@
     </div>
 
     <ul class="list" id="cp-list" role="listbox" bind:this={listEl}>
-      {#each results as it, i (it.kind === "action" ? `a:${it.action.id}` : `n:${i}`)}
+      {#each results as it, i (it.kind === "action" ? `a:${it.action.id}` : it.kind === "toggle" ? `t:${it.toggle.id}` : `n:${i}`)}
         {#if i === 0 || groupOf(results[i - 1]) !== groupOf(it)}
           <li class="head" role="presentation">{groupOf(it)}</li>
         {/if}
@@ -153,7 +178,7 @@
           aria-disabled={whyOff(it) ? true : undefined}
           class="row"
           class:row--off={whyOff(it) !== null}
-          class:row--nav={it.kind === "nav"}
+          class:row--nav={it.kind !== "action"}
           class:row--on={i === active}
           onmousemove={() => (active = i)}
           onclick={() => run(it)}
@@ -167,6 +192,12 @@
                 {#each it.action.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
               </span>
             {/if}
+          {:else if it.kind === "toggle"}
+            <span class="lbl lbl--nav">
+              <span class="lbl-main">{it.toggle.label}</span>
+              <span class="crumb">{it.toggle.breadcrumb}</span>
+            </span>
+            <span class="val" class:val--on={it.toggle.on}>{toggleValueLabel(it.toggle.on)}</span>
           {:else}
             <span class="lbl lbl--nav">
               <span class="lbl-main">{it.entry.label}</span>
@@ -232,6 +263,8 @@
   .lbl--nav { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; }
   .lbl-main, .crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crumb { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .val { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .val--on { color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text)); font-weight: 600; }
   .keys { display: inline-flex; align-items: center; gap: 2px; }
   .plus { color: var(--color-subtext2); font-size: var(--fs-2xs); }
   kbd {
