@@ -14,6 +14,8 @@
  *   select         <select> natif : à remplacer par le ComboBox Fluent (consolidation) ; la dette existante est figée
  *   color-mix-badge `color-mix(` dans une règle de badge / chip / pill / tag : fonds teintés interdits (audit UI, quick win 5)
  *   box-shadow     `box-shadow` hors tokens (`var(--shadow-*)` / `var(--sh-*)`) ou `none`
+ *   icon-small     icône Lucide (composant en majuscule) à `w-3` / `w-3.5` ou `size={10…14}` : la cible est 16 px (`.ico`, audit design D3) ;
+ *                  la dette existante est figée, pas d'ajout
  *
  * Les quatre dernières règles (et cursor-pointer / box-shadow / color-mix-badge) scannent aussi les .css sous src/
  * (hors src/app.css, qui DÉFINIT les tokens).
@@ -83,6 +85,11 @@ const RULES = {
       .filter((m) => /badge|chip|pill|(?:^|[^a-z])tag(?:[^a-z]|$)/i.test(m[1]) && /color-mix\(/.test(m[2]))
       .map((m) => ({ index: m.index + m[1].length - m[1].trimStart().length, text: m[1].trim().slice(-60) })),
     hint: "color-mix dans un badge / chip / pill → fond neutre (token), pas de teinte sémantique",
+  },
+  "icon-small": {
+    // Balise de composant (`<Check …>`) dont l'attribut class contient w-3 / w-3.5, ou dont `size` vaut 10 à 14.
+    re: /<(?!Loader\b)[A-Z][A-Za-z0-9]*\b(?:[^<>{}]|\{[^{}]*\})*?(?:\bclass="[^"]*\bw-3(?:\.5)?\b[^"]*"|\bsize=\{(?:1[0-4])\})/g,
+    hint: "icône < 16 px → classe .ico (16 px) ; .ico-sm (14 px) pour les cas denses justifiés",
   },
   "box-shadow": {
     css: true,

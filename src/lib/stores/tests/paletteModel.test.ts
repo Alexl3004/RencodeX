@@ -107,7 +107,7 @@ describe("disabledReason (actions indisponibles)", () => {
 });
 
 describe("réglages basculables", () => {
-  const values: ToggleValues = { verifyEnabled: true, startRecap: false, batchSummary: true };
+  const values: ToggleValues = { verifyEnabled: true, startRecap: false, batchSummary: true, autoOpenInfos: false, nativeBatch: true, nativeFile: true };
 
   it("requête vide : aucun réglage (la liste vide reste celle des actions)", () => {
     expect(searchToggles("", values)).toEqual([]);
@@ -118,7 +118,9 @@ describe("réglages basculables", () => {
     expect(searchToggles("verification", values).map((t) => [t.id, t.on])).toEqual([["verifyEnabled", true]]);
     expect(searchToggles("recapitulatif", values)[0]).toMatchObject({ id: "startRecap", on: false });
     expect(searchToggles("bilan", values)[0].id).toBe("batchSummary");
-    expect(searchToggles("notifications", values).map((t) => t.id).sort()).toEqual(["batchSummary", "startRecap"]);
+    expect(searchToggles("notifications", values, 6).map((t) => t.id).sort()).toEqual(["autoOpenInfos", "batchSummary", "nativeBatch", "nativeFile", "startRecap"]);
+    expect(searchToggles("windows", values).map((t) => [t.id, t.on]).sort()).toEqual([["nativeBatch", true], ["nativeFile", true]]);
+    expect(searchToggles("infos", values)[0]).toMatchObject({ id: "autoOpenInfos", on: false });
   });
 
   it("accepte une recherche approchée sur le libellé et respecte la limite", () => {

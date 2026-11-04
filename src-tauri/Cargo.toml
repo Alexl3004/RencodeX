@@ -49,6 +49,10 @@ windows                   = { version = "0.58", features = [
     "Foundation",
     "UI",
     "UI_ViewManagement",
+    # Repli opaque de Mica : build de Windows (RtlGetVersion), économiseur de batterie, effets de transparence
+    "Wdk_System_SystemServices",
+    "Win32_System_SystemInformation",
+    "Win32_System_Registry",
 ] }
 
 # ── Discord — twilight (remplace serenity) ────────────────────────────────────

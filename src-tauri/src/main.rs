@@ -186,6 +186,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             // apparence
             commands::appearance::get_system_accent,
+            commands::appearance::get_chrome_opaque,
             // settings
             commands::settings::load_config,
             commands::settings::save_config,

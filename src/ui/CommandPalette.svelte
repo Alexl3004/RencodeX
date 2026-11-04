@@ -23,6 +23,7 @@
     type PaletteItem, type ToggleItem, type ToggleValues,
   } from "#lib/stores/app/paletteModel";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -83,6 +84,9 @@
     verifyEnabled: encoder.verifyEnabled,
     startRecap: encoder.startRecapAuto,
     batchSummary: encoder.batchSummaryAuto,
+    autoOpenInfos: inspector.autoOpenInfos,
+    nativeBatch: encoder.nativeNotifyBatch,
+    nativeFile: encoder.nativeNotifyFile,
   });
 
   /** Inverse un réglage (mêmes setters que les bascules du menu Paramètres). */
@@ -90,7 +94,10 @@
     const next = !t.on;
     if (t.id === "verifyEnabled") encoder.setVerifyEnabled(next);
     else if (t.id === "startRecap") encoder.setStartRecapAuto(next);
-    else encoder.setBatchSummaryAuto(next);
+    else if (t.id === "batchSummary") encoder.setBatchSummaryAuto(next);
+    else if (t.id === "autoOpenInfos") inspector.setAutoOpenInfos(next);
+    else if (t.id === "nativeBatch") encoder.setNativeNotifyBatch(next);
+    else encoder.setNativeNotifyFile(next);
   }
 
   /** Actions d'abord, puis réglages, puis destinations « Aller à » (aucune si la requête est vide ou préfixée par `>`). */

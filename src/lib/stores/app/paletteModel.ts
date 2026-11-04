@@ -262,7 +262,7 @@ export function mergePaletteItems<A>(
 // ─── Réglages basculables ────────────────────────────────────────────────────
 
 /** Réglages Oui/Non proposés dans la palette : les mêmes que les bascules du menu Paramètres (pas de nouveau réglage). */
-export type ToggleId = "verifyEnabled" | "startRecap" | "batchSummary";
+export type ToggleId = "verifyEnabled" | "startRecap" | "batchSummary" | "autoOpenInfos" | "nativeBatch" | "nativeFile";
 
 export interface ToggleDef {
   id: ToggleId;
@@ -277,6 +277,9 @@ export const PALETTE_TOGGLES: readonly ToggleDef[] = [
   { id: "verifyEnabled", label: "Vérifier chaque fichier après l'encodage", keywords: "vérification contrôle ffprobe intégrité verify", breadcrumb: "Encodage › Vérification" },
   { id: "startRecap", label: "Récapitulatif avant l'encodage", keywords: "confirmation lancer démarrer résumé recap", breadcrumb: "Paramètres › Notifications" },
   { id: "batchSummary", label: "Synthèse à la fin d'un lot", keywords: "fin de lot résumé bilan terminé summary", breadcrumb: "Paramètres › Notifications" },
+  { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", keywords: "inspecteur ouverture automatique fichier terminé infos", breadcrumb: "Paramètres › Notifications" },
+  { id: "nativeBatch", label: "Notification Windows à la fin d'un lot", keywords: "notification native centre de notifications toast fin de lot windows", breadcrumb: "Paramètres › Notifications" },
+  { id: "nativeFile", label: "Notification Windows pour chaque fichier", keywords: "notification native centre de notifications toast fichier windows", breadcrumb: "Paramètres › Notifications" },
 ];
 
 export type ToggleValues = Readonly<Record<ToggleId, boolean>>;

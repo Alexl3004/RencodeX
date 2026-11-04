@@ -45,6 +45,25 @@ async function readSystemAccent(): Promise<string | null> {
   }
 }
 
+/** Mica effectif ? `false` = barre de titre à rendre opaque (Windows < 22H2, économiseur de batterie, transparence coupée). Hors Tauri : `false`. */
+async function readChromeOpaque(): Promise<boolean> {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return false;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return (await invoke<boolean>("get_chrome_opaque")) === true;
+  } catch {
+    return false; // doute : on garde le rendu Mica
+  }
+}
+
+/** Pose / retire `data-chrome="opaque"` sur <html> (règle CSS : `html[data-chrome="opaque"]` dans app.css). */
+async function syncChrome() {
+  const opaque = await readChromeOpaque();
+  if (typeof document === "undefined") return;
+  if (opaque) document.documentElement.setAttribute("data-chrome", "opaque");
+  else document.documentElement.removeAttribute("data-chrome");
+}
+
 function createAppearance() {
   let s = $state<AppearanceSettings>(sanitizeAppearance(null));
 
@@ -102,10 +121,15 @@ function createAppearance() {
     apply();
     void applyZoom(s.uiScale);
     void syncSystemAccent();
-    // L'accent de Windows se change hors de l'application : on le relit au retour sur la fenêtre.
+    void syncChrome();
+    // L'accent de Windows et l'économiseur de batterie / les effets de transparence se changent hors de l'application :
+    // on les relit au retour sur la fenêtre.
     if (!focusHooked && typeof window !== "undefined") {
       focusHooked = true;
-      window.addEventListener("focus", () => { if (s.systemAccent) void syncSystemAccent(); });
+      window.addEventListener("focus", () => {
+        if (s.systemAccent) void syncSystemAccent();
+        void syncChrome();
+      });
     }
   }
 
