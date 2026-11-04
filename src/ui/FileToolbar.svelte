@@ -4,6 +4,7 @@
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel } from "#lib/stores/app/presetsMenuModel";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
@@ -177,16 +178,15 @@
   let encodeLabel = $derived(`Lancer (${encodeTargetCount})`);
 
   // Pourquoi « Lancer » est grisé (infobulle).
-  let encodeDisabledReason = $derived.by(() => {
-    if (encoder.encoding) return "Encodage en cours";
-    const files = encoder.files;
-    if (encoder.analysis.active || files.some((f) => f.status === "analysing")) return "Analyse des fichiers en cours…";
-    if (files.length === 0) return "Aucun fichier : ajoutez des fichiers ou un dossier";
-    if (encoder.encodeSelectionMode && encoder.selectedForEncoding.size === 0 && readyCount > 0)
-      return "Aucun fichier sélectionné pour l'encodage";
-    if (files.every((f) => f.status === "done")) return "Tous les fichiers sont déjà encodés";
-    return "Aucun fichier prêt à encoder";
-  });
+  let encodeDisabledReason = $derived(
+    encodeBlockReason({
+      encoding: encoder.encoding,
+      analysing: encoder.analysis.active || encoder.files.some((f) => f.status === "analysing"),
+      fileCount: encoder.files.length,
+      readyCount,
+      allDone: encoder.files.length > 0 && encoder.files.every((f) => f.status === "done"),
+    }) ?? "Aucun fichier prêt à encoder",
+  );
 
   // « Suivant » n'a de sens que s'il reste d'autres fichiers dans le lot.
   let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);

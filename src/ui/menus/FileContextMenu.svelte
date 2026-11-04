@@ -15,6 +15,7 @@
   import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
   import { appLog } from "#lib/stores/app/appLog";
+  import { notice } from "#lib/stores/app/notice.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import {
     fileStateActions, batchOf, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
@@ -104,8 +105,10 @@
     try {
       await navigator.clipboard.writeText(path);
       appLog(`Chemin copié : ${path}`, "info");
+      notice.show("Chemin copié");
     } catch {
       appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
     }
   }
 
@@ -142,8 +145,10 @@
     try {
       await navigator.clipboard.writeText(text);
       appLog(`Message d'erreur copié : ${file.filename}`, "info");
+      notice.show("Message d'erreur copié");
     } catch {
       appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
     }
   }
 

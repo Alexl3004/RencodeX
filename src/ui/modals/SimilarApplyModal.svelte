@@ -5,6 +5,7 @@
   // L'application est UNE entrée d'historique : Ctrl+Z (ou « Annuler » dans la notification) défait tout.
   import type { AppFile } from "#lib/stores/types";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
   import {
     blockedCounts, blockedSummary, correctionLabels, hasCorrections,
     overwrittenCorrections, previewHeadline,
@@ -84,6 +85,7 @@
       return;
     }
     encoder.log(`Corrections de « ${file.filename} » appliquées à ${filesLabel(targets)} de même structure`, "success");
+    notice.show(`Corrections appliquées à ${filesLabel(targets)}`);
     for (const l of done) encoder.log(`  ${l}`, "info");
     if (chaptersDropped > 0) {
       encoder.log(`  Chapitres hors du fichier cible écartés : ${chaptersDropped}`, "warn");

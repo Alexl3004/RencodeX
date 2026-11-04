@@ -15,6 +15,7 @@
   Les commandes (Encoder, Pause, Annuler…) restent dans la FileToolbar de l'Accueil.
 -->
 <script lang="ts">
+  import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
   import { AUTO_ASSIGN_VALUE } from "#lib/stores/app/presetsMenuModel";
   import Num from "#components/Num.svelte";
   import DockAlerts from "#components/DockAlerts.svelte";
@@ -129,6 +130,16 @@
   // ── Segment « préréglage » (repos) ──────────────────────────────────────
   let ownPresetCount = $derived(activeFiles.filter((f) => f.status === "ready" && f.preset_id).length);
   let readyCount = $derived(activeFiles.filter((f) => f.status === "ready").length);
+  // Au repos, « Prêt » ne doit pas s'afficher quand « Lancer » est indisponible : on dit pourquoi.
+  let blockReason = $derived(
+    encodeBlockReason({
+      encoding: encoder.encoding,
+      analysing: encoder.analysis.active || encoder.files.some((f) => f.status === "analysing"),
+      fileCount: encoder.files.length,
+      readyCount: encoder.files.filter((f) => f.status === "ready").length,
+      allDone: encoder.files.length > 0 && encoder.files.every((f) => f.status === "done"),
+    }),
+  );
   let activePresetIcon = $derived(
     presetIconByKey(encoder.allEncodePresets().find((x) => x.id === encoder.activePresetId)?.icon),
   );
@@ -332,7 +343,7 @@
 
     {:else}
       <span class="dot dot--idle" class:dot--ready={readyCount > 0} aria-hidden="true"></span>
-      <span class="state">{agg.count === 0 ? "Aucun fichier" : "Prêt"}</span>
+      <span class="state">{agg.count === 0 ? "Aucun fichier" : (blockReason ?? "Prêt")}</span>
       <span class="sep" aria-hidden="true"></span>
       {#if agg.count === 0}
         <span class="hint">Ajoutez des fichiers pour commencer</span>

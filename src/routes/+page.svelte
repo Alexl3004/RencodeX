@@ -13,6 +13,7 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { inspectorWidthBounds } from "#lib/inspector/inspectorPrefs";
   import ProgressStrip from "#components/ProgressStrip.svelte";
+  import NoticeBar from "#components/NoticeBar.svelte";
   import AppWindow from "#components/AppWindow.svelte";
   import ExtractionDrawer from "#components/extraction/ExtractionDrawer.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -153,6 +154,7 @@
       <!-- Barre d'état du bas (28 px) : toujours visible, texte cliquable + filet de progression de 2 px ;
            les alertes (DockAlerts) et le bouton Logs sont rendus dans sa partie droite. Les commandes
            (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
+      <NoticeBar />
       <div class="progress-dock">
         <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding-presets" })} />
       </div>

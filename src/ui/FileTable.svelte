@@ -16,6 +16,7 @@
   import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
@@ -437,19 +438,11 @@
   }
 
   // Retour d'action non bloquant : « N fichiers retirés · Annuler » (8 s). S'appuie sur l'historique existant (Ctrl+Z).
-  let removedHint = $state<string | null>(null);
   function showRemovedHint(n: number) {
-    removedHint = `${n} fichier${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`;
+    notice.show(`${n} fichier${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, {
+      action: { label: "Annuler", run: () => encoder.undoLastDelete() },
+    });
   }
-  function undoRemoved() {
-    removedHint = null;
-    encoder.undoLastDelete();
-  }
-  $effect(() => {
-    if (removedHint === null) return;
-    const id = setTimeout(() => (removedHint = null), 8000);
-    return () => clearTimeout(id);
-  });
 
   // ── Clic sur une ligne ────────────────────────────────────────────────────
   // La décision (plage Shift, Ctrl, bascule, détail) est prise par planRowClick.
@@ -894,13 +887,6 @@
         <span class="drop-label">Déposer des fichiers ou dossiers vidéo</span>
         <span class="drop-hint">{DROP_FORMATS}</span>
       </div>
-    </div>
-  {/if}
-
-  {#if removedHint}
-    <div class="flex items-center gap-2 border-b border-border bg-panel px-3 py-2" role="status">
-      <span class="min-w-0 flex-1 text-text text-meta">{removedHint}</span>
-      <Button size="sm" variant="secondary" onclick={undoRemoved}>Annuler</Button>
     </div>
   {/if}
 
