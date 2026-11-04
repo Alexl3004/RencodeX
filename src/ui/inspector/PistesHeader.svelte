@@ -1,6 +1,6 @@
 <!--
   PistesHeader — en-tête de l'onglet Pistes (lot B2b-3a, mono).
-  Résumé · mode Avant / Après / Diff · Tout déplier / replier · Filtrer · « Appliquer aux fichiers de
+  Résumé · mode Source / Sortie / Différences · Tout déplier / replier · Filtrer · « Appliquer aux fichiers de
   même structure » (icône seule, dans la même barre que Filtrer : une bande de moins avant la 1ʳᵉ piste).
   Sous 340 px de large : boutons en icônes seules (l'infobulle reprend le libellé).
   Multi (`mono` = false) : résumé « N fichiers · … », select « Tous les fichiers / fichier X » à
@@ -52,9 +52,9 @@
   }: Props = $props();
 
   const MODES = [
-    { id: "before", label: "Avant" },
-    { id: "after", label: "Après" },
-    { id: "diff", label: "Diff" },
+    { id: "before", label: "Source" },
+    { id: "after", label: "Sortie" },
+    { id: "diff", label: "Différences" },
   ] as const;
 
   let width = $state(0);

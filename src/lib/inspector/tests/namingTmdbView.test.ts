@@ -42,10 +42,11 @@ describe("namingSourceView", () => {
 });
 
 describe("onglets de l'inspecteur", () => {
-  it("Détection est juste après Infos, puis Nom de sortie (id apercu)", () => {
-    expect(INSPECTOR_TABS[0]).toBe("infos");
-    expect(INSPECTOR_TABS[1]).toBe("detection");
-    expect(INSPECTOR_TABS[2]).toBe("apercu");
+  it("Pistes est en tête, puis Nom de sortie (id apercu), Infos et Détection", () => {
+    expect(INSPECTOR_TABS[0]).toBe("pistes");
+    expect(INSPECTOR_TABS[1]).toBe("apercu");
+    expect(INSPECTOR_TABS[2]).toBe("infos");
+    expect(INSPECTOR_TABS[3]).toBe("detection");
     expect(INSPECTOR_TAB_LABELS.detection).toBe("Détection");
     expect(INSPECTOR_TAB_LABELS.apercu).toBe("Nom de sortie");
     expect(new Set(INSPECTOR_TABS).size).toBe(8);

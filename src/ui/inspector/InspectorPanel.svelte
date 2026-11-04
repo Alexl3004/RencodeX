@@ -5,7 +5,7 @@
 
   Structure : en-tête fixe (InspectorHeader : nom + « type · taille · durée », ou « N fichiers sélectionnés » + totaux,
   ou invite fantôme) · liste d'onglets · panneau (tabpanel, seul à défiler : indépendant de la liste de fichiers).
-  Onglets, ordre figé : Infos, Détection, Nom de sortie (id « apercu »), Vérification, Pistes, Chapitre, Commande, Configuration.
+  Onglets, ordre figé : Pistes, Nom de sortie (id « apercu »), Infos, Détection, Vérification, Chapitre, Commande, Configuration.
   Affichage : Chapitre, Commande et Configuration sont regroupés sous l'entrée « Avancé » (sélecteur compact sous la barre) ;
   les ids d'onglet, le store et les raccourcis restent ceux des 8 onglets (voir `inspectorNav`).
   Affichage selon le statut des fichiers ciblés (visibleInspectorTabs) : Vérification seulement si un fichier est terminé,

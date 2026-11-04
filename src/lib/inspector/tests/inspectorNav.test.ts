@@ -3,7 +3,15 @@ import { INSPECTOR_TABS, inspectorNav, isAdvancedTab, navIdOf, visibleInspectorT
 
 describe("inspectorNav", () => {
   it("fond Chapitre, Commande et Configuration en une seule entrée « avance »", () => {
-    expect(inspectorNav(INSPECTOR_TABS)).toEqual(["infos", "detection", "apercu", "verification", "pistes", "avance"]);
+    expect(inspectorNav(INSPECTOR_TABS)).toEqual(["pistes", "apercu", "infos", "detection", "verification", "avance"]);
+  });
+
+  it("garde les onglets conditionnels après les onglets stables", () => {
+    const nav = inspectorNav(INSPECTOR_TABS);
+    expect(nav.indexOf("pistes")).toBe(0);
+    expect(nav.indexOf("detection")).toBeGreaterThan(nav.indexOf("infos"));
+    expect(nav.indexOf("verification")).toBeGreaterThan(nav.indexOf("detection"));
+    expect(nav[nav.length - 1]).toBe("avance");
   });
 
   it("garde l'ordre et n'ajoute le groupe qu'une fois", () => {

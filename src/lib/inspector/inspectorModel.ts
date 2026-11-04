@@ -3,7 +3,9 @@
 // Les cibles pilotent les onglets (décision 6) : c'est l'unique endroit où l'on décide
 // « de quels fichiers parle l'inspecteur ». Aucun onglet ne doit recalculer cela lui-même.
 
-export const INSPECTOR_TABS = ["infos", "detection", "apercu", "verification", "pistes", "chapitre", "commande", "configuration"] as const;
+// Ordre d'affichage : l'onglet de travail (Pistes) en premier, les onglets conditionnels (Détection, Vérification) en fin de liste
+// avant « Avancé », pour que les positions des onglets stables ne bougent pas d'un fichier à l'autre.
+export const INSPECTOR_TABS = ["pistes", "apercu", "infos", "detection", "verification", "chapitre", "commande", "configuration"] as const;
 export type InspectorTab = (typeof INSPECTOR_TABS)[number];
 
 export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";

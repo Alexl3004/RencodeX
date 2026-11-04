@@ -5,7 +5,7 @@
     la ligne, et PisteProps (sous le tableau) montre Langue, Nom et indicateurs de la piste sélectionnée.
   · Multi (≥ 2, B2b-3b) : un PisteGroup par fichier cible ; Copier / Défaut / Forcé s'éditent dans chaque
     groupe (fichiers « prêts » uniquement ; renommage et langue restent en mono). Groupes repliés d'office au-delà de 3 fichiers. « Éditer » → `inspector.focusSingle`.
-    Le mode Avant / Après / Diff et le filtre de pistes sont globaux (tous les groupes).
+    Le mode Source / Sortie / Différences et le filtre de pistes sont globaux (tous les groupes).
   · Inline dans le tableau : activer / désactiver une piste (colonne Copier), Défaut / Forcé, renommer au
     double-clic (ou F2) sur le nom.
   · Fichier terminé / en erreur : le résumé du résultat (comme avant), jamais l'édition.
@@ -215,7 +215,7 @@
   }
 
   // Ordre de sortie : seulement sur la liste complète (un filtre masque des pistes : « avant / après » y serait ambigu),
-  // en mode Après / Diff (en « Avant », on voit la source), et sur un fichier encore modifiable.
+  // en mode Sortie / Différences (en « Source », on voit la source), et sur un fichier encore modifiable.
   const filterIsEmpty = $derived(!filter.kinds?.length && !filter.langs?.length && !filter.warningsOnly && !filter.includedOnly);
   const reorderable = $derived(!readonly && mode !== "before" && filterIsEmpty && focusIndex === null);
 

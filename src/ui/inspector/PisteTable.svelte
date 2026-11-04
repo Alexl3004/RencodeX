@@ -20,6 +20,8 @@
   · Ordre de sortie (`reorderable`) : poignée ⋮⋮ dans la 1ʳᵉ colonne, glisser-déposer au pointeur avec un trait d'insertion,
     et `Alt+↑` / `Alt+↓` sur la ligne (équivalent clavier). L'ordre ne vaut qu'au sein d'un type (audio, sous-titres) ;
     la vidéo ne bouge pas. Le déplacement est émis par `onMove` / `onStep` ; le parent écrit `audio_order` / `sub_order`.
+  · Séries : quand plusieurs types sont affichés, un en-tête collant « Vidéo · 1 / Audio · 3 / Sous-titres · 12 » ouvre chaque série
+    de pistes de même type (décoratif : chaque ligne annonce déjà son type). L'ordre des pistes n'est pas modifié.
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
@@ -34,6 +36,7 @@
     flagValue,
     fmtDelta,
     isExcluded,
+    kindHeads,
     langCode,
     warningTip,
     type PisteCardMode,
@@ -47,7 +50,7 @@
   type Props = {
     tracks: readonly TrackView[];
     mode: PisteCardMode;
-    /** Vues « source » par index de flux (modes Avant / Diff). */
+    /** Vues « source » par index de flux (modes Source / Différences). */
     before?: ReadonlyMap<number, TrackView>;
     editable?: boolean;
     /** Index de flux de la ligne sélectionnée (`null` = aucune, ou tableau sans sélection). */
@@ -96,6 +99,8 @@
   const isUnd = (lang: string) => langCode(lang) === "und";
   const langText = (lang: string) => (isUnd(lang) ? "—" : langCode(lang));
 
+  /** En-têtes de série (Vidéo / Audio / Sous-titres), seulement quand plusieurs types sont affichés. */
+  const heads = $derived(kindHeads(tracks));
   const diff = $derived(mode === "diff");
   const selectable = $derived(onSelect !== undefined);
   const KIND_ICON = { video: Film, audio: AudioLines, subtitle: Captions } as const;
@@ -206,9 +211,7 @@
       e.preventDefault();
       onSelect?.(next.index);
       // Le focus suit la sélection (la ligne suivante existe déjà dans le DOM).
-      (e.currentTarget as HTMLElement).parentElement
-        ?.querySelector<HTMLElement>(`[data-row="${next.index}"]`)
-        ?.focus();
+      tblEl?.querySelector<HTMLElement>(`[data-row="${next.index}"]`)?.focus();
     } else if (e.key === "Enter" || e.key === " ") {
       if (e.target !== e.currentTarget) return; // laisse les boutons des cellules agir
       e.preventDefault();
@@ -251,7 +254,16 @@
     {@const chips = diff ? flagChips(t, mode, d).filter((c) => c.flag !== "default" && c.flag !== "forced") : []}
     {@const flagsEditable = editable && mode !== "before" && t.kind !== "video"}
     {@const includeEditable = flagsEditable && onIncludedChange !== undefined}
+    {@const head = heads.get(i)}
 
+    {#if head}
+      <!-- En-tête de série : collant sous les titres de colonnes. Décoratif (aria-hidden) : chaque ligne annonce déjà son type. -->
+      <div class="grp-row" aria-hidden="true">
+        <Icon class="ico-sm" />
+        <span class="grp-name">{KIND_LABEL[head.kind]}</span>
+        <span class="grp-count">{head.count}</span>
+      </div>
+    {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class={[
@@ -409,8 +421,8 @@
 
     {#if dTitle}
       <div class="sub sub--title" aria-label="Changement de nom">
-        <span class="old" title={fmtDelta(dTitle.from)}><span class="sign" aria-hidden="true">−</span><span class="sr-only">Avant : </span><span class="txt">{fmtDelta(dTitle.from) || "Sans titre"}</span></span>
-        <span class="new" title={fmtDelta(dTitle.to)}><span class="sign" aria-hidden="true">+</span><span class="sr-only">Après : </span><span class="txt">{fmtDelta(dTitle.to) || "Sans titre"}</span></span>
+        <span class="old" title={fmtDelta(dTitle.from)}><span class="sign" aria-hidden="true">−</span><span class="sr-only">Source : </span><span class="txt">{fmtDelta(dTitle.from) || "Sans titre"}</span></span>
+        <span class="new" title={fmtDelta(dTitle.to)}><span class="sign" aria-hidden="true">+</span><span class="sr-only">Sortie : </span><span class="txt">{fmtDelta(dTitle.to) || "Sans titre"}</span></span>
       </div>
     {/if}
 
@@ -464,6 +476,22 @@
     z-index: 1;
   }
   .head > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* En-tête de série : collé sous les titres de colonnes (26 px) ; la série suivante recouvre la précédente en défilant. */
+  .grp-row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 22px;
+    padding: 0 var(--sp-5);
+    color: var(--color-subtext);
+    font-weight: 500;
+    background: var(--color-layer-1);
+    border-bottom: 1px solid var(--row-line);
+    position: sticky;
+    top: 26px;
+    z-index: 1;
+  }
+  .grp-count { font-variant-numeric: tabular-nums; color: var(--color-subtext2); }
   .body {
     min-height: 26px;
     border-bottom: 1px solid var(--row-line);

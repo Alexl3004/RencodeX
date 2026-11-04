@@ -11,6 +11,7 @@
     · erreurs → UNE seule pastille, liste des fichiers au clic ;
     · réglages d'encodage → UN segment « préréglage » (détail vidéo / audio / conteneur en infobulle) ;
     · résultat du lot → une ligne + « Synthèse » (vérification et qualité y sont) ;
+    · fichier focalisé (au repos) → ligne technique « conteneur · codec résolution · durée » ;
     · journal → bouton Logs (ex-barre du haut), badge d'erreurs / avertissements.
   Les commandes (Encoder, Pause, Annuler…) restent dans la FileToolbar de l'Accueil.
 -->
@@ -25,6 +26,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
   import { donePaths } from "#lib/fileTable/doneFiles";
+  import { fileTechLine } from "#lib/fileTable/techLine";
   import { shortErrorReason } from "#lib/stores/encoding/errorReason";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { batchDetail, batchDetailHeading } from "#lib/stores/encoding/batchDetail";
@@ -103,6 +105,15 @@
 
   let view = $derived(s ? summarize(s) : null);
   let doneCount = $derived(donePaths(encoder.files).length);
+
+  // Ligne technique du fichier focalisé (repos, un seul fichier ciblé) : « MKV · H.264 720p · 23m 45s ».
+  let focusTech = $derived.by(() => {
+    if (inspector.targets.length !== 1) return null;
+    const f = encoder.files.find((x) => x.path === inspector.targets[0]);
+    if (!f || f.status === "pending" || f.status === "analysing") return null;
+    const line = fileTechLine(f);
+    return line ? { line, name: f.filename } : null;
+  });
 
   // Estimation durée / taille de sortie (repos uniquement : elle s'efface pendant un encodage).
   const estimate = useBatchEstimate(() => activeFiles);
@@ -366,6 +377,10 @@
         {/if}
         {#if agg.subCount > 0}
           <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> {agg.subCount > 1 ? "sous-titres" : "sous-titre"}</span>
+        {/if}
+        {#if focusTech}
+          <span class="sep opt-xwide" aria-hidden="true"></span>
+          <span class="item opt-xwide" title={`Fichier sélectionné : ${focusTech.name}`}>{focusTech.line}</span>
         {/if}
       {/if}
     {/if}

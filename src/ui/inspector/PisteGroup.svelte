@@ -4,7 +4,7 @@
   avertissements (omis à zéro) ; bouton « Éditer » à droite (« Éditer ce fichier » : bascule en mono).
   Pistes : PisteTable sans sélection : mêmes colonnes qu'en mono ; Copier / Défaut / Forcé éditables si `editable`.
   L'avertissement reste visible sur chaque ligne (icône + infobulle), comme en mono.
-  Écart avec la spec (additions optionnelles, nécessaires aux modes Avant / Diff et aux infobulles) :
+  Écart avec la spec (additions optionnelles, nécessaires aux modes Source / Différences et aux infobulles) :
   `before` (vues source par index de flux) et `warningsOf` (messages d'une piste).
   En-tête sur deux lignes (nom / méta) : à 320 px, une seule ligne ne laisserait rien au nom.
 -->
