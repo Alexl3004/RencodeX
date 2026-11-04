@@ -20,7 +20,7 @@
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
-  import { AudioLines, Captions, Film, Flag, Star, TriangleAlert } from "@lucide/svelte";
+  import { AudioLines, Captions, Film, Flag, Shapes, Star, TriangleAlert } from "@lucide/svelte";
   import { Badge } from "#components/base";
   import {
     KIND_LABEL,
@@ -78,6 +78,10 @@
     label = "Pistes",
     emptyText = "Aucune piste ne correspond au filtre.",
   }: Props = $props();
+
+  /** « und » (langue indéterminée) : tiret estompé plutôt qu'un code technique. */
+  const isUnd = (lang: string) => langCode(lang) === "und";
+  const langText = (lang: string) => (isUnd(lang) ? "—" : langCode(lang));
 
   const diff = $derived(mode === "diff");
   const selectable = $derived(onSelect !== undefined);
@@ -155,7 +159,7 @@
   <div class="row head" role="row">
     <span class="c-id" role="columnheader" title="Numéro de la piste (ID)" aria-label="Numéro">#</span>
     <span class="c-copy" role="columnheader" title="Piste incluse dans le fichier de sortie">Copier</span>
-    <span class="c-type" role="columnheader" title="Type de piste" aria-label="Type">·</span>
+    <span class="c-type" role="columnheader" title="Type de piste (vidéo, audio, sous-titres)" aria-label="Type"><Shapes class="ico-sm" aria-hidden="true" /></span>
     <span class="c-codec" role="columnheader">Codec</span>
     <span class="c-chan x-wide" role="columnheader" title="Canaux audio · résolution vidéo">Canaux</span>
     <span class="c-rate x-wide" role="columnheader" title="Débit de la piste dans la source">Débit</span>
@@ -233,11 +237,11 @@
       <span class="c-rate x-wide txt" role="gridcell" title={ex?.bitrate ?? NO_VALUE}>{ex?.bitrate ?? NO_VALUE}</span>
 
       <!-- Langue -->
-      <span class={["c-lang", "txt", dLang && "text-accent-ink"]} role="gridcell" title={v.langLabel}>
+      <span class={["c-lang", "txt", dLang && "text-accent-ink", !dLang && isUnd(v.lang) && "text-subtext2"]} role="gridcell" title={isUnd(v.lang) ? "Langue non définie (und)" : v.langLabel}>
         {#if dLang}
-          <span class="text-subtext line-through">{langCode(fmtDelta(dLang.from))}</span> {langCode(fmtDelta(dLang.to))}
+          <span class="text-subtext line-through">{langText(fmtDelta(dLang.from))}</span> {langText(fmtDelta(dLang.to))}
         {:else}
-          {langCode(v.lang)}
+          {langText(v.lang)}
         {/if}
       </span>
 
@@ -409,11 +413,10 @@
   .flag:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
   /* Drapeau absent : cellule vide (seuls les ✓ se voient), mais la zone de clic de 14 px reste. */
   /* Bascule icône : étoile = défaut, drapeau = forcé. Éteint : contour pâle (affordance) ; allumé : plein, couleur du texte. */
-  .flag-glyph { display: inline-flex; color: var(--color-subtext2); opacity: 0.4; }
-  .flag-glyph--on { color: var(--color-text); opacity: 1; }
+  .flag-glyph { display: inline-flex; color: var(--color-control-stroke); } /* éteint : contour ≥ 3:1 (jeton des contrôles), sans opacité */
+  .flag-glyph--on { color: var(--color-text); }
   .flag-glyph--on :global(svg) { fill: currentColor; }
-  .flag--ro .flag-glyph { opacity: 1; }
-  .flag:hover .flag-glyph:not(.flag-glyph--on) { opacity: 0.8; }
+  .flag:hover .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
   .flag--ro { cursor: default; }
   .flag--ro:hover { background: transparent; }
   .flag--changed { box-shadow: var(--shadow-mark); }

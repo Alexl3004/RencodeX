@@ -25,7 +25,7 @@
 
   let { file }: { file: AppFile } = $props();
 
-  let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+  let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   let settings = $derived(encoder.settingsFor(file.preset_id));
   let ctx = $derived<ReportContext>({
     presetText:

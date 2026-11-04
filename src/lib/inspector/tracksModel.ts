@@ -149,7 +149,10 @@ export interface OutputTech {
 export function trackOutputTech(s: StreamInfo, ctx: TrackContext): OutputTech {
   const source = s.codec_name.toUpperCase();
   let codec = source;
-  if (s.codec_type === "audio") {
+  if (s.codec_type === "video") {
+    // Vidéo ré-encodée par le profil : codec cible (le codec « copy » garde celui de la source).
+    if (ctx.settings.videoMode === "encode") codec = ctx.settings.videoCodec === "h264" ? "H264" : "HEVC";
+  } else if (s.codec_type === "audio") {
     const rule = ctx.audioRules[String(s.index)];
     if (rule) {
       const eff = effectiveAudio(ctx.edits.edits[String(s.index)], rule);

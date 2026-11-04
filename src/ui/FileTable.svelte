@@ -21,7 +21,7 @@
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, untrack } from "svelte";
-  import { X, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { X, Trash2, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
     computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles,
@@ -147,7 +147,7 @@
   let facets = $derived(computeFacets(encoder.files, knownPresetIds));
 
   // Libellé du préréglage effectif d'un fichier (même texte que la colonne Préréglage).
-  let globalLabel = $derived(globalPresetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+  let globalLabel = $derived(globalPresetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   function presetLabelOf(f: AppFile): string {
     return filePresetCell(encoder.filePresetState(f), globalLabel).text;
   }
@@ -918,11 +918,12 @@
           encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
           showRemovedHint(n);
         }}
-        title="Vider la liste"
+        title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)"
         aria-label="Vider la liste des fichiers"
         class="clear-all-btn"
       >
-        <X class="w-3 h-3" />
+        <Trash2 class="w-3 h-3" aria-hidden="true" />
+        <span>Vider</span>
       </button>
 
 
@@ -1275,10 +1276,10 @@
   }
   .bar-sep { width: 1px; height: 18px; flex-shrink: 0; background: var(--color-border); }
 
-  /* « Vider la liste » : bouton icône carré. */
+  /* « Vider la liste » : icône + libellé (un « × » seul se confondait avec un filtre à effacer). */
   .clear-all-btn {
-    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 28px; height: 28px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); flex-shrink: 0;
+    height: 28px; padding: 0 var(--sp-4); font-size: var(--fs-xs);
     color: var(--color-subtext); background: var(--color-field, var(--color-layer-2));
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));

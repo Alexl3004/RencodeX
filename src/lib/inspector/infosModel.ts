@@ -33,7 +33,7 @@ export function videoCodecLabel(name: string | undefined): string {
 
 /** « 3,52 Mb/s » / « 640 kb/s » ; chaîne vide si le débit est absent ou nul. */
 export function formatBitrate(bps: number | null | undefined): string {
-  if (!bps || bps <= 0) return "";
+  if (!bps || bps < 500) return ""; // < 0,5 kb/s : s'afficherait « 0 kb/s »
   if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(2).replace(".", ",")} Mb/s`;
   return `${Math.round(bps / 1000)} kb/s`;
 }

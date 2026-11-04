@@ -539,7 +539,7 @@ export function indexesWithLang(
 
 /** Débit bit/s → « 640 kb/s » / « 4,2 Mb/s ». `null` si inconnu. */
 export function formatBitrate(bps: number | null | undefined): string | null {
-  if (!bps || bps <= 0) return null;
+  if (!bps || bps < 500) return null; // < 0,5 kb/s : s'afficherait « 0 kb/s » (sous-titres texte) → pas d'information
   if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(1).replace(".", ",")} Mb/s`;
   return `${Math.round(bps / 1000)} kb/s`;
 }

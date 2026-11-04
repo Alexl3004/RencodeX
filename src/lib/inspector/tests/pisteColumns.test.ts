@@ -43,3 +43,9 @@ describe("pisteColumns", () => {
     expect(pisteExtrasOf(streams, undefined).size).toBe(2);
   });
 });
+
+describe("débit quasi nul", () => {
+  it("un débit < 0,5 kb/s (sous-titres texte) n'affiche pas « 0 kb/s »", () => {
+    expect(pisteExtraCells({ codec_type: "subtitle", index: 3 } as never, { index: 3, bit_rate: 300 } as never).bitrate).toBe("—");
+  });
+});
