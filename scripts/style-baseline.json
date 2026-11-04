@@ -172,7 +172,6 @@
     "src/ui/setting/ShortcutsTab.svelte": 7,
     "src/ui/setting/ThemePicker.svelte": 17,
     "src/ui/SidebarToggle.svelte": 2,
-    "src/ui/TopBar.svelte": 2,
     "src/ui/TourOverlay.svelte": 3,
     "src/ui/windows/SaveBar.svelte": 1
   },

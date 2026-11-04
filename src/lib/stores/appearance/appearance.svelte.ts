@@ -9,7 +9,7 @@ import { DEFAULT_MOTION, motionAttrs, motionCssVars, resolveMotion, sanitizeMoti
 import {
   DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, listThemes, parseThemesFile,
   sanitizeAppearance, sanitizeFontName, uniqueLabel,
-  type AppearanceSettings, type CustomTheme, type Density, type FontScale, type ListedTheme, type StatusColors,
+  type AppearanceSettings, type CustomTheme, type Density, type FontScale, type ListLines, type ListedTheme, type StatusColors,
 } from "./appearanceModel";
 
 export const APPEARANCE_STORAGE_KEY = "rencodex.appearance";
@@ -75,6 +75,7 @@ function createAppearance() {
       else root.style.setProperty(k, v);
     }
     root.classList.toggle("hide-nav-desc", !s.showNavDesc);
+    root.classList.toggle("list-one-line", s.listLines === "one");
     // Animations : `--motion-scale` (durées) + attributs data-* lus par app.css.
     const m = resolveMotion(s.motion);
     for (const [k, v] of Object.entries(motionCssVars(m))) root.style.setProperty(k, v);
@@ -265,6 +266,7 @@ function createAppearance() {
     get settings() { return s; },
     get uiScale() { return s.uiScale; },
     get density() { return s.density; },
+    get listLines() { return s.listLines; },
     get fontScale() { return s.fontScale; },
     get radius() { return s.radius; },
     /** Alertes « source déjà en HEVC / AV1 ». */
@@ -293,6 +295,7 @@ function createAppearance() {
     },
     setUiScale(v: number)   { update({ uiScale: v }); void applyZoom(s.uiScale); },
     setDensity(v: Density)  { update({ density: v }); },
+    setListLines(v: ListLines) { update({ listLines: v }); },
     setFontScale(v: FontScale) { update({ fontScale: v }); },
     setRadius(v: number)    { update({ radius: v }); },
     setCodecAlert(patch: Partial<CodecAlertPrefs>) { update({ codecAlert: sanitizeCodecAlertPrefs({ ...s.codecAlert, ...patch }) }); },

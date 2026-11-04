@@ -48,6 +48,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Taille de l'interface",   section: AP_SIZE, keywords: "interface zoom échelle agrandir réduire texte police grande petite" },
   { window: "settings-appearance", label: "Taille du texte",         section: AP_SIZE, keywords: "interface police texte agrandir réduire lisibilité petit grand caractères taille" },
   { window: "settings-appearance", label: "Densité",                 section: AP_SIZE, keywords: "interface compact confortable espacement hauteur lignes marges" },
+  { window: "settings-appearance", label: "Lignes de la liste",      section: AP_SIZE, keywords: "liste fichiers une ligne deux lignes détails compact explorateur densité hauteur nom source" },
   { window: "settings-appearance", label: "Arrondi des coins",       section: AP_SIZE, keywords: "interface rayon radius carré arrondi bordures style" },
   { window: "settings-appearance", label: "Polices",                 section: AP_SIZE, keywords: "interface font typographie texte monospace code" },
   { window: "settings-appearance", label: "Couleurs d'état",         section: AP_STATE, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },

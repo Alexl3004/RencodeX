@@ -10,6 +10,10 @@ import { DEFAULT_CODEC_ALERT_PREFS, sanitizeCodecAlertPrefs, type CodecAlertPref
 import { DEFAULT_MOTION, sanitizeMotion, type MotionPrefs } from "./motionModel";
 
 export type Density = "compact" | "normal" | "comfortable";
+/** Lignes de la liste de fichiers : « two » = nom + détails (56 px), « one » = nom seul, façon Explorateur (32 px). */
+export type ListLines = "two" | "one";
+/** Hauteur de base (px) d'une ligne de la liste, avant le facteur de densité. */
+export const LIST_ROW_BASE: Record<ListLines, number> = { two: 56, one: 32 };
 export type FontScale = "small" | "normal" | "large" | "xlarge";
 
 export interface StatusColors {
@@ -52,6 +56,8 @@ export interface AppearanceSettings {
   /** Zoom de l'interface en % (90–150). */
   uiScale:        number;
   density:        Density;
+  /** Une ou deux lignes par fichier dans la liste. */
+  listLines:      ListLines;
   /** Taille du texte seul (échelle `--fs-*`), sans toucher aux icônes ni aux marges. */
   fontScale:      FontScale;
   /** Rayon de base des coins en px (0–16) = `--radius-sm`. */
@@ -98,6 +104,7 @@ export const DEFAULT_STATUS = {
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   uiScale: 100,
   density: "normal",
+  listLines: "two",
   fontScale: "normal",
   radius: RADIUS_RANGE.default,
   sidebarWidth: SIDEBAR_RANGE.default,
@@ -216,6 +223,7 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   return {
     uiScale: clamp(Math.round(scale), UI_SCALES[0], UI_SCALES[UI_SCALES.length - 1]),
     density: r.density === "compact" || r.density === "comfortable" ? r.density : "normal",
+    listLines: r.listLines === "one" ? "one" : "two",
     fontScale: r.fontScale === "small" || r.fontScale === "large" || r.fontScale === "xlarge" ? r.fontScale : "normal",
     radius: clamp(Math.round(num(r.radius, d.radius)), RADIUS_RANGE.min, RADIUS_RANGE.max),
     sidebarWidth: clamp(Math.round(num(r.sidebarWidth, d.sidebarWidth)), SIDEBAR_RANGE.min, SIDEBAR_RANGE.max),
@@ -251,7 +259,7 @@ export function cssVars(s: AppearanceSettings): Record<string, string | null> {
     "--sidebar-w": px(s.sidebarWidth),
     "--nav-item-h": px(48 * f),
     "--row-h": px(44 * f),
-    "--row-h-done": px(56 * f),
+    "--row-h-done": px(LIST_ROW_BASE[s.listLines] * f),
     "--font-ui":   s.fontUi   ? `"${s.fontUi}", ${DEFAULT_FONT_UI}`     : null,
     "--font-mono": s.fontMono ? `"${s.fontMono}", ${DEFAULT_FONT_MONO}` : null,
     "--color-success": s.status.success ?? null,

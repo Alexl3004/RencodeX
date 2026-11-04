@@ -181,6 +181,12 @@
   // de méta (même hauteur : la liste est virtualisée), et dans l'infobulle du nom.
   let sourceName = $derived(file.filename);
   let renamedOut = $derived(!!sourceName && sourceName !== file.output_name + file.output_ext);
+  // Infobulle du nom : sortie / source ; en mode « une ligne », la ligne de détails masquée y est reprise.
+  let nameTitle = $derived.by(() => {
+    const base = renamedOut ? `Sortie : ${file.output_name + file.output_ext}\nSource : ${sourceName}` : file.output_name + file.output_ext;
+    if (appearance.listLines !== "one" || !subText) return base;
+    return `${base}\n${subText}${kindMarker ? ` — ${kindMarker.label}` : ""}`;
+  });
   let nameSegments = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode));
 
   // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
@@ -281,7 +287,7 @@
             oncancel={oncancelrename}
           />
         {:else}
-          <span class="truncate block file-name" title={renamedOut ? `Sortie : ${file.output_name + file.output_ext}\nSource : ${sourceName}` : file.output_name + file.output_ext}>
+          <span class="truncate block file-name" title={nameTitle}>
             {#if inSelMode && isSelectable}
               <!-- Mode Sélection : case visible sur chaque ligne sélectionnable (cochée = sélectionnée ; vert = extraction seule). -->
               <span class={["sel-box", isEncodeSelected && "sel-box--on", !isEncodeSelected && isExtractSelected && "sel-box--extract"]} aria-hidden="true">
@@ -532,6 +538,13 @@
   .size-stack { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
   .size-to { color: var(--color-success); font-weight: 600; font-size: var(--fs-md); }
   .size-from { font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: line-through; }
+
+  /* ── Mode « une ligne » (Paramètres › Apparence › Lignes de la liste) : 32 px, le nom seul. La hauteur vient de
+     `--row-h-done` (appearanceModel) ; ici on retire seulement ce qui ne tient plus : ligne de détails et taille source. ── */
+  :global(html.list-one-line) .frow-sub { display: none; }
+  :global(html.list-one-line) .size-from { display: none; }
+  :global(html.list-one-line) .status-stack { flex-direction: row; gap: var(--sp-3); }
+  :global(html.list-one-line) .prog-bar-wrap { width: 48px; }
 
   /* ── État (reprise de la colonne Statut) ── */
   /* Badge centré dans sa colonne (largeur fixe : les lignes restent alignées) et rapproché de la pastille Sous-titres :

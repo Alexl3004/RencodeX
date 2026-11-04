@@ -5,12 +5,17 @@
 <script lang="ts">
   import { Field, SettingGroup, SettingRow, Segmented } from "#components/base";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
-  import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale } from "#lib/stores/appearance/appearanceModel";
+  import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale, type ListLines } from "#lib/stores/appearance/appearanceModel";
 
   const DENSITIES: { id: Density; label: string; hint: string }[] = [
     { id: "compact",     label: "Compact",     hint: "−15 %" },
     { id: "normal",      label: "Normal",      hint: "100 %" },
     { id: "comfortable", label: "Confortable", hint: "+15 %" },
+  ];
+
+  const LIST_LINES: { id: ListLines; label: string }[] = [
+    { id: "two", label: "Deux lignes" },
+    { id: "one", label: "Une ligne" },
   ];
 
   const FONT_SCALES: { id: FontScale; label: string; hint: string }[] = [
@@ -58,6 +63,15 @@
       options={DENSITIES}
       value={appearance.density}
       onchange={(v) => appearance.setDensity(v)}
+    />
+  </SettingRow>
+
+  <SettingRow title="Lignes de la liste" description="Une ligne : le nom seul (32 px), façon Explorateur ; le type de média, la résolution et le nom source restent dans l'infobulle. Deux lignes : nom et détails (56 px).">
+    <Segmented
+      label="Lignes de la liste"
+      options={LIST_LINES}
+      value={appearance.listLines}
+      onchange={(v) => appearance.setListLines(v)}
     />
   </SettingRow>
 

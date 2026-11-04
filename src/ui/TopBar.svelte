@@ -6,9 +6,9 @@
   import { about } from "#lib/stores/app/about.svelte";
   import MenuBar from "./MenuBar.svelte";
   import UpdateBadge from "./UpdateBadge.svelte";
-  import { RefreshCw, Keyboard } from "@lucide/svelte";
+  import { ListX, Command } from "@lucide/svelte";
 
-  // ── Refresh ───────────────────────────────────────────────────────────────
+  // ── Vider la session (icône « liste barrée » : un ⟳ se lirait comme « mettre à jour ») ───────────────────────────────────────────────────────────────
   // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
   // bouton de la notification tant que rien d'autre n'a changé, puis par le raccourci.
   // Bloqué pendant un encodage / une extraction (même garde que le raccourci et le menu contextuel).
@@ -83,7 +83,7 @@
         title={sessionBusy ? "Indisponible pendant un encodage ou une extraction" : withShortcut("Vider la session", "clear-session")}
         aria-label="Vider la session"
       >
-        <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
+        <ListX class="ico" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -92,7 +92,7 @@
         title={withShortcut("Palette de commandes", "command-palette")}
         aria-label="Palette de commandes"
       >
-        <Keyboard class="w-3.5 h-3.5" aria-hidden="true" />
+        <Command class="ico" aria-hidden="true" />
       </button>
     </div>
     <WindowControls />
