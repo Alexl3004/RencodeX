@@ -16,9 +16,10 @@
   import { shortcutsStore, bindingLabel, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import {
-    mergePaletteItems, searchNav, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents,
+    mergePaletteItems, searchNav, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, disabledReason,
     type PaletteItem,
   } from "#lib/stores/app/paletteModel";
+  import { encoder } from "#lib/stores/encoder.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -83,8 +84,12 @@
 
   $effect(() => { void results; active = 0; });
 
+  /** Raison d'indisponibilité d'une ligne (actions seulement) : la ligne reste visible, grisée, et ne s'exécute pas. */
+  const whyOff = (it: PaletteItem<Cmd>): string | null =>
+    it.kind === "action" ? disabledReason(it.action.id, { encoding: encoder.encoding, extractingSubs: encoder.extractingSubs }) : null;
+
   async function run(it: PaletteItem<Cmd> | undefined) {
-    if (!it) return;
+    if (!it || whyOff(it)) return;
     onclose();
     await tick();
     if (it.kind === "action") {
@@ -145,7 +150,9 @@
           id={rowId(it, i)}
           role="option"
           aria-selected={i === active}
+          aria-disabled={whyOff(it) ? true : undefined}
           class="row"
+          class:row--off={whyOff(it) !== null}
           class:row--nav={it.kind === "nav"}
           class:row--on={i === active}
           onmousemove={() => (active = i)}
@@ -153,9 +160,13 @@
         >
           {#if it.kind === "action"}
             <span class="lbl">{it.action.label}</span>
-            <span class="keys">
-              {#each it.action.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
-            </span>
+            {#if whyOff(it)}
+              <span class="why">{whyOff(it)}</span>
+            {:else}
+              <span class="keys">
+                {#each it.action.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
+              </span>
+            {/if}
           {:else}
             <span class="lbl lbl--nav">
               <span class="lbl-main">{it.entry.label}</span>
@@ -213,6 +224,8 @@
     font-size: var(--fs-sm); color: var(--color-text);
   }
   .row--nav { height: 42px; }
+  .row--off { color: var(--color-subtext2); }
+  .why { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
   .row--on { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
   .head { padding: var(--sp-4) var(--sp-4) var(--sp-1); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext2); }
   .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -252,3 +252,24 @@ export function mergePaletteItems<A>(actions: readonly A[], destinations: readon
     ...destinations.map((entry): PaletteItem<A> => ({ kind: "nav", entry })),
   ];
 }
+
+// ─── Actions indisponibles ───────────────────────────────────────────────────
+
+/** État qui décide de la disponibilité d'une action (le même que celui des gardes de ShortcutManager). */
+export interface PaletteContext {
+  encoding: boolean;
+  extractingSubs: boolean;
+}
+
+const WHILE_ENCODING: ReadonlySet<string> = new Set(["extract-subs", "cycle-preset", "cycle-output", "create-preset"]);
+
+/**
+ * Raison pour laquelle une action de la palette est indisponible, ou `null` si elle l'est. Reprend les gardes de
+ * ShortcutManager (qui refusent l'action en silence au clavier) : la palette les affiche au lieu de les cacher.
+ */
+export function disabledReason(id: string, ctx: PaletteContext): string | null {
+  if (WHILE_ENCODING.has(id)) return ctx.encoding ? "Indisponible pendant l'encodage" : null;
+  if (id === "clear-session") return ctx.encoding || ctx.extractingSubs ? "Indisponible pendant un traitement" : null;
+  if (id === "pause-resume") return ctx.encoding || ctx.extractingSubs ? null : "Aucun traitement en cours";
+  return null;
+}

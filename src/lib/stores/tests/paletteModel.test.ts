@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  fuzzyScore, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, searchNav, PALETTE_RECENTS_MAX,
+  fuzzyScore, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, searchNav, PALETTE_RECENTS_MAX, disabledReason,
 } from "../app/paletteModel";
 
 describe("fuzzyScore", () => {
@@ -75,5 +75,32 @@ describe("searchNav (complément approché)", () => {
   it("requête vide : aucune destination ; limite respectée", () => {
     expect(searchNav("")).toEqual([]);
     expect(searchNav("a", 3).length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("disabledReason (actions indisponibles)", () => {
+  const idle = { encoding: false, extractingSubs: false };
+
+  it("pendant un encodage : extraction, préréglages, sortie et création sont indisponibles avec leur raison", () => {
+    for (const id of ["extract-subs", "cycle-preset", "cycle-output", "create-preset"]) {
+      expect(disabledReason(id, { ...idle, encoding: true })).toBe("Indisponible pendant l'encodage");
+      expect(disabledReason(id, idle)).toBeNull();
+    }
+  });
+
+  it("« Vider la session » est refusée pendant un encodage comme pendant une extraction", () => {
+    expect(disabledReason("clear-session", { ...idle, encoding: true })).not.toBeNull();
+    expect(disabledReason("clear-session", { ...idle, extractingSubs: true })).not.toBeNull();
+    expect(disabledReason("clear-session", idle)).toBeNull();
+  });
+
+  it("Pause / Reprise n'a de sens que pendant un traitement", () => {
+    expect(disabledReason("pause-resume", idle)).toBe("Aucun traitement en cours");
+    expect(disabledReason("pause-resume", { ...idle, encoding: true })).toBeNull();
+    expect(disabledReason("pause-resume", { ...idle, extractingSubs: true })).toBeNull();
+  });
+
+  it("les autres actions restent disponibles", () => {
+    expect(disabledReason("add-files", { encoding: true, extractingSubs: true })).toBeNull();
   });
 });
