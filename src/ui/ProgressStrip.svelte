@@ -354,7 +354,7 @@
           <span class="item dim opt-xwide" title={est.timeTitle}>durée estimée après 3 encodages</span>
         {/if}
         {#if agg.subCount > 0}
-          <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> pistes sub</span>
+          <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> {agg.subCount > 1 ? "sous-titres" : "sous-titre"}</span>
         {/if}
       {/if}
     {/if}

@@ -5,7 +5,7 @@
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { AUTO_ASSIGN_VALUE, buildPresetMenuItems, presetsEntryValue } from "#lib/stores/app/presetsMenuModel";
+  import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel } from "#lib/stores/app/presetsMenuModel";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { open } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
@@ -59,8 +59,14 @@
   const presetItems = $derived(
     buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, null),
   );
-  /** Valeur affichée : preset actif, « Personnalisé », ou le mode automatique (profils / règles). */
-  const presetValue = $derived(presetsEntryValue(presetItems) ?? AUTO_ASSIGN_VALUE[encoder.assignMode]);
+  /** Valeur affichée : preset actif, « Personnalisé », ou « Auto · Profils / Règles » en mode automatique. */
+  const presetValue = $derived(presetButtonLabel(encoder.assignMode, presetItems));
+  const autoEntries = $derived(autoAssignEntries(encoder.assignMode));
+  /** Choisir un mode automatique : coché dans le menu, le bouton affiche « Auto · … ». */
+  function pickAuto(mode: "profiles" | "rules") {
+    menu = null;
+    encoder.setAssignMode(mode);
+  }
   /** Choisir un preset fixe quitte les modes automatiques (comme dans le menu Encodage). */
   function pickPreset(id: string) {
     menu = null;
@@ -420,6 +426,10 @@
 <!-- ── Menus ─────────────────────────────────────────────────────────────── -->
 {#if menu?.kind === "preset"}
   <Menu x={menu.x} y={menu.y} anchor="element" label="Préréglage" onclose={closeMenu}>
+    {#each autoEntries as a (a.mode)}
+      <MenuItem checked={a.checked} reserve="icon" onclick={() => pickAuto(a.mode)}>{a.label}</MenuItem>
+    {/each}
+    <MenuSeparator />
     {#each presetItems as p (p.id)}
       {@const PIcon = presetIconByKey(p.iconKey)?.component}
       {#if p.readOnly}

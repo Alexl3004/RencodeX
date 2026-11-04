@@ -17,16 +17,16 @@ import { codecShortLabel, mediaKindBadge, type LangChips } from "./rowSignals";
 // ── Durée compacte ───────────────────────────────────────────────────────────
 
 /**
- * Durée compacte : « 4m12 », « 1h05 », « 42s ». La version complète
- * (`formatDuration`) reste pour les infobulles.
+ * Durée compacte, même écriture que `formatDuration` (en-tête de l'inspecteur) mais sans les
+ * secondes au-delà d'une heure : « 4m 12s », « 1h 05m », « 42s » (espace insécable : jamais coupée en fin de ligne).
  */
 export function shortDuration(secs: number): string {
   const total = Math.max(0, Math.floor(secs));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  if (h > 0) return `${h}h${String(m).padStart(2, "0")}`;
-  if (m > 0) return `${m}m${String(s).padStart(2, "0")}`;
+  if (h > 0) return `${h}h\u00a0${String(m).padStart(2, "0")}m`;
+  if (m > 0) return `${m}m\u00a0${String(s).padStart(2, "0")}s`;
   return `${s}s`;
 }
 

@@ -57,6 +57,12 @@ export function presetsEntryValue(items: readonly PresetMenuItem[]): string | nu
   return items.find((i) => i.active)?.label ?? null;
 }
 
+/** Valeur courte du bouton / de l'état vide : « Auto · Profils » en mode automatique, sinon le préréglage actif (ou « Personnalisé »). */
+export function presetButtonLabel(assignMode: AssignMode, items: readonly PresetMenuItem[]): string {
+  if (assignMode !== "none") return `Auto · ${AUTO_ASSIGN_VALUE[assignMode]}`;
+  return presetsEntryValue(items) ?? CUSTOM_PRESET_LABEL;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // « Attribution automatique ▸ » (lot 3) — sous-sous-menu radio exclusif, calqué sur `encoder.assignMode`.
 // Pas de badge sur l'entrée parente (décision validée) : l'état n'est visible que dans le sous-sous-menu.
@@ -109,4 +115,23 @@ export function buildAutoAssignMenu(assignMode: AssignMode): AutoAssignModel {
         ? { label: "Configurer les règles…", anchor: AUTO_ASSIGN_ANCHORS.rules }
         : null;
   return { radios, configure };
+}
+
+export interface AutoAssignEntry {
+  mode: Exclude<AssignMode, "none">;
+  /** « Automatique (Profils) » / « Automatique (Règles) ». */
+  label: string;
+  checked: boolean;
+}
+
+/**
+ * Entrées « Automatique (…) » placées en tête du menu du bouton Préréglage, avant les préréglages fixes :
+ * le mode courant y est coché, comme un préréglage actif (le bouton affiche « Auto · Profils »).
+ */
+export function autoAssignEntries(assignMode: AssignMode): AutoAssignEntry[] {
+  return (["profiles", "rules"] as const).map((mode) => ({
+    mode,
+    label: `Automatique (${AUTO_ASSIGN_VALUE[mode]})`,
+    checked: assignMode === mode,
+  }));
 }

@@ -36,6 +36,9 @@
       <span>{col.label}</span>
       {#if sort.key === col.sortKey}
         {#if sort.dir === "asc"}<ArrowUp class="chead-arrow" aria-hidden="true" />{:else}<ArrowDown class="chead-arrow" aria-hidden="true" />{/if}
+      {:else}
+        <!-- Indice de tri au survol / focus clavier : hors flux, donc sans décaler les libellés. -->
+        <ArrowUp class="chead-arrow chead-arrow-ghost" aria-hidden="true" />
       {/if}
     </Button>
   </div>
@@ -90,6 +93,13 @@
     white-space: nowrap;
   }
   .chead :global(.btn.chead-btn:hover) { color: var(--color-text); }
+  .chead :global(.btn.chead-btn) { position: relative; }
+  .chead :global(.chead-arrow-ghost) {
+    position: absolute; left: 100%; top: 50%; margin: -6px 0 0 2px;
+    display: none; color: var(--color-subtext2);
+  }
+  .chead :global(.btn.chead-btn:hover .chead-arrow-ghost),
+  .chead :global(.btn.chead-btn:focus-visible .chead-arrow-ghost) { display: block; }
   .chead :global(.chead-arrow) { width: 12px; height: 12px; flex: none; color: var(--color-text); }
   .chead-name :global(.btn.chead-btn) { margin-left: calc(var(--sp-2) * -1); }
 </style>

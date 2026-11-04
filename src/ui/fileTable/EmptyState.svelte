@@ -5,9 +5,11 @@
 -->
 <script lang="ts">
   import { Button } from "#components/base";
-  import { FilePlus2 } from "@lucide/svelte";
+  import { FilePlus2, FolderSearch } from "@lucide/svelte";
   import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { buildPresetMenuItems, presetButtonLabel } from "#lib/stores/app/presetsMenuModel";
 
   type Props = {
     /** "empty" : aucun fichier — "no-results" : aucun résultat après filtrage. */
@@ -20,9 +22,18 @@
   let { variant, activeFilters = [], onClearFilters }: Props = $props();
 
   // Même chemin que le clavier / la palette : mêmes gardes (ex. encodage en cours).
-  function addFiles() {
-    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "add-files" }));
+  function run(id: "add-files" | "scan-folder") {
+    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
   }
+
+  // Rappel de la destination et du préréglage avant l'ajout : mêmes sources que la barre d'outils.
+  let outputDir = $derived(encoder.outputDir);
+  let presetValue = $derived(
+    presetButtonLabel(
+      encoder.assignMode,
+      buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, null),
+    ),
+  );
 
   // Raccourcis lus dans le store : suivent les personnalisations, absents s'ils sont retirés.
   let addKeys = $derived(shortcutKeys("add-files"));
@@ -43,13 +54,27 @@
       <div class="drop-zone">
         <FilePlus2 class="drop-ico" aria-hidden="true" />
         <p class="empty-title">Glissez vos vidéos ici</p>
-        <p class="empty-hint">
-          ou {#if addKeys}appuyez sur {@render keys(addKeys)}{:else}ajoutez-les avec le bouton ci-dessous{/if}
-        </p>
-        <Button variant="primary" onclick={addFiles}>Ajouter des fichiers…</Button>
-        {#if scanKeys}
-          <p class="empty-hint">Dossier entier : {@render keys(scanKeys)}</p>
+        <p class="empty-hint">ou choisissez-les sur votre disque</p>
+        <div class="empty-actions">
+          <Button variant="primary" onclick={() => run("add-files")}>
+            <FilePlus2 class="ico" aria-hidden="true" /> Ajouter des fichiers…
+          </Button>
+          <Button variant="secondary" onclick={() => run("scan-folder")}>
+            <FolderSearch class="ico" aria-hidden="true" /> Ajouter un dossier…
+          </Button>
+        </div>
+        {#if addKeys || scanKeys}
+          <p class="empty-hint empty-keys">
+            {#if addKeys}{@render keys(addKeys)} fichiers{/if}{#if addKeys && scanKeys} · {/if}{#if scanKeys}{@render keys(scanKeys)} dossier{/if}
+          </p>
         {/if}
+        <p class="empty-meta empty-dest">
+          <span class="dest-item" title={outputDir || undefined}>
+            Sortie : {#if outputDir}<bdi>{outputDir}</bdi>{:else}non définie{/if}
+          </span>
+          <span class="dest-sep" aria-hidden="true">·</span>
+          <span class="dest-item">Préréglage : {presetValue}</span>
+        </p>
         <p class="empty-meta">Formats pris en charge : {formats}</p>
       </div>
     {:else}
@@ -116,6 +141,10 @@
   .drop-zone .empty-title { font-size: var(--fs-lg); }
   .drop-zone .empty-hint { font-size: var(--fs-md); }
   .drop-zone .empty-meta { margin: 8px 0 0; }
+  .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: 8px; }
+  .empty-keys { font-size: var(--fs-xs); }
+  .empty-dest { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; max-width: 100%; }
+  .dest-item { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .keys { display: inline-flex; gap: 3px; vertical-align: baseline; }
   kbd {
     padding: 0 5px;
