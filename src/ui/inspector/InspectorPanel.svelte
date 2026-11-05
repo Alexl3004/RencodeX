@@ -32,6 +32,9 @@
     navIdOf, visibleInspectorTabs, type InspectorNavId, type InspectorTab,
   } from "#lib/inspector/inspectorModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
+  import { Button } from "#components/base";
+  import { formatSize } from "#lib/utils";
+  import { formatDuration } from "#lib/stores/naming";
   import InspectorHeader from "./InspectorHeader.svelte";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
@@ -72,6 +75,46 @@
         }
       : null,
   );
+  // Carte du fichier unique (proposition B) : faits clés + nom de sortie, décidés ici à partir du fichier résolu.
+  const headerCard = $derived.by(() => {
+    const f = headerFile;
+    const dash = "—";
+    // Aucune cible : carte fantôme (mêmes cases, valeurs « — »).
+    if (header.kind === "ghost") {
+      return { facts: ["Type", "Taille", "Durée", "Conteneur"].map((label) => ({ label, value: dash })), outputName: dash };
+    }
+    if (!f) return null;
+    const outName = f.output_name ? `${f.output_name}${f.output_ext ? (f.output_ext.startsWith(".") ? f.output_ext : `.${f.output_ext}`) : ""}` : null;
+    return {
+      facts: [
+        { label: "Type", value: PROFILE_LABELS[detectProfileKey(f)] },
+        { label: "Taille", value: f.size_mb > 0 ? formatSize(f.size_mb) : dash },
+        { label: "Durée", value: f.duration_secs > 0 ? formatDuration(f.duration_secs) : dash },
+        { label: "Conteneur", value: f.container ? f.container.toUpperCase() : dash },
+      ],
+      outputName: outName,
+    };
+  });
+  // Barre d'actions fixe (mono) : sélecteur de préréglage du fichier (même écriture que l'onglet Configuration :
+  // `encoder.setFilePreset`), « Voir la commande » → Commande.
+  const DEFAULT_PRESET = "";
+  const allPresets = $derived(encoder.allEncodePresets());
+  const actionPresetState = $derived(headerFile ? encoder.filePresetState(headerFile) : null);
+  const actionPresetValue = $derived(actionPresetState?.kind === "preset" ? actionPresetState.preset.id : DEFAULT_PRESET);
+  const actionPresetLocked = $derived(!headerFile || encoder.encoding || !encoder.canSetFilePreset(headerFile));
+  const actionPresetTitle = $derived(
+    actionPresetLocked && encoder.encoding ? "Indisponible pendant un encodage"
+      : actionPresetValue === DEFAULT_PRESET ? `Par défaut (${globalPresetLabel})`
+      : (allPresets.find((p) => p.id === actionPresetValue)?.label ?? ""),
+  );
+  function onActionPreset(e: Event) {
+    if (!headerFile || actionPresetLocked) return;
+    const v = (e.currentTarget as HTMLSelectElement).value;
+    const id = v === DEFAULT_PRESET ? null : v;
+    encoder.setFilePreset([headerFile.path], id);
+    const label = id ? (allPresets.find((p) => p.id === id)?.label ?? id) : null;
+    encoder.log(label ? `Préréglage « ${label} » appliqué` : "Réglages globaux rétablis", "success");
+  }
   const visibleTabs = $derived(visibleInspectorTabs(targetFiles, inspector.targets.length));
   // Barre d'onglets : Chapitre / Commande / Configuration regroupés sous « Avancé » (ids d'onglet inchangés).
   const navLabel = (id: InspectorNavId) => (id === ADVANCED_GROUP_ID ? ADVANCED_GROUP_LABEL : INSPECTOR_TAB_LABELS[id]);
@@ -118,7 +161,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
-  <InspectorHeader model={header} ghost={header.kind === "ghost"} status={headerStatus} path={headerFile?.path ?? null} />
+  <InspectorHeader model={header} ghost={header.kind === "ghost"} status={headerStatus} path={headerFile?.path ?? null} card={headerCard} />
 
   <Tabs
     {tabs}
@@ -195,12 +238,40 @@
       {/if}
     </div>
   {/key}
+
+  <!-- Barre d'actions (mono, hors fantôme / états vides) : toujours visible, hors zone de défilement. -->
+  {#if header.kind === "ghost"}
+    <div class="act-bar" inert aria-hidden="true">
+      <select class="ctl-input ctl-input--sm act-select" disabled aria-hidden="true" tabindex="-1"><option>—</option></select>
+      <Button size="sm" variant="primary" disabled>Voir la commande</Button>
+    </div>
+  {:else if headerFile && empty === null}
+    <div class="act-bar">
+      <select
+        id="insp-act-preset"
+        class="ctl-input ctl-input--sm act-select"
+        aria-label="Préréglage du fichier"
+        title={actionPresetTitle}
+        value={actionPresetValue}
+        disabled={actionPresetLocked}
+        onchange={onActionPreset}
+      >
+        <option value={DEFAULT_PRESET}>Par défaut ({globalPresetLabel})</option>
+        {#each allPresets as p (p.id)}
+          <option value={p.id}>{p.label}</option>
+        {/each}
+      </select>
+      <Button size="sm" variant="primary" onclick={() => inspector.setActiveTab("commande")}>Voir la commande</Button>
+    </div>
+  {/if}
 </aside>
 
 <style>
   /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
      (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
+  .act-bar { flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border-top: 1px solid var(--color-border2); }
+  .act-select { flex: 1 1 0; min-width: 0; }
   .adv-bar {
     flex-shrink: 0;
     padding: var(--sp-3) var(--sp-5);
