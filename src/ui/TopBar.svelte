@@ -3,6 +3,7 @@
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import { about } from "#lib/stores/app/about.svelte";
   import MenuBar from "./MenuBar.svelte";
   import UpdateBadge from "./UpdateBadge.svelte";
@@ -17,6 +18,9 @@
   async function handleRefresh() {
     if (sessionBusy) return;
     const count = encoder.files.length;
+    // Confirmation (bouton, raccourci et menu contextuel passent tous par ici). Annulée → rien ne change.
+    if (!(await clearConfirm.ask("session", count))) return;
+    if (sessionBusy) return; // un encodage a pu démarrer pendant que la fenêtre était ouverte
     const prevDir = encoder.outputDir;
     // Pas d'annulation possible en plein encodage (recordHistory retourne alors null).
     const entry = count > 0

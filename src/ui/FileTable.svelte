@@ -17,6 +17,7 @@
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
@@ -899,7 +900,8 @@
           const paths = encoder.files.map((f) => f.path);
           if (paths.length === 0) return;
           const n = paths.length;
-          encoder.removeFiles(paths);
+          if (!(await clearConfirm.ask("list", n))) return;
+          encoder.removeFiles(encoder.files.map((f) => f.path));
           encoder.clearEncodeSelection();
           encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
           showRemovedHint(n);

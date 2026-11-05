@@ -32,6 +32,7 @@
   import { statsModalUi } from "#lib/stores/app/statsModalUi.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartRecapModal from "#components/modals/StartRecapModal.svelte";
+  import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
@@ -175,6 +176,7 @@
 <PresetImportModal />
 <LibraryReviewModal />
 <StartRecapModal />
+<ClearConfirmModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
 {/if}

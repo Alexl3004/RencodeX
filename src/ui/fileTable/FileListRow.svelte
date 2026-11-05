@@ -394,8 +394,8 @@
         {:else}
           <span class="status-inline" title={skipTip || undefined}>
             {#if file.status === "ready" && !isPending}
-              <!-- État nominal : rien à l'écran (comme les badges), le libellé reste lu par les lecteurs d'écran. -->
-              <span class="sr-only">{statusLabel}</span>
+              <!-- État nominal : pastille neutre « Prêt » (soft), pas colorée : un état normal en masse ne doit pas crier. -->
+              <StatusPill tone={statusTone} soft>{statusLabel}</StatusPill>
             {:else}
               <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
             {/if}
