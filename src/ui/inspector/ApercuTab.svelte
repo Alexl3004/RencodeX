@@ -116,6 +116,7 @@
   const tmdbTitleCount = $derived(multi ? countTmdbTitles(files, encoder.titleSource, tmdbActive) : 0);
 
   // ── Taille ──────────────────────────────────────────────────────────────
+  const INDICATIVE_HINT = "Ordre de grandeur d'après le codec et le CRF : aucun fichier encodé avec ces réglages. Il sera remplacé par une estimation mesurée dès qu'il y aura assez d'historique.";
   const size = $derived.by(() => {
     if (!single) return null;
     if (single.status === "done" && single.result && single.result.status === "ok") {
@@ -246,9 +247,10 @@
         <span>{s.outputLabel}</span>
         {#if s.deltaLabel}<Badge tone={s.smaller ? "success" : "warn"}>{s.deltaLabel}</Badge>{/if}
         {#if s.worstLabel}<span class="text-meta text-subtext">({s.worstLabel})</span>{/if}
+        {#if s.indicative}<span class="text-meta text-subtext" title={INDICATIVE_HINT}>· indicatif</span>{/if}
       </span>
     {:else}
-      <span class="text-subtext text-body" title="Au moins 3 fichiers encodés sont nécessaires pour estimer la taille">Estimation indisponible (historique insuffisant)</span>
+      <span class="text-subtext text-body" title="Taille non estimable pour ce fichier">Estimation indisponible</span>
     {/if}
   </div>
   {#if s.timeLabel}{@render row("Durée", s.timeLabel, "Durée d'encodage estimée")}{/if}
@@ -384,9 +386,10 @@
             <span>{batchSize.outputLabel}</span>
             {#if batchSize.deltaLabel}<Badge tone={batchSize.smaller ? "success" : "warn"}>{batchSize.deltaLabel}</Badge>{/if}
             {#if batchSize.worstLabel}<span class="text-meta text-subtext">({batchSize.worstLabel})</span>{/if}
+            {#if batchSize.indicative}<span class="text-meta text-subtext" title={INDICATIVE_HINT}>· indicatif</span>{/if}
           </span>
         {:else}
-          <span class="text-subtext text-body" title="Au moins 3 fichiers encodés sont nécessaires pour estimer la taille">Estimation indisponible (historique insuffisant)</span>
+          <span class="text-subtext text-body" title="Taille non estimable pour ce lot">Estimation indisponible</span>
         {/if}
       </div>
       {#if batchSize.timeLabel}{@render row("Durée d'encodage", batchSize.timeLabel, "Durée d'encodage estimée du lot")}{/if}

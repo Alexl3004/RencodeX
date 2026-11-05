@@ -163,3 +163,42 @@ describe("estimateBatch", () => {
     warn.mockRestore();
   });
 });
+
+// ─── Estimation indicative (aucun historique) ─────────────────────────────────
+
+describe("estimation indicative (valeurs par défaut)", () => {
+  const defaults = { expected: 0.4, pessimistic: 0.64, sessions_used: 0, files_used: 0, exact_settings: false, from_defaults: true };
+
+  it("aperçu du lot : l'infobulle dit que l'estimation est indicative, sans parler de fichiers ni de sessions", () => {
+    const v = describeBatchEstimate({
+      source_bytes: 10 * GB, expected_bytes: 4 * GB, worst_bytes: 6.4 * GB, ratio: defaults, time: null,
+    });
+    expect(v.sizeLabel).toMatch(/^≈\s4[.,]00\s(GB|Go)$/);
+    expect(v.sizeTitle).toContain("indicative");
+    expect(v.sizeTitle).toContain("codec et le CRF");
+    expect(v.sizeTitle).not.toMatch(/session|fichier encodé/);
+  });
+
+  it("une estimation mesurée garde son libellé d'origine", () => {
+    const v = describeBatchEstimate({
+      source_bytes: 10 * GB, expected_bytes: 5 * GB, worst_bytes: 7 * GB,
+      ratio: { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 4, exact_settings: true }, time: null,
+    });
+    expect(v.sizeTitle).toContain("4 fichiers aux mêmes réglages");
+    expect(v.sizeTitle).not.toContain("indicative");
+  });
+
+  it("sans ratio ni taille : toujours « non estimée »", () => {
+    const v = describeBatchEstimate({ source_bytes: 10 * GB, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
+    expect(v.sizeLabel).toBeNull();
+    expect(v.sizeTitle).toContain("non estimée");
+  });
+
+  it("journal au lancement : ligne « indicative » avec le pourcentage attendu et le pire cas", () => {
+    const text = summarizeDiskReport(report({ ratio: defaults })).lines.map((l) => l.text).join("\n");
+    expect(text).toContain("Estimation indicative");
+    expect(text).toContain("40 %");
+    expect(text).toContain("64 %");
+    expect(text).not.toMatch(/session/);
+  });
+});

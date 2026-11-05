@@ -124,7 +124,7 @@ export function countOutcomes(issues: ReadonlyMap<string, NameIssue>): Record<Co
 
 export interface SizeView {
   sourceLabel: string;
-  /** « ≈ 1.80 GB » ; null = pas assez d'historique d'encodage. */
+  /** « ≈ 1.80 GB » ; null = taille non estimable. */
   outputLabel: string | null;
   /** « −57 % » / « +3 % » ; null si inconnu. */
   deltaLabel: string | null;
@@ -134,6 +134,8 @@ export interface SizeView {
   worstLabel: string | null;
   /** « ≈ 45 min » ; null si non estimable. */
   timeLabel: string | null;
+  /** true = taille tirée du codec et du CRF (aucun historique d'encodage) : à présenter comme un ordre de grandeur. */
+  indicative: boolean;
 }
 
 /** Variation en % entre la source et la sortie estimée (arrondie, signe typographique). */
@@ -156,6 +158,7 @@ export function describeSize(sourceMb: number, est: BatchEstimate | null): SizeV
       smaller: false,
       worstLabel: null,
       timeLabel: est?.time ? `≈ ${formatApproxDuration(est.time.expected_secs)}` : null,
+      indicative: false,
     };
   }
   const worst = est.worst_bytes !== null && est.worst_bytes > est.expected_bytes ? est.worst_bytes : null;
@@ -166,6 +169,7 @@ export function describeSize(sourceMb: number, est: BatchEstimate | null): SizeV
     smaller: est.expected_bytes < sourceBytes,
     worstLabel: worst !== null ? `jusqu'à ${formatBytes(worst)}` : null,
     timeLabel: est.time ? `≈ ${formatApproxDuration(est.time.expected_secs)}` : null,
+    indicative: est.ratio?.from_defaults === true,
   };
 }
 
@@ -180,6 +184,7 @@ export function describeActualSize(originalMb: number, encodedMb: number): SizeV
     smaller: outBytes < sourceBytes,
     worstLabel: null,
     timeLabel: null,
+    indicative: false,
   };
 }
 

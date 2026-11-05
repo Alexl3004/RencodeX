@@ -135,7 +135,7 @@ mod batch_preview {
     }
 
     fn ratio() -> RatioEstimate {
-        RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 5, exact_settings: true }
+        RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 5, exact_settings: true, from_defaults: false }
     }
 
     #[test]
@@ -166,7 +166,7 @@ mod batch_preview {
 #[cfg(test)]
 mod report {
     use rencodex::services::disk_space::{
-        build_report, DiskLevel, JobSize, RatioEstimate, SAFETY_MARGIN_BYTES,
+        build_report, default_ratio, DiskLevel, JobSize, RatioEstimate, SAFETY_MARGIN_BYTES,
     };
 
     const GIB: u64 = 1024 * 1024 * 1024;
@@ -176,7 +176,7 @@ mod report {
     }
 
     fn ratio() -> Option<RatioEstimate> {
-        Some(RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 5, files_used: 20, exact_settings: false })
+        Some(RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 5, files_used: 20, exact_settings: false, from_defaults: false })
     }
 
     #[test]
@@ -222,6 +222,16 @@ mod report {
     }
 
     #[test]
+    fn default_ratio_never_changes_the_disk_verdict() {
+        // Même cas que `no_history_never_blocks` : une valeur par défaut n'est qu'un affichage.
+        let jobs = [job(r"C:\o\a.mkv", 10, false)];
+        let rep = build_report(&jobs, Some(default_ratio("hevc", 24)), |_| Some(GIB), 0);
+        assert_eq!(rep.level, DiskLevel::Unknown);
+        assert_eq!(rep.volumes[0].expected_bytes, 10 * GIB); // 1.0, pas le ratio par défaut
+        assert!(rep.ratio.is_some_and(|r| r.from_defaults));
+    }
+
+    #[test]
     fn volumes_are_checked_independently_and_worst_wins() {
         let jobs = [
             job(r"C:\o\a.mkv", 20, false),
@@ -243,6 +253,70 @@ mod report {
         assert_eq!(rep.level, DiskLevel::Insufficient);
     }
 
+}
+
+#[cfg(test)]
+mod default_estimate {
+    use rencodex::services::disk_space::{default_ratio, size_totals, EstimateJob};
+
+    #[test]
+    fn is_flagged_as_default_with_no_history_behind_it() {
+        let r = default_ratio("hevc", 24);
+        assert!(r.from_defaults);
+        assert!(!r.exact_settings);
+        assert_eq!((r.sessions_used, r.files_used), (0, 0));
+    }
+
+    #[test]
+    fn reference_point_is_40_percent_for_hevc_cq24() {
+        assert!((default_ratio("hevc", 24).expected - 0.40).abs() < 1e-9);
+    }
+
+    #[test]
+    fn higher_crf_gives_a_smaller_file() {
+        let sizes: Vec<f64> = [18u32, 21, 24, 27, 30, 35].iter().map(|c| default_ratio("hevc", *c).expected).collect();
+        assert!(sizes.windows(2).all(|w| w[0] > w[1]), "{sizes:?}");
+        // ×½ tous les 6 points (hors bornes)
+        assert!((default_ratio("hevc", 30).expected - 0.20).abs() < 1e-9);
+    }
+
+    #[test]
+    fn h264_is_bigger_than_hevc_at_the_same_crf() {
+        let (h, a) = (default_ratio("hevc", 24).expected, default_ratio("h264", 24).expected);
+        assert!((a / h - 1.3).abs() < 1e-9);
+    }
+
+    #[test]
+    fn unknown_or_empty_codec_is_hevc_like_the_history() {
+        assert_eq!(default_ratio("", 24), default_ratio("hevc", 24));
+        assert_eq!(default_ratio("av1", 24), default_ratio("hevc", 24));
+    }
+
+    #[test]
+    fn absent_crf_uses_the_reference_point() {
+        assert_eq!(default_ratio("hevc", 0), default_ratio("hevc", 24));
+    }
+
+    #[test]
+    fn values_stay_bounded_and_pessimistic_never_below_expected() {
+        for codec in ["hevc", "h264"] {
+            for crf in [0u32, 1, 10, 18, 24, 35, 51, 255, u32::MAX] {
+                let r = default_ratio(codec, crf);
+                assert!(r.expected >= 0.08 && r.expected <= 0.90, "{codec} {crf} {}", r.expected);
+                assert!(r.pessimistic >= r.expected && r.pessimistic <= 1.0, "{codec} {crf}");
+                assert!(r.expected.is_finite() && r.pessimistic.is_finite());
+            }
+        }
+    }
+
+    #[test]
+    fn feeds_the_batch_size_preview() {
+        let job = EstimateJob { size_mb: 1000.0, video_mode: "encode".into(), crf: 24, ..Default::default() };
+        let r = default_ratio("hevc", 24);
+        let (_, exp, worst) = size_totals(&[job], Some(&r));
+        assert_eq!(exp, Some((1000.0 * 1_048_576.0 * 0.40_f64).ceil() as u64));
+        assert!(worst.unwrap() > exp.unwrap());
+    }
 }
 
 #[cfg(test)]
