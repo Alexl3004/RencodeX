@@ -1,23 +1,23 @@
 <!--
   VideoPlayer — lecture vidéo de la modale de calage (direct ou proxy), sous-titre calé en surimpression.
   La position vient de `requestVideoFrameCallback` (pas de `timeupdate`) : le sous-titre suit l'image affichée.
-  Si la lecture directe échoue, `videoStore` retombe sur le proxy. Si `requestVideoFrameCallback` manque, repli sur
+  `resumeMs` : position où reprendre (fenêtre rouverte). Si la lecture directe échoue, `videoStore` retombe sur le proxy. Si `requestVideoFrameCallback` manque, repli sur
   `timeupdate`. Les contrôles sont maison (`controls` désactivé).
 -->
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { Button, Segmented, Note } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import { ChevronsLeft, ChevronsRight, Pause, Play, Volume2, VolumeX } from "@lucide/svelte";
   import { activeCues } from "#lib/subtitles/subtitleModel";
-  import { canPlayFromType, SPEEDS, type Speed } from "#lib/subtitles/playbackModel";
+  import { SPEEDS, type Speed } from "#lib/subtitles/playbackModel";
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
-  import type { VideoStore } from "#lib/subtitles/videoStore.svelte";
+  import { webViewCanPlay, type VideoStore } from "#lib/subtitles/videoStore.svelte";
   import { cueLines, formatTimestamp } from "#lib/subtitles/syncModel";
   import ProxyProgress from "./ProxyProgress.svelte";
   import AudioTrackPicker from "./AudioTrackPicker.svelte";
 
-  let { sync, video, path }: { sync: SyncStore; video: VideoStore; path: string } = $props();
+  let { sync, video, path, resumeMs = null }: { sync: SyncStore; video: VideoStore; path: string; resumeMs?: number | null } = $props();
 
   let el = $state<HTMLVideoElement | null>(null);
   let playing = $state(false);
@@ -27,14 +27,15 @@
   let frameHandle: number | null = null;
   let appliedSeek = 0;
 
-  const canPlay = (mime: string) => canPlayFromType(document.createElement("video").canPlayType(mime));
   const lines = $derived(activeCues(sync.currentTrack, sync.currentTimeMs).flatMap((c) => cueLines(c.text)));
   const tracks = $derived(video.probe?.audio_tracks ?? []);
   const ts = (ms: number) => formatTimestamp(ms).replace(",", ".");
 
   onMount(() => {
     sync.attachPlayback((ms) => void video.seekReal(ms));
-    void video.open(path, canPlay);
+    // La modale lance déjà l'ouverture en parallèle du SRT ; on ne la relance qu'après un retour depuis « Image »
+    // (le lecteur démonté a fermé la vidéo), où le proxy déjà généré est repris du cache disque.
+    if (video.status === "idle") void video.open(path, webViewCanPlay);
   });
 
   onDestroy(() => {
@@ -69,6 +70,15 @@
     void video.src;
     stopFrames();
     if (el && video.src) scheduleFrame();
+  });
+
+  // Fenêtre rouverte (ou retour depuis « Image ») : la lecture reprend là où le calage s'était arrêté, dès qu'une source existe.
+  let resumed = false;
+  $effect(() => {
+    if (resumed || !video.src || resumeMs === null) return;
+    resumed = true;
+    const at = resumeMs;
+    untrack(() => void video.seekReal(at));
   });
 
   function applySeek() {
@@ -141,7 +151,11 @@
 
   {#if video.notice}<Note tone="info">{video.notice}</Note>{/if}
   {#if video.mode === "proxy" && video.proxyState === "ready"}
-    <p class="hint">Aperçu converti : 3 extraits (début, milieu, fin). Le lecteur saute à l'extrait le plus proche.</p>
+    {#if video.backgroundBusy}
+      <p class="hint" role="status" aria-live="polite"><Loader size={10} stroke={2} color="var(--color-accent)" speed={0.8} /> Lecture possible dès maintenant · extraits prêts : {video.extracts.length} / {video.expected || 3} (le reste se prépare en arrière-plan).</p>
+    {:else}
+      <p class="hint">Aperçu converti : {video.extracts.length} extrait{video.extracts.length > 1 ? "s" : ""}{video.extracts.length === 3 ? " (début, milieu, fin)" : ""}. Le lecteur saute à l'extrait le plus proche.</p>
+    {/if}
   {/if}
 
   <div class="bar">
@@ -166,7 +180,7 @@
   .msg { position: absolute; inset: 0; z-index: 1; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2, 8px); padding: var(--sp-3, 12px); font-size: var(--fs-sm); color: var(--color-subtext); }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
   .time { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--color-text); }
-  .hint { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .hint { margin: 0; display: flex; align-items: center; gap: var(--sp-1, 4px); font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   /* Surimpression : mêmes réglages `data-*` que CuePreview (aucun style en ligne). */
   .ovl { position: absolute; left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 var(--sp-3, 12px); pointer-events: none; text-align: center; color: white; }

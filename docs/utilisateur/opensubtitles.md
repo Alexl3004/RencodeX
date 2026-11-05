@@ -68,10 +68,19 @@ Le nom suit celui de l'extraction : `<nom>.<langue>[.forced][.sdh].srt`. Si le f
 
 Ils sont modifiables dans **Paramètres › Raccourcis** (groupe « Sous-titres (modale) ») et n'agissent que tant que la modale est ouverte. Dans un champ de saisie, les flèches et Espace restent au champ.
 
+## Fermer et rouvrir la fenêtre de calage
+
+La fenêtre de calage est **non modale** : elle se déplace et l'application derrière reste utilisable (liste des fichiers, onglet Pistes…). Les raccourcis de la fenêtre ne s'appliquent que lorsque le focus est dedans.
+
+- **×** ou **Échap** ferment la fenêtre **sans rien perdre** : décalage, échelle, position de lecture, réglages d'affichage et champs du pied (langue, titre, drapeaux, destination) sont conservés.
+- Le bouton du résultat devient **Reprendre le calage** : il rouvre la fenêtre là où vous l'aviez laissée (la lecture reprend à la même position).
+- **Annuler** abandonne le calage (confirmation s'il y a des modifications) ; la prochaine ouverture repart de zéro. Un sous-titre **ajouté au fichier** consomme aussi la session.
+- Les sessions vivent le temps de l'application (8 au maximum, les plus anciennes sont oubliées).
+
 ## 9. Limites
 
 - **Quota** : partagé avec votre compte OpenSubtitles, remis à zéro chaque jour.
-- **Codecs** : si la vidéo n'est pas lisible directement (HEVC, AC3, DTS…), RenCodeX génère trois extraits de contrôle (début, milieu, fin).
+- **Codecs** : si la vidéo n'est pas lisible directement (HEVC, AC3, DTS…), RenCodeX génère trois extraits de contrôle (début, milieu, fin). La préparation commence dès l'ouverture de la modale et la lecture démarre dès le premier extrait (début) ; les deux autres arrivent en arrière-plan, un compteur « extraits prêts : n / 3 » s'affiche sous le lecteur. Aux ouvertures suivantes, le cache rend la lecture immédiate.
 - **Cache** : les extraits convertis peuvent occuper plusieurs centaines de Mo ; videz-les dans Paramètres › OpenSubtitles.
 
 Détails : [limitations](../limitations.md).

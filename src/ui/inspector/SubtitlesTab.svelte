@@ -2,7 +2,7 @@
   SubtitlesTab — onglet « Sous-titres » de l'inspecteur : recherche et téléchargement OpenSubtitles.
   Mono : état (désactivé / repos / recherche / résultats / vide / erreur / quota épuisé) décidé par `subtitlesView`
   (modèle pur, testé) ; filtres (langue, malentendants, traductions automatiques) ; une carte par résultat, triée par
-  pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » ouvre `SubtitleSyncModal`.
+  pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » ouvre `SubtitleSyncModal` (fenêtre non modale ; fermée, elle est rouvrable via « Reprendre le calage »).
   Multi : « Rechercher (N) » lance une recherche par fichier, en séquence ; les résultats se lisent fichier par fichier.
   Aucune cible : fantôme (prop `ghost`), inerte.
 -->
@@ -24,6 +24,7 @@
   import type { AppFile } from "#lib/stores/types";
   import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
   import SubtitleSyncModal from "#components/modals/SubtitleSyncModal.svelte";
+  import { hasSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
 
   let { ghost = false }: { ghost?: boolean } = $props();
 
@@ -59,8 +60,12 @@
   });
 
   const run = () => void search.startSearches(files);
-  /** Résultat téléchargé dont on ouvre la modale de calage (un seul fichier à la fois). */
-  let syncTarget = $state<{ file: AppFile; result: SubtitleSearchResult; path: string } | null>(null);
+  /** Résultat téléchargé dont on ouvre la fenêtre de calage (un seul à la fois). On garde le CHEMIN, pas l'AppFile :
+   *  la fenêtre est non modale, le fichier peut changer derrière (sous-titre ajouté, encodage…) et doit rester à jour. */
+  let syncTarget = $state<{ filePath: string; result: SubtitleSearchResult; path: string } | null>(null);
+  let syncFile = $derived(syncTarget ? (encoder.files.find((f) => f.path === syncTarget!.filePath) ?? null) : null);
+  // Fichier retiré de la liste pendant que la fenêtre est ouverte : elle se ferme.
+  $effect(() => { if (syncTarget && !syncFile) syncTarget = null; });
 
   const openSettings = () => void windows.open({ id: "settings-opensubtitles" });
 </script>
@@ -132,7 +137,8 @@
                   <span class="status"><Loader size={12} stroke={2} color="var(--color-accent)" speed={0.8} /> Téléchargement…</span>
                 {:else if dl?.state === "done"}
                   <Badge tone="success">Téléchargé</Badge>
-                  <Button size="sm" variant="secondary" disabled={!single} title="Prévisualiser et caler ce sous-titre" onclick={() => { if (single) syncTarget = { file: single, result: r, path: dl.path }; }}>Prévisualiser / Caler</Button>
+                  {@const resumable = !!single && hasSession(sessionKey(single.path, r.file_id))}
+                  <Button size="sm" variant="secondary" disabled={!single} title={resumable ? "Rouvrir le calage là où vous l'aviez laissé" : "Prévisualiser et caler ce sous-titre"} onclick={() => { if (single) syncTarget = { filePath: single.path, result: r, path: dl.path }; }}>{resumable ? "Reprendre le calage" : "Prévisualiser / Caler"}</Button>
                 {:else}
                   <Button size="sm" variant="secondary" disabled={view.downloadsDisabled} onclick={() => void search.download(r.file_id)}>
                     {dl?.state === "error" && !view.downloadsDisabled ? "Réessayer" : "Télécharger"}
@@ -150,9 +156,9 @@
   {/if}
 </div>
 
-{#if syncTarget}
+{#if syncTarget && syncFile}
   <SubtitleSyncModal
-    file={syncTarget.file}
+    file={syncFile}
     result={syncTarget.result}
     srtPath={syncTarget.path}
     onclose={() => (syncTarget = null)}

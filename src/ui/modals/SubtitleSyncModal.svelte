@@ -5,8 +5,12 @@
     décalage en `offset_ms` ; une échelle (calage à deux points, cadence) n'y est pas exprimable → bouton désactivé.
   - « Enregistrer » (Phase 7) : écrit le SRT calé (`sync.saveToDisk`) à côté de la vidéo, dans le dossier de sortie ou
     dans un dossier choisi ; la modale reste ouverte. Raccourcis de la modale : écouteur en capture, actif tant qu'elle existe.
-  - Aperçu : lecteur vidéo (direct, sinon proxy ffmpeg) ou image statique (Phases 5-6).
-  Les réglages d'affichage et la position ne sont pas persistés.
+  - Aperçu : lecteur vidéo (direct, sinon proxy ffmpeg progressif) ou image statique (Phases 5-6). La préparation
+    de la vidéo démarre dès l'ouverture de la modale, en parallèle du téléchargement du sous-titre.
+  - Fenêtre NON MODALE (déplaçable, l'application derrière reste utilisable : onglet Pistes, liste…). × / Échap la
+    FERMENT sans rien perdre : la session (`syncSessions`) garde décalage, échelle, position, affichage et champs du
+    pied ; « Prévisualiser / Caler » la rouvre dans l'état laissé. « Annuler » abandonne le calage (session supprimée).
+  - Raccourcis : actifs seulement quand le focus est dans la fenêtre (elle ne capte plus tout l'écran).
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
@@ -21,12 +25,12 @@
   import { eventKey, shortcutsStore, bindingEquals, SUBTITLE_MODAL_GROUP, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { buildSaveOptions } from "#lib/subtitles/syncModel";
-  import { fileNameOf, type SaveOutputPath } from "#lib/subtitles/saveModel";
+  import { fileNameOf } from "#lib/subtitles/saveModel";
   import { defaultSubTitle } from "#lib/stores/files/externalSub";
   import type { AppFile } from "#lib/stores/types";
   import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
-  import { createSyncStore } from "#lib/subtitles/syncStore.svelte";
-  import { createVideoStore } from "#lib/subtitles/videoStore.svelte";
+  import { dropSession, getSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
+  import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
   import { appLangFromOpenSubtitles } from "#lib/subtitles/syncModel";
   import CuePreview from "./subtitleSync/CuePreview.svelte";
   import VideoPlayer from "./subtitleSync/VideoPlayer.svelte";
@@ -44,21 +48,21 @@
   }
   let { file, result, srtPath, onclose }: Props = $props();
 
-  const sync = createSyncStore();
+  // Session conservée entre deux ouvertures (clé : vidéo + résultat). Le store vidéo, lui, est propre à l'ouverture.
+  const key = untrack(() => sessionKey(file.path, result.file_id));
+  const session = untrack(() =>
+    getSession(key, () => {
+      const lang = appLangFromOpenSubtitles(result.language) ?? "fre";
+      const forced = result.foreign_parts_only;
+      const sdh = result.hearing_impaired;
+      return { lang, forced, sdh, title: defaultSubTitle(lang, { forced, sdh }), outputPath: "next-to-video", customDir: "" };
+    }),
+  );
+  const sync = session.sync;
+  const form = session.form;
   const video = createVideoStore();
   /** « Vidéo » : lecture directe ou proxy. « Image » : aperçu statique (repli, ou si l'on préfère). */
   let view = $state<"video" | "image">("video");
-
-  // Valeurs initiales du pied de modale : lues une seule fois à l'ouverture (la modale est recréée pour chaque résultat).
-  const init = untrack(() => ({
-    lang: appLangFromOpenSubtitles(result.language) ?? "fre",
-    forced: result.foreign_parts_only,
-    sdh: result.hearing_impaired,
-  }));
-  let lang = $state(init.lang);
-  let forced = $state(init.forced);
-  let sdh = $state(init.sdh);
-  let title = $state(defaultSubTitle(init.lang, { forced: init.forced, sdh: init.sdh }));
 
   const alreadyAdded = $derived(!!sync.srtPath && file.external_subs?.some((s) => s.path === sync.srtPath));
   const addBlockedReason = $derived.by(() => {
@@ -70,12 +74,27 @@
     return null;
   });
 
-  onMount(() => void sync.open({ videoPath: file.path, fileId: result.file_id, knownPath: srtPath }));
-  onDestroy(() => sync.close());
+  // Le SRT et la vidéo se préparent EN MÊME TEMPS : l'analyse (et, au besoin, le premier extrait du proxy) tourne
+  // pendant le téléchargement du sous-titre, au lieu de ne démarrer qu'à l'affichage du lecteur.
+  onMount(() => {
+    // Session rouverte : le sous-titre est déjà chargé et calé, on ne le relit pas (un chargement interrompu reprend).
+    if (sync.status !== "ready") void sync.open({ videoPath: file.path, fileId: result.file_id, knownPath: srtPath });
+    void video.open(file.path, webViewCanPlay);
+  });
+  onDestroy(() => {
+    rememberPosition();
+    sync.close(); // débranche la lecture et les miniatures ; l'état (calage, position…) est conservé
+    void video.close();
+  });
 
-  /** Confirmation native avant d'abandonner un calage non enregistré. */
+  /** Mémorise où reprendre la vidéo (fermeture, ou passage en « Image »). */
+  function rememberPosition() {
+    session.resumeMs = sync.currentTimeMs > 0 ? sync.currentTimeMs : null;
+  }
+
+  /** Confirmation native avant d'abandonner un calage non enregistré (bouton « Annuler » seulement). */
   async function confirmDiscard(): Promise<boolean> {
-    const text = "Abandonner les modifications ?";
+    const text = "Abandonner les modifications ? Le calage en cours sera perdu.";
     try {
       const { ask } = await import("@tauri-apps/plugin-dialog");
       return await ask(text, { title: "Caler le sous-titre", kind: "warning" });
@@ -84,8 +103,16 @@
     }
   }
 
-  async function requestClose() {
-    if (!sync.dirty || (await confirmDiscard())) onclose();
+  /** × / Échap : ferme la fenêtre, la session est gardée (rien n'est perdu). */
+  function requestClose() {
+    onclose();
+  }
+
+  /** « Annuler » : abandonne le calage (confirmation s'il y en a un) ; la prochaine ouverture repart de zéro. */
+  async function cancel() {
+    if (sync.dirty && !(await confirmDiscard())) return;
+    dropSession(key);
+    onclose();
   }
 
   /** Coche la langue dans les sous-titres retenus de CE fichier (comme `ExternalSubModal`). */
@@ -99,25 +126,24 @@
     if (!sync.canAdd || alreadyAdded || !sync.srtPath) return;
     filesStore.addExternalSub(file.path, {
       path: sync.srtPath,
-      language: lang,
-      title: title.trim(),
+      language: form.lang,
+      title: form.title.trim(),
       codec: "subrip",
       offset_ms: sync.offsetMs,
     });
-    activateLang(lang);
+    activateLang(form.lang);
+    dropSession(key); // consommé : le sous-titre est désormais une piste externe du fichier
     onclose();
   }
 
   // ── Enregistrement disque ──────────────────────────────────────────────────────────────────────────
-  let outputPath = $state<SaveOutputPath>("next-to-video");
-  let customDir = $state("");
   const outputDir = $derived((settingsConfig.form.default_output_dir ?? "").trim());
 
   async function pickDir(): Promise<boolean> {
     try {
       const dir = await invoke<string | null>("choose_subtitle_dir");
       if (!dir) return false;
-      customDir = dir;
+      form.customDir = dir;
       return true;
     } catch (e) {
       notice.show(`Dossier inaccessible : ${e instanceof Error ? e.message : String(e)}`);
@@ -137,7 +163,7 @@
 
   async function save() {
     if (sync.status !== "ready" || sync.saveState.state === "saving") return;
-    const options = buildSaveOptions({ lang, title, forced, sdh, outputPath, customDir });
+    const options = buildSaveOptions({ lang: form.lang, title: form.title, forced: form.forced, sdh: form.sdh, outputPath: form.outputPath, customDir: form.customDir });
     const r = await sync.saveToDisk(options, { outputDir, outputName: file.output_name, confirmReplace });
     if (r.ok) {
       notice.show(`Sous-titre enregistré : ${fileNameOf(r.path)}`, {
@@ -150,7 +176,7 @@
 
   // ── Raccourcis de la modale (actifs tant qu'elle est ouverte) ──────────────────────────────────────
   function toggleVideo() {
-    const el = document.querySelector<HTMLVideoElement>('[aria-modal="true"] video');
+    const el = document.querySelector<HTMLVideoElement>(".sync-modal video");
     if (!el) return;
     if (el.paused) void el.play().catch(() => {});
     else el.pause();
@@ -176,6 +202,8 @@
   function onKeydown(e: KeyboardEvent) {
     if (e.repeat && (e.key === "s" || e.key === "Enter")) return;
     if (shortcutsStore.capturing) return;
+    // Fenêtre non modale : les raccourcis (Espace, Ctrl+Entrée…) ne valent que dans la fenêtre, jamais pour l'app derrière.
+    if (!(e.target as Element | null)?.closest?.(".sync-modal")) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
     const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
     if (!hit) return;
@@ -198,7 +226,7 @@
   });
 </script>
 
-<Modal title="Caler le sous-titre" subtitle={file.filename} icon={Captions} width={760} onclose={() => void requestClose()}>
+<Modal title="Caler le sous-titre" subtitle={file.filename} icon={Captions} width={760} modeless class="sync-modal" onclose={requestClose}>
   {#if sync.status === "loading" || sync.status === "idle"}
     <p class="state" role="status"><Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} /> Chargement du sous-titre…</p>
   {:else if sync.status === "error"}
@@ -212,11 +240,11 @@
         compact
         label="Type d'aperçu"
         value={view}
-        onchange={(v) => (view = v)}
+        onchange={(v) => { if (v === "image") rememberPosition(); view = v; }}
         options={[{ id: "video", label: "Vidéo" }, { id: "image", label: "Image" }]}
       />
       {#if view === "video"}
-        <VideoPlayer {sync} {video} path={file.path} />
+        <VideoPlayer {sync} {video} path={file.path} resumeMs={session.resumeMs} />
       {:else}
         <CuePreview {sync} />
       {/if}
@@ -228,18 +256,18 @@
 
   {#snippet footer()}
     <SyncFooter
-      bind:lang
-      bind:title
-      bind:forced
-      bind:sdh
+      bind:lang={form.lang}
+      bind:title={form.title}
+      bind:forced={form.forced}
+      bind:sdh={form.sdh}
       canAdd={sync.canAdd && !alreadyAdded}
-      bind:outputPath
-      {customDir}
+      bind:outputPath={form.outputPath}
+      customDir={form.customDir}
       {outputDir}
       saving={sync.saveState.state === "saving"}
       onpickdir={pickDir}
       {addBlockedReason}
-      oncancel={() => void requestClose()}
+      oncancel={() => void cancel()}
       onadd={add}
       onsave={save}
     />

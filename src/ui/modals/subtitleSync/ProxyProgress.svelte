@@ -1,26 +1,21 @@
 <!--
-  ProxyProgress — recouvre le lecteur pendant la génération des extraits de prévisualisation (proxy ffmpeg).
-  `progress` : extrait en cours (0..2) et pourcentage de cet extrait.
+  ProxyProgress — recouvre le lecteur UNIQUEMENT pendant l'encodage du premier extrait (proxy ffmpeg) : dès qu'il est
+  prêt, la lecture démarre et les autres extraits se préparent en arrière-plan (voir le message sous le lecteur).
+  `progress` : pourcentage du premier extrait.
 -->
 <script lang="ts">
   import { Button } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import type { ProxyProgressPayload } from "#lib/subtitles/videoStore.svelte";
 
-  let { progress, total = 3, oncancel }: { progress: ProxyProgressPayload | null; total?: number; oncancel: () => void } = $props();
+  let { progress, oncancel }: { progress: ProxyProgressPayload | null; oncancel: () => void } = $props();
 
   const pct = $derived(Math.round(progress?.percent ?? 0));
-  const label = $derived(
-    progress?.phase === "finalize"
-      ? "Finalisation…"
-      : progress
-        ? `Extrait ${progress.extract_index + 1} sur ${total} · ${pct} %`
-        : "Préparation…",
-  );
+  const label = $derived(progress ? `Premier extrait · ${pct} %` : "Préparation…");
 </script>
 
 <div class="ovl" role="status" aria-live="polite">
-  <p class="txt"><Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} /> Préparation de l'aperçu (format non lisible directement)</p>
+  <p class="txt"><Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} /> Préparation de l'aperçu (format non lisible directement) · la lecture démarre dès le premier extrait</p>
   <progress class="bar" max="100" value={progress ? pct : undefined} aria-label="Progression de la préparation"></progress>
   <p class="sub">{label}</p>
   <Button size="sm" variant="secondary" onclick={oncancel}>Annuler</Button>

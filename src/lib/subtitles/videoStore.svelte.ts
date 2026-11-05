@@ -5,11 +5,13 @@
 //   lus UN À LA FOIS, chacun autorisé à la demande (asset protocol : pas de blob URL, aucun gros binaire via `invoke`).
 // - `currentTimeMs` est toujours le TEMPS RÉEL de la vidéo d'origine (extrait → réel via `playbackModel`).
 // - Si la lecture directe échoue (`onMediaError`), on retombe sur le proxy avec un message clair.
+// - Proxy PROGRESSIF : le Rust émet `proxy-extract` dès qu'un extrait est prêt ; le premier lance la lecture sans
+//   attendre les autres (`proxyComplete` passe à vrai sur `proxy-done`). `canPlay` du navigateur : `webViewCanPlay`.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
-  decidePlayback, extractTimeToRealTime, nearestExtract, realTimeToExtractTime, startTimeMs,
+  canPlayFromType, decidePlayback, extractTimeToRealTime, nearestExtract, realTimeToExtractTime, startTimeMs,
   type CanPlay, type ExtractMap, type PlaybackMode, type PlaybackProbe, type ProxyExtract,
 } from "./playbackModel";
 
@@ -21,6 +23,9 @@ export interface ProxyProgressPayload {
   extract_index: number;
   percent: number;
 }
+
+/** `canPlayType` de la WebView, injecté dans `open` (la seule partie qui touche le DOM). */
+export const webViewCanPlay: CanPlay = (mime) => canPlayFromType(document.createElement("video").canPlayType(mime));
 
 const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -34,6 +39,11 @@ export function createVideoStore() {
 
   let proxyState = $state<ProxyStatus>("idle");
   let extracts = $state.raw<ProxyExtract[]>([]);
+  /** Nombre d'extraits prévus par le Rust (0 tant qu'inconnu) et fin de génération (tous prêts, ou annulation). */
+  let expected = $state(0);
+  let proxyComplete = $state(false);
+  /** Un extrait est en cours de chargement dans le lecteur : les suivants ne doivent pas le doubler. */
+  let firstLoading = false;
   let currentExtractIndex = $state(0);
   let progress = $state<ProxyProgressPayload | null>(null);
   let audioIndex = $state(0);
@@ -49,6 +59,9 @@ export function createVideoStore() {
   let seekId = 0;
   const allowed = new Set<string>();
   const unlisten: UnlistenFn[] = [];
+
+  /** Lecture déjà possible, mais des extraits sont encore en préparation en arrière-plan. */
+  const backgroundBusy = $derived(mode === "proxy" && proxyState === "ready" && !proxyComplete);
 
   const map = $derived<ExtractMap>({ extracts, startTimeMs: probe ? startTimeMs(probe) : 0 });
 
@@ -66,7 +79,8 @@ export function createVideoStore() {
   async function listenAll(my: number) {
     unlisten.push(
       await listen<ProxyProgressPayload>("proxy-progress", (e) => { if (my === epoch) progress = e.payload; }),
-      await listen<{ extracts: ProxyExtract[] }>("proxy-done", (e) => { if (my === epoch) void onProxyDone(e.payload.extracts); }),
+      await listen<{ extract: ProxyExtract; expected?: number }>("proxy-extract", (e) => { if (my === epoch) void onProxyExtract(e.payload.extract, e.payload.expected); }),
+      await listen<{ extracts: ProxyExtract[]; expected?: number }>("proxy-done", (e) => { if (my === epoch) void onProxyDone(e.payload.extracts, e.payload.expected); }),
       await listen<{ message: string }>("proxy-error", (e) => {
         if (my !== epoch) return;
         proxyState = "error";
@@ -75,12 +89,32 @@ export function createVideoStore() {
     );
   }
 
-  async function onProxyDone(list: ProxyExtract[]) {
-    extracts = [...list].sort((a, b) => a.index - b.index);
+  /** Charge dans le lecteur le premier extrait disponible, une seule fois par génération. */
+  async function playFirstAvailable(index: number): Promise<void> {
+    if (src !== null || firstLoading) return;
+    firstLoading = true;
+    try { await switchToExtract(index, 0); } finally { firstLoading = false; }
+  }
+
+  /** Un extrait vient d'être produit : la lecture est possible sans attendre les autres. */
+  async function onProxyExtract(extract: ProxyExtract, total?: number): Promise<void> {
+    if (total) expected = total;
+    extracts = [...extracts.filter((e) => e.index !== extract.index), extract].sort((a, b) => a.index - b.index);
     proxyState = "ready";
     progress = null;
     error = null;
-    await switchToExtract(0, 0);
+    await playFirstAvailable(extract.index);
+  }
+
+  async function onProxyDone(list: ProxyExtract[], total?: number): Promise<void> {
+    extracts = [...list].sort((a, b) => a.index - b.index);
+    expected = total ?? list.length;
+    proxyComplete = true;
+    proxyState = "ready";
+    progress = null;
+    error = null;
+    if (list.length < expected) notice = "Certains extraits n'ont pas pu être générés : la vérification du calage sera limitée aux extraits disponibles.";
+    await playFirstAvailable(extracts[0]?.index ?? 0);
   }
 
   // ── Ouverture ──────────────────────────────────────────────────────────────
@@ -124,11 +158,15 @@ export function createVideoStore() {
     progress = null;
     error = null;
     extracts = [];
+    expected = 0;
+    proxyComplete = false;
+    firstLoading = false;
     extractUrls = new Map();
     src = null;
     for (const p of [...allowed]) if (p !== sourcePath) await release(p);
     try {
-      await invoke("start_proxy_generation", { path: sourcePath, audioIndex: index, force });
+      // La durée vient de la sonde déjà faite : le Rust évite un second ffprobe avant le premier encodage.
+      await invoke("start_proxy_generation", { path: sourcePath, audioIndex: index, force, durationSecs: probe?.duration });
     } catch (e) {
       if (my !== epoch) return;
       proxyState = "error";
@@ -139,6 +177,7 @@ export function createVideoStore() {
   async function cancelProxy(): Promise<void> {
     try { await invoke("cancel_proxy_generation"); } catch { /* rien à annuler */ }
     if (proxyState === "generating") proxyState = "idle";
+    else if (backgroundBusy) proxyComplete = true; // lecture déjà lancée : on garde les extraits prêts, plus d'attente
   }
 
   /** Lit l'extrait `index` (un seul autorisé à la fois : le précédent est relâché). */
@@ -181,7 +220,11 @@ export function createVideoStore() {
     let pos = realTimeToExtractTime(map, realMs);
     if (!pos) {
       pos = nearestExtract(map, realMs);
-      if (pos) notice = "Ce moment n'est pas dans les extraits de prévisualisation : lecture déplacée vers l'extrait le plus proche.";
+      if (pos) {
+        notice = backgroundBusy
+          ? "Ce moment est dans un extrait encore en préparation : lecture déplacée vers l'extrait disponible le plus proche."
+          : "Ce moment n'est pas dans les extraits de prévisualisation : lecture déplacée vers l'extrait le plus proche.";
+      }
     }
     if (!pos) return;
     if (pos.extractIndex === currentExtractIndex && src) {
@@ -211,7 +254,7 @@ export function createVideoStore() {
 
   async function close(): Promise<void> {
     epoch++;
-    if (proxyState === "generating") await cancelProxy();
+    if (proxyState === "generating" || backgroundBusy) await cancelProxy();
     for (const u of unlisten.splice(0)) u();
     for (const p of [...allowed]) await release(p);
     src = null;
@@ -220,6 +263,9 @@ export function createVideoStore() {
     probe = null;
     extracts = [];
     extractUrls = new Map();
+    expected = 0;
+    proxyComplete = false;
+    firstLoading = false;
     proxyState = "idle";
     progress = null;
     seekTarget = null;
@@ -233,6 +279,8 @@ export function createVideoStore() {
     get mode() { return mode; },
     get src() { return src; },
     get proxyState() { return proxyState; },
+    get expected() { return expected; },
+    get backgroundBusy() { return backgroundBusy; },
     get extracts() { return extracts; },
     get currentExtractIndex() { return currentExtractIndex; },
     get extractUrls() { return extractUrls; },

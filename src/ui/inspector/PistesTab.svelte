@@ -8,6 +8,8 @@
     Le mode Source / Sortie / Différences et le filtre de pistes sont globaux (tous les groupes).
   · Inline dans le tableau : activer / désactiver une piste (colonne Copier), Défaut / Forcé, renommer au
     double-clic (ou F2) sur le nom.
+  · Sous-titres externes (`file.external_subs`, hors flux de la source) : listés sous le tableau (`ExternalSubRows`),
+    retirables tant que le fichier est modifiable ; comptés dans le verdict « Sous-titres » (mono et multi).
   · Fichier terminé / en erreur : le résumé du résultat (comme avant), jamais l'édition.
   · Contexte et vues : `pistesContext.ts` (même construction que l'ancien `ctx_` de TrackPanel).
   · Effets : INLINE (≈ 10 lignes, voir `commit` / `changeLang`) — l'historique est tenu par les
@@ -23,10 +25,13 @@
     import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
+  import ExternalSubRows from "./ExternalSubRows.svelte";
   import PistesHeader from "./PistesHeader.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { externalSubRows } from "#lib/inspector/externalSubsModel";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { langName, sortedLangs } from "#lib/stores/naming";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
@@ -88,12 +93,15 @@
   // Colonnes élargies (Canaux, Débit, Détails) : valeurs de la source, hors modèle (pisteColumns.ts).
   const extras = $derived(file ? pisteExtrasOf(file.streams, file.stream_extras) : undefined);
 
+  const externalRows = $derived(externalSubRows(file?.external_subs, langName));
+  const subtitleTotal = $derived((agg?.byType.subtitle ?? 0) + externalRows.length);
+
   const monoVerdict = $derived.by<VerdictItem[]>(() => {
     if (!agg || !views) return [];
     const w = trackWarningCount(views.model);
     return [
       { label: "Audio", value: String(agg.byType.audio), tone: agg.byType.audio === 0 ? "muted" : "default" },
-      { label: "Sous-titres", value: String(agg.byType.subtitle), tone: agg.byType.subtitle === 0 ? "muted" : "default" },
+      { label: "Sous-titres", value: String(subtitleTotal), tone: subtitleTotal === 0 ? "muted" : "default" },
       { label: "Avertissements", value: w > 0 ? String(w) : "Aucun", tone: w > 0 ? "warn" : "muted" },
     ];
   });
@@ -208,6 +216,10 @@
     else commit(setTitleEdits(ctx, s, name));
   }
 
+  function removeExternal(trackPath: string) {
+    if (file && !readonly) filesStore.removeExternalSub(file.path, trackPath);
+  }
+
   function changeIncluded(t: TrackView, on: boolean) {
     if (!file || !ctx || readonly || t.kind === "video") return;
     const s = file.streams.find((x) => x.index === t.index);
@@ -291,6 +303,7 @@
         before={g.views.before}
         extras={pisteExtrasOf(g.file.streams, g.file.stream_extras)}
         warningsOf={(t) => trackWarningMessages(g.views.model, t)}
+        externalSubs={externalSubRows(g.file.external_subs, langName)}
         editable={g.file.status === "ready"}
         onIncludedChange={(t, on) => changeIncludedIn(g, t, on)}
         onFlagChange={(t, flag, v) => changeFlagIn(g, t, flag, v)}
@@ -396,6 +409,7 @@
             </DetailsFold>
           {/if}
         {/key}
+        <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} />
       </div>
     {/if}
   </div>

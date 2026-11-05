@@ -27,6 +27,12 @@
 - **Lecture directe** quand la WebView sait lire conteneur + codecs (`canPlayType`), sinon **proxy** : 3 extraits H.264 + AAC
   de 2 min 30 (début, milieu, fin), lus un à la fois. Le calage n'est donc vérifiable qu'à ces trois endroits ; entre deux
   extraits, le lecteur saute à l'extrait le plus proche.
+- **Proxy progressif** : l'analyse de la vidéo démarre dès l'ouverture de la modale (en parallèle du téléchargement du SRT).
+  L'extrait de début est encodé en premier et la lecture démarre dès qu'il est prêt ; les deux autres sont encodés en
+  parallèle en arrière-plan. Tant qu'un extrait n'est pas prêt, un saut vers ce moment est redirigé vers l'extrait disponible
+  le plus proche (message affiché). Si un extrait d'arrière-plan échoue, les autres restent utilisables (avertissement) et le
+  cache n'est pas écrit : la prochaine ouverture régénère.
+- **Qualité du proxy** : `ultrafast`, 720 p maximum, CRF 26 — suffisant pour caler un sous-titre, pas pour juger l'image.
 - **Changer de piste audio** : impossible en lecture directe (WebView2) → l'aperçu converti est régénéré pour la piste choisie.
 - **Cache proxy** : `%APPDATA%\RenCodeX\proxy_cache\<clé>\` (≈ 20-60 Mo par vidéo selon la définition). Réutilisé entre
   deux ouvertures ; entrées de plus de 24 h et fichiers `.part` supprimés au démarrage ; commande `clear_proxy_cache` pour tout vider.

@@ -1,5 +1,6 @@
 //! Lecture vidéo de la modale de calage : sonde (`probe_playback`) et proxy ffmpeg (3 extraits H.264 + AAC).
-//! Événements : `proxy-progress` { phase, extract_index, percent }, `proxy-done` { extracts }, `proxy-error` { message }.
+//! Événements : `proxy-progress` { phase, extract_index, percent }, `proxy-extract` { extract, expected } (un extrait prêt,
+//! émis AVANT la fin : la lecture peut démarrer), `proxy-done` { extracts, expected }, `proxy-error` { message }.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -43,12 +44,23 @@ pub async fn probe_playback(path: String) -> Result<PlaybackProbe, String> {
 }
 
 /// Lance la génération en arrière-plan (cache réutilisé s'il existe). `force` : régénère.
+/// `duration_secs` : durée déjà connue du front (sonde de `probe_playback`) ; absente, on relance ffprobe.
 #[tauri::command]
-pub async fn start_proxy_generation(app: AppHandle, path: String, audio_index: u32, force: Option<bool>) -> Result<(), String> {
+pub async fn start_proxy_generation(
+    app: AppHandle,
+    path: String,
+    audio_index: u32,
+    force: Option<bool>,
+    duration_secs: Option<f64>,
+) -> Result<(), String> {
     cancel_proxy_generation();
     let src = PathBuf::from(&path);
-    let probe = probe_for_playback(src.clone()).await.map_err(|e| e.to_string())?;
-    let duration_ms = (probe.duration * 1000.0).round() as u64;
+    let duration_secs = match duration_secs.filter(|d| d.is_finite() && *d > 0.0) {
+        Some(d) => d,
+        None => probe_for_playback(src.clone()).await.map_err(|e| e.to_string())?.duration,
+    };
+    let duration_ms = (duration_secs * 1000.0).round() as u64;
+    let expected = proxy::plan_extracts(duration_ms).len();
     let cache_dir = proxy::proxy_cache_root().join(proxy::cache_key(&src, audio_index));
     let ffmpeg = resolve_config(load_config()).ffmpeg_path;
 
@@ -57,16 +69,17 @@ pub async fn start_proxy_generation(app: AppHandle, path: String, audio_index: u
     set_state(ProxyState { status: "generating", extracts: vec![], error: None });
 
     tauri::async_runtime::spawn(async move {
-        let app_p = app.clone();
+        let (app_p, app_e) = (app.clone(), app.clone());
         let res = proxy::generate_proxy_extracts(
             &ffmpeg, src, audio_index, duration_ms, cache_dir, force.unwrap_or(false), token.clone(),
             move |p| { let _ = app_p.emit("proxy-progress", p); },
+            move |extract| { let _ = app_e.emit("proxy-extract", serde_json::json!({ "extract": extract, "expected": expected })); },
         )
         .await;
         match res {
             Ok(extracts) => {
                 set_state(ProxyState { status: "ready", extracts: extracts.clone(), error: None });
-                let _ = app.emit("proxy-done", serde_json::json!({ "extracts": extracts }));
+                let _ = app.emit("proxy-done", serde_json::json!({ "extracts": extracts, "expected": expected }));
             }
             // Annulation : n'écrase l'état que si aucune nouvelle génération n'a pris le relais.
             Err(proxy::ProxyError::Cancelled) => {

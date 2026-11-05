@@ -157,3 +157,95 @@ describe("videoStore", () => {
     expect(v.error).toBeNull();
   });
 });
+
+describe("videoStore — proxy progressif", () => {
+  it("proxy-extract : le premier extrait lance la lecture AVANT proxy-done", async () => {
+    probeImpl = () => hevc();
+    const v = create();
+    await v.open("C:\\v\\a.mkv", () => true);
+    expect(v.proxyState).toBe("generating");
+    handlers["proxy-extract"]({ payload: { extract: extracts[0], expected: 3 } });
+    await flush();
+    expect(v.proxyState).toBe("ready");
+    expect(v.src).toContain(encodeURIComponent("C:\\c\\extract_0.mp4"));
+    expect(v.backgroundBusy).toBe(true);
+    expect(v.expected).toBe(3);
+    expect(v.extracts).toHaveLength(1);
+  });
+
+  it("un extrait suivant n'interrompt pas la lecture en cours", async () => {
+    probeImpl = () => hevc();
+    const v = create();
+    await v.open("C:\\v\\a.mkv", () => true);
+    handlers["proxy-extract"]({ payload: { extract: extracts[0], expected: 3 } });
+    await flush();
+    const before = v.src;
+    handlers["proxy-extract"]({ payload: { extract: extracts[2], expected: 3 } });
+    handlers["proxy-extract"]({ payload: { extract: extracts[1], expected: 3 } });
+    await flush();
+    expect(v.src).toBe(before);
+    expect(v.extracts.map((e) => e.index)).toEqual([0, 1, 2]);
+  });
+
+  it("deux extraits qui arrivent d'un coup : un seul chargé dans le lecteur", async () => {
+    probeImpl = () => hevc();
+    const v = create();
+    await v.open("C:\\v\\a.mkv", () => true);
+    handlers["proxy-extract"]({ payload: { extract: extracts[1], expected: 3 } });
+    handlers["proxy-extract"]({ payload: { extract: extracts[0], expected: 3 } });
+    await flush();
+    expect(calls.filter((c) => c.cmd === "allow_asset_once" && c.args.path.includes("extract_")).length).toBe(1);
+  });
+
+  it("proxy-done après les extraits : génération terminée, lecture intacte", async () => {
+    probeImpl = () => hevc();
+    const v = create();
+    await v.open("C:\\v\\a.mkv", () => true);
+    handlers["proxy-extract"]({ payload: { extract: extracts[0], expected: 3 } });
+    await flush();
+    const before = v.src;
+    handlers["proxy-done"]({ payload: { extracts, expected: 3 } });
+    await flush();
+    expect(v.backgroundBusy).toBe(false);
+    expect(v.src).toBe(before);
+    expect(v.notice).toBeNull();
+  });
+
+  it("proxy-done partiel : avertissement, extraits disponibles conservés", async () => {
+    probeImpl = () => hevc();
+    const v = create();
+    await v.open("C:\\v\\a.mkv", () => true);
+    handlers["proxy-done"]({ payload: { extracts: [extracts[0], extracts[2]], expected: 3 } });
+    await flush();
+    expect(v.extracts).toHaveLength(2);
+    expect(v.notice).toMatch(/n'ont pas pu être générés/);
+  });
+
+  it("seekReal vers un extrait pas encore prêt : message dédié", async () => {
+    probeImpl = () => hevc();
+    const v = create();
+    await v.open("C:\\v\\a.mkv", () => true);
+    handlers["proxy-extract"]({ payload: { extract: extracts[0], expected: 3 } });
+    await flush();
+    await v.seekReal(700_000);
+    expect(v.notice).toMatch(/en préparation/);
+  });
+
+  it("la durée de la sonde est transmise au Rust (pas de second ffprobe)", async () => {
+    probeImpl = () => hevc();
+    const v = create();
+    await v.open("C:\\v\\a.mkv", () => true);
+    expect(calls.find((c) => c.cmd === "start_proxy_generation")?.args.durationSecs).toBe(1440);
+  });
+
+  it("close pendant la préparation d'arrière-plan : génération annulée", async () => {
+    probeImpl = () => hevc();
+    const v = create();
+    await v.open("C:\\v\\a.mkv", () => true);
+    handlers["proxy-extract"]({ payload: { extract: extracts[0], expected: 3 } });
+    await flush();
+    calls.length = 0;
+    await v.close();
+    expect(cmds()).toContain("cancel_proxy_generation");
+  });
+});
