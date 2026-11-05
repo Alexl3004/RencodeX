@@ -3,7 +3,8 @@
   import type { Cumulative } from "#lib/stores/app/dashboardModel";
   import { frNum } from "#lib/utils";
 
-  let { model, height = 168 }: { model: Cumulative; height?: number } = $props();
+  /** `marker` : jour choisi dans le calendrier (repère vertical + point sur la courbe), `gb` = cumul à ce jour. */
+  let { model, height = 168, marker = null }: { model: Cumulative; height?: number; marker?: { day: number; gb: number } | null } = $props();
 
   let w = $state(0);
   const L = 40, R = 16, T = 10, B = 26;
@@ -34,6 +35,10 @@
       <path class="band" d={band} />
       <line class="proj" x1={x(0)} y1={y(model.totalGb)} x2={x(model.horizonDays)} y2={y(model.projectedGb)} />
       <line class="today" x1={x(0)} x2={x(0)} y1={T} y2={height - B} />
+      {#if marker}
+        <line class="mark" x1={x(marker.day)} x2={x(marker.day)} y1={T} y2={height - B} />
+        <circle class="mark-dot" cx={x(marker.day)} cy={y(marker.gb)} r="4.5" />
+      {/if}
       <circle class="dot" cx={x(0)} cy={y(model.totalGb)} r="4" />
       <text class="val" x={x(0) - 8} y={T + 12} text-anchor="end">{num(model.totalGb)}</text>
       <text class="val val--proj" x={x(model.horizonDays)} y={Math.max(T + 12, y(model.projectedHighGb) - 5)} text-anchor="end">≈ {num(model.projectedGb)}</text>
@@ -54,6 +59,8 @@
   .proj { stroke: var(--color-accent2); stroke-width: 2; stroke-dasharray: 5 4; }
   .today { stroke: var(--color-border2); stroke-dasharray: 2 3; }
   .dot { fill: var(--color-accent); }
+  .mark { stroke: var(--color-text); stroke-width: 1; stroke-opacity: 0.55; }
+  .mark-dot { fill: var(--color-layer-2); stroke: var(--color-text); stroke-width: 2; }
   .val { fill: var(--color-text); font-size: var(--fs-xs); }
   .val--proj { fill: var(--color-accent2); }
 </style>

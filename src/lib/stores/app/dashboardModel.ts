@@ -227,6 +227,39 @@ export function cumulative(rows: readonly Row[], now: number, days = 90, horizon
   };
 }
 
+// ─── Détail d'un jour (clic sur une case du calendrier) ──────────────────────
+
+export interface DayFile { name: string; originalMb: number; encodedMb: number; savedMb: number; ratioPct: number }
+export interface DayDetail {
+  /** Clé de jour locale (« 2026-11-05 »). */
+  date: string;
+  /** Décalage en jours par rapport à aujourd'hui (≤ 0), même repère que `Cumulative.points[].day`. */
+  day: number;
+  savedMb: number;
+  /** Go cumulés à la fin de ce jour ; `null` si le jour sort de la fenêtre du graphique. */
+  cumulativeGb: number | null;
+  /** Fichiers encodés ce jour-là, du plus gros gain au plus petit. */
+  files: DayFile[];
+  /** Fichiers simplement copiés (remux) ce jour-là : aucun gain, mais de l'activité. */
+  copyCount: number;
+}
+
+export function dayDetail(rows: readonly Row[], date: string, now: number, days = 90): DayDetail {
+  const today = new Date(now);
+  today.setHours(12, 0, 0, 0);
+  const day = Math.round((new Date(`${date}T12:00:00`).getTime() - today.getTime()) / DAY);
+  const files: DayFile[] = [];
+  let copyCount = 0;
+  for (const r of rows) {
+    if (dayKey(new Date(r.encoded_at)) !== date) continue;
+    if (isEncoded(r)) files.push({ name: r.name, originalMb: r.original_mb, encodedMb: r.encoded_mb, savedMb: savedMb(r), ratioPct: r.ratio_pct });
+    else if (isCopy(r)) copyCount++;
+  }
+  files.sort((a, b) => b.savedMb - a.savedMb);
+  const cumulativeGb = cumulative(rows, now, days).points.find((p) => p.day === day)?.gb ?? null;
+  return { date, day, savedMb: files.reduce((a, f) => a + f.savedMb, 0), cumulativeGb, files, copyCount };
+}
+
 // ─── Nuage CRF ↔ VMAF ────────────────────────────────────────────────────────
 
 export interface ScatterPoint { crf: number; score: number; originalMb: number; preset: string }

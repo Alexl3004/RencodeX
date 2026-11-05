@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  boxStats, codecSplit, cumulative, deltaPct, fitLine, gainHistogram, heatmap, lowGainFiles, meanGainAtCrf, predictScore,
+  boxStats, codecSplit, cumulative, dayDetail, deltaPct, fitLine, gainHistogram, heatmap, lowGainFiles, meanGainAtCrf, predictScore,
   qualityBand, quantile, scatterPoints, settingsGroups, splitPeriod, summarize, topSaved, vmafBoxes, weeklySeries,
   type Row,
 } from "#lib/stores/app/dashboardModel";
@@ -206,5 +206,34 @@ describe("topSaved / lowGainFiles / codecSplit", () => {
   });
   it("répartit HEVC / H.264 / copie", () => {
     expect(codecSplit([row(), row({ video_codec: "h264" }), row({ video_mode: "copy" }), row({ video_codec: undefined })])).toEqual({ hevc: 2, h264: 1, copy: 1, total: 4 });
+  });
+});
+
+describe("dayDetail", () => {
+  const key = (d: number) => {
+    const x = new Date(2026, 10, 5 - d, 12);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  };
+  it("liste les fichiers du jour (gain décroissant) et donne le cumul à cette date", () => {
+    const rows = [
+      row({ name: "petit.mkv", original_mb: 1024, encoded_mb: 824, encoded_at: daysAgo(2) }),
+      row({ name: "gros.mkv", original_mb: 4096, encoded_mb: 1024, encoded_at: daysAgo(2) }),
+      row({ name: "copie.mkv", video_mode: "copy", encoded_at: daysAgo(2) }),
+      row({ name: "hier.mkv", original_mb: 2048, encoded_mb: 1024, encoded_at: daysAgo(1) }),
+    ];
+    const d = dayDetail(rows, key(2), NOW);
+    expect(d.day).toBe(-2);
+    expect(d.files.map((f) => f.name)).toEqual(["gros.mkv", "petit.mkv"]);
+    expect(d.savedMb).toBe(3072 + 200);
+    expect(d.copyCount).toBe(1);
+    expect(d.cumulativeGb).toBeCloseTo((3072 + 200) / 1024, 5);
+    // Le lendemain, le cumul inclut aussi « hier.mkv ».
+    expect(dayDetail(rows, key(1), NOW).cumulativeGb).toBeCloseTo((3072 + 200 + 1024) / 1024, 5);
+  });
+  it("jour sans activité, ou hors de la fenêtre du graphique", () => {
+    const d = dayDetail([row()], key(5), NOW);
+    expect(d.files).toEqual([]);
+    expect(d.savedMb).toBe(0);
+    expect(dayDetail([row()], key(120), NOW).cumulativeGb).toBeNull();
   });
 });

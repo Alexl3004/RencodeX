@@ -17,6 +17,7 @@
   import BarCell from "./charts/BarCell.svelte";
   import ActivityHeatmap from "./charts/ActivityHeatmap.svelte";
   import CumulativeChart from "./charts/CumulativeChart.svelte";
+  import DayDetailPanel from "./charts/DayDetailPanel.svelte";
   import QualityScatter from "./charts/QualityScatter.svelte";
   import GainHistogram from "./charts/GainHistogram.svelte";
   import BoxPlots from "./charts/BoxPlots.svelte";
@@ -25,7 +26,7 @@
   import { STATS_TABS, statsModalUi, type StatsTab } from "#lib/stores/app/statsModalUi.svelte";
   import { filterByCodec } from "#lib/stores/files/encodedFiles";
   import {
-    VMAF_THRESHOLD, codecSplit, cumulative, deltaPct, fitLine, gainHistogram, heatmap, isEncoded, lowGainFiles,
+    VMAF_THRESHOLD, codecSplit, cumulative, dayDetail, deltaPct, fitLine, gainHistogram, heatmap, isEncoded, lowGainFiles,
     meanGainAtCrf, predictScore, scatterPoints, savedOf, settingsGroups, splitPeriod, summarize, topSaved, vmafBoxes,
     vmafOf, weeklySeries, type Summary,
   } from "#lib/stores/app/dashboardModel";
@@ -79,6 +80,10 @@
   // ── Vue d'ensemble ──
   const heat = $derived(heatmap(all, now));
   const cum = $derived(cumulative(all, now));
+  // Jour choisi dans le calendrier d'activité → détail sous le graphique cumulé + repère sur la courbe.
+  let selDay = $state<string | null>(null);
+  const dayInfo = $derived(selDay ? dayDetail(all, selDay, now) : null);
+  const dayMarker = $derived(dayInfo && dayInfo.cumulativeGb !== null ? { day: dayInfo.day, gb: dayInfo.cumulativeGb } : null);
   const split2 = $derived(codecSplit(cur));
   const keptPct = $derived(s.originalMb ? ((s.originalMb - s.savedMb) / s.originalMb) * 100 : 0);
   const vmafs = $derived(cur.filter(isEncoded).map(vmafOf).filter((x): x is number => x !== null));
@@ -144,9 +149,13 @@
         {/each}
       </div>
       <div class="row row--activity">
-        <StatPanel title="Activité" sub="Go économisés par jour"><ActivityHeatmap model={heat} /></StatPanel>
+        <StatPanel title="Activité" sub="Go économisés par jour">
+          <ActivityHeatmap model={heat} selected={selDay} onselect={(d) => (selDay = d)} />
+          <!-- width 0 + min-width 100 % : le détail prend la largeur du calendrier sans l'élargir (colonne « auto »). -->
+          <div class="day-slot"><DayDetailPanel detail={dayInfo} onclose={() => (selDay = null)} /></div>
+        </StatPanel>
         <StatPanel title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours · ≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go">
-          <CumulativeChart model={cum} />
+          <CumulativeChart model={cum} marker={dayMarker} />
         </StatPanel>
       </div>
       <div class="row row--vol">
@@ -295,6 +304,7 @@
   .sd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .row { display: grid; gap: 8px; min-width: 0; }
+  .day-slot { width: 0; min-width: 100%; }
   .row--activity { grid-template-columns: auto minmax(0, 1fr); }
   .row--vol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .row--quality { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
