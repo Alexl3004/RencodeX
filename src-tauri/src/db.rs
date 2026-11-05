@@ -114,6 +114,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/m20240101_000003_video_codec.sql"),
     include_str!("migrations/m20240101_000004_session_video_codec.sql"),
     include_str!("migrations/m20240101_000005_metadata_cache.sql"),
+    include_str!("migrations/m20240101_000006_subtitle_cache.sql"),
 ];
 
 /// Applique `MIGRATIONS` sur `db` (publique : les tests l'appliquent sur une base en mémoire).

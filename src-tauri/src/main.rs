@@ -155,6 +155,7 @@ fn main() {
     }
     // Cache des métadonnées distantes : retire les entrées expirées (jamais bloquant).
     tauri::async_runtime::block_on(commands::metadata_lookup::purge_cache_on_startup());
+    tauri::async_runtime::block_on(commands::opensubtitles::purge_subtitle_cache_on_startup());
     commands::groups::load_custom_groups_from_disk();
     commands::tech_tags::load_tech_tags_from_disk();
     commands::providers::load_providers_from_disk();
@@ -227,6 +228,11 @@ fn main() {
             commands::metadata_lookup::test_metadata_connection,
             commands::metadata_lookup::get_metadata_cache_stats,
             commands::metadata_lookup::clear_metadata_cache,
+            commands::opensubtitles::test_opensubtitles_connection,
+            commands::opensubtitles::search_subtitles,
+            commands::opensubtitles::download_subtitle,
+            commands::opensubtitles::get_opensubtitles_quota,
+            commands::opensubtitles::clear_subtitle_search_cache,
             commands::encoding::analyze_file,
             commands::encoding::clean_filename,
             commands::encoding::start_encoding,

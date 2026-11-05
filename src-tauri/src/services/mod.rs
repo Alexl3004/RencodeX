@@ -17,3 +17,4 @@ pub mod library_sort;
 pub mod source_action;
 pub mod quality;
 pub mod metadata;
+pub mod subtitles;
