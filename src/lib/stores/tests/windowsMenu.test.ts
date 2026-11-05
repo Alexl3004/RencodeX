@@ -39,7 +39,7 @@ describe("menuRows", () => {
     expect(rows[0]).toMatchObject({ kind: "submenu", sub: "display" });
     expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
     expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
-      .toEqual(["settings-ffmpeg", "settings-paths", "settings-shortcuts"]);
+      .toEqual(["settings-ffmpeg", "settings-paths", "settings-opensubtitles", "settings-shortcuts"]);
   });
 
   it("Statistiques : entrées simples seulement (Période et Codec vivent dans chaque fenêtre), en deux groupes séparés par un trait", () => {

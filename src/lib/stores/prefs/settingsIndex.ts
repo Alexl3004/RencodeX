@@ -106,6 +106,13 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-detection", label: "Historique des requêtes TMDB", section: "Détection", anchor: "Historique des requêtes", keywords: "journal requêtes envoyées réponses erreurs injoignable cache périmé diagnostic session" },
   { window: "settings-detection", label: "Attribution TMDB", section: "Détection", anchor: "Attribution", keywords: "tmdb crédits mention licence logo" },
 
+  // ── OpenSubtitles ──────────────────────────────────────────────────────
+  { window: "settings-opensubtitles", label: "Recherche de sous-titres OpenSubtitles", section: "OpenSubtitles", anchor: "Activation", keywords: "activer désactiver interrupteur srt télécharger sous-titres réseau en ligne opt-in" },
+  { window: "settings-opensubtitles", label: "Identifiants OpenSubtitles", section: "OpenSubtitles", anchor: "Identifiants", keywords: "clé api identifiant mot de passe compte tester connexion supprimer dpapi secret" },
+  { window: "settings-opensubtitles", label: "Quota de téléchargements", section: "OpenSubtitles", anchor: "Quota", keywords: "restant limite réinitialisation actualiser téléchargements par jour" },
+  { window: "settings-opensubtitles", label: "Langues préférées des sous-titres", section: "OpenSubtitles", anchor: "Langues préférées", keywords: "français anglais langue ordre préférence filtre" },
+  { window: "settings-opensubtitles", label: "Attribution OpenSubtitles", section: "OpenSubtitles", anchor: "Attribution", keywords: "crédits mention licence logo" },
+
   // ── Raccourcis ─────────────────────────────────────────────────────────
   { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
 

@@ -38,6 +38,7 @@
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
+  import { openSubtitlesSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
 
   // Largeur de fenêtre → bornes de l'inspecteur (420 px → 50 % de la fenêtre, défaut 540).
   let viewportWidth = $state(0);
@@ -88,6 +89,8 @@
   void getBotConnection().init().catch((e) => console.warn("[bot] suivi de l'état impossible :", e));
   // Détection par base distante : lit les réglages et branche la sonde « active ? » avant le premier lot analysé.
   void detectionSettings.init();
+  // OpenSubtitles : réglages lus au démarrage (le menu contextuel sait si la recherche est active, fenêtre fermée).
+  void openSubtitlesSettings.init();
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
   // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et

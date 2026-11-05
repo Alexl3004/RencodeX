@@ -2,7 +2,7 @@
 //!
 //! Aucune requête réelle : le réseau est un faux serveur HTTP local (`tokio::net::TcpListener`).
 
-use rencodex::commands::opensubtitles::{resolve_inputs, run_connection_test, TestInputs};
+use rencodex::commands::opensubtitles::{hash_path, resolve_inputs, run_connection_test, TestInputs};
 use rencodex::models::OpenSubtitlesConfig;
 use rencodex::services::subtitles::opensubtitles::{
     compute_moviehash, jwt_exp, normalize_base_url, HashError, OpenSubtitlesClient, OsConfig, OsError,
@@ -227,6 +227,15 @@ fn moviehash_reports_empty_tiny_and_missing_files() {
     assert_eq!(compute_moviehash(tmp_file(&[]).path()), Err(HashError::TooSmall(0)));
     assert_eq!(compute_moviehash(tmp_file(&[1, 2, 3]).path()), Err(HashError::TooSmall(3)));
     assert!(matches!(compute_moviehash(std::path::Path::new("/definitely/not/here.mkv")), Err(HashError::Io(_))));
+}
+
+#[test]
+fn hash_path_matches_compute_moviehash_and_reports_errors_readably() {
+    let data = pattern(300_000);
+    let f = tmp_file(&data);
+    assert_eq!(hash_path(f.path().to_str().unwrap()), Ok(naive_hash(&data)));
+    assert!(hash_path("/definitely/not/here.mkv").unwrap_err().contains("Lecture du fichier impossible"));
+    assert!(hash_path(tmp_file(&[1, 2, 3]).path().to_str().unwrap()).unwrap_err().contains("trop petit"));
 }
 
 // ── Utilitaires purs ────────────────────────────────────────────────────────

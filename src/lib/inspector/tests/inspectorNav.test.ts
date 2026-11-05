@@ -3,7 +3,7 @@ import { INSPECTOR_TABS, inspectorNav, isAdvancedTab, navIdOf, visibleInspectorT
 
 describe("inspectorNav", () => {
   it("fond Chapitre, Commande et Configuration en une seule entrée « avance »", () => {
-    expect(inspectorNav(INSPECTOR_TABS)).toEqual(["pistes", "apercu", "infos", "detection", "verification", "avance"]);
+    expect(inspectorNav(INSPECTOR_TABS)).toEqual(["pistes", "apercu", "infos", "detection", "soustitres", "verification", "avance"]);
   });
 
   it("garde les onglets conditionnels après les onglets stables", () => {

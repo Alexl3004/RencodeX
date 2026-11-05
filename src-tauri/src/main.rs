@@ -233,6 +233,7 @@ fn main() {
             commands::opensubtitles::download_subtitle,
             commands::opensubtitles::get_opensubtitles_quota,
             commands::opensubtitles::clear_subtitle_search_cache,
+            commands::opensubtitles::compute_moviehash,
             commands::encoding::analyze_file,
             commands::encoding::clean_filename,
             commands::encoding::start_encoding,

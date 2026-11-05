@@ -63,6 +63,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "settings-paths": "chemins dossier de sortie destination doublon existe déjà",
   "settings-library": "bibliothèque tri trier ranger classement dossier série saison film animé plex jellyfin emby titre modèle racine organiser médiathèque",
   "settings-detection": "tmdb base de métadonnées clé api type de contenu animation animé cache réseau en ligne",
+  "settings-opensubtitles": "opensubtitles sous-titres srt recherche télécharger clé api identifiants mot de passe quota langues",
   "settings-shortcuts": "touches clavier ctrl bindings",
   "settings-discord": "discord bot token salon notifications connexion",
   "settings-backups": "sauvegarde backup restaurer fréquence automatique dossier historique export import configuration json transfert synchroniser machines",

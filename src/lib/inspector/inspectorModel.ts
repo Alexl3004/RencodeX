@@ -5,7 +5,7 @@
 
 // Ordre d'affichage : l'onglet de travail (Pistes) en premier, les onglets conditionnels (Détection, Vérification) en fin de liste
 // avant « Avancé », pour que les positions des onglets stables ne bougent pas d'un fichier à l'autre.
-export const INSPECTOR_TABS = ["pistes", "apercu", "infos", "detection", "verification", "chapitre", "commande", "configuration"] as const;
+export const INSPECTOR_TABS = ["pistes", "apercu", "infos", "detection", "soustitres", "verification", "chapitre", "commande", "configuration"] as const;
 export type InspectorTab = (typeof INSPECTOR_TABS)[number];
 
 export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";
@@ -13,6 +13,7 @@ export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";
 export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
   infos: "Infos",
   detection: "Détection",
+  soustitres: "Sous-titres",
   apercu: "Nom de sortie", // id historique « apercu » conservé (préférences, raccourcis) ; affiché « Nom de sortie » (« Nommage » = le menu)
   verification: "Vérification",
   pistes: "Pistes",

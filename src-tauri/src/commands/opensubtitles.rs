@@ -1,5 +1,5 @@
 //! Commandes OpenSubtitles (phase 1) : `test_opensubtitles_connection` (1a), `search_subtitles`,
-//! `download_subtitle`, `get_opensubtitles_quota`, `clear_subtitle_search_cache` (1b).
+//! `download_subtitle`, `get_opensubtitles_quota`, `clear_subtitle_search_cache` (1b), `compute_moviehash` (phase 3 UI).
 //!
 //! Événements de la recherche (le TS ignore ceux d'une époque révolue ; un lot plus récent interrompt le précédent) :
 //! - `opensubtitles-search-result` : `SearchEvent` (un par requête distincte)
@@ -7,7 +7,7 @@
 
 use crate::models::OpenSubtitlesConfig;
 use crate::services::subtitles::cache;
-use crate::services::subtitles::opensubtitles::{DownloadResult, OpenSubtitlesClient, OsConfig, OsError, SearchRequest, SearchResult, UserInfo};
+use crate::services::subtitles::opensubtitles::{compute_moviehash as hash_file, DownloadResult, OpenSubtitlesClient, OsConfig, OsError, SearchRequest, SearchResult, UserInfo};
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -292,4 +292,16 @@ pub async fn purge_subtitle_cache_on_startup() {
     if let Err(e) = cache::purge_expired(crate::db::conn(), now_secs()).await {
         log::warn!("[subtitles] purge du cache de recherche impossible : {e}");
     }
+}
+
+/// Cœur testable de `compute_moviehash` : hash du fichier, message lisible en cas d'échec.
+pub fn hash_path(path: &str) -> Result<String, String> {
+    hash_file(std::path::Path::new(path)).map_err(|e| e.to_string())
+}
+
+/// `moviehash` OpenSubtitles d'un fichier vidéo (lit 2 × 64 Ko, jamais le fichier entier).
+/// Hors du fil principal : un disque réseau lent ne gèle pas l'interface.
+#[tauri::command]
+pub async fn compute_moviehash(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || hash_path(&path)).await.map_err(|e| e.to_string())?
 }

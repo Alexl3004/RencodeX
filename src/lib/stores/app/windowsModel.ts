@@ -26,7 +26,7 @@ export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection",
+  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
@@ -34,7 +34,7 @@ export const WINDOW_IDS = [
 
 export type WindowId = (typeof WINDOW_IDS)[number];
 
-/** Les 9 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
+/** Les 10 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
 export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
@@ -198,6 +198,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-paths":         { title: "Paramètres › Dossiers et chemins",       ...TOOL },
   "settings-library":       { title: "Paramètres › Bibliothèque",  ...TOOL },
   "settings-detection":     { title: "Paramètres › Détection",     ...TOOL },
+  "settings-opensubtitles": { title: "Paramètres › OpenSubtitles", ...TOOL },
   "settings-shortcuts":     { title: "Paramètres › Raccourcis",    ...TOOL },
   "settings-discord":       { title: "Paramètres › Bot Discord",       ...TOOL },
   "settings-backups":       { title: "Paramètres › Sauvegardes",   ...TOOL },
@@ -220,7 +221,7 @@ export type WindowContentKey =
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
-  | "SettingsDetectionWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
+  | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
 
@@ -231,7 +232,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
   "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
-  "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
+  "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour",
@@ -363,6 +364,7 @@ export const MENUS: readonly MenuDef[] = [
       item("Dossiers et chemins", "settings-paths"),
       item("Bibliothèque", "settings-library", "library"),
       item("Détection", "settings-detection", "detection"),
+      item("OpenSubtitles", "settings-opensubtitles"),
       item("Raccourcis", "settings-shortcuts"),
       item("Bot Discord", "settings-discord", "discord"),
       item("Sauvegardes", "settings-backups", "backups"),

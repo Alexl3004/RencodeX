@@ -36,6 +36,7 @@
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
   import DetectionTab from "./DetectionTab.svelte";
+  import SubtitlesTab from "./SubtitlesTab.svelte";
   import VerificationTab from "./VerificationTab.svelte";
   import ChapitreTab from "./ChapitreTab.svelte";
   import CommandeTab from "./CommandeTab.svelte";
@@ -158,6 +159,7 @@
           {#if tab === "pistes"}<PistesTab ghost />
           {:else if tab === "infos"}<InfosTab ghost />
           {:else if tab === "detection"}<DetectionTab ghost />
+          {:else if tab === "soustitres"}<SubtitlesTab ghost />
           {:else if tab === "verification"}<VerificationTab ghost />
           {:else if tab === "chapitre"}<ChapitreTab ghost />
           {:else if tab === "commande"}<CommandeTab ghost />
@@ -178,6 +180,8 @@
         <InfosTab />
       {:else if tab === "detection"}
         <DetectionTab />
+      {:else if tab === "soustitres"}
+        <SubtitlesTab />
       {:else if tab === "verification"}
         <VerificationTab />
       {:else if tab === "chapitre"}
