@@ -6,7 +6,6 @@
   import ShortcutManager from "#components/ShortcutManager.svelte";
 
   import TopBar from "#components/TopBar.svelte";
-  import FileToolbar from "#components/FileToolbar.svelte";
   import FileTable from "#components/FileTable.svelte";
   import InspectorPanel from "#components/inspector/InspectorPanel.svelte";
   import { Splitter } from "#components/base";
@@ -52,7 +51,7 @@
   const ZONE_SELECTOR: Record<ZoneId, string> = {
     table: ".filetable-slot",
     inspector: 'aside[aria-label="Inspecteur"]',
-    toolbar: ".fileToolbar-slot",
+    toolbar: ".sb-run",
   };
   const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
   const zoneEl = (z: ZoneId) => document.querySelector<HTMLElement>(ZONE_SELECTOR[z]);
@@ -134,7 +133,6 @@
 
       <!-- Accueil : toujours monté (table, défilement et inspecteur conservés). Les outils s'ouvrent en fenêtres. -->
       <main class="main-content" aria-label="Accueil">
-        <div class="fileToolbar-slot"><FileToolbar /></div>
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
         <div class="workspace">
           <section class="filetable-slot">
@@ -157,9 +155,9 @@
       <ExtractionDrawer />
       </div>
 
-      <!-- Barre d'état du bas (28 px) : toujours visible, texte cliquable + filet de progression de 2 px ;
+      <!-- Barre d'état du bas (40 px) : toujours visible, texte cliquable + filet de progression de 2 px ;
            les alertes (DockAlerts) et le bouton Logs sont rendus dans sa partie droite. Les commandes
-           (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
+           (Lancer, Pause, Annuler…) sont dans la barre d'état. -->
       <NoticeBar />
       <div class="progress-dock">
         <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding-presets" })} />
@@ -228,12 +226,6 @@
     flex-direction: column;
     overflow: hidden;
   }
-  /* Barre d'outils : même plan, filet de 1 px dessous. */
-  .fileToolbar-slot {
-    flex: 0 0 auto;
-    padding: var(--sp-3) var(--sp-4);
-    border-bottom: 1px solid var(--color-border);
-  }
   /* Ligne table | filet | inspecteur : la table prend le reste, l'inspecteur sa largeur (store).
      Le filet de 1 px est celui du séparateur (voir Splitter) ; l'inspecteur n'a plus de cadre. */
   .workspace {
@@ -248,7 +240,7 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    height: 28px;
+    height: 40px; /* porte les commandes du lot (boutons pleine taille) */
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--color-layer-2);

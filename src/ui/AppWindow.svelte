@@ -24,7 +24,7 @@
 -->
 <script lang="ts">
   import { tick, type Component } from "svelte";
-  import { RotateCcw, SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info } from "@lucide/svelte";
+  import { RotateCcw, SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info, File as FileIcon } from "@lucide/svelte";
   import { Modal, Button } from "#components/base";
   import { windowSizes } from "#lib/stores/app/windowSizes.svelte";
   import { clampOverride, type Size } from "#lib/ui/windowSizing";
@@ -72,6 +72,7 @@
 
   /** Icône par menu d'origine de la section ; Logs n'a pas de menu. */
   const MENU_ICONS: Record<MenuId, Component<any>> = {
+    file: FileIcon,
     encoding: SlidersHorizontal,
     renaming: Tags,
     stats: ChartColumnDecreasing,

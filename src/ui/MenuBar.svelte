@@ -28,6 +28,8 @@
   import { Download, Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -436,6 +438,7 @@
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
   const flyLabelOf = (name: string | null): string =>
     name === "auto-assign" ? AUTO_ASSIGN_LABEL
+      : name === "output" ? "Dossier de sortie"
       : name !== null && name in INLINE_SUBMENU_LABELS ? INLINE_SUBMENU_LABELS[name as InlineSubmenuId]
       : PRESETS_SUBMENU_LABEL;
 
@@ -509,6 +512,33 @@
     const id = shortcutForWindow(windowId);
     return (id && shortcutLabel(id)) || undefined;
   };
+
+  // ── Fichier : ouvrir, dossier de sortie, extraction (ex-FileToolbar) ──
+  // Les ouvertures passent par le même évènement que le clavier (ShortcutManager) : mêmes gardes, un seul code.
+  const runShortcut = (id: string) => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
+  const failedCount = $derived(encoder.files.filter(isRetryable).length);
+  const dirName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+  const shortPath = (p: string) => (p.length <= 48 ? p : "…/" + p.split(/[\\/]/).slice(-2).join("/"));
+  /** Le dossier courant est toujours dans la liste (coché), même s'il n'est pas un prédéfini. */
+  const outputChoices = $derived.by(() => {
+    const cur = encoder.outputDir;
+    const presets = encoder.outputDirPresets;
+    return cur && !presets.includes(cur) ? [cur, ...presets] : presets;
+  });
+  function setOutputDir(dir: string) {
+    encoder.outputDir = dir;
+    encoder.log(`Dossier de sortie : ${dir}`, "info");
+  }
+  async function pickOutputDir() {
+    const dir = await openDialog({ directory: true, defaultPath: encoder.outputDir });
+    if (dir && typeof dir === "string") setOutputDir(dir);
+  }
+  // loadDirConfig() est rappelé après chaque sauvegarde des réglages (évènement émis par la fenêtre Chemins).
+  $effect(() => {
+    const onConfigSaved = () => encoder.loadDirConfig();
+    window.addEventListener("rencodex:config-saved", onConfigSaved);
+    return () => window.removeEventListener("rencodex:config-saved", onConfigSaved);
+  });
 
   function trigger(id: MenuId): HTMLElement | null {
     return barEl?.querySelector<HTMLElement>(`[data-menu-trigger="${id}"]`) ?? null;
@@ -685,6 +715,15 @@
 {#if openMenu && def}
   {#key openMenu.id}
     <Menu x={openMenu.x} y={openMenu.y} anchor="element" label={def.label} onclose={() => void hide(true)} bind:sub bind:sub2 flyRole="menu" flyLabel={flyLabelOf(sub)} fly2Label={fly2LabelOf(sub2)}>
+      {#if openMenu.id === "file"}
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => { void hide(false); runShortcut("add-files"); }}>Ouvrir des fichiers…</MenuItem>
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => { void hide(false); runShortcut("scan-folder"); }}>Ouvrir un dossier…</MenuItem>
+        <MenuSeparator />
+        <MenuItem sub="output" expanded={sub === "output"} value={encoder.outputDir ? dirName(encoder.outputDir) : undefined} onclick={() => (sub = "output")}>Dossier de sortie</MenuItem>
+        <MenuSeparator />
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => { void hide(false); runShortcut("extract-subs"); }}>Extraire les sous-titres…</MenuItem>
+        <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { void hide(false); void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
+      {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
           {PRESETS_SUBMENU_LABEL}
@@ -715,7 +754,15 @@
       {/each}
 
       {#snippet fly()}
-        {#if sub === "auto-assign"}
+        {#if sub === "output"}
+          {#each outputChoices as dir (dir)}
+            <MenuItem checked={dir === encoder.outputDir} disabled={encoder.encoding} title={dir} onclick={() => { void hide(false); setOutputDir(dir); }}>
+              <span class="preset-label">{shortPath(dir)}</span>
+            </MenuItem>
+          {/each}
+          {#if outputChoices.length > 0}<MenuSeparator />{/if}
+          <MenuItem reserve="check" disabled={encoder.encoding} onclick={() => { void hide(false); void pickOutputDir(); }}><span class="preset-label">Parcourir…</span></MenuItem>
+        {:else if sub === "auto-assign"}
           {#each autoAssign.radios as r (r.mode)}
             <MenuItem checked={r.checked} disabled={encoder.encoding} onclick={() => pickAssignMode(r.mode)}>
               <span class="preset-label">{r.label}</span>

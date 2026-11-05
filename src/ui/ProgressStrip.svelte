@@ -1,5 +1,5 @@
 <!--
-  ProgressStrip — barre d'état du bas (28 px), visible sur tous les onglets. Style « barre d'état d'éditeur » :
+  ProgressStrip — barre d'état du bas (40 px), visible sur tous les onglets. Style « barre d'état d'éditeur » :
   du TEXTE cliquable, et la progression en FILET de 2 px au bord supérieur (comme un téléchargement de navigateur).
 
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ filet : avancement du lot ━━━━━
@@ -13,7 +13,7 @@
     · résultat du lot → une ligne + « Synthèse » (vérification et qualité y sont) ;
     · fichier focalisé (au repos) → ligne technique « conteneur · codec résolution · durée » ;
     · journal → bouton Logs (ex-barre du haut), badge d'erreurs / avertissements.
-  Les commandes (Encoder, Pause, Annuler…) restent dans la FileToolbar de l'Accueil.
+  Les commandes (Lancer, Pause, Annuler, Suivant, Réessayer) sont ici, tout à droite.
 -->
 <script lang="ts">
   import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
@@ -22,6 +22,8 @@
   import DockAlerts from "#components/DockAlerts.svelte";
   import LogsButton from "#components/LogsButton.svelte";
   import { Button } from "#components/base";
+  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
@@ -49,6 +51,11 @@
   } from "#lib/stores/encoding/progressView";
   import {
     ArrowRight,
+    Pause,
+    Play,
+    RotateCcw,
+    SkipForward,
+    X,
     CircleCheck,
     Clock,
     ListChecks,
@@ -234,8 +241,19 @@
     }
     return "";
   });
-</script>
 
+  // ── Commandes du lot (ex-FileToolbar) : Lancer · Pause · Annuler · Suivant · Réessayer ──
+  let encodeTargetCount = $derived(
+    encoder.encodeSelectionMode && encoder.selectedForEncoding.size > 0
+      ? encoder.selectedForEncoding.size
+      : encoder.files.filter((f) => f.status === "ready").length,
+  );
+  let canEncode = $derived(!encoder.encoding && !encoder.analysis.active && encodeTargetCount > 0);
+  let failedCount = $derived(encoder.files.filter(isRetryable).length);
+  // Plus rien à encoder mais des échecs : « Réessayer » prend la place de « Lancer ».
+  let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
+  let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
+</script>
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 
 <span class="sr-only" aria-live="polite" aria-atomic="true">{announce}</span>
@@ -496,10 +514,52 @@
 
     <LogsButton compact />
   </div>
+  <!-- ══ COMMANDES : tout à droite, pleine hauteur de la barre ══ -->
+  <div class="sb-run" role="group" aria-label="Commandes du lot">
+    {#if encoder.encoding}
+      <Button variant="secondary" class="sb-ico" aria-label={encoder.paused ? "Reprendre" : "Pause"}
+        title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
+        onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
+        {#if encoder.paused}<Play class="ico-sm" />{:else}<Pause class="ico-sm" />{/if}
+      </Button>
+      <Button variant="danger" class="sb-ico" aria-label="Annuler" title="Annuler l'encodage" onclick={() => encoder.cancelEncoding()}>
+        <X class="ico-sm" />
+      </Button>
+      {#if hasNextFile}
+        <Button variant="secondary" class="sb-ico" aria-label="Suivant" disabled={encoder.paused}
+          title={encoder.paused ? "Reprenez l'encodage pour passer au fichier suivant" : "Ignorer ce fichier et passer au suivant"}
+          onclick={() => encoder.skipEncoding()}>
+          <SkipForward class="ico-sm" />
+        </Button>
+      {/if}
+    {:else if encoder.extractingSubs}
+      <Button variant="secondary" class="sb-ico" aria-label={extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}
+        title={withShortcut(extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause", "pause-resume")}
+        onclick={() => (extractPaused ? encoder.resumeSubtitleExtraction() : encoder.pauseSubtitleExtraction())}>
+        {#if extractPaused}<Play class="ico-sm" />{:else}<Pause class="ico-sm" />{/if}
+      </Button>
+      <Button variant="danger" class="sb-ico" aria-label="Annuler l'extraction" title="Annuler l'extraction" onclick={() => encoder.cancelSubtitleExtraction()}>
+        <X class="ico-sm" />
+      </Button>
+      <Button variant="secondary" class="sb-ico" aria-label="Suivant" title="Ignorer ce fichier et passer au suivant" onclick={() => encoder.skipSubtitleExtraction()}>
+        <SkipForward class="ico-sm" />
+      </Button>
+    {:else if retryMode}
+      <Button variant="primary" title={withShortcut(`Relancer les ${failedCount} fichier${failedCount > 1 ? "s" : ""} en échec`, "start-encoding")} onclick={() => encoder.retryFailed()}>
+        <RotateCcw class="ico-sm" /><span>Réessayer ({failedCount})</span>
+      </Button>
+    {:else}
+      <Button variant="primary" data-tour="encode" disabled={!canEncode}
+        title={canEncode ? withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding") : (blockReason ?? "Aucun fichier prêt à encoder")}
+        onclick={() => encoder.startEncoding()}>
+        <Play class="ico-sm" fill="currentColor" stroke="none" /><span>Lancer ({encodeTargetCount})</span>
+      </Button>
+    {/if}
+  </div>
 </div>
 
 <style>
-  /* Une seule ligne de 28 px : le strip remplit la hauteur (fixe) du bandeau .progress-dock. */
+  /* Une seule ligne de 40 px : le strip remplit la hauteur (fixe) du bandeau .progress-dock. */
   .sb {
     flex: 1 1 0;
     min-width: 0;
@@ -528,6 +588,8 @@
     display: flex; align-items: center; gap: 8px;
     padding: 0 8px 0 12px; overflow: hidden; white-space: nowrap;
   }
+  .sb-run { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-left: 1px solid var(--color-border); }
+  :global(.btn.sb-ico) { width: var(--ctl-h-md); padding: 0; }
   .sb-right { flex: 0 0 auto; display: flex; align-items: stretch; }
   .sb-right > :global(*) { flex-shrink: 0; }
 

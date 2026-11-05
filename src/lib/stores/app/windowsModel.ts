@@ -249,7 +249,7 @@ export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> 
 
 // ─── Barre de menus ──────────────────────────────────────────────────────────
 
-export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
+export type MenuId = "file" | "encoding" | "renaming" | "stats" | "settings" | "help";
 
 /**
  * Sous-menus d'un menu de la barre. « presets » : sous-menu déroulant d'Encodage. « presets-actions » : fenêtres
@@ -325,6 +325,8 @@ export const PRESETS_SUBMENU_LABEL = "Préréglages";
 
 // Libellés des sections : un seul vocabulaire, repris par la palette (paletteModel.ts) et les titres de fenêtre.
 export const MENUS: readonly MenuDef[] = [
+  // « Fichier » : aucune fenêtre d'outil, ses entrées sont des actions (ouvrir, dossier de sortie…) rendues par MenuBar.
+  { id: "file", label: "Fichier", dataTour: "menu-file", entries: [] },
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
