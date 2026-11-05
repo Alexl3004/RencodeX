@@ -81,6 +81,9 @@ export function createSyncStore() {
   let display = $state<DisplaySettings>({ ...DISPLAY_DEFAULTS });
 
   let videoPath = "";
+  /** Non nul quand une vidéo est en lecture : la position vient d'elle (`setPlaybackTime`), plus des miniatures. */
+  let seekHandler: ((ms: number) => void) | null = null;
+  let playbackActive = $state(false);
   let loadEpoch = 0;
   let thumbEpoch = 0;
   let debounce: ReturnType<typeof setTimeout> | null = null;
@@ -176,6 +179,12 @@ export function createSyncStore() {
   /** `debounceMs > 0` : regroupe les demandes d'aperçu rapprochées (boutons ±1 s répétés). */
   function setTimeMs(ms: number, debounceMs = 0): void {
     currentTimeMs = Math.max(0, Math.round(Number.isFinite(ms) ? ms : 0));
+    if (seekHandler) {
+      // Lecture active : on déplace la vidéo, la position remonte ensuite par `setPlaybackTime` ; pas de miniature.
+      thumbEpoch++;
+      seekHandler(currentTimeMs);
+      return;
+    }
     thumbEpoch++; // toute demande en vol devient obsolète
     if (debounce) clearTimeout(debounce);
     debounce = null;
@@ -188,6 +197,19 @@ export function createSyncStore() {
     } else {
       void loadThumbnail(currentTimeMs);
     }
+  }
+
+  /** Branche (ou débranche, avec `null`) la lecture vidéo : `onSeek` reçoit les demandes de déplacement. */
+  function attachPlayback(onSeek: ((ms: number) => void) | null): void {
+    seekHandler = onSeek;
+    playbackActive = onSeek !== null;
+    if (onSeek) thumbEpoch++;
+  }
+
+  /** Position publiée par la vidéo (à chaque image). Ne déclenche aucune miniature. */
+  function setPlaybackTime(ms: number): void {
+    if (!Number.isFinite(ms)) return;
+    currentTimeMs = Math.max(0, Math.round(ms));
   }
 
   const stepTime = (deltaMs: number) => setTimeMs(currentTimeMs + deltaMs, THUMB_DEBOUNCE_MS);
@@ -261,6 +283,8 @@ export function createSyncStore() {
   }
 
   function close(): void {
+    seekHandler = null;
+    playbackActive = false;
     loadEpoch++;
     thumbEpoch++;
     if (debounce) clearTimeout(debounce);
@@ -288,6 +312,9 @@ export function createSyncStore() {
     /** Taille actuelle du cache d'aperçus (tests). */
     get thumbCacheSize() { return cache.size; },
     open,
+    get playbackActive() { return playbackActive; },
+    attachPlayback,
+    setPlaybackTime,
     setTimeMs,
     stepTime,
     loadThumbnail,

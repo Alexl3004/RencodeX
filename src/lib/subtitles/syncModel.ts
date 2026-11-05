@@ -117,7 +117,10 @@ export function buildSyncState(
   scale: number,
   timeMs = 0,
   selectedIndex: number | null = null,
+  /** Temps de la vidéo en lecture : quand il est fourni, il PRIME sur `timeMs` (la vidéo fait référence). */
+  videoTimeMs: number | null = null,
 ): SyncState {
+  if (videoTimeMs !== null && Number.isFinite(videoTimeMs)) timeMs = videoTimeMs;
   const v = validateScale(scale);
   if (!v.ok) throw new RangeError(v.error);
   const o = validateOffset(offsetMs);

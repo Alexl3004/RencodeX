@@ -1,14 +1,15 @@
 <!--
-  SubtitleSyncModal — caler un sous-titre téléchargé (Phase 4, mode image : aperçu statique, pas de lecture vidéo).
+  SubtitleSyncModal — caler un sous-titre téléchargé (Phases 4-6 : aperçu image ou lecture vidéo).
   Sections : aperçu · liste des répliques · panneau de calage · affichage de l'aperçu · pied (langue, titre, drapeaux).
   - « Ajouter au fichier » réutilise le flux existant (`filesStore.addExternalSub`) avec le SRT en cache et le
     décalage en `offset_ms` ; une échelle (calage à deux points, cadence) n'y est pas exprimable → bouton désactivé.
   - « Enregistrer » : stub (Phase 7).
+  - Aperçu : lecteur vidéo (direct, sinon proxy ffmpeg) ou image statique (Phases 5-6).
   Les réglages d'affichage et la position ne sont pas persistés.
 -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { Modal, Note } from "#components/base";
+  import { Modal, Note, Segmented } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import { Captions } from "@lucide/svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
@@ -17,8 +18,10 @@
   import type { AppFile } from "#lib/stores/types";
   import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
   import { createSyncStore } from "#lib/subtitles/syncStore.svelte";
+  import { createVideoStore } from "#lib/subtitles/videoStore.svelte";
   import { appLangFromOpenSubtitles } from "#lib/subtitles/syncModel";
   import CuePreview from "./subtitleSync/CuePreview.svelte";
+  import VideoPlayer from "./subtitleSync/VideoPlayer.svelte";
   import CueList from "./subtitleSync/CueList.svelte";
   import SyncPanel from "./subtitleSync/SyncPanel.svelte";
   import DisplaySettings from "./subtitleSync/DisplaySettings.svelte";
@@ -34,6 +37,9 @@
   let { file, result, srtPath, onclose }: Props = $props();
 
   const sync = createSyncStore();
+  const video = createVideoStore();
+  /** « Vidéo » : lecture directe ou proxy. « Image » : aperçu statique (repli, ou si l'on préfère). */
+  let view = $state<"video" | "image">("video");
 
   const initialLang = appLangFromOpenSubtitles(result.language) ?? "fre";
   let lang = $state(initialLang);
@@ -103,7 +109,18 @@
       {#if !sync.utf8}
         <Note tone="warn">Le fichier n'est pas en UTF-8 : FFmpeg lit les sous-titres en UTF-8, les accents risquent d'être abîmés dans la sortie.</Note>
       {/if}
-      <CuePreview {sync} />
+      <Segmented
+        compact
+        label="Type d'aperçu"
+        value={view}
+        onchange={(v) => (view = v)}
+        options={[{ id: "video", label: "Vidéo" }, { id: "image", label: "Image" }]}
+      />
+      {#if view === "video"}
+        <VideoPlayer {sync} {video} path={file.path} />
+      {:else}
+        <CuePreview {sync} />
+      {/if}
       <CueList {sync} />
       <SyncPanel {sync} />
       <DisplaySettings {sync} />

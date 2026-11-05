@@ -10,6 +10,8 @@
 //!
 //! `start_encoding` (orchestration de la file, progression, notifications) reste ici.
 
+pub mod playback_probe;
+pub mod proxy;
 mod analyze;
 mod collisions;
 mod ffmpeg_args;

@@ -20,3 +20,15 @@
 - Le User-Agent des requêtes Discord reste `RenCodeX/2.0`.
 - Les mises à jour exigent que le Worker `update-proxy` et le secret `GH_TOKEN` soient déployés et valides.
 - **Détection TMDB** : facultative, clé API personnelle requise. Sans réseau ou sans clé, le type vient de l'heuristique (nom, pistes, durée) et peut se tromper (par exemple « Bluey - 12 » reste classé Animé hors ligne, un drama japonais peut l'être aussi). La qualité du rapprochement titre ↔ œuvre sur des titres traduits ou en romaji n'est mesurée que sur un lot réel ([protocole](dev/mesure-detection.md)). Le logo TMDB doit être ajouté à la main avant diffusion, et la durée de conservation du cache (90 / 7 jours) reste à confirmer avec les conditions d'utilisation de l'API ⚠️.
+
+
+## Lecture vidéo et proxy de calage (sous-titres)
+
+- **Lecture directe** quand la WebView sait lire conteneur + codecs (`canPlayType`), sinon **proxy** : 3 extraits H.264 + AAC
+  de 2 min 30 (début, milieu, fin), lus un à la fois. Le calage n'est donc vérifiable qu'à ces trois endroits ; entre deux
+  extraits, le lecteur saute à l'extrait le plus proche.
+- **Changer de piste audio** : impossible en lecture directe (WebView2) → l'aperçu converti est régénéré pour la piste choisie.
+- **Cache proxy** : `%APPDATA%\RenCodeX\proxy_cache\<clé>\` (≈ 20-60 Mo par vidéo selon la définition). Réutilisé entre
+  deux ouvertures ; entrées de plus de 24 h et fichiers `.part` supprimés au démarrage ; commande `clear_proxy_cache` pour tout vider.
+- `start_time` du conteneur non nul : il est ajouté à la position des extraits pour obtenir le temps réel.
+- Accès aux fichiers : protocole asset, scope statique vide, un fichier à la fois (source de la modale ou extrait du cache).

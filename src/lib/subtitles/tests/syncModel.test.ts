@@ -165,3 +165,12 @@ describe("langues, brouillons, drapeaux", () => {
     expect(canAddToFile(1000000, 1)).toBe(false);
   });
 });
+
+describe("buildSyncState — temps de la vidéo", () => {
+  it("videoTimeMs prime sur timeMs pour la réplique active", async () => {
+    const { buildSyncState } = await import("../syncModel");
+    const track = { cues: [{ startMs: 1000, endMs: 2000, text: "a" }, { startMs: 5000, endMs: 6000, text: "b" }] } as any;
+    expect(buildSyncState(track, 0, 1, 1500).activeCueIndex).toBe(0);
+    expect(buildSyncState(track, 0, 1, 1500, null, 5500).activeCueIndex).toBe(1);
+  });
+});

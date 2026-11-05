@@ -156,6 +156,8 @@ fn main() {
     // Cache des métadonnées distantes : retire les entrées expirées (jamais bloquant).
     tauri::async_runtime::block_on(commands::metadata_lookup::purge_cache_on_startup());
     tauri::async_runtime::block_on(commands::opensubtitles::purge_subtitle_cache_on_startup());
+    // Proxy de lecture : supprime les `.part` orphelins (crash) et les extraits de plus de 24 h.
+    services::media::proxy::purge_proxy_cache_on_startup();
     commands::groups::load_custom_groups_from_disk();
     commands::tech_tags::load_tech_tags_from_disk();
     commands::providers::load_providers_from_disk();
@@ -234,6 +236,13 @@ fn main() {
             commands::opensubtitles::get_opensubtitles_quota,
             commands::opensubtitles::clear_subtitle_search_cache,
             commands::opensubtitles::compute_moviehash,
+            commands::asset_scope::allow_asset_once,
+            commands::asset_scope::release_asset,
+            commands::proxy::probe_playback,
+            commands::proxy::start_proxy_generation,
+            commands::proxy::cancel_proxy_generation,
+            commands::proxy::get_proxy_state,
+            commands::proxy::clear_proxy_cache,
             commands::encoding::analyze_file,
             commands::encoding::clean_filename,
             commands::encoding::start_encoding,

@@ -20,7 +20,10 @@
     "shell:allow-open",
     "dialog:default",
     "fs:default",
-    "fs:allow-read-file",
+    {
+      "identifier": "fs:allow-read-file",
+      "allow": [{ "path": "$APPDATA/RenCodeX/subtitle_cache/**" }]
+    },
     "fs:allow-read-text-file",
     "fs:allow-write-text-file",
     "notification:default",
