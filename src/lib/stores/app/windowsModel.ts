@@ -256,7 +256,7 @@ export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
  * ouvertes par un élément dédié du menu (« Créer un preset… », « Attribution automatique… ») : référencées ici pour
  * la palette et les tests, mais jamais listées comme entrées génériques.
  * « backups » (Paramètres › Sauvegardes ▸ : sauvegarde, export, import), « about » (Aide › À propos ▸), « notifications » et « display » (Paramètres ›
- * Notifications ▸ / Affichage ▸), « naming-template » / « naming-format » / « naming-team » / « naming-preview » (Nommage › Modèle ▸ / Format ▸ /
+ * Notifications ▸ / Affichage ▸), « opensubtitles » (Paramètres › OpenSubtitles ▸), « naming-template » / « naming-format » / « naming-team » / « naming-preview » (Nommage › Modèle ▸ / Format ▸ /
  * Team ▸ / Aperçu ▸), « encoding-audio » / « encoding-verify » (Encodage › Règles audio ▸ / Vérification ▸) : sous-menus « en ligne » (voir
  * `INLINE_SUBMENUS`) : l'entrée qui les porte devient le déclencheur du sous-menu, à sa place dans le menu, et
  * sa fenêtre s'ouvre par la dernière ligne du sous-menu (« Gérer les sauvegardes… », « Ouvrir À propos… »).
@@ -265,13 +265,13 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
 export type InlineSubmenuId =
-  | "backups" | "about" | "notifications" | "display" | "discord" | "detection"
+  | "backups" | "about" | "notifications" | "display" | "discord" | "detection" | "opensubtitles"
   | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
   | "encoding-audio" | "encoding-verify" | "library";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
-  "backups", "about", "notifications", "display", "discord", "detection",
+  "backups", "about", "notifications", "display", "discord", "detection", "opensubtitles",
   "naming-template", "naming-format", "naming-team", "naming-preview",
   "encoding-audio", "encoding-verify", "library",
 ];
@@ -287,6 +287,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   display: "Affichage",
   discord: "Bot Discord",
   detection: "Détection",
+  opensubtitles: "OpenSubtitles",
   "naming-template": "Modèle",
   "naming-format": "Format",
   "naming-team": "Team",
@@ -364,7 +365,7 @@ export const MENUS: readonly MenuDef[] = [
       item("Dossiers et chemins", "settings-paths"),
       item("Bibliothèque", "settings-library", "library"),
       item("Détection", "settings-detection", "detection"),
-      item("OpenSubtitles", "settings-opensubtitles"),
+      item("OpenSubtitles", "settings-opensubtitles", "opensubtitles"),
       item("Raccourcis", "settings-shortcuts"),
       item("Bot Discord", "settings-discord", "discord"),
       item("Sauvegardes", "settings-backups", "backups"),

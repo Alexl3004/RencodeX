@@ -63,6 +63,8 @@
   import { detectionHistory } from "#lib/stores/prefs/detectionHistory.svelte";
   import { reportMarkdown } from "#lib/inspector/detectionReport";
   import { buildDetectionMenu } from "#lib/stores/app/detectionMenuModel";
+  import { openSubtitlesSettings as openSubtitles } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
+  import { buildOpenSubtitlesMenu } from "#lib/stores/app/opensubtitlesMenuModel";
   import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
@@ -163,6 +165,31 @@
       encoder.log(`Copie du rapport de détection impossible : ${e}`, "warn");
     }
   }
+
+  // Paramètres › OpenSubtitles ▸ : activation, identifiants (présence seulement, jamais la clé ni le mot de passe), quota et langues.
+  // Valeurs ENREGISTRÉES ; `typed` ne signale que la présence d'une saisie non enregistrée dans la fenêtre (pour pouvoir tester).
+  const openSubtitlesMenu = $derived(
+    buildOpenSubtitlesMenu({
+      enabled: openSubtitles.enabled,
+      hasApiKey: openSubtitles.hasApiKey,
+      username: openSubtitles.username,
+      hasPassword: openSubtitles.hasPassword,
+      languages: openSubtitles.languages,
+      loaded: openSubtitles.loaded,
+      saving: openSubtitles.saving,
+      testing: openSubtitles.testing,
+      quotaLoading: openSubtitles.quotaLoading,
+      testResult: openSubtitles.testResult,
+      quota: openSubtitles.quota,
+      quotaError: openSubtitles.quotaError,
+      typed: {
+        apiKey: openSubtitles.draft.apiKey.trim() !== "",
+        username: openSubtitles.draft.username.trim() !== "",
+        password: openSubtitles.draft.password !== "",
+      },
+      now: menuNow,
+    }),
+  );
 
   // Paramètres › Bot Discord ▸ : état de la connexion unique du bot (suivie dès le démarrage, fenêtre fermée) et actions rapides.
   const bot = getBotConnection();
@@ -398,6 +425,7 @@
       : name === "display" ? displayMenu.value
       : name === "discord" ? discordMenu.value
       : name === "detection" ? detectionMenu.value
+      : name === "opensubtitles" ? openSubtitlesMenu.value
       : name === "naming-template" ? templateMenu.value
       : name === "naming-team" ? teamMenu.value
       : name === "encoding-audio" ? audioMenu.value
@@ -428,6 +456,9 @@
       "detection-key": "Clé API TMDB",
       "detection-cache": "Cache",
       "detection-history": "Historique",
+      "os-credentials": openSubtitlesMenu.credentials.heading,
+      "os-quota": openSubtitlesMenu.quota.heading,
+      "os-languages": openSubtitlesMenu.languages.heading,
       "discord-control": "Contrôle du bot",
       "discord-notif": discordMenu.notifHeading,
       ...Object.fromEntries(notificationsMenu.groups.map((g) => [g.id, g.label])),
@@ -494,6 +525,7 @@
         void refreshDiscordNotif();
         void detection.load();
         void detection.refreshStats();
+        void openSubtitles.load(); // état relu (import, autre fenêtre) ; une saisie en cours dans la fenêtre n'est pas écrasée
         void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
       }
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
@@ -818,6 +850,20 @@
           <MenuItem reserve="check" hint={hintOf("settings-detection")} onclick={() => pick("settings-detection")}>
             <span class="preset-label">{detectionMenu.openLabel}</span>
           </MenuItem>
+        {:else if sub === "opensubtitles"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.statusLine}</span></MenuItem>
+          <MenuItem checked={openSubtitlesMenu.toggle.checked} checkbox aria-disabled={openSubtitlesMenu.toggle.disabled}
+            onclick={() => { if (!openSubtitlesMenu.toggle.disabled) void openSubtitles.setEnabledNow(!openSubtitlesMenu.toggle.checked); }}>
+            <span class="preset-label">{openSubtitlesMenu.toggle.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          {@render subEntry("os-credentials", openSubtitlesMenu.credentials.heading, openSubtitlesMenu.credentials.value)}
+          {@render subEntry("os-quota", openSubtitlesMenu.quota.heading, openSubtitlesMenu.quota.value)}
+          {@render subEntry("os-languages", openSubtitlesMenu.languages.heading, openSubtitlesMenu.languages.value)}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-opensubtitles")} onclick={() => pick("settings-opensubtitles")}>
+            <span class="preset-label">{openSubtitlesMenu.openLabel}</span>
+          </MenuItem>
         {:else if sub === "discord"}
           <MenuItem readonly reserve="check"><span class="preset-label">{discordMenu.infoLine}</span></MenuItem>
           {#if discordMenu.eventLine}<MenuItem readonly reserve="check"><span class="preset-label">{discordMenu.eventLine}</span></MenuItem>{/if}
@@ -1001,6 +1047,40 @@
             <MenuItem readonly reserve="check"><span class="preset-label">{detectionMenu.historyLine}</span></MenuItem>
             <MenuItem reserve="check" aria-disabled={detectionMenu.clearHistory.disabled} onclick={() => { if (!detectionMenu.clearHistory.disabled) detectionHistory.clear(); }}>
               <span class="preset-label">{detectionMenu.clearHistory.label}</span>
+            </MenuItem>
+          {/if}
+        {:else if sub === "opensubtitles"}
+          {#if sub2 === "os-credentials"}
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.credentials.keyLine}</span></MenuItem>
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.credentials.userLine}</span></MenuItem>
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.credentials.passLine}</span></MenuItem>
+            <MenuSeparator />
+            <MenuItem reserve="check" onclick={() => pick("settings-opensubtitles", openSubtitlesMenu.anchors.credentials)}>
+              <span class="preset-label">{openSubtitlesMenu.credentials.edit.label}</span>
+            </MenuItem>
+            <MenuItem reserve="check" aria-disabled={openSubtitlesMenu.credentials.test.disabled} onclick={() => { if (!openSubtitlesMenu.credentials.test.disabled) void openSubtitles.testConnection(); }}>
+              <span class="preset-label">{openSubtitlesMenu.credentials.test.label}</span>
+            </MenuItem>
+            {#if openSubtitlesMenu.credentials.testResult}
+              <MenuItem readonly reserve="check" class={`menu-result menu-result--${openSubtitlesMenu.credentials.testResult.tone}`}><span class="preset-label">{openSubtitlesMenu.credentials.testResult.text}</span></MenuItem>
+            {/if}
+          {:else if sub2 === "os-quota"}
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.quota.line}</span></MenuItem>
+            {#if openSubtitlesMenu.quota.resetLine}<MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.quota.resetLine}</span></MenuItem>{/if}
+            {#if openSubtitlesMenu.quota.errorLine}<MenuItem readonly reserve="check" class="menu-result menu-result--danger"><span class="preset-label">{openSubtitlesMenu.quota.errorLine}</span></MenuItem>{/if}
+            <MenuItem reserve="check" aria-disabled={openSubtitlesMenu.quota.refresh.disabled} onclick={() => { if (!openSubtitlesMenu.quota.refresh.disabled) void openSubtitles.refreshQuota(); }}>
+              <span class="preset-label">{openSubtitlesMenu.quota.refresh.label}</span>
+            </MenuItem>
+          {:else if sub2 === "os-languages"}
+            {#each openSubtitlesMenu.languages.rows as l (l.id)}
+              <MenuItem checked={l.checked} checkbox aria-disabled={l.disabled} onclick={() => { if (!l.disabled) void openSubtitles.toggleLanguageNow(l.id); }}>
+                <span class="preset-label">{l.label}</span>
+              </MenuItem>
+            {/each}
+            <MenuSeparator />
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.languages.orderLine}</span></MenuItem>
+            <MenuItem reserve="check" onclick={() => pick("settings-opensubtitles", openSubtitlesMenu.anchors.languages)}>
+              <span class="preset-label">Changer l'ordre…</span>
             </MenuItem>
           {/if}
         {:else if sub === "discord"}

@@ -60,13 +60,14 @@ function createOpenSubtitlesSettings() {
     }
   }
 
-  async function persist(build: (current: Record<string, unknown>) => Record<string, unknown>): Promise<boolean> {
+  /** `keepDraft` : une saisie en cours dans la fenêtre survit à l'écriture (actions rapides du menu). */
+  async function persist(build: (current: Record<string, unknown>) => Record<string, unknown>, keepDraft = false): Promise<boolean> {
     if (saving) return false;
     saving = true;
     try {
       const next = build(await readConfig());
       await invoke("save_config", { config: next });
-      apply(parseOpenSubtitles(next.opensubtitles), false);
+      apply(parseOpenSubtitles(next.opensubtitles), keepDraft);
       testResult = null;
       return true;
     } catch (e) {
@@ -82,6 +83,26 @@ function createOpenSubtitlesSettings() {
     const patch = buildPatch(draft);
     if (!(await persist((cur) => withOpenSubtitles(cur, patch)))) return false;
     encodingStore.log("Réglages OpenSubtitles enregistrés.", "success");
+    return true;
+  }
+
+  /**
+   * Action rapide du menu « OpenSubtitles ▸ » : interrupteur, enregistré tout de suite (comme `detectionSettings.setEnabled`).
+   * Seul ce champ change : une saisie en cours dans la fenêtre (clé, mot de passe, ordre des langues) est conservée.
+   */
+  async function setEnabledNow(enabled: boolean): Promise<boolean> {
+    if (!(await persist((cur) => withOpenSubtitles(cur, { enabled }), true))) return false;
+    draft.enabled = saved.enabled;
+    encodingStore.log(enabled ? "Recherche OpenSubtitles activée." : "Recherche OpenSubtitles désactivée.", "info");
+    return true;
+  }
+
+  /** Action rapide du menu : coche / décoche une langue (ajoutée en dernier) et l'enregistre tout de suite. */
+  async function toggleLanguageNow(code: string): Promise<boolean> {
+    const languages = toggleLanguage(saved.languages, code);
+    if (!(await persist((cur) => withOpenSubtitles(cur, { preferred_languages: languages }), true))) return false;
+    draft.languages = [...saved.languages];
+    encodingStore.log(`Langues OpenSubtitles : ${saved.languages.length === 0 ? "aucune" : saved.languages.map((c) => c.toUpperCase()).join(", ")}.`, "info");
     return true;
   }
 
@@ -167,6 +188,7 @@ function createOpenSubtitlesSettings() {
     get configured() { return saved.hasApiKey && saved.username !== "" && saved.hasPassword; },
     /** Langues préférées enregistrées (ordre de préférence). */
     get languages() { return saved.languages; },
+    get username() { return saved.username; },
     get hasApiKey() { return saved.hasApiKey; },
     get hasPassword() { return saved.hasPassword; },
     setEnabled(v: boolean) { draft.enabled = v; },
@@ -178,6 +200,8 @@ function createOpenSubtitlesSettings() {
     init,
     load,
     save,
+    setEnabledNow,
+    toggleLanguageNow,
     clearCredentials,
     testConnection,
     refreshQuota,

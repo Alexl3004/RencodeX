@@ -18,6 +18,18 @@ RenCodeX peut chercher un sous-titre sur OpenSubtitles, le télécharger, le **c
 
 `[capture: Paramètres › OpenSubtitles]`
 
+## Menu Paramètres › OpenSubtitles ▸
+
+Comme pour Détection et Bot Discord, « OpenSubtitles » est un sous-menu du menu Paramètres : il donne les actions courantes sans ouvrir la fenêtre.
+
+- l'état (Activée, Incomplète ou Désactivée) et la case **Activer la recherche OpenSubtitles**, enregistrée tout de suite ;
+- **Identifiants ▸** : présence de la clé API, identifiant, présence du mot de passe (jamais leur valeur), **Saisir / Modifier les identifiants…** (ouvre la fenêtre sur le groupe Identifiants, car il faut les taper) et **Tester la connexion** avec son résultat ;
+- **Quota ▸** : téléchargements restants et **Actualiser le quota** (une requête réseau, seulement quand vous le demandez) ;
+- **Langues préférées ▸** : une case par langue, enregistrée tout de suite, l'ordre de préférence rappelé et **Changer l'ordre…** (ouvre la fenêtre sur ce groupe) ;
+- **Ouvrir OpenSubtitles…** : la fenêtre complète.
+
+Une saisie en cours dans la fenêtre (clé, mot de passe, identifiant) n'est jamais effacée par une action du menu. **Supprimer les identifiants** n'y figure pas volontairement : cette action demande une confirmation et reste dans le pied de la fenêtre.
+
 ## 3. Rechercher un sous-titre
 
 Sélectionnez un fichier, ouvrez l'onglet **Sous-titres** de l'inspecteur : la recherche utilise l'identifiant TMDB (si connu), l'empreinte du fichier, puis le titre. Les résultats indiquent la langue, le nombre de téléchargements et les mentions « forcé » / « malentendants ».

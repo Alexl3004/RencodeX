@@ -154,3 +154,51 @@ describe("test de connexion et quota", () => {
     expect(os.isIncomplete).toBe(false);
   });
 });
+
+describe("actions rapides du menu OpenSubtitles ▸", () => {
+  it("setEnabledNow : enregistre tout de suite, secrets et reste de la config conservés", async () => {
+    expect(await os.setEnabledNow(false)).toBe(true);
+    expect(lastSave().opensubtitles).toEqual({ enabled: false, username: "alice", preferred_languages: ["fr", "en"], ...SECRETS });
+    expect(lastSave().crf).toBe(21);
+    expect(os.enabled).toBe(false);
+    expect(os.draft.enabled).toBe(false);
+    expect(os.isDirty).toBe(false);
+  });
+
+  it("setEnabledNow : une saisie en cours dans la fenêtre (clé, identifiant) n'est PAS effacée", async () => {
+    os.setApiKey("typed-key");
+    os.setUsername("bob");
+    expect(await os.setEnabledNow(false)).toBe(true);
+    expect(os.draft.apiKey).toBe("typed-key");
+    expect(os.draft.username).toBe("bob");
+    expect(lastSave().opensubtitles.api_key).toBe(SECRETS.api_key); // la saisie non enregistrée n'est pas écrite
+    expect(lastSave().opensubtitles.username).toBe("alice");
+    expect(os.isDirty).toBe(true); // elle reste à enregistrer dans la fenêtre
+  });
+
+  it("toggleLanguageNow : ajoute en dernier / retire, enregistre tout de suite, brouillon aligné", async () => {
+    expect(await os.toggleLanguageNow("de")).toBe(true);
+    expect(lastSave().opensubtitles.preferred_languages).toEqual(["fr", "en", "de"]);
+    expect(os.languages).toEqual(["fr", "en", "de"]);
+    expect(os.draft.languages).toEqual(["fr", "en", "de"]);
+    expect(await os.toggleLanguageNow("fr")).toBe(true);
+    expect(lastSave().opensubtitles.preferred_languages).toEqual(["en", "de"]);
+    expect(lastSave().opensubtitles.api_key).toBe(SECRETS.api_key);
+  });
+
+  it("échec d'écriture : rien ne change dans l'état, le retour est false", async () => {
+    failSave = true;
+    expect(await os.setEnabledNow(false)).toBe(false);
+    expect(os.enabled).toBe(true);
+    expect(await os.toggleLanguageNow("de")).toBe(false);
+    expect(os.languages).toEqual(["fr", "en"]);
+  });
+
+  it("aucun secret dans l'état après une action rapide", async () => {
+    await os.setEnabledNow(false);
+    const dump = JSON.stringify({ saved: os.saved, draft: os.draft });
+    expect(dump).not.toContain("KEY-SECRET");
+    expect(dump).not.toContain("PASS-SECRET");
+    expect(os.username).toBe("alice");
+  });
+});
