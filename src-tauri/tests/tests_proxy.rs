@@ -127,7 +127,7 @@ async fn generation_reelle_trois_extraits_puis_annulation() {
 
     let seen = std::sync::Mutex::new(0u32);
     let out = generate_proxy_extracts(&ff, src.clone(), 0, 400_000, d.path().join("c1"), false, CancellationToken::new(),
-        |_| *seen.lock().unwrap() += 1).await.unwrap();
+        |_| *seen.lock().unwrap() += 1, |_| {}).await.unwrap();
     assert_eq!(out.len(), 3);
     assert!(out.iter().all(|e| std::path::Path::new(&e.path).is_file() && e.duration_ms == EXTRACT_MS));
     assert!(*seen.lock().unwrap() > 0, "progression émise");
@@ -135,7 +135,7 @@ async fn generation_reelle_trois_extraits_puis_annulation() {
     // Annulation : jeton déjà annulé → aucun .part ne reste.
     let t = CancellationToken::new();
     t.cancel();
-    let r = generate_proxy_extracts(&ff, src, 0, 400_000, d.path().join("c2"), false, t, |_| {}).await;
+    let r = generate_proxy_extracts(&ff, src, 0, 400_000, d.path().join("c2"), false, t, |_| {}, |_| {}).await;
     assert!(r.is_err());
     let restes = std::fs::read_dir(d.path().join("c2")).map(|r| r.flatten().filter(|e| e.path().extension().map_or(false, |x| x == "part")).count()).unwrap_or(0);
     assert_eq!(restes, 0);

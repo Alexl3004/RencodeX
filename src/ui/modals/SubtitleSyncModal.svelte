@@ -26,7 +26,7 @@
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { buildSaveOptions } from "#lib/subtitles/syncModel";
   import { fileNameOf } from "#lib/subtitles/saveModel";
-  import { defaultSubTitle } from "#lib/stores/files/externalSub";
+  import { defaultSubTitle, guessSubFile } from "#lib/stores/files/externalSub";
   import type { AppFile } from "#lib/stores/types";
   import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
   import { dropSession, getSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
@@ -41,20 +41,22 @@
 
   interface Props {
     file: AppFile;
-    result: SubtitleSearchResult;
-    /** Chemin du SRT déjà téléchargé (cache disque), s'il est connu. */
+    /** Résultat OpenSubtitles ; `null` = sous-titre local choisi sur le disque (« Ajouter un sous-titre »). */
+    result: SubtitleSearchResult | null;
+    /** Chemin du SRT déjà téléchargé (cache disque), ou du fichier local choisi. */
     srtPath: string | null;
     onclose: () => void;
   }
   let { file, result, srtPath, onclose }: Props = $props();
 
   // Session conservée entre deux ouvertures (clé : vidéo + résultat). Le store vidéo, lui, est propre à l'ouverture.
-  const key = untrack(() => sessionKey(file.path, result.file_id));
+  const key = untrack(() => sessionKey(file.path, result ? result.file_id : `local:${srtPath ?? ""}`));
   const session = untrack(() =>
     getSession(key, () => {
-      const lang = appLangFromOpenSubtitles(result.language) ?? "fre";
-      const forced = result.foreign_parts_only;
-      const sdh = result.hearing_impaired;
+      const guess = !result && srtPath ? guessSubFile(srtPath) : null;
+      const lang = (result ? appLangFromOpenSubtitles(result.language) : guess?.lang) ?? "fre";
+      const forced = result ? result.foreign_parts_only : (guess?.forced ?? false);
+      const sdh = result ? result.hearing_impaired : (guess?.sdh ?? false);
       return { lang, forced, sdh, title: defaultSubTitle(lang, { forced, sdh }), outputPath: "next-to-video", customDir: "" };
     }),
   );
@@ -78,7 +80,7 @@
   // pendant le téléchargement du sous-titre, au lieu de ne démarrer qu'à l'affichage du lecteur.
   onMount(() => {
     // Session rouverte : le sous-titre est déjà chargé et calé, on ne le relit pas (un chargement interrompu reprend).
-    if (sync.status !== "ready") void sync.open({ videoPath: file.path, fileId: result.file_id, knownPath: srtPath });
+    if (sync.status !== "ready") void sync.open({ videoPath: file.path, fileId: result?.file_id ?? 0, knownPath: srtPath });
     void video.open(file.path, webViewCanPlay);
   });
   onDestroy(() => {
@@ -128,7 +130,7 @@
       path: sync.srtPath,
       language: form.lang,
       title: form.title.trim(),
-      codec: "subrip",
+      codec: /\.(ass|ssa)$/i.test(sync.srtPath) ? "ass" : "subrip",
       offset_ms: sync.offsetMs,
     });
     activateLang(form.lang);

@@ -5,16 +5,25 @@
   pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » ouvre `SubtitleSyncModal` (fenêtre non modale ; fermée, elle est rouvrable via « Reprendre le calage »).
   Multi : « Rechercher (N) » lance une recherche par fichier, en séquence ; les résultats se lisent fichier par fichier.
   Aucune cible : fantôme (prop `ghost`), inerte.
+  Gabarit commun des onglets : verdict (intégrés · externes · quota) → sous-titres externes du fichier → actions (rechercher,
+  « Ajouter un sous-titre… » = fichier local, même fenêtre d'aperçu vidéo / calage) → état → filtres → résultats → quota replié.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { FilePlus2 } from "@lucide/svelte";
   import { Badge, Button, EmptyState, Note, Segmented, Switch } from "#components/base";
   import Loader from "#components/Loader.svelte";
+  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
+  import ExternalSubRows from "./ExternalSubRows.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { langName } from "#lib/stores/naming";
+  import { externalSubRows } from "#lib/inspector/externalSubsModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { openSubtitlesSettings as settings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
-  import { resetIn, languageLabel } from "#lib/stores/prefs/opensubtitlesModel";
+  import { resetIn, languageLabel, quotaLine } from "#lib/stores/prefs/opensubtitlesModel";
   import { subtitleSearch as search } from "#lib/subtitles/searchStore.svelte";
   import {
     DEFAULT_FILTERS, dedupeResults, flagsOf, formatDownloads, formatRating, formatUploadDate,
@@ -55,6 +64,30 @@
     }),
   );
 
+  // ── Verdict + sous-titres du fichier ──
+  const externalRows = $derived(externalSubRows(single?.external_subs, langName));
+  const embeddedLangs = $derived(single ? [...new Set(single.sub_langs)] : []);
+  const editable = $derived(!!single && single.status === "ready");
+  const osUsable = $derived(settings.enabled && settings.configured);
+  const quotaValue = $derived(search.quotaExhausted ? "Épuisé" : search.quota?.remaining != null ? String(search.quota.remaining) : "—");
+  const quotaItem = $derived<VerdictItem>({
+    label: "Quota", value: quotaValue, title: quotaLine(search.quota),
+    tone: search.quotaExhausted ? "warn" : quotaValue === "—" ? "muted" : "default",
+  });
+  const verdict = $derived.by<VerdictItem[]>(() => {
+    if (ghost || files.length === 0) {
+      return [{ label: "Intégrés", value: "—", tone: "muted" }, { label: "Externes", value: "—", tone: "muted" }, { label: "Quota", value: "—", tone: "muted" }];
+    }
+    if (single) {
+      const items: VerdictItem[] = [
+        { label: "Intégrés", value: String(embeddedLangs.length), title: embeddedLangs.map((l) => l.toUpperCase()).join(", ") || undefined, tone: embeddedLangs.length === 0 ? "muted" : "default" },
+        { label: "Externes", value: String(externalRows.length), tone: externalRows.length === 0 ? "muted" : "default" },
+      ];
+      return osUsable ? [...items, quotaItem] : items;
+    }
+    return osUsable ? [{ label: "Fichiers", value: String(files.length) }, quotaItem] : [{ label: "Fichiers", value: String(files.length) }];
+  });
+
   onMount(() => {
     if (!ghost && settings.configured) void search.refreshQuota();
   });
@@ -62,35 +95,65 @@
   const run = () => void search.startSearches(files);
   /** Résultat téléchargé dont on ouvre la fenêtre de calage (un seul à la fois). On garde le CHEMIN, pas l'AppFile :
    *  la fenêtre est non modale, le fichier peut changer derrière (sous-titre ajouté, encodage…) et doit rester à jour. */
-  let syncTarget = $state<{ filePath: string; result: SubtitleSearchResult; path: string } | null>(null);
+  let syncTarget = $state<{ filePath: string; result: SubtitleSearchResult | null; path: string } | null>(null);
   let syncFile = $derived(syncTarget ? (encoder.files.find((f) => f.path === syncTarget!.filePath) ?? null) : null);
   // Fichier retiré de la liste pendant que la fenêtre est ouverte : elle se ferme.
   $effect(() => { if (syncTarget && !syncFile) syncTarget = null; });
 
+  /** « Ajouter un sous-titre » : choisit un .srt / .ass local puis ouvre le même aperçu vidéo / calage que pour un résultat téléchargé. */
+  async function addLocal() {
+    if (!single) return;
+    const dialog = await import("@tauri-apps/plugin-dialog");
+    const selected = await dialog.open({ filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }], multiple: false });
+    if (selected && typeof selected === "string") syncTarget = { filePath: single.path, result: null, path: selected };
+  }
+
+  const removeExternal = (trackPath: string) => { if (single && editable) filesStore.removeExternalSub(single.path, trackPath); };
+
   const openSettings = () => void windows.open({ id: "settings-opensubtitles" });
 </script>
 
+{#snippet addButton(primary: boolean)}
+  <Button
+    size="sm" variant={primary ? "primary" : "secondary"} disabled={ghost || !single || !editable}
+    title={!single ? "Sélectionnez un seul fichier" : !editable ? "Fichier déjà traité ou en cours : ajout impossible" : "Ajouter un sous-titre externe (.srt / .ass) avec aperçu vidéo"}
+    onclick={() => void addLocal()}
+  >
+    <FilePlus2 class="ico" aria-hidden="true" /> Ajouter un sous-titre…
+  </Button>
+{/snippet}
+
 <div class="sub" class:sub--ghost={ghost}>
-  {#if ghost}
-    <EmptyState title={view.title || "Aucun sous-titre recherché."} />
-  {:else if files.length === 0}
-    <EmptyState title="Sélectionnez un fichier pour rechercher ses sous-titres." />
+  <!-- 1. Verdict -->
+  <VerdictStrip items={verdict} />
+
+  {#if ghost || files.length === 0}
+    <div class="nact">{@render addButton(false)}</div>
+    <EmptyState title={ghost ? (view.title || "Aucun sous-titre recherché.") : "Sélectionnez un fichier pour rechercher ses sous-titres."} />
   {:else}
+    <!-- 2. Sous-titres externes déjà ajoutés au fichier -->
+    {#if single}
+      <ExternalSubRows rows={externalRows} onRemove={editable ? removeExternal : undefined} />
+    {/if}
+
+    <!-- 3. Actions -->
+    <div class="nact">
+      {#if view.search}
+        <Button size="sm" variant="primary" disabled={view.search.disabled} onclick={run}>{view.search.label}</Button>
+      {/if}
+      {@render addButton(view.kind === "disabled")}
+      {#if view.cancel}
+        <Button size="sm" variant="secondary" onclick={() => search.cancelSearch()}>Annuler</Button>
+      {/if}
+      {#if view.settingsLink}
+        <Button size="sm" variant="ghost" onclick={openSettings}>Paramètres › OpenSubtitles</Button>
+      {/if}
+    </div>
+
+    <!-- 4. États -->
     {#if view.kind === "disabled"}
       <EmptyState title={view.title} />
-      {#if view.settingsLink}
-        <div class="actions"><Button size="sm" variant="secondary" onclick={openSettings}>Ouvrir Paramètres › OpenSubtitles</Button></div>
-      {/if}
     {:else}
-      <div class="actions">
-        {#if view.search}
-          <Button size="sm" variant="primary" disabled={view.search.disabled} onclick={run}>{view.search.label}</Button>
-        {/if}
-        {#if view.cancel}
-          <Button size="sm" variant="secondary" onclick={() => search.cancelSearch()}>Annuler</Button>
-        {/if}
-      </div>
-
       {#if view.loader}
         <p class="status" role="status"><Loader size={12} stroke={2} color="var(--color-accent)" speed={0.8} /> {view.title}</p>
       {:else if view.title}
@@ -98,11 +161,14 @@
       {/if}
 
       {#if files.length > 1 && !single}
-        <Note>Sélectionnez un seul fichier pour lire ses résultats ; la recherche est lancée pour chacun des {files.length} fichiers, l'un après l'autre.</Note>
+        <div class="note"><Note>Sélectionnez un seul fichier pour lire ses résultats ; la recherche est lancée pour chacun des {files.length} fichiers, l'un après l'autre.</Note></div>
       {/if}
 
+      <!-- 5. Filtres -->
       {#if view.showFilters}
-        <div class="filters">
+        <div class="asec">Filtres</div>
+        <div class="arow">
+          <span class="alabel">Langue</span>
           <Segmented
             label="Langue des résultats"
             compact
@@ -110,12 +176,19 @@
             value={filters.language}
             onchange={(id) => (filters = { ...filters, language: id })}
           />
-          <label class="flt"><Switch checked={filters.hearingImpairedOnly} label="Malentendants uniquement" onchange={(v) => (filters = { ...filters, hearingImpairedOnly: v })} /> Malentendants uniquement</label>
-          <label class="flt"><Switch checked={filters.hideMachineTranslated} label="Masquer les traductions automatiques" onchange={(v) => (filters = { ...filters, hideMachineTranslated: v })} /> Masquer les traductions automatiques</label>
+        </div>
+        <div class="arow">
+          <span class="alabel">Options</span>
+          <span class="flts">
+            <label class="flt"><Switch checked={filters.hearingImpairedOnly} label="Malentendants uniquement" onchange={(v) => (filters = { ...filters, hearingImpairedOnly: v })} /> Malentendants uniquement</label>
+            <label class="flt"><Switch checked={filters.hideMachineTranslated} label="Masquer les traductions automatiques" onchange={(v) => (filters = { ...filters, hideMachineTranslated: v })} /> Masquer les traductions automatiques</label>
+          </span>
         </div>
       {/if}
 
+      <!-- 6. Résultats -->
       {#if view.showResults}
+        <div class="asec">Résultats ({shown.length}{shown.length !== all.length ? ` sur ${all.length}` : ""})</div>
         <ul class="results" aria-label="Résultats OpenSubtitles">
           {#each shown as r (r.file_id)}
             {@const dl = search.downloads[r.file_id]}
@@ -123,35 +196,50 @@
               <div class="head">
                 <Badge tone="muted">{r.language.toUpperCase()}</Badge>
                 <span class="title" title={languageLabel(r.language)}>{r.title ?? r.release}</span>
+                <span class="act">
+                  {#if dl?.state === "loading"}
+                    <span class="status"><Loader size={12} stroke={2} color="var(--color-accent)" speed={0.8} /> Téléchargement…</span>
+                  {:else if dl?.state === "done"}
+                    {@const resumable = !!single && hasSession(sessionKey(single.path, r.file_id))}
+                    <Badge tone="success">Téléchargé</Badge>
+                    <Button size="sm" variant="secondary" disabled={!single} title={resumable ? "Rouvrir le calage là où vous l'aviez laissé" : "Prévisualiser et caler ce sous-titre"} onclick={() => { if (single) syncTarget = { filePath: single.path, result: r, path: dl.path }; }}>{resumable ? "Reprendre le calage" : "Prévisualiser / Caler"}</Button>
+                  {:else}
+                    <Button size="sm" variant="secondary" disabled={view.downloadsDisabled} onclick={() => void search.download(r.file_id)}>
+                      {dl?.state === "error" && !view.downloadsDisabled ? "Réessayer" : "Télécharger"}
+                    </Button>
+                  {/if}
+                </span>
               </div>
               <p class="release">{r.release}</p>
               {#if r.file_name && r.file_name !== r.release}<p class="release">{r.file_name}</p>{/if}
-              <div class="flags">
-                {#each flagsOf(r) as f (f.key)}<Badge tone={f.tone}>{f.label}</Badge>{/each}
-              </div>
+              {#if flagsOf(r).length > 0}
+                <div class="flags">
+                  {#each flagsOf(r) as f (f.key)}<Badge tone={f.tone}>{f.label}</Badge>{/each}
+                </div>
+              {/if}
               <p class="meta">
                 {formatDownloads(r.download_count)} · {formatRating(r.ratings, r.votes)} · {formatUploadDate(r.upload_date)}{#if r.uploader_name} · {r.uploader_name}{/if}
               </p>
-              <div class="dl">
-                {#if dl?.state === "loading"}
-                  <span class="status"><Loader size={12} stroke={2} color="var(--color-accent)" speed={0.8} /> Téléchargement…</span>
-                {:else if dl?.state === "done"}
-                  <Badge tone="success">Téléchargé</Badge>
-                  {@const resumable = !!single && hasSession(sessionKey(single.path, r.file_id))}
-                  <Button size="sm" variant="secondary" disabled={!single} title={resumable ? "Rouvrir le calage là où vous l'aviez laissé" : "Prévisualiser et caler ce sous-titre"} onclick={() => { if (single) syncTarget = { filePath: single.path, result: r, path: dl.path }; }}>{resumable ? "Reprendre le calage" : "Prévisualiser / Caler"}</Button>
-                {:else}
-                  <Button size="sm" variant="secondary" disabled={view.downloadsDisabled} onclick={() => void search.download(r.file_id)}>
-                    {dl?.state === "error" && !view.downloadsDisabled ? "Réessayer" : "Télécharger"}
-                  </Button>
-                  {#if dl?.state === "error"}<span class="status status--warn" role="alert">{dl.message}</span>{/if}
-                {/if}
-              </div>
+              {#if dl?.state === "error"}<p class="status status--warn" role="alert">{dl.message}</p>{/if}
             </li>
           {/each}
         </ul>
       {/if}
 
-      <Note>{QUOTA_NOTE}</Note>
+      <!-- 7. Quota, replié -->
+      <DetailsFold title="Quota et téléchargements">
+        <div class="arow">
+          <span class="alabel">Restant</span>
+          <span class="val">{quotaLine(search.quota)}</span>
+        </div>
+        {#if search.quota?.reset_at}
+          <div class="arow">
+            <span class="alabel">Remise à zéro</span>
+            <span class="val">{resetIn(search.quota.reset_at, Date.now()) ?? "—"}</span>
+          </div>
+        {/if}
+        <div class="note"><Note>{QUOTA_NOTE}</Note></div>
+      </DetailsFold>
     {/if}
   {/if}
 </div>
@@ -166,19 +254,30 @@
 {/if}
 
 <style>
-  .sub { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-3, 12px); }
+  /* Mêmes gabarits qu'Infos / Nom de sortie : filets fins, étiquette à gauche, titres de section discrets. */
+  .sub { display: flex; flex-direction: column; }
   .sub--ghost { opacity: 0.6; }
-  .actions { display: flex; flex-wrap: wrap; gap: var(--sp-2, 8px); align-items: center; }
-  .status { margin: 0; display: flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-sm); color: var(--color-text); }
+  .nact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+  .note { padding: var(--sp-3) var(--sp-5); }
+  .status { margin: 0; padding: var(--sp-1) var(--sp-5); display: flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-sm); color: var(--color-text); }
+  .card .status, .act .status { padding: 0; }
   .status--warn { color: var(--color-warning); }
-  .filters { display: flex; flex-wrap: wrap; gap: var(--sp-3, 12px); align-items: center; }
+  .asec {
+    padding: var(--sp-4) var(--sp-5) var(--sp-2);
+    font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; color: var(--color-subtext2);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .arow { display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0; padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }
+  .alabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .val { font-size: var(--fs-sm); color: var(--color-text); user-select: text; }
+  .flts { display: flex; flex-direction: column; gap: var(--sp-2, 8px); min-width: 0; }
   .flt { display: inline-flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
-  .card { display: flex; flex-direction: column; gap: var(--sp-1, 4px); padding: var(--sp-2, 8px) var(--sp-3, 12px); border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2); }
-  .head { display: flex; align-items: center; gap: var(--sp-2, 8px); min-width: 0; }
-  .title { font-size: var(--fs-sm); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .results { list-style: none; margin: 0; padding: 0; }
+  .card { display: flex; flex-direction: column; gap: var(--sp-1, 4px); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px) var(--sp-3, 12px); min-width: 0; }
+  .title { flex: 1 1 8rem; min-width: 0; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .act { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); margin-left: auto; }
   .release { margin: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext); word-break: break-all; user-select: text; }
   .flags { display: flex; flex-wrap: wrap; gap: var(--sp-1, 4px); }
   .meta { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .dl { display: flex; flex-wrap: wrap; gap: var(--sp-2, 8px); align-items: center; }
 </style>

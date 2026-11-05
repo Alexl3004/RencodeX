@@ -136,6 +136,7 @@ export function createSyncStore() {
         }
       }
       if (!bytes) {
+        if (!(src.fileId > 0)) throw new Error("Fichier de sous-titre illisible.");
         const dl = await invoke<{ path: string }>("download_subtitle", { fileId: src.fileId });
         if (my !== loadEpoch) return;
         path = dl.path;
