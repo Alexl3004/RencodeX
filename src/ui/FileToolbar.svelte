@@ -6,8 +6,6 @@
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel } from "#lib/stores/app/presetsMenuModel";
-  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { open } from "@tauri-apps/plugin-dialog";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
@@ -40,7 +38,7 @@
   });
 
   // ── Menus (<Menu> commun : même surface, même clavier que la barre de menus) ──
-  type MenuKind = "add" | "preset" | "out" | "more";
+  type MenuKind = "add" | "out" | "more";
   let menu = $state<{ kind: MenuKind; x: number; y: number } | null>(null);
 
   function toggle(kind: MenuKind, e: MouseEvent) {
@@ -54,25 +52,6 @@
   function act(fn: () => void | Promise<void>) {
     menu = null;
     void fn();
-  }
-
-  // ── Préréglage (même source et mêmes règles que Encodage › Presets de la barre de menus) ──
-  const presetItems = $derived(
-    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, null),
-  );
-  /** Valeur affichée : preset actif, « Personnalisé », ou « Auto · Profils / Règles » en mode automatique. */
-  const presetValue = $derived(presetButtonLabel(encoder.assignMode, presetItems));
-  const autoEntries = $derived(autoAssignEntries(encoder.assignMode));
-  /** Choisir un mode automatique : coché dans le menu, le bouton affiche « Auto · … ». */
-  function pickAuto(mode: "profiles" | "rules") {
-    menu = null;
-    encoder.setAssignMode(mode);
-  }
-  /** Choisir un preset fixe quitte les modes automatiques (comme dans le menu Encodage). */
-  function pickPreset(id: string) {
-    menu = null;
-    encoder.applyPreset(id);
-    encoder.setAssignMode("none");
   }
 
   // ── Dossier de sortie ────────────────────────────────────────────────────
@@ -243,26 +222,7 @@
     {/if}
   </Button>
 
-  <!-- Préréglage : champ de valeur (même gabarit que Sortie), entre la source et la destination. -->
-  <div class="path-field preset-field" class:path-field--off={encoder.encoding} role="group" aria-label="Préréglage">
-    <Button
-      class="path-main"
-      data-tour="preset"
-      disabled={encoder.encoding}
-      aria-haspopup="menu"
-      aria-expanded={menu?.kind === "preset"}
-      aria-label={`Préréglage : ${presetValue}. Choisir un préréglage`}
-      title={encoder.encoding ? "Verrouillé pendant l'encodage" : `Préréglage : ${presetValue}`}
-      onclick={(e) => toggle("preset", e)}
-    >
-      <span class="path-label">Préréglage</span>
-      <span class="path-text"><span class="path-name preset-name">{presetValue}</span></span>
-      <ChevronDown class="w-3 h-3 shrink-0 text-subtext2" aria-hidden="true" />
-    </Button>
-  </div>
-
-  <!-- Destination : un champ-chemin (menu des dossiers prédéfinis) + bouton Parcourir collé, comme un champ « fichier ».
-       Le préréglage se choisit ici ou dans Encodage › Presets. -->
+  <!-- Destination : un champ-chemin (menu des dossiers prédéfinis) + bouton Parcourir collé, comme un champ « fichier ». -->
   <div class="path-field" class:path-field--off={encoder.encoding} role="group" aria-label="Dossier de sortie">
     <Button
       class="path-main"
@@ -424,26 +384,6 @@
 </div>
 
 <!-- ── Menus ─────────────────────────────────────────────────────────────── -->
-{#if menu?.kind === "preset"}
-  <Menu x={menu.x} y={menu.y} anchor="element" label="Préréglage" onclose={closeMenu}>
-    {#each autoEntries as a (a.mode)}
-      <MenuItem checked={a.checked} reserve="icon" onclick={() => pickAuto(a.mode)}>{a.label}</MenuItem>
-    {/each}
-    <MenuSeparator />
-    {#each presetItems as p (p.id)}
-      {@const PIcon = presetIconByKey(p.iconKey)?.component}
-      {#if p.readOnly}
-        <MenuItem readonly checked={true} reserve="icon">{p.label}</MenuItem>
-        <MenuSeparator />
-      {:else}
-        <MenuItem checked={p.active} reserve={PIcon ? undefined : "icon"} onclick={() => pickPreset(p.id)}>
-          {#if PIcon}<PIcon class="w-3.5 h-3.5 shrink-0" />{/if}
-          {p.label}
-        </MenuItem>
-      {/if}
-    {/each}
-  </Menu>
-{/if}
 {#if menu?.kind === "add"}
   <Menu x={menu.x} y={menu.y} anchor="element" label="Ajouter" onclose={closeMenu}>
     <MenuItem onclick={() => act(pickFiles)}>
@@ -554,8 +494,5 @@
   .path-sep { flex-shrink: 0; color: var(--color-subtext2); }
   .path-name { flex-shrink: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
   .path-placeholder { color: var(--color-subtext2); }
-  /* Préréglage : s'adapte (ellipse) avant de rogner le chemin de sortie, plancher 140 px pour tenir à 1100 px. */
-  .path-field.preset-field { min-width: 140px; max-width: 220px; }
-  .preset-name { flex-shrink: 1; max-width: 100%; min-width: 0; }
   .out-item { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
