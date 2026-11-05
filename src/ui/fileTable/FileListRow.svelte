@@ -167,7 +167,7 @@
     if (file.status !== "skipped" || !file.skip_reason) return "";
     const how = file.skip_reason.startsWith("Sortie plus lourde")
       ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CRF) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification des encodages."
-      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Paramètres › Dossiers et chemins.";
+      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Fichier › Dossiers et chemins.";
     return `${file.skip_reason}\n${how}`;
   });
 

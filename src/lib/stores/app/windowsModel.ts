@@ -195,7 +195,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-appearance":    { title: "Paramètres › Apparence",     ...TOOL },
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
-  "settings-paths":         { title: "Paramètres › Dossiers et chemins",       ...TOOL },
+  "settings-paths":         { title: "Fichier › Dossiers et chemins",       ...TOOL },
   "settings-library":       { title: "Paramètres › Bibliothèque",  ...TOOL },
   "settings-detection":     { title: "Paramètres › Détection",     ...TOOL },
   "settings-opensubtitles": { title: "Paramètres › OpenSubtitles", ...TOOL },
@@ -267,13 +267,13 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 export type InlineSubmenuId =
   | "backups" | "about" | "notifications" | "display" | "discord" | "detection" | "opensubtitles"
   | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
-  | "encoding-audio" | "encoding-verify" | "library";
+  | "encoding-audio" | "encoding-verify" | "library" | "output";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
   "backups", "about", "notifications", "display", "discord", "detection", "opensubtitles",
   "naming-template", "naming-format", "naming-team", "naming-preview",
-  "encoding-audio", "encoding-verify", "library",
+  "encoding-audio", "encoding-verify", "library", "output",
 ];
 
 /**
@@ -295,6 +295,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   "encoding-audio": "Règles audio",
   "encoding-verify": "Vérification",
   library: "Bibliothèque",
+  output: "Dossier de sortie",
 };
 
 export interface MenuEntry {
@@ -326,7 +327,11 @@ export const PRESETS_SUBMENU_LABEL = "Préréglages";
 // Libellés des sections : un seul vocabulaire, repris par la palette (paletteModel.ts) et les titres de fenêtre.
 export const MENUS: readonly MenuDef[] = [
   // « Fichier » : aucune fenêtre d'outil, ses entrées sont des actions (ouvrir, dossier de sortie…) rendues par MenuBar.
-  { id: "file", label: "Fichier", dataTour: "menu-file", entries: [] },
+  {
+    id: "file", label: "Fichier", dataTour: "menu-file",
+    // Ouvrir / Extraire / Réessayer sont des actions rendues par MenuBar ; « Dossier de sortie ▸ » porte la fenêtre « Dossiers et chemins ».
+    entries: [afterSeparator(item("Dossiers et chemins", "settings-paths", "output"))],
+  },
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
@@ -364,7 +369,6 @@ export const MENUS: readonly MenuDef[] = [
       item("Apparence", "settings-appearance", "display"),
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg"),
-      item("Dossiers et chemins", "settings-paths"),
       item("Bibliothèque", "settings-library", "library"),
       item("Détection", "settings-detection", "detection"),
       item("OpenSubtitles", "settings-opensubtitles", "opensubtitles"),

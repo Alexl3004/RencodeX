@@ -18,6 +18,7 @@
   fenêtre (contenu : encodingMenuModel.ts) ; les choix ne ferment pas le menu, la dernière ligne ouvre la fenêtre complète.
   Nommage › « Modèle ▸ » / « Format ▸ » / « Team ▸ » / « Aperçu ▸ » : mêmes sous-menus en ligne (contenu : namingMenuModel.ts) ; les choix
   (case à cocher, radios) ne ferment pas le menu, « Copier » et « Régénérer » le ferment ; « Team ▸ » mémorise les dernières teams (recentTeams).
+  Fichier › « Dossier de sortie ▸ » : sous-menu en ligne (dossiers prédéfinis, Parcourir…, dossier par défaut, politique « Si le fichier existe », enregistrer / retirer le dossier actuel) ; sa dernière ligne ouvre « Dossiers et chemins ».
   Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
   menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
   Le fond du <Menu> couvre la barre : le survol est donc détecté par position (pointermove), pas par les boutons.
@@ -30,6 +31,8 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
+  import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
+  import type { OutputExistsPolicy } from "#lib/stores/types";
   import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -433,12 +436,12 @@
       : name === "encoding-audio" ? audioMenu.value
       : name === "encoding-verify" ? verifyMenu.value
       : name === "library" ? libraryMenu.value
+      : name === "output" ? (encoder.outputDir ? dirName(encoder.outputDir) : undefined)
       : undefined;
 
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
   const flyLabelOf = (name: string | null): string =>
     name === "auto-assign" ? AUTO_ASSIGN_LABEL
-      : name === "output" ? "Dossier de sortie"
       : name !== null && name in INLINE_SUBMENU_LABELS ? INLINE_SUBMENU_LABELS[name as InlineSubmenuId]
       : PRESETS_SUBMENU_LABEL;
 
@@ -456,6 +459,8 @@
       "verify-source": verifyMenu.sourceHeading,
       "library-review": libraryMenu.reviewHeading,
       "library-file": libraryMenu.fileHeading ?? "",
+      "output-default": "Dossier par défaut",
+      "output-exists": "Si le fichier existe",
       "detection-key": "Clé API TMDB",
       "detection-cache": "Cache",
       "detection-history": "Historique",
@@ -533,6 +538,16 @@
     const dir = await openDialog({ directory: true, defaultPath: encoder.outputDir });
     if (dir && typeof dir === "string") setOutputDir(dir);
   }
+  const EXISTS_OPTIONS: { id: OutputExistsPolicy; label: string }[] = [
+    { id: "skip", label: "Ignorer" },
+    { id: "number", label: "Numéroter" },
+    { id: "overwrite", label: "Écraser" },
+  ];
+  const existsLabel = $derived(EXISTS_OPTIONS.find((o) => o.id === encoder.onOutputExists)?.label);
+  const defaultDir = $derived(cfg.form.default_output_dir);
+  const defaultChoices = $derived([...new Set(cfg.form.output_dir_presets)]);
+  /** Le dossier courant fait-il partie des chemins enregistrés ? (bascule « Enregistrer / Retirer ») */
+  const currentSaved = $derived(!!encoder.outputDir && cfg.form.output_dir_presets.includes(encoder.outputDir));
   // loadDirConfig() est rappelé après chaque sauvegarde des réglages (évènement émis par la fenêtre Chemins).
   $effect(() => {
     const onConfigSaved = () => encoder.loadDirConfig();
@@ -558,6 +573,7 @@
         void openSubtitles.load(); // état relu (import, autre fenêtre) ; une saisie en cours dans la fenêtre n'est pas écrasée
         void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
       }
+      if (id === "file") void cfg.load(); // chemins enregistrés et défaut relus avant d'ouvrir « Dossier de sortie ▸ »
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
     }
   }
@@ -718,11 +734,6 @@
       {#if openMenu.id === "file"}
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => { void hide(false); runShortcut("add-files"); }}>Ouvrir des fichiers…</MenuItem>
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => { void hide(false); runShortcut("scan-folder"); }}>Ouvrir un dossier…</MenuItem>
-        <MenuSeparator />
-        <MenuItem sub="output" expanded={sub === "output"} value={encoder.outputDir ? dirName(encoder.outputDir) : undefined} onclick={() => (sub = "output")}>Dossier de sortie</MenuItem>
-        <MenuSeparator />
-        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => { void hide(false); runShortcut("extract-subs"); }}>Extraire les sous-titres…</MenuItem>
-        <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { void hide(false); void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
       {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
@@ -752,6 +763,11 @@
           <MenuItem hint={hintOf(row.entry.windowId)} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
         {/if}
       {/each}
+      {#if openMenu.id === "file"}
+        <MenuSeparator />
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => { void hide(false); runShortcut("extract-subs"); }}>Extraire les sous-titres…</MenuItem>
+        <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { void hide(false); void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
+      {/if}
 
       {#snippet fly()}
         {#if sub === "output"}
@@ -760,8 +776,15 @@
               <span class="preset-label">{shortPath(dir)}</span>
             </MenuItem>
           {/each}
-          {#if outputChoices.length > 0}<MenuSeparator />{/if}
           <MenuItem reserve="check" disabled={encoder.encoding} onclick={() => { void hide(false); void pickOutputDir(); }}><span class="preset-label">Parcourir…</span></MenuItem>
+          <MenuSeparator />
+          {@render subEntry("output-default", "Dossier par défaut", defaultDir ? dirName(defaultDir) : "Téléchargements")}
+          {@render subEntry("output-exists", "Si le fichier existe", existsLabel)}
+          <MenuSeparator />
+          <MenuItem reserve="check" disabled={!encoder.outputDir} onclick={() => void (currentSaved ? cfg.removePreset(encoder.outputDir) : cfg.addPreset(encoder.outputDir))}>
+            <span class="preset-label">{currentSaved ? "Retirer le dossier actuel des chemins" : "Enregistrer le dossier actuel dans les chemins"}</span>
+          </MenuItem>
+          <MenuItem reserve="check" hint={hintOf("settings-paths")} onclick={() => pick("settings-paths")}><span class="preset-label">Gérer les chemins…</span></MenuItem>
         {:else if sub === "auto-assign"}
           {#each autoAssign.radios as r (r.mode)}
             <MenuItem checked={r.checked} disabled={encoder.encoding} onclick={() => pickAssignMode(r.mode)}>
@@ -1041,6 +1064,17 @@
           {:else if sub2 === "audio-bitrate"}
             {#each audioMenu.bitrates as r (r.id)}
               <MenuItem checked={r.checked} aria-disabled={audioMenu.bitrateDisabled} onclick={() => pickBitrate(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+          {/if}
+        {:else if sub === "output"}
+          {#if sub2 === "output-default"}
+            <MenuItem checked={!defaultDir} onclick={() => void cfg.setDefaultOutputPreset(null)}><span class="preset-label">Téléchargements</span></MenuItem>
+            {#each defaultChoices as dir (dir)}
+              <MenuItem checked={dir === defaultDir} title={dir} onclick={() => void cfg.setDefaultOutputPreset(dir)}><span class="preset-label">{shortPath(dir)}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "output-exists"}
+            {#each EXISTS_OPTIONS as o (o.id)}
+              <MenuItem checked={o.id === encoder.onOutputExists} onclick={() => encoder.setOnOutputExists(o.id)}><span class="preset-label">{o.label}</span></MenuItem>
             {/each}
           {/if}
         {:else if sub === "encoding-verify"}
