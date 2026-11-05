@@ -28,6 +28,8 @@
   import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
   import PresetImportModal from "#components/modals/PresetImportModal.svelte";
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
+  import StatsModal from "#components/modals/StatsModal.svelte";
+  import { statsModalUi } from "#lib/stores/app/statsModalUi.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartRecapModal from "#components/modals/StartRecapModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
@@ -175,6 +177,9 @@
 <StartRecapModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
+{/if}
+{#if statsModalUi.opened}
+  <StatsModal />
 {/if}
 <TourOverlay closeAllWindows={() => windows.closeAllWindows()} />
 
