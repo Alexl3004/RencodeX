@@ -22,7 +22,7 @@
     "fs:default",
     {
       "identifier": "fs:allow-read-file",
-      "allow": [{ "path": "$APPDATA/RenCodeX/subtitle_cache/**" }]
+      "allow": [{ "path": "$CONFIG/RenCodeX/subtitle_cache/**" }]
     },
     "fs:allow-read-text-file",
     "fs:allow-write-text-file",

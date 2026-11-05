@@ -5,12 +5,16 @@ const calls: { cmd: string; args: any }[] = [];
 let downloadImpl: () => Promise<any>;
 let thumbImpl: (args: any) => Promise<string>;
 let files: Record<string, Uint8Array | Error>;
+let existingPaths: string[] = [];
+let saveImpl: (args: any) => Promise<any>;
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn((cmd: string, args: any) => {
     calls.push({ cmd, args });
     if (cmd === "download_subtitle") return downloadImpl();
     if (cmd === "generate_thumbnail") return thumbImpl(args);
+    if (cmd === "check_paths_exist") return Promise.resolve(existingPaths.filter((p) => args.paths.includes(p)));
+    if (cmd === "save_synced_subtitle") return saveImpl(args);
     return Promise.resolve(undefined);
   }),
 }));
@@ -39,6 +43,8 @@ let s: ReturnType<(typeof import("../syncStore.svelte"))["createSyncStore"]>;
 
 beforeEach(async () => {
   calls.length = 0;
+  existingPaths = [];
+  saveImpl = (a) => Promise.resolve({ path: a.path, overwritten: a.overwrite });
   files = { "C:\\cache\\42.srt": bytes(SRT) };
   downloadImpl = () => Promise.resolve({ path: "C:\\cache\\42.srt", remaining: null, reset_at: null, file_name: "42.srt", from_cache: true });
   thumbImpl = (a) => Promise.resolve(`img-${a.timestamp}`);
@@ -225,5 +231,63 @@ describe("fermeture et affichage", () => {
     expect(s.display).toMatchObject({ size: "md", color: "white", background: "soft", position: "bottom", outline: true });
     s.setDisplay({ size: "xl", outline: false });
     expect(s.display).toMatchObject({ size: "xl", outline: false });
+  });
+});
+
+describe("enregistrement disque (Phase 7)", () => {
+  const opts = { language: "fr", title: "Français", forced: false, sdh: false, outputPath: "next-to-video" as const, overwrite: false };
+
+  it("appelle save_synced_subtitle avec le bon chemin et le SRT calé", async () => {
+    await openOk();
+    s.setOffset(1000);
+    const r = await s.saveToDisk(opts);
+    const call = calls.find((c) => c.cmd === "save_synced_subtitle")!;
+    expect(call.args.path).toBe("C:\\v\\film.fre.srt");
+    expect(call.args.videoPath).toBe("C:\\v\\film.mkv");
+    expect(call.args.overwrite).toBe(false);
+    expect(call.args.content).toContain("00:00:02,000 --> 00:00:03,000\nUn");
+    expect(r).toEqual({ ok: true, path: "C:\\v\\film.fre.srt", overwritten: false });
+  });
+  it("succès : la modale reste utilisable (statut et calage inchangés)", async () => {
+    await openOk();
+    s.setOffset(500);
+    await s.saveToDisk(opts);
+    expect(s.saveState).toMatchObject({ state: "saved", path: "C:\\v\\film.fre.srt" });
+    expect(s.status).toBe("ready");
+    expect(s.offsetMs).toBe(500);
+  });
+  it("collision sans confirmation → numérotation automatique", async () => {
+    await openOk();
+    existingPaths = ["C:\\v\\film.fre.srt"];
+    await s.saveToDisk(opts);
+    expect(calls.find((c) => c.cmd === "save_synced_subtitle")!.args.path).toBe("C:\\v\\film.fre.2.srt");
+  });
+  it("collision + « Remplacer » → écrase le nom voulu", async () => {
+    await openOk();
+    existingPaths = ["C:\\v\\film.fre.srt"];
+    const r = await s.saveToDisk(opts, { confirmReplace: async () => true });
+    const a = calls.find((c) => c.cmd === "save_synced_subtitle")!.args;
+    expect(a.path).toBe("C:\\v\\film.fre.srt");
+    expect(a.overwrite).toBe(true);
+    expect(r).toMatchObject({ ok: true, overwritten: true });
+  });
+  it("collision + « Garder les deux » → numérotation", async () => {
+    await openOk();
+    existingPaths = ["C:\\v\\film.fre.srt"];
+    await s.saveToDisk(opts, { confirmReplace: async () => false });
+    expect(calls.find((c) => c.cmd === "save_synced_subtitle")!.args.path).toBe("C:\\v\\film.fre.2.srt");
+  });
+  it("erreur du backend → état error avec message, statut inchangé", async () => {
+    await openOk();
+    saveImpl = () => Promise.reject("Disque plein");
+    const r = await s.saveToDisk(opts);
+    expect(r).toEqual({ ok: false, error: "Disque plein" });
+    expect(s.saveState).toEqual({ state: "error", message: "Disque plein" });
+    expect(s.status).toBe("ready");
+  });
+  it("rien à enregistrer avant le chargement", async () => {
+    const r = await s.saveToDisk(opts);
+    expect(r.ok).toBe(false);
+    expect(calls.some((c) => c.cmd === "save_synced_subtitle")).toBe(false);
   });
 });

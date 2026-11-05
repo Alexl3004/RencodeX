@@ -113,6 +113,11 @@ name = "tests_asset_scope"
 path = "tests/tests_asset_scope.rs"
 
 # Génération proxy : état global (PID, jeton d'annulation, état) → binaire dédié.
+# Enregistrement du sous-titre calé : registre global de dossiers → binaire dédié.
+[[test]]
+name = "tests_subtitles_save"
+path = "tests/tests_subtitles_save.rs"
+
 [[test]]
 name = "tests_proxy"
 path = "tests/tests_proxy.rs"

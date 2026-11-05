@@ -236,6 +236,8 @@ fn main() {
             commands::opensubtitles::get_opensubtitles_quota,
             commands::opensubtitles::clear_subtitle_search_cache,
             commands::opensubtitles::compute_moviehash,
+            commands::subtitles_save::choose_subtitle_dir,
+            commands::subtitles_save::save_synced_subtitle,
             commands::asset_scope::allow_asset_once,
             commands::asset_scope::release_asset,
             commands::proxy::probe_playback,

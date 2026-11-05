@@ -32,3 +32,14 @@
   deux ouvertures ; entrées de plus de 24 h et fichiers `.part` supprimés au démarrage ; commande `clear_proxy_cache` pour tout vider.
 - `start_time` du conteneur non nul : il est ajouté à la position des extraits pour obtenir le temps réel.
 - Accès aux fichiers : protocole asset, scope statique vide, un fichier à la fois (source de la modale ou extrait du cache).
+
+## Sous-titres OpenSubtitles (enregistrement et limites générales)
+
+- **Quota** : partagé avec le compte OpenSubtitles ; un téléchargement consomme un crédit même s'il échoue ensuite ; remise à zéro quotidienne.
+- **Aperçu image** : l'ouverture de la modale télécharge le sous-titre, donc consomme un crédit (sauf s'il est déjà en cache).
+- **Codecs** : la lecture directe dépend de WebView2 ; HEVC, AC3, DTS et certains MKV passent par le proxy ffmpeg.
+- **Proxy** : 3 extraits seulement (début, milieu, fin), sans lecture continue entre eux. Le cache proxy peut atteindre plusieurs centaines de Mo ; purge manuelle dans Paramètres › OpenSubtitles, et au reset global.
+- **Enregistrement** : `.srt` uniquement (pas d'export ASS). Un sous-titre ASS source est converti en SRT : les styles et positions sont perdus.
+- **Dossiers d'écriture** : à côté de la vidéo, dossier de sortie **global** configuré (pas le dossier propre à un fichier), ou dossier choisi par le dialogue natif. Tout autre chemin est refusé.
+- **Sous-titres image (PGS, VobSub)** : aucun calage possible (pas de texte).
+- **Raccourcis de la modale** : actifs uniquement quand la modale est ouverte ; Espace et Ctrl+Entrée gardent leur sens global (pause / lancement de l'encodage) le reste du temps.

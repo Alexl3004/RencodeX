@@ -104,6 +104,7 @@ pub async fn clear(db: &DatabaseConnection) -> Result<u64, String> {
     Ok(r.rows_affected())
 }
 
+#[allow(dead_code)] // utilisé par les tests d'intégration (lib), pas par le binaire
 pub async fn count(db: &DatabaseConnection) -> Result<u64, String> {
     let row = db.query_one(stmt("SELECT COUNT(*) FROM subtitle_search_cache", vec![])).await.map_err(err)?.ok_or("COUNT sans résultat")?;
     Ok(row.try_get_by_index::<i64>(0).map_err(err)?.max(0) as u64)

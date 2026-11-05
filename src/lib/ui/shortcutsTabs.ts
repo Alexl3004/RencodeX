@@ -12,6 +12,7 @@ export const SHORTCUT_GROUP_TAB: Readonly<Record<string, ShortcutTabId>> = {
   Encodage: "encoding",
   "Sélection clavier (liste de fichiers)": "keyboard",
   Inspecteur: "inspector",
+  "Sous-titres (modale)": "files",
 };
 
 /** Onglet d'un groupe de raccourcis (repli : le premier onglet). */

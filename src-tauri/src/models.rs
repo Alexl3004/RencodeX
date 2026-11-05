@@ -964,11 +964,13 @@ impl OpenSubtitlesConfig {
     }
 
     /// Peut interroger le réseau : activé ET clé API présente.
+    #[allow(dead_code)] // utilisé par les tests d'intégration (lib), pas par le binaire
     pub fn is_active(&self) -> bool {
         self.enabled && self.api_key.as_deref().is_some_and(|k| !k.trim().is_empty())
     }
 
     /// Identifiant ET mot de passe présents (requis pour le login, donc les téléchargements).
+    #[allow(dead_code)] // idem
     pub fn has_credentials(&self) -> bool {
         self.username.as_deref().is_some_and(|u| !u.is_empty()) && self.password.as_deref().is_some_and(|p| !p.is_empty())
     }

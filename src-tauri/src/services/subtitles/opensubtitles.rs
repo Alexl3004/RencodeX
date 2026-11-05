@@ -242,12 +242,14 @@ impl OpenSubtitlesClient {
     }
 
     /// Pause minimale entre deux recherches (défaut 250 ms).
+    #[allow(dead_code)] // utilisé par les tests d'intégration (lib), pas par le binaire
     pub fn with_search_interval(mut self, d: Duration) -> Self {
         self.search_min_interval = d;
         self
     }
 
     /// Dossier du cache disque des sous-titres (défaut : `<config>/RenCodeX/subtitle_cache`).
+    #[allow(dead_code)] // idem
     pub fn with_cache_dir(mut self, dir: PathBuf) -> Self {
         self.cache_dir = Some(dir);
         self

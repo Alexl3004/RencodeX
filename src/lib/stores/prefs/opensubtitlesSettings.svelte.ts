@@ -24,8 +24,9 @@ export interface ConnectionResult {
 }
 
 function createOpenSubtitlesSettings() {
-  let saved = $state<SavedSnapshot>(snapshotOf({ ...OS_DEFAULTS, preferred_languages: [...OS_DEFAULTS.preferred_languages] }));
-  let draft = $state<FormDraft>(draftOf(saved));
+  const initial = snapshotOf({ ...OS_DEFAULTS, preferred_languages: [...OS_DEFAULTS.preferred_languages] });
+  let saved = $state<SavedSnapshot>(initial);
+  let draft = $state<FormDraft>(draftOf(initial));
   let loaded = $state(false);
   let saving = $state(false);
   let testing = $state(false);

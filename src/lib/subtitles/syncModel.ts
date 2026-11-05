@@ -11,6 +11,7 @@ import {
   type SubtitleCue,
   type SubtitleTrack,
 } from "./subtitleModel";
+import type { SaveOptions, SaveOutputPath } from "./saveModel";
 
 // ── Bornes ───────────────────────────────────────────────────────────────────
 
@@ -269,3 +270,28 @@ export const FPS_PRESETS = [
   { id: "23.976>24", from: 23.976, to: 24, label: "23,976 → 24" },
   { id: "24>23.976", from: 24, to: 23.976, label: "24 → 23,976" },
 ] as const;
+
+// ─── Enregistrement (Phase 7) ────────────────────────────────────────────────
+
+/** État du pied de la modale utile à l'enregistrement. */
+export interface FooterState {
+  lang: string;
+  title: string;
+  forced: boolean;
+  sdh: boolean;
+  outputPath: SaveOutputPath;
+  customDir?: string;
+}
+
+/** `SaveOptions` depuis le pied de la modale. `overwrite` est faux par défaut (numérotation automatique). */
+export function buildSaveOptions(footer: FooterState, overwrite = false): SaveOptions {
+  return {
+    language: footer.lang.trim() || "und",
+    title: footer.title.trim(),
+    forced: footer.forced,
+    sdh: footer.sdh,
+    outputPath: footer.outputPath,
+    customDir: footer.outputPath === "custom" ? footer.customDir : undefined,
+    overwrite,
+  };
+}

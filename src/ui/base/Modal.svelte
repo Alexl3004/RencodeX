@@ -108,6 +108,13 @@
     bodyClass = "",
   }: Props = $props();
 
+  // Monté sur <body> : un ancêtre à `container-type` / `transform` / `overflow` (panneau d'inspecteur) transforme sinon
+  // `position: fixed` en positionnement local et rogne la fenêtre (même principe que `Menu`).
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy() { node.remove(); } };
+  }
+
   const id = ++nextId;
   const WIDTH: Record<Size, number> = { sm: 440, md: 520, lg: 720 };
 
@@ -231,6 +238,7 @@
 {#if !modeless}
   <div
     class="modal-backdrop"
+    use:portal
     class:modal-backdrop--dim={dim}
     role="presentation"
     data-surface="modal-backdrop"
@@ -244,6 +252,7 @@
 
 <div
   bind:this={dialogEl}
+  use:portal
   class="modal {cls}"
   class:modal--centered={!anchored}
   class:modal--modeless={modeless}

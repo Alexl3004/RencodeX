@@ -12,9 +12,11 @@ import {
   parseAss,
   parseSrt,
   retimeTrack,
+  serializeSrt,
   syncOnCue,
   type SubtitleTrack,
 } from "./subtitleModel";
+import { buildSavePlan, fileNameOf, savePathCandidates, type SaveContext, type SaveOptions } from "./saveModel";
 import {
   DISPLAY_DEFAULTS,
   activeIndexAt,
@@ -50,6 +52,20 @@ export type ThumbState =
   | { state: "ready"; src: string }
   | { state: "error"; message: string };
 
+export type SaveState =
+  | { state: "idle" }
+  | { state: "saving" }
+  | { state: "saved"; path: string; overwritten: boolean }
+  | { state: "error"; message: string };
+
+export type SaveOutcome = { ok: true; path: string; overwritten: boolean } | { ok: false; error: string };
+
+/** Contexte de l'enregistrement fourni par la modale. */
+export interface SaveRequest extends SaveContext {
+  /** Appelée quand le nom voulu existe déjà : `true` = remplacer, `false` = garder les deux (numérotation). */
+  confirmReplace?: (fileName: string) => Promise<boolean>;
+}
+
 const EMPTY: SubtitleTrack = { cues: [], format: "srt", encoding: "utf-8" };
 
 async function readBytes(path: string): Promise<Uint8Array> {
@@ -79,6 +95,7 @@ export function createSyncStore() {
   let selectedCueIndex = $state<number | null>(null);
   let thumb = $state<ThumbState>({ state: "idle" });
   let display = $state<DisplaySettings>({ ...DISPLAY_DEFAULTS });
+  let saveState = $state<SaveState>({ state: "idle" });
 
   let videoPath = "";
   /** Non nul quand une vidéo est en lecture : la position vient d'elle (`setPlaybackTime`), plus des miniatures. */
@@ -282,6 +299,45 @@ export function createSyncStore() {
     display = { ...display, ...patch };
   }
 
+  // ── Enregistrement disque (Phase 7) ────────────────────────────────────────────────────────────────
+  // Ne modifie ni la piste ni le statut : la modale reste ouverte, le résultat est dans `saveState`.
+
+  async function saveToDisk(options: SaveOptions, req: SaveRequest = {}): Promise<SaveOutcome> {
+    if (status !== "ready" || currentTrack.cues.length === 0) {
+      const error = "Aucun sous-titre à enregistrer.";
+      saveState = { state: "error", message: error };
+      return { ok: false, error };
+    }
+    if (saveState.state === "saving") return { ok: false, error: "Enregistrement déjà en cours." };
+    saveState = { state: "saving" };
+    try {
+      const ctx: SaveContext = { ...req, forced: options.forced, sdh: options.sdh };
+      const candidates = savePathCandidates(videoPath, options.language, options.outputPath, options.customDir, ctx);
+      const existing = (await invoke<string[] | undefined>("check_paths_exist", { paths: candidates })) ?? [];
+      let overwrite = options.overwrite;
+      let plan = buildSavePlan(videoPath, options.language, options.outputPath, options.customDir, existing, overwrite, ctx);
+      if (!overwrite && plan.collisionNumber !== undefined && req.confirmReplace) {
+        const base = buildSavePlan(videoPath, options.language, options.outputPath, options.customDir, existing, true, ctx);
+        if (await req.confirmReplace(fileNameOf(base.targetPath))) {
+          overwrite = true;
+          plan = base;
+        }
+      }
+      const r = await invoke<{ path: string; overwritten: boolean }>("save_synced_subtitle", {
+        path: plan.targetPath,
+        content: serializeSrt(currentTrack),
+        overwrite: overwrite && plan.willOverwrite,
+        videoPath,
+      });
+      saveState = { state: "saved", path: r.path, overwritten: r.overwritten };
+      return { ok: true, path: r.path, overwritten: r.overwritten };
+    } catch (e) {
+      const error = msg(e);
+      saveState = { state: "error", message: error };
+      return { ok: false, error };
+    }
+  }
+
   function close(): void {
     seekHandler = null;
     playbackActive = false;
@@ -307,6 +363,8 @@ export function createSyncStore() {
     get beforeAfter() { return beforeAfter; },
     get thumb() { return thumb; },
     get display() { return display; },
+    get saveState() { return saveState; },
+    get videoPath() { return videoPath; },
     get dirty() { return isDirty(offsetMs, scale); },
     get canAdd() { return status === "ready" && !!srtPath && canAddToFile(offsetMs, scale); },
     /** Taille actuelle du cache d'aperçus (tests). */
@@ -327,6 +385,7 @@ export function createSyncStore() {
     applyFpsPreset,
     reset,
     setDisplay,
+    saveToDisk,
     close,
   };
 }

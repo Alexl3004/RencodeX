@@ -50,7 +50,19 @@ export type ShortcutId =
   | "file-chapter-add"
   | "file-config"
   | "file-chapter-import"
-  | "file-chapter-export";
+  | "file-chapter-export"
+  | "sub-play-pause"
+  | "sub-back-5s"
+  | "sub-forward-5s"
+  | "sub-offset-minus-100"
+  | "sub-offset-plus-100"
+  | "sub-offset-minus-1s"
+  | "sub-offset-plus-1s"
+  | "sub-save"
+  | "sub-add";
+
+/** Groupe des raccourcis de la modale de calage : actifs UNIQUEMENT quand elle est ouverte (écouteur de la modale). */
+export const SUBTITLE_MODAL_GROUP = "Sous-titres (modale)";
 
 export type ShortcutDef = {
   id: ShortcutId;
@@ -109,6 +121,16 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder / relancer le fichier (ou la sélection)",       binding: { key: "Enter" } },
   { id: "file-retry",       group: "Sélection clavier (liste de fichiers)", description: "Réessayer le fichier en échec (ou la sélection)",       binding: { shift: true, key: "r" } },
   { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
+  // Modale de calage des sous-titres : gérés par `SubtitleSyncModal` (le ShortcutManager les ignore).
+  { id: "sub-play-pause",       group: SUBTITLE_MODAL_GROUP, description: "Lecture / pause de la vidéo",       binding: { key: " " } },
+  { id: "sub-back-5s",          group: SUBTITLE_MODAL_GROUP, description: "Reculer de 5 s",                    binding: { key: "ArrowLeft" } },
+  { id: "sub-forward-5s",       group: SUBTITLE_MODAL_GROUP, description: "Avancer de 5 s",                    binding: { key: "ArrowRight" } },
+  { id: "sub-offset-minus-100", group: SUBTITLE_MODAL_GROUP, description: "Décalage −100 ms",                  binding: { shift: true, key: "ArrowLeft" } },
+  { id: "sub-offset-plus-100",  group: SUBTITLE_MODAL_GROUP, description: "Décalage +100 ms",                  binding: { shift: true, key: "ArrowRight" } },
+  { id: "sub-offset-minus-1s",  group: SUBTITLE_MODAL_GROUP, description: "Décalage −1 s",                     binding: { ctrl: true, key: "ArrowLeft" } },
+  { id: "sub-offset-plus-1s",   group: SUBTITLE_MODAL_GROUP, description: "Décalage +1 s",                     binding: { ctrl: true, key: "ArrowRight" } },
+  { id: "sub-save",             group: SUBTITLE_MODAL_GROUP, description: "Enregistrer le sous-titre calé",    binding: { ctrl: true, key: "s" } },
+  { id: "sub-add",              group: SUBTITLE_MODAL_GROUP, description: "Ajouter le sous-titre au fichier",  binding: { ctrl: true, key: "Enter" } },
   { id: "command-palette", group: "Interface",  description: "Palette de commandes",                       binding: { ctrl: true, key: "k" } },
 ];
 
