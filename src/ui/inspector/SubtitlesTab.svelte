@@ -2,7 +2,7 @@
   SubtitlesTab — onglet « Sous-titres » de l'inspecteur : recherche et téléchargement OpenSubtitles.
   Mono : état (désactivé / repos / recherche / résultats / vide / erreur / quota épuisé) décidé par `subtitlesView`
   (modèle pur, testé) ; filtres (langue, malentendants, traductions automatiques) ; une carte par résultat, triée par
-  pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » = phase suivante.
+  pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » ouvre `SubtitleSyncModal`.
   Multi : « Rechercher (N) » lance une recherche par fichier, en séquence ; les résultats se lisent fichier par fichier.
   Aucune cible : fantôme (prop `ghost`), inerte.
 -->
@@ -22,6 +22,8 @@
   } from "#lib/subtitles/searchModel";
   import { QUOTA_NOTE, subtitlesView } from "#lib/inspector/subtitlesViewModel";
   import type { AppFile } from "#lib/stores/types";
+  import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
+  import SubtitleSyncModal from "#components/modals/SubtitleSyncModal.svelte";
 
   let { ghost = false }: { ghost?: boolean } = $props();
 
@@ -57,6 +59,9 @@
   });
 
   const run = () => void search.startSearches(files);
+  /** Résultat téléchargé dont on ouvre la modale de calage (un seul fichier à la fois). */
+  let syncTarget = $state<{ file: AppFile; result: SubtitleSearchResult; path: string } | null>(null);
+
   const openSettings = () => void windows.open({ id: "settings-opensubtitles" });
 </script>
 
@@ -127,7 +132,7 @@
                   <span class="status"><Loader size={12} stroke={2} color="var(--color-accent)" speed={0.8} /> Téléchargement…</span>
                 {:else if dl?.state === "done"}
                   <Badge tone="success">Téléchargé</Badge>
-                  <Button size="sm" variant="secondary" disabled title="Disponible à l'étape suivante">Prévisualiser / Caler</Button>
+                  <Button size="sm" variant="secondary" disabled={!single} title="Prévisualiser et caler ce sous-titre" onclick={() => { if (single) syncTarget = { file: single, result: r, path: dl.path }; }}>Prévisualiser / Caler</Button>
                 {:else}
                   <Button size="sm" variant="secondary" disabled={view.downloadsDisabled} onclick={() => void search.download(r.file_id)}>
                     {dl?.state === "error" && !view.downloadsDisabled ? "Réessayer" : "Télécharger"}
@@ -144,6 +149,15 @@
     {/if}
   {/if}
 </div>
+
+{#if syncTarget}
+  <SubtitleSyncModal
+    file={syncTarget.file}
+    result={syncTarget.result}
+    srtPath={syncTarget.path}
+    onclose={() => (syncTarget = null)}
+  />
+{/if}
 
 <style>
   .sub { display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding: var(--sp-3, 12px); }
