@@ -30,8 +30,7 @@
 
     {#snippet footer()}
       <span></span>
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="actions-right" bind:this={actionsEl} onkeydown={onKeydown}>
+      <div class="actions-right" role="toolbar" tabindex="-1" aria-label={copy.title} bind:this={actionsEl} onkeydown={onKeydown}>
         <Button variant="secondary" data-clear-cancel onclick={() => clearConfirm.answer(false)}>Annuler</Button>
         <Button variant="danger" onclick={() => clearConfirm.answer(true)}>{copy.confirm}</Button>
       </div>

@@ -27,7 +27,7 @@
       <span class="lbl lbl--day" style:grid-column="1" style:grid-row={d.row + 2}>{d.label}</span>
     {/each}
     {#each model.cells as c (c.date)}
-      <button
+      <!-- style-allow : case de 14 px (pastille de calendrier), pas un bouton de commande --><button
         type="button"
         class={["cell", `cell--${c.level}`, selected === c.date && "cell--sel"]}
         style:grid-column={c.col + 2}
@@ -65,14 +65,14 @@
     background: var(--color-layer-3);
     transition: box-shadow calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
-  .cell:hover { box-shadow: 0 0 0 1px var(--color-subtext); }
+  .cell:hover { box-shadow: var(--sh-cell-hover); }
   .cell:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
   .cell--1 { background: color-mix(in srgb, var(--color-accent) 25%, var(--color-layer-2)); }
   .cell--2 { background: color-mix(in srgb, var(--color-accent) 45%, var(--color-layer-2)); }
   .cell--3 { background: color-mix(in srgb, var(--color-accent) 70%, var(--color-layer-2)); }
   .cell--4 { background: var(--color-accent); }
   /* Jour choisi : anneau net, plus fort que le survol. */
-  .cell--sel, .cell--sel:hover { box-shadow: 0 0 0 2px var(--color-text); }
+  .cell--sel, .cell--sel:hover { box-shadow: var(--sh-cell-sel); }
   .hm-stats { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0; min-width: 0; }
   dt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   dd { margin: 0; font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }

@@ -53,7 +53,7 @@
 <header class="ih" class:ih-ghost={ghost} class:ih-card={!!card && (ghost || model.kind === "single")} data-kind={model.kind}>
   {#if card && (ghost || model.kind === "single")}
     <div class="ic-row">
-      <div class="ic-ico" class:ic-ghost={ghost} aria-hidden="true"><FileVideo class="w-[18px] h-[18px]" /></div>
+      <div class="ic-ico" class:ic-ghost={ghost} aria-hidden="true"><FileVideo class="ic-svg" /></div>
       <div class="ih-text">
         <div class="ic-name" class:ic-ghost={ghost} title={ghost ? undefined : model.title}>{model.title}</div>
         {#if dir}<div class="ic-dir" title={dir}>{dir}</div>{/if}
@@ -64,10 +64,10 @@
         {/if}
         {#if !ghost && path}
           <Button variant="ghost" size="sm" class="ih-btn" title="Copier le chemin" aria-label="Copier le chemin du fichier" onclick={copyPath}>
-            <Copy class="w-3.5 h-3.5" aria-hidden="true" />
+            <Copy class="ico-sm" aria-hidden="true" />
           </Button>
           <Button variant="ghost" size="sm" class="ih-btn" title="Ouvrir le dossier" aria-label="Ouvrir le dossier du fichier" onclick={openFolder}>
-            <FolderOpen class="w-3.5 h-3.5" aria-hidden="true" />
+            <FolderOpen class="ico-sm" aria-hidden="true" />
           </Button>
         {/if}
       </div>
@@ -79,7 +79,7 @@
     </dl>
     {#if card.outputName}
       <div class="ic-out" class:ic-ghost={ghost} title={ghost ? undefined : card.outputName}>
-        <ArrowRight class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <ArrowRight class="ico-sm" aria-hidden="true" />
         <span>Sortie</span><b>{card.outputName}</b>
       </div>
     {/if}
@@ -96,10 +96,10 @@
       {/if}
       {#if path}
         <Button variant="ghost" size="sm" class="ih-btn" title="Copier le chemin" aria-label="Copier le chemin du fichier" onclick={copyPath}>
-          <Copy class="w-3.5 h-3.5" aria-hidden="true" />
+          <Copy class="ico-sm" aria-hidden="true" />
         </Button>
         <Button variant="ghost" size="sm" class="ih-btn" title="Ouvrir le dossier" aria-label="Ouvrir le dossier du fichier" onclick={openFolder}>
-          <FolderOpen class="w-3.5 h-3.5" aria-hidden="true" />
+          <FolderOpen class="ico-sm" aria-hidden="true" />
         </Button>
       {/if}
     </div>
@@ -127,6 +127,7 @@
   .ic-name { font-size: var(--fs-md); font-weight: 600; line-height: 1.3; color: var(--color-text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
   /* Fantôme (aucune cible) : même structure que la carte réelle, valeurs « — », ton atténué mais lisible (pas d'opacité). */
   .ic-name.ic-ghost { font-weight: 400; color: var(--color-subtext); }
+  .ic-ico :global(.ic-svg) { width: 18px; height: 18px; flex-shrink: 0; }
   .ic-ico.ic-ghost { color: var(--color-subtext2); }
   .ic-facts.ic-ghost dd, .ic-out.ic-ghost b { font-weight: 400; color: var(--color-subtext2); }
   .ic-dir { margin-top: 2px; font-size: var(--fs-2xs); color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }

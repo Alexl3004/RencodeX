@@ -260,12 +260,12 @@
   <!-- Barre d'actions (mono, hors fantôme / états vides) : toujours visible, hors zone de défilement. -->
   {#if header.kind === "ghost"}
     <div class="act-bar" inert aria-hidden="true">
-      <select class="ctl-input ctl-input--sm act-select" disabled aria-hidden="true" tabindex="-1"><option>—</option></select>
+      <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select class="ctl-input ctl-input--sm act-select" disabled aria-hidden="true" tabindex="-1"><option>—</option></select>
       <Button size="sm" variant="primary" disabled>Voir la commande</Button>
     </div>
   {:else if headerFile && empty === null}
     <div class="act-bar">
-      <select
+      <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select
         id="insp-act-preset"
         class="ctl-input ctl-input--sm act-select"
         aria-label="Préréglage du fichier"

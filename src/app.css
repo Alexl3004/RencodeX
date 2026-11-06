@@ -101,6 +101,8 @@
   --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus des champs de saisie : liseré bas 2 px */
   --sh-focus-ring: inset 0 0 0 2px var(--color-accent); /* focus des contrôles non textuels (boutons, onglets, bascules) : anneau interne 2 px */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
+  --sh-cell-hover: 0 0 0 1px var(--color-subtext);  /* case du calendrier d'activité sous le curseur */
+  --sh-cell-sel: 0 0 0 2px var(--color-text);       /* case du calendrier d'activité choisie */
   --ease: cubic-bezier(.2, 0, 0, 1);
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
   --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */

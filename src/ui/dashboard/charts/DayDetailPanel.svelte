@@ -2,6 +2,7 @@
   Sans jour choisi : une ligne d'invite (la hauteur ne saute pas trop quand on choisit un jour). -->
 <script lang="ts">
   import { X } from "@lucide/svelte";
+  import { Button } from "#components/base";
   import type { DayDetail } from "#lib/stores/app/dashboardModel";
   import { formatSize, frNum } from "#lib/utils";
 
@@ -19,7 +20,7 @@
   <div class="dd" aria-live="polite">
     <div class="dd-head">
       <b>{title}</b>
-      <button type="button" class="dd-x" aria-label="Fermer le détail du jour" title="Fermer" onclick={() => onclose?.()}><X class="w-3 h-3" aria-hidden="true" /></button>
+      <Button variant="ghost" size="sm" class="dd-x" aria-label="Fermer le détail du jour" title="Fermer" onclick={() => onclose?.()}><X class="ico-sm" aria-hidden="true" /></Button>
     </div>
     {#if detail.files.length === 0 && detail.copyCount === 0}
       <p class="dd-empty">Aucune activité ce jour-là.</p>
@@ -51,8 +52,8 @@
   .dd { margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--radius-card); display: flex; flex-direction: column; gap: var(--sp-4); }
   .dd-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
   .dd-head b { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); text-transform: capitalize; }
-  .dd-x { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: transparent; color: var(--color-subtext); }
-  .dd-x:hover { background: var(--hover-veil); color: var(--color-text); }
+  .dd-head :global(.dd-x) { padding: var(--sp-2); min-width: 0; color: var(--color-subtext); }
+  .dd-head :global(.dd-x:hover:not(:disabled)) { color: var(--color-text); }
   .dd-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); margin: 0; }
   .dd-kpis dt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .dd-kpis dd { margin: 0; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); font-variant-numeric: tabular-nums; }
