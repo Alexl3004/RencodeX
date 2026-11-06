@@ -19,7 +19,7 @@
     ListPlus,
     Check,
   } from "@lucide/svelte";
-  import { formatSize, formatVariation } from "#lib/utils";
+  import { formatDateTimeFr, formatSize, formatVariation } from "#lib/utils";
   import {
     groupBySettings,
     summarize,
@@ -84,15 +84,7 @@
   ];
 
   // ── Formats ─────────────────────────────────────────────────────────────
-  function shortDate(iso: string): string {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "--";
-    return (
-      d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) +
-      " " +
-      d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-    );
-  }
+  const shortDate = formatDateTimeFr;
   function formatDuration(secs: number): string {
     if (!secs || secs <= 0) return "--";
     const h = Math.floor(secs / 3600);
@@ -349,6 +341,11 @@
     color: var(--color-text);
   }
   .name-sub { display: none; }
+  /* Défilement horizontal : en-tête collant (global) et colonne « Fichier » collante, pour garder le nom sous les yeux. */
+  .dt--files th:first-child,
+  .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-surface); }
+  .dt--files thead th:first-child { z-index: 2; background: var(--color-layer-2); }
+  .dt--files tbody tr:hover td:first-child { background: var(--color-layer-1); }
   .td-empty { padding: 18px 0; text-align: center; color: var(--color-subtext2); }
 
   /* Menu « Détails » (le trigger est un <Button> : seul le menu est stylé ici) */

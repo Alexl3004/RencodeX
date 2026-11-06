@@ -20,6 +20,16 @@ export function frNum(n: number, digits: number): string {
   }).format(n);
 }
 
+const FR_DATE = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const FR_TIME = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+/** Date et heure locales, année comprise : « 06/11/2026 00:15 » (« -- » si la date est illisible). */
+export function formatDateTimeFr(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "--";
+  return `${FR_DATE.format(d)} ${FR_TIME.format(d)}`;
+}
+
 /** Pourcentage français : « 65,3 % » (espace insécable avant « % »). */
 export function frPct(n: number, digits = 1): string {
   return `${frNum(n, digits)}${NBSP}%`;

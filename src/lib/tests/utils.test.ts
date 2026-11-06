@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatVariation, frNum, frPct } from "../utils";
+import { formatDateTimeFr, formatVariation, frNum, frPct } from "../utils";
 import { formatSpeed } from "../stores/files/encodedFiles";
 
 const NBSP = "\u00A0";
@@ -42,5 +42,14 @@ describe("formatSpeed (locale fr)", () => {
     expect(formatSpeed(2)).toBe("2×");
     expect(formatSpeed(420)).toBe("420×");
     expect(formatSpeed(null)).toBe("—");
+  });
+});
+
+describe("formatDateTimeFr", () => {
+  it("affiche l'année : jj/mm/aaaa hh:mm", () => {
+    expect(formatDateTimeFr(new Date(2026, 10, 6, 0, 15).toISOString())).toBe("06/11/2026 00:15");
+  });
+  it("date illisible → « -- »", () => {
+    expect(formatDateTimeFr("pas une date")).toBe("--");
   });
 });

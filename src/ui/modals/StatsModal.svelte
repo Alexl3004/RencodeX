@@ -59,7 +59,7 @@
   {#snippet footer()}
     <div class="sf">
       <Popover positioning={{ placement: "top-start" }}>
-        <Popover.Trigger class="btn btn-secondary btn-sm">Réinitialiser les statistiques</Popover.Trigger>
+        <Popover.Trigger class="btn btn-danger btn-sm">Réinitialiser les statistiques</Popover.Trigger>
         <Portal>
           <Popover.Positioner>
             <Popover.Content class="w-56 p-3 rounded-md shadow-menu bg-panel border border-border">

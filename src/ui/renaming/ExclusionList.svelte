@@ -134,7 +134,7 @@
      « Ajouter » porte aussi l'explication (règle en description, exemple avant / après en ligne). -->
 <SettingGroup
   title="Ajouter un {config.singular}"
-  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite."
+  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite (bouton « Appliquer aux fichiers chargés » en bas de la fenêtre)."
   padded
 >
   <div class="add">

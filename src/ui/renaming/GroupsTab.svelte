@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Note, SettingGroup, SettingPage, TabView } from "#components/base";
+  import { Button, Note, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import { onMount } from "svelte";
   import ExclusionList, {
@@ -126,6 +127,28 @@
     }
   }
 
+  // ── Fichiers déjà chargés ─────────────────────────────────────────────────
+  // Les exclusions s'appliquent à l'analyse d'un fichier : pour ceux déjà en liste, on relance le nettoyage du nom.
+  // Un nom modifié à la main est conservé (voir `recomputeNames`).
+  let applying = $state(false);
+  let applyResult = $state("");
+  async function applyToLoaded() {
+    applying = true;
+    applyResult = "";
+    try {
+      const { total, changed } = await encoder.recomputeNames(encoder.files.map((f) => f.path));
+      applyResult = total === 0
+        ? "Aucun fichier à mettre à jour."
+        : changed === 0
+          ? `${total} fichier${total > 1 ? "s" : ""} vérifié${total > 1 ? "s" : ""} : aucun nom ne change.`
+          : `${changed} nom${changed > 1 ? "s" : ""} mis à jour sur ${total} fichier${total > 1 ? "s" : ""}.`;
+    } catch (e) {
+      applyResult = `Échec : ${e}`;
+    } finally {
+      applying = false;
+    }
+  }
+
   onMount(load);
 </script>
 
@@ -170,5 +193,18 @@
         { ...TABS[3], content: tabSources },
       ]}
     />
+    <SettingGroup title="Fichiers déjà chargés">
+      <SettingRow
+        title="Appliquer aux fichiers chargés"
+        description="Les exclusions s'appliquent aux fichiers ajoutés ensuite. Relancez le nettoyage du nom des fichiers déjà en liste (les noms modifiés à la main sont conservés)."
+      >
+        <Button variant="secondary" disabled={applying || encoder.files.length === 0} onclick={applyToLoaded}>
+          Appliquer aux fichiers chargés
+        </Button>
+        {#snippet below()}
+          {#if applyResult}<Note>{applyResult}</Note>{/if}
+        {/snippet}
+      </SettingRow>
+    </SettingGroup>
   {/if}
 </SettingPage>
