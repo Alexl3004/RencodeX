@@ -240,7 +240,7 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    height: 40px; /* porte les commandes du lot (boutons pleine taille) */
+    height: var(--statusbar-h, 40px); /* porte les commandes du lot (boutons pleine taille) */
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--color-layer-2);

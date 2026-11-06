@@ -157,6 +157,7 @@
   /* Fenêtre Mica : barre de titre et navigation translucides, contenu opaque. */
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
+  --statusbar-h: 40px; /* barre d'état du bas (.progress-dock) : les fenêtres d'outils ne la recouvrent jamais */
 }
 
 /* Repli opaque de Mica (audit design §3.8) : sans effet Mica (Windows 10, Windows 11 avant 22H2, économiseur de batterie, transparence

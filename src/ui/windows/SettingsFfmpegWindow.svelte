@@ -1,9 +1,8 @@
 <!-- SettingsFfmpegWindow.svelte — Paramètres › FFmpeg : UNE section, sans coquille de navigation.
-     Le bouton « Sauvegarder » (ex-pied de la barre latérale) est dans le pied de la fenêtre. -->
+     Pas de bouton « Sauvegarder » : un chemin valide s'applique tout de suite (comme les autres pages). -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import WindowBody from "./WindowBody.svelte";
-  import SaveBar from "./SaveBar.svelte";
   import FfmpegTab from "#components/setting/FfmpegTab.svelte";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 
@@ -13,6 +12,16 @@
   // Vérification en direct du binaire (relancée à chaque changement du chemin, comme avant).
   $effect(() => {
     cfg.runFfmpegCheck(cfg.form.ffmpeg_path);
+  });
+
+  // Application directe : dès que la vérification confirme un binaire utilisable (ou que le champ est vidé = détection auto),
+  // le chemin est enregistré. Un chemin invalide n'est jamais écrit.
+  $effect(() => {
+    const path = cfg.form.ffmpeg_path;
+    if (cfg.ffmpegChecking || cfg.saving || path === cfg.savedFfmpegPath) return;
+    const check = cfg.ffmpegCheck;
+    const usable = path.trim() === "" || (!!check && check.path === path && check.exists && check.executable);
+    if (usable) void cfg.save();
   });
 </script>
 
@@ -28,5 +37,4 @@
       cfg.runFfmpegCheck(path);
     }}
   />
-  {#snippet footer()}<SaveBar />{/snippet}
 </WindowBody>

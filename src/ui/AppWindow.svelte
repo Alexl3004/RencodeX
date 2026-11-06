@@ -92,7 +92,10 @@
   /** Fenêtres dont la taille reste celle de `WINDOW_META` (la console Logs a sa propre mise en page pleine hauteur). */
   const FIXED_SIZE: ReadonlySet<WindowId> = new Set<WindowId>(["logs"]);
 
-  const titlebar = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h")) || 40;
+  const cssPx = (name: string, fallback: number) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || fallback;
+  const titlebar = () => cssPx("--titlebar-h", 40);
+  /** Zone utile des fenêtres : entre la barre du haut et la barre d'état (`--statusbar-h`). */
+  const usableHeight = () => window.innerHeight - cssPx("--statusbar-h", 40);
 
   /** Position initiale de Logs : centrée, juste sous la barre de titre (Modal la recadre dans la fenêtre). */
   function initialPosition(width: number) {
@@ -111,7 +114,7 @@
     const o = windowSizes.store.get(id);
     if (!o) return null;
     const meta = WINDOW_META[id];
-    const vp = { width: window.innerWidth, height: window.innerHeight };
+    const vp = { width: window.innerWidth, height: usableHeight() };
     return clampOverride(o, vp, { minWidth: meta.minWidth, minHeight: meta.minHeight }, titlebar() + GAP);
   }
 
@@ -148,7 +151,7 @@
   {@const fixed = FIXED_SIZE.has(id)}
   {@const ov = overrideFor(id)}
   {@const width = ov?.width ?? Math.min(meta.width, window.innerWidth - 24)}
-  {@const fixedHeight = ov?.height ?? (fixed ? Math.min(meta.height, window.innerHeight - titlebar() - 2 * GAP) : undefined)}
+  {@const fixedHeight = ov?.height ?? (fixed ? Math.min(meta.height, usableHeight() - titlebar() - 2 * GAP) : undefined)}
   {#key id}
     <Modal
       modeless
@@ -216,7 +219,7 @@
      la classe est retirée pendant et après un redimensionnement manuel (l'override prend alors le relais). */
   :global(.modal.win-auto) {
     height: auto;
-    max-height: calc(100dvh - var(--titlebar-h, 40px) - 16px) !important;
+    max-height: calc(100dvh - var(--titlebar-h, 40px) - var(--statusbar-h, 40px) - 16px) !important;
     max-width: calc(100vw - 24px) !important;
   }
 </style>

@@ -2,8 +2,6 @@
   import Loader from "#components/Loader.svelte";
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { onboarding } from "#lib/stores/app/onboarding.svelte";
-  import { tour } from "#lib/stores/app/tour.svelte";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
   import { Button, Field, Note, SettingGroup, SettingRow } from "#components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -117,7 +115,7 @@
           {:else}
             <span class="ffmpeg-status--ok">
               <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              ffmpeg {ffmpegCheck.version ?? ""} — OK
+              Binaire valide
             </span>
           {/if}
         </div>
@@ -131,15 +129,6 @@
       <Button variant="secondary" onclick={() => ffmpegSetup.open()}>
         <Download class="w-3.5 h-3.5" aria-hidden="true" /> Détecter ou télécharger FFmpeg…
       </Button>
-    </SettingRow>
-  </SettingGroup>
-
-  <SettingGroup title="Assistants">
-    <SettingRow title="Assistant de configuration" description="Rouvre les étapes de premier démarrage.">
-      <Button variant="secondary" onclick={() => onboarding.reopen()}>Relancer l'assistant de configuration</Button>
-    </SettingRow>
-    <SettingRow title="Visite guidée">
-      <Button variant="secondary" onclick={() => tour.start()}>Revoir la visite guidée</Button>
     </SettingRow>
   </SettingGroup>
 
@@ -192,7 +181,7 @@
 
   <!-- Mise à jour du FFmpeg utilisé (externe ou installé par RenCodeX) -->
   <SettingGroup title="Mise à jour">
-    <SettingRow title="Version de FFmpeg">
+    <SettingRow title="Version de FFmpeg" description={ffmpegCheck?.exists && ffmpegCheck.version ? ffmpegCheck.version : undefined}>
       <Button
         variant="secondary"
         disabled={ffmpegSetup.updateChecking || ffmpegSetup.busy}
@@ -230,7 +219,7 @@
             {:else if ffmpegSetup.update?.status === "up_to_date"}
               <span class="ffmpeg-status--ok">
                 <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                FFmpeg {ffmpegSetup.update.installedVersion ?? ""} est à jour
+                À jour
               </span>
             {:else if ffmpegSetup.update?.status === "not_installed"}
               <small class="update-note">
