@@ -28,7 +28,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
-    ADVANCED_GROUP_ID, ADVANCED_GROUP_LABEL, INSPECTOR_TAB_LABELS, inspectorNav, isAdvancedTab, isInspectorTab,
+    ADVANCED_GROUP_ID, ADVANCED_GROUP_LABEL, INSPECTOR_TABS, INSPECTOR_TAB_LABELS, inspectorNav, isAdvancedTab, isInspectorTab,
     navIdOf, visibleInspectorTabs, type InspectorNavId, type InspectorTab,
   } from "#lib/inspector/inspectorModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
@@ -118,7 +118,16 @@
   const visibleTabs = $derived(visibleInspectorTabs(targetFiles, inspector.targets.length));
   // Barre d'onglets : Chapitre / Commande / Configuration regroupés sous « Avancé » (ids d'onglet inchangés).
   const navLabel = (id: InspectorNavId) => (id === ADVANCED_GROUP_ID ? ADVANCED_GROUP_LABEL : INSPECTOR_TAB_LABELS[id]);
-  const tabs = $derived(inspectorNav(visibleTabs).map((id) => ({ id, label: navLabel(id) })));
+  // Onglets toujours présents, grisés quand ils n'ont pas de sens pour la sélection (Vérification avant la fin d'un
+  // encodage, Détection avant l'analyse) : la barre ne se décale plus entre la vue vide et un fichier sélectionné.
+  // `tab` est toujours dans `visibleTabs` : l'onglet actif n'est jamais grisé.
+  const tabs = $derived(
+    inspectorNav(INSPECTOR_TABS).map((id) => ({
+      id,
+      label: navLabel(id),
+      disabled: id !== ADVANCED_GROUP_ID && !visibleTabs.includes(id as InspectorTab),
+    })),
+  );
   const advancedTabs = $derived(visibleTabs.filter(isAdvancedTab));
 
   // Tab « Avancé » : on revient à la dernière section avancée utilisée.
@@ -138,6 +147,15 @@
   );
   const navActive = $derived(navIdOf(tab));
   $effect(() => { if (isAdvancedTab(tab)) lastAdvanced = tab; });
+
+  // Premier import : on cible le premier fichier au lieu de laisser la vue fantôme vide à côté d'une liste pleine.
+  // Seulement à la transition « liste vide → liste remplie » : désélectionner ensuite reste possible sans qu'on resélectionne.
+  let hadFiles = false;
+  $effect(() => {
+    const list = encoder.files;
+    if (list.length > 0 && !hadFiles && inspector.targets.length === 0) inspector.setFocusedPath(list[0].path);
+    hadFiles = list.length > 0;
+  });
 
   // États vides (E1) : A aucune cible, B fichier en analyse / en erreur, C fichier sans piste.
   const monoFile = $derived(

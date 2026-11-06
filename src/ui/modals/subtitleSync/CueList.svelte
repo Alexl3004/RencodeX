@@ -105,8 +105,11 @@
 </section>
 
 <style>
-  .list { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
-  .search { display: flex; align-items: center; gap: var(--sp-2, 8px); }
+  /* Jetons --sp-N : sp-4 = 8 px (les anciens repli « var(--sp-2, 8px) » ne s'appliquaient jamais : sp-2 vaut 4 px). */
+  .list { display: flex; flex-direction: column; gap: var(--sp-4); }
+  .search { display: flex; align-items: center; gap: var(--sp-4); }
+  /* Le champ occupe la largeur restante (sinon il garde sa largeur native et tronque le placeholder). */
+  .search :global(input.ctl-input) { flex: 1 1 0; min-width: 0; }
   .count { margin-left: auto; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .viewport { height: 224px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2); }
   .row { display: grid; grid-template-columns: 48px 100px 1fr; align-items: center; gap: var(--sp-2, 8px); height: 28px; padding: 0 var(--sp-2, 8px); border-left: 2px solid transparent; font-size: var(--fs-sm); }

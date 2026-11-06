@@ -188,6 +188,19 @@ describe("estimation indicative (valeurs par défaut)", () => {
     expect(v.sizeTitle).not.toContain("indicative");
   });
 
+  it("copie / remux : la taille estimée égale à la source est signalée « inchangée »", () => {
+    const same = describeBatchEstimate({
+      source_bytes: 10 * GB, expected_bytes: 10 * GB, worst_bytes: 10 * GB, ratio: defaults, time: null,
+    });
+    expect(same.sizeUnchanged).toBe(true);
+    const smaller = describeBatchEstimate({
+      source_bytes: 10 * GB, expected_bytes: 4 * GB, worst_bytes: 6.4 * GB, ratio: defaults, time: null,
+    });
+    expect(smaller.sizeUnchanged).toBe(false);
+    const unknown = describeBatchEstimate({ source_bytes: 10 * GB, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
+    expect(unknown.sizeUnchanged).toBe(false);
+  });
+
   it("sans ratio ni taille : toujours « non estimée »", () => {
     const v = describeBatchEstimate({ source_bytes: 10 * GB, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
     expect(v.sizeLabel).toBeNull();

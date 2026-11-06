@@ -65,7 +65,7 @@
         </div>
         {#if addKeys || scanKeys}
           <p class="empty-hint empty-keys">
-            {#if addKeys}{@render keys(addKeys)} fichiers{/if}{#if addKeys && scanKeys} · {/if}{#if scanKeys}{@render keys(scanKeys)} dossier{/if}
+            {#if addKeys}{@render keys(addKeys)} fichiers{/if}{#if addKeys && scanKeys}<span class="keys-sep" aria-hidden="true">·</span>{/if}{#if scanKeys}{@render keys(scanKeys)} dossier{/if}
           </p>
         {/if}
         <p class="empty-meta empty-dest">
@@ -146,6 +146,8 @@
   .empty-dest { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; max-width: 100%; }
   .dest-item { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .keys { display: inline-flex; gap: 3px; vertical-align: baseline; }
+  /* Svelte supprime les espaces en bord de bloc : l'écart autour du « · » est porté par la marge, pas par le texte. */
+  .keys-sep { margin: 0 var(--sp-4); }
   kbd {
     padding: 0 5px;
     font-family: var(--font-ui), sans-serif;

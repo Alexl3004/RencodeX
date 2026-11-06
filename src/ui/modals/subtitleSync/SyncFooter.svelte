@@ -121,8 +121,10 @@
       <span class="lbl">Titre de la piste</span>
       <Field size="sm" placeholder="Sans titre" bind:value={title} oninput={() => (titleTouched = true)} />
     </label>
-    <label class="chk"><Switch checked={forced} label="Forcé" onchange={(v) => { forced = v; syncTitle(); }} /> Forcé</label>
-    <label class="chk"><Switch checked={sdh} label="Malentendants (SDH)" onchange={(v) => { sdh = v; syncTitle(); }} /> Malentendants (SDH)</label>
+    <div class="flags">
+      <label class="chk"><Switch checked={forced} label="Forcé" onchange={(v) => { forced = v; syncTitle(); }} /> Forcé</label>
+      <label class="chk"><Switch checked={sdh} label="Malentendants (SDH)" onchange={(v) => { sdh = v; syncTitle(); }} /> Malentendants (SDH)</label>
+    </div>
   </div>
 
   <div class="row">
@@ -143,12 +145,15 @@
 </div>
 
 <style>
-  .foot { width: 100%; display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
-  .row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3, 12px); }
+  /* Jetons --sp-N : sp-4 = 8 px, sp-5 = 12 px, sp-6 = 16 px (les anciens repli ne s'appliquaient jamais). */
+  .foot { width: 100%; display: flex; flex-direction: column; gap: var(--sp-4); }
+  .row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-5); }
+  /* Interrupteurs : groupe à part, aligné sur la hauteur du champ voisin, avec un vrai écart entre les deux. */
+  .flags { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-6); min-height: var(--ctl-h-sm); }
   .f { display: flex; flex-direction: column; gap: 2px; }
   .f--grow { flex: 1 1 200px; min-width: 0; }
   .lbl { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .chk { display: inline-flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-sm); color: var(--color-text); }
+  .chk { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-sm); color: var(--color-text); }
   .hint { min-width: 0; flex: 1 1 160px; font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .btns { display: flex; justify-content: flex-end; gap: var(--sp-2, 8px); }
+  .btns { display: flex; justify-content: flex-end; gap: var(--sp-4); }
 </style>

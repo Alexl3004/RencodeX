@@ -381,7 +381,9 @@
           {#if selectionActive}<span class="tag">Sélection</span>{/if}
           <b><Num value={agg.count} /></b> fichier{agg.count > 1 ? "s" : ""} ·
           <b>{formatSize(agg.totalMb)}</b>
-          {#if est?.sizeLabel}
+          {#if est?.sizeUnchanged}
+            <span title={est.sizeTitle} class="item-est item-est--same"><ArrowRight class="ico-sm muted" aria-hidden="true" /> taille inchangée</span>
+          {:else if est?.sizeLabel}
             <span title={est.sizeTitle} class="item-est"><ArrowRight class="ico-sm muted" aria-hidden="true" /> <b>{est.sizeLabel}</b></span>
           {/if}
         </span>
@@ -391,7 +393,7 @@
             <b>{est.timeLabel}</b>
           </span>
         {:else if est}
-          <span class="item dim opt-xwide" title={est.timeTitle}>durée estimée après 3 encodages</span>
+          <span class="item dim opt-xwide" title={est.timeTitle}>durée estimée dès 3 fichiers encodés</span>
         {/if}
         {#if agg.subCount > 0}
           <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> {agg.subCount > 1 ? "sous-titres" : "sous-titre"}</span>
@@ -603,6 +605,7 @@
   .item { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
   .item.dim { opacity: 0.55; }
   .item-est { display: inline-flex; align-items: center; gap: 4px; }
+  .item-est--same { color: var(--color-subtext); }
   .item b { font-weight: 600; color: var(--color-text); }
   .gain { color: var(--color-success) !important; }
   .tag {

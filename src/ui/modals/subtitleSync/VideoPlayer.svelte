@@ -73,11 +73,15 @@
   });
 
   // Fenêtre rouverte (ou retour depuis « Image ») : la lecture reprend là où le calage s'était arrêté, dès qu'une source existe.
+  // Première ouverture : on se place un peu avant la première réplique. À 0:00, le lecteur montre souvent un écran blanc ou
+  // noir (logo, générique) et aucun sous-titre : impossible de juger le calage sans chercher à la main.
   let resumed = false;
   $effect(() => {
-    if (resumed || !video.src || resumeMs === null) return;
+    if (resumed || !video.src) return;
+    const firstCueMs = sync.currentTrack?.cues?.[0]?.startMs ?? 0;
+    const at = resumeMs ?? (firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null);
+    if (at === null) return;
     resumed = true;
-    const at = resumeMs;
     untrack(() => void video.seekReal(at));
   });
 
@@ -175,7 +179,7 @@
 
 <style>
   .vp { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
-  .frame { position: relative; height: 300px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2); }
+  .frame { position: relative; height: clamp(200px, 34vh, 300px); display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2); }
   .vid { max-width: 100%; max-height: 100%; object-fit: contain; }
   .msg { position: absolute; inset: 0; z-index: 1; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2, 8px); padding: var(--sp-3, 12px); font-size: var(--fs-sm); color: var(--color-subtext); }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }

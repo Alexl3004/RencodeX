@@ -228,7 +228,7 @@
   });
 </script>
 
-<Modal title="Caler le sous-titre" subtitle={file.filename} icon={Captions} width={760} modeless class="sync-modal" onclose={requestClose}>
+<Modal title="Caler le sous-titre" subtitle={file.filename} icon={Captions} width={1000} modeless class="sync-modal" onclose={requestClose}>
   {#if sync.status === "loading" || sync.status === "idle"}
     <p class="state" role="status"><Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} /> Chargement du sous-titre…</p>
   {:else if sync.status === "error"}
@@ -238,21 +238,27 @@
       {#if !sync.utf8}
         <Note tone="warn">Le fichier n'est pas en UTF-8 : FFmpeg lit les sous-titres en UTF-8, les accents risquent d'être abîmés dans la sortie.</Note>
       {/if}
-      <Segmented
-        compact
-        label="Type d'aperçu"
-        value={view}
-        onchange={(v) => { if (v === "image") rememberPosition(); view = v; }}
-        options={[{ id: "video", label: "Vidéo" }, { id: "image", label: "Image" }]}
-      />
-      {#if view === "video"}
-        <VideoPlayer {sync} {video} path={file.path} resumeMs={session.resumeMs} />
-      {:else}
-        <CuePreview {sync} />
-      {/if}
-      <CueList {sync} />
-      <SyncPanel {sync} />
-      <DisplaySettings {sync} />
+      <div class="cols">
+        <div class="col">
+          <Segmented
+            compact
+            label="Type d'aperçu"
+            value={view}
+            onchange={(v) => { if (v === "image") rememberPosition(); view = v; }}
+            options={[{ id: "video", label: "Vidéo" }, { id: "image", label: "Image" }]}
+          />
+          {#if view === "video"}
+            <VideoPlayer {sync} {video} path={file.path} resumeMs={session.resumeMs} />
+          {:else}
+            <CuePreview {sync} />
+          {/if}
+          <DisplaySettings {sync} />
+        </div>
+        <div class="col">
+          <CueList {sync} />
+          <SyncPanel {sync} />
+        </div>
+      </div>
     </div>
   {/if}
 
@@ -277,6 +283,14 @@
 </Modal>
 
 <style>
-  .body { display: flex; flex-direction: column; gap: var(--sp-4, 16px); }
+  /* Jetons --sp-N : sp-5 = 12 px, sp-6 = 16 px. Une colonne en dessous de 860 px de contenu, deux au-dessus
+     (vidéo + affichage à gauche, répliques + calage à droite) : la fenêtre tient dans la hauteur sans double défilement
+     et ne recouvre plus la barre de menus. */
+  .body { container: sync / inline-size; display: flex; flex-direction: column; gap: var(--sp-5); }
+  .cols { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .col { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+  @container sync (min-width: 860px) {
+    .cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: var(--sp-6); }
+  }
   .state { margin: 0; display: flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-sm); color: var(--color-subtext); }
 </style>

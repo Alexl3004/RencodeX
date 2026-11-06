@@ -118,6 +118,8 @@ export interface BatchEstimateView {
   /** « ≈ 12.40 GB » ou null si la taille n'est pas estimable */
   sizeLabel: string | null;
   sizeTitle: string;
+  /** true si la taille estimée est (à 2 % près) celle de la source : copie / remux. L'interface le dit au lieu d'afficher une flèche vers le même nombre. */
+  sizeUnchanged: boolean;
 }
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
@@ -125,7 +127,7 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 /** Textes affichés dans le panneau « Prêt » : libellés courts + infobulles détaillées. */
 export function describeBatchEstimate(b: BatchEstimate): BatchEstimateView {
   let timeLabel: string | null = null;
-  let timeTitle = "Durée non estimée : au moins 3 fichiers encodés sont nécessaires";
+  let timeTitle = "Durée non estimée : il faut au moins 3 fichiers déjà encodés pour la calculer";
   const t = b.time;
   if (t) {
     timeLabel = `≈ ${formatApproxDuration(t.expected_secs)}`;
@@ -162,7 +164,10 @@ export function describeBatchEstimate(b: BatchEstimate): BatchEstimateView {
     sizeTitle = parts.join(" · ") || "Estimation de la taille de sortie";
   }
 
-  return { timeLabel, timeTitle, sizeLabel, sizeTitle };
+  const sizeUnchanged =
+    b.expected_bytes !== null && b.source_bytes > 0 && Math.abs(b.expected_bytes / b.source_bytes - 1) < 0.02;
+
+  return { timeLabel, timeTitle, sizeLabel, sizeTitle, sizeUnchanged };
 }
 
 /**
