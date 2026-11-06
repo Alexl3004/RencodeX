@@ -2,6 +2,8 @@
 // Agrégations pures sur l'historique détaillé par fichier (table `encoded_files`).
 // Aucune dépendance Tauri / Svelte : testable seul. Lecture : FilesTab.
 
+import { frNum } from "../../utils";
+
 export interface EncodedFileRow {
   name:        string;
   original_mb: number;
@@ -33,10 +35,10 @@ export function speedX(r: Pick<EncodedFileRow, "duration_s" | "encode_secs">): n
   return r.duration_s > 0 && r.encode_secs > 0 ? r.duration_s / r.encode_secs : null;
 }
 
-/** « 2.4× » / « 0.85× » / « — ». */
+/** « 2,4× » / « 0,85× » / « — ». */
 export function formatSpeed(x: number | null): string {
   if (x == null || !Number.isFinite(x)) return "—";
-  return `${x >= 10 ? x.toFixed(0) : x.toFixed(2).replace(/\.?0+$/, "")}×`;
+  return `${x >= 10 ? frNum(x, 0) : frNum(x, 2).replace(/,?0+$/, "")}×`;
 }
 
 /** Codec d'une ligne : « h264 » ou « hevc » (champ absent, vide ou inconnu → « hevc », comme en base). */

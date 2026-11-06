@@ -164,7 +164,7 @@
         {#if testError}
           <p class="test-error font-mono" role="alert">{testError}</p>
         {:else if testInput.trim() === ""}
-          <Note>Un groupe encore présent dans « Titre » n'est pas reconnu : ajoutez-le dans l'onglet Exclusions.</Note>
+          <Note>Un groupe encore présent dans « Titre » n'est pas reconnu : ajoutez-le dans Nommage › Mots exclus du nom.</Note>
         {/if}
       {/snippet}
     </SettingRow>

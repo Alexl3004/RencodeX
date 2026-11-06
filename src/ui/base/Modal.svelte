@@ -284,7 +284,7 @@
           aria-hidden="true"><Icon class="w-3.5 h-3.5" /></span>
       {/if}
       <span id="modal-title-{id}" class="modal-title">
-        {#if crumb}<!-- style-allow : segment de titre cliquable, pas un bouton de commande --><button type="button" class="modal-crumb" title={crumb.label} onclick={crumb.onclick}>{crumb.head}</button><span class="modal-crumb-sep"> › </span>{crumb.rest}{:else}{title}{/if}
+        {#if crumb}<!-- style-allow : segment de titre cliquable, pas un bouton de commande --><button type="button" class="modal-crumb" title={crumb.label} onclick={crumb.onclick}>{crumb.head}</button><span class="modal-crumb-sep" aria-hidden="true">›</span>{crumb.rest}{:else}{title}{/if}
       </span>
       {#if subtitle}<span class="modal-subtitle" title={subtitle}>{subtitle}</span>{/if}
     </div>
@@ -408,7 +408,8 @@
   }
   .modal-crumb:hover { color: var(--color-text); text-decoration: underline; text-underline-offset: 3px; }
   .modal-crumb:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-  .modal-crumb-sep { color: var(--color-subtext2); font-weight: 400; white-space: pre; }
+  /* Svelte supprime les espaces en bord de balise : l'écart vient de la marge, pas d'espaces dans le texte. */
+  .modal-crumb-sep { color: var(--color-subtext2); font-weight: 400; margin: 0 6px; }
   .modal-subtitle {
     min-width: 0;
     font-size: var(--fs-xs);

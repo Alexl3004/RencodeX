@@ -19,7 +19,7 @@
     ListPlus,
     Check,
   } from "@lucide/svelte";
-  import { formatSize } from "#lib/utils";
+  import { formatSize, formatVariation } from "#lib/utils";
   import {
     groupBySettings,
     summarize,
@@ -102,8 +102,9 @@
     if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
     return `${s}s`;
   }
+  /** Variation de taille (voir `formatVariation`) : « −57,5 % », « inchangé »… */
   function gain(r: number): string {
-    return r >= 0 ? `−${r.toFixed(1)}%` : `+${Math.abs(r).toFixed(1)}%`;
+    return formatVariation(r);
   }
   /** Détails sous le nom du fichier : champs choisis dans le menu « Détails ». */
   function subLine(r: EncodedFileRow): string {
@@ -181,7 +182,7 @@
                 <SortButton label="Fichiers" active={gSort === "count"} dir={gDir} onsort={() => toggleGroupSort("count")} />
               </th>
               <th class="dt-r" aria-sort={ariaSort(gSort === "avgRatioPct", gDir)}>
-                <SortButton label="Gain moyen" active={gSort === "avgRatioPct"} dir={gDir} onsort={() => toggleGroupSort("avgRatioPct")} />
+                <SortButton label="Variation moy." active={gSort === "avgRatioPct"} dir={gDir} onsort={() => toggleGroupSort("avgRatioPct")} />
               </th>
               <th class="dt-r" aria-sort={ariaSort(gSort === "speedX", gDir)}>
                 <SortButton label="Vitesse" active={gSort === "speedX"} dir={gDir} onsort={() => toggleGroupSort("speedX")} />
@@ -281,7 +282,7 @@
               <th class="col-wide">Codec</th>
               <th class="col-wide">Réglage</th>
               <th class="dt-r">Taille</th>
-              <th class="dt-r">Gain</th>
+              <th class="dt-r">Variation</th>
               <th class="dt-r col-wide">Encodage</th>
               <th class="dt-r col-wide">Vitesse</th>
             </tr>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Chart, Svg, Spline } from "layerchart";
-  import { formatSize } from "#lib/utils";
+  import { formatSize, frPct } from "#lib/utils";
   import { Badge, SettingGroup, SettingRow } from "#components/base";
   import DashPage from "./parts/DashPage.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
@@ -114,7 +114,7 @@
             <div class="ls-divider"></div>
             <div class="ls-stat">
               <span class="ls-label">Compression</span>
-              <span class="ls-value ls-value--accent">−{lastSession.ratio_pct.toFixed(1)}%</span>
+              <span class="ls-value ls-value--accent">−{frPct(lastSession.ratio_pct)}</span>
             </div>
             <div class="ls-divider"></div>
             <div class="ls-stat">
@@ -158,7 +158,7 @@
             <span class="rec-size">{formatSize(recordHeaviest.original_mb)}</span>
             <span class="rec-arrow">→</span>
             <span class="rec-size rec-size--accent">{formatSize(recordHeaviest.encoded_mb)}</span>
-            <Badge tone="success">−{recordHeaviest.ratio_pct.toFixed(1)}%</Badge>
+            <Badge tone="success">−{frPct(recordHeaviest.ratio_pct)}</Badge>
           </SettingRow>
         {/if}
         {#if recordBestRatio}
@@ -166,7 +166,7 @@
             <span class="rec-size">{formatSize(recordBestRatio.original_mb)}</span>
             <span class="rec-arrow">→</span>
             <span class="rec-size rec-size--accent">{formatSize(recordBestRatio.encoded_mb)}</span>
-            <Badge tone="warn">−{recordBestRatio.ratio_pct.toFixed(1)}%</Badge>
+            <Badge tone="warn">−{frPct(recordBestRatio.ratio_pct)}</Badge>
           </SettingRow>
         {/if}
       </SettingGroup>
@@ -201,7 +201,7 @@
                   <td class="dt-muted">{shortDate(s.date)}</td>
                   <td class="dt-r">{s.files} fichier{s.files > 1 ? "s" : ""}</td>
                   <td class="dt-r dt-ok">{formatSize(s.saved_mb)}</td>
-                  <td class="dt-r dt-strong">−{s.ratio_pct.toFixed(1)}%</td>
+                  <td class="dt-r dt-strong">−{frPct(s.ratio_pct)}</td>
                   <td class="dt-r dt-muted">{formatDuration(s.encode_secs)}</td>
                 </tr>
               {/each}

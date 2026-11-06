@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { formatVariation, frNum, frPct } from "../utils";
+import { formatSpeed } from "../stores/files/encodedFiles";
+
+const NBSP = "\u00A0";
+
+describe("frNum / frPct", () => {
+  it("utilise la virgule décimale et le nombre de décimales demandé", () => {
+    expect(frNum(65.3, 1)).toBe("65,3");
+    expect(frNum(9, 2)).toBe("9,00");
+    expect(frNum(1234.5, 1)).toBe("1234,5");
+  });
+  it("met une espace insécable avant %", () => {
+    expect(frPct(65.3)).toBe(`65,3${NBSP}%`);
+  });
+});
+
+describe("formatVariation (ratio_pct : positif = plus léger)", () => {
+  it("réduction → signe moins", () => {
+    expect(formatVariation(57.5)).toBe(`−57,5${NBSP}%`);
+  });
+  it("augmentation → signe plus", () => {
+    expect(formatVariation(-12)).toBe(`+12,0${NBSP}%`);
+  });
+  it("copie à ±2 % près → « inchangé »", () => {
+    expect(formatVariation(0)).toBe("inchangé");
+    expect(formatVariation(-0.1)).toBe("inchangé");
+    expect(formatVariation(0.6)).toBe("inchangé");
+    expect(formatVariation(2)).toBe("inchangé");
+    expect(formatVariation(2.1)).toBe(`−2,1${NBSP}%`);
+  });
+  it("valeur absente → tiret", () => {
+    expect(formatVariation(null)).toBe("—");
+    expect(formatVariation(NaN)).toBe("—");
+  });
+});
+
+describe("formatSpeed (locale fr)", () => {
+  it("virgule décimale, zéros finaux retirés", () => {
+    expect(formatSpeed(9.46)).toBe("9,46×");
+    expect(formatSpeed(2.4)).toBe("2,4×");
+    expect(formatSpeed(2)).toBe("2×");
+    expect(formatSpeed(420)).toBe("420×");
+    expect(formatSpeed(null)).toBe("—");
+  });
+});

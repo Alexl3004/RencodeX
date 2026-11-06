@@ -15,6 +15,22 @@
 //! `cargo test` par défaut (multi-thread), pas seulement avec
 //! `--test-threads=1`.
 
+/// Isole TOUS les tests de ce fichier dans un dossier temporaire : `save_to_disk`
+/// (groupes, tags techniques, providers, sources) écrit via `config_path()`, qui lit
+/// `RENCODEX_CONFIG_DIR`. Sans cela, `cargo test` polluait la vraie config de l'utilisateur
+/// (« ExistingGroup », « NewGroup » dans « Vos groupes »).
+/// À appeler en première ligne de chaque test (idempotent ; le dossier vit jusqu'à la fin du processus).
+#[cfg(test)]
+fn isolate_config_dir() {
+    use std::sync::OnceLock;
+    static DIR: OnceLock<tempfile::TempDir> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        std::env::set_var("RENCODEX_CONFIG_DIR", dir.path());
+        dir
+    });
+}
+
 #[cfg(test)]
 mod merge_groups {
     use rencodex::naming::regex::{custom_group_names, set_custom_groups};
@@ -28,6 +44,7 @@ mod merge_groups {
     #[test]
     fn merge_adds_new_groups() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         merge_custom_groups(&["GroupeA".to_string(), "GroupeB".to_string()])
             .expect("merge groupes échoué");
@@ -42,6 +59,7 @@ mod merge_groups {
     #[test]
     fn merge_preserves_existing_groups() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         set_custom_groups(&["ExistingGroup".to_string()]);
         merge_custom_groups(&["NewGroup".to_string()]).expect("merge échoué");
@@ -56,6 +74,7 @@ mod merge_groups {
     #[test]
     fn merge_empty_list_is_noop() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         set_custom_groups(&["StableGroup".to_string()]);
         let before = custom_group_names().len();
@@ -88,6 +107,7 @@ mod merge_tech_tags {
     #[test]
     fn merge_adds_custom_tags() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         merge_tech_tags(&["MYTAG".to_string()], &[]).expect("merge échoué");
         let names = custom_tech_tag_names();
@@ -99,6 +119,7 @@ mod merge_tech_tags {
     #[test]
     fn merge_preserves_existing_custom_tags() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         set_custom_tech_tags(&["OldTag".to_string()]);
         merge_tech_tags(&["NewTag".to_string()], &[]).expect("merge échoué");
@@ -133,6 +154,7 @@ mod merge_providers {
     #[test]
     fn merge_adds_custom_providers() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         merge_providers(&["MYPROVIDER".to_string()], &[]).expect("merge échoué");
         let names = custom_provider_names();
@@ -172,6 +194,7 @@ mod merge_sources {
     #[test]
     fn merge_adds_new_custom_source() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         merge_sources(&[src("WebDL-Custom", &["wdlc"])], &[], &BTreeMap::new())
             .expect("merge sources échoué");
@@ -184,6 +207,7 @@ mod merge_sources {
     #[test]
     fn merge_preserves_existing_custom_sources() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         set_custom_sources(&[src("OldSource", &["old"])]);
         merge_sources(&[src("NewSource", &["new"])], &[], &BTreeMap::new())
@@ -200,6 +224,7 @@ mod merge_sources {
     #[test]
     fn merge_all_empty_is_noop() {
         let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        super::isolate_config_dir();
         reset();
         set_custom_sources(&[src("Stable", &["stable"])]);
         let before = custom_source_defs().len();

@@ -22,7 +22,7 @@ describe("speedX / formatSpeed", () => {
   });
   it("formate proprement", () => {
     expect(formatSpeed(2)).toBe("2×");
-    expect(formatSpeed(0.85)).toBe("0.85×");
+    expect(formatSpeed(0.85)).toBe("0,85×");
     expect(formatSpeed(12.4)).toBe("12×");
     expect(formatSpeed(null)).toBe("—");
   });

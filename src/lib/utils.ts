@@ -11,9 +11,31 @@ export function formatTime(secs: number): string {
 /** Espace insécable : l'unité ne se détache jamais du nombre. */
 const NBSP = "\u00A0";
 
-/** Nombre à la française (virgule décimale), sans dépendre de l'ICU du moteur. */
+/** Nombre à la française (virgule décimale, sans séparateur de milliers). `toFixed` est proscrit pour l'affichage. */
 export function frNum(n: number, digits: number): string {
-  return n.toFixed(digits).replace(".", ",");
+  return new Intl.NumberFormat("fr-FR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: false,
+  }).format(n);
+}
+
+/** Pourcentage français : « 65,3 % » (espace insécable avant « % »). */
+export function frPct(n: number, digits = 1): string {
+  return `${frNum(n, digits)}${NBSP}%`;
+}
+
+/** Sous ce seuil (en %), la taille de sortie est considérée comme identique à la source. */
+export const SIZE_UNCHANGED_PCT = 2;
+
+/**
+ * Variation de taille entre source et sortie, à partir du ratio de réduction (`ratio_pct`, positif = plus petit).
+ * « −57,5 % » (plus léger), « +12,0 % » (plus lourd), « inchangé » à ±2 % près (copie, remux).
+ */
+export function formatVariation(ratioPct: number | null | undefined): string {
+  if (ratioPct == null || !Number.isFinite(ratioPct)) return "—";
+  if (Math.abs(ratioPct) <= SIZE_UNCHANGED_PCT) return "inchangé";
+  return ratioPct > 0 ? `−${frPct(ratioPct)}` : `+${frPct(-ratioPct)}`;
 }
 
 /** Taille (entrée en Mo) : « 709,6 Mo », « 2,03 Go ». Unités françaises, virgule décimale, espace insécable. */
