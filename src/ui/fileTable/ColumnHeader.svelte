@@ -5,6 +5,7 @@
   pour que chaque titre reste au-dessus de sa colonne. Un clic sur un titre suit le cycle de `nextSort` :
   croissant → décroissant → aucun tri (ordre de la file). `aria-sort` sur le titre de la colonne triée.
   `gutter` = largeur de la barre de défilement de la liste, compensée pour garder l'alignement.
+  `disabled` : liste vide (squelette seul, l'état vide ou l'analyse s'affichent dessous) — titres grisés, aucun tri possible.
   Les colonnes Taille et Sous-titres disparaissent aux mêmes largeurs que dans les lignes (requêtes de conteneur).
 -->
 <script lang="ts">
@@ -17,8 +18,9 @@
     sort: SortState;
     onsort: (key: SortKey) => void;
     gutter?: number;
+    disabled?: boolean;
   }
-  let { sort, onsort, gutter = 0 }: Props = $props();
+  let { sort, onsort, gutter = 0, disabled = false }: Props = $props();
 
   const nameCol = FILE_COLUMNS[0];
   const sideCols = FILE_COLUMNS.slice(1);
@@ -30,11 +32,14 @@
       variant="ghost"
       size="sm"
       class="chead-btn"
-      title={sortHint(sort, col)}
+      title={disabled ? undefined : sortHint(sort, col)}
+      {disabled}
       onclick={() => onsort(col.sortKey)}
     >
       <span>{col.label}</span>
-      {#if sort.key === col.sortKey}
+      {#if disabled}
+        <!-- Squelette : pas de flèche de tri. -->
+      {:else if sort.key === col.sortKey}
         {#if sort.dir === "asc"}<ArrowUp class="chead-arrow" aria-hidden="true" />{:else}<ArrowDown class="chead-arrow" aria-hidden="true" />{/if}
       {:else}
         <!-- Indice de tri au survol / focus clavier : hors flux, donc sans décaler les libellés. -->

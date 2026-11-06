@@ -891,9 +891,9 @@
     </div>
   {/if}
 
-  <!-- Barre de filtres : masquée tant que la liste est vide (rien à chercher, trier ni filtrer). -->
-  {#if encoder.files.length > 0}
-    <div class="table-bar">
+  <!-- Barre de filtres : fait partie du squelette du tableau, donc toujours affichée. Liste vide : grisée et inerte
+       (rien à chercher, trier ni filtrer), l'état vide / l'analyse s'affichent plus bas, dans le tableau. -->
+  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0} inert={encoder.files.length === 0}>
       <!-- Vider le tableau -->
       <button
         onclick={async () => {
@@ -1167,18 +1167,16 @@
           {/if}
         </div>
       {/if}
-    </div>
-  {/if}
+  </div>
 
   <!-- Analyse d'un nouveau lot alors que la liste contient déjà des fichiers : bandeau + progression. -->
   {#if encoder.analysis.active && encoder.files.length > 0}
     <AnalysisState variant="banner" done={encoder.analysis.done} total={encoder.analysis.total} oncancel={() => encoder.cancelAnalysis()} />
   {/if}
 
-  <!-- En-tête de colonnes : tri au clic (hors zone défilante, donc hors virtualisation). -->
-  {#if encoder.files.length > 0 && filteredFiles.length > 0}
-    <ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} />
-  {/if}
+  <!-- En-tête de colonnes : tri au clic (hors zone défilante, donc hors virtualisation). Toujours affiché : c'est le squelette du
+       tableau, l'état vide, l'analyse en cours et « aucun résultat » s'affichent DANS le tableau, sous l'en-tête (grisé si aucun fichier). -->
+  <ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} disabled={encoder.files.length === 0} />
 
   <!-- Liste -->
   <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
@@ -1255,6 +1253,8 @@
 
 <style>
   /* ── Barre au-dessus de la liste ── */
+  /* Liste vide : barre visible (squelette) mais grisée ; `inert` côté balise la rend non interactive. */
+  .table-bar--empty { opacity: 0.38; }
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 8px;
     padding: 4px 12px 3px;  /* 4 + 3 + filet 1 = 8 px autour du champ (--ctl-h-md) = --bar-h (40 px) */
