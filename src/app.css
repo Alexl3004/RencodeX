@@ -100,6 +100,7 @@
   --sh-modal: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 40%, transparent), 0 4px 8px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 24px 64px color-mix(in srgb, var(--shadow-color) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 7%, transparent);
   --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus des champs de saisie : liseré bas 2 px */
   --sh-focus-ring: inset 0 0 0 2px var(--color-accent); /* focus des contrôles non textuels (boutons, onglets, bascules) : anneau interne 2 px */
+  --sh-dock: 0 -6px 20px color-mix(in srgb, var(--shadow-color) 35%, transparent);  /* panneau posé sur la barre d'état (Logs) : ombre vers le haut, jamais sur la barre */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
   --sh-cell-hover: 0 0 0 1px var(--color-subtext);  /* case du calendrier d'activité sous le curseur */
   --sh-cell-sel: 0 0 0 2px var(--color-text);       /* case du calendrier d'activité choisie */

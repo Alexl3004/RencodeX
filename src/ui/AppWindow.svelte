@@ -15,7 +15,8 @@
 
   Taille : 100 % CSS, aucune mesure. Une fenêtre d'outil a la largeur de `WINDOW_META` et la hauteur de son contenu,
   plafonnée à l'écran (classe `win-auto`, voir le style en bas) : le défilement n'apparaît que si le contenu dépasse
-  l'écran. Placement : centrée, juste sous la barre de titre (CSS). Les onglets internes sont empilés (TabView) : la
+  l'écran. Placement : centrée, juste sous la barre de titre (CSS) ; Logs fait exception : ancrée au bouton « Logs » de la
+  barre d'état, elle s'ouvre juste au-dessus de lui (`initialPosition`). Les onglets internes sont empilés (TabView) : la
   hauteur ne saute pas au changement d'onglet. Un redimensionnement manuel devient un override par WindowId
   (`windowSizes`) qui remplace la hauteur auto ; « Réinitialiser la taille » le supprime.
 
@@ -97,9 +98,27 @@
   /** Zone utile des fenêtres : entre la barre du haut et la barre d'état (`--statusbar-h`). */
   const usableHeight = () => window.innerHeight - cssPx("--statusbar-h", 40);
 
-  /** Position initiale de Logs : centrée, juste sous la barre de titre (Modal la recadre dans la fenêtre). */
-  function initialPosition(width: number) {
-    return { x: Math.max(12, Math.round((window.innerWidth - width) / 2)), y: titlebar() + GAP };
+  /**
+   * Placement de Logs, calculé ici (pas par <Modal>) pour ne dépendre d'aucune mesure du DOM de la fenêtre : ancrée au bouton
+   * « Logs » de la barre d'état, bord gauche aligné sur le sien, bord bas à GAP px au-dessus de lui (panneau qui sort de la
+   * barre). La hauteur est plafonnée à la place disponible entre la barre de titre et le bouton : la fenêtre ne dépasse
+   * donc jamais l'écran. Bouton introuvable (barre masquée) : centrée, juste sous la barre de titre.
+   */
+  function logsPlacement(width: number, wantedHeight: number) {
+    const top = titlebar() + GAP;
+    const btn = document.querySelector<HTMLElement>('[data-tour="logs"]');
+    if (!btn) {
+      return {
+        pos: { x: Math.max(12, Math.round((window.innerWidth - width) / 2)), y: top },
+        height: Math.max(0, Math.min(wantedHeight, usableHeight() - top - GAP)),
+      };
+    }
+    const r = btn.getBoundingClientRect();
+    const height = Math.max(0, Math.min(wantedHeight, r.top - GAP - top));
+    return {
+      pos: { x: Math.max(12, Math.min(Math.round(r.left), window.innerWidth - width - 12)), y: Math.round(r.top - GAP - height) },
+      height,
+    };
   }
 
   const cur = $derived(windows.current);
@@ -151,12 +170,13 @@
   {@const fixed = FIXED_SIZE.has(id)}
   {@const ov = overrideFor(id)}
   {@const width = ov?.width ?? Math.min(meta.width, window.innerWidth - 24)}
-  {@const fixedHeight = ov?.height ?? (fixed ? Math.min(meta.height, usableHeight() - titlebar() - 2 * GAP) : undefined)}
+  {@const placement = fixed ? logsPlacement(width, ov?.height ?? meta.height) : null}
+  {@const fixedHeight = placement ? placement.height : ov?.height}
   {#key id}
     <Modal
       modeless
       flush
-      class={fixed ? "" : ov || resizing ? "win-tool" : "win-tool win-auto"}
+      class={fixed ? "win-logs" : ov || resizing ? "win-tool" : "win-tool win-auto"}
       title={meta.title}
       crumb={crumbFor(id)}
       icon={iconFor(id)}
@@ -164,7 +184,7 @@
       height={fixedHeight}
       closeOnOutside={!fixed && key !== "tour"}
       resizable={{ minWidth: meta.minWidth, minHeight: meta.minHeight }}
-      position={fixed ? initialPosition(width) : undefined}
+      position={placement?.pos}
       onresizestart={() => (resizing = true)}
       onresized={(size) => onResized(id, size)}
       onclose={() => void windows.requestClose(id)}
@@ -215,6 +235,8 @@
     top: calc(var(--titlebar-h, 40px) + 8px);
     translate: -50% 0;
   }
+  /* Logs : posée sur la barre d'état → ombre portée vers le haut (celle des fenêtres, très diffuse vers le bas, déborderait sur la barre). */
+  :global(.modal.win-logs) { box-shadow: var(--sh-dock); }
   /* Hauteur auto : celle du contenu, plafonnée à l'écran. `!important` : `draggable` pose `max-height: none` en ligne ;
      la classe est retirée pendant et après un redimensionnement manuel (l'override prend alors le relais). */
   :global(.modal.win-auto) {
