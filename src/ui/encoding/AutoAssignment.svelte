@@ -24,7 +24,7 @@
     description="Choisit le préréglage de chaque nouveau fichier. Un préréglage choisi à la main n'est jamais remplacé."
   >
     <SettingRow title="Méthode d'attribution" description={hint}>
-      <Segmented options={MODES} value={mode} onchange={pick} label="Méthode d'attribution" />
+      <Segmented options={MODES.map(({ id, label }) => ({ id, label }))} value={mode} onchange={pick} label="Méthode d'attribution" />
     </SettingRow>
   </SettingGroup>
 

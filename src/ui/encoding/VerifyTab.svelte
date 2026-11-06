@@ -137,7 +137,7 @@
     <SettingGroup title="Contrôle du fichier produit">
       <SettingRow
         title="Vérifier chaque fichier après l'encodage"
-        description="Désactivé par défaut ; sans effet sur l'encodage."
+        description="Par défaut : désactivé. Sans effet sur l'encodage."
       >
         <Switch checked={enabled} label="Vérifier chaque fichier après l'encodage" onchange={(v) => encoder.setVerifyEnabled(v)} />
       </SettingRow>
@@ -242,7 +242,7 @@
         {/snippet}
       </SettingRow>
 
-      <SettingRow title="Seuil de qualité" description="Que faire d'un score trop bas." disabled={quality === "none"}>
+      <SettingRow title="Seuil de qualité" description={quality === "none" ? "Choisissez VMAF ou SSIM d'abord." : "Que faire d'un score trop bas."}>
         <fieldset class="bare" disabled={quality === "none"}>
           <Segmented options={QUALITY_THRESHOLD_OPTIONS} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} label="Seuil de qualité" />
         </fieldset>
@@ -377,6 +377,8 @@
 
 <style>
   .bare { margin: 0; padding: 0; border: 0; min-width: 0; }
+  /* Seuls les contrôles sont atténués : le texte du bloc reste lisible. */
+  .bare:disabled { opacity: 0.5; }
   .current { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
   /* Récap cliquable */

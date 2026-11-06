@@ -1,6 +1,6 @@
 <!--
   PresetsList — vue « liste » compacte de la fenêtre Préréglages (lot 3).
-  Deux onglets : « Modifications » (presets personnels + intégrés modifiés) et « Comparaison » (A / B côte à côte).
+  Deux onglets : « Presets » (presets personnels + intégrés modifiés) et « Comparaison » (A / B côte à côte).
   Le preset sélectionné (encoder.activePresetId) porte une coche ✓ sur sa ligne : pas d'onglet « Actuel ».
   L'éditeur n'est PAS ici : « Modifier » (menu contextuel ou double-clic) appelle `onedit`, que PresetsTab traite.
 -->
@@ -129,7 +129,7 @@
   {:else}
     <div class="table-wrap">
       <table class="pl-table">
-        <caption class="sr-only">Modifications : presets personnels et intégrés modifiés. Entrée : sélectionner. Touche Menu : actions.</caption>
+        <caption class="sr-only">Presets : presets personnels et intégrés modifiés. Entrée : sélectionner. Touche Menu : actions.</caption>
         <thead>
           <tr>
             <th scope="col" class="c-mark"><span class="sr-only">Sélectionné</span></th>
@@ -139,7 +139,7 @@
             <th scope="col">NVENC</th>
             <th scope="col">Mode vidéo</th>
             <th scope="col">Audio</th>
-            <th scope="col" class="c-diff">Écarts</th>
+            <th scope="col" class="c-diff" title="Nombre de réglages qui diffèrent du preset par défaut (détail au survol du nombre)">Écarts</th>
           </tr>
         </thead>
         <tbody>
@@ -159,10 +159,12 @@
               <td class="c-mark">
                 {#if row.active}<Check size={13} aria-hidden="true" /><span class="sr-only">Preset sélectionné</span>{/if}
               </td>
-              <td class="c-name">
-                <span class="name">{p.label}</span>
-                {#if row.isDefault}<Badge tone="on"><Star size={9} /> Défaut</Badge>{/if}
-                {#if row.origin === "builtin"}<Badge tone="muted">intégré</Badge>{/if}
+              <td>
+                <div class="c-name">
+                  <span class="name">{p.label}</span>
+                  {#if row.isDefault}<Badge tone="on"><Star size={9} /> Défaut</Badge>{/if}
+                  {#if row.origin === "builtin"}<Badge tone="muted">intégré</Badge>{/if}
+                </div>
               </td>
               <td class="c-icon">{#if Ico}<Ico size={14} aria-label={presetIconByKey(p.icon)?.label} />{:else}{NONE}{/if}</td>
               <td class="c-num">{isCopy(p) ? NONE : p.crf}</td>
@@ -270,6 +272,7 @@
   .c-icon { width: 44px; }
   .c-num { text-align: right; font-variant-numeric: tabular-nums; }
   .c-diff { text-align: center; }
+  /* Le flex est sur un <div> interne : sur le <td> il sortait la cellule du tableau et le filet s'arrêtait sous « Nom ». */
   .c-name { display: flex; align-items: center; gap: 4px; max-width: 220px; }
   .name { overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }
 

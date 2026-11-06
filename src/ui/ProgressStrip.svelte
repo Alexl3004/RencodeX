@@ -167,7 +167,7 @@
     (encoder.assignMode !== "none"
       ? `Auto · ${AUTO_ASSIGN_VALUE[encoder.assignMode]}`
       : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé")) +
-      (ownPresetCount > 0 ? ` · ${ownPresetCount} personnalisé${ownPresetCount > 1 ? "s" : ""}` : ""),
+      (ownPresetCount > 0 ? ` · ${ownPresetCount} fichier${ownPresetCount > 1 ? "s" : ""} avec préréglage propre` : ""),
   );
   // Détail complet dans l'infobulle (vidéo / audio / conteneur dépendent du preset de CHAQUE fichier en mode auto).
   let settingsLines = $derived([
