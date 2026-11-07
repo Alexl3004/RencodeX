@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FPS, chapterIndexAt, editorDurationMs, effectiveFps, frameDurationMs, frameRequestMs, jumpBy,
-  markerPercent, msFromRatio, snapToFrame, stepFrames, thumbTimestampMs,
+  markerPercent, msFromRatio, nextChapterIndex, previousChapterIndex, snapToFrame, stepFrames, thumbTimestampMs,
 } from "../chapterEditorModel";
 
 const ch = (start_secs: number) => ({ start_secs, end_secs: 0, title: "" });
@@ -99,5 +99,37 @@ describe("frise", () => {
     expect(editorDurationMs(120, 99)).toBe(120_000);
     expect(editorDurationMs(0, 99.5)).toBe(99_500);
     expect(editorDurationMs(0, null)).toBe(0);
+  });
+});
+
+describe("navigation entre chapitres", () => {
+  const list = [ch(0), ch(60), ch(120)];
+
+  it("chapitre précédent : le dernier début strictement avant la position", () => {
+    expect(previousChapterIndex(list, 90)).toBe(1);
+    expect(previousChapterIndex(list, 60)).toBe(0); // pile sur un début : on remonte au précédent
+    expect(previousChapterIndex(list, 0)).toBe(-1);
+    expect(previousChapterIndex([], 10)).toBe(-1);
+  });
+
+  it("chapitre suivant : le premier début strictement après la position", () => {
+    expect(nextChapterIndex(list, 30)).toBe(1);
+    expect(nextChapterIndex(list, 60)).toBe(2); // pile sur un début : on avance au suivant
+    expect(nextChapterIndex(list, 120)).toBe(-1);
+    expect(nextChapterIndex([], 10)).toBe(-1);
+  });
+
+  it("la tolérance d'une image évite de rester sur le chapitre qu'on vient de rejoindre", () => {
+    const frame = 0.041;
+    // L'image affichée tombe juste avant le début du chapitre 2 (60,03 s) : « suivant » ne doit pas le reproposer.
+    expect(nextChapterIndex([ch(0), ch(60.03), ch(120)], 60.0, frame)).toBe(2);
+    // Et juste après : « précédent » ne doit pas le reproposer non plus.
+    expect(previousChapterIndex([ch(0), ch(59.98), ch(120)], 60.0, frame)).toBe(0);
+  });
+
+  it("fonctionne sur une liste non triée", () => {
+    const shuffled = [ch(120), ch(0), ch(60)];
+    expect(previousChapterIndex(shuffled, 90)).toBe(2);
+    expect(nextChapterIndex(shuffled, 30)).toBe(2);
   });
 });

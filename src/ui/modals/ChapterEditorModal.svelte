@@ -5,14 +5,20 @@
   · Image : lecteur vidéo direct (`VideoPlayer`, sans surimpression de sous-titre) ; si la WebView ne sait pas lire le fichier
     (ou si la lecture échoue) : images fixes à la milliseconde (`ChapterFrame`). JAMAIS de proxy ffmpeg : il ne couvre que 3
     extraits, or un chapitre peut se poser n'importe où.
-  · « Marquer ici » ajoute un chapitre à l'image affichée ; « Caler ici » ramène le début d'un chapitre sur elle ; les repères
-    de la frise se glissent. Les refus (voisins, durée, début déjà pris) sont ceux de l'onglet et sont signalés dans le journal.
+  · « Marquer ici » ajoute un chapitre à l'image affichée ; « Scinder ici » coupe le chapitre en cours en deux (même titre) ;
+    « Caler ici » ramène le début d'un chapitre sur elle ; les repères de la frise se glissent. Le formulaire sous la liste
+    ajoute un chapitre à un début SAISI (vide = image affichée) et décale TOUS les chapitres d'un même nombre de secondes.
+    Les refus (voisins, durée, début déjà pris) sont ceux de l'onglet et sont signalés dans la fenêtre et dans le journal.
   · Fenêtre NON MODALE (l'application derrière reste utilisable). Raccourcis, seulement quand le focus est dans la fenêtre :
-    Espace lecture / pause · ← → une image · Maj + ← → 5 s · M marquer ici.
+    Espace lecture / pause · ← → une image · Maj + ← → 5 s · Page préc. / suiv. chapitre précédent / suivant · M marquer ici ·
+    Maj + M marquer et nommer · S scinder ici. (Pas de [ ] : sur un clavier AZERTY ils demandent AltGr, ignoré ici.)
 -->
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
-  import { Bookmark, BookmarkPlus, MapPin, StepBack, StepForward, Trash2, Undo2, ChevronsLeft, ChevronsRight, Crosshair } from "@lucide/svelte";
+  import { onDestroy, onMount, tick } from "svelte";
+  import {
+    ArrowLeftToLine, ArrowRightToLine, Bookmark, BookmarkPlus, MapPin, Plus, Scissors, StepBack, StepForward, Trash2, Undo2,
+    ChevronsLeft, ChevronsRight, Crosshair,
+  } from "@lucide/svelte";
   import { Button, Modal, Note } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
@@ -22,10 +28,12 @@
   import ChapterTimeline from "./chapterEditor/ChapterTimeline.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import {
-    addChapter, chapterLabel, effectiveChapters, formatTimecodeMs, removeChapter, renameChapter, shiftChapterStart,
+    addChapter, chapterLabel, effectiveChapters, formatTimecodeMs, parseSignedTimecode, parseTimecode, removeChapter,
+    renameChapter, shiftAllChapters, shiftChapterStart,
   } from "#lib/stores/encoding/chapterEdits";
   import {
-    BIG_STEP_MS, chapterIndexAt, editorDurationMs, frameDurationMs, jumpBy, snapToFrame, stepFrames,
+    BIG_STEP_MS, chapterIndexAt, editorDurationMs, frameDurationMs, jumpBy, nextChapterIndex, previousChapterIndex,
+    snapToFrame, stepFrames,
   } from "#lib/inspector/chapterEditorModel";
   import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
   import type { PlaybackProbe, PlayerHost } from "#lib/subtitles/playbackModel";
@@ -115,16 +123,80 @@
     if (file) encoder.setFileChapters(file.path, next);
   };
 
-  function markHere() {
-    if (!file || !editable) return;
-    const next = addChapter(rows, timeMs / 1000, "", file.duration_secs);
+  /** Ajoute un chapitre à `secs` ; renvoie son index, ou -1 (refus signalé). */
+  function insertAt(secs: number, title: string): number {
+    if (!file || !editable) return -1;
+    const next = addChapter(rows, secs, title, file.duration_secs);
     if (!next) {
-      refuse(`Chapitre non ajouté : aucun début libre à ${formatTimecodeMs(timeMs / 1000)} (hors du fichier, déjà pris, ou plafond atteint)`);
+      refuse(`Chapitre non ajouté : aucun début libre à ${formatTimecodeMs(secs)} (hors du fichier, déjà pris, ou plafond atteint)`);
+      return -1;
+    }
+    write(next);
+    flash = null;
+    selected = chapterIndexAt(next, secs);
+    return selected;
+  }
+
+  /** Titres affichés, pour ouvrir la saisie de celui qu'on vient de créer (« Marquer et nommer »). */
+  const titleEdits: Record<number, ChapterTitleEdit | null> = {};
+  async function editTitle(i: number) {
+    await tick();
+    void titleEdits[i]?.start();
+  }
+
+  /** `name` : ouvre aussitôt la saisie du titre (Maj + M) ; sans, M reste utilisable en rafale pendant la lecture. */
+  function markHere(name = false) {
+    const i = insertAt(timeMs / 1000, "");
+    if (name && i >= 0) void editTitle(i);
+  }
+
+  /** Coupe le chapitre en cours en deux à l'image affichée ; la seconde moitié reprend son titre. */
+  function splitHere() {
+    const current = rows[currentIndex];
+    if (current) insertAt(timeMs / 1000, current.title);
+  }
+
+  // Formulaire d'ajout : début saisi (vide = image affichée) + titre facultatif.
+  let newStart = $state("");
+  let newTitle = $state("");
+
+  function addManual() {
+    const text = newStart.trim();
+    const secs = text === "" ? timeMs / 1000 : parseTimecode(text);
+    if (secs === null) {
+      refuse(`Timecode illisible : « ${text} » (format attendu : 1:02:03 ou 1:02:03.250)`);
+      return;
+    }
+    if (insertAt(secs, newTitle) < 0) return;
+    newStart = "";
+    newTitle = "";
+    goTo(secs * 1000);
+  }
+
+  // Décalage global (source avec une intro en plus ou en moins).
+  let shiftText = $state("");
+
+  function shiftAll() {
+    if (!file || !editable) return;
+    const text = shiftText.trim();
+    if (text === "") return;
+    const delta = parseSignedTimecode(text);
+    if (delta === null) {
+      refuse(`Décalage illisible : « ${text} » (exemples : +2.5, -1:30, +0:01:02.250)`);
+      return;
+    }
+    if (Math.abs(delta) < 0.001) {
+      shiftText = "";
+      return;
+    }
+    const next = shiftAllChapters(rows, delta, file.duration_secs);
+    if (!next) {
+      refuse(`Décalage ${delta < 0 ? "−" : "+"}${formatTimecodeMs(Math.abs(delta))} refusé : au moins un chapitre sortirait du fichier (avant 0:00 ou après la fin)`);
       return;
     }
     write(next);
     flash = null;
-    selected = chapterIndexAt(next, timeMs / 1000);
+    shiftText = "";
   }
 
   /** Ramène le début du chapitre `i` à `secs`. */
@@ -155,6 +227,10 @@
     encoder.log(`Timecode illisible : « ${text} » (format attendu : 1:02:03 ou 1:02:03.250)`, "warn");
 
   const currentIndex = $derived(chapterIndexAt(rows, timeMs / 1000));
+  /** Tolérance d'une image : l'image affichée peut tomber un peu avant / après le début exact du chapitre rejoint. */
+  const navTolSecs = $derived(frameDurationMs(fps) / 1000);
+  const prevChapter = $derived(previousChapterIndex(rows, timeMs / 1000, navTolSecs));
+  const nextChapter = $derived(nextChapterIndex(rows, timeMs / 1000, navTolSecs));
   const canUndo = $derived(encoder.undoLabel === UNDO_LABEL);
 
   // ── Raccourcis (actifs seulement quand le focus est dans la fenêtre) ────────
@@ -170,10 +246,17 @@
         break;
       case "ArrowLeft": run = e.shiftKey ? () => jump(-BIG_STEP_MS) : () => step(-1); break;
       case "ArrowRight": run = e.shiftKey ? () => jump(BIG_STEP_MS) : () => step(1); break;
+      case "PageUp": if (prevChapter >= 0) run = () => select(prevChapter); else return; break;
+      case "PageDown": if (nextChapter >= 0) run = () => select(nextChapter); else return; break;
       case "m":
       case "M":
         if (e.repeat) return;
-        run = markHere;
+        run = e.shiftKey ? () => markHere(true) : () => markHere();
+        break;
+      case "s":
+      case "S":
+        if (e.repeat || e.shiftKey) return;
+        run = splitHere;
         break;
       default: return;
     }
@@ -214,12 +297,17 @@
         {#if video.notice}<Note tone="info">{video.notice}</Note>{/if}
 
         <div class="bar">
+          <Button size="sm" variant="secondary" disabled={prevChapter < 0} aria-label="Chapitre précédent" title="Chapitre précédent (Page préc.)" onclick={() => select(prevChapter)}><ArrowLeftToLine class="ico" /></Button>
           <Button size="sm" variant="secondary" aria-label="Reculer de 5 secondes" title="−5 s (Maj + ←)" onclick={() => jump(-BIG_STEP_MS)}><ChevronsLeft class="ico" /></Button>
           <Button size="sm" variant="secondary" aria-label="Image précédente" title="Image précédente (←)" onclick={() => step(-1)}><StepBack class="ico" /></Button>
           <Button size="sm" variant="secondary" aria-label="Image suivante" title="Image suivante (→)" onclick={() => step(1)}><StepForward class="ico" /></Button>
           <Button size="sm" variant="secondary" aria-label="Avancer de 5 secondes" title="+5 s (Maj + →)" onclick={() => jump(BIG_STEP_MS)}><ChevronsRight class="ico" /></Button>
+          <Button size="sm" variant="secondary" disabled={nextChapter < 0} aria-label="Chapitre suivant" title="Chapitre suivant (Page suiv.)" onclick={() => select(nextChapter)}><ArrowRightToLine class="ico" /></Button>
           <span class="time" aria-label="Position">{formatTimecodeMs(timeMs / 1000)}{#if currentIndex >= 0} · Chapitre {currentIndex + 1}{/if}</span>
-          <Button size="sm" variant="primary" disabled={!editable} onclick={markHere} title="Ajouter un chapitre à l'image affichée (M)">
+          <Button size="sm" variant="secondary" disabled={!editable || currentIndex < 0} onclick={splitHere} title="Couper le chapitre en cours en deux à l'image affichée (S)">
+            <Scissors class="ico" /> Scinder ici
+          </Button>
+          <Button size="sm" variant="primary" disabled={!editable} onclick={() => markHere()} title="Ajouter un chapitre à l'image affichée (M) · Maj + M : et le nommer">
             <BookmarkPlus class="ico" /> Marquer ici
           </Button>
         </div>
@@ -238,7 +326,7 @@
 
       <div class="col">
         {#if rows.length === 0}
-          <p class="empty">Aucun chapitre : place-toi sur une image et « Marquer ici ».</p>
+          <p class="empty">Aucun chapitre : place-toi sur une image et « Marquer ici », ou saisis un début ci-dessous.</p>
         {:else}
           <ol class="list">
             {#each rows as c, i (i)}
@@ -246,7 +334,7 @@
                 <span class="num">{String(i + 1).padStart(2, "0")}</span>
                 <ChapterTimeEdit secs={c.start_secs} {editable} oninvalid={badTimecode} onsave={(t) => shift(i, t)} />
                 <span class="ttl">
-                  <ChapterTitleEdit title={c.title} placeholder={chapterLabel("", i)} {editable} onsave={(t) => write(renameChapter(rows, i, t))} />
+                  <ChapterTitleEdit bind:this={titleEdits[i]} title={c.title} placeholder={chapterLabel("", i)} {editable} onsave={(t) => write(renameChapter(rows, i, t))} />
                 </span>
                 <span class="acts">
                   <Button size="sm" variant="ghost" aria-label="Aller au chapitre {i + 1}" title="Afficher l'image de début de ce chapitre" onclick={() => select(i)}><Crosshair class="ico" /></Button>
@@ -259,7 +347,54 @@
             {/each}
           </ol>
         {/if}
-        <p class="hint">Espace lecture · ← → une image · Maj + ← → 5 s · M marquer ici. Glisse un repère de la frise pour déplacer un chapitre.</p>
+        {#if editable}
+          <div class="tools">
+            <div class="addrow">
+              <input
+                type="text"
+                class="add-input add-time"
+                bind:value={newStart}
+                placeholder={formatTimecodeMs(timeMs / 1000)}
+                inputmode="decimal"
+                spellcheck="false"
+                aria-label="Début du nouveau chapitre (h:mm:ss) — vide : image affichée"
+                title="Début du nouveau chapitre (1:02:03 ou 1:02:03.250). Vide : l'image affichée."
+                onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); addManual(); } }}
+              />
+              <input
+                type="text"
+                class="add-input add-title"
+                bind:value={newTitle}
+                placeholder="Titre (facultatif)"
+                spellcheck="false"
+                aria-label="Titre du nouveau chapitre"
+                onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); addManual(); } }}
+              />
+              <Button size="sm" variant="secondary" onclick={addManual} title="Ajouter un chapitre à ce début (à l'image affichée si vide)">
+                <Plus class="ico" /> Ajouter
+              </Button>
+            </div>
+            {#if rows.length > 0}
+              <div class="addrow">
+                <input
+                  type="text"
+                  class="add-input add-shift"
+                  bind:value={shiftText}
+                  placeholder="± secondes (+2.5)"
+                  inputmode="decimal"
+                  spellcheck="false"
+                  aria-label="Décalage de tous les chapitres, en secondes (ex. +2.5 ou -1:30)"
+                  title="Décale le début de TOUS les chapitres (+2.5 = plus tard, -1:30 = plus tôt). Refusé si un chapitre sortirait du fichier."
+                  onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); shiftAll(); } }}
+                />
+                <Button size="sm" variant="secondary" disabled={shiftText.trim() === ""} onclick={shiftAll} title="Décaler le début de tous les chapitres">
+                  Décaler tous les chapitres
+                </Button>
+              </div>
+            {/if}
+          </div>
+        {/if}
+        <p class="hint">Espace lecture · ← → une image · Maj + ← → 5 s · Page préc. / suiv. chapitre · M marquer ici (Maj + M : et nommer) · S scinder ici. Glisse un repère de la frise pour déplacer un chapitre.</p>
       </div>
     </div>
   </div>
@@ -292,5 +427,15 @@
   .crow[data-selected="true"] { border-left-color: var(--color-accent); }
   .num { flex: none; width: 1.5rem; text-align: right; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .ttl { display: flex; flex: 1; min-width: 0; }
+  .tools { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
+  .addrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
+  .add-input {
+    box-sizing: border-box; min-width: 0; padding: 4px 8px; font: inherit; font-size: var(--fs-sm); line-height: 1.4;
+    color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--r-ctl);
+  }
+  .add-input:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: var(--shadow-focus); }
+  .add-time { flex: none; width: 112px; font-variant-numeric: tabular-nums; }
+  .add-shift { flex: none; width: 150px; font-variant-numeric: tabular-nums; }
+  .add-title { flex: 1; min-width: 120px; }
   .acts { display: flex; flex: none; align-items: center; }
 </style>

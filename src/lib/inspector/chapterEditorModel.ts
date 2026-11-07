@@ -71,6 +71,28 @@ export function chapterIndexAt(list: readonly ChapterInfo[], secs: number): numb
   return found;
 }
 
+/**
+ * Index du chapitre dont le début précède strictement `secs` (de plus d'`tolSecs`), ou -1 s'il n'y en a pas.
+ * La tolérance (une image) évite de « rester » sur le chapitre qu'on vient de rejoindre quand l'image affichée
+ * tombe un peu après son début.
+ */
+export function previousChapterIndex(list: readonly ChapterInfo[], secs: number, tolSecs = 0.0005): number {
+  let found = -1;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].start_secs < secs - tolSecs && (found === -1 || list[i].start_secs > list[found].start_secs)) found = i;
+  }
+  return found;
+}
+
+/** Index du chapitre dont le début suit strictement `secs` (de plus d'`tolSecs`), ou -1 s'il n'y en a pas. */
+export function nextChapterIndex(list: readonly ChapterInfo[], secs: number, tolSecs = 0.0005): number {
+  let found = -1;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].start_secs > secs + tolSecs && (found === -1 || list[i].start_secs < list[found].start_secs)) found = i;
+  }
+  return found;
+}
+
 /** Abscisse (0 à 100 %) d'un instant sur la frise ; 0 si la durée est inconnue. */
 export function markerPercent(secs: number, durationSecs: number): number {
   if (!(durationSecs > 0) || !Number.isFinite(secs)) return 0;
