@@ -23,6 +23,7 @@
   import { Badge, Button, Note } from "#components/base";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import AudioSyncModal from "#components/modals/AudioSyncModal.svelte";
+  import SubtitleDelayModal from "#components/modals/SubtitleDelayModal.svelte";
     import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
@@ -62,6 +63,10 @@
   let similar = $state<{ x: number; y: number } | null>(null);
   /** Index de flux de la piste audio en cours de calage (fenêtre `AudioSyncModal`), sinon `null`. */
   let audioSyncIndex = $state<number | null>(null);
+  /** Index de flux du sous-titre interne en cours de calage (fenêtre `SubtitleDelayModal`), sinon `null`. */
+  let subSyncIndex = $state<number | null>(null);
+  /** Chemin du sous-titre externe en cours de calage (même fenêtre `SubtitleDelayModal`), sinon `null`. */
+  let extSyncPath = $state<string | null>(null);
 
   // Filtre, dépliage et aperçu repartent de zéro quand le fichier cible change. Le filtre de piste
   // posé par l'onglet Infos n'est effacé qu'au CHANGEMENT de cible (pas au 1er affichage de l'onglet).
@@ -74,6 +79,8 @@
     filter = emptyFilter();
     similar = null;
     audioSyncIndex = null;
+    subSyncIndex = null;
+    extSyncPath = null;
     if (hadPrevious) inspector.clearTrackFilter();
   });
 
@@ -408,10 +415,11 @@
                 onNameChange={(name) => changeName(selectedTrack, name)}
                 onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
                 onSyncAudio={selectedTrack.kind === "audio" && !readonly ? () => (audioSyncIndex = selectedTrack.index) : undefined}
+                onSyncSub={selectedTrack.kind === "subtitle" && !readonly ? () => (subSyncIndex = selectedTrack.index) : undefined}
               />
           {/if}
         {/key}
-        <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} />
+        <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly ? undefined : (p) => (extSyncPath = p)} />
       </div>
     {/if}
   </div>
@@ -423,6 +431,18 @@
   {#if file && audioSyncIndex !== null}
     {#key `${file.path}:${audioSyncIndex}`}
       <AudioSyncModal {file} streamIndex={audioSyncIndex} onclose={() => (audioSyncIndex = null)} />
+    {/key}
+  {/if}
+
+  {#if file && subSyncIndex !== null}
+    {#key `${file.path}:${subSyncIndex}`}
+      <SubtitleDelayModal {file} streamIndex={subSyncIndex} onclose={() => (subSyncIndex = null)} />
+    {/key}
+  {/if}
+
+  {#if file && extSyncPath !== null}
+    {#key `${file.path}:ext:${extSyncPath}`}
+      <SubtitleDelayModal {file} externalPath={extSyncPath} onclose={() => (extSyncPath = null)} />
     {/key}
   {/if}
 {/if}

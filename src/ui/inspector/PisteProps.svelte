@@ -37,9 +37,11 @@
     onFlagChange: (flag: TrackFlag, value: boolean) => void;
     /** Ouvre l'éditeur de calage audio (pistes audio uniquement ; absent = pas de bouton). */
     onSyncAudio?: () => void;
+    /** Ouvre l'éditeur de calage d'un sous-titre interne (pistes de sous-titres uniquement ; absent = pas de bouton). */
+    onSyncSub?: () => void;
   };
 
-  let { track, mode, editable, onLangChange, onNameChange, onFlagChange, onSyncAudio }: Props = $props();
+  let { track, mode, editable, onLangChange, onNameChange, onFlagChange, onSyncAudio, onSyncSub }: Props = $props();
 
   const editors = $derived(showEditors(editable, true, mode));
   const flags = $derived(applicableFlags(track.kind));
@@ -140,18 +142,25 @@
     {/if}
   </div>
 
-  {#if track.kind === "audio" && (onSyncAudio || track.delayMs !== 0)}
+  {#if (track.kind === "audio" && (onSyncAudio || track.delayMs !== 0)) || (track.kind === "subtitle" && (onSyncSub || track.delayMs !== 0))}
+    {@const isSub = track.kind === "subtitle"}
+    {@const open = isSub ? onSyncSub : onSyncAudio}
     <div class="block">
       <h4 class="bt">Synchronisation</h4>
       <div class="sync">
         <div class="sync-val">
-          <span class="fl">Décalage audio</span>
+          <span class="fl">{isSub ? "Décalage du sous-titre" : "Décalage audio"}</span>
           <span class="big" class:zero={track.delayMs === 0}>
             {track.delayMs === 0 ? "Aucun" : `${track.delayMs > 0 ? "+" : "−"}${Math.abs(track.delayMs)} ms`}
           </span>
         </div>
-        {#if onSyncAudio}
-          <Button size="sm" variant="secondary" title="Écouter la piste avec la vidéo et régler son décalage" onclick={onSyncAudio}>Caler l'audio…</Button>
+        {#if open}
+          <Button
+            size="sm"
+            variant="secondary"
+            title={isSub ? "Voir le sous-titre avec la vidéo et régler son décalage" : "Écouter la piste avec la vidéo et régler son décalage"}
+            onclick={open}
+          >{isSub ? "Caler le sous-titre…" : "Caler l'audio…"}</Button>
         {/if}
       </div>
     </div>

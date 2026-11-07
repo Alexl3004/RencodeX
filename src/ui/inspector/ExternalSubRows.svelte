@@ -1,17 +1,18 @@
 <!--
   ExternalSubRows — sous-titres externes d'un fichier, sous le tableau des pistes (onglet Pistes).
   Ils ne sont pas des flux de la source (`AppFile.external_subs`) : sans cette liste, un sous-titre ajouté depuis la
-  recherche OpenSubtitles ou « Ajouter un sous-titre… » restait invisible dans Pistes. `onRemove` absent = lecture seule
-  (fichier terminé / vue multi).
+  recherche OpenSubtitles ou « Ajouter un sous-titre… » restait invisible dans Pistes. `onRemove` / `onSync` absents =
+  lecture seule (fichier terminé / vue multi). `onSync` ouvre le calage du sous-titre (texte et minutage sur la vidéo).
 -->
 <script lang="ts">
   import { Captions, X } from "@lucide/svelte";
   import { Badge, Button } from "#components/base";
   import type { ExternalSubRow } from "#lib/inspector/externalSubsModel";
 
-  let { rows, onRemove, label = "Sous-titres externes" }: {
+  let { rows, onRemove, onSync, label = "Sous-titres externes" }: {
     rows: readonly ExternalSubRow[];
     onRemove?: (path: string) => void;
+    onSync?: (path: string) => void;
     label?: string;
   } = $props();
 </script>
@@ -27,6 +28,9 @@
           {#if r.offset}<span class="ext-offset" title="Décalage de synchronisation">{r.offset}</span>{/if}
           <span class="ext-name" title={r.path}>{r.title || r.fileName}</span>
           {#if r.title}<span class="ext-file" title={r.path}>{r.fileName}</span>{/if}
+          {#if onSync}
+            <Button size="sm" variant="secondary" class="shrink-0" aria-label={`Caler ${r.fileName}`} title="Voir le sous-titre avec la vidéo et régler son décalage" onclick={() => onSync(r.path)}>Caler…</Button>
+          {/if}
           {#if onRemove}
             <Button size="sm" variant="ghost" class="shrink-0" aria-label={`Retirer ${r.fileName}`} title="Retirer ce sous-titre externe" onclick={() => onRemove(r.path)}>
               <X class="ico-sm" aria-hidden="true" />

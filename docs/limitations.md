@@ -52,6 +52,22 @@
 - Un brouillon fermé par × est conservé le temps de l'application ; « Annuler » ou « Appliquer » le supprime.
 - Hors périmètre : pas de détection automatique du décalage, pas de calage par échelle (dérive de cadence), pas de calage multi-fichiers.
 
+## Calage d'un sous-titre interne (« Caler le sous-titre… »)
+
+- **Où** : onglet Pistes › Propriétés d'un sous-titre › bouton « Caler le sous-titre… » (fenêtre non modale, même fonctionnement que « Caler l'audio… »).
+- **Effet** : écrit `sub_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit le sous-titre depuis une entrée
+  supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = sous-titres retardés,
+  négatif = sous-titres avancés.
+- **Aperçu** : le sous-titre texte est extrait en SRT (`subtitle_cache/embedded/`, réutilisé tant que la vidéo ne change pas) puis
+  affiché par-dessus la vidéo, décalé de la valeur en cours.
+- **Sous-titres image (PGS, VobSub)** : pas de texte à afficher, donc pas d'aperçu des répliques ; le décalage se règle en valeur
+  numérique et reste appliqué à l'encodage.
+- **Sous-titre externe** (déjà ajouté au fichier, `.srt` / `.ass`) : bouton « Caler… » sur sa ligne, sous le tableau des pistes. Même
+  fenêtre, même aperçu (texte et minutage du fichier lus tels quels) ; le décalage est écrit dans son `offset_ms` (`-itsoffset`).
+- **Raccourcis** et brouillon fermé par × : comme pour le calage audio (Ctrl+S sans effet).
+- Hors périmètre : pas de calage par échelle (dérive de cadence) ni à deux points — pour cela, utiliser « Prévisualiser / Caler »
+  sur un sous-titre téléchargé ; pas de calage multi-fichiers (le calage groupé par valeur existe déjà dans les actions de sélection multiple).
+
 ## Sous-titres OpenSubtitles (enregistrement et limites générales)
 
 - **Quota** : partagé avec le compte OpenSubtitles ; un téléchargement consomme un crédit même s'il échoue ensuite ; remise à zéro quotidienne.

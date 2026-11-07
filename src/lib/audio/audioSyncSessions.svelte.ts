@@ -16,6 +16,9 @@ const sessions = new Map<string, AudioSyncSession>();
 let version = $state(0);
 
 export const audioSessionKey = (videoPath: string, streamIndex: number): string => `${videoPath}\u0000audio:${streamIndex}`;
+/** Clé du brouillon de calage d'un sous-titre interne (même magasin : un brouillon = un décalage + une position). */
+export const externalSubDelaySessionKey = (videoPath: string, subPath: string): string => `${videoPath}\u0000extsub:${subPath}`;
+export const subtitleDelaySessionKey = (videoPath: string, streamIndex: number): string => `${videoPath}\u0000sub:${streamIndex}`;
 
 /** Une session existe pour cette clé. Réactif. */
 export function hasAudioSession(key: string): boolean {

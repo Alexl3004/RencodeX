@@ -326,6 +326,65 @@ pub async fn extract_subtitles(
     }
 }
 
+/// Extrait un sous-titre TEXTE interne en SRT dans le cache (`subtitle_cache/embedded/`) pour l'aperçu du calage.
+/// `sub_rank` = rang de la piste parmi les sous-titres du fichier (`-map 0:s:N`, comme `extract_subtitles`).
+/// Le `.srt` est réutilisé tant que le fichier source n'a pas changé (clé : chemin, rang, taille, date).
+/// Un sous-titre IMAGE (PGS, VobSub) ne peut pas être converti en texte : l'erreur le dit, le décalage reste
+/// applicable à l'encodage (`-itsoffset`), seul l'aperçu du texte manque.
+#[tauri::command]
+pub async fn extract_embedded_subtitle(source_path: String, sub_rank: u32) -> Result<String, String> {
+    use std::hash::{Hash, Hasher};
+
+    let meta = std::fs::metadata(&source_path).map_err(|e| format!("Fichier illisible : {}", e))?;
+    let stamp = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (&source_path, sub_rank, meta.len(), stamp).hash(&mut hasher);
+    let name = format!("{:016x}", hasher.finish());
+
+    let dir = crate::services::subtitles::cache::default_cache_dir().join("embedded");
+    let out = dir.join(format!("{}.srt", name));
+    if out.is_file() {
+        return Ok(out.to_string_lossy().to_string());
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Cache illisible : {}", e))?;
+    // Écriture dans un `.part` puis renommage : un ffmpeg interrompu ne laisse jamais un SRT tronqué.
+    let part = dir.join(format!("{}.part", name));
+
+    let cfg = resolve_config(load_config());
+    let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
+    cmd.args([
+        "-y", "-v", "error",
+        "-i", &source_path,
+        "-map", &format!("0:s:{}", sub_rank),
+        "-c:s", "srt",
+        "-f", "srt",
+    ]);
+    cmd.arg(&part);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+    let output = cmd
+        .output()
+        .await
+        .map_err(|e| format!("ffmpeg introuvable : {}", e))?;
+
+    if !output.status.success() {
+        let _ = std::fs::remove_file(&part);
+        let stderr = String::from_utf8_lossy(&output.stderr).to_lowercase();
+        return Err(if stderr.contains("bitmap") || stderr.contains("subtitle encoding currently only possible") {
+            "Sous-titre image (PGS, VobSub) : aperçu du texte impossible.".to_string()
+        } else {
+            format!("ffmpeg a échoué (code {})", output.status.code().unwrap_or(-1))
+        });
+    }
+    std::fs::rename(&part, &out).map_err(|e| format!("Cache illisible : {}", e))?;
+    Ok(out.to_string_lossy().to_string())
+}
+
 /// Annule immédiatement l'extraction de sous-titres en cours.
 /// Positionne le flag `CANCEL_EXTRACTION` et tue le process FFmpeg actif.
 #[tauri::command]
