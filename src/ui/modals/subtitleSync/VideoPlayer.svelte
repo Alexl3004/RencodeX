@@ -1,5 +1,8 @@
 <!--
-  VideoPlayer — lecture vidéo de la modale de calage (direct ou proxy), sous-titre calé en surimpression.
+  VideoPlayer — lecture vidéo (direct ou proxy) de la modale de calage ET de l'éditeur de chapitres.
+  `host` (position, publication de l'image affichée, demande de déplacement) est tout ce dont le lecteur a besoin ;
+  `sync`, facultatif, ajoute la surimpression du sous-titre calé et le départ « un peu avant la première réplique ».
+  `audioPicker={false}` masque le choix de piste (changer de piste passe par le proxy : inutile dans l'éditeur de chapitres).
   La position vient de `requestVideoFrameCallback` (pas de `timeupdate`) : le sous-titre suit l'image affichée.
   `resumeMs` : position où reprendre (fenêtre rouverte). Si la lecture directe échoue, `videoStore` retombe sur le proxy. Si `requestVideoFrameCallback` manque, repli sur
   `timeupdate`. Les contrôles sont maison (`controls` désactivé).
@@ -10,14 +13,21 @@
   import Loader from "#components/Loader.svelte";
   import { ChevronsLeft, ChevronsRight, Pause, Play, Volume2, VolumeX } from "@lucide/svelte";
   import { activeCues } from "#lib/subtitles/subtitleModel";
-  import { SPEEDS, type Speed } from "#lib/subtitles/playbackModel";
+  import { SPEEDS, type PlayerHost, type Speed } from "#lib/subtitles/playbackModel";
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
   import { webViewCanPlay, type VideoStore } from "#lib/subtitles/videoStore.svelte";
   import { cueLines, formatTimestamp } from "#lib/subtitles/syncModel";
   import ProxyProgress from "./ProxyProgress.svelte";
   import AudioTrackPicker from "./AudioTrackPicker.svelte";
 
-  let { sync, video, path, resumeMs = null }: { sync: SyncStore; video: VideoStore; path: string; resumeMs?: number | null } = $props();
+  let { host, sync = null, video, path, resumeMs = null, audioPicker = true }: {
+    host: PlayerHost;
+    sync?: SyncStore | null;
+    video: VideoStore;
+    path: string;
+    resumeMs?: number | null;
+    audioPicker?: boolean;
+  } = $props();
 
   let el = $state<HTMLVideoElement | null>(null);
   let playing = $state(false);
@@ -27,12 +37,12 @@
   let frameHandle: number | null = null;
   let appliedSeek = 0;
 
-  const lines = $derived(activeCues(sync.currentTrack, sync.currentTimeMs).flatMap((c) => cueLines(c.text)));
+  const lines = $derived(sync ? activeCues(sync.currentTrack, sync.currentTimeMs).flatMap((c) => cueLines(c.text)) : []);
   const tracks = $derived(video.probe?.audio_tracks ?? []);
   const ts = (ms: number) => formatTimestamp(ms).replace(",", ".");
 
   onMount(() => {
-    sync.attachPlayback((ms) => void video.seekReal(ms));
+    host.attachPlayback((ms) => void video.seekReal(ms));
     // La modale lance déjà l'ouverture en parallèle du SRT ; on ne la relance qu'après un retour depuis « Image »
     // (le lecteur démonté a fermé la vidéo), où le proxy déjà généré est repris du cache disque.
     if (video.status === "idle") void video.open(path, webViewCanPlay);
@@ -40,14 +50,14 @@
 
   onDestroy(() => {
     stopFrames();
-    sync.attachPlayback(null);
+    host.attachPlayback(null);
     if (el) { el.pause(); el.removeAttribute("src"); el.load(); } // libère le fichier
     void video.close();
   });
 
   // ── Pilotage par image ─────────────────────────────────────────────────────
   function publish(mediaTimeSec: number) {
-    sync.setPlaybackTime(video.reportFrame(mediaTimeSec));
+    host.setPlaybackTime(video.reportFrame(mediaTimeSec));
   }
 
   function scheduleFrame() {
@@ -78,7 +88,7 @@
   let resumed = false;
   $effect(() => {
     if (resumed || !video.src) return;
-    const firstCueMs = sync.currentTrack?.cues?.[0]?.startMs ?? 0;
+    const firstCueMs = sync?.currentTrack?.cues?.[0]?.startMs ?? 0;
     const at = resumeMs ?? (firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null);
     if (at === null) return;
     resumed = true;
@@ -102,7 +112,7 @@
     if (el.paused) void el.play().catch(() => void video.onMediaError());
     else el.pause();
   }
-  const jump = (deltaMs: number) => void video.seekReal(Math.max(0, sync.currentTimeMs + deltaMs));
+  const jump = (deltaMs: number) => void video.seekReal(Math.max(0, host.currentTimeMs + deltaMs));
 
   async function changeTrack(index: number) {
     const text = `Générer l'aperçu avec la piste audio ${index + 1} ? Les extraits actuels seront remplacés.`;
@@ -146,7 +156,7 @@
       ontimeupdate={() => { if (el && frameHandle === null) publish(el.currentTime); }}
     ><track kind="captions" /></video>
 
-    {#if lines.length > 0}
+    {#if sync && lines.length > 0}
       <div class="ovl" data-pos={sync.display.position} data-size={sync.display.size} data-color={sync.display.color} data-bg={sync.display.background} data-outline={sync.display.outline} aria-live="off">
         {#each lines as line, i (i)}<span class="ovl-line">{line}</span>{/each}
       </div>
@@ -171,9 +181,11 @@
     <Button size="sm" variant="secondary" aria-label={muted ? "Réactiver le son" : "Couper le son"} aria-pressed={muted} onclick={() => (muted = !muted)}>
       {#if muted}<VolumeX class="ico" />{:else}<Volume2 class="ico" />{/if}
     </Button>
-    <span class="time" aria-label="Position">{ts(sync.currentTimeMs)}{#if video.mode === "direct" && durationMs > 0} / {ts(durationMs)}{/if}</span>
+    <span class="time" aria-label="Position">{ts(host.currentTimeMs)}{#if video.mode === "direct" && durationMs > 0} / {ts(durationMs)}{/if}</span>
     <Segmented compact label="Vitesse" value={speed} onchange={(v) => (speed = v)} options={SPEEDS.map((s) => ({ id: s, label: `${s}×` }))} />
-    <AudioTrackPicker {tracks} value={video.audioIndex} mode={video.mode} onchange={(i) => void changeTrack(i)} />
+    {#if audioPicker}
+      <AudioTrackPicker {tracks} value={video.audioIndex} mode={video.mode} onchange={(i) => void changeTrack(i)} />
+    {/if}
   </div>
 </section>
 

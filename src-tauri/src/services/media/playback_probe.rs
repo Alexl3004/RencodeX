@@ -30,6 +30,8 @@ pub struct PlaybackProbe {
     /// `format.start_time` en secondes (0 si absent).
     pub start_time: f64,
     pub has_audio: bool,
+    /// Cadence de la piste vidéo (images / s), `None` si ffprobe n'en donne pas d'exploitable.
+    pub fps: Option<f64>,
 }
 
 #[derive(Debug)]
@@ -47,6 +49,19 @@ impl std::fmt::Display for PlaybackError {
             Self::NoVideo => write!(f, "Aucune piste vidéo dans ce fichier."),
         }
     }
+}
+
+/// « 24000/1001 » (ou « 25 ») → images / s ; `None` pour « 0/0 », une valeur absente ou absurde.
+fn parse_rate(v: &Value) -> Option<f64> {
+    let s = v.as_str()?.trim();
+    let rate = match s.split_once('/') {
+        Some((n, d)) => {
+            let (n, d) = (n.trim().parse::<f64>().ok()?, d.trim().parse::<f64>().ok()?);
+            if d > 0.0 { n / d } else { return None }
+        }
+        None => s.parse::<f64>().ok()?,
+    };
+    if (1.0..=1000.0).contains(&rate) { Some(rate) } else { None }
 }
 
 fn num(v: &Value) -> Option<f64> {
@@ -85,6 +100,7 @@ pub fn parse_playback_probe(json: &Value) -> Result<PlaybackProbe, PlaybackError
         container: json["format"]["format_name"].as_str().unwrap_or("").to_lowercase(),
         duration: crate::services::probe::duration_secs(json).max(0.0),
         start_time: num(&json["format"]["start_time"]).filter(|t| t.is_finite()).unwrap_or(0.0),
+        fps: parse_rate(&video["avg_frame_rate"]).or_else(|| parse_rate(&video["r_frame_rate"])),
     })
 }
 
@@ -99,4 +115,44 @@ pub async fn probe_for_playback(path: PathBuf) -> Result<PlaybackProbe, Playback
     let out = cmd.output().await.map_err(|e| PlaybackError::Spawn(e.to_string()))?;
     let json: Value = serde_json::from_slice(&out.stdout).map_err(|e| PlaybackError::Parse(e.to_string()))?;
     parse_playback_probe(&json)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn cadence_fractionnaire() {
+        assert!((parse_rate(&json!("24000/1001")).unwrap() - 23.976).abs() < 0.001);
+        assert_eq!(parse_rate(&json!("25/1")), Some(25.0));
+        assert_eq!(parse_rate(&json!("30")), Some(30.0));
+    }
+
+    #[test]
+    fn cadence_inexploitable() {
+        assert_eq!(parse_rate(&json!("0/0")), None);
+        assert_eq!(parse_rate(&json!("25/0")), None);
+        assert_eq!(parse_rate(&json!("abc")), None);
+        assert_eq!(parse_rate(&json!(null)), None);
+        assert_eq!(parse_rate(&json!("90000/1")), None);
+    }
+
+    #[test]
+    fn sonde_expose_la_cadence_moyenne_puis_la_nominale() {
+        let json = json!({
+            "format": { "format_name": "matroska,webm", "duration": "100.0" },
+            "streams": [
+                { "codec_type": "video", "codec_name": "hevc", "avg_frame_rate": "0/0", "r_frame_rate": "24000/1001" },
+            ],
+        });
+        let probe = parse_playback_probe(&json).unwrap();
+        assert!((probe.fps.unwrap() - 23.976).abs() < 0.001);
+
+        let json = json!({
+            "format": { "format_name": "matroska,webm", "duration": "100.0" },
+            "streams": [ { "codec_type": "video", "codec_name": "h264" } ],
+        });
+        assert_eq!(parse_playback_probe(&json).unwrap().fps, None);
+    }
 }

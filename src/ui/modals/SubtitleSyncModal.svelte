@@ -248,7 +248,7 @@
             options={[{ id: "video", label: "Vidéo" }, { id: "image", label: "Image" }]}
           />
           {#if view === "video"}
-            <VideoPlayer {sync} {video} path={file.path} resumeMs={session.resumeMs} />
+            <VideoPlayer host={sync} {sync} {video} path={file.path} resumeMs={session.resumeMs} />
           {:else}
             <CuePreview {sync} />
           {/if}

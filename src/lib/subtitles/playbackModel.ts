@@ -19,6 +19,8 @@ export interface PlaybackProbe {
   duration: number;
   start_time: number;
   has_audio: boolean;
+  /** Cadence de la vidéo (images / s), absente si ffprobe n'en donne pas. */
+  fps?: number | null;
 }
 
 /** Miroir de `ProxyExtract` (Rust). `t_start_ms` : position dans le fichier d'origine, SANS `start_time`. */
@@ -27,6 +29,16 @@ export interface ProxyExtract {
   path: string;
   t_start_ms: number;
   duration_ms: number;
+}
+
+/**
+ * Ce que le lecteur attend de son hôte (calage de sous-titres, éditeur de chapitres) : lire la position courante,
+ * y publier celle de l'image affichée, et brancher la demande de déplacement. `SyncStore` y répond tel quel.
+ */
+export interface PlayerHost {
+  readonly currentTimeMs: number;
+  attachPlayback(onSeek: ((ms: number) => void) | null): void;
+  setPlaybackTime(ms: number): void;
 }
 
 export type PlaybackMode = "direct" | "proxy";

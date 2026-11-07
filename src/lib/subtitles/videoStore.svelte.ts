@@ -5,6 +5,8 @@
 //   lus UN À LA FOIS, chacun autorisé à la demande (asset protocol : pas de blob URL, aucun gros binaire via `invoke`).
 // - `currentTimeMs` est toujours le TEMPS RÉEL de la vidéo d'origine (extrait → réel via `playbackModel`).
 // - Si la lecture directe échoue (`onMediaError`), on retombe sur le proxy avec un message clair.
+// - Sans proxy (`open(path, canPlay, { proxy: false })`, éditeur de chapitres) : un fichier non lisible directement n'est PAS converti ;
+//   `framesOnly` passe à vrai et l'appelant se rabat sur des images fixes (`generate_thumbnail`). Même repli si la lecture directe échoue.
 // - Proxy PROGRESSIF : le Rust émet `proxy-extract` dès qu'un extrait est prêt ; le premier lance la lecture sans
 //   attendre les autres (`proxyComplete` passe à vrai sur `proxy-done`). `canPlay` du navigateur : `webViewCanPlay`.
 
@@ -53,6 +55,11 @@ export function createVideoStore() {
   let currentTimeMs = $state(0);
   /** Demande de déplacement en secondes DANS le média courant (le lecteur l'applique dès que possible). */
   let seekTarget = $state<{ sec: number; id: number } | null>(null);
+
+  /** Faux : jamais de proxy ffmpeg (lecture directe ou images fixes seulement). */
+  let proxyAllowed = $state(true);
+  /** Pas de lecture possible ici (proxy refusé, fichier non lisible directement) : seules des images fixes sont montrables. */
+  const framesOnly = $derived(!proxyAllowed && mode === "proxy");
 
   let sourcePath = "";
   let epoch = 0;
@@ -119,9 +126,10 @@ export function createVideoStore() {
 
   // ── Ouverture ──────────────────────────────────────────────────────────────
 
-  async function open(path: string, canPlay: CanPlay): Promise<void> {
+  async function open(path: string, canPlay: CanPlay, opts: { proxy?: boolean } = {}): Promise<void> {
     const my = ++epoch;
     sourcePath = path;
+    proxyAllowed = opts.proxy !== false;
     status = "probing";
     error = null;
     notice = null;
@@ -135,6 +143,9 @@ export function createVideoStore() {
       if (mode === "direct") {
         src = await allow(path);
         if (my !== epoch) return;
+        status = "ready";
+      } else if (!proxyAllowed) {
+        src = null; // `framesOnly` : l'appelant affiche des images fixes
         status = "ready";
       } else {
         status = "ready";
@@ -236,11 +247,16 @@ export function createVideoStore() {
 
   /** La WebView n'a pas pu lire le fichier alors que `canPlayType` disait « maybe » : repli sur le proxy. */
   async function onMediaError(): Promise<void> {
-    if (mode === "direct") {
+    if (mode === "direct" && !proxyAllowed) {
+      if (src) await release(sourcePath);
+      src = null;
+      mode = "proxy"; // « non lisible directement » : `framesOnly` devient vrai
+      notice = "La lecture directe a échoué : aperçu par images fixes.";
+    } else if (mode === "direct") {
       notice = "La lecture directe a échoué : un proxy de prévisualisation est généré à la place.";
       if (src) await release(sourcePath);
       await startProxy(audioIndex);
-    } else if (proxyState !== "error") {
+    } else if (proxyAllowed && proxyState !== "error") {
       proxyState = "error";
       error = "Le proxy n'a pas pu être lu.";
     }
@@ -280,6 +296,7 @@ export function createVideoStore() {
     get src() { return src; },
     get proxyState() { return proxyState; },
     get expected() { return expected; },
+    get framesOnly() { return framesOnly; },
     get backgroundBusy() { return backgroundBusy; },
     get extracts() { return extracts; },
     get currentExtractIndex() { return currentExtractIndex; },
